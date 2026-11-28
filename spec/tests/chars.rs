@@ -1,6 +1,6 @@
 //! Boundary tests for production [2] `Char` (XML 1.0 Fifth Edition §2.2).
 
-use pruvo_spec::chars::is_char;
+use pruvo_spec::interp::chars::is_char;
 
 #[test]
 fn accepts_allowed_whitespace() {

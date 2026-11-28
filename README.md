@@ -6,8 +6,9 @@
 
 **A formally specified, machine-checked XML parser in Rust, and a repeatable method for building trustworthy specifications.**
 
-> **Status:** Phase 0 (setup). The repository skeleton, pinned references and CI are in
-> place; only production [2] `Char` is specified so far. Nothing here is usable yet.
+> **Status:** Phase 0 (setup) is nearly done. Skeleton, pinned references and CI are in place, and the
+> proof stack is Verus ([decision 0001](docs/decisions/0001-proof-stack.md)). Only `Char`,
+> `Name` and one well-formedness constraint are specified so far. Nothing here is usable yet.
 > The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Why
@@ -88,7 +89,7 @@ for running libxml2, expat and Xerces-C.
 
 ## Open decisions
 
-- [ ] Verus vs. Lean 4 (decided after a week-1 spike)
+- [x] Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md))
 - [ ] Error-agreement strength for v1: same rule ID, or reject-only?
 - [ ] Second format (JSON, TOML 1.0, or a URI subset)
 - [x] License: MIT

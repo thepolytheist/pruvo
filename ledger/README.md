@@ -14,4 +14,7 @@ parsers (libxml2, expat, Xerces-C) is recorded here with exactly one classificat
 | `OUT-OF-SCOPE` | Involves an excluded feature | Record and defer |
 
 Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEMPLATE.md).
-No entries yet.
+
+| Entry | Summary | Class |
+|---|---|---|
+| [0001](0001.md) | `:` in a Name: accepted by the spec, rejected by namespace-aware libxml2 | CONFIG |

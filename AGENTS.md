@@ -10,13 +10,15 @@ Pruvo is an executable formal specification of XML 1.0 (Fifth Edition) + Namespa
 full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything external are in
 [PINS.md](PINS.md).
 
-Status: Phase 0 (setup). Only production [2] `Char` is specified so far.
+Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
+Specified so far: productions [2] `Char`, [4], [4a], [5] `Name`, and `WFC-ELEMENT-TYPE-MATCH` on a
+small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
 
 | Path | What lives there | Verified by Verus? |
 |---|---|---|
-| `spec/` (`pruvo-spec`) | The executable spec. **The trusted artifact.** | yes |
+| `spec/` (`pruvo-spec`) | The executable spec. **The trusted artifact.** Definitions in `spec/src/*.rs`; proven checkers in `spec/src/interp/` | yes |
 | `parser/` (`pruvo-parser`) | The verified parser (empty so far) | yes |
 | `ffi/` (`pruvo-ffi`) | libxml2-compatible C ABI shim (empty so far) | no (trusted, fuzzed) |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
@@ -38,7 +40,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all                         # format (CI runs cargo fmt --all --check)
 scripts/install-verus.sh                # install pinned Verus into .verus/ (x86_64 Linux)
 export PATH="$PWD/.verus/verus-x86-linux:$PATH"
-cargo verus verify --workspace          # machine-check all proofs (~2 min cold, vstd first)
+cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps (~25 s)
+cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI runs)
 scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into oracle/xmlts/
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
@@ -63,9 +66,20 @@ The spec is a security boundary. Treat every change to it as one.
   passages of the W3C text.
 - Agents may draft spec functions, but a human reviews every spec change against the W3C
   text before it merges.
-- **Never change the spec and a proof in the same PR.** Spec changes go in their own PR and
-  link a ledger entry (`ledger/`) explaining why.
+- **A PR that changes or removes an existing spec definition** links a ledger entry
+  (`ledger/`) explaining why, and changes nothing else except the checkers and proofs in
+  `spec/src/interp/` that must follow the new definition. Those checker updates exist only
+  to match the changed definition; they never alter what any other definition says.
+- **A definition is never changed to make a proof go through.** The ledger entry, not a
+  failing proof, is the reason for every spec change.
+- **New** spec items may land together with their first checker and proof, since neither
+  builds without the other. Such a PR must not change any existing definition, and its new
+  definitions still need human review.
 - Update `docs/traceability.md` when you add or change a production or constraint.
+- Spec definitions (`spec fn`, rule IDs) live in the top-level modules of `spec/src/`.
+  Checkers and proofs live in `spec/src/interp/`, mirroring the module names. A diff that
+  touches only `interp/` cannot change what the spec says; keep it that way.
+- Every checker states `ensures r == <spec fn>(...)`: equality, not just one direction.
 
 ## Rules for proofs and code
 
@@ -75,7 +89,14 @@ The spec is a security boundary. Treat every change to it as one.
   calling it out explicitly in the PR description.
 - Theorem statements (T1 to T7 in `docs/plan.md` §6.2) are written and reviewed before their
   proofs, then frozen. Changing a frozen statement needs a decision record.
-- Ghost-only imports go behind `#[cfg(verus_only)]`; see the comment in `Cargo.toml`.
+- Imports of `spec fn` or `proof fn` items must be behind `#[cfg(verus_only)]`: Verus erases
+  them from normal builds, so `cargo build`/`cargo test` fail otherwise, even though `cargo
+  verus` passes. See the comment in `Cargo.toml`.
+- Use `pub const`, not `spec const`: `spec const` expands to an `unsafe` block, which
+  `#![forbid(unsafe_code)]` rejects. A plain `const` works in spec and exec code.
+- `Seq::len()` is `nat`; cast with `as int` before index arithmetic.
+- After a proof passes, check that it can fail: break the checker on purpose and confirm
+  Verus rejects it. A proof that cannot fail is not checking anything.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in
   verified code; that clippy lint is allowed workspace-wide for this reason.
 

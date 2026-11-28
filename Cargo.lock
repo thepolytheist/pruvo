@@ -53,6 +53,9 @@ version = "0.0.0"
 [[package]]
 name = "pruvo-oracle"
 version = "0.0.0"
+dependencies = [
+ "pruvo-spec",
+]
 
 [[package]]
 name = "pruvo-parser"
