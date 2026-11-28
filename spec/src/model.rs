@@ -5,13 +5,21 @@
 //! (plan §2). Each type cites the Infoset section it models; properties the model drops are
 //! listed in `docs/decisions/0002-data-model.md`.
 //!
-//! Text is a `Seq<u32>` of Unicode code points (decision 0001). The model is deliberately
-//! loose about lexical content: it does not say that names are `NCName`s or that text holds
-//! only `Char`s. The grammar guarantees those, and a later theorem will show that every
-//! accepted document's model satisfies them. The model only fixes the *shape* of the result,
-//! and makes shapes that cannot come from a well-formed document unrepresentable where it
-//! can (a document always has exactly one root element, by construction).
+//! Text is a `Seq<u32>` of Unicode code points (decision 0001). The model fixes the *shape*
+//! of the result and makes shapes that cannot come from a well-formed document
+//! unrepresentable where it can (a document always has exactly one root element, by
+//! construction). It is loose about lexical content inside text and names: it does not say
+//! that names are `NCName`s or that text holds only `Char`s. The grammar guarantees those,
+//! and a later theorem will show that every accepted document's model satisfies them.
+//!
+//! The exception is the XML declaration, whose values only mean anything as the productions
+//! that define them: [`inv_xml_declaration`] ties them to [26] `VersionNum` and [81]
+//! `EncName`, so the model cannot hold a version or encoding name the grammar forbids.
 
+#[cfg(verus_only)]
+use crate::encoding::p_enc_name;
+#[cfg(verus_only)]
+use crate::prolog::p_version_num;
 use crate::rules::Rule;
 use vstd::prelude::*;
 
@@ -84,30 +92,45 @@ pub enum Node {
     Misc(Misc),
 }
 
-/// The XML declaration, if present: Infoset §2.1 [version] and [standalone], plus the
-/// declared encoding name.
+/// Production [23] `XMLDecl`, XML 1.0 (Fifth Edition) §2.8, as values: Infoset §2.1
+/// [version] and [standalone], plus the declared encoding name. [`inv_xml_declaration`]
+/// requires `version` and `encoding` to match their productions.
 pub struct XmlDeclaration {
+    /// The [26] `VersionNum` from [24] `VersionInfo`, as written (for example `1.0`).
     pub version: Chars,
+    /// The [81] `EncName` from [80] `EncodingDecl`, as written; `None` without one.
     pub encoding: Option<Chars>,
+    /// [32] `SDDecl`: `Some(true)` for `standalone='yes'`, `Some(false)` for `'no'`, `None`
+    /// without one.
     pub standalone: Option<bool>,
 }
 
-/// Infoset §2.1 The Document Information Item. Follows production [1]
-/// `document ::= prolog element Misc*`, so it has exactly one root element by construction.
+/// Infoset §2.1 The Document Information Item, following production [1]
+/// `document ::= prolog element Misc*`. It has exactly one root element by construction.
+///
+/// The [22] `prolog` (`XMLDecl? Misc* (doctypedecl Misc*)?`) is not kept as one field. As in
+/// the Infoset, its `XMLDecl` becomes document properties ([`Document::xml_declaration`]).
+/// Its `doctypedecl` is omitted (decision 0002), so its two `Misc*` runs become one
+/// sequence, [`Document::misc_before_root`]; where the document type declaration sat
+/// between them is not recorded.
 pub struct Document {
+    /// The [23] `XMLDecl` of the prolog, if present.
     pub xml_declaration: Option<XmlDeclaration>,
-    /// PIs and comments before the root element (production [22] `prolog`).
-    pub prolog: Seq<Misc>,
+    /// Comments and PIs before the root element, in document order: both `Misc*` runs of
+    /// [22] `prolog`, with whitespace dropped.
+    pub misc_before_root: Seq<Misc>,
     /// [document element].
     pub root: Element,
-    /// PIs and comments after the root element.
-    pub epilog: Seq<Misc>,
+    /// Comments and PIs after the root element, in document order: the trailing `Misc*` of
+    /// [1] `document`, with whitespace dropped.
+    pub misc_after_root: Seq<Misc>,
 }
 
-/// Infoset §2.1 [children]: prolog, root element and epilog, in document order.
+/// Infoset §2.1 [children]: the comments and PIs before the root, the root element, and the
+/// comments and PIs after it, in document order.
 pub open spec fn document_children(d: Document) -> Seq<Node> {
-    d.prolog.map_values(|m: Misc| Node::Misc(m)) + seq![Node::Element(d.root)]
-        + d.epilog.map_values(|m: Misc| Node::Misc(m))
+    d.misc_before_root.map_values(|m: Misc| Node::Misc(m)) + seq![Node::Element(d.root)]
+        + d.misc_after_root.map_values(|m: Misc| Node::Misc(m))
 }
 
 // --- Shape invariants ---------------------------------------------------------------------
@@ -141,9 +164,17 @@ pub open spec fn inv_children(cs: Seq<Node>) -> bool
     }
 }
 
-/// A document is well-shaped when its root element is.
+/// The XML declaration's values match their productions: [26] `VersionNum` and, if
+/// present, [81] `EncName`.
+pub open spec fn inv_xml_declaration(x: XmlDeclaration) -> bool {
+    &&& p_version_num(x.version)
+    &&& x.encoding matches Some(e) ==> p_enc_name(e)
+}
+
+/// A document is well-shaped when its XML declaration (if any) and its root element are.
 pub open spec fn inv_document(d: Document) -> bool {
-    inv_children(d.root.children)
+    &&& d.xml_declaration matches Some(x) ==> inv_xml_declaration(x)
+    &&& inv_children(d.root.children)
 }
 
 // --- Outcomes -----------------------------------------------------------------------------

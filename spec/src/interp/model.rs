@@ -86,9 +86,9 @@ proof fn example_well_shaped_tree() {
     assert(inv_children(kids));
     let doc = Document {
         xml_declaration: None,
-        prolog: seq![Misc::Comment(a())],
+        misc_before_root: seq![Misc::Comment(a())],
         root: element(a(), kids),
-        epilog: Seq::empty(),
+        misc_after_root: Seq::empty(),
     };
     assert(inv_document(doc));
     assert(document_children(doc).len() == 2);
@@ -115,9 +115,60 @@ proof fn example_bad_shape_deep_in_the_tree_is_rejected() {
     let inner = Node::Element(element(a(), seq![Node::Text(Seq::empty())]));
     let doc = Document {
         xml_declaration: None,
-        prolog: Seq::empty(),
+        misc_before_root: Seq::empty(),
         root: element(a(), seq![inner]),
-        epilog: Seq::empty(),
+        misc_after_root: Seq::empty(),
+    };
+    assert(!inv_document(doc));
+}
+
+/// `1.0`, `1.10`, `UTF-8`, `8bit`, `2.0`, `1.` and `1.x` as code points.
+pub open spec fn v1_0() -> Chars {
+    seq![0x31u32, 0x2E, 0x30]
+}
+
+pub open spec fn v1_10() -> Chars {
+    seq![0x31u32, 0x2E, 0x31, 0x30]
+}
+
+pub open spec fn utf_8() -> Chars {
+    seq![0x55u32, 0x54, 0x46, 0x2D, 0x38]
+}
+
+pub open spec fn decl(version: Chars, encoding: Option<Chars>) -> XmlDeclaration {
+    XmlDeclaration { version, encoding, standalone: Some(true) }
+}
+
+proof fn example_xml_declarations_matching_the_productions() {
+    assert(inv_xml_declaration(decl(v1_0(), None)));
+    assert(inv_xml_declaration(decl(v1_10(), Some(utf_8()))));
+    let doc = Document {
+        xml_declaration: Some(decl(v1_0(), Some(utf_8()))),
+        misc_before_root: Seq::empty(),
+        root: element(a(), Seq::empty()),
+        misc_after_root: Seq::empty(),
+    };
+    assert(inv_document(doc));
+}
+
+proof fn example_xml_declarations_violating_the_productions() {
+    // VersionNum ::= '1.' [0-9]+
+    assert(!inv_xml_declaration(decl(seq![0x32u32, 0x2E, 0x30], None)));  // 2.0
+    assert(!inv_xml_declaration(decl(seq![0x31u32, 0x2E], None)));  // 1.
+    let one_x = seq![0x31u32, 0x2E, 0x78];  // 1.x
+    assert(!(0x30 <= one_x[2] && one_x[2] <= 0x39));
+    assert(!inv_xml_declaration(decl(one_x, None)));
+    // EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*
+    assert(!inv_xml_declaration(decl(v1_0(), Some(seq![0x38u32, 0x62, 0x69, 0x74]))));  // 8bit
+    let utf_space_8 = seq![0x55u32, 0x54, 0x46, 0x20, 0x38];  // "UTF 8"
+    assert(utf_space_8[3] == 0x20);
+    assert(!inv_xml_declaration(decl(v1_0(), Some(utf_space_8))));
+    // A document carrying a bad declaration is not well-shaped.
+    let doc = Document {
+        xml_declaration: Some(decl(seq![0x32u32, 0x2E, 0x30], None)),
+        misc_before_root: Seq::empty(),
+        root: element(a(), Seq::empty()),
+        misc_after_root: Seq::empty(),
     };
     assert(!inv_document(doc));
 }
