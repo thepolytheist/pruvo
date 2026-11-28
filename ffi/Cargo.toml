@@ -1,0 +1,13 @@
+[package]
+name = "pruvo-ffi"
+description = "Unverified libxml2-compatible C ABI shim over pruvo-parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

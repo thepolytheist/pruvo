@@ -1,0 +1,6 @@
+# Pinned to the toolchain required by the pinned Verus release (see PINS.md).
+# Upgrade Rust and Verus together, never one without the other.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

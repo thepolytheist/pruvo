@@ -1,0 +1,15 @@
+# Version bumps from Dependabot must also update PINS.md, or tests/pins.rs fails the PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # vstd tracks the Verus release pinned in PINS.md and is upgraded deliberately,
+      # together with Verus and the Rust toolchain.
+      - dependency-name: vstd

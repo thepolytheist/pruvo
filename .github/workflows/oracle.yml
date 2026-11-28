@@ -1,0 +1,43 @@
+name: Reference implementations
+
+# Builds the pinned libxml2, expat and Xerces-C images and checks each one accepts a
+# well-formed document and rejects a malformed one, with networking disabled.
+on:
+  push:
+    paths: ["oracle/docker/**", "PINS.md", ".github/workflows/oracle.yml"]
+  pull_request:
+    paths: ["oracle/docker/**", "PINS.md", ".github/workflows/oracle.yml"]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.impl }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - impl: libxml2
+            check: docker run --rm --network none -i "$IMAGE" xmllint --noout --nonet -
+          - impl: expat
+            check: docker run --rm --network none -i "$IMAGE" xmlwf
+          - impl: xerces-c
+            check: docker run --rm --network none -i "$IMAGE" sh -c 'cat > /tmp/d.xml && SAX2Count /tmp/d.xml'
+    env:
+      IMAGE: pruvo-oracle-${{ matrix.impl }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t "$IMAGE" "oracle/docker/${{ matrix.impl }}"
+      - name: Accepts a well-formed document
+        run: printf '<a x="1"><b/></a>' | ${{ matrix.check }}
+      - name: Rejects a malformed document
+        run: |
+          if printf '<a><b></a>' | ${{ matrix.check }}; then
+            echo "expected ${{ matrix.impl }} to reject a mismatched end tag" >&2
+            exit 1
+          fi
