@@ -23,6 +23,7 @@ change over time; the hash records the copy reviewed on the date above.
 | Namespaces in XML 1.0 (Third Edition), W3C Recommendation 8 December 2009 | https://www.w3.org/TR/2009/REC-xml-names-20091208/ | `b4a649e5fdab9852d68eca21442481599164949bcdee5549f2ec7e38fb3cd3a8` |
 | Errata for XML 1.0 (Fifth Edition) | https://www.w3.org/XML/xml-V10-5e-errata | `385dfaa3b3500c1fc6b0a500abf1e180c8b8a0faf9298e6e1a9004a2da9a1311` |
 | Errata for Namespaces in XML 1.0 (Third Edition) | https://www.w3.org/XML/2009/xml-names-errata | `c9e96fc7e9eb5f798effc9e29f703d59319b1df41be8babb4cf1c1bd4a554e12` |
+| XML Information Set (Second Edition), W3C Recommendation 4 February 2004 (basis of the data model; retrieved 2026-11-28) | https://www.w3.org/TR/2004/REC-xml-infoset-20040204/ | `316b1b0df49a40dd4cab7ea403dd4f9e5f0d073803b2a7663ebddc33fffebc3e` |
 
 ## Test suite
 

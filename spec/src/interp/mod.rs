@@ -7,4 +7,7 @@
 
 pub mod chars;
 pub mod element;
+pub mod encoding;
+pub mod model;
 pub mod names;
+pub mod prolog;

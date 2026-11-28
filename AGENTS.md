@@ -11,8 +11,10 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 [PINS.md](PINS.md).
 
 Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
-Specified so far: productions [2] `Char`, [4], [4a], [5] `Name`, and `WFC-ELEMENT-TYPE-MATCH` on a
-small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
+Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
+0002](docs/decisions/0002-data-model.md)), productions [2] `Char`, [4], [4a], [5] `Name`,
+[26] `VersionNum`, [81] `EncName`, and
+`WFC-ELEMENT-TYPE-MATCH` on a small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
 
@@ -95,6 +97,14 @@ The spec is a security boundary. Treat every change to it as one.
 - Use `pub const`, not `spec const`: `spec const` expands to an `unsafe` block, which
   `#![forbid(unsafe_code)]` rejects. A plain `const` works in spec and exec code.
 - `Seq::len()` is `nat`; cast with `as int` before index arithmetic.
+- Write recursive predicates over trees as structural (mutual) recursion, not as a `forall`
+  over children: with a recursive call under a quantifier, Verus cannot prove that a given
+  tree *violates* the predicate. Then prove a readable quantified equivalent
+  (`lemma_<name>_iff`) so reviewers need not read the recursion.
+- Proofs about concrete trees need `reveal_with_fuel(f, n)`, where `n` counts nested
+  unfoldings across all mutually recursive functions involved.
+- Imports of *types* (structs, enums) are not erased; only `spec fn` and `proof fn` are.
+  Do not put `#[cfg(verus_only)]` on a type import that exec code or a type uses.
 - After a proof passes, check that it can fail: break the checker on purpose and confirm
   Verus rejects it. A proof that cannot fail is not checking anything.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in

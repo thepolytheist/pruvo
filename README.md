@@ -6,9 +6,10 @@
 
 **A formally specified, machine-checked XML parser in Rust, and a repeatable method for building trustworthy specifications.**
 
-> **Status:** Phase 0 (setup) is nearly done. Skeleton, pinned references and CI are in place, and the
-> proof stack is Verus ([decision 0001](docs/decisions/0001-proof-stack.md)). Only `Char`,
-> `Name` and one well-formedness constraint are specified so far. Nothing here is usable yet.
+> **Status:** Phase 1 (the executable spec) has started. The proof stack is Verus
+> ([decision 0001](docs/decisions/0001-proof-stack.md)) and the data model is defined
+> ([decision 0002](docs/decisions/0002-data-model.md)). Only `Char`, `Name` and one
+> well-formedness constraint are specified so far. Nothing here is usable yet.
 > The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Why
