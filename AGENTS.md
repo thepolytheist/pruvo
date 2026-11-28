@@ -12,9 +12,8 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 
 Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
 Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
-0002](docs/decisions/0002-data-model.md)), productions [2] `Char`, [4], [4a], [5] `Name`,
-[26] `VersionNum`, [81] `EncName`, and
-`WFC-ELEMENT-TYPE-MATCH` on a small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
+0002](docs/decisions/0002-data-model.md)), productions [2]–[5], [7], [11]–[15], [18]–[21],
+[26] and [81], and `WFC-ELEMENT-TYPE-MATCH` on a small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
 
@@ -82,6 +81,12 @@ The spec is a security boundary. Treat every change to it as one.
   Checkers and proofs live in `spec/src/interp/`, mirroring the module names. A diff that
   touches only `interp/` cannot change what the spec says; keep it that way.
 - Every checker states `ensures r == <spec fn>(...)`: equality, not just one direction.
+- Write new productions with the grammar combinators in `spec/src/grammar.rs` (`lit`,
+  `class`, `cat`, `alt`, `minus`, `opt`, `star`, `plus`, `str`), transcribing the W3C text
+  symbol for symbol ([decision 0003](docs/decisions/0003-grammar-encoding.md)). Per XML 1.0
+  §6, a bracket class like `[^<&]` matches only `Char`s, so its predicate must require
+  `p_char`. Prove checkers with the generic lemmas in `spec/src/interp/grammar.rs` before
+  writing production-specific ones.
 
 ## Rules for proofs and code
 
@@ -105,6 +110,14 @@ The spec is a security boundary. Treat every change to it as one.
   unfoldings across all mutually recursive functions involved.
 - Imports of *types* (structs, enums) are not erased; only `spec fn` and `proof fn` are.
   Do not put `#[cfg(verus_only)]` on a type import that exec code or a type uses.
+- String literals in spec code (`str("<!--")`) need `reveal_strlit("<!--")` in every proof
+  that uses their length or characters, including inside loops.
+- Loops forget everything not in their invariant, even immutable `let ghost` bindings made
+  before the loop. Use the defining expression inside the loop, or add it to the invariant.
+- Verus checks overflow on every `+= 1`. In search loops bounded by `s.len() - t.len()`,
+  stop at the last valid index rather than incrementing past it.
+- Run full verifications one at a time (for example during mutation checks): many in a row in
+  one shell can exhaust the container's memory.
 - After a proof passes, check that it can fail: break the checker on purpose and confirm
   Verus rejects it. A proof that cannot fail is not checking anything.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in

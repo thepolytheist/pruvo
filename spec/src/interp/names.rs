@@ -1,7 +1,11 @@
 //! Checkers for XML 1.0 (Fifth Edition) §2.3 names.
 
 #[cfg(verus_only)]
-use crate::names::{p_name, p_name_char, p_name_start_char};
+use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::interp::grammar::*;
+#[cfg(verus_only)]
+use crate::names::*;
 use vstd::prelude::*;
 
 verus! {
@@ -65,6 +69,20 @@ pub fn is_name(s: &[u32]) -> (r: bool)
         i += 1;
     }
     true
+}
+
+/// The hand-written [`p_name`] equals the combinator transcription of production [5].
+pub proof fn lemma_name_grammar(s: Seq<u32>)
+    ensures
+        p_name(s) == p_name_grammar()(s),
+{
+    lemma_cat_class_left(name_start_char(), star(class(name_char())), s);
+    if s.len() >= 1 {
+        let rest = s.subrange(1, s.len() as int);
+        lemma_star_class(name_char(), rest);
+        assert forall|i: int| 1 <= i < s.len() implies rest[i - 1] == s[i] by {}
+        assert forall|i: int| 0 <= i < rest.len() implies rest[i] == s[i + 1] by {}
+    }
 }
 
 } // verus!
