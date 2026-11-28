@@ -4,7 +4,7 @@
 
 ## Kind of change
 
-- [ ] Spec change (existing definitions in `spec/src/`): links a ledger entry and changes no proofs
+- [ ] Spec change (existing definitions in `spec/src/`): links a ledger entry; other changes are only `spec/src/interp/` checkers following the new definition
 - [ ] New spec items with their first checker and proof: changes no existing definition
 - [ ] Proofs / parser (`parser/`): changes no spec
 - [ ] Pin bump (`PINS.md` and every place the pin is used)

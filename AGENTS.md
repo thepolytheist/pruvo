@@ -66,9 +66,12 @@ The spec is a security boundary. Treat every change to it as one.
   passages of the W3C text.
 - Agents may draft spec functions, but a human reviews every spec change against the W3C
   text before it merges.
-- **Never change an existing spec definition and a proof in the same PR.** A PR that changes
-  or removes an existing definition does only that, and links a ledger entry (`ledger/`)
-  explaining why. A definition is never changed to make a proof go through.
+- **A PR that changes or removes an existing spec definition** links a ledger entry
+  (`ledger/`) explaining why, and changes nothing else except the checkers and proofs in
+  `spec/src/interp/` that must follow the new definition. Those checker updates exist only
+  to match the changed definition; they never alter what any other definition says.
+- **A definition is never changed to make a proof go through.** The ledger entry, not a
+  failing proof, is the reason for every spec change.
 - **New** spec items may land together with their first checker and proof, since neither
   builds without the other. Such a PR must not change any existing definition, and its new
   definitions still need human review.
