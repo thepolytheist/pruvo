@@ -1,0 +1,18 @@
+## What and why
+
+<!-- What does this change, and why? Link issues, ledger entries or decision records. -->
+
+## Kind of change
+
+- [ ] Spec (`spec/`): links a ledger entry and changes no proofs
+- [ ] Proofs / parser (`parser/`): changes no spec
+- [ ] Pin bump (`PINS.md` and every place the pin is used)
+- [ ] Harness, tooling, CI or docs
+
+## Checklist
+
+- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass
+- [ ] `cargo verus verify --workspace` passes (if `spec/` or `parser/` changed)
+- [ ] `docs/traceability.md` updated (if a production or constraint changed)
+- [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
+- [ ] Spec changes were reviewed by a human against the W3C text

@@ -1,0 +1,94 @@
+# AGENTS.md
+
+Instructions for AI coding agents (and humans) working in this repository. `CLAUDE.md`
+imports this file.
+
+## What this project is
+
+Pruvo is an executable formal specification of XML 1.0 (Fifth Edition) + Namespaces in XML
+1.0 (Third Edition), written in Verus, plus a Rust parser proven to refine that spec. The
+full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything external are in
+[PINS.md](PINS.md).
+
+Status: Phase 0 (setup). Only production [2] `Char` is specified so far.
+
+## Layout
+
+| Path | What lives there | Verified by Verus? |
+|---|---|---|
+| `spec/` (`pruvo-spec`) | The executable spec. **The trusted artifact.** | yes |
+| `parser/` (`pruvo-parser`) | The verified parser (empty so far) | yes |
+| `ffi/` (`pruvo-ffi`) | libxml2-compatible C ABI shim (empty so far) | no (trusted, fuzzed) |
+| `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
+| `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |
+| `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
+| `fuzz/` | Differential fuzzing (Phase 2) | n/a |
+| `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
+| `scripts/` | Pinned installers and checks | n/a |
+
+## Commands
+
+The Rust toolchain (1.100.0) is pinned in `rust-toolchain.toml`; rustup installs it on first
+use. Verus requires exactly this toolchain.
+
+```bash
+cargo build --workspace                 # build everything
+cargo test --workspace                  # run all tests (fast; no Verus needed)
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all                         # format (CI runs cargo fmt --all --check)
+scripts/install-verus.sh                # install pinned Verus into .verus/ (x86_64 Linux)
+export PATH="$PWD/.verus/verus-x86-linux:$PATH"
+cargo verus verify --workspace          # machine-check all proofs (~2 min cold, vstd first)
+scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into oracle/xmlts/
+scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
+docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
+```
+
+Before you say a change is done, run `cargo fmt --all --check`, `cargo clippy` as above,
+`cargo test --workspace`, and, if you touched `spec/` or `parser/`, `cargo verus verify
+--workspace`. CI runs all of these plus `scripts/agent-ready.sh`.
+
+Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
+
+## Rules for the spec (`spec/`)
+
+The spec is a security boundary. Treat every change to it as one.
+
+- One `spec fn` per numbered W3C production, named after it: `p_char`, `p_element`,
+  `p_att_value`. Each well-formedness or namespace constraint is its own predicate with a
+  stable rule ID such as `WFC-ELEMENT-TYPE-MATCH` or `NSC-PREFIX-DECLARED`. Every rejection
+  must name the rule that failed.
+- Every spec item has a doc comment citing the section and production number it encodes
+  (for example `XML 1.0 (Fifth Edition) §2.2, production [2]`). Cite; do not paste long
+  passages of the W3C text.
+- Agents may draft spec functions, but a human reviews every spec change against the W3C
+  text before it merges.
+- **Never change the spec and a proof in the same PR.** Spec changes go in their own PR and
+  link a ledger entry (`ledger/`) explaining why.
+- Update `docs/traceability.md` when you add or change a production or constraint.
+
+## Rules for proofs and code
+
+- `spec/` and `parser/` are `#![forbid(unsafe_code)]`. Keep it that way.
+- A proof counts only if `cargo verus verify` accepts it. Never weaken an `ensures`, add
+  `assume`, `#[verifier::external_body]` or `admit()` to get verification green without
+  calling it out explicitly in the PR description.
+- Theorem statements (T1 to T7 in `docs/plan.md` §6.2) are written and reviewed before their
+  proofs, then frozen. Changing a frozen statement needs a decision record.
+- Ghost-only imports go behind `#[cfg(verus_only)]`; see the comment in `Cargo.toml`.
+- Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in
+  verified code; that clippy lint is allowed workspace-wide for this reason.
+
+## Pins
+
+Every external version, commit and checksum must appear in `PINS.md`. `tests/pins.rs` fails
+if a pin in `Cargo.toml`, `rust-toolchain.toml`, `scripts/`, `oracle/docker/` or
+`.github/workflows/` is missing from `PINS.md`. Bump a pin in its own commit, everywhere it
+appears, and upgrade Verus and Rust together.
+
+## Out of scope for v1
+
+External entities and external DTDs, DTD validation, XML 1.1, encodings other than UTF-8 and
+UTF-16, XInclude, XPath, XSLT, schemas, HTML. Anything out of scope must produce a defined,
+spec-level rejection, never undefined behavior. Do not add support for these without a
+decision record.

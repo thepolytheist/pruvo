@@ -1,0 +1,72 @@
+# Pinned references
+
+Every external input this project depends on, pinned to an exact version and checksum
+(Phase 0, step 0.3 in [docs/plan.md](docs/plan.md)). Recorded 2026-11-28.
+
+**Rules**
+
+- Every version, commit and SHA-256 used in the build, the CI workflows, `scripts/` or
+  `oracle/docker/` must also appear in this file. `cargo test` enforces this (`tests/pins.rs`).
+- Upgrading a pin is its own PR: change the value here and everywhere it is used, in one
+  commit, with the reason. Verus and Rust are upgraded together, since each Verus release
+  requires one exact Rust toolchain.
+- Never bump a pin and change the spec or proofs in the same PR.
+
+## Standards
+
+The spec encodes these documents. Recommendation URLs are dated and immutable. Errata pages
+change over time; the hash records the copy reviewed on the date above.
+
+| Document | URL | SHA-256 of the page as retrieved |
+|---|---|---|
+| XML 1.0 (Fifth Edition), W3C Recommendation 26 November 2008 | https://www.w3.org/TR/2008/REC-xml-20081126/ | `f58a4b9e1e5b8bac13fb55c4e5c7c8c5e2c176aa45ee68e2f1ab2498511927ec` |
+| Namespaces in XML 1.0 (Third Edition), W3C Recommendation 8 December 2009 | https://www.w3.org/TR/2009/REC-xml-names-20091208/ | `b4a649e5fdab9852d68eca21442481599164949bcdee5549f2ec7e38fb3cd3a8` |
+| Errata for XML 1.0 (Fifth Edition) | https://www.w3.org/XML/xml-V10-5e-errata | `385dfaa3b3500c1fc6b0a500abf1e180c8b8a0faf9298e6e1a9004a2da9a1311` |
+| Errata for Namespaces in XML 1.0 (Third Edition) | https://www.w3.org/XML/2009/xml-names-errata | `c9e96fc7e9eb5f798effc9e29f703d59319b1df41be8babb4cf1c1bd4a554e12` |
+
+## Test suite
+
+| Item | Version | Source | SHA-256 |
+|---|---|---|---|
+| W3C XML Conformance Test Suite | `20130923` | https://www.w3.org/XML/Test/xmlts20130923.tar.gz | `9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f` |
+
+Fetched on demand into `oracle/xmlts/` (not committed) by `scripts/fetch-xmlts.sh`, which
+checks the hash.
+
+## Toolchain
+
+| Item | Version | Commit / source | SHA-256 |
+|---|---|---|---|
+| Verus | `0.2026.11.27.bfffda9` (rolling release) | `bfffda99218c0bf236937175f2acd69ba9219096` | `0ad50c28ce0bc032b327f52e4df199395761cd907569a7eaa7ec967521e0e7ab` (`verus-0.2026.11.27.bfffda9-x86-linux.zip`) |
+| vstd (Verus standard library) | same commit as Verus | git dependency in `Cargo.toml` | locked in `Cargo.lock` |
+| Z3 (bundled with Verus) | `4.16.0` | inside the Verus release | covered by the Verus zip hash |
+| Rust | `1.100.0` | required by the Verus release; `rust-toolchain.toml` | managed by rustup |
+
+Verus is installed into `.verus/` (not committed) by `scripts/install-verus.sh`, which checks
+the hash.
+
+## Reference implementations
+
+Built from source in `oracle/docker/<name>/Dockerfile`, configured for non-validating
+parsing with no network access. Run them with `docker run --network none`.
+
+| Library | Version | Upstream tag → commit | Source tarball | SHA-256 |
+|---|---|---|---|---|
+| libxml2 | `2.15.4` | `v2.15.4` → `96498992efa48d52b0e8b83058bd88dbdaf153c1` | https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz | `98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821` |
+| expat | `2.11.0` | `R_2_11_0` → `bbdb35e85b68284cb20ad8876c56e9b80175babb` | https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz | `61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa` |
+| Xerces-C++ | `3.3.0` | `v3.3.0` → `31b4b3a06105dcd607db9fda9d1883ad7e489bfe` | https://archive.apache.org/dist/xerces/c/3/sources/xerces-c-3.3.0.tar.xz | `a83e12af82dc4fea09c592979fdbb6f206eeaa968562d7d18a0a4dd032c51267` |
+
+| Image | Reference |
+|---|---|
+| Base image for all three | `debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` (Debian 13.8) |
+
+## CI tooling
+
+GitHub Actions are pinned to full commit SHAs.
+
+| Item | Version | Commit / SHA-256 |
+|---|---|---|
+| `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/cache` | `v6.1.0` | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| `Swatinem/rust-cache` | `v2.9.3` | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` |
+| agent-ready (readiness grader) | `0.1.0` | `39aa15ed33ba028d31f200dfea65f2df444b55f57e6589ed6b0d0badac520a6e` (`agent-ready-0.1.0.tgz`) |

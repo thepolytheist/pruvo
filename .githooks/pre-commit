@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Pre-commit checks. Enable once per clone with: git config core.hooksPath .githooks
+set -euo pipefail
+
+cargo fmt --all --check || { echo "pre-commit: run 'cargo fmt --all' and re-stage." >&2; exit 1; }
+cargo clippy --workspace --all-targets --locked --quiet -- -D warnings
+cargo test --test pins --locked --quiet

@@ -1,0 +1,5 @@
+/target/
+# Verus release installed by scripts/install-verus.sh
+/.verus/
+# W3C XML Conformance Test Suite fetched by scripts/fetch-xmlts.sh
+/oracle/xmlts/

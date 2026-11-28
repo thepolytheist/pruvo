@@ -1,0 +1,180 @@
+//! Keeps every pinned version, commit and checksum in the repository in sync with PINS.md.
+//!
+//! If one of these fails, a pin was changed in one place but not the other. Update both
+//! in the same commit (see the rules at the top of PINS.md).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn read(rel: &str) -> String {
+    fs::read_to_string(root().join(rel)).unwrap_or_else(|e| panic!("reading {rel}: {e}"))
+}
+
+fn pins() -> String {
+    read("PINS.md")
+}
+
+/// Files that carry pins, relative to the repository root.
+fn pinned_files() -> Vec<String> {
+    let mut files = vec!["Cargo.toml".to_string(), "rust-toolchain.toml".to_string()];
+    for dir in ["scripts", ".github/workflows"] {
+        files.extend(list(dir, |p| p.is_file()));
+    }
+    for image in list("oracle/docker", |p| p.is_dir()) {
+        files.push(format!("{image}/Dockerfile"));
+    }
+    files.sort();
+    files
+}
+
+fn list(dir: &str, keep: impl Fn(&Path) -> bool) -> Vec<String> {
+    let mut out: Vec<String> = fs::read_dir(root().join(dir))
+        .unwrap_or_else(|e| panic!("listing {dir}: {e}"))
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|p| keep(p))
+        .map(|p| format!("{dir}/{}", p.file_name().unwrap().to_string_lossy()))
+        .collect();
+    out.sort();
+    out
+}
+
+/// Maximal runs of lowercase hex digits that are exactly 40 (git commit) or 64 (SHA-256) long.
+fn hashes(text: &str) -> Vec<&str> {
+    let is_hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if is_hex(bytes[i]) && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric()) {
+            let start = i;
+            while i < bytes.len() && is_hex(bytes[i]) {
+                i += 1;
+            }
+            let boundary = i == bytes.len() || !bytes[i].is_ascii_alphanumeric();
+            if boundary && matches!(i - start, 40 | 64) {
+                out.push(&text[start..i]);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Values of `NAME_VERSION=value` assignments (shell variables and Docker build args).
+fn version_assignments(text: &str) -> Vec<(&str, &str)> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim().trim_start_matches("ARG ").trim();
+            let (name, value) = line.split_once('=')?;
+            let ok = name.ends_with("_VERSION")
+                && name.bytes().all(|b| b == b'_' || b.is_ascii_uppercase());
+            ok.then_some((name, value.trim_matches('"')))
+        })
+        .collect()
+}
+
+#[test]
+fn every_hash_is_recorded_in_pins() {
+    let pins = pins();
+    let mut missing = Vec::new();
+    for file in pinned_files() {
+        for hash in hashes(&read(&file)) {
+            if !pins.contains(hash) {
+                missing.push(format!("{file}: {hash}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "hashes missing from PINS.md:\n{}",
+        missing.join("\n")
+    );
+}
+
+#[test]
+fn every_version_is_recorded_in_pins() {
+    let pins = pins();
+    let mut missing = Vec::new();
+    for file in pinned_files() {
+        for (name, value) in version_assignments(&read(&file)) {
+            if !pins.contains(&format!("`{value}`")) {
+                missing.push(format!("{file}: {name}={value}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "versions missing from PINS.md:\n{}",
+        missing.join("\n")
+    );
+}
+
+#[test]
+fn rust_toolchain_matches_pins_and_cargo() {
+    let toolchain = read("rust-toolchain.toml");
+    let channel = toolchain
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("channel = "))
+        .expect("rust-toolchain.toml has a channel")
+        .trim_matches('"');
+    assert!(
+        pins().contains(&format!("| Rust | `{channel}` |")),
+        "Rust {channel} not in PINS.md"
+    );
+    assert!(
+        read("Cargo.toml").contains(&format!("rust-version = \"{channel}\"")),
+        "Cargo.toml rust-version should equal the toolchain channel {channel}"
+    );
+}
+
+#[test]
+fn vstd_tracks_the_pinned_verus_commit() {
+    let pins = pins();
+    let verus_row = pins
+        .lines()
+        .find(|l| l.starts_with("| Verus |"))
+        .expect("Verus row in PINS.md");
+    let commit = *hashes(verus_row)
+        .iter()
+        .find(|h| h.len() == 40)
+        .expect("Verus commit in PINS.md");
+
+    let manifest = read("Cargo.toml");
+    let vstd = manifest
+        .lines()
+        .find(|l| l.starts_with("vstd = "))
+        .expect("vstd in Cargo.toml");
+    assert!(
+        vstd.contains(commit),
+        "vstd rev in Cargo.toml must be {commit}"
+    );
+
+    let lock = read("Cargo.lock");
+    assert!(
+        lock.contains(&format!("verus.git?rev={commit}#")),
+        "Cargo.lock vstd must be at {commit}"
+    );
+
+    let install = read("scripts/install-verus.sh");
+    assert!(
+        install.contains(&format!(".{}\n", &commit[..7])),
+        "VERUS_VERSION in scripts/install-verus.sh must end in {}",
+        &commit[..7]
+    );
+}
+
+#[test]
+fn hash_scanner_finds_only_full_length_hashes() {
+    let text = format!(
+        "x{0} {0}y {0} {1} {2}",
+        "a".repeat(40),
+        "b".repeat(64),
+        "c".repeat(41)
+    );
+    assert_eq!(hashes(&text), vec!["a".repeat(40), "b".repeat(64)]);
+}

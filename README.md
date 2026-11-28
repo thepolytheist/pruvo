@@ -1,8 +1,13 @@
 # Pruvo
 
+[![CI](https://github.com/thepolytheist/pruvo/actions/workflows/ci.yml/badge.svg)](https://github.com/thepolytheist/pruvo/actions/workflows/ci.yml)
+[![agent ready](https://masonemery.com/ready/thepolytheist/pruvo/badge.svg)](https://masonemery.com/ready/thepolytheist/pruvo)
+
 **A formally specified, machine-checked XML parser in Rust, and a repeatable method for building trustworthy specifications.**
 
-> **Status:** Planning / Phase 0. Nothing here is usable yet.
+> **Status:** Phase 0 (setup). The repository skeleton, pinned references and CI are in
+> place; only production [2] `Char` is specified so far. Nothing here is usable yet.
+> The full plan is in [docs/plan.md](docs/plan.md).
 
 ## Why
 
@@ -33,7 +38,7 @@ The method itself (workflow + tooling) will be documented and applied to a secon
 
 Anything out of scope produces a **defined, spec-level rejection**, never undefined behavior.
 
-## Planned layout
+## Repository layout
 
 | Directory | Contents |
 |---|---|
@@ -43,7 +48,31 @@ Anything out of scope produces a **defined, spec-level rejection**, never undefi
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | Classified disagreement records |
 | `fuzz/` | Grammar- and mutation-based differential fuzzing |
-| `docs/` | Traceability matrix, decision records, method guide |
+| `docs/` | Plan, traceability matrix, decision records, method guide |
+| `scripts/` | Pinned installers for Verus and the W3C test suite; readiness check |
+
+Every external version and checksum (W3C documents, test suite, Verus, Rust, reference
+libraries, CI actions) is pinned in [PINS.md](PINS.md).
+
+## Development
+
+Requirements: [rustup](https://rustup.rs) (it installs the pinned Rust 1.100.0 from
+`rust-toolchain.toml`), and for verification an x86_64 Linux machine. Docker is only needed
+for the reference parsers.
+
+```bash
+git config core.hooksPath .githooks                  # pre-commit: fmt, clippy, pins test
+cargo test --workspace                               # unit and repo-wide tests
+cargo clippy --workspace --all-targets -- -D warnings
+scripts/install-verus.sh                             # pinned Verus into .verus/
+export PATH="$PWD/.verus/verus-x86-linux:$PATH"
+cargo verus verify --workspace                       # check all proofs
+scripts/fetch-xmlts.sh                               # W3C test suite into oracle/xmlts/
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR rules, [AGENTS.md](AGENTS.md) for the
+full command list and the rules for changing the spec, and [oracle/README.md](oracle/README.md)
+for running libxml2, expat and Xerces-C.
 
 ## Roadmap
 

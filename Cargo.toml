@@ -1,0 +1,38 @@
+[package]
+name = "pruvo"
+description = "A formally specified, machine-checked XML 1.0 + Namespaces parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+pruvo-spec.workspace = true
+
+[lints]
+workspace = true
+
+[workspace]
+members = ["spec", "parser", "ffi", "oracle"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100.0"
+publish = false
+
+[workspace.dependencies]
+# Verus standard library. The rev MUST equal the Verus commit in PINS.md.
+vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf236937175f2acd69ba9219096" }
+pruvo-spec = { path = "spec" }
+
+[workspace.lints.rust]
+# Verus turns on `verus_only` during verification; it guards ghost-only imports.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(verus_only)"] }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Explicit `a <= c && c <= b` mirrors the W3C grammar text and keeps exec code
+# in the shape Verus reasons about directly.
+manual_range_contains = "allow"

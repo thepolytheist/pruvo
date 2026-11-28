@@ -1,0 +1,17 @@
+# Validation ledger
+
+Every disagreement between the spec, the W3C XML Conformance Test Suite and the reference
+parsers (libxml2, expat, Xerces-C) is recorded here with exactly one classification
+(plan §5.3). Majority vote is not the rule; the W3C text is.
+
+| Class | Meaning | Action |
+|---|---|---|
+| `SPEC-BUG` | Our spec is wrong | Fix the spec in its own PR, add a regression test |
+| `IMPL-BUG:<lib>` | A reference library is wrong per the W3C text | Report upstream (coordinated disclosure if security-relevant) |
+| `STD-AMBIGUITY` | The W3C text supports more than one reading | Document both, choose one, cite errata or WG discussion |
+| `SUITE-BUG` | The test suite's expectation is wrong | Document with justification |
+| `CONFIG` | A library option or default, not semantics | Normalize the harness configuration |
+| `OUT-OF-SCOPE` | Involves an excluded feature | Record and defer |
+
+Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEMPLATE.md).
+No entries yet.
