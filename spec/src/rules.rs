@@ -1,0 +1,38 @@
+//! Stable rule IDs. Every rejection names exactly one of these.
+//!
+//! IDs are part of the public contract: never renumber or reuse one. Productions use
+//! `P-<number>` and the production name; constraints use the W3C constraint name.
+
+use vstd::prelude::*;
+
+verus! {
+
+/// A rule whose violation makes a document not well-formed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rule {
+    /// The input does not match the grammar production being checked.
+    /// (Spike: only the bare-element fragment in [`crate::element`].)
+    P39Element,
+    /// Well-formedness constraint: Element Type Match, XML 1.0 (Fifth Edition) §3.
+    WfcElementTypeMatch,
+}
+
+/// Outcome of a well-formedness check.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WfResult {
+    WellFormed,
+    NotWellFormed(Rule),
+}
+
+} // verus!
+
+impl Rule {
+    /// The stable, human-readable rule ID used in error messages, the ledger and
+    /// `docs/traceability.md`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Rule::P39Element => "P-39-ELEMENT",
+            Rule::WfcElementTypeMatch => "WFC-ELEMENT-TYPE-MATCH",
+        }
+    }
+}

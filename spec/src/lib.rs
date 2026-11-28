@@ -1,15 +1,20 @@
 //! Executable specification of XML 1.0 (Fifth Edition) and Namespaces in XML 1.0
 //! (Third Edition), written in Verus.
 //!
-//! This is the trusted artifact of the project. Rules for changing it:
+//! This is the trusted artifact of the project. Layout:
 //!
-//! - One `spec fn` per numbered production, named after it (`p_element`, ...).
-//! - One predicate per well-formedness or namespace constraint, tagged with a
-//!   stable rule ID (for example `WFC-ELEMENT-TYPE-MATCH`).
-//! - Every item cites the section of the W3C text it encodes.
-//! - Spec changes land in their own PR, never together with proof changes, and
-//!   link a ledger entry explaining why.
+//! - Modules at the top level (`chars`, `names`, `element`, `rules`) hold the **spec**:
+//!   `spec fn` definitions only, one per production or constraint, each citing the W3C
+//!   section it encodes.
+//! - [`interp`] holds the **executable reference interpreter**: checkers proven equal to
+//!   the spec, and the proof lemmas they need. Changing it cannot change what the spec says.
+//!
+//! Rules for changing the spec are in `AGENTS.md`.
 
 #![forbid(unsafe_code)]
 
 pub mod chars;
+pub mod element;
+pub mod interp;
+pub mod names;
+pub mod rules;

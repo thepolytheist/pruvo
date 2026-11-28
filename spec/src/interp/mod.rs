@@ -1,0 +1,10 @@
+//! The executable reference interpreter: one checker per spec item, each proven equal to
+//! it (`ensures r == <spec fn>(...)`).
+//!
+//! Everything in this module is implementation and proof. The definitions it must agree
+//! with live outside `interp/`, so a diff that touches only `interp/` cannot change what the
+//! spec says.
+
+pub mod chars;
+pub mod element;
+pub mod names;
