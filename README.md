@@ -1,6 +1,7 @@
 # Pruvo
 
 [![CI](https://github.com/thepolytheist/pruvo/actions/workflows/ci.yml/badge.svg)](https://github.com/thepolytheist/pruvo/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![agent ready](https://masonemery.com/ready/thepolytheist/pruvo/badge.svg)](https://masonemery.com/ready/thepolytheist/pruvo)
 
 **A formally specified, machine-checked XML parser in Rust, and a repeatable method for building trustworthy specifications.**
@@ -90,8 +91,8 @@ for running libxml2, expat and Xerces-C.
 - [ ] Verus vs. Lean 4 (decided after a week-1 spike)
 - [ ] Error-agreement strength for v1: same rule ID, or reject-only?
 - [ ] Second format (JSON, TOML 1.0, or a URI subset)
-- [ ] License (likely MIT OR Apache-2.0)
+- [x] License: MIT
 
 ## License
 
-Not yet chosen. See open decisions above.
+[MIT](LICENSE).

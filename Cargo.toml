@@ -4,6 +4,7 @@ description = "A formally specified, machine-checked XML 1.0 + Namespaces parser
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -20,6 +21,7 @@ resolver = "3"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.100.0"
+license = "MIT"
 publish = false
 
 [workspace.dependencies]
