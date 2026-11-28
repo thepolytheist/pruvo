@@ -66,8 +66,12 @@ The spec is a security boundary. Treat every change to it as one.
   passages of the W3C text.
 - Agents may draft spec functions, but a human reviews every spec change against the W3C
   text before it merges.
-- **Never change the spec and a proof in the same PR.** Spec changes go in their own PR and
-  link a ledger entry (`ledger/`) explaining why.
+- **Never change an existing spec definition and a proof in the same PR.** A PR that changes
+  or removes an existing definition does only that, and links a ledger entry (`ledger/`)
+  explaining why. A definition is never changed to make a proof go through.
+- **New** spec items may land together with their first checker and proof, since neither
+  builds without the other. Such a PR must not change any existing definition, and its new
+  definitions still need human review.
 - Update `docs/traceability.md` when you add or change a production or constraint.
 - Spec definitions (`spec fn`, rule IDs) live in the top-level modules of `spec/src/`.
   Checkers and proofs live in `spec/src/interp/`, mirroring the module names. A diff that

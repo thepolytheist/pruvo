@@ -16,8 +16,10 @@ cargo verus verify --workspace
 
 ## Pull requests
 
-- Keep PRs to one kind of change. In particular, **a PR that changes `spec/` must not
-  change proofs**, and must link a ledger entry in `ledger/` explaining why the spec changed.
+- Keep PRs to one kind of change. In particular, **a PR that changes an existing spec
+  definition must not change proofs**, and must link a ledger entry in `ledger/` explaining
+  why. New spec items may land with their first checker and proof, as long as no existing
+  definition changes.
 - Spec changes need a human review against the W3C text, even when an agent drafted them.
 - Version and checksum bumps go in their own PR and update [PINS.md](PINS.md).
 - CI must be green: format, clippy, tests, Verus verification, and an agent-ready score of
