@@ -7,4 +7,5 @@
 
 pub mod chars;
 pub mod element;
+pub mod model;
 pub mod names;
