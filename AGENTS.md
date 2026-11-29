@@ -13,7 +13,7 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
 Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [2]–[21],
-[23]–[27], [32], [52]–[60], [66]–[76], [80]–[83], `WFC-LEGAL-CHARACTER`, and `WFC-ELEMENT-TYPE-MATCH` on a small
+[23]–[27], [32], [45]–[60], [66]–[76], [80]–[83], `WFC-LEGAL-CHARACTER`, and `WFC-ELEMENT-TYPE-MATCH` on a small
 fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
@@ -93,6 +93,11 @@ The spec is a security boundary. Treat every change to it as one.
   function per production, transcribing it combinator for combinator (decision 0003,
   follow-up on the generic matcher). Hand-written proofs, with the lemmas in
   `spec/src/interp/grammar.rs`, are for productions the matcher cannot express.
+- Write a recursive production by nesting depth ([decision
+  0004](docs/decisions/0004-recursive-productions.md)): transcribe it with the recursive
+  reference as a parameter (`cp_with(cp)`), define each depth (`cp_at`), take the union
+  over depths (`p_cp`), and prove the union satisfies the production as written
+  (`lemma_cp_fixpoint`).
 
 ## Rules for proofs and code
 
@@ -121,8 +126,9 @@ The spec is a security boundary. Treat every change to it as one.
 - A closure chosen by an `if` on a symbolic value (for example a `Lang` returned by
   `if pe { a } else { b }`) cannot be applied by the solver until you split on the
   condition: `if pe { assert(l == a) } else { assert(l == b) }`.
-- Loops forget everything not in their invariant, even immutable `let ghost` bindings made
-  before the loop. Use the defining expression inside the loop, or add it to the invariant.
+- Loops forget everything not in their invariant, even immutable `let ghost` bindings and
+  the contracts of closures made before the loop. Use the defining expression inside the
+  loop, or add the fact (for a closure, `ends_fn_at(&f, s, l)`) to the invariant.
 - Verus checks overflow on every `+= 1`. In search loops bounded by `s.len() - t.len()`,
   stop at the last valid index rather than incrementing past it.
 - Run full verifications one at a time (for example during mutation checks): many in a row in
