@@ -1,5 +1,5 @@
-//! Checkers for the XML declaration: XML 1.0 (Fifth Edition) §2.8 [23]–[25], [27], [32], and
-//! [80] from §4.3.3. The layout lemmas they rely on are in [`crate::interp::prolog_layout`].
+//! Checkers for the XML declaration: XML 1.0 (Fifth Edition) §2.8 [23]–[25] and [27], [32]
+//! from §2.9, and [80] from §4.3.3. The layout lemmas they rely on are in [`crate::interp::prolog_layout`].
 
 #[cfg(verus_only)]
 use crate::common::{p_s, space};

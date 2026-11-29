@@ -1,4 +1,5 @@
-//! XML 1.0 (Fifth Edition) §2.8 Prolog and Document Type Declaration.
+//! XML 1.0 (Fifth Edition) §2.8 Prolog and Document Type Declaration, plus [32] `SDDecl`
+//! from §2.9 Standalone Document Declaration.
 
 #[cfg(verus_only)]
 use crate::comment::p_comment;
@@ -68,12 +69,13 @@ pub open spec fn p_version_info() -> Lang {
     )
 }
 
-/// `'yes' | 'no'`, the values of production [32].
+/// `'yes' | 'no'`, the values of production [32] `SDDecl`, XML 1.0 (Fifth Edition) §2.9.
 pub open spec fn yes_no() -> Lang {
     alt(lit(str("yes")), lit(str("no")))
 }
 
-/// Production [32] `SDDecl`, XML 1.0 (Fifth Edition) §2.8.
+/// Production [32] `SDDecl`, XML 1.0 (Fifth Edition) §2.9. It appears in [23] `XMLDecl`
+/// (§2.8).
 ///
 /// `SDDecl ::= S 'standalone' Eq (("'" ('yes' | 'no') "'") | ('"' ('yes' | 'no') '"'))`
 pub open spec fn p_sd_decl() -> Lang {

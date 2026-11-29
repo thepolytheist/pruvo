@@ -30,7 +30,7 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.8 | [25] `Eq` | `prolog::p_eq` | n/a | `interp::xml_decl::is_eq` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num`; combinator form `p_version_num_grammar` (proven equal) | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §2.8 | [27] `Misc` | `prolog::p_misc` | n/a | `interp::xml_decl::is_misc` | `spec/tests/xml_decl.rs` |
-| XML 1.0 5e §2.8 | [32] `SDDecl` | `prolog::p_sd_decl` | n/a | `interp::xml_decl::is_sd_decl` | `spec/tests/xml_decl.rs` |
+| XML 1.0 5e §2.9 | [32] `SDDecl` | `prolog::p_sd_decl` | n/a | `interp::xml_decl::is_sd_decl` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: need the markup declarations of §3.2, §3.3, §4.2, §4.7 | | | |
 | XML 1.0 5e §2.8 | [30] `extSubset`, [31] `extSubsetDecl` | out of scope for v1 (external DTD) | | | |
 | XML 1.0 5e §4.1 | [66] `CharRef` | `references::p_char_ref`; value: `char_ref_value` | `P-66-CHARREF` | `interp::references::is_char_ref`, `check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |

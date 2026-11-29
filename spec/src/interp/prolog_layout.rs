@@ -1,6 +1,7 @@
-//! Layout lemmas for the XML declaration (XML 1.0 (Fifth Edition) §2.8 and §4.3.3): where
-//! whitespace ends, and the shape of every `name = "value"` part. The checker in
-//! [`crate::interp::prolog`] uses these to find the one way an `XMLDecl` splits.
+//! Layout lemmas for the XML declaration (XML 1.0 (Fifth Edition) §2.8, §2.9 and §4.3.3):
+//! where whitespace ends, and the shape of every `name = "value"` part. The checker
+//! [`crate::interp::xml_decl::is_xml_decl`] uses these to find the one way an `XMLDecl`
+//! splits.
 
 #[cfg(verus_only)]
 use crate::common::{p_s, space};

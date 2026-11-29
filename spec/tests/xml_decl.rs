@@ -1,5 +1,5 @@
 //! Tests for the XML declaration: XML 1.0 (Fifth Edition) §2.8 [23] XMLDecl, [24]
-//! VersionInfo, [25] Eq, [27] Misc, [32] SDDecl, and §4.3.3 [80] EncodingDecl.
+//! VersionInfo, [25] Eq, [27] Misc, §2.9 [32] SDDecl, and §4.3.3 [80] EncodingDecl.
 
 use pruvo_spec::interp::xml_decl::{
     is_encoding_decl, is_eq, is_misc, is_sd_decl, is_version_info, is_xml_decl,
