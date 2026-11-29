@@ -8,8 +8,8 @@ production. The one exception is a comment body containing `-->`: the comment th
 early and the rest is ordinary character data, so the document can be well-formed although
 the string is not one Comment. Those bodies are skipped (the spec rejects them by
 definition, since they contain `--`) and counted in the output. CDATA needs no exception: a
-body containing `]]>` leaves a `]]>` in character data, which is never well-formed. Rejected means a non-zero exit status or any diagnostic (libxml2 can report an
-error and still exit 0; see ledger 0001).
+body containing `]]>` leaves a `]]>` in character data, which is never well-formed. Rejected means a non-zero exit status or an error diagnostic. libxml2 reports some errors
+with exit status 0 (ledger 0001) and prints warnings that are not rejections (ledger 0002).
 
 Usage: python3 oracle/spike/syntax_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
@@ -18,7 +18,7 @@ import pathlib, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 def rejected(image, docs, tool):
-    script = f'cd /d && for f in *.xml; do o=$({tool} "$f" 2>&1) && [ -z "$o" ] || echo "$f"; done'
+    script = f'cd /d && for f in *.xml; do o=$({tool} "$f" 2>&1) || {{ echo "$f"; continue; }}; case "$o" in *error*) echo "$f";; esac; done'
     out = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "-v", f"{docs}:/d:ro", image, "sh", "-c", script],
         check=True, capture_output=True, text=True).stdout

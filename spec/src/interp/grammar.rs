@@ -224,6 +224,26 @@ pub proof fn lemma_minus_class_lit(c: spec_fn(u32) -> bool, x: u32)
     assert(a =~= b);
 }
 
+/// `'a' | 'b'` for single characters is the class `{a, b}`.
+pub proof fn lemma_alt_lits_class(a: u32, b: u32)
+    ensures
+        alt(lit(seq![a]), lit(seq![b])) == class(|c: u32| c == a || c == b),
+{
+    let l = alt(lit(seq![a]), lit(seq![b]));
+    let r = class(|c: u32| c == a || c == b);
+    assert forall|s: Seq<u32>| #[trigger] l(s) == r(s) by {
+        if s.len() == 1 {
+            if s[0] == a {
+                assert(s =~= seq![a]);
+            }
+            if s[0] == b {
+                assert(s =~= seq![b]);
+            }
+        }
+    }
+    assert(l =~= r);
+}
+
 /// `[c]* - ([c]* t [c]*)` matches exactly the strings of `c` characters that do not contain
 /// `t`, when every character of `t` satisfies `c`.
 pub proof fn lemma_star_without(c: spec_fn(u32) -> bool, t: Seq<u32>, s: Seq<u32>)

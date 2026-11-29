@@ -12,7 +12,7 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 
 Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
 Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
-0002](docs/decisions/0002-data-model.md)), productions [2]–[5], [7], [11]–[15], [18]–[21],
+0002](docs/decisions/0002-data-model.md)), productions [2]–[5], [7], [11]–[21],
 [26] and [81], and `WFC-ELEMENT-TYPE-MATCH` on a small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout

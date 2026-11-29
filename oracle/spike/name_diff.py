@@ -32,9 +32,10 @@ def main():
                 f = f"{kind}{c}.xml"
                 (docs / f).write_bytes(f"<{name}/>".encode())
                 pruvo[f] = ok == "1"
-        # Rejected = non-zero exit OR any diagnostic: libxml2 prints namespace errors but
-        # still exits 0, so the exit code alone is not enough.
-        per_file = 'cd /d && for f in *.xml; do o=$({} "$f" 2>&1) && [ -z "$o" ] || echo "$f"; done'
+        # Rejected = non-zero exit OR an error diagnostic: libxml2 prints namespace errors
+        # but still exits 0 (ledger 0001), and prints warnings that are not rejections
+        # (ledger 0002).
+        per_file = 'cd /d && for f in *.xml; do o=$({} "$f" 2>&1) || {{ echo "$f"; continue; }}; case "$o" in *error*) echo "$f";; esac; done'
         bad = {
             "libxml2": rejected("pruvo-oracle-libxml2", docs, per_file.format("xmllint --noout --nonet")),
             "expat": rejected("pruvo-oracle-expat", docs, per_file.format("xmlwf")),

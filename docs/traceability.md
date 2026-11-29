@@ -17,6 +17,8 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.3 | [13] `PubidChar` | `common::p_pubid_char` | n/a | `interp::common::is_pubid_char` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.4 | [14] `CharData` | `chardata::p_char_data` | n/a | `interp::chardata::is_char_data` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.5 | [15] `Comment` | `comment::p_comment` | n/a | `interp::comment::is_comment` | `spec/tests/syntax.rs`; `oracle/spike/syntax_diff.py` |
+| XML 1.0 5e §2.6 | [16] `PI` | `pi::p_pi` | n/a | `interp::pi::is_pi` | `spec/tests/pi.rs`; `oracle/spike/pi_diff.py` |
+| XML 1.0 5e §2.6 | [17] `PITarget` | `pi::p_pi_target` | n/a | `interp::pi::is_pi_target` | `spec/tests/pi.rs`; `oracle/spike/pi_diff.py` |
 | XML 1.0 5e §2.7 | [18] `CDSect` | `cdata::p_cd_sect` | n/a | `interp::cdata::is_cd_sect` | `spec/tests/syntax.rs`; `oracle/spike/syntax_diff.py` |
 | XML 1.0 5e §2.7 | [19] `CDStart` | `cdata::p_cd_start` | n/a | `interp::cdata::is_cd_start` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.7 | [20] `CData` | `cdata::p_cdata` | n/a | `interp::cdata::is_cdata` | `spec/tests/syntax.rs` |

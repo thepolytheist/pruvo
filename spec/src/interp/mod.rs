@@ -15,4 +15,5 @@ pub mod encoding;
 pub mod grammar;
 pub mod model;
 pub mod names;
+pub mod pi;
 pub mod prolog;

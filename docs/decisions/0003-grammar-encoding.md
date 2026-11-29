@@ -67,7 +67,18 @@ Deferred, with the reason:
 |---|---|
 | [6] `Names`, [8] `Nmtokens` | Referenced only by validity constraints (attribute types); add with the attribute-list declarations |
 | [9] `EntityValue`, [10] `AttValue` | Need [66]–[69] references from §4.1; add together |
-| [16] `PI`, [17] `PITarget` | Next batch; `PITarget` needs the case-insensitive `xml` exclusion |
+| [16] `PI`, [17] `PITarget` | Added in the next PR; see below |
+
+## Follow-up: [16] `PI` and [17] `PITarget`
+
+Added after this decision was accepted, in the same style (`spec/src/pi.rs`). `PITarget`
+excludes exactly the three-letter `xml` in any case; longer names starting with `xml` are
+valid. The checker finds the end of the target at the first whitespace character; one
+lemma (`lemma_pi_middle`) proves that every reading of the PI agrees on that split, and
+another (`lemma_s_then_content`) that the leading `S` can always be split after its first
+character. 90 verification conditions in total; 5 mutations caught; `oracle/spike/pi_diff.py`
+compares 35,217 PIs with libxml2 and expat with 0 disagreements once libxml2 warnings are
+no longer counted as rejections ([ledger 0002](../../ledger/0002.md)).
 
 ## Evidence
 
