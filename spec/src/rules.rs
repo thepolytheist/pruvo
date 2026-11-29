@@ -15,6 +15,10 @@ pub enum Rule {
     P39Element,
     /// Well-formedness constraint: Element Type Match, XML 1.0 (Fifth Edition) §3.
     WfcElementTypeMatch,
+    /// The input does not match production [66] `CharRef`.
+    P66CharRef,
+    /// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1.
+    WfcLegalCharacter,
 }
 
 /// Outcome of a well-formedness check.
@@ -33,6 +37,8 @@ impl Rule {
         match self {
             Rule::P39Element => "P-39-ELEMENT",
             Rule::WfcElementTypeMatch => "WFC-ELEMENT-TYPE-MATCH",
+            Rule::P66CharRef => "P-66-CHARREF",
+            Rule::WfcLegalCharacter => "WFC-LEGAL-CHARACTER",
         }
     }
 }
