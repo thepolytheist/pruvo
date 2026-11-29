@@ -107,6 +107,20 @@ right. 126 verification conditions in total; 5 mutations caught;
 disagreements. The constraints on attribute values ([41] `Attribute`: No External Entity
 References, No `<` in Attribute Values) belong to [41] and come with it.
 
+## Follow-up: the XML declaration (§2.8)
+
+[23] `XMLDecl`, [24] `VersionInfo`, [25] `Eq`, [27] `Misc`, [32] `SDDecl` and [80]
+`EncodingDecl` are in `spec/src/prolog.rs` and `spec/src/encoding.rs`. The checker
+(`spec/src/interp/xml_decl.rs`) rests on layout lemmas in `interp/prolog_layout.rs`: `S`
+and `S?` end at the first non-whitespace character; every `name = "value"` part has
+exactly two quotes and ends at the second (`lemma_kv_shape`, `lemma_quote_shape_unique`);
+and whether an optional part is present is decided by the next non-whitespace character
+(`lemma_opt_by_first`). A generic `lemma_cat_assoc` regroups `Eq` and the value. 173
+verification conditions in total; 5 mutations caught. `oracle/spike/xml_decl_diff.py`
+compares 19,002 declarations with libxml2 and expat; all 48 disagreements are one libxml2
+bug, accepting `version='1.'` ([ledger 0003](../../ledger/0003.md)). [22] `prolog` and
+[28]–[29] wait for the markup declarations; [30]–[31] are out of scope.
+
 ## Evidence
 
 - 79 verification conditions, no `assume`, `admit` or `external_body`. The generic lemmas

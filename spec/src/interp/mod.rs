@@ -17,4 +17,6 @@ pub mod model;
 pub mod names;
 pub mod pi;
 pub mod prolog;
+pub mod prolog_layout;
 pub mod references;
+pub mod xml_decl;
