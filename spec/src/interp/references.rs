@@ -441,4 +441,95 @@ pub fn is_reference(s: &[u32]) -> (r: bool)
     is_entity_ref(s) || is_char_ref(s)
 }
 
+/// The shape every reference has, which is what lets a scanner find where it ends: it starts
+/// with `open`, ends with `;`, and has no other `;` (names and digits never contain one).
+pub open spec fn ref_shape(x: Seq<u32>, open: u32) -> bool {
+    &&& x.len() >= 3
+    &&& x[0] == open
+    &&& x[x.len() - 1] == 0x3B
+    &&& forall|j: int| 0 <= j < x.len() - 1 ==> #[trigger] x[j] != 0x3B
+}
+
+proof fn lemma_named_ref_shape(x: Seq<u32>, open: u32)
+    requires
+        cat(lit(seq![open]), cat(p_name_grammar(), lit(seq![0x3Bu32])))(x),
+        open != 0x3B,
+    ensures
+        ref_shape(x, open),
+{
+    lemma_delimited(seq![open], p_name_grammar(), seq![0x3Bu32], x);
+    let name = x.subrange(1, x.len() - 1);
+    lemma_name_grammar(name);
+    assert(x.subrange(0, 1)[0] == x[0]);
+    assert(x.subrange(x.len() - 1, x.len() as int)[0] == x[x.len() - 1]);
+    assert forall|j: int| 0 <= j < x.len() - 1 implies #[trigger] x[j] != 0x3B by {
+        if j > 0 {
+            assert(name[j - 1] == x[j]);
+            if j > 1 {
+                assert(crate::names::p_name_char(name[j - 1]));
+            }
+        }
+    }
+}
+
+/// Every [67] `Reference` starts with `&` and ends at its first `;`.
+pub proof fn lemma_reference_shape(x: Seq<u32>)
+    requires
+        p_reference()(x),
+    ensures
+        ref_shape(x, 0x26),
+{
+    reveal_strlit("&");
+    reveal_strlit("&#");
+    reveal_strlit("&#x");
+    reveal_strlit(";");
+    assert(str("&") =~= seq![0x26u32]);
+    assert(str("&#") =~= seq![0x26u32, 0x23]);
+    assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
+    assert(str(";") =~= seq![0x3Bu32]);
+    if p_entity_ref()(x) {
+        lemma_named_ref_shape(x, 0x26);
+    } else {
+        lemma_delimited(str("&#"), plus(class(digit())), str(";"), x);
+        lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), x);
+        assert(x.subrange(0, 2)[0] == x[0]);
+        assert(x.subrange(x.len() - 1, x.len() as int)[0] == x[x.len() - 1]);
+        if plus(class(digit()))(x.subrange(2, x.len() - 1)) {
+            let ds = x.subrange(2, x.len() - 1);
+            lemma_plus_class(digit(), ds);
+            assert forall|j: int| 0 <= j < x.len() - 1 implies #[trigger] x[j] != 0x3B by {
+                if j >= 2 {
+                    assert(ds[j - 2] == x[j]);
+                } else if j == 1 {
+                    assert(x.subrange(0, 2)[1] == x[1]);
+                }
+            }
+        } else {
+            let ds = x.subrange(3, x.len() - 1);
+            lemma_plus_class(hex_digit(), ds);
+            assert forall|j: int| 0 <= j < x.len() - 1 implies #[trigger] x[j] != 0x3B by {
+                if j >= 3 {
+                    assert(ds[j - 3] == x[j]);
+                } else if j >= 1 {
+                    assert(x.subrange(0, 3)[j] == x[j]);
+                }
+            }
+        }
+    }
+}
+
+/// Every [69] `PEReference` starts with `%` and ends at its first `;`.
+pub proof fn lemma_pe_reference_shape(x: Seq<u32>)
+    requires
+        p_pe_reference()(x),
+    ensures
+        ref_shape(x, 0x25),
+{
+    reveal_strlit("%");
+    reveal_strlit(";");
+    assert(str("%") =~= seq![0x25u32]);
+    assert(str(";") =~= seq![0x3Bu32]);
+    lemma_named_ref_shape(x, 0x25);
+}
+
 } // verus!

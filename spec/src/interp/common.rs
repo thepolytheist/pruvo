@@ -10,9 +10,15 @@ use crate::interp::chars::is_char;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::names::is_name_char;
+use crate::interp::references::{is_pe_reference, is_reference};
+#[cfg(verus_only)]
+use crate::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
 #[cfg(verus_only)]
 use crate::names::name_char;
+#[cfg(verus_only)]
+use crate::references::{p_pe_reference, p_reference};
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -195,6 +201,266 @@ pub fn is_pubid_literal(s: &[u32]) -> (r: bool)
         lemma_quoted(0x27, |c: u32| pubid_char()(c) && c != 0x27, s@);
     }
     is_quoted_pubid(s, 0x22) || is_quoted_pubid(s, 0x27)
+}
+
+// --- [9] EntityValue and [10] AttValue -----------------------------------------------------
+//
+// Both are a quote, then a run of pieces, then the same quote. A piece is one ordinary
+// character or a reference. A reference starts with a "starter" (`&`, and `%` in an entity
+// value) that no ordinary character can be, and ends at its first `;` (`ref_shape`), so the
+// run splits into pieces in exactly one way and a left-to-right scan finds it.
+
+/// The ordinary-character class of [9] (`pe`) or [10] (`!pe`) for quote `q`.
+pub open spec fn value_char(pe: bool, q: u32) -> spec_fn(u32) -> bool {
+    if pe {
+        |c: u32| p_char(c) && c != 0x25 && c != 0x26 && c != q
+    } else {
+        |c: u32| p_char(c) && c != 0x3C && c != 0x26 && c != q
+    }
+}
+
+/// The repeated piece of [9] (`pe`) or [10] (`!pe`).
+pub open spec fn value_piece(pe: bool, c: spec_fn(u32) -> bool) -> Lang {
+    if pe {
+        alt(class(c), alt(p_pe_reference(), p_reference()))
+    } else {
+        alt(class(c), p_reference())
+    }
+}
+
+/// A character that starts a reference: `&`, or `%` where parameter-entity references are
+/// allowed.
+pub open spec fn starter(pe: bool, ch: u32) -> bool {
+    ch == 0x26 || (pe && ch == 0x25)
+}
+
+/// The reference production for a piece starting with `ch`.
+pub open spec fn reference_for(ch: u32) -> Lang {
+    if ch == 0x25 {
+        p_pe_reference()
+    } else {
+        p_reference()
+    }
+}
+
+/// One step of the unique split of a run of pieces: either the first character is an
+/// ordinary one, or it starts a reference that ends at the first `;` (index `k`).
+pub proof fn lemma_value_token(pe: bool, c: spec_fn(u32) -> bool, s: Seq<u32>, k: int)
+    requires
+        forall|ch: u32| #[trigger] c(ch) ==> !starter(pe, ch),
+        s.len() > 0,
+        1 <= k <= s.len(),
+        forall|j: int| 1 <= j < k ==> #[trigger] s[j] != 0x3B,
+        k < s.len() ==> s[k] == 0x3B,
+    ensures
+        in_star(value_piece(pe, c), s) == if starter(pe, s[0]) {
+            k < s.len() && reference_for(s[0])(s.subrange(0, k + 1)) && in_star(
+                value_piece(pe, c),
+                s.subrange(k + 1, s.len() as int),
+            )
+        } else {
+            c(s[0]) && in_star(value_piece(pe, c), s.subrange(1, s.len() as int))
+        },
+{
+    let p = value_piece(pe, c);
+    if in_star(p, s) {
+        let i = choose|i: int|
+            1 <= i <= s.len() && #[trigger] p(s.subrange(0, i)) && in_star(
+                p,
+                s.subrange(i, s.len() as int),
+            );
+        let piece = s.subrange(0, i);
+        assert(piece[0] == s[0]);
+        if class(c)(piece) {
+            assert(i == 1);
+            assert(c(s[0]));
+            assert(!starter(pe, s[0]));
+            assert(s.subrange(1, s.len() as int) == s.subrange(i, s.len() as int));
+        } else {
+            // The piece is a reference, so it starts with a starter and ends at the first ';'.
+            if p_reference()(piece) {
+                lemma_reference_shape(piece);
+            } else {
+                assert(pe && p_pe_reference()(piece));
+                lemma_pe_reference_shape(piece);
+            }
+            assert(piece[i - 1] == s[i - 1]);
+            assert forall|j: int| 1 <= j < i - 1 implies s[j] != 0x3B by {
+                assert(piece[j] == s[j]);
+            }
+            if k < i - 1 {
+                assert(piece[k] == s[k]);
+            }
+            assert(k == i - 1);
+            assert(starter(pe, s[0]));
+            assert(s.subrange(0, k + 1) == piece);
+            assert(reference_for(s[0])(piece));
+        }
+    }
+    if pe {
+        assert(p == alt(class(c), alt(p_pe_reference(), p_reference())));
+    } else {
+        assert(p == alt(class(c), p_reference()));
+    }
+    if starter(pe, s[0]) {
+        if k < s.len() && reference_for(s[0])(s.subrange(0, k + 1)) && in_star(
+            p,
+            s.subrange(k + 1, s.len() as int),
+        ) {
+            assert(p(s.subrange(0, k + 1)));
+            assert(in_star(p, s));
+        }
+    } else if c(s[0]) && in_star(p, s.subrange(1, s.len() as int)) {
+        assert(class(c)(s.subrange(0, 1)));
+        assert(p(s.subrange(0, 1)));
+        assert(in_star(p, s));
+    }
+}
+
+/// Executable check for the class [`value_char`].
+fn is_value_char(ch: u32, pe: bool, q: u32) -> (r: bool)
+    ensures
+        r == value_char(pe, q)(ch),
+{
+    if pe {
+        is_char(ch) && ch != 0x25 && ch != 0x26 && ch != q
+    } else {
+        is_char(ch) && ch != 0x3C && ch != 0x26 && ch != q
+    }
+}
+
+/// Executable check that `body` is a run of [`value_piece`]s.
+fn is_value_body(body: &[u32], pe: bool, q: u32) -> (r: bool)
+    ensures
+        r == in_star(value_piece(pe, value_char(pe, q)), body@),
+{
+    let n = body.len();
+    let mut pos: usize = 0;
+    proof {
+        assert(body@.subrange(0, n as int) =~= body@);
+    }
+    while pos < n
+        invariant
+            n == body@.len(),
+            0 <= pos <= n,
+            in_star(value_piece(pe, value_char(pe, q)), body@) == in_star(
+                value_piece(pe, value_char(pe, q)),
+                body@.subrange(pos as int, n as int),
+            ),
+        decreases n - pos,
+    {
+        let ch = body[pos];
+        // Find the first ';' after `pos` (or `n`).
+        let mut k: usize = pos + 1;
+        while k < n && body[k] != 0x3B
+            invariant
+                pos < k <= n,
+                n == body@.len(),
+                forall|j: int| pos < j < k ==> #[trigger] body@[j] != 0x3B,
+            decreases n - k,
+        {
+            k += 1;
+        }
+        proof {
+            let t = body@.subrange(pos as int, n as int);
+            assert forall|j: int| 1 <= j < k - pos implies #[trigger] t[j] != 0x3B by {
+                assert(t[j] == body@[pos + j]);
+            }
+            assert forall|x: u32| #[trigger] value_char(pe, q)(x) implies !starter(pe, x) by {}
+            lemma_value_token(pe, value_char(pe, q), t, k - pos);
+            assert(t[0] == ch);
+            if k < n {
+                assert(t[k - pos] == body@[k as int]);
+                assert(t.subrange(0, k - pos + 1) =~= body@.subrange(pos as int, k + 1));
+                assert(t.subrange(k - pos + 1, t.len() as int) =~= body@.subrange(
+                    k + 1,
+                    n as int,
+                ));
+            }
+            assert(t.subrange(1, t.len() as int) =~= body@.subrange(pos + 1, n as int));
+        }
+        if ch == 0x26 || (pe && ch == 0x25) {
+            if k == n {
+                return false;
+            }
+            let piece = slice_subrange(body, pos, k + 1);
+            let ok = if ch == 0x25 {
+                is_pe_reference(piece)
+            } else {
+                is_reference(piece)
+            };
+            if !ok {
+                return false;
+            }
+            pos = k + 1;
+        } else {
+            if !is_value_char(ch, pe, q) {
+                return false;
+            }
+            pos += 1;
+        }
+    }
+    proof {
+        assert(body@.subrange(n as int, n as int).len() == 0);
+    }
+    true
+}
+
+/// `q (piece)* q` for one quote `q`.
+fn is_quoted_value(s: &[u32], pe: bool, q: u32) -> (r: bool)
+    ensures
+        r == cat(lit(seq![q]), cat(star(value_piece(pe, value_char(pe, q))), lit(seq![q])))(s@),
+{
+    proof {
+        lemma_delimited(seq![q], star(value_piece(pe, value_char(pe, q))), seq![q], s@);
+    }
+    let n = s.len();
+    if n < 2 || s[0] != q || s[n - 1] != q {
+        proof {
+            if n >= 1 {
+                assert(s@.subrange(0, 1)[0] == s@[0]);
+                assert(s@.subrange(n - 1, n as int)[0] == s@[n - 1]);
+            }
+        }
+        return false;
+    }
+    proof {
+        assert(s@.subrange(0, 1) =~= seq![q]);
+        assert(s@.subrange(n - 1, n as int) =~= seq![q]);
+    }
+    is_value_body(slice_subrange(s, 1, n - 1), pe, q)
+}
+
+/// Executable check for production [9] `EntityValue`.
+pub fn is_entity_value(s: &[u32]) -> (r: bool)
+    ensures
+        r == p_entity_value()(s@),
+{
+    proof {
+        reveal_strlit("\"");
+        reveal_strlit("'");
+        assert(str("\"") =~= seq![0x22u32]);
+        assert(str("'") =~= seq![0x27u32]);
+        assert(entity_value_char_dquote() =~= value_char(true, 0x22));
+        assert(entity_value_char_squote() =~= value_char(true, 0x27));
+    }
+    is_quoted_value(s, true, 0x22) || is_quoted_value(s, true, 0x27)
+}
+
+/// Executable check for production [10] `AttValue`.
+pub fn is_att_value(s: &[u32]) -> (r: bool)
+    ensures
+        r == p_att_value()(s@),
+{
+    proof {
+        reveal_strlit("\"");
+        reveal_strlit("'");
+        assert(str("\"") =~= seq![0x22u32]);
+        assert(str("'") =~= seq![0x27u32]);
+        assert(att_value_char_dquote() =~= value_char(false, 0x22));
+        assert(att_value_char_squote() =~= value_char(false, 0x27));
+    }
+    is_quoted_value(s, false, 0x22) || is_quoted_value(s, false, 0x27)
 }
 
 } // verus!
