@@ -13,7 +13,7 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
 Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [2]–[5], [7], [9]–[21],
-[23]–[27], [32], [66]–[69], [80] and [81], `WFC-LEGAL-CHARACTER`, and `WFC-ELEMENT-TYPE-MATCH` on a small
+[23]–[27], [32], [66]–[76], [80]–[83], `WFC-LEGAL-CHARACTER`, and `WFC-ELEMENT-TYPE-MATCH` on a small
 fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
@@ -89,8 +89,10 @@ The spec is a security boundary. Treat every change to it as one.
   `class`, `cat`, `alt`, `minus`, `opt`, `star`, `plus`, `str`), transcribing the W3C text
   symbol for symbol ([decision 0003](docs/decisions/0003-grammar-encoding.md)). Per XML 1.0
   §6, a bracket class like `[^<&]` matches only `Char`s, so its predicate must require
-  `p_char`. Prove checkers with the generic lemmas in `spec/src/interp/grammar.rs` before
-  writing production-specific ones.
+  `p_char`. Build checkers with the generic matcher in `spec/src/interp/ends.rs`: one ends
+  function per production, transcribing it combinator for combinator (decision 0003,
+  follow-up on the generic matcher). Hand-written proofs, with the lemmas in
+  `spec/src/interp/grammar.rs`, are for productions the matcher cannot express.
 
 ## Rules for proofs and code
 
