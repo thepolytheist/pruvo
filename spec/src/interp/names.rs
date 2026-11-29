@@ -2,6 +2,9 @@
 
 #[cfg(verus_only)]
 use crate::grammar::*;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 #[cfg(verus_only)]
@@ -83,6 +86,27 @@ pub proof fn lemma_name_grammar(s: Seq<u32>)
         assert forall|i: int| 1 <= i < s.len() implies rest[i - 1] == s[i] by {}
         assert forall|i: int| 0 <= i < rest.len() implies rest[i] == s[i + 1] by {}
     }
+}
+
+/// Executable check for [`p_name_grammar`], the combinator form of production [5].
+pub fn is_name_grammar(s: &[u32]) -> (r: bool)
+    ensures
+        r == p_name_grammar()(s@),
+{
+    proof {
+        lemma_name_grammar(s@);
+    }
+    is_name(s)
+}
+
+/// Ends of [5] `Name`, in its combinator form.
+pub fn ends_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_name_grammar(), r@),
+{
+    ends_whole(s, k, &is_name_grammar, Ghost(p_name_grammar()))
 }
 
 } // verus!

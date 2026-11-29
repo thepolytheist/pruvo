@@ -8,6 +8,9 @@ use crate::common::*;
 use crate::grammar::*;
 use crate::interp::chars::is_char;
 #[cfg(verus_only)]
+use crate::interp::ends::is_ends;
+use crate::interp::ends::{ends_opt, ends_whole};
+#[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::names::is_name_char;
 use crate::interp::references::{is_pe_reference, is_reference};
@@ -461,6 +464,59 @@ pub fn is_att_value(s: &[u32]) -> (r: bool)
         assert(att_value_char_squote() =~= value_char(false, 0x27));
     }
     is_quoted_value(s, false, 0x22) || is_quoted_value(s, false, 0x27)
+}
+
+
+// --- Ends functions for the generic matcher (`interp::ends`) ------------------------------
+
+/// Ends of [3] `S`.
+pub fn ends_s(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_s(), r@),
+{
+    ends_whole(s, k, &is_s, Ghost(p_s()))
+}
+
+/// Ends of [11] `SystemLiteral`.
+pub fn ends_system_literal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_system_literal(), r@),
+{
+    ends_whole(s, k, &is_system_literal, Ghost(p_system_literal()))
+}
+
+/// Ends of [12] `PubidLiteral`.
+pub fn ends_pubid_literal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_pubid_literal(), r@),
+{
+    ends_whole(s, k, &is_pubid_literal, Ghost(p_pubid_literal()))
+}
+
+/// Ends of [9] `EntityValue`.
+pub fn ends_entity_value(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_entity_value(), r@),
+{
+    ends_whole(s, k, &is_entity_value, Ghost(p_entity_value()))
+}
+
+/// Ends of `S?`.
+pub fn ends_opt_s(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, opt(p_s()), r@),
+{
+    ends_opt(s, k, &ends_s, Ghost(p_s()))
 }
 
 } // verus!

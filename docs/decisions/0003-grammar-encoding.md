@@ -121,6 +121,52 @@ compares 19,002 declarations with libxml2 and expat; all 48 disagreements are on
 bug, accepting `version='1.'` ([ledger 0003](../../ledger/0003.md)). [22] `prolog` and
 [28]–[29] wait for the markup declarations; [30]–[31] are out of scope.
 
+## Follow-up: a generic matcher, and §4.2 and §4.7 declarations
+
+The layout proofs for §2.8 took about 1,100 lines for six productions, almost all of it
+showing that a string splits in only one way. That does not scale to the roughly 30
+productions of the markup declarations. From here on, checkers are built with a **generic
+matcher** (`spec/src/interp/ends.rs`) instead.
+
+For a start position `i`, an *ends function* computes every `j` such that `s[i..j]` is in
+the language: a vector of `s.len() + 1` booleans (`is_ends`). Each combinator has one,
+proven once, that takes the ends functions of its operands as arguments: `ends_lit`,
+`ends_class`, `ends_cat` (and `ends_cat3` to `ends_cat9` for the right-nested chains
+productions are written as), `ends_alt`, `ends_opt`, `ends_minus`, `ends_star`, `ends_plus`.
+`ends_whole` lifts an existing whole-string checker, so every production already proven can
+be used as an operand. `matches` turns an ends function into a checker with the usual
+`ensures r == p_x()(s@)`.
+
+A checker is then the production transcribed into calls, for example
+
+```rust
+// [75] ExternalID ::= 'SYSTEM' S SystemLiteral | 'PUBLIC' S PubidLiteral S SystemLiteral
+ends_alt(s, k, &ends_external_id_system, &ends_external_id_public, Ghost(..), Ghost(..))
+```
+
+and Verus checks that each call's ghost language matches the operand's ends function and
+that the result is the production's language. No split lemma is needed, ambiguity costs
+nothing, and a mismatch between the transcription and the spec is a verification error.
+The price is speed: `cat` and `star` are quadratic in the input length times their
+operands' cost. That is acceptable for a reference interpreter; the parser is Phase 3.
+
+Existing checkers are not changed.
+
+[70] `EntityDecl`, [71] `GEDecl`, [72] `PEDecl`, [73] `EntityDef`, [74] `PEDef`, [75]
+`ExternalID` and [76] `NDataDecl` (§4.2) and [82] `NotationDecl` and [83] `PublicID` (§4.7)
+are in `spec/src/entity_decl.rs` and `spec/src/notation.rs`, with checkers in the
+matching `interp/` modules. 241 verification conditions in total. Seven mutations are
+caught: `star` without the empty match, `cat` skipping the split at the start, `lit`
+ignoring its prefix check, `minus` not subtracting, `class` ignoring its predicate, `GEDecl`
+requiring whitespace before `>`, and a wrong letter in `<!ENTITY`.
+`oracle/spike/decl_diff.py` compares 21,600 declarations, each in an internal subset, with
+libxml2 and expat. Of the 882 disagreements, 834 are colons in entity and notation names,
+which namespace-aware libxml2 rejects ([ledger 0004](../../ledger/0004.md), CONFIG), and 48
+are a libxml2 bug, accepting `NDATA` with no notation name before `>` ([ledger
+0005](../../ledger/0005.md)). Two constraints on declarations in the internal subset are kept
+out of the inputs, because they belong to [28b] `intSubset` and the entity layer: WFC PEs in
+Internal Subset (no `%` in entity values) and WFC Legal Character in entity values.
+
 ## Evidence
 
 - 79 verification conditions, no `assume`, `admit` or `external_body`. The generic lemmas
