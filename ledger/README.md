@@ -18,3 +18,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | Entry | Summary | Class |
 |---|---|---|
 | [0001](0001.md) | `:` in a Name: accepted by the spec, rejected by namespace-aware libxml2 | CONFIG |
+| [0002](0002.md) | PI targets starting with `xml`: a libxml2 warning, not a rejection | CONFIG |
