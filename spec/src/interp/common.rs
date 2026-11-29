@@ -7,17 +7,15 @@ use crate::common::*;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-#[cfg(verus_only)]
-use crate::interp::ends::is_ends;
-use crate::interp::ends::{ends_opt, ends_whole};
+use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
-use crate::interp::names::is_name_char;
+use crate::interp::names::{is_name_char, is_x20};
 use crate::interp::references::{is_pe_reference, is_reference};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
 #[cfg(verus_only)]
-use crate::names::name_char;
+use crate::names::{name_char, x20};
 #[cfg(verus_only)]
 use crate::references::{p_pe_reference, p_reference};
 use vstd::prelude::*;
@@ -517,6 +515,84 @@ pub fn ends_opt_s(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, opt(p_s()), r@),
 {
     ends_opt(s, k, &ends_s, Ghost(p_s()))
+}
+
+/// Ends of [7] `Nmtoken`.
+pub fn ends_nmtoken(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_nmtoken(), r@),
+{
+    ends_whole(s, k, &is_nmtoken, Ghost(p_nmtoken()))
+}
+
+/// Ends of [10] `AttValue`.
+pub fn ends_att_value(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_att_value(), r@),
+{
+    ends_whole(s, k, &is_att_value, Ghost(p_att_value()))
+}
+
+/// Ends of `class(x20())`.
+fn ends_nmtokens_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, class(x20()), r@),
+{
+    ends_class(s, k, &is_x20, Ghost(x20()))
+}
+
+/// Ends of `cat(class(x20()), p_nmtoken())`.
+fn ends_nmtokens_part_3(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(class(x20()), p_nmtoken()), r@),
+{
+    ends_cat(s, k, &ends_nmtokens_part_4, &ends_nmtoken, Ghost(class(x20())), Ghost(p_nmtoken()))
+}
+
+/// Ends of `star(cat(class(x20()), p_nmtoken()))`.
+fn ends_nmtokens_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, star(cat(class(x20()), p_nmtoken())), r@),
+{
+    ends_star(s, k, &ends_nmtokens_part_3, Ghost(cat(class(x20()), p_nmtoken())))
+}
+
+/// Ends of `cat(p_nmtoken(), star(cat(class(x20()), p_nmtoken())))`.
+fn ends_nmtokens_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(p_nmtoken(), star(cat(class(x20()), p_nmtoken()))), r@),
+{
+    ends_cat(s, k, &ends_nmtoken, &ends_nmtokens_part_2, Ghost(p_nmtoken()), Ghost(star(cat(class(x20()), p_nmtoken()))))
+}
+
+/// Ends of [8] `Nmtokens`.
+pub fn ends_nmtokens(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_nmtokens(), r@),
+{
+    ends_nmtokens_part_1(s, k)
+}
+
+/// Executable check for production [8] `Nmtokens`.
+pub fn is_nmtokens(s: &[u32]) -> (r: bool)
+    ensures
+        r == p_nmtokens()(s@),
+{
+    matches(s, &ends_nmtokens, Ghost(p_nmtokens()))
 }
 
 } // verus!
