@@ -66,7 +66,7 @@ Deferred, with the reason:
 | Production | Reason |
 |---|---|
 | [6] `Names`, [8] `Nmtokens` | Referenced only by validity constraints (attribute types); add with the attribute-list declarations |
-| [9] `EntityValue`, [10] `AttValue` | Need [66]–[69] references from §4.1 (added after this decision; see below); next |
+| [9] `EntityValue`, [10] `AttValue` | Added after §4.1; see below |
 | [16] `PI`, [17] `PITarget` | Added in the next PR; see below |
 
 ## Follow-up: [16] `PI` and [17] `PITarget`
@@ -94,6 +94,18 @@ is equivalent because `is_char` already rejects 0x110000);
 disagreements, including 32- and 64-bit overflow values. The other constraints on entity
 references (Entity Declared, Parsed Entity, No Recursion, In DTD) need entity declarations
 and are left to the entity layer (plan §4 step 4).
+
+## Follow-up: [9] `EntityValue` and [10] `AttValue`
+
+Both are a quote, a run of pieces (an ordinary character or a reference) and the same quote.
+A reference starts with `&` (or `%` in an entity value), which no ordinary character can
+be, and ends at its first `;` (`lemma_reference_shape`, `lemma_pe_reference_shape`). So a
+run splits into pieces in exactly one way: `lemma_value_token` proves one step of that
+split for all four combinations of production and quote, and the checker scans left to
+right. 126 verification conditions in total; 5 mutations caught;
+`oracle/spike/value_diff.py` compares 90,484 values with libxml2 and expat with 0
+disagreements. The constraints on attribute values ([41] `Attribute`: No External Entity
+References, No `<` in Attribute Values) belong to [41] and come with it.
 
 ## Evidence
 

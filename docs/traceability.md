@@ -12,6 +12,8 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.3 | [4a] `NameChar` | `names::p_name_char` | n/a | `is_name_char` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
 | XML 1.0 5e §2.3 | [5] `Name` | `names::p_name`; combinator form `p_name_grammar` (proven equal: `lemma_name_grammar`) | n/a | `is_name` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
 | XML 1.0 5e §2.3 | [7] `Nmtoken` | `common::p_nmtoken` | n/a | `interp::common::is_nmtoken` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.3 | [9] `EntityValue` | `common::p_entity_value` | n/a | `interp::common::is_entity_value` | `spec/tests/values.rs`; `oracle/spike/value_diff.py` |
+| XML 1.0 5e §2.3 | [10] `AttValue` | `common::p_att_value` | n/a | `interp::common::is_att_value` | `spec/tests/values.rs`; `oracle/spike/value_diff.py` |
 | XML 1.0 5e §2.3 | [11] `SystemLiteral` | `common::p_system_literal` | n/a | `interp::common::is_system_literal` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.3 | [12] `PubidLiteral` | `common::p_pubid_literal` | n/a | `interp::common::is_pubid_literal` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.3 | [13] `PubidChar` | `common::p_pubid_char` | n/a | `interp::common::is_pubid_char` | `spec/tests/syntax.rs` |

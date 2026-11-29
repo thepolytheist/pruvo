@@ -7,6 +7,8 @@ use crate::chars::p_char;
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::names::name_char;
+#[cfg(verus_only)]
+use crate::references::{p_pe_reference, p_reference};
 use vstd::prelude::*;
 
 verus! {
@@ -78,6 +80,63 @@ pub open spec fn p_pubid_literal() -> Lang {
     alt(
         cat(lit(str("\"")), cat(star(p_pubid_char()), lit(str("\"")))),
         cat(lit(str("'")), cat(star(minus(p_pubid_char(), lit(str("'")))), lit(str("'")))),
+    )
+}
+
+/// `[^%&"]`: any `Char` except `%`, `&` and `"` (§6).
+pub open spec fn entity_value_char_dquote() -> spec_fn(u32) -> bool {
+    |c: u32| p_char(c) && c != 0x25 && c != 0x26 && c != 0x22
+}
+
+/// `[^%&']`: any `Char` except `%`, `&` and `'` (§6).
+pub open spec fn entity_value_char_squote() -> spec_fn(u32) -> bool {
+    |c: u32| p_char(c) && c != 0x25 && c != 0x26 && c != 0x27
+}
+
+/// Production [9] `EntityValue`, XML 1.0 (Fifth Edition) §2.3.
+///
+/// `EntityValue ::= '"' ([^%&"] | PEReference | Reference)* '"'`
+/// `             |  "'" ([^%&'] | PEReference | Reference)* "'"`
+pub open spec fn p_entity_value() -> Lang {
+    alt(
+        cat(
+            lit(str("\"")),
+            cat(
+                star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))),
+                lit(str("\"")),
+            ),
+        ),
+        cat(
+            lit(str("'")),
+            cat(
+                star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))),
+                lit(str("'")),
+            ),
+        ),
+    )
+}
+
+/// `[^<&"]`: any `Char` except `<`, `&` and `"` (§6).
+pub open spec fn att_value_char_dquote() -> spec_fn(u32) -> bool {
+    |c: u32| p_char(c) && c != 0x3C && c != 0x26 && c != 0x22
+}
+
+/// `[^<&']`: any `Char` except `<`, `&` and `'` (§6).
+pub open spec fn att_value_char_squote() -> spec_fn(u32) -> bool {
+    |c: u32| p_char(c) && c != 0x3C && c != 0x26 && c != 0x27
+}
+
+/// Production [10] `AttValue`, XML 1.0 (Fifth Edition) §2.3.
+///
+/// `AttValue ::= '"' ([^<&"] | Reference)* '"'`
+/// `          |  "'" ([^<&'] | Reference)* "'"`
+pub open spec fn p_att_value() -> Lang {
+    alt(
+        cat(
+            lit(str("\"")),
+            cat(star(alt(class(att_value_char_dquote()), p_reference())), lit(str("\""))),
+        ),
+        cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), p_reference())), lit(str("'")))),
     )
 }
 
