@@ -2,9 +2,7 @@
 
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::ends::ends_whole;
-#[cfg(verus_only)]
-use crate::interp::ends::is_ends;
+use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 #[cfg(verus_only)]
@@ -107,6 +105,72 @@ pub fn ends_name(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, p_name_grammar(), r@),
 {
     ends_whole(s, k, &is_name_grammar, Ghost(p_name_grammar()))
+}
+
+/// Executable check for `#x20`.
+pub fn is_x20(c: u32) -> (r: bool)
+    ensures
+        r == x20()(c),
+{
+    c == 0x20
+}
+
+/// Ends of `class(x20())`.
+fn ends_names_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, class(x20()), r@),
+{
+    ends_class(s, k, &is_x20, Ghost(x20()))
+}
+
+/// Ends of `cat(class(x20()), p_name_grammar())`.
+fn ends_names_part_3(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(class(x20()), p_name_grammar()), r@),
+{
+    ends_cat(s, k, &ends_names_part_4, &ends_name, Ghost(class(x20())), Ghost(p_name_grammar()))
+}
+
+/// Ends of `star(cat(class(x20()), p_name_grammar()))`.
+fn ends_names_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, star(cat(class(x20()), p_name_grammar())), r@),
+{
+    ends_star(s, k, &ends_names_part_3, Ghost(cat(class(x20()), p_name_grammar())))
+}
+
+/// Ends of `cat(p_name_grammar(), star(cat(class(x20()), p_name_grammar())))`.
+fn ends_names_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(p_name_grammar(), star(cat(class(x20()), p_name_grammar()))), r@),
+{
+    ends_cat(s, k, &ends_name, &ends_names_part_2, Ghost(p_name_grammar()), Ghost(star(cat(class(x20()), p_name_grammar()))))
+}
+
+/// Ends of [6] `Names`.
+pub fn ends_names(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_names(), r@),
+{
+    ends_names_part_1(s, k)
+}
+
+/// Executable check for production [6] `Names`.
+pub fn is_names(s: &[u32]) -> (r: bool)
+    ensures
+        r == p_names()(s@),
+{
+    matches(s, &ends_names, Ghost(p_names()))
 }
 
 } // verus!

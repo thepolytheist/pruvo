@@ -167,6 +167,23 @@ are a libxml2 bug, accepting `NDATA` with no notation name before `>` ([ledger
 out of the inputs, because they belong to [28b] `intSubset` and the entity layer: WFC PEs in
 Internal Subset (no `%` in entity values) and WFC Legal Character in entity values.
 
+## Follow-up: §3.3 attribute-list declarations
+
+[52] `AttlistDecl`, [53] `AttDef`, [54] `AttType`, [55] `StringType`, [56] `TokenizedType`,
+[57] `EnumeratedType`, [58] `NotationType`, [59] `Enumeration` and [60] `DefaultDecl` are in
+`spec/src/attlist.rs`, with the two repeated parts of [58] and [59] named
+(`notation_type_more`, `enumeration_more`). [6] `Names` and [8] `Nmtokens`, deferred above,
+are added with them, in `names.rs` and `common.rs`; their `#x20` is the class `x20()`.
+Every checker is built with the generic matcher, one ends function per sub-expression, so
+the interp code repeats the spec's structure exactly. 337 verification conditions in total;
+all the new ones verified on the first attempt. 5 mutations caught (`IDREFS`
+misspelt, `#FIXED` without whitespace, `AttDef+` for `AttDef*`, a tab accepted as the
+`Names` separator, the leading `S` of `AttDef` made optional).
+`oracle/spike/attlist_diff.py` compares 4,978 declarations with libxml2 and expat: **0
+disagreements**. Defaults contain no entity references, because the constraints on them
+(Entity Declared, No `<` in Attribute Values, No External Entity References) belong to the
+entity layer.
+
 ## Evidence
 
 - 79 verification conditions, no `assume`, `admit` or `external_body`. The generic lemmas

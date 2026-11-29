@@ -6,7 +6,7 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
-use crate::names::name_char;
+use crate::names::{name_char, x20};
 #[cfg(verus_only)]
 use crate::references::{p_pe_reference, p_reference};
 use vstd::prelude::*;
@@ -138,6 +138,13 @@ pub open spec fn p_att_value() -> Lang {
         ),
         cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), p_reference())), lit(str("'")))),
     )
+}
+
+/// Production [8] `Nmtokens`, XML 1.0 (Fifth Edition) §2.3.
+///
+/// `Nmtokens ::= Nmtoken (#x20 Nmtoken)*`
+pub open spec fn p_nmtokens() -> Lang {
+    cat(p_nmtoken(), star(cat(class(x20()), p_nmtoken())))
 }
 
 } // verus!

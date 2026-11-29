@@ -70,4 +70,16 @@ pub open spec fn p_name_grammar() -> Lang {
     cat(class(name_start_char()), star(class(name_char())))
 }
 
+/// `#x20`, the separator in productions [6] `Names` and [8] `Nmtokens`.
+pub open spec fn x20() -> spec_fn(u32) -> bool {
+    |c: u32| c == 0x20
+}
+
+/// Production [6] `Names`, XML 1.0 (Fifth Edition) §2.3.
+///
+/// `Names ::= Name (#x20 Name)*`
+pub open spec fn p_names() -> Lang {
+    cat(p_name_grammar(), star(cat(class(x20()), p_name_grammar())))
+}
+
 } // verus!

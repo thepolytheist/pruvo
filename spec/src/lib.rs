@@ -3,7 +3,7 @@
 //!
 //! This is the trusted artifact of the project. Layout:
 //!
-//! - Modules at the top level (`chars`, `names`, `common`, `chardata`, `comment`, `pi`, `cdata`, `prolog`, `references`, `element`,
+//! - Modules at the top level (`attlist`, `chars`, `names`, `common`, `chardata`, `comment`, `pi`, `cdata`, `prolog`, `references`, `element`,
 //!   `encoding`, `entity_decl`, `notation`, `grammar`, `model`, `rules`) hold the **spec**:
 //!   `spec fn` definitions only, one per production or constraint, each citing the W3C
 //!   section it encodes.
@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod attlist;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;

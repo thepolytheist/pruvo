@@ -11,7 +11,9 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.3 | [4] `NameStartChar` | `names::p_name_start_char` | n/a | `is_name_start_char` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
 | XML 1.0 5e §2.3 | [4a] `NameChar` | `names::p_name_char` | n/a | `is_name_char` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
 | XML 1.0 5e §2.3 | [5] `Name` | `names::p_name`; combinator form `p_name_grammar` (proven equal: `lemma_name_grammar`) | n/a | `is_name` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
+| XML 1.0 5e §2.3 | [6] `Names` | `names::p_names` | n/a | `interp::names::is_names` | `spec/tests/attlist.rs` |
 | XML 1.0 5e §2.3 | [7] `Nmtoken` | `common::p_nmtoken` | n/a | `interp::common::is_nmtoken` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.3 | [8] `Nmtokens` | `common::p_nmtokens` | n/a | `interp::common::is_nmtokens` | `spec/tests/attlist.rs` |
 | XML 1.0 5e §2.3 | [9] `EntityValue` | `common::p_entity_value` | n/a | `interp::common::is_entity_value` | `spec/tests/values.rs`; `oracle/spike/value_diff.py` |
 | XML 1.0 5e §2.3 | [10] `AttValue` | `common::p_att_value` | n/a | `interp::common::is_att_value` | `spec/tests/values.rs`; `oracle/spike/value_diff.py` |
 | XML 1.0 5e §2.3 | [11] `SystemLiteral` | `common::p_system_literal` | n/a | `interp::common::is_system_literal` | `spec/tests/syntax.rs` |
@@ -31,9 +33,19 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num`; combinator form `p_version_num_grammar` (proven equal) | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §2.8 | [27] `Misc` | `prolog::p_misc` | n/a | `interp::xml_decl::is_misc` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §2.9 | [32] `SDDecl` | `prolog::p_sd_decl` | n/a | `interp::xml_decl::is_sd_decl` | `spec/tests/xml_decl.rs` |
-| XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: need the markup declarations of §3.2 and §3.3 (§4.2 and §4.7 are done) | | | |
+| XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: need the element declarations of §3.2 (§3.3, §4.2 and §4.7 are done) | | | |
 | XML 1.0 5e §2.8 | [30] `extSubset`, [31] `extSubsetDecl` | out of scope for v1 (external DTD) | | | |
 | XML 1.0 5e §2.8 | WFC: PEs in Internal Subset | not yet: a constraint on [28b] `intSubset`, comes with it | | | |
+| XML 1.0 5e §3.3 | [52] `AttlistDecl` | `attlist::p_attlist_decl` | n/a | `interp::attlist::is_attlist_decl` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3 | [53] `AttDef` | `attlist::p_att_def` | n/a | `interp::attlist::is_att_def` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.1 | [54] `AttType` | `attlist::p_att_type` | n/a | `interp::attlist::is_att_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.1 | [55] `StringType` | `attlist::p_string_type` | n/a | `interp::attlist::is_string_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.1 | [56] `TokenizedType` | `attlist::p_tokenized_type` | n/a | `interp::attlist::is_tokenized_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.1 | [57] `EnumeratedType` | `attlist::p_enumerated_type` | n/a | `interp::attlist::is_enumerated_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.1 | [58] `NotationType` | `attlist::p_notation_type` | n/a | `interp::attlist::is_notation_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.1 | [59] `Enumeration` | `attlist::p_enumeration` | n/a | `interp::attlist::is_enumeration` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.2 | [60] `DefaultDecl` | `attlist::p_default_decl` | n/a | `interp::attlist::is_default_decl` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
+| XML 1.0 5e §3.3.2 | WFC: No < in Attribute Values, No External Entity References (on [60]) | not yet: depend on entity declarations (plan §4 step 4) | | | |
 | XML 1.0 5e §4.1 | [66] `CharRef` | `references::p_char_ref`; value: `char_ref_value` | `P-66-CHARREF` | `interp::references::is_char_ref`, `check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |
 | XML 1.0 5e §4.1 | WFC: Legal Character | `references::wfc_legal_character`, `spec_char_ref_result` | `WFC-LEGAL-CHARACTER` | `interp::references::check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |
 | XML 1.0 5e §4.1 | [67] `Reference` | `references::p_reference` | n/a | `interp::references::is_reference` | `spec/tests/references.rs` |

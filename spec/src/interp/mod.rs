@@ -5,6 +5,7 @@
 //! with live outside `interp/`, so a diff that touches only `interp/` cannot change what the
 //! spec says.
 
+pub mod attlist;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;
