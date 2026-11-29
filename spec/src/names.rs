@@ -1,5 +1,7 @@
 //! XML 1.0 (Fifth Edition) §2.3 Common Syntactic Constructs: names.
 
+#[cfg(verus_only)]
+use crate::grammar::*;
 use vstd::prelude::*;
 
 verus! {
@@ -48,6 +50,24 @@ pub open spec fn p_name(s: Seq<u32>) -> bool {
     s.len() > 0
         && p_name_start_char(s[0])
         && forall|i: int| 1 <= i < s.len() ==> #[trigger] p_name_char(s[i])
+}
+
+/// [4] `NameStartChar` as a character class.
+pub open spec fn name_start_char() -> spec_fn(u32) -> bool {
+    |c: u32| p_name_start_char(c)
+}
+
+/// [4a] `NameChar` as a character class.
+pub open spec fn name_char() -> spec_fn(u32) -> bool {
+    |c: u32| p_name_char(c)
+}
+
+/// Production [5] `Name` transcribed with the grammar combinators. Proven equal to
+/// [`p_name`] (`interp::names::lemma_name_grammar`).
+///
+/// `Name ::= NameStartChar (NameChar)*`
+pub open spec fn p_name_grammar() -> Lang {
+    cat(class(name_start_char()), star(class(name_char())))
 }
 
 } // verus!

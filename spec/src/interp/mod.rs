@@ -5,9 +5,14 @@
 //! with live outside `interp/`, so a diff that touches only `interp/` cannot change what the
 //! spec says.
 
+pub mod cdata;
+pub mod chardata;
 pub mod chars;
+pub mod comment;
+pub mod common;
 pub mod element;
 pub mod encoding;
+pub mod grammar;
 pub mod model;
 pub mod names;
 pub mod prolog;

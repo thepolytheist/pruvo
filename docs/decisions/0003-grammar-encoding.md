@@ -1,0 +1,101 @@
+# 0003: How productions are written
+
+- **Status:** Accepted on merge
+- **Date:** 2026-11-28
+- **Plan step:** Phase 1, step 2 (plan §4)
+
+## Context
+
+Step 2 encodes about 90 numbered productions from XML 1.0 and Namespaces. Until now each
+production was hand-translated into a predicate (`p_name`, `p_version_num`, ...). That works
+for character ranges, but most productions are regular expressions with concatenation,
+repetition and the grammar's `-` (exclusion) operator, for example
+[15] `Comment ::= '<!--' ((Char - '-') | ('-' (Char - '-')))* '-->'`. A hand translation
+("every `-` is followed by a non-`-`, and the body does not end in `-`") is a rewriting the
+reviewer has to check, not a transcription. The plan asks for a mapping that is mechanical.
+
+## Decision
+
+**Productions are written with a small library of grammar combinators** in
+`spec/src/grammar.rs` that mirror the notation of XML 1.0 §6 one-for-one: `lit`, `class`,
+`cat`, `alt`, `minus`, `opt`, `star`, `plus`, and `str("...")` for string literals. A
+production is a `Lang`, a predicate on code-point sequences, and reads almost symbol for
+symbol like the W3C text:
+
+```rust
+/// `Comment ::= '<!--' ((Char - '-') | ('-' (Char - '-')))* '-->'`
+pub open spec fn p_comment() -> Lang {
+    cat(lit(str("<!--")), cat(star(comment_piece()), lit(str("-->"))))
+}
+```
+
+The combinators themselves are part of the trusted spec. Each is one or two lines and is
+checked against §6 directly. One subtlety is recorded on `class`: §6 says `[a-z]` and
+`[^a-z]` match "any **Char**" in or outside the range, so every bracket class requires
+`p_char`. `[^<&]` is "a `Char` other than `<` and `&`", not "any code point".
+
+**Checkers stay as before**: each production has an executable checker proven equal to it
+(`ensures r == p_x()(s@)`). The proofs go through a set of generic lemmas in
+`spec/src/interp/grammar.rs` that turn combinator shapes into plain statements:
+
+| Lemma | Turns | into |
+|---|---|---|
+| `lemma_star_class`, `lemma_plus_class` | `[c]*`, `[c]+` | every character satisfies `c` (and non-empty) |
+| `lemma_cat_lit_left`, `lemma_cat_lit_right`, `lemma_cat_class_left` | a literal or class at either end of `A B` | a fixed split |
+| `lemma_delimited` | `'open' inner 'close'` | prefix, suffix, middle in `inner` |
+| `lemma_quoted` | `q [c]* q` | first and last are `q`, middle all `c` |
+| `lemma_contains`, `lemma_star_without` | `[c]* t [c]*`, `[c]* - ([c]* t [c]*)` | contains / does not contain `t` |
+| `lemma_minus_class_lit` | `[c] - 'x'` | the class `c` without `x` |
+
+Production-specific lemmas are only needed where the grammar is genuinely irregular, so far
+only the comment body (`lemma_comment_body`).
+
+**Existing hand-written productions are not changed.** `Name` [5], `VersionNum` [26] and
+`EncName` [81] get combinator transcriptions (`p_name_grammar`, `p_version_num_grammar`,
+`p_enc_name_grammar`) proven equal to the hand-written definitions. A reviewer can check the
+transcription against the W3C text instead of the hand translation, and no existing
+definition changes.
+
+## Productions added in this step
+
+[3] `S`, [7] `Nmtoken`, [11] `SystemLiteral`, [12] `PubidLiteral`, [13] `PubidChar`,
+[14] `CharData`, [15] `Comment`, [18] `CDSect`, [19] `CDStart`, [20] `CData`, [21] `CDEnd`.
+
+Deferred, with the reason:
+
+| Production | Reason |
+|---|---|
+| [6] `Names`, [8] `Nmtokens` | Referenced only by validity constraints (attribute types); add with the attribute-list declarations |
+| [9] `EntityValue`, [10] `AttValue` | Need [66]–[69] references from §4.1; add together |
+| [16] `PI`, [17] `PITarget` | Next batch; `PITarget` needs the case-insensitive `xml` exclusion |
+
+## Evidence
+
+- 79 verification conditions, no `assume`, `admit` or `external_body`. The generic lemmas
+  all verified on their first or second attempt.
+- 19 unit tests.
+- Mutation check: seven injected bugs are each rejected by Verus (a comment accepting a
+  trailing `-`, `CharData` accepting `&`, the substring search missing a match at position
+  0, `SystemLiteral` allowing the quote inside, `PubidChar` dropping `%`, the `CDSect` middle
+  off by one, `S` accepting U+00A0).
+- Differential check (`oracle/spike/syntax_diff.py`): every body over `-`, `a`, `>`, `]` up
+  to length 7, as `<r><!--body--></r>` and `<r><![CDATA[body]]></r>`, through the verified
+  checkers, libxml2 2.15.4 and expat 2.11.0: 42,110 documents, **0 disagreements**. Comment
+  bodies containing `-->` (1,580) are skipped, because the comment then ends early and the
+  document can be well-formed for an unrelated reason.
+
+## Verus findings
+
+- **String literals work in spec code**: `"<!--"@` is a `Seq<char>`, and `reveal_strlit`
+  exposes its contents to the solver. Every proof that uses a literal's length or characters
+  needs the reveal, including inside loops.
+- **Closures over characters are extensionally equal automatically**; languages (`Lang`)
+  need a pointwise `assert forall` first, then `=~=`.
+- **Loops forget everything not in the invariant, even immutable ghost bindings.** A
+  `let ghost c = ...` made before a loop is unknown inside it. Use the defining expression
+  directly, or put the fact in the invariant.
+- **Verus checks arithmetic overflow on every increment**, including `k += 1` in a search
+  loop whose bound is `s.len() - t.len()`. Structure loops so the counter never passes the
+  last valid value.
+- Running many full verifications back to back in one process can exhaust the container's
+  memory. Run mutation checks one at a time.

@@ -1,5 +1,7 @@
 //! XML 1.0 (Fifth Edition) §4.3.3 Character Encoding in Entities.
 
+#[cfg(verus_only)]
+use crate::grammar::*;
 use vstd::prelude::*;
 
 verus! {
@@ -18,6 +20,25 @@ pub open spec fn p_enc_name(s: Seq<u32>) -> bool {
             let c = #[trigger] s[i];
             is_ascii_letter(c) || (0x30 <= c && c <= 0x39) || c == 0x2E || c == 0x5F || c == 0x2D
         }
+}
+
+
+/// `[A-Za-z]` as a character class.
+pub open spec fn ascii_letter() -> spec_fn(u32) -> bool {
+    |c: u32| is_ascii_letter(c)
+}
+
+/// `[A-Za-z0-9._] | '-'` as a character class.
+pub open spec fn enc_name_rest() -> spec_fn(u32) -> bool {
+    |c: u32| is_ascii_letter(c) || (0x30 <= c && c <= 0x39) || c == 0x2E || c == 0x5F || c == 0x2D
+}
+
+/// Production [81] `EncName` transcribed with the grammar combinators. Proven equal to
+/// [`p_enc_name`] (`interp::encoding::lemma_enc_name_grammar`).
+///
+/// `EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*`
+pub open spec fn p_enc_name_grammar() -> Lang {
+    cat(class(ascii_letter()), star(class(enc_name_rest())))
 }
 
 } // verus!

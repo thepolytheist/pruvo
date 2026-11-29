@@ -7,11 +7,22 @@ this file in the same PR as any spec change.
 | W3C section | Production / constraint | Spec function | Rule ID | Checker (`interp`) | Tests |
 |---|---|---|---|---|---|
 | XML 1.0 5e §2.2 | [2] `Char` | `chars::p_char` | n/a | `is_char` | `spec/tests/chars.rs` |
+| XML 1.0 5e §2.3 | [3] `S` | `common::p_s` | n/a | `interp::common::is_s` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.3 | [4] `NameStartChar` | `names::p_name_start_char` | n/a | `is_name_start_char` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
 | XML 1.0 5e §2.3 | [4a] `NameChar` | `names::p_name_char` | n/a | `is_name_char` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
-| XML 1.0 5e §2.3 | [5] `Name` | `names::p_name` | n/a | `is_name` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
-| XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num` | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
-| XML 1.0 5e §4.3.3 | [81] `EncName` | `encoding::p_enc_name` | n/a | `interp::encoding::is_enc_name` | `spec/tests/prolog.rs` |
+| XML 1.0 5e §2.3 | [5] `Name` | `names::p_name`; combinator form `p_name_grammar` (proven equal: `lemma_name_grammar`) | n/a | `is_name` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
+| XML 1.0 5e §2.3 | [7] `Nmtoken` | `common::p_nmtoken` | n/a | `interp::common::is_nmtoken` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.3 | [11] `SystemLiteral` | `common::p_system_literal` | n/a | `interp::common::is_system_literal` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.3 | [12] `PubidLiteral` | `common::p_pubid_literal` | n/a | `interp::common::is_pubid_literal` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.3 | [13] `PubidChar` | `common::p_pubid_char` | n/a | `interp::common::is_pubid_char` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.4 | [14] `CharData` | `chardata::p_char_data` | n/a | `interp::chardata::is_char_data` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.5 | [15] `Comment` | `comment::p_comment` | n/a | `interp::comment::is_comment` | `spec/tests/syntax.rs`; `oracle/spike/syntax_diff.py` |
+| XML 1.0 5e §2.7 | [18] `CDSect` | `cdata::p_cd_sect` | n/a | `interp::cdata::is_cd_sect` | `spec/tests/syntax.rs`; `oracle/spike/syntax_diff.py` |
+| XML 1.0 5e §2.7 | [19] `CDStart` | `cdata::p_cd_start` | n/a | `interp::cdata::is_cd_start` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.7 | [20] `CData` | `cdata::p_cdata` | n/a | `interp::cdata::is_cdata` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.7 | [21] `CDEnd` | `cdata::p_cd_end` | n/a | `interp::cdata::is_cd_end` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num`; combinator form `p_version_num_grammar` (proven equal) | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
+| XML 1.0 5e §4.3.3 | [81] `EncName` | `encoding::p_enc_name`; combinator form `p_enc_name_grammar` (proven equal) | n/a | `interp::encoding::is_enc_name` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §3 | [39] `element`, spike fragment `"<" Name ">" "</" Name ">"` only | `element::p_bare_element` | `P-39-ELEMENT` | `check_bare_element` | `spec/tests/element.rs` |
 | XML 1.0 5e §3 | WFC: Element Type Match | `element::wfc_element_type_match` | `WFC-ELEMENT-TYPE-MATCH` | `check_bare_element` | `spec/tests/element.rs` |
 
@@ -31,5 +42,6 @@ shape invariants, not grammar rules, so they have no rule IDs.
 | Infoset §2.11 | Namespace information items | `model::NamespaceBinding` | n/a |
 | Plan §4 step 4, §6.1 | Parse outcome and resource limits | `model::Outcome`, `model::Limit` | n/a |
 
-Rule IDs are defined in `spec/src/rules.rs`. Spec functions live in the top-level modules
+Productions are written with the grammar combinators in `spec/src/grammar.rs`
+(decision 0003). Rule IDs are defined in `spec/src/rules.rs`. Spec functions live in the top-level modules
 of `spec/src/`; checkers and proofs in `spec/src/interp/`.
