@@ -87,6 +87,39 @@ pub proof fn lemma_cat_lit_left(t: Seq<u32>, b: Lang, s: Seq<u32>)
     }
 }
 
+/// Concatenation is associative.
+pub proof fn lemma_cat_assoc(a: Lang, b: Lang, c: Lang, s: Seq<u32>)
+    ensures
+        cat(cat(a, b), c)(s) == cat(a, cat(b, c))(s),
+{
+    if cat(cat(a, b), c)(s) {
+        let i = choose|i: int|
+            0 <= i <= s.len() && cat(a, b)(s.subrange(0, i)) && c(s.subrange(i, s.len() as int));
+        let ab = s.subrange(0, i);
+        let j = choose|j: int|
+            0 <= j <= ab.len() && a(ab.subrange(0, j)) && b(ab.subrange(j, ab.len() as int));
+        let rest = s.subrange(j, s.len() as int);
+        assert(ab.subrange(0, j) =~= s.subrange(0, j));
+        assert(rest.subrange(0, i - j) =~= ab.subrange(j, ab.len() as int));
+        assert(rest.subrange(i - j, rest.len() as int) =~= s.subrange(i, s.len() as int));
+        assert(cat(b, c)(rest));
+    }
+    if cat(a, cat(b, c))(s) {
+        let j = choose|j: int|
+            0 <= j <= s.len() && a(s.subrange(0, j)) && cat(b, c)(s.subrange(j, s.len() as int));
+        let rest = s.subrange(j, s.len() as int);
+        let k = choose|k: int|
+            0 <= k <= rest.len() && b(rest.subrange(0, k)) && c(
+                rest.subrange(k, rest.len() as int),
+            );
+        let ab = s.subrange(0, j + k);
+        assert(ab.subrange(0, j) =~= s.subrange(0, j));
+        assert(ab.subrange(j, ab.len() as int) =~= rest.subrange(0, k));
+        assert(rest.subrange(k, rest.len() as int) =~= s.subrange(j + k, s.len() as int));
+        assert(cat(a, b)(ab));
+    }
+}
+
 /// A one-character class at the start of a concatenation fixes the split.
 pub proof fn lemma_cat_class_left(c: spec_fn(u32) -> bool, b: Lang, s: Seq<u32>)
     ensures

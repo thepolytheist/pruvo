@@ -25,13 +25,21 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.7 | [19] `CDStart` | `cdata::p_cd_start` | n/a | `interp::cdata::is_cd_start` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.7 | [20] `CData` | `cdata::p_cdata` | n/a | `interp::cdata::is_cdata` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.7 | [21] `CDEnd` | `cdata::p_cd_end` | n/a | `interp::cdata::is_cd_end` | `spec/tests/syntax.rs` |
+| XML 1.0 5e §2.8 | [23] `XMLDecl` | `prolog::p_xml_decl` | n/a | `interp::xml_decl::is_xml_decl` | `spec/tests/xml_decl.rs`; `oracle/spike/xml_decl_diff.py` |
+| XML 1.0 5e §2.8 | [24] `VersionInfo` | `prolog::p_version_info` | n/a | `interp::xml_decl::is_version_info` | `spec/tests/xml_decl.rs` |
+| XML 1.0 5e §2.8 | [25] `Eq` | `prolog::p_eq` | n/a | `interp::xml_decl::is_eq` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num`; combinator form `p_version_num_grammar` (proven equal) | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
+| XML 1.0 5e §2.8 | [27] `Misc` | `prolog::p_misc` | n/a | `interp::xml_decl::is_misc` | `spec/tests/xml_decl.rs` |
+| XML 1.0 5e §2.8 | [32] `SDDecl` | `prolog::p_sd_decl` | n/a | `interp::xml_decl::is_sd_decl` | `spec/tests/xml_decl.rs` |
+| XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: need the markup declarations of §3.2, §3.3, §4.2, §4.7 | | | |
+| XML 1.0 5e §2.8 | [30] `extSubset`, [31] `extSubsetDecl` | out of scope for v1 (external DTD) | | | |
 | XML 1.0 5e §4.1 | [66] `CharRef` | `references::p_char_ref`; value: `char_ref_value` | `P-66-CHARREF` | `interp::references::is_char_ref`, `check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |
 | XML 1.0 5e §4.1 | WFC: Legal Character | `references::wfc_legal_character`, `spec_char_ref_result` | `WFC-LEGAL-CHARACTER` | `interp::references::check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |
 | XML 1.0 5e §4.1 | [67] `Reference` | `references::p_reference` | n/a | `interp::references::is_reference` | `spec/tests/references.rs` |
 | XML 1.0 5e §4.1 | [68] `EntityRef` | `references::p_entity_ref` | n/a | `interp::references::is_entity_ref` | `spec/tests/references.rs` |
 | XML 1.0 5e §4.1 | [69] `PEReference` | `references::p_pe_reference` | n/a | `interp::references::is_pe_reference` | `spec/tests/references.rs` |
 | XML 1.0 5e §4.1 | WFC: Entity Declared, Parsed Entity, No Recursion, In DTD | not yet: need entity declarations (plan §4 step 4) | | | |
+| XML 1.0 5e §4.3.3 | [80] `EncodingDecl` | `encoding::p_encoding_decl` | n/a | `interp::xml_decl::is_encoding_decl` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §4.3.3 | [81] `EncName` | `encoding::p_enc_name`; combinator form `p_enc_name_grammar` (proven equal) | n/a | `interp::encoding::is_enc_name` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §3 | [39] `element`, spike fragment `"<" Name ">" "</" Name ">"` only | `element::p_bare_element` | `P-39-ELEMENT` | `check_bare_element` | `spec/tests/element.rs` |
 | XML 1.0 5e §3 | WFC: Element Type Match | `element::wfc_element_type_match` | `WFC-ELEMENT-TYPE-MATCH` | `check_bare_element` | `spec/tests/element.rs` |

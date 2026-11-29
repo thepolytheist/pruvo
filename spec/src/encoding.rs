@@ -1,7 +1,11 @@
 //! XML 1.0 (Fifth Edition) §4.3.3 Character Encoding in Entities.
 
 #[cfg(verus_only)]
+use crate::common::p_s;
+#[cfg(verus_only)]
 use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::prolog::p_eq;
 use vstd::prelude::*;
 
 verus! {
@@ -39,6 +43,26 @@ pub open spec fn enc_name_rest() -> spec_fn(u32) -> bool {
 /// `EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*`
 pub open spec fn p_enc_name_grammar() -> Lang {
     cat(class(ascii_letter()), star(class(enc_name_rest())))
+}
+
+
+/// Production [80] `EncodingDecl`, XML 1.0 (Fifth Edition) §4.3.3.
+///
+/// `EncodingDecl ::= S 'encoding' Eq ('"' EncName '"' | "'" EncName "'")`
+pub open spec fn p_encoding_decl() -> Lang {
+    cat(
+        p_s(),
+        cat(
+            lit(str("encoding")),
+            cat(
+                p_eq(),
+                alt(
+                    cat(lit(str("\"")), cat(p_enc_name_grammar(), lit(str("\"")))),
+                    cat(lit(str("'")), cat(p_enc_name_grammar(), lit(str("'")))),
+                ),
+            ),
+        ),
+    )
 }
 
 } // verus!
