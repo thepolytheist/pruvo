@@ -1,7 +1,9 @@
 //! Stable rule IDs. Every rejection names exactly one of these.
 //!
-//! IDs are part of the public contract: never renumber or reuse one. Productions use
-//! `P-<number>` and the production name; constraints use the W3C constraint name.
+//! IDs are part of the public contract: never rename, renumber, remove or reuse one.
+//! Productions use `P-<number>` and the production name; constraints use the W3C constraint
+//! name. Appending a new variant (with its ID string) counts as adding a new spec item, not
+//! as changing an existing one (`AGENTS.md`).
 
 use vstd::prelude::*;
 
