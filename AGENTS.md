@@ -13,7 +13,8 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
 Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [2]–[5], [7], [11]–[21],
-[26] and [81], and `WFC-ELEMENT-TYPE-MATCH` on a small fragment of [39]. See [docs/traceability.md](docs/traceability.md).
+[26], [66]–[69] and [81], `WFC-LEGAL-CHARACTER`, and `WFC-ELEMENT-TYPE-MATCH` on a small
+fragment of [39]. See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
 
@@ -76,6 +77,9 @@ The spec is a security boundary. Treat every change to it as one.
 - **New** spec items may land together with their first checker and proof, since neither
   builds without the other. Such a PR must not change any existing definition, and its new
   definitions still need human review.
+- **Appending a rule ID is a new item**, not a change: adding a variant to `Rule` in
+  `spec/src/rules.rs`, with its ID string in `Rule::id()`, needs no ledger entry. Renaming,
+  renumbering, removing or reusing an existing variant or ID string is a change.
 - Update `docs/traceability.md` when you add or change a production or constraint.
 - Spec definitions (`spec fn`, rule IDs) live in the top-level modules of `spec/src/`.
   Checkers and proofs live in `spec/src/interp/`, mirroring the module names. A diff that

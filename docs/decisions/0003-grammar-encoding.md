@@ -66,7 +66,7 @@ Deferred, with the reason:
 | Production | Reason |
 |---|---|
 | [6] `Names`, [8] `Nmtokens` | Referenced only by validity constraints (attribute types); add with the attribute-list declarations |
-| [9] `EntityValue`, [10] `AttValue` | Need [66]–[69] references from §4.1; add together |
+| [9] `EntityValue`, [10] `AttValue` | Need [66]–[69] references from §4.1 (added after this decision; see below); next |
 | [16] `PI`, [17] `PITarget` | Added in the next PR; see below |
 
 ## Follow-up: [16] `PI` and [17] `PITarget`
@@ -79,6 +79,21 @@ another (`lemma_s_then_content`) that the leading `S` can always be split after 
 character. 90 verification conditions in total; 5 mutations caught; `oracle/spike/pi_diff.py`
 compares 35,217 PIs with libxml2 and expat with 0 disagreements once libxml2 warnings are
 no longer counted as rejections ([ledger 0002](../../ledger/0002.md)).
+
+## Follow-up: §4.1 references
+
+[66] `CharRef`, [67] `Reference`, [68] `EntityRef` and [69] `PEReference` are in
+`spec/src/references.rs`, with the second well-formedness constraint to get a rule ID:
+**WFC Legal Character** (`WFC-LEGAL-CHARACTER`), with `P-66-CHARREF` for a string that is
+not a `CharRef` at all. The value of a reference is specified as an unbounded integer
+(`decimal_value`, `hex_value`); the checker computes it saturating at 0x110000 and is proven
+to agree, so arbitrarily long digit strings cannot overflow or wrap. 115 verification
+conditions in total; 5 mutations caught (one further mutant, loosening the legality bound,
+is equivalent because `is_char` already rejects 0x110000);
+`oracle/spike/charref_diff.py` compares 26,181 references with libxml2 and expat with 0
+disagreements, including 32- and 64-bit overflow values. The other constraints on entity
+references (Entity Declared, Parsed Entity, No Recursion, In DTD) need entity declarations
+and are left to the entity layer (plan §4 step 4).
 
 ## Evidence
 

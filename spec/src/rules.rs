@@ -1,7 +1,9 @@
 //! Stable rule IDs. Every rejection names exactly one of these.
 //!
-//! IDs are part of the public contract: never renumber or reuse one. Productions use
-//! `P-<number>` and the production name; constraints use the W3C constraint name.
+//! IDs are part of the public contract: never rename, renumber, remove or reuse one.
+//! Productions use `P-<number>` and the production name; constraints use the W3C constraint
+//! name. Appending a new variant (with its ID string) counts as adding a new spec item, not
+//! as changing an existing one (`AGENTS.md`).
 
 use vstd::prelude::*;
 
@@ -15,6 +17,10 @@ pub enum Rule {
     P39Element,
     /// Well-formedness constraint: Element Type Match, XML 1.0 (Fifth Edition) §3.
     WfcElementTypeMatch,
+    /// The input does not match production [66] `CharRef`.
+    P66CharRef,
+    /// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1.
+    WfcLegalCharacter,
 }
 
 /// Outcome of a well-formedness check.
@@ -33,6 +39,8 @@ impl Rule {
         match self {
             Rule::P39Element => "P-39-ELEMENT",
             Rule::WfcElementTypeMatch => "WFC-ELEMENT-TYPE-MATCH",
+            Rule::P66CharRef => "P-66-CHARREF",
+            Rule::WfcLegalCharacter => "WFC-LEGAL-CHARACTER",
         }
     }
 }
