@@ -22,3 +22,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0003](0003.md) | libxml2 accepts the version number `1.` | IMPL-BUG:libxml2 |
 | [0004](0004.md) | `:` in entity and notation names: accepted by the spec, rejected by namespace-aware libxml2 | CONFIG |
 | [0005](0005.md) | libxml2 accepts `NDATA` without a notation name before `>` | IMPL-BUG:libxml2 |
+| [0006](0006.md) | libxml2 allows an undeclared parameter-entity reference inside a markup declaration in the internal subset | IMPL-BUG:libxml2 |

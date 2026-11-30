@@ -13,7 +13,7 @@
 //! and a later theorem will show that every accepted document's model satisfies them.
 //!
 //! The exception is the XML declaration, whose values only mean anything as the productions
-//! that define them: [`inv_xml_declaration`] ties them to [26] `VersionNum` and [81]
+//! that define them: `inv_xml_declaration` ties them to [26] `VersionNum` and [81]
 //! `EncName`, so the model cannot hold a version or encoding name the grammar forbids.
 
 #[cfg(verus_only)]
@@ -86,14 +86,14 @@ pub enum Node {
     Element(Element),
     /// A maximal run of Infoset §2.6 Character Information Items: character data after
     /// line-end normalization (XML 1.0 §2.11), with character and entity references
-    /// replaced and CDATA sections merged into the surrounding text. See [`inv_children`]
+    /// replaced and CDATA sections merged into the surrounding text. See `inv_children`
     /// for what "maximal" means.
     Text(Chars),
     Misc(Misc),
 }
 
 /// Production [23] `XMLDecl`, XML 1.0 (Fifth Edition) §2.8, as values: Infoset §2.1
-/// [version] and [standalone], plus the declared encoding name. [`inv_xml_declaration`]
+/// [version] and [standalone], plus the declared encoding name. `inv_xml_declaration`
 /// requires `version` and `encoding` to match their productions.
 pub struct XmlDeclaration {
     /// The [26] `VersionNum` from [24] `VersionInfo`, as written (for example `1.0`).

@@ -93,7 +93,7 @@ fn slices_equal(a: &[u32], b: &[u32]) -> (r: bool)
 }
 
 /// Executable check for the bare-element fragment, proven equal to
-/// [`spec_bare_element_result`].
+/// `spec_bare_element_result`.
 pub fn check_bare_element(s: &[u32]) -> (r: WfResult)
     ensures
         r == spec_bare_element_result(s@),

@@ -458,7 +458,7 @@ pub fn count_lparens(s: &[u32]) -> (r: usize)
 }
 
 /// A copy of an ends vector.
-fn copy_ends(v: &[bool]) -> (r: Vec<bool>)
+pub fn copy_ends(v: &[bool]) -> (r: Vec<bool>)
     ensures
         r@ == v@,
 {
@@ -674,33 +674,17 @@ pub fn ends_cp_with<F: Fn(&[u32], usize) -> Vec<bool>>(
     )
 }
 
-/// For every start position in `s`, the ends of `cp_at(d)`.
-pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
+/// For every start position in `s`, the ends of `cp_at(d + 1)`, from the table for
+/// `cp_at(d)`.
+fn cp_table_step(s: &[u32], prev: &[Vec<bool>], Ghost(d): Ghost<nat>) -> (t: Vec<Vec<bool>>)
+    requires
+        prev@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d), #[trigger] prev@[k]@),
     ensures
         t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d as nat), #[trigger] t@[k]@),
-    decreases d,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d + 1), #[trigger] t@[k]@),
 {
-    let mut t: Vec<Vec<bool>> = Vec::new();
-    if d == 0 {
-        let e = no_ends(s);
-        let mut k: usize = 0;
-        while k < e.len()
-            invariant
-                e@.len() == s@.len() + 1,
-                k <= e@.len(),
-                t@.len() == k,
-                forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, cp_at(0), #[trigger] t@[k2]@),
-            decreases e@.len() - k,
-        {
-            let r = no_ends(s);
-            t.push(r);
-            k += 1;
-        }
-        return t;
-    }
-    let prev = cp_table(s, d - 1);
-    let _gd: Ghost<nat> = Ghost((d - 1) as nat);
+    let _gd: Ghost<nat> = Ghost(d);
     let look = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
         requires
             _s2@ == s@,
@@ -710,7 +694,7 @@ pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
         ensures
             is_ends(_s2@, k2 as int, cp_at(_gd@), r@),
         { copy_ends(&prev[k2]) };
-    assert(cp_at(d as nat) == cp_with(cp_at((d - 1) as nat)));
+    assert(cp_at(d + 1) == cp_with(cp_at(d)));
     assert forall|k2: usize| k2 <= s@.len() implies #[trigger] look.requires((s, k2)) by {}
     assert forall|k2: usize, r: Vec<bool>|
         k2 <= s@.len() && #[trigger] look.ensures((s, k2), r) implies is_ends(
@@ -719,17 +703,17 @@ pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
             cp_at(_gd@),
             r@,
         ) by {}
+    let mut t: Vec<Vec<bool>> = Vec::new();
     let mut k: usize = 0;
     while k < prev.len()
         invariant
             ends_fn_at(&look, s, cp_at(_gd@)),
             k <= prev@.len(),
             t@.len() == k,
-            _gd@ == (d - 1) as nat,
-            cp_at(d as nat) == cp_with(cp_at(_gd@)),
+            _gd@ == d,
+            cp_at(d + 1) == cp_with(cp_at(_gd@)),
             prev@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(_gd@), #[trigger] prev@[k]@),
-            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, cp_at(d as nat), #[trigger] t@[k2]@),
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, cp_at(d + 1), #[trigger] t@[k2]@),
         decreases prev@.len() - k,
     {
         let e = ends_cp_with(s, k, &look, Ghost(cp_at(_gd@)));
@@ -739,9 +723,45 @@ pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
     t
 }
 
+/// For every start position in `s`, the ends of `cp_at(d)`. Built one depth at a time in a
+/// loop, so stack use does not grow with `d`.
+pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d as nat), #[trigger] t@[k]@),
+{
+    let e = no_ends(s);
+    let mut t: Vec<Vec<bool>> = Vec::new();
+    let mut k: usize = 0;
+    while k < e.len()
+        invariant
+            e@.len() == s@.len() + 1,
+            k <= e@.len(),
+            t@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, cp_at(0), #[trigger] t@[k2]@),
+        decreases e@.len() - k,
+    {
+        let r = no_ends(s);
+        t.push(r);
+        k += 1;
+    }
+    let mut i: usize = 0;
+    while i < d
+        invariant
+            i <= d,
+            t@.len() == s@.len() + 1,
+            forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, cp_at(i as nat), #[trigger] t@[k2]@),
+        decreases d - i,
+    {
+        t = cp_table_step(s, &t, Ghost(i as nat));
+        i += 1;
+    }
+    t
+}
+
 /// The table of [48] matches for every start position in `s`, at a depth that decides
 /// [48] for every part of `s`.
-fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
+pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
@@ -1313,7 +1333,7 @@ pub open spec fn element_decl_with(a: Lang) -> Lang {
 }
 
 /// Ends of [45] with the inner `cp` decided by `f`.
-fn ends_element_decl_with<F: Fn(&[u32], usize) -> Vec<bool>>(
+pub fn ends_element_decl_with<F: Fn(&[u32], usize) -> Vec<bool>>(
     s: &[u32],
     k: usize,
     f: &F,
@@ -1463,6 +1483,14 @@ pub fn is_element_decl(s: &[u32]) -> (r: bool)
     let e = ends_element_decl_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e[s.len()]
+}
+
+/// With [48] for `cp`, the parameterized forms are the productions.
+pub proof fn lemma_element_decl_with()
+    ensures
+        content_spec_with(p_cp()) == p_content_spec(),
+        element_decl_with(p_cp()) == p_element_decl(),
+{
 }
 
 } // verus!

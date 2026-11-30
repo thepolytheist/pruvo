@@ -10,6 +10,9 @@ use crate::common::{p_s, space};
 use crate::grammar::*;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_space;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
@@ -25,7 +28,7 @@ use vstd::slice::slice_subrange;
 
 verus! {
 
-/// Plain reading of [`xml_any_case`]: exactly three characters spelling `xml` in any case.
+/// Plain reading of `xml_any_case`: exactly three characters spelling `xml` in any case.
 pub open spec fn is_xml_any_case(t: Seq<u32>) -> bool {
     &&& t.len() == 3
     &&& t[0] == 0x58 || t[0] == 0x78  // X x
@@ -83,7 +86,7 @@ proof fn lemma_name_has_no_space(t: Seq<u32>)
     }
 }
 
-/// [`pi_content`] means: every character is a `Char`, and `?>` does not occur.
+/// `pi_content` means: every character is a `Char`, and `?>` does not occur.
 proof fn lemma_pi_content(x: Seq<u32>)
     ensures
         pi_content()(x) == ((forall|i: int| 0 <= i < x.len() ==> p_char(#[trigger] x[i]))
@@ -215,7 +218,7 @@ pub fn is_pi_target(s: &[u32]) -> (r: bool)
     is_name(s) && !xml
 }
 
-/// Executable check of [`pi_content`].
+/// Executable check of `pi_content`.
 fn is_pi_content(s: &[u32]) -> (r: bool)
     ensures
         r == pi_content()(s@),
@@ -284,6 +287,16 @@ pub fn is_pi(s: &[u32]) -> (r: bool)
         return false;
     }
     k == m.len() || is_pi_content(slice_subrange(m, k + 1, m.len()))
+}
+
+/// Ends of [16] `PI`.
+pub fn ends_pi(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_pi(), r@),
+{
+    ends_whole(s, k, &is_pi, Ghost(p_pi()))
 }
 
 } // verus!

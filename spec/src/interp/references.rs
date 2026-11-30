@@ -5,6 +5,9 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::names::is_name;
@@ -322,7 +325,7 @@ fn hex_code(ds: &[u32]) -> (v: u32)
 }
 
 /// Executable check for production [66] `CharRef` and WFC Legal Character, proven equal to
-/// [`spec_char_ref_result`].
+/// `spec_char_ref_result`.
 pub fn check_char_ref(s: &[u32]) -> (r: WfResult)
     ensures
         r == spec_char_ref_result(s@),
@@ -530,6 +533,26 @@ pub proof fn lemma_pe_reference_shape(x: Seq<u32>)
     assert(str("%") =~= seq![0x25u32]);
     assert(str(";") =~= seq![0x3Bu32]);
     lemma_named_ref_shape(x, 0x25);
+}
+
+/// Ends of [69] `PEReference`.
+pub fn ends_pe_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_pe_reference(), r@),
+{
+    ends_whole(s, k, &is_pe_reference, Ghost(p_pe_reference()))
+}
+
+/// Ends of [67] `Reference`.
+pub fn ends_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_reference(), r@),
+{
+    ends_whole(s, k, &is_reference, Ghost(p_reference()))
 }
 
 } // verus!

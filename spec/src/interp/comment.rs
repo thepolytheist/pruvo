@@ -7,6 +7,9 @@ use crate::comment::*;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{has_prefix, has_suffix};
@@ -23,7 +26,7 @@ pub open spec fn comment_body_ok(s: Seq<u32>) -> bool {
         0 <= i < s.len() && #[trigger] s[i] == 0x2D ==> i + 1 < s.len() && s[i + 1] != 0x2D
 }
 
-/// `((Char - '-') | ('-' (Char - '-')))*` means [`comment_body_ok`].
+/// `((Char - '-') | ('-' (Char - '-')))*` means `comment_body_ok`.
 pub proof fn lemma_comment_body(s: Seq<u32>)
     ensures
         in_star(comment_piece(), s) == comment_body_ok(s),
@@ -100,7 +103,7 @@ pub proof fn lemma_comment_body(s: Seq<u32>)
     }
 }
 
-/// Executable check of [`comment_body_ok`].
+/// Executable check of `comment_body_ok`.
 fn is_comment_body(s: &[u32]) -> (r: bool)
     ensures
         r == comment_body_ok(s@),
@@ -149,6 +152,16 @@ pub fn is_comment(s: &[u32]) -> (r: bool)
         lemma_comment_body(body@);
     }
     is_comment_body(body)
+}
+
+/// Ends of [15] `Comment`.
+pub fn ends_comment(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_comment(), r@),
+{
+    ends_whole(s, k, &is_comment, Ghost(p_comment()))
 }
 
 } // verus!

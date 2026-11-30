@@ -6,7 +6,7 @@ use vstd::prelude::*;
 
 verus! {
 
-/// Executable check for production [2] `Char`, proven equal to [`p_char`].
+/// Executable check for production [2] `Char`, proven equal to `p_char`.
 pub fn is_char(c: u32) -> (r: bool)
     ensures
         r == p_char(c),

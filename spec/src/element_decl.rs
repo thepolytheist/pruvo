@@ -4,11 +4,11 @@
 //! and [50] `seq`, which contain `cp`. The grammar combinators describe only non-recursive
 //! languages, so the recursion is written by nesting depth (decision 0004):
 //!
-//! - [`cp_with`], [`choice_with`] and [`seq_with`] are productions [48], [49] and [50]
+//! - `cp_with`, `choice_with` and `seq_with` are productions [48], [49] and [50]
 //!   transcribed symbol for symbol, with the inner `cp` as a parameter.
-//! - [`cp_at`]`(d)` is the content particles nested at most `d` deep: nothing at depth 0,
+//! - `cp_at(d)` is the content particles nested at most `d` deep: nothing at depth 0,
 //!   and [48] with `cp_at(d)` for the inner `cp` at depth `d + 1`.
-//! - [`p_cp`] is every content particle of any depth, the union of all `cp_at(d)`: the
+//! - `p_cp` is every content particle of any depth, the union of all `cp_at(d)`: the
 //!   least language that satisfies [48]. `interp::element_decl::lemma_cp_fixpoint` proves
 //!   that it satisfies [48] as written, `p_cp == cp_with(p_cp)`.
 //!

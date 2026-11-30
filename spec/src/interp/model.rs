@@ -26,7 +26,7 @@ pub open spec fn element(local: Chars, children: Seq<Node>) -> Element {
     }
 }
 
-/// [`inv_children`] means what its documentation says: every child is well-shaped, and no
+/// `inv_children` means what its documentation says: every child is well-shaped, and no
 /// two adjacent children are both text. Reviewers can read this statement instead of the
 /// recursive definition.
 pub proof fn lemma_inv_children_iff(cs: Seq<Node>)
