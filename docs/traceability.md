@@ -64,7 +64,9 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §4.1 | [67] `Reference` | `references::p_reference` | n/a | `interp::references::is_reference` | `spec/tests/references.rs` |
 | XML 1.0 5e §4.1 | [68] `EntityRef` | `references::p_entity_ref` | n/a | `interp::references::is_entity_ref` | `spec/tests/references.rs` |
 | XML 1.0 5e §4.1 | [69] `PEReference` | `references::p_pe_reference` | n/a | `interp::references::is_pe_reference` | `spec/tests/references.rs` |
-| XML 1.0 5e §4.1 | WFC: Entity Declared, Parsed Entity, No Recursion, In DTD | not yet: need entity declarations (plan §4 step 4) | | | |
+| XML 1.0 5e §4.1 | WFC: Entity Declared (references in the document element) | `entities::wfc_entity_declared` on `element_in(declared_names(x))` (decision 0005; fixpoint proven: `lemma_element_in_fixpoint`), `spec_entity_declared_result` | `P-1-DOCUMENT`, `WFC-ENTITY-DECLARED` | `interp::entities::is_entity_declared`, `check_entity_declared` | `spec/tests/entities.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §4.1 | WFC: Entity Declared (attribute-list default values; replacement text) | not yet: steps 2 and 3 of decision 0005 | | | |
+| XML 1.0 5e §4.1 | WFC: Parsed Entity, No Recursion, In DTD | not yet: steps 2 to 4 of decision 0005 | | | |
 | XML 1.0 5e §4.2 | [70] `EntityDecl` | `entity_decl::p_entity_decl` | n/a | `interp::entity_decl::is_entity_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.2 | [71] `GEDecl` | `entity_decl::p_ge_decl` | n/a | `interp::entity_decl::is_ge_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.2 | [72] `PEDecl` | `entity_decl::p_pe_decl` | n/a | `interp::entity_decl::is_pe_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |

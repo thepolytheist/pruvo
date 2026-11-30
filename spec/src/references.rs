@@ -2,8 +2,8 @@
 //!
 //! The constraints on entity references (WFC Entity Declared, Parsed Entity, No Recursion,
 //! In DTD) depend on the document's entity declarations and are specified with the entity
-//! layer (plan §4 step 4). WFC Legal Character depends only on the reference itself and is
-//! specified here.
+//! layer in `entities.rs` (decision 0005). WFC Legal Character depends only on the reference
+//! itself and is specified here.
 
 #[cfg(verus_only)]
 use crate::chars::p_char;

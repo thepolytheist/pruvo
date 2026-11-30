@@ -459,6 +459,74 @@ pub fn count_char(s: &[u32], c: u32) -> (r: usize)
     n
 }
 
+/// Ends of `content_items_with(it, e)`, with `e` decided by `fe`, `it` by `fitems` and
+/// `CharData` by `fcd`.
+pub fn ends_content_items_with<
+    FE: Fn(&[u32], usize) -> Vec<bool>,
+    FI: Fn(&[u32], usize) -> Vec<bool>,
+    FC: Fn(&[u32], usize) -> Vec<bool>,
+>(
+    s: &[u32],
+    k: usize,
+    fe: &FE,
+    Ghost(e): Ghost<Lang>,
+    fitems: &FI,
+    Ghost(it): Ghost<Lang>,
+    fcd: &FC,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fe, s, e),
+        ends_fn_at(fitems, s, it),
+        ends_fn_at(fcd, s, p_char_data()),
+    ensures
+        is_ends(s@, k as int, content_items_with(it, e), r@),
+{
+    let ge: Ghost<Lang> = Ghost(e);
+    let git: Ghost<Lang> = Ghost(it);
+    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fe, s, ge@),
+            ends_fn_at(fitems, s, git@),
+        ensures
+            is_ends(s@, k as int, alt(ge@, git@), r@),
+        { ends_alt(s, k, fe, fitems, ge, git) };
+    let ocd = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcd, s, p_char_data()),
+        ensures
+            is_ends(s@, k as int, opt(p_char_data()), r@),
+        { ends_opt(s, k, fcd, Ghost(p_char_data())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fe, s, ge@),
+            ends_fn_at(fitems, s, git@),
+            ends_fn_at(fcd, s, p_char_data()),
+        ensures
+            is_ends(s@, k as int, cat(alt(ge@, git@), opt(p_char_data())), r@),
+        { ends_cat(s, k, &item, &ocd, Ghost(alt(ge@, git@)), Ghost(opt(p_char_data()))) };
+    let pieces = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fe, s, ge@),
+            ends_fn_at(fitems, s, git@),
+            ends_fn_at(fcd, s, p_char_data()),
+        ensures
+            is_ends(s@, k as int, star(cat(alt(ge@, git@), opt(p_char_data()))), r@),
+        { ends_star(s, k, &piece, Ghost(cat(alt(ge@, git@), opt(p_char_data())))) };
+    ends_cat(
+        s,
+        k,
+        &ocd,
+        &pieces,
+        Ghost(opt(p_char_data())),
+        Ghost(star(cat(alt(e, git@), opt(p_char_data())))),
+    )
+}
+
 /// Ends of [43] with the inner `element` decided by `fe`, and the other parts by
 /// `fitems` (`Reference | CDSect | PI | Comment`) and `fcd` (`CharData`).
 pub fn ends_content_with<
@@ -481,48 +549,10 @@ pub fn ends_content_with<
     ensures
         is_ends(s@, k as int, content_with(e), r@),
 {
-    let ge: Ghost<Lang> = Ghost(e);
-    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fe, s, ge@),
-            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
-        ensures
-            is_ends(s@, k as int, alt(ge@, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))), r@),
-        { ends_alt(s, k, fe, fitems, ge, Ghost(alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))))) };
-    let ocd = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcd, s, p_char_data()),
-        ensures
-            is_ends(s@, k as int, opt(p_char_data()), r@),
-        { ends_opt(s, k, fcd, Ghost(p_char_data())) };
-    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fe, s, ge@),
-            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
-            ends_fn_at(fcd, s, p_char_data()),
-        ensures
-            is_ends(s@, k as int, cat(alt(ge@, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))), opt(p_char_data())), r@),
-        { ends_cat(s, k, &item, &ocd, Ghost(alt(ge@, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))))), Ghost(opt(p_char_data()))) };
-    let pieces = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fe, s, ge@),
-            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
-            ends_fn_at(fcd, s, p_char_data()),
-        ensures
-            is_ends(s@, k as int, star(cat(alt(ge@, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))), opt(p_char_data()))), r@),
-        { ends_star(s, k, &piece, Ghost(cat(alt(ge@, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))), opt(p_char_data())))) };
-    ends_cat(
-        s,
-        k,
-        &ocd,
-        &pieces,
-        Ghost(opt(p_char_data())),
-        Ghost(star(cat(alt(e, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))), opt(p_char_data())))),
-    )
+    proof {
+        lemma_content_items(e);
+    }
+    ends_content_items_with(s, k, fe, Ghost(e), fitems, Ghost(content_items()), fcd)
 }
 
 /// For every start position in `s`, the ends of [39]: the generic depth table (`tags_table`)
@@ -647,20 +677,63 @@ proof fn lemma_match_split(e: Lang)
     assert(element_match_with(e) =~= alt(p_empty_elem_tag(), matched_with(e)));
 }
 
+/// [43] with the inner `element` as `e` and the other items as `it`: `CharData? ((e | it)
+/// CharData?)*`. [43] itself is `content_items_with(ITEMS, e)`, with `it` its
+/// `Reference | CDSect | PI | Comment`.
+pub open spec fn content_items_with(it: Lang, e: Lang) -> Lang {
+    cat(opt(p_char_data()), star(cat(alt(e, it), opt(p_char_data()))))
+}
+
+/// `Reference | CDSect | PI | Comment`, the items of [43] other than `element`.
+pub open spec fn content_items() -> Lang {
+    alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))
+}
+
+pub proof fn lemma_content_items(e: Lang)
+    ensures
+        content_with(e) == content_items_with(content_items(), e),
+{
+}
+
+pub proof fn lemma_content_items_sub(it: Lang, a: Lang, b: Lang, n: int)
+    requires
+        sub_within(0x3C, a, b, n),
+    ensures
+        sub_within(0x3C, content_items_with(it, a), content_items_with(it, b), n),
+{
+    let cd = opt(p_char_data());
+    lemma_sub_refl(0x3C, it, n);
+    lemma_sub_refl(0x3C, cd, n);
+    lemma_sub_alt(0x3C, a, it, b, it, n);
+    lemma_sub_cat(0x3C, alt(a, it), cd, alt(b, it), cd, n);
+    lemma_sub_star(0x3C, cat(alt(a, it), cd), cat(alt(b, it), cd), n);
+    lemma_sub_cat(0x3C, cd, star(cat(alt(a, it), cd)), cd, star(cat(alt(b, it), cd)), n);
+}
+
+pub proof fn lemma_content_items_inside(it: Lang, s: Seq<u32>, a: Lang, b: Lang)
+    requires
+        inside(s, a, b),
+    ensures
+        inside(s, content_items_with(it, a), content_items_with(it, b)),
+{
+    let cd = opt(p_char_data());
+    lemma_inside_refl(s, it);
+    lemma_inside_refl(s, cd);
+    lemma_inside_alt(s, a, it, b, it);
+    lemma_inside_cat(s, alt(a, it), cd, alt(b, it), cd);
+    lemma_inside_star(s, cat(alt(a, it), cd), cat(alt(b, it), cd));
+    lemma_inside_cat(s, cd, star(cat(alt(a, it), cd)), cd, star(cat(alt(b, it), cd)));
+}
+
 proof fn lemma_content_sub(a: Lang, b: Lang, n: int)
     requires
         sub_within(0x3C, a, b, n),
     ensures
         sub_within(0x3C, content_with(a), content_with(b), n),
 {
-    let items = alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())));
-    let cd = opt(p_char_data());
-    lemma_sub_refl(0x3C, items, n);
-    lemma_sub_refl(0x3C, cd, n);
-    lemma_sub_alt(0x3C, a, items, b, items, n);
-    lemma_sub_cat(0x3C, alt(a, items), cd, alt(b, items), cd, n);
-    lemma_sub_star(0x3C, cat(alt(a, items), cd), cat(alt(b, items), cd), n);
-    lemma_sub_cat(0x3C, cd, star(cat(alt(a, items), cd)), cd, star(cat(alt(b, items), cd)), n);
+    lemma_content_items(a);
+    lemma_content_items(b);
+    lemma_content_items_sub(content_items(), a, b, n);
 }
 
 proof fn lemma_content_inside(s: Seq<u32>, a: Lang, b: Lang)
@@ -669,14 +742,9 @@ proof fn lemma_content_inside(s: Seq<u32>, a: Lang, b: Lang)
     ensures
         inside(s, content_with(a), content_with(b)),
 {
-    let items = alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())));
-    let cd = opt(p_char_data());
-    lemma_inside_refl(s, items);
-    lemma_inside_refl(s, cd);
-    lemma_inside_alt(s, a, items, b, items);
-    lemma_inside_cat(s, alt(a, items), cd, alt(b, items), cd);
-    lemma_inside_star(s, cat(alt(a, items), cd), cat(alt(b, items), cd));
-    lemma_inside_cat(s, cd, star(cat(alt(a, items), cd)), cd, star(cat(alt(b, items), cd)));
+    lemma_content_items(a);
+    lemma_content_items(b);
+    lemma_content_items_inside(content_items(), s, a, b);
 }
 
 proof fn lemma_stag_named_marker(nm: Seq<u32>)
@@ -841,7 +909,7 @@ proof fn lemma_stag_named_shape(x: Seq<u32>, nm: Seq<u32>)
 }
 
 /// Executable: the end of the run of `NameChar`s from `i`.
-fn name_run(s: &[u32], i: usize) -> (r: usize)
+pub fn name_run(s: &[u32], i: usize) -> (r: usize)
     requires
         i <= s@.len(),
     ensures
@@ -1298,64 +1366,70 @@ pub fn check_element(s: &[u32]) -> (r: WfResult)
 // The constraints on tags (Unique Att Spec) restrict [39] by replacing its start-tag and
 // empty-element tag languages. The depth table below works for any such pair.
 
+/// [39] with its start-tag language `st`, empty-element tag language `em` and the other
+/// items of its content `it`, as a function of its inner `element`.
+pub open spec fn tags_items_fn(st: Lang, em: Lang, it: Lang) -> spec_fn(Lang) -> Lang {
+    |e: Lang| alt(em, cat(st, cat(content_items_with(it, e), p_etag())))
+}
+
 /// [39] with its start-tag language `st` and empty-element tag language `em`, as a function
 /// of its inner `element`.
 pub open spec fn tags_fn(st: Lang, em: Lang) -> spec_fn(Lang) -> Lang {
-    |e: Lang| alt(em, cat(st, cat(content_with(e), p_etag())))
+    tags_items_fn(st, em, content_items())
 }
 
 /// [39] with other tags nests in `<` when every start-tag contains a `<`.
-pub proof fn lemma_tags_nests(st: Lang, em: Lang)
+pub proof fn lemma_tags_items_nests(st: Lang, em: Lang, it: Lang)
     requires
         has_marker(0x3C, st),
     ensures
-        nests(0x3C, tags_fn(st, em)),
+        nests(0x3C, tags_items_fn(st, em, it)),
 {
     assert forall|a: Lang, b: Lang, n: int| #[trigger] sub_within(0x3C, a, b, n) implies sub_within(
         0x3C,
-        tags_fn(st, em)(a),
-        tags_fn(st, em)(b),
+        tags_items_fn(st, em, it)(a),
+        tags_items_fn(st, em, it)(b),
         n + 1,
     ) by {
-        lemma_content_sub(a, b, n);
+        lemma_content_items_sub(it, a, b, n);
         lemma_sub_refl(0x3C, p_etag(), n);
         lemma_sub_refl(0x3C, em, n + 1);
-        lemma_sub_cat(0x3C, content_with(a), p_etag(), content_with(b), p_etag(), n);
-        lemma_sub_lead(0x3C, st, cat(content_with(a), p_etag()), cat(content_with(b), p_etag()), n);
+        lemma_sub_cat(0x3C, content_items_with(it, a), p_etag(), content_items_with(it, b), p_etag(), n);
+        lemma_sub_lead(0x3C, st, cat(content_items_with(it, a), p_etag()), cat(content_items_with(it, b), p_etag()), n);
         lemma_sub_alt(
             0x3C,
             em,
-            cat(st, cat(content_with(a), p_etag())),
+            cat(st, cat(content_items_with(it, a), p_etag())),
             em,
-            cat(st, cat(content_with(b), p_etag())),
+            cat(st, cat(content_items_with(it, b), p_etag())),
             n + 1,
         );
     }
 }
 
 /// [39] with other tags is local.
-pub proof fn lemma_tags_local(st: Lang, em: Lang)
+pub proof fn lemma_tags_items_local(st: Lang, em: Lang, it: Lang)
     ensures
-        local(tags_fn(st, em)),
+        local(tags_items_fn(st, em, it)),
 {
     assert forall|s: Seq<u32>, a: Lang, b: Lang| #[trigger] inside(s, a, b) implies inside(
         s,
-        tags_fn(st, em)(a),
-        tags_fn(st, em)(b),
+        tags_items_fn(st, em, it)(a),
+        tags_items_fn(st, em, it)(b),
     ) by {
-        lemma_content_inside(s, a, b);
+        lemma_content_items_inside(it, s, a, b);
         lemma_inside_refl(s, p_etag());
         lemma_inside_refl(s, st);
         lemma_inside_refl(s, em);
-        lemma_inside_cat(s, content_with(a), p_etag(), content_with(b), p_etag());
-        lemma_inside_cat(s, st, cat(content_with(a), p_etag()), st, cat(content_with(b), p_etag()));
-        lemma_inside_alt(s, em, cat(st, cat(content_with(a), p_etag())), em, cat(st, cat(content_with(b), p_etag())));
+        lemma_inside_cat(s, content_items_with(it, a), p_etag(), content_items_with(it, b), p_etag());
+        lemma_inside_cat(s, st, cat(content_items_with(it, a), p_etag()), st, cat(content_items_with(it, b), p_etag()));
+        lemma_inside_alt(s, em, cat(st, cat(content_items_with(it, a), p_etag())), em, cat(st, cat(content_items_with(it, b), p_etag())));
     }
 }
 
 /// Ends of [39] with other tags, with the inner `element` decided by `fe`.
 #[allow(clippy::too_many_arguments)]
-fn ends_tags_with<
+fn ends_tags_items_with<
     FE: Fn(&[u32], usize) -> Vec<bool>,
     FS: Fn(&[u32], usize) -> Vec<bool>,
     FT: Fn(&[u32], usize) -> Vec<bool>,
@@ -1373,6 +1447,7 @@ fn ends_tags_with<
     fempty: &FM,
     Ghost(em): Ghost<Lang>,
     fitems: &FI,
+    Ghost(it): Ghost<Lang>,
     fcd: &FC,
 ) -> (r: Vec<bool>)
     requires
@@ -1381,40 +1456,41 @@ fn ends_tags_with<
         ends_fn_at(fstag, s, st),
         ends_fn_at(fetag, s, p_etag()),
         ends_fn_at(fempty, s, em),
-        ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+        ends_fn_at(fitems, s, it),
         ends_fn_at(fcd, s, p_char_data()),
     ensures
-        is_ends(s@, k as int, tags_fn(st, em)(e), r@),
+        is_ends(s@, k as int, tags_items_fn(st, em, it)(e), r@),
 {
     let ge: Ghost<Lang> = Ghost(e);
+    let git: Ghost<Lang> = Ghost(it);
     let gst: Ghost<Lang> = Ghost(st);
     let content = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
             ends_fn_at(fe, s, ge@),
-            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(fitems, s, git@),
             ends_fn_at(fcd, s, p_char_data()),
         ensures
-            is_ends(s@, k as int, content_with(ge@), r@),
-        { ends_content_with(s, k, fe, ge, fitems, fcd) };
+            is_ends(s@, k as int, content_items_with(git@, ge@), r@),
+        { ends_content_items_with(s, k, fe, ge, fitems, git, fcd) };
     let full = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
             ends_fn_at(fe, s, ge@),
-            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(fitems, s, git@),
             ends_fn_at(fcd, s, p_char_data()),
             ends_fn_at(fstag, s, gst@),
             ends_fn_at(fetag, s, p_etag()),
         ensures
-            is_ends(s@, k as int, cat(gst@, cat(content_with(ge@), p_etag())), r@),
-        { ends_cat3(s, k, fstag, &content, fetag, gst, Ghost(content_with(ge@)), Ghost(p_etag())) };
-    ends_alt(s, k, fempty, &full, Ghost(em), Ghost(cat(st, cat(content_with(e), p_etag()))))
+            is_ends(s@, k as int, cat(gst@, cat(content_items_with(git@, ge@), p_etag())), r@),
+        { ends_cat3(s, k, fstag, &content, fetag, gst, Ghost(content_items_with(git@, ge@)), Ghost(p_etag())) };
+    ends_alt(s, k, fempty, &full, Ghost(em), Ghost(cat(st, cat(content_items_with(it, e), p_etag()))))
 }
 
 /// For every start position, the ends of depth `d + 1` of [39] with other tags, from the
 /// table for depth `d`.
 #[allow(clippy::too_many_arguments)]
-fn tags_table_step<
+fn tags_items_table_step<
     FS: Fn(&[u32], usize) -> Vec<bool>,
     FT: Fn(&[u32], usize) -> Vec<bool>,
     FM: Fn(&[u32], usize) -> Vec<bool>,
@@ -1430,21 +1506,22 @@ fn tags_table_step<
     fempty: &FM,
     Ghost(em): Ghost<Lang>,
     fitems: &FI,
+    Ghost(it): Ghost<Lang>,
     fcd: &FC,
 ) -> (t: Vec<Vec<bool>>)
     requires
         prev@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, iter_at(tags_fn(st, em), d), #[trigger] prev@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, iter_at(tags_items_fn(st, em, it), d), #[trigger] prev@[k]@),
         ends_fn_at(fstag, s, st),
         ends_fn_at(fetag, s, p_etag()),
         ends_fn_at(fempty, s, em),
-        ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+        ends_fn_at(fitems, s, it),
         ends_fn_at(fcd, s, p_char_data()),
     ensures
         t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, iter_at(tags_fn(st, em), d + 1), #[trigger] t@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, iter_at(tags_items_fn(st, em, it), d + 1), #[trigger] t@[k]@),
 {
-    let _gl: Ghost<Lang> = Ghost(iter_at(tags_fn(st, em), d));
+    let _gl: Ghost<Lang> = Ghost(iter_at(tags_items_fn(st, em, it), d));
     let look = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
         requires
             _s2@ == s@,
@@ -1454,7 +1531,7 @@ fn tags_table_step<
         ensures
             is_ends(_s2@, k2 as int, _gl@, r@),
         { copy_ends_of(&prev[k2]) };
-    assert(iter_at(tags_fn(st, em), d + 1) == tags_fn(st, em)(iter_at(tags_fn(st, em), d)));
+    assert(iter_at(tags_items_fn(st, em, it), d + 1) == tags_items_fn(st, em, it)(iter_at(tags_items_fn(st, em, it), d)));
     assert forall|k2: usize| k2 <= s@.len() implies #[trigger] look.requires((s, k2)) by {}
     assert forall|k2: usize, r: Vec<bool>| k2 <= s@.len() && #[trigger] look.ensures((s, k2), r) implies is_ends(s@, k2 as int, _gl@, r@) by {}
     let mut t: Vec<Vec<bool>> = Vec::new();
@@ -1464,18 +1541,18 @@ fn tags_table_step<
             ends_fn_at(&look, s, _gl@),
             k <= prev@.len(),
             t@.len() == k,
-            _gl@ == iter_at(tags_fn(st, em), d),
-            iter_at(tags_fn(st, em), d + 1) == tags_fn(st, em)(_gl@),
+            _gl@ == iter_at(tags_items_fn(st, em, it), d),
+            iter_at(tags_items_fn(st, em, it), d + 1) == tags_items_fn(st, em, it)(_gl@),
             prev@.len() == s@.len() + 1,
             ends_fn_at(fstag, s, st),
             ends_fn_at(fetag, s, p_etag()),
             ends_fn_at(fempty, s, em),
-            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(fitems, s, it),
             ends_fn_at(fcd, s, p_char_data()),
-            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, iter_at(tags_fn(st, em), d + 1), #[trigger] t@[k2]@),
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), d + 1), #[trigger] t@[k2]@),
         decreases prev@.len() - k,
     {
-        let e = ends_tags_with(s, k, &look, Ghost(_gl@), fstag, Ghost(st), fetag, fempty, Ghost(em), fitems, fcd);
+        let e = ends_tags_items_with(s, k, &look, Ghost(_gl@), fstag, Ghost(st), fetag, fempty, Ghost(em), fitems, Ghost(it), fcd);
         t.push(e);
         k += 1;
     }
@@ -1483,25 +1560,25 @@ fn tags_table_step<
 }
 
 /// If the tables for depths `d` and `d + 1` are equal, the one for `d` serves any deeper `e`.
-proof fn lemma_tags_stable(st: Lang, em: Lang, s: Seq<u32>, t: Seq<Vec<bool>>, next: Seq<Vec<bool>>, d: nat, e: nat)
+proof fn lemma_tags_items_stable(st: Lang, em: Lang, it: Lang, s: Seq<u32>, t: Seq<Vec<bool>>, next: Seq<Vec<bool>>, d: nat, e: nat)
     requires
         d <= e,
         t.len() == s.len() + 1,
         next.len() == s.len() + 1,
         forall|k: int| 0 <= k <= s.len() ==> #[trigger] t[k]@ == next[k]@,
-        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_fn(st, em), d), #[trigger] t[k]@),
-        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_fn(st, em), d + 1), #[trigger] next[k]@),
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_items_fn(st, em, it), d), #[trigger] t[k]@),
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_items_fn(st, em, it), d + 1), #[trigger] next[k]@),
     ensures
-        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_fn(st, em), e), #[trigger] t[k]@),
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_items_fn(st, em, it), e), #[trigger] t[k]@),
 {
-    let f = tags_fn(st, em);
+    let f = tags_items_fn(st, em, it);
     assert forall|i: int, j: int| 0 <= i <= j <= s.len() implies iter_at(f, d)(s.subrange(i, j)) == iter_at(f, d + 1)(#[trigger] s.subrange(i, j)) by {
         assert(is_ends(s, i, iter_at(f, d), t[i]@));
         assert(is_ends(s, i, iter_at(f, d + 1), next[i]@));
         assert(t[i]@[j] == next[i]@[j]);
     }
     assert(agree_in(s, iter_at(f, d), iter_at(f, d + 1)));
-    lemma_tags_local(st, em);
+    lemma_tags_items_local(st, em, it);
     lemma_iter_stable(f, s, d, e);
     assert forall|k: int| 0 <= k <= s.len() implies is_ends(s, k, iter_at(f, e), #[trigger] t[k]@) by {
         assert(is_ends(s, k, iter_at(f, d), t[k]@));
@@ -1513,27 +1590,35 @@ proof fn lemma_tags_stable(st: Lang, em: Lang, s: Seq<u32>, t: Seq<Vec<bool>>, n
     }
 }
 
-/// For every start position, the ends of [39] with the tag languages `st` and `em` decided
-/// by `fstag` and `fempty`, to any depth.
-pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> Vec<bool>>(
+/// For every start position, the ends of [39] with the tag languages `st` and `em` and the
+/// other content items `it`, decided by `fstag`, `fempty` and `fitems`, to any depth.
+pub fn tags_items_table<
+    FS: Fn(&[u32], usize) -> Vec<bool>,
+    FM: Fn(&[u32], usize) -> Vec<bool>,
+    FI: Fn(&[u32], usize) -> Vec<bool>,
+>(
     s: &[u32],
     fstag: &FS,
     Ghost(st): Ghost<Lang>,
     fempty: &FM,
     Ghost(em): Ghost<Lang>,
+    fitems: &FI,
+    Ghost(it): Ghost<Lang>,
 ) -> (t: Vec<Vec<bool>>)
     requires
         has_marker(0x3C, st),
         ends_fn_at(fstag, s, st),
         ends_fn_at(fempty, s, em),
+        ends_fn_at(fitems, s, it),
     ensures
         t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, fix(tags_fn(st, em)), #[trigger] t@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, fix(tags_items_fn(st, em, it)), #[trigger] t@[k]@),
 {
     let tstag = table_of(s, fstag, Ghost(st));
     let tetag = table_of(s, &ends_etag, Ghost(p_etag()));
     let tempty = table_of(s, fempty, Ghost(em));
-    let titems = table_of(s, &ends_items, Ghost(alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))));
+    let titems = table_of(s, fitems, Ghost(it));
+    let _gitems: Ghost<Lang> = Ghost(it);
     let tcd = table_of(s, &ends_char_data, Ghost(p_char_data()));
     let _gstag: Ghost<Lang> = Ghost(st);
     let lstag = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
@@ -1569,9 +1654,9 @@ pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> V
             _s2@ == s@,
             k2 <= _s2@.len(),
             titems@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))), #[trigger] titems@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, _gitems@, #[trigger] titems@[k]@),
         ensures
-            is_ends(_s2@, k2 as int, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))), r@),
+            is_ends(_s2@, k2 as int, _gitems@, r@),
         { copy_ends_of(&titems[k2]) };
     let lcd = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
         requires
@@ -1594,7 +1679,7 @@ pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> V
             z@.len() == s@.len() + 1,
             k <= z@.len(),
             t@.len() == k,
-            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, iter_at(tags_fn(st, em), 0), #[trigger] t@[k2]@),
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), 0), #[trigger] t@[k2]@),
         decreases z@.len() - k,
     {
         let r = no_ends(s);
@@ -1610,19 +1695,20 @@ pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> V
             t@.len() == s@.len() + 1,
             _gstag@ == st,
             _gempty@ == em,
-            forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, iter_at(tags_fn(st, em), i as nat), #[trigger] t@[k2]@),
-            stable ==> forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, iter_at(tags_fn(st, em), (c + 1) as nat), #[trigger] t@[k2]@),
+            _gitems@ == it,
+            forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), i as nat), #[trigger] t@[k2]@),
+            stable ==> forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), (c + 1) as nat), #[trigger] t@[k2]@),
             ends_fn_at(&lstag, s, st),
             ends_fn_at(&letag, s, p_etag()),
             ends_fn_at(&lempty, s, em),
-            ends_fn_at(&litems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(&litems, s, it),
             ends_fn_at(&lcd, s, p_char_data()),
         decreases c + 1 - i, if stable { 0int } else { 1int },
     {
-        let next = tags_table_step(s, &t, Ghost(i as nat), &lstag, Ghost(st), &letag, &lempty, Ghost(em), &litems, &lcd);
+        let next = tags_items_table_step(s, &t, Ghost(i as nat), &lstag, Ghost(st), &letag, &lempty, Ghost(em), &litems, Ghost(it), &lcd);
         if tables_equal(&next, &t) {
             proof {
-                lemma_tags_stable(st, em, s@, t@, next@, i as nat, (c + 1) as nat);
+                lemma_tags_items_stable(st, em, it, s@, t@, next@, i as nat, (c + 1) as nat);
             }
             stable = true;
         } else {
@@ -1631,17 +1717,55 @@ pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> V
         }
     }
     proof {
-        lemma_tags_nests(st, em);
-        lemma_fix_in_input(0x3C, tags_fn(st, em), s@, (c + 1) as nat);
-        assert forall|k: int| 0 <= k <= s@.len() implies is_ends(s@, k, fix(tags_fn(st, em)), #[trigger] t@[k]@) by {
-            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] t@[k]@[j] <==> (k <= j && fix(tags_fn(st, em))(s@.subrange(k, j)))) by {
+        lemma_tags_items_nests(st, em, it);
+        lemma_fix_in_input(0x3C, tags_items_fn(st, em, it), s@, (c + 1) as nat);
+        assert forall|k: int| 0 <= k <= s@.len() implies is_ends(s@, k, fix(tags_items_fn(st, em, it)), #[trigger] t@[k]@) by {
+            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] t@[k]@[j] <==> (k <= j && fix(tags_items_fn(st, em, it))(s@.subrange(k, j)))) by {
                 if k <= j {
-                    assert(fix(tags_fn(st, em))(s@.subrange(k, j)) == iter_at(tags_fn(st, em), (c + 1) as nat)(s@.subrange(k, j)));
+                    assert(fix(tags_items_fn(st, em, it))(s@.subrange(k, j)) == iter_at(tags_items_fn(st, em, it), (c + 1) as nat)(s@.subrange(k, j)));
                 }
             }
         }
     }
     t
+}
+
+/// For every start position, the ends of [39] with the tag languages `st` and `em` decided
+/// by `fstag` and `fempty`, to any depth.
+pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+) -> (t: Vec<Vec<bool>>)
+    requires
+        has_marker(0x3C, st),
+        ends_fn_at(fstag, s, st),
+        ends_fn_at(fempty, s, em),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, fix(tags_fn(st, em)), #[trigger] t@[k]@),
+{
+    tags_items_table(s, fstag, Ghost(st), fempty, Ghost(em), &ends_items, Ghost(content_items()))
+}
+
+/// [39] with other tags nests in `<` when every start-tag contains a `<`.
+pub proof fn lemma_tags_nests(st: Lang, em: Lang)
+    requires
+        has_marker(0x3C, st),
+    ensures
+        nests(0x3C, tags_fn(st, em)),
+{
+    lemma_tags_items_nests(st, em, content_items());
+}
+
+/// [39] with other tags is local.
+pub proof fn lemma_tags_local(st: Lang, em: Lang)
+    ensures
+        local(tags_fn(st, em)),
+{
+    lemma_tags_items_local(st, em, content_items());
 }
 
 // --- WFC: Unique Att Spec -------------------------------------------------------------------

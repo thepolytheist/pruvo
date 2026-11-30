@@ -18,6 +18,7 @@ pub mod element;
 pub mod element_decl;
 pub mod encoding;
 pub mod ends;
+pub mod entities;
 pub mod entity_decl;
 pub mod grammar;
 pub mod model;

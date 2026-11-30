@@ -6,15 +6,15 @@ Each candidate is checked as a whole [1] document; most are one element, and the
 strings also put comments and PIs around it. Three sources are combined:
 every string of up to four tokens from a set of tags, text, references, comments, PIs, CDATA
 sections and stray markup characters; random well-formed elements up to depth 4 (fixed
-seed), each also with one character deleted or duplicated; and hand-written tag and
-attribute variants.
+seed), each also with one character deleted or duplicated; hand-written tag and attribute
+variants; and entity references under internal and external DTDs.
 
-Pruvo accepts a document when the verified checker accepts it as a [1] document and its
-root element satisfies WFC Element Type Match and WFC Unique Att Spec (also verified).
+Pruvo accepts a document when the verified checker accepts it as a [1] document and it
+satisfies WFC Element Type Match, WFC Unique Att Spec and WFC Entity Declared (also
+verified).
 
-The parsers also apply well-formedness constraints that are not specified for content yet:
-Entity Declared (only the five predefined entities are declared here) and Legal Character in
-references. The generated inputs keep to them and names have no colons
+The parsers also apply a well-formedness constraint that is not specified for content yet:
+Legal Character in references. The generated inputs keep to them and names have no colons
 (namespaces), but deletions and duplications can break them. A document Pruvo accepts that
 breaks one of them is set aside, counted separately, by a plain check (`wfc_filter`, not
 verified) until the constraints are specified.
@@ -31,6 +31,16 @@ TAGS = ["<a b='1'>", "<a b='1' c=\"2\">", "<a b = '1' >", "<a\nb='1'\t>", "<a b=
         "<a b>", "<a b='1'c='2'>", "<a b='<'>", "<a b='1' b='2'>", "< a>", "<a b='&lt;'>",
         "<a b='&#60;'>", "<a b=\"'\">", "<a b='&'>", "<a b=1>"]
 ENDS = ["</a>", "</a >", "</a\n>", "</ a>", "</a b='1'>", "</a/>"]
+DTDS = ["", "<!DOCTYPE a>", "<!DOCTYPE a []>", "<!DOCTYPE a [<!ENTITY e 'x'>]>",
+        "<!DOCTYPE a [<!ENTITY f 'y'>]>", "<!DOCTYPE a [<!ENTITY % e 'x'>]>",
+        "<!DOCTYPE a [<!ENTITY ee 'x'><!ENTITY e \"&amp;\">]>", "<!DOCTYPE a [<!-- <!ENTITY e 'x'> -->]>",
+        "<!DOCTYPE a SYSTEM 'x.dtd'>", "<!DOCTYPE a PUBLIC 'p' 'x.dtd' [<!ENTITY f 'y'>]>",
+        "<!DOCTYPE a [<!ENTITY % p ''> %p;]>", "<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'x.dtd'>",
+        "<?xml version='1.0' standalone='no'?><!DOCTYPE a SYSTEM 'x.dtd'>",
+        "<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'x.dtd' [<!ENTITY e 'x'>]>",
+        "<?xml version='1.0' standalone='yes'?>"]
+BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a>&f;&e;</a>", "<a><b>&e;</b></a>", "<a>&ee;</a>",
+          "<a x='&amp;'>&lt;</a>"]
 EMPTIES = ["<a/>", "<a />", "<a b='1'/>", "<a b='1' />", "<a/ >", "<a / >", "<a b/>"]
 
 def element(rng, depth):
@@ -55,6 +65,9 @@ def docs():
             for body in ["", "x", "<a/>"]:
                 yield t + body + e
     yield from EMPTIES
+    for dtd in DTDS:
+        for body in BODIES:
+            yield dtd + body
     rng = random.Random(20261130)
     for _ in range(2000):
         d = element(rng, 4)
@@ -63,14 +76,13 @@ def docs():
         yield d[:i] + d[i + 1:]
         yield d[:i] + d[i] + d[i:]
 
-PREDEFINED = {"lt", "gt", "amp", "apos", "quot"}
 
 def legal_char(v):
     return v in (0x9, 0xA, 0xD) or 0x20 <= v <= 0xD7FF or 0xE000 <= v <= 0xFFFD or 0x10000 <= v <= 0x10FFFF
 
 def wfc_filter(doc):
-    """True if the document breaks Entity Declared or Legal Character, by a plain check. Only
-    applied to documents Pruvo accepts."""
+    """True if the document breaks Legal Character, by a plain check. Only applied to
+    documents Pruvo accepts."""
     body = re.sub(r"<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>", "", doc, flags=re.S)
     for m in re.finditer(r"&(#x[0-9a-fA-F]+|#[0-9]+|[^;&\s]+);", body):
         r = m.group(1)
@@ -80,8 +92,6 @@ def wfc_filter(doc):
         elif r.startswith("#"):
             if not legal_char(int(r[1:])):
                 return True
-        elif r not in PREDEFINED:
-            return True
     return False
 
 def rejected(image, docs, tool):
@@ -110,7 +120,7 @@ def main():
     disagreements, set_aside = [], 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
-        accepted = out[i] == "111"
+        accepted = out[i] == "1111"
         if accepted and wfc_filter(c):
             set_aside += 1
             continue
@@ -119,7 +129,8 @@ def main():
             disagreements.append((c, res))
     print(f"documents: {len(cases)}  accepted by the grammar: {sum(x[0] == '1' for x in out)}  "
           f"also by Element Type Match: {sum(x[:2] == '11' for x in out)}  "
-          f"and Unique Att Spec: {sum(x == '111' for x in out)}  "
+          f"and Unique Att Spec: {sum(x[:3] == '111' for x in out)}  "
+          f"and Entity Declared: {sum(x == '1111' for x in out)}  "
           f"set aside (constraints not specified yet): {set_aside}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:

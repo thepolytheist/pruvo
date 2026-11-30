@@ -26,6 +26,10 @@ pub enum Rule {
     WfcPEsInInternalSubset,
     /// Well-formedness constraint: Unique Att Spec, XML 1.0 (Fifth Edition) §3.1.
     WfcUniqueAttSpec,
+    /// The input does not match production [1] `document`.
+    P1Document,
+    /// Well-formedness constraint: Entity Declared, XML 1.0 (Fifth Edition) §4.1.
+    WfcEntityDeclared,
 }
 
 /// Outcome of a well-formedness check.
@@ -49,6 +53,8 @@ impl Rule {
             Rule::P28bIntSubset => "P-28B-INTSUBSET",
             Rule::WfcPEsInInternalSubset => "WFC-PES-IN-INTERNAL-SUBSET",
             Rule::WfcUniqueAttSpec => "WFC-UNIQUE-ATT-SPEC",
+            Rule::P1Document => "P-1-DOCUMENT",
+            Rule::WfcEntityDeclared => "WFC-ENTITY-DECLARED",
         }
     }
 }
