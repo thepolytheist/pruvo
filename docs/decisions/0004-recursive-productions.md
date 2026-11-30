@@ -139,8 +139,8 @@ constraint, so each rejection names `P-39-ELEMENT` or `WFC-ELEMENT-TYPE-MATCH`.
 The same generic library gives the fixpoint (`lemma_element_match_fixpoint`) and the early
 stop (`lemma_element_match_local`). The checker needs one more fact: the start-tag's `Name`
 is the longest run of `NameChar`s after `<`, because the next character is whitespace or `>`
-(`lemma_matched_name`). So at each start position the checker reads that run once and
-matches the end-tag against it.
+(`lemma_matched_name`). So in each depth pass, the checker reads that run once per start
+position and matches the end-tag against it; the run is not stored between passes.
 
 - 590 verification conditions in total. 3 mutations caught: the `NameChar` run stopping one
   short, the constraint's rejection reported as `P-39-ELEMENT`, and the matched branch taken

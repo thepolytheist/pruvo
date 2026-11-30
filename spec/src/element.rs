@@ -121,19 +121,21 @@ pub open spec fn p_content() -> Lang {
 
 // --- WFC: Element Type Match ----------------------------------------------------------------
 
-/// Production [40] `STag` with its `Name` fixed to `n`.
+/// Production [40] `STag`, XML 1.0 (Fifth Edition) §3.1, with its `Name` fixed to `n`; used by
+/// WFC: Element Type Match (§3).
 pub open spec fn stag_named(n: Seq<u32>) -> Lang {
     cat(lit(str("<")), cat(lit(n), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))))
 }
 
-/// Production [42] `ETag` with its `Name` fixed to `n`.
+/// Production [42] `ETag`, XML 1.0 (Fifth Edition) §3.1, with its `Name` fixed to `n`; used by
+/// WFC: Element Type Match (§3).
 pub open spec fn etag_named(n: Seq<u32>) -> Lang {
     cat(lit(str("</")), cat(lit(n), cat(opt(p_s()), lit(str(">")))))
 }
 
-/// Production [39] with the inner `element` as the parameter `element`, and the end-tag's
-/// `Name` equal to the start-tag's: `EmptyElemTag | STag content ETag` where `STag` and
-/// `ETag` carry the same `Name`.
+/// WFC: Element Type Match, XML 1.0 (Fifth Edition) §3, on production [39] with the inner
+/// `element` as the parameter `element`: `EmptyElemTag | STag content ETag`, where `STag`
+/// and `ETag` carry the same `Name`.
 pub open spec fn element_match_with(element: Lang) -> Lang {
     alt(
         p_empty_elem_tag(),
@@ -143,7 +145,8 @@ pub open spec fn element_match_with(element: Lang) -> Lang {
     )
 }
 
-/// The elements nested at most `d` deep whose start- and end-tag names match, at every level.
+/// WFC: Element Type Match, XML 1.0 (Fifth Edition) §3, on production [39]: the elements
+/// nested at most `d` deep whose start- and end-tag names match, at every level.
 pub open spec fn element_match_at(d: nat) -> Lang
     decreases d,
 {
@@ -163,7 +166,8 @@ pub open spec fn wfc_element_type_match() -> Lang {
     |s: Seq<u32>| exists|d: nat| #[trigger] element_match_at(d)(s)
 }
 
-/// The spec's verdict on an element: grammar first, then the constraint.
+/// The spec's verdict on an element, XML 1.0 (Fifth Edition) §3: production [39] first
+/// (`P-39-ELEMENT`), then WFC: Element Type Match (`WFC-ELEMENT-TYPE-MATCH`).
 pub open spec fn spec_element_result(s: Seq<u32>) -> WfResult {
     if !p_element()(s) {
         WfResult::NotWellFormed(Rule::P39Element)
