@@ -1,6 +1,6 @@
 //! Tests for XML 1.0 (Fifth Edition) §3 productions [39]–[44], and §2.1 [1] document.
 
-use pruvo_spec::interp::document::is_document;
+use pruvo_spec::interp::document::{is_document, is_document_unique_att_spec};
 use pruvo_spec::interp::element::{
     check_element, check_unique_att_spec, is_attribute, is_content, is_element,
     is_element_type_match, is_empty_elem_tag, is_etag, is_stag, is_unique_att_spec,
@@ -178,4 +178,17 @@ fn unique_att_spec() {
         WfResult::NotWellFormed(Rule::P39Element)
     );
     assert_eq!(wf("<a></b>"), WfResult::WellFormed);
+}
+
+#[test]
+fn document_unique_att_spec() {
+    check(
+        is_document_unique_att_spec,
+        &["<!--p--><r><a x='1' y='2'/></r><?q?>", "<r x='1'/>"],
+        &[
+            "<!--p--><r><a x='1' x='2'/></r><?q?>",
+            "<r x='1' x='1'/>",
+            "<!--p-->",
+        ],
+    );
 }

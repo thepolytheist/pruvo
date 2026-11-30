@@ -173,8 +173,10 @@ The attribute-list checker cannot decide `exists n` with the matcher alone. It r
 fact, `lemma_repeat_witness`: a repeated `Name` starts right after whitespace and is the
 whole run of `NameChar`s there, because `Eq` starts with whitespace or `=`. So the checker
 takes each such run in the attribute list as a candidate `n` and decides the repeating lists
-for it with the matcher. It works on the attribute list alone (up to its longest match), so
-the cost depends on the length of the tag, not of the document.
+for it with the matcher. That scan works on the attribute list alone (up to its longest
+match), so its cost depends on the length of the tag. Finding the list's ends and combining
+the verdicts still uses vectors as long as the document, like every other leaf of the
+matcher.
 
 - 622 verification conditions in total. 3 mutations caught: the candidate scan ignoring a
   newline before a name, the attribute list cut to its shortest match, and the constraint's
