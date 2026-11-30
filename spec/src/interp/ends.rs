@@ -2,7 +2,7 @@
 //!
 //! Each combinator gets an executable counterpart that computes, for a start position `i`
 //! in an input `s`, every end position `j` such that `s[i..j]` matches the language: an
-//! "ends" vector of `s.len() + 1` booleans ([`is_ends`]). The counterparts take the ends
+//! "ends" vector of `s.len() + 1` booleans (`is_ends`). The counterparts take the ends
 //! functions of their operands as arguments, so a checker for a production is the
 //! production itself, transcribed combinator for combinator into calls of these functions,
 //! and its proof is the proofs here. Production-specific split lemmas are not needed.

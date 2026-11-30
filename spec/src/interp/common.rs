@@ -318,7 +318,7 @@ pub proof fn lemma_value_token(pe: bool, c: spec_fn(u32) -> bool, s: Seq<u32>, k
     }
 }
 
-/// Executable check for the class [`value_char`].
+/// Executable check for the class `value_char`.
 fn is_value_char(ch: u32, pe: bool, q: u32) -> (r: bool)
     ensures
         r == value_char(pe, q)(ch),
@@ -330,7 +330,7 @@ fn is_value_char(ch: u32, pe: bool, q: u32) -> (r: bool)
     }
 }
 
-/// Executable check that `body` is a run of [`value_piece`]s.
+/// Executable check that `body` is a run of `value_piece`s.
 fn is_value_body(body: &[u32], pe: bool, q: u32) -> (r: bool)
     ensures
         r == in_star(value_piece(pe, value_char(pe, q)), body@),

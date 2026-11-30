@@ -322,7 +322,7 @@ fn hex_code(ds: &[u32]) -> (v: u32)
 }
 
 /// Executable check for production [66] `CharRef` and WFC Legal Character, proven equal to
-/// [`spec_char_ref_result`].
+/// `spec_char_ref_result`.
 pub fn check_char_ref(s: &[u32]) -> (r: WfResult)
     ensures
         r == spec_char_ref_result(s@),

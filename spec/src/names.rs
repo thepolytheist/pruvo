@@ -63,7 +63,7 @@ pub open spec fn name_char() -> spec_fn(u32) -> bool {
 }
 
 /// Production [5] `Name` transcribed with the grammar combinators. Proven equal to
-/// [`p_name`] (`interp::names::lemma_name_grammar`).
+/// `p_name` (`interp::names::lemma_name_grammar`).
 ///
 /// `Name ::= NameStartChar (NameChar)*`
 pub open spec fn p_name_grammar() -> Lang {

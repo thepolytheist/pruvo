@@ -47,7 +47,7 @@ pub fn is_enc_name(s: &[u32]) -> (r: bool)
 }
 
 
-/// The hand-written [`p_enc_name`] equals the combinator transcription of production [81].
+/// The hand-written `p_enc_name` equals the combinator transcription of production [81].
 pub proof fn lemma_enc_name_grammar(s: Seq<u32>)
     ensures
         p_enc_name(s) == p_enc_name_grammar()(s),

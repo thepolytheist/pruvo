@@ -72,7 +72,7 @@ pub fn is_name(s: &[u32]) -> (r: bool)
     true
 }
 
-/// The hand-written [`p_name`] equals the combinator transcription of production [5].
+/// The hand-written `p_name` equals the combinator transcription of production [5].
 pub proof fn lemma_name_grammar(s: Seq<u32>)
     ensures
         p_name(s) == p_name_grammar()(s),
@@ -86,7 +86,7 @@ pub proof fn lemma_name_grammar(s: Seq<u32>)
     }
 }
 
-/// Executable check for [`p_name_grammar`], the combinator form of production [5].
+/// Executable check for `p_name_grammar`, the combinator form of production [5].
 pub fn is_name_grammar(s: &[u32]) -> (r: bool)
     ensures
         r == p_name_grammar()(s@),

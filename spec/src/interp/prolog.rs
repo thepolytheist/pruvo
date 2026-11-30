@@ -36,7 +36,7 @@ pub fn is_version_num(s: &[u32]) -> (r: bool)
 }
 
 
-/// The hand-written [`p_version_num`] equals the combinator transcription of production [26].
+/// The hand-written `p_version_num` equals the combinator transcription of production [26].
 pub proof fn lemma_version_num_grammar(s: Seq<u32>)
     ensures
         p_version_num(s) == p_version_num_grammar()(s),

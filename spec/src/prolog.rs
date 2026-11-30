@@ -35,7 +35,7 @@ pub open spec fn digit() -> spec_fn(u32) -> bool {
 }
 
 /// Production [26] `VersionNum` transcribed with the grammar combinators. Proven equal to
-/// [`p_version_num`] (`interp::prolog::lemma_version_num_grammar`).
+/// `p_version_num` (`interp::prolog::lemma_version_num_grammar`).
 ///
 /// `VersionNum ::= '1.' [0-9]+`
 pub open spec fn p_version_num_grammar() -> Lang {

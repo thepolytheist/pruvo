@@ -38,7 +38,7 @@ pub open spec fn enc_name_rest() -> spec_fn(u32) -> bool {
 }
 
 /// Production [81] `EncName` transcribed with the grammar combinators. Proven equal to
-/// [`p_enc_name`] (`interp::encoding::lemma_enc_name_grammar`).
+/// `p_enc_name` (`interp::encoding::lemma_enc_name_grammar`).
 ///
 /// `EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*`
 pub open spec fn p_enc_name_grammar() -> Lang {
