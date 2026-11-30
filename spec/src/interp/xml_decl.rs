@@ -621,4 +621,14 @@ pub fn ends_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_whole(s, k, &is_misc, Ghost(p_misc()))
 }
 
+/// Ends of [25] `Eq`.
+pub fn ends_eq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_eq(), r@),
+{
+    ends_whole(s, k, &is_eq, Ghost(p_eq()))
+}
+
 } // verus!

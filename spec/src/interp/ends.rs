@@ -913,4 +913,54 @@ pub fn ends_cat9<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     ends_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, cat(l8, l9)))))))))
 }
 
+// --- Tables ---------------------------------------------------------------------------------
+
+/// The ends of `l` from every start position in `s`, computed once: a table that can stand
+/// in for `f` as an operand while `s` is the input (see `ends_fn_at`).
+pub fn table_of<F: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], f: &F, Ghost(l): Ghost<Lang>) -> (t:
+    Vec<Vec<bool>>)
+    requires
+        ends_fn_at(f, s, l),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, l, #[trigger] t@[k]@),
+{
+    let e = no_ends(s);
+    let mut t: Vec<Vec<bool>> = Vec::new();
+    let mut k: usize = 0;
+    while k < e.len()
+        invariant
+            ends_fn_at(f, s, l),
+            e@.len() == s@.len() + 1,
+            k <= e@.len(),
+            t@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, l, #[trigger] t@[k2]@),
+        decreases e@.len() - k,
+    {
+        let r = f(s, k);
+        t.push(r);
+        k += 1;
+    }
+    t
+}
+
+/// A copy of an ends vector.
+pub fn copy_ends_of(v: &[bool]) -> (r: Vec<bool>)
+    ensures
+        r@ == v@,
+{
+    let mut r: Vec<bool> = Vec::new();
+    let mut i: usize = 0;
+    while i < v.len()
+        invariant
+            i <= v@.len(),
+            r@ =~= v@.subrange(0, i as int),
+        decreases v@.len() - i,
+    {
+        r.push(v[i]);
+        i += 1;
+    }
+    r
+}
+
 } // verus!

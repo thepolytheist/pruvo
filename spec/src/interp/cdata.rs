@@ -7,6 +7,9 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
@@ -101,6 +104,16 @@ pub fn is_cd_sect(s: &[u32]) -> (r: bool)
         return false;
     }
     is_cdata(slice_subrange(s, 9, s.len() - 3))
+}
+
+/// Ends of [18] `CDSect`.
+pub fn ends_cd_sect(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_cd_sect(), r@),
+{
+    ends_whole(s, k, &is_cd_sect, Ghost(p_cd_sect()))
 }
 
 } // verus!

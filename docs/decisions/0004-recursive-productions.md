@@ -65,6 +65,41 @@ a time (`ends_fn_at(f, s, l)`, replacing `ends_fn(f, l)`): combinators only call
 operands on the input they were given. Named ends functions satisfy it for every input, as
 before. This changes only `interp/`.
 
+## Follow-up: [39] `element`, and a generic depth library
+
+[39] `element` and [43] `content` are the second recursive pair, written the same way in
+`spec/src/element.rs`: `element_with(e)` and `content_with(e)` are [39] and [43] with the
+inner `element` as a parameter, `element_at(d)` the elements nested at most `d` deep, and
+`p_element` their union. Every inner element follows the `<` of a start-tag, so `<` plays the
+part that `(` plays for content particles.
+
+Rather than repeat the content-particle proofs for `<`, they are now generic, in
+`spec/src/interp/depth.rs`: for any production `f` and marker character `c` such that `f`
+*nests* in `c` (replacing the operand on strings with at most `n` markers changes `f` only on
+strings with more than `n + 1`), `iter_at(f, d)` grows with `d`, a string with `p` markers is
+in `iter_at(f, p + 1)`, and `fix(f) == f(fix(f))`. For [39], `lemma_element_nests` shows
+that [39] nests in `<`, and `lemma_element_fixpoint` follows. The content-particle proofs are
+unchanged; they could move to the generic library later.
+
+The element checker is a depth table like the content-particle one, up to
+`count_of('<', s) + 1`. The tags and the non-element parts of [43] are computed once per
+input (`table_of`) and looked up at each depth.
+
+[1] `document` (`spec/src/document.rs`) comes with it: `prolog element Misc*`, with both
+tables as operands. It lets the differential check compare whole documents.
+
+- 542 verification conditions in total; the element module has 51 and the depth library 21,
+  and both verified on their first full attempt.
+- 5 mutations caught: counting `>` instead of `<` for the bound, a table one depth too
+  shallow, content pieces with `+` for `*`, start-tag and end-tag swapped, and `</` written
+  as `<`.
+- `oracle/spike/content_diff.py` compares 46,535 documents with libxml2 and expat: every
+  token string of up to four tokens, 2,000 random elements up to depth 4 with one character
+  deleted or duplicated, and hand-written tag and attribute variants. 740 documents that the
+  grammar accepts but that break a constraint not yet specified for content (Element Type
+  Match, Unique Att Spec, Entity Declared, Legal Character) are set aside by a plain
+  unverified check. **0 disagreements** on the rest.
+
 ## Alternatives considered
 
 | Option | Why not |

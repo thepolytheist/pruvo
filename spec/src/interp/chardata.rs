@@ -7,6 +7,9 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 use crate::interp::grammar::contains_exec;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
@@ -43,6 +46,16 @@ pub fn is_char_data(s: &[u32]) -> (r: bool)
         i += 1;
     }
     !contains_exec(s, cd_end.as_slice())
+}
+
+/// Ends of [14] `CharData`.
+pub fn ends_char_data(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_char_data(), r@),
+{
+    ends_whole(s, k, &is_char_data, Ghost(p_char_data()))
 }
 
 } // verus!

@@ -11,6 +11,8 @@ pub mod chardata;
 pub mod chars;
 pub mod comment;
 pub mod common;
+pub mod depth;
+pub mod document;
 pub mod dtd;
 pub mod element;
 pub mod element_decl;
