@@ -12,8 +12,7 @@ verus! {
 /// A rule whose violation makes a document not well-formed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rule {
-    /// The input does not match the grammar production being checked.
-    /// (Spike: only the bare-element fragment in [`crate::element`].)
+    /// The input does not match production [39] `element`.
     P39Element,
     /// Well-formedness constraint: Element Type Match, XML 1.0 (Fifth Edition) §3.
     WfcElementTypeMatch,

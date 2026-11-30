@@ -82,10 +82,8 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §3.1 | [42] `ETag` | `element::p_etag` | n/a | `interp::element::is_etag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.1 | [43] `content` | `element::p_content` | n/a | `interp::element::is_content` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.1 | [44] `EmptyElemTag` | `element::p_empty_elem_tag` | n/a | `interp::element::is_empty_elem_tag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
-| XML 1.0 5e §3, §3.1 | WFC: Element Type Match and Unique Att Spec on [39]–[44] | not yet: next (the spike below covers Element Type Match on its fragment only) | | | |
+| XML 1.0 5e §3, §3.1 | WFC: Element Type Match and Unique Att Spec on [39]–[44] | not yet: next. Rule IDs `P-39-ELEMENT` and `WFC-ELEMENT-TYPE-MATCH` exist; the spike that used them is removed (ledger 0007) | | | |
 | XML 1.0 5e §3.1 | WFC: No External Entity References, No `<` in Attribute Values | not yet: depend on entity declarations (plan §4 step 4) | | | |
-| XML 1.0 5e §3 | [39] `element`, spike fragment `"<" Name ">" "</" Name ">"` only | `element::p_bare_element` | `P-39-ELEMENT` | `check_bare_element` | `spec/tests/element.rs` |
-| XML 1.0 5e §3 | WFC: Element Type Match | `element::wfc_element_type_match` | `WFC-ELEMENT-TYPE-MATCH` | `check_bare_element` | `spec/tests/element.rs` |
 
 ## Data model
 
