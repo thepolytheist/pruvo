@@ -104,7 +104,27 @@ pub fn ends_name(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_name_grammar(), r@),
 {
-    ends_whole(s, k, &is_name_grammar, Ghost(p_name_grammar()))
+    ends_cat(s, k, &ends_name_start, &ends_name_rest, Ghost(class(name_start_char())), Ghost(star(class(name_char()))))
+}
+
+/// Ends of `NameStartChar`.
+fn ends_name_start(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, class(name_start_char()), r@),
+{
+    ends_class(s, k, &is_name_start_char, Ghost(name_start_char()))
+}
+
+/// Ends of `(NameChar)*`, in one scan.
+fn ends_name_rest(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, star(class(name_char())), r@),
+{
+    ends_star_class(s, k, &is_name_char, Ghost(name_char()))
 }
 
 /// Executable check for `#x20`.

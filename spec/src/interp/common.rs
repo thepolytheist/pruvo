@@ -474,7 +474,7 @@ pub fn ends_s(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_s(), r@),
 {
-    ends_whole(s, k, &is_s, Ghost(p_s()))
+    ends_plus_class(s, k, &is_space, Ghost(space()))
 }
 
 /// Ends of [11] `SystemLiteral`.

@@ -664,14 +664,54 @@ pub fn ends_cp_with<F: Fn(&[u32], usize) -> Vec<bool>>(
                 Ghost(alt(choice_with(ga@), seq_with(ga@))),
             )
         };
-    ends_cat(
+    proof {
+        lemma_quantifier_class();
+    }
+    ends_cat_opt_class(
         s,
         k,
         &head,
-        &ends_opt_quantifier,
         Ghost(alt(p_name_grammar(), alt(choice_with(a), seq_with(a)))),
-        Ghost(opt(quantifier())),
+        &is_quantifier_char,
+        Ghost(quantifier_char()),
     )
+}
+
+/// The characters of `('?' | '*' | '+')`.
+pub open spec fn quantifier_char() -> spec_fn(u32) -> bool {
+    |c: u32| c == 0x3F || c == 0x2A || c == 0x2B
+}
+
+/// Executable check for `quantifier_char`.
+fn is_quantifier_char(c: u32) -> (r: bool)
+    ensures
+        r == quantifier_char()(c),
+{
+    c == 0x3F || c == 0x2A || c == 0x2B
+}
+
+/// `('?' | '*' | '+')` is the one-character class `quantifier_char`.
+proof fn lemma_quantifier_class()
+    ensures
+        quantifier() == class(quantifier_char()),
+{
+    reveal_strlit("?");
+    reveal_strlit("*");
+    reveal_strlit("+");
+    assert forall|x: Seq<u32>| #[trigger] quantifier()(x) == class(quantifier_char())(x) by {
+        if x.len() == 1 {
+            if x[0] == 0x3F {
+                assert(x =~= str("?"));
+            }
+            if x[0] == 0x2A {
+                assert(x =~= str("*"));
+            }
+            if x[0] == 0x2B {
+                assert(x =~= str("+"));
+            }
+        }
+    }
+    assert(quantifier() =~= class(quantifier_char()));
 }
 
 /// For every start position in `s`, the ends of `cp_at(d + 1)`, from the table for
