@@ -118,3 +118,55 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
   adds entity references under 15 prologs, with and without internal and external DTDs:
   **0 disagreements** with libxml2 and expat over 46,639 documents. 34 documents that break
   Legal Character in content are set aside, down from 208.
+
+## Follow-up: step 2, Parsed Entity, No < in Attribute Values, No External Entity References
+
+**Decisions** (by the user, before this step):
+
+- **Declarations after an internal parameter-entity reference count**, as in libxml2: the spec
+  reads like a processor that reads internal parameter entities, which v1 will do in step 4.
+  expat skips them by default and agrees with `xmlwf -p` ([ledger 0008](../../ledger/0008.md)).
+- **Direct references only.** An entity reached through another entity's replacement text
+  comes with step 3, which builds the same reference graph for No Recursion. Each
+  constraint then gains a further predicate with the same rule ID.
+
+**Encoding** (`spec/src/entities.rs`):
+
+- `ge_binds(x, n, def)`: the binding declaration of `n` in the internal subset `x` (§4.2: "the
+  first declaration encountered is binding") has its [73] `EntityDef` in `def`. It is written
+  as `int_subset_without_ge(n) GEDecl(n, def) intSubset`, where `int_subset_without_ge(n)` is
+  [28b] without a `GEDecl` named `n` of its own.
+- The kinds: `unparsed_def` (`ExternalID NDataDecl`), `external_def` (`ExternalID
+  NDataDecl?`), and `entity_value_lt`, an `EntityValue` with a `<` among its characters or a
+  `CharRef` to `<` (`char_ref_lt`); per §4.5 these are the internal entities whose
+  replacement text has a `<` without following other entities.
+- Parsed Entity restricts every reference of the document element (`element_in`); the two
+  constraints of §3.1 restrict only attribute values (`element_att_in`: [39] with the tags of
+  step 1 and plain content). These constraints are not conditional, so the prolog is any
+  prolog with internal subset `x` (`prolog_with`).
+
+**Checker** (`interp/entities.rs`):
+
+- The checkers of step 1 now learn the allowed names from an executable test, `okf` with
+  `whole_fn(okf, ok)`, instead of a list; step 1 passes "predefined or listed", step 2 "not
+  listed".
+- The names bound to a kind are found among the declared names of step 1, which suffices
+  because each kind is an `EntityDef` (`lemma_binds_declared`); for each, the matcher checks
+  `ge_binds` directly. `lemma_star_concat` (`A* A*` is `A*`) shows `entity_value_lt` is an
+  `EntityValue`.
+- `element_att_in` is checked with `tags_table` and the tags of step 1.
+- One search serves the three constraints (`is_kind`), with the same candidate positions as
+  step 1 and the prolog check before each element table.
+
+**Evidence:**
+
+- 772 verification conditions in total, 146 in `interp/entities.rs`. 4 mutations caught: a
+  character reference to `>` taken for `<`, a bound name never recorded, the name test not
+  negated, and the all-references table used for the attribute-value constraints.
+- `spec/tests/entities.rs`: unparsed references in content and attribute values; external
+  references in attribute values but not content; `<` literally and as decimal, hex and
+  zero-padded character references; `&#38;#60;` (no `<` in the replacement text); first
+  declaration binding both ways; a declaration after a parameter-entity reference; an
+  external subset; an indirect `<`, accepted until step 3.
+- `oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values: 2
+  disagreements, both ledger 0008, over 46,678 documents.

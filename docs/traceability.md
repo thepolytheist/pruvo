@@ -58,7 +58,7 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §3.3.1 | [58] `NotationType` | `attlist::p_notation_type` | n/a | `interp::attlist::is_notation_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
 | XML 1.0 5e §3.3.1 | [59] `Enumeration` | `attlist::p_enumeration` | n/a | `interp::attlist::is_enumeration` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
 | XML 1.0 5e §3.3.2 | [60] `DefaultDecl` | `attlist::p_default_decl` | n/a | `interp::attlist::is_default_decl` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
-| XML 1.0 5e §3.3.2 | WFC: No < in Attribute Values, No External Entity References (on [60]) | not yet: depend on entity declarations (plan §4 step 4) | | | |
+| XML 1.0 5e §3.3.2 | WFC: No < in Attribute Values, No External Entity References (on [60] default values) | not yet: with the attribute-list default values of decision 0005 | | | |
 | XML 1.0 5e §4.1 | [66] `CharRef` | `references::p_char_ref`; value: `char_ref_value` | `P-66-CHARREF` | `interp::references::is_char_ref`, `check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |
 | XML 1.0 5e §4.1 | WFC: Legal Character | `references::wfc_legal_character`, `spec_char_ref_result` | `WFC-LEGAL-CHARACTER` | `interp::references::check_char_ref` | `spec/tests/references.rs`; `oracle/spike/charref_diff.py` |
 | XML 1.0 5e §4.1 | [67] `Reference` | `references::p_reference` | n/a | `interp::references::is_reference` | `spec/tests/references.rs` |
@@ -66,7 +66,8 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §4.1 | [69] `PEReference` | `references::p_pe_reference` | n/a | `interp::references::is_pe_reference` | `spec/tests/references.rs` |
 | XML 1.0 5e §4.1 | WFC: Entity Declared (references in the document element) | `entities::wfc_entity_declared` on `element_in(declared_names(x))` (decision 0005; fixpoint proven: `lemma_element_in_fixpoint`), `spec_entity_declared_result` | `P-1-DOCUMENT`, `WFC-ENTITY-DECLARED` | `interp::entities::is_entity_declared`, `check_entity_declared` | `spec/tests/entities.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §4.1 | WFC: Entity Declared (attribute-list default values; replacement text) | not yet: steps 2 and 3 of decision 0005 | | | |
-| XML 1.0 5e §4.1 | WFC: Parsed Entity, No Recursion, In DTD | not yet: steps 2 to 4 of decision 0005 | | | |
+| XML 1.0 5e §4.1 | WFC: Parsed Entity (references in the document element) | `entities::wfc_parsed_entity` on `element_in(not_bound(x, unparsed_def()))`, binding by `ge_binds` (decision 0005, step 2), `spec_parsed_entity_result` | `P-1-DOCUMENT`, `WFC-PARSED-ENTITY` | `interp::entities::is_parsed_entity`, `check_parsed_entity` | `spec/tests/entities.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §4.1 | WFC: No Recursion, In DTD | not yet: steps 3 and 4 of decision 0005 | | | |
 | XML 1.0 5e §4.2 | [70] `EntityDecl` | `entity_decl::p_entity_decl` | n/a | `interp::entity_decl::is_entity_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.2 | [71] `GEDecl` | `entity_decl::p_ge_decl` | n/a | `interp::entity_decl::is_ge_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.2 | [72] `PEDecl` | `entity_decl::p_pe_decl` | n/a | `interp::entity_decl::is_pe_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
@@ -86,7 +87,9 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §3.1 | [44] `EmptyElemTag` | `element::p_empty_elem_tag` | n/a | `interp::element::is_empty_elem_tag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3 | WFC: Element Type Match | `element::wfc_element_type_match` (by nesting depth, decision 0004; fixpoint proven: `lemma_element_match_fixpoint`), `spec_element_result` | `P-39-ELEMENT`, `WFC-ELEMENT-TYPE-MATCH` | `interp::element::check_element`, `is_element_type_match`; `interp::document::is_document_type_match` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.1 | WFC: Unique Att Spec | `element::wfc_unique_att_spec` on `attributes_unique` (by nesting depth, decision 0004; fixpoint proven: `lemma_unique_att_spec_fixpoint`), `spec_unique_att_spec_result` | `P-39-ELEMENT`, `WFC-UNIQUE-ATT-SPEC` | `interp::element::check_unique_att_spec`, `is_unique_att_spec`; `interp::document::is_document_unique_att_spec` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
-| XML 1.0 5e §3.1 | WFC: No External Entity References, No `<` in Attribute Values | not yet: depend on entity declarations (plan §4 step 4) | | | |
+| XML 1.0 5e §3.1 | WFC: No External Entity References (direct references in the document element's attribute values) | `entities::wfc_no_external_entity_references` on `element_att_in(not_bound(x, external_def()))` (decision 0005, step 2), `spec_no_external_entity_references_result` | `P-1-DOCUMENT`, `WFC-NO-EXTERNAL-ENTITY-REFERENCES` | `interp::entities::is_no_external_entity_references`, `check_no_external_entity_references` | `spec/tests/entities.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3.1 | WFC: No `<` in Attribute Values (direct references in the document element's attribute values) | `entities::wfc_no_lt_in_attribute_values` on `element_att_in(not_bound(x, entity_value_lt()))` (decision 0005, step 2), `spec_no_lt_in_attribute_values_result` | `P-1-DOCUMENT`, `WFC-NO-LT-IN-ATTRIBUTE-VALUES` | `interp::entities::is_no_lt_in_attribute_values`, `check_no_lt_in_attribute_values` | `spec/tests/entities.rs`; `oracle/spike/content_diff.py`; ledger 0008 |
+| XML 1.0 5e §3.1 | WFC: No External Entity References, No `<` in Attribute Values (indirect references) | not yet: step 3 of decision 0005 | | | |
 
 ## Data model
 

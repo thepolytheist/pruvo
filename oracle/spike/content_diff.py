@@ -10,8 +10,11 @@ seed), each also with one character deleted or duplicated; hand-written tag and 
 variants; and entity references under internal and external DTDs.
 
 Pruvo accepts a document when the verified checker accepts it as a [1] document and it
-satisfies WFC Element Type Match, WFC Unique Att Spec and WFC Entity Declared (also
-verified).
+satisfies WFC Element Type Match, Unique Att Spec, Entity Declared, Parsed Entity, No
+External Entity References and No < in Attribute Values (also verified). Entities whose
+value contains a `<` and external entities are referenced only from attribute values here:
+in content, their replacement text (decision 0005, step 3) or an external fetch (out of
+scope) would decide.
 
 The parsers also apply a well-formedness constraint that is not specified for content yet:
 Legal Character in references. The generated inputs keep to them and names have no colons
@@ -41,6 +44,16 @@ DTDS = ["", "<!DOCTYPE a>", "<!DOCTYPE a []>", "<!DOCTYPE a [<!ENTITY e 'x'>]>",
         "<?xml version='1.0' standalone='yes'?>"]
 BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a>&f;&e;</a>", "<a><b>&e;</b></a>", "<a>&ee;</a>",
           "<a x='&amp;'>&lt;</a>"]
+ATT_DTDS = ["<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'u' NDATA n>]>",
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e.ent'>]>", "<!DOCTYPE a [<!ENTITY e PUBLIC 'p' 'e.ent'>]>",
+            "<!DOCTYPE a [<!ENTITY e '<'>]>", "<!DOCTYPE a [<!ENTITY e '&#60;'>]>",
+            "<!DOCTYPE a [<!ENTITY e '&#x3C;'>]>", "<!DOCTYPE a [<!ENTITY e 'a&#38;#60;b'>]>",
+            "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '<'>]>", "<!DOCTYPE a [<!ENTITY e '<'><!ENTITY e 'x'>]>",
+            "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e SYSTEM 'e.ent'>]>",
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e.ent'><!ENTITY e 'x'>]>",
+            "<!DOCTYPE a [<!ENTITY % p ''> %p; <!ENTITY e '<'>]>",
+            "<!DOCTYPE a SYSTEM 'x.dtd' [<!ENTITY e '<'>]>"]
+ATT_BODIES = ["<a x='&e;'/>", "<a><b x=\"y&e;z\"/></a>", "<a x='&amp;'/>"]
 EMPTIES = ["<a/>", "<a />", "<a b='1'/>", "<a b='1' />", "<a/ >", "<a / >", "<a b/>"]
 
 def element(rng, depth):
@@ -67,6 +80,9 @@ def docs():
     yield from EMPTIES
     for dtd in DTDS:
         for body in BODIES:
+            yield dtd + body
+    for dtd in ATT_DTDS:
+        for body in ATT_BODIES:
             yield dtd + body
     rng = random.Random(20261130)
     for _ in range(2000):
@@ -120,7 +136,7 @@ def main():
     disagreements, set_aside = [], 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
-        accepted = out[i] == "1111"
+        accepted = out[i] == "1111111"
         if accepted and wfc_filter(c):
             set_aside += 1
             continue
@@ -130,7 +146,8 @@ def main():
     print(f"documents: {len(cases)}  accepted by the grammar: {sum(x[0] == '1' for x in out)}  "
           f"also by Element Type Match: {sum(x[:2] == '11' for x in out)}  "
           f"and Unique Att Spec: {sum(x[:3] == '111' for x in out)}  "
-          f"and Entity Declared: {sum(x == '1111' for x in out)}  "
+          f"and Entity Declared: {sum(x[:4] == '1111' for x in out)}  "
+          f"and the step-2 entity rules: {sum(x == '1111111' for x in out)}  "
           f"set aside (constraints not specified yet): {set_aside}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:
