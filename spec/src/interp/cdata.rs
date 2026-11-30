@@ -7,9 +7,9 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-use crate::interp::ends::ends_whole;
+use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
-use crate::interp::ends::is_ends;
+use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
@@ -113,7 +113,11 @@ pub fn ends_cd_sect(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_cd_sect(), r@),
 {
-    ends_whole(s, k, &is_cd_sect, Ghost(p_cd_sect()))
+    proof {
+        reveal_strlit("<![CDATA[");
+        lemma_starts_with_lit(str("<![CDATA["), cat(p_cdata(), p_cd_end()));
+    }
+    ends_whole_from(s, k, &is_cd_sect, Ghost(p_cd_sect()), 0x3C)
 }
 
 } // verus!

@@ -383,4 +383,138 @@ pub proof fn lemma_fix_in_input(c: u32, f: spec_fn(Lang) -> Lang, s: Seq<u32>, d
     }
 }
 
+// --- Locality: stopping early once a table stops changing -----------------------------------
+//
+// A combinator expression decides a part of the input `s` from its operands' verdicts on
+// parts of `s` only. So if one depth agrees with the next on every part of `s`, every deeper
+// depth does too, and a checker can stop iterating as soon as its table repeats.
+
+/// Every part of `s` in `a` is in `b`.
+pub open spec fn inside(s: Seq<u32>, a: Lang, b: Lang) -> bool {
+    forall|i: int, j: int| 0 <= i <= j <= s.len() && #[trigger] a(s.subrange(i, j)) ==> b(s.subrange(i, j))
+}
+
+/// `a` and `b` agree on every part of `s`.
+pub open spec fn agree_in(s: Seq<u32>, a: Lang, b: Lang) -> bool {
+    inside(s, a, b) && inside(s, b, a)
+}
+
+pub proof fn lemma_inside_refl(s: Seq<u32>, a: Lang)
+    ensures
+        inside(s, a, a),
+{
+}
+
+pub proof fn lemma_inside_alt(s: Seq<u32>, a1: Lang, a2: Lang, b1: Lang, b2: Lang)
+    requires
+        inside(s, a1, b1),
+        inside(s, a2, b2),
+    ensures
+        inside(s, alt(a1, a2), alt(b1, b2)),
+{
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() && #[trigger] alt(a1, a2)(s.subrange(i, j)) implies alt(b1, b2)(s.subrange(i, j)) by {
+        if a1(s.subrange(i, j)) {
+            assert(b1(s.subrange(i, j)));
+        } else {
+            assert(b2(s.subrange(i, j)));
+        }
+    }
+}
+
+pub proof fn lemma_inside_opt(s: Seq<u32>, a: Lang, b: Lang)
+    requires
+        inside(s, a, b),
+    ensures
+        inside(s, opt(a), opt(b)),
+{
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() && #[trigger] opt(a)(s.subrange(i, j)) implies opt(b)(s.subrange(i, j)) by {
+        if s.subrange(i, j).len() > 0 {
+            assert(a(s.subrange(i, j)));
+        }
+    }
+}
+
+pub proof fn lemma_inside_cat(s: Seq<u32>, a1: Lang, a2: Lang, b1: Lang, b2: Lang)
+    requires
+        inside(s, a1, b1),
+        inside(s, a2, b2),
+    ensures
+        inside(s, cat(a1, a2), cat(b1, b2)),
+{
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() && #[trigger] cat(a1, a2)(s.subrange(i, j)) implies cat(b1, b2)(s.subrange(i, j)) by {
+        let t = s.subrange(i, j);
+        let m = choose|m: int| 0 <= m <= t.len() && a1(t.subrange(0, m)) && a2(t.subrange(m, t.len() as int));
+        assert(t.subrange(0, m) =~= s.subrange(i, i + m));
+        assert(t.subrange(m, t.len() as int) =~= s.subrange(i + m, j));
+        assert(b1(s.subrange(i, i + m)));
+        assert(b2(s.subrange(i + m, j)));
+    }
+}
+
+proof fn lemma_inside_in_star(s: Seq<u32>, a: Lang, b: Lang, i: int, j: int)
+    requires
+        inside(s, a, b),
+        0 <= i <= j <= s.len(),
+        in_star(a, s.subrange(i, j)),
+    ensures
+        in_star(b, s.subrange(i, j)),
+    decreases j - i,
+{
+    let t = s.subrange(i, j);
+    if t.len() > 0 {
+        let m = choose|m: int| 1 <= m <= t.len() && #[trigger] a(t.subrange(0, m)) && in_star(a, t.subrange(m, t.len() as int));
+        assert(t.subrange(0, m) =~= s.subrange(i, i + m));
+        assert(t.subrange(m, t.len() as int) =~= s.subrange(i + m, j));
+        lemma_inside_in_star(s, a, b, i + m, j);
+        assert(b(s.subrange(i, i + m)));
+        assert(b(t.subrange(0, m)));
+    }
+}
+
+pub proof fn lemma_inside_star(s: Seq<u32>, a: Lang, b: Lang)
+    requires
+        inside(s, a, b),
+    ensures
+        inside(s, star(a), star(b)),
+{
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() && #[trigger] star(a)(s.subrange(i, j)) implies star(b)(s.subrange(i, j)) by {
+        lemma_inside_in_star(s, a, b, i, j);
+    }
+}
+
+pub proof fn lemma_inside_plus(s: Seq<u32>, a: Lang, b: Lang)
+    requires
+        inside(s, a, b),
+    ensures
+        inside(s, plus(a), plus(b)),
+{
+    lemma_inside_star(s, a, b);
+    lemma_inside_cat(s, a, star(a), b, star(b));
+}
+
+/// `f` decides each part of an input from its operand's verdicts on parts of that input.
+pub open spec fn local(f: spec_fn(Lang) -> Lang) -> bool {
+    forall|s: Seq<u32>, a: Lang, b: Lang| #[trigger] inside(s, a, b) ==> inside(s, f(a), f(b))
+}
+
+/// Once two consecutive depths agree on every part of `s`, every deeper depth agrees with
+/// them.
+pub proof fn lemma_iter_stable(f: spec_fn(Lang) -> Lang, s: Seq<u32>, d: nat, e: nat)
+    requires
+        local(f),
+        agree_in(s, iter_at(f, d), iter_at(f, d + 1)),
+        d <= e,
+    ensures
+        agree_in(s, iter_at(f, d), iter_at(f, e)),
+    decreases e - d,
+{
+    if d < e {
+        assert(iter_at(f, d + 1) == f(iter_at(f, d)));
+        assert(iter_at(f, d + 2) == f(iter_at(f, d + 1)));
+        assert(inside(s, iter_at(f, d + 1), iter_at(f, d + 2)));
+        assert(inside(s, iter_at(f, d + 2), iter_at(f, d + 1)));
+        lemma_iter_stable(f, s, d + 1, e);
+    }
+}
+
 } // verus!

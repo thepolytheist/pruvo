@@ -17,6 +17,8 @@
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::interp::grammar::{lemma_plus_class, lemma_star_class};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -959,6 +961,196 @@ pub fn copy_ends_of(v: &[bool]) -> (r: Vec<bool>)
     {
         r.push(v[i]);
         i += 1;
+    }
+    r
+}
+
+// --- Linear leaves --------------------------------------------------------------------------
+//
+// `ends_star` and `ends_whole` are general but cost at least quadratic time per start. The
+// leaves below are linear: `[c]*` and `[c]+` are closed under prefixes, so one forward scan
+// finds every end, and a whole-string checker for a language whose strings all start with a
+// known character need not be tried at a start where that character is absent.
+
+/// Ends of `star(class(p))`, in one forward scan.
+pub fn ends_star_class<C: Fn(u32) -> bool>(
+    s: &[u32],
+    i: usize,
+    c: &C,
+    Ghost(p): Ghost<spec_fn(u32) -> bool>,
+) -> (r: Vec<bool>)
+    requires
+        i <= s@.len(),
+        class_fn(c, p),
+    ensures
+        is_ends(s@, i as int, star(class(p)), r@),
+{
+    let mut r = no_ends(s);
+    r[i] = true;
+    let mut j: usize = i;
+    while j < s.len() && c(s[j])
+        invariant
+            i <= j <= s@.len(),
+            r@.len() == s@.len() + 1,
+            class_fn(c, p),
+            forall|q: int| i <= q < j ==> p(#[trigger] s@[q]),
+            forall|m: int| 0 <= m <= s@.len() ==> (#[trigger] r@[m] <==> i <= m <= j),
+        decreases s@.len() - j,
+    {
+        r[j + 1] = true;
+        j += 1;
+    }
+    assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && star(
+        class(p),
+    )(s@.subrange(i as int, m)))) by {
+        if i <= m {
+            let x = s@.subrange(i as int, m);
+            lemma_star_class(p, x);
+            if m <= j {
+                assert forall|q: int| 0 <= q < x.len() implies p(#[trigger] x[q]) by {
+                    assert(x[q] == s@[i + q]);
+                }
+            } else {
+                assert(x[j - i] == s@[j as int]);
+            }
+        }
+    }
+    r
+}
+
+/// Ends of `plus(class(p))`, in one forward scan.
+pub fn ends_plus_class<C: Fn(u32) -> bool>(
+    s: &[u32],
+    i: usize,
+    c: &C,
+    Ghost(p): Ghost<spec_fn(u32) -> bool>,
+) -> (r: Vec<bool>)
+    requires
+        i <= s@.len(),
+        class_fn(c, p),
+    ensures
+        is_ends(s@, i as int, plus(class(p)), r@),
+{
+    let mut r = ends_star_class(s, i, c, Ghost(p));
+    r[i] = false;
+    assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && plus(
+        class(p),
+    )(s@.subrange(i as int, m)))) by {
+        if i <= m {
+            let x = s@.subrange(i as int, m);
+            lemma_star_class(p, x);
+            lemma_plus_class(p, x);
+        }
+    }
+    r
+}
+
+/// Every string in `l` starts with `c`.
+pub open spec fn starts_with(l: Lang, c: u32) -> bool {
+    forall|x: Seq<u32>| #[trigger] l(x) ==> x.len() > 0 && x[0] == c
+}
+
+/// A language that starts with a non-empty literal starts with its first character.
+pub proof fn lemma_starts_with_lit(t: Seq<u32>, r: Lang)
+    requires
+        t.len() > 0,
+    ensures
+        starts_with(cat(lit(t), r), t[0]),
+{
+    assert forall|x: Seq<u32>| #[trigger] cat(lit(t), r)(x) implies x.len() > 0 && x[0] == t[0] by {
+        let m = choose|m: int| 0 <= m <= x.len() && lit(t)(x.subrange(0, m)) && r(x.subrange(m, x.len() as int));
+        assert(x.subrange(0, m)[0] == x[0]);
+    }
+}
+
+/// Ends of a language decided by a whole-string checker `f`, tried only where the input has
+/// the character every string of the language starts with.
+pub fn ends_whole_from<F: Fn(&[u32]) -> bool>(
+    s: &[u32],
+    i: usize,
+    f: &F,
+    Ghost(l): Ghost<Lang>,
+    c: u32,
+) -> (r: Vec<bool>)
+    requires
+        i <= s@.len(),
+        whole_fn(f, l),
+        starts_with(l, c),
+    ensures
+        is_ends(s@, i as int, l, r@),
+{
+    if i < s.len() && s[i] == c {
+        ends_whole(s, i, f, Ghost(l))
+    } else {
+        let r = no_ends(s);
+        assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && l(
+            s@.subrange(i as int, m),
+        ))) by {
+            if i <= m && l(s@.subrange(i as int, m)) {
+                assert(s@.subrange(i as int, m)[0] == s@[i as int]);
+            }
+        }
+        r
+    }
+}
+
+/// Ends of `cat(a, opt(class(p)))`: `a`, optionally followed by one character of `p`,
+/// computed from `a`'s ends in one pass.
+pub fn ends_cat_opt_class<FA: Fn(&[u32], usize) -> Vec<bool>, C: Fn(u32) -> bool>(
+    s: &[u32],
+    i: usize,
+    fa: &FA,
+    Ghost(a): Ghost<Lang>,
+    c: &C,
+    Ghost(p): Ghost<spec_fn(u32) -> bool>,
+) -> (r: Vec<bool>)
+    requires
+        i <= s@.len(),
+        ends_fn_at(fa, s, a),
+        class_fn(c, p),
+    ensures
+        is_ends(s@, i as int, cat(a, opt(class(p))), r@),
+{
+    let ra = fa(s, i);
+    let mut r = no_ends(s);
+    let mut j: usize = 0;
+    while j < r.len()
+        invariant
+            r@.len() == ra@.len() == s@.len() + 1,
+            j <= r@.len(),
+            class_fn(c, p),
+            forall|m: int| 0 <= m < j ==> #[trigger] r@[m] == (ra@[m] || (m >= 1 && ra@[m - 1] && p(s@[m - 1]))),
+            forall|m: int| j <= m < r@.len() ==> !#[trigger] r@[m],
+        decreases r@.len() - j,
+    {
+        let v = ra[j] || (j >= 1 && ra[j - 1] && c(s[j - 1]));
+        r[j] = v;
+        j += 1;
+    }
+    assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && cat(a, opt(class(p)))(s@.subrange(i as int, m)))) by {
+        if i <= m {
+            let x = s@.subrange(i as int, m);
+            if cat(a, opt(class(p)))(x) {
+                let q = choose|q: int| 0 <= q <= x.len() && a(x.subrange(0, q)) && opt(class(p))(x.subrange(q, x.len() as int));
+                assert(x.subrange(0, q) =~= s@.subrange(i as int, i + q));
+                if q < x.len() {
+                    assert(q == x.len() - 1);
+                    assert(x.subrange(q, x.len() as int)[0] == s@[m - 1]);
+                } else {
+                    assert(x.subrange(0, q) =~= x);
+                }
+            }
+            if ra@[m] {
+                assert(x.subrange(0, x.len() as int) =~= x);
+                assert(x.subrange(x.len() as int, x.len() as int).len() == 0);
+            } else if m >= 1 && ra@[m - 1] && p(s@[m - 1]) {
+                let q = x.len() - 1;
+                assert(i <= m - 1);
+                assert(x.subrange(0, q) =~= s@.subrange(i as int, m - 1));
+                assert(x.subrange(q, x.len() as int) =~= seq![s@[m - 1]]);
+                assert(class(p)(x.subrange(q, x.len() as int)));
+            }
+        }
     }
     r
 }

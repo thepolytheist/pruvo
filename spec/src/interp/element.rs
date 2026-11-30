@@ -884,22 +884,34 @@ pub fn element_table(s: &[u32]) -> (t: Vec<Vec<bool>>)
         t.push(r);
         k += 1;
     }
+    // Iterate up to depth `c + 1`, but stop as soon as a depth's table equals the previous
+    // one: [39] is local (`lemma_element_local`), so no deeper depth can change it.
     let mut i: usize = 0;
-    while i < c + 1
+    let mut stable = false;
+    while i < c + 1 && !stable
         invariant
             i <= c + 1,
             c + 1 <= usize::MAX,
             t@.len() == s@.len() + 1,
             forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, element_at(i as nat), #[trigger] t@[k2]@),
+            stable ==> forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, element_at((c + 1) as nat), #[trigger] t@[k2]@),
             ends_fn_at(&lstag, s, p_stag()),
             ends_fn_at(&letag, s, p_etag()),
             ends_fn_at(&lempty, s, p_empty_elem_tag()),
             ends_fn_at(&litems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
             ends_fn_at(&lcd, s, p_char_data()),
-        decreases c + 1 - i,
+        decreases c + 1 - i, if stable { 0int } else { 1int },
     {
-        t = element_table_step(s, &t, Ghost(i as nat), &lstag, &letag, &lempty, &litems, &lcd);
-        i += 1;
+        let next = element_table_step(s, &t, Ghost(i as nat), &lstag, &letag, &lempty, &litems, &lcd);
+        if tables_equal(&next, &t) {
+            proof {
+                lemma_element_stable(s@, t@, next@, i as nat, (c + 1) as nat);
+            }
+            stable = true;
+        } else {
+            t = next;
+            i += 1;
+        }
     }
     proof {
         lemma_element_nests();
@@ -946,6 +958,122 @@ pub fn is_content(s: &[u32]) -> (r: bool)
     let e = ends_content_with(s, 0, &el, Ghost(p_element()), &ends_items, &ends_char_data);
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e[s.len()]
+}
+
+// --- Stopping early -------------------------------------------------------------------------
+
+/// [39] decides each part of an input from its operand's verdicts on parts of that input.
+pub proof fn lemma_element_local()
+    ensures
+        local(element_fn()),
+{
+    assert forall|s: Seq<u32>, a: Lang, b: Lang| #[trigger] inside(s, a, b) implies inside(
+        s,
+        element_fn()(a),
+        element_fn()(b),
+    ) by {
+        let items = alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())));
+        let cd = opt(p_char_data());
+        lemma_inside_refl(s, items);
+        lemma_inside_refl(s, cd);
+        lemma_inside_refl(s, p_stag());
+        lemma_inside_refl(s, p_etag());
+        lemma_inside_refl(s, p_empty_elem_tag());
+        lemma_inside_alt(s, a, items, b, items);
+        lemma_inside_cat(s, alt(a, items), cd, alt(b, items), cd);
+        lemma_inside_star(s, cat(alt(a, items), cd), cat(alt(b, items), cd));
+        lemma_inside_cat(s, cd, star(cat(alt(a, items), cd)), cd, star(cat(alt(b, items), cd)));
+        lemma_inside_cat(s, content_with(a), p_etag(), content_with(b), p_etag());
+        lemma_inside_cat(s, p_stag(), cat(content_with(a), p_etag()), p_stag(), cat(content_with(b), p_etag()));
+        lemma_inside_alt(
+            s,
+            p_empty_elem_tag(),
+            cat(p_stag(), cat(content_with(a), p_etag())),
+            p_empty_elem_tag(),
+            cat(p_stag(), cat(content_with(b), p_etag())),
+        );
+    }
+}
+
+/// If the tables for depths `d` and `d + 1` are equal, the one for `d` is also the table for
+/// any deeper depth `e`.
+proof fn lemma_element_stable(s: Seq<u32>, t: Seq<Vec<bool>>, next: Seq<Vec<bool>>, d: nat, e: nat)
+    requires
+        d <= e,
+        t.len() == s.len() + 1,
+        next.len() == s.len() + 1,
+        forall|k: int| 0 <= k <= s.len() ==> #[trigger] t[k]@ == next[k]@,
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, element_at(d), #[trigger] t[k]@),
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, element_at(d + 1), #[trigger] next[k]@),
+    ensures
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, element_at(e), #[trigger] t[k]@),
+{
+    lemma_element_at_iter(d);
+    lemma_element_at_iter(d + 1);
+    lemma_element_at_iter(e);
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() implies element_at(d)(s.subrange(i, j)) == element_at(d + 1)(#[trigger] s.subrange(i, j)) by {
+        assert(is_ends(s, i, element_at(d), t[i]@));
+        assert(is_ends(s, i, element_at(d + 1), next[i]@));
+        assert(t[i]@[j] == next[i]@[j]);
+    }
+    assert(agree_in(s, iter_at(element_fn(), d), iter_at(element_fn(), d + 1)));
+    lemma_element_local();
+    lemma_iter_stable(element_fn(), s, d, e);
+    assert forall|k: int| 0 <= k <= s.len() implies is_ends(s, k, element_at(e), #[trigger] t[k]@) by {
+        assert(is_ends(s, k, element_at(d), t[k]@));
+        assert forall|j: int| 0 <= j <= s.len() implies (#[trigger] t[k]@[j] <==> (k <= j && element_at(e)(s.subrange(k, j)))) by {
+            if k <= j {
+                assert(element_at(d)(s.subrange(k, j)) == element_at(e)(s.subrange(k, j)));
+            }
+        }
+    }
+}
+
+/// Executable: two tables are equal.
+fn tables_equal(a: &[Vec<bool>], b: &[Vec<bool>]) -> (r: bool)
+    ensures
+        r == (a@.len() == b@.len() && forall|k: int| 0 <= k < a@.len() ==> #[trigger] a@[k]@ == b@[k]@),
+{
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut k: usize = 0;
+    while k < a.len()
+        invariant
+            a@.len() == b@.len(),
+            k <= a@.len(),
+            forall|k2: int| 0 <= k2 < k ==> #[trigger] a@[k2]@ == b@[k2]@,
+        decreases a@.len() - k,
+    {
+        let x = &a[k];
+        let y = &b[k];
+        if x.len() != y.len() {
+            assert(a@[k as int]@.len() != b@[k as int]@.len());
+            return false;
+        }
+        let mut j: usize = 0;
+        while j < x.len()
+            invariant
+                a@.len() == b@.len(),
+                k < a@.len(),
+                x@ == a@[k as int]@,
+                y@ == b@[k as int]@,
+                forall|k2: int| 0 <= k2 < k ==> #[trigger] a@[k2]@ == b@[k2]@,
+                x@.len() == y@.len(),
+                j <= x@.len(),
+                forall|j2: int| 0 <= j2 < j ==> x@[j2] == y@[j2],
+            decreases x@.len() - j,
+        {
+            if x[j] != y[j] {
+                assert(a@[k as int]@[j as int] != b@[k as int]@[j as int]);
+                return false;
+            }
+            j += 1;
+        }
+        assert(x@ =~= y@);
+        k += 1;
+    }
+    true
 }
 
 } // verus!

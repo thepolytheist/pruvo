@@ -91,7 +91,9 @@ The spec is a security boundary. Treat every change to it as one.
   §6, a bracket class like `[^<&]` matches only `Char`s, so its predicate must require
   `p_char`. Build checkers with the generic matcher in `spec/src/interp/ends.rs`: one ends
   function per production, transcribing it combinator for combinator (decision 0003,
-  follow-up on the generic matcher). Hand-written proofs, with the lemmas in
+  follow-up on the generic matcher). For leaves, prefer the linear forms
+  (`ends_star_class`, `ends_plus_class`, `ends_whole_from`, `ends_cat_opt_class`) over
+  `ends_whole` and `ends_star` of a class. Hand-written proofs, with the lemmas in
   `spec/src/interp/grammar.rs`, are for productions the matcher cannot express.
 - Write a recursive production by nesting depth ([decision
   0004](docs/decisions/0004-recursive-productions.md)): transcribe it with the recursive

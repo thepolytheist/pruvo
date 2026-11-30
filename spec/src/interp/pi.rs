@@ -10,9 +10,9 @@ use crate::common::{p_s, space};
 use crate::grammar::*;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_space;
-use crate::interp::ends::ends_whole;
+use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
-use crate::interp::ends::is_ends;
+use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
@@ -296,7 +296,11 @@ pub fn ends_pi(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_pi(), r@),
 {
-    ends_whole(s, k, &is_pi, Ghost(p_pi()))
+    proof {
+        reveal_strlit("<?");
+        lemma_starts_with_lit(str("<?"), cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>"))));
+    }
+    ends_whole_from(s, k, &is_pi, Ghost(p_pi()), 0x3C)
 }
 
 } // verus!

@@ -5,9 +5,9 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-use crate::interp::ends::ends_whole;
+use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
-use crate::interp::ends::is_ends;
+use crate::interp::ends::{is_ends, lemma_starts_with_lit, starts_with};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::names::is_name;
@@ -542,7 +542,11 @@ pub fn ends_pe_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_pe_reference(), r@),
 {
-    ends_whole(s, k, &is_pe_reference, Ghost(p_pe_reference()))
+    proof {
+        reveal_strlit("%");
+        lemma_starts_with_lit(str("%"), cat(p_name_grammar(), lit(str(";"))));
+    }
+    ends_whole_from(s, k, &is_pe_reference, Ghost(p_pe_reference()), 0x25)
 }
 
 /// Ends of [67] `Reference`.
@@ -552,7 +556,16 @@ pub fn ends_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_reference(), r@),
 {
-    ends_whole(s, k, &is_reference, Ghost(p_reference()))
+    proof {
+        reveal_strlit("&");
+        reveal_strlit("&#");
+        reveal_strlit("&#x");
+        lemma_starts_with_lit(str("&"), cat(p_name_grammar(), lit(str(";"))));
+        lemma_starts_with_lit(str("&#"), cat(plus(class(digit())), lit(str(";"))));
+        lemma_starts_with_lit(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))));
+        assert(starts_with(p_reference(), 0x26u32));
+    }
+    ends_whole_from(s, k, &is_reference, Ghost(p_reference()), 0x26)
 }
 
 } // verus!

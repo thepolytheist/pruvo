@@ -100,6 +100,33 @@ tables as operands. It lets the differential check compare whole documents.
   Match, Unique Att Spec, Entity Declared, Legal Character) are set aside by a plain
   unverified check. **0 disagreements** on the rest.
 
+## Follow-up: checker performance
+
+Review of [39] found three costs in the reference checkers (PR #13). Two are addressed
+here; the third, dense ends vectors (quadratic memory), is deferred until Phase 2 shows the
+oracle needs large inputs.
+
+- **Early stop.** The element table stops as soon as a depth's table equals the previous one.
+  This is sound because [39] is *local*: it decides each part of the input from its
+  operand's verdicts on parts of the input (`lemma_element_local`, built from the generic
+  `inside` lemmas in `interp/depth.rs`). So once two depths agree on every part, every
+  deeper depth does (`lemma_iter_stable`). A root with 2,500 empty children now takes 4
+  seconds instead of 2,500 depth passes.
+- **Linear leaves.** `CharData` is closed under prefixes, so its ends come from one forward
+  scan (`interp/chardata.rs`). The same holds for `[c]*` and `[c]+` (`ends_star_class`,
+  `ends_plus_class`), now used for `Name` and `S`. A whole-string checker for a language
+  whose strings all start with one character is tried only where the input has it
+  (`ends_whole_from`; Reference, PEReference, PI, Comment, CDSect). The trailing
+  `('?' | '*' | '+')?` of [48] is computed from the preceding ends in one pass
+  (`ends_cat_opt_class`), which removed the cubic cost of the content-particle table over a
+  whole document. A 10,000-character text node now takes 4.5 seconds (it did not finish in
+  10 minutes before).
+
+The contracts of every checker are unchanged. 570 verification conditions in total; 5
+mutations caught (the `CharData` scan ignoring `]]>`, the star scan missing the empty
+match, stopping without comparing tables, the Reference guard on `<`, the optional class
+dropping the bare match). All five differential checks give the same results as before.
+
 ## Alternatives considered
 
 | Option | Why not |
