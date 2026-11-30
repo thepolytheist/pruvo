@@ -94,4 +94,60 @@ pub open spec fn p_entity_decl() -> Lang {
     alt(p_ge_decl(), p_pe_decl())
 }
 
+// --- With the entity value as a parameter ---------------------------------------------------
+//
+// The same productions with the [9] `EntityValue` they contain as the parameter `ev`, for
+// WFC PEs in Internal Subset (`crate::dtd`), which allows entity values without parameter-
+// entity references only. With `ev = p_entity_value()` each is the production above
+// (`interp::entity_decl::lemma_entity_decl_with`).
+
+/// Production [73] `EntityDef` with its `EntityValue` as the parameter `ev`.
+pub open spec fn entity_def_with(ev: Lang) -> Lang {
+    alt(ev, cat(p_external_id(), opt(p_ndata_decl())))
+}
+
+/// Production [74] `PEDef` with its `EntityValue` as the parameter `ev`.
+pub open spec fn pe_def_with(ev: Lang) -> Lang {
+    alt(ev, p_external_id())
+}
+
+/// Production [71] `GEDecl` with its `EntityValue` as the parameter `ev`.
+pub open spec fn ge_decl_with(ev: Lang) -> Lang {
+    cat(
+        lit(str("<!ENTITY")),
+        cat(
+            p_s(),
+            cat(
+                p_name_grammar(),
+                cat(p_s(), cat(entity_def_with(ev), cat(opt(p_s()), lit(str(">"))))),
+            ),
+        ),
+    )
+}
+
+/// Production [72] `PEDecl` with its `EntityValue` as the parameter `ev`.
+pub open spec fn pe_decl_with(ev: Lang) -> Lang {
+    cat(
+        lit(str("<!ENTITY")),
+        cat(
+            p_s(),
+            cat(
+                lit(str("%")),
+                cat(
+                    p_s(),
+                    cat(
+                        p_name_grammar(),
+                        cat(p_s(), cat(pe_def_with(ev), cat(opt(p_s()), lit(str(">"))))),
+                    ),
+                ),
+            ),
+        ),
+    )
+}
+
+/// Production [70] `EntityDecl` with its `EntityValue` as the parameter `ev`.
+pub open spec fn entity_decl_with(ev: Lang) -> Lang {
+    alt(ge_decl_with(ev), pe_decl_with(ev))
+}
+
 } // verus!

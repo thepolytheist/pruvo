@@ -458,7 +458,7 @@ pub fn count_lparens(s: &[u32]) -> (r: usize)
 }
 
 /// A copy of an ends vector.
-fn copy_ends(v: &[bool]) -> (r: Vec<bool>)
+pub fn copy_ends(v: &[bool]) -> (r: Vec<bool>)
     ensures
         r@ == v@,
 {
@@ -761,7 +761,7 @@ pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
 
 /// The table of [48] matches for every start position in `s`, at a depth that decides
 /// [48] for every part of `s`.
-fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
+pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
@@ -1333,7 +1333,7 @@ pub open spec fn element_decl_with(a: Lang) -> Lang {
 }
 
 /// Ends of [45] with the inner `cp` decided by `f`.
-fn ends_element_decl_with<F: Fn(&[u32], usize) -> Vec<bool>>(
+pub fn ends_element_decl_with<F: Fn(&[u32], usize) -> Vec<bool>>(
     s: &[u32],
     k: usize,
     f: &F,
@@ -1483,6 +1483,14 @@ pub fn is_element_decl(s: &[u32]) -> (r: bool)
     let e = ends_element_decl_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e[s.len()]
+}
+
+/// With [48] for `cp`, the parameterized forms are the productions.
+pub proof fn lemma_element_decl_with()
+    ensures
+        content_spec_with(p_cp()) == p_content_spec(),
+        element_decl_with(p_cp()) == p_element_decl(),
+{
 }
 
 } // verus!

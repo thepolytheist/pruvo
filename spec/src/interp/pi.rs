@@ -10,6 +10,9 @@ use crate::common::{p_s, space};
 use crate::grammar::*;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_space;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
@@ -284,6 +287,16 @@ pub fn is_pi(s: &[u32]) -> (r: bool)
         return false;
     }
     k == m.len() || is_pi_content(slice_subrange(m, k + 1, m.len()))
+}
+
+/// Ends of [16] `PI`.
+pub fn ends_pi(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_pi(), r@),
+{
+    ends_whole(s, k, &is_pi, Ghost(p_pi()))
 }
 
 } // verus!

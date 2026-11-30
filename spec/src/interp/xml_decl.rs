@@ -13,6 +13,9 @@ use crate::interp::common::{is_s, is_space};
 use crate::interp::encoding::is_enc_name;
 #[cfg(verus_only)]
 use crate::interp::encoding::lemma_enc_name_grammar;
+use crate::interp::ends::ends_whole;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 use crate::interp::grammar::has_prefix;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
@@ -596,6 +599,26 @@ pub fn is_misc(s: &[u32]) -> (r: bool)
         r == p_misc()(s@),
 {
     is_comment(s) || is_pi(s) || is_s(s)
+}
+
+/// Ends of [23] `XMLDecl`.
+pub fn ends_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_xml_decl(), r@),
+{
+    ends_whole(s, k, &is_xml_decl, Ghost(p_xml_decl()))
+}
+
+/// Ends of [27] `Misc`.
+pub fn ends_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, p_misc(), r@),
+{
+    ends_whole(s, k, &is_misc, Ghost(p_misc()))
 }
 
 } // verus!

@@ -6,6 +6,7 @@
 use crate::common::*;
 #[cfg(verus_only)]
 use crate::entity_decl::*;
+use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::common::{
@@ -273,6 +274,106 @@ pub fn is_entity_decl(s: &[u32]) -> (r: bool)
         r == p_entity_decl()(s@),
 {
     matches(s, &ends_entity_decl, Ghost(p_entity_decl()))
+}
+
+// --- With the entity value as an operand ----------------------------------------------------
+
+/// The productions with an `ev` parameter are the productions themselves when `ev` is [9].
+pub proof fn lemma_entity_decl_with()
+    ensures
+        entity_def_with(p_entity_value()) == p_entity_def(),
+        pe_def_with(p_entity_value()) == p_pe_def(),
+        ge_decl_with(p_entity_value()) == p_ge_decl(),
+        pe_decl_with(p_entity_value()) == p_pe_decl(),
+        entity_decl_with(p_entity_value()) == p_entity_decl(),
+{
+}
+
+/// Ends of [70] with its `EntityValue` decided by `fev`.
+pub fn ends_entity_decl_with<F: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    k: usize,
+    fev: &F,
+    Ghost(ev): Ghost<Lang>,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fev, s, ev),
+    ensures
+        is_ends(s@, k as int, entity_decl_with(ev), r@),
+{
+    let gev: Ghost<Lang> = Ghost(ev);
+    let def = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fev, s, gev@),
+        ensures
+            is_ends(s@, k as int, entity_def_with(gev@), r@),
+        { ends_alt(s, k, fev, &ends_external_id_ndata, gev, Ghost(cat(p_external_id(), opt(p_ndata_decl())))) };
+    let pedef = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fev, s, gev@),
+        ensures
+            is_ends(s@, k as int, pe_def_with(gev@), r@),
+        { ends_alt(s, k, fev, &ends_external_id, gev, Ghost(p_external_id())) };
+    let ge = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fev, s, gev@),
+        ensures
+            is_ends(s@, k as int, ge_decl_with(gev@), r@),
+        {
+            ends_cat7(
+                s,
+                k,
+                &ends_kw_entity,
+                &ends_s,
+                &ends_name,
+                &ends_s,
+                &def,
+                &ends_opt_s,
+                &ends_kw_gt,
+                Ghost(lit(str("<!ENTITY"))),
+                Ghost(p_s()),
+                Ghost(p_name_grammar()),
+                Ghost(p_s()),
+                Ghost(entity_def_with(gev@)),
+                Ghost(opt(p_s())),
+                Ghost(lit(str(">"))),
+            )
+         };
+    let pe = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fev, s, gev@),
+        ensures
+            is_ends(s@, k as int, pe_decl_with(gev@), r@),
+        {
+            ends_cat9(
+                s,
+                k,
+                &ends_kw_entity,
+                &ends_s,
+                &ends_kw_percent,
+                &ends_s,
+                &ends_name,
+                &ends_s,
+                &pedef,
+                &ends_opt_s,
+                &ends_kw_gt,
+                Ghost(lit(str("<!ENTITY"))),
+                Ghost(p_s()),
+                Ghost(lit(str("%"))),
+                Ghost(p_s()),
+                Ghost(p_name_grammar()),
+                Ghost(p_s()),
+                Ghost(pe_def_with(gev@)),
+                Ghost(opt(p_s())),
+                Ghost(lit(str(">"))),
+            )
+         };
+    ends_alt(s, k, &ge, &pe, Ghost(ge_decl_with(ev)), Ghost(pe_decl_with(ev)))
 }
 
 } // verus!

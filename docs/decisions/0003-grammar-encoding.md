@@ -184,6 +184,33 @@ disagreements**. Defaults contain no entity references, because the constraints 
 (Entity Declared, No `<` in Attribute Values, No External Entity References) belong to the
 entity layer.
 
+## Follow-up: §2.8 document type declaration and prolog
+
+[22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset` and [29]
+`markupdecl` are in `spec/src/prolog.rs` and `spec/src/dtd.rs`, which completes the
+productions of §2.8 inside the v1 scope ([30] and [31], the external subset, are out of
+scope). A markup declaration can be an element type declaration, so these checkers take the
+content-particle table of [decision 0004](0004-recursive-productions.md) as an operand.
+
+**WFC PEs in Internal Subset** is the second constraint with its own rule IDs
+(`WFC-PES-IN-INTERNAL-SUBSET`, and `P-28B-INTSUBSET` for a string that is not an internal
+subset at all). In the grammar a [69] `PEReference` can occur inside a markup declaration
+only within a [9] `EntityValue`; elsewhere `%` is data. So the constraint is written as
+[28b] with every entity value drawn from [9] without its `PEReference` alternative
+(`entity_value_without_pe`). To write that without changing [70]–[74], the entity
+declarations gain forms with the entity value as a parameter (`entity_decl_with(ev)` and
+the rest), proven equal to the productions when `ev` is [9] (`lemma_entity_decl_with`).
+
+466 verification conditions in total. 5 mutations caught: `%` allowed in a PE-free entity
+value, `intSubset` with `+` for `*`, a constraint failure reported as well-formed, the
+constraint checked with the full `EntityValue`, and the internal-subset brackets swapped.
+`oracle/spike/dtd_diff.py` compares 32,157 prologs, each followed by `<r/>`, with libxml2
+and expat. All 1,050 disagreements are one libxml2 bug: it enforces the constraint only for
+a reference to a declared parameter entity ([ledger 0006](../../ledger/0006.md)). WFC PE
+Between Declarations (the replacement text of a `DeclSep` reference) belongs to the entity
+layer, so the inputs reference only undeclared entities or ones with valid replacement
+text.
+
 ## Evidence
 
 - 79 verification conditions, no `assume`, `admit` or `external_body`. The generic lemmas

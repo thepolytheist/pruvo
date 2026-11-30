@@ -33,9 +33,14 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num`; combinator form `p_version_num_grammar` (proven equal) | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §2.8 | [27] `Misc` | `prolog::p_misc` | n/a | `interp::xml_decl::is_misc` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §2.9 | [32] `SDDecl` | `prolog::p_sd_decl` | n/a | `interp::xml_decl::is_sd_decl` | `spec/tests/xml_decl.rs` |
-| XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: the next step (every markup declaration they use is now specified) | | | |
+| XML 1.0 5e §2.8 | [22] `prolog` | `prolog::p_prolog` | n/a | `interp::prolog::is_prolog` | `spec/tests/dtd.rs`; `oracle/spike/dtd_diff.py` |
+| XML 1.0 5e §2.8 | [28] `doctypedecl` | `dtd::p_doctypedecl` | n/a | `interp::dtd::is_doctypedecl` | `spec/tests/dtd.rs`; `oracle/spike/dtd_diff.py` |
+| XML 1.0 5e §2.8 | [28a] `DeclSep` | `dtd::p_decl_sep` | n/a | `interp::dtd::is_decl_sep` | `spec/tests/dtd.rs`; `oracle/spike/dtd_diff.py` |
+| XML 1.0 5e §2.8 | [28b] `intSubset` | `dtd::p_int_subset`; verdict `spec_int_subset_result` | `P-28B-INTSUBSET` | `interp::dtd::is_int_subset`, `check_int_subset` | `spec/tests/dtd.rs`; `oracle/spike/dtd_diff.py` |
+| XML 1.0 5e §2.8 | [29] `markupdecl` | `dtd::p_markupdecl` | n/a | `interp::dtd::is_markupdecl` | `spec/tests/dtd.rs`; `oracle/spike/dtd_diff.py` |
 | XML 1.0 5e §2.8 | [30] `extSubset`, [31] `extSubsetDecl` | out of scope for v1 (external DTD) | | | |
-| XML 1.0 5e §2.8 | WFC: PEs in Internal Subset | not yet: a constraint on [28b] `intSubset`, comes with it | | | |
+| XML 1.0 5e §2.8 | WFC: PEs in Internal Subset | `dtd::wfc_pes_in_internal_subset`, `spec_int_subset_result` | `WFC-PES-IN-INTERNAL-SUBSET` | `interp::dtd::check_int_subset` | `spec/tests/dtd.rs`; `oracle/spike/dtd_diff.py`; ledger 0006 |
+| XML 1.0 5e §2.8 | WFC: PE Between Declarations, External Subset | not yet: the replacement text of a `DeclSep` reference; entity layer (plan §4 step 4) | | | |
 | XML 1.0 5e §3.2 | [45] `elementdecl` | `element_decl::p_element_decl` | n/a | `interp::element_decl::is_element_decl` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
 | XML 1.0 5e §3.2 | [46] `contentspec` | `element_decl::p_content_spec` | n/a | `interp::element_decl::is_content_spec` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
 | XML 1.0 5e §3.2.1 | [47] `children` | `element_decl::p_children` | n/a | `interp::element_decl::is_children` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
