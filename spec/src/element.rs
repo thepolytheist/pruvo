@@ -8,6 +8,10 @@
 //! WFC Element Type Match is written the same way: `element_match_with` is [39] with the
 //! end-tag's `Name` tied to the start-tag's, and `wfc_element_type_match` the union over
 //! depths, so the constraint holds for the element and every element inside it.
+//!
+//! WFC Unique Att Spec is written the same way: `element_unique_with` is [39] with tags whose
+//! attribute lists are in `attributes_unique` (the lists of [40] and [44] minus those that
+//! repeat a `Name`), and `wfc_unique_att_spec` the union over depths.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
@@ -173,6 +177,90 @@ pub open spec fn spec_element_result(s: Seq<u32>) -> WfResult {
         WfResult::NotWellFormed(Rule::P39Element)
     } else if !wfc_element_type_match()(s) {
         WfResult::NotWellFormed(Rule::WfcElementTypeMatch)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+// --- WFC: Unique Att Spec ------------------------------------------------------------------
+
+/// `(S Attribute)*`, the attribute list of productions [40] `STag` and [44] `EmptyElemTag`,
+/// XML 1.0 (Fifth Edition) §3.1.
+pub open spec fn attributes() -> Lang {
+    star(cat(p_s(), p_attribute()))
+}
+
+/// `S Attribute`, XML 1.0 (Fifth Edition) §3.1, production [41], with the attribute's `Name`
+/// fixed to `n`.
+pub open spec fn s_attribute_named(n: Seq<u32>) -> Lang {
+    cat(p_s(), cat(lit(n), cat(p_eq(), p_att_value())))
+}
+
+/// The attribute lists of [40] and [44], XML 1.0 (Fifth Edition) §3.1, in which some `Name`
+/// appears in two attributes: `(S Attribute)* S n Eq AttValue (S Attribute)* S n Eq AttValue
+/// (S Attribute)*` for a `Name` `n`.
+pub open spec fn attributes_repeating() -> Lang {
+    |s: Seq<u32>|
+        exists|n: Seq<u32>|
+            p_name_grammar()(n) && #[trigger] cat(
+                attributes(),
+                cat(s_attribute_named(n), cat(attributes(), cat(s_attribute_named(n), attributes()))),
+            )(s)
+}
+
+/// Well-formedness constraint: Unique Att Spec, XML 1.0 (Fifth Edition) §3.1, on an attribute
+/// list: no attribute name appears more than once.
+pub open spec fn attributes_unique() -> Lang {
+    minus(attributes(), attributes_repeating())
+}
+
+/// Production [40] `STag`, XML 1.0 (Fifth Edition) §3.1, with its attribute list satisfying
+/// WFC: Unique Att Spec.
+pub open spec fn stag_unique() -> Lang {
+    cat(lit(str("<")), cat(p_name_grammar(), cat(attributes_unique(), cat(opt(p_s()), lit(str(">"))))))
+}
+
+/// Production [44] `EmptyElemTag`, XML 1.0 (Fifth Edition) §3.1, with its attribute list
+/// satisfying WFC: Unique Att Spec.
+pub open spec fn empty_elem_tag_unique() -> Lang {
+    cat(lit(str("<")), cat(p_name_grammar(), cat(attributes_unique(), cat(opt(p_s()), lit(str("/>"))))))
+}
+
+/// WFC: Unique Att Spec, XML 1.0 (Fifth Edition) §3.1, on production [39] with the inner
+/// `element` as the parameter `element`: `EmptyElemTag | STag content ETag` with the tags'
+/// attribute names unique.
+pub open spec fn element_unique_with(element: Lang) -> Lang {
+    alt(empty_elem_tag_unique(), cat(stag_unique(), cat(content_with(element), p_etag())))
+}
+
+/// WFC: Unique Att Spec, XML 1.0 (Fifth Edition) §3.1, on production [39]: the elements
+/// nested at most `d` deep whose tags all have unique attribute names.
+pub open spec fn element_unique_at(d: nat) -> Lang
+    decreases d,
+{
+    if d == 0 {
+        |s: Seq<u32>| false
+    } else {
+        element_unique_with(element_unique_at((d - 1) as nat))
+    }
+}
+
+/// Well-formedness constraint: Unique Att Spec, XML 1.0 (Fifth Edition) §3.1: no attribute
+/// name may appear more than once in the same start-tag or empty-element tag.
+///
+/// An element satisfies it when its own tag and every tag in its content, to any depth, has
+/// unique attribute names (decision 0004).
+pub open spec fn wfc_unique_att_spec() -> Lang {
+    |s: Seq<u32>| exists|d: nat| #[trigger] element_unique_at(d)(s)
+}
+
+/// The spec's verdict on an element for Unique Att Spec, XML 1.0 (Fifth Edition) §3.1:
+/// production [39] first (`P-39-ELEMENT`), then the constraint (`WFC-UNIQUE-ATT-SPEC`).
+pub open spec fn spec_unique_att_spec_result(s: Seq<u32>) -> WfResult {
+    if !p_element()(s) {
+        WfResult::NotWellFormed(Rule::P39Element)
+    } else if !wfc_unique_att_spec()(s) {
+        WfResult::NotWellFormed(Rule::WfcUniqueAttSpec)
     } else {
         WfResult::WellFormed
     }

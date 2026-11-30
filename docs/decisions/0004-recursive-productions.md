@@ -151,6 +151,39 @@ position and matches the end-tag against it; the run is not stored between passe
   not specified (Unique Att Spec, Entity Declared, Legal Character in content) are set
   aside, down from 740. **0 disagreements** with libxml2 and expat on the rest.
 
+## Follow-up: WFC Unique Att Spec
+
+Unique Att Spec restricts the tags of [39], not the way they nest. `attributes_unique` is the
+attribute list of [40] and [44], `(S Attribute)*`, minus `attributes_repeating`: the lists
+`(S Attribute)* S n Eq AttValue (S Attribute)* S n Eq AttValue (S Attribute)*` for some `Name`
+`n`. `stag_unique` and `empty_elem_tag_unique` are [40] and [44] with that list, and
+`element_unique_with`, `element_unique_at` and `wfc_unique_att_spec` follow the pattern
+above, so every tag in the element, to any depth, has unique attribute names.
+`spec_unique_att_spec_result` names `P-39-ELEMENT` or `WFC-UNIQUE-ATT-SPEC`.
+
+`spec_element_result` (Element Type Match) is left as it is. Each constraint has its own
+verdict, as for the constraints of §2.8 and §4.1. A verdict that applies every constraint
+belongs with [1] `document`, once the entity constraints are specified.
+
+The depth table is now generic in the two tag languages (`tags_fn`, `tags_table` in
+`interp/element.rs`): nesting and locality hold for any start-tag language that contains a
+`<`. The new checker uses it; the [39] and Element Type Match tables are unchanged.
+
+The attribute-list checker cannot decide `exists n` with the matcher alone. It relies on one
+fact, `lemma_repeat_witness`: a repeated `Name` starts right after whitespace and is the
+whole run of `NameChar`s there, because `Eq` starts with whitespace or `=`. So the checker
+takes each such run in the attribute list as a candidate `n` and decides the repeating lists
+for it with the matcher. It works on the attribute list alone (up to its longest match), so
+the cost depends on the length of the tag, not of the document.
+
+- 622 verification conditions in total. 3 mutations caught: the candidate scan ignoring a
+  newline before a name, the attribute list cut to its shortest match, and the constraint's
+  rejection reported as `P-39-ELEMENT`.
+- `oracle/spike/content_diff.py` decides Unique Att Spec with the verified checker
+  (`interp::document::is_document_unique_att_spec`). 2,876 of the 3,408 documents the
+  grammar accepts satisfy both constraints; 208 that break Entity Declared or Legal Character
+  in content are set aside, down from 217. **0 disagreements** with libxml2 and expat.
+
 ## Alternatives considered
 
 | Option | Why not |

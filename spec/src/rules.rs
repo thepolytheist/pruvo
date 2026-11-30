@@ -24,6 +24,8 @@ pub enum Rule {
     P28bIntSubset,
     /// Well-formedness constraint: PEs in Internal Subset, XML 1.0 (Fifth Edition) §2.8.
     WfcPEsInInternalSubset,
+    /// Well-formedness constraint: Unique Att Spec, XML 1.0 (Fifth Edition) §3.1.
+    WfcUniqueAttSpec,
 }
 
 /// Outcome of a well-formedness check.
@@ -46,6 +48,7 @@ impl Rule {
             Rule::WfcLegalCharacter => "WFC-LEGAL-CHARACTER",
             Rule::P28bIntSubset => "P-28B-INTSUBSET",
             Rule::WfcPEsInInternalSubset => "WFC-PES-IN-INTERNAL-SUBSET",
+            Rule::WfcUniqueAttSpec => "WFC-UNIQUE-ATT-SPEC",
         }
     }
 }

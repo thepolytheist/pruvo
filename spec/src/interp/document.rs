@@ -8,7 +8,7 @@
 #[cfg(verus_only)]
 use crate::document::p_document;
 #[cfg(verus_only)]
-use crate::element::{p_element, wfc_element_type_match};
+use crate::element::{p_element, wfc_element_type_match, wfc_unique_att_spec};
 #[cfg(verus_only)]
 use crate::element_decl::p_cp;
 use crate::grammar::Lang;
@@ -16,7 +16,7 @@ use crate::grammar::Lang;
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
-use crate::interp::element::{element_match_table, element_table};
+use crate::interp::element::{element_match_table, element_table, unique_att_spec_table};
 use crate::interp::element_decl::cp_table_full;
 use crate::interp::ends::*;
 use crate::interp::prolog::ends_prolog_gen;
@@ -113,6 +113,17 @@ pub fn is_document_type_match(s: &[u32]) -> (r: bool)
 {
     let tel = element_match_table(s);
     document_ends(s, &tel, Ghost(wfc_element_type_match()))
+}
+
+/// Executable check of a document whose root element satisfies WFC: Unique Att Spec:
+/// `prolog`, an element in the constraint's language, then `Misc*`. Used by the differential
+/// harness together with `is_document`.
+pub fn is_document_unique_att_spec(s: &[u32]) -> (r: bool)
+    ensures
+        r == cat(p_prolog(), cat(wfc_unique_att_spec(), star(p_misc())))(s@),
+{
+    let tel = unique_att_spec_table(s);
+    document_ends(s, &tel, Ghost(wfc_unique_att_spec()))
 }
 
 } // verus!

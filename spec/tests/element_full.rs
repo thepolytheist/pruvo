@@ -2,8 +2,8 @@
 
 use pruvo_spec::interp::document::is_document;
 use pruvo_spec::interp::element::{
-    check_element, is_attribute, is_content, is_element, is_element_type_match, is_empty_elem_tag,
-    is_etag, is_stag,
+    check_element, check_unique_att_spec, is_attribute, is_content, is_element,
+    is_element_type_match, is_empty_elem_tag, is_etag, is_stag, is_unique_att_spec,
 };
 use pruvo_spec::rules::{Rule, WfResult};
 
@@ -139,4 +139,43 @@ fn element_type_match() {
     );
     assert_eq!(wf("<a><b></a>"), WfResult::NotWellFormed(Rule::P39Element));
     assert_eq!(wf("<a>"), WfResult::NotWellFormed(Rule::P39Element));
+}
+
+#[test]
+fn unique_att_spec() {
+    check(
+        is_unique_att_spec,
+        &[
+            "<a/>",
+            "<a b='1'/>",
+            "<a b='1' c='2'>t</a>",
+            "<a b='1' bb='2' b.c='3'/>",
+            "<a b='x b=1'/>",
+            "<a b=\"c='1' c='2'\"/>",
+            "<a b='1'><a b='2'/><c b='3'></c></a>",
+            "<a b='1'></b>",
+        ],
+        &[
+            "<a b='1' b='2'/>",
+            "<a b='1' c='2' b='3'>t</a>",
+            "<a b = '1'\nb=\"1\"/>",
+            "<a x:y='1' x:y='2'/>",
+            "<a><b c='1' c='1'/></a>",
+            "<a><b><c d='1' e='2' d='3'/></b></a>",
+            "<a b='1' b='2'></a>",
+            "<a b='1'>",
+            "",
+        ],
+    );
+    let wf = |s: &str| check_unique_att_spec(&cps(s));
+    assert_eq!(wf("<a b='1' c='1'/>"), WfResult::WellFormed);
+    assert_eq!(
+        wf("<a b='1' b='1'/>"),
+        WfResult::NotWellFormed(Rule::WfcUniqueAttSpec)
+    );
+    assert_eq!(
+        wf("<a b='1' b/>"),
+        WfResult::NotWellFormed(Rule::P39Element)
+    );
+    assert_eq!(wf("<a></b>"), WfResult::WellFormed);
 }
