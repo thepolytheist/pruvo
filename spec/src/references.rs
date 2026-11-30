@@ -1,9 +1,10 @@
 //! XML 1.0 (Fifth Edition) §4.1 Character and Entity References.
 //!
-//! The constraints on entity references (WFC Entity Declared, Parsed Entity, No Recursion,
-//! In DTD) depend on the document's entity declarations and are specified with the entity
-//! layer (plan §4 step 4). WFC Legal Character depends only on the reference itself and is
-//! specified here.
+//! The constraints on entity references depend on the document's entity declarations and
+//! belong to the entity layer, `entities.rs`. So far it specifies WFC Entity Declared on the
+//! references in the document element; the rest of Entity Declared, and Parsed Entity, No
+//! Recursion and In DTD, follow in the steps of decision 0005. WFC Legal Character depends
+//! only on the reference itself and is specified here.
 
 #[cfg(verus_only)]
 use crate::chars::p_char;

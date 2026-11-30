@@ -1,5 +1,7 @@
 /target/
 # Verus release installed by scripts/install-verus.sh
 /.verus/
+# Solver profiles written by `cargo verus ... --profile`
+/.verus-solver-log/
 # W3C XML Conformance Test Suite fetched by scripts/fetch-xmlts.sh
 /oracle/xmlts/
