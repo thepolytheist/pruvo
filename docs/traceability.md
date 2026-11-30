@@ -6,6 +6,7 @@ this file in the same PR as any spec change.
 
 | W3C section | Production / constraint | Spec function | Rule ID | Checker (`interp`) | Tests |
 |---|---|---|---|---|---|
+| XML 1.0 5e §2.1 | [1] `document` | `document::p_document` | n/a | `interp::document::is_document` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §2.2 | [2] `Char` | `chars::p_char` | n/a | `is_char` | `spec/tests/chars.rs` |
 | XML 1.0 5e §2.3 | [3] `S` | `common::p_s` | n/a | `interp::common::is_s` | `spec/tests/syntax.rs` |
 | XML 1.0 5e §2.3 | [4] `NameStartChar` | `names::p_name_start_char` | n/a | `is_name_start_char` | `spec/tests/names.rs`; `oracle/spike/name_diff.py` |
@@ -75,6 +76,14 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §4.3.3 | [81] `EncName` | `encoding::p_enc_name`; combinator form `p_enc_name_grammar` (proven equal) | n/a | `interp::encoding::is_enc_name` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §4.7 | [82] `NotationDecl` | `notation::p_notation_decl` | n/a | `interp::notation::is_notation_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.7 | [83] `PublicID` | `notation::p_public_id` | n/a | `interp::notation::is_public_id` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
+| XML 1.0 5e §3 | [39] `element` | `element::p_element` (by nesting depth, decision 0004; fixpoint proven: `lemma_element_fixpoint`) | n/a | `interp::element::is_element` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3.1 | [40] `STag` | `element::p_stag` | n/a | `interp::element::is_stag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3.1 | [41] `Attribute` | `element::p_attribute` | n/a | `interp::element::is_attribute` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3.1 | [42] `ETag` | `element::p_etag` | n/a | `interp::element::is_etag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3.1 | [43] `content` | `element::p_content` | n/a | `interp::element::is_content` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3.1 | [44] `EmptyElemTag` | `element::p_empty_elem_tag` | n/a | `interp::element::is_empty_elem_tag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
+| XML 1.0 5e §3, §3.1 | WFC: Element Type Match and Unique Att Spec on [39]–[44] | not yet: next (the spike below covers Element Type Match on its fragment only) | | | |
+| XML 1.0 5e §3.1 | WFC: No External Entity References, No `<` in Attribute Values | not yet: depend on entity declarations (plan §4 step 4) | | | |
 | XML 1.0 5e §3 | [39] `element`, spike fragment `"<" Name ">" "</" Name ">"` only | `element::p_bare_element` | `P-39-ELEMENT` | `check_bare_element` | `spec/tests/element.rs` |
 | XML 1.0 5e §3 | WFC: Element Type Match | `element::wfc_element_type_match` | `WFC-ELEMENT-TYPE-MATCH` | `check_bare_element` | `spec/tests/element.rs` |
 
