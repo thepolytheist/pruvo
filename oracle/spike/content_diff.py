@@ -10,11 +10,11 @@ seed), each also with one character deleted or duplicated; and hand-written tag 
 attribute variants.
 
 Pruvo accepts a document when the verified checker accepts it as a [1] document and its
-root element satisfies WFC Element Type Match (also verified).
+root element satisfies WFC Element Type Match and WFC Unique Att Spec (also verified).
 
 The parsers also apply well-formedness constraints that are not specified for content yet:
-Unique Att Spec, Entity Declared (only the five predefined entities are declared here) and
-Legal Character in references. The generated inputs keep to them and names have no colons
+Entity Declared (only the five predefined entities are declared here) and Legal Character in
+references. The generated inputs keep to them and names have no colons
 (namespaces), but deletions and duplications can break them. A document Pruvo accepts that
 breaks one of them is set aside, counted separately, by a plain check (`wfc_filter`, not
 verified) until the constraints are specified.
@@ -69,8 +69,8 @@ def legal_char(v):
     return v in (0x9, 0xA, 0xD) or 0x20 <= v <= 0xD7FF or 0xE000 <= v <= 0xFFFD or 0x10000 <= v <= 0x10FFFF
 
 def wfc_filter(doc):
-    """True if the document breaks Unique Att Spec, Entity Declared or Legal Character, by a
-    plain check. Only applied to documents Pruvo accepts."""
+    """True if the document breaks Entity Declared or Legal Character, by a plain check. Only
+    applied to documents Pruvo accepts."""
     body = re.sub(r"<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>", "", doc, flags=re.S)
     for m in re.finditer(r"&(#x[0-9a-fA-F]+|#[0-9]+|[^;&\s]+);", body):
         r = m.group(1)
@@ -81,10 +81,6 @@ def wfc_filter(doc):
             if not legal_char(int(r[1:])):
                 return True
         elif r not in PREDEFINED:
-            return True
-    for m in re.finditer(r"<([^\s/>=]+)((?:\s+[^\s=]+\s*=\s*(?:'[^']*'|\"[^\"]*\"))*)\s*/?>", body):
-        names = re.findall(r"([^\s=]+)\s*=", m.group(2))
-        if len(names) != len(set(names)):
             return True
     return False
 
@@ -114,7 +110,7 @@ def main():
     disagreements, set_aside = [], 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
-        accepted = out[i] == "11"
+        accepted = out[i] == "111"
         if accepted and wfc_filter(c):
             set_aside += 1
             continue
@@ -122,7 +118,8 @@ def main():
         if len(set(res.values())) > 1:
             disagreements.append((c, res))
     print(f"documents: {len(cases)}  accepted by the grammar: {sum(x[0] == '1' for x in out)}  "
-          f"also by Element Type Match: {sum(x == '11' for x in out)}  "
+          f"also by Element Type Match: {sum(x[:2] == '11' for x in out)}  "
+          f"and Unique Att Spec: {sum(x == '111' for x in out)}  "
           f"set aside (constraints not specified yet): {set_aside}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:

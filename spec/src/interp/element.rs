@@ -1613,4 +1613,813 @@ pub fn check_element(s: &[u32]) -> (r: WfResult)
     }
 }
 
+// --- [39] with other tags -------------------------------------------------------------------
+
+// The constraints on tags (Unique Att Spec) restrict [39] by replacing its start-tag and
+// empty-element tag languages. The depth table below works for any such pair.
+
+/// [39] with its start-tag language `st` and empty-element tag language `em`, as a function
+/// of its inner `element`.
+pub open spec fn tags_fn(st: Lang, em: Lang) -> spec_fn(Lang) -> Lang {
+    |e: Lang| alt(em, cat(st, cat(content_with(e), p_etag())))
+}
+
+/// [39] with other tags nests in `<` when every start-tag contains a `<`.
+pub proof fn lemma_tags_nests(st: Lang, em: Lang)
+    requires
+        has_marker(0x3C, st),
+    ensures
+        nests(0x3C, tags_fn(st, em)),
+{
+    assert forall|a: Lang, b: Lang, n: int| #[trigger] sub_within(0x3C, a, b, n) implies sub_within(
+        0x3C,
+        tags_fn(st, em)(a),
+        tags_fn(st, em)(b),
+        n + 1,
+    ) by {
+        lemma_content_sub(a, b, n);
+        lemma_sub_refl(0x3C, p_etag(), n);
+        lemma_sub_refl(0x3C, em, n + 1);
+        lemma_sub_cat(0x3C, content_with(a), p_etag(), content_with(b), p_etag(), n);
+        lemma_sub_lead(0x3C, st, cat(content_with(a), p_etag()), cat(content_with(b), p_etag()), n);
+        lemma_sub_alt(
+            0x3C,
+            em,
+            cat(st, cat(content_with(a), p_etag())),
+            em,
+            cat(st, cat(content_with(b), p_etag())),
+            n + 1,
+        );
+    }
+}
+
+/// [39] with other tags is local.
+pub proof fn lemma_tags_local(st: Lang, em: Lang)
+    ensures
+        local(tags_fn(st, em)),
+{
+    assert forall|s: Seq<u32>, a: Lang, b: Lang| #[trigger] inside(s, a, b) implies inside(
+        s,
+        tags_fn(st, em)(a),
+        tags_fn(st, em)(b),
+    ) by {
+        lemma_content_inside(s, a, b);
+        lemma_inside_refl(s, p_etag());
+        lemma_inside_refl(s, st);
+        lemma_inside_refl(s, em);
+        lemma_inside_cat(s, content_with(a), p_etag(), content_with(b), p_etag());
+        lemma_inside_cat(s, st, cat(content_with(a), p_etag()), st, cat(content_with(b), p_etag()));
+        lemma_inside_alt(s, em, cat(st, cat(content_with(a), p_etag())), em, cat(st, cat(content_with(b), p_etag())));
+    }
+}
+
+/// Ends of [39] with other tags, with the inner `element` decided by `fe`.
+#[allow(clippy::too_many_arguments)]
+fn ends_tags_with<
+    FE: Fn(&[u32], usize) -> Vec<bool>,
+    FS: Fn(&[u32], usize) -> Vec<bool>,
+    FT: Fn(&[u32], usize) -> Vec<bool>,
+    FM: Fn(&[u32], usize) -> Vec<bool>,
+    FI: Fn(&[u32], usize) -> Vec<bool>,
+    FC: Fn(&[u32], usize) -> Vec<bool>,
+>(
+    s: &[u32],
+    k: usize,
+    fe: &FE,
+    Ghost(e): Ghost<Lang>,
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fetag: &FT,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+    fitems: &FI,
+    fcd: &FC,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fe, s, e),
+        ends_fn_at(fstag, s, st),
+        ends_fn_at(fetag, s, p_etag()),
+        ends_fn_at(fempty, s, em),
+        ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+        ends_fn_at(fcd, s, p_char_data()),
+    ensures
+        is_ends(s@, k as int, tags_fn(st, em)(e), r@),
+{
+    let ge: Ghost<Lang> = Ghost(e);
+    let gst: Ghost<Lang> = Ghost(st);
+    let content = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fe, s, ge@),
+            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(fcd, s, p_char_data()),
+        ensures
+            is_ends(s@, k as int, content_with(ge@), r@),
+        { ends_content_with(s, k, fe, ge, fitems, fcd) };
+    let full = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fe, s, ge@),
+            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(fcd, s, p_char_data()),
+            ends_fn_at(fstag, s, gst@),
+            ends_fn_at(fetag, s, p_etag()),
+        ensures
+            is_ends(s@, k as int, cat(gst@, cat(content_with(ge@), p_etag())), r@),
+        { ends_cat3(s, k, fstag, &content, fetag, gst, Ghost(content_with(ge@)), Ghost(p_etag())) };
+    ends_alt(s, k, fempty, &full, Ghost(em), Ghost(cat(st, cat(content_with(e), p_etag()))))
+}
+
+/// For every start position, the ends of depth `d + 1` of [39] with other tags, from the
+/// table for depth `d`.
+#[allow(clippy::too_many_arguments)]
+fn tags_table_step<
+    FS: Fn(&[u32], usize) -> Vec<bool>,
+    FT: Fn(&[u32], usize) -> Vec<bool>,
+    FM: Fn(&[u32], usize) -> Vec<bool>,
+    FI: Fn(&[u32], usize) -> Vec<bool>,
+    FC: Fn(&[u32], usize) -> Vec<bool>,
+>(
+    s: &[u32],
+    prev: &[Vec<bool>],
+    Ghost(d): Ghost<nat>,
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fetag: &FT,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+    fitems: &FI,
+    fcd: &FC,
+) -> (t: Vec<Vec<bool>>)
+    requires
+        prev@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, iter_at(tags_fn(st, em), d), #[trigger] prev@[k]@),
+        ends_fn_at(fstag, s, st),
+        ends_fn_at(fetag, s, p_etag()),
+        ends_fn_at(fempty, s, em),
+        ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+        ends_fn_at(fcd, s, p_char_data()),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, iter_at(tags_fn(st, em), d + 1), #[trigger] t@[k]@),
+{
+    let _gl: Ghost<Lang> = Ghost(iter_at(tags_fn(st, em), d));
+    let look = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            prev@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, _gl@, #[trigger] prev@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, _gl@, r@),
+        { copy_ends_of(&prev[k2]) };
+    assert(iter_at(tags_fn(st, em), d + 1) == tags_fn(st, em)(iter_at(tags_fn(st, em), d)));
+    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] look.requires((s, k2)) by {}
+    assert forall|k2: usize, r: Vec<bool>| k2 <= s@.len() && #[trigger] look.ensures((s, k2), r) implies is_ends(s@, k2 as int, _gl@, r@) by {}
+    let mut t: Vec<Vec<bool>> = Vec::new();
+    let mut k: usize = 0;
+    while k < prev.len()
+        invariant
+            ends_fn_at(&look, s, _gl@),
+            k <= prev@.len(),
+            t@.len() == k,
+            _gl@ == iter_at(tags_fn(st, em), d),
+            iter_at(tags_fn(st, em), d + 1) == tags_fn(st, em)(_gl@),
+            prev@.len() == s@.len() + 1,
+            ends_fn_at(fstag, s, st),
+            ends_fn_at(fetag, s, p_etag()),
+            ends_fn_at(fempty, s, em),
+            ends_fn_at(fitems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(fcd, s, p_char_data()),
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, iter_at(tags_fn(st, em), d + 1), #[trigger] t@[k2]@),
+        decreases prev@.len() - k,
+    {
+        let e = ends_tags_with(s, k, &look, Ghost(_gl@), fstag, Ghost(st), fetag, fempty, Ghost(em), fitems, fcd);
+        t.push(e);
+        k += 1;
+    }
+    t
+}
+
+/// If the tables for depths `d` and `d + 1` are equal, the one for `d` serves any deeper `e`.
+proof fn lemma_tags_stable(st: Lang, em: Lang, s: Seq<u32>, t: Seq<Vec<bool>>, next: Seq<Vec<bool>>, d: nat, e: nat)
+    requires
+        d <= e,
+        t.len() == s.len() + 1,
+        next.len() == s.len() + 1,
+        forall|k: int| 0 <= k <= s.len() ==> #[trigger] t[k]@ == next[k]@,
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_fn(st, em), d), #[trigger] t[k]@),
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_fn(st, em), d + 1), #[trigger] next[k]@),
+    ensures
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_fn(st, em), e), #[trigger] t[k]@),
+{
+    let f = tags_fn(st, em);
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() implies iter_at(f, d)(s.subrange(i, j)) == iter_at(f, d + 1)(#[trigger] s.subrange(i, j)) by {
+        assert(is_ends(s, i, iter_at(f, d), t[i]@));
+        assert(is_ends(s, i, iter_at(f, d + 1), next[i]@));
+        assert(t[i]@[j] == next[i]@[j]);
+    }
+    assert(agree_in(s, iter_at(f, d), iter_at(f, d + 1)));
+    lemma_tags_local(st, em);
+    lemma_iter_stable(f, s, d, e);
+    assert forall|k: int| 0 <= k <= s.len() implies is_ends(s, k, iter_at(f, e), #[trigger] t[k]@) by {
+        assert(is_ends(s, k, iter_at(f, d), t[k]@));
+        assert forall|j: int| 0 <= j <= s.len() implies (#[trigger] t[k]@[j] <==> (k <= j && iter_at(f, e)(s.subrange(k, j)))) by {
+            if k <= j {
+                assert(iter_at(f, d)(s.subrange(k, j)) == iter_at(f, e)(s.subrange(k, j)));
+            }
+        }
+    }
+}
+
+/// For every start position, the ends of [39] with the tag languages `st` and `em` decided
+/// by `fstag` and `fempty`, to any depth.
+pub fn tags_table<FS: Fn(&[u32], usize) -> Vec<bool>, FM: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+) -> (t: Vec<Vec<bool>>)
+    requires
+        has_marker(0x3C, st),
+        ends_fn_at(fstag, s, st),
+        ends_fn_at(fempty, s, em),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, fix(tags_fn(st, em)), #[trigger] t@[k]@),
+{
+    let tstag = table_of(s, fstag, Ghost(st));
+    let tetag = table_of(s, &ends_etag, Ghost(p_etag()));
+    let tempty = table_of(s, fempty, Ghost(em));
+    let titems = table_of(s, &ends_items, Ghost(alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))));
+    let tcd = table_of(s, &ends_char_data, Ghost(p_char_data()));
+    let _gstag: Ghost<Lang> = Ghost(st);
+    let lstag = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tstag@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, _gstag@, #[trigger] tstag@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, _gstag@, r@),
+        { copy_ends_of(&tstag[k2]) };
+    let letag = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tetag@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_etag(), #[trigger] tetag@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_etag(), r@),
+        { copy_ends_of(&tetag[k2]) };
+    let _gempty: Ghost<Lang> = Ghost(em);
+    let lempty = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tempty@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, _gempty@, #[trigger] tempty@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, _gempty@, r@),
+        { copy_ends_of(&tempty[k2]) };
+    let litems = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            titems@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))), #[trigger] titems@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))), r@),
+        { copy_ends_of(&titems[k2]) };
+    let lcd = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tcd@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_char_data(), #[trigger] tcd@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_char_data(), r@),
+        { copy_ends_of(&tcd[k2]) };
+    let z = no_ends(s);
+    let c = count_char(s, 0x3C);
+    proof {
+        lemma_count_len(0x3C, s@);
+    }
+    let mut t: Vec<Vec<bool>> = Vec::new();
+    let mut k: usize = 0;
+    while k < z.len()
+        invariant
+            z@.len() == s@.len() + 1,
+            k <= z@.len(),
+            t@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, iter_at(tags_fn(st, em), 0), #[trigger] t@[k2]@),
+        decreases z@.len() - k,
+    {
+        let r = no_ends(s);
+        t.push(r);
+        k += 1;
+    }
+    let mut i: usize = 0;
+    let mut stable = false;
+    while i < c + 1 && !stable
+        invariant
+            i <= c + 1,
+            c + 1 <= usize::MAX,
+            t@.len() == s@.len() + 1,
+            _gstag@ == st,
+            _gempty@ == em,
+            forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, iter_at(tags_fn(st, em), i as nat), #[trigger] t@[k2]@),
+            stable ==> forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, iter_at(tags_fn(st, em), (c + 1) as nat), #[trigger] t@[k2]@),
+            ends_fn_at(&lstag, s, st),
+            ends_fn_at(&letag, s, p_etag()),
+            ends_fn_at(&lempty, s, em),
+            ends_fn_at(&litems, s, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+            ends_fn_at(&lcd, s, p_char_data()),
+        decreases c + 1 - i, if stable { 0int } else { 1int },
+    {
+        let next = tags_table_step(s, &t, Ghost(i as nat), &lstag, Ghost(st), &letag, &lempty, Ghost(em), &litems, &lcd);
+        if tables_equal(&next, &t) {
+            proof {
+                lemma_tags_stable(st, em, s@, t@, next@, i as nat, (c + 1) as nat);
+            }
+            stable = true;
+        } else {
+            t = next;
+            i += 1;
+        }
+    }
+    proof {
+        lemma_tags_nests(st, em);
+        lemma_fix_in_input(0x3C, tags_fn(st, em), s@, (c + 1) as nat);
+        assert forall|k: int| 0 <= k <= s@.len() implies is_ends(s@, k, fix(tags_fn(st, em)), #[trigger] t@[k]@) by {
+            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] t@[k]@[j] <==> (k <= j && fix(tags_fn(st, em))(s@.subrange(k, j)))) by {
+                if k <= j {
+                    assert(fix(tags_fn(st, em))(s@.subrange(k, j)) == iter_at(tags_fn(st, em), (c + 1) as nat)(s@.subrange(k, j)));
+                }
+            }
+        }
+    }
+    t
+}
+
+// --- WFC: Unique Att Spec -------------------------------------------------------------------
+
+/// `(S Attribute)*`, `S n Eq AttValue`, `(S Attribute)*`, `S n Eq AttValue`, `(S Attribute)*`:
+/// an attribute list in which the `Name` `n` appears twice.
+pub open spec fn repeating_named(n: Seq<u32>) -> Lang {
+    cat(attributes(), cat(s_attribute_named(n), cat(attributes(), cat(s_attribute_named(n), attributes()))))
+}
+
+/// The first character of an `Eq` is whitespace or `=`.
+proof fn lemma_eq_first(e: Seq<u32>)
+    requires
+        p_eq()(e),
+    ensures
+        e.len() > 0,
+        space()(e[0]) || e[0] == 0x3Du32,
+{
+    reveal_strlit("=");
+    let i = choose|i: int| 0 <= i <= e.len() && opt(p_s())(e.subrange(0, i)) && cat(lit(str("=")), opt(p_s()))(e.subrange(i, e.len() as int));
+    if i > 0 {
+        lemma_plus_class(space(), e.subrange(0, i));
+        assert(e.subrange(0, i)[0] == e[0]);
+    } else {
+        let f = e.subrange(i, e.len() as int);
+        let j = choose|j: int| 0 <= j <= f.len() && lit(str("="))(f.subrange(0, j)) && opt(p_s())(f.subrange(j, f.len() as int));
+        assert(str("=").len() == 1);
+        assert(f.subrange(0, j).len() == j);
+        assert(f.subrange(0, 1)[0] == f[0]);
+        assert(f[0] == e[0]);
+    }
+}
+
+/// At `p`, after whitespace, the `Name` of `m` characters that `t[..j]` repeats: it is the
+/// whole run of `NameChar`s from `p`.
+pub open spec fn repeat_at(t: Seq<u32>, j: int, p: int, m: int) -> bool {
+    &&& 1 <= p
+    &&& 0 < m
+    &&& p + m < j <= t.len()
+    &&& space()(t[p - 1])
+    &&& forall|q: int| p <= q < p + m ==> p_name_char(#[trigger] t[q])
+    &&& !p_name_char(t[p + m])
+    &&& p_name_grammar()(t.subrange(p, p + m))
+    &&& repeating_named(t.subrange(p, p + m))(t.subrange(0, j))
+}
+
+/// `S n Eq AttValue` for a `Name` `n`: whitespace up to `q`, then `n`, then a character
+/// that is not a `NameChar`.
+proof fn lemma_s_attribute_named_shape(z: Seq<u32>, n: Seq<u32>) -> (q: int)
+    requires
+        p_name_grammar()(n),
+        s_attribute_named(n)(z),
+    ensures
+        1 <= q,
+        q + n.len() < z.len(),
+        space()(z[q - 1]),
+        z.subrange(q, q + n.len()) == n,
+        !p_name_char(z[q + n.len()]),
+        forall|k: int| 0 <= k < n.len() ==> p_name_char(#[trigger] n[k]),
+{
+    let q = choose|q: int| 0 <= q <= z.len() && p_s()(z.subrange(0, q)) && cat(lit(n), cat(p_eq(), p_att_value()))(z.subrange(q, z.len() as int));
+    lemma_plus_class(space(), z.subrange(0, q));
+    assert(z.subrange(0, q)[q - 1] == z[q - 1]);
+    let w = z.subrange(q, z.len() as int);
+    let r = choose|r: int| 0 <= r <= w.len() && lit(n)(w.subrange(0, r)) && cat(p_eq(), p_att_value())(w.subrange(r, w.len() as int));
+    assert(w.subrange(0, r).len() == r);
+    let w2 = w.subrange(r, w.len() as int);
+    let u = choose|u: int| 0 <= u <= w2.len() && p_eq()(w2.subrange(0, u)) && p_att_value()(w2.subrange(u, w2.len() as int));
+    lemma_eq_first(w2.subrange(0, u));
+    assert(w2.subrange(0, u)[0] == w2[0]);
+    assert(z[q + n.len()] == w2[0]);
+    assert(z.subrange(q, q + n.len()) =~= w.subrange(0, r));
+    lemma_name_grammar(n);
+    assert forall|k: int| 0 <= k < n.len() implies p_name_char(#[trigger] n[k]) by {
+        if k > 0 {
+            assert(p_name_char(n[k]));
+        }
+    }
+    q
+}
+
+/// The middle part of `a b c`.
+proof fn lemma_cat_mid(a: Lang, b: Lang, c: Lang, x: Seq<u32>) -> (r: (int, int))
+    requires
+        cat(a, cat(b, c))(x),
+    ensures
+        0 <= r.0 <= r.1 <= x.len(),
+        b(x.subrange(r.0, r.1)),
+{
+    let i = choose|i: int| 0 <= i <= x.len() && a(x.subrange(0, i)) && cat(b, c)(x.subrange(i, x.len() as int));
+    let y = x.subrange(i, x.len() as int);
+    let k = choose|k: int| 0 <= k <= y.len() && b(y.subrange(0, k)) && c(y.subrange(k, y.len() as int));
+    assert(y.subrange(0, k) =~= x.subrange(i, i + k));
+    (i, i + k)
+}
+
+/// Where a list that repeats `n` has its first `S n Eq AttValue`: whitespace before `p`,
+/// then `n`, then a character that is not a `NameChar`.
+proof fn lemma_repeat_pos(x: Seq<u32>, n: Seq<u32>) -> (p: int)
+    requires
+        p_name_grammar()(n),
+        repeating_named(n)(x),
+    ensures
+        1 <= p,
+        p + n.len() < x.len(),
+        space()(x[p - 1]),
+        x.subrange(p, p + n.len()) == n,
+        !p_name_char(x[p + n.len()]),
+        forall|k: int| 0 <= k < n.len() ==> p_name_char(#[trigger] n[k]),
+{
+    let san = s_attribute_named(n);
+    let (i, k) = lemma_cat_mid(attributes(), san, cat(attributes(), cat(san, attributes())), x);
+    let z = x.subrange(i, k);
+    let q = lemma_s_attribute_named_shape(z, n);
+    let m = n.len() as int;
+    assert(x.subrange(i + q, i + q + m) =~= z.subrange(q, q + m));
+    assert(x[i + q + m] == z[q + m]);
+    assert(x[i + q - 1] == z[q - 1]);
+    i + q
+}
+
+/// An attribute list that repeats a `Name` repeats one that starts after whitespace and runs
+/// to the next character that is not a `NameChar`.
+proof fn lemma_repeat_witness(t: Seq<u32>, j: int)
+    requires
+        0 <= j <= t.len(),
+        attributes_repeating()(t.subrange(0, j)),
+    ensures
+        exists|p: int, m: int| #[trigger] repeat_at(t, j, p, m),
+{
+    let x = t.subrange(0, j);
+    let n = choose|n: Seq<u32>|
+        p_name_grammar()(n) && #[trigger] cat(
+            attributes(),
+            cat(s_attribute_named(n), cat(attributes(), cat(s_attribute_named(n), attributes()))),
+        )(x);
+    assert(repeating_named(n)(x));
+    let p = lemma_repeat_pos(x, n);
+    let m = n.len() as int;
+    assert(t.subrange(p, p + m) =~= x.subrange(p, p + m));
+    assert forall|k: int| p <= k < p + m implies p_name_char(#[trigger] t[k]) by {
+        assert(x.subrange(p, p + m)[k - p] == t[k]);
+    }
+    assert(t[p + m] == x[p + m]);
+    assert(t[p - 1] == x[p - 1]);
+    assert(repeat_at(t, j, p, m));
+}
+
+/// Ends of `S n Eq AttValue`.
+fn ends_s_attribute_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, s_attribute_named(n@), r@),
+{
+    let ln = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(n@), r@),
+        { ends_lit(s, k, n) };
+    ends_cat4(s, k, &ends_s, &ln, &ends_eq, &ends_att_value, Ghost(p_s()), Ghost(lit(n@)), Ghost(p_eq()), Ghost(p_att_value()))
+}
+
+/// Ends of `repeating_named(n)`.
+fn ends_repeating_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, repeating_named(n@), r@),
+{
+    let san = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, s_attribute_named(n@), r@),
+        { ends_s_attribute_named(s, k, n) };
+    ends_cat5(
+        s,
+        k,
+        &ends_atts,
+        &san,
+        &ends_atts,
+        &san,
+        &ends_atts,
+        Ghost(attributes()),
+        Ghost(s_attribute_named(n@)),
+        Ghost(attributes()),
+        Ghost(s_attribute_named(n@)),
+        Ghost(attributes()),
+    )
+}
+
+/// Ends from 0 of the attribute lists that repeat a `Name`: for each run of `NameChar`s after
+/// whitespace that is a `Name`, the lists that repeat that `Name`.
+fn ends_repeating(t: &[u32]) -> (r: Vec<bool>)
+    ensures
+        is_ends(t@, 0, attributes_repeating(), r@),
+{
+    let mut acc = no_ends(t);
+    let mut p: usize = 0;
+    while p < t.len()
+        invariant
+            p <= t@.len(),
+            acc@.len() == t@.len() + 1,
+            forall|j: int| 0 <= j <= t@.len() && #[trigger] acc@[j] ==> attributes_repeating()(t@.subrange(0, j)),
+            forall|j: int, p2: int, m: int| p2 < p && #[trigger] repeat_at(t@, j, p2, m) ==> acc@[j],
+        decreases t@.len() - p,
+    {
+        if p >= 1 && (t[p - 1] == 0x20 || t[p - 1] == 0x9 || t[p - 1] == 0xD || t[p - 1] == 0xA) {
+            let end = name_run(t, p);
+            let n = slice_subrange(t, p, end);
+            let is_n = is_name(n);
+            proof {
+                lemma_name_grammar(n@);
+            }
+            if is_n {
+                let d = ends_repeating_named(t, 0, n);
+                let ghost acc0 = acc@;
+                or_into(&mut acc, &d);
+                proof {
+                    assert forall|j: int| 0 <= j <= t@.len() && #[trigger] acc@[j] implies attributes_repeating()(t@.subrange(0, j)) by {
+                        if d@[j] {
+                            assert(repeating_named(n@)(t@.subrange(0, j)));
+                        } else {
+                            assert(acc0[j]);
+                        }
+                    }
+                    assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
+                        if p2 < p {
+                            assert(acc0[j]);
+                        } else {
+                            if end < p + m {
+                                assert(p_name_char(t@[end as int]));
+                            }
+                            if end > p + m {
+                                assert(p_name_char(t@[p + m]));
+                            }
+                            assert(n@ =~= t@.subrange(p as int, p + m));
+                            assert(d@[j]);
+                        }
+                    }
+                }
+            } else {
+                proof {
+                    assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
+                        if p2 == p {
+                            if end < p + m {
+                                assert(p_name_char(t@[end as int]));
+                            }
+                            if end > p + m {
+                                assert(p_name_char(t@[p + m]));
+                            }
+                            assert(n@ =~= t@.subrange(p as int, p + m));
+                        }
+                    }
+                }
+            }
+        }
+        p += 1;
+    }
+    proof {
+        assert forall|j: int| 0 <= j <= t@.len() implies (#[trigger] acc@[j] <==> (0 <= j && attributes_repeating()(t@.subrange(0, j)))) by {
+            if attributes_repeating()(t@.subrange(0, j)) {
+                lemma_repeat_witness(t@, j);
+                let (p2, m) = choose|p2: int, m: int| #[trigger] repeat_at(t@, j, p2, m);
+                assert(repeat_at(t@, j, p2, m));
+            }
+        }
+    }
+    acc
+}
+
+/// Ends of the attribute lists with unique names, [40] and [44] under WFC: Unique Att Spec.
+fn ends_attributes_unique(s: &[u32], a: usize) -> (r: Vec<bool>)
+    requires
+        a <= s@.len(),
+    ensures
+        is_ends(s@, a as int, attributes_unique(), r@),
+{
+    let al = ends_atts(s, a);
+    let mut jmax = a;
+    let mut j = a;
+    while j < s.len()
+        invariant
+            a <= jmax <= j <= s@.len(),
+            al@.len() == s@.len() + 1,
+            forall|q: int| jmax < q <= j ==> !#[trigger] al@[q],
+        decreases s@.len() - j,
+    {
+        j += 1;
+        if al[j] {
+            jmax = j;
+        }
+    }
+    let t = slice_subrange(s, a, jmax);
+    let rep = ends_repeating(t);
+    let mut r: Vec<bool> = Vec::new();
+    let mut i: usize = 0;
+    while i < al.len()
+        invariant
+            al@.len() == s@.len() + 1,
+            rep@.len() == t@.len() + 1,
+            t@.len() == jmax - a,
+            a <= jmax <= s@.len(),
+            i <= al@.len(),
+            r@.len() == i,
+            forall|q: int| 0 <= q < i ==> #[trigger] r@[q] == (al@[q] && !(a <= q <= jmax && rep@[q - a])),
+        decreases al@.len() - i,
+    {
+        let v = al[i] && !(a <= i && i <= jmax && rep[i - a]);
+        r.push(v);
+        i += 1;
+    }
+    proof {
+        assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (a <= q && attributes_unique()(s@.subrange(a as int, q)))) by {
+            if al@[q] {
+                assert(t@.subrange(0, q - a) =~= s@.subrange(a as int, q));
+            }
+        }
+    }
+    r
+}
+
+/// Ends of [40] with unique attribute names.
+fn ends_stag_unique(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, stag_unique(), r@),
+{
+    ends_cat5(
+        s,
+        k,
+        &ends_lit_x3c,
+        &ends_name,
+        &ends_attributes_unique,
+        &ends_opt_s,
+        &ends_lit_x3e,
+        Ghost(lit(str("<"))),
+        Ghost(p_name_grammar()),
+        Ghost(attributes_unique()),
+        Ghost(opt(p_s())),
+        Ghost(lit(str(">"))),
+    )
+}
+
+/// Ends of [44] with unique attribute names.
+fn ends_empty_elem_tag_unique(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, empty_elem_tag_unique(), r@),
+{
+    ends_cat5(
+        s,
+        k,
+        &ends_lit_x3c,
+        &ends_name,
+        &ends_attributes_unique,
+        &ends_opt_s,
+        &ends_lit_x2f_x3e,
+        Ghost(lit(str("<"))),
+        Ghost(p_name_grammar()),
+        Ghost(attributes_unique()),
+        Ghost(opt(p_s())),
+        Ghost(lit(str("/>"))),
+    )
+}
+
+proof fn lemma_stag_unique_marker()
+    ensures
+        has_marker(0x3C, stag_unique()),
+{
+    reveal_strlit("<");
+    let lt = str("<");
+    assert(lt.len() == 1 && lt[0] == 0x3Cu32 && lt.last() == 0x3Cu32 && lt.drop_last().len() == 0);
+    assert(count_of(0x3C, lt.drop_last()) == 0);
+    lemma_has_marker_lit(0x3C, str("<"), cat(p_name_grammar(), cat(attributes_unique(), cat(opt(p_s()), lit(str(">"))))));
+}
+
+pub proof fn lemma_unique_at_iter(d: nat)
+    ensures
+        element_unique_at(d) == iter_at(tags_fn(stag_unique(), empty_elem_tag_unique()), d),
+    decreases d,
+{
+    if d > 0 {
+        lemma_unique_at_iter((d - 1) as nat);
+    }
+}
+
+pub proof fn lemma_unique_fix()
+    ensures
+        wfc_unique_att_spec() == fix(tags_fn(stag_unique(), empty_elem_tag_unique())),
+{
+    let f = tags_fn(stag_unique(), empty_elem_tag_unique());
+    assert forall|t: Seq<u32>| #[trigger] wfc_unique_att_spec()(t) == fix(f)(t) by {
+        if wfc_unique_att_spec()(t) {
+            let d = choose|d: nat| #[trigger] element_unique_at(d)(t);
+            lemma_unique_at_iter(d);
+            assert(iter_at(f, d)(t));
+        }
+        if fix(f)(t) {
+            let d = choose|d: nat| #[trigger] iter_at(f, d)(t);
+            lemma_unique_at_iter(d);
+            assert(element_unique_at(d)(t));
+        }
+    }
+    assert(wfc_unique_att_spec() =~= fix(f));
+}
+
+/// **The constraint holds at every level**: an element satisfies Unique Att Spec exactly when
+/// its tags have unique attribute names and every element in its content satisfies it.
+pub proof fn lemma_unique_att_spec_fixpoint(t: Seq<u32>)
+    ensures
+        wfc_unique_att_spec()(t) == element_unique_with(wfc_unique_att_spec())(t),
+{
+    lemma_stag_unique_marker();
+    lemma_tags_nests(stag_unique(), empty_elem_tag_unique());
+    lemma_unique_fix();
+    lemma_fix_point(0x3C, tags_fn(stag_unique(), empty_elem_tag_unique()), t);
+}
+
+/// For every start position, the ends of the language of WFC: Unique Att Spec.
+pub fn unique_att_spec_table(s: &[u32]) -> (t: Vec<Vec<bool>>)
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, wfc_unique_att_spec(), #[trigger] t@[k]@),
+{
+    proof {
+        lemma_stag_unique_marker();
+        lemma_unique_fix();
+    }
+    tags_table(s, &ends_stag_unique, Ghost(stag_unique()), &ends_empty_elem_tag_unique, Ghost(empty_elem_tag_unique()))
+}
+
+/// Executable check for the language of WFC: Unique Att Spec.
+pub fn is_unique_att_spec(s: &[u32]) -> (r: bool)
+    ensures
+        r == wfc_unique_att_spec()(s@),
+{
+    let t = unique_att_spec_table(s);
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    t[0][s.len()]
+}
+
+/// Executable check of an element: [39], then WFC: Unique Att Spec.
+pub fn check_unique_att_spec(s: &[u32]) -> (r: WfResult)
+    ensures
+        r == spec_unique_att_spec_result(s@),
+{
+    if !is_element(s) {
+        WfResult::NotWellFormed(Rule::P39Element)
+    } else if !is_unique_att_spec(s) {
+        WfResult::NotWellFormed(Rule::WfcUniqueAttSpec)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
 } // verus!

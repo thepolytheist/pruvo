@@ -83,7 +83,7 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §3.1 | [43] `content` | `element::p_content` | n/a | `interp::element::is_content` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.1 | [44] `EmptyElemTag` | `element::p_empty_elem_tag` | n/a | `interp::element::is_empty_elem_tag` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3 | WFC: Element Type Match | `element::wfc_element_type_match` (by nesting depth, decision 0004; fixpoint proven: `lemma_element_match_fixpoint`), `spec_element_result` | `P-39-ELEMENT`, `WFC-ELEMENT-TYPE-MATCH` | `interp::element::check_element`, `is_element_type_match`; `interp::document::is_document_type_match` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
-| XML 1.0 5e §3.1 | WFC: Unique Att Spec on [40], [44] | not yet: next | | | |
+| XML 1.0 5e §3.1 | WFC: Unique Att Spec | `element::wfc_unique_att_spec` on `attributes_unique` (by nesting depth, decision 0004; fixpoint proven: `lemma_unique_att_spec_fixpoint`), `spec_unique_att_spec_result` | `P-39-ELEMENT`, `WFC-UNIQUE-ATT-SPEC` | `interp::element::check_unique_att_spec`, `is_unique_att_spec`; `interp::document::is_document_unique_att_spec` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.1 | WFC: No External Entity References, No `<` in Attribute Values | not yet: depend on entity declarations (plan §4 step 4) | | | |
 
 ## Data model
