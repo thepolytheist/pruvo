@@ -1,14 +1,9 @@
 //! XML 1.0 (Fifth Edition) §3 Logical Structures: elements.
 //!
-//! Productions [39] to [44] (below the spike). [39] `element` and [43] `content` are
-//! mutually recursive, so they are written by nesting depth (decision 0004): `element_with`
-//! and `content_with` are [39] and [43] with the inner `element` as a parameter,
-//! `element_at(d)` is the elements nested at most `d` deep, and `p_element` is their union.
-//!
-//! **Spike fragment.** `p_bare_element` and its constraint cover only `"<" Name ">" "</"
-//! Name ">"`: the `STag content ETag` branch of production [39] with no attributes, no
-//! whitespace and empty content. It exists to exercise one well-formedness constraint end to
-//! end; it will be removed now that the full productions are here.
+//! Productions [39] to [44]. [39] `element` and [43] `content` are mutually recursive, so
+//! they are written by nesting depth (decision 0004): `element_with` and `content_with` are
+//! [39] and [43] with the inner `element` as a parameter, `element_at(d)` is the elements
+//! nested at most `d` deep, and `p_element` is their union.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
@@ -21,8 +16,6 @@ use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
-use crate::names::p_name;
-#[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::pi::p_pi;
@@ -30,45 +23,9 @@ use crate::pi::p_pi;
 use crate::prolog::p_eq;
 #[cfg(verus_only)]
 use crate::references::p_reference;
-#[cfg(verus_only)]
-use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
 
 verus! {
-
-pub const LT: u32 = 0x3C; // '<'
-pub const GT: u32 = 0x3E; // '>'
-pub const SLASH: u32 = 0x2F; // '/'
-
-/// The text `<start></end>`.
-pub open spec fn bare_element(start: Seq<u32>, end: Seq<u32>) -> Seq<u32> {
-    seq![LT] + start + seq![GT, LT, SLASH] + end + seq![GT]
-}
-
-/// The fragment's grammar: `"<" Name ">" "</" Name ">"`.
-pub open spec fn p_bare_element(s: Seq<u32>) -> bool {
-    exists|start: Seq<u32>, end: Seq<u32>|
-        p_name(start) && p_name(end) && s == #[trigger] bare_element(start, end)
-}
-
-/// Well-formedness constraint: Element Type Match, XML 1.0 (Fifth Edition) §3.
-///
-/// "The Name in an element's end-tag MUST match the element type in the start-tag."
-pub open spec fn wfc_element_type_match(s: Seq<u32>) -> bool {
-    forall|start: Seq<u32>, end: Seq<u32>|
-        p_name(start) && p_name(end) && s == #[trigger] bare_element(start, end) ==> start == end
-}
-
-/// The spec's verdict on the fragment: grammar first, then the constraint.
-pub open spec fn spec_bare_element_result(s: Seq<u32>) -> WfResult {
-    if !p_bare_element(s) {
-        WfResult::NotWellFormed(Rule::P39Element)
-    } else if !wfc_element_type_match(s) {
-        WfResult::NotWellFormed(Rule::WfcElementTypeMatch)
-    } else {
-        WfResult::WellFormed
-    }
-}
 
 // --- Productions [39] to [44] -----------------------------------------------------------------
 

@@ -12,6 +12,7 @@ parsers (libxml2, expat, Xerces-C) is recorded here with exactly one classificat
 | `SUITE-BUG` | The test suite's expectation is wrong | Document with justification |
 | `CONFIG` | A library option or default, not semantics | Normalize the harness configuration |
 | `OUT-OF-SCOPE` | Involves an excluded feature | Record and defer |
+| `SUPERSEDED` | A spec item is replaced by a fuller one (not a disagreement) | Remove it in its own PR, keeping or retiring its rule IDs explicitly |
 
 Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEMPLATE.md).
 
@@ -23,3 +24,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0004](0004.md) | `:` in entity and notation names: accepted by the spec, rejected by namespace-aware libxml2 | CONFIG |
 | [0005](0005.md) | libxml2 accepts `NDATA` without a notation name before `>` | IMPL-BUG:libxml2 |
 | [0006](0006.md) | libxml2 allows an undeclared parameter-entity reference inside a markup declaration in the internal subset | IMPL-BUG:libxml2 |
+| [0007](0007.md) | The bare-element spike is superseded by productions [39]–[44] | SUPERSEDED |
