@@ -127,6 +127,30 @@ mutations caught (the `CharData` scan ignoring `]]>`, the star scan missing the 
 match, stopping without comparing tables, the Reference guard on `<`, the optional class
 dropping the bare match). All five differential checks give the same results as before.
 
+## Follow-up: WFC Element Type Match
+
+Element Type Match ties the end-tag's `Name` to the start-tag's, and applies to every element
+inside the content too. It is written by nesting depth like [39] (`spec/src/element.rs`):
+`element_match_with(e)` is `EmptyElemTag | STag content ETag` with one `Name` shared by
+`stag_named(n)` and `etag_named(n)` (an `exists` over `n`), `element_match_at(d)` the depths
+and `wfc_element_type_match` their union. `spec_element_result` checks [39] first, then the
+constraint, so each rejection names `P-39-ELEMENT` or `WFC-ELEMENT-TYPE-MATCH`.
+
+The same generic library gives the fixpoint (`lemma_element_match_fixpoint`) and the early
+stop (`lemma_element_match_local`). The checker needs one more fact: the start-tag's `Name`
+is the longest run of `NameChar`s after `<`, because the next character is whitespace or `>`
+(`lemma_matched_name`). So in each depth pass, the checker reads that run once per start
+position and matches the end-tag against it; the run is not stored between passes.
+
+- 590 verification conditions in total. 3 mutations caught: the `NameChar` run stopping one
+  short, the constraint's rejection reported as `P-39-ELEMENT`, and the matched branch taken
+  when the run is not a `Name`.
+- `oracle/spike/content_diff.py` now decides Element Type Match with the verified checker
+  (`interp::document::is_document_type_match`) instead of the plain check. 2,885 of the
+  3,408 documents the grammar accepts also satisfy it; 217 that break a constraint still
+  not specified (Unique Att Spec, Entity Declared, Legal Character in content) are set
+  aside, down from 740. **0 disagreements** with libxml2 and expat on the rest.
+
 ## Alternatives considered
 
 | Option | Why not |
