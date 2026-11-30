@@ -9,12 +9,15 @@ sections and stray markup characters; random well-formed elements up to depth 4 
 seed), each also with one character deleted or duplicated; and hand-written tag and
 attribute variants.
 
-The parsers also apply well-formedness constraints that the element grammar does not
-include yet: Element Type Match, Unique Att Spec, Entity Declared (only the five predefined
-entities are declared here) and Legal Character in references. The generated inputs keep to
-them and names have no colons (namespaces), but deletions and duplications can break them.
-A document the grammar accepts that breaks one of them is set aside, counted separately, by
-a plain check (`wfc_filter`, not verified) until the constraints are specified for content.
+Pruvo accepts a document when the verified checker accepts it as a [1] document and its
+root element satisfies WFC Element Type Match (also verified).
+
+The parsers also apply well-formedness constraints that are not specified for content yet:
+Unique Att Spec, Entity Declared (only the five predefined entities are declared here) and
+Legal Character in references. The generated inputs keep to them and names have no colons
+(namespaces), but deletions and duplications can break them. A document Pruvo accepts that
+breaks one of them is set aside, counted separately, by a plain check (`wfc_filter`, not
+verified) until the constraints are specified.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
 Usage: python3 oracle/spike/content_diff.py   (needs Docker and the pruvo-oracle-* images)
@@ -66,8 +69,8 @@ def legal_char(v):
     return v in (0x9, 0xA, 0xD) or 0x20 <= v <= 0xD7FF or 0xE000 <= v <= 0xFFFD or 0x10000 <= v <= 0x10FFFF
 
 def wfc_filter(doc):
-    """True if the document breaks Element Type Match, Unique Att Spec, Entity Declared or
-    Legal Character, by a plain check. Only applied to documents the grammar accepts."""
+    """True if the document breaks Unique Att Spec, Entity Declared or Legal Character, by a
+    plain check. Only applied to documents Pruvo accepts."""
     body = re.sub(r"<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>", "", doc, flags=re.S)
     for m in re.finditer(r"&(#x[0-9a-fA-F]+|#[0-9]+|[^;&\s]+);", body):
         r = m.group(1)
@@ -79,17 +82,10 @@ def wfc_filter(doc):
                 return True
         elif r not in PREDEFINED:
             return True
-    stack = []
-    for m in re.finditer(r"<(/?)([^\s/>=]+)((?:\s+[^\s=]+\s*=\s*(?:'[^']*'|\"[^\"]*\"))*)\s*(/?)>", body):
-        close, name, atts, empty = m.groups()
-        names = re.findall(r"([^\s=]+)\s*=", atts)
+    for m in re.finditer(r"<([^\s/>=]+)((?:\s+[^\s=]+\s*=\s*(?:'[^']*'|\"[^\"]*\"))*)\s*/?>", body):
+        names = re.findall(r"([^\s=]+)\s*=", m.group(2))
         if len(names) != len(set(names)):
             return True
-        if close:
-            if not stack or stack.pop() != name:
-                return True
-        elif not empty:
-            stack.append(name)
     return False
 
 def rejected(image, docs, tool):
@@ -118,15 +114,16 @@ def main():
     disagreements, set_aside = [], 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
-        grammar = out[i] == "1"
-        if grammar and wfc_filter(c):
+        accepted = out[i] == "11"
+        if accepted and wfc_filter(c):
             set_aside += 1
             continue
-        res = {"pruvo": grammar, **{k: f not in s for k, s in bad.items()}}
+        res = {"pruvo": accepted, **{k: f not in s for k, s in bad.items()}}
         if len(set(res.values())) > 1:
             disagreements.append((c, res))
-    print(f"documents: {len(cases)}  accepted by the grammar: {sum(x == '1' for x in out)}  "
-          f"set aside (constraints not in the grammar): {set_aside}  "
+    print(f"documents: {len(cases)}  accepted by the grammar: {sum(x[0] == '1' for x in out)}  "
+          f"also by Element Type Match: {sum(x == '11' for x in out)}  "
+          f"set aside (constraints not specified yet): {set_aside}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:
         print(repr(c), " ".join(f"{k}={'accept' if b else 'reject'}" for k, b in res.items()))

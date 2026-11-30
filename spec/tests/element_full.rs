@@ -2,8 +2,10 @@
 
 use pruvo_spec::interp::document::is_document;
 use pruvo_spec::interp::element::{
-    is_attribute, is_content, is_element, is_empty_elem_tag, is_etag, is_stag,
+    check_element, is_attribute, is_content, is_element, is_element_type_match, is_empty_elem_tag,
+    is_etag, is_stag,
 };
+use pruvo_spec::rules::{Rule, WfResult};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -102,4 +104,39 @@ fn document() {
             " <?xml version='1.0'?><a/>",
         ],
     );
+}
+
+#[test]
+fn element_type_match() {
+    check(
+        is_element_type_match,
+        &[
+            "<a/>",
+            "<a></a>",
+            "<a >t</a >",
+            "<a:b x='1'><c/>t<d></d></a:b>",
+            "<a><a><a><a/></a></a></a>",
+            "<a><b><c></c></b><b/></a>",
+            "<a.b-c\u{b7}></a.b-c\u{b7}>",
+        ],
+        &[
+            "<a></b>",
+            "<a></ab>",
+            "<ab></a>",
+            "<a><b></c></a>",
+            "<a><b></b></c>",
+            "<a><a><a></b></a></a>",
+            "<a b='c'></a b>",
+            "<a>",
+            "",
+        ],
+    );
+    let wf = |s: &str| check_element(&cps(s));
+    assert_eq!(wf("<a><b/></a>"), WfResult::WellFormed);
+    assert_eq!(
+        wf("<a><b></c></a>"),
+        WfResult::NotWellFormed(Rule::WfcElementTypeMatch)
+    );
+    assert_eq!(wf("<a><b></a>"), WfResult::NotWellFormed(Rule::P39Element));
+    assert_eq!(wf("<a>"), WfResult::NotWellFormed(Rule::P39Element));
 }

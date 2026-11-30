@@ -4,6 +4,10 @@
 //! they are written by nesting depth (decision 0004): `element_with` and `content_with` are
 //! [39] and [43] with the inner `element` as a parameter, `element_at(d)` is the elements
 //! nested at most `d` deep, and `p_element` is their union.
+//!
+//! WFC Element Type Match is written the same way: `element_match_with` is [39] with the
+//! end-tag's `Name` tied to the start-tag's, and `wfc_element_type_match` the union over
+//! depths, so the constraint holds for the element and every element inside it.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
@@ -23,6 +27,8 @@ use crate::pi::p_pi;
 use crate::prolog::p_eq;
 #[cfg(verus_only)]
 use crate::references::p_reference;
+#[cfg(verus_only)]
+use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
 
 verus! {
@@ -111,6 +117,61 @@ pub open spec fn p_element() -> Lang {
 /// `content ::= CharData? ((element | Reference | CDSect | PI | Comment) CharData?)*`
 pub open spec fn p_content() -> Lang {
     content_with(p_element())
+}
+
+// --- WFC: Element Type Match ----------------------------------------------------------------
+
+/// Production [40] `STag` with its `Name` fixed to `n`.
+pub open spec fn stag_named(n: Seq<u32>) -> Lang {
+    cat(lit(str("<")), cat(lit(n), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))))
+}
+
+/// Production [42] `ETag` with its `Name` fixed to `n`.
+pub open spec fn etag_named(n: Seq<u32>) -> Lang {
+    cat(lit(str("</")), cat(lit(n), cat(opt(p_s()), lit(str(">")))))
+}
+
+/// Production [39] with the inner `element` as the parameter `element`, and the end-tag's
+/// `Name` equal to the start-tag's: `EmptyElemTag | STag content ETag` where `STag` and
+/// `ETag` carry the same `Name`.
+pub open spec fn element_match_with(element: Lang) -> Lang {
+    alt(
+        p_empty_elem_tag(),
+        |s: Seq<u32>|
+            exists|n: Seq<u32>|
+                p_name_grammar()(n) && #[trigger] cat(stag_named(n), cat(content_with(element), etag_named(n)))(s),
+    )
+}
+
+/// The elements nested at most `d` deep whose start- and end-tag names match, at every level.
+pub open spec fn element_match_at(d: nat) -> Lang
+    decreases d,
+{
+    if d == 0 {
+        |s: Seq<u32>| false
+    } else {
+        element_match_with(element_match_at((d - 1) as nat))
+    }
+}
+
+/// Well-formedness constraint: Element Type Match, XML 1.0 (Fifth Edition) §3: the `Name`
+/// in an element's end-tag must match the element type in the start-tag.
+///
+/// An element satisfies it when it matches [39] with the end-tag `Name` equal to the
+/// start-tag `Name`, and so does every element in its content, to any depth (decision 0004).
+pub open spec fn wfc_element_type_match() -> Lang {
+    |s: Seq<u32>| exists|d: nat| #[trigger] element_match_at(d)(s)
+}
+
+/// The spec's verdict on an element: grammar first, then the constraint.
+pub open spec fn spec_element_result(s: Seq<u32>) -> WfResult {
+    if !p_element()(s) {
+        WfResult::NotWellFormed(Rule::P39Element)
+    } else if !wfc_element_type_match()(s) {
+        WfResult::NotWellFormed(Rule::WfcElementTypeMatch)
+    } else {
+        WfResult::WellFormed
+    }
 }
 
 } // verus!
