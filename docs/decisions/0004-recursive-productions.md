@@ -167,7 +167,8 @@ belongs with [1] `document`, once the entity constraints are specified.
 
 The depth table is now generic in the two tag languages (`tags_fn`, `tags_table` in
 `interp/element.rs`): nesting and locality hold for any start-tag language that contains a
-`<`. The new checker uses it; the [39] and Element Type Match tables are unchanged.
+`<`. The new checker uses it; the [39] and Element Type Match tables are unchanged (the
+[39] table moved onto it later; see the next follow-up).
 
 The attribute-list checker cannot decide `exists n` with the matcher alone. It relies on one
 fact, `lemma_repeat_witness`: a repeated `Name` starts right after whitespace and is the
@@ -185,6 +186,24 @@ matcher.
   (`interp::document::is_document_unique_att_spec`). 2,876 of the 3,408 documents the
   grammar accepts satisfy both constraints; 208 that break Entity Declared or Legal Character
   in content are set aside, down from 217. **0 disagreements** with libxml2 and expat.
+
+## Follow-up: one depth table for [39]
+
+The [39] table (`element_table`) is now the generic `tags_table` with the tags of [40] and
+[44], as CodeRabbit suggested on PR #17. `element_fn` is `tags_fn(p_stag(),
+p_empty_elem_tag())`, so `lemma_element_nests` and `lemma_element_local` follow from the
+generic `lemma_tags_nests` and `lemma_tags_local`. The duplicate step function, stability
+lemma and table loop are gone (327 lines). The Element Type Match table stays separate: it
+ties the end-tag's `Name` to the start-tag's, which `tags_fn` cannot express.
+
+Only `spec/src/interp/` changes; every checker contract is the same.
+
+- 616 verification conditions in total. 2 mutations caught: `element_fn` with the start-tag
+  language for its empty-element tags, and `element_table` without the proof that start-tags
+  contain `<`.
+- `oracle/spike/element_diff.py` and `oracle/spike/content_diff.py` give the same results as
+  before (0 disagreements), and checking a 10,000-character text or 2,500 children takes as
+  long as before.
 
 ## Alternatives considered
 
