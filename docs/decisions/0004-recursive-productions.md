@@ -1,0 +1,98 @@
+# 0004: Recursive productions, by nesting depth
+
+- **Status:** Accepted on merge
+- **Date:** 2026-11-29
+- **Plan step:** Phase 1, step 2 (plan §4)
+
+## Context
+
+The grammar combinators of [decision 0003](0003-grammar-encoding.md) describe regular
+languages: a production is a `Lang` built from literals, classes, `cat`, `alt`, `minus`,
+`opt`, `star` and `plus`. Productions [47]–[50] of §3.2 are recursive. A content particle
+[48] `cp` can be a [49] `choice` or [50] `seq`, and both contain `cp`:
+
+```text
+cp     ::= (Name | choice | seq) ('?' | '*' | '+')?
+choice ::= '(' S? cp ( S? '|' S? cp )+ S? ')'
+seq    ::= '(' S? cp ( S? ',' S? cp )* S? ')'
+```
+
+A spec function cannot call itself through a closure, and a recursive definition by
+string length would need a guard (`t.len() < s.len()`) that is not in the W3C text. The
+recursion has to be written some other way, so that a reviewer can still check it against
+the text symbol for symbol.
+
+[39] `element` (an element contains content, which contains elements) will meet the same
+problem.
+
+## Decision
+
+**Recursion is written by nesting depth.** For a recursive production:
+
+1. Transcribe each production with the combinators as before, but with the recursive
+   reference as a parameter: `cp_with(cp)`, `choice_with(cp)`, `seq_with(cp)` in
+   `spec/src/element_decl.rs` are [48], [49] and [50] exactly as written, with `cp` passed
+   in.
+2. Define the language at each depth: `cp_at(0)` is empty, and `cp_at(d + 1)` is
+   `cp_with(cp_at(d))`.
+3. The production is every depth together: `p_cp()` holds of `s` when `cp_at(d)` does for
+   some `d`. The productions that use it plug it in: `p_choice() = choice_with(p_cp())`,
+   `p_seq() = seq_with(p_cp())`.
+
+This is the least fixpoint of the production, the standard meaning of a recursive
+grammar rule: a string is a content particle exactly when a finite derivation produces it,
+and `cp_at(d)` is the strings with derivations at most `d` deep.
+
+**The fixpoint is proven, not assumed.** `interp::element_decl::lemma_cp_fixpoint` proves
+`p_cp()(t) == cp_with(p_cp())(t)` for every `t`: the union over depths satisfies [48] as
+written. A reviewer can check `cp_with` against the W3C text and rely on that theorem for
+the rest.
+
+**Checkers use a depth bound.** `p_cp` quantifies over every depth, so a checker needs a
+bound. Every level of nesting inside a content particle sits inside a `(`, so a content
+particle with `p` `(` characters is in `cp_at(p + 1)` (`lemma_cp_at_bound`). The proof
+replaces the inner `cp` on strings with fewer `(` (`sub_upto` and its lemmas for each
+combinator) and uses that `cp_at` grows with depth (`lemma_cp_at_mono`). For an input `s`,
+`lparens(s) + 1` is therefore enough for every part of `s` (`lemma_cp_in_input`).
+
+The checker builds a table: for every start position in the input, the ends of `cp_at(d)`,
+for `d = 1, 2, ...`, each level computed from the one below with the generic matcher of
+decision 0003. The table at depth `lparens(s) + 1` is the `cp` operand of [47], [49] and
+[50] and of everything that contains them.
+
+To let a table be an operand, the matcher's contract for operands now covers one input at
+a time (`ends_fn_at(f, s, l)`, replacing `ends_fn(f, l)`): combinators only call their
+operands on the input they were given. Named ends functions satisfy it for every input, as
+before. This changes only `interp/`.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| Recursion on string length (`cp(s)` defined from `cp` on shorter strings) | Needs a length guard that is not in the W3C text; the reviewer has to convince themselves that it changes nothing |
+| An inductive datatype of content-model trees, plus a printer | Reverses the direction of the spec (trees to strings), and the printer is a second grammar to review |
+| A grammar interpreter over a deep embedding of the productions | The productions would become data, not spec functions a reviewer reads as the W3C text |
+
+## Evidence
+
+- [45] `elementdecl`, [46] `contentspec`, [47] `children`, [48] `cp`, [49] `choice`, [50]
+  `seq` and [51] `Mixed` are in `spec/src/element_decl.rs`.
+- 415 verification conditions in total, no `assume`, `admit` or `external_body`. The
+  element-declaration module alone has 77, including the fixpoint and bound lemmas.
+- 5 mutations caught: counting `)` instead of `(` for the bound, building the table one
+  level too shallow, `seq` with `+` instead of `*`, `choice` separated by `,`, and `Mixed`
+  closing with `)` instead of `)*`.
+- `oracle/spike/element_diff.py` compares 69,272 declarations with libxml2 and expat:
+  every string of up to five content-model tokens, 1,500 random valid models up to depth 4
+  with one token deleted or duplicated, and hand-written `Mixed`, `EMPTY` and `ANY`
+  variants. **0 disagreements.**
+
+## Verus findings
+
+- **Loops forget closure contracts** too: a closure's `requires` and `ensures` known where
+  it is created are unknown inside a later loop. Assert the fact needed (here
+  `ends_fn_at(&look, s, ...)`) before the loop and put it in the invariant.
+- A recursive `spec fn` can return a closure (`cp_at(d)` returns `cp_with(cp_at(d - 1))`)
+  as long as the recursive call is outside the closure body.
+- Ghost values captured by an executable closure must be `Ghost<_>` locals, read with
+  `@` (`ga@`): mentioning a ghost parameter directly makes the closure `FnOnce`.

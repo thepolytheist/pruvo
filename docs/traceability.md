@@ -33,9 +33,16 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.8 | [26] `VersionNum` | `prolog::p_version_num`; combinator form `p_version_num_grammar` (proven equal) | n/a | `interp::prolog::is_version_num` | `spec/tests/prolog.rs` |
 | XML 1.0 5e §2.8 | [27] `Misc` | `prolog::p_misc` | n/a | `interp::xml_decl::is_misc` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §2.9 | [32] `SDDecl` | `prolog::p_sd_decl` | n/a | `interp::xml_decl::is_sd_decl` | `spec/tests/xml_decl.rs` |
-| XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: need the element declarations of §3.2 (§3.3, §4.2 and §4.7 are done) | | | |
+| XML 1.0 5e §2.8 | [22] `prolog`, [28] `doctypedecl`, [28a] `DeclSep`, [28b] `intSubset`, [29] `markupdecl` | not yet: the next step (every markup declaration they use is now specified) | | | |
 | XML 1.0 5e §2.8 | [30] `extSubset`, [31] `extSubsetDecl` | out of scope for v1 (external DTD) | | | |
 | XML 1.0 5e §2.8 | WFC: PEs in Internal Subset | not yet: a constraint on [28b] `intSubset`, comes with it | | | |
+| XML 1.0 5e §3.2 | [45] `elementdecl` | `element_decl::p_element_decl` | n/a | `interp::element_decl::is_element_decl` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
+| XML 1.0 5e §3.2 | [46] `contentspec` | `element_decl::p_content_spec` | n/a | `interp::element_decl::is_content_spec` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
+| XML 1.0 5e §3.2.1 | [47] `children` | `element_decl::p_children` | n/a | `interp::element_decl::is_children` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
+| XML 1.0 5e §3.2.1 | [48] `cp` | `element_decl::p_cp` (by nesting depth, decision 0004; fixpoint proven: `lemma_cp_fixpoint`) | n/a | `interp::element_decl::is_cp` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
+| XML 1.0 5e §3.2.1 | [49] `choice` | `element_decl::p_choice` | n/a | `interp::element_decl::is_choice` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
+| XML 1.0 5e §3.2.1 | [50] `seq` | `element_decl::p_seq` | n/a | `interp::element_decl::is_seq` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
+| XML 1.0 5e §3.2.2 | [51] `Mixed` | `element_decl::p_mixed` | n/a | `interp::element_decl::is_mixed` | `spec/tests/element_decl.rs`; `oracle/spike/element_diff.py` |
 | XML 1.0 5e §3.3 | [52] `AttlistDecl` | `attlist::p_attlist_decl` | n/a | `interp::attlist::is_attlist_decl` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
 | XML 1.0 5e §3.3 | [53] `AttDef` | `attlist::p_att_def` | n/a | `interp::attlist::is_att_def` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |
 | XML 1.0 5e §3.3.1 | [54] `AttType` | `attlist::p_att_type` | n/a | `interp::attlist::is_att_type` | `spec/tests/attlist.rs`; `oracle/spike/attlist_diff.py` |

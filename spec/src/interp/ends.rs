@@ -29,11 +29,14 @@ pub open spec fn is_ends(s: Seq<u32>, i: int, l: Lang, r: Seq<bool>) -> bool {
     &&& forall|j: int| 0 <= j <= s.len() ==> (#[trigger] r[j] <==> (i <= j && l(s.subrange(i, j))))
 }
 
-/// `f` computes the ends of `l` from any start position in any input.
+/// `f` computes the ends of `l` from any start position in the input `s`. Combinators only
+/// call their operands on the input they are given, so an operand need only be correct for
+/// that input: a named ends function is correct for every input, a table computed for one
+/// input (as for the recursive content models of §3.2) only for that one.
 #[verifier::prophetic]
-pub open spec fn ends_fn<F: Fn(&[u32], usize) -> Vec<bool>>(f: &F, l: Lang) -> bool {
-    &&& forall|s: &[u32], k: usize| k <= s@.len() ==> #[trigger] f.requires((s, k))
-    &&& forall|s: &[u32], k: usize, r: Vec<bool>|
+pub open spec fn ends_fn_at<F: Fn(&[u32], usize) -> Vec<bool>>(f: &F, s: &[u32], l: Lang) -> bool {
+    &&& forall|k: usize| k <= s@.len() ==> #[trigger] f.requires((s, k))
+    &&& forall|k: usize, r: Vec<bool>|
         k <= s@.len() && #[trigger] f.ensures((s, k), r) ==> is_ends(s@, k as int, l, r@)
 }
 
@@ -191,7 +194,7 @@ pub fn or_into(r: &mut Vec<bool>, x: &Vec<bool>)
 pub fn matches<F: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], f: &F, Ghost(l): Ghost<Lang>) -> (r:
     bool)
     requires
-        ends_fn(f, l),
+        ends_fn_at(f, s, l),
     ensures
         r == l(s@),
 {
@@ -323,8 +326,8 @@ pub fn ends_alt<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> Vec
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(fa, a),
-        ends_fn(fb, b),
+        ends_fn_at(fa, s, a),
+        ends_fn_at(fb, s, b),
     ensures
         is_ends(s@, i as int, alt(a, b), r@),
 {
@@ -343,7 +346,7 @@ pub fn ends_opt<FA: Fn(&[u32], usize) -> Vec<bool>>(
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(fa, a),
+        ends_fn_at(fa, s, a),
     ensures
         is_ends(s@, i as int, opt(a), r@),
 {
@@ -363,8 +366,8 @@ pub fn ends_minus<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> V
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(fa, a),
-        ends_fn(fb, b),
+        ends_fn_at(fa, s, a),
+        ends_fn_at(fb, s, b),
     ensures
         is_ends(s@, i as int, minus(a, b), r@),
 {
@@ -399,8 +402,8 @@ pub fn ends_cat<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> Vec
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(fa, a),
-        ends_fn(fb, b),
+        ends_fn_at(fa, s, a),
+        ends_fn_at(fb, s, b),
     ensures
         is_ends(s@, i as int, cat(a, b), r@),
 {
@@ -410,7 +413,7 @@ pub fn ends_cat<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> Vec
     while k < ra.len()
         invariant
             i <= s@.len(),
-            ends_fn(fb, b),
+            ends_fn_at(fb, s, b),
             k <= ra@.len(),
             is_ends(s@, i as int, a, ra@),
             r@.len() == s@.len() + 1,
@@ -468,7 +471,7 @@ pub fn ends_star<FA: Fn(&[u32], usize) -> Vec<bool>>(
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(fa, a),
+        ends_fn_at(fa, s, a),
     ensures
         is_ends(s@, i as int, star(a), r@),
 {
@@ -480,7 +483,7 @@ pub fn ends_star<FA: Fn(&[u32], usize) -> Vec<bool>>(
     // left to right sees each start position after all the matches that reach it.
     while k < r.len()
         invariant
-            ends_fn(fa, a),
+            ends_fn_at(fa, s, a),
             i <= k <= r@.len(),
             r@.len() == s@.len() + 1,
             r@[i as int],
@@ -557,7 +560,7 @@ pub fn ends_plus<FA: Fn(&[u32], usize) -> Vec<bool>>(
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(fa, a),
+        ends_fn_at(fa, s, a),
     ensures
         is_ends(s@, i as int, plus(a), r@),
 {
@@ -565,7 +568,7 @@ pub fn ends_plus<FA: Fn(&[u32], usize) -> Vec<bool>>(
     let fs = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(fa, ga@),
+            ends_fn_at(fa, s, ga@),
         ensures
             is_ends(s@, k as int, star(ga@), r@),
         { ends_star(s, k, fa, ga) };
@@ -594,9 +597,9 @@ pub fn ends_cat3<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, l3)), r@),
 {
@@ -605,8 +608,8 @@ pub fn ends_cat3<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
         ensures
             is_ends(s@, k as int, cat(g2@, g3@), r@),
         { ends_cat(s, k, f2, f3, g2, g3) };
@@ -628,10 +631,10 @@ pub fn ends_cat4<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
-        ends_fn(f4, l4),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
+        ends_fn_at(f4, s, l4),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, l4))), r@),
 {
@@ -641,9 +644,9 @@ pub fn ends_cat4<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
-            ends_fn(f4, g4@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
+            ends_fn_at(f4, s, g4@),
         ensures
             is_ends(s@, k as int, cat(g2@, cat(g3@, g4@)), r@),
         { ends_cat3(s, k, f2, f3, f4, g2, g3, g4) };
@@ -667,11 +670,11 @@ pub fn ends_cat5<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
-        ends_fn(f4, l4),
-        ends_fn(f5, l5),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
+        ends_fn_at(f4, s, l4),
+        ends_fn_at(f5, s, l5),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, l5)))), r@),
 {
@@ -682,10 +685,10 @@ pub fn ends_cat5<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
-            ends_fn(f4, g4@),
-            ends_fn(f5, g5@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
+            ends_fn_at(f4, s, g4@),
+            ends_fn_at(f5, s, g5@),
         ensures
             is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, g5@))), r@),
         { ends_cat4(s, k, f2, f3, f4, f5, g2, g3, g4, g5) };
@@ -711,12 +714,12 @@ pub fn ends_cat6<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
-        ends_fn(f4, l4),
-        ends_fn(f5, l5),
-        ends_fn(f6, l6),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
+        ends_fn_at(f4, s, l4),
+        ends_fn_at(f5, s, l5),
+        ends_fn_at(f6, s, l6),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, l6))))), r@),
 {
@@ -728,11 +731,11 @@ pub fn ends_cat6<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
-            ends_fn(f4, g4@),
-            ends_fn(f5, g5@),
-            ends_fn(f6, g6@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
+            ends_fn_at(f4, s, g4@),
+            ends_fn_at(f5, s, g5@),
+            ends_fn_at(f6, s, g6@),
         ensures
             is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, g6@)))), r@),
         { ends_cat5(s, k, f2, f3, f4, f5, f6, g2, g3, g4, g5, g6) };
@@ -760,13 +763,13 @@ pub fn ends_cat7<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
-        ends_fn(f4, l4),
-        ends_fn(f5, l5),
-        ends_fn(f6, l6),
-        ends_fn(f7, l7),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
+        ends_fn_at(f4, s, l4),
+        ends_fn_at(f5, s, l5),
+        ends_fn_at(f6, s, l6),
+        ends_fn_at(f7, s, l7),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, l7)))))), r@),
 {
@@ -779,12 +782,12 @@ pub fn ends_cat7<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
-            ends_fn(f4, g4@),
-            ends_fn(f5, g5@),
-            ends_fn(f6, g6@),
-            ends_fn(f7, g7@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
+            ends_fn_at(f4, s, g4@),
+            ends_fn_at(f5, s, g5@),
+            ends_fn_at(f6, s, g6@),
+            ends_fn_at(f7, s, g7@),
         ensures
             is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, cat(g6@, g7@))))), r@),
         { ends_cat6(s, k, f2, f3, f4, f5, f6, f7, g2, g3, g4, g5, g6, g7) };
@@ -814,14 +817,14 @@ pub fn ends_cat8<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
-        ends_fn(f4, l4),
-        ends_fn(f5, l5),
-        ends_fn(f6, l6),
-        ends_fn(f7, l7),
-        ends_fn(f8, l8),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
+        ends_fn_at(f4, s, l4),
+        ends_fn_at(f5, s, l5),
+        ends_fn_at(f6, s, l6),
+        ends_fn_at(f7, s, l7),
+        ends_fn_at(f8, s, l8),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, l8))))))), r@),
 {
@@ -835,13 +838,13 @@ pub fn ends_cat8<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
-            ends_fn(f4, g4@),
-            ends_fn(f5, g5@),
-            ends_fn(f6, g6@),
-            ends_fn(f7, g7@),
-            ends_fn(f8, g8@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
+            ends_fn_at(f4, s, g4@),
+            ends_fn_at(f5, s, g5@),
+            ends_fn_at(f6, s, g6@),
+            ends_fn_at(f7, s, g7@),
+            ends_fn_at(f8, s, g8@),
         ensures
             is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, cat(g6@, cat(g7@, g8@)))))), r@),
         { ends_cat7(s, k, f2, f3, f4, f5, f6, f7, f8, g2, g3, g4, g5, g6, g7, g8) };
@@ -873,15 +876,15 @@ pub fn ends_cat9<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
 ) -> (r: Vec<bool>)
     requires
         i <= s@.len(),
-        ends_fn(f1, l1),
-        ends_fn(f2, l2),
-        ends_fn(f3, l3),
-        ends_fn(f4, l4),
-        ends_fn(f5, l5),
-        ends_fn(f6, l6),
-        ends_fn(f7, l7),
-        ends_fn(f8, l8),
-        ends_fn(f9, l9),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+        ends_fn_at(f3, s, l3),
+        ends_fn_at(f4, s, l4),
+        ends_fn_at(f5, s, l5),
+        ends_fn_at(f6, s, l6),
+        ends_fn_at(f7, s, l7),
+        ends_fn_at(f8, s, l8),
+        ends_fn_at(f9, s, l9),
     ensures
         is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, cat(l8, l9)))))))), r@),
 {
@@ -896,14 +899,14 @@ pub fn ends_cat9<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Ve
     let rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            ends_fn(f2, g2@),
-            ends_fn(f3, g3@),
-            ends_fn(f4, g4@),
-            ends_fn(f5, g5@),
-            ends_fn(f6, g6@),
-            ends_fn(f7, g7@),
-            ends_fn(f8, g8@),
-            ends_fn(f9, g9@),
+            ends_fn_at(f2, s, g2@),
+            ends_fn_at(f3, s, g3@),
+            ends_fn_at(f4, s, g4@),
+            ends_fn_at(f5, s, g5@),
+            ends_fn_at(f6, s, g6@),
+            ends_fn_at(f7, s, g7@),
+            ends_fn_at(f8, s, g8@),
+            ends_fn_at(f9, s, g9@),
         ensures
             is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, cat(g6@, cat(g7@, cat(g8@, g9@))))))), r@),
         { ends_cat8(s, k, f2, f3, f4, f5, f6, f7, f8, f9, g2, g3, g4, g5, g6, g7, g8, g9) };

@@ -12,6 +12,7 @@ pub mod chars;
 pub mod comment;
 pub mod common;
 pub mod element;
+pub mod element_decl;
 pub mod encoding;
 pub mod ends;
 pub mod entity_decl;
