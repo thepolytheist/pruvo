@@ -82,8 +82,10 @@ the start-tag, empty-element tag and content-item languages (`tags_items_table` 
 The existential over `x` in `wfc_entity_declared` is decided by trying the empty subset and
 every candidate position: right after a `[`, right before a `]`, and an internal subset in
 between (`subset_at`). `lemma_subset_position` proves that the subset of any document that
-satisfies the constraint is at such a position, so trying them is complete. In practice there
-is one candidate per document.
+satisfies the constraint is at such a position, so trying them is complete. The empty subset
+is tried once, and every other candidate is checked against the prolog before the element
+table is built for it (`declares_with`), so a `[]` in content costs one scan, not a table.
+In practice there is one real candidate per document.
 
 The names a subset declares are found the same way as the repeated names of Unique Att Spec
 (decision 0004): at each top-level position of the subset that starts `<!ENTITY`, the name is
@@ -104,7 +106,7 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
 
 ## Evidence
 
-- 725 verification conditions in total, 101 of them in `interp/entities.rs`, all without
+- 726 verification conditions in total, 102 of them in `interp/entities.rs`, all without
   `rlimit` or `spinoff_prover` attributes. 4 mutations caught: `quot` dropped from the
   predefined names, a declared name never recorded, the exempt case skipped, and `[` looked
   for where the subset's `]` should be.

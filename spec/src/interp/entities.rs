@@ -1870,6 +1870,31 @@ fn declares_with(s: &[u32], x: &[u32]) -> (r: bool)
     reveal(declares);
     let lx = is_int_subset(x);
     let lnope = is_int_subset_without_pe(x);
+    // A candidate whose prolog does not fit is rejected before the element table is built.
+    let pd0 = ends_prolog_declaring(s, 0, x, lx, lnope);
+    let mut any = false;
+    let mut k: usize = 0;
+    while k < pd0.len()
+        invariant
+            pd0@.len() == s@.len() + 1,
+            k <= pd0@.len(),
+            !any ==> forall|j: int| 0 <= j < k ==> !#[trigger] pd0@[j],
+        decreases pd0@.len() - k,
+    {
+        if pd0[k] {
+            any = true;
+        }
+        k += 1;
+    }
+    if !any {
+        proof {
+            if cat(prolog_declaring(x@), cat(element_in(declared_names(x@)), star(p_misc())))(s@) {
+                let i = choose|i: int| 0 <= i <= s@.len() && prolog_declaring(x@)(s@.subrange(0, i)) && cat(element_in(declared_names(x@)), star(p_misc()))(s@.subrange(i, s@.len() as int));
+                assert(pd0@[i]);
+            }
+        }
+        return false;
+    }
     let names = declared_names_of(x);
     let ghost ok = declared_names(x@);
     proof {
@@ -2218,6 +2243,8 @@ fn is_exempt(s: &[u32]) -> (r: bool)
 
 /// Tries every candidate position of the internal subset.
 fn search_subsets(s: &[u32]) -> (r: bool)
+    requires
+        !declares(s@, Seq::<u32>::empty()),
     ensures
         r ==> exists|x: Seq<u32>| declares(s@, x),
         !r ==> forall|a2: int, b2: int| #[trigger] subset_at(s@, a2, b2) ==> !declares(s@, s@.subrange(a2, b2)),
@@ -2243,6 +2270,7 @@ fn search_subsets(s: &[u32]) -> (r: bool)
         invariant
             i <= s@.len(),
             ends_fn_at(&cp, s, p_cp()),
+            !declares(s@, Seq::<u32>::empty()),
             forall|a2: int, b2: int| a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> !declares(s@, s@.subrange(a2, b2)),
         decreases s@.len() - i,
     {
@@ -2262,12 +2290,14 @@ fn search_subsets(s: &[u32]) -> (r: bool)
                     i < s@.len(),
                     a <= b <= s@.len(),
                     ends_fn_at(&cp, s, p_cp()),
+                    !declares(s@, Seq::<u32>::empty()),
                     is_ends(s@, a as int, p_int_subset(), e1@),
                     is_ends(s@, a as int, int_subset_without_pe(), e2@),
                     forall|b2: int| b2 < b && #[trigger] subset_at(s@, a as int, b2) ==> !declares(s@, s@.subrange(a as int, b2)),
                 decreases s@.len() - b,
             {
-                if (e1[b] || e2[b]) && s[b] == 0x5D {
+                // The empty subset was tried before the search.
+                if b > a && (e1[b] || e2[b]) && s[b] == 0x5D {
                     let x = slice_subrange(s, a, b);
                     if declares_with(s, x) {
                         return true;
@@ -2277,6 +2307,9 @@ fn search_subsets(s: &[u32]) -> (r: bool)
                     assert forall|b2: int| b2 < b + 1 && #[trigger] subset_at(s@, a as int, b2) implies !declares(s@, s@.subrange(a as int, b2)) by {
                         if b2 == b {
                             lemma_subset_at_ends(s@, a as int, b2, e1@, e2@);
+                            if b2 == a {
+                                assert(s@.subrange(a as int, b2) =~= Seq::<u32>::empty());
+                            }
                         }
                     }
                 }
