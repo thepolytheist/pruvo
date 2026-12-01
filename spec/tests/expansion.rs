@@ -257,7 +257,7 @@ fn expansion_constraints() {
     }
 }
 
-use pruvo_spec::expansion::{Budget, ExpansionResult};
+use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
 use pruvo_spec::interp::entities::check_expansion;
 use pruvo_spec::model::Limit;
 
@@ -316,6 +316,9 @@ fn expansion_budget() {
     );
     assert_eq!(outcome(&lol, budget(9, u64::MAX, u64::MAX)), "depth");
     assert_eq!(outcome(&lol, budget(10, u64::MAX, u64::MAX)), "within");
+    // The default budget stops the billion laughs at the count, and lets the small tree through.
+    assert_eq!(outcome(&lol, DEFAULT_BUDGET), "count");
+    assert_eq!(outcome(doc, DEFAULT_BUDGET), "within");
     // The earlier outcomes come first.
     assert_eq!(outcome("<d>", budget(0, 0, 0)), "P-1-DOCUMENT");
     assert_eq!(
