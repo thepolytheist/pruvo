@@ -381,7 +381,23 @@ pub fn check_char_ref(s: &[u32]) -> (r: WfResult)
         r == spec_char_ref_result(s@),
 {
     if !is_char_ref(s) {
-        return WfResult::NotWellFormed(Rule::P66CharRef);
+        WfResult::NotWellFormed(Rule::P66CharRef)
+    } else if legal_char_of_ref(s).is_none() {
+        WfResult::NotWellFormed(Rule::WfcLegalCharacter)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+/// Executable: the character a [66] `CharRef` refers to, when `s` is one and the character
+/// satisfies WFC Legal Character (§4.1).
+pub fn legal_char_of_ref(s: &[u32]) -> (r: Option<u32>)
+    ensures
+        r.is_some() == (p_char_ref()(s@) && wfc_legal_character(s@)),
+        r.is_some() ==> r.unwrap() as int == char_ref_value(s@),
+{
+    if !is_char_ref(s) {
+        return None;
     }
     let n = s.len();
     proof {
@@ -422,11 +438,12 @@ pub fn check_char_ref(s: &[u32]) -> (r: WfResult)
         decimal_code(ds)
     };
     if v <= 0x10FFFF && is_char(v) {
-        WfResult::WellFormed
+        Some(v)
     } else {
-        WfResult::NotWellFormed(Rule::WfcLegalCharacter)
+        None
     }
 }
+
 
 /// `'open' Name ';'`, for [68] and [69].
 fn is_named_ref(s: &[u32], open: u32) -> (r: bool)

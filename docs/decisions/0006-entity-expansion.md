@@ -82,6 +82,7 @@ well-formed."
 | Predicate | Text | Rule ID |
 |---|---|---|
 | `wfc_no_recursion` | §4.1 WFC No Recursion: no reachable entity has a path back to itself, in either context | `WFC-NO-RECURSION` (new) |
+| `entities_legal_characters` | §4.1 WFC Legal Character, on the character references in the entity values of reachable entities (ledger 0010; added with step 3, PR 2a) | `WFC-LEGAL-CHARACTER` (existing) |
 | `entities_content` | §4.3.2: the replacement text of an internal entity referenced in content matches [43] `content` | `P-43-CONTENT` (new) |
 | `entities_att_no_lt` | §3.1 WFC No < in Attribute Values, for indirect references too | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` (existing) |
 | `entities_att_text` | §3.3.3, §4.4.5: the replacement text of an entity referenced in an attribute value is text `AttValue` allows | `P-10-ATTVALUE` (new) |
@@ -108,7 +109,7 @@ references measure `(0, 0, 0)`. Counting copied replacement text, rather than th
 result, makes `size` a measure of work, and is what bounds the result (T4a part 1).
 
 `spec_expansion_result(s, b)` returns, in this order: `NotWellFormed(P-1-DOCUMENT)`,
-`NotWellFormed` for the four constraints above in the order of the table, then
+`NotWellFormed` for the constraints above in the order of the table, then
 `ResourceLimit` for depth, count and size, then `WithinBudget`. It is a new
 `ExpansionResult`, not yet `Outcome`: the outcome of a whole document, with every rule and the
 tree, comes with tree construction (plan §4 steps 5 to 7). That outcome will check every rule
@@ -154,3 +155,27 @@ input length and the budget. It is stated with the parser, against this budget.
 - The order of the outcome, and that `size` counts copied replacement text.
 - Unexpanded references (external, unparsed, undeclared) measuring `(0, 0, 0)`.
 - The T4a statement: these three parts, and the split from T4b.
+
+## Follow-up: the executable replacement text (step 3, PR 2a)
+
+`replacement_text_of` (`spec/src/interp/expansion.rs`) computes the replacement text of an
+entity value with a scanner, `rt_scan`, and is proven to give the only one: `forall r,
+replacement_text(v, r) <==> res == Some(r)`. Each piece is determined by its first character
+(`lemma_rt_piece`): a character other than `&` stands alone, and a reference ends at its first
+`;` (`ref_shape`), a `CharRef` never being an `EntityRef` (`lemma_char_ref_not_entity_ref`).
+`lemma_t_star_append` and `lemma_t_star_first` (`interp/traced.rs`) are the traced
+counterparts of the star lemmas of the matcher.
+
+Writing it found [ledger 0010](../../ledger/0010.md): `rt_item` emitted `char_ref_value(s) as
+u32`, which Verus leaves unspecified for values from 2^32, so a character reference in an
+entity value now has a replacement only if it satisfies WFC Legal Character.
+
+The rest of the checkers follow in further PRs: the references of a string (which needs the
+traces of the content grammar to be unique), the reference graph and the constraints, and the
+measures with the default budget.
+
+**Evidence:** 4 mutations caught: `%` taken as an entity-value character, a character reference
+emitting `&`, a reference taken to end at `>`, and surrogates taken as legal characters.
+`spec/tests/expansion.rs` covers characters, quotes, decimal, hexadecimal and zero-padded
+character references, `&#38;#60;`, bypassed entity references, and the values without a
+replacement text.

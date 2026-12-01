@@ -27,3 +27,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0007](0007.md) | The bare-element spike is superseded by productions [39]–[44] | SUPERSEDED |
 | [0008](0008.md) | expat ignores a declaration after an internal parameter-entity reference (its default; `-p` agrees with the spec) | CONFIG |
 | [0009](0009.md) | `ge_decl_def` accepts any language as the `EntityDef` of a declaration (latent) | SPEC-BUG |
+| [0010](0010.md) | The replacement text of a character reference to an illegal character is unspecified | SPEC-BUG |
