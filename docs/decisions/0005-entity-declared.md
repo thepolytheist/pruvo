@@ -185,7 +185,7 @@ checkers now build tables once per subset (`subset_tab` in `interp/entities.rs`)
 - `tl`: where `intSubset` reaches from the start, with the item ends at each such position as
   a list (`ends_star_lists`);
 - `suf`: whether the rest from there is an `intSubset`, computed backwards from the lists;
-- `nm`: the name a `GEDecl` there would declare (`nm_ok`: the run of `NameChar`s after the
+- `nm`: where `<!ENTITY` starts, the name a `GEDecl` there would declare (`nm_ok`: the run of `NameChar`s after the
   whitespace, `lemma_ge_run_tl`), and the item ends without a `GEDecl` of that name.
 
 The tables take whitespace one character at a time (`sep1`, for `DeclSep`): a star of such
@@ -219,7 +219,8 @@ On these inputs the timings grow roughly quadratically, and each entity check co
 times `is_document` (Parsed Entity 2 to 3 times, Entity Declared, not in the table, 4 to 5
 times). The rest is the matcher's own tables (the content-particle and element tables, which
 `is_document` also builds), rebuilt for the subset and for each candidate position. 816 verification conditions in
-total, 190 in `interp/entities.rs`, without `rlimit` attributes. 7 mutations caught: the suffix table skipping an item end, the name test dropped from the lists of
+total, 190 in `interp/entities.rs`, without `rlimit` attributes. 8 mutations caught: the suffix table skipping an item end, the name test dropped from the lists of
 `ge_binds`, the prefix table used for the suffix table, `?` taken for the `<` an element
 starts with, an item's first end left out of its list, the space branch dropped from the ends
-of `sep1`, and `sep1` narrowed to the space character alone (`lemma_star_sep1` fails).
+of `sep1`, `sep1` narrowed to the space character alone (`lemma_star_sep1` fails), and the end of
+`<!ENTITY` looked for one character early.

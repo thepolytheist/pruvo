@@ -981,6 +981,7 @@ proof fn lemma_ge_shape_tl(x: Seq<u32>, i: int, m: Seq<u32>, tl: Lang) -> (q: in
     ensures
         1 <= q,
         i + 8 + q + m.len() < x.len(),
+        x.subrange(i, i + 8) == str("<!ENTITY"),
         forall|j: int| i + 8 <= j < i + 8 + q ==> space()(#[trigger] x[j]),
         !space()(x[i + 8 + q]),
         x.subrange(i + 8 + q, i + 8 + q + m.len()) == m,
@@ -1939,7 +1940,13 @@ fn subset_tab<FC: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fcp: &FC) -> (t: Su
         decreases tl@.len() - j,
     {
         let mut pushed = false;
-        if tl[j] && len - j > 8 {
+        // Only where `<!ENTITY` starts is a name read, so a long run of whitespace does not
+        // copy the same name once per position.
+        let kw = tl[j] && len - j > 8 && {
+            let e = ends_kw_entity_decl(x, j);
+            e[j + 8]
+        };
+        if kw {
             let p = space_run(x, j + 8);
             let q = name_run(x, p);
             let n = slice_subrange(x, p, q);
@@ -1965,10 +1972,11 @@ fn subset_tab<FC: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fcp: &FC) -> (t: Su
             }
         } else {
             proof {
-                if len - j <= 8 {
+                if tl@[j as int] {
                     assert forall|k: int, n2: Seq<u32>| j <= k <= len && p_name_grammar()(n2) && #[trigger] ge_decl_named(n2)(x@.subrange(j as int, k)) implies false by {
                         lemma_ge_any(x@, j as int, k, n2);
                         let _q = lemma_ge_shape_tl(x@, j as int, n2, any_str());
+                        assert(lit(str("<!ENTITY"))(x@.subrange(j as int, j + 8)));
                     }
                 }
             }
