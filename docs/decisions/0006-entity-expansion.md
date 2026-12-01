@@ -77,12 +77,13 @@ document element of `s`, or reached from a reference there.
 
 Each applies to the entities `reachable` from the document element. §4.3.2: "Only parsed
 entities that are referenced directly or indirectly within the document are required to be
-well-formed."
+well-formed." Legal Character in entity values is the exception: it applies to every
+entity value of the internal subset, referenced or not (ledger 0011).
 
 | Predicate | Text | Rule ID |
 |---|---|---|
 | `wfc_no_recursion` | §4.1 WFC No Recursion: no reachable entity has a path back to itself, in either context | `WFC-NO-RECURSION` (new) |
-| `entities_legal_characters` | §4.1 WFC Legal Character, on the character references in the entity values of reachable entities (ledger 0010; added with step 3, PR 2a) | `WFC-LEGAL-CHARACTER` (existing) |
+| `entities_legal_characters` | §4.1 WFC Legal Character, on the character references in the entity values of the internal subset (ledger 0010; added with step 3, PR 2a; every entity value, not only reachable ones, since ledger 0011) | `WFC-LEGAL-CHARACTER` (existing) |
 | `entities_content` | §4.3.2: the replacement text of an internal entity referenced in content matches [43] `content` | `P-43-CONTENT` (new) |
 | `entities_att_no_lt` | §3.1 WFC No < in Attribute Values, for indirect references too | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` (existing) |
 | `entities_att_text` | §3.3.3, §4.4.5: the replacement text of an entity referenced in an attribute value is text `AttValue` allows | `P-10-ATTVALUE` (new) |
@@ -289,3 +290,24 @@ distinct reference in the roots and replacement texts, and No Recursion searches
 reached reference, so the work is about the number of references times the size of the graph.
 That is enough for this step; the measures (PR 2e) and T4a's benchmark (PR 3) will show
 whether it needs to be cheaper.
+
+## Follow-up: Legal Character in every entity value (ledger 0011)
+
+`entities_legal_characters` first applied only to the entities the document references, like
+the other four constraints. The harness found that libxml2 and expat reject an illegal
+character reference in any entity value of the internal subset, and the W3C text agrees (WFC
+Legal Character is on [66] wherever it matches). The definition now requires the internal
+subset to be in `int_subset_legal_chars`, [28b] with every entity value restricted to legal
+character references, built like WFC PEs in Internal Subset. The other four constraints keep
+their per-reference scope.
+
+In the checker, constraint 1 no longer goes through the reference graph (`node_ok(1, ...)`
+holds everywhere): `x_first_broken` checks each candidate subset with
+`is_int_subset_legal_chars` (`ends_int_subset_gen` with `ends_entity_value_legal`), and
+`lemma_constraint_x` ties the per-subset results to each spec constraint.
+
+**Evidence:** 4 mutations caught: legal and illegal character references swapped, any entity
+value accepted, short subsets not checked, and the legality check inverted. The tests add
+unreferenced, non-binding and parameter-entity values, and a declaration inside a comment.
+`content_diff.py` no longer disagrees with libxml2 and expat on these documents.
+

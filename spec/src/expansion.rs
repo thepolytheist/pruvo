@@ -14,6 +14,8 @@
 //! (`t4a_statement`) and proven in a later step.
 
 #[cfg(verus_only)]
+use crate::attlist::p_attlist_decl;
+#[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
 #[cfg(verus_only)]
 use crate::chardata::p_char_data;
@@ -29,14 +31,22 @@ use crate::common::{
 #[cfg(verus_only)]
 use crate::document::p_document;
 #[cfg(verus_only)]
-use crate::element::{p_content, p_etag};
+use crate::dtd::p_decl_sep;
+#[cfg(verus_only)]
+use crate::element::{p_content, p_element, p_etag};
+#[cfg(verus_only)]
+use crate::element_decl::p_element_decl;
 #[cfg(verus_only)]
 use crate::entities::{ge_binds, ge_declared_in, predefined_entity, prolog_with};
+#[cfg(verus_only)]
+use crate::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
+#[cfg(verus_only)]
+use crate::notation::p_notation_decl;
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -361,47 +371,58 @@ pub open spec fn wfc_no_recursion() -> Lang {
             #[trigger] reachable(s, x, a, n) ==> !#[trigger] ref_path(x, a, n, b, n, k)
 }
 
-/// A [66] `CharRef` to a character that breaks WFC Legal Character, XML 1.0 (Fifth Edition)
-/// §4.1.
-pub open spec fn illegal_char_ref() -> Lang {
-    |t: Seq<u32>| p_char_ref()(t) && !wfc_legal_character(t)
+/// A [67] `Reference` that satisfies WFC Legal Character, XML 1.0 (Fifth Edition) §4.1: an
+/// `EntityRef`, or a `CharRef` to a legal character.
+pub open spec fn reference_legal() -> Lang {
+    alt(p_entity_ref(), legal_char_ref())
 }
 
-/// An [9] `EntityValue`, XML 1.0 (Fifth Edition) §2.3, with a `CharRef` to an illegal character
-/// among its references.
-pub open spec fn entity_value_illegal_char() -> Lang {
+/// Production [9] `EntityValue`, XML 1.0 (Fifth Edition) §2.3, with every [66] `CharRef` in it
+/// to a legal character (§4.1, WFC: Legal Character).
+pub open spec fn entity_value_legal() -> Lang {
     alt(
         cat(
             lit(str("\"")),
-            cat(
-                star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))),
-                cat(
-                    illegal_char_ref(),
-                    cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))),
-                ),
-            ),
+            cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal()))), lit(str("\""))),
         ),
         cat(
             lit(str("'")),
-            cat(
-                star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))),
-                cat(
-                    illegal_char_ref(),
-                    cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))),
-                ),
+            cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal()))), lit(str("'"))),
+        ),
+    )
+}
+
+/// Production [29] `markupdecl`, XML 1.0 (Fifth Edition) §2.8, with every [9] `EntityValue` in
+/// it in `entity_value_legal`.
+pub open spec fn markupdecl_legal_chars() -> Lang {
+    alt(
+        p_element_decl(),
+        alt(
+            p_attlist_decl(),
+            alt(
+                entity_decl_with(entity_value_legal()),
+                alt(p_notation_decl(), alt(p_pi(), p_comment())),
             ),
         ),
     )
 }
 
+/// Production [28b] `intSubset`, XML 1.0 (Fifth Edition) §2.8, with every [9] `EntityValue`
+/// in its entity declarations in `entity_value_legal`.
+pub open spec fn int_subset_legal_chars() -> Lang {
+    star(alt(markupdecl_legal_chars(), p_decl_sep()))
+}
+
 /// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1, on the character
-/// references in the entity values of the entities the document references, directly or
-/// indirectly: the binding declaration of none of them has a `CharRef` to an illegal
-/// character (ledger 0010). Such an entity has no replacement text (`rt_item`).
+/// references in the entity values of the internal subset: every one refers to a legal
+/// character, in every general and parameter entity declaration, whether the document
+/// references the entity or not (ledger 0011). The internal subset is `x` in every split of
+/// the document into a prolog, the document element and `Misc*`. An entity value with an
+/// illegal character reference has no replacement text (`rt_item`, ledger 0010).
 pub open spec fn entities_legal_characters() -> Lang {
     |s: Seq<u32>|
-        forall|x: Seq<u32>, a: bool, n: Seq<u32>|
-            #[trigger] reachable(s, x, a, n) ==> !ge_binds(x, n, entity_value_illegal_char())
+        forall|x: Seq<u32>, i: int, j: int|
+            #[trigger] doc_split(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
 }
 
 /// §4.3.2: "An internal general parsed entity is well-formed if its replacement text matches

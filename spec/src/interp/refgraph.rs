@@ -9,10 +9,8 @@
 #[cfg(verus_only)]
 use crate::element::p_content;
 #[cfg(verus_only)]
-use crate::entities::ge_binds;
-#[cfg(verus_only)]
-use crate::expansion::{entity_value_illegal_char, ref_edge, ref_path, rt_of, rt_refs};
-use crate::interp::entities::{copy_slice, in_names, seq_eq};
+use crate::expansion::{ref_edge, ref_path, rt_of, rt_refs};
+use crate::interp::entities::{copy_slice, seq_eq};
 use crate::interp::refscan::rt_refs_of;
 #[cfg(verus_only)]
 use crate::interp::refscan::{
@@ -630,7 +628,7 @@ pub struct RefGraph {
 /// text in both contexts, with exactly the edges of the spec.
 pub fn build_graph(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u32>)]) -> (res: RefGraph)
     requires
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
     ensures
         graph_of(x, refs_view(res.nodes@), res.g@),
         res.starts@.len() == roots@.len(),
@@ -912,14 +910,17 @@ proof fn lemma_reach(x: Seq<u32>, nv: Seq<RefT>, g: Seq<Vec<usize>>, roots: Seq<
 // --- The constraints at one reference -----------------------------------------------------------
 
 /// The step-3 constraint `w` holds at the reference `(a, n)` (decision 0006): 0 No Recursion,
-/// 1 Legal Character in the entity value, 2 replacement text is `content` (in content), 3 no
-/// `<` (in an attribute value), 4 replacement text is attribute value text (in an attribute
-/// value). `split_ok` and `lemma_constraint_iff` tie them to the spec's constraints.
+/// 2 replacement text is `content` (in content), 3 no `<` (in an attribute value), 4
+/// replacement text is attribute value text (in an attribute value). Constraint 1, Legal
+/// Character in entity values, is about the whole internal subset, not one reference (ledger
+/// 0011), so it holds at every reference here and is checked per subset
+/// (`interp::entities::x_first_broken`). `lemma_reach_ok` and `lemma_x_ok` tie the others to
+/// the spec's constraints.
 pub open spec fn node_ok(w: int, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
     if w == 0 {
         forall|b: bool, k: nat| !#[trigger] ref_path(x, a, n, b, n, k)
     } else if w == 1 {
-        !ge_binds(x, n, entity_value_illegal_char())
+        true
     } else if w == 2 {
         !a ==> forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) ==> p_content()(r)
     } else if w == 3 {
@@ -1058,7 +1059,7 @@ pub open spec fn rt_flag(w: int, a: bool, r: Seq<u32>) -> bool {
 fn rt_ok_at(Ghost(x): Ghost<Seq<u32>>, w: u8, t: &Tables, a: bool, n: &[u32]) -> (r: bool)
     requires
         2 <= w <= 4,
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
     ensures
         r == node_ok(w as int, x, a, n@),
 {
@@ -1137,21 +1138,18 @@ pub open spec fn split_ok(w: int, x: Seq<u32>, roots: Seq<RefT>) -> bool {
     forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, roots, a, n) ==> node_ok(w, x, a, n)
 }
 
-/// The tables `split_first_broken` needs for an internal subset `x`: its internal entities,
-/// the traces of their replacement texts in both contexts, and the names with an illegal
-/// character reference.
+/// The tables `split_first_broken` needs for an internal subset `x`: its internal entities
+/// and the traces of their replacement texts in both contexts.
 pub open spec fn tables_ok(
     x: Seq<u32>,
     names: Seq<Vec<u32>>,
     rts: Seq<Vec<u32>>,
     rc: Seq<Option<Trace>>,
     ra: Seq<Option<Trace>>,
-    bad: Seq<Vec<u32>>,
 ) -> bool {
     &&& rt_table(x, names, rts)
     &&& refs_table(rts, false, rc)
     &&& refs_table(rts, true, ra)
-    &&& forall|n: Seq<u32>| ge_binds(x, n, entity_value_illegal_char()) <==> exists|j: int| 0 <= j < bad.len() && #[trigger] bad[j]@ == n
 }
 
 /// The tables of the internal subset `x`.
@@ -1160,17 +1158,14 @@ pub struct Tables {
     pub rts: Vec<Vec<u32>>,
     pub rc: Vec<Option<Trace>>,
     pub ra: Vec<Option<Trace>>,
-    pub bad: Vec<Vec<u32>>,
 }
 
-/// Executable: the tables of `x`, from its internal entities and the names with an illegal
-/// character reference.
-pub fn tables_of(Ghost(x): Ghost<Seq<u32>>, names: Vec<Vec<u32>>, rts: Vec<Vec<u32>>, bad: Vec<Vec<u32>>) -> (t: Tables)
+/// Executable: the tables of `x`, from its internal entities.
+pub fn tables_of(Ghost(x): Ghost<Seq<u32>>, names: Vec<Vec<u32>>, rts: Vec<Vec<u32>>) -> (t: Tables)
     requires
         rt_table(x, names@, rts@),
-        forall|n: Seq<u32>| ge_binds(x, n, entity_value_illegal_char()) <==> exists|j: int| 0 <= j < bad@.len() && #[trigger] bad@[j]@ == n,
     ensures
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
 {
     let mut rc: Vec<Option<Trace>> = Vec::new();
     let mut ra: Vec<Option<Trace>> = Vec::new();
@@ -1188,14 +1183,14 @@ pub fn tables_of(Ghost(x): Ghost<Seq<u32>>, names: Vec<Vec<u32>>, rts: Vec<Vec<u
         ra.push(rt_refs_of(true, rts[k].as_slice()));
         k += 1;
     }
-    Tables { names, rts, rc, ra, bad }
+    Tables { names, rts, rc, ra }
 }
 
 /// Executable check of the constraint `w` at the node `v`.
 fn node_check(Ghost(x): Ghost<Seq<u32>>, w: u8, t: &Tables, nodes: &[(bool, Vec<u32>)], g: &[Vec<usize>], v: usize) -> (r: bool)
     requires
         w < 5,
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
         graph_of(x, refs_view(nodes@), g@),
         v < nodes@.len(),
     ensures
@@ -1204,7 +1199,7 @@ fn node_check(Ghost(x): Ghost<Seq<u32>>, w: u8, t: &Tables, nodes: &[(bool, Vec<
     if w == 0 {
         no_recursion_at(Ghost(x), nodes, g, v)
     } else if w == 1 {
-        !in_names(t.bad.as_slice(), nodes[v].1.as_slice())
+        true
     } else {
         rt_ok_at(Ghost(x), w, t, nodes[v].0, nodes[v].1.as_slice())
     }
@@ -1214,7 +1209,7 @@ fn node_check(Ghost(x): Ghost<Seq<u32>>, w: u8, t: &Tables, nodes: &[(bool, Vec<
 /// roots `roots` with the internal subset `x`, or 5 when none does.
 pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u32>)]) -> (r: u8)
     requires
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
     ensures
         r <= 5,
         forall|w: int| 0 <= w < r ==> #[trigger] split_ok(w, x, refs_view(roots@)),
@@ -1233,7 +1228,7 @@ pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool,
     while w < 5
         invariant
             nv == refs_view(gr.nodes@),
-            tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+            tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
             graph_of(x, nv, gr.g@),
             mk@.len() == nv.len(),
             forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, refs_view(roots@), a, n) <==> exists|v: int| 0 <= v < nv.len() && mk@[v] && nv[v] == (a, n),
@@ -1245,7 +1240,7 @@ pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool,
         while v < gr.nodes.len()
             invariant
                 nv == refs_view(gr.nodes@),
-                tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+                tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
                 graph_of(x, nv, gr.g@),
                 mk@.len() == nv.len(),
                 forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, refs_view(roots@), a, n) <==> exists|v: int| 0 <= v < nv.len() && mk@[v] && nv[v] == (a, n),
