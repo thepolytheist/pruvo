@@ -32,6 +32,11 @@ use crate::entities::*;
 use crate::entity_decl::{p_entity_def, p_ge_decl};
 #[cfg(verus_only)]
 use crate::entity_decl::{p_external_id, p_ndata_decl};
+use crate::expansion::{Budget, ExpansionResult};
+#[cfg(verus_only)]
+use crate::expansion::{
+    doc_measures, exceeds, measure_at, measures_of, over, spec_expansion_result,
+};
 #[cfg(verus_only)]
 use crate::expansion::{
     doc_split, element_refs, entities_att_no_lt, entities_att_text, entities_content,
@@ -68,6 +73,9 @@ use crate::interp::entity_decl::{ends_entity_def, ends_ndata_decl};
 use crate::interp::expansion::{is_int_subset_legal_chars, replacement_text_of};
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
+#[cfg(verus_only)]
+use crate::interp::measure::split_exceeds;
+use crate::interp::measure::split_limits;
 use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
@@ -83,6 +91,7 @@ use crate::interp::refscan::{RefT, lemma_element_refs_iff, refs_view};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
+use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::{p_name_char, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
@@ -5364,6 +5373,29 @@ fn splits_at(s: &[u32], row: &[bool], Ghost(x): Ghost<Seq<u32>>, i: usize, ps: &
     }
 }
 
+/// One more prolog end covered by `splits_with`.
+proof fn lemma_splits_cover(s: Seq<u32>, x: Seq<u32>, ps0: Seq<(usize, usize)>, ps: Seq<(usize, usize)>, i: int, pw: Seq<bool>)
+    requires
+        0 <= i < pw.len(),
+        is_ends(s, 0, prolog_with(x), pw),
+        ps.len() >= ps0.len(),
+        forall|q: int| 0 <= q < ps0.len() ==> #[trigger] ps[q] == ps0[q],
+        forall|i2: int, j: int| 0 <= i2 < i && #[trigger] dsplit(s, x, i2, j) && p_element()(s.subrange(i2, j)) ==> exists|q: int| 0 <= q < ps0.len() && ps0[q] == (i2 as usize, j as usize),
+        pw[i] ==> forall|j2: int| #[trigger] dsplit(s, x, i, j2) && p_element()(s.subrange(i, j2)) ==> exists|q: int| 0 <= q < ps.len() && ps[q] == (i as usize, j2 as usize),
+    ensures
+        forall|i2: int, j: int| 0 <= i2 < i + 1 && #[trigger] dsplit(s, x, i2, j) && p_element()(s.subrange(i2, j)) ==> exists|q: int| 0 <= q < ps.len() && ps[q] == (i2 as usize, j as usize),
+{
+    assert forall|i2: int, j: int| 0 <= i2 < i + 1 && #[trigger] dsplit(s, x, i2, j) && p_element()(s.subrange(i2, j)) implies exists|q: int| 0 <= q < ps.len() && ps[q] == (i2 as usize, j as usize) by {
+        if i2 < i {
+            let q = choose|q: int| 0 <= q < ps0.len() && ps0[q] == (i2 as usize, j as usize);
+            assert(ps[q] == ps0[q]);
+        } else if !pw[i2] {
+            lemma_dsplit(s, x, i2, j);
+            assert(false);
+        }
+    }
+}
+
 /// Executable: the splits of `s` with the internal subset `x` whose middle is an [39]
 /// `element`, as `(i, j)`.
 fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
@@ -5395,15 +5427,7 @@ fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usiz
             splits_at(s, tel[i].as_slice(), Ghost(x@), i, &mut ps, Ghost(pw@));
         }
         proof {
-            assert forall|i2: int, j: int| 0 <= i2 < i + 1 && #[trigger] dsplit(s@, x@, i2, j) && p_element()(s@.subrange(i2, j)) implies exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i2 as usize, j as usize) by {
-                if i2 < i {
-                    let q = choose|q: int| 0 <= q < ps0.len() && ps0[q] == (i2 as usize, j as usize);
-                    assert(ps@[q] == ps0[q]);
-                } else if !pw@[i2] {
-                    lemma_dsplit(s@, x@, i2, j);
-                    assert(false);
-                }
-            }
+            lemma_splits_cover(s@, x@, ps0, ps@, i as int, pw@);
         }
         i += 1;
     }
@@ -5785,6 +5809,417 @@ pub fn check_expansion_constraints(s: &[u32]) -> (r: Option<Rule>)
                 Rule::P10AttValue
             },
         )
+    }
+}
+
+// --- Step 3: the expansion budget -------------------------------------------------------------
+
+/// Some split of `s` with the internal subset `x` has roots over the limit `l` of `b`.
+#[verifier::opaque]
+pub open spec fn x_exceeds(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget) -> bool {
+    exists|i: int, j: int, ns: Seq<RefT>|
+        #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b)
+}
+
+/// `exceeds` is a union over the internal subsets.
+proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
+    ensures
+        exceeds(s, b, l) <==> exists|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b),
+{
+    reveal(x_exceeds);
+    reveal(split_exceeds);
+    if exceeds(s, b, l) {
+        let m = choose|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b);
+        let (x, i, j, ns, f) = choose|x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, f: nat|
+            #![trigger doc_split(s, x, i, j), measures_of(measure_at(x, f), ns, m)]
+            doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && measures_of(measure_at(x, f), ns, m);
+        assert(split_exceeds(x, ns, l, b));
+        assert(x_exceeds(l, s, x, b));
+    }
+    if exists|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b) {
+        let x = choose|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b);
+        let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
+            #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b);
+        let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measures_of(measure_at(x, f), ns, m) && over(l, m, b);
+        assert(doc_measures(s, m));
+    }
+}
+
+/// A non-empty internal subset with a split over a limit is at a candidate position.
+proof fn lemma_x_exceeds_position(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget)
+    requires
+        x.len() > 0,
+        x_exceeds(l, s, x, b),
+    ensures
+        exists|a: int| #[trigger] subset_at(s, a, a + x.len()) && s.subrange(a, a + x.len()) == x,
+{
+    reveal(x_exceeds);
+    let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
+        #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b);
+    assert(prolog_with(x)(s.subrange(0, i)));
+    assert(any_str()(s.subrange(i, s.len() as int)));
+    assert(s.subrange(0, s.len() as int) =~= s);
+    assert(cat(prolog_with(x), any_str())(s));
+    lemma_subset_position_with(s, x, any_str());
+}
+
+/// The three limits at once.
+pub open spec fn lim3(s: Seq<u32>, x: Seq<u32>, b: Budget, r: (bool, bool, bool)) -> bool {
+    &&& r.0 == x_exceeds(Limit::EntityExpansionDepth, s, x, b)
+    &&& r.1 == x_exceeds(Limit::EntityExpansionCount, s, x, b)
+    &&& r.2 == x_exceeds(Limit::EntityExpansionSize, s, x, b)
+}
+
+/// One split, taken into the limits found so far.
+fn split_lims(s: &[u32], Ghost(x): Ghost<Seq<u32>>, t: &Tables, i: usize, j: usize, b: Budget, acc: (bool, bool, bool)) -> (r: (bool, bool, bool))
+    requires
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+        dsplit(s@, x, i as int, j as int),
+        p_element()(s@.subrange(i as int, j as int)),
+        acc.0 ==> x_exceeds(Limit::EntityExpansionDepth, s@, x, b),
+        acc.1 ==> x_exceeds(Limit::EntityExpansionCount, s@, x, b),
+        acc.2 ==> x_exceeds(Limit::EntityExpansionSize, s@, x, b),
+    ensures
+        r.0 ==> x_exceeds(Limit::EntityExpansionDepth, s@, x, b),
+        r.1 ==> x_exceeds(Limit::EntityExpansionCount, s@, x, b),
+        r.2 ==> x_exceeds(Limit::EntityExpansionSize, s@, x, b),
+        acc.0 ==> r.0,
+        acc.1 ==> r.1,
+        acc.2 ==> r.2,
+        forall|ns: Seq<RefT>| #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> {
+            &&& split_exceeds(x, ns, Limit::EntityExpansionDepth, b) ==> r.0
+            &&& split_exceeds(x, ns, Limit::EntityExpansionCount, b) ==> r.1
+            &&& split_exceeds(x, ns, Limit::EntityExpansionSize, b) ==> r.2
+        },
+{
+    proof {
+        lemma_dsplit(s@, x, i as int, j as int);
+    }
+    let roots = element_refs_known(slice_subrange(s, i, j));
+    let (d, c, z) = split_limits(Ghost(x), t, roots.as_slice(), b);
+    proof {
+        reveal(x_exceeds);
+        assert(element_refs()(s@.subrange(i as int, j as int), refs_view(roots@)));
+    }
+    (acc.0 || d, acc.1 || c, acc.2 || z)
+}
+
+/// The splits `ps` cover every split, so a split over the limit `l` was seen.
+proof fn lemma_x_limits_end(s: Seq<u32>, x: Seq<u32>, b: Budget, ps: Seq<(usize, usize)>, l: Limit, seen: bool)
+    requires
+        s.len() <= usize::MAX,
+        forall|i: int, j: int| #[trigger] dsplit(s, x, i, j) && p_element()(s.subrange(i, j)) ==> exists|q: int| 0 <= q < ps.len() && ps[q] == (i as usize, j as usize),
+        forall|q2: int, ns: Seq<RefT>|
+            0 <= q2 < ps.len() && #[trigger] element_refs()(s.subrange(ps[q2].0 as int, ps[q2].1 as int), ns) ==> (split_exceeds(x, ns, l, b) ==> seen),
+    ensures
+        x_exceeds(l, s, x, b) ==> seen,
+{
+    reveal(x_exceeds);
+    if x_exceeds(l, s, x, b) {
+        let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
+            #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b);
+        lemma_element_refs_iff(s.subrange(i, j));
+        lemma_dsplit(s, x, i, j);
+        assert(dsplit(s, x, i, j));
+        let q2 = choose|q2: int| 0 <= q2 < ps.len() && ps[q2] == (i as usize, j as usize);
+        assert(ps[q2].0 as int == i && ps[q2].1 as int == j);
+        assert(element_refs()(s.subrange(ps[q2].0 as int, ps[q2].1 as int), ns));
+    }
+}
+
+/// Executable: the limits some split of `s` with the internal subset `x` exceeds.
+fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bool, bool))
+    requires
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        lim3(s@, x@, b, r),
+{
+    let ps = splits_with(s, tel, x);
+    let (names, rts) = internal_entities_of(x);
+    let t = tables_of(Ghost(x@), names, rts);
+    let mut acc = (false, false, false);
+    let mut q: usize = 0;
+    while q < ps.len()
+        invariant
+            tables_ok(x@, t.names@, t.rts@, t.rc@, t.ra@),
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            q <= ps@.len(),
+            acc.0 ==> x_exceeds(Limit::EntityExpansionDepth, s@, x@, b),
+            acc.1 ==> x_exceeds(Limit::EntityExpansionCount, s@, x@, b),
+            acc.2 ==> x_exceeds(Limit::EntityExpansionSize, s@, x@, b),
+            forall|i: int, j: int| #[trigger] dsplit(s@, x@, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
+            forall|q2: int, ns: Seq<RefT>|
+                0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) ==> {
+                    &&& split_exceeds(x@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
+                    &&& split_exceeds(x@, ns, Limit::EntityExpansionCount, b) ==> acc.1
+                    &&& split_exceeds(x@, ns, Limit::EntityExpansionSize, b) ==> acc.2
+                },
+        decreases ps@.len() - q,
+    {
+        let (i, j) = ps[q];
+        let ghost a0 = acc;
+        acc = split_lims(s, Ghost(x@), &t, i, j, b, acc);
+        proof {
+            assert forall|q2: int, ns: Seq<RefT>|
+                0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies {
+                    &&& split_exceeds(x@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
+                    &&& split_exceeds(x@, ns, Limit::EntityExpansionCount, b) ==> acc.1
+                    &&& split_exceeds(x@, ns, Limit::EntityExpansionSize, b) ==> acc.2
+                } by {
+                if q2 == q {
+                    assert(ps@[q2] == (i, j));
+                }
+            }
+        }
+        q += 1;
+    }
+    let _sl = s.len();
+    proof {
+        assert forall|q2: int, ns: Seq<RefT>|
+            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (split_exceeds(x@, ns, Limit::EntityExpansionCount, b) ==> acc.1) by {}
+        assert forall|q2: int, ns: Seq<RefT>|
+            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (split_exceeds(x@, ns, Limit::EntityExpansionSize, b) ==> acc.2) by {}
+        lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionDepth, acc.0);
+        lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionCount, acc.1);
+        lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionSize, acc.2);
+    }
+    acc
+}
+
+/// The limits `acc` reports are each exceeded with some internal subset.
+pub open spec fn lims_sound(acc: (bool, bool, bool), s: Seq<u32>, b: Budget) -> bool {
+    &&& acc.0 ==> exists|x: Seq<u32>| #[trigger] x_exceeds(Limit::EntityExpansionDepth, s, x, b)
+    &&& acc.1 ==> exists|x: Seq<u32>| #[trigger] x_exceeds(Limit::EntityExpansionCount, s, x, b)
+    &&& acc.2 ==> exists|x: Seq<u32>| #[trigger] x_exceeds(Limit::EntityExpansionSize, s, x, b)
+}
+
+/// `acc` reports every limit the internal subset `x` exceeds.
+pub open spec fn lims_cover(acc: (bool, bool, bool), s: Seq<u32>, x: Seq<u32>, b: Budget) -> bool {
+    &&& x_exceeds(Limit::EntityExpansionDepth, s, x, b) ==> acc.0
+    &&& x_exceeds(Limit::EntityExpansionCount, s, x, b) ==> acc.1
+    &&& x_exceeds(Limit::EntityExpansionSize, s, x, b) ==> acc.2
+}
+
+fn or3(a: (bool, bool, bool), r: (bool, bool, bool)) -> (o: (bool, bool, bool))
+    ensures
+        o == (a.0 || r.0, a.1 || r.1, a.2 || r.2),
+{
+    (a.0 || r.0, a.1 || r.1, a.2 || r.2)
+}
+
+/// Executable: the limits of the budget `b` that the document `s` exceeds, `(depth, count,
+/// size)` (`exceeds`).
+fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool, bool))
+    requires
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        r.0 == exceeds(s@, b, Limit::EntityExpansionDepth),
+        r.1 == exceeds(s@, b, Limit::EntityExpansionCount),
+        r.2 == exceeds(s@, b, Limit::EntityExpansionSize),
+{
+    let empty: &[u32] = &[];
+    let mut acc = x_limits(s, tel, empty, b);
+    proof {
+        assert(empty@ =~= Seq::<u32>::empty());
+    }
+    let tcp = cp_table_full(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tcp@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends_of(&tcp[k2]) };
+    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] cp.requires((s, k2)) by {}
+    proof {
+        assert forall|a2: int, b2: int| a2 <= 0 && #[trigger] subset_at(s@, a2, b2) implies lims_cover(acc, s@, s@.subrange(a2, b2), b) by {
+            lemma_subset_at_open(s@, a2, b2);
+        }
+    }
+    let mut i: usize = 0;
+    while i < s.len()
+        invariant
+            p_document()(s@),
+            tel@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            i <= s@.len(),
+            ends_fn_at(&cp, s, p_cp()),
+            lims_sound(acc, s@, b),
+            lims_cover(acc, s@, Seq::<u32>::empty(), b),
+            forall|a2: int, b2: int| a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> lims_cover(acc, s@, s@.subrange(a2, b2), b),
+        decreases s@.len() - i,
+    {
+        let a = i + 1;
+        if s[i] == 0x5B {
+            let e1 = ends_int_subset_c(s, a, &cp);
+            let e2 = ends_int_subset_without_pe_c(s, a, &cp);
+            let mut bb: usize = a;
+            proof {
+                assert forall|b2: int| b2 < bb && #[trigger] subset_at(s@, a as int, b2) implies lims_cover(acc, s@, s@.subrange(a as int, b2), b) by {
+                    lemma_subset_at_open(s@, a as int, b2);
+                }
+            }
+            while bb < s.len()
+                invariant
+                    p_document()(s@),
+                    tel@.len() == s@.len() + 1,
+                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    a == i + 1,
+                    i < s@.len(),
+                    a <= bb <= s@.len(),
+                    ends_fn_at(&cp, s, p_cp()),
+                    is_ends(s@, a as int, p_int_subset(), e1@),
+                    is_ends(s@, a as int, int_subset_without_pe(), e2@),
+                    lims_sound(acc, s@, b),
+                    lims_cover(acc, s@, Seq::<u32>::empty(), b),
+                    forall|a2: int, b2: int| a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> lims_cover(acc, s@, s@.subrange(a2, b2), b),
+                    forall|b2: int| b2 < bb && #[trigger] subset_at(s@, a as int, b2) ==> lims_cover(acc, s@, s@.subrange(a as int, b2), b),
+                decreases s@.len() - bb,
+            {
+                if bb > a && (e1[bb] || e2[bb]) && s[bb] == 0x5D {
+                    let x = slice_subrange(s, a, bb);
+                    let r = x_limits(s, tel, x, b);
+                    acc = or3(acc, r);
+                }
+                proof {
+                    assert forall|b2: int| b2 < bb + 1 && #[trigger] subset_at(s@, a as int, b2) implies lims_cover(acc, s@, s@.subrange(a as int, b2), b) by {
+                        if b2 == bb {
+                            lemma_subset_at_ends(s@, a as int, b2, e1@, e2@);
+                            if b2 == a {
+                                assert(s@.subrange(a as int, b2) =~= Seq::<u32>::empty());
+                            }
+                        }
+                    }
+                }
+                bb += 1;
+            }
+            proof {
+                assert forall|a2: int, b2: int| a2 <= i + 1 && #[trigger] subset_at(s@, a2, b2) implies lims_cover(acc, s@, s@.subrange(a2, b2), b) by {
+                    if a2 == i + 1 {
+                        lemma_subset_at_open(s@, a2, b2);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert forall|a2: int, b2: int| a2 <= i + 1 && #[trigger] subset_at(s@, a2, b2) implies lims_cover(acc, s@, s@.subrange(a2, b2), b) by {
+                    if a2 == i + 1 {
+                        lemma_subset_at_open(s@, a2, b2);
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|a2: int, b2: int| #[trigger] subset_at(s@, a2, b2) implies lims_cover(acc, s@, s@.subrange(a2, b2), b) by {
+            lemma_subset_at_open(s@, a2, b2);
+        }
+        lemma_lims_end(s@, b, acc, Limit::EntityExpansionDepth, acc.0);
+        lemma_lims_end(s@, b, acc, Limit::EntityExpansionCount, acc.1);
+        lemma_lims_end(s@, b, acc, Limit::EntityExpansionSize, acc.2);
+    }
+    acc
+}
+
+/// Every internal subset was a candidate, so `acc` reports exactly the limits exceeded.
+proof fn lemma_lims_end(s: Seq<u32>, b: Budget, acc: (bool, bool, bool), l: Limit, seen: bool)
+    requires
+        seen == match l {
+            Limit::EntityExpansionDepth => acc.0,
+            Limit::EntityExpansionCount => acc.1,
+            Limit::EntityExpansionSize => acc.2,
+        },
+        lims_sound(acc, s, b),
+        lims_cover(acc, s, Seq::<u32>::empty(), b),
+        forall|a2: int, b2: int| #[trigger] subset_at(s, a2, b2) ==> lims_cover(acc, s, s.subrange(a2, b2), b),
+    ensures
+        seen == exceeds(s, b, l),
+{
+    lemma_exceeds_x(s, b, l);
+    if exists|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b) {
+        let x = choose|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b);
+        if x.len() == 0 {
+            assert(x =~= Seq::<u32>::empty());
+        } else {
+            lemma_x_exceeds_position(l, s, x, b);
+            let a2 = choose|a2: int| #[trigger] subset_at(s, a2, a2 + x.len()) && s.subrange(a2, a2 + x.len()) == x;
+            assert(lims_cover(acc, s, s.subrange(a2, a2 + x.len()), b));
+        }
+    }
+}
+
+/// `spec_expansion_result` in terms of `constraint`.
+proof fn lemma_result_shape(s: Seq<u32>, b: Budget)
+    ensures
+        spec_expansion_result(s, b) == if !p_document()(s) {
+            ExpansionResult::NotWellFormed(Rule::P1Document)
+        } else if !constraint(0)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
+        } else if !constraint(1)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter)
+        } else if !constraint(2)(s) {
+            ExpansionResult::NotWellFormed(Rule::P43Content)
+        } else if !constraint(3)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
+        } else if !constraint(4)(s) {
+            ExpansionResult::NotWellFormed(Rule::P10AttValue)
+        } else if exceeds(s, b, Limit::EntityExpansionDepth) {
+            ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
+        } else if exceeds(s, b, Limit::EntityExpansionCount) {
+            ExpansionResult::ResourceLimit(Limit::EntityExpansionCount)
+        } else if exceeds(s, b, Limit::EntityExpansionSize) {
+            ExpansionResult::ResourceLimit(Limit::EntityExpansionSize)
+        } else {
+            ExpansionResult::WithinBudget
+        },
+{
+    reveal(constraint);
+}
+
+/// Executable check for `spec_expansion_result`: [1] `document`, then the five step-3
+/// constraints, then the three limits of the budget `b`, in that order.
+pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
+    ensures
+        r == spec_expansion_result(s@, b),
+{
+    let tel = element_table(s);
+    if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
+        return ExpansionResult::NotWellFormed(Rule::P1Document);
+    }
+    let w = expansion_first_broken(s);
+    proof {
+        lemma_result_shape(s@, b);
+    }
+    if w == 0 {
+        return ExpansionResult::NotWellFormed(Rule::WfcNoRecursion);
+    } else if w == 1 {
+        return ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter);
+    } else if w == 2 {
+        return ExpansionResult::NotWellFormed(Rule::P43Content);
+    } else if w == 3 {
+        return ExpansionResult::NotWellFormed(Rule::WfcNoLtInAttributeValues);
+    } else if w == 4 {
+        return ExpansionResult::NotWellFormed(Rule::P10AttValue);
+    }
+    proof {
+        assert(constraint(0)(s@) && constraint(1)(s@) && constraint(2)(s@) && constraint(3)(s@) && constraint(4)(s@));
+    }
+    let (d, c, z) = expansion_limits(s, tel.as_slice(), b);
+    if d {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
+    } else if c {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionCount)
+    } else if z {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionSize)
+    } else {
+        ExpansionResult::WithinBudget
     }
 }
 

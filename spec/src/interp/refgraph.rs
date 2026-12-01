@@ -358,7 +358,7 @@ pub open spec fn sc_has(nv: Seq<RefT>, sc: Seq<usize>, b: bool, m: Seq<u32>) -> 
 }
 
 /// The tables give the edges of the spec.
-proof fn lemma_kedge(
+pub proof fn lemma_kedge(
     x: Seq<u32>,
     names: Seq<Vec<u32>>,
     rts: Seq<Vec<u32>>,
@@ -400,7 +400,7 @@ pub open spec fn graph_of(x: Seq<u32>, nv: Seq<RefT>, g: Seq<Vec<usize>>) -> boo
 }
 
 /// Executable: where `(a, n)` is among the nodes, if it is.
-fn find_ref(nodes: &[(bool, Vec<u32>)], a: bool, n: &[u32]) -> (r: Option<usize>)
+pub fn find_ref(nodes: &[(bool, Vec<u32>)], a: bool, n: &[u32]) -> (r: Option<usize>)
     ensures
         r is Some ==> (r->Some_0 as int) < nodes@.len() && refs_view(nodes@)[r->Some_0 as int] == (a, n@),
         r is None ==> !in_nodes(refs_view(nodes@), (a, n@)),
@@ -420,9 +420,17 @@ fn find_ref(nodes: &[(bool, Vec<u32>)], a: bool, n: &[u32]) -> (r: Option<usize>
     None
 }
 
+/// No two nodes hold the same reference.
+pub open spec fn distinct(nv: Seq<RefT>) -> bool {
+    forall|i: int, j: int| 0 <= i < nv.len() && 0 <= j < nv.len() && i != j ==> #[trigger] nv[i] != #[trigger] nv[j]
+}
+
 /// Executable: the index of `(a, n)` among the nodes, adding it if it is not there.
 fn add_ref(nodes: &mut Vec<(bool, Vec<u32>)>, a: bool, n: &[u32]) -> (i: usize)
+    requires
+        distinct(refs_view(old(nodes)@)),
     ensures
+        distinct(refs_view(final(nodes)@)),
         final(nodes)@.len() >= old(nodes)@.len(),
         forall|j: int| 0 <= j < old(nodes)@.len() ==> #[trigger] refs_view(final(nodes)@)[j] == refs_view(old(nodes)@)[j],
         (i as int) < final(nodes)@.len(),
@@ -434,6 +442,19 @@ fn add_ref(nodes: &mut Vec<(bool, Vec<u32>)>, a: bool, n: &[u32]) -> (i: usize)
             nodes.push((a, copy_slice(n)));
             proof {
                 assert(refs_view(nodes@)[nodes@.len() - 1] == (a, n@));
+                assert forall|i: int, j: int| 0 <= i < refs_view(nodes@).len() && 0 <= j < refs_view(nodes@).len() && i != j implies #[trigger] refs_view(nodes@)[i] != #[trigger] refs_view(nodes@)[j] by {
+                    let last = nodes@.len() - 1;
+                    if i < last && j < last {
+                        assert(refs_view(nodes@)[i] == refs_view(old(nodes)@)[i]);
+                        assert(refs_view(nodes@)[j] == refs_view(old(nodes)@)[j]);
+                    } else if i == last {
+                        assert(refs_view(nodes@)[j] == refs_view(old(nodes)@)[j]);
+                        assert(!in_nodes(refs_view(old(nodes)@), (a, n@)));
+                    } else {
+                        assert(refs_view(nodes@)[i] == refs_view(old(nodes)@)[i]);
+                        assert(!in_nodes(refs_view(old(nodes)@), (a, n@)));
+                    }
+                }
                 assert forall|j: int| 0 <= j < old(nodes)@.len() implies #[trigger] refs_view(nodes@)[j] == refs_view(old(nodes)@)[j] by {
                     assert(nodes@[j] == old(nodes)@[j]);
                 }
@@ -445,7 +466,10 @@ fn add_ref(nodes: &mut Vec<(bool, Vec<u32>)>, a: bool, n: &[u32]) -> (i: usize)
 
 /// Executable: adds the references of `o` to the nodes.
 fn add_refs(nodes: &mut Vec<(bool, Vec<u32>)>, o: &Option<Trace>)
+    requires
+        distinct(refs_view(old(nodes)@)),
     ensures
+        distinct(refs_view(final(nodes)@)),
         final(nodes)@.len() >= old(nodes)@.len(),
         forall|j: int| 0 <= j < old(nodes)@.len() ==> #[trigger] refs_view(final(nodes)@)[j] == refs_view(old(nodes)@)[j],
         forall|t: int| 0 <= t < out(*o).len() ==> in_nodes(refs_view(final(nodes)@), #[trigger] out(*o)[t]),
@@ -456,6 +480,7 @@ fn add_refs(nodes: &mut Vec<(bool, Vec<u32>)>, o: &Option<Trace>)
             invariant
                 out(*o) == refs_view(v@),
                 t <= v@.len(),
+                distinct(refs_view(nodes@)),
                 nodes@.len() >= old(nodes)@.len(),
                 forall|j: int| 0 <= j < old(nodes)@.len() ==> #[trigger] refs_view(nodes@)[j] == refs_view(old(nodes)@)[j],
                 forall|t2: int| 0 <= t2 < t ==> in_nodes(refs_view(nodes@), #[trigger] out(*o)[t2]),
@@ -631,6 +656,9 @@ pub fn build_graph(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u3
         tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
     ensures
         graph_of(x, refs_view(res.nodes@), res.g@),
+        distinct(refs_view(res.nodes@)),
+        forall|k: int, j: int| 0 <= k < t.rc@.len() && 0 <= j < out(t.rc@[k]).len() ==> in_nodes(refs_view(res.nodes@), #[trigger] out(t.rc@[k])[j]),
+        forall|k: int, j: int| 0 <= k < t.ra@.len() && 0 <= j < out(t.ra@[k]).len() ==> in_nodes(refs_view(res.nodes@), #[trigger] out(t.ra@[k])[j]),
         res.starts@.len() == roots@.len(),
         forall|i: int| 0 <= i < roots@.len() ==> (#[trigger] res.starts@[i] as int) < res.nodes@.len(),
         forall|i: int| 0 <= i < roots@.len() ==> refs_view(res.nodes@)[#[trigger] res.starts@[i] as int] == refs_view(roots@)[i],
@@ -646,6 +674,7 @@ pub fn build_graph(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u3
         invariant
             i <= roots@.len(),
             starts@.len() == i,
+            distinct(refs_view(nodes@)),
             forall|q: int| 0 <= q < i ==> (#[trigger] starts@[q] as int) < nodes@.len(),
             forall|q: int| 0 <= q < i ==> refs_view(nodes@)[#[trigger] starts@[q] as int] == refs_view(roots@)[q],
         decreases roots@.len() - i,
@@ -669,6 +698,7 @@ pub fn build_graph(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u3
             rc@.len() == rts@.len(),
             ra@.len() == rts@.len(),
             starts@.len() == roots@.len(),
+            distinct(refs_view(nodes@)),
             forall|q: int| 0 <= q < roots@.len() ==> (#[trigger] starts@[q] as int) < nodes@.len(),
             forall|q: int| 0 <= q < roots@.len() ==> refs_view(nodes@)[#[trigger] starts@[q] as int] == refs_view(roots@)[q],
             forall|k2: int, t: int| 0 <= k2 < k && 0 <= t < out(rc@[k2]).len() ==> in_nodes(refs_view(nodes@), #[trigger] out(rc@[k2])[t]),
@@ -706,6 +736,7 @@ pub fn build_graph(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u3
     while u < nodes.len()
         invariant
             nv == refs_view(nodes@),
+            distinct(nv),
             rt_table(x, names@, rts@),
             refs_table(rts@, false, rc@),
             refs_table(rts@, true, ra@),
