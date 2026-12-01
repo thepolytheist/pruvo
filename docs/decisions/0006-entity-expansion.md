@@ -276,7 +276,10 @@ the first. `spec/tests/expansion.rs` covers each constraint directly and indirec
 content and in attribute values, entities that are declared but not referenced, and the
 order of the rules. `oracle/spike/content_diff.py` now applies the five constraints and adds
 150 documents whose entities have markup, reference other entities or themselves, or have
-illegal character references; libxml2 and expat agree on all of them.
+illegal character references. libxml2 and expat agree on all of them but two: an entity value
+with an illegal character reference that the document does not reference. Both parsers reject
+it at the declaration; the spec checks only referenced entities. That is ledger 0011, a
+proposed spec fix in its own PR.
 
 `lemma_rt_step` (PR 2a) went over its resource limit with this code present; its per-trace
 step is now its own lemma (`lemma_rt_step_trace`), with the same statement.

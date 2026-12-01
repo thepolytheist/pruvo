@@ -70,7 +70,7 @@ STEP3_DTDS = ["<!DOCTYPE a [<!ENTITY e '<b/>'>]>", "<!DOCTYPE a [<!ENTITY e '<b>
               "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f '<'>]>",
               "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f '&#38;'>]>",
               "<!DOCTYPE a [<!ENTITY e '<b>'><!ENTITY f '</b>'>]>",
-              "<!DOCTYPE a [<!ENTITY e '<![CDATA[<&]]>'>]>", "<!DOCTYPE a [<!ENTITY e '<!--c-->&f;'><!ENTITY f 'y'>]>",
+              "<!DOCTYPE a [<!ENTITY e '<![CDATA[<&#38;]]>'>]>", "<!DOCTYPE a [<!ENTITY e '<!--c-->&f;'><!ENTITY f 'y'>]>",
               "<!DOCTYPE a [<!ENTITY e '<?p x?>'>]>", "<!DOCTYPE a [<!ENTITY e '&#0;'>]>",
               "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f 'x&#xFFFE;'>]>",
               "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '&e;'>]>", "<!DOCTYPE a [<!ENTITY e '&e;'><!ENTITY e 'x'>]>"]
@@ -122,9 +122,11 @@ def legal_char(v):
     return v in (0x9, 0xA, 0xD) or 0x20 <= v <= 0xD7FF or 0xE000 <= v <= 0xFFFD or 0x10000 <= v <= 0x10FFFF
 
 def wfc_filter(doc):
-    """True if the document breaks Legal Character, by a plain check. Only applied to
-    documents Pruvo accepts."""
+    """True if the document element breaks Legal Character, by a plain check. Only applied
+    to documents Pruvo accepts. The internal subset is not looked at: Legal Character in the
+    entity values of referenced entities is specified and checked (step 3, ledger 0010)."""
     body = re.sub(r"<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>", "", doc, flags=re.S)
+    body = re.sub(r"^.*?<!DOCTYPE[^\[>]*(\[.*\])?[^>]*>", "", body, count=1, flags=re.S)
     for m in re.finditer(r"&(#x[0-9a-fA-F]+|#[0-9]+|[^;&\s]+);", body):
         r = m.group(1)
         if r.startswith("#x"):
