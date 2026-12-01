@@ -77,7 +77,8 @@ document element of `s`, or reached from a reference there.
 
 Each applies to the entities `reachable` from the document element. §4.3.2: "Only parsed
 entities that are referenced directly or indirectly within the document are required to be
-well-formed."
+well-formed." Legal Character in entity values is the exception: it applies to every
+entity value of the internal subset, referenced or not (ledger 0011).
 
 | Predicate | Text | Rule ID |
 |---|---|---|
