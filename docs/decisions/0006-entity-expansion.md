@@ -209,3 +209,24 @@ ending at `->`, character references emitting, and a CDATA section ending at `]>
 `spec/tests/expansion.rs` covers references in attribute values and content, references in
 CDATA sections, comments and PIs that are not references, character references, repeated
 references, and strings outside the grammar.
+
+## Follow-up: the replacement texts of a subset (step 3, PR 2c)
+
+`internal_entities_of` (`spec/src/interp/entities.rs`) returns, for an internal subset `x`, a
+`(name, replacement text)` pair per binding declaration of an internal entity, and is proven
+to list exactly the pairs `rt_of` relates: `rt_of(x, n, r) <==> (n, r)` is listed. It reuses
+the subset tables of decision 0005 (`binds_here` with `EntityDef` an `EntityValue`), so no
+uniqueness of the subset's parse is needed: every binding position is tried.
+
+At a binding position, the value is found by position (`ev_extent`): after the white space
+that follows the name, from a quote to the next one (`lemma_ev_shape`: a value cannot hold its
+own quote). `lemma_gdd_extent` proves the `EntityDef` of any `GEDecl` at that position is that
+substring, and that swapping it for another `EntityDef` there keeps a `GEDecl`, so the binding
+declaration has replacement text `r` exactly when that value's replacement text is `r`
+(`replacement_text_of`, PR 2a).
+
+**Evidence:** 3 mutations caught: the value taken to end one character early, the value taken
+to start at the name, and every declaration taken as binding. `spec/tests/expansion.rs` covers
+the first declaration binding, character references in values, white space around the name,
+the other quote inside a value, and declarations without replacement text (external,
+illegal character reference, parameter entity, inside a PI or a comment).

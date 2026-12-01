@@ -10,6 +10,10 @@
 //! being read, and the comment, PI and CDATA sections, which it skips to their first end
 //! delimiter. Only a reference emits: an `EntityRef` emits its context and name when its `;` is
 //! read, a `CharRef` (whose name starts with `#`) nothing.
+//!
+//! The machine reads any string, but it is only meaningful on strings in the grammar: it does
+//! not check names, so from content it emits a "name" for `&!;`. The executable entry points,
+//! `element_refs_of` and `rt_refs_of`, check the grammar first.
 
 #[cfg(verus_only)]
 use crate::cdata::{any_char, p_cd_sect, p_cdata};
@@ -942,15 +946,28 @@ proof fn lemma_scan_pi_body(v: Seq<u32>)
     lemma_scan_concat(Sc::Pi(0), tgt, rest);
     assert(tgt + rest =~= v);
     assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
+    lemma_scan_pi_rest(rest);
+}
+
+/// The optional white space and content after a PI's target leave the machine inside the PI.
+proof fn lemma_scan_pi_rest(rest: Seq<u32>)
+    requires
+        opt(cat(p_s(), pi_content()))(rest),
+    ensures
+        scan(Sc::Pi(0), rest).1 == Seq::<RefT>::empty(),
+        scan(Sc::Pi(0), rest).0 == Sc::Pi(0) || scan(Sc::Pi(0), rest).0 == Sc::Pi(1),
+{
     if rest.len() == 0 {
         assert(rest =~= Seq::<u32>::empty());
     } else {
+        lemma_lcons_s();
         let j = choose|j: int| 0 <= j <= rest.len() && p_s()(rest.subrange(0, j)) && pi_content()(rest.subrange(j, rest.len() as int));
         let c = rest.subrange(j, rest.len() as int);
         lemma_scan_pi_content(c, c.len() as int);
         assert(c.subrange(0, c.len() as int) =~= c);
         lemma_scan_concat(Sc::Pi(0), rest.subrange(0, j), c);
         assert(rest.subrange(0, j) + c =~= rest);
+        assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
     }
 }
 
@@ -2031,7 +2048,7 @@ fn is_att_text_char(c: u32) -> (r: bool)
 }
 
 /// Executable check of `att_text`.
-pub fn is_att_text(s: &[u32]) -> (r: bool)
+fn is_att_text(s: &[u32]) -> (r: bool)
     ensures
         r == att_text()(s@),
 {

@@ -30,6 +30,8 @@ use crate::entities::*;
 use crate::entity_decl::{p_entity_def, p_ge_decl};
 #[cfg(verus_only)]
 use crate::entity_decl::{p_external_id, p_ndata_decl};
+#[cfg(verus_only)]
+use crate::expansion::{replacement_text, rt_of};
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -56,6 +58,7 @@ use crate::interp::element_decl::cp_table_full;
 use crate::interp::ends::*;
 use crate::interp::entity_decl::ends_external_id;
 use crate::interp::entity_decl::{ends_entity_def, ends_ndata_decl};
+use crate::interp::expansion::replacement_text_of;
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 use crate::interp::names::ends_name;
@@ -74,7 +77,7 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{digit, p_eq, p_misc, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
-use crate::references::{hex_digit, p_char_ref, p_pe_reference, p_reference};
+use crate::references::{hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference};
 use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
@@ -4506,6 +4509,517 @@ pub fn check_no_lt_in_attribute_values(s: &[u32]) -> (r: WfResult)
     } else {
         WfResult::WellFormed
     }
+}
+
+
+// --- Step 3: the replacement texts of a subset's internal entities -----------------------------
+
+/// No character of `t` is `c` when every piece of it, in `a`, has none.
+proof fn lemma_star_without(a: Lang, t: Seq<u32>, c: u32)
+    requires
+        forall|u: Seq<u32>, j: int| #![trigger a(u), u[j]] a(u) && 0 <= j < u.len() ==> u[j] != c,
+        in_star(a, t),
+    ensures
+        forall|j: int| 0 <= j < t.len() ==> #[trigger] t[j] != c,
+    decreases t.len(),
+{
+    if t.len() > 0 {
+        let i = choose|i: int| 1 <= i <= t.len() && #[trigger] a(t.subrange(0, i)) && in_star(a, t.subrange(i, t.len() as int));
+        lemma_star_without(a, t.subrange(i, t.len() as int), c);
+        assert forall|j: int| 0 <= j < t.len() implies #[trigger] t[j] != c by {
+            if j < i {
+                assert(t.subrange(0, i)[j] == t[j]);
+            } else {
+                assert(t.subrange(i, t.len() as int)[j - i] == t[j]);
+            }
+        }
+    }
+}
+
+/// A reference, general or parameter, has no quote in it.
+proof fn lemma_ref_no_quote(t: Seq<u32>, j: int)
+    requires
+        p_reference()(t) || p_pe_reference()(t),
+        0 <= j < t.len(),
+    ensures
+        t[j] != 0x22,
+        t[j] != 0x27,
+{
+    reveal_strlit("&");
+    reveal_strlit("%");
+    reveal_strlit("&#");
+    reveal_strlit("&#x");
+    reveal_strlit(";");
+    assert(str("&") =~= seq![0x26u32]);
+    assert(str("%") =~= seq![0x25u32]);
+    assert(str("&#") =~= seq![0x26u32, 0x23]);
+    assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
+    assert(str(";") =~= seq![0x3Bu32]);
+    if p_entity_ref()(t) || p_pe_reference()(t) {
+        let o = if p_entity_ref()(t) { str("&") } else { str("%") };
+        crate::interp::grammar::lemma_delimited(o, p_name_grammar(), str(";"), t);
+        let name = t.subrange(1, t.len() - 1);
+        lemma_name_grammar(name);
+        if j == 0 {
+            assert(t.subrange(0, 1)[0] == t[0]);
+        } else if j == t.len() - 1 {
+            assert(t.subrange(t.len() - 1, t.len() as int)[0] == t[j]);
+        } else {
+            assert(name[j - 1] == t[j]);
+            if j > 1 {
+                assert(p_name_char(name[j - 1]));
+            }
+        }
+    } else {
+        assert(p_char_ref()(t));
+        crate::interp::grammar::lemma_delimited(str("&#"), plus(class(digit())), str(";"), t);
+        crate::interp::grammar::lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), t);
+        if t.len() >= 3 && t.subrange(0, 3) == str("&#x") && plus(class(hex_digit()))(t.subrange(3, t.len() - 1)) {
+            let ds = t.subrange(3, t.len() - 1);
+            lemma_plus_class(hex_digit(), ds);
+            if j < 3 {
+                assert(t.subrange(0, 3)[j] == t[j]);
+            } else if j == t.len() - 1 {
+                assert(t.subrange(t.len() - 1, t.len() as int)[0] == t[j]);
+            } else {
+                assert(ds[j - 3] == t[j]);
+            }
+        } else {
+            let ds = t.subrange(2, t.len() - 1);
+            lemma_plus_class(digit(), ds);
+            if j < 2 {
+                assert(t.subrange(0, 2)[j] == t[j]);
+            } else if j == t.len() - 1 {
+                assert(t.subrange(t.len() - 1, t.len() as int)[0] == t[j]);
+            } else {
+                assert(ds[j - 2] == t[j]);
+            }
+        }
+    }
+}
+
+/// An [9] `EntityValue` is a quote, then text without that quote, then the quote again.
+pub proof fn lemma_ev_shape(v: Seq<u32>)
+    requires
+        p_entity_value()(v),
+    ensures
+        v.len() >= 2,
+        v[0] == 0x22 || v[0] == 0x27,
+        v[v.len() - 1] == v[0],
+        forall|j: int| 0 < j < v.len() - 1 ==> #[trigger] v[j] != v[0],
+{
+    reveal_strlit("\"");
+    reveal_strlit("'");
+    assert(str("\"") =~= seq![0x22u32]);
+    assert(str("'") =~= seq![0x27u32]);
+    let dq = alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()));
+    let sq = alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()));
+    crate::interp::grammar::lemma_delimited(str("\""), star(dq), str("\""), v);
+    crate::interp::grammar::lemma_delimited(str("'"), star(sq), str("'"), v);
+    assert(v.subrange(0, 1)[0] == v[0]);
+    assert(v.subrange(v.len() - 1, v.len() as int)[0] == v[v.len() - 1]);
+    let inner = v.subrange(1, v.len() - 1);
+    let c = v[0];
+    assert forall|u: Seq<u32>, j: int| #![trigger dq(u), u[j]] dq(u) && 0 <= j < u.len() implies u[j] != 0x22 by {
+        if !class(entity_value_char_dquote())(u) {
+            lemma_ref_no_quote(u, j);
+        }
+    }
+    assert forall|u: Seq<u32>, j: int| #![trigger sq(u), u[j]] sq(u) && 0 <= j < u.len() implies u[j] != 0x27 by {
+        if !class(entity_value_char_squote())(u) {
+            lemma_ref_no_quote(u, j);
+        }
+    }
+    if c == 0x22 {
+        lemma_star_without(dq, inner, 0x22);
+    } else {
+        lemma_star_without(sq, inner, 0x27);
+    }
+    assert forall|j: int| 0 < j < v.len() - 1 implies #[trigger] v[j] != v[0] by {
+        assert(inner[j - 1] == v[j]);
+    }
+}
+
+/// `a(x[lo..mid])` and `b(x[mid..hi])` give `cat(a, b)(x[lo..hi])`.
+proof fn lemma_cat_in(a: Lang, b: Lang, x: Seq<u32>, lo: int, mid: int, hi: int)
+    requires
+        0 <= lo <= mid <= hi <= x.len(),
+        a(x.subrange(lo, mid)),
+        b(x.subrange(mid, hi)),
+    ensures
+        cat(a, b)(x.subrange(lo, hi)),
+{
+    let y = x.subrange(lo, hi);
+    assert(y.subrange(0, mid - lo) =~= x.subrange(lo, mid));
+    assert(y.subrange(mid - lo, y.len() as int) =~= x.subrange(mid, hi));
+}
+
+/// The positions of a `GEDecl` that starts at `i`: white space up to `o2`, a name of length
+/// `nlen`, white space up to `vs`, and an internal entity's value from its quote at `vs` to the
+/// next one, ending at `ve`.
+pub open spec fn gdd_positions(x: Seq<u32>, i: int, nlen: int, o2: int, vs: int, ve: int) -> bool {
+    &&& i + 8 < o2
+    &&& forall|j: int| i + 8 <= j < o2 ==> space()(#[trigger] x[j])
+    &&& !space()(x[o2])
+    &&& o2 + nlen < vs
+    &&& forall|j: int| o2 + nlen <= j < vs ==> space()(#[trigger] x[j])
+    &&& !space()(x[vs])
+    &&& vs + 2 <= ve <= x.len()
+    &&& x[ve - 1] == x[vs]
+    &&& forall|j: int| vs < j < ve - 1 ==> #[trigger] x[j] != x[vs]
+}
+
+/// Where the `EntityDef` of a `GEDecl` named `n` that starts at `i` sits: after the white
+/// space after `n`, from a quote to the next one (for an internal entity), at positions the
+/// scanner finds. Any other `EntityDef` there gives a `GEDecl` too.
+proof fn lemma_gdd_extent(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang, tl: Lang) -> (res: (int, int, int))
+    requires
+        0 <= i <= x.len(),
+        p_name_grammar()(n),
+        forall|t: Seq<u32>| #[trigger] d1(t) ==> p_entity_value()(t),
+        cat(ge_decl_def(n, d1), tl)(x.subrange(i, x.len() as int)),
+    ensures
+        ({
+            let (o2, vs, ve) = res;
+            &&& gdd_positions(x, i, n.len() as int, o2, vs, ve)
+            &&& x.subrange(o2, o2 + n.len()) == n
+            &&& d1(x.subrange(vs, ve))
+            &&& p_entity_value()(x.subrange(vs, ve))
+            &&& forall|d2: Lang| #[trigger] entity_def_and(d2)(x.subrange(vs, ve)) ==> cat(ge_decl_def(n, d2), tl)(
+                x.subrange(i, x.len() as int),
+            )
+        }),
+{
+    reveal_strlit("<!ENTITY");
+    assert(str("<!ENTITY").len() == 8);
+    let len = x.len() as int;
+    let r5 = cat(opt(p_s()), lit(str(">")));
+    let e = lemma_mid(ge_decl_def(n, d1), tl, x, i, len);
+    let o1 = lemma_mid(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(d1), r5)))), x, i, e);
+    assert(x.subrange(i, o1).len() == 8);
+    let o2 = lemma_mid(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(d1), r5))), x, o1, e);
+    let o3 = lemma_mid(lit(n), cat(p_s(), cat(entity_def_and(d1), r5)), x, o2, e);
+    assert(x.subrange(o2, o3).len() == n.len());
+    let o4 = lemma_mid(p_s(), cat(entity_def_and(d1), r5), x, o3, e);
+    let o5 = lemma_mid(entity_def_and(d1), r5, x, o4, e);
+    let v = x.subrange(o4, o5);
+    lemma_plus_class(space(), x.subrange(o1, o2));
+    lemma_plus_class(space(), x.subrange(o3, o4));
+    assert forall|j: int| i + 8 <= j < o2 implies space()(#[trigger] x[j]) by {
+        assert(x.subrange(o1, o2)[j - o1] == x[j]);
+    }
+    assert forall|j: int| o3 <= j < o4 implies space()(#[trigger] x[j]) by {
+        assert(x.subrange(o3, o4)[j - o3] == x[j]);
+    }
+    lemma_name_grammar(n);
+    assert(x.subrange(o2, o3)[0] == x[o2]);
+    assert(d1(v));
+    lemma_ev_shape(v);
+    assert(v[0] == x[o4]);
+    assert(v[v.len() - 1] == x[o5 - 1]);
+    assert forall|j: int| o4 < j < o5 - 1 implies #[trigger] x[j] != x[o4] by {
+        assert(v[j - o4] == x[j]);
+    }
+    assert forall|d2: Lang| #[trigger] entity_def_and(d2)(x.subrange(o4, o5)) implies cat(ge_decl_def(n, d2), tl)(x.subrange(i, len)) by {
+        lemma_cat_in(entity_def_and(d2), r5, x, o4, o5, e);
+        lemma_cat_in(p_s(), cat(entity_def_and(d2), r5), x, o3, o4, e);
+        lemma_cat_in(lit(n), cat(p_s(), cat(entity_def_and(d2), r5)), x, o2, o3, e);
+        lemma_cat_in(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(d2), r5))), x, o1, o2, e);
+        lemma_cat_in(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(d2), r5)))), x, i, o1, e);
+        lemma_cat_in(ge_decl_def(n, d2), tl, x, i, e, len);
+    }
+    (o2, o4, o5)
+}
+
+/// `ge_decl_def` is monotone in its `EntityDef`.
+proof fn lemma_gdd_mono(t: Seq<u32>, n: Seq<u32>, d1: Lang, d2: Lang)
+    requires
+        forall|u: Seq<u32>| #[trigger] d1(u) ==> d2(u),
+        ge_decl_def(n, d1)(t),
+    ensures
+        ge_decl_def(n, d2)(t),
+{
+    let r4 = cat(opt(p_s()), lit(str(">")));
+    lemma_inside_refl(t, r4);
+    lemma_inside_refl(t, p_s());
+    lemma_inside_refl(t, lit(n));
+    lemma_inside_refl(t, lit(str("<!ENTITY")));
+    assert(inside(t, entity_def_and(d1), entity_def_and(d2)));
+    lemma_inside_cat(t, entity_def_and(d1), r4, entity_def_and(d2), r4);
+    lemma_inside_cat(t, p_s(), cat(entity_def_and(d1), r4), p_s(), cat(entity_def_and(d2), r4));
+    lemma_inside_cat(t, lit(n), cat(p_s(), cat(entity_def_and(d1), r4)), lit(n), cat(p_s(), cat(entity_def_and(d2), r4)));
+    lemma_inside_cat(
+        t,
+        p_s(),
+        cat(lit(n), cat(p_s(), cat(entity_def_and(d1), r4))),
+        p_s(),
+        cat(lit(n), cat(p_s(), cat(entity_def_and(d2), r4))),
+    );
+    lemma_inside_cat(
+        t,
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(d1), r4)))),
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(d2), r4)))),
+    );
+    assert(t.subrange(0, t.len() as int) =~= t);
+}
+
+/// The `EntityDef` languages of `rt_of`: an entity value with replacement text `r`.
+pub open spec fn def_rt(r: Seq<u32>) -> Lang {
+    |t: Seq<u32>| replacement_text(t, r)
+}
+
+/// A binding declaration of `m` at `i` with an `EntityDef` in `d1` is one with an `EntityDef` in
+/// any larger `d2`.
+proof fn lemma_binds_at_mono(x: Seq<u32>, i: int, m: Seq<u32>, d1: Lang, d2: Lang)
+    requires
+        forall|u: Seq<u32>| #[trigger] d1(u) ==> d2(u),
+        binds_at(x, i, m, d1),
+    ensures
+        binds_at(x, i, m, d2),
+{
+    reveal(binds_at);
+    let len = x.len() as int;
+    let k = lemma_mid(ge_decl_def(m, d1), p_int_subset(), x, i, len);
+    lemma_gdd_mono(x.subrange(i, k), m, d1, d2);
+    lemma_cat_in(ge_decl_def(m, d2), p_int_subset(), x, i, k, len);
+}
+
+/// Executable: the first position after `from` holding `c`, or the end.
+fn find_char(s: &[u32], from: usize, c: u32) -> (r: usize)
+    requires
+        from <= s@.len(),
+    ensures
+        from <= r <= s@.len(),
+        forall|j: int| from <= j < r ==> #[trigger] s@[j] != c,
+        r < s@.len() ==> s@[r as int] == c,
+{
+    let mut r = from;
+    while r < s.len() && s[r] != c
+        invariant
+            from <= r <= s@.len(),
+            forall|j: int| from <= j < r ==> #[trigger] s@[j] != c,
+        decreases s@.len() - r,
+    {
+        r += 1;
+    }
+    r
+}
+
+/// Executable: the value's positions in a `GEDecl` at `i` whose name has length `nlen`.
+fn ev_extent(x: &[u32], i: usize, nlen: usize, Ghost(o2): Ghost<int>, Ghost(vs): Ghost<int>, Ghost(ve): Ghost<int>) -> (r: (usize, usize))
+    requires
+        gdd_positions(x@, i as int, nlen as int, o2, vs, ve),
+    ensures
+        r.0 == vs,
+        r.1 == ve,
+{
+    let _xl = x.len();
+    assert(i + 8 < _xl);
+    let p = space_run(x, i + 8);
+    proof {
+        if p < o2 {
+            assert(!space()(x@[p as int]));
+        }
+        if p > o2 {
+            assert(space()(x@[o2]));
+        }
+        assert(p == o2);
+    }
+    assert(p + nlen < _xl);
+    let a = space_run(x, p + nlen);
+    proof {
+        if a < vs {
+            assert(!space()(x@[a as int]));
+        }
+        if a > vs {
+            assert(space()(x@[vs]));
+        }
+        assert(a == vs);
+    }
+    assert(a + 1 < _xl);
+    let b = find_char(x, a + 1, x[a]) + 1;
+    (a, b)
+}
+
+/// Two position sets of the same `GEDecl` agree.
+proof fn lemma_gdd_positions_unique(x: Seq<u32>, i: int, nlen: int, o2: int, vs: int, ve: int, p2: int, vs2: int, ve2: int)
+    requires
+        gdd_positions(x, i, nlen, o2, vs, ve),
+        gdd_positions(x, i, nlen, p2, vs2, ve2),
+    ensures
+        o2 == p2,
+        vs == vs2,
+        ve == ve2,
+{
+    if p2 < o2 {
+        assert(!space()(x[p2]));
+    }
+    if p2 > o2 {
+        assert(space()(x[o2]));
+    }
+    if vs2 < vs {
+        assert(!space()(x[vs2]));
+    }
+    if vs2 > vs {
+        assert(space()(x[vs]));
+    }
+    if ve2 < ve {
+        assert(x[ve2 - 1] != x[vs]);
+    }
+    if ve2 > ve {
+        assert(x[ve - 1] != x[vs2]);
+    }
+}
+
+/// Executable: the binding declaration at `i`, if it binds a name to an internal entity: the
+/// name and its replacement text.
+fn entity_at(x: &[u32], t: &SubsetTab, i: usize) -> (res: Option<(Vec<u32>, Vec<u32>)>)
+    requires
+        tab_ok(x@, *t),
+        i <= x@.len(),
+    ensures
+        res.is_some() ==> binds_at(x@, i as int, res.unwrap().0@, def_rt(res.unwrap().1@)),
+        forall|m: Seq<u32>, r: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def_rt(r)) ==> res.is_some() && res.unwrap().0@ == m
+            && res.unwrap().1@ == r,
+{
+    let here = binds_here(x, t, i, &ends_entity_value, Ghost(p_entity_value()));
+    if !here {
+        proof {
+            assert forall|m: Seq<u32>, r: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def_rt(r)) implies false by {
+                assert(forall|u: Seq<u32>| #[trigger] def_rt(r)(u) ==> p_entity_value()(u));
+                lemma_binds_at_mono(x@, i as int, m, def_rt(r), p_entity_value());
+            }
+        }
+        return None;
+    }
+    let n = t.nm[i].as_slice();
+    let ghost len = x@.len() as int;
+    proof {
+        lemma_binds_at_tab(x@, *t, i as int, n@, p_entity_value());
+        reveal(binds_at);
+        assert(p_name_grammar()(n@));
+        assert(int_subset_without_ge(n@)(x@.subrange(0, i as int)));
+        assert(cat(ge_decl_def(n@, p_entity_value()), p_int_subset())(x@.subrange(i as int, len)));
+        assert(forall|u: Seq<u32>| #[trigger] entity_def_and(p_entity_value())(u) ==> p_entity_value()(u));
+        assert(ge_decl_def(n@, p_entity_value()) == ge_decl_def(n@, entity_def_and(p_entity_value())) || true);
+    }
+    let ghost ext = lemma_gdd_extent(x@, i as int, n@, p_entity_value(), p_int_subset());
+    let (vs, ve) = ev_extent(x, i, n.len(), Ghost(ext.0), Ghost(ext.1), Ghost(ext.2));
+    let v = slice_subrange(x, vs, ve);
+    let res = match replacement_text_of(v) {
+        Some(r) => {
+            proof {
+                let (o2, ovs, ove) = ext;
+                assert(v@ == x@.subrange(ovs, ove));
+                assert(entity_def_and(def_rt(r@))(v@));
+                assert(cat(ge_decl_def(n@, def_rt(r@)), p_int_subset())(x@.subrange(i as int, len)));
+                reveal(binds_at);
+                assert(binds_at(x@, i as int, n@, def_rt(r@)));
+            }
+            Some((copy_slice(n), r))
+        },
+        None => None,
+    };
+    proof {
+        assert forall|m: Seq<u32>, r: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def_rt(r)) implies res.is_some() && res.unwrap().0@ == m
+            && res.unwrap().1@ == r by {
+            let _k = lemma_binds_at_tab(x@, *t, i as int, m, def_rt(r));
+            assert(forall|u: Seq<u32>| #[trigger] def_rt(r)(u) ==> p_entity_value()(u));
+            let e2 = lemma_gdd_extent(x@, i as int, m, def_rt(r), p_int_subset());
+            lemma_gdd_positions_unique(x@, i as int, n@.len() as int, ext.0, ext.1, ext.2, e2.0, e2.1, e2.2);
+            assert(def_rt(r)(v@));
+        }
+    }
+    res
+}
+
+/// Executable: the names the internal subset `x` binds to an internal entity, each with its
+/// replacement text (`rt_of`), one pair per binding declaration.
+pub fn internal_entities_of(x: &[u32]) -> (res: (Vec<Vec<u32>>, Vec<Vec<u32>>))
+    ensures
+        res.0@.len() == res.1@.len(),
+        forall|n: Seq<u32>, r: Seq<u32>|
+            #[trigger] rt_of(x@, n, r) <==> exists|k: int| 0 <= k < res.0@.len() && res.0@[k]@ == n && res.1@[k]@ == r,
+{
+    let tcp = cp_table_full(x);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == x@,
+            k2 <= _s2@.len(),
+            tcp@.len() == x@.len() + 1,
+            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends_of(&tcp[k2]) };
+    assert forall|k2: usize| k2 <= x@.len() implies #[trigger] cp.requires((x, k2)) by {}
+    let t = subset_tab(x, &cp);
+    let mut names: Vec<Vec<u32>> = Vec::new();
+    let mut rts: Vec<Vec<u32>> = Vec::new();
+    let ghost mut poss: Seq<int> = Seq::empty();
+    let mut i: usize = 0;
+    while i < t.tl.len()
+        invariant
+            tab_ok(x@, t),
+            i <= x@.len() + 1,
+            names@.len() == rts@.len(),
+            poss.len() == names@.len(),
+            forall|k: int| 0 <= k < names@.len() ==> #[trigger] binds_at(x@, poss[k], names@[k]@, def_rt(rts@[k]@)),
+            forall|i2: int, m: Seq<u32>, r: Seq<u32>|
+                0 <= i2 < i && #[trigger] binds_at(x@, i2, m, def_rt(r)) ==> exists|k: int|
+                    0 <= k < names@.len() && names@[k]@ == m && rts@[k]@ == r,
+        decreases t.tl@.len() - i,
+    {
+        let ghost names0 = names@;
+        let ghost rts0 = rts@;
+        let ghost poss0 = poss;
+        let e = entity_at(x, &t, i);
+        if let Some((n, r)) = e {
+            proof {
+                assert(binds_at(x@, i as int, n@, def_rt(r@)));
+            }
+            names.push(n);
+            rts.push(r);
+            proof {
+                poss = poss.push(i as int);
+                assert forall|k: int| 0 <= k < names@.len() implies #[trigger] binds_at(x@, poss[k], names@[k]@, def_rt(rts@[k]@)) by {
+                    if k < names0.len() {
+                        assert(names@[k] == names0[k] && rts@[k] == rts0[k] && poss[k] == poss0[k]);
+                    }
+                }
+            }
+        }
+        proof {
+            assert forall|i2: int, m: Seq<u32>, r: Seq<u32>| 0 <= i2 < i + 1 && #[trigger] binds_at(x@, i2, m, def_rt(r)) implies exists|k: int|
+                0 <= k < names@.len() && names@[k]@ == m && rts@[k]@ == r by {
+                if i2 < i {
+                    let k = choose|k: int| 0 <= k < names0.len() && names0[k]@ == m && rts0[k]@ == r;
+                    assert(names@[k] == names0[k] && rts@[k] == rts0[k]);
+                } else {
+                    assert(names@[names@.len() - 1]@ == m && rts@[rts@.len() - 1]@ == r);
+                }
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|n: Seq<u32>, r: Seq<u32>| #[trigger] rt_of(x@, n, r) <==> exists|k: int|
+            0 <= k < names@.len() && names@[k]@ == n && rts@[k]@ == r by {
+            lemma_binds_at(x@, n, def_rt(r));
+            reveal(binds_op);
+            assert(rt_of(x@, n, r) == ge_binds(x@, n, def_rt(r)));
+            if rt_of(x@, n, r) {
+                let i2 = choose|i2: int| #[trigger] binds_at(x@, i2, n, def_rt(r));
+                let _k = lemma_binds_at_tab(x@, t, i2, n, def_rt(r));
+            }
+            if exists|k: int| 0 <= k < names@.len() && names@[k]@ == n && rts@[k]@ == r {
+                let k = choose|k: int| 0 <= k < names@.len() && names@[k]@ == n && rts@[k]@ == r;
+                assert(binds_at(x@, poss[k], names@[k]@, def_rt(rts@[k]@)));
+            }
+        }
+    }
+    (names, rts)
 }
 
 } // verus!
