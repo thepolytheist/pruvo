@@ -179,3 +179,33 @@ emitting `&`, a reference taken to end at `>`, and surrogates taken as legal cha
 `spec/tests/expansion.rs` covers characters, quotes, decimal, hexadecimal and zero-padded
 character references, `&#38;#60;`, bypassed entity references, and the values without a
 replacement text.
+
+## Follow-up: the references of a string (step 3, PR 2b)
+
+`spec/src/interp/refscan.rs` computes the trace of `element_refs` and `rt_refs`, and proves it
+unique. A machine reads the string left to right (`scan`, with states for content, tags,
+attribute values, comments, PIs, CDATA sections and a reference being read) and emits a
+reference when an `EntityRef`'s `;` is read. The proof is compositional:
+
+- `scan` is a fold, so running over `a + b` is running over `a` then `b`
+  (`lemma_scan_concat`).
+- `tcons(tr, q1, q2)`: every trace of a string in the traced grammar `tr` is the machine's
+  output from `q1`, ending in `q2`. `t_cat`, `t_alt`, `t_opt` and `t_star` keep it
+  (`lemma_tcons_*`), and each leaf has it from the right state (`lemma_lcons_*`). Comments,
+  PIs and CDATA sections take the machine back to content because their content cannot hold
+  their end delimiter (`lemma_scan_pi_content`, `lemma_scan_cdata`).
+- `tagree(tr, l)`: `tr` has a trace exactly for the strings of `l`, the same production
+  without the trace. The combinators keep it too, and by nesting depth the traced [39]
+  matches `element_at(d)` at each `d` (`lemma_tagree_element_at`). For [43] `content`, decision
+  0004's `lemma_fix_in_input` bounds the depth by the number of `<`.
+
+**Result** (`lemma_refs_scan`): an element, or a replacement text read in content or in an
+attribute value, has a trace exactly when it is in the grammar ([39], [43], or `att_text`), and
+then exactly one, the machine's. `element_refs_of` and `rt_refs_of` return it, with `ensures`
+in both directions.
+
+**Evidence:** 4 mutations caught: a quote that does not open an attribute value, a comment
+ending at `->`, character references emitting, and a CDATA section ending at `]>`.
+`spec/tests/expansion.rs` covers references in attribute values and content, references in
+CDATA sections, comments and PIs that are not references, character references, repeated
+references, and strings outside the grammar.
