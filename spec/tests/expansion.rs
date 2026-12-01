@@ -256,3 +256,80 @@ fn expansion_constraints() {
         assert_eq!(check(d), *want, "step-3 constraints of {d:?}");
     }
 }
+
+use pruvo_spec::expansion::{Budget, ExpansionResult};
+use pruvo_spec::interp::entities::check_expansion;
+use pruvo_spec::model::Limit;
+
+fn outcome(d: &str, b: Budget) -> String {
+    match check_expansion(&cps(d), b) {
+        ExpansionResult::WithinBudget => "within".to_string(),
+        ExpansionResult::NotWellFormed(r) => r.id().to_string(),
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth) => "depth".to_string(),
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionCount) => "count".to_string(),
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionSize) => "size".to_string(),
+    }
+}
+
+fn budget(max_depth: u64, max_count: u64, max_size: u64) -> Budget {
+    Budget {
+        max_depth,
+        max_count,
+        max_size,
+    }
+}
+
+#[test]
+fn expansion_budget() {
+    // `b` expands to `&a;&a;` (6 characters) and each `a` to `xx`: depth 2, count 3, size 10.
+    let doc = "<!DOCTYPE d [<!ENTITY a 'xx'><!ENTITY b '&a;&a;'>]><d>&b;</d>";
+    assert_eq!(outcome(doc, budget(2, 3, 10)), "within");
+    assert_eq!(outcome(doc, budget(1, 3, 10)), "depth");
+    assert_eq!(outcome(doc, budget(2, 2, 10)), "count");
+    assert_eq!(outcome(doc, budget(2, 3, 9)), "size");
+    // Depth is checked before count, and count before size.
+    assert_eq!(outcome(doc, budget(0, 0, 0)), "depth");
+    assert_eq!(outcome(doc, budget(5, 0, 0)), "count");
+    // References in attribute values count; two roots add up.
+    let att = "<!DOCTYPE d [<!ENTITY a 'xx'>]><d x='&a;'>&a;</d>";
+    assert_eq!(outcome(att, budget(1, 2, 4)), "within");
+    assert_eq!(outcome(att, budget(1, 1, 4)), "count");
+    assert_eq!(outcome(att, budget(1, 2, 3)), "size");
+    // Predefined and character references expand nothing here.
+    assert_eq!(outcome("<d>&lt;&#65;</d>", budget(0, 0, 0)), "within");
+    // An entity declared but not referenced costs nothing.
+    assert_eq!(
+        outcome("<!DOCTYPE d [<!ENTITY a 'xxxx'>]><d/>", budget(0, 0, 0)),
+        "within"
+    );
+    // A billion laughs, nine levels of ten: count over a billion, caught by the budget.
+    let mut lol = String::from("<!DOCTYPE d [<!ENTITY l0 'lol'>");
+    for i in 1..10 {
+        let refs = format!("&l{};", i - 1).repeat(10);
+        lol.push_str(&format!("<!ENTITY l{i} '{refs}'>"));
+    }
+    lol.push_str("]><d>&l9;</d>");
+    assert_eq!(outcome(&lol, budget(64, 1_000_000, 1_000_000_000)), "count");
+    assert_eq!(
+        outcome(&lol, budget(64, 2_000_000_000, 1_000_000_000)),
+        "size"
+    );
+    assert_eq!(outcome(&lol, budget(9, u64::MAX, u64::MAX)), "depth");
+    assert_eq!(outcome(&lol, budget(10, u64::MAX, u64::MAX)), "within");
+    // The earlier outcomes come first.
+    assert_eq!(outcome("<d>", budget(0, 0, 0)), "P-1-DOCUMENT");
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!ENTITY a '&a;'>]><d>&a;</d>",
+            budget(0, 0, 0)
+        ),
+        "WFC-NO-RECURSION"
+    );
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!ENTITY a '<x>'>]><d>&a;</d>",
+            budget(0, 0, 0)
+        ),
+        "P-43-CONTENT"
+    );
+}

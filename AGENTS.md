@@ -19,8 +19,8 @@ Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [dec
 `WFC-NO-LT-IN-ATTRIBUTE-VALUES` (on the document element, direct references; [decision
 0005](docs/decisions/0005-entity-declared.md)), and entity expansion with `WFC-NO-RECURSION`,
 `P-43-CONTENT`, `P-10-ATTVALUE`, the expansion budget and the T4a statement ([decision
-0006](docs/decisions/0006-entity-expansion.md); the five step-3 constraints are checked, the
-budget and T4a not yet). See
+0006](docs/decisions/0006-entity-expansion.md); `spec_expansion_result` is checked, T4a not
+yet proven). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

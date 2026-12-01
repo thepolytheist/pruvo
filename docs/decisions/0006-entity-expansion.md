@@ -312,3 +312,37 @@ value accepted, short subsets not checked, and the legality check inverted. The 
 unreferenced, non-binding and parameter-entity values, and a declaration inside a comment.
 `content_diff.py` no longer disagrees with libxml2 and expat on these documents.
 
+## Follow-up: the measures and the outcome (step 3, PR 2e)
+
+`check_expansion(s, b)` (`spec/src/interp/entities.rs`) is proven equal to
+`spec_expansion_result(s, b)`: [1] `document`, the five constraints (PR 2d), then the depth,
+count and size limits of the budget.
+
+**Summaries.** The measures are a relation with fuel (`measure_at(x, f)`), and `exceeds` asks
+whether some measure, at some fuel, is over a limit. Each node of the reference graph (PR 2d)
+gets a summary of that relation at one fuel: whether it relates the node to any measure, and
+per component the largest value, capped at the limit plus one (`summ_ok`,
+`spec/src/interp/measure.rs`). Capping keeps the numbers small (a billion laughs is decided at
+once) and loses nothing, since only "over the limit" matters.
+
+**Rounds.** `round_spec` computes the summaries for one more unit of fuel from those of the
+last: per name, the largest over its replacement texts of their references' combined summary,
+shifted by one level, one expansion and the text's length (`lemma_node_next`, from
+`lemma_seq_summ` for a list and `lemma_shift`, `lemma_either` for the choices). Only nodes
+reached from the roots are summarized, and their references are reached too
+(`lemma_ix_closed`), so a recursive entity the document never references does not matter.
+Measures only grow with fuel (`lemma_measure_at_mono`), so summaries only grow, and they are
+bounded by the caps: the rounds stop, by a potential (`pot_sum`), when one changes nothing.
+From then on every round gives the same summaries (`lemma_fixpoint`), so those are the
+summaries of every larger fuel, and a split's roots exceed a limit exactly when their combined
+summary does (`lemma_split_exceeds`). The splits and candidate subsets are those of PR 2d.
+
+This needed `measures_of` in a form Verus can establish (ledger 0012, its own PR).
+
+**Evidence:** 6 mutations caught: one extra character in the size, the shallower depth taken,
+a limit reached counted as over, the rounds stopped after one, an empty list given no measure,
+and the size limit ignored for non-empty subsets. `spec/tests/expansion.rs` checks a small
+entity tree at and just under each limit, references in attribute values, predefined and
+character references, an unreferenced entity, the order of the limits, a billion laughs (nine
+levels of ten) against four budgets, and the earlier outcomes.
+
