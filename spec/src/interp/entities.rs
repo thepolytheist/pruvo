@@ -2811,6 +2811,17 @@ fn ends_ge_decl_def<FD: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, n: 
         ensures
             is_ends(s@, k as int, lit(n@), r@),
         { ends_lit(s, k, n) };
+    let gdef: Ghost<Lang> = Ghost(def);
+    let ed = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fdef, s, gdef@),
+        ensures
+            is_ends(s@, k as int, entity_def_and(gdef@), r@),
+        { ends_and(s, k, &ends_entity_def, fdef, Ghost(p_entity_def()), gdef) };
+    proof {
+        assert(entity_def_and(def) =~= (|t: Seq<u32>| p_entity_def()(t) && def(t)));
+    }
     ends_cat7(
         s,
         k,
@@ -2818,17 +2829,53 @@ fn ends_ge_decl_def<FD: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, n: 
         &ends_s,
         &ln,
         &ends_s,
-        fdef,
+        &ed,
         &ends_opt_s,
         &ends_gt,
         Ghost(lit(str("<!ENTITY"))),
         Ghost(p_s()),
         Ghost(lit(n@)),
         Ghost(p_s()),
-        Ghost(def),
+        Ghost(entity_def_and(def)),
         Ghost(opt(p_s())),
         Ghost(lit(str(">"))),
     )
+}
+
+/// Ends of the strings in both `a` and `b`.
+fn ends_and<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    k: usize,
+    fa: &FA,
+    fb: &FB,
+    Ghost(a): Ghost<Lang>,
+    Ghost(b): Ghost<Lang>,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fa, s, a),
+        ends_fn_at(fb, s, b),
+    ensures
+        is_ends(s@, k as int, |t: Seq<u32>| a(t) && b(t), r@),
+{
+    let ra = fa(s, k);
+    let rb = fb(s, k);
+    let mut r: Vec<bool> = Vec::new();
+    let mut j: usize = 0;
+    while j < ra.len()
+        invariant
+            ra@.len() == rb@.len() == s@.len() + 1,
+            is_ends(s@, k as int, a, ra@),
+            is_ends(s@, k as int, b, rb@),
+            j <= ra@.len(),
+            r@.len() == j,
+            forall|q: int| 0 <= q < j ==> #[trigger] r@[q] == (ra@[q] && rb@[q]),
+        decreases ra@.len() - j,
+    {
+        r.push(ra[j] && rb[j]);
+        j += 1;
+    }
+    r
 }
 
 /// Executable: the binding declaration of `n` in `x` has its `EntityDef` in `def`, apart
@@ -2892,19 +2939,20 @@ proof fn lemma_binds_declared(x: Seq<u32>, n: Seq<u32>, def: Lang)
     lemma_inside_refl(x, lit(n));
     lemma_inside_refl(x, lit(str("<!ENTITY")));
     lemma_inside_refl(x, p_int_subset());
-    assert(inside(x, def, p_entity_def()));
-    lemma_inside_cat(x, def, r4, p_entity_def(), r4);
-    lemma_inside_cat(x, p_s(), cat(def, r4), p_s(), cat(p_entity_def(), r4));
-    lemma_inside_cat(x, lit(n), cat(p_s(), cat(def, r4)), lit(n), cat(p_s(), cat(p_entity_def(), r4)));
-    lemma_inside_cat(x, p_s(), cat(lit(n), cat(p_s(), cat(def, r4))), p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))));
+    let ed = entity_def_and(def);
+    assert(inside(x, ed, p_entity_def()));
+    lemma_inside_cat(x, ed, r4, p_entity_def(), r4);
+    lemma_inside_cat(x, p_s(), cat(ed, r4), p_s(), cat(p_entity_def(), r4));
+    lemma_inside_cat(x, lit(n), cat(p_s(), cat(ed, r4)), lit(n), cat(p_s(), cat(p_entity_def(), r4)));
+    lemma_inside_cat(x, p_s(), cat(lit(n), cat(p_s(), cat(ed, r4))), p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))));
     lemma_inside_cat(
         x,
         lit(str("<!ENTITY")),
-        cat(p_s(), cat(lit(n), cat(p_s(), cat(def, r4)))),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(ed, r4)))),
         lit(str("<!ENTITY")),
         cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4)))),
     );
-    assert(ge_decl_def(n, def) == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(def, r4))))));
+    assert(ge_decl_def(n, def) == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(ed, r4))))));
     assert(g == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))))));
     lemma_inside_cat(x, ge_decl_def(n, def), p_int_subset(), g, p_int_subset());
     lemma_inside_cat(x, int_subset_without_ge(n), cat(ge_decl_def(n, def), p_int_subset()), p_int_subset(), cat(g, p_int_subset()));
@@ -2935,6 +2983,21 @@ fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(d
     bound_names_among(x, fdef, Ghost(def), cands.as_slice(), &cp)
 }
 
+/// `ge_binds`, opaque, for the loop of `bound_names_among`.
+#[verifier::opaque]
+spec fn binds_op(x: Seq<u32>, n: Seq<u32>, def: Lang) -> bool {
+    ge_binds(x, n, def)
+}
+
+proof fn lemma_binds_op(x: Seq<u32>, n: Seq<u32>, def: Lang)
+    requires
+        p_name_grammar()(n),
+    ensures
+        binds_op(x, n, def) == cat(int_subset_without_ge(n), cat(ge_decl_def(n, def), p_int_subset()))(x),
+{
+    reveal(binds_op);
+}
+
 /// The names among the declared names `cands` of `x` whose binding declaration has its
 /// `EntityDef` in `def`.
 fn bound_names_among<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -> Vec<bool>>(
@@ -2960,8 +3023,8 @@ fn bound_names_among<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -
             ends_fn_at(fdef, x, def),
             ends_fn_at(fcp, x, p_cp()),
             forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n,
-            forall|i: int| 0 <= i < names@.len() ==> ge_binds(x@, #[trigger] names@[i]@, def),
-            forall|i: int| 0 <= i < j ==> ge_binds(x@, #[trigger] cands@[i]@, def) ==> exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@,
+            forall|i: int| 0 <= i < names@.len() ==> binds_op(x@, #[trigger] names@[i]@, def),
+            forall|i: int| 0 <= i < j ==> binds_op(x@, #[trigger] cands@[i]@, def) ==> exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@,
         decreases cands@.len() - j,
     {
         let ghost names0 = names@;
@@ -2970,14 +3033,18 @@ fn bound_names_among<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -
             assert(exists|i: int| 0 <= i < cands@.len() && cands@[i]@ == cands@[j as int]@);
             assert(ge_declared_in(x@, n@));
         }
-        if binds_with(x, n, fdef, Ghost(def), fcp) {
+        let bw = binds_with(x, n, fdef, Ghost(def), fcp);
+        proof {
+            lemma_binds_op(x@, n@, def);
+        }
+        if bw {
             names.push(copy_slice(n));
             proof {
                 assert(names@[names@.len() - 1]@ == n@);
             }
         }
         proof {
-            assert forall|i: int| 0 <= i < j + 1 && ge_binds(x@, #[trigger] cands@[i]@, def) implies exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@ by {
+            assert forall|i: int| 0 <= i < j + 1 && binds_op(x@, #[trigger] cands@[i]@, def) implies exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@ by {
                 if i < j {
                     let l = choose|l: int| 0 <= l < names0.len() && names0[l]@ == cands@[i]@;
                     assert(names@[l] == names0[l]);
@@ -2990,14 +3057,15 @@ fn bound_names_among<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -
     }
     proof {
         assert forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n by {
+            reveal(binds_op);
             if ge_binds(x@, n, def) {
                 lemma_binds_declared(x@, n, def);
                 let i = choose|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n;
-                assert(ge_binds(x@, cands@[i]@, def));
+                assert(binds_op(x@, cands@[i]@, def));
             }
             if exists|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n {
                 let l = choose|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n;
-                assert(ge_binds(x@, names@[l]@, def));
+                assert(binds_op(x@, names@[l]@, def));
             }
         }
     }
