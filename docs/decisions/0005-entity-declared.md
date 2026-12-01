@@ -152,7 +152,8 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
   listed".
 - The names bound to a kind are found among the declared names of step 1, which suffices
   because each kind is an `EntityDef` (`lemma_binds_declared`); for each, the matcher checks
-  `ge_binds` directly. `lemma_star_concat` (`A* A*` is `A*`) shows `entity_value_lt` is an
+  `ge_binds` directly, with the content-particle table of the subset built once for all of
+  them (`bound_names`). `lemma_star_concat` (`A* A*` is `A*`) shows `entity_value_lt` is an
   `EntityValue`.
 - `element_att_in` is checked with `tags_table` and the tags of step 1.
 - One search serves the three constraints (`is_kind`), with the same candidate positions as
@@ -168,5 +169,6 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
   zero-padded character references; `&#38;#60;` (no `<` in the replacement text); first
   declaration binding both ways; a declaration after a parameter-entity reference; an
   external subset; an indirect `<`, accepted until step 3.
-- `oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values: 2
-  disagreements, both ledger 0008, over 46,678 documents.
+- `oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values,
+  and an unparsed entity referenced from content too: 2 disagreements, both ledger 0008, over
+  46,684 documents.

@@ -2833,32 +2833,27 @@ fn ends_ge_decl_def<FD: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, n: 
 
 /// Executable: the binding declaration of `n` in `x` has its `EntityDef` in `def`, apart
 /// from `n` being a `Name`.
-fn binds_with<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], n: &[u32], fdef: &FD, Ghost(def): Ghost<Lang>) -> (r: bool)
+fn binds_with<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -> Vec<bool>>(
+    x: &[u32],
+    n: &[u32],
+    fdef: &FD,
+    Ghost(def): Ghost<Lang>,
+    fcp: &FC,
+) -> (r: bool)
     requires
         ends_fn_at(fdef, x, def),
+        ends_fn_at(fcp, x, p_cp()),
     ensures
         r == cat(int_subset_without_ge(n@), cat(ge_decl_def(n@, def), p_int_subset()))(x@),
 {
-    let tcp = cp_table_full(x);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
-        requires
-            _s2@ == x@,
-            k2 <= _s2@.len(),
-            tcp@.len() == x@.len() + 1,
-            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
-        ensures
-            is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends_of(&tcp[k2]) };
     let gdef: Ghost<Lang> = Ghost(def);
-    let wo = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let wo = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
-            _s2@ == x@,
-            k2 <= _s2@.len(),
-            tcp@.len() == x@.len() + 1,
-            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
         ensures
-            is_ends(_s2@, k2 as int, int_subset_without_ge(n@), r@),
-        { ends_int_subset_without_ge_c(_s2, k2, &cp, n) };
+            is_ends(s@, k as int, int_subset_without_ge(n@), r@),
+        { ends_int_subset_without_ge_c(s, k, fcp, n) };
     let gd = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
@@ -2866,15 +2861,13 @@ fn binds_with<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], n: &[u32], fdef: &F
         ensures
             is_ends(s@, k as int, ge_decl_def(n@, gdef@), r@),
         { ends_ge_decl_def(s, k, n, fdef, gdef) };
-    let isub = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let isub = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
-            _s2@ == x@,
-            k2 <= _s2@.len(),
-            tcp@.len() == x@.len() + 1,
-            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
         ensures
-            is_ends(_s2@, k2 as int, p_int_subset(), r@),
-        { ends_int_subset_c(_s2, k2, &cp) };
+            is_ends(s@, k as int, p_int_subset(), r@),
+        { ends_int_subset_c(s, k, fcp) };
     let e = ends_cat3(x, 0, &wo, &gd, &isub, Ghost(int_subset_without_ge(n@)), Ghost(ge_decl_def(n@, def)), Ghost(p_int_subset()));
     assert(x@.subrange(0, x@.len() as int) =~= x@);
     e[x.len()]
@@ -2927,12 +2920,45 @@ fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(d
         forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
 {
     let cands = declared_names_of(x);
+    // The content-particle table depends only on `x`: build it once for every candidate.
+    let tcp = cp_table_full(x);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == x@,
+            k2 <= _s2@.len(),
+            tcp@.len() == x@.len() + 1,
+            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends_of(&tcp[k2]) };
+    assert forall|k2: usize| k2 <= x@.len() implies #[trigger] cp.requires((x, k2)) by {}
+    bound_names_among(x, fdef, Ghost(def), cands.as_slice(), &cp)
+}
+
+/// The names among the declared names `cands` of `x` whose binding declaration has its
+/// `EntityDef` in `def`.
+fn bound_names_among<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -> Vec<bool>>(
+    x: &[u32],
+    fdef: &FD,
+    Ghost(def): Ghost<Lang>,
+    cands: &[Vec<u32>],
+    fcp: &FC,
+) -> (names: Vec<Vec<u32>>)
+    requires
+        ends_fn_at(fdef, x, def),
+        ends_fn_at(fcp, x, p_cp()),
+        forall|t: Seq<u32>| #[trigger] def(t) ==> p_entity_def()(t),
+        forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n,
+    ensures
+        forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
+{
     let mut names: Vec<Vec<u32>> = Vec::new();
     let mut j: usize = 0;
     while j < cands.len()
         invariant
             j <= cands@.len(),
             ends_fn_at(fdef, x, def),
+            ends_fn_at(fcp, x, p_cp()),
             forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n,
             forall|i: int| 0 <= i < names@.len() ==> ge_binds(x@, #[trigger] names@[i]@, def),
             forall|i: int| 0 <= i < j ==> ge_binds(x@, #[trigger] cands@[i]@, def) ==> exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@,
@@ -2944,7 +2970,7 @@ fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(d
             assert(exists|i: int| 0 <= i < cands@.len() && cands@[i]@ == cands@[j as int]@);
             assert(ge_declared_in(x@, n@));
         }
-        if binds_with(x, n, fdef, Ghost(def)) {
+        if binds_with(x, n, fdef, Ghost(def), fcp) {
             names.push(copy_slice(n));
             proof {
                 assert(names@[names@.len() - 1]@ == n@);

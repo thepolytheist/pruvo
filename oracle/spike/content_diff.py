@@ -41,7 +41,8 @@ DTDS = ["", "<!DOCTYPE a>", "<!DOCTYPE a []>", "<!DOCTYPE a [<!ENTITY e 'x'>]>",
         "<!DOCTYPE a [<!ENTITY % p ''> %p;]>", "<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'x.dtd'>",
         "<?xml version='1.0' standalone='no'?><!DOCTYPE a SYSTEM 'x.dtd'>",
         "<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'x.dtd' [<!ENTITY e 'x'>]>",
-        "<?xml version='1.0' standalone='yes'?>"]
+        "<?xml version='1.0' standalone='yes'?>",
+        "<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'u' NDATA n>]>"]
 BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a>&f;&e;</a>", "<a><b>&e;</b></a>", "<a>&ee;</a>",
           "<a x='&amp;'>&lt;</a>"]
 ATT_DTDS = ["<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'u' NDATA n>]>",
