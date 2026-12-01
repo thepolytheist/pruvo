@@ -1,0 +1,558 @@
+//! XML 1.0 (Fifth Edition) §4.4 and §4.5: entity expansion, WFC No Recursion, and the
+//! expansion budget (decision 0006, step 3 of decision 0005).
+//!
+//! The expansion is specified semantically, over the grammar: the references of a string are
+//! the trace of a traced grammar (`traced.rs`) whose entity-reference leaves emit their names,
+//! and its expansion is the trace of the same grammar whose leaves emit their expansions. So a
+//! `&x;` inside a CDATA section or a comment is not a reference, here as in §3.
+//!
+//! A document's outcome puts well-formedness first: every constraint is decided per entity,
+//! without expanding the document, and `ResourceLimit` is the outcome only for a document that
+//! satisfies them all but whose expansion exceeds the budget. T4a, the bound the budget
+//! guarantees, is stated at the end (`t4a_statement`) and proven in a later step.
+
+#[cfg(verus_only)]
+use crate::cdata::p_cd_sect;
+#[cfg(verus_only)]
+use crate::chardata::p_char_data;
+#[cfg(verus_only)]
+use crate::chars::p_char;
+#[cfg(verus_only)]
+use crate::comment::p_comment;
+#[cfg(verus_only)]
+use crate::common::{att_value_char_dquote, att_value_char_squote, p_entity_value, p_s};
+#[cfg(verus_only)]
+use crate::document::p_document;
+#[cfg(verus_only)]
+use crate::element::{p_content, p_etag};
+#[cfg(verus_only)]
+use crate::entities::{ge_binds, ge_declared_in, predefined_entity, prolog_with};
+#[cfg(verus_only)]
+use crate::grammar::*;
+use crate::model::Limit;
+#[cfg(verus_only)]
+use crate::names::p_name_grammar;
+#[cfg(verus_only)]
+use crate::pi::p_pi;
+#[cfg(verus_only)]
+use crate::prolog::{p_eq, p_misc};
+#[cfg(verus_only)]
+use crate::references::{char_ref_value, p_char_ref, p_entity_ref};
+use crate::rules::Rule;
+#[cfg(verus_only)]
+use crate::traced::*;
+use vstd::prelude::*;
+
+verus! {
+
+// --- The budget and the outcome --------------------------------------------------------------
+
+/// The expansion budget (plan §4 step 4, §6.1): how deeply entity references may nest, how
+/// many may be expanded, and how many characters of replacement text may be copied, for one
+/// document. A parameter of the spec, not a constant of it (decision 0006).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Budget {
+    pub max_depth: u64,
+    pub max_count: u64,
+    pub max_size: u64,
+}
+
+/// What the spec says about a document's entity expansion: not well-formed (naming the rule),
+/// over the budget (naming the limit), or expandable within it.
+pub enum ExpansionResult {
+    WithinBudget,
+    NotWellFormed(Rule),
+    ResourceLimit(Limit),
+}
+
+// --- Emitters ---------------------------------------------------------------------------------
+
+/// Emits nothing.
+pub open spec fn nothing<A>() -> spec_fn(Seq<u32>) -> Seq<A> {
+    |s: Seq<u32>| Seq::<A>::empty()
+}
+
+/// Emits the string itself.
+pub open spec fn copy() -> spec_fn(Seq<u32>) -> Seq<u32> {
+    |s: Seq<u32>| s
+}
+
+/// Emits the character a [66] `CharRef` refers to (§4.1).
+pub open spec fn char_of_ref() -> spec_fn(Seq<u32>) -> Seq<u32> {
+    |s: Seq<u32>| seq![char_ref_value(s) as u32]
+}
+
+/// The `Name` of a [68] `EntityRef` `&Name;`.
+pub open spec fn ref_name(s: Seq<u32>) -> Seq<u32> {
+    s.subrange(1, s.len() - 1)
+}
+
+/// The [68] `EntityRef` naming `n`.
+pub open spec fn ref_text(n: Seq<u32>) -> Seq<u32> {
+    str("&") + n + str(";")
+}
+
+/// The character a predefined entity stands for (§4.6): `&`, `<`, `>`, `'`, `"`.
+pub open spec fn predefined_char(n: Seq<u32>) -> u32 {
+    if n == str("amp") {
+        0x26
+    } else if n == str("lt") {
+        0x3C
+    } else if n == str("gt") {
+        0x3E
+    } else if n == str("apos") {
+        0x27
+    } else {
+        0x22
+    }
+}
+
+// --- Replacement text, §4.5 ------------------------------------------------------------------
+
+/// A character of an [9] `EntityValue` other than a quote: `[^%&]`, a `Char` (§6).
+pub open spec fn ev_char() -> spec_fn(u32) -> bool {
+    |c: u32| p_char(c) && c != 0x25 && c != 0x26
+}
+
+/// One item of an [9] `EntityValue` and its part of the replacement text, XML 1.0 (Fifth
+/// Edition) §4.5: a character stands for itself, a [66] `CharRef` for the character it refers
+/// to (§4.4.5, Included in Literal), and a [68] `EntityRef` for itself (§4.4.7, Bypassed). A
+/// [69] `PEReference` has none: WFC PEs in Internal Subset (§2.8) forbids it in the internal
+/// subset, the only one v1 reads.
+pub open spec fn rt_item() -> Traced<u32> {
+    t_alt(
+        t_lang(class(ev_char()), copy()),
+        t_alt(t_lang(p_char_ref(), char_of_ref()), t_lang(p_entity_ref(), copy())),
+    )
+}
+
+/// The replacement text of an internal entity whose literal entity value is `v`, XML 1.0
+/// (Fifth Edition) §4.5: `r` is `v` between its quotes, item by item as in `rt_item`.
+pub open spec fn replacement_text(v: Seq<u32>, r: Seq<u32>) -> bool {
+    p_entity_value()(v) && v.len() >= 2 && t_star(rt_item())(v.subrange(1, v.len() - 1), r)
+}
+
+/// The binding declaration of the general entity `n` in the internal subset `x` (§4.2, decision
+/// 0005) is internal, with replacement text `r`.
+pub open spec fn rt_of(x: Seq<u32>, n: Seq<u32>, r: Seq<u32>) -> bool {
+    ge_binds(x, n, |t: Seq<u32>| replacement_text(t, r))
+}
+
+// --- The grammar of §3, traced ---------------------------------------------------------------
+//
+// Productions [67], [10], [41], [40], [44], [43] and [39] as traced grammars, symbol for symbol,
+// with four emitters: `p` for plain text, `c` for a [66] `CharRef`, and `ec` and `ea` for a [68]
+// `EntityRef` in content and in an attribute value. Forgetting the trace gives the productions
+// of `element.rs` and `common.rs`.
+
+/// Production [67] `Reference`, XML 1.0 (Fifth Edition) §4.1, traced, with `e` for its
+/// `EntityRef`.
+pub open spec fn reference_t<A>(c: spec_fn(Seq<u32>) -> Seq<A>, e: Traced<A>) -> Traced<A> {
+    t_alt(e, t_lang(p_char_ref(), c))
+}
+
+/// Production [10] `AttValue`, XML 1.0 (Fifth Edition) §2.3, traced.
+pub open spec fn att_value_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_alt(
+        t_cat(
+            t_lang(lit(str("\"")), p),
+            t_cat(t_star(t_alt(t_lang(class(att_value_char_dquote()), p), reference_t(c, ea))), t_lang(lit(str("\"")), p)),
+        ),
+        t_cat(
+            t_lang(lit(str("'")), p),
+            t_cat(t_star(t_alt(t_lang(class(att_value_char_squote()), p), reference_t(c, ea))), t_lang(lit(str("'")), p)),
+        ),
+    )
+}
+
+/// Production [41] `Attribute`, XML 1.0 (Fifth Edition) §3.1, traced.
+pub open spec fn attribute_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_cat(t_lang(p_name_grammar(), p), t_cat(t_lang(p_eq(), p), att_value_t(p, c, ea)))
+}
+
+/// Production [40] `STag`, XML 1.0 (Fifth Edition) §3.1, traced.
+pub open spec fn stag_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_cat(
+        t_lang(lit(str("<")), p),
+        t_cat(
+            t_lang(p_name_grammar(), p),
+            t_cat(
+                t_star(t_cat(t_lang(p_s(), p), attribute_t(p, c, ea))),
+                t_cat(t_opt(t_lang(p_s(), p)), t_lang(lit(str(">")), p)),
+            ),
+        ),
+    )
+}
+
+/// Production [44] `EmptyElemTag`, XML 1.0 (Fifth Edition) §3.1, traced.
+pub open spec fn empty_elem_tag_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_cat(
+        t_lang(lit(str("<")), p),
+        t_cat(
+            t_lang(p_name_grammar(), p),
+            t_cat(
+                t_star(t_cat(t_lang(p_s(), p), attribute_t(p, c, ea))),
+                t_cat(t_opt(t_lang(p_s(), p)), t_lang(lit(str("/>")), p)),
+            ),
+        ),
+    )
+}
+
+/// Production [43] `content`, XML 1.0 (Fifth Edition) §3.1, traced, with the inner `element`
+/// as the parameter `element`.
+pub open spec fn content_t_with<A>(
+    p: spec_fn(Seq<u32>) -> Seq<A>,
+    c: spec_fn(Seq<u32>) -> Seq<A>,
+    ec: Traced<A>,
+    element: Traced<A>,
+) -> Traced<A> {
+    t_cat(
+        t_opt(t_lang(p_char_data(), p)),
+        t_star(
+            t_cat(
+                t_alt(
+                    element,
+                    t_alt(reference_t(c, ec), t_alt(t_lang(p_cd_sect(), p), t_alt(t_lang(p_pi(), p), t_lang(p_comment(), p)))),
+                ),
+                t_opt(t_lang(p_char_data(), p)),
+            ),
+        ),
+    )
+}
+
+/// Production [39] `element`, XML 1.0 (Fifth Edition) §3, traced, with the inner `element` as
+/// the parameter `element`.
+pub open spec fn element_t_with<A>(
+    p: spec_fn(Seq<u32>) -> Seq<A>,
+    c: spec_fn(Seq<u32>) -> Seq<A>,
+    ec: Traced<A>,
+    ea: Traced<A>,
+    element: Traced<A>,
+) -> Traced<A> {
+    t_alt(
+        empty_elem_tag_t(p, c, ea),
+        t_cat(stag_t(p, c, ea), t_cat(content_t_with(p, c, ec, element), t_lang(p_etag(), p))),
+    )
+}
+
+/// Production [39], traced: the elements nested at most `d` deep (decision 0004).
+pub open spec fn element_t_at<A>(
+    p: spec_fn(Seq<u32>) -> Seq<A>,
+    c: spec_fn(Seq<u32>) -> Seq<A>,
+    ec: Traced<A>,
+    ea: Traced<A>,
+    d: nat,
+) -> Traced<A>
+    decreases d,
+{
+    if d == 0 {
+        |s: Seq<u32>, o: Seq<A>| false
+    } else {
+        element_t_with(p, c, ec, ea, element_t_at(p, c, ec, ea, (d - 1) as nat))
+    }
+}
+
+/// Production [39] `element`, traced, nested to any depth.
+pub open spec fn element_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ec: Traced<A>, ea: Traced<A>) -> Traced<A> {
+    |s: Seq<u32>, o: Seq<A>| exists|d: nat| #[trigger] element_t_at(p, c, ec, ea, d)(s, o)
+}
+
+/// Production [43] `content`, traced, with elements nested to any depth.
+pub open spec fn content_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ec: Traced<A>, ea: Traced<A>) -> Traced<A> {
+    |s: Seq<u32>, o: Seq<A>| exists|d: nat| #[trigger] content_t_with(p, c, ec, element_t_at(p, c, ec, ea, d))(s, o)
+}
+
+/// A character the replacement text of an entity referenced in an attribute value may hold
+/// as itself: a `Char` other than `<` and `&` (§3.3.3; quotes do not end the value, §4.4.5).
+pub open spec fn att_text_char() -> spec_fn(u32) -> bool {
+    |c: u32| p_char(c) && c != 0x3C && c != 0x26
+}
+
+/// The replacement text of an entity referenced in an attribute value, traced: what [10]
+/// `AttValue` allows between its quotes, with quotes allowed (§3.3.3, §4.4.5).
+pub open spec fn att_text_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_star(t_alt(t_lang(class(att_text_char()), p), reference_t(c, ea)))
+}
+
+// --- The references of a string ---------------------------------------------------------------
+//
+// A reference in the trace is `(in_att, name)`: in an attribute value or in content.
+
+/// Emits the reference `(in_att, Name)` of a [68] `EntityRef`.
+pub open spec fn name_leaf(in_att: bool) -> Traced<(bool, Seq<u32>)> {
+    |s: Seq<u32>, o: Seq<(bool, Seq<u32>)>| p_entity_ref()(s) && o == seq![(in_att, ref_name(s))]
+}
+
+/// The references of an element, in document order.
+pub open spec fn element_refs() -> Traced<(bool, Seq<u32>)> {
+    element_t(nothing(), nothing(), name_leaf(false), name_leaf(true))
+}
+
+/// The references in the replacement text `r` of an entity referenced in an attribute value
+/// (`in_att`) or in content: `r` must be in the grammar of that context (§3.3.3, §4.3.2).
+pub open spec fn rt_refs(in_att: bool, r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>) -> bool {
+    if in_att {
+        att_text_t(nothing(), nothing(), name_leaf(true))(r, ns)
+    } else {
+        content_t(nothing(), nothing(), name_leaf(false), name_leaf(true))(r, ns)
+    }
+}
+
+/// The entity reference `(b, m)` is in the replacement text of the internal entity `n`
+/// referenced in context `a`, with internal subset `x`.
+pub open spec fn ref_edge(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>) -> bool {
+    exists|r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>, k: int|
+        rt_of(x, n, r) && #[trigger] rt_refs(a, r, ns) && 0 <= k < ns.len() && #[trigger] ns[k] == (b, m)
+}
+
+/// A path of `k >= 1` edges from `(a, n)` to `(b, m)`.
+pub open spec fn ref_path(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, k: nat) -> bool
+    decreases k,
+{
+    if k <= 1 {
+        k == 1 && ref_edge(x, a, n, b, m)
+    } else {
+        exists|a2: bool, n2: Seq<u32>| ref_edge(x, a, n, a2, n2) && ref_path(x, a2, n2, b, m, (k - 1) as nat)
+    }
+}
+
+// --- The document -----------------------------------------------------------------------------
+
+/// The document `s` splits into a prolog with internal subset `x` (empty when there is none),
+/// the document element `s[i..j]`, and `Misc*` (production [1]).
+pub open spec fn doc_split(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
+    &&& 0 <= i <= j <= s.len()
+    &&& prolog_with(x)(s.subrange(0, i))
+    &&& p_document()(s)
+    &&& star(p_misc())(s.subrange(j, s.len() as int))
+}
+
+/// The entity reference `(a, n)` is in the document element of `s`, whose internal subset is
+/// `x`, or reached from one through replacement texts.
+pub open spec fn reachable(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
+    exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
+        #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
+        doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k] == (a, n)
+            || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))
+}
+
+/// Well-formedness constraint: No Recursion, XML 1.0 (Fifth Edition) §4.1: "A parsed entity
+/// MUST NOT contain a recursive reference to itself, either directly or indirectly." Applied,
+/// per §4.3.2, to the entities the document element references directly or indirectly; a
+/// reference in content and one in an attribute value name the same entity.
+pub open spec fn wfc_no_recursion() -> Lang {
+    |s: Seq<u32>|
+        forall|x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, k: nat|
+            #[trigger] reachable(s, x, a, n) ==> !#[trigger] ref_path(x, a, n, b, n, k)
+}
+
+/// §4.3.2: "An internal general parsed entity is well-formed if its replacement text matches
+/// the production labeled content": for every internal entity the document references,
+/// directly or indirectly, in content.
+pub open spec fn entities_content() -> Lang {
+    |s: Seq<u32>|
+        forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>|
+            #[trigger] reachable(s, x, false, n) && #[trigger] rt_of(x, n, r) ==> p_content()(r)
+}
+
+/// Well-formedness constraint: No < in Attribute Values, XML 1.0 (Fifth Edition) §3.1, for the
+/// entities referenced indirectly: "The replacement text of any entity referred to directly or
+/// indirectly in an attribute value MUST NOT contain a <."
+pub open spec fn entities_att_no_lt() -> Lang {
+    |s: Seq<u32>|
+        forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>, k: int|
+            #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) && 0 <= k < r.len() ==> #[trigger] r[k] != 0x3C
+}
+
+/// The replacement text of every internal entity the document references, directly or
+/// indirectly, in an attribute value is, read in place of the reference, text that [10]
+/// `AttValue` allows (§3.3.3, §4.4.5).
+pub open spec fn entities_att_text() -> Lang {
+    |s: Seq<u32>|
+        forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>|
+            #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) ==> exists|ns: Seq<(bool, Seq<u32>)>| rt_refs(true, r, ns)
+}
+
+// --- Expansion --------------------------------------------------------------------------------
+
+/// Emits the expansion of a [68] `EntityRef` in context `in_att`, given the expansions `inner`
+/// of names.
+pub open spec fn exp_leaf(inner: spec_fn(bool, Seq<u32>, Seq<u32>) -> bool, in_att: bool) -> Traced<u32> {
+    |s: Seq<u32>, o: Seq<u32>| p_entity_ref()(s) && inner(in_att, ref_name(s), o)
+}
+
+/// One level of expansion (§4.4): the expansion `t` of a reference to `n` in context `in_att`,
+/// given the expansions `inner` of the references in replacement texts. An internal entity
+/// expands to its replacement text with each reference in it expanded; a predefined entity
+/// the subset does not declare, to its character (§4.6). Any other reference stays as it is
+/// (decision 0005): external and unparsed entities are not read, and an undeclared name is
+/// allowed only where WFC Entity Declared does not apply.
+pub open spec fn exp_with(x: Seq<u32>, inner: spec_fn(bool, Seq<u32>, Seq<u32>) -> bool) -> spec_fn(bool, Seq<u32>, Seq<u32>) -> bool {
+    |in_att: bool, n: Seq<u32>, t: Seq<u32>|
+        if exists|r: Seq<u32>| rt_of(x, n, r) {
+            exists|r: Seq<u32>|
+                rt_of(x, n, r) && if in_att {
+                    att_text_t(copy(), char_of_ref(), exp_leaf(inner, true))(r, t)
+                } else {
+                    content_t(copy(), char_of_ref(), exp_leaf(inner, false), exp_leaf(inner, true))(r, t)
+                }
+        } else if predefined_entity(n) && !ge_declared_in(x, n) {
+            t == seq![predefined_char(n)]
+        } else {
+            t == ref_text(n)
+        }
+}
+
+/// The expansions of references nested at most `f` deep.
+pub open spec fn exp_at(x: Seq<u32>, f: nat) -> spec_fn(bool, Seq<u32>, Seq<u32>) -> bool
+    decreases f,
+{
+    if f == 0 {
+        |in_att: bool, n: Seq<u32>, t: Seq<u32>| false
+    } else {
+        exp_with(x, exp_at(x, (f - 1) as nat))
+    }
+}
+
+/// The expansion `e` of the document `s`: `s` with each entity reference in its document
+/// element expanded.
+pub open spec fn doc_expansion(s: Seq<u32>, e: Seq<u32>) -> bool {
+    exists|x: Seq<u32>, i: int, j: int, f: nat, t: Seq<u32>|
+        #![trigger doc_split(s, x, i, j), exp_at(x, f), t.len()]
+        doc_split(s, x, i, j) && element_t(
+            copy(),
+            char_of_ref(),
+            exp_leaf(exp_at(x, f), false),
+            exp_leaf(exp_at(x, f), true),
+        )(s.subrange(i, j), t) && e == s.subrange(0, i) + t + s.subrange(j, s.len() as int)
+}
+
+// --- Measures ---------------------------------------------------------------------------------
+//
+// A measure is `(depth, count, size)`: how deeply expansions nest, how many references are
+// expanded, and how many characters of replacement text are copied.
+
+/// The measures of the references `ns`, given those of single references, `inner`: the
+/// deepest depth, and the sums of counts and sizes.
+pub open spec fn measures_of(inner: spec_fn(bool, Seq<u32>, (nat, nat, nat)) -> bool, ns: Seq<(bool, Seq<u32>)>, m: (nat, nat, nat)) -> bool
+    decreases ns.len(),
+{
+    if ns.len() == 0 {
+        m == (0nat, 0nat, 0nat)
+    } else {
+        exists|m1: (nat, nat, nat), m2: (nat, nat, nat)|
+            inner(ns[0].0, ns[0].1, m1) && measures_of(inner, ns.subrange(1, ns.len() as int), m2) && m == (
+                if m1.0 >= m2.0 {
+                    m1.0
+                } else {
+                    m2.0
+                },
+                m1.1 + m2.1,
+                m1.2 + m2.2,
+            )
+    }
+}
+
+/// One level of measures: expanding a reference to an internal entity `n` with replacement
+/// text `r` is one expansion, one level deeper than those of the references in `r`, and copies
+/// `r`. Other references expand nothing (`exp_with`).
+pub open spec fn measure_with(x: Seq<u32>, inner: spec_fn(bool, Seq<u32>, (nat, nat, nat)) -> bool) -> spec_fn(bool, Seq<u32>, (nat, nat, nat)) -> bool {
+    |a: bool, n: Seq<u32>, m: (nat, nat, nat)|
+        if exists|r: Seq<u32>| rt_of(x, n, r) {
+            exists|r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>, mm: (nat, nat, nat)|
+                rt_of(x, n, r) && rt_refs(a, r, ns) && measures_of(inner, ns, mm) && m == (mm.0 + 1, mm.1 + 1, mm.2 + r.len())
+        } else {
+            m == (0nat, 0nat, 0nat)
+        }
+}
+
+/// The measures of references nested at most `f` deep.
+pub open spec fn measure_at(x: Seq<u32>, f: nat) -> spec_fn(bool, Seq<u32>, (nat, nat, nat)) -> bool
+    decreases f,
+{
+    if f == 0 {
+        |a: bool, n: Seq<u32>, m: (nat, nat, nat)| false
+    } else {
+        measure_with(x, measure_at(x, (f - 1) as nat))
+    }
+}
+
+/// The measures `m` of expanding the document `s`.
+pub open spec fn doc_measures(s: Seq<u32>, m: (nat, nat, nat)) -> bool {
+    exists|x: Seq<u32>, i: int, j: int, ns: Seq<(bool, Seq<u32>)>, f: nat|
+        #![trigger doc_split(s, x, i, j), measures_of(measure_at(x, f), ns, m)]
+        doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && measures_of(measure_at(x, f), ns, m)
+}
+
+// --- The outcome ------------------------------------------------------------------------------
+
+/// The measure the limit `l` bounds, and its budget.
+pub open spec fn over(l: Limit, m: (nat, nat, nat), b: Budget) -> bool {
+    match l {
+        Limit::EntityExpansionDepth => m.0 > b.max_depth as nat,
+        Limit::EntityExpansionCount => m.1 > b.max_count as nat,
+        Limit::EntityExpansionSize => m.2 > b.max_size as nat,
+    }
+}
+
+/// The document's measures exceed the budget's limit `l`.
+pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
+    exists|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b)
+}
+
+/// The outcome of expanding the document `s` within the budget `b`: the first constraint it
+/// breaks, else the first limit it exceeds (depth, count, size), else within budget.
+pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
+    if !p_document()(s) {
+        ExpansionResult::NotWellFormed(Rule::P1Document)
+    } else if !wfc_no_recursion()(s) {
+        ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
+    } else if !entities_content()(s) {
+        ExpansionResult::NotWellFormed(Rule::P43Content)
+    } else if !entities_att_no_lt()(s) {
+        ExpansionResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
+    } else if !entities_att_text()(s) {
+        ExpansionResult::NotWellFormed(Rule::P10AttValue)
+    } else if exceeds(s, b, Limit::EntityExpansionDepth) {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
+    } else if exceeds(s, b, Limit::EntityExpansionCount) {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionCount)
+    } else if exceeds(s, b, Limit::EntityExpansionSize) {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionSize)
+    } else {
+        ExpansionResult::WithinBudget
+    }
+}
+
+// --- T4a: bounded expansion -------------------------------------------------------------------
+
+/// Theorem T4a (plan §6.2 T4, spec part; decision 0006), stated for review and proven in a
+/// later step. For every document `s` and budget `b`:
+///
+/// 1. Within budget, the document's expansion exists, and every expansion is at most
+///    `|s| + max_size` long, with every measure within the budget.
+/// 2. `ResourceLimit(l)` only when the expansion exists and is well defined (no recursion,
+///    every replacement text well-formed where it is used) and its measure for `l` exceeds
+///    the budget.
+/// 3. A larger budget never turns a document within budget into one over it.
+pub open spec fn t4a_statement() -> bool {
+    forall|s: Seq<u32>, b: Budget|
+        {
+            &&& spec_expansion_result(s, b) == ExpansionResult::WithinBudget ==> {
+                &&& exists|e: Seq<u32>| doc_expansion(s, e)
+                &&& forall|e: Seq<u32>| #[trigger] doc_expansion(s, e) ==> e.len() <= s.len() + b.max_size as nat
+                &&& forall|m: (nat, nat, nat)|
+                    #[trigger] doc_measures(s, m) ==> m.0 <= b.max_depth as nat && m.1 <= b.max_count as nat && m.2
+                        <= b.max_size as nat
+            }
+            &&& forall|l: Limit|
+                #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> (exists|e: Seq<u32>| doc_expansion(s, e)) && wfc_no_recursion()(s)
+                    && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l)
+            &&& forall|b2: Budget|
+                spec_expansion_result(s, b) == ExpansionResult::WithinBudget && b.max_depth <= b2.max_depth && b.max_count
+                    <= b2.max_count && b.max_size <= b2.max_size ==> #[trigger] spec_expansion_result(s, b2)
+                    == ExpansionResult::WithinBudget
+        }
+}
+
+} // verus!
