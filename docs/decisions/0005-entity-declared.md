@@ -136,6 +136,8 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
   first declaration encountered is binding") has its [73] `EntityDef` in `def`. It is written
   as `int_subset_without_ge(n) GEDecl(n, def) intSubset`, where `int_subset_without_ge(n)` is
   [28b] without a `GEDecl` named `n` of its own.
+  `GEDecl(n, def)` (`ge_decl_def`) takes an `EntityDef` that is also in `def`
+  (`entity_def_and`), so that it is [71] for any `def` ([ledger 0009](../../ledger/0009.md)).
 - The kinds: `unparsed_def` (`ExternalID NDataDecl`), `external_def` (`ExternalID
   NDataDecl?`), and `entity_value_lt`, an `EntityValue` with a `<` among its characters or a
   `CharRef` to `<` (`char_ref_lt`); per §4.5 these are the internal entities whose

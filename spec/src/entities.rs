@@ -312,12 +312,18 @@ pub open spec fn spec_entity_declared_result(s: Seq<u32>) -> WfResult {
 
 // --- What a declaration declares (decision 0005, step 2) ------------------------------------
 
+/// Production [73] `EntityDef`, XML 1.0 (Fifth Edition) §4.2, restricted to `def`: the
+/// strings that are an `EntityDef` and in `def` (ledger 0009).
+pub open spec fn entity_def_and(def: Lang) -> Lang {
+    |t: Seq<u32>| p_entity_def()(t) && def(t)
+}
+
 /// Production [71] `GEDecl`, XML 1.0 (Fifth Edition) §4.2, with its `Name` fixed to `n` and its
 /// [73] `EntityDef` in `def`.
 pub open spec fn ge_decl_def(n: Seq<u32>, def: Lang) -> Lang {
     cat(
         lit(str("<!ENTITY")),
-        cat(p_s(), cat(lit(n), cat(p_s(), cat(def, cat(opt(p_s()), lit(str(">"))))))),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(entity_def_and(def), cat(opt(p_s()), lit(str(">"))))))),
     )
 }
 
