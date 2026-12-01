@@ -194,7 +194,22 @@ fn expansion_constraints() {
             "<!DOCTYPE d [<!ENTITY e '&f;'><!ENTITY f 'x&#xD800;'>]><d a='&e;'/>",
             Some(Rule::WfcLegalCharacter),
         ),
-        ("<!DOCTYPE d [<!ENTITY e '&#0;'>]><d/>", None),
+        // ... in every entity value of the internal subset, referenced or not, general or
+        // parameter (ledger 0011), but not in a comment.
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#0;'>]><d/>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e 'x'><!ENTITY e '&#0;'>]><d>&e;</d>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY % p \"&#xFFFE;\">]><d/>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        ("<!DOCTYPE d [<!-- <!ENTITY e '&#0;'> -->]><d/>", None),
+        ("<!DOCTYPE d [<!ENTITY e '&#38;#0;'>]><d/>", None),
         // The replacement text of an entity referenced in content is `content` (§4.3.2).
         (
             "<!DOCTYPE d [<!ENTITY e '<a>'>]><d>&e;</d>",

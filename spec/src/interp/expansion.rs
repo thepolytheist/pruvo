@@ -8,15 +8,27 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::common::p_entity_value;
 #[cfg(verus_only)]
+use crate::common::{entity_value_char_dquote, entity_value_char_squote};
+#[cfg(verus_only)]
+use crate::element_decl::p_cp;
+#[cfg(verus_only)]
 use crate::expansion::*;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_entity_value;
+use crate::interp::dtd::{ends_int_subset_gen, is_ev_char_dquote, is_ev_char_squote};
+#[cfg(verus_only)]
+use crate::interp::dtd::{int_subset_gen, markupdecl_gen};
+#[cfg(verus_only)]
+use crate::interp::element_decl::lemma_element_decl_with;
+use crate::interp::element_decl::{copy_ends, cp_table_full};
+use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_delimited;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::references::ends_pe_reference;
 use crate::interp::references::{is_entity_ref, legal_char_of_ref};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_reference_shape, ref_shape};
@@ -25,7 +37,11 @@ use crate::interp::traced::{lemma_t_star_append, lemma_t_star_first};
 #[cfg(verus_only)]
 use crate::names::{p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
+use crate::prolog::digit;
+#[cfg(verus_only)]
 use crate::references::{char_ref_value, p_char_ref, p_entity_ref, p_reference};
+#[cfg(verus_only)]
+use crate::references::{hex_digit, p_pe_reference};
 #[cfg(verus_only)]
 use crate::traced::*;
 use vstd::prelude::*;
@@ -384,6 +400,202 @@ pub fn replacement_text_of(v: &[u32]) -> (res: Option<Vec<u32>>)
         }
     }
     res
+}
+
+// --- Legal Character in the entity values of an internal subset (ledger 0011) ---------------
+
+fn ends_quote(s: &[u32], k: usize, q: u32) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        q == 0x22 || q == 0x27,
+    ensures
+        q == 0x22 ==> is_ends(s@, k as int, lit(str("\"")), r@),
+        q == 0x27 ==> is_ends(s@, k as int, lit(str("'")), r@),
+{
+    let t: &[u32] = &[q];
+    proof {
+        reveal_strlit("\"");
+        reveal_strlit("'");
+        if q == 0x22 {
+            assert(t@ =~= str("\""));
+        } else {
+            assert(t@ =~= str("'"));
+        }
+    }
+    ends_lit(s, k, t)
+}
+
+fn is_legal_char_ref(s: &[u32]) -> (r: bool)
+    ensures
+        r == legal_char_ref()(s@),
+{
+    legal_char_of_ref(s).is_some()
+}
+
+fn ends_reference_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, reference_legal(), r@),
+{
+    proof {
+        reveal_strlit("&");
+        reveal_strlit("&#");
+        reveal_strlit("&#x");
+        lemma_starts_with_lit(str("&"), cat(p_name_grammar(), lit(str(";"))));
+        lemma_starts_with_lit(str("&#"), cat(plus(class(digit())), lit(str(";"))));
+        lemma_starts_with_lit(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))));
+        assert(starts_with(p_entity_ref(), 0x26u32));
+        assert(starts_with(legal_char_ref(), 0x26u32));
+    }
+    let er = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, p_entity_ref(), r@),
+        { ends_whole_from(s, k, &is_entity_ref, Ghost(p_entity_ref()), 0x26) };
+    let cr = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, legal_char_ref(), r@),
+        { ends_whole_from(s, k, &is_legal_char_ref, Ghost(legal_char_ref()), 0x26) };
+    ends_alt(s, k, &er, &cr, Ghost(p_entity_ref()), Ghost(legal_char_ref()))
+}
+
+fn ends_ev_legal_refs(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, alt(p_pe_reference(), reference_legal()), r@),
+{
+    ends_alt(s, k, &ends_pe_reference, &ends_reference_legal, Ghost(p_pe_reference()), Ghost(reference_legal()))
+}
+
+fn ends_entity_value_legal_dq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("\"")), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal()))), lit(str("\"")))), r@),
+{
+    let q = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("\"")), r@),
+        { ends_quote(s, k, 0x22) };
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(entity_value_char_dquote()), r@),
+        { ends_class(s, k, &is_ev_char_dquote, Ghost(entity_value_char_dquote())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal())), r@),
+        { ends_alt(s, k, &c, &ends_ev_legal_refs, Ghost(class(entity_value_char_dquote())), Ghost(alt(p_pe_reference(), reference_legal()))) };
+    let body = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal()))), r@),
+        { ends_star(s, k, &piece, Ghost(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal())))) };
+    ends_cat3(
+        s,
+        k,
+        &q,
+        &body,
+        &q,
+        Ghost(lit(str("\""))),
+        Ghost(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal())))),
+        Ghost(lit(str("\""))),
+    )
+}
+
+fn ends_entity_value_legal_sq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("'")), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal()))), lit(str("'")))), r@),
+{
+    let q = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("'")), r@),
+        { ends_quote(s, k, 0x27) };
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(entity_value_char_squote()), r@),
+        { ends_class(s, k, &is_ev_char_squote, Ghost(entity_value_char_squote())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal())), r@),
+        { ends_alt(s, k, &c, &ends_ev_legal_refs, Ghost(class(entity_value_char_squote())), Ghost(alt(p_pe_reference(), reference_legal()))) };
+    let body = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal()))), r@),
+        { ends_star(s, k, &piece, Ghost(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal())))) };
+    ends_cat3(
+        s,
+        k,
+        &q,
+        &body,
+        &q,
+        Ghost(lit(str("'"))),
+        Ghost(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal())))),
+        Ghost(lit(str("'"))),
+    )
+}
+
+/// Ends of `entity_value_legal()`.
+fn ends_entity_value_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, entity_value_legal(), r@),
+{
+    ends_alt(
+        s,
+        k,
+        &ends_entity_value_legal_dq,
+        &ends_entity_value_legal_sq,
+        Ghost(cat(lit(str("\"")), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), reference_legal()))), lit(str("\""))))),
+        Ghost(cat(lit(str("'")), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal()))), lit(str("'"))))),
+    )
+}
+
+/// Executable check for `int_subset_legal_chars` (ledger 0011).
+pub fn is_int_subset_legal_chars(s: &[u32]) -> (r: bool)
+    ensures
+        r == int_subset_legal_chars()(s@),
+{
+    let t = cp_table_full(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            t@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&t[k2]) };
+    proof {
+        lemma_element_decl_with();
+        assert(markupdecl_gen(p_cp(), entity_value_legal()) == markupdecl_legal_chars());
+        assert(int_subset_gen(p_cp(), entity_value_legal()) == int_subset_legal_chars());
+    }
+    let e = ends_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &ends_entity_value_legal, Ghost(entity_value_legal()));
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    e[s.len()]
 }
 
 } // verus!

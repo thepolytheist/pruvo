@@ -73,7 +73,9 @@ STEP3_DTDS = ["<!DOCTYPE a [<!ENTITY e '<b/>'>]>", "<!DOCTYPE a [<!ENTITY e '<b>
               "<!DOCTYPE a [<!ENTITY e '<![CDATA[<&#38;]]>'>]>", "<!DOCTYPE a [<!ENTITY e '<!--c-->&f;'><!ENTITY f 'y'>]>",
               "<!DOCTYPE a [<!ENTITY e '<?p x?>'>]>", "<!DOCTYPE a [<!ENTITY e '&#0;'>]>",
               "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f 'x&#xFFFE;'>]>",
-              "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '&e;'>]>", "<!DOCTYPE a [<!ENTITY e '&e;'><!ENTITY e 'x'>]>"]
+              "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '&e;'>]>", "<!DOCTYPE a [<!ENTITY e '&e;'><!ENTITY e 'x'>]>",
+              "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '&#0;'>]>", "<!DOCTYPE a [<!ENTITY % p '&#0;'>]>",
+              "<!DOCTYPE a [<!-- <!ENTITY e '&#0;'> -->]>"]
 STEP3_BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a>&e;&e;</a>", "<a><b x=\"&e;\">&e;</b></a>",
                 "<a>&e;&f;</a>"]
 EMPTIES = ["<a/>", "<a />", "<a b='1'/>", "<a b='1' />", "<a/ >", "<a / >", "<a b/>"]
