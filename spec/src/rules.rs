@@ -37,6 +37,14 @@ pub enum Rule {
     WfcNoExternalEntityReferences,
     /// Well-formedness constraint: No < in Attribute Values, XML 1.0 (Fifth Edition) §3.1.
     WfcNoLtInAttributeValues,
+    /// Well-formedness constraint: No Recursion, XML 1.0 (Fifth Edition) §4.1.
+    WfcNoRecursion,
+    /// The replacement text of an internal entity referenced in content does not match
+    /// production [43] `content`, XML 1.0 (Fifth Edition) §4.3.2.
+    P43Content,
+    /// The replacement text of an internal entity referenced in an attribute value is not text
+    /// that production [10] `AttValue` allows, XML 1.0 (Fifth Edition) §3.3.3, §4.4.5.
+    P10AttValue,
 }
 
 /// Outcome of a well-formedness check.
@@ -65,6 +73,9 @@ impl Rule {
             Rule::WfcParsedEntity => "WFC-PARSED-ENTITY",
             Rule::WfcNoExternalEntityReferences => "WFC-NO-EXTERNAL-ENTITY-REFERENCES",
             Rule::WfcNoLtInAttributeValues => "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+            Rule::WfcNoRecursion => "WFC-NO-RECURSION",
+            Rule::P43Content => "P-43-CONTENT",
+            Rule::P10AttValue => "P-10-ATTVALUE",
         }
     }
 }

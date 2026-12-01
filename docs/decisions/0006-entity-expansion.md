@@ -1,0 +1,156 @@
+# 0006: Entity expansion, No Recursion and the expansion budget (T4a)
+
+- **Status:** Proposed: the definitions and the T4a statement are for review; proofs follow
+- **Date:** 2026-12-01
+- **Plan step:** Phase 1, step 4 (plan §4); step 3 of [decision 0005](0005-entity-declared.md);
+  theorem T4 (plan §6.2)
+
+## Context
+
+Plan §4 step 4 asks for entity expansion "specified semantically, not operationally:
+replacement text, recursion prohibition (`WFC-NO-RECURSION`), and a parameterized expansion
+budget as part of the spec's result type", so that billion-laughs safety is a theorem. The
+data model (decision 0002) already has the outcome `ResourceLimit(Limit)` with three kinds:
+expansion depth, total size and count. Decision 0005 left this as its step 3, with the indirect
+references of the constraints of its steps 1 and 2.
+
+The plan's T4 is about the parser: "output size and work are ≤ f(input length, budget)". There
+is no parser yet, and no tree construction to produce `Accepted(Document)`. So T4 is split:
+**T4a**, a bound the spec itself guarantees, stated now and frozen once reviewed, and **T4b**,
+the parser's work bound, stated with the parser (Phase 3).
+
+## Decisions (by the user, before this step)
+
+1. **The budget is three absolute limits**, a parameter of the spec: `Budget { max_depth,
+   max_count, max_size }`, one per `Limit` kind. No amplification ratio.
+2. **Well-formedness first.** Every constraint is decided per entity, without expanding the
+   document. `ResourceLimit` is the outcome only for a document that satisfies them all but
+   whose expansion exceeds the budget.
+3. **The statement first.** This PR holds the definitions and the T4a statement, without
+   proofs, for review against the W3C text. Then: checkers and their proofs; the T4a proof
+   with a billion-laughs benchmark; the indirect references of Entity Declared, Parsed Entity
+   and No External Entity References.
+
+## Encoding
+
+### Traced grammars (`spec/src/traced.rs`)
+
+Counting expansions needs the references of a string, with multiplicity, and only the real
+ones: a `&x;` inside a CDATA section, a comment or a PI is not a reference. A scan for `&` gets
+this wrong; the grammar gets it right. So the combinators of `grammar.rs` are lifted to
+**traced grammars**: `Traced<A>` relates a string to the sequence of values its parts emit
+(`t_lang`, `t_cat`, `t_alt`, `t_opt`, `t_star`). Each splits the trace the way its counterpart
+splits the string. Forgetting the trace gives back the `grammar.rs` language; a later proof
+states this for each production below.
+
+Productions [67], [10], [41], [40], [44], [43] and [39] are transcribed as traced grammars
+(`reference_t` … `element_t`, by nesting depth as in decision 0004), with four emitters: plain
+text, a `CharRef`, an `EntityRef` in content, and one in an attribute value. Two instances:
+
+- **References** (`element_refs`, `rt_refs`): plain text and character references emit
+  nothing; an entity reference emits `(in_att, Name)`, its context and name.
+- **Expansion** (`exp_at`, `doc_expansion`): plain text emits itself, a character reference its
+  character, and an entity reference its expansion.
+
+### Replacement text (§4.5)
+
+`replacement_text(v, r)`: `r` is the [9] `EntityValue` `v` between its quotes, item by item: a
+character stands for itself, a `CharRef` for its character (§4.4.5, Included in Literal), an
+`EntityRef` for itself (§4.4.7, Bypassed). A `PEReference` has no replacement: WFC PEs in
+Internal Subset forbids it in the internal subset. `rt_of(x, n, r)` holds when the binding
+declaration of `n` in `x` (§4.2, decision 0005's `ge_binds`) is internal with replacement text
+`r`.
+
+### Contexts and the reference graph
+
+A replacement text is read in the context of its reference. In content it must match [43]
+`content` (§4.3.2). In an attribute value it is processed in place (§3.3.3, §4.4.5), so it must
+be text that [10] `AttValue` allows between its quotes, quotes included (`att_text_t`). The
+references inside it inherit that context, except that references in the attribute values of
+elements inside a content replacement text are in attribute context.
+
+`ref_edge(x, a, n, b, m)`: the reference `(b, m)` is in the replacement text of `n` read in
+context `a`. `ref_path` is a path of `k ≥ 1` edges. `reachable(s, x, a, n)`: `(a, n)` is in the
+document element of `s`, or reached from a reference there.
+
+### Constraints and rule IDs
+
+Each applies to the entities `reachable` from the document element. §4.3.2: "Only parsed
+entities that are referenced directly or indirectly within the document are required to be
+well-formed."
+
+| Predicate | Text | Rule ID |
+|---|---|---|
+| `wfc_no_recursion` | §4.1 WFC No Recursion: no reachable entity has a path back to itself, in either context | `WFC-NO-RECURSION` (new) |
+| `entities_content` | §4.3.2: the replacement text of an internal entity referenced in content matches [43] `content` | `P-43-CONTENT` (new) |
+| `entities_att_no_lt` | §3.1 WFC No < in Attribute Values, for indirect references too | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` (existing) |
+| `entities_att_text` | §3.3.3, §4.4.5: the replacement text of an entity referenced in an attribute value is text `AttValue` allows | `P-10-ATTVALUE` (new) |
+
+The three new IDs are appended to `Rule`; no existing definition changes.
+
+### Expansion (§4.4)
+
+`exp_with(x, inner)`: a reference to an internal entity expands to its replacement text with
+each reference in it expanded (by `inner`), read in its context. A predefined entity the subset
+does not declare expands to its character (§4.6). **Any other reference stays as it is**:
+external and unparsed entities are not read in v1, and an undeclared name is allowed only where
+WFC Entity Declared does not apply (decision 0005). The other rules reject these where the W3C
+text does. `exp_at(x, f)` nests `exp_with` `f` deep. `doc_expansion(s, e)`: `e` is `s` with
+each reference in its document element expanded.
+
+### Measures and the outcome
+
+A measure is `(depth, count, size)` (`measure_with`, `measure_at`, `measures_of`,
+`doc_measures`). Expanding a reference to an internal entity with replacement text `r` adds one
+level of depth and one to the count, and copies `|r|` characters, plus the measures of the
+references in `r`. A list of references takes the deepest depth and sums the rest. Other
+references measure `(0, 0, 0)`. Counting copied replacement text, rather than the length of the
+result, makes `size` a measure of work, and is what bounds the result (T4a part 1).
+
+`spec_expansion_result(s, b)` returns, in this order: `NotWellFormed(P-1-DOCUMENT)`,
+`NotWellFormed` for the four constraints above in the order of the table, then
+`ResourceLimit` for depth, count and size, then `WithinBudget`. It is a new
+`ExpansionResult`, not yet `Outcome`: the outcome of a whole document, with every rule and the
+tree, comes with tree construction (plan §4 steps 5 to 7). That outcome will check every rule
+before the budget, by decision 2.
+
+## T4a, for review
+
+`t4a_statement()` in `spec/src/expansion.rs`. For every document `s` and budget `b`:
+
+1. **Within budget, the expansion exists and is bounded.** If the result is `WithinBudget`,
+   some `doc_expansion(s, e)` exists, every one has `|e| ≤ |s| + max_size`, and every measure
+   is within the budget.
+2. **No false alarms.** If the result is `ResourceLimit(l)`, the expansion exists, the document
+   has no recursion and every replacement text is well-formed where it is used, and its
+   measure for `l` exceeds the budget.
+3. **Monotone.** If the result is `WithinBudget`, it stays so under any budget at least as
+   large in all three limits.
+
+Part 1's length bound is the substantive one: each expansion is at most as long as the
+replacement text it copies, so `|e| ≤ |s| + size`. With part 2, the budget rejects exactly the
+documents whose expansion exceeds it: a billion-laughs document returns `ResourceLimit` under
+any budget smaller than its expansion.
+
+**T4b** (Phase 3): for every input and budget, the parser's work is at most a function of the
+input length and the budget. It is stated with the parser, against this budget.
+
+## Not covered here, and where it goes
+
+- The indirect references of WFC Entity Declared, Parsed Entity and No External Entity
+  References: step 3, PR 4. Until then, the expansion leaves such references unexpanded.
+- Default budget values: with the checkers (PR 2), chosen so that the W3C suite's
+  well-formed documents are within budget and recorded with their reasons.
+- Attribute-value normalization (§3.3.3) and the tree: plan §4 steps 5 to 7. The expansion
+  here replaces references only.
+- Parameter-entity replacement text and WFC In DTD: step 4 of decision 0005.
+
+## Points to check in review
+
+- `rt_item` against §4.5 and §4.4.5/§4.4.7, and `att_text_char` against §3.3.3 and §4.4.5.
+- The traced productions against [67], [10], [41], [40], [44], [43], [39], symbol for symbol.
+- Recursion counted across contexts (`b` free in `wfc_no_recursion`), and only for reachable
+  entities, per §4.3.2.
+- The order of the outcome, and that `size` counts copied replacement text.
+- Unexpanded references (external, unparsed, undeclared) measuring `(0, 0, 0)`.
+- The T4a statement: these three parts, and the split from T4b.
