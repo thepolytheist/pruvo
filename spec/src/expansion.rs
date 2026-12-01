@@ -511,25 +511,35 @@ pub open spec fn doc_expansion(s: Seq<u32>, e: Seq<u32>) -> bool {
 // A measure is `(depth, count, size)`: how deeply expansions nest, how many references are
 // expanded, and how many characters of replacement text are copied.
 
-/// The measures of the references `ns`, given those of single references, `inner`: the
-/// deepest depth, and the sums of counts and sizes.
-pub open spec fn measures_of(inner: spec_fn(bool, Seq<u32>, (nat, nat, nat)) -> bool, ns: Seq<(bool, Seq<u32>)>, m: (nat, nat, nat)) -> bool
-    decreases ns.len(),
+/// The measures `ms` of a list of references combined: the deepest depth, and the sums of
+/// counts and sizes.
+pub open spec fn combine_measures(ms: Seq<(nat, nat, nat)>) -> (nat, nat, nat)
+    decreases ms.len(),
 {
-    if ns.len() == 0 {
-        m == (0nat, 0nat, 0nat)
+    if ms.len() == 0 {
+        (0nat, 0nat, 0nat)
     } else {
-        exists|m1: (nat, nat, nat), m2: (nat, nat, nat)|
-            inner(ns[0].0, ns[0].1, m1) && measures_of(inner, ns.subrange(1, ns.len() as int), m2) && m == (
-                if m1.0 >= m2.0 {
-                    m1.0
-                } else {
-                    m2.0
-                },
-                m1.1 + m2.1,
-                m1.2 + m2.2,
-            )
+        let a = ms[0];
+        let b = combine_measures(ms.subrange(1, ms.len() as int));
+        (
+            if a.0 >= b.0 {
+                a.0
+            } else {
+                b.0
+            },
+            a.1 + b.1,
+            a.2 + b.2,
+        )
     }
+}
+
+/// The measures of the references `ns`, given those of single references, `inner`: one
+/// measure per reference, combined (`combine_measures`; ledger 0012).
+pub open spec fn measures_of(inner: spec_fn(bool, Seq<u32>, (nat, nat, nat)) -> bool, ns: Seq<(bool, Seq<u32>)>, m: (nat, nat, nat)) -> bool {
+    exists|ms: Seq<(nat, nat, nat)>|
+        #![trigger combine_measures(ms)]
+        ms.len() == ns.len() && (forall|i: int| 0 <= i < ns.len() ==> inner(ns[i].0, ns[i].1, #[trigger] ms[i]))
+            && m == combine_measures(ms)
 }
 
 /// One level of measures: expanding a reference to an internal entity `n` with replacement

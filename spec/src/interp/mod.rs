@@ -22,6 +22,7 @@ pub mod entities;
 pub mod entity_decl;
 pub mod expansion;
 pub mod grammar;
+pub mod measure;
 pub mod model;
 pub mod names;
 pub mod notation;

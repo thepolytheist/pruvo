@@ -29,3 +29,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0009](0009.md) | `ge_decl_def` accepts any language as the `EntityDef` of a declaration (latent) | SPEC-BUG |
 | [0010](0010.md) | The replacement text of a character reference to an illegal character is unspecified | SPEC-BUG |
 | [0011](0011.md) | Legal Character is checked only in the entity values of referenced entities; libxml2 and expat check every declaration | SPEC-BUG |
+| [0012](0012.md) | `measures_of` cannot be established for any non-empty list of references (its only trigger is its own recursive call) | SPEC-BUG |

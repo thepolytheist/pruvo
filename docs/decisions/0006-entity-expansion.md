@@ -105,7 +105,8 @@ each reference in its document element expanded.
 A measure is `(depth, count, size)` (`measure_with`, `measure_at`, `measures_of`,
 `doc_measures`). Expanding a reference to an internal entity with replacement text `r` adds one
 level of depth and one to the count, and copies `|r|` characters, plus the measures of the
-references in `r`. A list of references takes the deepest depth and sums the rest. Other
+references in `r`. A list of references takes the deepest depth and sums the rest
+(`combine_measures` over one measure per reference, ledger 0012). Other
 references measure `(0, 0, 0)`. Counting copied replacement text, rather than the length of the
 result, makes `size` a measure of work, and is what bounds the result (T4a part 1).
 
