@@ -41,7 +41,7 @@ fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
 
 /// Ends of `prolog root Misc*` from position 0, with the root element's table `tel` for the
 /// language `root`.
-fn document_ends(s: &[u32], tel: &[Vec<bool>], Ghost(root): Ghost<Lang>) -> (r: bool)
+pub fn document_ends(s: &[u32], tel: &[Vec<bool>], Ghost(root): Ghost<Lang>) -> (r: bool)
     requires
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, root, #[trigger] tel@[k]@),

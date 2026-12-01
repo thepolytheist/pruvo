@@ -213,20 +213,79 @@ references, and strings outside the grammar.
 ## Follow-up: the replacement texts of a subset (step 3, PR 2c)
 
 `internal_entities_of` (`spec/src/interp/entities.rs`) returns, for an internal subset `x`, a
-`(name, replacement text)` pair per binding declaration of an internal entity, and is proven
+`(name, replacement text)` pair per binding declaration of an internal entity that has a
+replacement text, and is proven
 to list exactly the pairs `rt_of` relates: `rt_of(x, n, r) <==> (n, r)` is listed. It reuses
 the subset tables of decision 0005 (`binds_here` with `EntityDef` an `EntityValue`), so no
 uniqueness of the subset's parse is needed: every binding position is tried.
 
 At a binding position, the value is found by position (`ev_extent`): after the white space
 that follows the name, from a quote to the next one (`lemma_ev_shape`: a value cannot hold its
-own quote). `lemma_gdd_extent` proves the `EntityDef` of any `GEDecl` at that position is that
-substring, and that swapping it for another `EntityDef` there keeps a `GEDecl`, so the binding
-declaration has replacement text `r` exactly when that value's replacement text is `r`
-(`replacement_text_of`, PR 2a).
+own quote). `lemma_gdd_extent` starts from a `GEDecl` match at that position whose `EntityDef`
+is an entity value (`d1`): it proves that value is that substring, and that the same split is
+a `GEDecl` with any other `EntityDef` language `d2` that accepts the same substring. It does not
+move the substring or describe other matches. Applied to the entity values and to the values
+with replacement text `r`, it shows the binding declaration has replacement text `r` exactly
+when that value's replacement text is `r` (`replacement_text_of`, PR 2a).
 
 **Evidence:** 3 mutations caught: the value taken to end one character early, the value taken
 to start at the name, and every declaration taken as binding. `spec/tests/expansion.rs` covers
 the first declaration binding, character references in values, white space around the name,
 the other quote inside a value, and declarations without replacement text (external,
 illegal character reference, parameter entity, inside a PI or a comment).
+
+## Follow-up: the reference graph and the step-3 constraints (step 3, PR 2d)
+
+The five constraints of this step, as `spec_expansion_result` orders them (No Recursion, Legal
+Character, `content`, No `<`, attribute value text), are checked by
+`check_expansion_constraints` (`spec/src/interp/entities.rs`), which returns the first one the
+document breaks, by its rule, or none. It is proven against the spec definitions as written.
+
+**One split** (`spec/src/interp/refgraph.rs`). For an internal subset `x` and the references
+`ns` of a document element (the roots), the references that can occur are numbered: the
+roots, and every reference of every replacement text read in content and in an attribute
+value (`rt_refs_of`, PR 2b, on the pairs of `internal_entities_of`, PR 2c). `build_graph`
+gives each number its successors and is proven to have exactly the spec's edges
+(`graph_of`: `ref_edge` holds exactly when the graph has the edge). Paths in the graph are
+then exactly the spec's `ref_path`s (`lemma_path`). A worklist search over numbers
+(`reach_idx`, proven both ways against paths, terminating because each step marks a new
+number) gives the references reached from the roots (`lemma_reach`: exactly `from_roots`,
+the inner part of `reachable`). At each reached reference, `node_ok(w, ...)` states
+constraint `w` as the spec does at one reference. No Recursion searches again from the
+reference's successors and looks for its own name. Legal Character looks the name up among
+the names bound to an entity value with an illegal character reference (`illegal_char_names`,
+an ends function for `entity_value_illegal_char` with the subset tables of decision 0005).
+The other three test each replacement text of the name. `split_first_broken` returns the
+first `w` that fails at some reached reference.
+
+**Every split** (`spec/src/interp/entities.rs`). `reachable` is a union over every way the
+document splits (`doc_split`). The candidates for `x` are the empty subset and every
+`subset_at` position, as for step 2's `search_kind` (`lemma_x_position`: a non-empty subset
+with a split is at one). For each, every prolog end with an element after it followed by
+`Misc*` is a split (`splits_with`), and the element's references come from the machine
+(`element_refs_known`). The first broken constraint of the document is the least over all
+splits. `lemma_reach_ok` and `lemma_x_ok` restate each of the five spec constraints as "at
+every reference reached in every split", so the per-split results add up to them.
+
+**Evidence:** 9 mutations caught: No `<` checked in content instead of attribute values, the
+recursion search started at the reference itself, the search following only the first edge
+of each node, attribute-value edges read as content, Legal Character checked against the
+wrong names, `Misc*` after the element not checked, one-character subsets skipped, legal
+instead of illegal character references, and the last broken constraint reported instead of
+the first. `spec/tests/expansion.rs` covers each constraint directly and indirectly, in
+content and in attribute values, entities that are declared but not referenced, and the
+order of the rules. `oracle/spike/content_diff.py` now applies the five constraints and adds
+150 documents whose entities have markup, reference other entities or themselves, or have
+illegal character references. libxml2 and expat agree on all of them but two: an entity value
+with an illegal character reference that the document does not reference. Both parsers reject
+it at the declaration; the spec checks only referenced entities. That is ledger 0011, a
+proposed spec fix in its own PR.
+
+`lemma_rt_step` (PR 2a) went over its resource limit with this code present; its per-trace
+step is now its own lemma (`lemma_rt_step_trace`), with the same statement.
+
+**Cost.** The candidates and splits are those of step 2. Per split, the graph has one node per
+distinct reference in the roots and replacement texts, and No Recursion searches once per
+reached reference, so the work is about the number of references times the size of the graph.
+That is enough for this step; the measures (PR 2e) and T4a's benchmark (PR 3) will show
+whether it needs to be cheaper.

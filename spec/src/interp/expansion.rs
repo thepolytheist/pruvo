@@ -128,6 +128,25 @@ pub open spec fn rt_scanned(u: Seq<u32>, i: int, out: Seq<u32>) -> bool {
             && in_t_star(rt_item(), u.subrange(i, u.len() as int), r.subrange(out.len() as int, r.len() as int))
 }
 
+/// One step of the scanner, for one trace `r` of `u`.
+proof fn lemma_rt_step_trace(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<u32>, r: Seq<u32>)
+    requires
+        rt_scanned(u, i, out),
+        i < k <= u.len(),
+        rt_first_is(u, i, k, o),
+        in_t_star(rt_item(), u, r),
+    ensures
+        (out + o).len() <= r.len(),
+        r.subrange(0, (out + o).len() as int) == out + o,
+        in_t_star(rt_item(), u.subrange(k, u.len() as int), r.subrange((out + o).len() as int, r.len() as int)),
+{
+    let rr = r.subrange(out.len() as int, r.len() as int);
+    let (kk, oo) = lemma_t_star_first(rt_item(), u, i, rr);
+    assert(kk == k && oo == o);
+    assert(r.subrange(0, (out + o).len() as int) =~= r.subrange(0, out.len() as int) + rr.subrange(0, o.len() as int));
+    assert(rr.subrange(o.len() as int, rr.len() as int) =~= r.subrange((out + o).len() as int, r.len() as int));
+}
+
 /// One step of the scanner: the only piece at `i` ends at `k` and emits `o`.
 proof fn lemma_rt_step(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<u32>)
     requires
@@ -148,11 +167,7 @@ proof fn lemma_rt_step(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<u32>)
         u.subrange(k, u.len() as int),
         r.subrange((out + o).len() as int, r.len() as int),
     ) by {
-        let rr = r.subrange(out.len() as int, r.len() as int);
-        let (kk, oo) = lemma_t_star_first(rt_item(), u, i, rr);
-        assert(kk == k && oo == o);
-        assert(r.subrange(0, (out + o).len() as int) =~= r.subrange(0, out.len() as int) + rr.subrange(0, o.len() as int));
-        assert(rr.subrange(o.len() as int, rr.len() as int) =~= r.subrange((out + o).len() as int, r.len() as int));
+        lemma_rt_step_trace(u, i, k, out, o, r);
     }
 }
 
