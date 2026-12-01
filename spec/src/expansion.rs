@@ -8,7 +8,7 @@
 //!
 //! Every constraint here is decided per entity, without expanding the document, and
 //! `spec_expansion_result` checks them before the budget. It checks only [1] `document` and the
-//! four constraints of this module, not the constraints of earlier steps: the outcome of a
+//! five constraints of this module, not the constraints of earlier steps: the outcome of a
 //! whole document, which checks every rule before the budget, comes with tree construction
 //! (decision 0006). T4a, the bound the budget guarantees, is stated at the end
 //! (`t4a_statement`) and proven in a later step.
@@ -22,7 +22,10 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
-use crate::common::{att_value_char_dquote, att_value_char_squote, p_entity_value, p_s};
+use crate::common::{
+    att_value_char_dquote, att_value_char_squote, entity_value_char_dquote,
+    entity_value_char_squote, p_entity_value, p_s,
+};
 #[cfg(verus_only)]
 use crate::document::p_document;
 #[cfg(verus_only)]
@@ -39,7 +42,9 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{p_eq, p_misc};
 #[cfg(verus_only)]
-use crate::references::{char_ref_value, p_char_ref, p_entity_ref, wfc_legal_character};
+use crate::references::{
+    char_ref_value, p_char_ref, p_entity_ref, p_pe_reference, p_reference, wfc_legal_character,
+};
 use crate::rules::Rule;
 #[cfg(verus_only)]
 use crate::traced::*;
@@ -356,6 +361,49 @@ pub open spec fn wfc_no_recursion() -> Lang {
             #[trigger] reachable(s, x, a, n) ==> !#[trigger] ref_path(x, a, n, b, n, k)
 }
 
+/// A [66] `CharRef` to a character that breaks WFC Legal Character, XML 1.0 (Fifth Edition)
+/// §4.1.
+pub open spec fn illegal_char_ref() -> Lang {
+    |t: Seq<u32>| p_char_ref()(t) && !wfc_legal_character(t)
+}
+
+/// An [9] `EntityValue`, XML 1.0 (Fifth Edition) §2.3, with a `CharRef` to an illegal character
+/// among its references.
+pub open spec fn entity_value_illegal_char() -> Lang {
+    alt(
+        cat(
+            lit(str("\"")),
+            cat(
+                star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))),
+                cat(
+                    illegal_char_ref(),
+                    cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))),
+                ),
+            ),
+        ),
+        cat(
+            lit(str("'")),
+            cat(
+                star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))),
+                cat(
+                    illegal_char_ref(),
+                    cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))),
+                ),
+            ),
+        ),
+    )
+}
+
+/// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1, on the character
+/// references in the entity values of the entities the document references, directly or
+/// indirectly: the binding declaration of none of them has a `CharRef` to an illegal
+/// character (ledger 0010). Such an entity has no replacement text (`rt_item`).
+pub open spec fn entities_legal_characters() -> Lang {
+    |s: Seq<u32>|
+        forall|x: Seq<u32>, a: bool, n: Seq<u32>|
+            #[trigger] reachable(s, x, a, n) ==> !ge_binds(x, n, entity_value_illegal_char())
+}
+
 /// §4.3.2: "An internal general parsed entity is well-formed if its replacement text matches
 /// the production labeled content": for every internal entity the document references,
 /// directly or indirectly, in content.
@@ -511,7 +559,7 @@ pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
 }
 
 /// The outcome of expanding the document `s` within the budget `b`: the first of [1]
-/// `document` and the four constraints of this module that it breaks, else the first limit it
+/// `document` and the five constraints of this module that it breaks, else the first limit it
 /// exceeds (depth, count, size), else within budget. The constraints of earlier steps are not
 /// checked here; the outcome of a whole document checks them too (decision 0006).
 pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
@@ -519,6 +567,8 @@ pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResul
         ExpansionResult::NotWellFormed(Rule::P1Document)
     } else if !wfc_no_recursion()(s) {
         ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
+    } else if !entities_legal_characters()(s) {
+        ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter)
     } else if !entities_content()(s) {
         ExpansionResult::NotWellFormed(Rule::P43Content)
     } else if !entities_att_no_lt()(s) {

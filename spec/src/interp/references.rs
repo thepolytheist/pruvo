@@ -381,50 +381,11 @@ pub fn check_char_ref(s: &[u32]) -> (r: WfResult)
         r == spec_char_ref_result(s@),
 {
     if !is_char_ref(s) {
-        return WfResult::NotWellFormed(Rule::P66CharRef);
-    }
-    let n = s.len();
-    proof {
-        // A CharRef has at least one digit between its delimiters.
-        reveal_strlit("&#x");
-        reveal_strlit("&#");
-        reveal_strlit(";");
-        assert(str("&#") =~= seq![0x26u32, 0x23]);
-        assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
-        assert(str(";") =~= seq![0x3Bu32]);
-        lemma_delimited(str("&#"), plus(class(digit())), str(";"), s@);
-        lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), s@);
-        lemma_plus_class(digit(), s@.subrange(2, n - 1));
-        lemma_plus_class(hex_digit(), s@.subrange(3, n - 1));
-    }
-    let v = if s[2] == 0x78 {
-        let ds = slice_subrange(s, 3, n - 1);
-        proof {
-            reveal_strlit("&#x");
-            reveal_strlit("&#");
-            reveal_strlit(";");
-            lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), s@);
-            lemma_plus_class(hex_digit(), ds@);
-        }
-        hex_code(ds)
-    } else {
-        let ds = slice_subrange(s, 2, n - 1);
-        proof {
-            reveal_strlit("&#x");
-            reveal_strlit("&#");
-            reveal_strlit(";");
-            assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
-            assert(s@.subrange(0, 3)[2] == s@[2]);
-            lemma_delimited(str("&#"), plus(class(digit())), str(";"), s@);
-            lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), s@);
-            lemma_plus_class(digit(), ds@);
-        }
-        decimal_code(ds)
-    };
-    if v <= 0x10FFFF && is_char(v) {
-        WfResult::WellFormed
-    } else {
+        WfResult::NotWellFormed(Rule::P66CharRef)
+    } else if legal_char_of_ref(s).is_none() {
         WfResult::NotWellFormed(Rule::WfcLegalCharacter)
+    } else {
+        WfResult::WellFormed
     }
 }
 

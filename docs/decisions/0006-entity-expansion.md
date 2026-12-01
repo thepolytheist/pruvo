@@ -82,6 +82,7 @@ well-formed."
 | Predicate | Text | Rule ID |
 |---|---|---|
 | `wfc_no_recursion` | §4.1 WFC No Recursion: no reachable entity has a path back to itself, in either context | `WFC-NO-RECURSION` (new) |
+| `entities_legal_characters` | §4.1 WFC Legal Character, on the character references in the entity values of reachable entities (ledger 0010; added with step 3, PR 2a) | `WFC-LEGAL-CHARACTER` (existing) |
 | `entities_content` | §4.3.2: the replacement text of an internal entity referenced in content matches [43] `content` | `P-43-CONTENT` (new) |
 | `entities_att_no_lt` | §3.1 WFC No < in Attribute Values, for indirect references too | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` (existing) |
 | `entities_att_text` | §3.3.3, §4.4.5: the replacement text of an entity referenced in an attribute value is text `AttValue` allows | `P-10-ATTVALUE` (new) |
@@ -108,7 +109,7 @@ references measure `(0, 0, 0)`. Counting copied replacement text, rather than th
 result, makes `size` a measure of work, and is what bounds the result (T4a part 1).
 
 `spec_expansion_result(s, b)` returns, in this order: `NotWellFormed(P-1-DOCUMENT)`,
-`NotWellFormed` for the four constraints above in the order of the table, then
+`NotWellFormed` for the constraints above in the order of the table, then
 `ResourceLimit` for depth, count and size, then `WithinBudget`. It is a new
 `ExpansionResult`, not yet `Outcome`: the outcome of a whole document, with every rule and the
 tree, comes with tree construction (plan §4 steps 5 to 7). That outcome will check every rule
