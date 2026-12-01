@@ -1959,6 +1959,71 @@ fn ends_repeating_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
     )
 }
 
+/// One position of `ends_repeating`: the lists that repeat the `Name` starting at `p`, if one
+/// does.
+fn repeating_step(t: &[u32], p: usize, acc: &mut Vec<bool>)
+    requires
+        p < t@.len(),
+        old(acc)@.len() == t@.len() + 1,
+        forall|j: int| 0 <= j <= t@.len() && #[trigger] old(acc)@[j] ==> attributes_repeating()(t@.subrange(0, j)),
+        forall|j: int, p2: int, m: int| p2 < p && #[trigger] repeat_at(t@, j, p2, m) ==> old(acc)@[j],
+    ensures
+        final(acc)@.len() == t@.len() + 1,
+        forall|j: int| 0 <= j <= t@.len() && #[trigger] final(acc)@[j] ==> attributes_repeating()(t@.subrange(0, j)),
+        forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) ==> final(acc)@[j],
+{
+    if p >= 1 && (t[p - 1] == 0x20 || t[p - 1] == 0x9 || t[p - 1] == 0xD || t[p - 1] == 0xA) {
+        let end = name_run(t, p);
+        let n = slice_subrange(t, p, end);
+        let is_n = is_name(n);
+        proof {
+            lemma_name_grammar(n@);
+        }
+        if is_n {
+            let d = ends_repeating_named(t, 0, n);
+            let ghost acc0 = acc@;
+            or_into(acc, &d);
+            proof {
+                assert forall|j: int| 0 <= j <= t@.len() && #[trigger] acc@[j] implies attributes_repeating()(t@.subrange(0, j)) by {
+                    if d@[j] {
+                        assert(repeating_named(n@)(t@.subrange(0, j)));
+                    } else {
+                        assert(acc0[j]);
+                    }
+                }
+                assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
+                    if p2 < p {
+                        assert(acc0[j]);
+                    } else {
+                        if end < p + m {
+                            assert(p_name_char(t@[end as int]));
+                        }
+                        if end > p + m {
+                            assert(p_name_char(t@[p + m]));
+                        }
+                        assert(n@ =~= t@.subrange(p as int, p + m));
+                        assert(d@[j]);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
+                    if p2 == p {
+                        if end < p + m {
+                            assert(p_name_char(t@[end as int]));
+                        }
+                        if end > p + m {
+                            assert(p_name_char(t@[p + m]));
+                        }
+                        assert(n@ =~= t@.subrange(p as int, p + m));
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Ends from 0 of the attribute lists that repeat a `Name`: for each run of `NameChar`s after
 /// whitespace that is a `Name`, the lists that repeat that `Name`.
 fn ends_repeating(t: &[u32]) -> (r: Vec<bool>)
@@ -1975,56 +2040,7 @@ fn ends_repeating(t: &[u32]) -> (r: Vec<bool>)
             forall|j: int, p2: int, m: int| p2 < p && #[trigger] repeat_at(t@, j, p2, m) ==> acc@[j],
         decreases t@.len() - p,
     {
-        if p >= 1 && (t[p - 1] == 0x20 || t[p - 1] == 0x9 || t[p - 1] == 0xD || t[p - 1] == 0xA) {
-            let end = name_run(t, p);
-            let n = slice_subrange(t, p, end);
-            let is_n = is_name(n);
-            proof {
-                lemma_name_grammar(n@);
-            }
-            if is_n {
-                let d = ends_repeating_named(t, 0, n);
-                let ghost acc0 = acc@;
-                or_into(&mut acc, &d);
-                proof {
-                    assert forall|j: int| 0 <= j <= t@.len() && #[trigger] acc@[j] implies attributes_repeating()(t@.subrange(0, j)) by {
-                        if d@[j] {
-                            assert(repeating_named(n@)(t@.subrange(0, j)));
-                        } else {
-                            assert(acc0[j]);
-                        }
-                    }
-                    assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
-                        if p2 < p {
-                            assert(acc0[j]);
-                        } else {
-                            if end < p + m {
-                                assert(p_name_char(t@[end as int]));
-                            }
-                            if end > p + m {
-                                assert(p_name_char(t@[p + m]));
-                            }
-                            assert(n@ =~= t@.subrange(p as int, p + m));
-                            assert(d@[j]);
-                        }
-                    }
-                }
-            } else {
-                proof {
-                    assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
-                        if p2 == p {
-                            if end < p + m {
-                                assert(p_name_char(t@[end as int]));
-                            }
-                            if end > p + m {
-                                assert(p_name_char(t@[p + m]));
-                            }
-                            assert(n@ =~= t@.subrange(p as int, p + m));
-                        }
-                    }
-                }
-            }
-        }
+        repeating_step(t, p, &mut acc);
         p += 1;
     }
     proof {

@@ -104,3 +104,38 @@ fn references() {
     assert_eq!(att("a&b"), None);
     assert_eq!(att("]]>"), owned(&[]));
 }
+
+use pruvo_spec::interp::entities::internal_entities_of;
+
+/// The replacement texts of a subset's internal entities: one per binding declaration
+/// (decision 0006).
+#[test]
+fn internal_entities() {
+    let ents = |x: &str| {
+        let (ns, rs) = internal_entities_of(&cps(x));
+        let s =
+            |v: Vec<u32>| -> String { v.into_iter().map(|c| char::from_u32(c).unwrap()).collect() };
+        ns.into_iter()
+            .map(s)
+            .zip(rs.into_iter().map(s))
+            .collect::<Vec<_>>()
+    };
+    let pairs = |v: &[(&str, &str)]| {
+        v.iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ents(
+            "<!ENTITY a 'x&#60;y'><!ENTITY b \"&a;\"><!ENTITY a 'second'><!ENTITY c SYSTEM 'c'><!-- <!ENTITY d 'no'> -->"
+        ),
+        pairs(&[("a", "x<y"), ("b", "&a;")])
+    );
+    assert_eq!(ents("<!ENTITY\n e \t 'v' >"), pairs(&[("e", "v")]));
+    assert_eq!(ents("<!ENTITY e \"it's\">"), pairs(&[("e", "it's")]));
+    // An illegal character reference: no replacement text (ledger 0010).
+    assert_eq!(ents("<!ENTITY e '&#0;'>"), pairs(&[]));
+    assert_eq!(ents("<!ENTITY % p 'x'>"), pairs(&[]));
+    assert_eq!(ents("<?p <!ENTITY e 'x'>?>"), pairs(&[]));
+    assert_eq!(ents(""), pairs(&[]));
+}
