@@ -19,7 +19,7 @@ use crate::dtd::p_int_subset;
 #[cfg(verus_only)]
 use crate::dtd::{p_decl_sep, p_doctypedecl, p_markupdecl};
 #[cfg(verus_only)]
-use crate::element::{p_element, p_etag};
+use crate::element::{content_with, p_element, p_etag};
 #[cfg(verus_only)]
 use crate::element_decl::p_cp;
 #[cfg(verus_only)]
@@ -27,7 +27,7 @@ use crate::encoding::p_encoding_decl;
 #[cfg(verus_only)]
 use crate::entities::*;
 #[cfg(verus_only)]
-use crate::entity_decl::p_entity_def;
+use crate::entity_decl::{p_entity_def, p_ge_decl};
 #[cfg(verus_only)]
 use crate::entity_decl::{p_external_id, p_ndata_decl};
 use crate::grammar::Lang;
@@ -60,16 +60,16 @@ use crate::interp::entity_decl::{ends_entity_def, ends_ndata_decl};
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 use crate::interp::names::ends_name;
-use crate::interp::names::is_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::names::{is_name, is_name_start_char};
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
 #[cfg(verus_only)]
-use crate::names::{p_name_char, p_name_grammar};
+use crate::names::{p_name_char, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -970,6 +970,24 @@ proof fn lemma_ge_shape_at(x: Seq<u32>, i: int, m: Seq<u32>) -> (q: int)
         space()(x[i + 8 + q + m.len()]),
         forall|j: int| 0 <= j < m.len() ==> p_name_char(#[trigger] m[j]),
 {
+    lemma_ge_shape_tl(x, i, m, p_int_subset())
+}
+
+/// The shape of a `GEDecl` named `m` at `i`, followed by anything in `tl`.
+proof fn lemma_ge_shape_tl(x: Seq<u32>, i: int, m: Seq<u32>, tl: Lang) -> (q: int)
+    requires
+        0 <= i <= x.len(),
+        p_name_grammar()(m),
+        cat(ge_decl_named(m), tl)(x.subrange(i, x.len() as int)),
+    ensures
+        1 <= q,
+        i + 8 + q + m.len() < x.len(),
+        forall|j: int| i + 8 <= j < i + 8 + q ==> space()(#[trigger] x[j]),
+        !space()(x[i + 8 + q]),
+        x.subrange(i + 8 + q, i + 8 + q + m.len()) == m,
+        space()(x[i + 8 + q + m.len()]),
+        forall|j: int| 0 <= j < m.len() ==> p_name_char(#[trigger] m[j]),
+{
     reveal_strlit("<!ENTITY");
     assert(str("<!ENTITY").len() == 8);
     assert forall|t: Seq<u32>| #[trigger] p_s()(t) implies t.len() > 0 && forall|j: int| 0 <= j < t.len() ==> space()(t[j]) by {
@@ -980,7 +998,7 @@ proof fn lemma_ge_shape_at(x: Seq<u32>, i: int, m: Seq<u32>) -> (q: int)
         p_s(),
         m,
         cat(p_entity_def(), cat(opt(p_s()), lit(str(">")))),
-        p_int_subset(),
+        tl,
         x,
         i,
     );
@@ -1033,7 +1051,26 @@ proof fn lemma_ge_at_run(x: Seq<u32>, i: int, m: Seq<u32>, p: int, q: int)
         x.subrange(p, q) == m,
 {
     lemma_ge_at_tl(x, i, m);
-    let qq = lemma_ge_shape_at(x, i, m);
+    lemma_ge_run_tl(x, i, m, p, q, p_int_subset());
+}
+
+/// The name of a `GEDecl` at `i`, followed by anything in `tl`, is the run of `NameChar`s
+/// after the whitespace after `<!ENTITY`.
+proof fn lemma_ge_run_tl(x: Seq<u32>, i: int, m: Seq<u32>, p: int, q: int, tl: Lang)
+    requires
+        0 <= i <= x.len(),
+        p_name_grammar()(m),
+        cat(ge_decl_named(m), tl)(x.subrange(i, x.len() as int)),
+        i + 8 <= p <= x.len(),
+        forall|j: int| i + 8 <= j < p ==> space()(#[trigger] x[j]),
+        p < x.len() ==> !space()(x[p]),
+        p <= q <= x.len(),
+        forall|j: int| p <= j < q ==> p_name_char(#[trigger] x[j]),
+        q < x.len() ==> !p_name_char(x[q]),
+    ensures
+        x.subrange(p, q) == m,
+{
+    let qq = lemma_ge_shape_tl(x, i, m, tl);
     if p < i + 8 + qq {
         assert(!space()(x[p]));
     }
@@ -1095,7 +1132,817 @@ fn space_run(s: &[u32], i: usize) -> (r: usize)
     r
 }
 
-/// The names of the general entities that `x` declares, production [28b] `intSubset`.
+// --- Where an element can start --------------------------------------------------------------
+
+/// `<` then a `Name` starts with `<` and a `NameStartChar`.
+proof fn lemma_lt_name(rest: Lang, u: Seq<u32>)
+    requires
+        cat(lit(str("<")), cat(p_name_grammar(), rest))(u),
+    ensures
+        u.len() >= 2,
+        u[0] == 0x3C,
+        p_name_start_char(u[1]),
+{
+    reveal_strlit("<");
+    lemma_cat_lit_left(str("<"), cat(p_name_grammar(), rest), u);
+    assert(u.subrange(0, 1)[0] == u[0]);
+    let v = u.subrange(1, u.len() as int);
+    let i = choose|i: int| 0 <= i <= v.len() && p_name_grammar()(v.subrange(0, i)) && rest(v.subrange(i, v.len() as int));
+    lemma_name_grammar(v.subrange(0, i));
+    assert(v.subrange(0, i)[0] == u[1]);
+}
+
+/// A start tag or an empty-element tag, with entity names in `ok`, starts with `<` and a
+/// `NameStartChar`.
+proof fn lemma_tag_start(ok: spec_fn(Seq<u32>) -> bool, r1: Lang, t: Seq<u32>)
+    requires
+        alt(empty_elem_tag_in(ok), cat(stag_in(ok), r1))(t),
+    ensures
+        t.len() >= 2,
+        t[0] == 0x3C,
+        p_name_start_char(t[1]),
+{
+    if empty_elem_tag_in(ok)(t) {
+        lemma_lt_name(cat(star(cat(p_s(), attribute_in(ok))), cat(opt(p_s()), lit(str("/>")))), t);
+    } else {
+        let m = choose|m: int| 0 <= m <= t.len() && stag_in(ok)(t.subrange(0, m)) && r1(t.subrange(m, t.len() as int));
+        let u = t.subrange(0, m);
+        lemma_lt_name(cat(star(cat(p_s(), attribute_in(ok))), cat(opt(p_s()), lit(str(">")))), u);
+        assert(u[0] == t[0] && u[1] == t[1]);
+    }
+}
+
+/// An element of `kind_elem` starts with `<` and a `NameStartChar`.
+proof fn lemma_kind_elem_start(kind: u8, x: Seq<u32>, t: Seq<u32>)
+    requires
+        kind_elem(kind, x)(t),
+    ensures
+        t.len() >= 2,
+        t[0] == 0x3C,
+        p_name_start_char(t[1]),
+{
+    let ok = not_bound(x, kind_def(kind));
+    if kind == 0 {
+        lemma_element_in_start(ok, t);
+    } else {
+        let d = choose|d: nat| #[trigger] element_att_in_at(ok, d)(t);
+        assert(d != 0);
+        let e = element_att_in_at(ok, (d - 1) as nat);
+        assert(element_att_in_at(ok, d) == element_att_in_with(ok, e));
+        lemma_tag_start(ok, cat(content_with(e), p_etag()), t);
+    }
+}
+
+/// An element of `element_in(ok)` starts with `<` and a `NameStartChar`.
+proof fn lemma_element_in_start(ok: spec_fn(Seq<u32>) -> bool, t: Seq<u32>)
+    requires
+        element_in(ok)(t),
+    ensures
+        t.len() >= 2,
+        t[0] == 0x3C,
+        p_name_start_char(t[1]),
+{
+    let d = choose|d: nat| #[trigger] element_in_at(ok, d)(t);
+    assert(d != 0);
+    let e = element_in_at(ok, (d - 1) as nat);
+    assert(element_in_at(ok, d) == element_in_with(ok, e));
+    lemma_tag_start(ok, cat(content_in_with(ok, e), p_etag()), t);
+}
+
+/// The part of `cat(a, b)` on `u[i..]` in `a` starts with `<` and a `NameStartChar` when every
+/// string in `a` does.
+proof fn lemma_starts_at(a: Lang, b: Lang, u: Seq<u32>, i: int)
+    requires
+        0 <= i <= u.len(),
+        cat(a, b)(u.subrange(i, u.len() as int)),
+        forall|t: Seq<u32>| #[trigger] a(t) ==> t.len() >= 2 && t[0] == 0x3C && p_name_start_char(t[1]),
+    ensures
+        i + 1 < u.len(),
+        u[i] == 0x3C,
+        p_name_start_char(u[i + 1]),
+{
+    let e = lemma_mid(a, b, u, i, u.len() as int);
+    let t = u.subrange(i, e);
+    assert(a(t));
+    assert(t[0] == u[i] && t[1] == u[i + 1]);
+}
+
+/// Executable: an element can start at `k`: `<` then a `NameStartChar`.
+fn elem_starts(s: &[u32], k: usize) -> (r: bool)
+    ensures
+        r == (k + 1 < s@.len() && s@[k as int] == 0x3C && p_name_start_char(s@[k + 1])),
+{
+    k < s.len() && s.len() - k > 1 && s[k] == 0x3C && is_name_start_char(s[k + 1])
+}
+
+// --- Tables of an internal subset -----------------------------------------------------------
+//
+// The declared and bound names of an internal subset `x` are found from tables built once per
+// subset: where `intSubset` reaches from the start (`tl`), the ends of each item there as a
+// list (`b`), whether the rest from there is an `intSubset` (`suf`), the name each such
+// position would declare (`nm`), and the item ends without a `GEDecl` of that name (`a`).
+// Each check then costs one pass, not a parse of the rest of the subset.
+
+/// One item of [28b] `intSubset`.
+pub open spec fn isub_item() -> Lang {
+    alt(p_markupdecl(), p_decl_sep())
+}
+
+/// One item of `int_subset_without_ge(n)`.
+pub open spec fn isub_item_without(n: Seq<u32>) -> Lang {
+    alt(minus(p_markupdecl(), ge_decl_named(n)), p_decl_sep())
+}
+
+/// Any string.
+pub open spec fn any_str() -> Lang {
+    |t: Seq<u32>| true
+}
+
+/// `l` lists the ends of `a` from `j` in `s`, the empty match aside.
+pub open spec fn lists_ends(s: Seq<u32>, j: int, a: Lang, l: Seq<usize>) -> bool {
+    &&& forall|t: int| 0 <= t < l.len() ==> j < #[trigger] l[t] <= s.len() && a(s.subrange(j, l[t] as int))
+    &&& forall|k: int| j < k <= s.len() && #[trigger] a(s.subrange(j, k)) ==> exists|t: int| 0 <= t < l.len() && l[t] == k
+}
+
+proof fn lemma_lists_ends_ext(s: Seq<u32>, j: int, a: Lang, b: Lang, l: Seq<usize>)
+    requires
+        lists_ends(s, j, a, l),
+        forall|k: int| j < k <= s.len() ==> a(#[trigger] s.subrange(j, k)) == b(s.subrange(j, k)),
+    ensures
+        lists_ends(s, j, b, l),
+{
+    assert forall|t: int| 0 <= t < l.len() implies j < #[trigger] l[t] <= s.len() && b(s.subrange(j, l[t] as int)) by {
+        assert(a(s.subrange(j, l[t] as int)));
+    }
+    assert forall|k: int| j < k <= s.len() && #[trigger] b(s.subrange(j, k)) implies exists|t: int| 0 <= t < l.len() && l[t] == k by {
+        assert(a(s.subrange(j, k)));
+    }
+}
+
+/// Executable: the ends `e` of `a` from `j`, as a list.
+fn ends_to_list(e: &[bool], j: usize, Ghost(s): Ghost<Seq<u32>>, Ghost(a): Ghost<Lang>) -> (l: Vec<usize>)
+    requires
+        j <= s.len(),
+        is_ends(s, j as int, a, e@),
+    ensures
+        lists_ends(s, j as int, a, l@),
+{
+    let mut l: Vec<usize> = Vec::new();
+    let el = e.len();
+    let mut k: usize = j + 1;
+    while k < el
+        invariant
+            j < k <= el,
+            el == e@.len(),
+            e@.len() == s.len() + 1,
+            is_ends(s, j as int, a, e@),
+            forall|t: int| 0 <= t < l@.len() ==> j < #[trigger] l@[t] < k && l@[t] <= s.len() && a(s.subrange(j as int, l@[t] as int)),
+            forall|q: int| j < q < k && q <= s.len() && #[trigger] a(s.subrange(j as int, q)) ==> exists|t: int| 0 <= t < l@.len() && l@[t] == q,
+        decreases e@.len() - k,
+    {
+        let ghost l0 = l@;
+        if e[k] {
+            l.push(k);
+        }
+        proof {
+            assert forall|q: int| j < q < k + 1 && q <= s.len() && #[trigger] a(s.subrange(j as int, q)) implies exists|t: int| 0 <= t < l@.len() && l@[t] == q by {
+                if q < k {
+                    let t = choose|t: int| 0 <= t < l0.len() && l0[t] == q;
+                    assert(l@[t] == l0[t]);
+                } else {
+                    assert(e@[q]);
+                    assert(l@[l@.len() - 1] == q);
+                }
+            }
+        }
+        k += 1;
+    }
+    l
+}
+
+/// Executable: `r` with every position in `l` set.
+fn mark_all(r: &mut Vec<bool>, l: &[usize])
+    requires
+        forall|t: int| 0 <= t < l@.len() ==> #[trigger] l@[t] < old(r)@.len(),
+    ensures
+        final(r)@.len() == old(r)@.len(),
+        forall|q: int| 0 <= q < old(r)@.len() ==> (#[trigger] final(r)@[q] <==> (old(r)@[q] || exists|t: int| 0 <= t < l@.len() && l@[t] == q)),
+{
+    let ghost r0 = r@;
+    let mut t: usize = 0;
+    while t < l.len()
+        invariant
+            t <= l@.len(),
+            r@.len() == r0.len(),
+            forall|t2: int| 0 <= t2 < l@.len() ==> #[trigger] l@[t2] < r0.len(),
+            forall|q: int| 0 <= q < r0.len() ==> (#[trigger] r@[q] <==> (r0[q] || exists|t2: int| 0 <= t2 < t && l@[t2] == q)),
+        decreases l@.len() - t,
+    {
+        let q = l[t];
+        let ghost r1 = r@;
+        r.set(q, true);
+        proof {
+            assert forall|q2: int| 0 <= q2 < r0.len() implies (#[trigger] r@[q2] <==> (r0[q2] || exists|t2: int| 0 <= t2 < t + 1 && l@[t2] == q2)) by {
+                if q2 != q {
+                    assert(r@[q2] == r1[q2]);
+                    if exists|t2: int| 0 <= t2 < t + 1 && l@[t2] == q2 {
+                        let t2 = choose|t2: int| 0 <= t2 < t + 1 && l@[t2] == q2;
+                        assert(t2 < t);
+                    }
+                } else {
+                    assert(l@[t as int] == q2);
+                }
+            }
+        }
+        t += 1;
+    }
+}
+
+/// One step of a star: `in_star(a, s[0..j])` and `a(s[j..k])` give `in_star(a, s[0..k])`.
+proof fn lemma_star_step(a: Lang, s: Seq<u32>, j: int, k: int)
+    requires
+        0 <= j < k <= s.len(),
+        in_star(a, s.subrange(0, j)),
+        a(s.subrange(j, k)),
+    ensures
+        in_star(a, s.subrange(0, k)),
+{
+    lemma_star_append(a, s.subrange(0, j), s.subrange(j, k));
+    assert(s.subrange(0, j) + s.subrange(j, k) =~= s.subrange(0, k));
+}
+
+/// The ends of `star(a)` from 0, given the ends of `a` as lists at the positions the star
+/// reaches: `la[j]` where `sel[j]`, else `lb[j]`.
+spec fn pick(la: Seq<Vec<usize>>, lb: Seq<Vec<usize>>, sel: Seq<bool>, j: int) -> Seq<usize> {
+    if sel[j] {
+        la[j]@
+    } else {
+        lb[j]@
+    }
+}
+
+fn star_lists(s: &[u32], la: &[Vec<usize>], lb: &[Vec<usize>], sel: &[bool], Ghost(a): Ghost<Lang>) -> (r: Vec<bool>)
+    requires
+        la@.len() == s@.len() + 1,
+        lb@.len() == s@.len() + 1,
+        sel@.len() == s@.len() + 1,
+        forall|j: int| 0 <= j <= s@.len() && in_star(a, s@.subrange(0, j)) ==> lists_ends(s@, j, a, #[trigger] pick(la@, lb@, sel@, j)),
+    ensures
+        is_ends(s@, 0, star(a), r@),
+{
+    let mut r = no_ends(s);
+    r.set(0, true);
+    assert(in_star(a, s@.subrange(0, 0)));
+    let mut k: usize = 0;
+    while k < r.len()
+        invariant
+            la@.len() == s@.len() + 1,
+            lb@.len() == s@.len() + 1,
+            sel@.len() == s@.len() + 1,
+            forall|j: int| 0 <= j <= s@.len() && in_star(a, s@.subrange(0, j)) ==> lists_ends(s@, j, a, #[trigger] pick(la@, lb@, sel@, j)),
+            k <= r@.len(),
+            r@.len() == s@.len() + 1,
+            r@[0],
+            forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] ==> in_star(a, s@.subrange(0, j)),
+            forall|j: int| 0 <= j < k && in_star(a, s@.subrange(0, j)) ==> #[trigger] r@[j],
+            forall|m: int, j: int| 0 <= m < k && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) ==> r@[j],
+        decreases r@.len() - k,
+    {
+        proof {
+            if k > 0 && in_star(a, s@.subrange(0, k as int)) {
+                let x = s@.subrange(0, k as int);
+                let m = lemma_star_last(a, x);
+                assert(x.subrange(0, m) =~= s@.subrange(0, m));
+                assert(x.subrange(m, x.len() as int) =~= s@.subrange(m, k as int));
+                assert(r@[m]);
+                assert(a(s@.subrange(m, k as int)));
+            }
+        }
+        if r[k] {
+            let l: &Vec<usize> = if sel[k] { &la[k] } else { &lb[k] };
+            proof {
+                assert(l@ == pick(la@, lb@, sel@, k as int));
+                assert(lists_ends(s@, k as int, a, l@));
+            }
+            let ghost r0 = r@;
+            mark_all(&mut r, l.as_slice());
+            proof {
+                assert forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] implies in_star(a, s@.subrange(0, j)) by {
+                    if !r0[j] {
+                        let t = choose|t: int| 0 <= t < l@.len() && l@[t] == j;
+                        assert(a(s@.subrange(k as int, l@[t] as int)));
+                        lemma_star_step(a, s@, k as int, j);
+                    }
+                }
+                assert forall|m: int, j: int| 0 <= m < k + 1 && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) implies r@[j] by {
+                    if m < k {
+                        assert(!(exists|t: int| 0 <= t < l@.len() && l@[t] == m)) by {
+                            if exists|t: int| 0 <= t < l@.len() && l@[t] == m {
+                                let t = choose|t: int| 0 <= t < l@.len() && l@[t] == m;
+                                assert(k < l@[t]);
+                            }
+                        }
+                        assert(r0[m]);
+                        assert(r0[j]);
+                    } else {
+                        assert(exists|t: int| 0 <= t < l@.len() && l@[t] == j);
+                    }
+                }
+                assert forall|j: int| 0 <= j < k + 1 && in_star(a, s@.subrange(0, j)) implies #[trigger] r@[j] by {
+                    assert(r0[j]);
+                }
+            }
+        }
+        k += 1;
+    }
+    r
+}
+
+/// Like `star_lists`, from an ends function, also returning the lists at the positions the
+/// star reaches.
+fn ends_star_lists<FA: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], fa: &FA, Ghost(a): Ghost<Lang>) -> (res: (Vec<bool>, Vec<Vec<usize>>))
+    requires
+        ends_fn_at(fa, s, a),
+    ensures
+        is_ends(s@, 0, star(a), res.0@),
+        res.1@.len() == s@.len() + 1,
+        forall|j: int| 0 <= j <= s@.len() && res.0@[j] ==> lists_ends(s@, j, a, #[trigger] res.1@[j]@),
+{
+    let mut r = no_ends(s);
+    let mut ls: Vec<Vec<usize>> = Vec::new();
+    r.set(0, true);
+    assert(in_star(a, s@.subrange(0, 0)));
+    let mut k: usize = 0;
+    while k < r.len()
+        invariant
+            ends_fn_at(fa, s, a),
+            k <= r@.len(),
+            r@.len() == s@.len() + 1,
+            ls@.len() == k,
+            forall|j: int| 0 <= j < k && r@[j] ==> lists_ends(s@, j, a, #[trigger] ls@[j]@),
+            r@[0],
+            forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] ==> in_star(a, s@.subrange(0, j)),
+            forall|j: int| 0 <= j < k && in_star(a, s@.subrange(0, j)) ==> #[trigger] r@[j],
+            forall|m: int, j: int| 0 <= m < k && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) ==> r@[j],
+        decreases r@.len() - k,
+    {
+        proof {
+            if k > 0 && in_star(a, s@.subrange(0, k as int)) {
+                let x = s@.subrange(0, k as int);
+                let m = lemma_star_last(a, x);
+                assert(x.subrange(0, m) =~= s@.subrange(0, m));
+                assert(x.subrange(m, x.len() as int) =~= s@.subrange(m, k as int));
+                assert(r@[m]);
+                assert(a(s@.subrange(m, k as int)));
+            }
+        }
+        let ghost r0 = r@;
+        if r[k] {
+            let e = fa(s, k);
+            let l = ends_to_list(e.as_slice(), k, Ghost(s@), Ghost(a));
+            mark_all(&mut r, l.as_slice());
+            proof {
+                assert forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] implies in_star(a, s@.subrange(0, j)) by {
+                    if !r0[j] {
+                        let t = choose|t: int| 0 <= t < l@.len() && l@[t] == j;
+                        assert(a(s@.subrange(k as int, l@[t] as int)));
+                        lemma_star_step(a, s@, k as int, j);
+                    }
+                }
+                assert forall|m: int, j: int| 0 <= m < k + 1 && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) implies r@[j] by {
+                    if m < k {
+                        assert(!(exists|t: int| 0 <= t < l@.len() && l@[t] == m)) by {
+                            if exists|t: int| 0 <= t < l@.len() && l@[t] == m {
+                                let t = choose|t: int| 0 <= t < l@.len() && l@[t] == m;
+                                assert(k < l@[t]);
+                            }
+                        }
+                        assert(r0[m]);
+                        assert(r0[j]);
+                    } else {
+                        assert(exists|t: int| 0 <= t < l@.len() && l@[t] == j);
+                    }
+                }
+                assert forall|j: int| 0 <= j < k + 1 && in_star(a, s@.subrange(0, j)) implies #[trigger] r@[j] by {
+                    assert(r0[j]);
+                }
+                assert forall|j: int| 0 <= j < k && r@[j] implies r0[j] by {
+                    if !r0[j] {
+                        let t = choose|t: int| 0 <= t < l@.len() && l@[t] == j;
+                        assert(k < l@[t]);
+                    }
+                }
+            }
+            ls.push(l);
+        } else {
+            ls.push(Vec::new());
+        }
+        proof {
+            assert forall|j: int| 0 <= j < k + 1 && r@[j] implies lists_ends(s@, j, a, #[trigger] ls@[j]@) by {
+                if j < k {
+                    assert(r0[j]);
+                }
+            }
+        }
+        k += 1;
+    }
+    (r, ls)
+}
+
+/// Ends of an item of [28b] `intSubset`, with the content particles decided by `fcp`.
+fn ends_isub_item_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, p_cp()),
+    ensures
+        is_ends(s@, k as int, isub_item(), r@),
+{
+    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, p_markupdecl(), r@),
+        { ends_markupdecl_c(s, k, fcp) };
+    ends_alt(s, k, &md, &ends_decl_sep, Ghost(p_markupdecl()), Ghost(p_decl_sep()))
+}
+
+/// Ends of an item of `int_subset_without_ge(n)`, with the content particles decided by
+/// `fcp`.
+fn ends_isub_item_without_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC, n: &[u32]) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, p_cp()),
+    ensures
+        is_ends(s@, k as int, isub_item_without(n@), r@),
+{
+    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, p_markupdecl(), r@),
+        { ends_markupdecl_c(s, k, fcp) };
+    let g = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, ge_decl_named(n@), r@),
+        { ends_ge_decl_named(s, k, n) };
+    let mg = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, minus(p_markupdecl(), ge_decl_named(n@)), r@),
+        { ends_minus(s, k, &md, &g, Ghost(p_markupdecl()), Ghost(ge_decl_named(n@))) };
+    ends_alt(s, k, &mg, &ends_decl_sep, Ghost(minus(p_markupdecl(), ge_decl_named(n@))), Ghost(p_decl_sep()))
+}
+
+/// The name a `GEDecl` at `j` in `x` would declare: `m`, or none if `m` is empty.
+pub open spec fn nm_ok(x: Seq<u32>, j: int, m: Seq<u32>) -> bool {
+    &&& m.len() > 0 ==> p_name_grammar()(m)
+    &&& forall|k: int, n: Seq<u32>| j <= k <= x.len() && p_name_grammar()(n) && #[trigger] ge_decl_named(n)(x.subrange(j, k)) ==> m == n
+}
+
+/// The tables of an internal subset (see the top of this section).
+struct SubsetTab {
+    tl: Vec<bool>,
+    b: Vec<Vec<usize>>,
+    suf: Vec<bool>,
+    nm: Vec<Vec<u32>>,
+    a: Vec<Vec<usize>>,
+}
+
+spec fn tab_ok(x: Seq<u32>, t: SubsetTab) -> bool {
+    &&& is_ends(x, 0, p_int_subset(), t.tl@)
+    &&& t.b@.len() == x.len() + 1
+    &&& forall|j: int| 0 <= j <= x.len() && t.tl@[j] ==> lists_ends(x, j, isub_item(), #[trigger] t.b@[j]@)
+    &&& t.suf@.len() == x.len() + 1
+    &&& forall|j: int| 0 <= j <= x.len() && t.tl@[j] ==> (#[trigger] t.suf@[j] == p_int_subset()(x.subrange(j, x.len() as int)))
+    &&& t.nm@.len() == x.len() + 1
+    &&& forall|j: int| 0 <= j <= x.len() && t.tl@[j] ==> nm_ok(x, j, #[trigger] t.nm@[j]@)
+    &&& t.a@.len() == x.len() + 1
+    &&& forall|j: int| 0 <= j <= x.len() && t.tl@[j] && t.nm@[j]@.len() > 0 ==> lists_ends(x, j, isub_item_without(t.nm@[j]@), #[trigger] t.a@[j]@)
+}
+
+/// A `GEDecl` named `n` is an item of `intSubset`, at least 8 characters long.
+proof fn lemma_ge_named_item(t: Seq<u32>, n: Seq<u32>)
+    requires
+        p_name_grammar()(n),
+        ge_decl_named(n)(t),
+    ensures
+        isub_item()(t),
+        t.len() >= 8,
+{
+    reveal_strlit("<!ENTITY");
+    let r4 = cat(p_s(), cat(p_entity_def(), cat(opt(p_s()), lit(str(">")))));
+    lemma_cat_lit_left(str("<!ENTITY"), cat(p_s(), cat(lit(n), r4)), t);
+    assert forall|i: int, j: int| 0 <= i <= j <= t.len() && #[trigger] lit(n)(t.subrange(i, j)) implies p_name_grammar()(t.subrange(i, j)) by {}
+    lemma_inside_refl(t, r4);
+    lemma_inside_refl(t, p_s());
+    lemma_inside_refl(t, lit(str("<!ENTITY")));
+    lemma_inside_cat(t, lit(n), r4, p_name_grammar(), r4);
+    lemma_inside_cat(t, p_s(), cat(lit(n), r4), p_s(), cat(p_name_grammar(), r4));
+    lemma_inside_cat(t, lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), r4)), lit(str("<!ENTITY")), cat(p_s(), cat(p_name_grammar(), r4)));
+    assert(t.subrange(0, t.len() as int) =~= t);
+    assert(p_ge_decl()(t));
+}
+
+/// A `GEDecl` named `n` with its `EntityDef` in `def` is a `GEDecl` named `n`.
+proof fn lemma_ge_def_named(t: Seq<u32>, n: Seq<u32>, def: Lang)
+    requires
+        ge_decl_def(n, def)(t),
+    ensures
+        ge_decl_named(n)(t),
+{
+    let r4 = cat(opt(p_s()), lit(str(">")));
+    let ed = entity_def_and(def);
+    lemma_inside_refl(t, r4);
+    lemma_inside_refl(t, p_s());
+    lemma_inside_refl(t, lit(n));
+    lemma_inside_refl(t, lit(str("<!ENTITY")));
+    assert(inside(t, ed, p_entity_def()));
+    lemma_inside_cat(t, ed, r4, p_entity_def(), r4);
+    lemma_inside_cat(t, p_s(), cat(ed, r4), p_s(), cat(p_entity_def(), r4));
+    lemma_inside_cat(t, lit(n), cat(p_s(), cat(ed, r4)), lit(n), cat(p_s(), cat(p_entity_def(), r4)));
+    lemma_inside_cat(t, p_s(), cat(lit(n), cat(p_s(), cat(ed, r4))), p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))));
+    lemma_inside_cat(
+        t,
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(ed, r4)))),
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4)))),
+    );
+    assert(t.subrange(0, t.len() as int) =~= t);
+}
+
+/// `a(x[i..k])` and `b(x[k..])` give `cat(a, b)(x[i..])`.
+proof fn lemma_cat_from(a: Lang, b: Lang, x: Seq<u32>, i: int, k: int)
+    requires
+        0 <= i <= k <= x.len(),
+        a(x.subrange(i, k)),
+        b(x.subrange(k, x.len() as int)),
+    ensures
+        cat(a, b)(x.subrange(i, x.len() as int)),
+{
+    let y = x.subrange(i, x.len() as int);
+    assert(y.subrange(0, k - i) =~= x.subrange(i, k));
+    assert(y.subrange(k - i, y.len() as int) =~= x.subrange(k, x.len() as int));
+}
+
+/// A `GEDecl` named `n` at `j` up to `k`, followed by anything.
+proof fn lemma_ge_any(x: Seq<u32>, j: int, k: int, n: Seq<u32>)
+    requires
+        0 <= j <= k <= x.len(),
+        ge_decl_named(n)(x.subrange(j, k)),
+    ensures
+        cat(ge_decl_named(n), any_str())(x.subrange(j, x.len() as int)),
+{
+    lemma_cat_from(ge_decl_named(n), any_str(), x, j, k);
+}
+
+/// An item from a position `intSubset` reaches ends at a position it reaches.
+proof fn lemma_tl_step(x: Seq<u32>, tl: Seq<bool>, j: int, k: int)
+    requires
+        is_ends(x, 0, p_int_subset(), tl),
+        0 <= j < k <= x.len(),
+        tl[j],
+        isub_item()(x.subrange(j, k)),
+    ensures
+        tl[k],
+{
+    lemma_star_step(isub_item(), x, j, k);
+}
+
+/// Executable: the tables of the internal subset `x`.
+fn subset_tab<FC: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fcp: &FC) -> (t: SubsetTab)
+    requires
+        ends_fn_at(fcp, x, p_cp()),
+    ensures
+        tab_ok(x@, t),
+{
+    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, isub_item(), r@),
+        { ends_isub_item_c(s, k, fcp) };
+    assert forall|k2: usize| k2 <= x@.len() implies #[trigger] item.requires((x, k2)) by {}
+    assert(ends_fn_at(&item, x, isub_item()));
+    let (tl, b) = ends_star_lists(x, &item, Ghost(isub_item()));
+    assert(star(isub_item()) == p_int_subset());
+    let len = x.len();
+    // Backward: whether the rest from each position `tl` reaches is an `intSubset`.
+    let mut suf = no_ends(x);
+    suf.set(len, true);
+    proof {
+        assert(x@.subrange(len as int, len as int) =~= Seq::<u32>::empty());
+        assert(in_star(isub_item(), Seq::<u32>::empty()));
+    }
+    let mut j: usize = len;
+    while j > 0
+        invariant
+            len == x@.len(),
+            j <= len,
+            is_ends(x@, 0, p_int_subset(), tl@),
+            b@.len() == len + 1,
+            forall|q: int| 0 <= q <= len && tl@[q] ==> lists_ends(x@, q, isub_item(), #[trigger] b@[q]@),
+            suf@.len() == len + 1,
+            forall|q: int| j <= q <= len && tl@[q] ==> (#[trigger] suf@[q] == p_int_subset()(x@.subrange(q, len as int))),
+        decreases j,
+    {
+        j -= 1;
+        if tl[j] {
+            let l: &Vec<usize> = &b[j];
+            proof {
+                assert(lists_ends(x@, j as int, isub_item(), l@));
+            }
+            let mut found = false;
+            let mut t: usize = 0;
+            while t < l.len()
+                invariant
+                    t <= l@.len(),
+                    suf@.len() == len + 1,
+                    lists_ends(x@, j as int, isub_item(), l@),
+                    len == x@.len(),
+                    found == exists|t2: int| 0 <= t2 < t && suf@[#[trigger] l@[t2] as int],
+                decreases l@.len() - t,
+            {
+                if suf[l[t]] {
+                    found = true;
+                }
+                t += 1;
+            }
+            proof {
+                let y = x@.subrange(j as int, len as int);
+                if found {
+                    let t2 = choose|t2: int| 0 <= t2 < l@.len() && suf@[#[trigger] l@[t2] as int];
+                    let q = l@[t2] as int;
+                    lemma_tl_step(x@, tl@, j as int, q);
+                    assert(y.subrange(0, q - j) =~= x@.subrange(j as int, q));
+                    assert(y.subrange(q - j, y.len() as int) =~= x@.subrange(q, len as int));
+                    assert(in_star(isub_item(), y));
+                }
+                if in_star(isub_item(), y) {
+                    let i = choose|i: int| 1 <= i <= y.len() && #[trigger] isub_item()(y.subrange(0, i)) && in_star(isub_item(), y.subrange(i, y.len() as int));
+                    let q = j + i;
+                    assert(y.subrange(0, i) =~= x@.subrange(j as int, q));
+                    assert(y.subrange(i, y.len() as int) =~= x@.subrange(q, len as int));
+                    lemma_tl_step(x@, tl@, j as int, q);
+                    let t2 = choose|t2: int| 0 <= t2 < l@.len() && l@[t2] == q;
+                    assert(suf@[l@[t2] as int]);
+                }
+            }
+            suf.set(j, found);
+        }
+    }
+    // Forward: the name each reached position would declare, and its item ends without it.
+    let mut nm: Vec<Vec<u32>> = Vec::new();
+    let mut a: Vec<Vec<usize>> = Vec::new();
+    let mut j: usize = 0;
+    while j < tl.len()
+        invariant
+            len == x@.len(),
+            tl@.len() == len + 1,
+            ends_fn_at(fcp, x, p_cp()),
+            j <= tl@.len(),
+            nm@.len() == j,
+            a@.len() == j,
+            forall|q: int| 0 <= q < j && tl@[q] ==> nm_ok(x@, q, #[trigger] nm@[q]@),
+            forall|q: int| 0 <= q < j && tl@[q] && nm@[q]@.len() > 0 ==> lists_ends(x@, q, isub_item_without(nm@[q]@), #[trigger] a@[q]@),
+        decreases tl@.len() - j,
+    {
+        let mut pushed = false;
+        if tl[j] && len - j > 8 {
+            let p = space_run(x, j + 8);
+            let q = name_run(x, p);
+            let n = slice_subrange(x, p, q);
+            proof {
+                assert forall|k: int, n2: Seq<u32>| j <= k <= len && p_name_grammar()(n2) && #[trigger] ge_decl_named(n2)(x@.subrange(j as int, k)) implies n@ == n2 by {
+                    lemma_ge_any(x@, j as int, k, n2);
+                    lemma_ge_run_tl(x@, j as int, n2, p as int, q as int, any_str());
+                }
+            }
+            if is_name(n) {
+                let e = ends_isub_item_without_c(x, j, fcp, n);
+                let l = ends_to_list(e.as_slice(), j, Ghost(x@), Ghost(isub_item_without(n@)));
+                proof {
+                    lemma_name_grammar(n@);
+                }
+                nm.push(copy_slice(n));
+                a.push(l);
+                pushed = true;
+            } else {
+                proof {
+                    lemma_name_grammar(n@);
+                }
+            }
+        } else {
+            proof {
+                if len - j <= 8 {
+                    assert forall|k: int, n2: Seq<u32>| j <= k <= len && p_name_grammar()(n2) && #[trigger] ge_decl_named(n2)(x@.subrange(j as int, k)) implies false by {
+                        lemma_ge_any(x@, j as int, k, n2);
+                        let _q = lemma_ge_shape_tl(x@, j as int, n2, any_str());
+                    }
+                }
+            }
+        }
+        if !pushed {
+            nm.push(Vec::new());
+            a.push(Vec::new());
+            proof {
+                assert(nm@[j as int]@ =~= Seq::<u32>::empty());
+            }
+        }
+        j += 1;
+    }
+    SubsetTab { tl, b, suf, nm, a }
+}
+
+/// Executable: some position is set in both `p` and `q`.
+fn some_both(p: &[bool], q: &[bool]) -> (r: bool)
+    requires
+        p@.len() == q@.len(),
+    ensures
+        r == exists|k: int| 0 <= k < p@.len() && #[trigger] p@[k] && q@[k],
+{
+    let mut k: usize = 0;
+    while k < p.len()
+        invariant
+            k <= p@.len(),
+            p@.len() == q@.len(),
+            forall|k2: int| 0 <= k2 < k ==> !(#[trigger] p@[k2] && q@[k2]),
+        decreases p@.len() - k,
+    {
+        if p[k] && q[k] {
+            return true;
+        }
+        k += 1;
+    }
+    false
+}
+
+/// A `GEDecl` at `i` is at a position `intSubset` reaches, and names `nm[i]`.
+proof fn lemma_ge_at_tab(x: Seq<u32>, t: SubsetTab, i: int, m: Seq<u32>) -> (k: int)
+    requires
+        tab_ok(x, t),
+        ge_at(x, i, m),
+    ensures
+        0 <= i < k <= x.len(),
+        t.tl@[i],
+        t.nm@[i]@ == m,
+        m.len() > 0,
+        ge_decl_named(m)(x.subrange(i, k)),
+        t.tl@[k],
+        t.suf@[k],
+{
+    lemma_ge_at_tl(x, i, m);
+    lemma_name_grammar(m);
+    let k = lemma_mid(ge_decl_named(m), p_int_subset(), x, i, x.len() as int);
+    lemma_ge_named_item(x.subrange(i, k), m);
+    lemma_tl_step(x, t.tl@, i, k);
+    k
+}
+
+/// Executable: whether a `GEDecl` of `x` starts at `i`, given the tables.
+fn declares_at(x: &[u32], t: &SubsetTab, i: usize) -> (r: bool)
+    requires
+        tab_ok(x@, *t),
+        i <= x@.len(),
+    ensures
+        r ==> ge_at(x@, i as int, t.nm@[i as int]@),
+        forall|m: Seq<u32>| #[trigger] ge_at(x@, i as int, m) ==> r,
+{
+    if !t.tl[i] || t.nm[i].is_empty() {
+        proof {
+            assert forall|m: Seq<u32>| #[trigger] ge_at(x@, i as int, m) implies false by {
+                let _k = lemma_ge_at_tab(x@, *t, i as int, m);
+            }
+        }
+        return false;
+    }
+    let n = t.nm[i].as_slice();
+    let ge = ends_ge_decl_named(x, i, n);
+    let r = some_both(ge.as_slice(), t.suf.as_slice());
+    proof {
+        if r {
+            let k = choose|k: int| 0 <= k < ge@.len() && #[trigger] ge@[k] && t.suf@[k];
+            lemma_ge_named_item(x@.subrange(i as int, k), n@);
+            lemma_tl_step(x@, t.tl@, i as int, k);
+            lemma_cat_from(ge_decl_named(n@), p_int_subset(), x@, i as int, k);
+            lemma_ge_at_intro(x@, i as int, n@);
+        }
+        assert forall|m: Seq<u32>| #[trigger] ge_at(x@, i as int, m) implies r by {
+            let k = lemma_ge_at_tab(x@, *t, i as int, m);
+            assert(ge@[k] && t.suf@[k]);
+        }
+    }
+    r
+}
+
+/// Executable: the names `x` declares (`ge_declared_in`), one per declaration.
 pub fn declared_names_of(x: &[u32]) -> (names: Vec<Vec<u32>>)
     ensures
         forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
@@ -1110,82 +1957,24 @@ pub fn declared_names_of(x: &[u32]) -> (names: Vec<Vec<u32>>)
         ensures
             is_ends(_s2@, k2 as int, p_cp(), r@),
         { copy_ends_of(&tcp[k2]) };
-    let isub = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
-        requires
-            _s2@ == x@,
-            k2 <= _s2@.len(),
-            tcp@.len() == x@.len() + 1,
-            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
-        ensures
-            is_ends(_s2@, k2 as int, p_int_subset(), r@),
-        {
-            proof {
-                lemma_dtd_gen();
-            }
-            ends_int_subset_gen(_s2, k2, &cp, Ghost(p_cp()), &ends_entity_value, Ghost(p_entity_value()))
-        };
-    assert forall|k2: usize| k2 <= x@.len() implies #[trigger] isub.requires((x, k2)) by {}
-    assert(ends_fn_at(&isub, x, p_int_subset()));
-    let tl = isub(x, 0);
+    assert forall|k2: usize| k2 <= x@.len() implies #[trigger] cp.requires((x, k2)) by {}
+    let t = subset_tab(x, &cp);
     let mut names: Vec<Vec<u32>> = Vec::new();
     let mut i: usize = 0;
-    while i < x.len()
+    while i < t.tl.len()
         invariant
-            i <= x@.len(),
-            tl@.len() == x@.len() + 1,
-            is_ends(x@, 0, p_int_subset(), tl@),
-            ends_fn_at(&isub, x, p_int_subset()),
+            tab_ok(x@, t),
+            i <= x@.len() + 1,
             forall|j: int| 0 <= j < names@.len() ==> ge_declared_in(x@, #[trigger] names@[j]@),
             forall|i2: int, n: Seq<u32>| 0 <= i2 < i && #[trigger] ge_at(x@, i2, n) ==> exists|j: int| 0 <= j < names@.len() && names@[j]@ == n,
-        decreases x@.len() - i,
+        decreases t.tl@.len() - i,
     {
         let ghost names0 = names@;
-        if tl[i] && x.len() - i > 8 {
-            let p = space_run(x, i + 8);
-            let q = name_run(x, p);
-            let n = slice_subrange(x, p, q);
-            if is_name(n) {
-                let ge = |s: &[u32], k: usize| -> (r: Vec<bool>)
-                    requires
-                        k <= s@.len(),
-                    ensures
-                        is_ends(s@, k as int, ge_decl_named(n@), r@),
-                    { ends_ge_decl_named(s, k, n) };
-                let d = ends_cat(x, i, &ge, &isub, Ghost(ge_decl_named(n@)), Ghost(p_int_subset()));
-                if d[x.len()] {
-                    proof {
-                        lemma_name_grammar(n@);
-                        lemma_ge_at_intro(x@, i as int, n@);
-                        lemma_ge_declared_at(x@, n@);
-                    }
-                    names.push(copy_slice(n));
-                }
-                proof {
-                    assert forall|m: Seq<u32>| #[trigger] ge_at(x@, i as int, m) implies names@.len() > 0 && names@[names@.len() - 1]@ == m by {
-                        lemma_ge_at_run(x@, i as int, m, p as int, q as int);
-                        assert(n@ == m);
-                        lemma_name_grammar(m);
-                        lemma_ge_at_tl(x@, i as int, m);
-                        assert(x@.subrange(i as int, x@.len() as int).subrange(0, x@.len() - i) =~= x@.subrange(i as int, x@.len() as int));
-                        assert(d@[x@.len() as int]);
-                    }
-                }
-            } else {
-                proof {
-                    assert forall|m: Seq<u32>| #[trigger] ge_at(x@, i as int, m) implies false by {
-                        lemma_ge_at_run(x@, i as int, m, p as int, q as int);
-                        lemma_name_grammar(m);
-                        lemma_ge_at_tl(x@, i as int, m);
-                    }
-                }
-            }
-        } else {
+        if declares_at(x, &t, i) {
+            names.push(copy_slice(t.nm[i].as_slice()));
             proof {
-                assert forall|m: Seq<u32>| #[trigger] ge_at(x@, i as int, m) implies false by {
-                    lemma_ge_at_len(x@, i as int, m);
-                    lemma_ge_at_tl(x@, i as int, m);
-                    assert(tl@[i as int]);
-                }
+                lemma_ge_declared_at(x@, t.nm@[i as int]@);
+                assert(names@[names@.len() - 1]@ == t.nm@[i as int]@);
             }
         }
         proof {
@@ -1194,6 +1983,7 @@ pub fn declared_names_of(x: &[u32]) -> (names: Vec<Vec<u32>>)
                     let j = choose|j: int| 0 <= j < names0.len() && names0[j]@ == m;
                     assert(names@[j] == names0[j]);
                 } else {
+                    let _k = lemma_ge_at_tab(x@, t, i2, m);
                     assert(names@[names@.len() - 1]@ == m);
                 }
             }
@@ -1205,9 +1995,7 @@ pub fn declared_names_of(x: &[u32]) -> (names: Vec<Vec<u32>>)
             lemma_ge_declared_at(x@, n);
             if ge_declared_in(x@, n) {
                 let i2 = choose|i2: int| #[trigger] ge_at(x@, i2, n);
-                lemma_ge_at_len(x@, i2, n);
                 lemma_ge_at_tl(x@, i2, n);
-                assert(0 <= i2 < x@.len());
                 assert(exists|j: int| 0 <= j < names@.len() && names@[j]@ == n);
             }
             if exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n {
@@ -1870,10 +2658,10 @@ fn declares_with(s: &[u32], x: &[u32]) -> (r: bool)
         invariant
             pd0@.len() == s@.len() + 1,
             k <= pd0@.len(),
-            !any ==> forall|j: int| 0 <= j < k ==> !#[trigger] pd0@[j],
+            !any ==> forall|j: int| 0 <= j < k ==> !(#[trigger] pd0@[j] && j + 1 < s@.len() && s@[j] == 0x3C && p_name_start_char(s@[j + 1])),
         decreases pd0@.len() - k,
     {
-        if pd0[k] {
+        if pd0[k] && elem_starts(s, k) {
             any = true;
         }
         k += 1;
@@ -1883,6 +2671,10 @@ fn declares_with(s: &[u32], x: &[u32]) -> (r: bool)
             if cat(prolog_declaring(x@), cat(element_in(declared_names(x@)), star(p_misc())))(s@) {
                 let i = choose|i: int| 0 <= i <= s@.len() && prolog_declaring(x@)(s@.subrange(0, i)) && cat(element_in(declared_names(x@)), star(p_misc()))(s@.subrange(i, s@.len() as int));
                 assert(pd0@[i]);
+                assert forall|t: Seq<u32>| #[trigger] element_in(declared_names(x@))(t) implies t.len() >= 2 && t[0] == 0x3C && p_name_start_char(t[1]) by {
+                    lemma_element_in_start(declared_names(x@), t);
+                }
+                lemma_starts_at(element_in(declared_names(x@)), star(p_misc()), s@, i);
             }
         }
         return false;
@@ -2759,44 +3551,6 @@ fn ends_entity_value_lt(s: &[u32], k: usize) -> (r: Vec<bool>)
 
 // --- Step 2: which names a subset binds to a kind -------------------------------------------
 
-/// Ends of `int_subset_without_ge(n)`, with the content particles decided by `fcp`.
-fn ends_int_subset_without_ge_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC, n: &[u32]) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, p_cp()),
-    ensures
-        is_ends(s@, k as int, int_subset_without_ge(n@), r@),
-{
-    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, p_cp()),
-        ensures
-            is_ends(s@, k as int, p_markupdecl(), r@),
-        { ends_markupdecl_c(s, k, fcp) };
-    let g = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-        ensures
-            is_ends(s@, k as int, ge_decl_named(n@), r@),
-        { ends_ge_decl_named(s, k, n) };
-    let mg = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, p_cp()),
-        ensures
-            is_ends(s@, k as int, minus(p_markupdecl(), ge_decl_named(n@)), r@),
-        { ends_minus(s, k, &md, &g, Ghost(p_markupdecl()), Ghost(ge_decl_named(n@))) };
-    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, p_cp()),
-        ensures
-            is_ends(s@, k as int, alt(minus(p_markupdecl(), ge_decl_named(n@)), p_decl_sep()), r@),
-        { ends_alt(s, k, &mg, &ends_decl_sep, Ghost(minus(p_markupdecl(), ge_decl_named(n@))), Ghost(p_decl_sep())) };
-    ends_star(s, k, &item, Ghost(alt(minus(p_markupdecl(), ge_decl_named(n@)), p_decl_sep())))
-}
-
 /// Ends of `ge_decl_def(n, def)`, with `def` decided by `fdef`.
 fn ends_ge_decl_def<FD: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, n: &[u32], fdef: &FD, Ghost(def): Ghost<Lang>) -> (r: Vec<bool>)
     requires
@@ -2878,97 +3632,193 @@ fn ends_and<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> Vec<boo
     r
 }
 
-/// Executable: the binding declaration of `n` in `x` has its `EntityDef` in `def`, apart
-/// from `n` being a `Name`.
-fn binds_with<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -> Vec<bool>>(
-    x: &[u32],
-    n: &[u32],
-    fdef: &FD,
-    Ghost(def): Ghost<Lang>,
-    fcp: &FC,
-) -> (r: bool)
-    requires
-        ends_fn_at(fdef, x, def),
-        ends_fn_at(fcp, x, p_cp()),
-    ensures
-        r == cat(int_subset_without_ge(n@), cat(ge_decl_def(n@, def), p_int_subset()))(x@),
-{
-    let gdef: Ghost<Lang> = Ghost(def);
-    let wo = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, p_cp()),
-        ensures
-            is_ends(s@, k as int, int_subset_without_ge(n@), r@),
-        { ends_int_subset_without_ge_c(s, k, fcp, n) };
-    let gd = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fdef, s, gdef@),
-        ensures
-            is_ends(s@, k as int, ge_decl_def(n@, gdef@), r@),
-        { ends_ge_decl_def(s, k, n, fdef, gdef) };
-    let isub = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, p_cp()),
-        ensures
-            is_ends(s@, k as int, p_int_subset(), r@),
-        { ends_int_subset_c(s, k, fcp) };
-    let e = ends_cat3(x, 0, &wo, &gd, &isub, Ghost(int_subset_without_ge(n@)), Ghost(ge_decl_def(n@, def)), Ghost(p_int_subset()));
-    assert(x@.subrange(0, x@.len() as int) =~= x@);
-    e[x.len()]
+/// The binding declaration of `m` in `x` starts at `i` and has its `EntityDef` in `def`.
+#[verifier::opaque]
+spec fn binds_at(x: Seq<u32>, i: int, m: Seq<u32>, def: Lang) -> bool {
+    &&& 0 <= i <= x.len()
+    &&& p_name_grammar()(m)
+    &&& int_subset_without_ge(m)(x.subrange(0, i))
+    &&& cat(ge_decl_def(m, def), p_int_subset())(x.subrange(i, x.len() as int))
 }
 
-/// A binding declaration of a kind within `EntityDef` is a declaration.
-proof fn lemma_binds_declared(x: Seq<u32>, n: Seq<u32>, def: Lang)
-    requires
-        forall|t: Seq<u32>| #[trigger] def(t) ==> p_entity_def()(t),
-        ge_binds(x, n, def),
+/// `ge_binds`, opaque, for the loop of `bound_names`.
+#[verifier::opaque]
+spec fn binds_op(x: Seq<u32>, n: Seq<u32>, def: Lang) -> bool {
+    ge_binds(x, n, def)
+}
+
+proof fn lemma_binds_at(x: Seq<u32>, m: Seq<u32>, def: Lang)
     ensures
-        ge_declared_in(x, n),
+        binds_op(x, m, def) == exists|i: int| #[trigger] binds_at(x, i, m, def),
 {
-    let md = p_markupdecl();
-    let ds = p_decl_sep();
-    let g = ge_decl_named(n);
-    assert(inside(x, alt(minus(md, g), ds), alt(md, ds)));
-    lemma_inside_star(x, alt(minus(md, g), ds), alt(md, ds));
-    let r4 = cat(opt(p_s()), lit(str(">")));
-    lemma_inside_refl(x, r4);
-    lemma_inside_refl(x, p_s());
-    lemma_inside_refl(x, lit(n));
-    lemma_inside_refl(x, lit(str("<!ENTITY")));
-    lemma_inside_refl(x, p_int_subset());
-    let ed = entity_def_and(def);
-    assert(inside(x, ed, p_entity_def()));
-    lemma_inside_cat(x, ed, r4, p_entity_def(), r4);
-    lemma_inside_cat(x, p_s(), cat(ed, r4), p_s(), cat(p_entity_def(), r4));
-    lemma_inside_cat(x, lit(n), cat(p_s(), cat(ed, r4)), lit(n), cat(p_s(), cat(p_entity_def(), r4)));
-    lemma_inside_cat(x, p_s(), cat(lit(n), cat(p_s(), cat(ed, r4))), p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))));
-    lemma_inside_cat(
-        x,
-        lit(str("<!ENTITY")),
-        cat(p_s(), cat(lit(n), cat(p_s(), cat(ed, r4)))),
-        lit(str("<!ENTITY")),
-        cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4)))),
-    );
-    assert(ge_decl_def(n, def) == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(ed, r4))))));
-    assert(g == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))))));
-    lemma_inside_cat(x, ge_decl_def(n, def), p_int_subset(), g, p_int_subset());
-    lemma_inside_cat(x, int_subset_without_ge(n), cat(ge_decl_def(n, def), p_int_subset()), p_int_subset(), cat(g, p_int_subset()));
-    assert(x.subrange(0, x.len() as int) =~= x);
+    reveal(binds_at);
+    reveal(binds_op);
+    if ge_binds(x, m, def) {
+        let i = choose|i: int| 0 <= i <= x.len() && int_subset_without_ge(m)(x.subrange(0, i)) && cat(ge_decl_def(m, def), p_int_subset())(x.subrange(i, x.len() as int));
+        assert(binds_at(x, i, m, def));
+    }
+    if exists|i: int| #[trigger] binds_at(x, i, m, def) {
+        let i = choose|i: int| #[trigger] binds_at(x, i, m, def);
+        assert(cat(int_subset_without_ge(m), cat(ge_decl_def(m, def), p_int_subset()))(x));
+    }
+}
+
+/// The items without a `GEDecl` named `n` are items.
+proof fn lemma_without_inside(x: Seq<u32>, n: Seq<u32>)
+    ensures
+        inside(x, isub_item_without(n), isub_item()),
+        inside(x, int_subset_without_ge(n), p_int_subset()),
+{
+    assert(inside(x, minus(p_markupdecl(), ge_decl_named(n)), p_markupdecl()));
+    lemma_inside_refl(x, p_decl_sep());
+    lemma_inside_alt(x, minus(p_markupdecl(), ge_decl_named(n)), p_decl_sep(), p_markupdecl(), p_decl_sep());
+    lemma_inside_star(x, isub_item_without(n), isub_item());
+}
+
+/// A binding declaration at `i` is at a position `intSubset` reaches, and names `nm[i]`.
+proof fn lemma_binds_at_tab(x: Seq<u32>, t: SubsetTab, i: int, m: Seq<u32>, def: Lang) -> (k: int)
+    requires
+        tab_ok(x, t),
+        binds_at(x, i, m, def),
+    ensures
+        0 <= i < k <= x.len(),
+        t.tl@[i],
+        t.nm@[i]@ == m,
+        m.len() > 0,
+        int_subset_without_ge(m)(x.subrange(0, i)),
+        ge_decl_def(m, def)(x.subrange(i, k)),
+        t.tl@[k],
+        t.suf@[k],
+{
+    reveal(binds_at);
+    lemma_without_inside(x, m);
+    assert(p_int_subset()(x.subrange(0, i)));
+    lemma_name_grammar(m);
+    let k = lemma_mid(ge_decl_def(m, def), p_int_subset(), x, i, x.len() as int);
+    lemma_ge_def_named(x.subrange(i, k), m, def);
+    lemma_ge_named_item(x.subrange(i, k), m);
+    lemma_tl_step(x, t.tl@, i, k);
+    assert(nm_ok(x, i, t.nm@[i]@));
+    k
+}
+
+/// Executable: which positions name `n`.
+fn select_name(t: &SubsetTab, n: &[u32]) -> (sel: Vec<bool>)
+    requires
+        t.tl@.len() == t.nm@.len(),
+    ensures
+        sel@.len() == t.tl@.len(),
+        forall|j: int| 0 <= j < sel@.len() ==> #[trigger] sel@[j] == (t.tl@[j] && t.nm@[j]@ == n@),
+{
+    let mut sel: Vec<bool> = Vec::new();
+    let mut j: usize = 0;
+    while j < t.tl.len()
+        invariant
+            t.tl@.len() == t.nm@.len(),
+            j <= t.tl@.len(),
+            sel@.len() == j,
+            forall|q: int| 0 <= q < j ==> #[trigger] sel@[q] == (t.tl@[q] && t.nm@[q]@ == n@),
+        decreases t.tl@.len() - j,
+    {
+        sel.push(t.tl[j] && seq_eq(t.nm[j].as_slice(), n));
+        j += 1;
+    }
+    sel
+}
+
+/// The lists `star_lists` takes for the items without a `GEDecl` named `n`: `a` where the
+/// name is `n`, else `b`.
+proof fn lemma_pick_ok(x: Seq<u32>, t: SubsetTab, n: Seq<u32>, sel: Seq<bool>)
+    requires
+        tab_ok(x, t),
+        p_name_grammar()(n),
+        sel.len() == x.len() + 1,
+        forall|j: int| 0 <= j < sel.len() ==> #[trigger] sel[j] == (t.tl@[j] && t.nm@[j]@ == n),
+    ensures
+        forall|j: int| 0 <= j <= x.len() && in_star(isub_item_without(n), x.subrange(0, j)) ==> lists_ends(x, j, isub_item_without(n), #[trigger] pick(t.a@, t.b@, sel, j)),
+{
+    lemma_without_inside(x, n);
+    lemma_name_grammar(n);
+    assert forall|j: int| 0 <= j <= x.len() && in_star(isub_item_without(n), x.subrange(0, j)) implies lists_ends(x, j, isub_item_without(n), #[trigger] pick(t.a@, t.b@, sel, j)) by {
+        assert(int_subset_without_ge(n)(x.subrange(0, j)));
+        assert(p_int_subset()(x.subrange(0, j)));
+        assert(t.tl@[j]);
+        if !sel[j] {
+            assert(t.nm@[j]@ != n);
+            assert(nm_ok(x, j, t.nm@[j]@));
+            assert forall|k: int| j < k <= x.len() implies isub_item()(#[trigger] x.subrange(j, k)) == isub_item_without(n)(x.subrange(j, k)) by {
+                if ge_decl_named(n)(x.subrange(j, k)) {
+                    assert(t.nm@[j]@ == n);
+                }
+            }
+            lemma_lists_ends_ext(x, j, isub_item(), isub_item_without(n), t.b@[j]@);
+        }
+    }
+}
+
+/// Executable: whether the binding declaration of `nm[i]` starts at `i` and has its
+/// `EntityDef` in `def`.
+fn binds_here<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], t: &SubsetTab, i: usize, fdef: &FD, Ghost(def): Ghost<Lang>) -> (r: bool)
+    requires
+        tab_ok(x@, *t),
+        i <= x@.len(),
+        ends_fn_at(fdef, x, def),
+    ensures
+        r ==> binds_at(x@, i as int, t.nm@[i as int]@, def),
+        forall|m: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def) ==> r,
+{
+    if !t.tl[i] || t.nm[i].is_empty() {
+        proof {
+            assert forall|m: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def) implies false by {
+                let _k = lemma_binds_at_tab(x@, *t, i as int, m, def);
+            }
+        }
+        return false;
+    }
+    let n = t.nm[i].as_slice();
+    let sel = select_name(t, n);
+    proof {
+        assert(nm_ok(x@, i as int, n@));
+        lemma_pick_ok(x@, *t, n@, sel@);
+    }
+    let w = star_lists(x, t.a.as_slice(), t.b.as_slice(), sel.as_slice(), Ghost(isub_item_without(n@)));
+    proof {
+        assert(star(isub_item_without(n@)) == int_subset_without_ge(n@));
+    }
+    if !w[i] {
+        proof {
+            assert forall|m: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def) implies false by {
+                let _k = lemma_binds_at_tab(x@, *t, i as int, m, def);
+            }
+        }
+        return false;
+    }
+    let gd = ends_ge_decl_def(x, i, n, fdef, Ghost(def));
+    let r = some_both(gd.as_slice(), t.suf.as_slice());
+    proof {
+        if r {
+            let k = choose|k: int| 0 <= k < gd@.len() && #[trigger] gd@[k] && t.suf@[k];
+            lemma_ge_def_named(x@.subrange(i as int, k), n@, def);
+            lemma_ge_named_item(x@.subrange(i as int, k), n@);
+            lemma_tl_step(x@, t.tl@, i as int, k);
+            lemma_cat_from(ge_decl_def(n@, def), p_int_subset(), x@, i as int, k);
+            reveal(binds_at);
+        }
+        assert forall|m: Seq<u32>| #[trigger] binds_at(x@, i as int, m, def) implies r by {
+            let k = lemma_binds_at_tab(x@, *t, i as int, m, def);
+            assert(gd@[k] && t.suf@[k]);
+        }
+    }
+    r
 }
 
 /// The names whose binding declaration in `x` has its `EntityDef` in `def`.
 fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(def): Ghost<Lang>) -> (names: Vec<Vec<u32>>)
     requires
         ends_fn_at(fdef, x, def),
-        forall|t: Seq<u32>| #[trigger] def(t) ==> p_entity_def()(t),
     ensures
         forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
 {
-    let cands = declared_names_of(x);
-    // The content-particle table depends only on `x`: build it once for every candidate.
     let tcp = cp_table_full(x);
     let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
         requires
@@ -2980,88 +3830,47 @@ fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(d
             is_ends(_s2@, k2 as int, p_cp(), r@),
         { copy_ends_of(&tcp[k2]) };
     assert forall|k2: usize| k2 <= x@.len() implies #[trigger] cp.requires((x, k2)) by {}
-    bound_names_among(x, fdef, Ghost(def), cands.as_slice(), &cp)
-}
-
-/// `ge_binds`, opaque, for the loop of `bound_names_among`.
-#[verifier::opaque]
-spec fn binds_op(x: Seq<u32>, n: Seq<u32>, def: Lang) -> bool {
-    ge_binds(x, n, def)
-}
-
-proof fn lemma_binds_op(x: Seq<u32>, n: Seq<u32>, def: Lang)
-    requires
-        p_name_grammar()(n),
-    ensures
-        binds_op(x, n, def) == cat(int_subset_without_ge(n), cat(ge_decl_def(n, def), p_int_subset()))(x),
-{
-    reveal(binds_op);
-}
-
-/// The names among the declared names `cands` of `x` whose binding declaration has its
-/// `EntityDef` in `def`.
-fn bound_names_among<FD: Fn(&[u32], usize) -> Vec<bool>, FC: Fn(&[u32], usize) -> Vec<bool>>(
-    x: &[u32],
-    fdef: &FD,
-    Ghost(def): Ghost<Lang>,
-    cands: &[Vec<u32>],
-    fcp: &FC,
-) -> (names: Vec<Vec<u32>>)
-    requires
-        ends_fn_at(fdef, x, def),
-        ends_fn_at(fcp, x, p_cp()),
-        forall|t: Seq<u32>| #[trigger] def(t) ==> p_entity_def()(t),
-        forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n,
-    ensures
-        forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
-{
+    let t = subset_tab(x, &cp);
     let mut names: Vec<Vec<u32>> = Vec::new();
-    let mut j: usize = 0;
-    while j < cands.len()
+    let mut i: usize = 0;
+    while i < t.tl.len()
         invariant
-            j <= cands@.len(),
+            tab_ok(x@, t),
             ends_fn_at(fdef, x, def),
-            ends_fn_at(fcp, x, p_cp()),
-            forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n,
-            forall|i: int| 0 <= i < names@.len() ==> binds_op(x@, #[trigger] names@[i]@, def),
-            forall|i: int| 0 <= i < j ==> binds_op(x@, #[trigger] cands@[i]@, def) ==> exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@,
-        decreases cands@.len() - j,
+            i <= x@.len() + 1,
+            forall|l: int| 0 <= l < names@.len() ==> binds_op(x@, #[trigger] names@[l]@, def),
+            forall|i2: int, m: Seq<u32>| 0 <= i2 < i && #[trigger] binds_at(x@, i2, m, def) ==> exists|l: int| 0 <= l < names@.len() && names@[l]@ == m,
+        decreases t.tl@.len() - i,
     {
         let ghost names0 = names@;
-        let n = cands[j].as_slice();
-        proof {
-            assert(exists|i: int| 0 <= i < cands@.len() && cands@[i]@ == cands@[j as int]@);
-            assert(ge_declared_in(x@, n@));
-        }
-        let bw = binds_with(x, n, fdef, Ghost(def), fcp);
-        proof {
-            lemma_binds_op(x@, n@, def);
-        }
-        if bw {
-            names.push(copy_slice(n));
+        if binds_here(x, &t, i, fdef, Ghost(def)) {
+            names.push(copy_slice(t.nm[i].as_slice()));
             proof {
-                assert(names@[names@.len() - 1]@ == n@);
+                lemma_binds_at(x@, t.nm@[i as int]@, def);
+                assert(names@[names@.len() - 1]@ == t.nm@[i as int]@);
             }
         }
         proof {
-            assert forall|i: int| 0 <= i < j + 1 && binds_op(x@, #[trigger] cands@[i]@, def) implies exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@ by {
-                if i < j {
-                    let l = choose|l: int| 0 <= l < names0.len() && names0[l]@ == cands@[i]@;
+            assert forall|i2: int, m: Seq<u32>| 0 <= i2 < i + 1 && #[trigger] binds_at(x@, i2, m, def) implies exists|l: int| 0 <= l < names@.len() && names@[l]@ == m by {
+                if i2 < i {
+                    let l = choose|l: int| 0 <= l < names0.len() && names0[l]@ == m;
                     assert(names@[l] == names0[l]);
                 } else {
-                    assert(names@[names@.len() - 1]@ == cands@[i]@);
+                    let _k = lemma_binds_at_tab(x@, t, i2, m, def);
+                    assert(names@[names@.len() - 1]@ == m);
                 }
             }
         }
-        j += 1;
+        i += 1;
     }
     proof {
         assert forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n by {
+            lemma_binds_at(x@, n, def);
             reveal(binds_op);
             if ge_binds(x@, n, def) {
-                lemma_binds_declared(x@, n, def);
-                let i = choose|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n;
-                assert(binds_op(x@, cands@[i]@, def));
+                let i2 = choose|i2: int| #[trigger] binds_at(x@, i2, n, def);
+                let _k = lemma_binds_at_tab(x@, t, i2, n, def);
+                assert(exists|l: int| 0 <= l < names@.len() && names@[l]@ == n);
             }
             if exists|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n {
                 let l = choose|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n;
@@ -3273,10 +4082,10 @@ fn doc_ok_with(s: &[u32], x: &[u32], kind: u8) -> (r: bool)
         invariant
             pw0@.len() == s@.len() + 1,
             k <= pw0@.len(),
-            !any ==> forall|j: int| 0 <= j < k ==> !#[trigger] pw0@[j],
+            !any ==> forall|j: int| 0 <= j < k ==> !(#[trigger] pw0@[j] && j + 1 < s@.len() && s@[j] == 0x3C && p_name_start_char(s@[j + 1])),
         decreases pw0@.len() - k,
     {
-        if pw0[k] {
+        if pw0[k] && elem_starts(s, k) {
             any = true;
         }
         k += 1;
@@ -3286,6 +4095,10 @@ fn doc_ok_with(s: &[u32], x: &[u32], kind: u8) -> (r: bool)
             if cat(prolog_with(x@), cat(kind_elem(kind, x@), star(p_misc())))(s@) {
                 let i = choose|i: int| 0 <= i <= s@.len() && prolog_with(x@)(s@.subrange(0, i)) && cat(kind_elem(kind, x@), star(p_misc()))(s@.subrange(i, s@.len() as int));
                 assert(pw0@[i]);
+                assert forall|t: Seq<u32>| #[trigger] kind_elem(kind, x@)(t) implies t.len() >= 2 && t[0] == 0x3C && p_name_start_char(t[1]) by {
+                    lemma_kind_elem_start(kind, x@, t);
+                }
+                lemma_starts_at(kind_elem(kind, x@), star(p_misc()), s@, i);
             }
         }
         return false;

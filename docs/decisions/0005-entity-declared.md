@@ -174,3 +174,41 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
 - `oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values,
   and an unparsed entity referenced from content too: 2 disagreements, both ledger 0008, over
   46,684 documents.
+
+## Follow-up: large internal subsets
+
+The checkers of steps 1 and 2 were cubic in the size of the internal subset, and step 2 worse:
+for each declaration, the matcher parsed the rest of the subset again (`ge_at`), and for each
+name it parsed the whole subset again without that name's declarations (`ge_binds`). The
+checkers now build tables once per subset (`subset_tab` in `interp/entities.rs`):
+
+- `tl`: where `intSubset` reaches from the start, with the item ends at each such position as
+  a list (`ends_star_lists`);
+- `suf`: whether the rest from there is an `intSubset`, computed backwards from the lists;
+- `nm`: the name a `GEDecl` there would declare (`nm_ok`: the run of `NameChar`s after the
+  whitespace, `lemma_ge_run_tl`), and the item ends without a `GEDecl` of that name.
+
+A declaration is then one `GEDecl` match followed by a lookup in `suf` (`declares_at`). The
+part of `ge_binds` before the binding declaration is a star over the lists, using the lists
+without the name where the name is the one bound (`star_lists`, `lemma_pick_ok`). The
+specification is unchanged; only `interp/` changed.
+
+The prefilter before the element table also checks that an element can start (`<` and a
+`NameStartChar`, `lemma_kind_elem_start`), so the empty subset of a document with a
+non-empty one no longer builds a table.
+
+**Evidence** (release build, internal subsets of `n` declarations `<!ENTITY eI 'vI'>`, the
+same machine for both columns):
+
+| `n` | subset length | `declared_names_of` before / after | WFC Parsed Entity before / after | `is_document` |
+|---|---|---|---|---|
+| 60 | 1,120 | 169 ms / 37 ms | 505 ms / 130 ms | 45–58 ms |
+| 120 | 2,300 | 1.39 s / 173 ms | 4.97 s / 471 ms | 226–242 ms |
+| 240 | 4,820 | 17.9 s / 0.95 s | 59.2 s / 2.6 s | 0.93–1.0 s |
+
+Each entity check now grows like `is_document` (quadratically), at 3 to 5 times its cost: the
+remaining cost is the matcher's own tables (the content-particle and element tables, which
+`is_document` also builds), rebuilt for the subset and for each candidate position. 811 verification conditions in
+total, 185 in `interp/entities.rs`, without `rlimit` attributes. 5 mutations caught: the suffix table skipping an item end, the name test dropped from the lists of
+`ge_binds`, the prefix table used for the suffix table, `?` taken for the `<` an element
+starts with, and an item's first end left out of its list.
