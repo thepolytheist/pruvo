@@ -70,7 +70,8 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §4.1 | WFC: No Recursion (entities referenced directly or indirectly from the document element) | `expansion::wfc_no_recursion` over the reference graph `ref_edge`/`ref_path` and `reachable` (decision 0006) | `WFC-NO-RECURSION` | not yet: step 3, PR 2 | not yet |
 | XML 1.0 5e §4.1 | WFC: In DTD | not yet: step 4 of decision 0005 | | | |
 | XML 1.0 5e §4.3.2 | Well-formed internal parsed entity (replacement text matches [43] `content`) | `expansion::entities_content` (decision 0006) | `P-43-CONTENT` | not yet: step 3, PR 2 | not yet |
-| XML 1.0 5e §4.4 | Expansion of entity references; replacement text (§4.5) | `expansion::replacement_text`, `rt_of`, `exp_at`, `doc_expansion`, on the traced grammar of `traced.rs` (decision 0006) | n/a | not yet: step 3, PR 2 | not yet |
+| XML 1.0 5e §4.5 | Replacement text of an internal entity | `expansion::replacement_text` with `rt_item` (`CharRef` items restricted to legal characters, ledger 0010) | n/a | `interp::expansion::replacement_text_of` | `spec/tests/expansion.rs` |
+| XML 1.0 5e §4.4 | Expansion of entity references | `expansion::rt_of`, `exp_at`, `doc_expansion`, on the traced grammar of `traced.rs` (decision 0006) | n/a | not yet: step 3, PR 2 | not yet |
 | Plan §4 step 4, §6.2 T4 | Expansion budget; T4a statement | `expansion::Budget`, `doc_measures`, `spec_expansion_result`, `t4a_statement` (decision 0006) | `ResourceLimit(Limit)` | not yet: step 3, PRs 2 and 3 | not yet |
 | XML 1.0 5e §4.2 | [70] `EntityDecl` | `entity_decl::p_entity_decl` | n/a | `interp::entity_decl::is_entity_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.2 | [71] `GEDecl` | `entity_decl::p_ge_decl` | n/a | `interp::entity_decl::is_ge_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |

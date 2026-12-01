@@ -6,10 +6,12 @@
 //! and its expansion is the trace of the same grammar whose leaves emit their expansions. So a
 //! `&x;` inside a CDATA section or a comment is not a reference, here as in §3.
 //!
-//! A document's outcome puts well-formedness first: every constraint is decided per entity,
-//! without expanding the document, and `ResourceLimit` is the outcome only for a document that
-//! satisfies them all but whose expansion exceeds the budget. T4a, the bound the budget
-//! guarantees, is stated at the end (`t4a_statement`) and proven in a later step.
+//! Every constraint here is decided per entity, without expanding the document, and
+//! `spec_expansion_result` checks them before the budget. It checks only [1] `document` and the
+//! four constraints of this module, not the constraints of earlier steps: the outcome of a
+//! whole document, which checks every rule before the budget, comes with tree construction
+//! (decision 0006). T4a, the bound the budget guarantees, is stated at the end
+//! (`t4a_statement`) and proven in a later step.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
@@ -37,7 +39,7 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{p_eq, p_misc};
 #[cfg(verus_only)]
-use crate::references::{char_ref_value, p_char_ref, p_entity_ref};
+use crate::references::{char_ref_value, p_char_ref, p_entity_ref, wfc_legal_character};
 use crate::rules::Rule;
 #[cfg(verus_only)]
 use crate::traced::*;
@@ -114,15 +116,23 @@ pub open spec fn ev_char() -> spec_fn(u32) -> bool {
     |c: u32| p_char(c) && c != 0x25 && c != 0x26
 }
 
+/// A [66] `CharRef` to a character that satisfies WFC Legal Character, XML 1.0 (Fifth Edition)
+/// §4.1: "Characters referred to using character references MUST match the production for
+/// Char."
+pub open spec fn legal_char_ref() -> Lang {
+    |t: Seq<u32>| p_char_ref()(t) && wfc_legal_character(t)
+}
+
 /// One item of an [9] `EntityValue` and its part of the replacement text, XML 1.0 (Fifth
-/// Edition) §4.5: a character stands for itself, a [66] `CharRef` for the character it refers
-/// to (§4.4.5, Included in Literal), and a [68] `EntityRef` for itself (§4.4.7, Bypassed). A
-/// [69] `PEReference` has none: WFC PEs in Internal Subset (§2.8) forbids it in the internal
-/// subset, the only one v1 reads.
+/// Edition) §4.5: a character stands for itself, a [66] `CharRef` to a legal character for
+/// that character (§4.4.5, Included in Literal), and a [68] `EntityRef` for itself (§4.4.7,
+/// Bypassed). A [69] `PEReference` has none: WFC PEs in Internal Subset (§2.8) forbids it in
+/// the internal subset, the only one v1 reads. Nor has a `CharRef` to an illegal character
+/// (ledger 0010).
 pub open spec fn rt_item() -> Traced<u32> {
     t_alt(
         t_lang(class(ev_char()), copy()),
-        t_alt(t_lang(p_char_ref(), char_of_ref()), t_lang(p_entity_ref(), copy())),
+        t_alt(t_lang(legal_char_ref(), char_of_ref()), t_lang(p_entity_ref(), copy())),
     )
 }
 
@@ -500,8 +510,10 @@ pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
     exists|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b)
 }
 
-/// The outcome of expanding the document `s` within the budget `b`: the first constraint it
-/// breaks, else the first limit it exceeds (depth, count, size), else within budget.
+/// The outcome of expanding the document `s` within the budget `b`: the first of [1]
+/// `document` and the four constraints of this module that it breaks, else the first limit it
+/// exceeds (depth, count, size), else within budget. The constraints of earlier steps are not
+/// checked here; the outcome of a whole document checks them too (decision 0006).
 pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
     if !p_document()(s) {
         ExpansionResult::NotWellFormed(Rule::P1Document)
@@ -527,7 +539,8 @@ pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResul
 // --- T4a: bounded expansion -------------------------------------------------------------------
 
 /// Theorem T4a (plan §6.2 T4, spec part; decision 0006), stated for review and proven in a
-/// later step. For every document `s` and budget `b`:
+/// later step. For every document `s` and budget `b`, about `spec_expansion_result`, which
+/// checks [1] `document` and the constraints of this module only:
 ///
 /// 1. Within budget, the document's expansion exists, and every expansion is at most
 ///    `|s| + max_size` long, with every measure within the budget.

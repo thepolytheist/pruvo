@@ -154,3 +154,27 @@ input length and the budget. It is stated with the parser, against this budget.
 - The order of the outcome, and that `size` counts copied replacement text.
 - Unexpanded references (external, unparsed, undeclared) measuring `(0, 0, 0)`.
 - The T4a statement: these three parts, and the split from T4b.
+
+## Follow-up: the executable replacement text (step 3, PR 2a)
+
+`replacement_text_of` (`spec/src/interp/expansion.rs`) computes the replacement text of an
+entity value with a scanner, `rt_scan`, and is proven to give the only one: `forall r,
+replacement_text(v, r) <==> res == Some(r)`. Each piece is determined by its first character
+(`lemma_rt_piece`): a character other than `&` stands alone, and a reference ends at its first
+`;` (`ref_shape`), a `CharRef` never being an `EntityRef` (`lemma_char_ref_not_entity_ref`).
+`lemma_t_star_append` and `lemma_t_star_first` (`interp/traced.rs`) are the traced
+counterparts of the star lemmas of the matcher.
+
+Writing it found [ledger 0010](../../ledger/0010.md): `rt_item` emitted `char_ref_value(s) as
+u32`, which Verus leaves unspecified for values from 2^32, so a character reference in an
+entity value now has a replacement only if it satisfies WFC Legal Character.
+
+The rest of the checkers follow in further PRs: the references of a string (which needs the
+traces of the content grammar to be unique), the reference graph and the constraints, and the
+measures with the default budget.
+
+**Evidence:** 4 mutations caught: `%` taken as an entity-value character, a character reference
+emitting `&`, a reference taken to end at `>`, and surrogates taken as legal characters.
+`spec/tests/expansion.rs` covers characters, quotes, decimal, hexadecimal and zero-padded
+character references, `&#38;#60;`, bypassed entity references, and the values without a
+replacement text.
