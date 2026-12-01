@@ -2108,4 +2108,17 @@ pub fn rt_refs_of(in_att: bool, r: &[u32]) -> (res: Option<Vec<(bool, Vec<u32>)>
     }
 }
 
+/// Executable: the references of `s`, which is an [39] `element` (`element_refs`).
+pub fn element_refs_known(s: &[u32]) -> (res: Vec<(bool, Vec<u32>)>)
+    requires
+        p_element()(s@),
+    ensures
+        forall|ns: Seq<RefT>| #[trigger] element_refs()(s@, ns) <==> refs_view(res@) == ns,
+{
+    proof {
+        lemma_refs_scan();
+    }
+    scan_x(s, ScX::Content)
+}
+
 } // verus!

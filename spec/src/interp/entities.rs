@@ -15,11 +15,13 @@ use crate::common::{att_value_char_dquote, att_value_char_squote, p_s};
 #[cfg(verus_only)]
 use crate::common::{entity_value_char_dquote, entity_value_char_squote, p_entity_value, space};
 #[cfg(verus_only)]
+use crate::document::p_document;
+#[cfg(verus_only)]
 use crate::dtd::p_int_subset;
 #[cfg(verus_only)]
 use crate::dtd::{p_decl_sep, p_doctypedecl, p_markupdecl};
 #[cfg(verus_only)]
-use crate::element::{content_with, p_element, p_etag};
+use crate::element::{content_with, p_content, p_element, p_etag};
 #[cfg(verus_only)]
 use crate::element_decl::p_cp;
 #[cfg(verus_only)]
@@ -31,7 +33,12 @@ use crate::entity_decl::{p_entity_def, p_ge_decl};
 #[cfg(verus_only)]
 use crate::entity_decl::{p_external_id, p_ndata_decl};
 #[cfg(verus_only)]
-use crate::expansion::{replacement_text, rt_of};
+use crate::expansion::{
+    doc_split, element_refs, entities_att_no_lt, entities_att_text, entities_content,
+    entities_legal_characters, reachable, ref_path, rt_refs, wfc_no_recursion,
+};
+#[cfg(verus_only)]
+use crate::expansion::{entity_value_illegal_char, illegal_char_ref, replacement_text, rt_of};
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -41,7 +48,7 @@ use crate::interp::comment::ends_comment;
 use crate::interp::common::{ends_entity_value, ends_opt_s, ends_s, is_space};
 #[cfg(verus_only)]
 use crate::interp::depth::*;
-use crate::interp::document::is_document;
+use crate::interp::document::{document_ends, is_document};
 use crate::interp::dtd::ends_int_subset_gen;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
@@ -66,7 +73,15 @@ use crate::interp::names::ends_name;
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::names::{is_name, is_name_start_char};
 use crate::interp::pi::ends_pi;
-use crate::interp::references::{ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to};
+use crate::interp::references::{
+    ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to, legal_char_of_ref,
+};
+use crate::interp::refgraph::{Tables, split_first_broken, tables_of};
+#[cfg(verus_only)]
+use crate::interp::refgraph::{from_roots, node_ok, split_ok, tables_ok};
+use crate::interp::refscan::element_refs_known;
+#[cfg(verus_only)]
+use crate::interp::refscan::{RefT, lemma_element_refs_iff, refs_view};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
@@ -1094,7 +1109,7 @@ proof fn lemma_ge_run_tl(x: Seq<u32>, i: int, m: Seq<u32>, p: int, q: int, tl: L
 }
 
 /// Executable: a copy of `a`.
-fn copy_slice(a: &[u32]) -> (r: Vec<u32>)
+pub fn copy_slice(a: &[u32]) -> (r: Vec<u32>)
     ensures
         r@ == a@,
 {
@@ -3684,6 +3699,92 @@ fn ends_entity_value_lt(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 
+// --- Step 3: entity values with a reference to an illegal character -----------------------------
+
+fn is_illegal_char_ref(s: &[u32]) -> (r: bool)
+    ensures
+        r == illegal_char_ref()(s@),
+{
+    is_char_ref(s) && legal_char_of_ref(s).is_none()
+}
+
+fn ends_illegal_char_ref(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, illegal_char_ref(), r@),
+{
+    proof {
+        reveal_strlit("&#");
+        reveal_strlit("&#x");
+        lemma_starts_with_lit(str("&#"), cat(plus(class(digit())), lit(str(";"))));
+        lemma_starts_with_lit(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))));
+        assert(starts_with(illegal_char_ref(), 0x26u32));
+    }
+    ends_whole_from(s, k, &is_illegal_char_ref, Ghost(illegal_char_ref()), 0x26)
+}
+
+fn ends_entity_value_illegal_char_dq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("\"")), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), cat(illegal_char_ref(), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\"")))))), r@),
+{
+    ends_cat5(
+        s,
+        k,
+        &ends_dq,
+        &ends_ev_star_dq,
+        &ends_illegal_char_ref,
+        &ends_ev_star_dq,
+        &ends_dq,
+        Ghost(lit(str("\""))),
+        Ghost(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(illegal_char_ref()),
+        Ghost(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(lit(str("\""))),
+    )
+}
+
+fn ends_entity_value_illegal_char_sq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("'")), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), cat(illegal_char_ref(), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'")))))), r@),
+{
+    ends_cat5(
+        s,
+        k,
+        &ends_sq,
+        &ends_ev_star_sq,
+        &ends_illegal_char_ref,
+        &ends_ev_star_sq,
+        &ends_sq,
+        Ghost(lit(str("'"))),
+        Ghost(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(illegal_char_ref()),
+        Ghost(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(lit(str("'"))),
+    )
+}
+
+/// Ends of `entity_value_illegal_char()`.
+fn ends_entity_value_illegal_char(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, entity_value_illegal_char(), r@),
+{
+    ends_alt(
+        s,
+        k,
+        &ends_entity_value_illegal_char_dq,
+        &ends_entity_value_illegal_char_sq,
+        Ghost(cat(lit(str("\"")), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), cat(illegal_char_ref(), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))))))),
+        Ghost(cat(lit(str("'")), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), cat(illegal_char_ref(), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))))))),
+    )
+}
+
 // --- Step 2: which names a subset binds to a kind -------------------------------------------
 
 /// Ends of `ge_decl_def(n, def)`, with `def` decided by `fdef`.
@@ -4022,6 +4123,15 @@ fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(d
     names
 }
 
+
+/// Executable: the names whose binding declaration in `x` has a `CharRef` to an illegal
+/// character in its entity value (`entities_legal_characters`).
+pub fn illegal_char_names(x: &[u32]) -> (names: Vec<Vec<u32>>)
+    ensures
+        forall|n: Seq<u32>| ge_binds(x@, n, entity_value_illegal_char()) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
+{
+    bound_names(x, &ends_entity_value_illegal_char, Ghost(entity_value_illegal_char()))
+}
 
 // --- Step 2: the constraints on a document ---------------------------------------------------
 
@@ -4657,7 +4767,7 @@ proof fn lemma_cat_in(a: Lang, b: Lang, x: Seq<u32>, lo: int, mid: int, hi: int)
 /// The positions of a `GEDecl` that starts at `i`: white space up to `o2`, a name of length
 /// `nlen`, white space up to `vs`, and an internal entity's value from its quote at `vs` to the
 /// next one, ending at `ve`.
-pub open spec fn gdd_positions(x: Seq<u32>, i: int, nlen: int, o2: int, vs: int, ve: int) -> bool {
+spec fn gdd_positions(x: Seq<u32>, i: int, nlen: int, o2: int, vs: int, ve: int) -> bool {
     &&& i + 8 < o2
     &&& forall|j: int| i + 8 <= j < o2 ==> space()(#[trigger] x[j])
     &&& !space()(x[o2])
@@ -4766,7 +4876,7 @@ proof fn lemma_gdd_mono(t: Seq<u32>, n: Seq<u32>, d1: Lang, d2: Lang)
 }
 
 /// The `EntityDef` languages of `rt_of`: an entity value with replacement text `r`.
-pub open spec fn def_rt(r: Seq<u32>) -> Lang {
+spec fn def_rt(r: Seq<u32>) -> Lang {
     |t: Seq<u32>| replacement_text(t, r)
 }
 
@@ -4936,7 +5046,8 @@ fn entity_at(x: &[u32], t: &SubsetTab, i: usize) -> (res: Option<(Vec<u32>, Vec<
 }
 
 /// Executable: the names the internal subset `x` binds to an internal entity, each with its
-/// replacement text (`rt_of`), one pair per binding declaration.
+/// replacement text (`rt_of`): one pair per binding declaration of an internal entity that has
+/// a replacement text.
 pub fn internal_entities_of(x: &[u32]) -> (res: (Vec<Vec<u32>>, Vec<Vec<u32>>))
     ensures
         res.0@.len() == res.1@.len(),
@@ -5020,6 +5131,609 @@ pub fn internal_entities_of(x: &[u32]) -> (res: (Vec<Vec<u32>>, Vec<Vec<u32>>))
         }
     }
     (names, rts)
+}
+
+// --- Step 3: the constraints on the entities a document references --------------------------
+//
+// The reference graph of one split of the document is `interp::refgraph`. Here every split is
+// found: each candidate internal subset (empty, or at a `subset_at` position), each end of its
+// prolog, each element there followed by `Misc*`.
+
+/// The step-3 constraint `w` (`refgraph::node_ok`) as the spec states it.
+pub open spec fn constraint(w: int) -> Lang {
+    if w == 0 {
+        wfc_no_recursion()
+    } else if w == 1 {
+        entities_legal_characters()
+    } else if w == 2 {
+        entities_content()
+    } else if w == 3 {
+        entities_att_no_lt()
+    } else {
+        entities_att_text()
+    }
+}
+
+/// The constraint `w` holds at every reference the document `s` reaches.
+pub open spec fn reach_ok(w: int, s: Seq<u32>) -> bool {
+    forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) ==> node_ok(w, x, a, n)
+}
+
+/// The constraint `w` holds for every split of `s` with the internal subset `x`.
+#[verifier::opaque]
+pub open spec fn x_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
+    forall|i: int, j: int, ns: Seq<RefT>|
+        #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok(w, x, ns)
+}
+
+proof fn lemma_reach_ok(w: int, s: Seq<u32>)
+    requires
+        0 <= w < 5,
+    ensures
+        constraint(w)(s) <==> reach_ok(w, s),
+{
+    if w == 0 {
+        if constraint(w)(s) {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+                assert forall|b: bool, k: nat| !#[trigger] ref_path(x, a, n, b, n, k) by {}
+            }
+        }
+        if reach_ok(w, s) {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, k: nat| #[trigger] reachable(s, x, a, n) implies !#[trigger] ref_path(x, a, n, b, n, k) by {
+                assert(node_ok(w, x, a, n));
+            }
+        }
+    } else if w == 1 {
+    } else if w == 2 {
+        if constraint(w)(s) {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+                if !a {
+                    assert forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) implies p_content()(r) by {}
+                }
+            }
+        }
+        if reach_ok(w, s) {
+            assert forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>| #[trigger] reachable(s, x, false, n) && #[trigger] rt_of(x, n, r) implies p_content()(r) by {
+                assert(node_ok(w, x, false, n));
+            }
+        }
+    } else if w == 3 {
+        if constraint(w)(s) {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+                if a {
+                    assert forall|r: Seq<u32>, k: int| #[trigger] rt_of(x, n, r) && 0 <= k < r.len() implies #[trigger] r[k] != 0x3C by {}
+                }
+            }
+        }
+        if reach_ok(w, s) {
+            assert forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>, k: int|
+                #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) && 0 <= k < r.len() implies #[trigger] r[k] != 0x3C by {
+                assert(node_ok(w, x, true, n));
+            }
+        }
+    } else {
+        if constraint(w)(s) {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+                if a {
+                    assert forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) implies exists|ns: Seq<RefT>| rt_refs(true, r, ns) by {}
+                }
+            }
+        }
+        if reach_ok(w, s) {
+            assert forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>| #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) implies exists|ns: Seq<RefT>| rt_refs(true, r, ns) by {
+                assert(node_ok(w, x, true, n));
+            }
+        }
+    }
+}
+
+proof fn lemma_x_ok(w: int, s: Seq<u32>)
+    ensures
+        reach_ok(w, s) <==> forall|x: Seq<u32>| #[trigger] x_ok(w, s, x),
+{
+    reveal(x_ok);
+    if reach_ok(w, s) {
+        assert forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) by {
+            assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) implies split_ok(w, x, ns) by {
+                assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, ns, a, n) implies node_ok(w, x, a, n) by {
+                    let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+                    assert(ns[k] == ns[k]);
+                    assert(reachable(s, x, a, n));
+                }
+            }
+        }
+    }
+    if forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) {
+        assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+            let (i, j, ns, k) = choose|i: int, j: int, ns: Seq<RefT>, k: int|
+                #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
+                doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k] == (a, n)
+                    || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+            assert(x_ok(w, s, x));
+            assert(split_ok(w, x, ns));
+            if ns[k] != (a, n) {
+                let kk = choose|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk);
+                assert(ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+            }
+            assert(from_roots(x, ns, a, n));
+        }
+    }
+}
+
+/// `doc_split`, opaque, to keep the document grammar out of the search's proofs.
+#[verifier::opaque]
+spec fn dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
+    doc_split(s, x, i, j)
+}
+
+proof fn lemma_dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
+    ensures
+        dsplit(s, x, i, j) <==> doc_split(s, x, i, j),
+        dsplit(s, x, i, j) ==> 0 <= i <= j <= s.len(),
+{
+    reveal(dsplit);
+}
+
+/// The splits with the prolog ending at `i`, added to `ps`.
+fn splits_at(s: &[u32], row: &[bool], Ghost(x): Ghost<Seq<u32>>, i: usize, ps: &mut Vec<(usize, usize)>, Ghost(pw): Ghost<Seq<bool>>)
+    requires
+        p_document()(s@),
+        is_ends(s@, i as int, p_element(), row@),
+        is_ends(s@, 0, prolog_with(x), pw),
+        i <= s@.len(),
+        pw[i as int],
+        forall|q: int| 0 <= q < old(ps)@.len() ==> dsplit(s@, x, #[trigger] old(ps)@[q].0 as int, old(ps)@[q].1 as int) && p_element()(s@.subrange(old(ps)@[q].0 as int, old(ps)@[q].1 as int)),
+    ensures
+        final(ps)@.len() >= old(ps)@.len(),
+        forall|q: int| 0 <= q < old(ps)@.len() ==> #[trigger] final(ps)@[q] == old(ps)@[q],
+        forall|q: int| 0 <= q < final(ps)@.len() ==> dsplit(s@, x, #[trigger] final(ps)@[q].0 as int, final(ps)@[q].1 as int) && p_element()(s@.subrange(final(ps)@[q].0 as int, final(ps)@[q].1 as int)),
+        forall|j2: int| #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) ==> exists|q: int| 0 <= q < final(ps)@.len() && final(ps)@[q] == (i, j2 as usize),
+{
+    let ghost ps0 = ps@;
+    let mut j: usize = i;
+    proof {
+        assert forall|j2: int| #[trigger] dsplit(s@, x, i as int, j2) implies i <= j2 <= s@.len() by {
+            lemma_dsplit(s@, x, i as int, j2);
+        }
+    }
+    while j < row.len()
+        invariant
+            p_document()(s@),
+            is_ends(s@, i as int, p_element(), row@),
+            is_ends(s@, 0, prolog_with(x), pw),
+            pw[i as int],
+            i <= j <= row@.len(),
+            row@.len() == s@.len() + 1,
+            ps@.len() >= ps0.len(),
+            forall|q: int| 0 <= q < ps0.len() ==> #[trigger] ps@[q] == ps0[q],
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            forall|j2: int| i <= j2 < j && #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i, j2 as usize),
+        decreases row@.len() - j,
+    {
+        let ghost psj = ps@;
+        if row[j] {
+            let em = ends_star_misc(s, j);
+            proof {
+                lemma_dsplit(s@, x, i as int, j as int);
+                assert(s@.subrange(j as int, s@.len() as int) == s@.subrange(j as int, s@.len() as int));
+            }
+            if em[s.len()] {
+                proof {
+                    assert(pw[i as int]);
+                    assert(dsplit(s@, x, i as int, j as int));
+                }
+                ps.push((i, j));
+                proof {
+                    assert(ps@[ps@.len() - 1] == (i, j));
+                }
+            } else {
+                proof {
+                    assert(!dsplit(s@, x, i as int, j as int));
+                }
+            }
+        }
+        proof {
+            assert forall|j2: int| i <= j2 < j + 1 && #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) implies exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i, j2 as usize) by {
+                if j2 == j {
+                    assert(row@[j2]);
+                    assert(ps@[ps@.len() - 1] == (i, j));
+                } else {
+                    let q = choose|q: int| 0 <= q < psj.len() && psj[q] == (i, j2 as usize);
+                    assert(ps@[q] == psj[q]);
+                }
+            }
+        }
+        j += 1;
+    }
+}
+
+/// Executable: the splits of `s` with the internal subset `x` whose middle is an [39]
+/// `element`, as `(i, j)`.
+fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
+    requires
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+        forall|i: int, j: int| #[trigger] dsplit(s@, x@, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
+{
+    let lx = is_int_subset(x);
+    let pw = ends_prolog_with(s, 0, x, lx);
+    let mut ps: Vec<(usize, usize)> = Vec::new();
+    let mut i: usize = 0;
+    while i < pw.len()
+        invariant
+            p_document()(s@),
+            tel@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            is_ends(s@, 0, prolog_with(x@), pw@),
+            i <= pw@.len(),
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            forall|i2: int, j: int| 0 <= i2 < i && #[trigger] dsplit(s@, x@, i2, j) && p_element()(s@.subrange(i2, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i2 as usize, j as usize),
+        decreases pw@.len() - i,
+    {
+        let ghost ps0 = ps@;
+        if pw[i] {
+            splits_at(s, tel[i].as_slice(), Ghost(x@), i, &mut ps, Ghost(pw@));
+        }
+        proof {
+            assert forall|i2: int, j: int| 0 <= i2 < i + 1 && #[trigger] dsplit(s@, x@, i2, j) && p_element()(s@.subrange(i2, j)) implies exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i2 as usize, j as usize) by {
+                if i2 < i {
+                    let q = choose|q: int| 0 <= q < ps0.len() && ps0[q] == (i2 as usize, j as usize);
+                    assert(ps@[q] == ps0[q]);
+                } else if !pw@[i2] {
+                    lemma_dsplit(s@, x@, i2, j);
+                    assert(false);
+                }
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|i2: int, j: int| #[trigger] dsplit(s@, x@, i2, j) && p_element()(s@.subrange(i2, j)) implies exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i2 as usize, j as usize) by {
+            lemma_dsplit(s@, x@, i2, j);
+        }
+    }
+    ps
+}
+
+/// One split `(i, j)` of `s` with the internal subset `x`, taken into the first broken
+/// constraint so far, `best`.
+fn split_best(s: &[u32], Ghost(x): Ghost<Seq<u32>>, t: &Tables, i: usize, j: usize, best: u8) -> (nb: u8)
+    requires
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+        dsplit(s@, x, i as int, j as int),
+        p_element()(s@.subrange(i as int, j as int)),
+        best <= 5,
+        best < 5 ==> !x_ok(best as int, s@, x),
+    ensures
+        nb <= best,
+        nb < 5 ==> !x_ok(nb as int, s@, x),
+        forall|w: int, ns: Seq<RefT>| 0 <= w < nb && #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> #[trigger] split_ok(w, x, ns),
+{
+    proof {
+        lemma_dsplit(s@, x, i as int, j as int);
+    }
+    let roots = element_refs_known(slice_subrange(s, i, j));
+    let r = split_first_broken(Ghost(x), t, roots.as_slice());
+    proof {
+        reveal(x_ok);
+        assert(element_refs()(s@.subrange(i as int, j as int), refs_view(roots@)));
+        if r < 5 {
+            assert(doc_split(s@, x, i as int, j as int));
+            assert(!split_ok(r as int, x, refs_view(roots@)));
+            assert(!x_ok(r as int, s@, x));
+        }
+    }
+    if r < best {
+        r
+    } else {
+        best
+    }
+}
+
+/// Executable: the first constraint (0 to 4) that some split of `s` with the internal subset
+/// `x` breaks, or 5.
+fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (r: u8)
+    requires
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        r <= 5,
+        forall|w: int| 0 <= w < r ==> #[trigger] x_ok(w, s@, x@),
+        r < 5 ==> !x_ok(r as int, s@, x@),
+{
+    let _sl = s.len();
+    let ps = splits_with(s, tel, x);
+    if ps.is_empty() {
+        proof {
+            reveal(x_ok);
+            assert forall|w: int| 0 <= w < 5 implies #[trigger] x_ok(w, s@, x@) by {
+                assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok(w, x@, ns) by {
+                    lemma_element_refs_iff(s@.subrange(i, j));
+                    assert(p_element()(s@.subrange(i, j)));
+                    lemma_dsplit(s@, x@, i, j);
+                    assert(dsplit(s@, x@, i, j));
+                    assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
+                }
+            }
+        }
+        return 5;
+    }
+    let (names, rts) = internal_entities_of(x);
+    let bad = illegal_char_names(x);
+    let t = tables_of(Ghost(x@), names, rts, bad);
+    let mut best: u8 = 5;
+    let mut q: usize = 0;
+    while q < ps.len()
+        invariant
+            tables_ok(x@, t.names@, t.rts@, t.rc@, t.ra@, t.bad@),
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            q <= ps@.len(),
+            best <= 5,
+            forall|w: int, q2: int, ns: Seq<RefT>|
+                0 <= w < best && 0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) ==> #[trigger] split_ok(w, x@, ns),
+            best < 5 ==> !x_ok(best as int, s@, x@),
+        decreases ps@.len() - q,
+    {
+        let (i, j) = ps[q];
+        let ghost b0 = best;
+        best = split_best(s, Ghost(x@), &t, i, j, best);
+        proof {
+            assert forall|w: int, q2: int, ns: Seq<RefT>|
+                0 <= w < best && 0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies #[trigger] split_ok(w, x@, ns) by {
+                if q2 == q {
+                    assert(ps@[q2] == (i, j));
+                } else {
+                    assert(w < b0);
+                }
+            }
+        }
+        q += 1;
+    }
+    proof {
+        reveal(x_ok);
+        assert forall|w: int| 0 <= w < best implies #[trigger] x_ok(w, s@, x@) by {
+            assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok(w, x@, ns) by {
+                lemma_element_refs_iff(s@.subrange(i, j));
+                assert(p_element()(s@.subrange(i, j)));
+                lemma_dsplit(s@, x@, i, j);
+                assert(dsplit(s@, x@, i, j));
+                let q2 = choose|q2: int| 0 <= q2 < ps@.len() && ps@[q2] == (i as usize, j as usize);
+                assert(ps@[q2].0 as int == i && ps@[q2].1 as int == j);
+                assert(element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns));
+            }
+        }
+    }
+    best
+}
+
+/// A non-empty internal subset with a split of the document is at a candidate position.
+proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
+    requires
+        x.len() > 0,
+        !x_ok(w, s, x),
+    ensures
+        exists|a: int| #[trigger] subset_at(s, a, a + x.len()) && s.subrange(a, a + x.len()) == x,
+{
+    reveal(x_ok);
+    let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
+        !(#[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok(w, x, ns));
+    assert(any_str()(s.subrange(i, s.len() as int)));
+    assert(s.subrange(0, s.len() as int) =~= s);
+    assert(cat(prolog_with(x), any_str())(s));
+    lemma_subset_position_with(s, x, any_str());
+}
+
+/// The first broken constraint so far, `best`, and the next candidate's, `r`.
+fn take_min(best: u8, r: u8) -> (nb: u8)
+    ensures
+        nb == if r < best { r } else { best },
+{
+    if r < best {
+        r
+    } else {
+        best
+    }
+}
+
+/// Executable: the first of the step-3 constraints (`constraint`, 0 to 4) that the document
+/// `s` breaks, or 5 when it breaks none.
+pub fn expansion_first_broken(s: &[u32]) -> (r: u8)
+    ensures
+        r <= 5,
+        forall|w: int| 0 <= w < r ==> #[trigger] constraint(w)(s@),
+        r < 5 ==> !constraint(r as int)(s@),
+{
+    let tel = element_table(s);
+    if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
+        proof {
+            assert forall|w: int| 0 <= w < 5 implies #[trigger] constraint(w)(s@) by {
+                assert forall|x: Seq<u32>| #[trigger] x_ok(w, s@, x) by {
+                    reveal(x_ok);
+                }
+                lemma_x_ok(w, s@);
+                lemma_reach_ok(w, s@);
+            }
+        }
+        return 5;
+    }
+    let empty: &[u32] = &[];
+    let mut best = x_first_broken(s, tel.as_slice(), empty);
+    let ghost mut bx: Seq<u32> = empty@;
+    proof {
+        assert(empty@ =~= Seq::<u32>::empty());
+    }
+    let tcp = cp_table_full(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tcp@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends_of(&tcp[k2]) };
+    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] cp.requires((s, k2)) by {}
+    proof {
+        assert forall|w: int, a2: int, b2: int| 0 <= w < best && a2 <= 0 && #[trigger] subset_at(s@, a2, b2) implies #[trigger] x_ok(w, s@, s@.subrange(a2, b2)) by {
+            lemma_subset_at_open(s@, a2, b2);
+        }
+    }
+    let mut i: usize = 0;
+    while i < s.len()
+        invariant
+            p_document()(s@),
+            tel@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            i <= s@.len(),
+            ends_fn_at(&cp, s, p_cp()),
+            best <= 5,
+            best < 5 ==> !x_ok(best as int, s@, bx),
+            forall|w: int| 0 <= w < best ==> #[trigger] x_ok(w, s@, Seq::<u32>::empty()),
+            forall|w: int, a2: int, b2: int| 0 <= w < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a2, b2)),
+        decreases s@.len() - i,
+    {
+        let a = i + 1;
+        if s[i] == 0x5B {
+            let e1 = ends_int_subset_c(s, a, &cp);
+            let e2 = ends_int_subset_without_pe_c(s, a, &cp);
+            let mut b: usize = a;
+            proof {
+                assert forall|w: int, b2: int| 0 <= w < best && b2 < b && #[trigger] subset_at(s@, a as int, b2) implies #[trigger] x_ok(w, s@, s@.subrange(a as int, b2)) by {
+                    lemma_subset_at_open(s@, a as int, b2);
+                }
+            }
+            while b < s.len()
+                invariant
+                    p_document()(s@),
+                    tel@.len() == s@.len() + 1,
+                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    a == i + 1,
+                    i < s@.len(),
+                    a <= b <= s@.len(),
+                    ends_fn_at(&cp, s, p_cp()),
+                    is_ends(s@, a as int, p_int_subset(), e1@),
+                    is_ends(s@, a as int, int_subset_without_pe(), e2@),
+                    best <= 5,
+                    best < 5 ==> !x_ok(best as int, s@, bx),
+                    forall|w: int| 0 <= w < best ==> #[trigger] x_ok(w, s@, Seq::<u32>::empty()),
+                    forall|w: int, a2: int, b2: int| 0 <= w < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a2, b2)),
+                    forall|w: int, b2: int| 0 <= w < best && b2 < b && #[trigger] subset_at(s@, a as int, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a as int, b2)),
+                decreases s@.len() - b,
+            {
+                let ghost b0 = best;
+                if b > a && (e1[b] || e2[b]) && s[b] == 0x5D {
+                    let x = slice_subrange(s, a, b);
+                    let r = x_first_broken(s, tel.as_slice(), x);
+                    proof {
+                        if r < best {
+                            bx = x@;
+                        }
+                    }
+                    best = take_min(best, r);
+                }
+                proof {
+                    assert forall|w: int, b2: int| 0 <= w < best && b2 < b + 1 && #[trigger] subset_at(s@, a as int, b2) implies #[trigger] x_ok(w, s@, s@.subrange(a as int, b2)) by {
+                        if b2 == b {
+                            lemma_subset_at_ends(s@, a as int, b2, e1@, e2@);
+                            if b2 == a {
+                                assert(s@.subrange(a as int, b2) =~= Seq::<u32>::empty());
+                            }
+                        }
+                    }
+                }
+                b += 1;
+            }
+            proof {
+                assert forall|w: int, a2: int, b2: int| 0 <= w < best && a2 <= i + 1 && #[trigger] subset_at(s@, a2, b2) implies #[trigger] x_ok(w, s@, s@.subrange(a2, b2)) by {
+                    if a2 == i + 1 {
+                        lemma_subset_at_open(s@, a2, b2);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert forall|w: int, a2: int, b2: int| 0 <= w < best && a2 <= i + 1 && #[trigger] subset_at(s@, a2, b2) implies #[trigger] x_ok(w, s@, s@.subrange(a2, b2)) by {
+                    if a2 == i + 1 {
+                        lemma_subset_at_open(s@, a2, b2);
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|w: int| 0 <= w < best implies #[trigger] constraint(w)(s@) by {
+            assert forall|x: Seq<u32>| #[trigger] x_ok(w, s@, x) by {
+                if x.len() == 0 {
+                    assert(x =~= Seq::<u32>::empty());
+                } else if !x_ok(w, s@, x) {
+                    lemma_x_position(w, s@, x);
+                    let a2 = choose|a2: int| #[trigger] subset_at(s@, a2, a2 + x.len()) && s@.subrange(a2, a2 + x.len()) == x;
+                    lemma_subset_at_open(s@, a2, a2 + x.len());
+                    assert(x_ok(w, s@, s@.subrange(a2, a2 + x.len())));
+                }
+            }
+            lemma_x_ok(w, s@);
+            lemma_reach_ok(w, s@);
+        }
+        if best < 5 {
+            lemma_x_ok(best as int, s@);
+            lemma_reach_ok(best as int, s@);
+        }
+    }
+    best
+}
+
+/// The rule that names the step-3 constraint `w` in `spec_expansion_result`.
+pub open spec fn constraint_rule(w: int) -> Rule {
+    if w == 0 {
+        Rule::WfcNoRecursion
+    } else if w == 1 {
+        Rule::WfcLegalCharacter
+    } else if w == 2 {
+        Rule::P43Content
+    } else if w == 3 {
+        Rule::WfcNoLtInAttributeValues
+    } else {
+        Rule::P10AttValue
+    }
+}
+
+/// Executable: the first of the step-3 constraints that the document `s` breaks, by its rule,
+/// in the order of `spec_expansion_result`; `None` when it breaks none.
+pub fn check_expansion_constraints(s: &[u32]) -> (r: Option<Rule>)
+    ensures
+        r is None <==> forall|w: int| 0 <= w < 5 ==> #[trigger] constraint(w)(s@),
+        r is Some ==> exists|w: int|
+            0 <= w < 5 && r->Some_0 == constraint_rule(w) && !constraint(w)(s@) && forall|w2: int| 0 <= w2 < w ==> #[trigger] constraint(w2)(s@),
+{
+    let w = expansion_first_broken(s);
+    if w == 5 {
+        None
+    } else {
+        proof {
+            assert(!constraint(w as int)(s@));
+            assert(exists|w2: int|
+                0 <= w2 < 5 && constraint_rule(w as int) == constraint_rule(w2) && !constraint(w2)(s@) && forall|w3: int| 0 <= w3 < w2 ==> #[trigger] constraint(w3)(s@));
+        }
+        Some(
+            if w == 0 {
+                Rule::WfcNoRecursion
+            } else if w == 1 {
+                Rule::WfcLegalCharacter
+            } else if w == 2 {
+                Rule::P43Content
+            } else if w == 3 {
+                Rule::WfcNoLtInAttributeValues
+            } else {
+                Rule::P10AttValue
+            },
+        )
+    }
 }
 
 } // verus!

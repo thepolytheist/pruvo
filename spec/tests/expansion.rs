@@ -113,6 +113,7 @@ use pruvo_spec::interp::entities::internal_entities_of;
 fn internal_entities() {
     let ents = |x: &str| {
         let (ns, rs) = internal_entities_of(&cps(x));
+        assert_eq!(ns.len(), rs.len());
         let s =
             |v: Vec<u32>| -> String { v.into_iter().map(|c| char::from_u32(c).unwrap()).collect() };
         ns.into_iter()
@@ -138,4 +139,105 @@ fn internal_entities() {
     assert_eq!(ents("<!ENTITY % p 'x'>"), pairs(&[]));
     assert_eq!(ents("<?p <!ENTITY e 'x'>?>"), pairs(&[]));
     assert_eq!(ents(""), pairs(&[]));
+}
+
+use pruvo_spec::interp::entities::check_expansion_constraints;
+use pruvo_spec::rules::Rule;
+
+#[test]
+fn expansion_constraints() {
+    let check = |d: &str| check_expansion_constraints(&cps(d));
+    let cases: &[(&str, Option<Rule>)] = &[
+        // Fine: entities referenced in content and in attribute values, nested, predefined.
+        ("<d/>", None),
+        ("<!DOCTYPE d [<!ENTITY e 'v'>]><d a='&e;'>&e;</d>", None),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&f;&f;'><!ENTITY f '<x>&lt;</x>'>]><d>&e;</d>",
+            None,
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY q '\"'><!ENTITY e '&q;&lt;&amp;'>]><d a=\"&e;\"/>",
+            None,
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY a 'x'><!ENTITY b '&a;&a;'><!ENTITY c '&b;&b;'>]><d>&c;&c;</d>",
+            None,
+        ),
+        // Not a document: nothing to check here ([1] is checked on its own).
+        ("<d>", None),
+        ("<!DOCTYPE d [<!ENTITY a '&a;'>]><d>&a;", None),
+        // No Recursion: directly, indirectly, through an attribute value.
+        (
+            "<!DOCTYPE d [<!ENTITY a '&a;'>]><d>&a;</d>",
+            Some(Rule::WfcNoRecursion),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY a 'x&b;'><!ENTITY b '<y>&a;</y>'>]><d>&a;</d>",
+            Some(Rule::WfcNoRecursion),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY a '&b;'><!ENTITY b '&a;'>]><d x='&a;'/>",
+            Some(Rule::WfcNoRecursion),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY a '&b;'><!ENTITY b '&a;'><!ENTITY c '&a;'>]><d>&c;</d>",
+            Some(Rule::WfcNoRecursion),
+        ),
+        // ... but only for the entities the document references.
+        ("<!DOCTYPE d [<!ENTITY a '&a;'>]><d/>", None),
+        // Legal Character in an entity value (ledger 0010).
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#0;'>]><d>&e;</d>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&f;'><!ENTITY f 'x&#xD800;'>]><d a='&e;'/>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        ("<!DOCTYPE d [<!ENTITY e '&#0;'>]><d/>", None),
+        // The replacement text of an entity referenced in content is `content` (§4.3.2).
+        (
+            "<!DOCTYPE d [<!ENTITY e '<a>'>]><d>&e;</d>",
+            Some(Rule::P43Content),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#38;'>]><d>&e;</d>",
+            Some(Rule::P43Content),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '<a>&f;</a>'><!ENTITY f '</a>'>]><d>&e;</d>",
+            Some(Rule::P43Content),
+        ),
+        // No < in an attribute value, directly or indirectly.
+        (
+            "<!DOCTYPE d [<!ENTITY e '<a/>'>]><d x='&e;'/>",
+            Some(Rule::WfcNoLtInAttributeValues),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&f;'><!ENTITY f '&#60;'>]><d x='&e;'/>",
+            Some(Rule::WfcNoLtInAttributeValues),
+        ),
+        // The same entity is fine in content.
+        (
+            "<!DOCTYPE d [<!ENTITY e '&f;'><!ENTITY f '&#60;b/>'>]><d>&e;</d>",
+            None,
+        ),
+        // The replacement text read in an attribute value is attribute value text.
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#38;'>]><d x='&e;'/>",
+            Some(Rule::P10AttValue),
+        ),
+        // The first broken constraint is reported, in the order of `spec_expansion_result`.
+        (
+            "<!DOCTYPE d [<!ENTITY a '&a;'><!ENTITY e '&#0;'>]><d>&e;&a;</d>",
+            Some(Rule::WfcNoRecursion),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#0;'><!ENTITY f '<a>'>]><d>&f;&e;</d>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+    ];
+    for (d, want) in cases {
+        assert_eq!(check(d), *want, "step-3 constraints of {d:?}");
+    }
 }
