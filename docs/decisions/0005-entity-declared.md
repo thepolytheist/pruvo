@@ -174,3 +174,53 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
 - `oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values,
   and an unparsed entity referenced from content too: 2 disagreements, both ledger 0008, over
   46,684 documents.
+
+## Follow-up: large internal subsets
+
+The checkers of steps 1 and 2 were cubic in the size of the internal subset, and step 2 worse:
+for each declaration, the matcher parsed the rest of the subset again (`ge_at`), and for each
+name it parsed the whole subset again without that name's declarations (`ge_binds`). The
+checkers now build tables once per subset (`subset_tab` in `interp/entities.rs`):
+
+- `tl`: where `intSubset` reaches from the start, with the item ends at each such position as
+  a list (`ends_star_lists`);
+- `suf`: whether the rest from there is an `intSubset`, computed backwards from the lists;
+- `nm`: where `<!ENTITY` starts, the name a `GEDecl` there would declare (`nm_ok`: the run of `NameChar`s after the
+  whitespace, `lemma_ge_run_tl`), and the item ends without a `GEDecl` of that name.
+
+The tables take whitespace one character at a time (`sep1`, for `DeclSep`): a star of such
+items matches the same strings as `intSubset` (`lemma_star_sep1`), but a run of `w` spaces
+has `w` item ends rather than `w(w+1)/2`, which kept both the lists and the passes over them
+quadratic in `w`.
+
+A declaration is then one `GEDecl` match followed by a lookup in `suf` (`declares_at`). The
+part of `ge_binds` before the binding declaration is a star over the lists, using the lists
+without the name where the name is the one bound (`star_lists`, `lemma_pick_ok`). The
+specification is unchanged; only `interp/` changed.
+
+The prefilter before the element table also checks that an element can start (`<` and a
+`NameStartChar`, `lemma_kind_elem_start`), so the empty subset of a document with a
+non-empty one no longer builds a table.
+
+**Evidence** (release build, internal subsets of `n` declarations `<!ENTITY eI 'vI'>`, the
+same machine for both columns):
+
+| `n` | subset length | `declared_names_of` before / after | WFC Parsed Entity before / after | `is_document` |
+|---|---|---|---|---|
+| 60 | 1,120 | 169 ms / 37 ms | 505 ms / 130 ms | 45–58 ms |
+| 120 | 2,300 | 1.39 s / 173 ms | 4.97 s / 471 ms | 226–242 ms |
+| 240 | 4,820 | 17.9 s / 0.95 s | 59.2 s / 2.6 s | 0.93–1.0 s |
+
+A subset of `w` spaces and `w/50` declarations, the case whitespace one character at a time is
+for: WFC Parsed Entity takes 2.3 s, 8.9 s and 35.8 s at `w` = 4,000, 8,000 and 16,000 (with
+`DeclSep` items, 15.9 s at 8,000).
+
+On these inputs the timings grow roughly quadratically, and each entity check costs 2 to 5
+times `is_document` (Parsed Entity 2 to 3 times, Entity Declared, not in the table, 4 to 5
+times). The rest is the matcher's own tables (the content-particle and element tables, which
+`is_document` also builds), rebuilt for the subset and for each candidate position. 816 verification conditions in
+total, 190 in `interp/entities.rs`, without `rlimit` attributes. 8 mutations caught: the suffix table skipping an item end, the name test dropped from the lists of
+`ge_binds`, the prefix table used for the suffix table, `?` taken for the `<` an element
+starts with, an item's first end left out of its list, the space branch dropped from the ends
+of `sep1`, `sep1` narrowed to the space character alone (`lemma_star_sep1` fails), and the end of
+`<!ENTITY` looked for one character early.

@@ -170,3 +170,34 @@ fn no_lt_in_attribute_values() {
         WfResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
     );
 }
+
+/// A subset of many declarations: the tables of `interp::entities` (decision 0005, large
+/// internal subsets) must still find each binding declaration.
+#[test]
+fn many_declarations() {
+    let mut x = String::from(NOTATION);
+    for i in 0..12 {
+        x.push_str(&format!(
+            "<!ENTITY e{i} 'v{i}'> <!-- <!ENTITY c{i} 'v'> -->"
+        ));
+    }
+    // `e3` is bound to the first declaration; `u` is unparsed, declared last.
+    x.push_str(
+        "<!ENTITY e3 SYSTEM 'x' NDATA n><?p <!ENTITY p 'v'>?><!ENTITY u SYSTEM 'u' NDATA n>",
+    );
+    let doc = |body: &str| format!("<!DOCTYPE a [{x}]>{body}");
+    check(
+        is_entity_declared,
+        &[&doc("<a>&e0;&e11;&u;</a>"), &doc("<a x='&e3;'/>")],
+        &[
+            &doc("<a>&c1;</a>"),
+            &doc("<a>&p;</a>"),
+            &doc("<a>&e12;</a>"),
+        ],
+    );
+    check(
+        is_parsed_entity,
+        &[&doc("<a>&e3;&e11;</a>")],
+        &[&doc("<a>&u;</a>")],
+    );
+}
