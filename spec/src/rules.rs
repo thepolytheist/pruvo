@@ -30,6 +30,13 @@ pub enum Rule {
     P1Document,
     /// Well-formedness constraint: Entity Declared, XML 1.0 (Fifth Edition) §4.1.
     WfcEntityDeclared,
+    /// Well-formedness constraint: Parsed Entity, XML 1.0 (Fifth Edition) §4.1.
+    WfcParsedEntity,
+    /// Well-formedness constraint: No External Entity References, XML 1.0 (Fifth Edition)
+    /// §3.1.
+    WfcNoExternalEntityReferences,
+    /// Well-formedness constraint: No < in Attribute Values, XML 1.0 (Fifth Edition) §3.1.
+    WfcNoLtInAttributeValues,
 }
 
 /// Outcome of a well-formedness check.
@@ -55,6 +62,9 @@ impl Rule {
             Rule::WfcUniqueAttSpec => "WFC-UNIQUE-ATT-SPEC",
             Rule::P1Document => "P-1-DOCUMENT",
             Rule::WfcEntityDeclared => "WFC-ENTITY-DECLARED",
+            Rule::WfcParsedEntity => "WFC-PARSED-ENTITY",
+            Rule::WfcNoExternalEntityReferences => "WFC-NO-EXTERNAL-ENTITY-REFERENCES",
+            Rule::WfcNoLtInAttributeValues => "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
         }
     }
 }

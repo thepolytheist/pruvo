@@ -2,8 +2,7 @@
 //!
 //! The grammar of §3 with entity references restricted to the names `ok` is checked with
 //! the generic depth table of `interp::element` (`tags_items_table`). The checkers learn
-//! `ok` from a list of names, `names_decide`: a name is in `ok` exactly when it is
-//! predefined or in the list.
+//! `ok` from an executable test of a name, `okf` with `whole_fn(okf, ok)`.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
@@ -14,11 +13,11 @@ use crate::comment::p_comment;
 #[cfg(verus_only)]
 use crate::common::{att_value_char_dquote, att_value_char_squote, p_s};
 #[cfg(verus_only)]
-use crate::common::{p_entity_value, space};
+use crate::common::{entity_value_char_dquote, entity_value_char_squote, p_entity_value, space};
 #[cfg(verus_only)]
 use crate::dtd::p_int_subset;
 #[cfg(verus_only)]
-use crate::dtd::{p_doctypedecl, p_markupdecl};
+use crate::dtd::{p_decl_sep, p_doctypedecl, p_markupdecl};
 #[cfg(verus_only)]
 use crate::element::{p_element, p_etag};
 #[cfg(verus_only)]
@@ -30,7 +29,7 @@ use crate::entities::*;
 #[cfg(verus_only)]
 use crate::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use crate::entity_decl::p_external_id;
+use crate::entity_decl::{p_external_id, p_ndata_decl};
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -44,15 +43,20 @@ use crate::interp::document::is_document;
 use crate::interp::dtd::ends_int_subset_gen;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
-use crate::interp::dtd::{ends_doctypedecl_gen, ends_markupdecl_gen, is_int_subset};
+use crate::interp::dtd::{
+    ends_decl_sep, ends_doctypedecl_gen, ends_markupdecl_gen, is_ev_char_dquote, is_ev_char_squote,
+    is_int_subset,
+};
 use crate::interp::element::name_run;
 #[cfg(verus_only)]
-use crate::interp::element::{content_items_with, lemma_content_items, tags_items_fn};
-use crate::interp::element::{element_table, tags_items_table};
+use crate::interp::element::{
+    content_items_with, lemma_content_items, lemma_tags_nests, tags_fn, tags_items_fn,
+};
+use crate::interp::element::{element_table, tags_items_table, tags_table};
 use crate::interp::element_decl::cp_table_full;
 use crate::interp::ends::*;
-use crate::interp::entity_decl::ends_entity_def;
 use crate::interp::entity_decl::ends_external_id;
+use crate::interp::entity_decl::{ends_entity_def, ends_ndata_decl};
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 use crate::interp::names::ends_name;
@@ -60,7 +64,7 @@ use crate::interp::names::is_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::pi::ends_pi;
-use crate::interp::references::is_char_ref;
+use crate::interp::references::{ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
@@ -71,7 +75,7 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{digit, p_eq, p_misc, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
-use crate::references::{hex_digit, p_char_ref};
+use crate::references::{hex_digit, p_char_ref, p_pe_reference, p_reference};
 use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
@@ -79,12 +83,6 @@ use vstd::slice::slice_subrange;
 verus! {
 
 // --- Names ----------------------------------------------------------------------------------
-
-/// `ok` holds for a name exactly when it is predefined or one of `names`.
-pub open spec fn names_decide(names: Seq<Vec<u32>>, ok: spec_fn(Seq<u32>) -> bool) -> bool {
-    forall|n: Seq<u32>|
-        #[trigger] ok(n) <==> (predefined_entity(n) || exists|i: int| 0 <= i < names.len() && names[i]@ == n)
-}
 
 /// Executable: two strings are equal.
 pub fn seq_eq(a: &[u32], b: &[u32]) -> (r: bool)
@@ -169,10 +167,10 @@ proof fn lemma_entity_ref_in(ok: spec_fn(Seq<u32>) -> bool)
 }
 
 /// Ends of `Name` restricted to `ok`.
-pub fn ends_name_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_name_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, name_in(ok), r@),
 {
@@ -183,7 +181,7 @@ pub fn ends_name_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<sp
         invariant
             en@.len() == s@.len() + 1,
             is_ends(s@, k as int, p_name_grammar(), en@),
-            names_decide(names@, ok),
+            whole_fn(okf, ok),
             j <= en@.len(),
             r@.len() == j,
             forall|q: int| 0 <= q < j ==> (#[trigger] r@[q] <==> (k <= q && name_in(ok)(s@.subrange(k as int, q)))),
@@ -191,16 +189,10 @@ pub fn ends_name_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<sp
     {
         let v = if en[j] {
             let n = slice_subrange(s, k, j);
-            is_predefined(n) || in_names(names, n)
+            okf(n)
         } else {
             false
         };
-        proof {
-            if en@[j as int] {
-                let n = s@.subrange(k as int, j as int);
-                assert(ok(n) <==> (predefined_entity(n) || exists|i: int| 0 <= i < names@.len() && names@[i]@ == n));
-            }
-        }
         r.push(v);
         j += 1;
     }
@@ -327,10 +319,10 @@ fn ends_char_ref(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of [68] `EntityRef` with its `Name` in `ok`.
-pub fn ends_entity_ref_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_entity_ref_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, entity_ref_in(ok), r@),
 {
@@ -338,10 +330,10 @@ pub fn ends_entity_ref_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Gh
     let nm = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, name_in(gok@), r@),
-        { ends_name_in(s, k, names, gok) };
+        { ends_name_in(s, k, okf, gok) };
     proof {
         lemma_entity_ref_in(ok);
     }
@@ -349,10 +341,10 @@ pub fn ends_entity_ref_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Gh
 }
 
 /// Ends of [67] `Reference` with entity names in `ok`.
-pub fn ends_reference_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_reference_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, reference_in(ok), r@),
 {
@@ -360,10 +352,10 @@ pub fn ends_reference_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Gho
     let er = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, entity_ref_in(gok@), r@),
-        { ends_entity_ref_in(s, k, names, gok) };
+        { ends_entity_ref_in(s, k, okf, gok) };
     ends_alt(s, k, &er, &ends_char_ref, Ghost(entity_ref_in(ok)), Ghost(p_char_ref()))
 }
 
@@ -385,10 +377,10 @@ fn ends_class_dq(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of the `\"`-quoted branch of [10] `AttValue` with entity names in `ok`.
-fn ends_att_value_dq_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+fn ends_att_value_dq_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), reference_in(ok))), lit(str("\"")))), r@),
 {
@@ -396,21 +388,21 @@ fn ends_att_value_dq_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghos
     let rf = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, reference_in(gok@), r@),
-        { ends_reference_in(s, k, names, gok) };
+        { ends_reference_in(s, k, okf, gok) };
     let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, alt(class(att_value_char_dquote()), reference_in(gok@)), r@),
         { ends_alt(s, k, &ends_class_dq, &rf, Ghost(class(att_value_char_dquote())), Ghost(reference_in(gok@))) };
     let body = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, star(alt(class(att_value_char_dquote()), reference_in(gok@))), r@),
         { ends_star(s, k, &piece, Ghost(alt(class(att_value_char_dquote()), reference_in(gok@)))) };
@@ -444,10 +436,10 @@ fn ends_class_sq(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of the `'`-quoted branch of [10] `AttValue` with entity names in `ok`.
-fn ends_att_value_sq_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+fn ends_att_value_sq_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), reference_in(ok))), lit(str("'")))), r@),
 {
@@ -455,21 +447,21 @@ fn ends_att_value_sq_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghos
     let rf = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, reference_in(gok@), r@),
-        { ends_reference_in(s, k, names, gok) };
+        { ends_reference_in(s, k, okf, gok) };
     let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, alt(class(att_value_char_squote()), reference_in(gok@)), r@),
         { ends_alt(s, k, &ends_class_sq, &rf, Ghost(class(att_value_char_squote())), Ghost(reference_in(gok@))) };
     let body = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, star(alt(class(att_value_char_squote()), reference_in(gok@))), r@),
         { ends_star(s, k, &piece, Ghost(alt(class(att_value_char_squote()), reference_in(gok@)))) };
@@ -486,10 +478,10 @@ fn ends_att_value_sq_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghos
 }
 
 /// Ends of [10] `AttValue` with entity names in `ok`.
-pub fn ends_att_value_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_att_value_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, att_value_in(ok), r@),
 {
@@ -497,17 +489,17 @@ pub fn ends_att_value_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Gho
     let d = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), reference_in(gok@))), lit(str("\"")))), r@),
-        { ends_att_value_dq_in(s, k, names, gok) };
+        { ends_att_value_dq_in(s, k, okf, gok) };
     let q = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), reference_in(gok@))), lit(str("'")))), r@),
-        { ends_att_value_sq_in(s, k, names, gok) };
+        { ends_att_value_sq_in(s, k, okf, gok) };
     ends_alt(
         s,
         k,
@@ -521,10 +513,10 @@ pub fn ends_att_value_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Gho
 // --- Tags -----------------------------------------------------------------------------------
 
 /// Ends of [41] `Attribute` with entity names in `ok`.
-pub fn ends_attribute_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_attribute_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, attribute_in(ok), r@),
 {
@@ -532,18 +524,18 @@ pub fn ends_attribute_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Gho
     let av = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, att_value_in(gok@), r@),
-        { ends_att_value_in(s, k, names, gok) };
+        { ends_att_value_in(s, k, okf, gok) };
     ends_cat3(s, k, &ends_name, &ends_eq, &av, Ghost(p_name_grammar()), Ghost(p_eq()), Ghost(att_value_in(ok)))
 }
 
 /// Ends of `(S Attribute)*` with entity names in `ok`.
-fn ends_atts_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+fn ends_atts_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, star(cat(p_s(), attribute_in(ok))), r@),
 {
@@ -551,14 +543,14 @@ fn ends_atts_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_f
     let at = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, attribute_in(gok@), r@),
-        { ends_attribute_in(s, k, names, gok) };
+        { ends_attribute_in(s, k, okf, gok) };
     let sa = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, cat(p_s(), attribute_in(gok@)), r@),
         { ends_cat(s, k, &ends_s, &at, Ghost(p_s()), Ghost(attribute_in(gok@))) };
@@ -566,10 +558,10 @@ fn ends_atts_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_f
 }
 
 /// Ends of `stag_in(ok)`.
-pub fn ends_stag_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_stag_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, stag_in(ok), r@),
 {
@@ -577,10 +569,10 @@ pub fn ends_stag_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<sp
     let atts = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, star(cat(p_s(), attribute_in(gok@))), r@),
-        { ends_atts_in(s, k, names, gok) };
+        { ends_atts_in(s, k, okf, gok) };
     ends_cat5(
         s,
         k,
@@ -598,10 +590,10 @@ pub fn ends_stag_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<sp
 }
 
 /// Ends of `empty_elem_tag_in(ok)`.
-pub fn ends_empty_elem_tag_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+pub fn ends_empty_elem_tag_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, empty_elem_tag_in(ok), r@),
 {
@@ -609,10 +601,10 @@ pub fn ends_empty_elem_tag_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok)
     let atts = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, star(cat(p_s(), attribute_in(gok@))), r@),
-        { ends_atts_in(s, k, names, gok) };
+        { ends_atts_in(s, k, okf, gok) };
     ends_cat5(
         s,
         k,
@@ -653,10 +645,10 @@ fn ends_other_items(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `items_in(ok)`.
-fn ends_items_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
+fn ends_items_in<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         is_ends(s@, k as int, items_in(ok), r@),
 {
@@ -664,10 +656,10 @@ fn ends_items_in(s: &[u32], k: usize, names: &[Vec<u32>], Ghost(ok): Ghost<spec_
     let rf = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, reference_in(gok@), r@),
-        { ends_reference_in(s, k, names, gok) };
+        { ends_reference_in(s, k, okf, gok) };
     ends_alt(s, k, &rf, &ends_other_items, Ghost(reference_in(ok)), Ghost(alt(p_cd_sect(), alt(p_pi(), p_comment()))))
 }
 
@@ -743,9 +735,9 @@ pub proof fn lemma_element_in_fixpoint(ok: spec_fn(Seq<u32>) -> bool, t: Seq<u32
 }
 
 /// For every start position, the ends of `element_in(ok)`, with `ok` given by `names`.
-pub fn element_in_table(s: &[u32], names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Vec<bool>>)
+pub fn element_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Vec<bool>>)
     requires
-        names_decide(names@, ok),
+        whole_fn(okf, ok),
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, element_in(ok), #[trigger] t@[k]@),
@@ -754,24 +746,24 @@ pub fn element_in_table(s: &[u32], names: &[Vec<u32>], Ghost(ok): Ghost<spec_fn(
     let st = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, stag_in(gok@), r@),
-        { ends_stag_in(s, k, names, gok) };
+        { ends_stag_in(s, k, okf, gok) };
     let em = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, empty_elem_tag_in(gok@), r@),
-        { ends_empty_elem_tag_in(s, k, names, gok) };
+        { ends_empty_elem_tag_in(s, k, okf, gok) };
     let it = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
-            names_decide(names@, gok@),
+            whole_fn(okf, gok@),
         ensures
             is_ends(s@, k as int, items_in(gok@), r@),
-        { ends_items_in(s, k, names, gok) };
+        { ends_items_in(s, k, okf, gok) };
     proof {
         lemma_stag_in_marker(ok);
         lemma_element_in_fix(ok);
@@ -1904,7 +1896,14 @@ fn declares_with(s: &[u32], x: &[u32]) -> (r: bool)
             }
         }
     }
-    let t = element_in_table(s, names.as_slice(), Ghost(ok));
+    let okf = |n: &[u32]| -> (r: bool)
+        ensures
+            r == (predefined_entity(n@) || exists|i: int| 0 <= i < names@.len() && names@[i]@ == n@),
+        { is_predefined(n) || in_names(names.as_slice(), n) };
+    proof {
+        assert forall|n: &[u32], b: bool| #[trigger] okf.ensures((n,), b) implies b == ok(n@) by {}
+    }
+    let t = element_in_table(s, &okf, Ghost(ok));
     let pd = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
@@ -2402,6 +2401,1063 @@ pub fn check_entity_declared(s: &[u32]) -> (r: WfResult)
         WfResult::NotWellFormed(Rule::P1Document)
     } else if !is_entity_declared(s) {
         WfResult::NotWellFormed(Rule::WfcEntityDeclared)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+
+// --- Step 2: [39] with attribute values restricted -------------------------------------------
+
+/// [39] with the entity names in attribute values in `ok`, as a function of its inner
+/// `element`.
+pub open spec fn element_att_in_fn(ok: spec_fn(Seq<u32>) -> bool) -> spec_fn(Lang) -> Lang {
+    tags_fn(stag_in(ok), empty_elem_tag_in(ok))
+}
+
+proof fn lemma_element_att_in_with(ok: spec_fn(Seq<u32>) -> bool, e: Lang)
+    ensures
+        element_att_in_with(ok, e) == element_att_in_fn(ok)(e),
+{
+    lemma_content_items(e);
+}
+
+pub proof fn lemma_element_att_in_at_iter(ok: spec_fn(Seq<u32>) -> bool, d: nat)
+    ensures
+        element_att_in_at(ok, d) == iter_at(element_att_in_fn(ok), d),
+    decreases d,
+{
+    if d > 0 {
+        lemma_element_att_in_at_iter(ok, (d - 1) as nat);
+        lemma_element_att_in_with(ok, element_att_in_at(ok, (d - 1) as nat));
+    }
+}
+
+pub proof fn lemma_element_att_in_fix(ok: spec_fn(Seq<u32>) -> bool)
+    ensures
+        element_att_in(ok) == fix(element_att_in_fn(ok)),
+{
+    let f = element_att_in_fn(ok);
+    assert forall|t: Seq<u32>| #[trigger] element_att_in(ok)(t) == fix(f)(t) by {
+        if element_att_in(ok)(t) {
+            let d = choose|d: nat| #[trigger] element_att_in_at(ok, d)(t);
+            lemma_element_att_in_at_iter(ok, d);
+            assert(iter_at(f, d)(t));
+        }
+        if fix(f)(t) {
+            let d = choose|d: nat| #[trigger] iter_at(f, d)(t);
+            lemma_element_att_in_at_iter(ok, d);
+            assert(element_att_in_at(ok, d)(t));
+        }
+    }
+    assert(element_att_in(ok) =~= fix(f));
+}
+
+/// **[39] with attribute values restricted to `ok` holds as written.**
+pub proof fn lemma_element_att_in_fixpoint(ok: spec_fn(Seq<u32>) -> bool, t: Seq<u32>)
+    ensures
+        element_att_in(ok)(t) == element_att_in_with(ok, element_att_in(ok))(t),
+{
+    lemma_stag_in_marker(ok);
+    lemma_tags_nests(stag_in(ok), empty_elem_tag_in(ok));
+    lemma_element_att_in_fix(ok);
+    lemma_element_att_in_with(ok, element_att_in(ok));
+    lemma_fix_point(0x3C, element_att_in_fn(ok), t);
+}
+
+/// For every start position, the ends of `element_att_in(ok)`, with `ok` decided by `okf`.
+pub fn element_att_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Vec<bool>>)
+    requires
+        whole_fn(okf, ok),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, element_att_in(ok), #[trigger] t@[k]@),
+{
+    let gok: Ghost<spec_fn(Seq<u32>) -> bool> = Ghost(ok);
+    let st = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            whole_fn(okf, gok@),
+        ensures
+            is_ends(s@, k as int, stag_in(gok@), r@),
+        { ends_stag_in(s, k, okf, gok) };
+    let em = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            whole_fn(okf, gok@),
+        ensures
+            is_ends(s@, k as int, empty_elem_tag_in(gok@), r@),
+        { ends_empty_elem_tag_in(s, k, okf, gok) };
+    proof {
+        lemma_stag_in_marker(ok);
+        lemma_element_att_in_fix(ok);
+    }
+    tags_table(s, &st, Ghost(stag_in(ok)), &em, Ghost(empty_elem_tag_in(ok)))
+}
+
+// --- Step 2: the kinds of declaration -----------------------------------------------------------
+
+/// `A* A*` is `A*`.
+proof fn lemma_star_concat(a: Lang, x: Seq<u32>, y: Seq<u32>)
+    requires
+        in_star(a, x),
+        in_star(a, y),
+    ensures
+        in_star(a, x + y),
+    decreases y.len(),
+{
+    if y.len() == 0 {
+        assert(x + y =~= x);
+    } else {
+        let m = lemma_star_last(a, y);
+        lemma_star_concat(a, x, y.subrange(0, m));
+        lemma_star_append(a, x + y.subrange(0, m), y.subrange(m, y.len() as int));
+        assert(x + y.subrange(0, m) + y.subrange(m, y.len() as int) =~= x + y);
+    }
+}
+
+proof fn lemma_unparsed_def(t: Seq<u32>)
+    requires
+        unparsed_def()(t),
+    ensures
+        p_entity_def()(t),
+{
+    let i = choose|i: int| 0 <= i <= t.len() && p_external_id()(t.subrange(0, i)) && p_ndata_decl()(t.subrange(i, t.len() as int));
+    assert(opt(p_ndata_decl())(t.subrange(i, t.len() as int)));
+    assert(external_def()(t));
+}
+
+/// `q star(P) X star(P) q` is `q star(P) q` when `X` is in `P`.
+proof fn lemma_quoted_with(q: Seq<u32>, p: Lang, x: Lang, t: Seq<u32>)
+    requires
+        cat(lit(q), cat(star(p), cat(x, cat(star(p), lit(q)))))(t),
+        forall|u: Seq<u32>| #[trigger] x(u) ==> p(u) && u.len() > 0,
+    ensures
+        cat(lit(q), cat(star(p), lit(q)))(t),
+{
+    assert(t.subrange(0, t.len() as int) =~= t);
+    let a1 = lemma_tail(lit(q), cat(star(p), cat(x, cat(star(p), lit(q)))), t, 0);
+    let a2 = lemma_tail(star(p), cat(x, cat(star(p), lit(q))), t, a1);
+    let a3 = lemma_tail(x, cat(star(p), lit(q)), t, a2);
+    let a4 = lemma_tail(star(p), lit(q), t, a3);
+    let u = t.subrange(a1, a2);
+    let v = t.subrange(a2, a3);
+    let w = t.subrange(a3, a4);
+    lemma_star_append(p, u, v);
+    lemma_star_concat(p, u + v, w);
+    assert(u + v + w =~= t.subrange(a1, a4));
+    let rest = t.subrange(a1, t.len() as int);
+    assert(rest.subrange(0, a4 - a1) =~= t.subrange(a1, a4));
+    assert(rest.subrange(a4 - a1, rest.len() as int) =~= t.subrange(a4, t.len() as int));
+    assert(cat(star(p), lit(q))(rest));
+    assert(t.subrange(0, a1) =~= t.subrange(0, a1));
+}
+
+proof fn lemma_entity_value_lt(t: Seq<u32>)
+    requires
+        entity_value_lt()(t),
+    ensures
+        p_entity_def()(t),
+{
+    reveal_strlit("<");
+    let pd = alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()));
+    let ps = alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()));
+    let x = alt(lit(str("<")), char_ref_lt());
+    assert(str("<") =~= seq![0x3Cu32]);
+    assert forall|u: Seq<u32>| #[trigger] x(u) implies pd(u) && ps(u) && u.len() > 0 by {
+        if lit(str("<"))(u) {
+            assert(u == seq![0x3Cu32]);
+            assert(u.len() == 1 && u[0] == 0x3Cu32);
+            assert(class(entity_value_char_dquote())(u));
+            assert(class(entity_value_char_squote())(u));
+        } else {
+            assert(p_char_ref()(u));
+            reveal_strlit("&#");
+            reveal_strlit("&#x");
+            reveal_strlit(";");
+            lemma_starts_with_lit(str("&#"), cat(plus(class(digit())), lit(str(";"))));
+            lemma_starts_with_lit(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))));
+        }
+    }
+    if cat(lit(str("\"")), cat(star(pd), cat(x, cat(star(pd), lit(str("\""))))))(t) {
+        lemma_quoted_with(str("\""), pd, x, t);
+    } else {
+        lemma_quoted_with(str("'"), ps, x, t);
+    }
+}
+
+/// Ends of `unparsed_def()`.
+fn ends_unparsed_def(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, unparsed_def(), r@),
+{
+    ends_cat(s, k, &ends_external_id, &ends_ndata_decl, Ghost(p_external_id()), Ghost(p_ndata_decl()))
+}
+
+/// Ends of `external_def()`.
+fn ends_external_def(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, external_def(), r@),
+{
+    let o = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, opt(p_ndata_decl()), r@),
+        { ends_opt(s, k, &ends_ndata_decl, Ghost(p_ndata_decl())) };
+    ends_cat(s, k, &ends_external_id, &o, Ghost(p_external_id()), Ghost(opt(p_ndata_decl())))
+}
+
+fn is_char_ref_lt(s: &[u32]) -> (r: bool)
+    ensures
+        r == char_ref_lt()(s@),
+{
+    is_char_ref_to(s, 0x3C)
+}
+
+fn ends_char_ref_lt(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, char_ref_lt(), r@),
+{
+    proof {
+        reveal_strlit("&#");
+        reveal_strlit("&#x");
+        lemma_starts_with_lit(str("&#"), cat(plus(class(digit())), lit(str(";"))));
+        lemma_starts_with_lit(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))));
+        assert(starts_with(char_ref_lt(), 0x26u32));
+    }
+    ends_whole_from(s, k, &is_char_ref_lt, Ghost(char_ref_lt()), 0x26)
+}
+
+fn ends_lt_or_ref(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, alt(lit(str("<")), char_ref_lt()), r@),
+{
+    ends_alt(s, k, &ends_lt, &ends_char_ref_lt, Ghost(lit(str("<"))), Ghost(char_ref_lt()))
+}
+
+fn ends_ev_piece_or_refs(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, alt(p_pe_reference(), p_reference()), r@),
+{
+    ends_alt(s, k, &ends_pe_reference, &ends_reference, Ghost(p_pe_reference()), Ghost(p_reference()))
+}
+
+fn ends_ev_star_dq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), r@),
+{
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(entity_value_char_dquote()), r@),
+        { ends_class(s, k, &is_ev_char_dquote, Ghost(entity_value_char_dquote())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference())), r@),
+        { ends_alt(s, k, &c, &ends_ev_piece_or_refs, Ghost(class(entity_value_char_dquote())), Ghost(alt(p_pe_reference(), p_reference()))) };
+    ends_star(s, k, &piece, Ghost(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))))
+}
+
+fn ends_entity_value_lt_dq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("\"")), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), cat(alt(lit(str("<")), char_ref_lt()), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\"")))))), r@),
+{
+    ends_cat5(
+        s,
+        k,
+        &ends_dq,
+        &ends_ev_star_dq,
+        &ends_lt_or_ref,
+        &ends_ev_star_dq,
+        &ends_dq,
+        Ghost(lit(str("\""))),
+        Ghost(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(alt(lit(str("<")), char_ref_lt())),
+        Ghost(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(lit(str("\""))),
+    )
+}
+
+fn ends_ev_star_sq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), r@),
+{
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(entity_value_char_squote()), r@),
+        { ends_class(s, k, &is_ev_char_squote, Ghost(entity_value_char_squote())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference())), r@),
+        { ends_alt(s, k, &c, &ends_ev_piece_or_refs, Ghost(class(entity_value_char_squote())), Ghost(alt(p_pe_reference(), p_reference()))) };
+    ends_star(s, k, &piece, Ghost(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))))
+}
+
+fn ends_entity_value_lt_sq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("'")), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), cat(alt(lit(str("<")), char_ref_lt()), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'")))))), r@),
+{
+    ends_cat5(
+        s,
+        k,
+        &ends_sq,
+        &ends_ev_star_sq,
+        &ends_lt_or_ref,
+        &ends_ev_star_sq,
+        &ends_sq,
+        Ghost(lit(str("'"))),
+        Ghost(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(alt(lit(str("<")), char_ref_lt())),
+        Ghost(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference())))),
+        Ghost(lit(str("'"))),
+    )
+}
+
+/// Ends of `entity_value_lt()`.
+fn ends_entity_value_lt(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, entity_value_lt(), r@),
+{
+    ends_alt(
+        s,
+        k,
+        &ends_entity_value_lt_dq,
+        &ends_entity_value_lt_sq,
+        Ghost(cat(lit(str("\"")), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), cat(alt(lit(str("<")), char_ref_lt()), cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))))))),
+        Ghost(cat(lit(str("'")), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), cat(alt(lit(str("<")), char_ref_lt()), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))))))),
+    )
+}
+
+
+// --- Step 2: which names a subset binds to a kind -------------------------------------------
+
+/// Ends of `int_subset_without_ge(n)`, with the content particles decided by `fcp`.
+fn ends_int_subset_without_ge_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC, n: &[u32]) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, p_cp()),
+    ensures
+        is_ends(s@, k as int, int_subset_without_ge(n@), r@),
+{
+    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, p_markupdecl(), r@),
+        { ends_markupdecl_c(s, k, fcp) };
+    let g = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, ge_decl_named(n@), r@),
+        { ends_ge_decl_named(s, k, n) };
+    let mg = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, minus(p_markupdecl(), ge_decl_named(n@)), r@),
+        { ends_minus(s, k, &md, &g, Ghost(p_markupdecl()), Ghost(ge_decl_named(n@))) };
+    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, p_cp()),
+        ensures
+            is_ends(s@, k as int, alt(minus(p_markupdecl(), ge_decl_named(n@)), p_decl_sep()), r@),
+        { ends_alt(s, k, &mg, &ends_decl_sep, Ghost(minus(p_markupdecl(), ge_decl_named(n@))), Ghost(p_decl_sep())) };
+    ends_star(s, k, &item, Ghost(alt(minus(p_markupdecl(), ge_decl_named(n@)), p_decl_sep())))
+}
+
+/// Ends of `ge_decl_def(n, def)`, with `def` decided by `fdef`.
+fn ends_ge_decl_def<FD: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, n: &[u32], fdef: &FD, Ghost(def): Ghost<Lang>) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fdef, s, def),
+    ensures
+        is_ends(s@, k as int, ge_decl_def(n@, def), r@),
+{
+    let ln = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(n@), r@),
+        { ends_lit(s, k, n) };
+    ends_cat7(
+        s,
+        k,
+        &ends_kw_entity_decl,
+        &ends_s,
+        &ln,
+        &ends_s,
+        fdef,
+        &ends_opt_s,
+        &ends_gt,
+        Ghost(lit(str("<!ENTITY"))),
+        Ghost(p_s()),
+        Ghost(lit(n@)),
+        Ghost(p_s()),
+        Ghost(def),
+        Ghost(opt(p_s())),
+        Ghost(lit(str(">"))),
+    )
+}
+
+/// Executable: the binding declaration of `n` in `x` has its `EntityDef` in `def`, apart
+/// from `n` being a `Name`.
+fn binds_with<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], n: &[u32], fdef: &FD, Ghost(def): Ghost<Lang>) -> (r: bool)
+    requires
+        ends_fn_at(fdef, x, def),
+    ensures
+        r == cat(int_subset_without_ge(n@), cat(ge_decl_def(n@, def), p_int_subset()))(x@),
+{
+    let tcp = cp_table_full(x);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == x@,
+            k2 <= _s2@.len(),
+            tcp@.len() == x@.len() + 1,
+            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends_of(&tcp[k2]) };
+    let gdef: Ghost<Lang> = Ghost(def);
+    let wo = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == x@,
+            k2 <= _s2@.len(),
+            tcp@.len() == x@.len() + 1,
+            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, int_subset_without_ge(n@), r@),
+        { ends_int_subset_without_ge_c(_s2, k2, &cp, n) };
+    let gd = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fdef, s, gdef@),
+        ensures
+            is_ends(s@, k as int, ge_decl_def(n@, gdef@), r@),
+        { ends_ge_decl_def(s, k, n, fdef, gdef) };
+    let isub = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == x@,
+            k2 <= _s2@.len(),
+            tcp@.len() == x@.len() + 1,
+            forall|k: int| 0 <= k <= x@.len() ==> is_ends(x@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_int_subset(), r@),
+        { ends_int_subset_c(_s2, k2, &cp) };
+    let e = ends_cat3(x, 0, &wo, &gd, &isub, Ghost(int_subset_without_ge(n@)), Ghost(ge_decl_def(n@, def)), Ghost(p_int_subset()));
+    assert(x@.subrange(0, x@.len() as int) =~= x@);
+    e[x.len()]
+}
+
+/// A binding declaration of a kind within `EntityDef` is a declaration.
+proof fn lemma_binds_declared(x: Seq<u32>, n: Seq<u32>, def: Lang)
+    requires
+        forall|t: Seq<u32>| #[trigger] def(t) ==> p_entity_def()(t),
+        ge_binds(x, n, def),
+    ensures
+        ge_declared_in(x, n),
+{
+    let md = p_markupdecl();
+    let ds = p_decl_sep();
+    let g = ge_decl_named(n);
+    assert(inside(x, alt(minus(md, g), ds), alt(md, ds)));
+    lemma_inside_star(x, alt(minus(md, g), ds), alt(md, ds));
+    let r4 = cat(opt(p_s()), lit(str(">")));
+    lemma_inside_refl(x, r4);
+    lemma_inside_refl(x, p_s());
+    lemma_inside_refl(x, lit(n));
+    lemma_inside_refl(x, lit(str("<!ENTITY")));
+    lemma_inside_refl(x, p_int_subset());
+    assert(inside(x, def, p_entity_def()));
+    lemma_inside_cat(x, def, r4, p_entity_def(), r4);
+    lemma_inside_cat(x, p_s(), cat(def, r4), p_s(), cat(p_entity_def(), r4));
+    lemma_inside_cat(x, lit(n), cat(p_s(), cat(def, r4)), lit(n), cat(p_s(), cat(p_entity_def(), r4)));
+    lemma_inside_cat(x, p_s(), cat(lit(n), cat(p_s(), cat(def, r4))), p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))));
+    lemma_inside_cat(
+        x,
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(def, r4)))),
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4)))),
+    );
+    assert(ge_decl_def(n, def) == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(def, r4))))));
+    assert(g == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), r4))))));
+    lemma_inside_cat(x, ge_decl_def(n, def), p_int_subset(), g, p_int_subset());
+    lemma_inside_cat(x, int_subset_without_ge(n), cat(ge_decl_def(n, def), p_int_subset()), p_int_subset(), cat(g, p_int_subset()));
+    assert(x.subrange(0, x.len() as int) =~= x);
+}
+
+/// The names whose binding declaration in `x` has its `EntityDef` in `def`.
+fn bound_names<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fdef: &FD, Ghost(def): Ghost<Lang>) -> (names: Vec<Vec<u32>>)
+    requires
+        ends_fn_at(fdef, x, def),
+        forall|t: Seq<u32>| #[trigger] def(t) ==> p_entity_def()(t),
+    ensures
+        forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
+{
+    let cands = declared_names_of(x);
+    let mut names: Vec<Vec<u32>> = Vec::new();
+    let mut j: usize = 0;
+    while j < cands.len()
+        invariant
+            j <= cands@.len(),
+            ends_fn_at(fdef, x, def),
+            forall|n: Seq<u32>| ge_declared_in(x@, n) <==> exists|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n,
+            forall|i: int| 0 <= i < names@.len() ==> ge_binds(x@, #[trigger] names@[i]@, def),
+            forall|i: int| 0 <= i < j ==> ge_binds(x@, #[trigger] cands@[i]@, def) ==> exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@,
+        decreases cands@.len() - j,
+    {
+        let ghost names0 = names@;
+        let n = cands[j].as_slice();
+        proof {
+            assert(exists|i: int| 0 <= i < cands@.len() && cands@[i]@ == cands@[j as int]@);
+            assert(ge_declared_in(x@, n@));
+        }
+        if binds_with(x, n, fdef, Ghost(def)) {
+            names.push(copy_slice(n));
+            proof {
+                assert(names@[names@.len() - 1]@ == n@);
+            }
+        }
+        proof {
+            assert forall|i: int| 0 <= i < j + 1 && ge_binds(x@, #[trigger] cands@[i]@, def) implies exists|l: int| 0 <= l < names@.len() && names@[l]@ == cands@[i]@ by {
+                if i < j {
+                    let l = choose|l: int| 0 <= l < names0.len() && names0[l]@ == cands@[i]@;
+                    assert(names@[l] == names0[l]);
+                } else {
+                    assert(names@[names@.len() - 1]@ == cands@[i]@);
+                }
+            }
+        }
+        j += 1;
+    }
+    proof {
+        assert forall|n: Seq<u32>| ge_binds(x@, n, def) <==> exists|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n by {
+            if ge_binds(x@, n, def) {
+                lemma_binds_declared(x@, n, def);
+                let i = choose|i: int| 0 <= i < cands@.len() && #[trigger] cands@[i]@ == n;
+                assert(ge_binds(x@, cands@[i]@, def));
+            }
+            if exists|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n {
+                let l = choose|l: int| 0 <= l < names@.len() && #[trigger] names@[l]@ == n;
+                assert(ge_binds(x@, names@[l]@, def));
+            }
+        }
+    }
+    names
+}
+
+
+// --- Step 2: the constraints on a document ---------------------------------------------------
+
+/// The kind of declaration each step-2 constraint looks for: 0 unparsed (Parsed Entity), 1
+/// external (No External Entity References), 2 internal with a `<` (No < in Attribute
+/// Values).
+pub open spec fn kind_def(kind: u8) -> Lang {
+    if kind == 0 {
+        unparsed_def()
+    } else if kind == 1 {
+        external_def()
+    } else {
+        entity_value_lt()
+    }
+}
+
+/// The document element each step-2 constraint allows, with the internal subset `x`.
+pub open spec fn kind_elem(kind: u8, x: Seq<u32>) -> Lang {
+    if kind == 0 {
+        element_in(not_bound(x, kind_def(kind)))
+    } else {
+        element_att_in(not_bound(x, kind_def(kind)))
+    }
+}
+
+/// The document `s` satisfies the step-2 constraint `kind` with the internal subset `x`.
+#[verifier::opaque]
+pub open spec fn doc_ok(kind: u8, s: Seq<u32>, x: Seq<u32>) -> bool {
+    cat(prolog_with(x), cat(kind_elem(kind, x), star(p_misc())))(s)
+}
+
+/// The step-2 constraint `kind`.
+pub open spec fn wfc_kind(kind: u8) -> Lang {
+    if kind == 0 {
+        wfc_parsed_entity()
+    } else if kind == 1 {
+        wfc_no_external_entity_references()
+    } else {
+        wfc_no_lt_in_attribute_values()
+    }
+}
+
+proof fn lemma_kind_def(kind: u8)
+    ensures
+        forall|t: Seq<u32>| #[trigger] kind_def(kind)(t) ==> p_entity_def()(t),
+{
+    assert forall|t: Seq<u32>| #[trigger] kind_def(kind)(t) implies p_entity_def()(t) by {
+        if kind == 0 {
+            lemma_unparsed_def(t);
+        } else if kind == 1 {
+        } else {
+            lemma_entity_value_lt(t);
+        }
+    }
+}
+
+proof fn lemma_wfc_kind(kind: u8, s: Seq<u32>)
+    requires
+        kind <= 2,
+    ensures
+        wfc_kind(kind)(s) <==> exists|x: Seq<u32>| doc_ok(kind, s, x),
+{
+    reveal(doc_ok);
+    if wfc_kind(kind)(s) {
+        if kind == 0 {
+            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_in(not_bound(x, unparsed_def())), star(p_misc())))(s);
+            assert(doc_ok(kind, s, x));
+        } else if kind == 1 {
+            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, external_def())), star(p_misc())))(s);
+            assert(doc_ok(kind, s, x));
+        } else {
+            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, entity_value_lt())), star(p_misc())))(s);
+            assert(doc_ok(kind, s, x));
+        }
+    }
+    if exists|x: Seq<u32>| doc_ok(kind, s, x) {
+        let x = choose|x: Seq<u32>| doc_ok(kind, s, x);
+        if kind == 0 {
+            assert(cat(prolog_with(x), cat(element_in(not_bound(x, unparsed_def())), star(p_misc())))(s));
+        } else if kind == 1 {
+            assert(cat(prolog_with(x), cat(element_att_in(not_bound(x, external_def())), star(p_misc())))(s));
+        } else {
+            assert(cat(prolog_with(x), cat(element_att_in(not_bound(x, entity_value_lt())), star(p_misc())))(s));
+        }
+    }
+}
+
+/// Ends of `prolog_with(x)`; `lx` says whether `x` is in [28b] `intSubset`.
+fn ends_prolog_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        lx == p_int_subset()(x@),
+    ensures
+        is_ends(s@, k as int, prolog_with(x@), r@),
+{
+    let ew = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, empty_when_empty(x@), r@),
+        { ends_empty_when_empty(s, k, x) };
+    let spx = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            lx == p_int_subset()(x@),
+        ensures
+            is_ends(s@, k as int, subset_part(x@, p_int_subset()), r@),
+        { ends_subset_part(s, k, x, lx, Ghost(p_int_subset())) };
+    let dw = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            lx == p_int_subset()(x@),
+        ensures
+            is_ends(s@, k as int, doctypedecl_with(x@), r@),
+        {
+            ends_cat7(
+                s,
+                k,
+                &ends_kw_doctype,
+                &ends_s,
+                &ends_name,
+                &ends_s_external_id,
+                &ends_opt_s,
+                &spx,
+                &ends_gt,
+                Ghost(lit(str("<!DOCTYPE"))),
+                Ghost(p_s()),
+                Ghost(p_name_grammar()),
+                Ghost(opt(cat(p_s(), p_external_id()))),
+                Ghost(opt(p_s())),
+                Ghost(subset_part(x@, p_int_subset())),
+                Ghost(lit(str(">"))),
+            )
+        };
+    let dwm = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            lx == p_int_subset()(x@),
+        ensures
+            is_ends(s@, k as int, alt(cat(doctypedecl_with(x@), star(p_misc())), empty_when_empty(x@)), r@),
+        {
+            let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+                requires
+                    k <= s@.len(),
+                    lx == p_int_subset()(x@),
+                ensures
+                    is_ends(s@, k as int, cat(doctypedecl_with(x@), star(p_misc())), r@),
+                { ends_cat(s, k, &dw, &ends_star_misc, Ghost(doctypedecl_with(x@)), Ghost(star(p_misc()))) };
+            ends_alt(s, k, &c, &ew, Ghost(cat(doctypedecl_with(x@), star(p_misc()))), Ghost(empty_when_empty(x@)))
+        };
+    ends_cat3(
+        s,
+        k,
+        &ends_opt_xml_decl,
+        &ends_star_misc,
+        &dwm,
+        Ghost(opt(p_xml_decl())),
+        Ghost(star(p_misc())),
+        Ghost(alt(cat(doctypedecl_with(x@), star(p_misc())), empty_when_empty(x@))),
+    )
+}
+
+/// The names bound to the kind `kind` in `x`.
+fn kind_names(x: &[u32], kind: u8) -> (names: Vec<Vec<u32>>)
+    requires
+        kind <= 2,
+    ensures
+        forall|n: Seq<u32>| ge_binds(x@, n, kind_def(kind)) <==> exists|j: int| 0 <= j < names@.len() && #[trigger] names@[j]@ == n,
+{
+    proof {
+        lemma_kind_def(kind);
+    }
+    if kind == 0 {
+        assert(kind_def(kind) == unparsed_def());
+        bound_names(x, &ends_unparsed_def, Ghost(unparsed_def()))
+    } else if kind == 1 {
+        assert(kind_def(kind) == external_def());
+        bound_names(x, &ends_external_def, Ghost(external_def()))
+    } else {
+        assert(kind_def(kind) == entity_value_lt());
+        bound_names(x, &ends_entity_value_lt, Ghost(entity_value_lt()))
+    }
+}
+
+/// Executable check for `doc_ok(kind, s, x)`.
+fn doc_ok_with(s: &[u32], x: &[u32], kind: u8) -> (r: bool)
+    requires
+        kind <= 2,
+    ensures
+        r == doc_ok(kind, s@, x@),
+{
+    reveal(doc_ok);
+    let lx = is_int_subset(x);
+    // A candidate whose prolog does not fit is rejected before the element table is built.
+    let pw0 = ends_prolog_with(s, 0, x, lx);
+    let mut any = false;
+    let mut k: usize = 0;
+    while k < pw0.len()
+        invariant
+            pw0@.len() == s@.len() + 1,
+            k <= pw0@.len(),
+            !any ==> forall|j: int| 0 <= j < k ==> !#[trigger] pw0@[j],
+        decreases pw0@.len() - k,
+    {
+        if pw0[k] {
+            any = true;
+        }
+        k += 1;
+    }
+    if !any {
+        proof {
+            if cat(prolog_with(x@), cat(kind_elem(kind, x@), star(p_misc())))(s@) {
+                let i = choose|i: int| 0 <= i <= s@.len() && prolog_with(x@)(s@.subrange(0, i)) && cat(kind_elem(kind, x@), star(p_misc()))(s@.subrange(i, s@.len() as int));
+                assert(pw0@[i]);
+            }
+        }
+        return false;
+    }
+    let bad = kind_names(x, kind);
+    let ghost ok = not_bound(x@, kind_def(kind));
+    let okf = |n: &[u32]| -> (r: bool)
+        ensures
+            r == !exists|i: int| 0 <= i < bad@.len() && bad@[i]@ == n@,
+        { !in_names(bad.as_slice(), n) };
+    proof {
+        assert forall|n: &[u32], b: bool| #[trigger] okf.ensures((n,), b) implies b == ok(n@) by {}
+    }
+    let t = if kind == 0 {
+        element_in_table(s, &okf, Ghost(ok))
+    } else {
+        element_att_in_table(s, &okf, Ghost(ok))
+    };
+    let pw = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            lx == p_int_subset()(x@),
+        ensures
+            is_ends(s@, k as int, prolog_with(x@), r@),
+        { ends_prolog_with(s, k, x, lx) };
+    let el = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            t@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, kind_elem(kind, x@), #[trigger] t@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, kind_elem(kind, x@), r@),
+        { copy_ends_of(&t[k2]) };
+    let e = ends_cat3(s, 0, &pw, &el, &ends_star_misc, Ghost(prolog_with(x@)), Ghost(kind_elem(kind, x@)), Ghost(star(p_misc())));
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    e[s.len()]
+}
+
+/// The position of a non-empty internal subset `x` in a document whose prolog is
+/// `prolog_with(x)`.
+proof fn lemma_subset_position_with(s: Seq<u32>, x: Seq<u32>, rest: Lang)
+    requires
+        x.len() > 0,
+        cat(prolog_with(x), rest)(s),
+    ensures
+        exists|a: int| #[trigger] subset_at(s, a, a + x.len()) && s.subrange(a, a + x.len()) == x,
+{
+    assert(s.subrange(0, s.len() as int) =~= s);
+    let e = lemma_tail(prolog_with(x), rest, s, 0);
+    assert forall|t: Seq<u32>| !#[trigger] empty_when_empty(x)(t) by {}
+    let (c2, c3) = lemma_branch(opt(p_xml_decl()), star(p_misc()), doctypedecl_with(x), star(p_misc()), empty_when_empty(x), s.subrange(0, e));
+    assert(s.subrange(0, e).subrange(c2, c3) =~= s.subrange(c2, c3));
+    let o = lemma_doctype_pos(x, s.subrange(c2, c3), false);
+    lemma_pos_in(s, c2, c3, o, x);
+    lemma_make_subset_at(s, x, c2 + o);
+}
+
+/// Tries every candidate position of the internal subset for the step-2 constraint `kind`.
+fn search_kind(s: &[u32], kind: u8) -> (r: bool)
+    requires
+        kind <= 2,
+        !doc_ok(kind, s@, Seq::<u32>::empty()),
+    ensures
+        r ==> exists|x: Seq<u32>| doc_ok(kind, s@, x),
+        !r ==> forall|a2: int, b2: int| #[trigger] subset_at(s@, a2, b2) ==> !doc_ok(kind, s@, s@.subrange(a2, b2)),
+{
+    let tcp = cp_table_full(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tcp@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends_of(&tcp[k2]) };
+    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] cp.requires((s, k2)) by {}
+    proof {
+        assert forall|a2: int, b2: int| a2 <= 0 && #[trigger] subset_at(s@, a2, b2) implies !doc_ok(kind, s@, s@.subrange(a2, b2)) by {
+            lemma_subset_at_open(s@, a2, b2);
+        }
+    }
+    let mut i: usize = 0;
+    while i < s.len()
+        invariant
+            kind <= 2,
+            i <= s@.len(),
+            ends_fn_at(&cp, s, p_cp()),
+            !doc_ok(kind, s@, Seq::<u32>::empty()),
+            forall|a2: int, b2: int| a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> !doc_ok(kind, s@, s@.subrange(a2, b2)),
+        decreases s@.len() - i,
+    {
+        let a = i + 1;
+        if s[i] == 0x5B {
+            let e1 = ends_int_subset_c(s, a, &cp);
+            let e2 = ends_int_subset_without_pe_c(s, a, &cp);
+            let mut b: usize = a;
+            proof {
+                assert forall|b2: int| b2 < b && #[trigger] subset_at(s@, a as int, b2) implies !doc_ok(kind, s@, s@.subrange(a as int, b2)) by {
+                    lemma_subset_at_open(s@, a as int, b2);
+                }
+            }
+            while b < s.len()
+                invariant
+                    kind <= 2,
+                    a == i + 1,
+                    i < s@.len(),
+                    a <= b <= s@.len(),
+                    ends_fn_at(&cp, s, p_cp()),
+                    !doc_ok(kind, s@, Seq::<u32>::empty()),
+                    is_ends(s@, a as int, p_int_subset(), e1@),
+                    is_ends(s@, a as int, int_subset_without_pe(), e2@),
+                    forall|b2: int| b2 < b && #[trigger] subset_at(s@, a as int, b2) ==> !doc_ok(kind, s@, s@.subrange(a as int, b2)),
+                decreases s@.len() - b,
+            {
+                if b > a && (e1[b] || e2[b]) && s[b] == 0x5D {
+                    let x = slice_subrange(s, a, b);
+                    if doc_ok_with(s, x, kind) {
+                        return true;
+                    }
+                }
+                proof {
+                    assert forall|b2: int| b2 < b + 1 && #[trigger] subset_at(s@, a as int, b2) implies !doc_ok(kind, s@, s@.subrange(a as int, b2)) by {
+                        if b2 == b {
+                            lemma_subset_at_ends(s@, a as int, b2, e1@, e2@);
+                            if b2 == a {
+                                assert(s@.subrange(a as int, b2) =~= Seq::<u32>::empty());
+                            }
+                        }
+                    }
+                }
+                b += 1;
+            }
+            proof {
+                assert forall|a2: int, b2: int| a2 <= i + 1 && #[trigger] subset_at(s@, a2, b2) implies !doc_ok(kind, s@, s@.subrange(a2, b2)) by {
+                    if a2 == i + 1 {
+                        lemma_subset_at_open(s@, a2, b2);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert forall|a2: int, b2: int| a2 <= i + 1 && #[trigger] subset_at(s@, a2, b2) implies !doc_ok(kind, s@, s@.subrange(a2, b2)) by {
+                    if a2 == i + 1 {
+                        lemma_subset_at_open(s@, a2, b2);
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|a2: int, b2: int| #[trigger] subset_at(s@, a2, b2) implies !doc_ok(kind, s@, s@.subrange(a2, b2)) by {
+            lemma_subset_at_open(s@, a2, b2);
+        }
+    }
+    false
+}
+
+/// Every internal subset a document can have under `doc_ok` is empty or at a candidate
+/// position.
+proof fn lemma_kind_cases(kind: u8, s: Seq<u32>)
+    ensures
+        (exists|x: Seq<u32>| doc_ok(kind, s, x)) ==> (doc_ok(kind, s, Seq::<u32>::empty()) || exists|a2: int, b2: int| #[trigger] subset_at(s, a2, b2) && doc_ok(kind, s, s.subrange(a2, b2))),
+{
+    if exists|x: Seq<u32>| doc_ok(kind, s, x) {
+        let x = choose|x: Seq<u32>| doc_ok(kind, s, x);
+        if x.len() == 0 {
+            assert(x =~= Seq::<u32>::empty());
+        } else {
+            reveal(doc_ok);
+            lemma_subset_position_with(s, x, cat(kind_elem(kind, x), star(p_misc())));
+            let a2 = choose|a2: int| #[trigger] subset_at(s, a2, a2 + x.len()) && s.subrange(a2, a2 + x.len()) == x;
+            assert(subset_at(s, a2, a2 + x.len()) && doc_ok(kind, s, s.subrange(a2, a2 + x.len())));
+        }
+    }
+}
+
+/// Executable check for the step-2 constraint `kind` on a document.
+fn is_kind(s: &[u32], kind: u8) -> (r: bool)
+    requires
+        kind <= 2,
+    ensures
+        r == wfc_kind(kind)(s@),
+{
+    proof {
+        lemma_wfc_kind(kind, s@);
+        lemma_kind_cases(kind, s@);
+    }
+    let empty: &[u32] = &[];
+    if doc_ok_with(s, empty, kind) {
+        proof {
+            assert(empty@ =~= Seq::<u32>::empty());
+        }
+        return true;
+    }
+    proof {
+        assert(empty@ =~= Seq::<u32>::empty());
+    }
+    search_kind(s, kind)
+}
+
+/// Executable check for WFC: Parsed Entity on a document.
+pub fn is_parsed_entity(s: &[u32]) -> (r: bool)
+    ensures
+        r == wfc_parsed_entity()(s@),
+{
+    is_kind(s, 0)
+}
+
+/// Executable check for WFC: No External Entity References on a document.
+pub fn is_no_external_entity_references(s: &[u32]) -> (r: bool)
+    ensures
+        r == wfc_no_external_entity_references()(s@),
+{
+    is_kind(s, 1)
+}
+
+/// Executable check for WFC: No < in Attribute Values on a document.
+pub fn is_no_lt_in_attribute_values(s: &[u32]) -> (r: bool)
+    ensures
+        r == wfc_no_lt_in_attribute_values()(s@),
+{
+    is_kind(s, 2)
+}
+
+/// Executable check of a document for WFC: Parsed Entity: [1], then the constraint.
+pub fn check_parsed_entity(s: &[u32]) -> (r: WfResult)
+    ensures
+        r == spec_parsed_entity_result(s@),
+{
+    if !is_document(s) {
+        WfResult::NotWellFormed(Rule::P1Document)
+    } else if !is_parsed_entity(s) {
+        WfResult::NotWellFormed(Rule::WfcParsedEntity)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+/// Executable check of a document for WFC: No External Entity References: [1], then the
+/// constraint.
+pub fn check_no_external_entity_references(s: &[u32]) -> (r: WfResult)
+    ensures
+        r == spec_no_external_entity_references_result(s@),
+{
+    if !is_document(s) {
+        WfResult::NotWellFormed(Rule::P1Document)
+    } else if !is_no_external_entity_references(s) {
+        WfResult::NotWellFormed(Rule::WfcNoExternalEntityReferences)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+/// Executable check of a document for WFC: No < in Attribute Values: [1], then the
+/// constraint.
+pub fn check_no_lt_in_attribute_values(s: &[u32]) -> (r: WfResult)
+    ensures
+        r == spec_no_lt_in_attribute_values_result(s@),
+{
+    if !is_document(s) {
+        WfResult::NotWellFormed(Rule::P1Document)
+    } else if !is_no_lt_in_attribute_values(s) {
+        WfResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
     } else {
         WfResult::WellFormed
     }

@@ -14,8 +14,9 @@ Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof 
 Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
 [32], [39]–[60], [66]–[76], [80]–[83], `WFC-LEGAL-CHARACTER`,
-`WFC-PES-IN-INTERNAL-SUBSET`, `WFC-ELEMENT-TYPE-MATCH`, `WFC-UNIQUE-ATT-SPEC` and
-`WFC-ENTITY-DECLARED` (on the document element; [decision
+`WFC-PES-IN-INTERNAL-SUBSET`, `WFC-ELEMENT-TYPE-MATCH`, `WFC-UNIQUE-ATT-SPEC`,
+`WFC-ENTITY-DECLARED`, `WFC-PARSED-ENTITY`, `WFC-NO-EXTERNAL-ENTITY-REFERENCES` and
+`WFC-NO-LT-IN-ATTRIBUTE-VALUES` (on the document element, direct references; [decision
 0005](docs/decisions/0005-entity-declared.md)). See [docs/traceability.md](docs/traceability.md).
 
 ## Layout

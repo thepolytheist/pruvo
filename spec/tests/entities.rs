@@ -1,6 +1,10 @@
 //! Tests for XML 1.0 (Fifth Edition) §4.1 WFC: Entity Declared on the document element.
 
-use pruvo_spec::interp::entities::{check_entity_declared, is_entity_declared};
+use pruvo_spec::interp::entities::{
+    check_entity_declared, check_no_external_entity_references, check_no_lt_in_attribute_values,
+    check_parsed_entity, is_entity_declared, is_no_external_entity_references,
+    is_no_lt_in_attribute_values, is_parsed_entity,
+};
 use pruvo_spec::rules::{Rule, WfResult};
 
 fn cps(s: &str) -> Vec<u32> {
@@ -65,4 +69,104 @@ fn verdicts() {
     );
     assert_eq!(wf("<a>&e</a>"), WfResult::NotWellFormed(Rule::P1Document));
     assert_eq!(wf(""), WfResult::NotWellFormed(Rule::P1Document));
+}
+
+fn check(f: fn(&[u32]) -> bool, accept: &[&str], reject: &[&str]) {
+    for s in accept {
+        assert!(f(&cps(s)), "should accept {s:?}");
+    }
+    for s in reject {
+        assert!(!f(&cps(s)), "should reject {s:?}");
+    }
+}
+
+const NOTATION: &str = "<!NOTATION n SYSTEM 'n'>";
+
+#[test]
+fn parsed_entity() {
+    let u = format!("<!DOCTYPE a [{NOTATION}<!ENTITY u SYSTEM 'u' NDATA n>]>");
+    let ok1 = format!("{u}<a/>");
+    let ok2 = format!("{u}<a x='u'/>");
+    let ok3 =
+        format!("<!DOCTYPE a [{NOTATION}<!ENTITY u 'x'><!ENTITY u SYSTEM 'u' NDATA n>]><a>&u;</a>");
+    let bad1 = format!("{u}<a>&u;</a>");
+    let bad2 = format!("{u}<a x='&u;'/>");
+    let bad3 = format!("{u}<a><b>t&u;</b></a>");
+    let bad4 =
+        format!("<!DOCTYPE a [{NOTATION}<!ENTITY u SYSTEM 'u' NDATA n><!ENTITY u 'x'>]><a>&u;</a>");
+    let bad5 =
+        format!("<!DOCTYPE a SYSTEM 'x' [{NOTATION}<!ENTITY u PUBLIC 'p' 'u' NDATA n>]><a>&u;</a>");
+    check(
+        is_parsed_entity,
+        &[
+            &ok1,
+            &ok2,
+            &ok3,
+            "<a>&e;</a>",
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e'>]><a>&e;</a>",
+        ],
+        &[&bad1, &bad2, &bad3, &bad4, &bad5],
+    );
+    assert_eq!(
+        check_parsed_entity(&cps(&bad1)),
+        WfResult::NotWellFormed(Rule::WfcParsedEntity)
+    );
+    assert_eq!(check_parsed_entity(&cps(&ok1)), WfResult::WellFormed);
+}
+
+#[test]
+fn no_external_entity_references() {
+    check(
+        is_no_external_entity_references,
+        &[
+            "<a x='&amp;'/>",
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e'>]><a>&e;</a>",
+            "<!DOCTYPE a [<!ENTITY e 'x'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e SYSTEM 'e'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY f SYSTEM 'f'>]><a x='&e;'/>",
+        ],
+        &[
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e PUBLIC 'p' 'e'>]><a><b x=\"y&e;z\"/></a>",
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e'><!ENTITY e 'x'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'e' NDATA n>]><a x='&e;'/>",
+        ],
+    );
+    assert_eq!(
+        check_no_external_entity_references(&cps(
+            "<!DOCTYPE a [<!ENTITY e SYSTEM 'e'>]><a x='&e;'/>"
+        )),
+        WfResult::NotWellFormed(Rule::WfcNoExternalEntityReferences)
+    );
+}
+
+#[test]
+fn no_lt_in_attribute_values() {
+    check(
+        is_no_lt_in_attribute_values,
+        &[
+            "<a x='&lt;'/>",
+            "<!DOCTYPE a [<!ENTITY e '<'>]><a>&e;</a>",
+            "<!DOCTYPE a [<!ENTITY e 'x>'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e 'a&#38;#60;b'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '<'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e '&#61;'>]><a x='&e;'/>",
+            // A `<` reached through another entity is step 3 (decision 0005).
+            "<!DOCTYPE a [<!ENTITY f '<'><!ENTITY e '&f;'>]><a x='&e;'/>",
+        ],
+        &[
+            "<!DOCTYPE a [<!ENTITY e '<'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e \"a<b\">]><a><b x='&e;'/></a>",
+            "<!DOCTYPE a [<!ENTITY e '&#60;'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e '&#x3c;'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e '&#x003C;'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY e '<'><!ENTITY e 'x'>]><a x='&e;'/>",
+            "<!DOCTYPE a [<!ENTITY % p ''> %p; <!ENTITY e '<'>]><a x='&e;'/>",
+            "<!DOCTYPE a SYSTEM 'x.dtd' [<!ENTITY e '<'>]><a x='&e;'/>",
+        ],
+    );
+    assert_eq!(
+        check_no_lt_in_attribute_values(&cps("<!DOCTYPE a [<!ENTITY e '<'>]><a x='&e;'/>")),
+        WfResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
+    );
 }

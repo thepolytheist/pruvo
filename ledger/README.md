@@ -25,3 +25,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0005](0005.md) | libxml2 accepts `NDATA` without a notation name before `>` | IMPL-BUG:libxml2 |
 | [0006](0006.md) | libxml2 allows an undeclared parameter-entity reference inside a markup declaration in the internal subset | IMPL-BUG:libxml2 |
 | [0007](0007.md) | The bare-element spike is superseded by productions [39]–[44] | SUPERSEDED |
+| [0008](0008.md) | expat ignores a declaration after an internal parameter-entity reference (its default; `-p` agrees with the spec) | CONFIG |

@@ -16,17 +16,20 @@ use crate::chardata::p_char_data;
 #[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
-use crate::common::{att_value_char_dquote, att_value_char_squote, p_s};
+use crate::common::{
+    att_value_char_dquote, att_value_char_squote, entity_value_char_dquote,
+    entity_value_char_squote, p_s,
+};
 #[cfg(verus_only)]
 use crate::document::p_document;
 #[cfg(verus_only)]
-use crate::dtd::{p_doctypedecl, p_int_subset, p_markupdecl};
+use crate::dtd::{p_decl_sep, p_doctypedecl, p_int_subset, p_markupdecl};
 #[cfg(verus_only)]
-use crate::element::{p_element, p_etag};
+use crate::element::{content_with, p_element, p_etag};
 #[cfg(verus_only)]
 use crate::encoding::p_encoding_decl;
 #[cfg(verus_only)]
-use crate::entity_decl::{p_entity_def, p_external_id};
+use crate::entity_decl::{p_entity_def, p_external_id, p_ndata_decl};
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
@@ -36,7 +39,7 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{p_eq, p_misc, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
-use crate::references::p_char_ref;
+use crate::references::{char_ref_value, p_char_ref, p_pe_reference, p_reference};
 #[cfg(verus_only)]
 use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
@@ -302,6 +305,182 @@ pub open spec fn spec_entity_declared_result(s: Seq<u32>) -> WfResult {
         WfResult::NotWellFormed(Rule::P1Document)
     } else if !wfc_entity_declared()(s) {
         WfResult::NotWellFormed(Rule::WfcEntityDeclared)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+// --- What a declaration declares (decision 0005, step 2) ------------------------------------
+
+/// Production [71] `GEDecl`, XML 1.0 (Fifth Edition) §4.2, with its `Name` fixed to `n` and its
+/// [73] `EntityDef` in `def`.
+pub open spec fn ge_decl_def(n: Seq<u32>, def: Lang) -> Lang {
+    cat(
+        lit(str("<!ENTITY")),
+        cat(p_s(), cat(lit(n), cat(p_s(), cat(def, cat(opt(p_s()), lit(str(">"))))))),
+    )
+}
+
+/// Production [28b] `intSubset`, XML 1.0 (Fifth Edition) §2.8, without a [71] `GEDecl` named
+/// `n` of its own.
+pub open spec fn int_subset_without_ge(n: Seq<u32>) -> Lang {
+    star(alt(minus(p_markupdecl(), ge_decl_named(n)), p_decl_sep()))
+}
+
+/// The binding declaration of the general entity `n` in the internal subset `x` has its [73]
+/// `EntityDef` in `def`: XML 1.0 (Fifth Edition) §4.2, "If the same entity is declared more
+/// than once, the first declaration encountered is binding". Only `x`'s own declarations
+/// count, also after a parameter entity reference (decision 0005).
+pub open spec fn ge_binds(x: Seq<u32>, n: Seq<u32>, def: Lang) -> bool {
+    p_name_grammar()(n) && cat(int_subset_without_ge(n), cat(ge_decl_def(n, def), p_int_subset()))(x)
+}
+
+/// The names whose binding declaration in `x` does not have its `EntityDef` in `def`
+/// (including the names `x` does not declare).
+pub open spec fn not_bound(x: Seq<u32>, def: Lang) -> spec_fn(Seq<u32>) -> bool {
+    |n: Seq<u32>| !ge_binds(x, n, def)
+}
+
+/// An unparsed entity, XML 1.0 (Fifth Edition) §4.2.2: [73] `EntityDef` as `ExternalID
+/// NDataDecl`.
+pub open spec fn unparsed_def() -> Lang {
+    cat(p_external_id(), p_ndata_decl())
+}
+
+/// An external entity, XML 1.0 (Fifth Edition) §4.2.2: [73] `EntityDef` as `ExternalID
+/// NDataDecl?`.
+pub open spec fn external_def() -> Lang {
+    cat(p_external_id(), opt(p_ndata_decl()))
+}
+
+/// A [66] `CharRef`, XML 1.0 (Fifth Edition) §4.1, to the character `<`.
+pub open spec fn char_ref_lt() -> Lang {
+    |t: Seq<u32>| p_char_ref()(t) && char_ref_value(t) == 0x3C
+}
+
+/// An internal entity whose replacement text contains a `<`: a [9] `EntityValue`, XML 1.0
+/// (Fifth Edition) §2.3, with a `<` among its characters or a character reference to `<`
+/// among its references. Per §4.5, the replacement text is the value with character
+/// references replaced; general entity references are bypassed (§4.4.7), so a `<` they lead
+/// to is an indirect one (decision 0005, step 3).
+pub open spec fn entity_value_lt() -> Lang {
+    alt(
+        cat(
+            lit(str("\"")),
+            cat(
+                star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))),
+                cat(
+                    alt(lit(str("<")), char_ref_lt()),
+                    cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))),
+                ),
+            ),
+        ),
+        cat(
+            lit(str("'")),
+            cat(
+                star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))),
+                cat(
+                    alt(lit(str("<")), char_ref_lt()),
+                    cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))),
+                ),
+            ),
+        ),
+    )
+}
+
+/// Production [39] `element`, XML 1.0 (Fifth Edition) §3, with the entity names in attribute
+/// values in `ok` and the inner `element` as the parameter `element`.
+pub open spec fn element_att_in_with(ok: spec_fn(Seq<u32>) -> bool, element: Lang) -> Lang {
+    alt(empty_elem_tag_in(ok), cat(stag_in(ok), cat(content_with(element), p_etag())))
+}
+
+/// Production [39], XML 1.0 (Fifth Edition) §3, with the entity names in attribute values in
+/// `ok`: the elements nested at most `d` deep.
+pub open spec fn element_att_in_at(ok: spec_fn(Seq<u32>) -> bool, d: nat) -> Lang
+    decreases d,
+{
+    if d == 0 {
+        |s: Seq<u32>| false
+    } else {
+        element_att_in_with(ok, element_att_in_at(ok, (d - 1) as nat))
+    }
+}
+
+/// Production [39], XML 1.0 (Fifth Edition) §3, with the entity names in attribute values in
+/// `ok`, nested to any depth.
+pub open spec fn element_att_in(ok: spec_fn(Seq<u32>) -> bool) -> Lang {
+    |s: Seq<u32>| exists|d: nat| #[trigger] element_att_in_at(ok, d)(s)
+}
+
+/// Production [22] `prolog`, XML 1.0 (Fifth Edition) §2.8, with the internal subset `x`
+/// (empty when there is none).
+pub open spec fn prolog_with(x: Seq<u32>) -> Lang {
+    cat(opt(p_xml_decl()), cat(star(p_misc()), alt(cat(doctypedecl_with(x), star(p_misc())), empty_when_empty(x))))
+}
+
+/// Well-formedness constraint: Parsed Entity, XML 1.0 (Fifth Edition) §4.1, on the references
+/// in the document element: "An entity reference MUST NOT contain the name of an unparsed
+/// entity." The document's internal subset is `x`; an entity it does not declare is not
+/// unparsed.
+pub open spec fn wfc_parsed_entity() -> Lang {
+    |s: Seq<u32>|
+        exists|x: Seq<u32>|
+            #[trigger] cat(prolog_with(x), cat(element_in(not_bound(x, unparsed_def())), star(p_misc())))(s)
+}
+
+/// Well-formedness constraint: No External Entity References, XML 1.0 (Fifth Edition) §3.1,
+/// on the attribute values in the document element: "Attribute values MUST NOT contain direct
+/// or indirect entity references to external entities." Direct references only so far
+/// (decision 0005).
+pub open spec fn wfc_no_external_entity_references() -> Lang {
+    |s: Seq<u32>|
+        exists|x: Seq<u32>|
+            #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, external_def())), star(p_misc())))(s)
+}
+
+/// Well-formedness constraint: No < in Attribute Values, XML 1.0 (Fifth Edition) §3.1, on the
+/// attribute values in the document element: "The replacement text of any entity referred to
+/// directly or indirectly in an attribute value MUST NOT contain a <." Direct references only
+/// so far (decision 0005).
+pub open spec fn wfc_no_lt_in_attribute_values() -> Lang {
+    |s: Seq<u32>|
+        exists|x: Seq<u32>|
+            #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, entity_value_lt())), star(p_misc())))(s)
+}
+
+/// The spec's verdict on a document for Parsed Entity, XML 1.0 (Fifth Edition) §4.1:
+/// production [1] first (`P-1-DOCUMENT`), then the constraint (`WFC-PARSED-ENTITY`).
+pub open spec fn spec_parsed_entity_result(s: Seq<u32>) -> WfResult {
+    if !p_document()(s) {
+        WfResult::NotWellFormed(Rule::P1Document)
+    } else if !wfc_parsed_entity()(s) {
+        WfResult::NotWellFormed(Rule::WfcParsedEntity)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+/// The spec's verdict on a document for No External Entity References, XML 1.0 (Fifth
+/// Edition) §3.1: production [1] first (`P-1-DOCUMENT`), then the constraint
+/// (`WFC-NO-EXTERNAL-ENTITY-REFERENCES`).
+pub open spec fn spec_no_external_entity_references_result(s: Seq<u32>) -> WfResult {
+    if !p_document()(s) {
+        WfResult::NotWellFormed(Rule::P1Document)
+    } else if !wfc_no_external_entity_references()(s) {
+        WfResult::NotWellFormed(Rule::WfcNoExternalEntityReferences)
+    } else {
+        WfResult::WellFormed
+    }
+}
+
+/// The spec's verdict on a document for No < in Attribute Values, XML 1.0 (Fifth Edition)
+/// §3.1: production [1] first (`P-1-DOCUMENT`), then the constraint
+/// (`WFC-NO-LT-IN-ATTRIBUTE-VALUES`).
+pub open spec fn spec_no_lt_in_attribute_values_result(s: Seq<u32>) -> WfResult {
+    if !p_document()(s) {
+        WfResult::NotWellFormed(Rule::P1Document)
+    } else if !wfc_no_lt_in_attribute_values()(s) {
+        WfResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
     } else {
         WfResult::WellFormed
     }

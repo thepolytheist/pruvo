@@ -324,6 +324,56 @@ fn hex_code(ds: &[u32]) -> (v: u32)
     acc
 }
 
+/// Executable: `s` is a [66] `CharRef` to the character `c`.
+pub fn is_char_ref_to(s: &[u32], c: u32) -> (r: bool)
+    requires
+        c < CODE_LIMIT,
+    ensures
+        r == (p_char_ref()(s@) && char_ref_value(s@) == c as int),
+{
+    if !is_char_ref(s) {
+        return false;
+    }
+    let n = s.len();
+    proof {
+        reveal_strlit("&#x");
+        reveal_strlit("&#");
+        reveal_strlit(";");
+        assert(str("&#") =~= seq![0x26u32, 0x23]);
+        assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
+        assert(str(";") =~= seq![0x3Bu32]);
+        lemma_delimited(str("&#"), plus(class(digit())), str(";"), s@);
+        lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), s@);
+        lemma_plus_class(digit(), s@.subrange(2, n - 1));
+        lemma_plus_class(hex_digit(), s@.subrange(3, n - 1));
+    }
+    let v = if s[2] == 0x78 {
+        let ds = slice_subrange(s, 3, n - 1);
+        proof {
+            reveal_strlit("&#x");
+            reveal_strlit("&#");
+            reveal_strlit(";");
+            lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), s@);
+            lemma_plus_class(hex_digit(), ds@);
+        }
+        hex_code(ds)
+    } else {
+        let ds = slice_subrange(s, 2, n - 1);
+        proof {
+            reveal_strlit("&#x");
+            reveal_strlit("&#");
+            reveal_strlit(";");
+            assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
+            assert(s@.subrange(0, 3)[2] == s@[2]);
+            lemma_delimited(str("&#"), plus(class(digit())), str(";"), s@);
+            lemma_delimited(str("&#x"), plus(class(hex_digit())), str(";"), s@);
+            lemma_plus_class(digit(), ds@);
+        }
+        decimal_code(ds)
+    };
+    v == c
+}
+
 /// Executable check for production [66] `CharRef` and WFC Legal Character, proven equal to
 /// `spec_char_ref_result`.
 pub fn check_char_ref(s: &[u32]) -> (r: WfResult)
