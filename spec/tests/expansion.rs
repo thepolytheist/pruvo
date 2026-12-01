@@ -45,3 +45,62 @@ fn replacement_text() {
         assert_eq!(rt(v).as_deref(), *want, "replacement text of {v:?}");
     }
 }
+
+use pruvo_spec::interp::refscan::{element_refs_of, rt_refs_of};
+
+fn refs(v: Option<Vec<(bool, Vec<u32>)>>) -> Option<Vec<(bool, String)>> {
+    v.map(|ns| {
+        ns.into_iter()
+            .map(|(a, n)| {
+                (
+                    a,
+                    n.into_iter().map(|c| char::from_u32(c).unwrap()).collect(),
+                )
+            })
+            .collect()
+    })
+}
+
+fn owned(v: &[(bool, &str)]) -> Option<Vec<(bool, String)>> {
+    Some(v.iter().map(|(a, n)| (*a, n.to_string())).collect())
+}
+
+/// The references of an element and of replacement texts: only real ones, in order, with their
+/// context (decision 0006).
+#[test]
+fn references() {
+    let el = |s: &str| refs(element_refs_of(&cps(s)));
+    assert_eq!(
+        el(
+            "<a x='&e;' y=\"&#60;&f;\">t&g;<![CDATA[&no;]]><!-- &no; --><?p &no;?><b z='&lt;'>&h;</b>&#x41;</a>"
+        ),
+        owned(&[
+            (true, "e"),
+            (true, "f"),
+            (false, "g"),
+            (true, "lt"),
+            (false, "h")
+        ])
+    );
+    assert_eq!(el("<a/>"), owned(&[]));
+    assert_eq!(
+        el("<a>&e;&e;&e;</a>"),
+        owned(&[(false, "e"), (false, "e"), (false, "e")])
+    );
+    assert_eq!(el("<a>&e</a>"), None);
+    // Matching names are WFC Element Type Match, not grammar: [39] alone accepts this.
+    assert_eq!(el("<a></b>"), owned(&[]));
+    let content = |s: &str| refs(rt_refs_of(false, &cps(s)));
+    assert_eq!(
+        content("a&e;<b x='&f;'/>&#38;"),
+        owned(&[(false, "e"), (true, "f")])
+    );
+    assert_eq!(content(""), owned(&[]));
+    assert_eq!(content("<b>"), None);
+    assert_eq!(content("a]]>b"), None);
+    let att = |s: &str| refs(rt_refs_of(true, &cps(s)));
+    assert_eq!(att("a'\"&e;&#60;"), owned(&[(true, "e")]));
+    assert_eq!(att("a<b"), None);
+    assert_eq!(att("a&b"), None);
+    assert_eq!(att("]]>"), owned(&[]));
+}

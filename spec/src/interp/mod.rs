@@ -29,5 +29,6 @@ pub mod pi;
 pub mod prolog;
 pub mod prolog_layout;
 pub mod references;
+pub mod refscan;
 pub mod traced;
 pub mod xml_decl;

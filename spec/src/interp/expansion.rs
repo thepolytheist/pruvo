@@ -67,6 +67,16 @@ proof fn lemma_char_ref_not_entity_ref(t: Seq<u32>)
     }
 }
 
+/// A [66] `CharRef` is not a [68] `EntityRef` (for other modules).
+pub proof fn lemma_char_ref_not_entity_ref_pub(t: Seq<u32>)
+    requires
+        p_char_ref()(t),
+    ensures
+        !p_entity_ref()(t),
+{
+    lemma_char_ref_not_entity_ref(t);
+}
+
 /// What a piece of a replacement text can be: a single character other than `&`, or a
 /// reference ending at its first `;`, which is either a legal `CharRef` standing for its
 /// character or an `EntityRef` standing for itself.
