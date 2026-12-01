@@ -346,3 +346,26 @@ entity tree at and just under each limit, references in attribute values, predef
 character references, an unreferenced entity, the order of the limits, a billion laughs (nine
 levels of ten) against four budgets, and the earlier outcomes.
 
+## Follow-up: the default budget (step 3, PR 2f)
+
+`DEFAULT_BUDGET` (`spec/src/expansion.rs`) is depth 64, 100,000 expansions and 10,000,000
+characters of copied replacement text. The values come from the W3C suite, as planned above.
+
+`oracle/spike/budget_survey.py` runs every XML 1.0 test the suite expects to be well-formed
+(`valid` and `invalid`, 855 tests) through `check_expansion` with an unlimited budget
+(`oracle/examples/expansion_measures.rs`). For each, it finds the smallest limit of each kind
+the document fits within. All 852 that the checker can take are within budget, none is
+rejected by a step-3 constraint, and the largest measures are depth 2 (`not-sa04`), 14
+expansions and 192 characters (`ibm-valid-P10-ibm10v07.xml`). The other three are the
+Japanese translations of the Recommendation (`pr-xml-*`, over 200 KB), too large for the
+checker's quadratic element table. They are the suite's heaviest real use of entities: a plain
+script (not verified) gives depth 2, 1,182 expansions and 4,634 characters.
+
+The defaults leave a wide margin over that (32 times the depth, about 85 times the count,
+about 2,000 times the size) and stop a billion laughs, which needs over a billion expansions.
+The survey also checks every document against `DEFAULT_BUDGET` and fails if one is over it.
+
+The same PR carries two speed-ups from the review of PR 2e: `check_expansion` passes its
+element table to the constraint search (`first_broken_with`) instead of building a second
+one, and `x_limits` builds no entity tables for a subset with no split.
+

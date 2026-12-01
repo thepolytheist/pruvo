@@ -5638,8 +5638,22 @@ pub fn expansion_first_broken(s: &[u32]) -> (r: u8)
         }
         return 5;
     }
+    first_broken_with(s, tel.as_slice())
+}
+
+/// `expansion_first_broken` for a document, with its element table `tel`.
+fn first_broken_with(s: &[u32], tel: &[Vec<bool>]) -> (r: u8)
+    requires
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        r <= 5,
+        forall|w: int| 0 <= w < r ==> #[trigger] constraint(w)(s@),
+        r < 5 ==> !constraint(r as int)(s@),
+{
     let empty: &[u32] = &[];
-    let mut best = x_first_broken(s, tel.as_slice(), empty);
+    let mut best = x_first_broken(s, tel, empty);
     let ghost mut bx: Seq<u32> = empty@;
     proof {
         assert(empty@ =~= Seq::<u32>::empty());
@@ -5705,7 +5719,7 @@ pub fn expansion_first_broken(s: &[u32]) -> (r: u8)
                 let ghost b0 = best;
                 if b > a && (e1[b] || e2[b]) && s[b] == 0x5D {
                     let x = slice_subrange(s, a, b);
-                    let r = x_first_broken(s, tel.as_slice(), x);
+                    let r = x_first_broken(s, tel, x);
                     proof {
                         if r < best {
                             bx = x@;
@@ -5937,6 +5951,15 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bo
         lim3(s@, x@, b, r),
 {
     let ps = splits_with(s, tel, x);
+    if ps.is_empty() {
+        let _sl = s.len();
+        proof {
+            lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionDepth, false);
+            lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionCount, false);
+            lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionSize, false);
+        }
+        return (false, false, false);
+    }
     let (names, rts) = internal_entities_of(x);
     let t = tables_of(Ghost(x@), names, rts);
     let mut acc = (false, false, false);
@@ -5978,9 +6001,9 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bo
     let _sl = s.len();
     proof {
         assert forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (split_exceeds(x@, ns, Limit::EntityExpansionCount, b) ==> acc.1) by {}
+            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(x@, ns, Limit::EntityExpansionCount, b) || acc.1) by {}
         assert forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (split_exceeds(x@, ns, Limit::EntityExpansionSize, b) ==> acc.2) by {}
+            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(x@, ns, Limit::EntityExpansionSize, b) || acc.2) by {}
         lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionDepth, acc.0);
         lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionCount, acc.1);
         lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionSize, acc.2);
@@ -6193,7 +6216,7 @@ pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
     if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
         return ExpansionResult::NotWellFormed(Rule::P1Document);
     }
-    let w = expansion_first_broken(s);
+    let w = first_broken_with(s, tel.as_slice());
     proof {
         lemma_result_shape(s@, b);
     }

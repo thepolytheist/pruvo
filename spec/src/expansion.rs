@@ -74,6 +74,12 @@ pub struct Budget {
     pub max_size: u64,
 }
 
+/// The default expansion budget (decision 0006, PR 2f): nesting depth 64, 100,000 expansions,
+/// 10,000,000 characters of copied replacement text. The W3C suite's well-formed documents
+/// need at most depth 2, 1,182 expansions and 4,634 characters
+/// (`oracle/spike/budget_survey.py`); a billion laughs needs over a billion expansions.
+pub const DEFAULT_BUDGET: Budget = Budget { max_depth: 64, max_count: 100_000, max_size: 10_000_000 };
+
 /// What the spec says about a document's entity expansion: not well-formed (naming the rule),
 /// over the budget (naming the limit), or expandable within it.
 pub enum ExpansionResult {
