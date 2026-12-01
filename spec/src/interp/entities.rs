@@ -44,8 +44,7 @@ use crate::interp::dtd::ends_int_subset_gen;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::dtd::{
-    ends_decl_sep, ends_doctypedecl_gen, ends_markupdecl_gen, is_ev_char_dquote, is_ev_char_squote,
-    is_int_subset,
+    ends_doctypedecl_gen, ends_markupdecl_gen, is_ev_char_dquote, is_ev_char_squote, is_int_subset,
 };
 use crate::interp::element::name_run;
 #[cfg(verus_only)]
@@ -1243,14 +1242,112 @@ fn elem_starts(s: &[u32], k: usize) -> (r: bool)
 // position would declare (`nm`), and the item ends without a `GEDecl` of that name (`a`).
 // Each check then costs one pass, not a parse of the rest of the subset.
 
-/// One item of [28b] `intSubset`.
-pub open spec fn isub_item() -> Lang {
-    alt(p_markupdecl(), p_decl_sep())
+/// [28a] `DeclSep` with its whitespace one character at a time: a star of items with it
+/// matches the same strings as one with `DeclSep` (`lemma_star_sep1`), but a run of
+/// whitespace has one end per position, not one per pair of positions.
+pub open spec fn sep1() -> Lang {
+    alt(p_pe_reference(), class(space()))
 }
 
-/// One item of `int_subset_without_ge(n)`.
+/// One item of [28b] `intSubset`, whitespace one character at a time.
+pub open spec fn isub_item() -> Lang {
+    alt(p_markupdecl(), sep1())
+}
+
+/// One item of `int_subset_without_ge(n)`, whitespace one character at a time.
 pub open spec fn isub_item_without(n: Seq<u32>) -> Lang {
-    alt(minus(p_markupdecl(), ge_decl_named(n)), p_decl_sep())
+    alt(minus(p_markupdecl(), ge_decl_named(n)), sep1())
+}
+
+/// Whitespace `t` before a star of `b` items, where every single space is a `b` item, is a
+/// star of `b` items.
+proof fn lemma_spaces_star(b: Lang, t: Seq<u32>, u: Seq<u32>)
+    requires
+        forall|v: Seq<u32>| #[trigger] class(space())(v) ==> b(v),
+        forall|i: int| 0 <= i < t.len() ==> space()(#[trigger] t[i]),
+        in_star(b, u),
+    ensures
+        in_star(b, t + u),
+    decreases t.len(),
+{
+    if t.len() == 0 {
+        assert(t + u =~= u);
+    } else {
+        let t2 = t.subrange(1, t.len() as int);
+        lemma_spaces_star(b, t2, u);
+        let w = t + u;
+        assert(w.subrange(0, 1) =~= t.subrange(0, 1));
+        assert(class(space())(w.subrange(0, 1)));
+        assert(w.subrange(1, w.len() as int) =~= t2 + u);
+        assert(b(w.subrange(0, 1)));
+    }
+}
+
+/// A star of `m` or `DeclSep` items is a star of `m` or `sep1` items, and back.
+proof fn lemma_star_sep1(m: Lang, t: Seq<u32>)
+    ensures
+        in_star(alt(m, p_decl_sep()), t) == in_star(alt(m, sep1()), t),
+    decreases t.len(),
+{
+    let a = alt(m, p_decl_sep());
+    let b = alt(m, sep1());
+    if t.len() > 0 {
+        if in_star(a, t) {
+            let i = choose|i: int| 1 <= i <= t.len() && #[trigger] a(t.subrange(0, i)) && in_star(a, t.subrange(i, t.len() as int));
+            let rest = t.subrange(i, t.len() as int);
+            lemma_star_sep1(m, rest);
+            let p = t.subrange(0, i);
+            if b(p) {
+                assert(in_star(b, t));
+            } else {
+                assert(p_s()(p));
+                lemma_plus_class(space(), p);
+                lemma_spaces_star(b, p, rest);
+                assert(p + rest =~= t);
+            }
+        }
+        if in_star(b, t) {
+            let i = choose|i: int| 1 <= i <= t.len() && #[trigger] b(t.subrange(0, i)) && in_star(b, t.subrange(i, t.len() as int));
+            let rest = t.subrange(i, t.len() as int);
+            lemma_star_sep1(m, rest);
+            let p = t.subrange(0, i);
+            if class(space())(p) {
+                lemma_plus_class(space(), p);
+            }
+            assert(a(p));
+            assert(in_star(a, t));
+        }
+    }
+}
+
+/// `intSubset`, and `intSubset` without a `GEDecl` named `n`, as stars of the items above.
+proof fn lemma_isub_star()
+    ensures
+        forall|u: Seq<u32>| #[trigger] p_int_subset()(u) == in_star(isub_item(), u),
+        forall|n: Seq<u32>, u: Seq<u32>| #[trigger] int_subset_without_ge(n)(u) == in_star(isub_item_without(n), u),
+{
+    assert forall|u: Seq<u32>| #[trigger] p_int_subset()(u) == in_star(isub_item(), u) by {
+        lemma_star_sep1(p_markupdecl(), u);
+    }
+    assert forall|n: Seq<u32>, u: Seq<u32>| #[trigger] int_subset_without_ge(n)(u) == in_star(isub_item_without(n), u) by {
+        lemma_star_sep1(minus(p_markupdecl(), ge_decl_named(n)), u);
+    }
+}
+
+/// Ends of `sep1()`.
+fn ends_sep1(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, sep1(), r@),
+{
+    let sp = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(space()), r@),
+        { ends_class(s, k, &is_space, Ghost(space())) };
+    ends_alt(s, k, &ends_pe_reference, &sp, Ghost(p_pe_reference()), Ghost(class(space())))
 }
 
 /// Any string.
@@ -1564,7 +1661,7 @@ fn ends_isub_item_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp
         ensures
             is_ends(s@, k as int, p_markupdecl(), r@),
         { ends_markupdecl_c(s, k, fcp) };
-    ends_alt(s, k, &md, &ends_decl_sep, Ghost(p_markupdecl()), Ghost(p_decl_sep()))
+    ends_alt(s, k, &md, &ends_sep1, Ghost(p_markupdecl()), Ghost(sep1()))
 }
 
 /// Ends of an item of `int_subset_without_ge(n)`, with the content particles decided by
@@ -1596,7 +1693,7 @@ fn ends_isub_item_without_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: us
         ensures
             is_ends(s@, k as int, minus(p_markupdecl(), ge_decl_named(n@)), r@),
         { ends_minus(s, k, &md, &g, Ghost(p_markupdecl()), Ghost(ge_decl_named(n@))) };
-    ends_alt(s, k, &mg, &ends_decl_sep, Ghost(minus(p_markupdecl(), ge_decl_named(n@))), Ghost(p_decl_sep()))
+    ends_alt(s, k, &mg, &ends_sep1, Ghost(minus(p_markupdecl(), ge_decl_named(n@))), Ghost(sep1()))
 }
 
 /// The name a `GEDecl` at `j` in `x` would declare: `m`, or none if `m` is empty.
@@ -1712,7 +1809,42 @@ proof fn lemma_tl_step(x: Seq<u32>, tl: Seq<bool>, j: int, k: int)
     ensures
         tl[k],
 {
+    lemma_isub_star();
     lemma_star_step(isub_item(), x, j, k);
+}
+
+/// One backward step of the suffix table: `found` (some listed end has its rest in the
+/// table) says whether the rest from `j` is a star of items.
+proof fn lemma_suf_step(x: Seq<u32>, tl: Seq<bool>, l: Seq<usize>, suf: Seq<bool>, j: int, found: bool)
+    requires
+        is_ends(x, 0, p_int_subset(), tl),
+        0 <= j < x.len(),
+        tl[j],
+        lists_ends(x, j, isub_item(), l),
+        suf.len() == x.len() + 1,
+        forall|q: int| j < q <= x.len() && tl[q] ==> (#[trigger] suf[q] == in_star(isub_item(), x.subrange(q, x.len() as int))),
+        found == exists|t2: int| 0 <= t2 < l.len() && suf[#[trigger] l[t2] as int],
+    ensures
+        found == in_star(isub_item(), x.subrange(j, x.len() as int)),
+{
+    let y = x.subrange(j, x.len() as int);
+    if found {
+        let t2 = choose|t2: int| 0 <= t2 < l.len() && suf[#[trigger] l[t2] as int];
+        let q = l[t2] as int;
+        lemma_tl_step(x, tl, j, q);
+        assert(y.subrange(0, q - j) =~= x.subrange(j, q));
+        assert(y.subrange(q - j, y.len() as int) =~= x.subrange(q, x.len() as int));
+        assert(in_star(isub_item(), y));
+    }
+    if in_star(isub_item(), y) {
+        let i = choose|i: int| 1 <= i <= y.len() && #[trigger] isub_item()(y.subrange(0, i)) && in_star(isub_item(), y.subrange(i, y.len() as int));
+        let q = j + i;
+        assert(y.subrange(0, i) =~= x.subrange(j, q));
+        assert(y.subrange(i, y.len() as int) =~= x.subrange(q, x.len() as int));
+        lemma_tl_step(x, tl, j, q);
+        let t2 = choose|t2: int| 0 <= t2 < l.len() && l[t2] == q;
+        assert(suf[l[t2] as int]);
+    }
 }
 
 /// Executable: the tables of the internal subset `x`.
@@ -1732,7 +1864,10 @@ fn subset_tab<FC: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fcp: &FC) -> (t: Su
     assert forall|k2: usize| k2 <= x@.len() implies #[trigger] item.requires((x, k2)) by {}
     assert(ends_fn_at(&item, x, isub_item()));
     let (tl, b) = ends_star_lists(x, &item, Ghost(isub_item()));
-    assert(star(isub_item()) == p_int_subset());
+    proof {
+        lemma_isub_star();
+        assert forall|q: int| 0 <= q <= x@.len() implies #[trigger] tl@[q] == (0 <= q && p_int_subset()(x@.subrange(0, q))) by {}
+    }
     let len = x.len();
     // Backward: whether the rest from each position `tl` reaches is an `intSubset`.
     let mut suf = no_ends(x);
@@ -1750,7 +1885,7 @@ fn subset_tab<FC: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fcp: &FC) -> (t: Su
             b@.len() == len + 1,
             forall|q: int| 0 <= q <= len && tl@[q] ==> lists_ends(x@, q, isub_item(), #[trigger] b@[q]@),
             suf@.len() == len + 1,
-            forall|q: int| j <= q <= len && tl@[q] ==> (#[trigger] suf@[q] == p_int_subset()(x@.subrange(q, len as int))),
+            forall|q: int| j <= q <= len && tl@[q] ==> (#[trigger] suf@[q] == in_star(isub_item(), x@.subrange(q, len as int))),
         decreases j,
     {
         j -= 1;
@@ -1776,26 +1911,15 @@ fn subset_tab<FC: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], fcp: &FC) -> (t: Su
                 t += 1;
             }
             proof {
-                let y = x@.subrange(j as int, len as int);
-                if found {
-                    let t2 = choose|t2: int| 0 <= t2 < l@.len() && suf@[#[trigger] l@[t2] as int];
-                    let q = l@[t2] as int;
-                    lemma_tl_step(x@, tl@, j as int, q);
-                    assert(y.subrange(0, q - j) =~= x@.subrange(j as int, q));
-                    assert(y.subrange(q - j, y.len() as int) =~= x@.subrange(q, len as int));
-                    assert(in_star(isub_item(), y));
-                }
-                if in_star(isub_item(), y) {
-                    let i = choose|i: int| 1 <= i <= y.len() && #[trigger] isub_item()(y.subrange(0, i)) && in_star(isub_item(), y.subrange(i, y.len() as int));
-                    let q = j + i;
-                    assert(y.subrange(0, i) =~= x@.subrange(j as int, q));
-                    assert(y.subrange(i, y.len() as int) =~= x@.subrange(q, len as int));
-                    lemma_tl_step(x@, tl@, j as int, q);
-                    let t2 = choose|t2: int| 0 <= t2 < l@.len() && l@[t2] == q;
-                    assert(suf@[l@[t2] as int]);
-                }
+                lemma_suf_step(x@, tl@, l@, suf@, j as int, found);
             }
             suf.set(j, found);
+        }
+    }
+    proof {
+        lemma_isub_star();
+        assert forall|q: int| 0 <= q <= len && tl@[q] implies (#[trigger] suf@[q] == p_int_subset()(x@.subrange(q, len as int))) by {
+            assert(suf@[q] == in_star(isub_item(), x@.subrange(q, len as int)));
         }
     }
     // Forward: the name each reached position would declare, and its item ends without it.
@@ -3670,9 +3794,13 @@ proof fn lemma_without_inside(x: Seq<u32>, n: Seq<u32>)
         inside(x, int_subset_without_ge(n), p_int_subset()),
 {
     assert(inside(x, minus(p_markupdecl(), ge_decl_named(n)), p_markupdecl()));
-    lemma_inside_refl(x, p_decl_sep());
-    lemma_inside_alt(x, minus(p_markupdecl(), ge_decl_named(n)), p_decl_sep(), p_markupdecl(), p_decl_sep());
+    lemma_inside_refl(x, sep1());
+    lemma_inside_alt(x, minus(p_markupdecl(), ge_decl_named(n)), sep1(), p_markupdecl(), sep1());
     lemma_inside_star(x, isub_item_without(n), isub_item());
+    lemma_isub_star();
+    assert forall|i: int, j: int| 0 <= i <= j <= x.len() && #[trigger] int_subset_without_ge(n)(x.subrange(i, j)) implies p_int_subset()(x.subrange(i, j)) by {
+        assert(star(isub_item_without(n))(x.subrange(i, j)));
+    }
 }
 
 /// A binding declaration at `i` is at a position `intSubset` reaches, and names `nm[i]`.
@@ -3739,6 +3867,7 @@ proof fn lemma_pick_ok(x: Seq<u32>, t: SubsetTab, n: Seq<u32>, sel: Seq<bool>)
 {
     lemma_without_inside(x, n);
     lemma_name_grammar(n);
+    lemma_isub_star();
     assert forall|j: int| 0 <= j <= x.len() && in_star(isub_item_without(n), x.subrange(0, j)) implies lists_ends(x, j, isub_item_without(n), #[trigger] pick(t.a@, t.b@, sel, j)) by {
         assert(int_subset_without_ge(n)(x.subrange(0, j)));
         assert(p_int_subset()(x.subrange(0, j)));
@@ -3783,7 +3912,8 @@ fn binds_here<FD: Fn(&[u32], usize) -> Vec<bool>>(x: &[u32], t: &SubsetTab, i: u
     }
     let w = star_lists(x, t.a.as_slice(), t.b.as_slice(), sel.as_slice(), Ghost(isub_item_without(n@)));
     proof {
-        assert(star(isub_item_without(n@)) == int_subset_without_ge(n@));
+        lemma_isub_star();
+        assert forall|q: int| 0 <= q <= x@.len() implies #[trigger] w@[q] == (0 <= q && int_subset_without_ge(n@)(x@.subrange(0, q))) by {}
     }
     if !w[i] {
         proof {

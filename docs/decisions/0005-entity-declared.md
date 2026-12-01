@@ -188,6 +188,11 @@ checkers now build tables once per subset (`subset_tab` in `interp/entities.rs`)
 - `nm`: the name a `GEDecl` there would declare (`nm_ok`: the run of `NameChar`s after the
   whitespace, `lemma_ge_run_tl`), and the item ends without a `GEDecl` of that name.
 
+The tables take whitespace one character at a time (`sep1`, for `DeclSep`): a star of such
+items matches the same strings as `intSubset` (`lemma_star_sep1`), but a run of `w` spaces
+has `w` item ends rather than `w(w+1)/2`, which kept both the lists and the passes over them
+quadratic in `w`.
+
 A declaration is then one `GEDecl` match followed by a lookup in `suf` (`declares_at`). The
 part of `ge_binds` before the binding declaration is a star over the lists, using the lists
 without the name where the name is the one bound (`star_lists`, `lemma_pick_ok`). The
@@ -206,9 +211,15 @@ same machine for both columns):
 | 120 | 2,300 | 1.39 s / 173 ms | 4.97 s / 471 ms | 226–242 ms |
 | 240 | 4,820 | 17.9 s / 0.95 s | 59.2 s / 2.6 s | 0.93–1.0 s |
 
-Each entity check now grows like `is_document` (quadratically), at 3 to 5 times its cost: the
-remaining cost is the matcher's own tables (the content-particle and element tables, which
-`is_document` also builds), rebuilt for the subset and for each candidate position. 811 verification conditions in
-total, 185 in `interp/entities.rs`, without `rlimit` attributes. 5 mutations caught: the suffix table skipping an item end, the name test dropped from the lists of
+A subset of `w` spaces and `w/50` declarations, the case whitespace one character at a time is
+for: WFC Parsed Entity takes 2.3 s, 8.9 s and 35.8 s at `w` = 4,000, 8,000 and 16,000 (with
+`DeclSep` items, 15.9 s at 8,000).
+
+On these inputs the timings grow roughly quadratically, and each entity check costs 2 to 5
+times `is_document` (Parsed Entity 2 to 3 times, Entity Declared, not in the table, 4 to 5
+times). The rest is the matcher's own tables (the content-particle and element tables, which
+`is_document` also builds), rebuilt for the subset and for each candidate position. 816 verification conditions in
+total, 190 in `interp/entities.rs`, without `rlimit` attributes. 7 mutations caught: the suffix table skipping an item end, the name test dropped from the lists of
 `ge_binds`, the prefix table used for the suffix table, `?` taken for the `<` an element
-starts with, and an item's first end left out of its list.
+starts with, an item's first end left out of its list, the space branch dropped from the ends
+of `sep1`, and `sep1` narrowed to the space character alone (`lemma_star_sep1` fails).
