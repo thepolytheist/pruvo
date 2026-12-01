@@ -71,9 +71,10 @@ fn least(s: &[u32], l: Limit) -> u64 {
     if !hit(s, lim(&l), 0) {
         return 0;
     }
+    // Doubles up to `u64::MAX`; a document over even that reports `u64::MAX`.
     let mut hi: u64 = 1;
-    while hit(s, lim(&l), hi) {
-        hi *= 2;
+    while hi < u64::MAX && hit(s, lim(&l), hi) {
+        hi = hi.saturating_mul(2);
     }
     let mut lo = hi / 2;
     while lo + 1 < hi {
