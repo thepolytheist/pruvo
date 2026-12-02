@@ -69,7 +69,7 @@ is the DTD as read, as for `exp_at`. It takes one more parameter, whether the do
 
 **PE Between Declarations** (new rule `WFC-PE-BETWEEN-DECLARATIONS`): the replacement text of
 every parameter entity included in a `DeclSep` matches [28b] `intSubset` with WFC PEs in
-Internal Subset, that is `int_subset_without_pe`: `extSubsetDecl` without conditional sections
+Internal Subset, that is `wfc_pes_in_internal_subset` (`dtd.rs`): `extSubsetDecl` without conditional sections
 (§3.4) and without references inside markup declarations (§2.8). Split declarations are
 rejected by the space of §4.4.8.
 
@@ -147,7 +147,9 @@ before PR 2).
 
 **The items.** A text is read as a sequence of items, each a markup declaration without
 parameter-entity references inside it (`markupdecl_without_pe`, WFC PEs in Internal Subset),
-an `S`, or a [69] `PEReference`: the items of `int_subset_without_pe`.
+an `S`, or a [69] `PEReference`: the items of `wfc_pes_in_internal_subset` (`dtd.rs`), which
+keeps references between declarations and excludes them inside one. (`int_subset_without_pe`
+in `entities.rs` allows no references at all; it is not the grammar here.)
 
 **The state.** The text read so far `pre` (the declarations as read, in order), the cutoff
 flag `cut` (an unread reference has been seen in a document that is not `standalone='yes'`),
@@ -161,10 +163,13 @@ and the stack of parameter entities being included.
 - `%p;` where `p`'s binding declaration in `pre` (the first declaration of `p` there, §4.2)
   is internal with replacement text `r`:
   - if `p` is on the stack, the reading fails with `WFC-NO-RECURSION`;
-  - else if `r` is not in `int_subset_without_pe`, it fails with
+  - else if `r` is not in `wfc_pes_in_internal_subset`, it fails with
     `WFC-PE-BETWEEN-DECLARATIONS`;
   - else `r` is read in state `(pre + " ", cut, stack + [p])`, and the item emits `" "`, what
-    `r` emitted, and `" "` (§4.4.8), with the cutoff flag `r`'s reading ends with;
+    `r` emitted, and `" "` (§4.4.8), and leaves the state `(pre + that output, c, stack)`:
+    the cutoff flag `c` that `r`'s reading ends with, and the incoming stack (`p` is on the
+    stack only while `r` is read, so two references to `p` in a row are not recursion, and a
+    reference to an enclosing entity from inside `r` is);
 - any other `%p;` (undeclared before this point, or external) emits nothing and sets the
   cutoff unless the document is `standalone='yes'`.
 
@@ -174,7 +179,7 @@ the first failure is the text's failure. The reading of the internal subset star
 the stack holds distinct declared names, a fuel larger than the number of parameter-entity
 declarations read is never exhausted, and the outcome is the one at any such fuel.
 
-**For the checker**, the items of a text in `int_subset_without_pe` are unique (each markup
+**For the checker**, the items of a text in `wfc_pes_in_internal_subset` are unique (each markup
 declaration ends at its own `>`, and the reading of `S` does not depend on how it is split),
 so the relation is a function of the text and the state. PR 2 proves that and checks the
 reading with an executable reader.
