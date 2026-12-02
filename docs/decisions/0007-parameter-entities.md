@@ -149,7 +149,8 @@ before PR 2).
 parameter-entity references inside it (`markupdecl_without_pe`, WFC PEs in Internal Subset),
 an `S`, or a [69] `PEReference`: the items of `wfc_pes_in_internal_subset` (`dtd.rs`), which
 keeps references between declarations and excludes them inside one. (`int_subset_without_pe`
-in `entities.rs` allows no references at all; it is not the grammar here.)
+in `entities.rs` is the reverse: no reference between declarations, but a reference inside an
+entity value, as in `<!ENTITY e "%q;">`, still matches it; it is not the grammar here.)
 
 **The state.** The text read so far `pre` (the declarations as read, in order), the cutoff
 flag `cut` (an unread reference has been seen in a document that is not `standalone='yes'`),
