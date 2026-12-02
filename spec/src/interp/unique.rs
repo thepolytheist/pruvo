@@ -2167,7 +2167,7 @@ pub proof fn lemma_atom(x: Seq<u32>, b: Seq<int>, k: int)
 }
 
 /// Atom boundaries are within `x`.
-proof fn lemma_atom_bounds(x: Seq<u32>, b: Seq<int>, k: int)
+pub proof fn lemma_atom_bounds(x: Seq<u32>, b: Seq<int>, k: int)
     requires
         atoms_ok(x, b),
         0 <= k < b.len(),

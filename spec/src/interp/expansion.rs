@@ -96,7 +96,7 @@ pub proof fn lemma_char_ref_not_entity_ref_pub(t: Seq<u32>)
 /// What a piece of a replacement text can be: a single character other than `&`, or a
 /// reference ending at its first `;`, which is either a legal `CharRef` standing for its
 /// character or an `EntityRef` standing for itself.
-proof fn lemma_rt_piece(t: Seq<u32>, o: Seq<u32>)
+pub proof fn lemma_rt_piece(t: Seq<u32>, o: Seq<u32>)
     requires
         rt_item()(t, o),
     ensures
