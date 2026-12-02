@@ -369,3 +369,23 @@ The same PR carries two speed-ups from the review of PR 2e: `check_expansion` pa
 element table to the constraint search (`first_broken_with`) instead of building a second
 one, and `x_limits` builds no entity tables for a subset with no split.
 
+## Follow-up: T4a, the parts that follow from the outcome (step 3, PR 3a)
+
+`spec/src/interp/t4a.rs` proves the parts of `t4a_statement` that follow from
+`spec_expansion_result` and the definitions, without the expansion:
+
+- `lemma_t4a_measures`: within budget, every measure of the document is within the budget
+  (part 1, its last clause).
+- `lemma_t4a_limit`: `ResourceLimit(l)` only for a document that is [1] `document` and meets
+  the five constraints, and whose measure for `l` exceeds the budget (part 2, without the
+  expansion's existence).
+- `lemma_t4a_monotone`: a larger budget keeps a document within budget (part 3, whole).
+
+Still to prove: that a document within budget, or over it, has an expansion
+(`doc_expansion`), and that every expansion is at most `|s| + max_size` long. That relates the
+expansion traces (`exp_at`) to the reference traces and measures (`measure_at`) of the same
+replacement texts, and is the next step, with the billion-laughs benchmark.
+
+**Evidence:** 2 mutations caught: a smaller size budget accepted as larger, and the size
+measure bounded by the depth limit.
+
