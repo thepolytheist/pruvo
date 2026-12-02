@@ -10,41 +10,57 @@
 //! `suf_table` and `first_item_at` split a text into the items of the reading: the suffixes
 //! that are still `wfc_pes_in_internal_subset`, computed once from the end, then the shortest
 //! item from a position whose remainder is one of them (`first_item`).
+//!
+//! `read_text_x` and `read_item_x` are the reading at a given fuel, and `dtd_read_x` the reading
+//! of an internal subset: any fuel that does not run out gives `dtd_read` (`lemma_dtd_read_at`).
 
 #[cfg(verus_only)]
+use crate::attlist::p_attlist_decl;
+#[cfg(verus_only)]
 use crate::common::{p_entity_value, p_pubid_literal, p_s, p_system_literal, space};
+#[cfg(verus_only)]
+use crate::dtd::entity_value_without_pe;
 #[cfg(verus_only)]
 use crate::dtd::{markupdecl_without_pe, p_decl_sep, p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
 use crate::element_decl::p_cp;
+#[cfg(verus_only)]
+use crate::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
 use crate::entity_decl::{p_external_id, p_pe_def};
 #[cfg(verus_only)]
 use crate::expansion::replacement_text;
 #[cfg(verus_only)]
 use crate::grammar::*;
+use crate::interp::attlist::ends_attlist_decl;
 use crate::interp::common::{ends_opt_s, ends_s};
+use crate::interp::dtd::is_pes_in_internal_subset;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::dtd::{ends_entity_value_without_pe, ends_markupdecl_gen};
 use crate::interp::element_decl::{copy_ends, cp_table_full};
 use crate::interp::ends::*;
+use crate::interp::entities::{copy_slice, seq_eq};
 use crate::interp::entities::{ends_markupdecl_c, find_char, space_run};
 #[cfg(verus_only)]
 use crate::interp::entities::{lemma_cat_in, lemma_ev_shape, lemma_mid};
+use crate::interp::entity_decl::ends_entity_decl_with;
 use crate::interp::entity_decl::{ends_kw_entity, ends_kw_gt, ends_kw_percent, ends_pe_def};
 use crate::interp::expansion::replacement_text_of;
+#[cfg(verus_only)]
+use crate::interp::grammar::lemma_delimited;
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
-use crate::interp::references::ends_pe_reference;
+use crate::interp::references::{ends_pe_reference, is_pe_reference};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::params::*;
 #[cfg(verus_only)]
 use crate::references::p_pe_reference;
+use crate::rules::Rule;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -745,10 +761,12 @@ pub fn suf_table<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC) -> (su
     {
         j -= 1;
         let e = ends_item(t, j, fcp);
+        let _el = e.len();
         let mut k = j + 1;
         let mut found = false;
         while k <= len && !found
             invariant
+                _el == len + 1,
                 j < len,
                 len == t@.len(),
                 j + 1 <= k <= len + 1,
@@ -879,6 +897,509 @@ pub fn first_item_of(t: &[u32]) -> (r: Option<usize>)
     let suf = suf_table(t, &cp);
     let r = first_item_at(t, &cp, &suf, 0);
     assert(t@.subrange(0, t@.len() as int) =~= t@);
+    r
+}
+
+// --- The reading --------------------------------------------------------------------------------
+
+/// The outcome of the executable reading: `Read`, with the output as a vector.
+pub enum ReadX {
+    Ok(Vec<u32>, bool),
+    Fail(Rule),
+    Fuel,
+}
+
+/// The `Read` an executable outcome stands for.
+pub open spec fn rx_view(r: ReadX) -> Read {
+    match r {
+        ReadX::Ok(o, c) => Read::Ok(o@, c),
+        ReadX::Fail(rule) => Read::Fail(rule),
+        ReadX::Fuel => Read::Fuel,
+    }
+}
+
+/// The names on an executable stack.
+pub open spec fn sv(stack: Seq<Vec<u32>>) -> Seq<Seq<u32>> {
+    stack.map_values(|v: Vec<u32>| v@)
+}
+
+/// `r` with `a` emitted before it.
+pub open spec fn prepend(a: Seq<u32>, r: Read) -> Read {
+    match r {
+        Read::Ok(o, c) => Read::Ok(a + o, c),
+        other => other,
+    }
+}
+
+proof fn lemma_prepend(a: Seq<u32>, b: Seq<u32>, r: Read)
+    ensures
+        prepend(a, prepend(b, r)) == prepend(a + b, r),
+        prepend(Seq::empty(), r) == r,
+{
+    match r {
+        Read::Ok(o, c) => {
+            assert((a + b) + o =~= a + (b + o));
+            assert(Seq::<u32>::empty() + o =~= o);
+        },
+        _ => {},
+    }
+}
+
+/// A text in `wfc_pes_in_internal_subset` that is not empty has a split.
+proof fn lemma_has_split(u: Seq<u32>)
+    requires
+        u.len() > 0,
+        wfc_pes_in_internal_subset()(u),
+    ensures
+        exists|i: int| #[trigger] item_split(u, i),
+{
+    lemma_item_star(u);
+    let i = choose|i: int| 1 <= i <= u.len() && #[trigger] item()(u.subrange(0, i)) && in_star(item(), u.subrange(i, u.len() as int));
+    lemma_item_star(u.subrange(i, u.len() as int));
+    assert(item_split(u, i));
+}
+
+/// Executable: whether `s` is an entity or attribute-list declaration (`entity_or_attlist_decl`).
+fn is_entity_or_attlist_decl(s: &[u32]) -> (r: bool)
+    ensures
+        r == entity_or_attlist_decl()(s@),
+{
+    let ed = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+        ensures
+            is_ends(s2@, k2 as int, entity_decl_with(entity_value_without_pe()), r@),
+        { ends_entity_decl_with(s2, k2, &ends_entity_value_without_pe, Ghost(entity_value_without_pe())) };
+    let f = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+        ensures
+            is_ends(s2@, k2 as int, entity_or_attlist_decl(), r@),
+        { ends_alt(s2, k2, &ed, &ends_attlist_decl, Ghost(entity_decl_with(entity_value_without_pe())), Ghost(p_attlist_decl())) };
+    matches(s, &f, Ghost(entity_or_attlist_decl()))
+}
+
+/// Executable: whether `n` is on the stack.
+fn stack_contains(stack: &[Vec<u32>], n: &[u32]) -> (r: bool)
+    ensures
+        r == sv(stack@).contains(n@),
+{
+    let mut i: usize = 0;
+    while i < stack.len()
+        invariant
+            i <= stack@.len(),
+            forall|j: int| 0 <= j < i ==> #[trigger] sv(stack@)[j] != n@,
+        decreases stack@.len() - i,
+    {
+        if seq_eq(stack[i].as_slice(), n) {
+            proof {
+                assert(sv(stack@)[i as int] == n@);
+            }
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Executable: `a + b` as a new vector.
+fn concat(a: &[u32], b: &[u32]) -> (r: Vec<u32>)
+    ensures
+        r@ == a@ + b@,
+{
+    let mut r = copy_slice(a);
+    let mut i: usize = 0;
+    while i < b.len()
+        invariant
+            i <= b@.len(),
+            r@ == a@ + b@.subrange(0, i as int),
+        decreases b@.len() - i,
+    {
+        r.push(b[i]);
+        i += 1;
+        proof {
+            assert(a@ + b@.subrange(0, i as int) =~= (a@ + b@.subrange(0, i - 1)).push(b@[i - 1]));
+        }
+    }
+    assert(b@.subrange(0, b@.len() as int) =~= b@);
+    r
+}
+
+/// The name in a [69] `PEReference`.
+proof fn lemma_ref_name(it: Seq<u32>)
+    requires
+        p_pe_reference()(it),
+    ensures
+        it.len() >= 2,
+        p_name_grammar()(it.subrange(1, it.len() - 1)),
+{
+    reveal_strlit("%");
+    reveal_strlit(";");
+    lemma_delimited(str("%"), p_name_grammar(), str(";"), it);
+}
+
+/// Executable: one item `it` read with fuel `f` (`read_item`).
+fn read_item_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &mut Vec<Vec<u32>>, it: &[u32]) -> (r: ReadX)
+    ensures
+        rx_view(r) == read_item(f as nat, sa, pre@, own@, cut, sv(old(stack)@), it@),
+        final(stack)@ == old(stack)@,
+    decreases f, it@.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(pe_binds);
+    hide(pe_rt_of);
+    hide(pe_rt);
+    hide(entity_or_attlist_decl);
+    hide(p_pe_reference);
+    hide(p_name_grammar);
+    proof {
+        reveal_strlit(" ");
+        assert(str(" ") =~= seq![0x20u32]);
+    }
+    if is_pe_reference(it) && it.len() >= 2 {
+        let n = slice_subrange(it, 1, it.len() - 1);
+        proof {
+            lemma_ref_name(it@);
+            assert(n@ == it@.subrange(1, it@.len() - 1));
+        }
+        if sa && stack.is_empty() {
+            let (d, _) = pe_lookup(own, n);
+            if !d {
+                return ReadX::Fail(Rule::WfcEntityDeclared);
+            }
+        }
+        let (_, rt) = pe_lookup(pre, n);
+        match rt {
+            Some(r) => {
+                proof {
+                    assert(pe_rt_of(pre@, n@, r@));
+                }
+                if f == 0 {
+                    return ReadX::Fuel;
+                }
+                if stack_contains(stack.as_slice(), n) {
+                    return ReadX::Fail(Rule::WfcNoRecursion);
+                }
+                if !is_pes_in_internal_subset(&r) {
+                    return ReadX::Fail(Rule::WfcPeBetweenDeclarations);
+                }
+                let sp: [u32; 1] = [0x20];
+                let pre2 = concat(pre, &sp);
+                let ghost s0 = stack@;
+                stack.push(copy_slice(n));
+                proof {
+                    assert(sv(stack@) =~= sv(s0).push(n@));
+                }
+                let res = read_text_x(f - 1, sa, &pre2, own, cut, stack, &r);
+                let _ = stack.pop();
+                proof {
+                    assert(stack@ =~= s0);
+                }
+                proof {
+                    assert(sp@ =~= str(" "));
+                    assert(rx_view(res) == read_text((f - 1) as nat, sa, pre@ + str(" "), own@, cut, sv(s0).push(n@), pe_rt(pre@, n@)));
+                }
+                match res {
+                    ReadX::Ok(o, c) => {
+                        let o1 = concat(&sp, &o);
+                        let o2 = concat(&o1, &sp);
+                        assert(o2@ == str(" ") + o@ + str(" "));
+                        ReadX::Ok(o2, c)
+                    },
+                    other => other,
+                }
+            },
+            None => {
+                ReadX::Ok(Vec::new(), cut || !sa)
+            },
+        }
+    } else if cut && is_entity_or_attlist_decl(it) {
+        ReadX::Ok(Vec::new(), cut)
+    } else {
+        ReadX::Ok(copy_slice(it), cut)
+    }
+}
+
+/// The state `own` after reading `it` from `own` with the stack `stack` (`read_text`).
+pub open spec fn own_after(stack: Seq<Seq<u32>>, own: Seq<u32>, it: Seq<u32>) -> Seq<u32> {
+    if stack.len() == 0 && !p_pe_reference()(it) {
+        own + it
+    } else {
+        own
+    }
+}
+
+/// One step of `read_text` from `k`: the first item, then the rest.
+proof fn lemma_text_step(
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    k: int,
+    i: int,
+)
+    requires
+        0 <= k < t.len(),
+        wfc_pes_in_internal_subset()(t.subrange(k, t.len() as int)),
+        item_split(t.subrange(k, t.len() as int), i),
+        first_item(t.subrange(k, t.len() as int)) == i,
+    ensures
+        1 <= i <= t.len() - k,
+        wfc_pes_in_internal_subset()(t.subrange(k + i, t.len() as int)),
+        read_text(f, sa, pre, own, cut, stack, t.subrange(k, t.len() as int)) == match read_item(
+            f,
+            sa,
+            pre,
+            own,
+            cut,
+            stack,
+            t.subrange(k, k + i),
+        ) {
+            Read::Ok(o1, c1) => prepend(
+                o1,
+                read_text(f, sa, pre + o1, own_after(stack, own, t.subrange(k, k + i)), c1, stack, t.subrange(k + i, t.len() as int)),
+            ),
+            other => other,
+        },
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    let u = t.subrange(k, t.len() as int);
+    assert(u.subrange(0, i) =~= t.subrange(k, k + i));
+    assert(u.subrange(i, u.len() as int) =~= t.subrange(k + i, t.len() as int));
+    let it = u.subrange(0, i);
+    let rest = u.subrange(i, u.len() as int);
+    assert(u.len() != 0);
+    assert(first_item(u) == i);
+    assert(wfc_pes_in_internal_subset()(u));
+    assert(1 <= i <= u.len());
+    assert(own_after(stack, own, it) == (if stack.len() == 0 && !p_pe_reference()(it) { own + it } else { own }));
+    assert(read_text(f, sa, pre, own, cut, stack, u) == match read_item(f, sa, pre, own, cut, stack, it) {
+        Read::Ok(o1, c1) => match read_text(f, sa, pre + o1, own_after(stack, own, it), c1, stack, rest) {
+            Read::Ok(o2, c2) => Read::Ok(o1 + o2, c2),
+            other => other,
+        },
+        other => other,
+    });
+}
+
+/// Executable: the text `t` read with fuel `f` (`read_text`), item by item.
+fn read_text_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &mut Vec<Vec<u32>>, t: &[u32]) -> (r: ReadX)
+    ensures
+        rx_view(r) == read_text(f as nat, sa, pre@, own@, cut, sv(old(stack)@), t@),
+        final(stack)@ == old(stack)@,
+    decreases f, t@.len(), 1nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(read_item);
+    hide(first_item);
+    hide(item_split);
+    hide(p_pe_reference);
+    if t.is_empty() || !is_pes_in_internal_subset(t) {
+        return ReadX::Ok(Vec::new(), cut);
+    }
+    let tc = cp_table_full(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == t@,
+            k2 <= _s2@.len(),
+            tc@.len() == t@.len() + 1,
+            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&tc[k2]) };
+    let suf = suf_table(t, &cp);
+    let len = t.len();
+    let ghost st = sv(stack@);
+    let ghost whole = read_text(f as nat, sa, pre@, own@, cut, st, t@);
+    let mut k: usize = 0;
+    let mut cur = copy_slice(pre);
+    let mut acc: Vec<u32> = Vec::new();
+    let mut ownl = copy_slice(own);
+    let mut c = cut;
+    proof {
+        assert(t@.subrange(0, len as int) =~= t@);
+        lemma_prepend(Seq::empty(), Seq::empty(), whole);
+    }
+    while k < len
+        invariant
+            len == t@.len(),
+            k <= len,
+            ends_fn_at(&cp, t, p_cp()),
+            suf_ok(t@, suf@),
+            suf@[k as int],
+            stack@ == old(stack)@,
+            st == sv(stack@),
+            cur@ == pre@ + acc@,
+            whole == read_text(f as nat, sa, pre@, own@, cut, st, t@),
+            prepend(acc@, read_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int))) == whole,
+        decreases len - k,
+    {
+        let ghost u = t@.subrange(k as int, len as int);
+        let i = match first_item_at(t, &cp, &suf, k) {
+            Some(i) => i,
+            None => {
+                proof {
+                    lemma_has_split(u);
+                }
+                return ReadX::Fail(Rule::WfcPeBetweenDeclarations);
+            },
+        };
+        proof {
+            lemma_text_step(f as nat, sa, cur@, ownl@, c, st, t@, k as int, i as int);
+        }
+        let it = slice_subrange(t, k, k + i);
+        let r = read_item_x(f, sa, &cur, &ownl, c, stack, it);
+        match r {
+            ReadX::Ok(o1, c1) => {
+                let ghost cur0 = cur@;
+                let ghost own0 = ownl@;
+                let ghost acc0 = acc@;
+                let cur2 = concat(&cur, &o1);
+                cur = cur2;
+                let acc2 = concat(&acc, &o1);
+                acc = acc2;
+                if stack.is_empty() && !is_pe_reference(it) {
+                    let o2 = concat(&ownl, it);
+                    ownl = o2;
+                }
+                c = c1;
+                k += i;
+                proof {
+                    lemma_prepend(acc0, o1@, read_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int)));
+                    assert(cur@ =~= pre@ + acc@);
+                }
+            },
+            other => {
+                return other;
+            },
+        }
+    }
+    proof {
+        assert(t@.subrange(len as int, len as int) =~= Seq::<u32>::empty());
+    }
+    ReadX::Ok(acc, c)
+}
+
+// --- Fuel ------------------------------------------------------------------------------------
+
+/// More fuel does not change an item's reading that did not run out.
+proof fn lemma_mono_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, it: Seq<u32>)
+    requires
+        f <= g,
+        !(read_item(f, sa, pre, own, cut, stack, it) is Fuel),
+    ensures
+        read_item(g, sa, pre, own, cut, stack, it) == read_item(f, sa, pre, own, cut, stack, it),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(pe_rt(pre, n)) {
+                lemma_mono_text((f - 1) as nat, (g - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n));
+            }
+        }
+    }
+}
+
+/// More fuel does not change a text's reading that did not run out.
+proof fn lemma_mono_text(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
+    requires
+        f <= g,
+        !(read_text(f, sa, pre, own, cut, stack, t) is Fuel),
+    ensures
+        read_text(g, sa, pre, own, cut, stack, t) == read_text(f, sa, pre, own, cut, stack, t),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_mono_item(f, g, sa, pre, own, cut, stack, it);
+            match read_item(f, sa, pre, own, cut, stack, it) {
+                Read::Ok(o1, c1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_mono_text(f, g, sa, pre + o1, own2, c1, stack, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// A fuel that does not run out has a least one below it.
+proof fn lemma_least_fuel(sa: bool, x: Seq<u32>, f: nat) -> (m: nat)
+    requires
+        !(dtd_read_at(f, sa, x) is Fuel),
+    ensures
+        m <= f,
+        !(dtd_read_at(m, sa, x) is Fuel),
+        forall|g: nat| g < m ==> dtd_read_at(g, sa, x) is Fuel,
+    decreases f,
+{
+    if exists|g: nat| g < f && !(#[trigger] dtd_read_at(g, sa, x) is Fuel) {
+        let g = choose|g: nat| g < f && !(#[trigger] dtd_read_at(g, sa, x) is Fuel);
+        lemma_least_fuel(sa, x, g)
+    } else {
+        f
+    }
+}
+
+/// The reading at any fuel that does not run out is the reading (`dtd_read`).
+pub proof fn lemma_dtd_read_at(sa: bool, x: Seq<u32>, f: nat)
+    requires
+        !(dtd_read_at(f, sa, x) is Fuel),
+    ensures
+        dtd_read(sa, x) == dtd_read_at(f, sa, x),
+{
+    let m0 = lemma_least_fuel(sa, x, f);
+    assert(!(dtd_read_at(m0, sa, x) is Fuel) && forall|g: nat| g < m0 ==> dtd_read_at(g, sa, x) is Fuel);
+    let m = choose|m: nat| !(#[trigger] dtd_read_at(m, sa, x) is Fuel) && forall|g: nat| g < m ==> dtd_read_at(g, sa, x) is Fuel;
+    if m > f {
+        assert(dtd_read_at(f, sa, x) is Fuel);
+    }
+    lemma_mono_text(m, f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x);
+}
+
+/// Executable: the internal subset `x` as read (`dtd_read`), with fuel `x.len()`. If that runs
+/// out, the result is `Fuel` and says only that it did; otherwise it is `dtd_read`.
+pub fn dtd_read_x(sa: bool, x: &[u32]) -> (r: ReadX)
+    ensures
+        !(rx_view(r) is Fuel) ==> rx_view(r) == dtd_read(sa, x@),
+        rx_view(r) is Fuel ==> dtd_read_at(x@.len(), sa, x@) is Fuel,
+{
+    let mut stack: Vec<Vec<u32>> = Vec::new();
+    proof {
+        assert(sv(stack@) =~= Seq::<Seq<u32>>::empty());
+    }
+    let e: Vec<u32> = Vec::new();
+    let r = read_text_x(x.len(), sa, e.as_slice(), e.as_slice(), false, &mut stack, x);
+    proof {
+        assert(e@ =~= Seq::<u32>::empty());
+        if !(rx_view(r) is Fuel) {
+            lemma_dtd_read_at(sa, x@, x@.len());
+        }
+    }
     r
 }
 

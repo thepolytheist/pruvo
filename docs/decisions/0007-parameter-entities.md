@@ -216,3 +216,12 @@ computes, from the end, which suffixes of the text are `wfc_pes_in_internal_subs
 `first_item_at` returns the shortest item from a position whose rest is one of them, proven
 equal to `first_item`. One table serves every remainder the reader visits.
 
+PR 2b's third part checks the reading itself. `interp::params::read_text_x` and
+`read_item_x` are proven equal to `read_text` and `read_item` at a given fuel. More fuel never
+changes a reading that did not run out (`lemma_mono_text`), so the reading at any fuel that
+does not run out is `dtd_read` (`lemma_dtd_read_at`). `dtd_read_x` reads with fuel `x.len()`.
+If that runs out, it returns `Fuel`, and the proof says only that it ran out at that fuel.
+That a fuel of `x.len()` never runs out (the bound this record states above) is not yet
+proven; it is a follow-up. The reader has no expansion budget yet: the budget for parameter
+entities comes with PR 3.
+
