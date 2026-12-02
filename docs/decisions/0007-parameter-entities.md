@@ -135,3 +135,46 @@ inside a replacement text.
    included), the parameter-entity constraints in `spec_expansion_result`, the DTD's measures
    in `doc_measures`; T4a's proof updated, its statement unchanged.
 4. Tests and the harness, with the ledger entries for the reference parsers.
+
+## Follow-up: the reading is a stateful relation, not a traced grammar
+
+The encoding above calls the DTD as read a traced grammar. It cannot be one: which declaration
+a `%p;` uses depends on what was read before it, and a nested reference can trip the §5.1
+cutoff for everything after it. A traced grammar's leaves see only their own text. So the
+reading is a relation over the items of the text, carried left to right with a state, and
+PE Between Declarations and No Recursion are the two ways it fails (decided with the user
+before PR 2).
+
+**The items.** A text is read as a sequence of items, each a markup declaration without
+parameter-entity references inside it (`markupdecl_without_pe`, WFC PEs in Internal Subset),
+an `S`, or a [69] `PEReference`: the items of `int_subset_without_pe`.
+
+**The state.** The text read so far `pre` (the declarations as read, in order), the cutoff
+flag `cut` (an unread reference has been seen in a document that is not `standalone='yes'`),
+and the stack of parameter entities being included.
+
+**One item**, read in state `(pre, cut, stack)`:
+
+- a markup declaration emits itself, or nothing if `cut` holds and it is an entity or
+  attribute-list declaration (§5.1);
+- an `S` emits itself;
+- `%p;` where `p`'s binding declaration in `pre` (the first declaration of `p` there, §4.2)
+  is internal with replacement text `r`:
+  - if `p` is on the stack, the reading fails with `WFC-NO-RECURSION`;
+  - else if `r` is not in `int_subset_without_pe`, it fails with
+    `WFC-PE-BETWEEN-DECLARATIONS`;
+  - else `r` is read in state `(pre + " ", cut, stack + [p])`, and the item emits `" "`, what
+    `r` emitted, and `" "` (§4.4.8), with the cutoff flag `r`'s reading ends with;
+- any other `%p;` (undeclared before this point, or external) emits nothing and sets the
+  cutoff unless the document is `standalone='yes'`.
+
+A text's reading is its items' readings in order, each in the state the previous one leaves;
+the first failure is the text's failure. The reading of the internal subset starts in state
+`("", false, [])`. The relation takes a fuel bound on nesting depth, as `exp_at` does; since
+the stack holds distinct declared names, a fuel larger than the number of parameter-entity
+declarations read is never exhausted, and the outcome is the one at any such fuel.
+
+**For the checker**, the items of a text in `int_subset_without_pe` are unique (each markup
+declaration ends at its own `>`, and the reading of `S` does not depend on how it is split),
+so the relation is a function of the text and the state. PR 2 proves that and checks the
+reading with an executable reader.
