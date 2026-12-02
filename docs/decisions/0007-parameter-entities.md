@@ -206,3 +206,7 @@ far (`pe_decl_at`, `pe_first`), as §4.2's "first declaration encountered" says,
 first one along a parse. The replacement text there is unique, so `pe_rt` is checkable without
 a proof that the internal subset parses one way only.
 
+PR 2b's first part checks it: `interp::params::pe_lookup` finds the least position by a table
+of where whole declarations end, reads the `PEDef` there at positions fixed by the
+declaration's start (`lemma_pdd_positions_unique`), and proves its result equal to
+`pe_binds` and `pe_rt_of`, so `pe_rt` names the one replacement text.

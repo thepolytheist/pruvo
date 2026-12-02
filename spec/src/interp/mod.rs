@@ -26,6 +26,7 @@ pub mod measure;
 pub mod model;
 pub mod names;
 pub mod notation;
+pub mod params;
 pub mod pi;
 pub mod prolog;
 pub mod prolog_layout;
