@@ -195,6 +195,7 @@ changes. Two choices make the reading a function: a text splits at its shortest 
 remainder is still `wfc_pes_in_internal_subset` (`first_item`), and the replacement text of
 a binding declaration is chosen (`pe_rt`); PR 2b's checker proves both unique on the texts
 it reads. The reading also names `WFC-ENTITY-DECLARED` for an undeclared reference in the
-internal subset itself of a `standalone='yes'` document. In DTD, the entity definitions over
-the DTD as read, and the budget follow as planned.
+internal subset itself of a `standalone='yes'` document that the internal subset itself does
+not declare before it (`own`: declarations inside parameter entities do not count, §2.9). In
+DTD, the entity definitions over the DTD as read, and the budget follow as planned.
 
