@@ -78,3 +78,87 @@ fn first_items() {
         assert_eq!(first_item_of(&t2), want, "{t:?}");
     }
 }
+
+fn read(sa: bool, x: &str) -> String {
+    use pruvo_spec::interp::params::{ReadX, dtd_read_x};
+    match dtd_read_x(sa, &cps(x)) {
+        ReadX::Ok(o, c) => format!(
+            "ok {c} {}",
+            o.into_iter()
+                .map(|c| char::from_u32(c).unwrap())
+                .collect::<String>()
+        ),
+        ReadX::Fail(rule) => format!("fail {}", rule.id()),
+        ReadX::Fuel => "fuel".to_string(),
+    }
+}
+
+#[test]
+fn dtd_read() {
+    let cases: &[(bool, &str, &str)] = &[
+        (false, "", "ok false "),
+        (false, "<!-- c --> ", "ok false <!-- c --> "),
+        // An internal parameter entity is replaced by its replacement text, with a space on
+        // each side (§4.4.8).
+        (
+            false,
+            "<!ENTITY % a '<!ENTITY b \"x\">'>%a;",
+            "ok false <!ENTITY % a '<!ENTITY b \"x\">'> <!ENTITY b \"x\"> ",
+        ),
+        (
+            false,
+            "<!ENTITY % a '&#37;b;'><!ENTITY % b '<!-- x -->'>%a;",
+            "ok false <!ENTITY % a '&#37;b;'><!ENTITY % b '<!-- x -->'>  <!-- x -->  ",
+        ),
+        // The first declaration is binding (§4.2).
+        (
+            false,
+            "<!ENTITY % a '<?p 1?>'><!ENTITY % a '<?p 2?>'>%a;",
+            "ok false <!ENTITY % a '<?p 1?>'><!ENTITY % a '<?p 2?>'> <?p 1?> ",
+        ),
+        // A reference that is not read: without standalone='yes', the entity and attribute-list
+        // declarations after it are not processed (§5.1); other declarations are.
+        (
+            false,
+            "%a;<!ENTITY b 'x'><!ATTLIST e a CDATA #IMPLIED><!-- c -->",
+            "ok true <!-- c -->",
+        ),
+        (
+            false,
+            "<!ENTITY % a SYSTEM 'f'>%a;<!ENTITY b 'x'>",
+            "ok true <!ENTITY % a SYSTEM 'f'>",
+        ),
+        // With standalone='yes', processing goes on, and a reference to a parameter entity the
+        // internal subset does not declare is WFC Entity Declared (§4.1).
+        (
+            true,
+            "<!ENTITY % a SYSTEM 'f'>%a;<!ENTITY b 'x'>",
+            "ok false <!ENTITY % a SYSTEM 'f'><!ENTITY b 'x'>",
+        ),
+        (true, "%a;", "fail WFC-ENTITY-DECLARED"),
+        (
+            true,
+            "<!ENTITY % a '&#37;b;'><!ENTITY % b '<!-- x -->'>%a;",
+            "ok false <!ENTITY % a '&#37;b;'><!ENTITY % b '<!-- x -->'>  <!-- x -->  ",
+        ),
+        // WFC No Recursion and WFC PE Between Declarations (§4.1, §2.8).
+        (false, "<!ENTITY % a '&#37;a;'>%a;", "fail WFC-NO-RECURSION"),
+        (
+            false,
+            "<!ENTITY % a '&#37;b;'><!ENTITY % b '&#37;a;'>%a;",
+            "fail WFC-NO-RECURSION",
+        ),
+        (
+            false,
+            "<!ENTITY % a '&#60;!ENTITY'>%a;",
+            "fail WFC-PE-BETWEEN-DECLARATIONS",
+        ),
+        // Declared after the reference: not read.
+        (false, "%a;<!ENTITY % a '<!-- x -->'>", "ok true "),
+        // Not `wfc_pes_in_internal_subset`: reads as nothing.
+        (false, "junk", "ok false "),
+    ];
+    for &(sa, x, want) in cases {
+        assert_eq!(read(sa, x), want, "{sa} {x:?}");
+    }
+}
