@@ -1,8 +1,9 @@
 //! Benchmark of entity-expansion attacks against the verified `check_expansion` with
 //! `DEFAULT_BUDGET` (plan §6.2 T4, decision 0006): each must return `ResourceLimit`, in time
 //! that depends on the input, not on its expansion (which reaches 10^10 characters here).
-//! Prints one line per input: the family, its parameters, the input length, the outcome and
-//! the time, then a baseline without entities. The reference checker's grammar tables are
+//! Prints one line per input: the family, its parameters, the input length, the outcome, the
+//! time, and the time for a document of the same length without entities. The reference
+//! checker's grammar tables are
 //! quadratic in the input's length, so
 //! the inputs are kept to a few thousand characters; speed is the parser's job (T4b).
 //!
@@ -57,11 +58,21 @@ fn plain(len: usize) -> String {
     format!("<d>{}</d>", "x".repeat(len))
 }
 
+/// Times `check_expansion` with `DEFAULT_BUDGET` on `s`.
+fn timed(s: &[u32]) -> (ExpansionResult, f64) {
+    let t = Instant::now();
+    let r = check_expansion(s, DEFAULT_BUDGET);
+    (r, t.elapsed().as_secs_f64() * 1000.0)
+}
+
 fn run(family: &str, params: &str, doc: &str) -> bool {
     let s: Vec<u32> = doc.chars().map(u32::from).collect();
-    let t = Instant::now();
-    let r = check_expansion(&s, DEFAULT_BUDGET);
-    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let (r, ms) = timed(&s);
+    // A document of the same length without entities.
+    let base: Vec<u32> = plain(s.len() - 7).chars().map(u32::from).collect();
+    assert_eq!(base.len(), s.len());
+    let (rb, base_ms) = timed(&base);
+    assert!(matches!(rb, ExpansionResult::WithinBudget));
     let (name, limited) = match r {
         ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth) => ("depth", true),
         ExpansionResult::ResourceLimit(Limit::EntityExpansionCount) => ("count", true),
@@ -70,7 +81,7 @@ fn run(family: &str, params: &str, doc: &str) -> bool {
         ExpansionResult::NotWellFormed(_) => ("not-wf", false),
     };
     println!(
-        "{family:10} {params:16} {:>8} chars  {name:7} {ms:10.1} ms",
+        "{family:10} {params:16} {:>8} chars  {name:7} {ms:10.1} ms  (no entities: {base_ms:8.1} ms)",
         s.len()
     );
     limited
@@ -92,19 +103,4 @@ fn main() {
         all &= run("chain", &format!("{n}"), &chain(n));
     }
     assert!(all, "every attack must return ResourceLimit");
-    // The same lengths without entities: the time is the input's, not the expansion's.
-    for len in [500, 2_000, 5_500, 8_000] {
-        let s: Vec<u32> = plain(len).chars().map(u32::from).collect();
-        let t = Instant::now();
-        let r = check_expansion(&s, DEFAULT_BUDGET);
-        let ms = t.elapsed().as_secs_f64() * 1000.0;
-        assert!(matches!(r, ExpansionResult::WithinBudget));
-        println!(
-            "{:10} {:16} {:>8} chars  {:7} {ms:10.1} ms",
-            "baseline",
-            "no entities",
-            s.len(),
-            "within"
-        );
-    }
 }
