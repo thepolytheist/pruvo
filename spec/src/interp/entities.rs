@@ -4562,7 +4562,7 @@ proof fn lemma_star_without(a: Lang, t: Seq<u32>, c: u32)
 }
 
 /// A reference, general or parameter, has no quote in it.
-proof fn lemma_ref_no_quote(t: Seq<u32>, j: int)
+pub proof fn lemma_ref_no_quote(t: Seq<u32>, j: int)
     requires
         p_reference()(t) || p_pe_reference()(t),
         0 <= j < t.len(),

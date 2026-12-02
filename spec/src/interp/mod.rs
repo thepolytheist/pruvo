@@ -36,4 +36,5 @@ pub mod refscan;
 pub mod simtrace;
 pub mod t4a;
 pub mod traced;
+pub mod unique;
 pub mod xml_decl;
