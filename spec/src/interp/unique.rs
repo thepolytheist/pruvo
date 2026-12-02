@@ -1973,6 +1973,7 @@ pub open spec fn char_at(l: Lang, idx: int, p: spec_fn(u32) -> bool) -> bool {
 /// How each kind of [29] `markupdecl` starts.
 proof fn lemma_markupdecl_prefixes()
     ensures
+        char_at(p_markupdecl(), 0, |x: u32| x == 0x3C),
         char_at(p_element_decl(), 1, |x: u32| x == 0x21),
         char_at(p_element_decl(), 2, |x: u32| x == 0x45),
         char_at(p_element_decl(), 3, |x: u32| x == 0x4C),
@@ -1993,20 +1994,23 @@ proof fn lemma_markupdecl_prefixes()
     reveal_strlit("<!NOTATION");
     reveal_strlit("<?");
     reveal_strlit("<!--");
-    assert forall|u: Seq<u32>| #[trigger] p_element_decl()(u) implies u.len() > 3 && u[1] == 0x21 && u[2] == 0x45 && u[3] == 0x4C by {
+    assert forall|u: Seq<u32>| #[trigger] p_element_decl()(u) implies u.len() > 3 && u[0] == 0x3C && u[1] == 0x21 && u[2] == 0x45 && u[3] == 0x4C by {
         let r = cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_content_spec(), cat(opt(p_s()), lit(str(">")))))));
+        lemma_prefix(str("<!ELEMENT"), r, u, 0);
         lemma_prefix(str("<!ELEMENT"), r, u, 1);
         lemma_prefix(str("<!ELEMENT"), r, u, 2);
         lemma_prefix(str("<!ELEMENT"), r, u, 3);
     }
-    assert forall|u: Seq<u32>| #[trigger] p_attlist_decl()(u) implies u.len() > 2 && u[1] == 0x21 && u[2] == 0x41 by {
+    assert forall|u: Seq<u32>| #[trigger] p_attlist_decl()(u) implies u.len() > 2 && u[0] == 0x3C && u[1] == 0x21 && u[2] == 0x41 by {
         let r = cat(p_s(), cat(p_name_grammar(), cat(star(p_att_def()), cat(opt(p_s()), lit(str(">"))))));
+        lemma_prefix(str("<!ATTLIST"), r, u, 0);
         lemma_prefix(str("<!ATTLIST"), r, u, 1);
         lemma_prefix(str("<!ATTLIST"), r, u, 2);
     }
-    assert forall|u: Seq<u32>| #[trigger] p_entity_decl()(u) implies u.len() > 3 && u[1] == 0x21 && u[2] == 0x45 && u[3] == 0x4E by {
+    assert forall|u: Seq<u32>| #[trigger] p_entity_decl()(u) implies u.len() > 3 && u[0] == 0x3C && u[1] == 0x21 && u[2] == 0x45 && u[3] == 0x4E by {
         if p_ge_decl()(u) {
             let r = cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_entity_def(), cat(opt(p_s()), lit(str(">")))))));
+            lemma_prefix(str("<!ENTITY"), r, u, 0);
             lemma_prefix(str("<!ENTITY"), r, u, 1);
             lemma_prefix(str("<!ENTITY"), r, u, 2);
             lemma_prefix(str("<!ENTITY"), r, u, 3);
@@ -2015,23 +2019,28 @@ proof fn lemma_markupdecl_prefixes()
                 p_s(),
                 cat(lit(str("%")), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_pe_def(), cat(opt(p_s()), lit(str(">")))))))),
             );
+            lemma_prefix(str("<!ENTITY"), r, u, 0);
             lemma_prefix(str("<!ENTITY"), r, u, 1);
             lemma_prefix(str("<!ENTITY"), r, u, 2);
             lemma_prefix(str("<!ENTITY"), r, u, 3);
         }
     }
-    assert forall|u: Seq<u32>| #[trigger] p_notation_decl()(u) implies u.len() > 2 && u[1] == 0x21 && u[2] == 0x4E by {
+    assert forall|u: Seq<u32>| #[trigger] p_notation_decl()(u) implies u.len() > 2 && u[0] == 0x3C && u[1] == 0x21 && u[2] == 0x4E by {
         let r = cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(alt(p_external_id(), p_public_id()), cat(opt(p_s()), lit(str(">")))))));
+        lemma_prefix(str("<!NOTATION"), r, u, 0);
         lemma_prefix(str("<!NOTATION"), r, u, 1);
         lemma_prefix(str("<!NOTATION"), r, u, 2);
     }
-    assert forall|u: Seq<u32>| #[trigger] p_pi()(u) implies u.len() > 1 && u[1] == 0x3F by {
+    assert forall|u: Seq<u32>| #[trigger] p_pi()(u) implies u.len() > 1 && u[0] == 0x3C && u[1] == 0x3F by {
+        lemma_prefix(str("<?"), cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>"))), u, 0);
         lemma_prefix(str("<?"), cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>"))), u, 1);
     }
-    assert forall|u: Seq<u32>| #[trigger] p_comment()(u) implies u.len() > 2 && u[1] == 0x21 && u[2] == 0x2D by {
+    assert forall|u: Seq<u32>| #[trigger] p_comment()(u) implies u.len() > 2 && u[0] == 0x3C && u[1] == 0x21 && u[2] == 0x2D by {
+        lemma_prefix(str("<!--"), cat(star(comment_piece()), lit(str("-->"))), u, 0);
         lemma_prefix(str("<!--"), cat(star(comment_piece()), lit(str("-->"))), u, 1);
         lemma_prefix(str("<!--"), cat(star(comment_piece()), lit(str("-->"))), u, 2);
     }
+    assert(char_at(p_markupdecl(), 0, |x: u32| x == 0x3C));
 }
 
 /// A [29] `markupdecl` ends at one place, whatever follows it.
@@ -2126,7 +2135,7 @@ pub proof fn lemma_markupdecl_det(f: Lang)
     lemma_det_alt(e, anopc, f);
 }
 
-// --- One split for a run of declarations and white space ----------------------------------------
+// --- Declaration boundaries in a run of declarations and white space -----------------------------
 
 /// `x[a..b]` is white space, at least one character.
 pub open spec fn space_atom(x: Seq<u32>, a: int, b: int) -> bool {
@@ -2197,33 +2206,7 @@ pub proof fn lemma_markupdecl_lt(t: Seq<u32>)
         t.len() > 0,
         t[0] == 0x3C,
 {
-    reveal_strlit("<!ELEMENT");
-    reveal_strlit("<!ATTLIST");
-    reveal_strlit("<!ENTITY");
-    reveal_strlit("<!NOTATION");
-    reveal_strlit("<?");
-    reveal_strlit("<!--");
     lemma_markupdecl_prefixes();
-    if p_element_decl()(t) {
-        lemma_prefix(str("<!ELEMENT"), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_content_spec(), cat(opt(p_s()), lit(str(">"))))))), t, 0);
-    } else if p_attlist_decl()(t) {
-        lemma_prefix(str("<!ATTLIST"), cat(p_s(), cat(p_name_grammar(), cat(star(p_att_def()), cat(opt(p_s()), lit(str(">")))))), t, 0);
-    } else if p_ge_decl()(t) {
-        lemma_prefix(str("<!ENTITY"), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_entity_def(), cat(opt(p_s()), lit(str(">"))))))), t, 0);
-    } else if p_pe_decl()(t) {
-        lemma_prefix(
-            str("<!ENTITY"),
-            cat(p_s(), cat(lit(str("%")), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_pe_def(), cat(opt(p_s()), lit(str(">"))))))))),
-            t,
-            0,
-        );
-    } else if p_notation_decl()(t) {
-        lemma_prefix(str("<!NOTATION"), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(alt(p_external_id(), p_public_id()), cat(opt(p_s()), lit(str(">"))))))), t, 0);
-    } else if p_pi()(t) {
-        lemma_prefix(str("<?"), cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>"))), t, 0);
-    } else {
-        lemma_prefix(str("<!--"), cat(star(comment_piece()), lit(str("-->"))), t, 0);
-    }
 }
 
 /// From atom `k`, skip the atoms inside white space that ends at `j`.
