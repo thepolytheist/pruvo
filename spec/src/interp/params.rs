@@ -59,7 +59,9 @@ use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::params::*;
 #[cfg(verus_only)]
-use crate::references::p_pe_reference;
+use crate::prolog::digit;
+#[cfg(verus_only)]
+use crate::references::{hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference};
 use crate::rules::Rule;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
@@ -1401,6 +1403,43 @@ pub fn dtd_read_x(sa: bool, x: &[u32]) -> (r: ReadX)
         }
     }
     r
+}
+
+// --- In DTD -------------------------------------------------------------------------------------
+
+/// WFC In DTD, XML 1.0 (Fifth Edition) §4.1: "Parameter-entity references MUST NOT appear outside
+/// the DTD." Outside the DTD the grammar recognizes only [67] `Reference`: in [43] `content`
+/// and in [10] `AttValue`, a `%` is character data. No [67] `Reference` is a [69]
+/// `PEReference` (one starts with `&`, the other with `%`), so every document the grammar
+/// accepts satisfies In DTD, and no rule ID is needed (decision 0007).
+pub proof fn lemma_in_dtd(t: Seq<u32>)
+    ensures
+        p_reference()(t) ==> !p_pe_reference()(t),
+{
+    reveal_strlit("&");
+    reveal_strlit("&#");
+    reveal_strlit("&#x");
+    reveal_strlit("%");
+    lemma_cat_lit_left(str("%"), cat(p_name_grammar(), lit(str(";"))), t);
+    lemma_cat_lit_left(str("&"), cat(p_name_grammar(), lit(str(";"))), t);
+    lemma_cat_lit_left(str("&#"), cat(plus(class(digit())), lit(str(";"))), t);
+    lemma_cat_lit_left(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))), t);
+    if p_pe_reference()(t) {
+        assert(t[0] == 0x25) by {
+            assert(t.subrange(0, 1)[0] == t[0]);
+        }
+        if p_entity_ref()(t) {
+            assert(t.subrange(0, 1)[0] == t[0]);
+        }
+        if p_char_ref()(t) {
+            if t.len() >= 3 && t.subrange(0, 3) == str("&#x") {
+                assert(t.subrange(0, 3)[0] == t[0]);
+            }
+            if t.len() >= 2 && t.subrange(0, 2) == str("&#") {
+                assert(t.subrange(0, 2)[0] == t[0]);
+            }
+        }
+    }
 }
 
 } // verus!
