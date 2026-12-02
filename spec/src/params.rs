@@ -17,8 +17,8 @@
 //!
 //! Two choices make the reading a function, and the checker proves they lose nothing: a text
 //! is split at the shortest item whose remainder is still `wfc_pes_in_internal_subset`
-//! (`first_item`), and the replacement text of a binding declaration is chosen (`pe_rt`); in
-//! well-formed input both are unique.
+//! (`first_item`), and the binding declaration of a parameter entity is the one at the least
+//! position (`pe_first`, ledger 0014), whose replacement text is unique (`pe_rt`).
 
 #[cfg(verus_only)]
 use crate::attlist::p_attlist_decl;
@@ -65,25 +65,34 @@ pub open spec fn pe_decl_def(n: Seq<u32>, def: Lang) -> Lang {
     )
 }
 
-/// Production [72] `PEDecl`, XML 1.0 (Fifth Edition) §4.2, named `n`.
-pub open spec fn pe_decl_named(n: Seq<u32>) -> Lang {
-    pe_decl_def(n, p_pe_def())
-}
-
 /// Any string (the rest of the declarations after a binding one, §4.2).
 pub open spec fn any_text() -> Lang {
     |t: Seq<u32>| true
 }
 
+/// A [72] `PEDecl` named `n`, with its [74] `PEDef` in `def`, starts at position `i` of the
+/// declarations read so far `pre`: XML 1.0 (Fifth Edition) §4.2. Before `i`, `pre` is whole
+/// [29] `markupdecl`s and [3] `S`.
+pub open spec fn pe_decl_at(pre: Seq<u32>, n: Seq<u32>, i: int, def: Lang) -> bool {
+    &&& 0 <= i <= pre.len()
+    &&& p_name_grammar()(n)
+    &&& star(alt(p_markupdecl(), p_s()))(pre.subrange(0, i))
+    &&& cat(pe_decl_def(n, def), any_text())(pre.subrange(i, pre.len() as int))
+}
+
+/// The position of the binding declaration of the parameter entity `n` in `pre`: XML 1.0
+/// (Fifth Edition) §4.2, "the first declaration encountered is binding", the least position
+/// where a [72] `PEDecl` named `n` starts (ledger 0014).
+pub open spec fn pe_first(pre: Seq<u32>, n: Seq<u32>) -> int {
+    choose|i: int| pe_decl_at(pre, n, i, p_pe_def()) && forall|j: int| 0 <= j < i ==> !#[trigger] pe_decl_at(pre, n, j, p_pe_def())
+}
+
 /// The binding declaration of the parameter entity `n` in the declarations read so far `pre`
 /// has its [74] `PEDef` in `def`: XML 1.0 (Fifth Edition) §4.2, productions [72] `PEDecl` and
-/// [74] `PEDef`, "the first declaration encountered is binding", and §4.1, a parameter entity
-/// is declared before it is referenced. `pre` is a sequence of [29] `markupdecl`s and [3] `S`.
+/// [74] `PEDef`, the first declaration (`pe_first`), and §4.1, a parameter entity is declared
+/// before it is referenced. `pre` is a sequence of [29] `markupdecl`s and [3] `S`.
 pub open spec fn pe_binds(pre: Seq<u32>, n: Seq<u32>, def: Lang) -> bool {
-    p_name_grammar()(n) && cat(
-        star(alt(minus(p_markupdecl(), pe_decl_named(n)), p_s())),
-        cat(pe_decl_def(n, def), any_text()),
-    )(pre)
+    (exists|i: int| #[trigger] pe_decl_at(pre, n, i, p_pe_def())) && pe_decl_at(pre, n, pe_first(pre, n), def)
 }
 
 /// The binding declaration of `n` in `pre` is internal ([9] `EntityValue` in [74] `PEDef`), with
@@ -93,7 +102,8 @@ pub open spec fn pe_rt_of(pre: Seq<u32>, n: Seq<u32>, r: Seq<u32>) -> bool {
 }
 
 /// The replacement text of `n` in `pre`, when its binding declaration is internal: XML 1.0
-/// (Fifth Edition) §4.5 (see the module comment on the choice).
+/// (Fifth Edition) §4.5. The binding declaration is at one position (`pe_first`), and the
+/// replacement text of the entity value there is unique; `choose` names it.
 pub open spec fn pe_rt(pre: Seq<u32>, n: Seq<u32>) -> Seq<u32> {
     choose|r: Seq<u32>| pe_rt_of(pre, n, r)
 }
