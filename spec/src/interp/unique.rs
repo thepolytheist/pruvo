@@ -4,8 +4,10 @@
 //! and are each followed by a string of `f` end at the same position; `det(l, f)` is
 //! `det2(l, l, f)`. The lemmas below build it production by production (`cat`, `alt`, `opt`,
 //! `star`, runs of a character class, delimited strings), so that every [29] `markupdecl` ends
-//! at one place, whatever follows it (`lemma_markupdecl_det`), and a run of declarations and
-//! white space splits one way only (decision 0007, the bound on the reading's fuel).
+//! at one place, whatever follows it (`lemma_markupdecl_det`). So in a run of declarations and
+//! white space the declarations' boundaries are the same however it is split, though the white
+//! space between them can split into different `S` items (`lemma_aligned`; decision 0007, the
+//! bound on the reading's fuel).
 
 #[cfg(verus_only)]
 use crate::attlist::*;
@@ -1964,7 +1966,8 @@ pub proof fn lemma_attlist_decl_det(f: Lang)
 
 /// The character at index `idx` of every string of `l` satisfies `p`.
 pub open spec fn char_at(l: Lang, idx: int, p: spec_fn(u32) -> bool) -> bool {
-    forall|t: Seq<u32>| #[trigger] l(t) ==> t.len() > idx && p(t[idx])
+    &&& 0 <= idx
+    &&& forall|t: Seq<u32>| #[trigger] l(t) ==> t.len() > idx && p(t[idx])
 }
 
 /// How each kind of [29] `markupdecl` starts.

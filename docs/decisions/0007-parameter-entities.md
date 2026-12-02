@@ -231,8 +231,8 @@ recognize only `Reference`.
 
 ## Follow-up: the bound on the reading's fuel
 
-`dtd_read_x` reads with fuel `x.len()`. That this never runs out is proven in three steps, each
-its own PR:
+`dtd_read_x` reads with fuel `x.len()`. That this never runs out is proven in three steps (the
+first two in one PR):
 
 1. **Every [29] `markupdecl` ends at one place, whatever follows it**
    (`interp::unique::lemma_markupdecl_det`). The proof goes production by production. An
@@ -240,10 +240,16 @@ its own PR:
    PI no `?>` before its end. Attribute-list, entity and notation declarations are built from
    combinator lemmas (`det2`: `cat`, `alt`, `opt`, `star`, runs of a character class,
    delimited literals).
-2. **A run of declarations and white space splits one way only.** So the binding declaration
-   that `pe_first` finds is one of the items the reader emitted.
+2. **In a run of declarations and white space, the declarations' boundaries are the same
+   however it is split** (`interp::unique::lemma_aligned`). White space can split into
+   different `S` items without moving them. So the binding declaration that `pe_first` finds
+   is one of the items the reader emitted.
 3. **The count.** Each binding declaration the reading sees is an item of `x`, or an item of
-   the replacement text of one it saw earlier, which is shorter. So there are at most
-   `x.len()` such declarations. The parameter entities on the inclusion stack are distinct
-   (No Recursion), so the stack never reaches `x.len()`.
+   the replacement text of one it saw earlier, which is shorter. An internal parameter-entity
+   declaration is at least 16 characters (`<!ENTITY % a ''>`). So there are at most
+   `x.len() / 16` of them, fewer than `x.len()` when `x` is not empty (an empty `x` has no
+   references). Fuel runs out only at a reference to an internal parameter entity with
+   `x.len()` of them already on the inclusion stack. They are distinct, since No Recursion
+   stops a repeat before it is pushed. That needs `x.len()` distinct declarations, more than
+   there are. Fuel is checked before No Recursion, so the bound must be strict, and it is.
 
