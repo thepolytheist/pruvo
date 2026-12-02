@@ -61,6 +61,7 @@ use crate::interp::dtd::ends_int_subset_gen;
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::dtd::{
     ends_doctypedecl_gen, ends_markupdecl_gen, is_ev_char_dquote, is_ev_char_squote, is_int_subset,
+    is_pes_in_internal_subset,
 };
 use crate::interp::element::name_run;
 #[cfg(verus_only)]
@@ -109,7 +110,7 @@ use crate::prolog::{digit, p_eq, p_misc, p_version_info, p_xml_decl};
 use crate::references::{hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference};
 use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
-use vstd::slice::slice_subrange;
+use vstd::slice::{slice_subrange, slice_to_vec};
 
 verus! {
 
@@ -5133,11 +5134,21 @@ pub open spec fn x_refs_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
     forall|i: int, j: int, ns: Seq<RefT>|
         #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
             w,
-            dtd_text(s, x),
+            gtext(w, s, x),
             x,
             ns,
             prolog_declaring(x)(s.subrange(0, i)),
         )
+}
+
+/// The text whose replacement texts the constraint `w` follows from the internal subset `x`:
+/// the subset itself for Entity Declared (`reachable_declaring`), else the DTD as read.
+pub open spec fn gtext(w: int, s: Seq<u32>, x: Seq<u32>) -> Seq<u32> {
+    if w == 5 {
+        x
+    } else {
+        dtd_text(s, x)
+    }
 }
 
 /// Outside Entity Declared, a node's constraint does not depend on the declarations' source.
@@ -5352,7 +5363,7 @@ proof fn lemma_declared_from(s: Seq<u32>, x: Seq<u32>)
     hide(prolog_declaring);
     hide(doc_split_raw);
     reveal(x_refs_ok);
-    let d = dtd_text(s, x);
+    let d = x;
     assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) implies split_ok_where(
         5,
         d,
@@ -5382,7 +5393,7 @@ proof fn lemma_declared_to(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>)
     hide(doc_split_raw);
     hide(declared_names);
     reveal(x_refs_ok);
-    let d = dtd_text(s, x);
+    let d = x;
     let (i, j, ns, k) = choose|i: int, j: int, ns: Seq<RefT>, k: int|
         #![trigger doc_split_raw(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
         doc_split_raw(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k]
@@ -5664,6 +5675,8 @@ fn split_best(
     Ghost(x): Ghost<Seq<u32>>,
     t: &Tables,
     l: &Lists,
+    tx: &Tables,
+    lxs: &Lists,
     i: usize,
     j: usize,
     wd: bool,
@@ -5673,6 +5686,8 @@ fn split_best(
     requires
         tables_ok(d, t.names@, t.rts@, t.rc@, t.ra@),
         lists_ok(d, x, l.decl@, l.unp@, l.ext@),
+        tables_ok(x, tx.names@, tx.rts@, tx.rc@, tx.ra@),
+        lists_ok(x, x, lxs.decl@, lxs.unp@, lxs.ext@),
         d == dtd_text(s@, x),
         dsplit(s@, x, i as int, j as int),
         p_element()(s@.subrange(i as int, j as int)),
@@ -5682,23 +5697,41 @@ fn split_best(
     ensures
         lo <= nb <= best,
         nb < 8 ==> !x_ok(nb as int, s@, x),
-        forall|w: int, ns: Seq<RefT>| lo <= w < nb && #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> #[trigger] split_ok_where(w, d, x, ns, wd),
+        forall|w: int, ns: Seq<RefT>| lo <= w < nb && #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> #[trigger] split_ok_where(w, gtext(w, s@, x), x, ns, wd),
 {
     proof {
         lemma_dsplit(s@, x, i as int, j as int);
     }
     let roots = element_refs_known(slice_subrange(s, i, j));
-    let r = split_first_broken(Ghost(d), Ghost(x), t, l, roots.as_slice(), lo, wd);
+    let ghost rv = refs_view(roots@);
+    // Entity Declared (5) follows the subset's own replacement texts; the others the DTD as read.
+    let r1 = split_first_broken(Ghost(d), Ghost(x), t, l, roots.as_slice(), lo, wd);
+    let r = if lo > 5 || r1 < 5 {
+        r1
+    } else {
+        let r2 = split_first_broken(Ghost(x), Ghost(x), tx, lxs, roots.as_slice(), 5, wd);
+        if r2 == 5 {
+            5
+        } else if r1 > 5 {
+            r1
+        } else {
+            split_first_broken(Ghost(d), Ghost(x), t, l, roots.as_slice(), 6, wd)
+        }
+    };
+    proof {
+        assert(forall|w: int| lo <= w < r ==> #[trigger] split_ok_where(w, gtext(w, s@, x), x, rv, wd));
+        assert(r < 8 ==> !split_ok_where(r as int, gtext(r as int, s@, x), x, rv, wd));
+    }
     proof {
         reveal(x_ok);
         reveal(x_refs_ok);
-        assert(element_refs()(s@.subrange(i as int, j as int), refs_view(roots@)));
+        assert(element_refs()(s@.subrange(i as int, j as int), rv));
         if r < 8 {
             assert(doc_split_raw(s@, x, i as int, j as int));
-            assert(!split_ok_where(r as int, d, x, refs_view(roots@), wd));
+            assert(!split_ok_where(r as int, gtext(r as int, s@, x), x, rv, wd));
             assert(r != 1) by {
                 if r == 1 {
-                    assert(split_ok(1, d, x, refs_view(roots@)));
+                    assert(split_ok(1, d, x, rv));
                 }
             }
             assert(!x_ok(r as int, s@, x));
@@ -5738,12 +5771,16 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8) -> 
         lo
     };
     let ps = splits_with(s, tel, x);
-    let rd = dtd_read_x(sa, x);
-    let w: u8 = match rd {
-        ReadX::Fail(Rule::WfcEntityDeclared) => 8,
-        ReadX::Fail(Rule::WfcNoRecursion) => 9,
-        ReadX::Fail(Rule::WfcPeBetweenDeclarations) => 10,
-        _ => 11,
+    // Without a split, no reading failure counts: skip the read.
+    let w: u8 = if ps.is_empty() {
+        11
+    } else {
+        match dtd_read_x(sa, x) {
+            ReadX::Fail(Rule::WfcEntityDeclared) => 8,
+            ReadX::Fail(Rule::WfcNoRecursion) => 9,
+            ReadX::Fail(Rule::WfcPeBetweenDeclarations) => 10,
+            _ => 11,
+        }
     };
     let r = if !ps.is_empty() && lo2 <= w {
         w
@@ -5799,7 +5836,7 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
                 } else {
                     assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                         w,
-                        dtd_text(s@, x@),
+                        gtext(w, s@, x@),
                         x@,
                         ns,
                         prolog_declaring(x@)(s@.subrange(0, i)),
@@ -5819,6 +5856,9 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
     let (names, rts) = internal_entities_of(&d);
     let t = tables_of(Ghost(d@), names, rts);
     let l = lists_of(&d, x);
+    let (xnames, xrts) = internal_entities_of(x);
+    let tx = tables_of(Ghost(x@), xnames, xrts);
+    let lxs = lists_of(x, x);
     let lx = is_int_subset(x);
     let lnope = is_int_subset_without_pe(x);
     let pd = ends_prolog_declaring(s, 0, x, lx, lnope);
@@ -5830,13 +5870,15 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
             d@ == dtd_text(s@, x@),
             tables_ok(d@, t.names@, t.rts@, t.rc@, t.ra@),
             lists_ok(d@, x@, l.decl@, l.unp@, l.ext@),
+            tables_ok(x@, tx.names@, tx.rts@, tx.rc@, tx.ra@),
+            lists_ok(x@, x@, lxs.decl@, lxs.unp@, lxs.ext@),
             is_ends(s@, 0, prolog_declaring(x@), pd@),
             forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
             q <= ps@.len(),
             forall|w: int, q2: int, ns: Seq<RefT>|
                 lo <= w < best && 0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) ==> #[trigger] split_ok_where(
                     w,
-                    d@,
+                    gtext(w, s@, x@),
                     x@,
                     ns,
                     prolog_declaring(x@)(s@.subrange(0, ps@[q2].0 as int)),
@@ -5851,12 +5893,12 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
         }
         let wd = pd[i];
         let ghost b0 = best;
-        best = split_best(s, Ghost(d@), Ghost(x@), &t, &l, i, j, wd, lo, best);
+        best = split_best(s, Ghost(d@), Ghost(x@), &t, &l, &tx, &lxs, i, j, wd, lo, best);
         proof {
             assert forall|w: int, q2: int, ns: Seq<RefT>|
                 lo <= w < best && 0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies #[trigger] split_ok_where(
                 w,
-                d@,
+                gtext(w, s@, x@),
                 x@,
                 ns,
                 prolog_declaring(x@)(s@.subrange(0, ps@[q2].0 as int)),
@@ -5897,7 +5939,7 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
             if w != 1 {
                 assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                     w,
-                    d@,
+                    gtext(w, s@, x@),
                     x@,
                     ns,
                     prolog_declaring(x@)(s@.subrange(0, i)),
@@ -5966,6 +6008,9 @@ fn dtd_text_of(sa: bool, x: &[u32], Ghost(s): Ghost<Seq<u32>>) -> (d: Vec<u32>)
     ensures
         d@ == dtd_text(s, x@),
 {
+    if !is_pes_in_internal_subset(x) {
+        return slice_to_vec(x);
+    }
     match dtd_read_x(sa, x) {
         ReadX::Ok(o, _) => o,
         _ => Vec::new(),
@@ -5996,7 +6041,7 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
         let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
             !(#[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
                 w,
-                dtd_text(s, x),
+                gtext(w, s, x),
                 x,
                 ns,
                 prolog_declaring(x)(s.subrange(0, i)),
@@ -6024,7 +6069,9 @@ fn take_min(best: u8, r: u8) -> (nb: u8)
 }
 
 /// Executable: the first of the step-3 constraints (`constraint`) from `lo` that the document
-/// `s` breaks, or 8 when it breaks none.
+/// `s` breaks, or 11 when it breaks none. Constraints 0 to 7 are those of `x_refs_ok` and
+/// Legal Character; 8, 9 and 10 are the reading's failures (`dtd_fails`) for
+/// `WFC-ENTITY-DECLARED`, `WFC-NO-RECURSION` and `WFC-PE-BETWEEN-DECLARATIONS`.
 pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
     requires
         lo <= 11,

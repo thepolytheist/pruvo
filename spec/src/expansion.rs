@@ -487,13 +487,14 @@ pub open spec fn entities_att_text() -> Lang {
 
 /// The entity reference `(a, n)` is reached from the document element of `s` as in
 /// `reachable`, in a split whose prolog is `prolog_declaring(x)`, with internal subset `x`:
-/// where WFC Entity Declared applies (decision 0005). Replacement texts are those of the DTD
-/// as read (`dtd_text`, ledger 0015).
+/// where WFC Entity Declared applies (decision 0005). Replacement texts are those the internal
+/// subset `x` itself declares, not the DTD as read: the WFC concerns references and
+/// declarations that do not occur within a parameter entity (§4.1, ledger 0015).
 pub open spec fn reachable_declaring(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
     exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
         #![trigger doc_split_raw(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
         doc_split_raw(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k
-            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(dtd_text(s, x), ns[k].0, ns[k].1, a, n, kk))
+            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))
 }
 
 /// Well-formedness constraint: Entity Declared, XML 1.0 (Fifth Edition) §4.1, on every entity

@@ -488,6 +488,35 @@ fn dtd_as_read() {
         outcome(&pe("<!ENTITY e", "<d/>"), w),
         "WFC-PE-BETWEEN-DECLARATIONS"
     );
+    // A subset that breaks WFC PEs in Internal Subset is not read; its own declarations bind.
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE r [<!ENTITY e '<x>'><!ENTITY z '%q;'>]><r>&e;</r>",
+            w
+        ),
+        "P-43-CONTENT"
+    );
+    // Entity Declared follows the subset's own declarations: a reference inside a parameter
+    // entity is not subject to it (§4.1), even where that entity's declaration binds.
+    let sa = "<?xml version='1.0' standalone='yes'?>";
+    assert_eq!(
+        outcome(
+            &format!(
+                "{sa}<!DOCTYPE d [<!ENTITY % p '<!ENTITY e \"&#38;u;\"><!ENTITY u \"ok\">'>%p;<!ENTITY e 'plain'>]><d>&e;</d>"
+            ),
+            w
+        ),
+        "within"
+    );
+    assert_eq!(
+        outcome(
+            &format!(
+                "{sa}<!DOCTYPE d [<!ENTITY % p '<!ENTITY u \"ok\">'>%p;<!ENTITY e '&u;'>]><d>&e;</d>"
+            ),
+            w
+        ),
+        "WFC-ENTITY-DECLARED"
+    );
     // The steps 1-2 rules on references follow the DTD as read too.
     let unp = pe("<!ENTITY u SYSTEM \"u\" NDATA n>", "<d>&e;</d>").replace(
         "[<!ENTITY % p",

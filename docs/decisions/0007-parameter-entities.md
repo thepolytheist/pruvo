@@ -279,7 +279,8 @@ PR 3 is split:
   failures enter `spec_expansion_result` right after [1] `document` (`dtd_fails`, in the order
   Entity Declared, No Recursion, PE Between Declarations). Legal Character checks both the
   internal subset and the DTD as read; Entity Declared keeps the subset's own declarations
-  (§4.1) and reaches references through the DTD as read. The document-level Parsed Entity, No
+  and replacement texts (§4.1: references and declarations outside parameter entities). A
+  subset that breaks PEs in Internal Subset is not read and stands for itself. The document-level Parsed Entity, No
   External Entity References and No < in Attribute Values bind names in `dtd_text(s, x)`. The
   checkers run `dtd_read_x` on each candidate subset (`interp::entities::dtd_text_of`). T4a's
   proof is updated; its statement is unchanged.

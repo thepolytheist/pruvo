@@ -270,12 +270,18 @@ pub open spec fn doc_standalone(s: Seq<u32>) -> bool {
 }
 
 /// The DTD as read from the internal subset `x` of the document `s`: what `dtd_read` emits, or
-/// nothing when the reading fails (the document is then not well-formed, `dtd_failure`;
-/// decision 0007, ledger 0015).
+/// nothing when the reading fails (the document is then not well-formed, `dtd_fails`; decision
+/// 0007, ledger 0015). An internal subset that breaks WFC PEs in Internal Subset is not read
+/// (`read_text`); it stands for itself, so its declarations still bind (that WFC is checked on
+/// its own, `dtd::wfc_pes_in_internal_subset`).
 pub open spec fn dtd_text(s: Seq<u32>, x: Seq<u32>) -> Seq<u32> {
-    match dtd_read(doc_standalone(s), x) {
-        Read::Ok(o, _) => o,
-        _ => Seq::empty(),
+    if !wfc_pes_in_internal_subset()(x) {
+        x
+    } else {
+        match dtd_read(doc_standalone(s), x) {
+            Read::Ok(o, _) => o,
+            _ => Seq::empty(),
+        }
     }
 }
 
