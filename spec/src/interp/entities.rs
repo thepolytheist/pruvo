@@ -6007,8 +6007,8 @@ pub open spec fn constraint_rule(w: int) -> Rule {
     }
 }
 
-/// Executable: the first of the step-3 constraints that the document `s` breaks, by its rule,
-/// in the order of `spec_expansion_result`; `None` when it breaks none.
+/// Executable: the first of the five step-3 constraints (`constraint` 0 to 4) that the document
+/// `s` breaks, by its rule, in the order of `spec_expansion_result`; `None` when it breaks none.
 pub fn check_expansion_constraints(s: &[u32]) -> (r: Option<Rule>)
     ensures
         r is None <==> forall|w: int| 0 <= w < 5 ==> #[trigger] constraint(w)(s@),
@@ -6437,6 +6437,12 @@ proof fn lemma_result_shape(s: Seq<u32>, b: Budget)
             ExpansionResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
         } else if !constraint(4)(s) {
             ExpansionResult::NotWellFormed(Rule::P10AttValue)
+        } else if !constraint(5)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
+        } else if !constraint(6)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcParsedEntity)
+        } else if !constraint(7)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcNoExternalEntityReferences)
         } else if exceeds(s, b, Limit::EntityExpansionDepth) {
             ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
         } else if exceeds(s, b, Limit::EntityExpansionCount) {
@@ -6450,8 +6456,8 @@ proof fn lemma_result_shape(s: Seq<u32>, b: Budget)
     reveal(constraint);
 }
 
-/// Executable check for `spec_expansion_result`: [1] `document`, then the five step-3
-/// constraints, then the three limits of the budget `b`, in that order.
+/// Executable check for `spec_expansion_result`: [1] `document`, then the eight constraints
+/// (`constraint`), then the three limits of the budget `b`, in that order.
 pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
     ensures
         r == spec_expansion_result(s@, b),
@@ -6474,9 +6480,16 @@ pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
         return ExpansionResult::NotWellFormed(Rule::WfcNoLtInAttributeValues);
     } else if w == 4 {
         return ExpansionResult::NotWellFormed(Rule::P10AttValue);
+    } else if w == 5 {
+        return ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared);
+    } else if w == 6 {
+        return ExpansionResult::NotWellFormed(Rule::WfcParsedEntity);
+    } else if w == 7 {
+        return ExpansionResult::NotWellFormed(Rule::WfcNoExternalEntityReferences);
     }
     proof {
         assert(constraint(0)(s@) && constraint(1)(s@) && constraint(2)(s@) && constraint(3)(s@) && constraint(4)(s@));
+        assert(constraint(5)(s@) && constraint(6)(s@) && constraint(7)(s@));
     }
     let (d, c, z) = expansion_limits(s, tel.as_slice(), b);
     if d {

@@ -335,6 +335,44 @@ fn expansion_budget() {
         ),
         "P-43-CONTENT"
     );
+    // The rules of steps 1 and 2 on references reached through replacement texts (ledger
+    // 0013), after the five step-3 constraints and before the budget.
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!ENTITY e '&u;'>]><d>&e;</d>",
+            budget(0, 0, 0)
+        ),
+        "WFC-ENTITY-DECLARED"
+    );
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY e '&u;'>]><d>&e;</d>",
+            DEFAULT_BUDGET
+        ),
+        "WFC-PARSED-ENTITY"
+    );
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!ENTITY x SYSTEM 'x.xml'><!ENTITY e '&x;'>]><d a='&e;'/>",
+            DEFAULT_BUDGET
+        ),
+        "WFC-NO-EXTERNAL-ENTITY-REFERENCES"
+    );
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!ENTITY e '&u;<x>'>]><d>&e;</d>",
+            DEFAULT_BUDGET
+        ),
+        "P-43-CONTENT"
+    );
+    // Where Entity Declared does not apply, the reference stays as it is.
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d SYSTEM 'x' [<!ENTITY e '&u;'>]><d>&e;</d>",
+            DEFAULT_BUDGET
+        ),
+        "within"
+    );
 }
 
 use pruvo_spec::interp::entities::check_entity_refs;

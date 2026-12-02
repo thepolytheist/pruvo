@@ -30,3 +30,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0010](0010.md) | The replacement text of a character reference to an illegal character is unspecified | SPEC-BUG |
 | [0011](0011.md) | Legal Character is checked only in the entity values of referenced entities; libxml2 and expat check every declaration | SPEC-BUG |
 | [0012](0012.md) | `measures_of` cannot be established for any non-empty list of references (its only trigger is its own recursive call) | SPEC-BUG |
+| [0013](0013.md) | `spec_expansion_result` accepts a document whose replacement text references an undeclared, unparsed or (in an attribute value) external entity | SPEC-BUG |
