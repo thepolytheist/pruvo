@@ -1,0 +1,124 @@
+# 0007: Internal parameter entities, PE Between Declarations and In DTD
+
+- **Status:** Proposed: the design is for review; definitions, checkers and proofs follow
+- **Date:** 2026-12-02
+- **Plan step:** Phase 1, step 4 (plan §4); step 4 of [decision 0005](0005-entity-declared.md)
+
+## Context
+
+Decision 0005 left its step 4: WFC PE Between Declarations (§2.8) and WFC In DTD (§4.1). Both
+are about parameter entities, which the spec so far does not read: a `DeclSep` reference
+`%p;` in the internal subset is grammar only. Yet decision 0005 (step 2) already counts the
+declarations after such a reference, "like a processor that reads internal parameter entities,
+which v1 will do in step 4" (ledger 0008). Reading them is this step.
+
+The W3C text involved:
+
+- §2.8, production [28a] `DeclSep` and **WFC PE Between Declarations**: "The replacement text
+  of a parameter entity reference in a DeclSep MUST match the production extSubsetDecl."
+- §2.8, **WFC PEs in Internal Subset**: in the internal subset, parameter-entity references
+  must not occur within markup declarations. It "does not apply to references that occur in
+  external parameter entities or to the external subset"; an internal parameter entity's
+  replacement text is neither.
+- §3.4: conditional sections occur only in the external subset and external parameter
+  entities.
+- §4.1, production [69] `PEReference` and **WFC In DTD**: "Parameter-entity references MUST
+  NOT appear outside the DTD." WFC Entity Declared: "The declaration of a parameter entity
+  MUST precede any reference to it", and where it applies, only declarations "that do not
+  occur within the external subset or a parameter entity" count. WFC No Recursion covers
+  parameter entities too.
+- §4.4.8, **Included as PE**: a parameter-entity reference included in the DTD is replaced by
+  its replacement text "enlarged by the attachment of one leading and one following space".
+- §5.1: a non-validating processor that does not read a parameter entity "MUST NOT process
+  entity declarations or attribute-list declarations encountered after" the reference.
+
+## Decisions (by the user, before this step)
+
+1. **Read internal parameter entities**, as libxml2 and `expat -p` do: the declarations in
+   the replacement text of a `DeclSep` reference count, in document order, and that text must
+   satisfy PE Between Declarations. (expat's default, which stops processing declarations at
+   the first reference, is the `CONFIG` of ledger 0008.)
+2. **One budget.** Parameter-entity expansions count against the same depth, count and size
+   limits as general entities (decision 0006), so T4a bounds the whole document with one
+   budget, and the outcome type does not change.
+
+## Proposed encoding
+
+**The DTD as read.** `dtd_read(x, f, y)`: the internal subset `x` read with its `DeclSep`
+references to internal parameter entities included at most `f` deep gives the declarations
+`y`. Written as a traced grammar (decision 0006): [28b] `intSubset` whose `DeclSep` leaf
+emits, for `%p;`, `" " + t + " "` where `t` is the replacement text of `p` read the same way
+(§4.4.8), and every other piece emits itself. The union over `f` is the DTD as read, as for
+`exp_at`.
+
+- **Which declaration of `p`**: the first declaration of `p` in the DTD as read *before* the
+  reference (§4.1: declared before referenced; §4.2: the first is binding). A parameter entity
+  declared inside another's replacement text counts (libxml2 and `expat -p` agree).
+- **A reference that is not read**: to an external parameter entity (v1 reads none), or to an
+  undeclared one. Its text is empty, and, per §5.1, no entity declaration after it is
+  processed. Where Entity Declared applies (`standalone='yes'`), an undeclared parameter
+  entity is `WFC-ENTITY-DECLARED`; elsewhere §4.1 makes it a validity constraint.
+
+**PE Between Declarations** (new rule `WFC-PE-BETWEEN-DECLARATIONS`): the replacement text of
+every parameter entity included in a `DeclSep` matches [28b] `intSubset` with WFC PEs in
+Internal Subset, that is `int_subset_without_pe`: `extSubsetDecl` without conditional sections
+(§3.4) and without references inside markup declarations (§2.8). Split declarations are
+rejected by the space of §4.4.8.
+
+**No Recursion** for parameter entities: no included parameter entity reaches itself through
+`DeclSep` references in replacement texts (`WFC-NO-RECURSION`, as for general entities).
+
+**In DTD**: [69] `PEReference` occurs only in the productions of the DTD, and in content `%`
+is character data, so a `PEReference` outside the DTD is never recognized. In DTD therefore
+holds of every document the grammar accepts. It is stated as a lemma (`lemma_in_dtd`), not as
+a predicate that can fail; no rule ID is needed, since no rejection names it.
+
+**The entities, over the DTD as read.** The step-1 to step-3 definitions (`ge_binds`,
+`rt_of`, `declared_names`, the replacement texts, Legal Character in entity values) take the
+DTD as read in place of the internal subset `x`, so a general entity declared in a parameter
+entity binds and expands. Entity Declared still counts only declarations outside parameter
+entities, as §4.1 says; it applies only to `standalone='yes'` documents once the subset has a
+parameter-entity reference (`prolog_exempt`).
+
+**The budget.** Each included parameter-entity reference is one expansion one level deeper
+than the reference that includes it, and copies its replacement text: the measures of the DTD
+combine with those of the document element in `doc_measures` (deepest depth, summed counts
+and sizes). The T4a statement does not change: its bound is on the document element's
+expansion and on every measure, now including the DTD's.
+
+## What the reference parsers do (libxml2 2.15.4 `--noent`, expat `-p`)
+
+| Input (internal subset, element) | libxml2 | expat `-p` | Proposed |
+|---|---|---|---|
+| `<!ENTITY % p '<!ENTITY e "x">'> %p;`, `<d>&e;</d>` | accept | accept | accept |
+| `<!ENTITY % p 'junk'> %p;` | reject | reject | reject (PE Between Declarations) |
+| `<!ENTITY % p 'junk'>` (not referenced) | accept | accept | accept |
+| `<!ENTITY % p '<!ENTITY e '> %p; "x">` | reject | reject | reject (split declaration) |
+| `<!ENTITY % q '<!ENTITY e "x">'><!ENTITY % p '&#37;q;'> %p;`, `&e;` | accept | accept | accept |
+| `<!ENTITY % p '&#37;p;'> %p;` | reject | reject | reject (No Recursion) |
+| `<!ENTITY % p '<![INCLUDE[<!ENTITY e "x">]]>'> %p;` | reject | reject | reject (§3.4) |
+| `%p; <!ENTITY % p '...'>` (referenced before declared) | accept (error message) | accept | accept: not read; later entity declarations not processed |
+| `standalone='yes'`, `%u;` undeclared | reject | reject | reject (Entity Declared) |
+| `<!ENTITY % p '<!ENTITY e "x">'> %p; <!ENTITY e '<b/>'>`, `&e;` | `x` | accept | `x` (first binding) |
+| `standalone='yes'`, `e` declared only inside `%p;`, `&e;` | accept | reject | reject (§4.1: declaration in a parameter entity) |
+| `%u; <!ENTITY e '<b>'>`, `&e;` | reject (reads `e`) | accept | accept (§5.1: `e` not processed; reference stays) |
+| external `%x;` then `<!ENTITY e '<b>'>`, `&e;` | reject (reads `e`) | error (fetch) | accept (§5.1) |
+| `<!ENTITY % p '<!ENTITY e "&#37;q;">'> %p;` | reject | accept | reject (PEs in Internal Subset) |
+| `<!ENTITY % p '<!ENTITY e "&#38;#0;">'> %p;` | reject | reject | reject (Legal Character) |
+| parameter entity declared inside another's replacement text, then referenced | accept | accept | accept |
+| `<!ENTITY % b '&#37;a;&#37;a;'>` doubling chains | accept | accept | accept within budget, else `ResourceLimit` |
+
+The rows where a parser differs from the W3C text become ledger entries when the harness covers
+them: libxml2 on `standalone='yes'` with a declaration inside a parameter entity, and on
+declarations after an unread reference (§5.1); expat on a reference inside an entity value
+inside a replacement text.
+
+## The PRs
+
+1. This record, for review.
+2. New items: parameter-entity replacement text, `dtd_read`, PE Between Declarations, No
+   Recursion for parameter entities, the rule ID, `lemma_in_dtd`, with checkers and proofs.
+3. A spec change with its ledger entry: the entity definitions over the DTD as read (§5.1
+   included), the parameter-entity constraints in `spec_expansion_result`, the DTD's measures
+   in `doc_measures`; T4a's proof updated, its statement unchanged.
+4. Tests and the harness, with the ledger entries for the reference parsers.
