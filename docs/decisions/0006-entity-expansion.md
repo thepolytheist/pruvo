@@ -389,3 +389,27 @@ replacement texts, and is the next step, with the billion-laughs benchmark.
 **Evidence:** 2 mutations caught: a smaller size budget accepted as larger, and the size
 measure bounded by the depth limit.
 
+## Follow-up: the billion-laughs benchmark (step 3, PR 3b)
+
+`oracle/examples/billion_laughs.rs` runs entity-expansion attacks through the verified
+`check_expansion` with `DEFAULT_BUDGET`, and asserts that each returns `ResourceLimit`. The
+families are nested laughs (up to 200 levels, or width 100), quadratic blowup nested once, and
+a doubling chain of 80 entities. Their expansions reach 10^10 characters. On the session's
+container (release build), each is decided in 0.05 to 10 seconds; the time follows the input's
+length, about quadratically, and not the expansion:
+
+| Input | Characters | Outcome | Time | Same length, no entities |
+|---|---|---|---|---|
+| laughs 10×10 | 539 | count | 63 ms | 31 ms |
+| laughs 200×2 | 5,489 | depth | 4.3 s | 2.4 s |
+| quadratic 2000×3 | 8,059 | size | 9.2 s | 5.1 s |
+| chain 80 | 2,069 | depth | 0.7 s | 0.35 s |
+
+A document without entities of the same length, timed beside each attack, takes about half
+as long. The rest is the entity checks' own tables (candidate subsets, a second element table
+per split), not the expansion. The quadratic cost is the reference checker's grammar tables (an end set per start
+position), shared by every checker since step 1. The reference checker is a proof device,
+not the parser: T4b (Phase 3) bounds the parser's work, and plan §6 compares the parser's speed
+with libxml2. So the rows-per-node change suggested on PR 2e is not made: the fixpoint is not
+where the time goes.
+
