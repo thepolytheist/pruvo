@@ -229,3 +229,21 @@ entities comes with PR 3.
 [69] `PEReference`, the only fact In DTD rests on, since [43] `content` and [10] `AttValue`
 recognize only `Reference`.
 
+## Follow-up: the bound on the reading's fuel
+
+`dtd_read_x` reads with fuel `x.len()`. That this never runs out is proven in three steps, each
+its own PR:
+
+1. **Every [29] `markupdecl` ends at one place, whatever follows it**
+   (`interp::unique::lemma_markupdecl_det`). The proof goes production by production. An
+   element type declaration has no `>` but its last character. A comment has no `--` and a
+   PI no `?>` before its end. Attribute-list, entity and notation declarations are built from
+   combinator lemmas (`det2`: `cat`, `alt`, `opt`, `star`, runs of a character class,
+   delimited literals).
+2. **A run of declarations and white space splits one way only.** So the binding declaration
+   that `pe_first` finds is one of the items the reader emitted.
+3. **The count.** Each binding declaration the reading sees is an item of `x`, or an item of
+   the replacement text of one it saw earlier, which is shorter. So there are at most
+   `x.len()` such declarations. The parameter entities on the inclusion stack are distinct
+   (No Recursion), so the stack never reaches `x.len()`.
+
