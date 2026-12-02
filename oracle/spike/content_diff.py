@@ -14,10 +14,10 @@ Pruvo accepts a document when the verified checker accepts it as a [1] document 
 satisfies WFC Element Type Match, Unique Att Spec, Entity Declared, Parsed Entity, No
 External Entity References and No < in Attribute Values, and the step-3 constraints on the
 entities it references (decision 0006: No Recursion, Legal Character, `content`, No <,
-attribute value text), all verified. External entities are referenced only from attribute
-values here: in content, an external fetch (out of scope) would decide. Replacement texts
-only reference declared internal entities: the step-1 and step-2 rules are not yet applied
-to references inside replacement texts (decision 0006, a later step).
+attribute value text), all verified, and Entity Declared, Parsed Entity and No External
+Entity References on the references reached through replacement texts too (decision 0006,
+PR 4). External entities are referenced only from attribute values here: in content, an
+external fetch (out of scope) would decide.
 
 The parsers also apply a well-formedness constraint that is not specified for content yet:
 Legal Character in references. The generated inputs keep to them and names have no colons
@@ -76,6 +76,17 @@ STEP3_DTDS = ["<!DOCTYPE a [<!ENTITY e '<b/>'>]>", "<!DOCTYPE a [<!ENTITY e '<b>
               "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '&e;'>]>", "<!DOCTYPE a [<!ENTITY e '&e;'><!ENTITY e 'x'>]>",
               "<!DOCTYPE a [<!ENTITY e 'x'><!ENTITY e '&#0;'>]>", "<!DOCTYPE a [<!ENTITY % p '&#0;'>]>",
               "<!DOCTYPE a [<!-- <!ENTITY e '&#0;'> -->]>"]
+STEP4_DTDS = ["<!DOCTYPE a [<!ENTITY e '&u;'>]>", "<!DOCTYPE a [<!ENTITY e '<b>&u;</b>'>]>",
+              "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f 'x&u;'>]>", "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f 'x'>]>",
+              "<!DOCTYPE a SYSTEM 'x.dtd' [<!ENTITY e '&u;'>]>",
+              "<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'x.dtd' [<!ENTITY e '&u;'>]>",
+              "<!DOCTYPE a [<!ENTITY % p ''> %p; <!ENTITY e '&u;'>]>",
+              "<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY e '&u;'>]>",
+              "<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY e '&f;'><!ENTITY f '&u;'>]>",
+              "<!DOCTYPE a [<!ENTITY u SYSTEM 'u.ent'><!ENTITY e 'x&u;'>]>",
+              "<!DOCTYPE a [<!ENTITY u SYSTEM 'u.ent'><!ENTITY e '&f;'><!ENTITY f '&u;'>]>",
+              "<!DOCTYPE a [<!ENTITY e '&lt;&amp;'>]>", "<!DOCTYPE a [<!ENTITY lt '&#38;#60;'><!ENTITY e '&lt;'>]>"]
+STEP4_BODIES = ["<a/>", "<a x='&e;'/>", "<a><b x=\"y&e;\"/></a>"]
 STEP3_BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a>&e;&e;</a>", "<a><b x=\"&e;\">&e;</b></a>",
                 "<a>&e;&f;</a>"]
 EMPTIES = ["<a/>", "<a />", "<a b='1'/>", "<a b='1' />", "<a/ >", "<a / >", "<a b/>"]
@@ -111,6 +122,12 @@ def docs():
     for dtd in STEP3_DTDS:
         for body in STEP3_BODIES:
             yield dtd + body
+    for dtd in STEP4_DTDS:
+        for body in STEP4_BODIES:
+            yield dtd + body
+        if "u.ent" not in dtd:  # in content, an external fetch would decide
+            yield dtd + "<a>&e;</a>"
+            yield dtd + "<a><b>x&e;</b>&e;</a>"
     rng = random.Random(20261130)
     for _ in range(2000):
         d = element(rng, 4)
@@ -165,7 +182,7 @@ def main():
     disagreements, set_aside = [], 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
-        accepted = out[i] == "11111111"
+        accepted = out[i] == "111111111"
         if accepted and wfc_filter(c):
             set_aside += 1
             continue
@@ -177,7 +194,8 @@ def main():
           f"and Unique Att Spec: {sum(x[:3] == '111' for x in out)}  "
           f"and Entity Declared: {sum(x[:4] == '1111' for x in out)}  "
           f"and the step-2 entity rules: {sum(x[:7] == '1111111' for x in out)}  "
-          f"and the step-3 entity rules: {sum(x == '11111111' for x in out)}  "
+          f"and the step-3 entity rules: {sum(x[:8] == '11111111' for x in out)}  "
+          f"and indirect references: {sum(x == '111111111' for x in out)}  "
           f"set aside (constraints not specified yet): {set_aside}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:

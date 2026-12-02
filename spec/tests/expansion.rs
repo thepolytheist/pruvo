@@ -336,3 +336,70 @@ fn expansion_budget() {
         "P-43-CONTENT"
     );
 }
+
+use pruvo_spec::interp::entities::check_entity_refs;
+
+#[test]
+fn entity_refs() {
+    let check = |d: &str| check_entity_refs(&cps(d));
+    let cases: &[(&str, Option<Rule>)] = &[
+        ("<d/>", None),
+        ("<!DOCTYPE d [<!ENTITY e 'v'>]><d a='&e;'>&e;&lt;</d>", None),
+        // Entity Declared, directly and through a replacement text.
+        ("<!DOCTYPE d []><d>&u;</d>", Some(Rule::WfcEntityDeclared)),
+        ("<d a='&u;'/>", Some(Rule::WfcEntityDeclared)),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&u;'>]><d>&e;</d>",
+            Some(Rule::WfcEntityDeclared),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&u;'>]><d a='&e;'/>",
+            Some(Rule::WfcEntityDeclared),
+        ),
+        // ... only for the entities the document references; predefined and later
+        // declarations count.
+        ("<!DOCTYPE d [<!ENTITY e '&u;'>]><d/>", None),
+        ("<!DOCTYPE d [<!ENTITY e '&lt;'>]><d>&e;</d>", None),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&f;'><!ENTITY f 'x'>]><d>&e;</d>",
+            None,
+        ),
+        // ... and only where it applies: not with an external subset, unless standalone.
+        (
+            "<!DOCTYPE d SYSTEM 'x' [<!ENTITY e '&u;'>]><d>&e;</d>",
+            None,
+        ),
+        (
+            "<?xml version='1.0' standalone='yes'?><!DOCTYPE d SYSTEM 'x' [<!ENTITY e '&u;'>]><d>&e;</d>",
+            Some(Rule::WfcEntityDeclared),
+        ),
+        // Parsed Entity: an unparsed entity reached through a replacement text.
+        (
+            "<!DOCTYPE d [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY e '&u;'>]><d>&e;</d>",
+            Some(Rule::WfcParsedEntity),
+        ),
+        (
+            "<!DOCTYPE d [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY e '&u;'>]><d/>",
+            None,
+        ),
+        // No External Entity References: in an attribute value only.
+        (
+            "<!DOCTYPE d [<!ENTITY x SYSTEM 'x.xml'><!ENTITY e '&x;'>]><d a='&e;'/>",
+            Some(Rule::WfcNoExternalEntityReferences),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY x SYSTEM 'x.xml'><!ENTITY e '&x;'>]><d>&e;</d>",
+            None,
+        ),
+        // The first broken rule, in this order.
+        (
+            "<!DOCTYPE d [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY e '&u;&z;'>]><d>&e;</d>",
+            Some(Rule::WfcEntityDeclared),
+        ),
+        // Not a document: nothing to check here.
+        ("<d>&u;", None),
+    ];
+    for (d, want) in cases {
+        assert_eq!(check(d), *want, "entity references of {d:?}");
+    }
+}

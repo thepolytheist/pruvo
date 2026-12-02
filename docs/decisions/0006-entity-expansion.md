@@ -442,3 +442,38 @@ No `assume`, `admit` or `external_body`. No spec definition changed; two doc com
 **Evidence:** 3 mutations caught: No Recursion dropped from the assumptions, the length bound
 one character tighter, and the fuel-monotonicity step removed. All new lemmas also verify
 with 40% of the default resource limit.
+
+## Follow-up: the rules of steps 1 and 2 on indirect references (step 3, PR 4a)
+
+Decision 0005 checked Entity Declared, Parsed Entity and No External Entity References on the
+document element's own references. `expansion.rs` now states them for every reference the
+document reaches through replacement texts, with the same rule IDs (new items; no existing
+definition changes):
+
+- `entities_declared`: every reference reached in a split whose prolog is
+  `prolog_declaring(x)` (`reachable_declaring`) names a predefined entity or one `x`
+  declares (`declared_names`). Where decision 0005 exempts the document (an external subset
+  or a parameter-entity reference, without `standalone='yes'`), nothing is required. A
+  declaration later in the subset counts: an entity value's references are read when the
+  entity is used (§4.4.7, Bypassed).
+- `entities_parsed`: no reference reached names an unparsed entity.
+- `entities_att_no_external`: no reference reached in an attribute value names an external
+  entity (§3.1: "direct or indirect").
+
+They are not yet part of `spec_expansion_result`: adding them changes that definition, so it
+is its own PR (4b) with a ledger entry, as AGENTS.md asks. Until then the expansion leaves
+such references as they are.
+
+**Checker:** constraints 5 to 7 of the step-3 search (`interp::refgraph::node_ok`), checked per
+reference from lists of the names `x` declares, binds to an unparsed entity and binds to an
+external one (`refgraph::Lists`). Entity Declared is checked only in the splits whose prolog
+is `prolog_declaring(x)` (`split_ok_where`). `expansion_first_broken` takes the first
+constraint to look at, so `check_expansion_constraints` (0 to 4) is unchanged and
+`check_entity_refs` decides 5 to 7.
+
+**Evidence:** 3 mutations caught: No External Entity References checked in content too, the
+prolog condition of Entity Declared dropped, and predefined names not counted as declared.
+`oracle/spike/content_diff.py` adds 61 documents with undeclared, unparsed and external
+entities reached through one or two replacement texts, in content and attribute values, under
+declaring and exempt prologs: 46,913 documents, 2 disagreements, both the expat behaviour of
+ledger 0008 already listed.

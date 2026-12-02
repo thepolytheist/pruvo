@@ -9,8 +9,12 @@
 #[cfg(verus_only)]
 use crate::element::p_content;
 #[cfg(verus_only)]
+use crate::entities::{
+    declared_names, external_def, ge_binds, ge_declared_in, predefined_entity, unparsed_def,
+};
+#[cfg(verus_only)]
 use crate::expansion::{ref_edge, ref_path, rt_of, rt_refs};
-use crate::interp::entities::{copy_slice, seq_eq};
+use crate::interp::entities::{copy_slice, in_names, is_predefined, seq_eq};
 use crate::interp::refscan::rt_refs_of;
 #[cfg(verus_only)]
 use crate::interp::refscan::{
@@ -942,7 +946,9 @@ proof fn lemma_reach(x: Seq<u32>, nv: Seq<RefT>, g: Seq<Vec<usize>>, roots: Seq<
 
 /// The step-3 constraint `w` holds at the reference `(a, n)` (decision 0006): 0 No Recursion,
 /// 2 replacement text is `content` (in content), 3 no `<` (in an attribute value), 4
-/// replacement text is attribute value text (in an attribute value). Constraint 1, Legal
+/// replacement text is attribute value text (in an attribute value), 5 Entity Declared (where
+/// it applies, `interp::entities::x_refs_ok`), 6 Parsed Entity, 7 No External Entity
+/// References (in an attribute value). Constraint 1, Legal
 /// Character in entity values, is about the whole internal subset, not one reference (ledger
 /// 0011), so it holds at every reference here and is checked per subset
 /// (`interp::entities::x_first_broken`). `lemma_reach_ok` and `lemma_x_ok` tie the others to
@@ -956,8 +962,14 @@ pub open spec fn node_ok(w: int, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
         !a ==> forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) ==> p_content()(r)
     } else if w == 3 {
         a ==> forall|r: Seq<u32>, k: int| #[trigger] rt_of(x, n, r) && 0 <= k < r.len() ==> #[trigger] r[k] != 0x3C
-    } else {
+    } else if w == 4 {
         a ==> forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) ==> exists|ns: Seq<RefT>| rt_refs(true, r, ns)
+    } else if w == 5 {
+        declared_names(x)(n)
+    } else if w == 6 {
+        !ge_binds(x, n, unparsed_def())
+    } else {
+        a ==> !ge_binds(x, n, external_def())
     }
 }
 
@@ -1217,34 +1229,86 @@ pub fn tables_of(Ghost(x): Ghost<Seq<u32>>, names: Vec<Vec<u32>>, rts: Vec<Vec<u
     Tables { names, rts, rc, ra }
 }
 
+/// The names the internal subset `x` declares (`ge_declared_in`), binds to an unparsed entity
+/// and binds to an external entity, for the constraints 5 to 7.
+pub struct Lists {
+    pub decl: Vec<Vec<u32>>,
+    pub unp: Vec<Vec<u32>>,
+    pub ext: Vec<Vec<u32>>,
+}
+
+/// `l` holds exactly the names `p` holds of.
+pub open spec fn names_are(l: Seq<Vec<u32>>, p: spec_fn(Seq<u32>) -> bool) -> bool {
+    forall|n: Seq<u32>| #[trigger] p(n) <==> exists|j: int| 0 <= j < l.len() && #[trigger] l[j]@ == n
+}
+
+/// The lists of `x`.
+pub open spec fn lists_ok(x: Seq<u32>, decl: Seq<Vec<u32>>, unp: Seq<Vec<u32>>, ext: Seq<Vec<u32>>) -> bool {
+    &&& names_are(decl, |n: Seq<u32>| ge_declared_in(x, n))
+    &&& names_are(unp, |n: Seq<u32>| ge_binds(x, n, unparsed_def()))
+    &&& names_are(ext, |n: Seq<u32>| ge_binds(x, n, external_def()))
+}
+
 /// Executable check of the constraint `w` at the node `v`.
-fn node_check(Ghost(x): Ghost<Seq<u32>>, w: u8, t: &Tables, nodes: &[(bool, Vec<u32>)], g: &[Vec<usize>], v: usize) -> (r: bool)
+fn node_check(Ghost(x): Ghost<Seq<u32>>, w: u8, t: &Tables, l: &Lists, nodes: &[(bool, Vec<u32>)], g: &[Vec<usize>], v: usize) -> (r: bool)
     requires
-        w < 5,
+        w < 8,
         tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+        lists_ok(x, l.decl@, l.unp@, l.ext@),
         graph_of(x, refs_view(nodes@), g@),
         v < nodes@.len(),
     ensures
         r == node_ok(w as int, x, refs_view(nodes@)[v as int].0, refs_view(nodes@)[v as int].1),
 {
+    let ghost n = refs_view(nodes@)[v as int].1;
+    proof {
+        assert(nodes@[v as int].1@ == n);
+    }
     if w == 0 {
         no_recursion_at(Ghost(x), nodes, g, v)
     } else if w == 1 {
         true
-    } else {
+    } else if w < 5 {
         rt_ok_at(Ghost(x), w, t, nodes[v].0, nodes[v].1.as_slice())
+    } else if w == 5 {
+        let r = is_predefined(nodes[v].1.as_slice()) || in_names(l.decl.as_slice(), nodes[v].1.as_slice());
+        proof {
+            assert((|n: Seq<u32>| ge_declared_in(x, n))(n) == ge_declared_in(x, n));
+        }
+        r
+    } else if w == 6 {
+        let r = !in_names(l.unp.as_slice(), nodes[v].1.as_slice());
+        proof {
+            assert((|n: Seq<u32>| ge_binds(x, n, unparsed_def()))(n) == ge_binds(x, n, unparsed_def()));
+        }
+        r
+    } else {
+        let r = !nodes[v].0 || !in_names(l.ext.as_slice(), nodes[v].1.as_slice());
+        proof {
+            assert((|n: Seq<u32>| ge_binds(x, n, external_def()))(n) == ge_binds(x, n, external_def()));
+        }
+        r
     }
 }
 
-/// Executable: the first constraint (0 to 4) that fails at some reference reached from the
-/// roots `roots` with the internal subset `x`, or 5 when none does.
-pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u32>)]) -> (r: u8)
+/// `split_ok`, or the constraint is Entity Declared (5) and the split's prolog does not make it
+/// apply (`wd` false).
+pub open spec fn split_ok_where(w: int, x: Seq<u32>, roots: Seq<RefT>, wd: bool) -> bool {
+    (w == 5 && !wd) || split_ok(w, x, roots)
+}
+
+/// Executable: the first constraint from `lo` to 7 that fails at some reference reached from
+/// the roots `roots` with the internal subset `x`, or 8 when none does. Entity Declared (5) is
+/// checked only when `wd`.
+pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, l: &Lists, roots: &[(bool, Vec<u32>)], lo: u8, wd: bool) -> (r: u8)
     requires
+        lo <= 8,
         tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+        lists_ok(x, l.decl@, l.unp@, l.ext@),
     ensures
-        r <= 5,
-        forall|w: int| 0 <= w < r ==> #[trigger] split_ok(w, x, refs_view(roots@)),
-        r < 5 ==> !split_ok(r as int, x, refs_view(roots@)),
+        lo <= r <= 8,
+        forall|w: int| lo <= w < r ==> #[trigger] split_ok_where(w, x, refs_view(roots@), wd),
+        r < 8 ==> !split_ok_where(r as int, x, refs_view(roots@), wd),
 {
     let gr = build_graph(Ghost(x), t, roots);
     let ghost nv = refs_view(gr.nodes@);
@@ -1255,35 +1319,43 @@ pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool,
     proof {
         lemma_reach(x, nv, gr.g@, refs_view(roots@), gr.starts@, mk@);
     }
-    let mut w: u8 = 0;
-    while w < 5
+    let mut w: u8 = lo;
+    while w < 8
         invariant
             nv == refs_view(gr.nodes@),
             tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+            lists_ok(x, l.decl@, l.unp@, l.ext@),
             graph_of(x, nv, gr.g@),
             mk@.len() == nv.len(),
             forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, refs_view(roots@), a, n) <==> exists|v: int| 0 <= v < nv.len() && mk@[v] && nv[v] == (a, n),
-            w <= 5,
-            forall|w2: int| 0 <= w2 < w ==> #[trigger] split_ok(w2, x, refs_view(roots@)),
-        decreases 5 - w,
+            lo <= w <= 8,
+            forall|w2: int| lo <= w2 < w ==> #[trigger] split_ok_where(w2, x, refs_view(roots@), wd),
+        decreases 8 - w,
     {
+        if w == 5 && !wd {
+            w += 1;
+            continue;
+        }
         let mut v: usize = 0;
         while v < gr.nodes.len()
             invariant
                 nv == refs_view(gr.nodes@),
                 tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+                lists_ok(x, l.decl@, l.unp@, l.ext@),
                 graph_of(x, nv, gr.g@),
                 mk@.len() == nv.len(),
                 forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, refs_view(roots@), a, n) <==> exists|v: int| 0 <= v < nv.len() && mk@[v] && nv[v] == (a, n),
-                w < 5,
+                lo <= w < 8,
+                !(w == 5 && !wd),
                 v <= nv.len(),
-                forall|w2: int| 0 <= w2 < w ==> #[trigger] split_ok(w2, x, refs_view(roots@)),
+                forall|w2: int| lo <= w2 < w ==> #[trigger] split_ok_where(w2, x, refs_view(roots@), wd),
                 forall|v2: int| 0 <= v2 < v && mk@[v2] ==> node_ok(w as int, x, #[trigger] nv[v2].0, nv[v2].1),
             decreases nv.len() - v,
         {
-            if mk[v] && !node_check(Ghost(x), w, t, gr.nodes.as_slice(), gr.g.as_slice(), v) {
+            if mk[v] && !node_check(Ghost(x), w, t, l, gr.nodes.as_slice(), gr.g.as_slice(), v) {
                 proof {
                     assert(from_roots(x, refs_view(roots@), nv[v as int].0, nv[v as int].1));
+                    assert(!split_ok(w as int, x, refs_view(roots@)));
                 }
                 return w;
             }
@@ -1298,7 +1370,7 @@ pub fn split_first_broken(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool,
         }
         w += 1;
     }
-    5
+    8
 }
 
 } // verus!

@@ -37,7 +37,10 @@ use crate::element::{p_content, p_element, p_etag};
 #[cfg(verus_only)]
 use crate::element_decl::p_element_decl;
 #[cfg(verus_only)]
-use crate::entities::{ge_binds, ge_declared_in, predefined_entity, prolog_with};
+use crate::entities::{
+    declared_names, external_def, ge_binds, ge_declared_in, predefined_entity, prolog_declaring,
+    prolog_with, unparsed_def,
+};
 #[cfg(verus_only)]
 use crate::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
@@ -456,6 +459,45 @@ pub open spec fn entities_att_text() -> Lang {
     |s: Seq<u32>|
         forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>|
             #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) ==> exists|ns: Seq<(bool, Seq<u32>)>| rt_refs(true, r, ns)
+}
+
+// --- The constraints of steps 1 and 2 on indirect references (decision 0006, PR 4) -------------
+//
+// Decision 0005 checked WFC Entity Declared, Parsed Entity and No External Entity References on
+// the references in the document element only. These predicates apply them to every reference
+// the document reaches, through replacement texts too, with the same rule IDs.
+
+/// The entity reference `(a, n)` is reached from the document element of `s` as in
+/// `reachable`, in a split whose prolog is `prolog_declaring(x)`: where WFC Entity Declared
+/// applies (decision 0005).
+pub open spec fn reachable_declaring(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
+    exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
+        #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
+        doc_split(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k
+            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))
+}
+
+/// Well-formedness constraint: Entity Declared, XML 1.0 (Fifth Edition) §4.1, on every entity
+/// reference the document reaches, directly or through replacement texts (§4.4): where it
+/// applies, "the Name given in the entity reference MUST match that in an entity declaration"
+/// of the internal subset, or be a predefined entity (`declared_names`, decision 0005).
+pub open spec fn entities_declared() -> Lang {
+    |s: Seq<u32>|
+        forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable_declaring(s, x, a, n) ==> declared_names(x)(n)
+}
+
+/// Well-formedness constraint: Parsed Entity, XML 1.0 (Fifth Edition) §4.1, on every entity
+/// reference the document reaches, directly or through replacement texts: "An entity reference
+/// MUST NOT contain the name of an unparsed entity."
+pub open spec fn entities_parsed() -> Lang {
+    |s: Seq<u32>| forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) ==> !ge_binds(x, n, unparsed_def())
+}
+
+/// Well-formedness constraint: No External Entity References, XML 1.0 (Fifth Edition) §3.1,
+/// on every entity reference the document reaches in an attribute value: "Attribute values
+/// MUST NOT contain direct or indirect entity references to external entities."
+pub open spec fn entities_att_no_external() -> Lang {
+    |s: Seq<u32>| forall|x: Seq<u32>, n: Seq<u32>| #[trigger] reachable(s, x, true, n) ==> !ge_binds(x, n, external_def())
 }
 
 // --- Expansion --------------------------------------------------------------------------------
