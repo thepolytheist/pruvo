@@ -225,3 +225,7 @@ That a fuel of `x.len()` never runs out (the bound this record states above) is 
 proven; it is a follow-up. The reader has no expansion budget yet: the budget for parameter
 entities comes with PR 3.
 
+`lemma_in_dtd` (`interp::params`) completes PR 2's list. It proves that no [67] `Reference` is a
+[69] `PEReference`, the only fact In DTD rests on, since [43] `content` and [10] `AttValue`
+recognize only `Reference`.
+
