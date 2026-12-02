@@ -55,9 +55,13 @@ emits, for `%p;`, `" " + t + " "` where `t` is the replacement text of `p` read 
   reference (§4.1: declared before referenced; §4.2: the first is binding). A parameter entity
   declared inside another's replacement text counts (libxml2 and `expat -p` agree).
 - **A reference that is not read**: to an external parameter entity (v1 reads none), or to an
-  undeclared one. Its text is empty, and, per §5.1, no entity declaration after it is
-  processed. Where Entity Declared applies (`standalone='yes'`), an undeclared parameter
-  entity is `WFC-ENTITY-DECLARED`; elsewhere §4.1 makes it a validity constraint.
+  undeclared one. Its text is empty. Per §5.1, the entity and attribute-list declarations
+  after it are not processed, "since the entity may have contained overriding declarations",
+  except with `standalone='yes'`, where they "MUST" be processed. Where Entity Declared
+  applies (`standalone='yes'`), an undeclared parameter entity referenced in the internal
+  subset itself is `WFC-ENTITY-DECLARED`; a reference inside a parameter entity's replacement
+  text is exempt (§4.1: "an entity reference that does not occur within the external subset
+  or a parameter entity"), and elsewhere §4.1 makes it a validity constraint.
 
 **PE Between Declarations** (new rule `WFC-PE-BETWEEN-DECLARATIONS`): the replacement text of
 every parameter entity included in a `DeclSep` matches [28b] `intSubset` with WFC PEs in
@@ -73,12 +77,14 @@ is character data, so a `PEReference` outside the DTD is never recognized. In DT
 holds of every document the grammar accepts. It is stated as a lemma (`lemma_in_dtd`), not as
 a predicate that can fail; no rule ID is needed, since no rejection names it.
 
-**The entities, over the DTD as read.** The step-1 to step-3 definitions (`ge_binds`,
-`rt_of`, `declared_names`, the replacement texts, Legal Character in entity values) take the
-DTD as read in place of the internal subset `x`, so a general entity declared in a parameter
-entity binds and expands. Entity Declared still counts only declarations outside parameter
-entities, as §4.1 says; it applies only to `standalone='yes'` documents once the subset has a
-parameter-entity reference (`prolog_exempt`).
+**The entities, over the DTD as read.** The definitions that bind and expand entities
+(`ge_binds`, `rt_of`, the replacement texts, Legal Character in entity values) take the DTD as
+read in place of the internal subset `x`, so a general entity declared in a parameter entity
+binds and expands. Entity Declared keeps its own input: `declared_names(x)` stays over the
+internal subset itself, whose own declarations are exactly those "that do not occur within the
+external subset or a parameter entity" (§4.1), so a declaration found only inside a parameter
+entity does not count for it. It applies only to `standalone='yes'` documents once the subset
+has a parameter-entity reference (`prolog_exempt`).
 
 **The budget.** Each included parameter-entity reference is one expansion one level deeper
 than the reference that includes it, and copies its replacement text: the measures of the DTD
