@@ -220,9 +220,8 @@ PR 2b's third part checks the reading itself. `interp::params::read_text_x` and
 `read_item_x` are proven equal to `read_text` and `read_item` at a given fuel. More fuel never
 changes a reading that did not run out (`lemma_mono_text`), so the reading at any fuel that
 does not run out is `dtd_read` (`lemma_dtd_read_at`). `dtd_read_x` reads with fuel `x.len()`.
-If that runs out, it returns `Fuel`, and the proof says only that it ran out at that fuel.
-That a fuel of `x.len()` never runs out (the bound this record states above) is not yet
-proven; it is a follow-up. The reader has no expansion budget yet: the budget for parameter
+That a fuel of `x.len()` never runs out, the bound this record states above, was proven later
+(the follow-up on the bound, below). Since then `dtd_read_x` equals `dtd_read`. The reader has no expansion budget yet: the budget for parameter
 entities comes with PR 3.
 
 `lemma_in_dtd` (`interp::params`) completes PR 2's list. It proves that no [67] `Reference` is a
@@ -252,4 +251,20 @@ first two in one PR):
    `x.len()` of them already on the inclusion stack. They are distinct, since No Recursion
    stops a repeat before it is pushed. That needs `x.len()` distinct declarations, more than
    there are. Fuel is checked before No Recursion, so the bound must be strict, and it is.
+
+Step 3 is `interp::fuel::lemma_dtd_read_fuel`. `fam(x)` collects the internal
+parameter-entity declarations among the items of `x` and, recursively, among the items of
+their replacement texts. It has at most `x.len() / 16` members (`lemma_fam_card`:
+`lemma_ipd_len` shows a declaration is at least 16 characters longer than its replacement
+text). The reading keeps three invariants (`lemma_text_fuel`, `lemma_item_fuel`):
+- its output is atoms whose internal declarations are in `fam(x)` (`good`);
+- each parameter entity on the stack is declared by a distinct member of `fam(x)`
+  (`stack_ok`), so the stack is no longer than `fam(x)` (`lemma_stack_card`);
+- the fuel and the stack together exceed `fam(x)`.
+
+The binding declaration of an included entity is an atom of the output (`lemma_binding_in`,
+using step 2), so it is in `fam(x)`, and the family of its replacement text is inside
+`fam(x)` (`lemma_fam_closed`). Fuel would run out only with an empty fuel, which needs a stack
+longer than `fam(x)`: impossible. `dtd_read_x` now proves `rx_view(r) == dtd_read(sa, x)`
+and never returns `Fuel`.
 

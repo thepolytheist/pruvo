@@ -21,6 +21,7 @@ pub mod ends;
 pub mod entities;
 pub mod entity_decl;
 pub mod expansion;
+pub mod fuel;
 pub mod grammar;
 pub mod measure;
 pub mod model;

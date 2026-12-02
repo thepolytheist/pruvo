@@ -255,7 +255,7 @@ pub proof fn lemma_pe_def_first(v: Seq<u32>)
 }
 
 /// White space `x[a..b]` is not empty and all spaces.
-proof fn lemma_s_run(x: Seq<u32>, a: int, b: int)
+pub proof fn lemma_s_run(x: Seq<u32>, a: int, b: int)
     requires
         0 <= a <= b <= x.len(),
         p_s()(x.subrange(a, b)),
@@ -270,7 +270,7 @@ proof fn lemma_s_run(x: Seq<u32>, a: int, b: int)
 }
 
 /// The parts of a `PEDecl` named `n` with its `PEDef` in `d`, at `i` in `x`.
-spec fn pdd_parts(x: Seq<u32>, i: int, n: Seq<u32>, d: Lang, ps: (int, int, int, int, int, int, int)) -> bool {
+pub open spec fn pdd_parts(x: Seq<u32>, i: int, n: Seq<u32>, d: Lang, ps: (int, int, int, int, int, int, int)) -> bool {
     let (p, q, o2, o3, vs, e5, e) = ps;
     &&& 0 <= i && i + 8 <= p && p <= q && q <= o2 && o2 <= o3 && o3 <= vs && vs <= e5 && e5 <= e && e <= x.len()
     &&& x.subrange(i, i + 8) == str("<!ENTITY")
@@ -284,7 +284,7 @@ spec fn pdd_parts(x: Seq<u32>, i: int, n: Seq<u32>, d: Lang, ps: (int, int, int,
 }
 
 /// A `PEDecl` named `n` at `i` splits into its parts.
-proof fn lemma_pdd_split(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang) -> (ps: (int, int, int, int, int, int, int))
+pub proof fn lemma_pdd_split(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang) -> (ps: (int, int, int, int, int, int, int))
     requires
         0 <= i <= x.len(),
         cat(pe_decl_def(n, d1), any_text())(x.subrange(i, x.len() as int)),
@@ -948,7 +948,7 @@ proof fn lemma_prepend(a: Seq<u32>, b: Seq<u32>, r: Read)
 }
 
 /// A text in `wfc_pes_in_internal_subset` that is not empty has a split.
-proof fn lemma_has_split(u: Seq<u32>)
+pub proof fn lemma_has_split(u: Seq<u32>)
     requires
         u.len() > 0,
         wfc_pes_in_internal_subset()(u),
@@ -1028,7 +1028,7 @@ fn concat(a: &[u32], b: &[u32]) -> (r: Vec<u32>)
 }
 
 /// The name in a [69] `PEReference`.
-proof fn lemma_ref_name(it: Seq<u32>)
+pub proof fn lemma_ref_name(it: Seq<u32>)
     requires
         p_pe_reference()(it),
     ensures
@@ -1132,7 +1132,7 @@ pub open spec fn own_after(stack: Seq<Seq<u32>>, own: Seq<u32>, it: Seq<u32>) ->
 }
 
 /// One step of `read_text` from `k`: the first item, then the rest.
-proof fn lemma_text_step(
+pub proof fn lemma_text_step(
     f: nat,
     sa: bool,
     pre: Seq<u32>,
@@ -1167,6 +1167,8 @@ proof fn lemma_text_step(
             other => other,
         },
 {
+    hide(first_item);
+    hide(markupdecl_without_pe);
     hide(item);
     hide(wfc_pes_in_internal_subset);
     hide(p_pe_reference);
@@ -1383,12 +1385,12 @@ pub proof fn lemma_dtd_read_at(sa: bool, x: Seq<u32>, f: nat)
     lemma_mono_text(m, f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x);
 }
 
-/// Executable: the internal subset `x` as read (`dtd_read`), with fuel `x.len()`. If that runs
-/// out, the result is `Fuel` and says only that it did; otherwise it is `dtd_read`.
+/// Executable: the internal subset `x` as read (`dtd_read`), with fuel `x.len()`, which never
+/// runs out (`interp::fuel::lemma_dtd_read_fuel`).
 pub fn dtd_read_x(sa: bool, x: &[u32]) -> (r: ReadX)
     ensures
-        !(rx_view(r) is Fuel) ==> rx_view(r) == dtd_read(sa, x@),
-        rx_view(r) is Fuel ==> dtd_read_at(x@.len(), sa, x@) is Fuel,
+        rx_view(r) == dtd_read(sa, x@),
+        !(rx_view(r) is Fuel),
 {
     let mut stack: Vec<Vec<u32>> = Vec::new();
     proof {
@@ -1398,9 +1400,7 @@ pub fn dtd_read_x(sa: bool, x: &[u32]) -> (r: ReadX)
     let r = read_text_x(x.len(), sa, e.as_slice(), e.as_slice(), false, &mut stack, x);
     proof {
         assert(e@ =~= Seq::<u32>::empty());
-        if !(rx_view(r) is Fuel) {
-            lemma_dtd_read_at(sa, x@, x@.len());
-        }
+        crate::interp::fuel::lemma_dtd_read_fuel(sa, x@);
     }
     r
 }
