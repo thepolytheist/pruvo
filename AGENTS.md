@@ -20,7 +20,8 @@ Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [dec
 0005](docs/decisions/0005-entity-declared.md)), and entity expansion with `WFC-NO-RECURSION`,
 `P-43-CONTENT`, `P-10-ATTVALUE`, the expansion budget and the T4a statement ([decision
 0006](docs/decisions/0006-entity-expansion.md); `spec_expansion_result` is checked, T4a is
-proven). See
+proven; Entity Declared, Parsed Entity and No External Entity References are also stated and
+checked on indirect references, not yet part of `spec_expansion_result`). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout
