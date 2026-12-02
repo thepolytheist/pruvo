@@ -436,8 +436,8 @@ bound and its existence; the rest is PR 3a's lemmas.
   substrings' positions). The document's split into prolog, element and `Misc*` with its
   internal subset exists for every [1] `document` (`lemma_doc_split_exists`).
 
-No `assume`, `admit` or `external_body`. No spec definition changed; `expansion.rs` still
-says T4a is "proven in a later step" in two doc comments, left for the spec's reviewer.
+No `assume`, `admit` or `external_body`. No spec definition changed; two doc comments in
+`expansion.rs` now point to `lemma_t4a` instead of "a later step".
 
 **Evidence:** 3 mutations caught: No Recursion dropped from the assumptions, the length bound
 one character tighter, and the fuel-monotonicity step removed. All new lemmas also verify

@@ -11,7 +11,7 @@
 //! five constraints of this module, not the constraints of earlier steps: the outcome of a
 //! whole document, which checks every rule before the budget, comes with tree construction
 //! (decision 0006). T4a, the bound the budget guarantees, is stated at the end
-//! (`t4a_statement`) and proven in a later step.
+//! (`t4a_statement`) and proven in `interp::t4a::lemma_t4a`.
 
 #[cfg(verus_only)]
 use crate::attlist::p_attlist_decl;
@@ -625,8 +625,8 @@ pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResul
 
 // --- T4a: bounded expansion -------------------------------------------------------------------
 
-/// Theorem T4a (plan §6.2 T4, spec part; decision 0006), stated for review and proven in a
-/// later step. For every document `s` and budget `b`, about `spec_expansion_result`, which
+/// Theorem T4a (plan §6.2 T4, spec part; decision 0006), proven in `interp::t4a::lemma_t4a`.
+/// For every document `s` and budget `b`, about `spec_expansion_result`, which
 /// checks [1] `document` and the constraints of this module only:
 ///
 /// 1. Within budget, the document's expansion exists, and every expansion is at most
