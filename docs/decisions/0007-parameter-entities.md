@@ -268,3 +268,20 @@ using step 2), so it is in `fam(x)`, and the family of its replacement text is i
 longer than `fam(x)`: impossible. `dtd_read_x` now proves `rx_view(r) == dtd_read(sa, x)`
 and never returns `Fuel`.
 
+
+## Follow-up: PR 3 in two parts (ledger 0015)
+
+PR 3 is split:
+
+- **PR 3a** (ledger 0015): the entity definitions over the DTD as read. `doc_split(s, x, i, j)`
+  carries in `x` the DTD as read, `params::dtd_text(s, x0)`, from the internal subset `x0` of
+  the split `doc_split_raw(s, x0, i, j)`; `doc_standalone(s)` is the §5.1 flag. The reading's
+  failures enter `spec_expansion_result` right after [1] `document` (`dtd_fails`, in the order
+  Entity Declared, No Recursion, PE Between Declarations). Legal Character checks both the
+  internal subset and the DTD as read; Entity Declared keeps the subset's own declarations
+  (§4.1) and reaches references through the DTD as read. The document-level Parsed Entity, No
+  External Entity References and No < in Attribute Values bind names in `dtd_text(s, x)`. The
+  checkers run `dtd_read_x` on each candidate subset (`interp::entities::dtd_text_of`). T4a's
+  proof is updated; its statement is unchanged.
+- **PR 3b**: parameter-entity inclusions count against the budget, with a reader that stops
+  at the budget, and T4a's proof updated again.

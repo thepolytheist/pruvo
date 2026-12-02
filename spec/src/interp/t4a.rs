@@ -30,6 +30,8 @@ use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
+use crate::params::dtd_text;
+#[cfg(verus_only)]
 use crate::prolog::{p_misc, p_prolog, p_xml_decl};
 #[cfg(verus_only)]
 use crate::references::{p_char_ref, p_entity_ref};
@@ -998,6 +1000,9 @@ pub proof fn lemma_reachable_good(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>
     ensures
         good(x, a, n),
 {
+    hide(reachable);
+    hide(p_doc_ok);
+    hide(crate::expansion::doc_split);
     if !good(x, a, n) {
         let l: int = x.len() as int + 1;
         let k: int = l * l;
@@ -1161,7 +1166,8 @@ proof fn lemma_doc_split_exists(s: Seq<u32>) -> (r: (Seq<u32>, int, int))
     let i = lemma_tail(p_prolog(), cat(p_element(), star(p_misc())), s, 0);
     let j = lemma_tail(p_element(), star(p_misc()), s, i);
     let x = lemma_prolog_x(s.subrange(0, i));
-    (x, i, j)
+    assert(doc_split_raw(s, x, i, j));
+    (dtd_text(s, x), i, j)
 }
 
 /// **T4a, part 1 (existence)**: a document that satisfies [1] and the five constraints has an
@@ -1213,6 +1219,17 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
                 <= b2.max_count && b.max_size <= b2.max_size ==> #[trigger] spec_expansion_result(s, b2)
                 == ExpansionResult::WithinBudget,
 {
+    hide(doc_expansion);
+    hide(doc_measures);
+    hide(exceeds);
+    hide(dtd_fails);
+    hide(dtd_text);
+    hide(p_document);
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
     if spec_expansion_result(s, b) == ExpansionResult::WithinBudget {
         lemma_within_not_exceeds(s, b);
         lemma_doc_expansion_exists(s);
@@ -1230,6 +1247,9 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
         doc_expansion(s, e)) && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l) by {
         lemma_t4a_limit(s, b, l);
         lemma_doc_expansion_exists(s);
+        assert(p_doc_ok(s));
+        assert(wfc_no_recursion()(s));
+        assert(entities_content()(s) && entities_att_text()(s));
     }
     assert forall|b2: Budget|
         spec_expansion_result(s, b) == ExpansionResult::WithinBudget && b.max_depth <= b2.max_depth && b.max_count <= b2.max_count
@@ -1243,6 +1263,17 @@ pub proof fn lemma_t4a()
     ensures
         t4a_statement(),
 {
+    hide(doc_expansion);
+    hide(doc_measures);
+    hide(exceeds);
+    hide(dtd_fails);
+    hide(dtd_text);
+    hide(p_document);
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
     assert forall|s: Seq<u32>, b: Budget|
         {
             &&& spec_expansion_result(s, b) == ExpansionResult::WithinBudget ==> {

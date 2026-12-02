@@ -29,6 +29,8 @@ use crate::dtd::{
     entity_value_without_pe, markupdecl_without_pe, p_markupdecl, wfc_pes_in_internal_subset,
 };
 #[cfg(verus_only)]
+use crate::entities::xml_decl_standalone;
+#[cfg(verus_only)]
 use crate::entity_decl::{entity_decl_with, p_external_id, p_pe_def};
 #[cfg(verus_only)]
 use crate::expansion::replacement_text;
@@ -256,6 +258,24 @@ pub open spec fn dtd_read(sa: bool, x: Seq<u32>) -> Read {
         dtd_read_at(f, sa, x)
     } else {
         Read::Fuel
+    }
+}
+
+// --- The DTD as read for a document ------------------------------------------------------------
+
+/// The document `s` starts with an [23] `XMLDecl` whose [32] `SDDecl` is `'yes'`: XML 1.0 (Fifth
+/// Edition) §2.9, the standalone flag of the §5.1 cutoff.
+pub open spec fn doc_standalone(s: Seq<u32>) -> bool {
+    exists|i: int| 0 <= i <= s.len() && #[trigger] xml_decl_standalone()(s.subrange(0, i))
+}
+
+/// The DTD as read from the internal subset `x` of the document `s`: what `dtd_read` emits, or
+/// nothing when the reading fails (the document is then not well-formed, `dtd_failure`;
+/// decision 0007, ledger 0015).
+pub open spec fn dtd_text(s: Seq<u32>, x: Seq<u32>) -> Seq<u32> {
+    match dtd_read(doc_standalone(s), x) {
+        Read::Ok(o, _) => o,
+        _ => Seq::empty(),
     }
 }
 

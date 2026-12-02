@@ -52,6 +52,8 @@ use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::notation::p_notation_decl;
 #[cfg(verus_only)]
+use crate::params::{Read, doc_standalone, dtd_read, dtd_text};
+#[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{p_eq, p_misc};
@@ -355,15 +357,29 @@ pub open spec fn ref_path(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32
 
 /// The document `s` splits into a prolog with internal subset `x` (empty when there is none),
 /// the document element `s[i..j]`, and `Misc*` (production [1]).
-pub open spec fn doc_split(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
+pub open spec fn doc_split_raw(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
     &&& 0 <= i <= j <= s.len()
     &&& prolog_with(x)(s.subrange(0, i))
     &&& p_document()(s)
     &&& star(p_misc())(s.subrange(j, s.len() as int))
 }
 
-/// The entity reference `(a, n)` is in the document element of `s`, whose internal subset is
-/// `x`, or reached from one through replacement texts.
+/// The document `s` splits as in `doc_split_raw`, with `x` the DTD as read from its internal
+/// subset (`dtd_text`): the declarations that bind and expand entities, those in parameter
+/// entities included (decision 0007, ledger 0015).
+pub open spec fn doc_split(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
+    exists|x0: Seq<u32>| #[trigger] doc_split_raw(s, x0, i, j) && x == dtd_text(s, x0)
+}
+
+/// The reading of the internal subset of the document `s` fails with `rule` (decision 0007:
+/// `WFC-PE-BETWEEN-DECLARATIONS`, `WFC-NO-RECURSION`, `WFC-ENTITY-DECLARED`).
+pub open spec fn dtd_fails(s: Seq<u32>, rule: Rule) -> bool {
+    exists|x0: Seq<u32>, i: int, j: int|
+        #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read(doc_standalone(s), x0) == Read::Fail(rule)
+}
+
+/// The entity reference `(a, n)` is in the document element of `s`, whose DTD as read is `x`,
+/// or reached from one through replacement texts.
 pub open spec fn reachable(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
     exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
         #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
@@ -432,7 +448,8 @@ pub open spec fn int_subset_legal_chars() -> Lang {
 pub open spec fn entities_legal_characters() -> Lang {
     |s: Seq<u32>|
         forall|x: Seq<u32>, i: int, j: int|
-            #[trigger] doc_split(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
+            #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
+                && int_subset_legal_chars()(dtd_text(s, x))
 }
 
 /// §4.3.2: "An internal general parsed entity is well-formed if its replacement text matches
@@ -469,13 +486,14 @@ pub open spec fn entities_att_text() -> Lang {
 // the document reaches, through replacement texts too, with the same rule IDs.
 
 /// The entity reference `(a, n)` is reached from the document element of `s` as in
-/// `reachable`, in a split whose prolog is `prolog_declaring(x)`: where WFC Entity Declared
-/// applies (decision 0005).
+/// `reachable`, in a split whose prolog is `prolog_declaring(x)`, with internal subset `x`:
+/// where WFC Entity Declared applies (decision 0005). Replacement texts are those of the DTD
+/// as read (`dtd_text`, ledger 0015).
 pub open spec fn reachable_declaring(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
     exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
-        #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
-        doc_split(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k
-            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))
+        #![trigger doc_split_raw(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
+        doc_split_raw(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k
+            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(dtd_text(s, x), ns[k].0, ns[k].1, a, n, kk))
 }
 
 /// Well-formedness constraint: Entity Declared, XML 1.0 (Fifth Edition) §4.1, on every entity
@@ -639,12 +657,19 @@ pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
 }
 
 /// The outcome of expanding the document `s` within the budget `b`: the first of [1]
-/// `document` and the eight constraints of this module that it breaks, else the first limit it
+/// `document`, the reading of its internal subset (`dtd_fails`, decision 0007, ledger 0015) and
+/// the eight constraints of this module that it breaks, else the first limit it
 /// exceeds (depth, count, size), else within budget. The other constraints of earlier steps are
 /// not checked here; the outcome of a whole document checks them too (decision 0006).
 pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
     if !p_document()(s) {
         ExpansionResult::NotWellFormed(Rule::P1Document)
+    } else if dtd_fails(s, Rule::WfcEntityDeclared) {
+        ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
+    } else if dtd_fails(s, Rule::WfcNoRecursion) {
+        ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
+    } else if dtd_fails(s, Rule::WfcPeBetweenDeclarations) {
+        ExpansionResult::NotWellFormed(Rule::WfcPeBetweenDeclarations)
     } else if !wfc_no_recursion()(s) {
         ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
     } else if !entities_legal_characters()(s) {

@@ -441,3 +441,57 @@ fn entity_refs() {
         assert_eq!(check(d), *want, "entity references of {d:?}");
     }
 }
+
+#[test]
+fn dtd_as_read() {
+    let w = DEFAULT_BUDGET;
+    // A declaration from a parameter entity binds its entity (ledger 0015): it expands, and
+    // its replacement text is checked like any other.
+    let pe = |decl: &str, body: &str| format!("<!DOCTYPE d [<!ENTITY % p '{decl}'>%p;]>{body}");
+    assert_eq!(outcome(&pe("<!ENTITY e \"x\">", "<d>&e;</d>"), w), "within");
+    assert_eq!(
+        outcome(&pe("<!ENTITY e \"x\">", "<d>&e;&e;</d>"), budget(1, 1, 1)),
+        "count"
+    );
+    assert_eq!(
+        outcome(&pe("<!ENTITY a \"&a;\">", "<d>&a;</d>"), w),
+        "WFC-NO-RECURSION"
+    );
+    assert_eq!(
+        outcome(&pe("<!ENTITY e \"&#0;\">", "<d>&e;</d>"), w),
+        "WFC-LEGAL-CHARACTER"
+    );
+    assert_eq!(
+        outcome(&pe("<!ENTITY e \"&#60;x\">", "<d>&e;</d>"), w),
+        "P-43-CONTENT"
+    );
+    // Entity Declared does not apply once the subset references a parameter entity.
+    assert_eq!(
+        outcome("<!DOCTYPE d [<!ENTITY % p ''>%p;]><d>&e;</d>", w),
+        "within"
+    );
+    // Reading failures name their rule: an undeclared parameter entity in a standalone
+    // document, a recursive one (its text names it through a character reference), and one
+    // whose text is not whole declarations.
+    assert_eq!(
+        outcome(
+            "<?xml version='1.0' standalone='yes'?><!DOCTYPE d [%q;]><d/>",
+            w
+        ),
+        "WFC-ENTITY-DECLARED"
+    );
+    assert_eq!(
+        outcome("<!DOCTYPE d [<!ENTITY % p '&#37;p;'>%p;]><d/>", w),
+        "WFC-NO-RECURSION"
+    );
+    assert_eq!(
+        outcome(&pe("<!ENTITY e", "<d/>"), w),
+        "WFC-PE-BETWEEN-DECLARATIONS"
+    );
+    // The steps 1-2 rules on references follow the DTD as read too.
+    let unp = pe("<!ENTITY u SYSTEM \"u\" NDATA n>", "<d>&e;</d>").replace(
+        "[<!ENTITY % p",
+        "[<!NOTATION n SYSTEM 'n'><!ENTITY e '&u;'><!ENTITY % p",
+    );
+    assert_eq!(check_entity_refs(&cps(&unp)), Some(Rule::WfcParsedEntity));
+}
