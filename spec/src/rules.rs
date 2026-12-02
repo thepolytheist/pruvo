@@ -45,6 +45,10 @@ pub enum Rule {
     /// The replacement text of an internal entity referenced in an attribute value is not text
     /// that production [10] `AttValue` allows, XML 1.0 (Fifth Edition) §3.3.3, §4.4.5.
     P10AttValue,
+    /// Well-formedness constraint: PE Between Declarations, XML 1.0 (Fifth Edition) §2.8: the
+    /// replacement text of a parameter entity included in a [28a] `DeclSep` is not whole
+    /// declarations (decision 0007).
+    WfcPeBetweenDeclarations,
 }
 
 /// Outcome of a well-formedness check.
@@ -76,6 +80,7 @@ impl Rule {
             Rule::WfcNoRecursion => "WFC-NO-RECURSION",
             Rule::P43Content => "P-43-CONTENT",
             Rule::P10AttValue => "P-10-ATTVALUE",
+            Rule::WfcPeBetweenDeclarations => "WFC-PE-BETWEEN-DECLARATIONS",
         }
     }
 }

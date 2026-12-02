@@ -184,3 +184,18 @@ declarations read is never exhausted, and the outcome is the one at any such fue
 declaration ends at its own `>`, and the reading of `S` does not depend on how it is split),
 so the relation is a function of the text and the state. PR 2 proves that and checks the
 reading with an executable reader.
+
+## Follow-up: the definitions (PR 2a)
+
+`spec/src/params.rs` states the reading, for review before its checker (as decision 0006's
+first PR did): `read_item` and `read_text` (mutually recursive, with fuel), `dtd_read` (the
+outcome at the least fuel not exhausted), the binding `pe_binds` / `pe_rt_of`, and the new
+rule `WFC-PE-BETWEEN-DECLARATIONS` (`Rule::WfcPeBetweenDeclarations`). No existing definition
+changes. Two choices make the reading a function: a text splits at its shortest item whose
+remainder is still `wfc_pes_in_internal_subset` (`first_item`), and the replacement text of
+a binding declaration is chosen (`pe_rt`); PR 2b's checker proves both unique on the texts
+it reads. The reading also names `WFC-ENTITY-DECLARED` for an undeclared reference in the
+internal subset itself of a `standalone='yes'` document that the internal subset itself does
+not declare before it (`own`: declarations inside parameter entities do not count, §2.9). In
+DTD, the entity definitions over the DTD as read, and the budget follow as planned.
+
