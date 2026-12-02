@@ -52,3 +52,29 @@ fn pe_binding() {
         );
     }
 }
+
+#[test]
+fn first_items() {
+    use pruvo_spec::interp::params::first_item_of;
+    // The shortest first item whose rest is still `wfc_pes_in_internal_subset` (§2.8).
+    let cases: &[(&str, Option<usize>)] = &[
+        ("", None),
+        (" ", Some(1)),
+        ("  <!-- c -->", Some(1)),
+        ("%p;", Some(3)),
+        ("%p;%q;", Some(3)),
+        ("<!-- c --> ", Some(10)),
+        ("<!ENTITY a 'x'>%p;", Some(15)),
+        ("<!ENTITY % a 'x'>", Some(17)),
+        ("<?pi x?>", Some(8)),
+        // Not `wfc_pes_in_internal_subset`: no split.
+        ("<!ENTITY a '%p;'>", None),
+        ("<!ENTITY a 'x'", None),
+        (" junk", None),
+        ("%p", None),
+    ];
+    for &(t, want) in cases {
+        let t2: Vec<u32> = t.chars().map(u32::from).collect();
+        assert_eq!(first_item_of(&t2), want, "{t:?}");
+    }
+}

@@ -210,3 +210,9 @@ PR 2b's first part checks it: `interp::params::pe_lookup` finds the least positi
 of where whole declarations end, reads the `PEDef` there at positions fixed by the
 declaration's start (`lemma_pdd_positions_unique`), and proves its result equal to
 `pe_binds` and `pe_rt_of`, so `pe_rt` names the one replacement text.
+
+PR 2b's second part checks the split of a text into items: `interp::params::suf_table`
+computes, from the end, which suffixes of the text are `wfc_pes_in_internal_subset`, and
+`first_item_at` returns the shortest item from a position whose rest is one of them, proven
+equal to `first_item`. One table serves every remainder the reader visits.
+

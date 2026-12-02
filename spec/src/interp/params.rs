@@ -6,11 +6,15 @@
 //! declarations (`pe_first`, ledger 0014). Its [74] `PEDef` starts at the first non-space
 //! character after the name, at a position fixed by the declaration's start
 //! (`lemma_pdd_positions_unique`), so the replacement text there is the only one (`pe_rt`).
+//!
+//! `suf_table` and `first_item_at` split a text into the items of the reading: the suffixes
+//! that are still `wfc_pes_in_internal_subset`, computed once from the end, then the shortest
+//! item from a position whose remainder is one of them (`first_item`).
 
 #[cfg(verus_only)]
 use crate::common::{p_entity_value, p_pubid_literal, p_s, p_system_literal, space};
 #[cfg(verus_only)]
-use crate::dtd::p_markupdecl;
+use crate::dtd::{markupdecl_without_pe, p_decl_sep, p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
 use crate::element_decl::p_cp;
 #[cfg(verus_only)]
@@ -20,6 +24,9 @@ use crate::expansion::replacement_text;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::common::{ends_opt_s, ends_s};
+#[cfg(verus_only)]
+use crate::interp::dtd::lemma_dtd_gen;
+use crate::interp::dtd::{ends_entity_value_without_pe, ends_markupdecl_gen};
 use crate::interp::element_decl::{copy_ends, cp_table_full};
 use crate::interp::ends::*;
 use crate::interp::entities::{ends_markupdecl_c, find_char, space_run};
@@ -31,10 +38,13 @@ use crate::interp::expansion::replacement_text_of;
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::references::ends_pe_reference;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::params::*;
+#[cfg(verus_only)]
+use crate::references::p_pe_reference;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -636,6 +646,240 @@ pub fn pe_lookup(pre: &[u32], n: &[u32]) -> (res: (bool, Option<Vec<u32>>))
         }
     }
     (true, rt)
+}
+
+// --- The items of a text -----------------------------------------------------------------------
+
+/// `item()` is `alt(markupdecl_without_pe(), p_decl_sep())` in another order, so a star of
+/// items is `wfc_pes_in_internal_subset`.
+pub proof fn lemma_item_star(u: Seq<u32>)
+    ensures
+        wfc_pes_in_internal_subset()(u) == in_star(item(), u),
+{
+    assert(item() =~= alt(markupdecl_without_pe(), p_decl_sep()));
+}
+
+/// One step of a star from `j`: a first item up to some `k`, then a star.
+proof fn lemma_star_from(a: Lang, t: Seq<u32>, j: int)
+    requires
+        0 <= j < t.len(),
+    ensures
+        in_star(a, t.subrange(j, t.len() as int)) == exists|k: int|
+            j < k <= t.len() && #[trigger] a(t.subrange(j, k)) && in_star(a, t.subrange(k, t.len() as int)),
+{
+    let len = t.len() as int;
+    let y = t.subrange(j, len);
+    if in_star(a, y) {
+        let i = choose|i: int| 1 <= i <= y.len() && #[trigger] a(y.subrange(0, i)) && in_star(a, y.subrange(i, y.len() as int));
+        assert(y.subrange(0, i) =~= t.subrange(j, j + i));
+        assert(y.subrange(i, y.len() as int) =~= t.subrange(j + i, len));
+    }
+    if exists|k: int| j < k <= t.len() && #[trigger] a(t.subrange(j, k)) && in_star(a, t.subrange(k, t.len() as int)) {
+        let k = choose|k: int| j < k <= t.len() && #[trigger] a(t.subrange(j, k)) && in_star(a, t.subrange(k, t.len() as int));
+        assert(y.subrange(0, k - j) =~= t.subrange(j, k));
+        assert(y.subrange(k - j, y.len() as int) =~= t.subrange(k, len));
+    }
+}
+
+/// Ends of `item()`, with the content particles decided by `fcp`.
+fn ends_item<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, p_cp()),
+    ensures
+        is_ends(s@, k as int, item(), r@),
+{
+    proof {
+        lemma_dtd_gen();
+    }
+    let md = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+            ends_fn_at(fcp, s2, p_cp()),
+        ensures
+            is_ends(s2@, k2 as int, markupdecl_without_pe(), r@),
+        {
+            proof {
+                lemma_dtd_gen();
+            }
+            ends_markupdecl_gen(s2, k2, fcp, Ghost(p_cp()), &ends_entity_value_without_pe, Ghost(crate::dtd::entity_value_without_pe()))
+        };
+    let sep = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+        ensures
+            is_ends(s2@, k2 as int, alt(p_s(), p_pe_reference()), r@),
+        { ends_alt(s2, k2, &ends_s, &ends_pe_reference, Ghost(p_s()), Ghost(p_pe_reference())) };
+    ends_alt(s, k, &md, &sep, Ghost(markupdecl_without_pe()), Ghost(alt(p_s(), p_pe_reference())))
+}
+
+/// The suffixes of `t` that are `wfc_pes_in_internal_subset`.
+pub open spec fn suf_ok(t: Seq<u32>, suf: Seq<bool>) -> bool {
+    &&& suf.len() == t.len() + 1
+    &&& forall|k: int| 0 <= k <= t.len() ==> #[trigger] suf[k] == wfc_pes_in_internal_subset()(t.subrange(k, t.len() as int))
+}
+
+/// Executable: which suffixes of `t` are `wfc_pes_in_internal_subset`, from the end: a suffix is
+/// one when an item from its start ends where another one starts.
+pub fn suf_table<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC) -> (suf: Vec<bool>)
+    requires
+        ends_fn_at(fcp, t, p_cp()),
+    ensures
+        suf_ok(t@, suf@),
+{
+    let len = t.len();
+    let mut suf = no_ends(t);
+    suf.set(len, true);
+    proof {
+        lemma_item_star(t@.subrange(len as int, len as int));
+    }
+    let mut j = len;
+    while j > 0
+        invariant
+            ends_fn_at(fcp, t, p_cp()),
+            len == t@.len(),
+            j <= len,
+            suf@.len() == len + 1,
+            forall|k: int| j <= k <= len ==> #[trigger] suf@[k] == in_star(item(), t@.subrange(k, len as int)),
+        decreases j,
+    {
+        j -= 1;
+        let e = ends_item(t, j, fcp);
+        let mut k = j + 1;
+        let mut found = false;
+        while k <= len && !found
+            invariant
+                j < len,
+                len == t@.len(),
+                j + 1 <= k <= len + 1,
+                suf@.len() == len + 1,
+                e@.len() == len + 1,
+                found ==> exists|q: int| j < q <= len && #[trigger] e@[q] && suf@[q],
+                !found ==> forall|q: int| j < q < k ==> !(#[trigger] e@[q] && suf@[q]),
+            decreases len + 1 - k + (if found { 0int } else { 1int }),
+        {
+            if e[k] && suf[k] {
+                found = true;
+            } else {
+                k += 1;
+            }
+        }
+        proof {
+            lemma_star_from(item(), t@, j as int);
+            if found {
+                let q = choose|q: int| j < q <= len && #[trigger] e@[q] && suf@[q];
+                assert(item()(t@.subrange(j as int, q)) && in_star(item(), t@.subrange(q, len as int)));
+            }
+            if in_star(item(), t@.subrange(j as int, len as int)) {
+                let q = choose|q: int| j < q <= t@.len() && #[trigger] item()(t@.subrange(j as int, q)) && in_star(item(), t@.subrange(q, t@.len() as int));
+                assert(e@[q] && suf@[q]);
+            }
+        }
+        suf.set(j, found);
+    }
+    proof {
+        assert forall|k: int| 0 <= k <= t@.len() implies #[trigger] suf@[k] == wfc_pes_in_internal_subset()(t@.subrange(k, t@.len() as int)) by {
+            lemma_item_star(t@.subrange(k, t@.len() as int));
+        }
+    }
+    suf
+}
+
+/// The least split is `first_item`.
+proof fn lemma_first_item_is(u: Seq<u32>, i: int)
+    requires
+        item_split(u, i),
+        forall|j: int| 1 <= j < i ==> !#[trigger] item_split(u, j),
+    ensures
+        first_item(u) == i,
+{
+    let f = first_item(u);
+    assert(item_split(u, f) && forall|j: int| 1 <= j < f ==> !#[trigger] item_split(u, j));
+    if f < i {
+        assert(!item_split(u, f));
+    }
+    if i < f {
+        assert(!item_split(u, i));
+    }
+}
+
+/// Executable: the length of the first item of the rest of `t` from `k` (`first_item`), if it
+/// has a split at all (`item_split`).
+pub fn first_item_at<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC, suf: &[bool], k: usize) -> (r: Option<usize>)
+    requires
+        ends_fn_at(fcp, t, p_cp()),
+        suf_ok(t@, suf@),
+        k <= t@.len(),
+    ensures
+        ({
+            let u = t@.subrange(k as int, t@.len() as int);
+            match r {
+                Some(i) => item_split(u, i as int) && first_item(u) == i as int,
+                None => forall|i: int| !#[trigger] item_split(u, i),
+            }
+        }),
+{
+    let len = t.len();
+    let ghost u = t@.subrange(k as int, len as int);
+    if k == len {
+        return None;
+    }
+    let e = ends_item(t, k, fcp);
+    proof {
+        assert forall|i: int| 1 <= i <= u.len() implies #[trigger] item_split(u, i) == (e@[k + i] && suf@[k + i]) by {
+            assert(u.subrange(0, i) =~= t@.subrange(k as int, k + i));
+            assert(u.subrange(i, u.len() as int) =~= t@.subrange(k + i, len as int));
+        }
+    }
+    let _el = e.len();
+    let mut q = k + 1;
+    while q <= len
+        invariant
+            _el == len + 1,
+            len == t@.len(),
+            k < q <= len + 1,
+            u == t@.subrange(k as int, len as int),
+            e@.len() == len + 1,
+            suf@.len() == len + 1,
+            forall|i: int| 1 <= i <= u.len() ==> #[trigger] item_split(u, i) == (e@[k + i] && suf@[k + i]),
+            forall|i: int| 1 <= i < q - k ==> !#[trigger] item_split(u, i),
+        decreases len + 1 - q,
+    {
+        if e[q] && suf[q] {
+            let i = q - k;
+            proof {
+                assert(item_split(u, i as int));
+                lemma_first_item_is(u, i as int);
+            }
+            return Some(i);
+        }
+        q += 1;
+    }
+    None
+}
+
+/// Executable: the length of the first item of `t` (`first_item`), if `t` has a split at all.
+pub fn first_item_of(t: &[u32]) -> (r: Option<usize>)
+    ensures
+        match r {
+            Some(i) => item_split(t@, i as int) && first_item(t@) == i as int,
+            None => forall|i: int| !#[trigger] item_split(t@, i),
+        },
+{
+    let tc = cp_table_full(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == t@,
+            k2 <= _s2@.len(),
+            tc@.len() == t@.len() + 1,
+            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&tc[k2]) };
+    let suf = suf_table(t, &cp);
+    let r = first_item_at(t, &cp, &suf, 0);
+    assert(t@.subrange(0, t@.len() as int) =~= t@);
+    r
 }
 
 } // verus!
