@@ -2123,4 +2123,226 @@ pub proof fn lemma_markupdecl_det(f: Lang)
     lemma_det_alt(e, anopc, f);
 }
 
+// --- One split for a run of declarations and white space ----------------------------------------
+
+/// `x[a..b]` is white space, at least one character.
+pub open spec fn space_atom(x: Seq<u32>, a: int, b: int) -> bool {
+    &&& a < b
+    &&& forall|q: int| a <= q < b ==> space()(#[trigger] x[q])
+}
+
+/// `b` splits `x` into atoms: each a [29] `markupdecl` or white space.
+#[verifier::opaque]
+pub open spec fn atoms_ok(x: Seq<u32>, b: Seq<int>) -> bool {
+    &&& b.len() >= 1
+    &&& b[0] == 0
+    &&& b[b.len() - 1] == x.len()
+    &&& forall|k: int| #![trigger b[k]] 0 <= k < b.len() - 1 ==> b[k] < b[k + 1] && (p_markupdecl()(x.subrange(b[k], b[k + 1]))
+        || space_atom(x, b[k], b[k + 1]))
+}
+
+/// The facts of `atoms_ok` about atom `k`.
+pub proof fn lemma_atom(x: Seq<u32>, b: Seq<int>, k: int)
+    requires
+        atoms_ok(x, b),
+    ensures
+        b.len() >= 1,
+        b[0] == 0,
+        b[b.len() - 1] == x.len(),
+        0 <= k < b.len() - 1 ==> b[k] < b[k + 1] && (p_markupdecl()(x.subrange(b[k], b[k + 1])) || space_atom(x, b[k], b[k + 1])),
+{
+    reveal(atoms_ok);
+}
+
+/// Atom boundaries are within `x`.
+proof fn lemma_atom_bounds(x: Seq<u32>, b: Seq<int>, k: int)
+    requires
+        atoms_ok(x, b),
+        0 <= k < b.len(),
+    ensures
+        0 <= b[k] <= x.len(),
+    decreases b.len() - k,
+{
+    lemma_atom(x, b, k);
+    if k + 1 < b.len() {
+        lemma_atom_bounds(x, b, k + 1);
+    }
+    lemma_atom_lower(x, b, k);
+}
+
+/// Atom boundaries are at least 0.
+proof fn lemma_atom_lower(x: Seq<u32>, b: Seq<int>, k: int)
+    requires
+        atoms_ok(x, b),
+        0 <= k < b.len(),
+    ensures
+        0 <= b[k],
+    decreases k,
+{
+    lemma_atom(x, b, k);
+    if k > 0 {
+        lemma_atom_lower(x, b, k - 1);
+        lemma_atom(x, b, k - 1);
+    }
+}
+
+/// A [29] `markupdecl` starts with `<`.
+pub proof fn lemma_markupdecl_lt(t: Seq<u32>)
+    requires
+        p_markupdecl()(t),
+    ensures
+        t.len() > 0,
+        t[0] == 0x3C,
+{
+    reveal_strlit("<!ELEMENT");
+    reveal_strlit("<!ATTLIST");
+    reveal_strlit("<!ENTITY");
+    reveal_strlit("<!NOTATION");
+    reveal_strlit("<?");
+    reveal_strlit("<!--");
+    lemma_markupdecl_prefixes();
+    if p_element_decl()(t) {
+        lemma_prefix(str("<!ELEMENT"), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_content_spec(), cat(opt(p_s()), lit(str(">"))))))), t, 0);
+    } else if p_attlist_decl()(t) {
+        lemma_prefix(str("<!ATTLIST"), cat(p_s(), cat(p_name_grammar(), cat(star(p_att_def()), cat(opt(p_s()), lit(str(">")))))), t, 0);
+    } else if p_ge_decl()(t) {
+        lemma_prefix(str("<!ENTITY"), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_entity_def(), cat(opt(p_s()), lit(str(">"))))))), t, 0);
+    } else if p_pe_decl()(t) {
+        lemma_prefix(
+            str("<!ENTITY"),
+            cat(p_s(), cat(lit(str("%")), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_pe_def(), cat(opt(p_s()), lit(str(">"))))))))),
+            t,
+            0,
+        );
+    } else if p_notation_decl()(t) {
+        lemma_prefix(str("<!NOTATION"), cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(alt(p_external_id(), p_public_id()), cat(opt(p_s()), lit(str(">"))))))), t, 0);
+    } else if p_pi()(t) {
+        lemma_prefix(str("<?"), cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>"))), t, 0);
+    } else {
+        lemma_prefix(str("<!--"), cat(star(comment_piece()), lit(str("-->"))), t, 0);
+    }
+}
+
+/// From atom `k`, skip the atoms inside white space that ends at `j`.
+proof fn lemma_skip_spaces(x: Seq<u32>, b: Seq<int>, k: int, j: int) -> (k2: int)
+    requires
+        atoms_ok(x, b),
+        0 <= k < b.len(),
+        b[k] <= j <= x.len(),
+        forall|q: int| b[k] <= q < j ==> space()(#[trigger] x[q]),
+    ensures
+        k <= k2 < b.len(),
+        b[k2] <= j,
+        b[k2] == j || (k2 + 1 < b.len() && j < b[k2 + 1] && space_atom(x, b[k2], b[k2 + 1])),
+    decreases j - b[k],
+{
+    hide(p_markupdecl);
+    lemma_atom(x, b, k);
+    lemma_atom_bounds(x, b, k);
+    if b[k] == j {
+        k
+    } else {
+        assert(k + 1 < b.len());
+        lemma_atom_bounds(x, b, k + 1);
+        assert(b[k] < b[k + 1]);
+        if p_markupdecl()(x.subrange(b[k], b[k + 1])) {
+            lemma_markupdecl_lt(x.subrange(b[k], b[k + 1]));
+            assert(x.subrange(b[k], b[k + 1])[0] == x[b[k]]);
+            assert(space()(x[b[k]]));
+        }
+        if j < b[k + 1] {
+            k
+        } else {
+            lemma_atom(x, b, k + 1);
+            lemma_skip_spaces(x, b, k + 1, j)
+        }
+    }
+}
+
+/// The walk of `lemma_aligned`: from a common position `i` of the atoms and the declarations
+/// up to `p`.
+proof fn lemma_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int, e: int)
+    requires
+        atoms_ok(x, b),
+        0 <= k < b.len(),
+        b[k] <= i <= p <= e <= x.len(),
+        b[k] == i || (k + 1 < b.len() && i < b[k + 1] && space_atom(x, b[k], b[k + 1])),
+        in_star(alt(p_markupdecl(), p_s()), x.subrange(i, p)),
+        p_markupdecl()(x.subrange(p, e)),
+    ensures
+        exists|k2: int| 0 <= k2 && k2 + 1 < b.len() && b[k2] == p && #[trigger] b[k2 + 1] == e,
+    decreases p - i,
+{
+    hide(p_markupdecl);
+    hide(p_s);
+    lemma_atom(x, b, k);
+    lemma_atom_bounds(x, b, k);
+    lemma_markupdecl_lt(x.subrange(p, e));
+    assert(x.subrange(p, e)[0] == x[p]);
+    lemma_markupdecl_det(anything());
+    lemma_runs();
+    if i == p {
+        if b[k] < i {
+            assert(space()(x[p]));
+        } else {
+            assert(k + 1 < b.len());
+            lemma_atom_bounds(x, b, k + 1);
+            if !p_markupdecl()(x.subrange(b[k], b[k + 1])) {
+                assert(space()(x[b[k]]));
+            }
+            assert(anything()(x.subrange(e, e)));
+            assert(anything()(x.subrange(b[k + 1], b[k + 1])));
+            lemma_det2(p_markupdecl(), p_markupdecl(), anything(), x, p, e, b[k + 1]);
+        }
+    } else {
+        let u = x.subrange(i, p);
+        let m = choose|m: int| 1 <= m <= u.len() && #[trigger] alt(p_markupdecl(), p_s())(u.subrange(0, m)) && in_star(
+            alt(p_markupdecl(), p_s()),
+            u.subrange(m, u.len() as int),
+        );
+        assert(u.subrange(0, m) =~= x.subrange(i, i + m));
+        assert(u.subrange(m, u.len() as int) =~= x.subrange(i + m, p));
+        if p_markupdecl()(x.subrange(i, i + m)) {
+            lemma_markupdecl_lt(x.subrange(i, i + m));
+            assert(x.subrange(i, i + m)[0] == x[i]);
+            if b[k] < i {
+                assert(space()(x[i]));
+            }
+            assert(k + 1 < b.len());
+            lemma_atom_bounds(x, b, k + 1);
+            if !p_markupdecl()(x.subrange(b[k], b[k + 1])) {
+                assert(space()(x[b[k]]));
+            }
+            assert(anything()(x.subrange(i + m, i + m)));
+            assert(anything()(x.subrange(b[k + 1], b[k + 1])));
+            lemma_det2(p_markupdecl(), p_markupdecl(), anything(), x, i, i + m, b[k + 1]);
+            lemma_walk(x, b, k + 1, i + m, p, e);
+        } else {
+            let j = i + m;
+            assert forall|q: int| b[k] <= q < j implies space()(#[trigger] x[q]) by {
+                if q >= i {
+                    assert(x.subrange(i, j)[q - i] == x[q]);
+                }
+            }
+            let k2 = lemma_skip_spaces(x, b, k, j);
+            lemma_walk(x, b, k2, j, p, e);
+        }
+    }
+}
+
+/// A [29] `markupdecl` that starts after whole declarations and white space, in a text split
+/// into atoms, is one of the atoms.
+pub proof fn lemma_aligned(x: Seq<u32>, b: Seq<int>, p: int, e: int)
+    requires
+        atoms_ok(x, b),
+        0 <= p <= e <= x.len(),
+        star(alt(p_markupdecl(), p_s()))(x.subrange(0, p)),
+        p_markupdecl()(x.subrange(p, e)),
+    ensures
+        exists|k: int| 0 <= k && k + 1 < b.len() && b[k] == p && #[trigger] b[k + 1] == e,
+{
+    lemma_atom(x, b, 0);
+    lemma_walk(x, b, 0, 0, p, e);
+}
+
 } // verus!
