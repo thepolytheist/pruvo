@@ -48,8 +48,9 @@ The W3C text involved:
 references to internal parameter entities included at most `f` deep gives the declarations
 `y`. Written as a traced grammar (decision 0006): [28b] `intSubset` whose `DeclSep` leaf
 emits, for `%p;`, `" " + t + " "` where `t` is the replacement text of `p` read the same way
-(§4.4.8), and every other piece emits itself. The union over `f` is the DTD as read, as for
-`exp_at`.
+(§4.4.8), and every other piece emits itself, except as §5.1 says below. The union over `f`
+is the DTD as read, as for `exp_at`. It takes one more parameter, whether the document is
+`standalone='yes'`, for the §5.1 cutoff.
 
 - **Which declaration of `p`**: the first declaration of `p` in the DTD as read *before* the
   reference (§4.1: declared before referenced; §4.2: the first is binding). A parameter entity
@@ -57,7 +58,10 @@ emits, for `%p;`, `" " + t + " "` where `t` is the replacement text of `p` read 
 - **A reference that is not read**: to an external parameter entity (v1 reads none), or to an
   undeclared one. Its text is empty. Per §5.1, the entity and attribute-list declarations
   after it are not processed, "since the entity may have contained overriding declarations",
-  except with `standalone='yes'`, where they "MUST" be processed. Where Entity Declared
+  except with `standalone='yes'`, where they "MUST" be processed. The cutoff is part of the
+  DTD as read: without `standalone='yes'`, an entity or attribute-list declaration after the
+  first unread reference emits nothing, so nothing that reads the DTD as read (binding,
+  replacement texts, the expansion) sees it. Where Entity Declared
   applies (`standalone='yes'`), an undeclared parameter entity referenced in the internal
   subset itself is `WFC-ENTITY-DECLARED`; a reference inside a parameter entity's replacement
   text is exempt (§4.1: "an entity reference that does not occur within the external subset
