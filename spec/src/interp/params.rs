@@ -1,0 +1,635 @@
+//! Checkers for the reading of the internal subset (`crate::params`, decision 0007): the binding
+//! declaration of a parameter entity among the declarations read so far (§4.2), and its
+//! replacement text (§4.5).
+//!
+//! `pe_lookup` finds the least position where a [72] `PEDecl` of the name starts after whole
+//! declarations (`pe_first`, ledger 0014). Its [74] `PEDef` starts at the first non-space
+//! character after the name, at a position fixed by the declaration's start
+//! (`lemma_pdd_positions_unique`), so the replacement text there is the only one (`pe_rt`).
+
+#[cfg(verus_only)]
+use crate::common::{p_entity_value, p_pubid_literal, p_s, p_system_literal, space};
+#[cfg(verus_only)]
+use crate::dtd::p_markupdecl;
+#[cfg(verus_only)]
+use crate::element_decl::p_cp;
+#[cfg(verus_only)]
+use crate::entity_decl::{p_external_id, p_pe_def};
+#[cfg(verus_only)]
+use crate::expansion::replacement_text;
+#[cfg(verus_only)]
+use crate::grammar::*;
+use crate::interp::common::{ends_opt_s, ends_s};
+use crate::interp::element_decl::{copy_ends, cp_table_full};
+use crate::interp::ends::*;
+use crate::interp::entities::{ends_markupdecl_c, find_char, space_run};
+#[cfg(verus_only)]
+use crate::interp::entities::{lemma_cat_in, lemma_ev_shape, lemma_mid};
+use crate::interp::entity_decl::{ends_kw_entity, ends_kw_gt, ends_kw_percent, ends_pe_def};
+use crate::interp::expansion::replacement_text_of;
+#[cfg(verus_only)]
+use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
+#[cfg(verus_only)]
+use crate::interp::names::lemma_name_grammar;
+#[cfg(verus_only)]
+use crate::names::p_name_grammar;
+#[cfg(verus_only)]
+use crate::params::*;
+use vstd::prelude::*;
+use vstd::slice::slice_subrange;
+
+verus! {
+
+// --- Ends -------------------------------------------------------------------------------------
+
+/// Ends of `markupdecl | S`, with the content particles decided by `fcp`.
+fn ends_decl_or_s<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, p_cp()),
+    ensures
+        is_ends(s@, k as int, alt(p_markupdecl(), p_s()), r@),
+{
+    let md = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+            ends_fn_at(fcp, s2, p_cp()),
+        ensures
+            is_ends(s2@, k2 as int, p_markupdecl(), r@),
+        { ends_markupdecl_c(s2, k2, fcp) };
+    ends_alt(s, k, &md, &ends_s, Ghost(p_markupdecl()), Ghost(p_s()))
+}
+
+/// Executable: where whole declarations of `pre` can end, `star(markupdecl | S)` from 0.
+fn decls_table(pre: &[u32]) -> (r: Vec<bool>)
+    ensures
+        is_ends(pre@, 0, star(alt(p_markupdecl(), p_s())), r@),
+{
+    let t = cp_table_full(pre);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == pre@,
+            k2 <= _s2@.len(),
+            t@.len() == pre@.len() + 1,
+            forall|k: int| 0 <= k <= pre@.len() ==> is_ends(pre@, k, p_cp(), #[trigger] t@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&t[k2]) };
+    let item = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+            ends_fn_at(&cp, s2, p_cp()),
+        ensures
+            is_ends(s2@, k2 as int, alt(p_markupdecl(), p_s()), r@),
+        { ends_decl_or_s(s2, k2, &cp) };
+    ends_star(pre, 0, &item, Ghost(alt(p_markupdecl(), p_s())))
+}
+
+/// Ends of `PEDef` restricted to `PEDef` (`pe_def_and(p_pe_def())`).
+fn ends_pe_def_and(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, pe_def_and(p_pe_def()), r@),
+{
+    ends_pe_def(s, k)
+}
+
+/// Ends of a [72] `PEDecl` named `n` (`pe_decl_def(n, p_pe_def())`), from `k`.
+fn ends_pe_decl_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, pe_decl_def(n@, p_pe_def()), r@),
+{
+    let ln = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            k2 <= s2@.len(),
+        ensures
+            is_ends(s2@, k2 as int, lit(n@), r@),
+        { ends_lit(s2, k2, n) };
+    ends_cat9(
+        s,
+        k,
+        &ends_kw_entity,
+        &ends_s,
+        &ends_kw_percent,
+        &ends_s,
+        &ln,
+        &ends_s,
+        &ends_pe_def_and,
+        &ends_opt_s,
+        &ends_kw_gt,
+        Ghost(lit(str("<!ENTITY"))),
+        Ghost(p_s()),
+        Ghost(lit(str("%"))),
+        Ghost(p_s()),
+        Ghost(lit(n@)),
+        Ghost(p_s()),
+        Ghost(pe_def_and(p_pe_def())),
+        Ghost(opt(p_s())),
+        Ghost(lit(str(">"))),
+    )
+}
+
+/// Executable: whether some entry of `e` holds.
+fn any_end(e: &[bool]) -> (r: bool)
+    ensures
+        r == exists|j: int| 0 <= j < e@.len() && #[trigger] e@[j],
+{
+    let mut j: usize = 0;
+    while j < e.len()
+        invariant
+            j <= e@.len(),
+            forall|q: int| 0 <= q < j ==> !#[trigger] e@[q],
+        decreases e@.len() - j,
+    {
+        if e[j] {
+            return true;
+        }
+        j += 1;
+    }
+    false
+}
+
+// --- The shape of a declaration ---------------------------------------------------------------
+
+/// The positions of a `PEDecl` that starts at `i`: white space up to the `%` at `p`, white
+/// space up to the name at `o2`, a name of length `nlen`, white space up to the `PEDef` at `vs`.
+pub open spec fn pdd_positions(x: Seq<u32>, i: int, nlen: int, p: int, o2: int, vs: int) -> bool {
+    &&& i + 8 < p
+    &&& forall|j: int| i + 8 <= j < p ==> space()(#[trigger] x[j])
+    &&& x[p] == 0x25
+    &&& p + 1 < o2
+    &&& forall|j: int| p + 1 <= j < o2 ==> space()(#[trigger] x[j])
+    &&& !space()(x[o2])
+    &&& o2 + nlen < vs
+    &&& forall|j: int| o2 + nlen <= j < vs ==> space()(#[trigger] x[j])
+    &&& vs < x.len()
+    &&& !space()(x[vs])
+}
+
+/// Two position sets of the same `PEDecl` agree.
+pub proof fn lemma_pdd_positions_unique(x: Seq<u32>, i: int, nlen: int, p: int, o2: int, vs: int, p2: int, o22: int, vs2: int)
+    requires
+        pdd_positions(x, i, nlen, p, o2, vs),
+        pdd_positions(x, i, nlen, p2, o22, vs2),
+    ensures
+        p == p2,
+        o2 == o22,
+        vs == vs2,
+{
+    if p2 < p {
+        assert(space()(x[p2]));
+    }
+    if p2 > p {
+        assert(space()(x[p]));
+    }
+    if o22 < o2 {
+        assert(!space()(x[o22]));
+    }
+    if o22 > o2 {
+        assert(space()(x[o2]));
+    }
+    if vs2 < vs {
+        assert(!space()(x[vs2]));
+    }
+    if vs2 > vs {
+        assert(space()(x[vs]));
+    }
+}
+
+/// A [74] `PEDef` is not empty and does not start with white space; one that starts with a
+/// quote is an [9] `EntityValue` (an [75] `ExternalID` starts with `S` or `P`).
+pub proof fn lemma_pe_def_first(v: Seq<u32>)
+    requires
+        p_pe_def()(v),
+    ensures
+        v.len() >= 1,
+        !space()(v[0]),
+        (v[0] == 0x22 || v[0] == 0x27) ==> p_entity_value()(v),
+{
+    if p_entity_value()(v) {
+        lemma_ev_shape(v);
+    } else {
+        reveal_strlit("SYSTEM");
+        reveal_strlit("PUBLIC");
+        assert(str("SYSTEM")[0] == 0x53);
+        assert(str("PUBLIC")[0] == 0x50);
+        lemma_cat_lit_left(str("SYSTEM"), cat(p_s(), p_system_literal()), v);
+        lemma_cat_lit_left(str("PUBLIC"), cat(p_s(), cat(p_pubid_literal(), cat(p_s(), p_system_literal()))), v);
+        if cat(lit(str("SYSTEM")), cat(p_s(), p_system_literal()))(v) {
+            assert(v.subrange(0, 6)[0] == v[0]);
+        } else {
+            assert(v.subrange(0, 6)[0] == v[0]);
+        }
+    }
+}
+
+/// White space `x[a..b]` is not empty and all spaces.
+proof fn lemma_s_run(x: Seq<u32>, a: int, b: int)
+    requires
+        0 <= a <= b <= x.len(),
+        p_s()(x.subrange(a, b)),
+    ensures
+        a < b,
+        forall|j: int| a <= j < b ==> space()(#[trigger] x[j]),
+{
+    lemma_plus_class(space(), x.subrange(a, b));
+    assert forall|j: int| a <= j < b implies space()(#[trigger] x[j]) by {
+        assert(x.subrange(a, b)[j - a] == x[j]);
+    }
+}
+
+/// The parts of a `PEDecl` named `n` with its `PEDef` in `d`, at `i` in `x`.
+spec fn pdd_parts(x: Seq<u32>, i: int, n: Seq<u32>, d: Lang, ps: (int, int, int, int, int, int, int)) -> bool {
+    let (p, q, o2, o3, vs, e5, e) = ps;
+    &&& 0 <= i && i + 8 <= p && p <= q && q <= o2 && o2 <= o3 && o3 <= vs && vs <= e5 && e5 <= e && e <= x.len()
+    &&& x.subrange(i, i + 8) == str("<!ENTITY")
+    &&& p_s()(x.subrange(i + 8, p))
+    &&& x.subrange(p, q) == str("%")
+    &&& p_s()(x.subrange(q, o2))
+    &&& x.subrange(o2, o3) == n
+    &&& p_s()(x.subrange(o3, vs))
+    &&& pe_def_and(d)(x.subrange(vs, e5))
+    &&& cat(opt(p_s()), lit(str(">")))(x.subrange(e5, e))
+}
+
+/// A `PEDecl` named `n` at `i` splits into its parts.
+proof fn lemma_pdd_split(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang) -> (ps: (int, int, int, int, int, int, int))
+    requires
+        0 <= i <= x.len(),
+        cat(pe_decl_def(n, d1), any_text())(x.subrange(i, x.len() as int)),
+    ensures
+        pdd_parts(x, i, n, d1, ps),
+{
+    hide(p_s);
+    hide(any_text);
+    reveal_strlit("<!ENTITY");
+    assert(str("<!ENTITY").len() == 8);
+    let len = x.len() as int;
+    let r7 = cat(opt(p_s()), lit(str(">")));
+    let c6 = cat(p_s(), cat(pe_def_and(d1), r7));
+    let c5 = cat(lit(n), c6);
+    let c4 = cat(p_s(), c5);
+    let c3 = cat(lit(str("%")), c4);
+    let c2 = cat(p_s(), c3);
+    let e = lemma_mid(pe_decl_def(n, d1), any_text(), x, i, len);
+    let o1 = lemma_mid(lit(str("<!ENTITY")), c2, x, i, e);
+    assert(x.subrange(i, o1).len() == 8);
+    let p = lemma_mid(p_s(), c3, x, o1, e);
+    let q = lemma_mid(lit(str("%")), c4, x, p, e);
+    let o2 = lemma_mid(p_s(), c5, x, q, e);
+    let o3 = lemma_mid(lit(n), c6, x, o2, e);
+    let vs = lemma_mid(p_s(), cat(pe_def_and(d1), r7), x, o3, e);
+    let e5 = lemma_mid(pe_def_and(d1), r7, x, vs, e);
+    (p, q, o2, o3, vs, e5, e)
+}
+
+/// The parts, with any `PEDef` in `d2`, make a `PEDecl` named `n` at `i`.
+proof fn lemma_pdd_rebuild(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang, d2: Lang, ps: (int, int, int, int, int, int, int))
+    requires
+        pdd_parts(x, i, n, d1, ps),
+        pe_def_and(d2)(x.subrange(ps.4, ps.5)),
+    ensures
+        cat(pe_decl_def(n, d2), any_text())(x.subrange(i, x.len() as int)),
+{
+    hide(p_s);
+    hide(any_text);
+    let (p, q, o2, o3, vs, e5, e) = ps;
+    let len = x.len() as int;
+    let r7 = cat(opt(p_s()), lit(str(">")));
+    let b6 = cat(p_s(), cat(pe_def_and(d2), r7));
+    let b5 = cat(lit(n), b6);
+    let b4 = cat(p_s(), b5);
+    let b3 = cat(lit(str("%")), b4);
+    let b2 = cat(p_s(), b3);
+    lemma_cat_in(pe_def_and(d2), r7, x, vs, e5, e);
+    lemma_cat_in(p_s(), cat(pe_def_and(d2), r7), x, o3, vs, e);
+    lemma_cat_in(lit(n), b6, x, o2, o3, e);
+    lemma_cat_in(p_s(), b5, x, q, o2, e);
+    lemma_cat_in(lit(str("%")), b4, x, p, q, e);
+    lemma_cat_in(p_s(), b3, x, i + 8, p, e);
+    lemma_cat_in(lit(str("<!ENTITY")), b2, x, i, i + 8, e);
+    reveal(any_text);
+    lemma_cat_in(pe_decl_def(n, d2), any_text(), x, i, e, len);
+}
+
+/// Where the `PEDef` of a `PEDecl` named `n` that starts at `i` sits: after the white space
+/// after `n`, at positions the scanner finds. Any other `PEDef` there gives a `PEDecl` too.
+pub proof fn lemma_pdd_extent(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang) -> (res: (int, int, int, int))
+    requires
+        0 <= i <= x.len(),
+        p_name_grammar()(n),
+        cat(pe_decl_def(n, d1), any_text())(x.subrange(i, x.len() as int)),
+    ensures
+        ({
+            let (p, o2, vs, e5) = res;
+            &&& pdd_positions(x, i, n.len() as int, p, o2, vs)
+            &&& x.subrange(o2, o2 + n.len()) == n
+            &&& vs < e5 <= x.len()
+            &&& pe_def_and(d1)(x.subrange(vs, e5))
+            &&& forall|d2: Lang| #[trigger] pe_def_and(d2)(x.subrange(vs, e5)) ==> cat(pe_decl_def(n, d2), any_text())(
+                x.subrange(i, x.len() as int),
+            )
+        }),
+{
+    reveal_strlit("%");
+    assert(str("%") =~= seq![0x25u32]);
+    let ps = lemma_pdd_split(x, i, n, d1);
+    let (p, q, o2, o3, vs, e5, e) = ps;
+    assert(x.subrange(p, q)[0] == x[p]);
+    lemma_s_run(x, i + 8, p);
+    lemma_s_run(x, q, o2);
+    lemma_s_run(x, o3, vs);
+    lemma_name_grammar(n);
+    assert(x.subrange(o2, o3)[0] == x[o2]);
+    let v = x.subrange(vs, e5);
+    lemma_pe_def_first(v);
+    assert(v[0] == x[vs]);
+    assert forall|d2: Lang| #[trigger] pe_def_and(d2)(x.subrange(vs, e5)) implies cat(pe_decl_def(n, d2), any_text())(
+        x.subrange(i, x.len() as int),
+    ) by {
+        lemma_pdd_rebuild(x, i, n, d1, d2, ps);
+    }
+    (p, o2, vs, e5)
+}
+
+// --- The binding declaration ------------------------------------------------------------------
+
+/// The `EntityDef` languages of `pe_rt_of`: an entity value with replacement text `r`.
+pub open spec fn def_rt(r: Seq<u32>) -> Lang {
+    |v: Seq<u32>| replacement_text(v, r)
+}
+
+/// `pe_decl_at` with the generic `PEDef` from the tables: whole declarations end at `i`, and a
+/// `PEDecl` named `n` starts there.
+proof fn lemma_decl_at_ends(pre: Seq<u32>, n: Seq<u32>, i: int, tl: Seq<bool>, e: Seq<bool>)
+    requires
+        p_name_grammar()(n),
+        0 <= i <= pre.len(),
+        is_ends(pre, 0, star(alt(p_markupdecl(), p_s())), tl),
+        is_ends(pre, i, pe_decl_def(n, p_pe_def()), e),
+    ensures
+        pe_decl_at(pre, n, i, p_pe_def()) == (tl[i] && exists|j: int| 0 <= j < e.len() && #[trigger] e[j]),
+{
+    let len = pre.len() as int;
+    let y = pre.subrange(i, len);
+    let d = pe_decl_def(n, p_pe_def());
+    if cat(d, any_text())(y) {
+        let m = choose|m: int| 0 <= m <= y.len() && d(y.subrange(0, m)) && any_text()(y.subrange(m, y.len() as int));
+        assert(y.subrange(0, m) =~= pre.subrange(i, i + m));
+        assert(e[i + m]);
+    }
+    if exists|j: int| 0 <= j < e.len() && #[trigger] e[j] {
+        let j = choose|j: int| 0 <= j < e.len() && #[trigger] e[j];
+        assert(y.subrange(0, j - i) =~= pre.subrange(i, j));
+        assert(any_text()(y.subrange(j - i, y.len() as int)));
+        assert(cat(d, any_text())(y));
+    }
+}
+
+/// The least position is `pe_first`.
+proof fn lemma_pe_first_is(pre: Seq<u32>, n: Seq<u32>, i: int)
+    requires
+        pe_decl_at(pre, n, i, p_pe_def()),
+        forall|j: int| 0 <= j < i ==> !#[trigger] pe_decl_at(pre, n, j, p_pe_def()),
+    ensures
+        pe_first(pre, n) == i,
+{
+    let f = pe_first(pre, n);
+    assert(pe_decl_at(pre, n, f, p_pe_def()) && forall|j: int| 0 <= j < f ==> !#[trigger] pe_decl_at(pre, n, j, p_pe_def()));
+    if f < i {
+        assert(!pe_decl_at(pre, n, f, p_pe_def()));
+    }
+    if i < f {
+        assert(!pe_decl_at(pre, n, i, p_pe_def()));
+    }
+}
+
+/// The facts `pe_lookup` has about the binding declaration of `n` at `i0`, with its `PEDef`
+/// from `vs` to `e5` (`lemma_pdd_extent` for `p_pe_def()`).
+spec fn at_first(x: Seq<u32>, n: Seq<u32>, i0: int, p: int, o2: int, vs: int, e5: int) -> bool {
+    &&& p_name_grammar()(n)
+    &&& pe_decl_at(x, n, i0, p_pe_def())
+    &&& pe_first(x, n) == i0
+    &&& pdd_positions(x, i0, n.len() as int, p, o2, vs)
+    &&& vs < e5 <= x.len()
+    &&& pe_def_and(p_pe_def())(x.subrange(vs, e5))
+    &&& rebuilds(x, n, i0, vs, e5)
+}
+
+/// Any `PEDef` from `vs` to `e5` gives a `PEDecl` named `n` at `i0`.
+#[verifier::opaque]
+spec fn rebuilds(x: Seq<u32>, n: Seq<u32>, i0: int, vs: int, e5: int) -> bool {
+    forall|d2: Lang| #[trigger] pe_def_and(d2)(x.subrange(vs, e5)) ==> cat(pe_decl_def(n, d2), any_text())(
+        x.subrange(i0, x.len() as int),
+    )
+}
+
+/// An internal binding declaration's `PEDef` starts with a quote at `vs`.
+proof fn lemma_rt_at(x: Seq<u32>, n: Seq<u32>, i0: int, p: int, o2: int, vs: int, e5: int, r: Seq<u32>) -> (e: int)
+    requires
+        at_first(x, n, i0, p, o2, vs, e5),
+        pe_rt_of(x, n, r),
+    ensures
+        vs + 2 <= e <= x.len(),
+        replacement_text(x.subrange(vs, e), r),
+        x[vs] == 0x22 || x[vs] == 0x27,
+        x[e - 1] == x[vs],
+        forall|j: int| vs < j < e - 1 ==> #[trigger] x[j] != x[vs],
+{
+    hide(pe_first);
+    hide(p_pe_def);
+    hide(p_markupdecl);
+    assert(pe_rt_of(x, n, r) == pe_binds(x, n, def_rt(r)));
+    let e2 = lemma_pdd_extent(x, i0, n, def_rt(r));
+    lemma_pdd_positions_unique(x, i0, n.len() as int, p, o2, vs, e2.0, e2.1, e2.2);
+    let v2 = x.subrange(vs, e2.3);
+    assert(replacement_text(v2, r));
+    lemma_ev_shape(v2);
+    assert(v2[0] == x[vs]);
+    assert(v2[v2.len() - 1] == x[e2.3 - 1]);
+    assert forall|j: int| vs < j < e2.3 - 1 implies #[trigger] x[j] != x[vs] by {
+        assert(v2[j - vs] == x[j]);
+    }
+    e2.3
+}
+
+/// When the binding declaration's `PEDef` starts with a quote, it is an `EntityValue` that
+/// ends at the next one, and the replacement texts of `n` are those of that value.
+proof fn lemma_rt_quote(x: Seq<u32>, n: Seq<u32>, i0: int, p: int, o2: int, vs: int, e5: int)
+    requires
+        at_first(x, n, i0, p, o2, vs, e5),
+        x[vs] == 0x22 || x[vs] == 0x27,
+    ensures
+        vs + 2 <= e5,
+        x[e5 - 1] == x[vs],
+        forall|j: int| vs < j < e5 - 1 ==> #[trigger] x[j] != x[vs],
+        forall|r: Seq<u32>| #[trigger] pe_rt_of(x, n, r) <==> replacement_text(x.subrange(vs, e5), r),
+{
+    hide(pe_first);
+    hide(p_markupdecl);
+    hide(pe_decl_def);
+    let v0 = x.subrange(vs, e5);
+    assert(v0[0] == x[vs]);
+    lemma_pe_def_first(v0);
+    lemma_ev_shape(v0);
+    assert(v0[v0.len() - 1] == x[e5 - 1]);
+    assert forall|j: int| vs < j < e5 - 1 implies #[trigger] x[j] != x[vs] by {
+        assert(v0[j - vs] == x[j]);
+    }
+    assert forall|r: Seq<u32>| #[trigger] pe_rt_of(x, n, r) <==> replacement_text(x.subrange(vs, e5), r) by {
+        if pe_rt_of(x, n, r) {
+            let e = lemma_rt_at(x, n, i0, p, o2, vs, e5, r);
+            if e < e5 {
+                assert(x[e - 1] != x[vs]);
+            }
+            if e > e5 {
+                assert(x[e5 - 1] != x[vs]);
+            }
+        }
+        if replacement_text(v0, r) {
+            reveal(rebuilds);
+            assert(pe_def_and(def_rt(r))(v0));
+            assert(cat(pe_decl_def(n, def_rt(r)), any_text())(x.subrange(i0, x.len() as int)));
+            assert(pe_decl_at(x, n, i0, def_rt(r)));
+            assert(pe_rt_of(x, n, r) == pe_binds(x, n, def_rt(r)));
+        }
+    }
+}
+
+/// When it does not, `n` has no replacement text.
+proof fn lemma_rt_no_quote(x: Seq<u32>, n: Seq<u32>, i0: int, p: int, o2: int, vs: int, e5: int)
+    requires
+        at_first(x, n, i0, p, o2, vs, e5),
+        x[vs] != 0x22 && x[vs] != 0x27,
+    ensures
+        forall|r: Seq<u32>| !#[trigger] pe_rt_of(x, n, r),
+{
+    assert forall|r: Seq<u32>| !#[trigger] pe_rt_of(x, n, r) by {
+        if pe_rt_of(x, n, r) {
+            let _e = lemma_rt_at(x, n, i0, p, o2, vs, e5, r);
+        }
+    }
+}
+
+/// `pe_rt` is the replacement text when there is one.
+proof fn lemma_pe_rt_is(x: Seq<u32>, n: Seq<u32>, r0: Seq<u32>)
+    requires
+        forall|r: Seq<u32>| #[trigger] pe_rt_of(x, n, r) <==> r == r0,
+    ensures
+        pe_rt(x, n) == r0,
+{
+    assert(pe_rt_of(x, n, r0));
+}
+
+/// Executable: the binding declaration of the parameter entity `n` in the declarations read so
+/// far `pre` (§4.2, `pe_binds`), and, if it is internal and its value has a replacement text,
+/// that text (§4.5, `pe_rt_of`), which is then `pe_rt`.
+pub fn pe_lookup(pre: &[u32], n: &[u32]) -> (res: (bool, Option<Vec<u32>>))
+    requires
+        p_name_grammar()(n@),
+    ensures
+        res.0 == pe_binds(pre@, n@, p_pe_def()),
+        forall|r: Seq<u32>| #[trigger] pe_rt_of(pre@, n@, r) <==> (res.1.is_some() && res.1.unwrap()@ == r),
+        res.1.is_some() ==> res.1.unwrap()@ == pe_rt(pre@, n@),
+{
+    let tl = decls_table(pre);
+    let mut i: usize = 0;
+    let mut found = false;
+    while !found && i <= pre.len()
+        invariant
+            p_name_grammar()(n@),
+            is_ends(pre@, 0, star(alt(p_markupdecl(), p_s())), tl@),
+            i <= pre@.len() + 1,
+            found ==> i <= pre@.len() && pe_decl_at(pre@, n@, i as int, p_pe_def()),
+            forall|j: int| 0 <= j < i ==> !#[trigger] pe_decl_at(pre@, n@, j, p_pe_def()),
+        decreases pre@.len() + 1 - i + (if found { 0int } else { 1int }),
+    {
+        let e = ends_pe_decl_named(pre, i, n);
+        proof {
+            lemma_decl_at_ends(pre@, n@, i as int, tl@, e@);
+        }
+        if tl[i] && any_end(&e) {
+            found = true;
+        } else {
+            i += 1;
+        }
+    }
+    if !found {
+        return (false, None);
+    }
+    let ghost x = pre@;
+    let ghost i0 = i as int;
+    proof {
+        lemma_pe_first_is(x, n@, i0);
+    }
+    let ghost ext = lemma_pdd_extent(x, i0, n@, p_pe_def());
+    let ghost gp = ext.0;
+    let ghost go2 = ext.1;
+    let ghost gvs = ext.2;
+    let ghost ge5 = ext.3;
+    proof {
+        reveal(rebuilds);
+    }
+    assert(at_first(x, n@, i0, gp, go2, gvs, ge5));
+    let p = space_run(pre, i + 8);
+    proof {
+        if p < gp {
+            assert(!space()(x[p as int]));
+        }
+        if p > gp {
+            assert(space()(x[gp]));
+        }
+    }
+    let o2 = space_run(pre, p + 1);
+    proof {
+        if o2 < go2 {
+            assert(!space()(x[o2 as int]));
+        }
+        if o2 > go2 {
+            assert(space()(x[go2]));
+        }
+    }
+    let vs = space_run(pre, o2 + n.len());
+    proof {
+        if vs < gvs {
+            assert(!space()(x[vs as int]));
+        }
+        if vs > gvs {
+            assert(space()(x[gvs]));
+        }
+    }
+    let q = pre[vs];
+    if q != 0x22 && q != 0x27 {
+        proof {
+            lemma_rt_no_quote(x, n@, i0, gp, go2, gvs, ge5);
+        }
+        return (true, None);
+    }
+    proof {
+        lemma_rt_quote(x, n@, i0, gp, go2, gvs, ge5);
+    }
+    let c = find_char(pre, vs + 1, q);
+    proof {
+        if c < ge5 - 1 {
+            assert(x[c as int] == q);
+        }
+        if c > ge5 - 1 {
+            assert(x[ge5 - 1] != q);
+        }
+    }
+    let ve = c + 1;
+    let v = slice_subrange(pre, vs, ve);
+    let rt = replacement_text_of(v);
+    proof {
+        assert(v@ == x.subrange(gvs, ge5));
+        if rt.is_some() {
+            lemma_pe_rt_is(x, n@, rt.unwrap()@);
+        }
+    }
+    (true, rt)
+}
+
+} // verus!

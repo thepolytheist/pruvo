@@ -930,7 +930,7 @@ proof fn lemma_ge_at_len(x: Seq<u32>, i: int, m: Seq<u32>)
 }
 
 /// The part `[off, end)` of `u` is in `a b`: `a` ends at `mid`.
-proof fn lemma_mid(a: Lang, b: Lang, u: Seq<u32>, off: int, end: int) -> (mid: int)
+pub proof fn lemma_mid(a: Lang, b: Lang, u: Seq<u32>, off: int, end: int) -> (mid: int)
     requires
         0 <= off <= end <= u.len(),
         cat(a, b)(u.subrange(off, end)),
@@ -1140,7 +1140,7 @@ pub fn copy_slice(a: &[u32]) -> (r: Vec<u32>)
 }
 
 /// Executable: the end of the run of whitespace from `i`.
-fn space_run(s: &[u32], i: usize) -> (r: usize)
+pub fn space_run(s: &[u32], i: usize) -> (r: usize)
     requires
         i <= s@.len(),
     ensures
@@ -2418,7 +2418,7 @@ fn ends_s_external_id(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of [29] `markupdecl`, with the content particles decided by `fcp`.
-fn ends_markupdecl_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+pub fn ends_markupdecl_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
         ends_fn_at(fcp, s, p_cp()),
@@ -4666,7 +4666,7 @@ pub proof fn lemma_ev_shape(v: Seq<u32>)
 }
 
 /// `a(x[lo..mid])` and `b(x[mid..hi])` give `cat(a, b)(x[lo..hi])`.
-proof fn lemma_cat_in(a: Lang, b: Lang, x: Seq<u32>, lo: int, mid: int, hi: int)
+pub proof fn lemma_cat_in(a: Lang, b: Lang, x: Seq<u32>, lo: int, mid: int, hi: int)
     requires
         0 <= lo <= mid <= hi <= x.len(),
         a(x.subrange(lo, mid)),
@@ -4812,7 +4812,7 @@ proof fn lemma_binds_at_mono(x: Seq<u32>, i: int, m: Seq<u32>, d1: Lang, d2: Lan
 }
 
 /// Executable: the first position after `from` holding `c`, or the end.
-fn find_char(s: &[u32], from: usize, c: u32) -> (r: usize)
+pub fn find_char(s: &[u32], from: usize, c: u32) -> (r: usize)
     requires
         from <= s@.len(),
     ensures
