@@ -4811,7 +4811,7 @@ proof fn lemma_binds_at_mono(x: Seq<u32>, i: int, m: Seq<u32>, d1: Lang, d2: Lan
     lemma_cat_in(ge_decl_def(m, d2), p_int_subset(), x, i, k, len);
 }
 
-/// Executable: the first position after `from` holding `c`, or the end.
+/// Executable: the first position at or after `from` holding `c`, or the end.
 pub fn find_char(s: &[u32], from: usize, c: u32) -> (r: usize)
     requires
         from <= s@.len(),

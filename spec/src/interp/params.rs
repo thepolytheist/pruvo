@@ -547,14 +547,20 @@ pub fn pe_lookup(pre: &[u32], n: &[u32]) -> (res: (bool, Option<Vec<u32>>))
             forall|j: int| 0 <= j < i ==> !#[trigger] pe_decl_at(pre@, n@, j, p_pe_def()),
         decreases pre@.len() + 1 - i + (if found { 0int } else { 1int }),
     {
-        let e = ends_pe_decl_named(pre, i, n);
-        proof {
-            lemma_decl_at_ends(pre@, n@, i as int, tl@, e@);
-        }
-        if tl[i] && any_end(&e) {
-            found = true;
-        } else {
+        // Only where whole declarations end can a binding declaration start: skip the
+        // matcher elsewhere.
+        if !tl[i] {
             i += 1;
+        } else {
+            let e = ends_pe_decl_named(pre, i, n);
+            proof {
+                lemma_decl_at_ends(pre@, n@, i as int, tl@, e@);
+            }
+            if any_end(&e) {
+                found = true;
+            } else {
+                i += 1;
+            }
         }
     }
     if !found {
