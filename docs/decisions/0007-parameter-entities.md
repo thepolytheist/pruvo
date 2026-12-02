@@ -82,9 +82,12 @@ holds of every document the grammar accepts. It is stated as a lemma (`lemma_in_
 a predicate that can fail; no rule ID is needed, since no rejection names it.
 
 **The entities, over the DTD as read.** The definitions that bind and expand entities
-(`ge_binds`, `rt_of`, the replacement texts, Legal Character in entity values) take the DTD as
-read in place of the internal subset `x`, so a general entity declared in a parameter entity
-binds and expands. Entity Declared keeps its own input: `declared_names(x)` stays over the
+(`ge_binds`, `rt_of`, the replacement texts) take the DTD as read in place of the internal
+subset `x`, so a general entity declared in a parameter entity binds and expands. Legal
+Character in entity values does not depend on the §5.1 cutoff: it keeps checking every entity
+value in `x` itself, processed or not (ledger 0011), and also checks every declaration in the
+replacement text of each included parameter entity. A declaration the cutoff omits is still
+checked; it only provides no binding. Entity Declared keeps its own input: `declared_names(x)` stays over the
 internal subset itself, whose own declarations are exactly those "that do not occur within the
 external subset or a parameter entity" (§4.1), so a declaration found only inside a parameter
 entity does not count for it. It applies only to `standalone='yes'` documents once the subset
