@@ -31,3 +31,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0011](0011.md) | Legal Character is checked only in the entity values of referenced entities; libxml2 and expat check every declaration | SPEC-BUG |
 | [0012](0012.md) | `measures_of` cannot be established for any non-empty list of references (its only trigger is its own recursive call) | SPEC-BUG |
 | [0013](0013.md) | `spec_expansion_result` accepts a document whose replacement text references an undeclared, unparsed or (in an attribute value) external entity | SPEC-BUG |
+| [0014](0014.md) | The binding declaration of a parameter entity is not pinned to a position (`pe_binds` depended on a parse) | SPEC-BUG |

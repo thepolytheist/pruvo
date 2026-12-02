@@ -199,3 +199,10 @@ internal subset itself of a `standalone='yes'` document that the internal subset
 not declare before it (`own`: declarations inside parameter entities do not count, §2.9). In
 DTD, the entity definitions over the DTD as read, and the budget follow as planned.
 
+## Follow-up: the binding declaration is a position (ledger 0014)
+
+`pe_binds` now takes the `PEDecl` named `n` at the least position of the declarations read so
+far (`pe_decl_at`, `pe_first`), as §4.2's "first declaration encountered" says, instead of the
+first one along a parse. The replacement text there is unique, so `pe_rt` is checkable without
+a proof that the internal subset parses one way only.
+
