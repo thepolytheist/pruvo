@@ -407,9 +407,38 @@ length, about quadratically, and not the expansion:
 
 A document without entities of the same length, timed beside each attack, takes about half
 as long. The rest is the entity checks' own tables (candidate subsets, a second element table
-per split), not the expansion. The quadratic cost is the reference checker's grammar tables (an end set per start
-position), shared by every checker since step 1. The reference checker is a proof device,
-not the parser: T4b (Phase 3) bounds the parser's work, and plan §6 compares the parser's speed
-with libxml2. So the rows-per-node change suggested on PR 2e is not made: the fixpoint is not
+per split), not the expansion. The quadratic cost is the reference checker's grammar tables
+(an end set per start position), shared by every checker since step 1. The reference checker
+is a proof device, not the parser: T4b (Phase 3) bounds the parser's work, and plan §6
+compares the parser's speed with libxml2. So the rows-per-node change suggested on PR 2e is not made: the fixpoint is not
 where the time goes.
 
+## Follow-up: T4a proven (step 3, PR 3c)
+
+`interp::t4a::lemma_t4a` proves `t4a_statement()`. The new parts are the expansion's length
+bound and its existence; the rest is PR 3a's lemmas.
+
+- **Simulation** (`interp/simtrace.rs`): two instances of a traced grammar of `expansion.rs`
+  that differ only in their emitters simulate each other: a trace of one gives a trace of the
+  other, related by `r`, when `r` is closed under concatenation and the leaves simulate. One
+  lemma per traced production, generic in the emitters, as `refscan.rs` does for one pair.
+- **Length** (`lemma_doc_expansion_bound`): an expansion at fuel `f` gives, by the same parse,
+  the references of the element, each with a measure at fuel `f`, and is at most the element
+  plus their size: text is copied, a character reference becomes one character, and `&n;`
+  becomes at most `|&n;|` plus its size (induction on `f`, `lemma_exp_bounded`). Those
+  measures are a `doc_measures` of the document, so within budget `|e| <= |s| + max_size`.
+- **Existence** (`lemma_doc_expansion_exists`): a reference expands at some fuel when every
+  reference in its replacement text does (`lemma_good_from_refs`, using `P-43-CONTENT` or
+  `P-10-ATTVALUE` for the replacement text's references and monotonicity in the fuel). A
+  reachable reference that does not expand has such a child, so it starts a path of them of
+  any length; No Recursion makes their names distinct, and each name is a substring of the
+  internal subset `x`, so a path longer than `(|x| + 1)^2` is impossible (pigeonhole over the
+  substrings' positions). The document's split into prolog, element and `Misc*` with its
+  internal subset exists for every [1] `document` (`lemma_doc_split_exists`).
+
+No `assume`, `admit` or `external_body`. No spec definition changed; two doc comments in
+`expansion.rs` now point to `lemma_t4a` instead of "a later step".
+
+**Evidence:** 3 mutations caught: No Recursion dropped from the assumptions, the length bound
+one character tighter, and the fuel-monotonicity step removed. All new lemmas also verify
+with 40% of the default resource limit.
