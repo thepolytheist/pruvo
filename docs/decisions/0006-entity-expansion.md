@@ -141,7 +141,7 @@ input length and the budget. It is stated with the parser, against this budget.
 ## Not covered here, and where it goes
 
 - The indirect references of WFC Entity Declared, Parsed Entity and No External Entity
-  References: step 3, PR 4. Until then, the expansion leaves such references unexpanded.
+  References: step 3, PR 4 (done in PRs 4a and 4b, ledger 0013).
 - Default budget values: with the checkers (PR 2), chosen so that the W3C suite's
   well-formed documents are within budget and recorded with their reasons.
 - Attribute-value normalization (§3.3.3) and the tree: plan §4 steps 5 to 7. The expansion
@@ -460,9 +460,8 @@ definition changes):
 - `entities_att_no_external`: no reference reached in an attribute value names an external
   entity (§3.1: "direct or indirect").
 
-They are not yet part of `spec_expansion_result`: adding them changes that definition, so it
-is its own PR (4b) with a ledger entry, as AGENTS.md asks. Until then the expansion leaves
-such references as they are.
+They were not part of `spec_expansion_result` at first: adding them changes that definition,
+so it is its own PR (4b) with a ledger entry, as AGENTS.md asks.
 
 **Checker:** constraints 5 to 7 of the step-3 search (`interp::refgraph::node_ok`), checked per
 reference from lists of the names `x` declares, binds to an unparsed entity and binds to an
@@ -477,3 +476,15 @@ prolog condition of Entity Declared dropped, and predefined names not counted as
 entities reached through one or two replacement texts, in content and attribute values, under
 declaring and exempt prologs: 46,913 documents, 2 disagreements, both the expat behaviour of
 ledger 0008 already listed.
+
+## Follow-up: the outcome checks them (step 3, PR 4b, ledger 0013)
+
+`spec_expansion_result` now checks `entities_declared`, `entities_parsed` and
+`entities_att_no_external` after the five step-3 constraints and before the budget, naming
+`WFC-ENTITY-DECLARED`, `WFC-PARSED-ENTITY` and `WFC-NO-EXTERNAL-ENTITY-REFERENCES`
+([ledger 0013](../../ledger/0013.md)). The expansion still leaves a reference to an
+undeclared, external or unparsed entity as it is, but within budget that now happens only where
+the rules allow it: undeclared names where Entity Declared does not apply, and external entities
+in content. `check_expansion` follows (constraints 5 to 7 of `first_broken_with`), and T4a's
+statement and proof are unchanged: its parts depend only on the five step-3 constraints and the
+outcome's shape.

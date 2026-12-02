@@ -8,9 +8,10 @@
 //!
 //! Every constraint here is decided per entity, without expanding the document, and
 //! `spec_expansion_result` checks them before the budget. It checks only [1] `document` and the
-//! five constraints of this module, not the constraints of earlier steps: the outcome of a
-//! whole document, which checks every rule before the budget, comes with tree construction
-//! (decision 0006). T4a, the bound the budget guarantees, is stated at the end
+//! eight constraints of this module (five of step 3, and three of steps 1 and 2 on the
+//! references reached through replacement texts, ledger 0013), not the other constraints of
+//! earlier steps: the outcome of a whole document, which checks every rule before the budget,
+//! comes with tree construction (decision 0006). T4a, the bound the budget guarantees, is stated at the end
 //! (`t4a_statement`) and proven in `interp::t4a::lemma_t4a`.
 
 #[cfg(verus_only)]
@@ -638,9 +639,9 @@ pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
 }
 
 /// The outcome of expanding the document `s` within the budget `b`: the first of [1]
-/// `document` and the five constraints of this module that it breaks, else the first limit it
-/// exceeds (depth, count, size), else within budget. The constraints of earlier steps are not
-/// checked here; the outcome of a whole document checks them too (decision 0006).
+/// `document` and the eight constraints of this module that it breaks, else the first limit it
+/// exceeds (depth, count, size), else within budget. The other constraints of earlier steps are
+/// not checked here; the outcome of a whole document checks them too (decision 0006).
 pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
     if !p_document()(s) {
         ExpansionResult::NotWellFormed(Rule::P1Document)
@@ -654,6 +655,12 @@ pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResul
         ExpansionResult::NotWellFormed(Rule::WfcNoLtInAttributeValues)
     } else if !entities_att_text()(s) {
         ExpansionResult::NotWellFormed(Rule::P10AttValue)
+    } else if !entities_declared()(s) {
+        ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
+    } else if !entities_parsed()(s) {
+        ExpansionResult::NotWellFormed(Rule::WfcParsedEntity)
+    } else if !entities_att_no_external()(s) {
+        ExpansionResult::NotWellFormed(Rule::WfcNoExternalEntityReferences)
     } else if exceeds(s, b, Limit::EntityExpansionDepth) {
         ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
     } else if exceeds(s, b, Limit::EntityExpansionCount) {
