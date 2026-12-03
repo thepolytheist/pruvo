@@ -52,7 +52,7 @@ use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::notation::p_notation_decl;
 #[cfg(verus_only)]
-use crate::params::{Read, doc_standalone, dtd_read, dtd_text};
+use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_text};
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -371,11 +371,38 @@ pub open spec fn doc_split(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
     exists|x0: Seq<u32>| #[trigger] doc_split_raw(s, x0, i, j) && x == dtd_text(s, x0)
 }
 
-/// The reading of the internal subset of the document `s` fails with `rule` (decision 0007:
-/// `WFC-PE-BETWEEN-DECLARATIONS`, `WFC-NO-RECURSION`, `WFC-ENTITY-DECLARED`).
-pub open spec fn dtd_fails(s: Seq<u32>, rule: Rule) -> bool {
+/// The budget `b` as the limits `(depth, count, size)` of a reading (decision 0008).
+pub open spec fn budget_lim(b: Budget) -> (nat, nat, nat) {
+    (b.max_depth as nat, b.max_count as nat, b.max_size as nat)
+}
+
+/// The reading of the internal subset of the document `s` with the budget `b` fails with `rule`
+/// before any limit is exceeded (decision 0007: `WFC-PE-BETWEEN-DECLARATIONS`,
+/// `WFC-NO-RECURSION`, `WFC-ENTITY-DECLARED`; decision 0008: the first event in document order).
+pub open spec fn dtd_fails(s: Seq<u32>, b: Budget, rule: Rule) -> bool {
     exists|x0: Seq<u32>, i: int, j: int|
-        #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read(doc_standalone(s), x0) == Read::Fail(rule)
+        #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read_b(doc_standalone(s), budget_lim(b), x0)
+            == ReadB::Fail(rule)
+}
+
+/// The reading of the internal subset of the document `s` with the budget `b` exceeds the
+/// limit `l` before any failure (decision 0008): a prefix of the reading in document order
+/// already exceeds the budget's `l` measure.
+pub open spec fn dtd_limit(s: Seq<u32>, b: Budget, l: Limit) -> bool {
+    exists|x0: Seq<u32>, i: int, j: int|
+        #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read_b(doc_standalone(s), budget_lim(b), x0)
+            == ReadB::Limit(l)
+}
+
+/// The measure `m` of reading the internal subset `x0` of the document `s`: that of a budgeted
+/// reading that succeeds, the same under every budget it fits (decision 0008;
+/// `interp::params::lemma_dtd_read_b_budget`).
+pub open spec fn dtd_measure(s: Seq<u32>, x0: Seq<u32>, m: (nat, nat, nat)) -> bool {
+    exists|lim: (nat, nat, nat)|
+        match #[trigger] dtd_read_b(doc_standalone(s), lim, x0) {
+            ReadB::Ok(_, _, u) => u == m,
+            _ => false,
+        }
 }
 
 /// The entity reference `(a, n)` is in the document element of `s`, whose DTD as read is `x`,
@@ -634,11 +661,23 @@ pub open spec fn measure_at(x: Seq<u32>, f: nat) -> spec_fn(bool, Seq<u32>, (nat
     }
 }
 
-/// The measures `m` of expanding the document `s`.
+/// The measures of reading the DTD, `md`, and of expanding the document element, `me`,
+/// together: the deeper depth (the two expansions are independent), and the sums of counts and
+/// sizes (decision 0008).
+pub open spec fn combine_doc(md: (nat, nat, nat), me: (nat, nat, nat)) -> (nat, nat, nat) {
+    (if md.0 < me.0 { me.0 } else { md.0 }, md.1 + me.1, md.2 + me.2)
+}
+
+/// The measures `m` of the document `s`: of reading its internal subset `x0` (`dtd_measure`)
+/// and of expanding its document element over the DTD as read (decision 0008).
 pub open spec fn doc_measures(s: Seq<u32>, m: (nat, nat, nat)) -> bool {
-    exists|x: Seq<u32>, i: int, j: int, ns: Seq<(bool, Seq<u32>)>, f: nat|
-        #![trigger doc_split(s, x, i, j), measures_of(measure_at(x, f), ns, m)]
-        doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && measures_of(measure_at(x, f), ns, m)
+    exists|x0: Seq<u32>, i: int, j: int, ns: Seq<(bool, Seq<u32>)>, f: nat, md: (nat, nat, nat), me: (nat, nat, nat)|
+        #![trigger doc_split_raw(s, x0, i, j), measures_of(measure_at(dtd_text(s, x0), f), ns, me), dtd_measure(s, x0, md)]
+        doc_split_raw(s, x0, i, j) && dtd_measure(s, x0, md) && element_refs()(s.subrange(i, j), ns) && measures_of(
+            measure_at(dtd_text(s, x0), f),
+            ns,
+            me,
+        ) && m == combine_doc(md, me)
 }
 
 // --- The outcome ------------------------------------------------------------------------------
@@ -657,20 +696,27 @@ pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
     exists|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b)
 }
 
-/// The outcome of expanding the document `s` within the budget `b`: the first of [1]
-/// `document`, the reading of its internal subset (`dtd_fails`, decision 0007, ledger 0015) and
-/// the eight constraints of this module that it breaks, else the first limit it
-/// exceeds (depth, count, size), else within budget. The other constraints of earlier steps are
-/// not checked here; the outcome of a whole document checks them too (decision 0006).
+/// The outcome of expanding the document `s` within the budget `b`: [1] `document`; then the
+/// reading of its internal subset with the budget, whose first event decides (a failure,
+/// `dtd_fails`, or a limit, `dtd_limit`; decisions 0007 and 0008, ledgers 0015 and 0016); then
+/// the first of the eight constraints of this module that it breaks, else the first limit its
+/// measures exceed (depth, count, size), else within budget. The other constraints of earlier
+/// steps are not checked here; the outcome of a whole document checks them too (decision 0006).
 pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
     if !p_document()(s) {
         ExpansionResult::NotWellFormed(Rule::P1Document)
-    } else if dtd_fails(s, Rule::WfcEntityDeclared) {
+    } else if dtd_fails(s, b, Rule::WfcEntityDeclared) {
         ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
-    } else if dtd_fails(s, Rule::WfcNoRecursion) {
+    } else if dtd_fails(s, b, Rule::WfcNoRecursion) {
         ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
-    } else if dtd_fails(s, Rule::WfcPeBetweenDeclarations) {
+    } else if dtd_fails(s, b, Rule::WfcPeBetweenDeclarations) {
         ExpansionResult::NotWellFormed(Rule::WfcPeBetweenDeclarations)
+    } else if dtd_limit(s, b, Limit::EntityExpansionDepth) {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
+    } else if dtd_limit(s, b, Limit::EntityExpansionCount) {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionCount)
+    } else if dtd_limit(s, b, Limit::EntityExpansionSize) {
+        ExpansionResult::ResourceLimit(Limit::EntityExpansionSize)
     } else if !wfc_no_recursion()(s) {
         ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
     } else if !entities_legal_characters()(s) {
@@ -700,15 +746,16 @@ pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResul
 
 // --- T4a: bounded expansion -------------------------------------------------------------------
 
-/// Theorem T4a (plan §6.2 T4, spec part; decision 0006), proven in `interp::t4a::lemma_t4a`.
-/// For every document `s` and budget `b`, about `spec_expansion_result`, which
-/// checks [1] `document` and the constraints of this module only:
+/// Theorem T4a (plan §6.2 T4, spec part; decision 0006, part 2 amended by decision 0008),
+/// proven in `interp::t4a::lemma_t4a`. For every document `s` and budget `b`, about
+/// `spec_expansion_result`, which checks [1] `document` and the constraints of this module only:
 ///
 /// 1. Within budget, the document's expansion exists, and every expansion is at most
-///    `|s| + max_size` long, with every measure within the budget.
-/// 2. `ResourceLimit(l)` only when the expansion exists and is well defined (no recursion,
-///    every replacement text well-formed where it is used) and its measure for `l` exceeds
-///    the budget.
+///    `|s| + max_size` long, with every measure (the DTD's reading and the document element's
+///    expansion together) within the budget.
+/// 2. `ResourceLimit(l)` only when the reading of the DTD exceeded `l` first (`dtd_limit`), or
+///    when the expansion exists and is well defined (no recursion, every replacement text
+///    well-formed where it is used) and its measure for `l` exceeds the budget.
 /// 3. A larger budget never turns a document within budget into one over it.
 pub open spec fn t4a_statement() -> bool {
     forall|s: Seq<u32>, b: Budget|
@@ -721,8 +768,8 @@ pub open spec fn t4a_statement() -> bool {
                         <= b.max_size as nat
             }
             &&& forall|l: Limit|
-                #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> (exists|e: Seq<u32>| doc_expansion(s, e)) && wfc_no_recursion()(s)
-                    && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l)
+                #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> dtd_limit(s, b, l) || ((exists|e: Seq<u32>|
+                    doc_expansion(s, e)) && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l))
             &&& forall|b2: Budget|
                 spec_expansion_result(s, b) == ExpansionResult::WithinBudget && b.max_depth <= b2.max_depth && b.max_count
                     <= b2.max_count && b.max_size <= b2.max_size ==> #[trigger] spec_expansion_result(s, b2)

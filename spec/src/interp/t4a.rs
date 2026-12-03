@@ -20,7 +20,11 @@ use crate::expansion::*;
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
+use crate::interp::entities::{all_ok, doc_event, lemma_no_event};
+#[cfg(verus_only)]
 use crate::interp::grammar::lemma_cat_lit_left;
+#[cfg(verus_only)]
+use crate::interp::params::{lemma_dtd_read_b_budget, lemma_dtd_read_b_within};
 #[cfg(verus_only)]
 use crate::interp::refscan::{lemma_content_refs_iff, lemma_element_refs_iff};
 #[cfg(verus_only)]
@@ -30,11 +34,13 @@ use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
-use crate::params::dtd_text;
+use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_text};
 #[cfg(verus_only)]
 use crate::prolog::{p_misc, p_prolog, p_xml_decl};
 #[cfg(verus_only)]
 use crate::references::{p_char_ref, p_entity_ref};
+#[cfg(verus_only)]
+use crate::rules::Rule;
 #[cfg(verus_only)]
 use crate::traced::*;
 use vstd::prelude::*;
@@ -43,16 +49,34 @@ use vstd::set_lib::{lemma_int_range, lemma_len_subset, set_int_range};
 
 verus! {
 
-/// The outcome is within budget only when no limit is exceeded.
+/// The outcome is within budget only when every reading of the DTD succeeds and no limit is
+/// exceeded.
 proof fn lemma_within_not_exceeds(s: Seq<u32>, b: Budget)
     requires
         spec_expansion_result(s, b) == ExpansionResult::WithinBudget,
     ensures
         p_doc_ok(s),
+        all_ok(s, b),
         !exceeds(s, b, Limit::EntityExpansionDepth),
         !exceeds(s, b, Limit::EntityExpansionCount),
         !exceeds(s, b, Limit::EntityExpansionSize),
 {
+    hide(dtd_fails);
+    hide(dtd_limit);
+    hide(exceeds);
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
+    hide(entities_declared);
+    hide(entities_parsed);
+    hide(entities_att_no_external);
+    hide(p_document);
+    assert(!doc_event(s, b, 0) && !doc_event(s, b, 1) && !doc_event(s, b, 2));
+    assert(!doc_event(s, b, 3) && !doc_event(s, b, 4) && !doc_event(s, b, 5));
+    assert(forall|k: int| 0 <= k < 6 ==> !#[trigger] doc_event(s, b, k));
+    lemma_no_event(s, b);
 }
 
 /// The five constraints and [1] `document`, as `spec_expansion_result` checks them first.
@@ -79,15 +103,27 @@ pub proof fn lemma_t4a_measures(s: Seq<u32>, b: Budget, m: (nat, nat, nat))
     assert(!over(Limit::EntityExpansionSize, m, b));
 }
 
-/// **T4a, part 2 (without the expansion)**: over a limit only when the document is
-/// well-formed by every constraint and its measure for that limit exceeds the budget.
+/// **T4a, part 2 (without the expansion)**: over a limit only when the reading of the DTD
+/// exceeded it first, or when the document is well-formed by every constraint and its measure
+/// for that limit exceeds the budget.
 pub proof fn lemma_t4a_limit(s: Seq<u32>, b: Budget, l: Limit)
     requires
         spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l),
     ensures
-        p_doc_ok(s),
-        exceeds(s, b, l),
+        dtd_limit(s, b, l) || (p_doc_ok(s) && exceeds(s, b, l)),
 {
+    hide(dtd_fails);
+    hide(dtd_limit);
+    hide(exceeds);
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
+    hide(entities_declared);
+    hide(entities_parsed);
+    hide(entities_att_no_external);
+    hide(p_document);
 }
 
 /// **T4a, part 3**: a larger budget keeps a document within budget.
@@ -101,6 +137,31 @@ pub proof fn lemma_t4a_monotone(s: Seq<u32>, b: Budget, b2: Budget)
         spec_expansion_result(s, b2) == ExpansionResult::WithinBudget,
 {
     lemma_within_not_exceeds(s, b);
+    reveal(all_ok);
+    let sa = doc_standalone(s);
+    // Every reading succeeds within `b`, so it reads the same within `b2`.
+    assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies dtd_read_b(
+        sa,
+        budget_lim(b2),
+        x,
+    ) == dtd_read_b(sa, budget_lim(b), x) by {
+        lemma_dtd_read_b_within(sa, budget_lim(b), x);
+        lemma_dtd_read_b_budget(sa, budget_lim(b), budget_lim(b2), x);
+    }
+    assert forall|r: Rule| !#[trigger] dtd_fails(s, b2, r) by {
+        if dtd_fails(s, b2, r) {
+            let (x, i, j) = choose|x0: Seq<u32>, i: int, j: int|
+                #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read_b(sa, budget_lim(b2), x0) == ReadB::Fail(r);
+            assert(dtd_read_b(sa, budget_lim(b), x) is Ok);
+        }
+    }
+    assert forall|l: Limit| !#[trigger] dtd_limit(s, b2, l) by {
+        if dtd_limit(s, b2, l) {
+            let (x, i, j) = choose|x0: Seq<u32>, i: int, j: int|
+                #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read_b(sa, budget_lim(b2), x0) == ReadB::Limit(l);
+            assert(dtd_read_b(sa, budget_lim(b), x) is Ok);
+        }
+    }
     assert forall|l: Limit| !#[trigger] exceeds(s, b2, l) by {
         if exceeds(s, b2, l) {
             let m = choose|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b2);
@@ -340,8 +401,9 @@ pub proof fn lemma_exp_bounded(x: Seq<u32>, f: nat)
 
 /// **T4a, part 1 (length)**: every expansion of the document is at most the document plus the
 /// size of one of its measures.
-pub proof fn lemma_doc_expansion_bound(s: Seq<u32>, e: Seq<u32>)
+pub proof fn lemma_doc_expansion_bound(s: Seq<u32>, e: Seq<u32>, b: Budget)
     requires
+        all_ok(s, b),
         doc_expansion(s, e),
     ensures
         exists|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && e.len() <= s.len() + m.2,
@@ -380,8 +442,19 @@ pub proof fn lemma_doc_expansion_bound(s: Seq<u32>, e: Seq<u32>)
         #![trigger combine_measures(ms)]
         ms.len() == ns.len() && (forall|k: int| 0 <= k < ns.len() ==> mi(ns[k].0, ns[k].1, #[trigger] ms[k])) && t.len() <= u.len()
             + combine_measures(ms).2;
-    let m = combine_measures(ms);
-    assert(measures_of(mi, ns, m));
+    let me = combine_measures(ms);
+    assert(measures_of(mi, ns, me));
+    // The reading of the internal subset succeeds within `b`, with a measure.
+    let x0 = choose|x0: Seq<u32>| #[trigger] doc_split_raw(s, x0, i, j) && x == dtd_text(s, x0);
+    lemma_element_refs_iff(u);
+    reveal(all_ok);
+    let sa = doc_standalone(s);
+    let md = match dtd_read_b(sa, budget_lim(b), x0) {
+        ReadB::Ok(_, _, w) => w,
+        _ => (0nat, 0nat, 0nat),
+    };
+    assert(dtd_measure(s, x0, md));
+    let m = combine_doc(md, me);
     assert(doc_measures(s, m));
 }
 
@@ -779,6 +852,8 @@ proof fn lemma_chain_to(s: Seq<u32>, x: Seq<u32>, p: Seq<(bool, Seq<u32>)>, c: (
     hide(entities_content);
     hide(entities_att_no_lt);
     hide(entities_att_text);
+    hide(doc_split);
+    hide(dtd_text);
     let k = p.len() as int;
     let last = p[k - 1];
     if i == k - 1 {
@@ -1212,8 +1287,8 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
                     <= b.max_size as nat
         },
         forall|l: Limit|
-            #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> (exists|e: Seq<u32>| doc_expansion(s, e))
-                && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l),
+            #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> dtd_limit(s, b, l) || ((exists|e: Seq<u32>|
+                doc_expansion(s, e)) && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l)),
         forall|b2: Budget|
             spec_expansion_result(s, b) == ExpansionResult::WithinBudget && b.max_depth <= b2.max_depth && b.max_count
                 <= b2.max_count && b.max_size <= b2.max_size ==> #[trigger] spec_expansion_result(s, b2)
@@ -1223,6 +1298,7 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
     hide(doc_measures);
     hide(exceeds);
     hide(dtd_fails);
+    hide(dtd_limit);
     hide(dtd_text);
     hide(p_document);
     hide(wfc_no_recursion);
@@ -1234,7 +1310,7 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
         lemma_within_not_exceeds(s, b);
         lemma_doc_expansion_exists(s);
         assert forall|e: Seq<u32>| #[trigger] doc_expansion(s, e) implies e.len() <= s.len() + b.max_size as nat by {
-            lemma_doc_expansion_bound(s, e);
+            lemma_doc_expansion_bound(s, e, b);
             let m = choose|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && e.len() <= s.len() + m.2;
             lemma_t4a_measures(s, b, m);
         }
@@ -1243,13 +1319,15 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
             lemma_t4a_measures(s, b, m);
         }
     }
-    assert forall|l: Limit| #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) implies (exists|e: Seq<u32>|
-        doc_expansion(s, e)) && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l) by {
+    assert forall|l: Limit| #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) implies dtd_limit(s, b, l) || ((exists|e: Seq<u32>|
+        doc_expansion(s, e)) && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l)) by {
         lemma_t4a_limit(s, b, l);
-        lemma_doc_expansion_exists(s);
-        assert(p_doc_ok(s));
-        assert(wfc_no_recursion()(s));
-        assert(entities_content()(s) && entities_att_text()(s));
+        if !dtd_limit(s, b, l) {
+            lemma_doc_expansion_exists(s);
+            assert(p_doc_ok(s));
+            assert(wfc_no_recursion()(s));
+            assert(entities_content()(s) && entities_att_text()(s));
+        }
     }
     assert forall|b2: Budget|
         spec_expansion_result(s, b) == ExpansionResult::WithinBudget && b.max_depth <= b2.max_depth && b.max_count <= b2.max_count
@@ -1267,6 +1345,7 @@ pub proof fn lemma_t4a()
     hide(doc_measures);
     hide(exceeds);
     hide(dtd_fails);
+    hide(dtd_limit);
     hide(dtd_text);
     hide(p_document);
     hide(wfc_no_recursion);
@@ -1284,8 +1363,8 @@ pub proof fn lemma_t4a()
                         <= b.max_size as nat
             }
             &&& forall|l: Limit|
-                #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> (exists|e: Seq<u32>| doc_expansion(s, e)) && wfc_no_recursion()(s)
-                    && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l)
+                #[trigger] spec_expansion_result(s, b) == ExpansionResult::ResourceLimit(l) ==> dtd_limit(s, b, l) || ((exists|e: Seq<u32>|
+                    doc_expansion(s, e)) && wfc_no_recursion()(s) && entities_content()(s) && entities_att_text()(s) && exceeds(s, b, l))
             &&& forall|b2: Budget|
                 spec_expansion_result(s, b) == ExpansionResult::WithinBudget && b.max_depth <= b2.max_depth && b.max_count
                     <= b2.max_count && b.max_size <= b2.max_size ==> #[trigger] spec_expansion_result(s, b2)
