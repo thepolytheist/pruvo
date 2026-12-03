@@ -281,7 +281,8 @@ pub open spec fn measure_inc(u: (nat, nat, nat), d: nat, r: Seq<u32>) -> (nat, n
 }
 
 /// The first limit of `lim = (depth, count, size)` that the measure `u` exceeds, in the order
-/// depth, count, size (as `expansion::spec_expansion_result` orders them).
+/// depth, count, size (as `expansion::spec_expansion_result` orders them): the budget on the
+/// inclusions of XML 1.0 (Fifth Edition) §4.4.8 (decision 0008).
 pub open spec fn first_over(u: (nat, nat, nat), lim: (nat, nat, nat)) -> Option<Limit> {
     if u.0 > lim.0 {
         Some(Limit::EntityExpansionDepth)
@@ -294,7 +295,9 @@ pub open spec fn first_over(u: (nat, nat, nat), lim: (nat, nat, nat)) -> Option<
     }
 }
 
-/// `read_item` with the budget `lim` and the measure `u` so far (decision 0008). A reference
+/// `read_item` with the budget `lim` and the measure `u` so far (decision 0008): one item of
+/// XML 1.0 (Fifth Edition) §2.8 [28b] `intSubset`, a [28a] `DeclSep` [69] `PEReference` (§4.1)
+/// included as in §4.4.8 or not read as in §5.1, or a declaration. A reference
 /// that is read makes the checks of `read_item` first, then counts as one inclusion at depth
 /// one more than the stack (`measure_inc`); if the measure then exceeds `lim`, the reading stops
 /// with that limit (`first_over`).
@@ -343,7 +346,8 @@ pub open spec fn read_item_b(
     }
 }
 
-/// `read_text` with the budget `lim` and the measure `u` so far (decision 0008).
+/// `read_text` with the budget `lim` and the measure `u` so far (decision 0008): a text of
+/// XML 1.0 (Fifth Edition) §2.8 [28b] `intSubset`, read item by item.
 pub open spec fn read_text_b(
     f: nat,
     sa: bool,
@@ -381,7 +385,8 @@ pub open spec fn read_text_b(
     }
 }
 
-/// The internal subset `x` read with the budget `lim = (depth, count, size)` (decision 0008):
+/// The internal subset `x`, XML 1.0 (Fifth Edition) §2.8 [28b] `intSubset`, read as in §4.4.8
+/// and §5.1 with the budget `lim = (depth, count, size)` (decision 0008):
 /// the first event of the reading in document order, a failure or a limit exceeded, or the DTD
 /// as read with its measure. The fuel is one more than the depth limit, which no reading within
 /// it exhausts (`interp::params::lemma_dtd_read_b`).

@@ -164,11 +164,15 @@ fn dtd_read() {
 }
 
 fn read_b(lim: (u64, u64, u64), x: &str) -> String {
+    read_b_sa(false, lim, x)
+}
+
+fn read_b_sa(sa: bool, lim: (u64, u64, u64), x: &str) -> String {
     use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
     use pruvo_spec::model::Limit;
-    match dtd_read_bx(false, lim, &cps(x)) {
-        ReadBX::Ok(o, _, (d, c, s)) => format!(
-            "ok {d} {c} {s} {}",
+    match dtd_read_bx(sa, lim, &cps(x)) {
+        ReadBX::Ok(o, cut, (d, c, s)) => format!(
+            "ok {cut} {d} {c} {s} {}",
             o.into_iter()
                 .map(|c| char::from_u32(c).unwrap())
                 .collect::<String>()
@@ -189,18 +193,18 @@ fn dtd_read_budget() {
     let one = "<!ENTITY % a '<!-- x -->'>%a;";
     assert_eq!(
         read_b(big, one),
-        "ok 1 1 10 <!ENTITY % a '<!-- x -->'> <!-- x --> "
+        "ok false 1 1 10 <!ENTITY % a '<!-- x -->'> <!-- x --> "
     );
     assert_eq!(
         read_b((1, 1, 10), one),
-        "ok 1 1 10 <!ENTITY % a '<!-- x -->'> <!-- x --> "
+        "ok false 1 1 10 <!ENTITY % a '<!-- x -->'> <!-- x --> "
     );
     assert_eq!(read_b((0, 1, 10), one), "depth");
     assert_eq!(read_b((1, 0, 10), one), "count");
     assert_eq!(read_b((1, 1, 9), one), "size");
     // Nested: `b` includes `a` twice, at depth 2.
     let two = "<!ENTITY % a '<?p?>'><!ENTITY % b '&#37;a;&#37;a;'>%b;";
-    assert!(read_b(big, two).starts_with("ok 2 3 16 "));
+    assert!(read_b(big, two).starts_with("ok false 2 3 16 "));
     assert_eq!(read_b((1, 3, 16), two), "depth");
     assert_eq!(read_b((2, 2, 16), two), "count");
     assert_eq!(read_b((2, 3, 15), two), "size");
@@ -213,6 +217,14 @@ fn dtd_read_budget() {
     assert_eq!(
         read_b(big, "<!ENTITY % a 'junk'>%a;"),
         "fail WFC-PE-BETWEEN-DECLARATIONS"
+    );
+    // A reference that is not read costs nothing, even with a zero budget: without
+    // standalone='yes' it cuts off later declarations (§5.1); with it, it is WFC Entity
+    // Declared (§4.1).
+    assert_eq!(read_b_sa(false, (0, 0, 0), "%a;"), "ok true 0 0 0 ");
+    assert_eq!(
+        read_b_sa(true, (0, 0, 0), "%a;"),
+        "fail WFC-ENTITY-DECLARED"
     );
     // A doubling chain stops at the limit instead of reading 2^k declarations.
     let mut chain = String::from("<!ENTITY % a0 '<!ENTITY e \"x\">'>");
