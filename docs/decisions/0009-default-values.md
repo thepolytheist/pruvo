@@ -1,6 +1,6 @@
 # 0009: Entity references in attribute-list default values
 
-- **Status:** Proposed: the design is for review; definitions, checkers and proofs follow
+- **Status:** Accepted, with decision 5 (#53); being implemented (PR 2a below)
 - **Date:** 2026-12-03
 - **Plan step:** Phase 1, step 4 (plan §4); the part of [decision 0005](0005-entity-declared.md)
   §6 still open: references in attribute-list default values
@@ -112,3 +112,26 @@ no longer bounds what a processor expands.
    prefix) and T4a's proof follow.
 4. Tests and a harness run (`oracle/spike/` against libxml2 and expat). The traceability rows
    for [60] and for Entity Declared in default values get filled in.
+
+## Follow-up: the references and the characters of default values (PR 2a)
+
+PR 2 is split in two. This part adds new items only; no existing definition changes.
+
+- **Spec (`expansion.rs`):**
+  - `attlist_decl_t`, `att_def_t` and `default_decl_t` transcribe [52], [53] and [60] as traced
+    grammars. `attlist_default_refs()` collects the references of a declaration's default
+    values, each in an attribute value (`a = true`).
+  - `att_value_legal`, `default_decl_legal`, `att_def_legal` and `attlist_decl_legal` are [10],
+    [60], [53] and [52] with every character reference in a default value naming a [2] `Char`
+    (decision 3). PR 3 puts `attlist_decl_legal` into `markupdecl_legal_chars`.
+- **Checkers and proofs:**
+  - `interp::refscan::lemma_attlist_default_refs_scan`: the references are those of the
+    reference scanner started in a tag; `attlist_default_refs_of` returns them.
+  - `interp::expansion::is_attlist_decl_legal`, by the generic matcher.
+  - `interp::dtd::markupdecl_gen_a` and `int_subset_gen_a` take the `AttlistDecl` as a third
+    parameter; `markupdecl_gen` and `int_subset_gen` are these with [52].
+    `interp::expansion::is_int_subset_legal_chars_a` checks a subset with both entity values
+    and default values legal.
+
+PR 2b adds the default roots of the DTD as read, with their prefixes (`default_roots`), by a
+reader that mirrors `params::read_item` and `read_text`.

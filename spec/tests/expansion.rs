@@ -561,3 +561,53 @@ fn dtd_budget() {
     chain.push_str("%a39;]><d>&e;</d>");
     assert_eq!(outcome(&chain, budget(64, 20, 10_000_000)), "count");
 }
+
+use pruvo_spec::interp::expansion::{is_attlist_decl_legal, is_int_subset_legal_chars_a};
+use pruvo_spec::interp::refscan::attlist_default_refs_of;
+
+/// The references of an attribute-list declaration's default values, in order, all in an
+/// attribute value (decision 0009).
+#[test]
+fn attlist_default_refs() {
+    let al = |s: &str| refs(attlist_default_refs_of(&cps(s)));
+    assert_eq!(
+        al("<!ATTLIST d a CDATA '&e;x&#60;&f;' b CDATA #FIXED \"&g;\" c CDATA #IMPLIED>"),
+        owned(&[(true, "e"), (true, "f"), (true, "g")])
+    );
+    assert_eq!(
+        al("<!ATTLIST d a (x|y) 'x' b ID #REQUIRED c NOTATION (n) 'n'>"),
+        owned(&[])
+    );
+    assert_eq!(al("<!ATTLIST d>"), owned(&[]));
+    assert_eq!(
+        al("<!ATTLIST d a CDATA '&lt;&amp;'>"),
+        owned(&[(true, "lt"), (true, "amp")])
+    );
+    // Not an AttlistDecl: a `<` in a default value, a bare `&`, a missing default.
+    assert_eq!(al("<!ATTLIST d a CDATA '<'>"), None);
+    assert_eq!(al("<!ATTLIST d a CDATA '&'>"), None);
+    assert_eq!(al("<!ATTLIST d a CDATA>"), None);
+    assert_eq!(al("<!ENTITY e 'x'>"), None);
+}
+
+/// Legal Character in default values: every character reference in a default value names a
+/// [2] `Char` (§4.1, decision 0009).
+#[test]
+fn attlist_legal_chars() {
+    let ok = |s: &str| is_attlist_decl_legal(&cps(s));
+    assert!(ok(
+        "<!ATTLIST d a CDATA '&#60;&#x41;&e;' b CDATA #FIXED \"&#x10FFFF;\">"
+    ));
+    assert!(ok("<!ATTLIST d a CDATA #REQUIRED b CDATA #IMPLIED>"));
+    assert!(ok("<!ATTLIST d>"));
+    assert!(!ok("<!ATTLIST d a CDATA '&#0;'>"));
+    assert!(!ok("<!ATTLIST d a CDATA 'x' b CDATA #FIXED '&#xD800;'>"));
+    assert!(!ok("<!ATTLIST d a CDATA '&#x110000;'>"));
+    assert!(!ok("<!ATTLIST d a CDATA '<'>"));
+    let subset = |s: &str| is_int_subset_legal_chars_a(&cps(s));
+    assert!(subset(
+        "<!ENTITY e '&#60;'><!ATTLIST d a CDATA '&e;&#38;'> %p;"
+    ));
+    assert!(!subset("<!ENTITY e 'x'><!ATTLIST d a CDATA '&#0;'>"));
+    assert!(!subset("<!ENTITY e '&#0;'><!ATTLIST d a CDATA 'x'>"));
+}
