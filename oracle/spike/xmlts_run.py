@@ -36,12 +36,20 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SUITE = ROOT / "oracle" / "xmlts"
 
 
+def inside(path):
+    """`path`, which must resolve inside the suite: the catalogs are data, not trusted."""
+    p = path.resolve()
+    if SUITE.resolve() not in p.parents:
+        raise SystemExit(f"{path} is outside {SUITE}")
+    return p
+
+
 def catalogs():
     """The TEST elements of the suite, each with the directory its URI is relative to."""
     master = (SUITE / "xmlconf.xml").read_text(encoding="utf-8")
     ents = dict(re.findall(r'<!ENTITY\s+(\S+)\s+SYSTEM\s+"([^"]+)"', master))
     for ref in re.findall(r"&([\w.-]+);", master.split("<TESTSUITE", 1)[1]):
-        path = SUITE / ents[ref]
+        path = inside(SUITE / ents[ref])
         text = path.read_text(encoding="utf-8")
         text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
         text = re.sub(r"<!DOCTYPE[^\[>]*(\[.*?\])?\s*>", "", text, flags=re.S)
@@ -96,11 +104,28 @@ def decode(data):
 
 
 def internal_subset(doc):
-    """The internal subset of the document, by a plain scan, or None."""
-    m = re.search(r"<!DOCTYPE", doc)
-    if not m:
+    """The internal subset of the document, by a plain scan, or None. The `<!DOCTYPE` must
+    come after the XML declaration and the prolog's white space, comments and PIs, not inside
+    one of them."""
+    i, n = 0, len(doc)
+    while True:
+        while i < n and doc[i] in " \t\r\n":
+            i += 1
+        if doc.startswith("<!--", i):
+            j = doc.find("-->", i + 4)
+            if j < 0:
+                return None
+            i = j + 3
+        elif doc.startswith("<?", i):
+            j = doc.find("?>", i + 2)
+            if j < 0:
+                return None
+            i = j + 2
+        else:
+            break
+    if not doc.startswith("<!DOCTYPE", i):
         return None
-    i, n = m.end(), len(doc)
+    i += len("<!DOCTYPE")
     quote = None
     while i < n:  # the name and the external ID, up to `[` or `>`
         c = doc[i]
@@ -157,7 +182,7 @@ def main():
         if reason:
             oos[reason] += 1
             continue
-        path = base / t.get("URI")
+        path = inside(base / t.get("URI"))
         doc = decode(path.read_bytes())
         if doc == "other":
             oos["other encodings"] += 1
@@ -193,7 +218,7 @@ def main():
         ok = accepted == want
         tally[(group, kind, "agree" if ok else "disagree")] += 1
         if not ok:
-            wrong[(group, kind)].append((t.get("ID"), v, path.relative_to(SUITE), " ".join((t.text or "").split())))
+            wrong[(group, kind)].append((t.get("ID"), v, path.relative_to(SUITE.resolve()), " ".join((t.text or "").split())))
     print(f"tests compared: {len(rows)}  out of scope: {sum(oos.values())} {dict(oos)}")
     for key in sorted(tally):
         print(f"  {key[0]:10} {key[1]:8} {key[2]:9} {tally[key]}")
