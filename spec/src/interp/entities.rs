@@ -52,7 +52,9 @@ use crate::expansion::{
     doc_measures, exceeds, measure_at, measures_of, over, spec_expansion_result,
 };
 #[cfg(verus_only)]
-use crate::expansion::{int_subset_legal_chars, replacement_text, rt_of};
+use crate::expansion::{
+    element_char_refs, int_subset_legal_chars, replacement_text, rt_char_refs, rt_of,
+};
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -103,14 +105,20 @@ use crate::interp::params::{
 };
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to};
+use crate::interp::refgraph::char_refs_ok;
 use crate::interp::refgraph::{Lists, Tables, split_first_broken, tables_of};
 #[cfg(verus_only)]
 use crate::interp::refgraph::{
-    from_roots, lists_ok, names_are, node_ok, split_ok, split_ok_where, tables_ok,
+    cs_legal, from_roots, lists_ok, names_are, node_ok, split_ok, split_ok_where, tables_ok,
 };
 #[cfg(verus_only)]
-use crate::interp::refscan::{RefT, lemma_element_refs_iff, refs_view};
-use crate::interp::refscan::{attlist_default_refs_of, element_refs_known};
+use crate::interp::refscan::{
+    RefT, items_ok, lemma_char_refs_are_char_refs, lemma_char_refs_scan, lemma_element_refs_iff,
+    refs_view,
+};
+use crate::interp::refscan::{
+    attlist_default_refs_of, element_char_refs_known, element_refs_known,
+};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
@@ -125,7 +133,9 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{digit, p_eq, p_misc, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
-use crate::references::{hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference};
+use crate::references::{
+    hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference, wfc_legal_character,
+};
 use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
 use vstd::slice::{slice_subrange, slice_to_vec};
@@ -5136,18 +5146,33 @@ pub open spec fn reach_ok(w: int, s: Seq<u32>) -> bool {
     forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) ==> node_ok(w, x, x, a, n)
 }
 
+/// Legal Character in the entity values of `x` itself (ledger 0011) and of the DTD as read
+/// (ledger 0015), in every split of `s` with the internal subset `x`.
+pub open spec fn x_legal_values(s: Seq<u32>, x: Seq<u32>) -> bool {
+    forall|i: int, j: int|
+        #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x) && int_subset_legal_chars()(
+            dtd_text(s, x),
+        )
+}
+
+/// Legal Character on the character references of the document element, in every split of `s`
+/// with the internal subset `x` (decision 0010).
+pub open spec fn x_elem_legal(s: Seq<u32>, x: Seq<u32>) -> bool {
+    forall|i: int, j: int, cs: Seq<RefT>|
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_char_refs()(s.subrange(i, j), cs) ==> cs_legal(cs)
+}
+
 /// The constraint `w` holds for every split of `s` with the internal subset `x`. Constraint 1,
-/// Legal Character in entity values, is about `x` itself (ledger 0011) and the DTD as read
-/// (ledger 0015).
+/// Legal Character, is also about the entity values of `x` itself (ledger 0011) and of the DTD
+/// as read (ledger 0015), and about the document element's character references (decision
+/// 0010).
 #[verifier::opaque]
 pub open spec fn x_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
     if w >= 8 {
         forall|i: int, j: int|
             #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> dtd_read(doc_standalone(s), x) != Read::Fail(dtd_rule(w))
     } else if w == 1 {
-        forall|i: int, j: int|
-            #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
-                && int_subset_legal_chars()(dtd_text(s, x))
+        x_legal_values(s, x) && x_elem_legal(s, x) && x_refs_ok(w, s, x) && x_dflt_ok(w, s, x)
     } else {
         x_refs_ok(w, s, x) && x_dflt_ok(w, s, x)
     }
@@ -5194,14 +5219,6 @@ pub open spec fn x_dflt_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
             ns,
             prolog_declaring(x)(s.subrange(0, i)) && dtd_roots(doc_standalone(s), x)[k].2,
         )
-}
-
-/// Legal Character in entity values (1) holds at every default root: it is checked per subset.
-proof fn lemma_dflt_ok_1(s: Seq<u32>, x: Seq<u32>)
-    ensures
-        x_dflt_ok(1, s, x),
-{
-    reveal(x_dflt_ok);
 }
 
 /// From the constraint at every reachable reference to the default roots of one subset.
@@ -5523,22 +5540,101 @@ proof fn lemma_x_ok_refs(w: int, s: Seq<u32>, x: Seq<u32>)
     reveal(x_ok);
 }
 
-/// Legal Character in entity values holds exactly when every internal subset satisfies it.
+/// Legal Character at the replacement texts the document reaches (decision 0010): the third
+/// conjunct of `entities_legal_characters`.
+pub open spec fn legal_reached(s: Seq<u32>) -> bool {
+    forall|x: Seq<u32>, a: bool, n: Seq<u32>, r: Seq<u32>, cs: Seq<RefT>, k: int|
+        #[trigger] reachable(s, x, a, n) && #[trigger] rt_of(x, n, r) && #[trigger] rt_char_refs(a, r, cs) && 0 <= k < cs.len()
+            ==> wfc_legal_character(#[trigger] cs[k].1)
+}
+
+/// Legal Character in the entity values of every split.
+pub open spec fn legal_values(s: Seq<u32>) -> bool {
+    forall|x: Seq<u32>, i: int, j: int|
+        #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x) && int_subset_legal_chars()(
+            dtd_text(s, x),
+        )
+}
+
+/// Legal Character on the document element's character references, in every split.
+pub open spec fn legal_elem(s: Seq<u32>) -> bool {
+    forall|x: Seq<u32>, i: int, j: int, cs: Seq<RefT>, k: int|
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_char_refs()(s.subrange(i, j), cs) && 0 <= k < cs.len() ==> wfc_legal_character(
+            #[trigger] cs[k].1,
+        )
+}
+
+/// The three conjuncts of Legal Character.
+proof fn lemma_legal_parts(s: Seq<u32>)
+    ensures
+        entities_legal_characters()(s) == (legal_values(s) && legal_elem(s) && legal_reached(s)),
+{
+}
+
+/// Legal Character at the replacement texts the document reaches is the constraint 1 at every
+/// reachable node.
+proof fn lemma_reach_ok_1(s: Seq<u32>)
+    ensures
+        legal_reached(s) <==> reach_ok(1, s),
+{
+    reveal(reach_ok);
+    if legal_reached(s) {
+        assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(1, x, x, a, n) by {
+            assert forall|r: Seq<u32>, cs: Seq<RefT>| #[trigger] rt_of(x, n, r) && #[trigger] rt_char_refs(a, r, cs) implies cs_legal(cs) by {
+                assert forall|k: int| 0 <= k < cs.len() implies wfc_legal_character(#[trigger] cs[k].1) by {}
+            }
+        }
+    }
+    if reach_ok(1, s) {
+        assert forall|x: Seq<u32>, a: bool, n: Seq<u32>, r: Seq<u32>, cs: Seq<RefT>, k: int|
+            #[trigger] reachable(s, x, a, n) && #[trigger] rt_of(x, n, r) && #[trigger] rt_char_refs(a, r, cs) && 0 <= k < cs.len() implies wfc_legal_character(
+            #[trigger] cs[k].1,
+        ) by {
+            assert(node_ok(1, x, x, a, n));
+            assert(cs_legal(cs));
+        }
+    }
+}
+
+/// Legal Character holds exactly when every internal subset satisfies it.
 proof fn lemma_constraint_legal(s: Seq<u32>)
     ensures
         entities_legal_characters()(s) <==> forall|x: Seq<u32>| #[trigger] x_ok(1, s, x),
 {
+    lemma_legal_parts(s);
+    lemma_reach_ok_1(s);
+    lemma_x_ok(1, s);
     reveal(x_ok);
-    reveal(x_refs_ok);
     if entities_legal_characters()(s) {
+        assert(legal_reached(s));
+        assert(reach_ok(1, s));
         assert forall|x: Seq<u32>| #[trigger] x_ok(1, s, x) by {
+            lemma_x_ok_from(1, s, x);
+            lemma_dflt_from(1, s, x);
+            assert(x_refs_ok(1, s, x) && x_dflt_ok(1, s, x));
             assert forall|i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies int_subset_legal_chars()(x)
                 && int_subset_legal_chars()(dtd_text(s, x)) by {}
+            assert forall|i: int, j: int, cs: Seq<RefT>| #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_char_refs()(s.subrange(i, j), cs) implies cs_legal(
+                cs,
+            ) by {
+                assert forall|k: int| 0 <= k < cs.len() implies wfc_legal_character(#[trigger] cs[k].1) by {}
+            }
         }
     }
     if forall|x: Seq<u32>| #[trigger] x_ok(1, s, x) {
         assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies int_subset_legal_chars()(x)
             && int_subset_legal_chars()(dtd_text(s, x)) by {
+            assert(x_ok(1, s, x));
+        }
+        assert forall|x: Seq<u32>, i: int, j: int, cs: Seq<RefT>, k: int|
+            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_char_refs()(s.subrange(i, j), cs) && 0 <= k < cs.len() implies wfc_legal_character(
+            #[trigger] cs[k].1,
+        ) by {
+            assert(x_ok(1, s, x));
+            assert(x_elem_legal(s, x));
+            assert(cs_legal(cs));
+        }
+        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(1, s, x) && x_dflt_ok(1, s, x) by {
             assert(x_ok(1, s, x));
         }
     }
@@ -5824,6 +5920,95 @@ proof fn lemma_splits_cover(s: Seq<u32>, x: Seq<u32>, ps0: Seq<(usize, usize)>, 
 
 /// Executable: the splits of `s` with the internal subset `x` whose middle is an [39]
 /// `element`, as `(i, j)`.
+/// Executable: Legal Character on the document element's character references, in every split
+/// `ps` of `s` with the internal subset `x` (`x_elem_legal`, decision 0010).
+fn elements_legal(s: &[u32], Ghost(x): Ghost<Seq<u32>>, ps: &[(usize, usize)]) -> (r: bool)
+    requires
+        forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+        forall|i: int, j: int| #[trigger] dsplit(s@, x, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
+    ensures
+        r == x_elem_legal(s@, x),
+{
+    let _sl = s.len();
+    let mut q: usize = 0;
+    while q < ps.len()
+        invariant
+            s@.len() <= usize::MAX,
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            q <= ps@.len(),
+            forall|q2: int, cs: Seq<RefT>| 0 <= q2 < q && #[trigger] element_char_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), cs) ==> cs_legal(cs),
+        decreases ps@.len() - q,
+    {
+        let (i, j) = ps[q];
+        let ghost e0 = s@.subrange(i as int, j as int);
+        proof {
+            lemma_dsplit(s@, x, i as int, j as int);
+            assert(dsplit(s@, x, ps@[q as int].0 as int, ps@[q as int].1 as int));
+        }
+        let e = slice_subrange(s, i, j);
+        let ok = element_legal(e);
+        if !ok {
+            proof {
+                assert(doc_split_raw(s@, x, i as int, j as int));
+                let cs = choose|cs: Seq<RefT>| #[trigger] element_char_refs()(e@, cs) && !cs_legal(cs);
+                assert(element_char_refs()(s@.subrange(i as int, j as int), cs));
+                assert(!x_elem_legal(s@, x));
+            }
+            return false;
+        }
+        proof {
+            assert forall|q2: int, cs2: Seq<RefT>| 0 <= q2 < q + 1 && #[trigger] element_char_refs()(
+                s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int),
+                cs2,
+            ) implies cs_legal(cs2) by {
+                if q2 == q as int {
+                    assert(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int) == e@);
+                }
+            }
+        }
+        q += 1;
+    }
+    proof {
+        assert forall|i: int, j: int, cs: Seq<RefT>| #[trigger] doc_split_raw(s@, x, i, j) && #[trigger] element_char_refs()(s@.subrange(i, j), cs) implies cs_legal(
+            cs,
+        ) by {
+            lemma_dsplit(s@, x, i, j);
+            lemma_char_refs_scan();
+            assert(p_element()(s@.subrange(i, j)));
+            let q2 = choose|q2: int| 0 <= q2 < ps@.len() && ps@[q2] == (i as usize, j as usize);
+            assert(ps@[q2].0 as int == i && ps@[q2].1 as int == j);
+        }
+    }
+    true
+}
+
+/// Executable: every character reference of the [39] `element` `e` is legal, for every trace
+/// of its character references (decision 0010).
+fn element_legal(e: &[u32]) -> (r: bool)
+    requires
+        p_element()(e@),
+    ensures
+        r == forall|cs: Seq<RefT>| #[trigger] element_char_refs()(e@, cs) ==> cs_legal(cs),
+{
+    proof {
+        lemma_char_refs_scan();
+        lemma_char_refs_are_char_refs();
+        assert(element_char_refs()(e@, crate::interp::refscan::scan(true, crate::interp::refscan::Sc::Content, e@).1));
+    }
+    let cs = element_char_refs_known(e);
+    proof {
+        assert(element_char_refs()(e@, refs_view(cs@)));
+        assert(items_ok(true, refs_view(cs@)));
+    }
+    let r = char_refs_ok(cs.as_slice());
+    proof {
+        if !r {
+            assert(element_char_refs()(e@, refs_view(cs@)) && !cs_legal(refs_view(cs@)));
+        }
+    }
+    r
+}
+
 fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
     requires
         p_document()(s@),
@@ -5929,11 +6114,7 @@ fn split_best(
         if r < 8 {
             assert(doc_split_raw(s@, x, i as int, j as int));
             assert(!split_ok_where(r as int, gtext(r as int, s@, x), x, rv, wd));
-            assert(r != 1) by {
-                if r == 1 {
-                    assert(split_ok(1, d, x, rv));
-                }
-            }
+            assert(!x_refs_ok(r as int, s@, x));
             assert(!x_ok(r as int, s@, x));
         }
     }
@@ -6368,7 +6549,17 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
                         assert(dsplit(s@, x@, i, j));
                         assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
                     }
-                } else {
+                    assert forall|i: int, j: int, cs: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_char_refs()(s@.subrange(i, j), cs) implies cs_legal(
+                        cs,
+                    ) by {
+                        lemma_char_refs_scan();
+                        assert(p_element()(s@.subrange(i, j)));
+                        lemma_dsplit(s@, x@, i, j);
+                        assert(dsplit(s@, x@, i, j));
+                        assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
+                    }
+                }
+                {
                     assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                         w,
                         gtext(w, s@, x@),
@@ -6456,33 +6647,44 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
         }
         q += 1;
     }
-    // Legal Character in entity values is about the subset itself (ledger 0011).
+    // Legal Character in entity values is about the subset itself (ledger 0011); on the
+    // document element's character references, about each split (decision 0010).
+    let ghost mut legal_parts = true;
     if lo <= 1 {
         let legal = is_int_subset_legal_chars(x) && is_int_subset_legal_chars(&d);
         if !legal {
             proof {
                 reveal(x_ok);
-                reveal(x_refs_ok);
                 let (i, j) = ps@[0];
                 assert(dsplit(s@, x@, i as int, j as int));
                 lemma_dsplit(s@, x@, i as int, j as int);
+                assert(!x_legal_values(s@, x@));
                 assert(!x_ok(1, s@, x@));
             }
             best = take_min(best, 1);
-        } else {
+            proof {
+                legal_parts = false;
+            }
+        } else if !elements_legal(s, Ghost(x@), ps.as_slice()) {
             proof {
                 reveal(x_ok);
-                assert(x_ok(1, s@, x@));
+                assert(!x_ok(1, s@, x@));
+            }
+            best = take_min(best, 1);
+            proof {
+                legal_parts = false;
             }
         }
+    }
+    proof {
+        assert(legal_parts && lo <= 1 ==> x_legal_values(s@, x@) && x_elem_legal(s@, x@));
+        assert(!legal_parts ==> best <= 1);
     }
     // The default values (decision 0009).
     let b1 = best;
     best = dflt_first_broken(s, x, sa, ps.as_slice(), pd.as_slice(), lo, b1);
     proof {
         if best < b1 {
-            lemma_dflt_ok_1(s@, x@);
-            assert(best != 1);
             reveal(x_ok);
             assert(!x_ok(best as int, s@, x@));
         }
@@ -6491,7 +6693,11 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
         reveal(x_ok);
         reveal(x_refs_ok);
         assert forall|w: int| lo <= w < best implies #[trigger] x_ok(w, s@, x@) by {
-            if w != 1 {
+            if w == 1 {
+                assert(legal_parts);
+                assert(x_legal_values(s@, x@) && x_elem_legal(s@, x@));
+            }
+            {
                 assert(x_dflt_ok(w, s@, x@));
                 assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                     w,
@@ -6573,6 +6779,24 @@ fn dtd_text_of(sa: bool, x: &[u32], Ghost(s): Ghost<Seq<u32>>) -> (d: Vec<u32>)
     }
 }
 
+/// Legal Character fails in entity values or the document element only at a split.
+proof fn lemma_legal_split(s: Seq<u32>, x: Seq<u32>)
+    requires
+        !(x_legal_values(s, x) && x_elem_legal(s, x)),
+    ensures
+        exists|i: int, j: int| #[trigger] doc_split_raw(s, x, i, j),
+{
+    if !x_legal_values(s, x) {
+        let (i, j) = choose|i: int, j: int| !(#[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
+            && int_subset_legal_chars()(dtd_text(s, x)));
+        assert(doc_split_raw(s, x, i, j));
+    } else {
+        let (i, j, cs) = choose|i: int, j: int, cs: Seq<RefT>|
+            !(#[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_char_refs()(s.subrange(i, j), cs) ==> cs_legal(cs));
+        assert(doc_split_raw(s, x, i, j));
+    }
+}
+
 /// A non-empty internal subset with a split of the document is at a candidate position.
 proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
     requires
@@ -6583,6 +6807,8 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
 {
     hide(dtd_roots);
     hide(attlist_default_refs);
+    hide(x_legal_values);
+    hide(x_elem_legal);
     reveal(x_ok);
     reveal(x_refs_ok);
     let i = if w >= 8 {
@@ -6590,10 +6816,9 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
             != Read::Fail(dtd_rule(w)));
         assert(doc_split_raw(s, x, i, j));
         i
-    } else if w == 1 {
-        let (i, j) = choose|i: int, j: int| !(#[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
-            && int_subset_legal_chars()(dtd_text(s, x)));
-        assert(doc_split_raw(s, x, i, j));
+    } else if w == 1 && !(x_legal_values(s, x) && x_elem_legal(s, x)) {
+        lemma_legal_split(s, x);
+        let (i, j) = choose|i: int, j: int| #[trigger] doc_split_raw(s, x, i, j);
         i
     } else if !x_refs_ok(w, s, x) {
         let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|

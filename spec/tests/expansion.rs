@@ -249,6 +249,39 @@ fn expansion_constraints() {
         ),
         ("<!DOCTYPE d [<!-- <!ENTITY e '&#0;'> -->]><d/>", None),
         ("<!DOCTYPE d [<!ENTITY e '&#38;#0;'>]><d/>", None),
+        // ... and on every character reference read as a reference, in the document element and
+        // in the replacement texts it reaches, but not in CDATA sections, comments and PIs
+        // (decision 0010, ledger 0025).
+        ("<d>&#0;</d>", Some(Rule::WfcLegalCharacter)),
+        ("<d a='&#0;'/>", Some(Rule::WfcLegalCharacter)),
+        ("<d><e>&#xD800;</e></d>", Some(Rule::WfcLegalCharacter)),
+        ("<d>&#x110000;</d>", Some(Rule::WfcLegalCharacter)),
+        ("<d>&#60;&#x10FFFF;</d>", None),
+        ("<d><![CDATA[&#0;]]><!-- &#0; --><?p &#0;?></d>", None),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#38;#0;'>]><d>&e;</d>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#38;#0;'>]><d a='&e;'/>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY f '&#38;#0;'><!ENTITY e '&f;'>]><d>&e;</d>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '<b a=\"&#38;#0;\"/>'>]><d>&e;</d>",
+            Some(Rule::WfcLegalCharacter),
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '<![CDATA[&#38;#0;]]>'>]><d>&e;</d>",
+            None,
+        ),
+        (
+            "<!DOCTYPE d [<!ENTITY e '&#38;#0;'><!ATTLIST d a CDATA '&e;'>]><d/>",
+            Some(Rule::WfcLegalCharacter),
+        ),
         // The replacement text of an entity referenced in content is `content` (§4.3.2).
         (
             "<!DOCTYPE d [<!ENTITY e '<a>'>]><d>&e;</d>",

@@ -13,13 +13,17 @@ use crate::entities::{
     declared_names, external_def, ge_binds, ge_declared_in, predefined_entity, unparsed_def,
 };
 #[cfg(verus_only)]
-use crate::expansion::{ref_edge, ref_path, rt_of, rt_refs};
+use crate::expansion::{ref_edge, ref_path, rt_char_refs, rt_of, rt_refs};
 use crate::interp::entities::{copy_slice, in_names, is_predefined, seq_eq};
-use crate::interp::refscan::rt_refs_of;
+use crate::interp::references::legal_char_of_ref;
 #[cfg(verus_only)]
 use crate::interp::refscan::{
-    RefT, att_text, lemma_att_refs_iff, lemma_content_refs_iff, refs_view,
+    RefT, att_text, items_ok, lemma_att_refs_iff, lemma_char_refs_are_char_refs,
+    lemma_content_refs_iff, refs_view,
 };
+use crate::interp::refscan::{rt_char_refs_of, rt_refs_of};
+#[cfg(verus_only)]
+use crate::references::wfc_legal_character;
 use vstd::prelude::*;
 
 verus! {
@@ -957,7 +961,7 @@ pub open spec fn node_ok(w: int, x: Seq<u32>, y: Seq<u32>, a: bool, n: Seq<u32>)
     if w == 0 {
         forall|b: bool, k: nat| !#[trigger] ref_path(x, a, n, b, n, k)
     } else if w == 1 {
-        true
+        forall|r: Seq<u32>, cs: Seq<RefT>| #[trigger] rt_of(x, n, r) && #[trigger] rt_char_refs(a, r, cs) ==> cs_legal(cs)
     } else if w == 2 {
         !a ==> forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) ==> p_content()(r)
     } else if w == 3 {
@@ -1095,6 +1099,88 @@ pub open spec fn rt_flag(w: int, a: bool, r: Seq<u32>) -> bool {
     } else {
         a ==> exists|ns: Seq<RefT>| rt_refs(true, r, ns)
     }
+}
+
+/// Every [66] `CharRef` of the trace `cs` refers to a legal character (§4.1, WFC Legal
+/// Character; decision 0010).
+pub open spec fn cs_legal(cs: Seq<RefT>) -> bool {
+    forall|k: int| 0 <= k < cs.len() ==> wfc_legal_character(#[trigger] cs[k].1)
+}
+
+/// Executable: `cs_legal`, for a trace of `CharRef`s.
+pub fn char_refs_ok(cs: &[(bool, Vec<u32>)]) -> (r: bool)
+    requires
+        items_ok(true, refs_view(cs@)),
+    ensures
+        r == cs_legal(refs_view(cs@)),
+{
+    let ghost v = refs_view(cs@);
+    let mut k: usize = 0;
+    while k < cs.len()
+        invariant
+            v == refs_view(cs@),
+            items_ok(true, v),
+            k <= cs@.len(),
+            forall|k2: int| 0 <= k2 < k ==> wfc_legal_character(#[trigger] v[k2].1),
+        decreases cs@.len() - k,
+    {
+        proof {
+            assert(v[k as int].1 == cs@[k as int].1@);
+            assert(crate::references::p_char_ref()(v[k as int].1));
+        }
+        if legal_char_of_ref(cs[k].1.as_slice()).is_none() {
+            return false;
+        }
+        k += 1;
+    }
+    true
+}
+
+/// Executable check of Legal Character (1) at the reference `(a, n)`: every `CharRef` of a
+/// replacement text of `n`, read in context `a`, is legal (decision 0010).
+fn chars_ok_at(Ghost(x): Ghost<Seq<u32>>, Ghost(y): Ghost<Seq<u32>>, t: &Tables, a: bool, n: &[u32]) -> (r: bool)
+    requires
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+    ensures
+        r == node_ok(1, x, y, a, n@),
+{
+    proof {
+        lemma_char_refs_are_char_refs();
+    }
+    let names = &t.names;
+    let rts = &t.rts;
+    let mut k: usize = 0;
+    while k < names.len()
+        invariant
+            rt_table(x, names@, rts@),
+            k <= names@.len(),
+            forall|a2: bool, r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_char_refs(a2, r, ns) ==> items_ok(true, ns),
+            forall|k2: int, cs: Seq<RefT>| 0 <= k2 < k && names@[k2]@ == n@ && #[trigger] rt_char_refs(a, rts@[k2]@, cs) ==> cs_legal(cs),
+        decreases names@.len() - k,
+    {
+        if seq_eq(names[k].as_slice(), n) {
+            let ghost r = rts@[k as int]@;
+            proof {
+                assert(rt_of(x, n@, r));
+            }
+            if let Some(cs) = rt_char_refs_of(a, rts[k].as_slice()) {
+                proof {
+                    assert(rt_char_refs(a, r, refs_view(cs@)));
+                }
+                if !char_refs_ok(cs.as_slice()) {
+                    return false;
+                }
+            }
+        }
+        k += 1;
+    }
+    proof {
+        assert forall|r: Seq<u32>, cs: Seq<RefT>| #[trigger] rt_of(x, n@, r) && #[trigger] rt_char_refs(a, r, cs) implies cs_legal(cs) by {
+            let k2 = choose|k2: int| 0 <= k2 < names@.len() && names@[k2]@ == n@ && rts@[k2]@ == r;
+            assert(rt_char_refs(a, rts@[k2]@, cs));
+        }
+    }
+    true
 }
 
 /// Executable check of the constraints 2 to 4 at the reference `(a, n)`, which are about the
@@ -1268,7 +1354,7 @@ fn node_check(Ghost(x): Ghost<Seq<u32>>, Ghost(y): Ghost<Seq<u32>>, w: u8, t: &T
     if w == 0 {
         no_recursion_at(Ghost(x), Ghost(y), nodes, g, v)
     } else if w == 1 {
-        true
+        chars_ok_at(Ghost(x), Ghost(y), t, nodes[v].0, nodes[v].1.as_slice())
     } else if w < 5 {
         rt_ok_at(Ghost(x), Ghost(y), w, t, nodes[v].0, nodes[v].1.as_slice())
     } else if w == 5 {

@@ -351,7 +351,31 @@ pub proof fn lemma_scan_cons(cr: bool, q: Sc, c: u32, s: Seq<u32>)
 
 /// Every trace of a string in `tr` is the machine's output from `q1`, which ends in `q2`.
 pub open spec fn tcons(cr: bool, tr: Traced<RefT>, q1: Sc, q2: Sc) -> bool {
-    forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] tr(s, o) ==> scan(cr, q1, s) == (q2, o)
+    forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] tr(s, o) ==> scan(cr, q1, s) == (q2, o) && items_ok(cr, o)
+}
+
+/// With `cr`, every item of the trace `o` is a [66] `CharRef`.
+pub open spec fn items_ok(cr: bool, o: Seq<RefT>) -> bool {
+    cr ==> forall|k: int| 0 <= k < o.len() ==> p_char_ref()(#[trigger] o[k].1)
+}
+
+/// `items_ok` of a concatenation.
+proof fn lemma_items_ok_add(cr: bool, a: Seq<RefT>, b: Seq<RefT>)
+    requires
+        items_ok(cr, a),
+        items_ok(cr, b),
+    ensures
+        items_ok(cr, a + b),
+{
+    if cr {
+        assert forall|k: int| 0 <= k < (a + b).len() implies p_char_ref()(#[trigger] (a + b)[k].1) by {
+            if k < a.len() {
+                assert((a + b)[k] == a[k]);
+            } else {
+                assert((a + b)[k] == b[k - a.len()]);
+            }
+        }
+    }
 }
 
 /// Every string in `l` takes the machine from `q1` to `q2`, emitting nothing.
@@ -366,7 +390,7 @@ pub proof fn lemma_tcons_lang(cr: bool, l: Lang, q1: Sc, q2: Sc)
     ensures
         tcons(cr, t_lang(l, nothing::<RefT>()), q1, q2),
 {
-    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_lang(l, nothing::<RefT>())(s, o) implies scan(cr, q1, s) == (q2, o) by {
+    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_lang(l, nothing::<RefT>())(s, o) implies scan(cr, q1, s) == (q2, o) && items_ok(cr, o) by {
         assert(o == Seq::<RefT>::empty());
     }
 }
@@ -378,7 +402,7 @@ pub proof fn lemma_tcons_cat(cr: bool, a: Traced<RefT>, b: Traced<RefT>, q1: Sc,
     ensures
         tcons(cr, t_cat(a, b), q1, q2),
 {
-    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_cat(a, b)(s, o) implies scan(cr, q1, s) == (q2, o) by {
+    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_cat(a, b)(s, o) implies scan(cr, q1, s) == (q2, o) && items_ok(cr, o) by {
         let (i, j) = choose|i: int, j: int|
             0 <= i <= s.len() && 0 <= j <= o.len() && a(s.subrange(0, i), o.subrange(0, j)) && b(
                 s.subrange(i, s.len() as int),
@@ -387,6 +411,7 @@ pub proof fn lemma_tcons_cat(cr: bool, a: Traced<RefT>, b: Traced<RefT>, q1: Sc,
         lemma_scan_concat(cr, q1, s.subrange(0, i), s.subrange(i, s.len() as int));
         assert(s.subrange(0, i) + s.subrange(i, s.len() as int) =~= s);
         assert(o.subrange(0, j) + o.subrange(j, o.len() as int) =~= o);
+        lemma_items_ok_add(cr, o.subrange(0, j), o.subrange(j, o.len() as int));
     }
 }
 
@@ -405,7 +430,7 @@ pub proof fn lemma_tcons_opt(cr: bool, a: Traced<RefT>, q: Sc)
     ensures
         tcons(cr, t_opt(a), q, q),
 {
-    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_opt(a)(s, o) implies scan(cr, q, s) == (q, o) by {
+    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_opt(a)(s, o) implies scan(cr, q, s) == (q, o) && items_ok(cr, o) by {
         if s.len() == 0 && o.len() == 0 {
             assert(o =~= Seq::<RefT>::empty());
         } else {
@@ -420,6 +445,7 @@ proof fn lemma_in_t_star_scan(cr: bool, a: Traced<RefT>, q: Sc, s: Seq<u32>, o: 
         in_t_star(a, s, o),
     ensures
         scan(cr, q, s) == (q, o),
+        items_ok(cr, o),
     decreases s.len(),
 {
     if s.len() > 0 {
@@ -430,6 +456,7 @@ proof fn lemma_in_t_star_scan(cr: bool, a: Traced<RefT>, q: Sc, s: Seq<u32>, o: 
         lemma_scan_concat(cr, q, s.subrange(0, i), s.subrange(i, s.len() as int));
         assert(s.subrange(0, i) + s.subrange(i, s.len() as int) =~= s);
         assert(o.subrange(0, j) + o.subrange(j, o.len() as int) =~= o);
+        lemma_items_ok_add(cr, o.subrange(0, j), o.subrange(j, o.len() as int));
     }
 }
 
@@ -439,7 +466,7 @@ pub proof fn lemma_tcons_star(cr: bool, a: Traced<RefT>, q: Sc)
     ensures
         tcons(cr, t_star(a), q, q),
 {
-    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_star(a)(s, o) implies scan(cr, q, s) == (q, o) by {
+    assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] t_star(a)(s, o) implies scan(cr, q, s) == (q, o) && items_ok(cr, o) by {
         lemma_in_t_star_scan(cr, a, q, s, o);
     }
 }
@@ -826,7 +853,7 @@ pub proof fn lemma_tcons_reference(cr: bool, r: Ret)
         cr,
         ret_state(r),
         s,
-    ) == (ret_state(r), o) by {
+    ) == (ret_state(r), o) && items_ok(cr, o) by {
         if eleaf(cr, ret_att(r))(s, o) {
             if cr {
                 assert(eleaf(cr, ret_att(r)) == entity_ref_quiet());
@@ -840,6 +867,7 @@ pub proof fn lemma_tcons_reference(cr: bool, r: Ret)
             if cr {
                 assert(cleaf(cr) == char_leaf());
                 assert(o == seq![(false, s)]);
+                assert(o[0].1 == s);
             } else {
                 assert(cleaf(cr) == np());
                 assert(o == Seq::<RefT>::empty());
@@ -1386,21 +1414,21 @@ pub proof fn lemma_leaves()
 /// value, are what the machine emits.
 pub proof fn lemma_scanned_g(cr: bool)
     ensures
-        forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] elt_t(cr)(s, ns) ==> scan(cr, Sc::Content, s) == (Sc::Content, ns),
-        forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, false, r, ns) ==> scan(cr, Sc::Content, r) == (Sc::Content, ns),
-        forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, true, r, ns) ==> scan(cr, Sc::Atx, r) == (Sc::Atx, ns),
+        forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] elt_t(cr)(s, ns) ==> scan(cr, Sc::Content, s) == (Sc::Content, ns) && items_ok(cr, ns),
+        forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, false, r, ns) ==> scan(cr, Sc::Content, r) == (Sc::Content, ns) && items_ok(cr, ns),
+        forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, true, r, ns) ==> scan(cr, Sc::Atx, r) == (Sc::Atx, ns) && items_ok(cr, ns),
 {
-    assert forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] elt_t(cr)(s, ns) implies scan(cr, Sc::Content, s) == (Sc::Content, ns) by {
+    assert forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] elt_t(cr)(s, ns) implies scan(cr, Sc::Content, s) == (Sc::Content, ns) && items_ok(cr, ns) by {
         let d = choose|d: nat| #[trigger] element_t_at(np(), cleaf(cr), eleaf(cr, false), eleaf(cr, true), d)(s, ns);
         lemma_tcons_element_at(cr, d);
     }
-    assert forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, false, r, ns) implies scan(cr, Sc::Content, r) == (Sc::Content, ns) by {
+    assert forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, false, r, ns) implies scan(cr, Sc::Content, r) == (Sc::Content, ns) && items_ok(cr, ns) by {
         let d = choose|d: nat|
             #[trigger] content_t_with(np(), cleaf(cr), eleaf(cr, false), element_t_at(np(), cleaf(cr), eleaf(cr, false), eleaf(cr, true), d))(r, ns);
         lemma_tcons_element_at(cr, d);
         lemma_tcons_content_with(cr, element_t_at(np(), cleaf(cr), eleaf(cr, false), eleaf(cr, true), d));
     }
-    assert forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, true, r, ns) implies scan(cr, Sc::Atx, r) == (Sc::Atx, ns) by {
+    assert forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_t(cr, true, r, ns) implies scan(cr, Sc::Atx, r) == (Sc::Atx, ns) && items_ok(cr, ns) by {
         lemma_lcons_text(cr);
         lemma_tcons_reference(cr, Ret::Atx);
         assert(ret_att(Ret::Atx));
@@ -1884,6 +1912,24 @@ pub proof fn lemma_char_refs_scan()
     }
     assert forall|r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_char_refs(true, r, ns) <==> (att_text()(r) && ns == scan(true, Sc::Atx, r).1) by {
         assert(rt_t(true, true, r, ns) == rt_char_refs(true, r, ns));
+    }
+}
+
+/// Every item of a trace of character references is a [66] `CharRef` (decision 0010).
+pub proof fn lemma_char_refs_are_char_refs()
+    ensures
+        forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] element_char_refs()(s, ns) ==> items_ok(true, ns),
+        forall|a: bool, r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_char_refs(a, r, ns) ==> items_ok(true, ns),
+{
+    lemma_leaves();
+    lemma_scanned_g(true);
+    assert forall|a: bool, r: Seq<u32>, ns: Seq<RefT>| #[trigger] rt_char_refs(a, r, ns) implies items_ok(true, ns) by {
+        assert(rt_t(true, a, r, ns) == rt_char_refs(a, r, ns));
+        if a {
+            assert(rt_t(true, true, r, ns));
+        } else {
+            assert(rt_t(true, false, r, ns));
+        }
     }
 }
 
@@ -2721,6 +2767,20 @@ pub fn rt_char_refs_of(in_att: bool, r: &[u32]) -> (res: Option<Vec<(bool, Vec<u
     } else {
         None
     }
+}
+
+/// Executable: the character references of `s`, which is an [39] `element`
+/// (`element_char_refs`, decision 0010).
+pub fn element_char_refs_known(s: &[u32]) -> (res: Vec<(bool, Vec<u32>)>)
+    requires
+        p_element()(s@),
+    ensures
+        forall|ns: Seq<RefT>| #[trigger] element_char_refs()(s@, ns) <==> refs_view(res@) == ns,
+{
+    proof {
+        lemma_char_refs_scan();
+    }
+    scan_x(s, ScX::Content, true)
 }
 
 } // verus!
