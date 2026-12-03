@@ -493,7 +493,7 @@ proof fn lemma_root_measure_exists(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, k:
     let y = r.0;
     lemma_dtd_roots_attlist(doc_standalone(s), x0);
     lemma_attlist_default_refs_scan();
-    let ns = scan(Sc::Tag, r.3).1;
+    let ns = scan(false, Sc::Tag, r.3).1;
     assert(attlist_default_refs()(r.3, ns));
     assert forall|kk: int| 0 <= kk < ns.len() implies good(y, #[trigger] ns[kk].0, ns[kk].1) by {
         assert(ns[kk] == ns[kk]);

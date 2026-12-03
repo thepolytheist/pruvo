@@ -375,6 +375,41 @@ pub open spec fn rt_refs(in_att: bool, r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>) -
     }
 }
 
+// --- The character references of a string (decision 0010) ---------------------------------------
+//
+// The [66] `CharRef`s a string holds as references, as the traced grammar reads them: not those
+// in a CDATA section, a comment or a PI, which are text. A `CharRef` in the trace is
+// `(false, the CharRef)`, in the type of the entity references' trace; its flag says nothing.
+
+/// Emits the [66] `CharRef` itself, XML 1.0 (Fifth Edition) §4.1, production [66]: the
+/// reference WFC Legal Character constrains.
+pub open spec fn char_leaf() -> spec_fn(Seq<u32>) -> Seq<(bool, Seq<u32>)> {
+    |s: Seq<u32>| seq![(false, s)]
+}
+
+/// A [68] `EntityRef`, XML 1.0 (Fifth Edition) §4.1, production [68], emitting nothing.
+pub open spec fn entity_ref_quiet() -> Traced<(bool, Seq<u32>)> {
+    t_lang(p_entity_ref(), nothing())
+}
+
+/// The character references of an [39] `element` (XML 1.0 (Fifth Edition) §3, production
+/// [39]), in its [43] `content` and its [10] `AttValue`s, in document order (§4.1, WFC Legal
+/// Character; decision 0010).
+pub open spec fn element_char_refs() -> Traced<(bool, Seq<u32>)> {
+    element_t(nothing(), char_leaf(), entity_ref_quiet(), entity_ref_quiet())
+}
+
+/// The character references in the replacement text `r` of an entity referenced in an
+/// attribute value (`in_att`), as [10] `AttValue` text (§2.3, §3.3.3), or in content, as [43]
+/// `content` (§3.1), read in that context's grammar (§4.4.2, §4.4.5; decision 0010).
+pub open spec fn rt_char_refs(in_att: bool, r: Seq<u32>, cs: Seq<(bool, Seq<u32>)>) -> bool {
+    if in_att {
+        att_text_t(nothing(), char_leaf(), entity_ref_quiet())(r, cs)
+    } else {
+        content_t(nothing(), char_leaf(), entity_ref_quiet(), entity_ref_quiet())(r, cs)
+    }
+}
+
 /// The entity reference `(b, m)` is in the replacement text of the internal entity `n`
 /// referenced in context `a`, with internal subset `x`.
 pub open spec fn ref_edge(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>) -> bool {
