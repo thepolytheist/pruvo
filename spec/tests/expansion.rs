@@ -760,6 +760,10 @@ fn default_values_budget() {
     lol.push_str("<!ATTLIST x z CDATA '&a20;'>]><d/>");
     assert_eq!(outcome(&lol, DEFAULT_BUDGET), "count");
     // A default value read after the §5.1 cutoff is not processed, so it costs nothing.
-    let cut = "<!DOCTYPE d [%u;<!ENTITY a 'xx'><!ATTLIST x z CDATA '&a;'>]><d/>";
+    // `a` is declared before the cutoff, so the skipped default would cost something if
+    // it were counted; without the cutoff it is.
+    let cut = "<!DOCTYPE d [<!ENTITY a 'xx'>%u;<!ATTLIST x z CDATA '&a;'>]><d/>";
     assert_eq!(outcome(cut, budget(0, 0, 0)), "within");
+    let kept = "<!DOCTYPE d [<!ENTITY a 'xx'><!ATTLIST x z CDATA '&a;'>]><d/>";
+    assert_eq!(outcome(kept, budget(0, 0, 0)), "depth");
 }
