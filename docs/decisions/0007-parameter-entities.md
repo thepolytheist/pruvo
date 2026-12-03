@@ -308,4 +308,5 @@ table. The four kinds of disagreement are ledger entries:
 The table above said libxml2 rejects the row of 0019. That was with `--noent`, which turns an
 undeclared parameter entity into a non-fatal error; the harness runs libxml2 without it, like
 the other harnesses. With `-p`, expat tries to load external entities, so documents with one
-are compared with libxml2 only. Every other document agrees with both parsers.
+are compared with libxml2 only. Apart from the disagreements recorded in ledger entries 0017 to
+0020, every document agrees with both parsers.
