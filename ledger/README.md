@@ -40,3 +40,5 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0020](0020.md) | With `standalone='yes'`, a binding declaration from a parameter entity and another outside it: the spec and libxml2 accept, expat rejects | STD-AMBIGUITY |
 | [0021](0021.md) | Entity references in attribute-list default values escape the reference constraints: the spec accepted what both reference parsers reject | SPEC-BUG |
 | [0022](0022.md) | The expansion budget does not count the expansions of attribute-list default values: a billion laughs in an unused default value was within budget | SPEC-BUG |
+| [0023](0023.md) | expat does not check the well-formedness of declarations after an unread parameter-entity reference: `&#0;`, `<` or a bare `&` in a default value there | IMPL-BUG:expat |
+| [0024](0024.md) | With `standalone='yes'`, an undeclared reference in a default value read from a parameter entity: the spec and expat accept, libxml2 rejects | STD-AMBIGUITY |
