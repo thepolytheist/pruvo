@@ -1936,6 +1936,94 @@ pub proof fn lemma_dtd_roots_at(sa: bool, x: Seq<u32>, f: nat)
     lemma_mono_roots_text(m, f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x);
 }
 
+/// Every root an item reads is an `AttlistDecl`.
+proof fn lemma_roots_item_attlist(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, it: Seq<u32>)
+    ensures
+        forall|k: int| 0 <= k < roots_item(f, sa, pre, own, cut, stack, it).len() ==> p_attlist_decl()(#[trigger] roots_item(f, sa, pre, own, cut, stack, it)[k].3),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    hide(p_attlist_decl);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(pe_rt(pre, n)) {
+                lemma_roots_text_attlist((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n));
+                assert(roots_item(f, sa, pre, own, cut, stack, it) == roots_text((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n)));
+            } else {
+                assert(roots_item(f, sa, pre, own, cut, stack, it).len() == 0);
+            }
+        } else {
+            assert(roots_item(f, sa, pre, own, cut, stack, it).len() == 0);
+        }
+    } else if !(cut && entity_or_attlist_decl()(it)) && p_attlist_decl()(it) {
+        let rt = seq![(pre, own, stack.len() == 0, it)];
+        assert(roots_item(f, sa, pre, own, cut, stack, it) == rt);
+        assert(rt[0].3 == it);
+    } else {
+        assert(roots_item(f, sa, pre, own, cut, stack, it).len() == 0);
+    }
+}
+
+/// Every root a text reads is an `AttlistDecl`.
+proof fn lemma_roots_text_attlist(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
+    ensures
+        forall|k: int| 0 <= k < roots_text(f, sa, pre, own, cut, stack, t).len() ==> p_attlist_decl()(#[trigger] roots_text(f, sa, pre, own, cut, stack, t)[k].3),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    hide(p_attlist_decl);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_roots_item_attlist(f, sa, pre, own, cut, stack, it);
+            let r1 = roots_item(f, sa, pre, own, cut, stack, it);
+            match read_item(f, sa, pre, own, cut, stack, it) {
+                Read::Ok(o1, c1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    let rest = t.subrange(i, t.len() as int);
+                    lemma_roots_text_attlist(f, sa, pre + o1, own2, c1, stack, rest);
+                    let r2 = roots_text(f, sa, pre + o1, own2, c1, stack, rest);
+                    assert(roots_text(f, sa, pre, own, cut, stack, t) == r1 + r2);
+                    assert forall|k: int| 0 <= k < (r1 + r2).len() implies p_attlist_decl()(#[trigger] (r1 + r2)[k].3) by {
+                        if k < r1.len() {
+                            assert((r1 + r2)[k] == r1[k]);
+                        } else {
+                            assert((r1 + r2)[k] == r2[k - r1.len()]);
+                        }
+                    }
+                },
+                _ => {
+                    assert(roots_text(f, sa, pre, own, cut, stack, t) == r1);
+                },
+            }
+        }
+    }
+}
+
+/// Every default root of the DTD as read is an [52] `AttlistDecl`.
+pub proof fn lemma_dtd_roots_attlist(sa: bool, x: Seq<u32>)
+    ensures
+        forall|k: int| 0 <= k < dtd_roots(sa, x).len() ==> p_attlist_decl()(#[trigger] dtd_roots(sa, x)[k].3),
+{
+    if dtd_read(sa, x) is Ok {
+        let f = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, x) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, x) is Fuel;
+        lemma_roots_text_attlist(f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x);
+    }
+}
+
 /// Executable: the internal subset `x` as read (`dtd_read`), with its `AttlistDecl`s
 /// (`dtd_roots`), their prefixes taken from the output and from the internal subset's own
 /// declarations (the third component). A reading that fails returns no roots.

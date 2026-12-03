@@ -52,7 +52,7 @@ use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::notation::p_notation_decl;
 #[cfg(verus_only)]
-use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
+use crate::params::{DefaultRoot, ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -774,16 +774,40 @@ pub open spec fn combine_doc(md: (nat, nat, nat), me: (nat, nat, nat)) -> (nat, 
     (if md.0 < me.0 { me.0 } else { md.0 }, md.1 + me.1, md.2 + me.2)
 }
 
-/// The measures `m` of the document `s`: of reading its internal subset `x0` (`dtd_measure`)
-/// and of expanding its document element over the DTD as read (decision 0008).
+/// The measure `m` of expanding the references in the default values of the [52] `AttlistDecl`
+/// `r` of the DTD as read, over the declarations read before it (decision 0009, decision 5).
+pub open spec fn root_measure(r: DefaultRoot, m: (nat, nat, nat)) -> bool {
+    exists|ns: Seq<(bool, Seq<u32>)>, f: nat| #[trigger] attlist_default_refs()(r.3, ns) && #[trigger] measures_of(measure_at(r.0, f), ns, m)
+}
+
+/// The measures `m` of expanding the default values of the DTD as read from the internal
+/// subset `x0` of `s` (`dtd_roots`): a measure for each `AttlistDecl`, combined as references
+/// side by side are (`combine_measures`). Each default value is expanded when its declaration
+/// is processed, whether or not the document uses it (decision 0009, decision 5).
+pub open spec fn dflt_measures(s: Seq<u32>, x0: Seq<u32>, m: (nat, nat, nat)) -> bool {
+    exists|ms: Seq<(nat, nat, nat)>|
+        #![trigger combine_measures(ms)]
+        ms.len() == dtd_roots(doc_standalone(s), x0).len() && (forall|k: int|
+            0 <= k < ms.len() ==> root_measure(dtd_roots(doc_standalone(s), x0)[k], #[trigger] ms[k])) && m == combine_measures(ms)
+}
+
+/// The measures `m` of the document `s`: of reading its internal subset `x0` (`dtd_measure`),
+/// of expanding the default values of the DTD as read (`dflt_measures`, decision 0009, ledger
+/// 0022), and of expanding its document element over the DTD as read (decision 0008).
 pub open spec fn doc_measures(s: Seq<u32>, m: (nat, nat, nat)) -> bool {
-    exists|x0: Seq<u32>, i: int, j: int, ns: Seq<(bool, Seq<u32>)>, f: nat, md: (nat, nat, nat), me: (nat, nat, nat)|
-        #![trigger doc_split_raw(s, x0, i, j), measures_of(measure_at(dtd_text(s, x0), f), ns, me), dtd_measure(s, x0, md)]
-        doc_split_raw(s, x0, i, j) && dtd_measure(s, x0, md) && element_refs()(s.subrange(i, j), ns) && measures_of(
-            measure_at(dtd_text(s, x0), f),
-            ns,
-            me,
-        ) && m == combine_doc(md, me)
+    exists|
+        x0: Seq<u32>,
+        i: int,
+        j: int,
+        ns: Seq<(bool, Seq<u32>)>,
+        f: nat,
+        md: (nat, nat, nat),
+        mdf: (nat, nat, nat),
+        me: (nat, nat, nat),
+    |
+        #![trigger doc_split_raw(s, x0, i, j), measures_of(measure_at(dtd_text(s, x0), f), ns, me), dtd_measure(s, x0, md), dflt_measures(s, x0, mdf)]
+        doc_split_raw(s, x0, i, j) && dtd_measure(s, x0, md) && dflt_measures(s, x0, mdf) && element_refs()(s.subrange(i, j), ns)
+            && measures_of(measure_at(dtd_text(s, x0), f), ns, me) && m == combine_doc(combine_doc(md, mdf), me)
 }
 
 // --- The outcome ------------------------------------------------------------------------------

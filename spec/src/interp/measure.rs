@@ -1657,15 +1657,14 @@ proof fn lemma_roots(
     }
 }
 
-/// Executable: for one split, whether its roots exceed each limit of the budget (depth,
-/// count, size).
-pub fn split_limits(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u32>)], b: Budget) -> (r: (bool, bool, bool))
+/// Executable: the summary of the measures of one split's roots `roots` with the internal
+/// subset `x`, capped by the budget `b` (`caps_of`), at every fuel from some fuel on.
+pub fn split_summary(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u32>)], b: Budget) -> (r: Sx)
     requires
         tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
     ensures
-        r.0 == split_exceeds(x, refs_view(roots@), Limit::EntityExpansionDepth, b),
-        r.1 == split_exceeds(x, refs_view(roots@), Limit::EntityExpansionCount, b),
-        r.2 == split_exceeds(x, refs_view(roots@), Limit::EntityExpansionSize, b),
+        summ_ok(msr(x, refs_view(roots@)), sv(r), caps_of(b)),
+        le_c(sv(r), caps_of(b)),
 {
     let gr = build_graph(Ghost(x), t, roots);
     let ghost nv = refs_view(gr.nodes@);
@@ -1774,13 +1773,212 @@ pub fn split_limits(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u
             assert(reach_from(gr.g@, gr.starts@, gr.starts@[i] as int));
         }
         lemma_roots(x, f, svs(sm@), mk@, nv, t.names@, t.rts@, t.rc@, t.ra@, ic@, ia@, cc, gr.starts@, refs_view(roots@));
-        lemma_split_exceeds(x, refs_view(roots@), f, sv(lo), b, Limit::EntityExpansionDepth);
-        lemma_split_exceeds(x, refs_view(roots@), f, sv(lo), b, Limit::EntityExpansionCount);
-        lemma_split_exceeds(x, refs_view(roots@), f, sv(lo), b, Limit::EntityExpansionSize);
+        lemma_msr_summ(x, refs_view(roots@), f, sv(lo), cc);
+        lemma_summ_le_c(msr(x, refs_view(roots@)), sv(lo), cc);
+    }
+    lo
+}
+
+/// Executable: for one split, whether its roots exceed each limit of the budget (depth,
+/// count, size).
+pub fn split_limits(Ghost(x): Ghost<Seq<u32>>, t: &Tables, roots: &[(bool, Vec<u32>)], b: Budget) -> (r: (bool, bool, bool))
+    requires
+        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+    ensures
+        r.0 == split_exceeds(x, refs_view(roots@), Limit::EntityExpansionDepth, b),
+        r.1 == split_exceeds(x, refs_view(roots@), Limit::EntityExpansionCount, b),
+        r.2 == split_exceeds(x, refs_view(roots@), Limit::EntityExpansionSize, b),
+{
+    let lo = split_summary(Ghost(x), t, roots, b);
+    proof {
+        lemma_split_exceeds_msr(x, refs_view(roots@), sv(lo), b, Limit::EntityExpansionDepth);
+        lemma_split_exceeds_msr(x, refs_view(roots@), sv(lo), b, Limit::EntityExpansionCount);
+        lemma_split_exceeds_msr(x, refs_view(roots@), sv(lo), b, Limit::EntityExpansionSize);
     }
     match lo {
         None => (false, false, false),
         Some(l) => (l.0 > b.max_depth as u128, l.1 > b.max_count as u128, l.2 > b.max_size as u128),
+    }
+}
+
+// --- Summaries of measure sets (decision 0009) -------------------------------------------------
+
+/// The measures of the references `ns` with the internal subset `x`, at any fuel.
+pub open spec fn msr(x: Seq<u32>, ns: Seq<(bool, Seq<u32>)>) -> spec_fn((nat, nat, nat)) -> bool {
+    |m: (nat, nat, nat)| exists|f: nat| #[trigger] measures_of(measure_at(x, f), ns, m)
+}
+
+/// A summary's components are within the caps.
+pub proof fn lemma_summ_le_c(p: spec_fn((nat, nat, nat)) -> bool, o: Option<(nat, nat, nat)>, c: (nat, nat, nat))
+    requires
+        summ_ok(p, o, c),
+    ensures
+        le_c(o, c),
+{
+    if o is Some {
+        assert forall|k: int| 0 <= k < 3 implies comp(o->Some_0, k) <= comp(c, k) by {
+            let m = choose|m: (nat, nat, nat)| #[trigger] p(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k);
+        }
+        assert(comp(o->Some_0, 0) <= comp(c, 0));
+        assert(comp(o->Some_0, 1) <= comp(c, 1));
+        assert(comp(o->Some_0, 2) <= comp(c, 2));
+    }
+}
+
+/// The summary at every fuel from `f` on is the summary at any fuel.
+pub proof fn lemma_msr_summ(x: Seq<u32>, ns: Seq<(bool, Seq<u32>)>, f: nat, o: Option<(nat, nat, nat)>, c: (nat, nat, nat))
+    requires
+        forall|g: nat| g >= f ==> summ_ok(of_refs(#[trigger] measure_at(x, g), ns), o, c),
+    ensures
+        summ_ok(msr(x, ns), o, c),
+{
+    assert(summ_ok(of_refs(measure_at(x, f), ns), o, c));
+    // A measure at any fuel is one at a fuel from `f` on.
+    assert forall|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) implies exists|g: nat| g >= f && #[trigger] of_refs(measure_at(x, g), ns)(m) by {
+        let f2 = choose|f2: nat| #[trigger] measures_of(measure_at(x, f2), ns, m);
+        let g = if f2 >= f { f2 } else { f };
+        lemma_measure_at_mono(x, f2, g);
+        lemma_measures_of_mono(measure_at(x, f2), measure_at(x, g), ns, m);
+        assert(of_refs(measure_at(x, g), ns)(m));
+    }
+    if exists|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) {
+        let m = choose|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m);
+        let g = choose|g: nat| g >= f && #[trigger] of_refs(measure_at(x, g), ns)(m);
+        assert(summ_ok(of_refs(measure_at(x, g), ns), o, c));
+    }
+    if o is Some {
+        let m0 = choose|m: (nat, nat, nat)| #[trigger] of_refs(measure_at(x, f), ns)(m);
+        assert(msr(x, ns)(m0));
+        assert forall|k: int| 0 <= k < 3 implies {
+            &&& forall|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) ==> cl(comp(m, k), comp(c, k)) <= comp(o->Some_0, k)
+            &&& exists|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k)
+        } by {
+            assert forall|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) implies cl(comp(m, k), comp(c, k)) <= comp(o->Some_0, k) by {
+                let g = choose|g: nat| g >= f && #[trigger] of_refs(measure_at(x, g), ns)(m);
+                assert(summ_ok(of_refs(measure_at(x, g), ns), o, c));
+            }
+            let m = choose|m: (nat, nat, nat)| #[trigger] of_refs(measure_at(x, f), ns)(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k);
+            assert(msr(x, ns)(m));
+        }
+    }
+}
+
+/// The measures combined from one of `p` and one of `q` (`combine2`).
+pub open spec fn comb(p: spec_fn((nat, nat, nat)) -> bool, q: spec_fn((nat, nat, nat)) -> bool) -> spec_fn((nat, nat, nat)) -> bool {
+    |m: (nat, nat, nat)| exists|m1: (nat, nat, nat), m2: (nat, nat, nat)| #[trigger] p(m1) && #[trigger] q(m2) && m == combine2(m1, m2)
+}
+
+/// Two summaries combined (`join`); none when either is none.
+pub open spec fn join_o(a: Option<(nat, nat, nat)>, b: Option<(nat, nat, nat)>, c: (nat, nat, nat)) -> Option<(nat, nat, nat)> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(join(x, y, c)),
+        _ => None,
+    }
+}
+
+/// The summary of combined measures is the join of the summaries.
+pub proof fn lemma_comb_summ(
+    p: spec_fn((nat, nat, nat)) -> bool,
+    q: spec_fn((nat, nat, nat)) -> bool,
+    o1: Option<(nat, nat, nat)>,
+    o2: Option<(nat, nat, nat)>,
+    c: (nat, nat, nat),
+)
+    requires
+        summ_ok(p, o1, c),
+        summ_ok(q, o2, c),
+    ensures
+        summ_ok(comb(p, q), join_o(o1, o2, c), c),
+{
+    lemma_summ_le_c(p, o1, c);
+    lemma_summ_le_c(q, o2, c);
+    let r = comb(p, q);
+    let o = join_o(o1, o2, c);
+    if exists|m: (nat, nat, nat)| #[trigger] r(m) {
+        let m = choose|m: (nat, nat, nat)| #[trigger] r(m);
+        let (m1, m2) = choose|m1: (nat, nat, nat), m2: (nat, nat, nat)| #[trigger] p(m1) && #[trigger] q(m2) && m == combine2(m1, m2);
+        assert(o1 is Some && o2 is Some);
+    }
+    if o is Some {
+        let m1 = choose|m: (nat, nat, nat)| #[trigger] p(m);
+        let m2 = choose|m: (nat, nat, nat)| #[trigger] q(m);
+        assert(r(combine2(m1, m2)));
+        let a = o1->Some_0;
+        let b = o2->Some_0;
+        assert forall|k: int| 0 <= k < 3 implies {
+            &&& forall|m: (nat, nat, nat)| #[trigger] r(m) ==> cl(comp(m, k), comp(c, k)) <= comp(o->Some_0, k)
+            &&& exists|m: (nat, nat, nat)| #[trigger] r(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k)
+        } by {
+            assert(comp(a, k) <= comp(c, k) && comp(b, k) <= comp(c, k)) by {
+                assert(comp(a, 0) <= comp(c, 0) && comp(a, 1) <= comp(c, 1) && comp(a, 2) <= comp(c, 2));
+                assert(comp(b, 0) <= comp(c, 0) && comp(b, 1) <= comp(c, 1) && comp(b, 2) <= comp(c, 2));
+            }
+            assert forall|m: (nat, nat, nat)| #[trigger] r(m) implies cl(comp(m, k), comp(c, k)) <= comp(o->Some_0, k) by {
+                let (n1, n2) = choose|n1: (nat, nat, nat), n2: (nat, nat, nat)| #[trigger] p(n1) && #[trigger] q(n2) && m == combine2(n1, n2);
+                lemma_join_cl(n1, n2, a, b, c, k);
+            }
+            let n1 = choose|m: (nat, nat, nat)| #[trigger] p(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(a, k);
+            let n2 = choose|m: (nat, nat, nat)| #[trigger] q(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(b, k);
+            lemma_join_cl(n1, n2, a, b, c, k);
+            assert(r(combine2(n1, n2)));
+        }
+    }
+}
+
+/// A summary decides whether some measure is over the limit `l` (as `lemma_split_exceeds`).
+pub proof fn lemma_summ_over(p: spec_fn((nat, nat, nat)) -> bool, o: Option<(nat, nat, nat)>, b: Budget, l: Limit)
+    requires
+        summ_ok(p, o, caps_of(b)),
+    ensures
+        (exists|m: (nat, nat, nat)| #[trigger] p(m) && over(l, m, b)) <==> (o is Some && comp(o->Some_0, limit_comp(l)) > comp(
+            caps_of(b),
+            limit_comp(l),
+        ) - 1),
+{
+    let c = caps_of(b);
+    let k = limit_comp(l);
+    if exists|m: (nat, nat, nat)| #[trigger] p(m) && over(l, m, b) {
+        let m = choose|m: (nat, nat, nat)| #[trigger] p(m) && over(l, m, b);
+        lemma_over_cl(l, m, b);
+    }
+    if o is Some && comp(o->Some_0, k) > comp(c, k) - 1 {
+        let m = choose|m: (nat, nat, nat)| #[trigger] p(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k);
+        lemma_over_cl(l, m, b);
+    }
+}
+
+/// `split_exceeds` from the summary of the measures at any fuel.
+pub proof fn lemma_split_exceeds_msr(x: Seq<u32>, ns: Seq<(bool, Seq<u32>)>, o: Option<(nat, nat, nat)>, b: Budget, l: Limit)
+    requires
+        summ_ok(msr(x, ns), o, caps_of(b)),
+    ensures
+        split_exceeds(x, ns, l, b) <==> (o is Some && comp(o->Some_0, limit_comp(l)) > comp(caps_of(b), limit_comp(l)) - 1),
+{
+    reveal(split_exceeds);
+    lemma_summ_over(msr(x, ns), o, b, l);
+    if split_exceeds(x, ns, l, b) {
+        let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measures_of(measure_at(x, f), ns, m) && over(l, m, b);
+        assert(msr(x, ns)(m));
+    }
+    if exists|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) && over(l, m, b) {
+        let m = choose|m: (nat, nat, nat)| #[trigger] msr(x, ns)(m) && over(l, m, b);
+        let f = choose|f: nat| #[trigger] measures_of(measure_at(x, f), ns, m);
+    }
+}
+
+/// Executable `join_o`.
+pub fn join_sx(a: Sx, b: Sx, c: (u128, u128, u128)) -> (r: Sx)
+    requires
+        caps_ok(c),
+        le_c(sv(a), cv(c)),
+        le_c(sv(b), cv(c)),
+    ensures
+        sv(r) == join_o(sv(a), sv(b), cv(c)),
+        le_c(sv(r), cv(c)),
+{
+    match (a, b) {
+        (Some(x), Some(y)) => Some(join_x(x, y, c)),
+        _ => None,
     }
 }
 
