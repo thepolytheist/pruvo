@@ -585,18 +585,31 @@ pub open spec fn int_subset_legal_chars() -> Lang {
     star(alt(markupdecl_legal_chars(), p_decl_sep()))
 }
 
-/// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1, on the character
-/// references in the entity values of the internal subset: every one refers to a legal
-/// character, in every general and parameter entity declaration, whether the document
-/// references the entity or not (ledger 0011), and in the default values of every attribute-list
-/// declaration, whether the document uses it or not (decision 0009, ledger 0021). The internal subset is `x` in every split of
-/// the document into a prolog, the document element and `Misc*`. An entity value with an
-/// illegal character reference has no replacement text (`rt_item`, ledger 0010).
+/// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1. Every character
+/// reference refers to a legal character:
+///
+/// - in the entity values of the internal subset, in every general and parameter entity
+///   declaration, whether the document references the entity or not (ledger 0011), and in the
+///   default values of every attribute-list declaration, whether the document uses it or not
+///   (decision 0009, ledger 0021). An entity value with an illegal character reference has no
+///   replacement text (`rt_item`, ledger 0010);
+/// - read as a reference (`wfc_legal_character`) in the document element, in content and in attribute values
+///   (`element_char_refs`; decision 0010, ledger 0025);
+/// - read as a reference in the replacement text of every internal entity the document reaches,
+///   in the context where it is read (`reachable`, `rt_char_refs`; §4.4.2, §4.4.5; decision
+///   0010, ledger 0025). A replacement text not in that context's grammar has no trace, and
+///   P-43-CONTENT or P-10-ATTVALUE rejects it.
+///
+/// The internal subset is `x` in every split of the document into a prolog, the document
+/// element and `Misc*`.
 pub open spec fn entities_legal_characters() -> Lang {
     |s: Seq<u32>|
-        forall|x: Seq<u32>, i: int, j: int|
+        (forall|x: Seq<u32>, i: int, j: int|
             #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
-                && int_subset_legal_chars()(dtd_text(s, x))
+                && int_subset_legal_chars()(dtd_text(s, x))) && (forall|x: Seq<u32>, i: int, j: int, cs: Seq<(bool, Seq<u32>)>, k: int|
+            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_char_refs()(s.subrange(i, j), cs) && 0 <= k < cs.len() ==> wfc_legal_character(#[trigger] cs[k].1)) && (
+        forall|x: Seq<u32>, a: bool, n: Seq<u32>, r: Seq<u32>, cs: Seq<(bool, Seq<u32>)>, k: int|
+            #[trigger] reachable(s, x, a, n) && #[trigger] rt_of(x, n, r) && #[trigger] rt_char_refs(a, r, cs) && 0 <= k < cs.len() ==> wfc_legal_character(#[trigger] cs[k].1))
 }
 
 /// §4.3.2: "An internal general parsed entity is well-formed if its replacement text matches
