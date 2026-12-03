@@ -286,3 +286,5 @@ PR 3 is split:
   proof is updated; its statement is unchanged.
 - **PR 3b**: parameter-entity inclusions count against the budget, with a reader that stops
   at the budget, and T4a's proof updated again.
+  [Decision 0008](0008-budgeted-dtd-reading.md) gives its design: the budget applies while the
+  DTD is read, which amends T4a part 2.
