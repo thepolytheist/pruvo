@@ -1,0 +1,114 @@
+# 0009: Entity references in attribute-list default values
+
+- **Status:** Proposed: the design is for review; definitions, checkers and proofs follow
+- **Date:** 2026-12-03
+- **Plan step:** Phase 1, step 4 (plan §4); the part of [decision 0005](0005-entity-declared.md)
+  §6 still open: references in attribute-list default values
+
+## Context
+
+A [52] `AttlistDecl` can give an attribute a default value, the [10] `AttValue` of a [60]
+`DefaultDecl`. Its entity references fall under the same constraints as references in an
+attribute value of the document:
+
+- **§3.3.2, production [60]:** carries WFC No < in Attribute Values and WFC No External Entity
+  References.
+- **§4.1 WFC Entity Declared:** "The declaration of a general entity MUST precede any reference
+  to it which appears in a default value in an attribute-list declaration."
+- **§4.1:** WFC Parsed Entity and WFC No Recursion apply to every entity reference.
+- **§4.1:** WFC Legal Character applies to every character reference.
+
+The spec checks all of these only for the references the document element reaches, directly or
+through replacement texts (decisions 0005 and 0006). A reference in a default value is
+checked by none of them, so the spec accepts documents that both reference parsers reject. In
+`docs/traceability.md` the rows for [60] and for Entity Declared in default values say "not
+yet".
+
+## What the reference parsers do (libxml2 2.15.4, expat 2.11.0)
+
+Probed in the pinned images; "reject" means a non-zero exit status (ledgers 0001, 0002).
+
+| Internal subset, element `<d/>` | libxml2 | expat |
+|---|---|---|
+| `<!ENTITY e '&#60;'><!ATTLIST d a CDATA '&e;'>` | reject (`'<' in entity 'e'`) | reject |
+| the same for an element type the document never uses (`<!ATTLIST x ...>`) | reject | reject |
+| the same with `#FIXED`, or as a second attribute of the declaration | reject | reject |
+| `<!ENTITY f '&#60;'><!ENTITY e '&f;'><!ATTLIST d a CDATA '&e;'>` (indirect) | reject | reject |
+| `<!ENTITY e SYSTEM 'x'><!ATTLIST d a CDATA '&e;'>` | reject (external) | reject |
+| an unparsed `e` | reject | reject |
+| `<!ENTITY e '&e;'><!ATTLIST d a CDATA '&e;'>` | reject (loop) | reject |
+| `<!ENTITY e '&#38;#0;'>`, or `'a&#38;b'`, referenced in a default | reject | reject |
+| `<!ATTLIST d a CDATA '&e;'><!ENTITY e 'x'>` (declared after) | reject (`not defined`) | reject |
+| `<!ENTITY e '&f;'><!ATTLIST d a CDATA '&e;'><!ENTITY f 'x'>` (`f` after) | reject | reject |
+| `<!ATTLIST d a CDATA '&u;'>` (never declared) | reject | reject |
+| the same with an external subset, or after `%p;` | accept (warning) | accept |
+| the same with `standalone='yes'` and an external subset | reject | reject |
+| `SYSTEM 'x'` and `<!ATTLIST d a CDATA '&e;'><!ENTITY e '&#60;'>` | accept (`e` not defined yet) | accept |
+| `<!ENTITY e 'x'><!ATTLIST d a CDATA '&e;'><!ENTITY e '&#60;'>` (first binds) | accept | accept |
+| `%u;<!ENTITY e '&#60;'><!ATTLIST d a CDATA '&e;'>` (§5.1 cutoff) | reject | accept |
+| `<!ATTLIST d a CDATA '&#0;'>` (illegal character reference in the default itself) | reject | reject |
+| `<!ATTLIST d a CDATA '&#60;'>`, `'&lt;'`, or `'&e;'` with `e` = `x` | accept | accept |
+
+Both parsers check every default value they process, whether or not an element uses it.
+Each reference binds among the declarations read before the attribute-list declaration. A
+declaration after the §5.1 cutoff is not processed; libxml2 processes it anyway (ledger 0017).
+
+## Decision (proposed)
+
+**1. Default values are roots.** Each default value of an `AttlistDecl` in the DTD as read
+(`dtd_text`, decisions 0007 and 0008) is a root. Its references are references in an attribute
+value (`a = true`). Declarations the §5.1 cutoff removes are not in the DTD as read, so their
+defaults are not roots. Defaults count whether or not the document uses their element type,
+as both parsers do: the constraints are on the declaration ([60]), not on its use.
+
+**2. A default binds where it is declared.** The references of a default value, and those
+reached from them through replacement texts, bind among the declarations of the DTD as read
+*before* the `AttlistDecl` (its prefix `y`, ending at an item boundary). That is the reference
+graph of `y`, not of the whole DTD (§4.1: "MUST precede"). For the document element nothing
+changes: its references bind over the whole DTD as read.
+
+**3. The constraints.** `reachable(s, x, a, n)` gains the default roots: `(a, n)` is a reference
+in a default value whose prefix is `x`, or reached from one in the graph of `x`. Every
+constraint stated over `reachable` then covers default values with no change of its own:
+
+- No Recursion;
+- `AttValue` text of a replacement text (P-10-ATTVALUE);
+- No < in Attribute Values (direct and indirect);
+- Parsed Entity;
+- No External Entity References.
+
+Legal Character in entity values already checks every entity value (ledgers 0010, 0011). A
+character reference written in a default value itself is not checked today: the spec accepts
+`<!ATTLIST d a CDATA '&#0;'>`, which both parsers reject. Legal Character
+(`entities_legal_characters`) gains the default values of the DTD as read, as ledger 0011 did
+for entity values: every default value, whatever references it.
+
+**4. Entity Declared.** Where it applies (`prolog_declaring`), a reference in a default value
+of the internal subset itself must be declared before the `AttlistDecl`, outside parameter
+entities. So `reachable_declaring` gains roots at the raw subset's own `AttlistDecl`s, with
+the raw prefix `y0` and `declared_names(y0)` (§4.1; as ledger 0015 does for the whole subset).
+A default value inside a parameter entity's replacement text is exempt: its reference "occurs
+within a parameter entity".
+
+**5. The budget (for review).** A default value is expanded when its declaration is processed.
+The proposal counts each default value's expansion in `doc_measures`, like a root of the
+document element: one budget for the document (decision 0007, decision 2), with no unbounded
+expansion hiding in a declaration. T4a's statement does not change. Part 1 then bounds every
+measure including the defaults'; the length bound on `doc_expansion` (the element's text) is
+unaffected. The alternative is to leave defaults out of the budget: a smaller change, but then
+a DTD can hide a billion laughs in a default value of an unused element type, and the budget
+no longer bounds what a processor expands.
+
+**Rule IDs.** No new ones: each failure names the rule it breaks, as for the element.
+
+## The PRs
+
+1. This record, for review.
+2. New items: the traced grammar of `AttlistDecl` that collects its defaults' references
+   (`attlist_default_refs`), and the default roots of a DTD as read with their prefixes
+   (`default_roots`), with checkers and proofs.
+3. A spec change with its ledger entry: `reachable` and `reachable_declaring` with the default
+   roots, and (if 5 is accepted) `doc_measures`. The checkers (`interp::refgraph` roots per
+   prefix) and T4a's proof follow.
+4. Tests and a harness run (`oracle/spike/` against libxml2 and expat). The traceability rows
+   for [60] and for Entity Declared in default values get filled in.
