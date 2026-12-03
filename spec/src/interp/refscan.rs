@@ -2769,4 +2769,18 @@ pub fn rt_char_refs_of(in_att: bool, r: &[u32]) -> (res: Option<Vec<(bool, Vec<u
     }
 }
 
+/// Executable: the character references of `s`, which is an [39] `element`
+/// (`element_char_refs`, decision 0010).
+pub fn element_char_refs_known(s: &[u32]) -> (res: Vec<(bool, Vec<u32>)>)
+    requires
+        p_element()(s@),
+    ensures
+        forall|ns: Seq<RefT>| #[trigger] element_char_refs()(s@, ns) <==> refs_view(res@) == ns,
+{
+    proof {
+        lemma_char_refs_scan();
+    }
+    scan_x(s, ScX::Content, true)
+}
+
 } // verus!

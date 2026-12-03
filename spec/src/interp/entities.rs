@@ -116,7 +116,9 @@ use crate::interp::refscan::{
     RefT, items_ok, lemma_char_refs_are_char_refs, lemma_char_refs_scan, lemma_element_refs_iff,
     refs_view,
 };
-use crate::interp::refscan::{attlist_default_refs_of, element_char_refs_of, element_refs_known};
+use crate::interp::refscan::{
+    attlist_default_refs_of, element_char_refs_known, element_refs_known,
+};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
@@ -5993,8 +5995,7 @@ fn element_legal(e: &[u32]) -> (r: bool)
         lemma_char_refs_are_char_refs();
         assert(element_char_refs()(e@, crate::interp::refscan::scan(true, crate::interp::refscan::Sc::Content, e@).1));
     }
-    let cs = element_char_refs_of(e);
-    let cs = cs.unwrap();
+    let cs = element_char_refs_known(e);
     proof {
         assert(element_char_refs()(e@, refs_view(cs@)));
         assert(items_ok(true, refs_view(cs@)));
