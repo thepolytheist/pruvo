@@ -56,6 +56,7 @@ export PATH="$PWD/.verus/verus-x86-linux:$PATH"
 cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps (~25 s)
 cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI runs)
 scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into oracle/xmlts/
+python3 oracle/spike/xmlts_run.py       # W3C suite verdicts (docs/conformance.md); --list for all
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
 ```
