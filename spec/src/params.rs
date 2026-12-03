@@ -262,6 +262,97 @@ pub open spec fn dtd_read(sa: bool, x: Seq<u32>) -> Read {
     }
 }
 
+// --- The default values of the DTD as read (decision 0009) ---------------------------------
+
+/// A [52] `AttlistDecl` of the DTD as read, XML 1.0 (Fifth Edition) §3.3 (decision 0009):
+/// `(pre, own, top, decl)`, where `pre` is the DTD as read before it, `own` holds the internal
+/// subset's own declarations read before it, `top` says whether it is in the internal subset
+/// itself (not in a parameter entity), and `decl` is the declaration.
+pub type DefaultRoot = (Seq<u32>, Seq<u32>, bool, Seq<u32>);
+
+/// The `AttlistDecl`s read from the item `it`, in the reading of `read_item` (decision 0009): the
+/// item itself when it is one that is processed (§5.1), or those of the replacement text a
+/// [69] `PEReference` includes (§4.4.8).
+pub open spec fn roots_item(
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    it: Seq<u32>,
+) -> Seq<DefaultRoot>
+    decreases f, it.len(), 0nat,
+{
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+            Seq::empty()
+        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f == 0 || stack.contains(n) || !wfc_pes_in_internal_subset()(r) {
+                Seq::empty()
+            } else {
+                roots_text((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), r)
+            }
+        } else {
+            Seq::empty()
+        }
+    } else if cut && entity_or_attlist_decl()(it) {
+        Seq::empty()
+    } else if p_attlist_decl()(it) {
+        seq![(pre, own, stack.len() == 0, it)]
+    } else {
+        Seq::empty()
+    }
+}
+
+/// The `AttlistDecl`s read from the text `t`, item by item in the reading of `read_text`
+/// (decision 0009).
+pub open spec fn roots_text(
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    t: Seq<u32>,
+) -> Seq<DefaultRoot>
+    decreases f, t.len(), 1nat,
+{
+    if t.len() == 0 || !wfc_pes_in_internal_subset()(t) {
+        Seq::empty()
+    } else {
+        let i = first_item(t);
+        if !(1 <= i <= t.len()) {
+            Seq::empty()
+        } else {
+            let it = t.subrange(0, i);
+            let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                own + it
+            } else {
+                own
+            };
+            let r1 = roots_item(f, sa, pre, own, cut, stack, it);
+            match read_item(f, sa, pre, own, cut, stack, it) {
+                Read::Ok(o1, c1) => r1 + roots_text(f, sa, pre + o1, own2, c1, stack, t.subrange(i, t.len() as int)),
+                _ => r1,
+            }
+        }
+    }
+}
+
+/// The `AttlistDecl`s of the internal subset `x` as read (`dtd_read`), with the DTD as read
+/// before each (decision 0009): at the fuel `dtd_read` takes.
+pub open spec fn dtd_roots(sa: bool, x: Seq<u32>) -> Seq<DefaultRoot> {
+    if exists|f: nat| !(#[trigger] dtd_read_at(f, sa, x) is Fuel) {
+        let f = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, x) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, x) is Fuel;
+        roots_text(f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x)
+    } else {
+        Seq::empty()
+    }
+}
+
 // --- The budgeted reading (decision 0008) -----------------------------------------------------
 
 /// The outcome of reading with a budget: as `Read`, with the measure `(depth, count, size)` so

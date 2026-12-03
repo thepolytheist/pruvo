@@ -1,6 +1,6 @@
 # 0009: Entity references in attribute-list default values
 
-- **Status:** Accepted, with decision 5 (#53); being implemented (PR 2a below)
+- **Status:** Accepted, with decision 5 (#53); being implemented (follow-ups below)
 - **Date:** 2026-12-03
 - **Plan step:** Phase 1, step 4 (plan §4); the part of [decision 0005](0005-entity-declared.md)
   §6 still open: references in attribute-list default values
@@ -133,5 +133,31 @@ PR 2 is split in two. This part adds new items only; no existing definition chan
     `interp::expansion::is_int_subset_legal_chars_a` checks a subset with both entity values
     and default values legal.
 
-PR 2b adds the default roots of the DTD as read, with their prefixes (`default_roots`), by a
-reader that mirrors `params::read_item` and `read_text`.
+## Follow-up: the default values of the DTD as read (PR 2b)
+
+New items only, in `params.rs`:
+
+- `roots_item` and `roots_text` mirror `read_item` and `read_text`. They list each `AttlistDecl`
+  read as a `DefaultRoot` `(pre, own, top, decl)`:
+  - `pre` is the DTD as read before it: its binding prefix (decision 2).
+  - `own` holds the internal subset's own declarations before it (decision 4).
+  - `top` says whether it is in the internal subset itself rather than in a parameter entity.
+  - `decl` is the declaration.
+
+  A declaration the §5.1 cutoff skips is not listed, and the declarations in an included
+  parameter entity are listed in reading order.
+- `dtd_roots(sa, x)` takes them at the fuel `dtd_read` takes.
+
+Where Entity Declared applies (`prolog_declaring`), the subset has no parameter-entity reference
+or is standalone. Either way nothing is cut, so the roots with `top` are every `AttlistDecl`
+of the subset itself. PR 3 uses them.
+
+In `interp::params`:
+
+- `dtd_roots_x` reads like `dtd_read_x` and records each root as two lengths:
+  - the length of the output before it;
+  - the length of the subset's own declarations before it (returned as the third result).
+
+  So it copies no prefix (`roots_ok`).
+- `lemma_mono_roots_text` and `lemma_dtd_roots_at` relate the fuel it uses (`x.len()`) to the
+  least fuel.

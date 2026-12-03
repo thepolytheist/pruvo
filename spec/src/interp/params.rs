@@ -32,7 +32,7 @@ use crate::entity_decl::{p_external_id, p_pe_def};
 use crate::expansion::replacement_text;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::attlist::ends_attlist_decl;
+use crate::interp::attlist::{ends_attlist_decl, is_attlist_decl};
 use crate::interp::common::{ends_opt_s, ends_s};
 use crate::interp::dtd::is_pes_in_internal_subset;
 #[cfg(verus_only)]
@@ -1402,6 +1402,564 @@ pub fn dtd_read_x(sa: bool, x: &[u32]) -> (r: ReadX)
     proof {
         assert(e@ =~= Seq::<u32>::empty());
         crate::interp::fuel::lemma_dtd_read_fuel(sa, x@);
+    }
+    r
+}
+
+// --- The default values of the DTD as read (decision 0009) ---------------------------------
+
+/// Executable: an `AttlistDecl` read, as the lengths of the DTD as read and of the internal
+/// subset's own declarations before it, whether it is in the internal subset itself, and the
+/// declaration (`DefaultRoot`).
+pub type RootX = (usize, usize, bool, Vec<u32>);
+
+/// The executable roots `xs` stand for `ys`, their prefixes taken from `p` (the DTD as read) and
+/// `w` (the internal subset's own declarations).
+pub open spec fn roots_ok(
+    xs: Seq<RootX>,
+    ys: Seq<(Seq<u32>, Seq<u32>, bool, Seq<u32>)>,
+    p: Seq<u32>,
+    w: Seq<u32>,
+) -> bool {
+    &&& xs.len() == ys.len()
+    &&& forall|i: int|
+        0 <= i < xs.len() ==> {
+            &&& #[trigger] xs[i].0 <= p.len()
+            &&& xs[i].1 <= w.len()
+            &&& ys[i] == (p.subrange(0, xs[i].0 as int), w.subrange(0, xs[i].1 as int), xs[i].2, xs[i].3@)
+        }
+}
+
+/// `a` begins `b`.
+pub open spec fn begins(a: Seq<u32>, b: Seq<u32>) -> bool {
+    a.len() <= b.len() && b.subrange(0, a.len() as int) == a
+}
+
+/// The prefixes stay the same when `p` and `w` grow.
+proof fn lemma_roots_ok_grow(
+    xs: Seq<RootX>,
+    ys: Seq<(Seq<u32>, Seq<u32>, bool, Seq<u32>)>,
+    p: Seq<u32>,
+    w: Seq<u32>,
+    p2: Seq<u32>,
+    w2: Seq<u32>,
+)
+    requires
+        roots_ok(xs, ys, p, w),
+        begins(p, p2),
+        begins(w, w2),
+    ensures
+        roots_ok(xs, ys, p2, w2),
+{
+    assert forall|i: int| 0 <= i < xs.len() implies {
+        &&& #[trigger] xs[i].0 <= p2.len()
+        &&& xs[i].1 <= w2.len()
+        &&& ys[i] == (p2.subrange(0, xs[i].0 as int), w2.subrange(0, xs[i].1 as int), xs[i].2, xs[i].3@)
+    } by {
+        assert(xs[i].0 <= p.len());
+        assert(p2.subrange(0, xs[i].0 as int) =~= p.subrange(0, xs[i].0 as int)) by {
+            assert(p2.subrange(0, p.len() as int) == p);
+            assert forall|j: int| 0 <= j < xs[i].0 implies p2[j] == p[j] by {
+                assert(p2.subrange(0, p.len() as int)[j] == p2[j]);
+            }
+        }
+        assert(w2.subrange(0, xs[i].1 as int) =~= w.subrange(0, xs[i].1 as int)) by {
+            assert(w2.subrange(0, w.len() as int) == w);
+            assert forall|j: int| 0 <= j < xs[i].1 implies w2[j] == w[j] by {
+                assert(w2.subrange(0, w.len() as int)[j] == w2[j]);
+            }
+        }
+    }
+}
+
+/// Roots side by side.
+proof fn lemma_roots_ok_cat(
+    xs1: Seq<RootX>,
+    ys1: Seq<(Seq<u32>, Seq<u32>, bool, Seq<u32>)>,
+    xs2: Seq<RootX>,
+    ys2: Seq<(Seq<u32>, Seq<u32>, bool, Seq<u32>)>,
+    p: Seq<u32>,
+    w: Seq<u32>,
+)
+    requires
+        roots_ok(xs1, ys1, p, w),
+        roots_ok(xs2, ys2, p, w),
+    ensures
+        roots_ok(xs1 + xs2, ys1 + ys2, p, w),
+{
+    let xs = xs1 + xs2;
+    let ys = ys1 + ys2;
+    assert forall|i: int| 0 <= i < xs.len() implies {
+        &&& #[trigger] xs[i].0 <= p.len()
+        &&& xs[i].1 <= w.len()
+        &&& ys[i] == (p.subrange(0, xs[i].0 as int), w.subrange(0, xs[i].1 as int), xs[i].2, xs[i].3@)
+    } by {
+        if i < xs1.len() {
+            assert(xs[i] == xs1[i] && ys[i] == ys1[i]);
+        } else {
+            assert(xs[i] == xs2[i - xs1.len()] && ys[i] == ys2[i - xs1.len()]);
+        }
+    }
+}
+
+/// One step of `roots_text` from `k`: the first item, then the rest.
+proof fn lemma_roots_step(
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    k: int,
+    i: int,
+)
+    requires
+        0 <= k < t.len(),
+        wfc_pes_in_internal_subset()(t.subrange(k, t.len() as int)),
+        item_split(t.subrange(k, t.len() as int), i),
+        first_item(t.subrange(k, t.len() as int)) == i,
+    ensures
+        1 <= i <= t.len() - k,
+        roots_text(f, sa, pre, own, cut, stack, t.subrange(k, t.len() as int)) == match read_item(
+            f,
+            sa,
+            pre,
+            own,
+            cut,
+            stack,
+            t.subrange(k, k + i),
+        ) {
+            Read::Ok(o1, c1) => roots_item(f, sa, pre, own, cut, stack, t.subrange(k, k + i)) + roots_text(
+                f,
+                sa,
+                pre + o1,
+                own_after(stack, own, t.subrange(k, k + i)),
+                c1,
+                stack,
+                t.subrange(k + i, t.len() as int),
+            ),
+            _ => roots_item(f, sa, pre, own, cut, stack, t.subrange(k, k + i)),
+        },
+{
+    hide(first_item);
+    hide(markupdecl_without_pe);
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    hide(read_item);
+    lemma_text_step(f, sa, pre, own, cut, stack, t, k, i);
+    let u = t.subrange(k, t.len() as int);
+    assert(u.subrange(0, i) =~= t.subrange(k, k + i));
+    assert(u.subrange(i, u.len() as int) =~= t.subrange(k + i, t.len() as int));
+    let it = u.subrange(0, i);
+    assert(u.len() != 0);
+    assert(first_item(u) == i);
+    assert(wfc_pes_in_internal_subset()(u));
+    let rest = u.subrange(i, u.len() as int);
+    assert(own_after(stack, own, it) == (if stack.len() == 0 && !p_pe_reference()(it) { own + it } else { own }));
+    assert(roots_text(f, sa, pre, own, cut, stack, u) == match read_item(f, sa, pre, own, cut, stack, it) {
+        Read::Ok(o1, c1) => roots_item(f, sa, pre, own, cut, stack, it) + roots_text(f, sa, pre + o1, own_after(stack, own, it), c1, stack, rest),
+        _ => roots_item(f, sa, pre, own, cut, stack, it),
+    });
+}
+
+/// Executable: one item `it` read with fuel `f` (`read_item`), with its `AttlistDecl`s
+/// (`roots_item`), their prefixes taken from `pre` followed by the output and from `own`.
+#[allow(clippy::vec_init_then_push)]
+fn roots_item_x(
+    f: usize,
+    sa: bool,
+    pre: &[u32],
+    own: &[u32],
+    cut: bool,
+    stack: &mut Vec<Vec<u32>>,
+    it: &[u32],
+) -> (r: (ReadX, Vec<RootX>))
+    ensures
+        rx_view(r.0) == read_item(f as nat, sa, pre@, own@, cut, sv(old(stack)@), it@),
+        final(stack)@ == old(stack)@,
+        match r.0 {
+            ReadX::Ok(o, _) => roots_ok(r.1@, roots_item(f as nat, sa, pre@, own@, cut, sv(old(stack)@), it@), pre@ + o@, own@),
+            _ => true,
+        },
+    decreases f, it@.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(pe_binds);
+    hide(pe_rt_of);
+    hide(pe_rt);
+    hide(entity_or_attlist_decl);
+    hide(p_pe_reference);
+    hide(p_name_grammar);
+    hide(p_attlist_decl);
+    proof {
+        reveal_strlit(" ");
+        assert(str(" ") =~= seq![0x20u32]);
+    }
+    if is_pe_reference(it) && it.len() >= 2 {
+        let n = slice_subrange(it, 1, it.len() - 1);
+        proof {
+            lemma_ref_name(it@);
+            assert(n@ == it@.subrange(1, it@.len() - 1));
+        }
+        if sa && stack.is_empty() {
+            let (d, _) = pe_lookup(own, n);
+            if !d {
+                return (ReadX::Fail(Rule::WfcEntityDeclared), Vec::new());
+            }
+        }
+        let (_, rt) = pe_lookup(pre, n);
+        match rt {
+            Some(r) => {
+                proof {
+                    assert(pe_rt_of(pre@, n@, r@));
+                }
+                if f == 0 {
+                    return (ReadX::Fuel, Vec::new());
+                }
+                if stack_contains(stack.as_slice(), n) {
+                    return (ReadX::Fail(Rule::WfcNoRecursion), Vec::new());
+                }
+                if !is_pes_in_internal_subset(&r) {
+                    return (ReadX::Fail(Rule::WfcPeBetweenDeclarations), Vec::new());
+                }
+                let sp: [u32; 1] = [0x20];
+                let pre2 = concat(pre, &sp);
+                let ghost s0 = stack@;
+                stack.push(copy_slice(n));
+                proof {
+                    assert(sv(stack@) =~= sv(s0).push(n@));
+                }
+                let (res, rs, _ownf) = roots_text_x(f - 1, sa, &pre2, own, cut, stack, &r);
+                let _ = stack.pop();
+                proof {
+                    assert(stack@ =~= s0);
+                }
+                proof {
+                    assert(sp@ =~= str(" "));
+                    assert(pe_rt(pre@, n@) == r@) by {
+                        reveal(pe_rt);
+                        reveal(pe_rt_of);
+                    }
+                    assert(rx_view(res) == read_text((f - 1) as nat, sa, pre@ + str(" "), own@, cut, sv(s0).push(n@), pe_rt(pre@, n@)));
+                }
+                match res {
+                    ReadX::Ok(o, c) => {
+                        let o1 = concat(&sp, &o);
+                        let o2 = concat(&o1, &sp);
+                        assert(o2@ == str(" ") + o@ + str(" "));
+                        proof {
+                            assert(_ownf@ == own@);
+                            let big = pre@ + o2@;
+                            let small = pre2@ + o@;
+                            assert(big.subrange(0, small.len() as int) =~= small);
+                            assert(own@.subrange(0, own@.len() as int) =~= own@);
+                            lemma_roots_ok_grow(
+                                rs@,
+                                roots_text((f - 1) as nat, sa, pre@ + str(" "), own@, cut, sv(s0).push(n@), r@),
+                                small,
+                                own@,
+                                big,
+                                own@,
+                            );
+                        }
+                        (ReadX::Ok(o2, c), rs)
+                    },
+                    other => (other, rs),
+                }
+            },
+            None => {
+                (ReadX::Ok(Vec::new(), cut || !sa), Vec::new())
+            },
+        }
+    } else if cut && is_entity_or_attlist_decl(it) {
+        (ReadX::Ok(Vec::new(), cut), Vec::new())
+    } else if is_attlist_decl(it) {
+        let d = copy_slice(it);
+        let mut rs: Vec<RootX> = Vec::new();
+        rs.push((pre.len(), own.len(), stack.is_empty(), copy_slice(it)));
+        proof {
+            let p = pre@ + d@;
+            assert(p.subrange(0, pre@.len() as int) =~= pre@);
+            assert(own@.subrange(0, own@.len() as int) =~= own@);
+            assert(sv(stack@).len() == stack@.len());
+            assert(roots_item(f as nat, sa, pre@, own@, cut, sv(stack@), it@) == seq![(pre@, own@, stack@.len() == 0, it@)]);
+            assert(rs@[0].3@ == it@);
+        }
+        (ReadX::Ok(d, cut), rs)
+    } else {
+        (ReadX::Ok(copy_slice(it), cut), Vec::new())
+    }
+}
+
+/// Executable: the text `t` read with fuel `f` (`read_text`), with its `AttlistDecl`s
+/// (`roots_text`) and the internal subset's own declarations after it.
+fn roots_text_x(
+    f: usize,
+    sa: bool,
+    pre: &[u32],
+    own: &[u32],
+    cut: bool,
+    stack: &mut Vec<Vec<u32>>,
+    t: &[u32],
+) -> (r: (ReadX, Vec<RootX>, Vec<u32>))
+    ensures
+        rx_view(r.0) == read_text(f as nat, sa, pre@, own@, cut, sv(old(stack)@), t@),
+        final(stack)@ == old(stack)@,
+        match r.0 {
+            ReadX::Ok(o, _) => roots_ok(r.1@, roots_text(f as nat, sa, pre@, own@, cut, sv(old(stack)@), t@), pre@ + o@, r.2@),
+            _ => true,
+        },
+        begins(own@, r.2@),
+        old(stack)@.len() > 0 ==> r.2@ == own@,
+    decreases f, t@.len(), 1nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(read_item);
+    hide(roots_item);
+    hide(first_item);
+    hide(item_split);
+    hide(p_pe_reference);
+    proof {
+        assert(own@.subrange(0, own@.len() as int) =~= own@);
+    }
+    if t.is_empty() || !is_pes_in_internal_subset(t) {
+        return (ReadX::Ok(Vec::new(), cut), Vec::new(), copy_slice(own));
+    }
+    let tc = cp_table_full(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == t@,
+            k2 <= _s2@.len(),
+            tc@.len() == t@.len() + 1,
+            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&tc[k2]) };
+    let suf = suf_table(t, &cp);
+    let len = t.len();
+    let ghost st = sv(stack@);
+    let ghost whole = read_text(f as nat, sa, pre@, own@, cut, st, t@);
+    let ghost wroots = roots_text(f as nat, sa, pre@, own@, cut, st, t@);
+    let mut k: usize = 0;
+    let mut cur = copy_slice(pre);
+    let mut acc: Vec<u32> = Vec::new();
+    let mut ownl = copy_slice(own);
+    let mut c = cut;
+    let mut rs: Vec<RootX> = Vec::new();
+    let ghost mut rsp: Seq<(Seq<u32>, Seq<u32>, bool, Seq<u32>)> = Seq::empty();
+    proof {
+        assert(t@.subrange(0, len as int) =~= t@);
+        lemma_prepend(Seq::empty(), Seq::empty(), whole);
+        assert(rsp + wroots =~= wroots);
+    }
+    while k < len
+        invariant
+            len == t@.len(),
+            k <= len,
+            ends_fn_at(&cp, t, p_cp()),
+            suf_ok(t@, suf@),
+            suf@[k as int],
+            stack@ == old(stack)@,
+            st == sv(stack@),
+            cur@ == pre@ + acc@,
+            whole == read_text(f as nat, sa, pre@, own@, cut, st, t@),
+            prepend(acc@, read_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int))) == whole,
+            wroots == roots_text(f as nat, sa, pre@, own@, cut, st, t@),
+            rsp + roots_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int)) == wroots,
+            roots_ok(rs@, rsp, cur@, ownl@),
+            begins(own@, ownl@),
+            stack@.len() > 0 ==> ownl@ == own@,
+        decreases len - k,
+    {
+        let ghost u = t@.subrange(k as int, len as int);
+        let i = match first_item_at(t, &cp, &suf, k) {
+            Some(i) => i,
+            None => {
+                proof {
+                    lemma_has_split(u);
+                }
+                return (ReadX::Fail(Rule::WfcPeBetweenDeclarations), rs, ownl);
+            },
+        };
+        proof {
+            lemma_text_step(f as nat, sa, cur@, ownl@, c, st, t@, k as int, i as int);
+            lemma_roots_step(f as nat, sa, cur@, ownl@, c, st, t@, k as int, i as int);
+        }
+        let it = slice_subrange(t, k, k + i);
+        let (r, ri) = roots_item_x(f, sa, &cur, &ownl, c, stack, it);
+        match r {
+            ReadX::Ok(o1, c1) => {
+                let ghost cur0 = cur@;
+                let ghost own0 = ownl@;
+                let ghost acc0 = acc@;
+                let ghost rsp0 = rsp;
+                let ghost rs0 = rs@;
+                let ghost rit = roots_item(f as nat, sa, cur0, own0, c, st, it@);
+                let cur2 = concat(&cur, &o1);
+                cur = cur2;
+                let acc2 = concat(&acc, &o1);
+                acc = acc2;
+                if stack.is_empty() && !is_pe_reference(it) {
+                    let o2 = concat(&ownl, it);
+                    ownl = o2;
+                }
+                c = c1;
+                k += i;
+                let mut ri2 = ri;
+                rs.append(&mut ri2);
+                proof {
+                    rsp = rsp0 + rit;
+                    lemma_prepend(acc0, o1@, read_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int)));
+                    assert(cur@ =~= pre@ + acc@);
+                    assert(ownl@ == own_after(st, own0, it@));
+                    assert(begins(cur0, cur@)) by {
+                        assert(cur@.subrange(0, cur0.len() as int) =~= cur0);
+                    }
+                    assert(begins(own0, ownl@)) by {
+                        assert(ownl@.subrange(0, own0.len() as int) =~= own0);
+                    }
+                    assert(begins(own@, ownl@)) by {
+                        assert(ownl@.subrange(0, own@.len() as int) =~= own@) by {
+                            assert(own0.subrange(0, own@.len() as int) == own@);
+                            assert forall|j: int| 0 <= j < own@.len() implies ownl@[j] == own@[j] by {
+                                assert(own0.subrange(0, own@.len() as int)[j] == own0[j]);
+                                assert(ownl@.subrange(0, own0.len() as int)[j] == ownl@[j]);
+                            }
+                        }
+                    }
+                    lemma_roots_ok_grow(rs0, rsp0, cur0, own0, cur@, ownl@);
+                    assert(cur@.subrange(0, cur@.len() as int) =~= cur@);
+                    lemma_roots_ok_grow(ri@, rit, cur@, own0, cur@, ownl@);
+                    lemma_roots_ok_cat(rs0, rsp0, ri@, rit, cur@, ownl@);
+                    assert(rs@ =~= rs0 + ri@);
+                    assert(rsp0 + (rit + roots_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int))) =~= rsp
+                        + roots_text(f as nat, sa, cur@, ownl@, c, st, t@.subrange(k as int, len as int)));
+                }
+            },
+            other => {
+                return (other, rs, ownl);
+            },
+        }
+    }
+    proof {
+        assert(t@.subrange(len as int, len as int) =~= Seq::<u32>::empty());
+        assert(rsp + Seq::empty() =~= rsp);
+    }
+    (ReadX::Ok(acc, c), rs, ownl)
+}
+
+/// More fuel does not change an item's `AttlistDecl`s when its reading did not run out.
+proof fn lemma_mono_roots_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, it: Seq<u32>)
+    requires
+        f <= g,
+        !(read_item(f, sa, pre, own, cut, stack, it) is Fuel),
+    ensures
+        roots_item(g, sa, pre, own, cut, stack, it) == roots_item(f, sa, pre, own, cut, stack, it),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    hide(p_attlist_decl);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(pe_rt(pre, n)) {
+                lemma_mono_roots_text((f - 1) as nat, (g - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n));
+            }
+        }
+    }
+}
+
+/// More fuel does not change a text's `AttlistDecl`s when its reading did not run out.
+proof fn lemma_mono_roots_text(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
+    requires
+        f <= g,
+        !(read_text(f, sa, pre, own, cut, stack, t) is Fuel),
+    ensures
+        roots_text(g, sa, pre, own, cut, stack, t) == roots_text(f, sa, pre, own, cut, stack, t),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_mono_item(f, g, sa, pre, own, cut, stack, it);
+            lemma_mono_roots_item(f, g, sa, pre, own, cut, stack, it);
+            match read_item(f, sa, pre, own, cut, stack, it) {
+                Read::Ok(o1, c1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    let rest = t.subrange(i, t.len() as int);
+                    assert(read_text(f, sa, pre, own, cut, stack, t) == prepend(o1, read_text(f, sa, pre + o1, own2, c1, stack, rest)));
+                    lemma_mono_roots_text(f, g, sa, pre + o1, own2, c1, stack, rest);
+                    assert(roots_text(f, sa, pre, own, cut, stack, t) == roots_item(f, sa, pre, own, cut, stack, it) + roots_text(f, sa, pre + o1, own2, c1, stack, rest));
+                    assert(roots_text(g, sa, pre, own, cut, stack, t) == roots_item(g, sa, pre, own, cut, stack, it) + roots_text(g, sa, pre + o1, own2, c1, stack, rest));
+                },
+                _ => {
+                    assert(roots_text(f, sa, pre, own, cut, stack, t) == roots_item(f, sa, pre, own, cut, stack, it));
+                    assert(roots_text(g, sa, pre, own, cut, stack, t) == roots_item(g, sa, pre, own, cut, stack, it));
+                },
+            }
+        }
+    }
+}
+
+/// The `AttlistDecl`s at any fuel whose reading does not run out are `dtd_roots`.
+pub proof fn lemma_dtd_roots_at(sa: bool, x: Seq<u32>, f: nat)
+    requires
+        !(dtd_read_at(f, sa, x) is Fuel),
+    ensures
+        dtd_roots(sa, x) == roots_text(f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x),
+{
+    let m0 = lemma_least_fuel(sa, x, f);
+    assert(!(dtd_read_at(m0, sa, x) is Fuel) && forall|g: nat| g < m0 ==> dtd_read_at(g, sa, x) is Fuel);
+    let m = choose|m: nat| !(#[trigger] dtd_read_at(m, sa, x) is Fuel) && forall|g: nat| g < m ==> dtd_read_at(g, sa, x) is Fuel;
+    if m > f {
+        assert(dtd_read_at(f, sa, x) is Fuel);
+    }
+    lemma_mono_roots_text(m, f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x);
+}
+
+/// Executable: the internal subset `x` as read (`dtd_read`), with its `AttlistDecl`s
+/// (`dtd_roots`), their prefixes taken from the output and from the internal subset's own
+/// declarations (the third component).
+pub fn dtd_roots_x(sa: bool, x: &[u32]) -> (r: (ReadX, Vec<RootX>, Vec<u32>))
+    ensures
+        rx_view(r.0) == dtd_read(sa, x@),
+        !(rx_view(r.0) is Fuel),
+        match r.0 {
+            ReadX::Ok(o, _) => roots_ok(r.1@, dtd_roots(sa, x@), o@, r.2@),
+            _ => true,
+        },
+{
+    let mut stack: Vec<Vec<u32>> = Vec::new();
+    proof {
+        assert(sv(stack@) =~= Seq::<Seq<u32>>::empty());
+    }
+    let e: Vec<u32> = Vec::new();
+    let r = roots_text_x(x.len(), sa, e.as_slice(), e.as_slice(), false, &mut stack, x);
+    proof {
+        assert(e@ =~= Seq::<u32>::empty());
+        crate::interp::fuel::lemma_dtd_read_fuel(sa, x@);
+        lemma_dtd_roots_at(sa, x@, x@.len() as nat);
+        if let ReadX::Ok(o, _) = &r.0 {
+            assert(e@ + o@ =~= o@);
+        }
     }
     r
 }
