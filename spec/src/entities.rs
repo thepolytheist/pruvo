@@ -35,6 +35,8 @@ use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
+use crate::params::dtd_text;
+#[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{p_eq, p_misc, p_version_info, p_xml_decl};
@@ -426,12 +428,12 @@ pub open spec fn prolog_with(x: Seq<u32>) -> Lang {
 
 /// Well-formedness constraint: Parsed Entity, XML 1.0 (Fifth Edition) §4.1, on the references
 /// in the document element: "An entity reference MUST NOT contain the name of an unparsed
-/// entity." The document's internal subset is `x`; an entity it does not declare is not
-/// unparsed.
+/// entity." The document's internal subset is `x`; an entity the DTD as read (`dtd_text`,
+/// ledger 0015) does not declare is not unparsed.
 pub open spec fn wfc_parsed_entity() -> Lang {
     |s: Seq<u32>|
         exists|x: Seq<u32>|
-            #[trigger] cat(prolog_with(x), cat(element_in(not_bound(x, unparsed_def())), star(p_misc())))(s)
+            #[trigger] cat(prolog_with(x), cat(element_in(not_bound(dtd_text(s, x), unparsed_def())), star(p_misc())))(s)
 }
 
 /// Well-formedness constraint: No External Entity References, XML 1.0 (Fifth Edition) §3.1,
@@ -441,7 +443,7 @@ pub open spec fn wfc_parsed_entity() -> Lang {
 pub open spec fn wfc_no_external_entity_references() -> Lang {
     |s: Seq<u32>|
         exists|x: Seq<u32>|
-            #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, external_def())), star(p_misc())))(s)
+            #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), external_def())), star(p_misc())))(s)
 }
 
 /// Well-formedness constraint: No < in Attribute Values, XML 1.0 (Fifth Edition) §3.1, on the
@@ -451,7 +453,7 @@ pub open spec fn wfc_no_external_entity_references() -> Lang {
 pub open spec fn wfc_no_lt_in_attribute_values() -> Lang {
     |s: Seq<u32>|
         exists|x: Seq<u32>|
-            #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, entity_value_lt())), star(p_misc())))(s)
+            #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), entity_value_lt())), star(p_misc())))(s)
 }
 
 /// The spec's verdict on a document for Parsed Entity, XML 1.0 (Fifth Edition) §4.1:

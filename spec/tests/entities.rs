@@ -201,3 +201,29 @@ fn many_declarations() {
         &[&doc("<a>&u;</a>")],
     );
 }
+
+#[test]
+fn dtd_as_read() {
+    // Declarations read from a parameter entity bind (ledger 0015).
+    let pe = |decl: &str, body: &str| {
+        format!("<!DOCTYPE a [{NOTATION}<!ENTITY % p '{decl}'>%p;]>{body}")
+    };
+    let unp = "<!ENTITY u SYSTEM \"u\" NDATA n>";
+    let ext = "<!ENTITY u SYSTEM \"u\">";
+    let lt = "<!ENTITY u \"&#60;\">";
+    check(
+        is_parsed_entity,
+        &[&pe(unp, "<a/>"), &pe(ext, "<a>&u;</a>")],
+        &[&pe(unp, "<a>&u;</a>")],
+    );
+    check(
+        is_no_external_entity_references,
+        &[&pe(ext, "<a>&u;</a>")],
+        &[&pe(ext, "<a x='&u;'/>")],
+    );
+    check(
+        is_no_lt_in_attribute_values,
+        &[&pe(lt, "<a>&u;</a>")],
+        &[&pe(lt, "<a x='&u;'/>")],
+    );
+}

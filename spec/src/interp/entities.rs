@@ -39,9 +39,10 @@ use crate::expansion::{
 };
 #[cfg(verus_only)]
 use crate::expansion::{
-    doc_split, element_refs, entities_att_no_external, entities_att_no_lt, entities_att_text,
-    entities_content, entities_declared, entities_legal_characters, entities_parsed, reachable,
-    reachable_declaring, ref_path, rt_refs, wfc_no_recursion,
+    doc_split, doc_split_raw, dtd_fails, element_refs, entities_att_no_external,
+    entities_att_no_lt, entities_att_text, entities_content, entities_declared,
+    entities_legal_characters, entities_parsed, reachable, reachable_declaring, ref_path, rt_refs,
+    wfc_no_recursion,
 };
 #[cfg(verus_only)]
 use crate::expansion::{int_subset_legal_chars, replacement_text, rt_of};
@@ -60,6 +61,7 @@ use crate::interp::dtd::ends_int_subset_gen;
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::dtd::{
     ends_doctypedecl_gen, ends_markupdecl_gen, is_ev_char_dquote, is_ev_char_squote, is_int_subset,
+    is_pes_in_internal_subset,
 };
 use crate::interp::element::name_run;
 #[cfg(verus_only)]
@@ -81,6 +83,7 @@ use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::names::{is_name, is_name_start_char};
+use crate::interp::params::{ReadX, dtd_read_x};
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to};
 use crate::interp::refgraph::{Lists, Tables, split_first_broken, tables_of};
@@ -98,6 +101,8 @@ use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::{p_name_char, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
+use crate::params::{Read, doc_standalone, dtd_read, dtd_text};
+#[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::{digit, p_eq, p_misc, p_version_info, p_xml_decl};
@@ -105,7 +110,7 @@ use crate::prolog::{digit, p_eq, p_misc, p_version_info, p_xml_decl};
 use crate::references::{hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference};
 use crate::rules::{Rule, WfResult};
 use vstd::prelude::*;
-use vstd::slice::slice_subrange;
+use vstd::slice::{slice_subrange, slice_to_vec};
 
 verus! {
 
@@ -4072,10 +4077,11 @@ pub open spec fn kind_elem(kind: u8, x: Seq<u32>) -> Lang {
     }
 }
 
-/// The document `s` satisfies the step-2 constraint `kind` with the internal subset `x`.
+/// The document `s` satisfies the step-2 constraint `kind` with the internal subset `x`, whose
+/// DTD as read binds the references (ledger 0015).
 #[verifier::opaque]
 pub open spec fn doc_ok(kind: u8, s: Seq<u32>, x: Seq<u32>) -> bool {
-    cat(prolog_with(x), cat(kind_elem(kind, x), star(p_misc())))(s)
+    cat(prolog_with(x), cat(kind_elem(kind, dtd_text(s, x)), star(p_misc())))(s)
 }
 
 /// The step-2 constraint `kind`.
@@ -4112,24 +4118,24 @@ proof fn lemma_wfc_kind(kind: u8, s: Seq<u32>)
     reveal(doc_ok);
     if wfc_kind(kind)(s) {
         if kind == 0 {
-            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_in(not_bound(x, unparsed_def())), star(p_misc())))(s);
+            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_in(not_bound(dtd_text(s, x), unparsed_def())), star(p_misc())))(s);
             assert(doc_ok(kind, s, x));
         } else if kind == 1 {
-            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, external_def())), star(p_misc())))(s);
+            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), external_def())), star(p_misc())))(s);
             assert(doc_ok(kind, s, x));
         } else {
-            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(x, entity_value_lt())), star(p_misc())))(s);
+            let x = choose|x: Seq<u32>| #[trigger] cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), entity_value_lt())), star(p_misc())))(s);
             assert(doc_ok(kind, s, x));
         }
     }
     if exists|x: Seq<u32>| doc_ok(kind, s, x) {
         let x = choose|x: Seq<u32>| doc_ok(kind, s, x);
         if kind == 0 {
-            assert(cat(prolog_with(x), cat(element_in(not_bound(x, unparsed_def())), star(p_misc())))(s));
+            assert(cat(prolog_with(x), cat(element_in(not_bound(dtd_text(s, x), unparsed_def())), star(p_misc())))(s));
         } else if kind == 1 {
-            assert(cat(prolog_with(x), cat(element_att_in(not_bound(x, external_def())), star(p_misc())))(s));
+            assert(cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), external_def())), star(p_misc())))(s));
         } else {
-            assert(cat(prolog_with(x), cat(element_att_in(not_bound(x, entity_value_lt())), star(p_misc())))(s));
+            assert(cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), entity_value_lt())), star(p_misc())))(s));
         }
     }
 }
@@ -4232,9 +4238,10 @@ fn kind_names(x: &[u32], kind: u8) -> (names: Vec<Vec<u32>>)
 }
 
 /// Executable check for `doc_ok(kind, s, x)`.
-fn doc_ok_with(s: &[u32], x: &[u32], kind: u8) -> (r: bool)
+fn doc_ok_with(s: &[u32], x: &[u32], kind: u8, sa: bool) -> (r: bool)
     requires
         kind <= 2,
+        sa == doc_standalone(s@),
     ensures
         r == doc_ok(kind, s@, x@),
 {
@@ -4258,19 +4265,20 @@ fn doc_ok_with(s: &[u32], x: &[u32], kind: u8) -> (r: bool)
     }
     if !any {
         proof {
-            if cat(prolog_with(x@), cat(kind_elem(kind, x@), star(p_misc())))(s@) {
-                let i = choose|i: int| 0 <= i <= s@.len() && prolog_with(x@)(s@.subrange(0, i)) && cat(kind_elem(kind, x@), star(p_misc()))(s@.subrange(i, s@.len() as int));
+            if cat(prolog_with(x@), cat(kind_elem(kind, dtd_text(s@, x@)), star(p_misc())))(s@) {
+                let i = choose|i: int| 0 <= i <= s@.len() && prolog_with(x@)(s@.subrange(0, i)) && cat(kind_elem(kind, dtd_text(s@, x@)), star(p_misc()))(s@.subrange(i, s@.len() as int));
                 assert(pw0@[i]);
-                assert forall|t: Seq<u32>| #[trigger] kind_elem(kind, x@)(t) implies t.len() >= 2 && t[0] == 0x3C && p_name_start_char(t[1]) by {
-                    lemma_kind_elem_start(kind, x@, t);
+                assert forall|t: Seq<u32>| #[trigger] kind_elem(kind, dtd_text(s@, x@))(t) implies t.len() >= 2 && t[0] == 0x3C && p_name_start_char(t[1]) by {
+                    lemma_kind_elem_start(kind, dtd_text(s@, x@), t);
                 }
-                lemma_starts_at(kind_elem(kind, x@), star(p_misc()), s@, i);
+                lemma_starts_at(kind_elem(kind, dtd_text(s@, x@)), star(p_misc()), s@, i);
             }
         }
         return false;
     }
-    let bad = kind_names(x, kind);
-    let ghost ok = not_bound(x@, kind_def(kind));
+    let d = dtd_text_of(sa, x, Ghost(s@));
+    let bad = kind_names(&d, kind);
+    let ghost ok = not_bound(d@, kind_def(kind));
     let okf = |n: &[u32]| -> (r: bool)
         ensures
             r == !exists|i: int| 0 <= i < bad@.len() && bad@[i]@ == n@,
@@ -4295,11 +4303,11 @@ fn doc_ok_with(s: &[u32], x: &[u32], kind: u8) -> (r: bool)
             _s2@ == s@,
             k2 <= _s2@.len(),
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, kind_elem(kind, x@), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, kind_elem(kind, d@), #[trigger] t@[k]@),
         ensures
-            is_ends(_s2@, k2 as int, kind_elem(kind, x@), r@),
+            is_ends(_s2@, k2 as int, kind_elem(kind, d@), r@),
         { copy_ends_of(&t[k2]) };
-    let e = ends_cat3(s, 0, &pw, &el, &ends_star_misc, Ghost(prolog_with(x@)), Ghost(kind_elem(kind, x@)), Ghost(star(p_misc())));
+    let e = ends_cat3(s, 0, &pw, &el, &ends_star_misc, Ghost(prolog_with(x@)), Ghost(kind_elem(kind, d@)), Ghost(star(p_misc())));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e[s.len()]
 }
@@ -4324,9 +4332,10 @@ proof fn lemma_subset_position_with(s: Seq<u32>, x: Seq<u32>, rest: Lang)
 }
 
 /// Tries every candidate position of the internal subset for the step-2 constraint `kind`.
-fn search_kind(s: &[u32], kind: u8) -> (r: bool)
+fn search_kind(s: &[u32], kind: u8, sa: bool) -> (r: bool)
     requires
         kind <= 2,
+        sa == doc_standalone(s@),
         !doc_ok(kind, s@, Seq::<u32>::empty()),
     ensures
         r ==> exists|x: Seq<u32>| doc_ok(kind, s@, x),
@@ -4352,6 +4361,7 @@ fn search_kind(s: &[u32], kind: u8) -> (r: bool)
     while i < s.len()
         invariant
             kind <= 2,
+            sa == doc_standalone(s@),
             i <= s@.len(),
             ends_fn_at(&cp, s, p_cp()),
             !doc_ok(kind, s@, Seq::<u32>::empty()),
@@ -4371,6 +4381,7 @@ fn search_kind(s: &[u32], kind: u8) -> (r: bool)
             while b < s.len()
                 invariant
                     kind <= 2,
+                    sa == doc_standalone(s@),
                     a == i + 1,
                     i < s@.len(),
                     a <= b <= s@.len(),
@@ -4383,7 +4394,7 @@ fn search_kind(s: &[u32], kind: u8) -> (r: bool)
             {
                 if b > a && (e1[b] || e2[b]) && s[b] == 0x5D {
                     let x = slice_subrange(s, a, b);
-                    if doc_ok_with(s, x, kind) {
+                    if doc_ok_with(s, x, kind, sa) {
                         return true;
                     }
                 }
@@ -4437,7 +4448,7 @@ proof fn lemma_kind_cases(kind: u8, s: Seq<u32>)
             assert(x =~= Seq::<u32>::empty());
         } else {
             reveal(doc_ok);
-            lemma_subset_position_with(s, x, cat(kind_elem(kind, x), star(p_misc())));
+            lemma_subset_position_with(s, x, cat(kind_elem(kind, dtd_text(s, x)), star(p_misc())));
             let a2 = choose|a2: int| #[trigger] subset_at(s, a2, a2 + x.len()) && s.subrange(a2, a2 + x.len()) == x;
             assert(subset_at(s, a2, a2 + x.len()) && doc_ok(kind, s, s.subrange(a2, a2 + x.len())));
         }
@@ -4455,8 +4466,9 @@ fn is_kind(s: &[u32], kind: u8) -> (r: bool)
         lemma_wfc_kind(kind, s@);
         lemma_kind_cases(kind, s@);
     }
+    let sa = is_doc_standalone(s);
     let empty: &[u32] = &[];
-    if doc_ok_with(s, empty, kind) {
+    if doc_ok_with(s, empty, kind, sa) {
         proof {
             assert(empty@ =~= Seq::<u32>::empty());
         }
@@ -4465,7 +4477,7 @@ fn is_kind(s: &[u32], kind: u8) -> (r: bool)
     proof {
         assert(empty@ =~= Seq::<u32>::empty());
     }
-    search_kind(s, kind)
+    search_kind(s, kind, sa)
 }
 
 /// Executable check for WFC: Parsed Entity on a document.
@@ -5071,40 +5083,81 @@ pub open spec fn constraint(w: int) -> Lang {
         entities_declared()
     } else if w == 6 {
         entities_parsed()
-    } else {
+    } else if w == 7 {
         entities_att_no_external()
+    } else {
+        |s: Seq<u32>| !dtd_fails(s, dtd_rule(w))
     }
 }
 
-/// The constraint `w` holds at every reference the document `s` reaches.
+/// The rule of a failed reading of the internal subset that constraint `w` (8 to 10) excludes,
+/// in the order of `spec_expansion_result` (ledger 0015).
+pub open spec fn dtd_rule(w: int) -> Rule {
+    if w == 8 {
+        Rule::WfcEntityDeclared
+    } else if w == 9 {
+        Rule::WfcNoRecursion
+    } else {
+        Rule::WfcPeBetweenDeclarations
+    }
+}
+
+/// The constraint `w` holds at every reference the document `s` reaches, in the DTD as read
+/// `x` (`doc_split`). Entity Declared (5) is not stated this way (`lemma_reach_ok`).
 #[verifier::opaque]
 pub open spec fn reach_ok(w: int, s: Seq<u32>) -> bool {
-    forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) ==> node_ok(w, x, a, n)
+    forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) ==> node_ok(w, x, x, a, n)
 }
 
 /// The constraint `w` holds for every split of `s` with the internal subset `x`. Constraint 1,
-/// Legal Character in entity values, is about `x` itself (ledger 0011).
+/// Legal Character in entity values, is about `x` itself (ledger 0011) and the DTD as read
+/// (ledger 0015).
 #[verifier::opaque]
 pub open spec fn x_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
-    if w == 1 {
+    if w >= 8 {
         forall|i: int, j: int|
-            #[trigger] doc_split(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
+            #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> dtd_read(doc_standalone(s), x) != Read::Fail(dtd_rule(w))
+    } else if w == 1 {
+        forall|i: int, j: int|
+            #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
+                && int_subset_legal_chars()(dtd_text(s, x))
     } else {
         x_refs_ok(w, s, x)
     }
 }
 
 /// The constraint `w` holds at the references reached in every split of `s` with the internal
-/// subset `x`; Entity Declared (5) only in the splits whose prolog is `prolog_declaring(x)`.
+/// subset `x`, whose DTD as read binds them; Entity Declared (5) only in the splits whose prolog
+/// is `prolog_declaring(x)`, with the declarations of `x` itself.
 #[verifier::opaque]
 pub open spec fn x_refs_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
     forall|i: int, j: int, ns: Seq<RefT>|
-        #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
             w,
+            gtext(w, s, x),
             x,
             ns,
             prolog_declaring(x)(s.subrange(0, i)),
         )
+}
+
+/// The text whose replacement texts the constraint `w` follows from the internal subset `x`:
+/// the subset itself for Entity Declared (`reachable_declaring`), else the DTD as read.
+pub open spec fn gtext(w: int, s: Seq<u32>, x: Seq<u32>) -> Seq<u32> {
+    if w == 5 {
+        x
+    } else {
+        dtd_text(s, x)
+    }
+}
+
+/// Outside Entity Declared, a node's constraint does not depend on the declarations' source.
+proof fn lemma_node_ok_y(w: int, x: Seq<u32>, y1: Seq<u32>, y2: Seq<u32>, a: bool, n: Seq<u32>)
+    requires
+        w != 5,
+    ensures
+        node_ok(w, x, y1, a, n) == node_ok(w, x, y2, a, n),
+{
 }
 
 proof fn lemma_reach_ok(w: int, s: Seq<u32>)
@@ -5119,18 +5172,18 @@ proof fn lemma_reach_ok(w: int, s: Seq<u32>)
     reveal(reach_ok);
     if w == 0 {
         if constraint(w)(s) {
-            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
                 assert forall|b: bool, k: nat| !#[trigger] ref_path(x, a, n, b, n, k) by {}
             }
         }
         if reach_ok(w, s) {
             assert forall|x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, k: nat| #[trigger] reachable(s, x, a, n) implies !#[trigger] ref_path(x, a, n, b, n, k) by {
-                assert(node_ok(w, x, a, n));
+                assert(node_ok(w, x, x, a, n));
             }
         }
     } else if w == 2 {
         if constraint(w)(s) {
-            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
                 if !a {
                     assert forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) implies p_content()(r) by {}
                 }
@@ -5138,12 +5191,12 @@ proof fn lemma_reach_ok(w: int, s: Seq<u32>)
         }
         if reach_ok(w, s) {
             assert forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>| #[trigger] reachable(s, x, false, n) && #[trigger] rt_of(x, n, r) implies p_content()(r) by {
-                assert(node_ok(w, x, false, n));
+                assert(node_ok(w, x, x, false, n));
             }
         }
     } else if w == 3 {
         if constraint(w)(s) {
-            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
                 if a {
                     assert forall|r: Seq<u32>, k: int| #[trigger] rt_of(x, n, r) && 0 <= k < r.len() implies #[trigger] r[k] != 0x3C by {}
                 }
@@ -5152,21 +5205,21 @@ proof fn lemma_reach_ok(w: int, s: Seq<u32>)
         if reach_ok(w, s) {
             assert forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>, k: int|
                 #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) && 0 <= k < r.len() implies #[trigger] r[k] != 0x3C by {
-                assert(node_ok(w, x, true, n));
+                assert(node_ok(w, x, x, true, n));
             }
         }
     } else if w == 6 {
         if constraint(w)(s) {
-            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {}
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {}
         }
         if reach_ok(w, s) {
             assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies !ge_binds(x, n, unparsed_def()) by {
-                assert(node_ok(w, x, a, n));
+                assert(node_ok(w, x, x, a, n));
             }
         }
     } else if w == 7 {
         if constraint(w)(s) {
-            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
                 if a {
                     assert(!ge_binds(x, n, external_def()));
                 }
@@ -5174,12 +5227,12 @@ proof fn lemma_reach_ok(w: int, s: Seq<u32>)
         }
         if reach_ok(w, s) {
             assert forall|x: Seq<u32>, n: Seq<u32>| #[trigger] reachable(s, x, true, n) implies !ge_binds(x, n, external_def()) by {
-                assert(node_ok(w, x, true, n));
+                assert(node_ok(w, x, x, true, n));
             }
         }
     } else {
         if constraint(w)(s) {
-            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+            assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
                 if a {
                     assert forall|r: Seq<u32>| #[trigger] rt_of(x, n, r) implies exists|ns: Seq<RefT>| rt_refs(true, r, ns) by {}
                 }
@@ -5187,7 +5240,7 @@ proof fn lemma_reach_ok(w: int, s: Seq<u32>)
         }
         if reach_ok(w, s) {
             assert forall|x: Seq<u32>, n: Seq<u32>, r: Seq<u32>| #[trigger] reachable(s, x, true, n) && #[trigger] rt_of(x, n, r) implies exists|ns: Seq<RefT>| rt_refs(true, r, ns) by {
-                assert(node_ok(w, x, true, n));
+                assert(node_ok(w, x, x, true, n));
             }
         }
     }
@@ -5202,36 +5255,42 @@ proof fn lemma_x_ok_from(w: int, s: Seq<u32>, x: Seq<u32>)
 {
     reveal(x_refs_ok);
     reveal(reach_ok);
-    assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) implies split_ok(w, x, ns) by {
-        assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, ns, a, n) implies node_ok(w, x, a, n) by {
-            let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+    let d = dtd_text(s, x);
+    assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) implies split_ok(w, d, x, ns) by {
+        assert(doc_split(s, d, i, j));
+        assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(d, ns, a, n) implies node_ok(w, d, x, a, n) by {
+            let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] ref_path(d, ns[k].0, ns[k].1, a, n, kk));
             assert(ns[k] == ns[k]);
-            assert(reachable(s, x, a, n));
+            assert(reachable(s, d, a, n));
+            lemma_node_ok_y(w, d, d, x, a, n);
         }
     }
 }
 
-proof fn lemma_x_ok_to(w: int, s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>)
+proof fn lemma_x_ok_to(w: int, s: Seq<u32>, d: Seq<u32>, a: bool, n: Seq<u32>)
     requires
         w != 5,
-        x_refs_ok(w, s, x),
-        reachable(s, x, a, n),
+        forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x),
+        reachable(s, d, a, n),
     ensures
-        node_ok(w, x, a, n),
+        node_ok(w, d, d, a, n),
 {
     reveal(x_refs_ok);
     reveal(reach_ok);
     let (i, j, ns, k) = choose|i: int, j: int, ns: Seq<RefT>, k: int|
-        #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
-        doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k] == (a, n)
-            || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk));
-    assert(split_ok_where(w, x, ns, prolog_declaring(x)(s.subrange(0, i))));
-    assert(split_ok(w, x, ns));
+        #![trigger doc_split(s, d, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
+        doc_split(s, d, i, j) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k] == (a, n)
+            || exists|kk: nat| ref_path(d, ns[k].0, ns[k].1, a, n, kk));
+    let x = choose|x0: Seq<u32>| #[trigger] doc_split_raw(s, x0, i, j) && d == dtd_text(s, x0);
+    assert(x_refs_ok(w, s, x));
+    assert(split_ok_where(w, d, x, ns, prolog_declaring(x)(s.subrange(0, i))));
+    assert(split_ok(w, d, x, ns));
     if ns[k] != (a, n) {
-        let kk = choose|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk);
-        assert(ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+        let kk = choose|kk: nat| ref_path(d, ns[k].0, ns[k].1, a, n, kk);
+        assert(ref_path(d, ns[k].0, ns[k].1, a, n, kk));
     }
-    assert(from_roots(x, ns, a, n));
+    assert(from_roots(d, ns, a, n));
+    lemma_node_ok_y(w, d, x, d, a, n);
 }
 
 proof fn lemma_x_ok(w: int, s: Seq<u32>)
@@ -5247,7 +5306,7 @@ proof fn lemma_x_ok(w: int, s: Seq<u32>)
         }
     }
     if forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) {
-        assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, a, n) by {
+        assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
             lemma_x_ok_to(w, s, x, a, n);
         }
     }
@@ -5256,6 +5315,7 @@ proof fn lemma_x_ok(w: int, s: Seq<u32>)
 proof fn lemma_x_ok_refs(w: int, s: Seq<u32>, x: Seq<u32>)
     requires
         w != 1,
+        w < 8,
     ensures
         x_ok(w, s, x) == x_refs_ok(w, s, x),
 {
@@ -5271,11 +5331,13 @@ proof fn lemma_constraint_legal(s: Seq<u32>)
     reveal(x_refs_ok);
     if entities_legal_characters()(s) {
         assert forall|x: Seq<u32>| #[trigger] x_ok(1, s, x) by {
-            assert forall|i: int, j: int| #[trigger] doc_split(s, x, i, j) && p_element()(s.subrange(i, j)) implies int_subset_legal_chars()(x) by {}
+            assert forall|i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies int_subset_legal_chars()(x)
+                && int_subset_legal_chars()(dtd_text(s, x)) by {}
         }
     }
     if forall|x: Seq<u32>| #[trigger] x_ok(1, s, x) {
-        assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split(s, x, i, j) && p_element()(s.subrange(i, j)) implies int_subset_legal_chars()(x) by {
+        assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies int_subset_legal_chars()(x)
+            && int_subset_legal_chars()(dtd_text(s, x)) by {
             assert(x_ok(1, s, x));
         }
     }
@@ -5299,17 +5361,19 @@ proof fn lemma_declared_from(s: Seq<u32>, x: Seq<u32>)
         x_refs_ok(5, s, x),
 {
     hide(prolog_declaring);
-    hide(doc_split);
+    hide(doc_split_raw);
     reveal(x_refs_ok);
-    assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) implies split_ok_where(
+    let d = x;
+    assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) implies split_ok_where(
         5,
+        d,
         x,
         ns,
         prolog_declaring(x)(s.subrange(0, i)),
     ) by {
         if prolog_declaring(x)(s.subrange(0, i)) {
-            assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(x, ns, a, n) implies node_ok(5, x, a, n) by {
-                let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+            assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(d, ns, a, n) implies node_ok(5, d, x, a, n) by {
+                let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] ref_path(d, ns[k].0, ns[k].1, a, n, kk));
                 assert(ns[k] == ns[k]);
                 assert(reachable_declaring(s, x, a, n));
             }
@@ -5326,20 +5390,21 @@ proof fn lemma_declared_to(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>)
         declared_names(x)(n),
 {
     hide(prolog_declaring);
-    hide(doc_split);
+    hide(doc_split_raw);
     hide(declared_names);
     reveal(x_refs_ok);
+    let d = x;
     let (i, j, ns, k) = choose|i: int, j: int, ns: Seq<RefT>, k: int|
-        #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
-        doc_split(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k]
-            == (a, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk));
-    assert(split_ok_where(5, x, ns, prolog_declaring(x)(s.subrange(0, i))));
+        #![trigger doc_split_raw(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
+        doc_split_raw(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k]
+            == (a, n) || exists|kk: nat| ref_path(d, ns[k].0, ns[k].1, a, n, kk));
+    assert(split_ok_where(5, d, x, ns, prolog_declaring(x)(s.subrange(0, i))));
     if ns[k] != (a, n) {
-        let kk = choose|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk);
-        assert(ref_path(x, ns[k].0, ns[k].1, a, n, kk));
+        let kk = choose|kk: nat| ref_path(d, ns[k].0, ns[k].1, a, n, kk);
+        assert(ref_path(d, ns[k].0, ns[k].1, a, n, kk));
     }
-    assert(from_roots(x, ns, a, n));
-    assert(node_ok(5, x, a, n));
+    assert(from_roots(d, ns, a, n));
+    assert(node_ok(5, d, x, a, n));
 }
 
 /// Entity Declared holds at every reference reached from a declaring split exactly when it
@@ -5401,30 +5466,62 @@ proof fn lemma_constraint_x_refs(w: int, s: Seq<u32>)
     }
 }
 
-/// Each step-3 constraint holds exactly when it holds for every internal subset.
-proof fn lemma_constraint_x(w: int, s: Seq<u32>)
+/// The reading of the internal subset fails with the rule of `w` (8 to 10) exactly when it
+/// does for some internal subset.
+proof fn lemma_constraint_x_dtd(w: int, s: Seq<u32>)
     requires
-        0 <= w < 8,
+        8 <= w < 11,
     ensures
         constraint(w)(s) <==> forall|x: Seq<u32>| #[trigger] x_ok(w, s, x),
 {
-    if w == 1 {
+    reveal(constraint);
+    reveal(x_ok);
+    if constraint(w)(s) {
+        assert forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) by {
+            assert forall|i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies dtd_read(doc_standalone(s), x)
+                != Read::Fail(dtd_rule(w)) by {
+                if dtd_read(doc_standalone(s), x) == Read::Fail(dtd_rule(w)) {
+                    assert(dtd_fails(s, dtd_rule(w)));
+                }
+            }
+        }
+    }
+    if forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) {
+        if dtd_fails(s, dtd_rule(w)) {
+            let (x, i, j) = choose|x0: Seq<u32>, i: int, j: int|
+                #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read(doc_standalone(s), x0) == Read::Fail(dtd_rule(w));
+            assert(x_ok(w, s, x));
+        }
+    }
+}
+
+/// Each step-3 constraint holds exactly when it holds for every internal subset.
+proof fn lemma_constraint_x(w: int, s: Seq<u32>)
+    requires
+        0 <= w < 11,
+    ensures
+        constraint(w)(s) <==> forall|x: Seq<u32>| #[trigger] x_ok(w, s, x),
+{
+    if w >= 8 {
+        lemma_constraint_x_dtd(w, s);
+    } else if w == 1 {
         lemma_constraint_x_legal(s);
     } else {
         lemma_constraint_x_refs(w, s);
     }
 }
 
-/// `doc_split`, opaque, to keep the document grammar out of the search's proofs.
+/// `doc_split_raw`, opaque, to keep the document grammar out of the search's proofs.
 #[verifier::opaque]
 spec fn dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
-    doc_split(s, x, i, j)
+    doc_split_raw(s, x, i, j)
 }
 
 proof fn lemma_dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
     ensures
-        dsplit(s, x, i, j) <==> doc_split(s, x, i, j),
+        dsplit(s, x, i, j) <==> doc_split_raw(s, x, i, j),
         dsplit(s, x, i, j) ==> 0 <= i <= j <= s.len(),
+        dsplit(s, x, i, j) ==> prolog_with(x)(s.subrange(0, i)),
 {
     reveal(dsplit);
 }
@@ -5520,7 +5617,7 @@ proof fn lemma_splits_cover(s: Seq<u32>, x: Seq<u32>, ps0: Seq<(usize, usize)>, 
             assert(ps[q] == ps0[q]);
         } else if !pw[i2] {
             lemma_dsplit(s, x, i2, j);
-            assert(false);
+            assert(pw[i2]);
         }
     }
 }
@@ -5574,9 +5671,12 @@ fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usiz
 #[allow(clippy::too_many_arguments)]
 fn split_best(
     s: &[u32],
+    Ghost(d): Ghost<Seq<u32>>,
     Ghost(x): Ghost<Seq<u32>>,
     t: &Tables,
     l: &Lists,
+    tx: &Tables,
+    lxs: &Lists,
     i: usize,
     j: usize,
     wd: bool,
@@ -5584,8 +5684,11 @@ fn split_best(
     best: u8,
 ) -> (nb: u8)
     requires
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
-        lists_ok(x, l.decl@, l.unp@, l.ext@),
+        tables_ok(d, t.names@, t.rts@, t.rc@, t.ra@),
+        lists_ok(d, x, l.decl@, l.unp@, l.ext@),
+        tables_ok(x, tx.names@, tx.rts@, tx.rc@, tx.ra@),
+        lists_ok(x, x, lxs.decl@, lxs.unp@, lxs.ext@),
+        d == dtd_text(s@, x),
         dsplit(s@, x, i as int, j as int),
         p_element()(s@.subrange(i as int, j as int)),
         wd == prolog_declaring(x)(s@.subrange(0, i as int)),
@@ -5594,23 +5697,41 @@ fn split_best(
     ensures
         lo <= nb <= best,
         nb < 8 ==> !x_ok(nb as int, s@, x),
-        forall|w: int, ns: Seq<RefT>| lo <= w < nb && #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> #[trigger] split_ok_where(w, x, ns, wd),
+        forall|w: int, ns: Seq<RefT>| lo <= w < nb && #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> #[trigger] split_ok_where(w, gtext(w, s@, x), x, ns, wd),
 {
     proof {
         lemma_dsplit(s@, x, i as int, j as int);
     }
     let roots = element_refs_known(slice_subrange(s, i, j));
-    let r = split_first_broken(Ghost(x), t, l, roots.as_slice(), lo, wd);
+    let ghost rv = refs_view(roots@);
+    // Entity Declared (5) follows the subset's own replacement texts; the others the DTD as read.
+    let r1 = split_first_broken(Ghost(d), Ghost(x), t, l, roots.as_slice(), lo, wd);
+    let r = if lo > 5 || r1 < 5 {
+        r1
+    } else {
+        let r2 = split_first_broken(Ghost(x), Ghost(x), tx, lxs, roots.as_slice(), 5, wd);
+        if r2 == 5 {
+            5
+        } else if r1 > 5 {
+            r1
+        } else {
+            split_first_broken(Ghost(d), Ghost(x), t, l, roots.as_slice(), 6, wd)
+        }
+    };
+    proof {
+        assert(forall|w: int| lo <= w < r ==> #[trigger] split_ok_where(w, gtext(w, s@, x), x, rv, wd));
+        assert(r < 8 ==> !split_ok_where(r as int, gtext(r as int, s@, x), x, rv, wd));
+    }
     proof {
         reveal(x_ok);
         reveal(x_refs_ok);
-        assert(element_refs()(s@.subrange(i as int, j as int), refs_view(roots@)));
+        assert(element_refs()(s@.subrange(i as int, j as int), rv));
         if r < 8 {
-            assert(doc_split(s@, x, i as int, j as int));
-            assert(!split_ok_where(r as int, x, refs_view(roots@), wd));
+            assert(doc_split_raw(s@, x, i as int, j as int));
+            assert(!split_ok_where(r as int, gtext(r as int, s@, x), x, rv, wd));
             assert(r != 1) by {
                 if r == 1 {
-                    assert(split_ok(1, x, refs_view(roots@)));
+                    assert(split_ok(1, d, x, rv));
                 }
             }
             assert(!x_ok(r as int, s@, x));
@@ -5623,11 +5744,73 @@ fn split_best(
     }
 }
 
+/// Executable: the first constraint from `lo` (0 to 10) that some split of `s` with the
+/// internal subset `x` breaks, or 11: 0 to 7 at the references (`x_first_broken_refs`), 8 to 10
+/// for the reading of `x` (`dtd_rule`).
+fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8) -> (r: u8)
+    requires
+        lo <= 11,
+        sa == doc_standalone(s@),
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        lo <= r <= 11,
+        forall|w: int| lo <= w < r ==> #[trigger] x_ok(w, s@, x@),
+        r < 11 ==> !x_ok(r as int, s@, x@),
+{
+    if lo < 8 {
+        let r0 = x_first_broken_refs(s, tel, x, sa, lo);
+        if r0 < 8 {
+            return r0;
+        }
+    }
+    let lo2: u8 = if lo < 8 {
+        8
+    } else {
+        lo
+    };
+    let ps = splits_with(s, tel, x);
+    // Without a split, no reading failure counts: skip the read.
+    let w: u8 = if ps.is_empty() {
+        11
+    } else {
+        match dtd_read_x(sa, x) {
+            ReadX::Fail(Rule::WfcEntityDeclared) => 8,
+            ReadX::Fail(Rule::WfcNoRecursion) => 9,
+            ReadX::Fail(Rule::WfcPeBetweenDeclarations) => 10,
+            _ => 11,
+        }
+    };
+    let r = if !ps.is_empty() && lo2 <= w {
+        w
+    } else {
+        11
+    };
+    proof {
+        reveal(x_ok);
+        assert forall|w2: int| lo2 <= w2 < r implies #[trigger] x_ok(w2, s@, x@) by {
+            assert forall|i: int, j: int| #[trigger] doc_split_raw(s@, x@, i, j) && p_element()(s@.subrange(i, j)) implies dtd_read(doc_standalone(s@), x@)
+                != Read::Fail(dtd_rule(w2)) by {
+                lemma_dsplit(s@, x@, i, j);
+                assert(dsplit(s@, x@, i, j));
+            }
+        }
+        if r < 11 {
+            let (i, j) = ps@[0];
+            lemma_dsplit(s@, x@, i as int, j as int);
+            assert(doc_split_raw(s@, x@, i as int, j as int));
+        }
+    }
+    r
+}
+
 /// Executable: the first constraint from `lo` (0 to 7) that some split of `s` with the
 /// internal subset `x` breaks, or 8.
-fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
+fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8) -> (r: u8)
     requires
         lo <= 8,
+        sa == doc_standalone(s@),
         p_document()(s@),
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
@@ -5644,14 +5827,16 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
             reveal(x_refs_ok);
             assert forall|w: int| lo <= w < 8 implies #[trigger] x_ok(w, s@, x@) by {
                 if w == 1 {
-                    assert forall|i: int, j: int| #[trigger] doc_split(s@, x@, i, j) && p_element()(s@.subrange(i, j)) implies int_subset_legal_chars()(x@) by {
+                    assert forall|i: int, j: int| #[trigger] doc_split_raw(s@, x@, i, j) && p_element()(s@.subrange(i, j)) implies int_subset_legal_chars()(x@)
+                        && int_subset_legal_chars()(dtd_text(s@, x@)) by {
                         lemma_dsplit(s@, x@, i, j);
                         assert(dsplit(s@, x@, i, j));
                         assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
                     }
                 } else {
-                    assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
+                    assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                         w,
+                        gtext(w, s@, x@),
                         x@,
                         ns,
                         prolog_declaring(x@)(s@.subrange(0, i)),
@@ -5667,9 +5852,13 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
         }
         return 8;
     }
-    let (names, rts) = internal_entities_of(x);
-    let t = tables_of(Ghost(x@), names, rts);
-    let l = lists_of(x);
+    let d = dtd_text_of(sa, x, Ghost(s@));
+    let (names, rts) = internal_entities_of(&d);
+    let t = tables_of(Ghost(d@), names, rts);
+    let l = lists_of(&d, x);
+    let (xnames, xrts) = internal_entities_of(x);
+    let tx = tables_of(Ghost(x@), xnames, xrts);
+    let lxs = lists_of(x, x);
     let lx = is_int_subset(x);
     let lnope = is_int_subset_without_pe(x);
     let pd = ends_prolog_declaring(s, 0, x, lx, lnope);
@@ -5678,14 +5867,18 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
     while q < ps.len()
         invariant
             lo <= best <= 8,
-            tables_ok(x@, t.names@, t.rts@, t.rc@, t.ra@),
-            lists_ok(x@, l.decl@, l.unp@, l.ext@),
+            d@ == dtd_text(s@, x@),
+            tables_ok(d@, t.names@, t.rts@, t.rc@, t.ra@),
+            lists_ok(d@, x@, l.decl@, l.unp@, l.ext@),
+            tables_ok(x@, tx.names@, tx.rts@, tx.rc@, tx.ra@),
+            lists_ok(x@, x@, lxs.decl@, lxs.unp@, lxs.ext@),
             is_ends(s@, 0, prolog_declaring(x@), pd@),
             forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
             q <= ps@.len(),
             forall|w: int, q2: int, ns: Seq<RefT>|
                 lo <= w < best && 0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) ==> #[trigger] split_ok_where(
                     w,
+                    gtext(w, s@, x@),
                     x@,
                     ns,
                     prolog_declaring(x@)(s@.subrange(0, ps@[q2].0 as int)),
@@ -5700,11 +5893,12 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
         }
         let wd = pd[i];
         let ghost b0 = best;
-        best = split_best(s, Ghost(x@), &t, &l, i, j, wd, lo, best);
+        best = split_best(s, Ghost(d@), Ghost(x@), &t, &l, &tx, &lxs, i, j, wd, lo, best);
         proof {
             assert forall|w: int, q2: int, ns: Seq<RefT>|
                 lo <= w < best && 0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies #[trigger] split_ok_where(
                 w,
+                gtext(w, s@, x@),
                 x@,
                 ns,
                 prolog_declaring(x@)(s@.subrange(0, ps@[q2].0 as int)),
@@ -5720,7 +5914,7 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
     }
     // Legal Character in entity values is about the subset itself (ledger 0011).
     if lo <= 1 {
-        let legal = is_int_subset_legal_chars(x);
+        let legal = is_int_subset_legal_chars(x) && is_int_subset_legal_chars(&d);
         if !legal {
             proof {
                 reveal(x_ok);
@@ -5743,8 +5937,9 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
         reveal(x_refs_ok);
         assert forall|w: int| lo <= w < best implies #[trigger] x_ok(w, s@, x@) by {
             if w != 1 {
-                assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
+                assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                     w,
+                    gtext(w, s@, x@),
                     x@,
                     ns,
                     prolog_declaring(x@)(s@.subrange(0, i)),
@@ -5763,19 +5958,63 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], lo: u8) -> (r: u8)
     best
 }
 
-/// Executable: the lists of names of `x` the constraints 5 to 7 need.
-fn lists_of(x: &[u32]) -> (l: Lists)
+/// Executable: the lists of names the constraints 5 to 7 need: the names the internal subset
+/// `x` itself declares, and those the DTD as read `d` binds to unparsed and external entities.
+fn lists_of(d: &[u32], x: &[u32]) -> (l: Lists)
     ensures
-        lists_ok(x@, l.decl@, l.unp@, l.ext@),
+        lists_ok(d@, x@, l.decl@, l.unp@, l.ext@),
 {
     let decl = declared_names_of(x);
-    let unp = kind_names(x, 0);
-    let ext = kind_names(x, 1);
+    let unp = kind_names(d, 0);
+    let ext = kind_names(d, 1);
     proof {
         assert(kind_def(0) == unparsed_def());
         assert(kind_def(1) == external_def());
     }
     Lists { decl, unp, ext }
+}
+
+/// Executable: whether the document starts with an `XMLDecl` with `standalone='yes'`
+/// (`doc_standalone`).
+fn is_doc_standalone(s: &[u32]) -> (r: bool)
+    ensures
+        r == doc_standalone(s@),
+{
+    let e = ends_xml_decl_standalone(s, 0);
+    let mut k: usize = 0;
+    while k < e.len()
+        invariant
+            is_ends(s@, 0, xml_decl_standalone(), e@),
+            k <= e@.len(),
+            forall|i: int| 0 <= i < k ==> !#[trigger] xml_decl_standalone()(s@.subrange(0, i)),
+        decreases e@.len() - k,
+    {
+        if e[k] {
+            proof {
+                assert(xml_decl_standalone()(s@.subrange(0, k as int)));
+            }
+            return true;
+        }
+        k += 1;
+    }
+    false
+}
+
+/// Executable: the DTD as read from the internal subset `x` of the document `s`, whose
+/// standalone flag is `sa` (`dtd_text`).
+fn dtd_text_of(sa: bool, x: &[u32], Ghost(s): Ghost<Seq<u32>>) -> (d: Vec<u32>)
+    requires
+        sa == doc_standalone(s),
+    ensures
+        d@ == dtd_text(s, x@),
+{
+    if !is_pes_in_internal_subset(x) {
+        return slice_to_vec(x);
+    }
+    match dtd_read_x(sa, x) {
+        ReadX::Ok(o, _) => o,
+        _ => Vec::new(),
+    }
 }
 
 /// A non-empty internal subset with a split of the document is at a candidate position.
@@ -5788,19 +6027,26 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
 {
     reveal(x_ok);
     reveal(x_refs_ok);
-    let i = if w == 1 {
-        let (i, j) = choose|i: int, j: int| !(#[trigger] doc_split(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x));
-        assert(doc_split(s, x, i, j));
+    let i = if w >= 8 {
+        let (i, j) = choose|i: int, j: int| !(#[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> dtd_read(doc_standalone(s), x)
+            != Read::Fail(dtd_rule(w)));
+        assert(doc_split_raw(s, x, i, j));
+        i
+    } else if w == 1 {
+        let (i, j) = choose|i: int, j: int| !(#[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
+            && int_subset_legal_chars()(dtd_text(s, x)));
+        assert(doc_split_raw(s, x, i, j));
         i
     } else {
         let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-            !(#[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
+            !(#[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
                 w,
+                gtext(w, s, x),
                 x,
                 ns,
                 prolog_declaring(x)(s.subrange(0, i)),
             ));
-        assert(doc_split(s, x, i, j));
+        assert(doc_split_raw(s, x, i, j));
         i
     };
     assert(prolog_with(x)(s.subrange(0, i)));
@@ -5823,19 +6069,21 @@ fn take_min(best: u8, r: u8) -> (nb: u8)
 }
 
 /// Executable: the first of the step-3 constraints (`constraint`) from `lo` that the document
-/// `s` breaks, or 8 when it breaks none.
+/// `s` breaks, or 11 when it breaks none. Constraints 0 to 7 are those of `x_refs_ok` and
+/// Legal Character; 8, 9 and 10 are the reading's failures (`dtd_fails`) for
+/// `WFC-ENTITY-DECLARED`, `WFC-NO-RECURSION` and `WFC-PE-BETWEEN-DECLARATIONS`.
 pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
     requires
-        lo <= 8,
+        lo <= 11,
     ensures
-        lo <= r <= 8,
+        lo <= r <= 11,
         forall|w: int| lo <= w < r ==> #[trigger] constraint(w)(s@),
-        r < 8 ==> !constraint(r as int)(s@),
+        r < 11 ==> !constraint(r as int)(s@),
 {
     let tel = element_table(s);
     if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
         proof {
-            assert forall|w: int| lo <= w < 8 implies #[trigger] constraint(w)(s@) by {
+            assert forall|w: int| lo <= w < 11 implies #[trigger] constraint(w)(s@) by {
                 assert forall|x: Seq<u32>| #[trigger] x_ok(w, s@, x) by {
                     reveal(x_ok);
                     reveal(x_refs_ok);
@@ -5843,7 +6091,7 @@ pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
                 lemma_constraint_x(w, s@);
             }
         }
-        return 8;
+        return 11;
     }
     first_broken_with(s, tel.as_slice(), lo)
 }
@@ -5851,17 +6099,18 @@ pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
 /// `expansion_first_broken` for a document, with its element table `tel`.
 fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
     requires
-        lo <= 8,
+        lo <= 11,
         p_document()(s@),
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
     ensures
-        lo <= r <= 8,
+        lo <= r <= 11,
         forall|w: int| lo <= w < r ==> #[trigger] constraint(w)(s@),
-        r < 8 ==> !constraint(r as int)(s@),
+        r < 11 ==> !constraint(r as int)(s@),
 {
+    let sa = is_doc_standalone(s);
     let empty: &[u32] = &[];
-    let mut best = x_first_broken(s, tel, empty, lo);
+    let mut best = x_first_broken(s, tel, empty, sa, lo);
     let ghost mut bx: Seq<u32> = empty@;
     proof {
         assert(empty@ =~= Seq::<u32>::empty());
@@ -5886,12 +6135,13 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
     while i < s.len()
         invariant
             p_document()(s@),
+            sa == doc_standalone(s@),
             tel@.len() == s@.len() + 1,
             forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
             i <= s@.len(),
             ends_fn_at(&cp, s, p_cp()),
-            lo <= best <= 8,
-            best < 8 ==> !x_ok(best as int, s@, bx),
+            lo <= best <= 11,
+            best < 11 ==> !x_ok(best as int, s@, bx),
             forall|w: int| lo <= w < best ==> #[trigger] x_ok(w, s@, Seq::<u32>::empty()),
             forall|w: int, a2: int, b2: int| lo <= w < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a2, b2)),
         decreases s@.len() - i,
@@ -5909,6 +6159,7 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
             while b < s.len()
                 invariant
                     p_document()(s@),
+                    sa == doc_standalone(s@),
                     tel@.len() == s@.len() + 1,
                     forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
                     a == i + 1,
@@ -5917,8 +6168,8 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
                     ends_fn_at(&cp, s, p_cp()),
                     is_ends(s@, a as int, p_int_subset(), e1@),
                     is_ends(s@, a as int, int_subset_without_pe(), e2@),
-                    lo <= best <= 8,
-                    best < 8 ==> !x_ok(best as int, s@, bx),
+                    lo <= best <= 11,
+                    best < 11 ==> !x_ok(best as int, s@, bx),
                     forall|w: int| lo <= w < best ==> #[trigger] x_ok(w, s@, Seq::<u32>::empty()),
                     forall|w: int, a2: int, b2: int| lo <= w < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a2, b2)),
                     forall|w: int, b2: int| lo <= w < best && b2 < b && #[trigger] subset_at(s@, a as int, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a as int, b2)),
@@ -5927,7 +6178,7 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
                 let ghost b0 = best;
                 if b > a && (e1[b] || e2[b]) && s[b] == 0x5D {
                     let x = slice_subrange(s, a, b);
-                    let r = x_first_broken(s, tel, x, lo);
+                    let r = x_first_broken(s, tel, x, sa, lo);
                     proof {
                         if r < best {
                             bx = x@;
@@ -5979,7 +6230,7 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
             }
             lemma_constraint_x(w, s@);
         }
-        if best < 8 {
+        if best < 11 {
             lemma_constraint_x(best as int, s@);
         }
     }
@@ -6050,7 +6301,7 @@ pub fn check_entity_refs(s: &[u32]) -> (r: Option<Rule>)
             5 <= w < 8 && r->Some_0 == constraint_rule(w) && !constraint(w)(s@) && forall|w2: int| 5 <= w2 < w ==> #[trigger] constraint(w2)(s@),
 {
     let w = expansion_first_broken(s, 5);
-    if w == 8 {
+    if w >= 8 {
         None
     } else {
         proof {
@@ -6076,7 +6327,7 @@ pub fn check_entity_refs(s: &[u32]) -> (r: Option<Rule>)
 #[verifier::opaque]
 pub open spec fn x_exceeds(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget) -> bool {
     exists|i: int, j: int, ns: Seq<RefT>|
-        #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b)
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, b)
 }
 
 /// `exceeds` is a union over the internal subsets.
@@ -6088,17 +6339,20 @@ proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
     reveal(split_exceeds);
     if exceeds(s, b, l) {
         let m = choose|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b);
-        let (x, i, j, ns, f) = choose|x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, f: nat|
+        let (d, i, j, ns, f) = choose|x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, f: nat|
             #![trigger doc_split(s, x, i, j), measures_of(measure_at(x, f), ns, m)]
             doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && measures_of(measure_at(x, f), ns, m);
-        assert(split_exceeds(x, ns, l, b));
+        assert(split_exceeds(d, ns, l, b));
+        let x = choose|x0: Seq<u32>| #[trigger] doc_split_raw(s, x0, i, j) && d == dtd_text(s, x0);
         assert(x_exceeds(l, s, x, b));
     }
     if exists|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b) {
         let x = choose|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b);
         let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-            #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b);
-        let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measures_of(measure_at(x, f), ns, m) && over(l, m, b);
+            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, b);
+        let d = dtd_text(s, x);
+        let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measures_of(measure_at(d, f), ns, m) && over(l, m, b);
+        assert(doc_split(s, d, i, j));
         assert(doc_measures(s, m));
     }
 }
@@ -6113,7 +6367,7 @@ proof fn lemma_x_exceeds_position(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget)
 {
     reveal(x_exceeds);
     let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-        #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b);
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, b);
     assert(prolog_with(x)(s.subrange(0, i)));
     assert(any_str()(s.subrange(i, s.len() as int)));
     assert(s.subrange(0, s.len() as int) =~= s);
@@ -6129,9 +6383,11 @@ pub open spec fn lim3(s: Seq<u32>, x: Seq<u32>, b: Budget, r: (bool, bool, bool)
 }
 
 /// One split, taken into the limits found so far.
-fn split_lims(s: &[u32], Ghost(x): Ghost<Seq<u32>>, t: &Tables, i: usize, j: usize, b: Budget, acc: (bool, bool, bool)) -> (r: (bool, bool, bool))
+#[allow(clippy::too_many_arguments)]
+fn split_lims(s: &[u32], Ghost(d): Ghost<Seq<u32>>, Ghost(x): Ghost<Seq<u32>>, t: &Tables, i: usize, j: usize, b: Budget, acc: (bool, bool, bool)) -> (r: (bool, bool, bool))
     requires
-        tables_ok(x, t.names@, t.rts@, t.rc@, t.ra@),
+        tables_ok(d, t.names@, t.rts@, t.rc@, t.ra@),
+        d == dtd_text(s@, x),
         dsplit(s@, x, i as int, j as int),
         p_element()(s@.subrange(i as int, j as int)),
         acc.0 ==> x_exceeds(Limit::EntityExpansionDepth, s@, x, b),
@@ -6145,21 +6401,21 @@ fn split_lims(s: &[u32], Ghost(x): Ghost<Seq<u32>>, t: &Tables, i: usize, j: usi
         acc.1 ==> r.1,
         acc.2 ==> r.2,
         forall|ns: Seq<RefT>| #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> {
-            &&& split_exceeds(x, ns, Limit::EntityExpansionDepth, b) ==> r.0
-            &&& split_exceeds(x, ns, Limit::EntityExpansionCount, b) ==> r.1
-            &&& split_exceeds(x, ns, Limit::EntityExpansionSize, b) ==> r.2
+            &&& split_exceeds(d, ns, Limit::EntityExpansionDepth, b) ==> r.0
+            &&& split_exceeds(d, ns, Limit::EntityExpansionCount, b) ==> r.1
+            &&& split_exceeds(d, ns, Limit::EntityExpansionSize, b) ==> r.2
         },
 {
     proof {
         lemma_dsplit(s@, x, i as int, j as int);
     }
     let roots = element_refs_known(slice_subrange(s, i, j));
-    let (d, c, z) = split_limits(Ghost(x), t, roots.as_slice(), b);
+    let (d0, c, z) = split_limits(Ghost(d), t, roots.as_slice(), b);
     proof {
         reveal(x_exceeds);
         assert(element_refs()(s@.subrange(i as int, j as int), refs_view(roots@)));
     }
-    (acc.0 || d, acc.1 || c, acc.2 || z)
+    (acc.0 || d0, acc.1 || c, acc.2 || z)
 }
 
 /// The splits `ps` cover every split, so a split over the limit `l` was seen.
@@ -6168,14 +6424,14 @@ proof fn lemma_x_limits_end(s: Seq<u32>, x: Seq<u32>, b: Budget, ps: Seq<(usize,
         s.len() <= usize::MAX,
         forall|i: int, j: int| #[trigger] dsplit(s, x, i, j) && p_element()(s.subrange(i, j)) ==> exists|q: int| 0 <= q < ps.len() && ps[q] == (i as usize, j as usize),
         forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps.len() && #[trigger] element_refs()(s.subrange(ps[q2].0 as int, ps[q2].1 as int), ns) ==> (split_exceeds(x, ns, l, b) ==> seen),
+            0 <= q2 < ps.len() && #[trigger] element_refs()(s.subrange(ps[q2].0 as int, ps[q2].1 as int), ns) ==> (split_exceeds(dtd_text(s, x), ns, l, b) ==> seen),
     ensures
         x_exceeds(l, s, x, b) ==> seen,
 {
     reveal(x_exceeds);
     if x_exceeds(l, s, x, b) {
         let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-            #[trigger] doc_split(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(x, ns, l, b);
+            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, b);
         lemma_element_refs_iff(s.subrange(i, j));
         lemma_dsplit(s, x, i, j);
         assert(dsplit(s, x, i, j));
@@ -6186,9 +6442,10 @@ proof fn lemma_x_limits_end(s: Seq<u32>, x: Seq<u32>, b: Budget, ps: Seq<(usize,
 }
 
 /// Executable: the limits some split of `s` with the internal subset `x` exceeds.
-fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bool, bool))
+fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r: (bool, bool, bool))
     requires
         p_document()(s@),
+        sa == doc_standalone(s@),
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
     ensures
@@ -6204,13 +6461,15 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bo
         }
         return (false, false, false);
     }
-    let (names, rts) = internal_entities_of(x);
-    let t = tables_of(Ghost(x@), names, rts);
+    let d = dtd_text_of(sa, x, Ghost(s@));
+    let (names, rts) = internal_entities_of(&d);
+    let t = tables_of(Ghost(d@), names, rts);
     let mut acc = (false, false, false);
     let mut q: usize = 0;
     while q < ps.len()
         invariant
-            tables_ok(x@, t.names@, t.rts@, t.rc@, t.ra@),
+            d@ == dtd_text(s@, x@),
+            tables_ok(d@, t.names@, t.rts@, t.rc@, t.ra@),
             forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
             q <= ps@.len(),
             acc.0 ==> x_exceeds(Limit::EntityExpansionDepth, s@, x@, b),
@@ -6219,21 +6478,21 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bo
             forall|i: int, j: int| #[trigger] dsplit(s@, x@, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
             forall|q2: int, ns: Seq<RefT>|
                 0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) ==> {
-                    &&& split_exceeds(x@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
-                    &&& split_exceeds(x@, ns, Limit::EntityExpansionCount, b) ==> acc.1
-                    &&& split_exceeds(x@, ns, Limit::EntityExpansionSize, b) ==> acc.2
+                    &&& split_exceeds(d@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
+                    &&& split_exceeds(d@, ns, Limit::EntityExpansionCount, b) ==> acc.1
+                    &&& split_exceeds(d@, ns, Limit::EntityExpansionSize, b) ==> acc.2
                 },
         decreases ps@.len() - q,
     {
         let (i, j) = ps[q];
         let ghost a0 = acc;
-        acc = split_lims(s, Ghost(x@), &t, i, j, b, acc);
+        acc = split_lims(s, Ghost(d@), Ghost(x@), &t, i, j, b, acc);
         proof {
             assert forall|q2: int, ns: Seq<RefT>|
                 0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies {
-                    &&& split_exceeds(x@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
-                    &&& split_exceeds(x@, ns, Limit::EntityExpansionCount, b) ==> acc.1
-                    &&& split_exceeds(x@, ns, Limit::EntityExpansionSize, b) ==> acc.2
+                    &&& split_exceeds(d@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
+                    &&& split_exceeds(d@, ns, Limit::EntityExpansionCount, b) ==> acc.1
+                    &&& split_exceeds(d@, ns, Limit::EntityExpansionSize, b) ==> acc.2
                 } by {
                 if q2 == q {
                     assert(ps@[q2] == (i, j));
@@ -6245,9 +6504,9 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], b: Budget) -> (r: (bool, bo
     let _sl = s.len();
     proof {
         assert forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(x@, ns, Limit::EntityExpansionCount, b) || acc.1) by {}
+            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(d@, ns, Limit::EntityExpansionCount, b) || acc.1) by {}
         assert forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(x@, ns, Limit::EntityExpansionSize, b) || acc.2) by {}
+            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(d@, ns, Limit::EntityExpansionSize, b) || acc.2) by {}
         lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionDepth, acc.0);
         lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionCount, acc.1);
         lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionSize, acc.2);
@@ -6289,7 +6548,8 @@ fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool,
         r.2 == exceeds(s@, b, Limit::EntityExpansionSize),
 {
     let empty: &[u32] = &[];
-    let mut acc = x_limits(s, tel, empty, b);
+    let sa = is_doc_standalone(s);
+    let mut acc = x_limits(s, tel, empty, sa, b);
     proof {
         assert(empty@ =~= Seq::<u32>::empty());
     }
@@ -6313,6 +6573,7 @@ fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool,
     while i < s.len()
         invariant
             p_document()(s@),
+            sa == doc_standalone(s@),
             tel@.len() == s@.len() + 1,
             forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
             i <= s@.len(),
@@ -6335,6 +6596,7 @@ fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool,
             while bb < s.len()
                 invariant
                     p_document()(s@),
+                    sa == doc_standalone(s@),
                     tel@.len() == s@.len() + 1,
                     forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
                     a == i + 1,
@@ -6351,7 +6613,7 @@ fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool,
             {
                 if bb > a && (e1[bb] || e2[bb]) && s[bb] == 0x5D {
                     let x = slice_subrange(s, a, bb);
-                    let r = x_limits(s, tel, x, b);
+                    let r = x_limits(s, tel, x, sa, b);
                     acc = or3(acc, r);
                 }
                 proof {
@@ -6427,6 +6689,12 @@ proof fn lemma_result_shape(s: Seq<u32>, b: Budget)
     ensures
         spec_expansion_result(s, b) == if !p_document()(s) {
             ExpansionResult::NotWellFormed(Rule::P1Document)
+        } else if !constraint(8)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
+        } else if !constraint(9)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
+        } else if !constraint(10)(s) {
+            ExpansionResult::NotWellFormed(Rule::WfcPeBetweenDeclarations)
         } else if !constraint(0)(s) {
             ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
         } else if !constraint(1)(s) {
@@ -6456,8 +6724,9 @@ proof fn lemma_result_shape(s: Seq<u32>, b: Budget)
     reveal(constraint);
 }
 
-/// Executable check for `spec_expansion_result`: [1] `document`, then the eight constraints
-/// (`constraint`), then the three limits of the budget `b`, in that order.
+/// Executable check for `spec_expansion_result`: [1] `document`, then the reading of the
+/// internal subset (`constraint` 8 to 10), then the eight constraints (`constraint` 0 to 7),
+/// then the three limits of the budget `b`, in that order.
 pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
     ensures
         r == spec_expansion_result(s@, b),
@@ -6466,10 +6735,18 @@ pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
     if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
         return ExpansionResult::NotWellFormed(Rule::P1Document);
     }
-    let w = first_broken_with(s, tel.as_slice(), 0);
     proof {
         lemma_result_shape(s@, b);
     }
+    let wd = first_broken_with(s, tel.as_slice(), 8);
+    if wd == 8 {
+        return ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared);
+    } else if wd == 9 {
+        return ExpansionResult::NotWellFormed(Rule::WfcNoRecursion);
+    } else if wd == 10 {
+        return ExpansionResult::NotWellFormed(Rule::WfcPeBetweenDeclarations);
+    }
+    let w = first_broken_with(s, tel.as_slice(), 0);
     if w == 0 {
         return ExpansionResult::NotWellFormed(Rule::WfcNoRecursion);
     } else if w == 1 {
