@@ -34,7 +34,7 @@ use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
-use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_text};
+use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
 #[cfg(verus_only)]
 use crate::prolog::{p_misc, p_prolog, p_xml_decl};
 #[cfg(verus_only)]
@@ -136,6 +136,17 @@ pub proof fn lemma_t4a_monotone(s: Seq<u32>, b: Budget, b2: Budget)
     ensures
         spec_expansion_result(s, b2) == ExpansionResult::WithinBudget,
 {
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
+    hide(entities_declared);
+    hide(entities_parsed);
+    hide(entities_att_no_external);
+    hide(dtd_roots);
+    hide(dtd_text);
+    hide(crate::params::dtd_read);
     lemma_within_not_exceeds(s, b);
     reveal(all_ok);
     let sa = doc_standalone(s);
@@ -776,9 +787,14 @@ proof fn lemma_reach_child(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>, r: Se
         ref_edge(x, a, n, ns[k].0, ns[k].1),
         reachable(s, x, ns[k].0, ns[k].1),
 {
+    hide(default_reachable);
     let (b, m) = ns[k];
     assert(ns[k] == (b, m));
     assert(ref_edge(x, a, n, b, m));
+    if default_reachable(s, x, a, n) {
+        lemma_default_reach_child(s, x, a, n, b, m);
+        return;
+    }
     let (i, j, ns0, k0) = choose|i: int, j: int, ns0: Seq<(bool, Seq<u32>)>, k0: int|
         #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns0), ns0[k0]]
         doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns0) && 0 <= k0 < ns0.len() && (ns0[k0] == (a, n)
@@ -788,6 +804,33 @@ proof fn lemma_reach_child(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>, r: Se
     } else {
         let kk = choose|kk: nat| ref_path(x, ns0[k0].0, ns0[k0].1, a, n, kk);
         lemma_ref_path_snoc(x, ns0[k0].0, ns0[k0].1, a, n, b, m, kk);
+    }
+}
+
+/// A reference one edge from one reachable from a default value is reachable from it too.
+proof fn lemma_default_reach_child(s: Seq<u32>, y: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>)
+    requires
+        default_reachable(s, y, a, n),
+        ref_edge(y, a, n, b, m),
+    ensures
+        default_reachable(s, y, b, m),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    hide(ref_edge);
+    let (x0, i, j, k, ns, kk) = choose|x0: Seq<u32>, i: int, j: int, k: int, ns: Seq<(bool, Seq<u32>)>, kk: int|
+        #![trigger doc_split_raw(s, x0, i, j), dtd_roots(doc_standalone(s), x0)[k], attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns), ns[kk]]
+        doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(doc_standalone(s), x0).len() && y == dtd_roots(
+            doc_standalone(s),
+            x0,
+        )[k].0 && attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns) && 0 <= kk < ns.len() && (ns[kk] == (a, n)
+            || exists|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+    if ns[kk] == (a, n) {
+        reveal_with_fuel(ref_path, 1);
+        assert(ref_path(y, ns[kk].0, ns[kk].1, b, m, 1));
+    } else {
+        let p = choose|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p);
+        lemma_ref_path_snoc(y, ns[kk].0, ns[kk].1, a, n, b, m, p);
     }
 }
 

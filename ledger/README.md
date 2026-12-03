@@ -38,3 +38,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0018](0018.md) | libxml2 accepts, with `standalone='yes'`, a reference to an entity declared only inside a parameter entity | IMPL-BUG:libxml2 |
 | [0019](0019.md) | A parameter-entity reference inside an entity value in an internal parameter entity's replacement text: the spec rejects, libxml2 and expat accept | STD-AMBIGUITY |
 | [0020](0020.md) | With `standalone='yes'`, a binding declaration from a parameter entity and another outside it: the spec and libxml2 accept, expat rejects | STD-AMBIGUITY |
+| [0021](0021.md) | Entity references in attribute-list default values escape the reference constraints: the spec accepted what both reference parsers reject | SPEC-BUG |
