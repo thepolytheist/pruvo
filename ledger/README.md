@@ -42,3 +42,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0022](0022.md) | The expansion budget does not count the expansions of attribute-list default values: a billion laughs in an unused default value was within budget | SPEC-BUG |
 | [0023](0023.md) | expat does not check the well-formedness of declarations after an unread parameter-entity reference: `&#0;`, `<` or a bare `&` in a default value there | IMPL-BUG:expat |
 | [0024](0024.md) | With `standalone='yes'`, an undeclared reference in a default value read from a parameter entity: the spec and expat accept, libxml2 rejects | STD-AMBIGUITY |
+| [0025](0025.md) | WFC Legal Character is not checked on the character references read as references: in the document element and in the replacement texts it reaches (`<!ENTITY e '&#38;#0;'>`, `&e;`) | SPEC-BUG |
