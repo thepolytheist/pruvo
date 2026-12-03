@@ -19,16 +19,15 @@ Entity References on the references reached through replacement texts too (decis
 PR 4). External entities are referenced only from attribute values here: in content, an
 external fetch (out of scope) would decide.
 
-The parsers also apply a well-formedness constraint that is not specified for content yet:
-Legal Character in references. The generated inputs keep to them and names have no colons
-(namespaces), but deletions and duplications can break them. A document Pruvo accepts that
-breaks one of them is set aside, counted separately, by a plain check (`wfc_filter`, not
-verified) until the constraints are specified.
+Legal Character covers every character reference read as a reference, in the document element
+and in the replacement texts it reaches (decision 0010, ledger 0025), so no document is set
+aside for it any more: the `CHAR_REFS` and `CHAR_REF_DTDS` cases test it, and deletions and
+duplications in the random elements can break it too. Names have no colons (namespaces).
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
 Usage: python3 oracle/spike/content_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
-import itertools, pathlib, random, re, subprocess, sys, tempfile
+import itertools, pathlib, random, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOKENS = ["<a>", "</a>", "<a/>", "<b>", "</b>", "x", "&lt;", "&#65;", "<!--c-->",
@@ -89,6 +88,18 @@ STEP4_DTDS = ["<!DOCTYPE a [<!ENTITY e '&u;'>]>", "<!DOCTYPE a [<!ENTITY e '<b>&
 STEP4_BODIES = ["<a/>", "<a x='&e;'/>", "<a><b x=\"y&e;\"/></a>"]
 STEP3_BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a>&e;&e;</a>", "<a><b x=\"&e;\">&e;</b></a>",
                 "<a>&e;&f;</a>"]
+CHAR_REFS = ["<a>&#0;</a>", "<a x='&#0;'/>", "<a><b>&#xD800;</b></a>", "<a>&#x110000;</a>",
+             "<a>&#xFFFE;</a>", "<a>&#99999999999;</a>", "<a>&#60;&#x10FFFF;&#9;</a>",
+             "<a><![CDATA[&#0;]]></a>", "<a><!-- &#0; --></a>", "<a><?p &#0;?></a>"]
+CHAR_REF_DTDS = ["<!DOCTYPE a [<!ENTITY e '&#38;#0;'>]>", "<!DOCTYPE a [<!ENTITY e '&#38;#x110000;'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '&f;'><!ENTITY f '&#38;#xD800;'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '<b x=\"&#38;#0;\"/>'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '<![CDATA[&#38;#0;]]>'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '<!-- &#38;#0; -->'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '&#38;#60;'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '&#38;#0;'><!ATTLIST a z CDATA '&e;'>]>",
+                 "<!DOCTYPE a [<!ENTITY e '&#38;#0;'><!ATTLIST b z CDATA '&e;'>]>"]
+CHAR_REF_BODIES = ["<a/>", "<a>&e;</a>", "<a x='&e;'/>", "<a><b>&e;</b></a>"]
 EMPTIES = ["<a/>", "<a />", "<a b='1'/>", "<a b='1' />", "<a/ >", "<a / >", "<a b/>"]
 
 def element(rng, depth):
@@ -113,6 +124,10 @@ def docs():
             for body in ["", "x", "<a/>"]:
                 yield t + body + e
     yield from EMPTIES
+    yield from CHAR_REFS
+    for dtd in CHAR_REF_DTDS:
+        for body in CHAR_REF_BODIES:
+            yield dtd + body
     for dtd in DTDS:
         for body in BODIES:
             yield dtd + body
@@ -137,25 +152,6 @@ def docs():
         yield d[:i] + d[i] + d[i:]
 
 
-def legal_char(v):
-    return v in (0x9, 0xA, 0xD) or 0x20 <= v <= 0xD7FF or 0xE000 <= v <= 0xFFFD or 0x10000 <= v <= 0x10FFFF
-
-def wfc_filter(doc):
-    """True if the document element breaks Legal Character, by a plain check. Only applied
-    to documents Pruvo accepts. The internal subset is not looked at: Legal Character in the
-    entity values of referenced entities is specified and checked (step 3, ledger 0010)."""
-    body = re.sub(r"<!--.*?-->|<\?.*?\?>|<!\[CDATA\[.*?\]\]>", "", doc, flags=re.S)
-    body = re.sub(r"^.*?<!DOCTYPE[^\[>]*(\[.*\])?[^>]*>", "", body, count=1, flags=re.S)
-    for m in re.finditer(r"&(#x[0-9a-fA-F]+|#[0-9]+|[^;&\s]+);", body):
-        r = m.group(1)
-        if r.startswith("#x"):
-            if not legal_char(int(r[2:], 16)):
-                return True
-        elif r.startswith("#"):
-            if not legal_char(int(r[1:])):
-                return True
-    return False
-
 def rejected(image, docs, tool):
     script = f'cd /d && for f in *.xml; do o=$({tool} "$f" 2>&1) || {{ echo "$f"; continue; }}; case "$o" in *error*) echo "$f";; esac; done'
     out = subprocess.run(
@@ -179,7 +175,7 @@ def main():
             "libxml2": rejected("pruvo-oracle-libxml2", d, "xmllint --noout --nonet"),
             "expat": rejected("pruvo-oracle-expat", d, "xmlwf"),
         }
-    disagreements, set_aside, stopped = [], 0, 0
+    disagreements, stopped = [], 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
         if "2" in out[i]:
@@ -188,9 +184,6 @@ def main():
             stopped += 1
             continue
         accepted = out[i] == "111111111"
-        if accepted and wfc_filter(c):
-            set_aside += 1
-            continue
         res = {"pruvo": accepted, **{k: f not in s for k, s in bad.items()}}
         if len(set(res.values())) > 1:
             disagreements.append((c, res))
@@ -201,7 +194,6 @@ def main():
           f"and the step-2 entity rules: {sum(x[:7] == '1111111' for x in out)}  "
           f"and the step-3 entity rules: {sum(x[:8] == '11111111' for x in out)}  "
           f"and indirect references: {sum(x == '111111111' for x in out)}  "
-          f"set aside (constraints not specified yet): {set_aside}  "
           f"stopped at the budget: {stopped}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:

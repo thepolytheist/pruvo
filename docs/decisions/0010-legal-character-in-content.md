@@ -1,6 +1,6 @@
 # 0010: WFC Legal Character on the character references read as references
 
-- **Status:** Proposed: the design is for review; definitions, checkers and proofs follow
+- **Status:** Accepted (#58); implemented (#59, #60 and PR 4, follow-up below)
 - **Date:** 2026-12-03
 - **Plan step:** Phase 1, step 4 (plan §4); the part of WFC Legal Character that ledgers 0010,
   0011 and 0021 leave open
@@ -100,3 +100,22 @@ values of the flag. With the flag off, they are the current ones. Then:
    checkers (`node_ok` for constraint 1, the element per split) and their proofs follow.
 4. Tests and a harness run. `content_diff.py` drops its `wfc_filter` set-aside and compares
    these documents. The traceability row for Legal Character gets filled in.
+
+## Follow-up: the harness (PR 4)
+
+`oracle/spike/content_diff.py` no longer sets aside the documents whose document element holds
+an illegal `CharRef` (`wfc_filter` is gone): Legal Character is specified and checked for every
+character reference read as a reference (#60, ledger 0025). The script adds 46 documents:
+
+- `CharRef`s written in the document element: `&#0;` in content and in an attribute value, a
+  surrogate, `&#x110000;`, `&#xFFFE;`, a value past `u32::MAX`, legal ones, and `&#0;` in a CDATA
+  section, a comment and a PI;
+- entities whose replacement text holds an illegal `CharRef`, referenced in content, in an
+  attribute value, nested, inside markup of the text, inside a CDATA section or a comment of the
+  text, and from a default value of a used and an unused element type.
+
+The random elements' deletions and duplications are now compared too. 46,959 documents, 2
+disagreements, both the expat behaviour of ledger 0008 (`%p;` before the declaration), which
+`content_diff.py` reported before this decision. Every document with a character reference gets
+the same verdict from Pruvo, libxml2 and expat.
+
