@@ -132,3 +132,22 @@ the limit).
    `spec_expansion_result` with `dtd_limit`, and the amended `t4a_statement`. T4a's proof
    and the checkers are updated.
 4. Tests, including the doubling chain above, and the benchmark.
+
+## Follow-up: the budgeted reading (PR 2)
+
+`params::read_item_b` and `read_text_b` mirror `read_item` and `read_text`, with the budget
+`lim = (depth, count, size)` and the measure so far. `measure_inc` adds an inclusion and
+`first_over` names the first limit exceeded. `dtd_read_b` reads at fuel `lim.0 + 1`: the depth
+limit stops any nesting before that fuel runs out (`interp::params::lemma_depth_text_b`), so
+no least-fuel choice is needed. Proven in `interp::params`:
+
+- `lemma_dtd_read_b`: the budgeted reading never runs out of fuel, and it either stops at a
+  limit or agrees with `dtd_read` (same text and cutoff, or the same failure).
+- `lemma_dtd_read_b_budget`: a reading that succeeds reads the same under any budget its
+  measure fits, so under any larger budget (T4a part 3).
+- `lemma_dtd_read_b_within`: a successful reading's measure is within its budget.
+- `dtd_read_bx` equals `dtd_read_b`. Its fuel is the smaller of `lim.0 + 1` and `x.len()`, and
+  both suffice.
+
+No existing definition changes here; PR 3 puts the reading into `doc_measures` and
+`spec_expansion_result`.

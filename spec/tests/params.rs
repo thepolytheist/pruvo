@@ -162,3 +162,79 @@ fn dtd_read() {
         assert_eq!(read(sa, x), want, "{sa} {x:?}");
     }
 }
+
+fn read_b(lim: (u64, u64, u64), x: &str) -> String {
+    read_b_sa(false, lim, x)
+}
+
+fn read_b_sa(sa: bool, lim: (u64, u64, u64), x: &str) -> String {
+    use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
+    use pruvo_spec::model::Limit;
+    match dtd_read_bx(sa, lim, &cps(x)) {
+        ReadBX::Ok(o, cut, (d, c, s)) => format!(
+            "ok {cut} {d} {c} {s} {}",
+            o.into_iter()
+                .map(|c| char::from_u32(c).unwrap())
+                .collect::<String>()
+        ),
+        ReadBX::Fail(rule) => format!("fail {}", rule.id()),
+        ReadBX::Limit(Limit::EntityExpansionDepth) => "depth".to_string(),
+        ReadBX::Limit(Limit::EntityExpansionCount) => "count".to_string(),
+        ReadBX::Limit(Limit::EntityExpansionSize) => "size".to_string(),
+        ReadBX::Fuel => "fuel".to_string(),
+    }
+}
+
+#[test]
+fn dtd_read_budget() {
+    let big = (u64::MAX, u64::MAX, u64::MAX);
+    // Each inclusion counts once, one level deeper than the one containing it, and copies its
+    // replacement text (decision 0008).
+    let one = "<!ENTITY % a '<!-- x -->'>%a;";
+    assert_eq!(
+        read_b(big, one),
+        "ok false 1 1 10 <!ENTITY % a '<!-- x -->'> <!-- x --> "
+    );
+    assert_eq!(
+        read_b((1, 1, 10), one),
+        "ok false 1 1 10 <!ENTITY % a '<!-- x -->'> <!-- x --> "
+    );
+    assert_eq!(read_b((0, 1, 10), one), "depth");
+    assert_eq!(read_b((1, 0, 10), one), "count");
+    assert_eq!(read_b((1, 1, 9), one), "size");
+    // Nested: `b` includes `a` twice, at depth 2.
+    let two = "<!ENTITY % a '<?p?>'><!ENTITY % b '&#37;a;&#37;a;'>%b;";
+    assert!(read_b(big, two).starts_with("ok false 2 3 16 "));
+    assert_eq!(read_b((1, 3, 16), two), "depth");
+    assert_eq!(read_b((2, 2, 16), two), "count");
+    assert_eq!(read_b((2, 3, 15), two), "size");
+    // The first event decides: a failure before the limit is reached is the outcome, and a
+    // limit reached first hides a later failure.
+    let fail_late = "<!ENTITY % a '<?p?>'>%a;%a;<!ENTITY % r '&#37;r;'>%r;";
+    assert_eq!(read_b(big, fail_late), "fail WFC-NO-RECURSION");
+    assert_eq!(read_b((5, 2, 100), fail_late), "count");
+    // A reading over a large budget agrees with the reading without one.
+    assert_eq!(
+        read_b(big, "<!ENTITY % a 'junk'>%a;"),
+        "fail WFC-PE-BETWEEN-DECLARATIONS"
+    );
+    // A reference that is not read costs nothing, even with a zero budget: without
+    // standalone='yes' it cuts off later declarations (§5.1); with it, it is WFC Entity
+    // Declared (§4.1).
+    assert_eq!(read_b_sa(false, (0, 0, 0), "%a;"), "ok true 0 0 0 ");
+    assert_eq!(
+        read_b_sa(true, (0, 0, 0), "%a;"),
+        "fail WFC-ENTITY-DECLARED"
+    );
+    // A doubling chain stops at the limit instead of reading 2^k declarations.
+    let mut chain = String::from("<!ENTITY % a0 '<!ENTITY e \"x\">'>");
+    for k in 1..40 {
+        chain.push_str(&format!(
+            "<!ENTITY % a{k} '&#37;a{};&#37;a{};'>",
+            k - 1,
+            k - 1
+        ));
+    }
+    chain.push_str("%a39;");
+    assert_eq!(read_b((100, 20, 1_000_000), &chain), "count");
+}

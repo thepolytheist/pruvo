@@ -1959,6 +1959,26 @@ fn ends_repeating_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
     )
 }
 
+/// The run of `NameChar`s from `p` ends where a repeat at `p` says its `Name` ends.
+proof fn lemma_run_is_repeat(t: Seq<u32>, p: int, end: int, j: int, m: int)
+    requires
+        p <= end <= t.len(),
+        forall|q: int| p <= q < end ==> p_name_char(#[trigger] t[q]),
+        end < t.len() ==> !p_name_char(t[end]),
+        repeat_at(t, j, p, m),
+    ensures
+        end == p + m,
+{
+    hide(p_name_grammar);
+    hide(repeating_named);
+    if end < p + m {
+        assert(p_name_char(t[end]));
+    }
+    if end > p + m {
+        assert(p_name_char(t[p + m]));
+    }
+}
+
 /// One position of `ends_repeating`: the lists that repeat the `Name` starting at `p`, if one
 /// does.
 fn repeating_step(t: &[u32], p: usize, acc: &mut Vec<bool>)
@@ -1995,12 +2015,7 @@ fn repeating_step(t: &[u32], p: usize, acc: &mut Vec<bool>)
                     if p2 < p {
                         assert(acc0[j]);
                     } else {
-                        if end < p + m {
-                            assert(p_name_char(t@[end as int]));
-                        }
-                        if end > p + m {
-                            assert(p_name_char(t@[p + m]));
-                        }
+                        lemma_run_is_repeat(t@, p as int, end as int, j, m);
                         assert(n@ =~= t@.subrange(p as int, p + m));
                         assert(d@[j]);
                     }
@@ -2010,12 +2025,7 @@ fn repeating_step(t: &[u32], p: usize, acc: &mut Vec<bool>)
             proof {
                 assert forall|j: int, p2: int, m: int| p2 < p + 1 && #[trigger] repeat_at(t@, j, p2, m) implies acc@[j] by {
                     if p2 == p {
-                        if end < p + m {
-                            assert(p_name_char(t@[end as int]));
-                        }
-                        if end > p + m {
-                            assert(p_name_char(t@[p + m]));
-                        }
+                        lemma_run_is_repeat(t@, p as int, end as int, j, m);
                         assert(n@ =~= t@.subrange(p as int, p + m));
                     }
                 }

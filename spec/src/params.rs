@@ -36,6 +36,7 @@ use crate::entity_decl::{entity_decl_with, p_external_id, p_pe_def};
 use crate::expansion::replacement_text;
 #[cfg(verus_only)]
 use crate::grammar::*;
+use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -259,6 +260,138 @@ pub open spec fn dtd_read(sa: bool, x: Seq<u32>) -> Read {
     } else {
         Read::Fuel
     }
+}
+
+// --- The budgeted reading (decision 0008) -----------------------------------------------------
+
+/// The outcome of reading with a budget: as `Read`, with the measure `(depth, count, size)` so
+/// far on success, or the first limit the measure exceeds (decision 0008).
+pub enum ReadB {
+    Ok(Seq<u32>, bool, (nat, nat, nat)),
+    Fail(Rule),
+    Limit(Limit),
+    Fuel,
+}
+
+/// The measure `u` with one more inclusion, at depth `d`, of a replacement text `r`: one
+/// expansion, as deep as the deeper of the two, and `r` copied (decision 0008; the two spaces of
+/// XML 1.0 (Fifth Edition) §4.4.8 are not counted).
+pub open spec fn measure_inc(u: (nat, nat, nat), d: nat, r: Seq<u32>) -> (nat, nat, nat) {
+    (if u.0 < d { d } else { u.0 }, u.1 + 1, u.2 + r.len())
+}
+
+/// The first limit of `lim = (depth, count, size)` that the measure `u` exceeds, in the order
+/// depth, count, size (as `expansion::spec_expansion_result` orders them): the budget on the
+/// inclusions of XML 1.0 (Fifth Edition) §4.4.8 (decision 0008).
+pub open spec fn first_over(u: (nat, nat, nat), lim: (nat, nat, nat)) -> Option<Limit> {
+    if u.0 > lim.0 {
+        Some(Limit::EntityExpansionDepth)
+    } else if u.1 > lim.1 {
+        Some(Limit::EntityExpansionCount)
+    } else if u.2 > lim.2 {
+        Some(Limit::EntityExpansionSize)
+    } else {
+        None
+    }
+}
+
+/// `read_item` with the budget `lim` and the measure `u` so far (decision 0008): one item of
+/// XML 1.0 (Fifth Edition) §2.8 [28b] `intSubset`, a [28a] `DeclSep` [69] `PEReference` (§4.1)
+/// included as in §4.4.8 or not read as in §5.1, or a declaration. A reference
+/// that is read makes the checks of `read_item` first, then counts as one inclusion at depth
+/// one more than the stack (`measure_inc`); if the measure then exceeds `lim`, the reading stops
+/// with that limit (`first_over`).
+pub open spec fn read_item_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+) -> ReadB
+    decreases f, it.len(), 0nat,
+{
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+            ReadB::Fail(Rule::WfcEntityDeclared)
+        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f == 0 {
+                ReadB::Fuel
+            } else if stack.contains(n) {
+                ReadB::Fail(Rule::WfcNoRecursion)
+            } else if !wfc_pes_in_internal_subset()(r) {
+                ReadB::Fail(Rule::WfcPeBetweenDeclarations)
+            } else {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                match first_over(u1, lim) {
+                    Some(l) => ReadB::Limit(l),
+                    None => match read_text_b((f - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r) {
+                        ReadB::Ok(o, c, u2) => ReadB::Ok(str(" ") + o + str(" "), c, u2),
+                        other => other,
+                    },
+                }
+            }
+        } else {
+            ReadB::Ok(Seq::empty(), cut || !sa, u)
+        }
+    } else if cut && entity_or_attlist_decl()(it) {
+        ReadB::Ok(Seq::empty(), cut, u)
+    } else {
+        ReadB::Ok(it, cut, u)
+    }
+}
+
+/// `read_text` with the budget `lim` and the measure `u` so far (decision 0008): a text of
+/// XML 1.0 (Fifth Edition) §2.8 [28b] `intSubset`, read item by item.
+pub open spec fn read_text_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+) -> ReadB
+    decreases f, t.len(), 1nat,
+{
+    if t.len() == 0 || !wfc_pes_in_internal_subset()(t) {
+        ReadB::Ok(Seq::empty(), cut, u)
+    } else {
+        let i = first_item(t);
+        if !(1 <= i <= t.len()) {
+            ReadB::Ok(Seq::empty(), cut, u)
+        } else {
+            let it = t.subrange(0, i);
+            let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                own + it
+            } else {
+                own
+            };
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => match read_text_b(f, sa, lim, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int)) {
+                    ReadB::Ok(o2, c2, u2) => ReadB::Ok(o1 + o2, c2, u2),
+                    other => other,
+                },
+                other => other,
+            }
+        }
+    }
+}
+
+/// The internal subset `x`, XML 1.0 (Fifth Edition) §2.8 [28b] `intSubset`, read as in §4.4.8
+/// and §5.1 with the budget `lim = (depth, count, size)` (decision 0008):
+/// the first event of the reading in document order, a failure or a limit exceeded, or the DTD
+/// as read with its measure. The fuel is one more than the depth limit, which no reading within
+/// it exhausts (`interp::params::lemma_dtd_read_b`).
+pub open spec fn dtd_read_b(sa: bool, lim: (nat, nat, nat), x: Seq<u32>) -> ReadB {
+    read_text_b(lim.0 + 1, sa, lim, Seq::empty(), Seq::empty(), false, Seq::empty(), (0nat, 0nat, 0nat), x)
 }
 
 // --- The DTD as read for a document ------------------------------------------------------------
