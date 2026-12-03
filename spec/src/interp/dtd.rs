@@ -328,6 +328,20 @@ fn ends_opt_s_external_id(s: &[u32], k: usize) -> (r: Vec<bool>)
 
 // --- With the content particle and the entity value as operands -----------------------------
 
+/// [29] with the `cp` of its element declarations, the `EntityValue` of its entity
+/// declarations and its [52] `AttlistDecl` as parameters.
+pub open spec fn markupdecl_gen_a(cp: Lang, ev: Lang, al: Lang) -> Lang {
+    alt(
+        element_decl_with(cp),
+        alt(al, alt(entity_decl_with(ev), alt(p_notation_decl(), alt(p_pi(), p_comment())))),
+    )
+}
+
+/// [28b] with the same parameters.
+pub open spec fn int_subset_gen_a(cp: Lang, ev: Lang, al: Lang) -> Lang {
+    star(alt(markupdecl_gen_a(cp, ev, al), p_decl_sep()))
+}
+
 /// [29] with the `cp` of its element declarations and the `EntityValue` of its entity
 /// declarations as parameters.
 pub open spec fn markupdecl_gen(cp: Lang, ev: Lang) -> Lang {
@@ -413,24 +427,33 @@ fn ends_notation_pi_comment(s: &[u32], k: usize) -> (r: Vec<bool>)
     )
 }
 
-/// Ends of `markupdecl_gen(cp, ev)`.
-pub fn ends_markupdecl_gen<FC: Fn(&[u32], usize) -> Vec<bool>, FE: Fn(&[u32], usize) -> Vec<bool>>(
+/// Ends of `markupdecl_gen_a(cp, ev, al)`.
+#[allow(clippy::too_many_arguments)]
+pub fn ends_markupdecl_gen_a<
+    FC: Fn(&[u32], usize) -> Vec<bool>,
+    FE: Fn(&[u32], usize) -> Vec<bool>,
+    FA: Fn(&[u32], usize) -> Vec<bool>,
+>(
     s: &[u32],
     k: usize,
     fcp: &FC,
     Ghost(cp): Ghost<Lang>,
     fev: &FE,
     Ghost(ev): Ghost<Lang>,
+    fal: &FA,
+    Ghost(al): Ghost<Lang>,
 ) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
         ends_fn_at(fcp, s, cp),
         ends_fn_at(fev, s, ev),
+        ends_fn_at(fal, s, al),
     ensures
-        is_ends(s@, k as int, markupdecl_gen(cp, ev), r@),
+        is_ends(s@, k as int, markupdecl_gen_a(cp, ev, al), r@),
 {
     let gcp: Ghost<Lang> = Ghost(cp);
     let gev: Ghost<Lang> = Ghost(ev);
+    let gal: Ghost<Lang> = Ghost(al);
     let el = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
@@ -456,17 +479,86 @@ pub fn ends_markupdecl_gen<FC: Fn(&[u32], usize) -> Vec<bool>, FE: Fn(&[u32], us
         requires
             k <= s@.len(),
             ends_fn_at(fev, s, gev@),
+            ends_fn_at(fal, s, gal@),
         ensures
-            is_ends(s@, k as int, alt(p_attlist_decl(), alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment())))), r@),
-        { ends_alt(s, k, &ends_attlist_decl, &ent_or, Ghost(p_attlist_decl()), Ghost(alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment()))))) };
+            is_ends(s@, k as int, alt(gal@, alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment())))), r@),
+        { ends_alt(s, k, fal, &ent_or, gal, Ghost(alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment()))))) };
     ends_alt(
         s,
         k,
         &el,
         &att_or,
         Ghost(element_decl_with(cp)),
-        Ghost(alt(p_attlist_decl(), alt(entity_decl_with(ev), alt(p_notation_decl(), alt(p_pi(), p_comment()))))),
+        Ghost(alt(al, alt(entity_decl_with(ev), alt(p_notation_decl(), alt(p_pi(), p_comment()))))),
     )
+}
+
+/// Ends of `int_subset_gen_a(cp, ev, al)`.
+#[allow(clippy::too_many_arguments)]
+pub fn ends_int_subset_gen_a<
+    FC: Fn(&[u32], usize) -> Vec<bool>,
+    FE: Fn(&[u32], usize) -> Vec<bool>,
+    FA: Fn(&[u32], usize) -> Vec<bool>,
+>(
+    s: &[u32],
+    k: usize,
+    fcp: &FC,
+    Ghost(cp): Ghost<Lang>,
+    fev: &FE,
+    Ghost(ev): Ghost<Lang>,
+    fal: &FA,
+    Ghost(al): Ghost<Lang>,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, cp),
+        ends_fn_at(fev, s, ev),
+        ends_fn_at(fal, s, al),
+    ensures
+        is_ends(s@, k as int, int_subset_gen_a(cp, ev, al), r@),
+{
+    let gcp: Ghost<Lang> = Ghost(cp);
+    let gev: Ghost<Lang> = Ghost(ev);
+    let gal: Ghost<Lang> = Ghost(al);
+    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, gcp@),
+            ends_fn_at(fev, s, gev@),
+            ends_fn_at(fal, s, gal@),
+        ensures
+            is_ends(s@, k as int, markupdecl_gen_a(gcp@, gev@, gal@), r@),
+        { ends_markupdecl_gen_a(s, k, fcp, gcp, fev, gev, fal, gal) };
+    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            ends_fn_at(fcp, s, gcp@),
+            ends_fn_at(fev, s, gev@),
+            ends_fn_at(fal, s, gal@),
+        ensures
+            is_ends(s@, k as int, alt(markupdecl_gen_a(gcp@, gev@, gal@), p_decl_sep()), r@),
+        { ends_alt(s, k, &md, &ends_decl_sep, Ghost(markupdecl_gen_a(gcp@, gev@, gal@)), Ghost(p_decl_sep())) };
+    ends_star(s, k, &item, Ghost(alt(markupdecl_gen_a(cp, ev, al), p_decl_sep())))
+}
+
+/// Ends of `markupdecl_gen(cp, ev)`.
+pub fn ends_markupdecl_gen<FC: Fn(&[u32], usize) -> Vec<bool>, FE: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    k: usize,
+    fcp: &FC,
+    Ghost(cp): Ghost<Lang>,
+    fev: &FE,
+    Ghost(ev): Ghost<Lang>,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fcp, s, cp),
+        ends_fn_at(fev, s, ev),
+    ensures
+        is_ends(s@, k as int, markupdecl_gen(cp, ev), r@),
+{
+    assert(markupdecl_gen(cp, ev) == markupdecl_gen_a(cp, ev, p_attlist_decl()));
+    ends_markupdecl_gen_a(s, k, fcp, Ghost(cp), fev, Ghost(ev), &ends_attlist_decl, Ghost(p_attlist_decl()))
 }
 
 /// Ends of `int_subset_gen(cp, ev)`.
@@ -485,25 +577,8 @@ pub fn ends_int_subset_gen<FC: Fn(&[u32], usize) -> Vec<bool>, FE: Fn(&[u32], us
     ensures
         is_ends(s@, k as int, int_subset_gen(cp, ev), r@),
 {
-    let gcp: Ghost<Lang> = Ghost(cp);
-    let gev: Ghost<Lang> = Ghost(ev);
-    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-            ends_fn_at(fev, s, gev@),
-        ensures
-            is_ends(s@, k as int, markupdecl_gen(gcp@, gev@), r@),
-        { ends_markupdecl_gen(s, k, fcp, gcp, fev, gev) };
-    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-            ends_fn_at(fev, s, gev@),
-        ensures
-            is_ends(s@, k as int, alt(markupdecl_gen(gcp@, gev@), p_decl_sep()), r@),
-        { ends_alt(s, k, &md, &ends_decl_sep, Ghost(markupdecl_gen(gcp@, gev@)), Ghost(p_decl_sep())) };
-    ends_star(s, k, &item, Ghost(alt(markupdecl_gen(cp, ev), p_decl_sep())))
+    assert(int_subset_gen(cp, ev) == int_subset_gen_a(cp, ev, p_attlist_decl()));
+    ends_int_subset_gen_a(s, k, fcp, Ghost(cp), fev, Ghost(ev), &ends_attlist_decl, Ghost(p_attlist_decl()))
 }
 
 /// Ends of `doctypedecl_gen(cp)`.

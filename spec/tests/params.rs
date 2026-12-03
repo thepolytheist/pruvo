@@ -238,3 +238,76 @@ fn dtd_read_budget() {
     chain.push_str("%a39;");
     assert_eq!(read_b((100, 20, 1_000_000), &chain), "count");
 }
+
+use pruvo_spec::interp::params::{ReadX, dtd_roots_x};
+
+fn text(v: &[u32]) -> String {
+    v.iter().map(|&c| char::from_u32(c).unwrap()).collect()
+}
+
+/// The `AttlistDecl`s of the DTD as read, each as (the DTD as read before it, the internal
+/// subset's own declarations before it, whether it is in the internal subset itself, the
+/// declaration); `None` when the reading fails.
+fn roots(sa: bool, x: &str) -> Option<Vec<(String, String, bool, String)>> {
+    let (r, rs, own) = dtd_roots_x(sa, &cps(x));
+    match r {
+        ReadX::Ok(o, _) => Some(
+            rs.into_iter()
+                .map(|(p, w, top, d)| (text(&o[..p]), text(&own[..w]), top, text(&d)))
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
+fn root(pre: &str, own: &str, top: bool, d: &str) -> (String, String, bool, String) {
+    (pre.into(), own.into(), top, d.into())
+}
+
+/// Default values bind where their declaration is read (decision 0009).
+#[test]
+fn default_roots() {
+    let e = "<!ENTITY e 'x'>";
+    let a = "<!ATTLIST d a CDATA '&e;'>";
+    assert_eq!(
+        roots(false, &format!("{e}{a}<!ATTLIST d b CDATA 'y'>")),
+        Some(vec![
+            root(e, e, true, a),
+            root(
+                &format!("{e}{a}"),
+                &format!("{e}{a}"),
+                true,
+                "<!ATTLIST d b CDATA 'y'>"
+            ),
+        ])
+    );
+    // A declaration in a parameter entity: read with a space on each side, not the subset's own.
+    assert_eq!(
+        roots(
+            false,
+            "<!ENTITY % p '<!ATTLIST d a CDATA \"&#38;e;\">'> %p;"
+        ),
+        Some(vec![root(
+            "<!ENTITY % p '<!ATTLIST d a CDATA \"&#38;e;\">'>  ",
+            "<!ENTITY % p '<!ATTLIST d a CDATA \"&#38;e;\">'> ",
+            false,
+            "<!ATTLIST d a CDATA \"&e;\">",
+        )])
+    );
+    // After an unread reference, attribute-list declarations are not processed (§5.1), unless
+    // the document is standalone.
+    assert_eq!(roots(false, &format!("%u;{a}")), Some(vec![]));
+    assert_eq!(roots(true, &format!("%u;{a}")), None);
+    assert_eq!(
+        roots(false, "<!-- <!ATTLIST d a CDATA 'x'> -->"),
+        Some(vec![])
+    );
+    assert_eq!(roots(false, ""), Some(vec![]));
+    // No roots when the reading fails, even for a declaration read before the failure.
+    assert_eq!(roots(false, "<!ENTITY % p '&#37;p;'> %p;"), None);
+    let (r, rs, _) = dtd_roots_x(
+        false,
+        &cps("<!ENTITY % p '<!ATTLIST d a CDATA \"x\">&#37;p;'>%p;"),
+    );
+    assert!(matches!(r, ReadX::Fail(_)) && rs.is_empty());
+}

@@ -4,9 +4,13 @@
 //! to be the only one `replacement_text` relates the value to (`replacement_text_of`).
 
 #[cfg(verus_only)]
+use crate::attlist::p_att_type;
+#[cfg(verus_only)]
 use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::common::p_entity_value;
+#[cfg(verus_only)]
+use crate::common::{att_value_char_dquote, att_value_char_squote, p_s};
 #[cfg(verus_only)]
 use crate::common::{entity_value_char_dquote, entity_value_char_squote};
 #[cfg(verus_only)]
@@ -15,17 +19,22 @@ use crate::element_decl::p_cp;
 use crate::expansion::*;
 #[cfg(verus_only)]
 use crate::grammar::*;
+use crate::interp::attlist::ends_att_type;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_entity_value;
-use crate::interp::dtd::{ends_int_subset_gen, is_ev_char_dquote, is_ev_char_squote};
+use crate::interp::common::{ends_opt_s, ends_s};
+use crate::interp::dtd::{
+    ends_int_subset_gen, ends_int_subset_gen_a, is_ev_char_dquote, is_ev_char_squote,
+};
 #[cfg(verus_only)]
-use crate::interp::dtd::{int_subset_gen, markupdecl_gen};
+use crate::interp::dtd::{int_subset_gen, int_subset_gen_a, markupdecl_gen};
 #[cfg(verus_only)]
 use crate::interp::element_decl::lemma_element_decl_with;
 use crate::interp::element_decl::{copy_ends, cp_table_full};
 use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_delimited;
+use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::references::ends_pe_reference;
@@ -594,6 +603,374 @@ pub fn is_int_subset_legal_chars(s: &[u32]) -> (r: bool)
         assert(int_subset_gen(p_cp(), entity_value_legal()) == int_subset_legal_chars());
     }
     let e = ends_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &ends_entity_value_legal, Ghost(entity_value_legal()));
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    e[s.len()]
+}
+
+// --- Legal Character in default values (decision 0009) ----------------------------------------
+
+/// Executable: a character `AttValue` allows between double quotes.
+fn is_av_char_dq(c: u32) -> (r: bool)
+    ensures
+        r == att_value_char_dquote()(c),
+{
+    is_char(c) && c != 0x3C && c != 0x26 && c != 0x22
+}
+
+/// Executable: a character `AttValue` allows between single quotes.
+fn is_av_char_sq(c: u32) -> (r: bool)
+    ensures
+        r == att_value_char_squote()(c),
+{
+    is_char(c) && c != 0x3C && c != 0x26 && c != 0x27
+}
+
+/// Ends of `att_value_legal()` between double quotes.
+fn ends_att_value_legal_dq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), reference_legal())), lit(str("\"")))), r@),
+{
+    let q = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("\"")), r@),
+        { ends_quote(s, k, 0x22) };
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(att_value_char_dquote()), r@),
+        { ends_class(s, k, &is_av_char_dq, Ghost(att_value_char_dquote())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(class(att_value_char_dquote()), reference_legal()), r@),
+        { ends_alt(s, k, &c, &ends_reference_legal, Ghost(class(att_value_char_dquote())), Ghost(reference_legal())) };
+    let body = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(alt(class(att_value_char_dquote()), reference_legal())), r@),
+        { ends_star(s, k, &piece, Ghost(alt(class(att_value_char_dquote()), reference_legal()))) };
+    ends_cat3(
+        s,
+        k,
+        &q,
+        &body,
+        &q,
+        Ghost(lit(str("\""))),
+        Ghost(star(alt(class(att_value_char_dquote()), reference_legal()))),
+        Ghost(lit(str("\""))),
+    )
+}
+
+/// Ends of `att_value_legal()` between single quotes.
+fn ends_att_value_legal_sq(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), reference_legal())), lit(str("'")))), r@),
+{
+    let q = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("'")), r@),
+        { ends_quote(s, k, 0x27) };
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, class(att_value_char_squote()), r@),
+        { ends_class(s, k, &is_av_char_sq, Ghost(att_value_char_squote())) };
+    let piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(class(att_value_char_squote()), reference_legal()), r@),
+        { ends_alt(s, k, &c, &ends_reference_legal, Ghost(class(att_value_char_squote())), Ghost(reference_legal())) };
+    let body = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(alt(class(att_value_char_squote()), reference_legal())), r@),
+        { ends_star(s, k, &piece, Ghost(alt(class(att_value_char_squote()), reference_legal()))) };
+    ends_cat3(
+        s,
+        k,
+        &q,
+        &body,
+        &q,
+        Ghost(lit(str("'"))),
+        Ghost(star(alt(class(att_value_char_squote()), reference_legal()))),
+        Ghost(lit(str("'"))),
+    )
+}
+
+/// Ends of `att_value_legal()`.
+fn ends_att_value_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, att_value_legal(), r@),
+{
+    ends_alt(
+        s,
+        k,
+        &ends_att_value_legal_dq,
+        &ends_att_value_legal_sq,
+        Ghost(cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), reference_legal())), lit(str("\""))))),
+        Ghost(cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), reference_legal())), lit(str("'"))))),
+    )
+}
+
+/// Ends of a literal keyword.
+fn ends_kw(s: &[u32], k: usize, t: &[u32], Ghost(w): Ghost<Seq<u32>>) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        t@ == w,
+    ensures
+        is_ends(s@, k as int, lit(w), r@),
+{
+    ends_lit(s, k, t)
+}
+
+/// Ends of `default_decl_legal()`.
+fn ends_default_decl_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, default_decl_legal(), r@),
+{
+    proof {
+        reveal_strlit("#REQUIRED");
+        reveal_strlit("#IMPLIED");
+        reveal_strlit("#FIXED");
+    }
+    let req = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("#REQUIRED")), r@),
+        {
+            let t: &[u32] = &[0x23, 0x52, 0x45, 0x51, 0x55, 0x49, 0x52, 0x45, 0x44];
+            proof {
+                reveal_strlit("#REQUIRED");
+                assert(t@ =~= str("#REQUIRED"));
+            }
+            ends_kw(s, k, t, Ghost(str("#REQUIRED")))
+        };
+    let imp = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("#IMPLIED")), r@),
+        {
+            let t: &[u32] = &[0x23, 0x49, 0x4D, 0x50, 0x4C, 0x49, 0x45, 0x44];
+            proof {
+                reveal_strlit("#IMPLIED");
+                assert(t@ =~= str("#IMPLIED"));
+            }
+            ends_kw(s, k, t, Ghost(str("#IMPLIED")))
+        };
+    let fix = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("#FIXED")), r@),
+        {
+            let t: &[u32] = &[0x23, 0x46, 0x49, 0x58, 0x45, 0x44];
+            proof {
+                reveal_strlit("#FIXED");
+                assert(t@ =~= str("#FIXED"));
+            }
+            ends_kw(s, k, t, Ghost(str("#FIXED")))
+        };
+    let fs = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(lit(str("#FIXED")), p_s()), r@),
+        { ends_cat(s, k, &fix, &ends_s, Ghost(lit(str("#FIXED"))), Ghost(p_s())) };
+    let ofs = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, opt(cat(lit(str("#FIXED")), p_s())), r@),
+        { ends_opt(s, k, &fs, Ghost(cat(lit(str("#FIXED")), p_s()))) };
+    let val = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(opt(cat(lit(str("#FIXED")), p_s())), att_value_legal()), r@),
+        { ends_cat(s, k, &ofs, &ends_att_value_legal, Ghost(opt(cat(lit(str("#FIXED")), p_s()))), Ghost(att_value_legal())) };
+    let iv = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, alt(lit(str("#IMPLIED")), cat(opt(cat(lit(str("#FIXED")), p_s())), att_value_legal())), r@),
+        { ends_alt(s, k, &imp, &val, Ghost(lit(str("#IMPLIED"))), Ghost(cat(opt(cat(lit(str("#FIXED")), p_s())), att_value_legal()))) };
+    ends_alt(
+        s,
+        k,
+        &req,
+        &iv,
+        Ghost(lit(str("#REQUIRED"))),
+        Ghost(alt(lit(str("#IMPLIED")), cat(opt(cat(lit(str("#FIXED")), p_s())), att_value_legal()))),
+    )
+}
+
+/// Ends of `att_def_legal()`.
+fn ends_att_def_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, att_def_legal(), r@),
+{
+    let a = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_s(), default_decl_legal()), r@),
+        { ends_cat(s, k, &ends_s, &ends_default_decl_legal, Ghost(p_s()), Ghost(default_decl_legal())) };
+    let b = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_att_type(), cat(p_s(), default_decl_legal())), r@),
+        { ends_cat(s, k, &ends_att_type, &a, Ghost(p_att_type()), Ghost(cat(p_s(), default_decl_legal()))) };
+    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_s(), cat(p_att_type(), cat(p_s(), default_decl_legal()))), r@),
+        { ends_cat(s, k, &ends_s, &b, Ghost(p_s()), Ghost(cat(p_att_type(), cat(p_s(), default_decl_legal())))) };
+    let d = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_name_grammar(), cat(p_s(), cat(p_att_type(), cat(p_s(), default_decl_legal())))), r@),
+        {
+            ends_cat(
+                s,
+                k,
+                &ends_name,
+                &c,
+                Ghost(p_name_grammar()),
+                Ghost(cat(p_s(), cat(p_att_type(), cat(p_s(), default_decl_legal())))),
+            )
+        };
+    ends_cat(
+        s,
+        k,
+        &ends_s,
+        &d,
+        Ghost(p_s()),
+        Ghost(cat(p_name_grammar(), cat(p_s(), cat(p_att_type(), cat(p_s(), default_decl_legal()))))),
+    )
+}
+
+/// Ends of `attlist_decl_legal()`.
+pub fn ends_attlist_decl_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, attlist_decl_legal(), r@),
+{
+    let open = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("<!ATTLIST")), r@),
+        {
+            let t: &[u32] = &[0x3C, 0x21, 0x41, 0x54, 0x54, 0x4C, 0x49, 0x53, 0x54];
+            proof {
+                reveal_strlit("<!ATTLIST");
+                assert(t@ =~= str("<!ATTLIST"));
+            }
+            ends_kw(s, k, t, Ghost(str("<!ATTLIST")))
+        };
+    let gt = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str(">")), r@),
+        {
+            let t: &[u32] = &[0x3E];
+            proof {
+                reveal_strlit(">");
+                assert(t@ =~= str(">"));
+            }
+            ends_kw(s, k, t, Ghost(str(">")))
+        };
+    let defs = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(att_def_legal()), r@),
+        { ends_star(s, k, &ends_att_def_legal, Ghost(att_def_legal())) };
+    let tail = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(star(att_def_legal()), cat(opt(p_s()), lit(str(">")))), r@),
+        { ends_cat3(s, k, &defs, &ends_opt_s, &gt, Ghost(star(att_def_legal())), Ghost(opt(p_s())), Ghost(lit(str(">")))) };
+    let named = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_name_grammar(), cat(star(att_def_legal()), cat(opt(p_s()), lit(str(">"))))), r@),
+        { ends_cat(s, k, &ends_name, &tail, Ghost(p_name_grammar()), Ghost(cat(star(att_def_legal()), cat(opt(p_s()), lit(str(">")))))) };
+    ends_cat3(
+        s,
+        k,
+        &open,
+        &ends_s,
+        &named,
+        Ghost(lit(str("<!ATTLIST"))),
+        Ghost(p_s()),
+        Ghost(cat(p_name_grammar(), cat(star(att_def_legal()), cat(opt(p_s()), lit(str(">")))))),
+    )
+}
+
+/// Executable check for `attlist_decl_legal` (decision 0009).
+pub fn is_attlist_decl_legal(s: &[u32]) -> (r: bool)
+    ensures
+        r == attlist_decl_legal()(s@),
+{
+    matches(s, &ends_attlist_decl_legal, Ghost(attlist_decl_legal()))
+}
+
+/// Executable check for an internal subset whose entity values are in `entity_value_legal`
+/// and whose default values are in `att_value_legal` (decision 0009).
+pub fn is_int_subset_legal_chars_a(s: &[u32]) -> (r: bool)
+    ensures
+        r == int_subset_gen_a(p_cp(), entity_value_legal(), attlist_decl_legal())(s@),
+{
+    let t = cp_table_full(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            t@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&t[k2]) };
+    let e = ends_int_subset_gen_a(
+        s,
+        0,
+        &cp,
+        Ghost(p_cp()),
+        &ends_entity_value_legal,
+        Ghost(entity_value_legal()),
+        &ends_attlist_decl_legal,
+        Ghost(attlist_decl_legal()),
+    );
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e[s.len()]
 }

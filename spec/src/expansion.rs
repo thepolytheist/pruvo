@@ -15,7 +15,7 @@
 //! (`t4a_statement`) and proven in `interp::t4a::lemma_t4a`.
 
 #[cfg(verus_only)]
-use crate::attlist::p_attlist_decl;
+use crate::attlist::{p_att_type, p_attlist_decl};
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
 #[cfg(verus_only)]
@@ -325,6 +325,46 @@ pub open spec fn element_refs() -> Traced<(bool, Seq<u32>)> {
     element_t(nothing(), nothing(), name_leaf(false), name_leaf(true))
 }
 
+/// Production [60] `DefaultDecl`, XML 1.0 (Fifth Edition) §3.3.2, traced: its [10]
+/// `AttValue`, if any, is an attribute value (decision 0009).
+pub open spec fn default_decl_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_alt(
+        t_lang(lit(str("#REQUIRED")), p),
+        t_alt(
+            t_lang(lit(str("#IMPLIED")), p),
+            t_cat(t_opt(t_cat(t_lang(lit(str("#FIXED")), p), t_lang(p_s(), p))), att_value_t(p, c, ea)),
+        ),
+    )
+}
+
+/// Production [53] `AttDef`, XML 1.0 (Fifth Edition) §3.3, traced.
+pub open spec fn att_def_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_cat(
+        t_lang(p_s(), p),
+        t_cat(
+            t_lang(p_name_grammar(), p),
+            t_cat(t_lang(p_s(), p), t_cat(t_lang(p_att_type(), p), t_cat(t_lang(p_s(), p), default_decl_t(p, c, ea)))),
+        ),
+    )
+}
+
+/// Production [52] `AttlistDecl`, XML 1.0 (Fifth Edition) §3.3, traced.
+pub open spec fn attlist_decl_t<A>(p: spec_fn(Seq<u32>) -> Seq<A>, c: spec_fn(Seq<u32>) -> Seq<A>, ea: Traced<A>) -> Traced<A> {
+    t_cat(
+        t_lang(lit(str("<!ATTLIST")), p),
+        t_cat(
+            t_lang(p_s(), p),
+            t_cat(t_lang(p_name_grammar(), p), t_cat(t_star(att_def_t(p, c, ea)), t_cat(t_opt(t_lang(p_s(), p)), t_lang(lit(str(">")), p)))),
+        ),
+    )
+}
+
+/// The references in the default values of an attribute-list declaration, in order: each is
+/// in an attribute value (XML 1.0 (Fifth Edition) §3.3.2 [60]; decision 0009).
+pub open spec fn attlist_default_refs() -> Traced<(bool, Seq<u32>)> {
+    attlist_decl_t(nothing(), nothing(), name_leaf(true))
+}
+
 /// The references in the replacement text `r` of an entity referenced in an attribute value
 /// (`in_att`) or in content: `r` must be in the grammar of that context (§3.3.3, §4.3.2).
 pub open spec fn rt_refs(in_att: bool, r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>) -> bool {
@@ -443,6 +483,33 @@ pub open spec fn entity_value_legal() -> Lang {
             cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), reference_legal()))), lit(str("'"))),
         ),
     )
+}
+
+/// Production [10] `AttValue`, XML 1.0 (Fifth Edition) §2.3, with every [66] `CharRef` in it to
+/// a legal character (§4.1, WFC: Legal Character; decision 0009).
+pub open spec fn att_value_legal() -> Lang {
+    alt(
+        cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), reference_legal())), lit(str("\"")))),
+        cat(lit(str("'")), cat(star(alt(class(att_value_char_squote()), reference_legal())), lit(str("'")))),
+    )
+}
+
+/// Production [60] `DefaultDecl`, XML 1.0 (Fifth Edition) §3.3.2, with its [10] `AttValue` in
+/// `att_value_legal` (decision 0009).
+pub open spec fn default_decl_legal() -> Lang {
+    alt(lit(str("#REQUIRED")), alt(lit(str("#IMPLIED")), cat(opt(cat(lit(str("#FIXED")), p_s())), att_value_legal())))
+}
+
+/// Production [53] `AttDef`, XML 1.0 (Fifth Edition) §3.3, with its [60] `DefaultDecl` in
+/// `default_decl_legal` (decision 0009).
+pub open spec fn att_def_legal() -> Lang {
+    cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_att_type(), cat(p_s(), default_decl_legal())))))
+}
+
+/// Production [52] `AttlistDecl`, XML 1.0 (Fifth Edition) §3.3, with every default value in
+/// `att_value_legal` (§4.1, WFC: Legal Character; decision 0009).
+pub open spec fn attlist_decl_legal() -> Lang {
+    cat(lit(str("<!ATTLIST")), cat(p_s(), cat(p_name_grammar(), cat(star(att_def_legal()), cat(opt(p_s()), lit(str(">")))))))
 }
 
 /// Production [29] `markupdecl`, XML 1.0 (Fifth Edition) §2.8, with every [9] `EntityValue` in
