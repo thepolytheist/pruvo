@@ -71,7 +71,7 @@ to references in attribute-list default values ("The declaration of a general en
 precede any reference to it which appears in a default value in an attribute-list
 declaration") and, through §4.4, to the references inside an entity's replacement text.
 Those come with steps 2 and 3 as further predicates with the same rule ID, so the predicate
-of this step does not change.
+of this step does not change. (Default values: [decision 0009](0009-default-values.md).)
 
 ## The checker
 
