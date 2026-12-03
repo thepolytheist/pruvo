@@ -34,6 +34,8 @@ use crate::entity_decl::{p_entity_def, p_ge_decl};
 use crate::entity_decl::{p_external_id, p_ndata_decl};
 use crate::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
 #[cfg(verus_only)]
+use crate::expansion::{attlist_default_refs, default_reachable, default_reachable_declaring};
+#[cfg(verus_only)]
 use crate::expansion::{
     budget_lim, combine_doc, doc_split, doc_split_raw, dtd_fails, dtd_limit, dtd_measure,
     element_refs, entities_att_no_external, entities_att_no_lt, entities_att_text,
@@ -83,11 +85,11 @@ use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::names::{is_name, is_name_start_char};
-use crate::interp::params::{ReadBX, ReadX, dtd_read_bx, dtd_read_x};
+use crate::interp::params::{ReadBX, ReadX, RootX, dtd_read_bx, dtd_read_x, dtd_roots_x};
 #[cfg(verus_only)]
 use crate::interp::params::{
     lemma_dtd_read_b, lemma_dtd_read_b_cases, lemma_dtd_read_b_same, lemma_dtd_read_b_within, mv,
-    read_rule, strip, within,
+    read_rule, roots_ok, strip, within,
 };
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{ends_pe_reference, ends_reference, is_char_ref, is_char_ref_to};
@@ -96,17 +98,18 @@ use crate::interp::refgraph::{Lists, Tables, split_first_broken, tables_of};
 use crate::interp::refgraph::{
     from_roots, lists_ok, names_are, node_ok, split_ok, split_ok_where, tables_ok,
 };
-use crate::interp::refscan::element_refs_known;
 #[cfg(verus_only)]
 use crate::interp::refscan::{RefT, lemma_element_refs_iff, refs_view};
+use crate::interp::refscan::{attlist_default_refs_of, element_refs_known};
 use crate::interp::xml_decl::{
     ends_eq, ends_misc, ends_xml_decl, is_encoding_decl, is_version_info,
 };
 use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::{p_name_char, p_name_grammar, p_name_start_char};
+use crate::params::DefaultRoot;
 #[cfg(verus_only)]
-use crate::params::{Read, ReadB, doc_standalone, dtd_read, dtd_read_b, dtd_text};
+use crate::params::{Read, ReadB, doc_standalone, dtd_read, dtd_read_b, dtd_roots, dtd_text};
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -5136,7 +5139,7 @@ pub open spec fn x_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
             #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) ==> int_subset_legal_chars()(x)
                 && int_subset_legal_chars()(dtd_text(s, x))
     } else {
-        x_refs_ok(w, s, x)
+        x_refs_ok(w, s, x) && x_dflt_ok(w, s, x)
     }
 }
 
@@ -5153,6 +5156,170 @@ pub open spec fn x_refs_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
             ns,
             prolog_declaring(x)(s.subrange(0, i)),
         )
+}
+
+/// The text whose replacement texts the constraint `w` follows from a default root `r`
+/// (decision 0009): the internal subset's own declarations before it for Entity Declared
+/// (`default_reachable_declaring`), else the DTD as read before it (`default_reachable`).
+pub open spec fn gdef(w: int, r: DefaultRoot) -> Seq<u32> {
+    if w == 5 {
+        r.1
+    } else {
+        r.0
+    }
+}
+
+/// The constraint `w` holds at the references reached from every default value of the DTD as
+/// read from `x` (`dtd_roots`), in every split of `s` with the internal subset `x`; Entity
+/// Declared (5) only for the subset's own declarations, in the splits whose prolog is
+/// `prolog_declaring(x)` (decision 0009).
+#[verifier::opaque]
+pub open spec fn x_dflt_ok(w: int, s: Seq<u32>, x: Seq<u32>) -> bool {
+    forall|i: int, j: int, k: int, ns: Seq<RefT>|
+        #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(doc_standalone(s), x).len()
+            && #[trigger] attlist_default_refs()(dtd_roots(doc_standalone(s), x)[k].3, ns) ==> split_ok_where(
+            w,
+            gdef(w, dtd_roots(doc_standalone(s), x)[k]),
+            gdef(w, dtd_roots(doc_standalone(s), x)[k]),
+            ns,
+            prolog_declaring(x)(s.subrange(0, i)) && dtd_roots(doc_standalone(s), x)[k].2,
+        )
+}
+
+/// Legal Character in entity values (1) holds at every default root: it is checked per subset.
+proof fn lemma_dflt_ok_1(s: Seq<u32>, x: Seq<u32>)
+    ensures
+        x_dflt_ok(1, s, x),
+{
+    reveal(x_dflt_ok);
+}
+
+/// From the constraint at every reachable reference to the default roots of one subset.
+proof fn lemma_dflt_from(w: int, s: Seq<u32>, x: Seq<u32>)
+    requires
+        w != 5,
+        reach_ok(w, s),
+    ensures
+        x_dflt_ok(w, s, x),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    reveal(x_dflt_ok);
+    reveal(reach_ok);
+    let sa = doc_standalone(s);
+    assert forall|i: int, j: int, k: int, ns: Seq<RefT>|
+        #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(sa, x).len()
+            && #[trigger] attlist_default_refs()(dtd_roots(sa, x)[k].3, ns) implies split_ok_where(
+        w,
+        gdef(w, dtd_roots(sa, x)[k]),
+        gdef(w, dtd_roots(sa, x)[k]),
+        ns,
+        prolog_declaring(x)(s.subrange(0, i)) && dtd_roots(sa, x)[k].2,
+    ) by {
+        let y = dtd_roots(sa, x)[k].0;
+        assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(y, ns, a, n) implies node_ok(w, y, y, a, n) by {
+            let kk = choose|kk: int| 0 <= kk < ns.len() && (ns[kk] == (a, n) || exists|p: nat| #[trigger] ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+            assert(ns[kk] == ns[kk]);
+            assert(default_reachable(s, y, a, n));
+            assert(reachable(s, y, a, n));
+        }
+    }
+}
+
+/// From the default roots of every subset to the constraint at a reference reached from one.
+proof fn lemma_dflt_to(w: int, s: Seq<u32>, y: Seq<u32>, a: bool, n: Seq<u32>)
+    requires
+        w != 5,
+        forall|x: Seq<u32>| #[trigger] x_dflt_ok(w, s, x),
+        default_reachable(s, y, a, n),
+    ensures
+        node_ok(w, y, y, a, n),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    reveal(x_dflt_ok);
+    let sa = doc_standalone(s);
+    let (x0, i, j, k, ns, kk) = choose|x0: Seq<u32>, i: int, j: int, k: int, ns: Seq<RefT>, kk: int|
+        #![trigger doc_split_raw(s, x0, i, j), dtd_roots(doc_standalone(s), x0)[k], attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns), ns[kk]]
+        doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(doc_standalone(s), x0).len() && y == dtd_roots(
+            doc_standalone(s),
+            x0,
+        )[k].0 && attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns) && 0 <= kk < ns.len() && (ns[kk] == (a, n)
+            || exists|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+    assert(x_dflt_ok(w, s, x0));
+    assert(split_ok(w, y, y, ns));
+    if ns[kk] != (a, n) {
+        let p = choose|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p);
+        assert(ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+    }
+    assert(from_roots(y, ns, a, n));
+}
+
+/// Entity Declared at the default roots of one subset, from the constraint.
+proof fn lemma_dflt_declared_from(s: Seq<u32>, x: Seq<u32>)
+    requires
+        entities_declared()(s),
+    ensures
+        x_dflt_ok(5, s, x),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    hide(prolog_declaring);
+    hide(declared_names);
+    reveal(x_dflt_ok);
+    let sa = doc_standalone(s);
+    assert forall|i: int, j: int, k: int, ns: Seq<RefT>|
+        #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(sa, x).len()
+            && #[trigger] attlist_default_refs()(dtd_roots(sa, x)[k].3, ns) implies split_ok_where(
+        5,
+        gdef(5, dtd_roots(sa, x)[k]),
+        gdef(5, dtd_roots(sa, x)[k]),
+        ns,
+        prolog_declaring(x)(s.subrange(0, i)) && dtd_roots(sa, x)[k].2,
+    ) by {
+        if prolog_declaring(x)(s.subrange(0, i)) && dtd_roots(sa, x)[k].2 {
+            let y = dtd_roots(sa, x)[k].1;
+            assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(y, ns, a, n) implies node_ok(5, y, y, a, n) by {
+                let kk = choose|kk: int| 0 <= kk < ns.len() && (ns[kk] == (a, n) || exists|p: nat| #[trigger] ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+                assert(ns[kk] == ns[kk]);
+                assert(default_reachable_declaring(s, y, a, n));
+                assert(reachable_declaring(s, y, a, n));
+            }
+        }
+    }
+}
+
+/// Entity Declared at a reference reached from a default root, from the default roots of every
+/// subset.
+proof fn lemma_dflt_declared_to(s: Seq<u32>, y: Seq<u32>, a: bool, n: Seq<u32>)
+    requires
+        forall|x: Seq<u32>| #[trigger] x_dflt_ok(5, s, x),
+        default_reachable_declaring(s, y, a, n),
+    ensures
+        declared_names(y)(n),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    hide(prolog_declaring);
+    hide(declared_names);
+    reveal(x_dflt_ok);
+    let (x0, i, j, k, ns, kk) = choose|x0: Seq<u32>, i: int, j: int, k: int, ns: Seq<RefT>, kk: int|
+        #![trigger doc_split_raw(s, x0, i, j), dtd_roots(doc_standalone(s), x0)[k], attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns), ns[kk]]
+        doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && prolog_declaring(x0)(s.subrange(0, i)) && 0 <= k < dtd_roots(
+            doc_standalone(s),
+            x0,
+        ).len() && dtd_roots(doc_standalone(s), x0)[k].2 && y == dtd_roots(doc_standalone(s), x0)[k].1 && attlist_default_refs()(
+            dtd_roots(doc_standalone(s), x0)[k].3,
+            ns,
+        ) && 0 <= kk < ns.len() && (ns[kk] == (a, n) || exists|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+    assert(x_dflt_ok(5, s, x0));
+    assert(split_ok(5, y, y, ns));
+    if ns[kk] != (a, n) {
+        let p = choose|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p);
+        assert(ref_path(y, ns[kk].0, ns[kk].1, a, n, p));
+    }
+    assert(from_roots(y, ns, a, n));
+    assert(node_ok(5, y, y, a, n));
 }
 
 /// The text whose replacement texts the constraint `w` follows from the internal subset `x`:
@@ -5285,10 +5452,16 @@ proof fn lemma_x_ok_to(w: int, s: Seq<u32>, d: Seq<u32>, a: bool, n: Seq<u32>)
     requires
         w != 5,
         forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x),
+        forall|x: Seq<u32>| #[trigger] x_dflt_ok(w, s, x),
         reachable(s, d, a, n),
     ensures
         node_ok(w, d, d, a, n),
 {
+    hide(default_reachable);
+    if default_reachable(s, d, a, n) {
+        lemma_dflt_to(w, s, d, a, n);
+        return;
+    }
     reveal(x_refs_ok);
     reveal(reach_ok);
     let (i, j, ns, k) = choose|i: int, j: int, ns: Seq<RefT>, k: int|
@@ -5311,15 +5484,19 @@ proof fn lemma_x_ok(w: int, s: Seq<u32>)
     requires
         w != 5,
     ensures
-        reach_ok(w, s) <==> forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x),
+        reach_ok(w, s) <==> forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) && x_dflt_ok(w, s, x),
 {
     reveal(reach_ok);
     if reach_ok(w, s) {
-        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) by {
+        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) && x_dflt_ok(w, s, x) by {
             lemma_x_ok_from(w, s, x);
+            lemma_dflt_from(w, s, x);
         }
     }
-    if forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) {
+    if forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) && x_dflt_ok(w, s, x) {
+        assert forall|x: Seq<u32>| #[trigger] x_dflt_ok(w, s, x) by {
+            assert(x_refs_ok(w, s, x) && x_dflt_ok(w, s, x));
+        }
         assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable(s, x, a, n) implies node_ok(w, x, x, a, n) by {
             lemma_x_ok_to(w, s, x, a, n);
         }
@@ -5331,7 +5508,7 @@ proof fn lemma_x_ok_refs(w: int, s: Seq<u32>, x: Seq<u32>)
         w != 1,
         w < 8,
     ensures
-        x_ok(w, s, x) == x_refs_ok(w, s, x),
+        x_ok(w, s, x) == (x_refs_ok(w, s, x) && x_dflt_ok(w, s, x)),
 {
     reveal(x_ok);
 }
@@ -5399,13 +5576,19 @@ proof fn lemma_declared_from(s: Seq<u32>, x: Seq<u32>)
 proof fn lemma_declared_to(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>)
     requires
         x_refs_ok(5, s, x),
+        forall|x2: Seq<u32>| #[trigger] x_dflt_ok(5, s, x2),
         reachable_declaring(s, x, a, n),
     ensures
         declared_names(x)(n),
 {
+    hide(default_reachable_declaring);
     hide(prolog_declaring);
     hide(doc_split_raw);
     hide(declared_names);
+    if default_reachable_declaring(s, x, a, n) {
+        lemma_dflt_declared_to(s, x, a, n);
+        return;
+    }
     reveal(x_refs_ok);
     let d = x;
     let (i, j, ns, k) = choose|i: int, j: int, ns: Seq<RefT>, k: int|
@@ -5425,17 +5608,22 @@ proof fn lemma_declared_to(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>)
 /// holds for every internal subset.
 proof fn lemma_constraint_declared(s: Seq<u32>)
     ensures
-        constraint(5)(s) <==> forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x),
+        constraint(5)(s) <==> forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x) && x_dflt_ok(5, s, x),
 {
     reveal(constraint);
     assert(constraint(5) == entities_declared());
     if constraint(5)(s) {
-        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x) by {
+        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x) && x_dflt_ok(5, s, x) by {
             lemma_declared_from(s, x);
+            lemma_dflt_declared_from(s, x);
         }
     }
-    if forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x) {
+    if forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x) && x_dflt_ok(5, s, x) {
+        assert forall|x: Seq<u32>| #[trigger] x_dflt_ok(5, s, x) by {
+            assert(x_refs_ok(5, s, x) && x_dflt_ok(5, s, x));
+        }
         assert forall|x: Seq<u32>, a: bool, n: Seq<u32>| #[trigger] reachable_declaring(s, x, a, n) implies declared_names(x)(n) by {
+            assert(x_refs_ok(5, s, x) && x_dflt_ok(5, s, x));
             lemma_declared_to(s, x, a, n);
         }
     }
@@ -5450,30 +5638,18 @@ proof fn lemma_constraint_x_refs(w: int, s: Seq<u32>)
 {
     if w == 5 {
         lemma_constraint_declared(s);
-        if constraint(w)(s) {
-            assert forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) by {
-                lemma_x_ok_refs(w, s, x);
-                assert(x_refs_ok(w, s, x));
-            }
-        }
-        if forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) {
-            assert forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) by {
-                lemma_x_ok_refs(w, s, x);
-                assert(x_ok(w, s, x));
-            }
-        }
-        return;
+    } else {
+        lemma_x_ok(w, s);
+        lemma_reach_ok(w, s);
     }
-    lemma_x_ok(w, s);
-    lemma_reach_ok(w, s);
     if constraint(w)(s) {
         assert forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) by {
             lemma_x_ok_refs(w, s, x);
-            assert(x_refs_ok(w, s, x));
+            assert(x_refs_ok(w, s, x) && x_dflt_ok(w, s, x));
         }
     }
     if forall|x: Seq<u32>| #[trigger] x_ok(w, s, x) {
-        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) by {
+        assert forall|x: Seq<u32>| #[trigger] x_refs_ok(w, s, x) && x_dflt_ok(w, s, x) by {
             lemma_x_ok_refs(w, s, x);
             assert(x_ok(w, s, x));
         }
@@ -5758,6 +5934,339 @@ fn split_best(
     }
 }
 
+/// The constraint `w` holds at the references reached from the default root `r`, whose
+/// references are `ns`, where `wd` says whether the split's prolog makes Entity Declared apply.
+pub open spec fn dflt_root_ok(w: int, r: DefaultRoot, ns: Seq<RefT>, wd: bool) -> bool {
+    split_ok_where(w, gdef(w, r), gdef(w, r), ns, wd && r.2)
+}
+
+/// One default root that breaks the constraint `w` breaks `x_dflt_ok`.
+proof fn lemma_dflt_broken(s: Seq<u32>, x: Seq<u32>, i: int, j: int, k: int, ns: Seq<RefT>, w: int)
+    requires
+        doc_split_raw(s, x, i, j),
+        p_element()(s.subrange(i, j)),
+        0 <= k < dtd_roots(doc_standalone(s), x).len(),
+        attlist_default_refs()(dtd_roots(doc_standalone(s), x)[k].3, ns),
+        !dflt_root_ok(w, dtd_roots(doc_standalone(s), x)[k], ns, prolog_declaring(x)(s.subrange(0, i))),
+    ensures
+        !x_dflt_ok(w, s, x),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    hide(prolog_declaring);
+    hide(attlist_default_refs);
+    reveal(x_dflt_ok);
+}
+
+/// `yo` for Entity Declared (5), else `y` (`gdef`).
+pub open spec fn gsel(w: int, yo: Seq<u32>, y: Seq<u32>) -> Seq<u32> {
+    if w == 5 {
+        yo
+    } else {
+        y
+    }
+}
+
+/// Executable: the first constraint from `lo` (0 to 7) that fails at the references reached
+/// from the roots `roots` of one default value, or 8: with the replacement texts of `y`, the DTD
+/// as read before its declaration, and for Entity Declared (5, only when `wd`) of `yo`, the
+/// internal subset's own declarations before it (`gdef`, decision 0009).
+fn root_first_broken(y: &[u32], yo: &[u32], roots: &[(bool, Vec<u32>)], wd: bool, lo: u8) -> (r: u8)
+    requires
+        lo <= 8,
+    ensures
+        lo <= r <= 8,
+        forall|w: int| lo <= w < r ==> #[trigger] split_ok_where(w, gsel(w, yo@, y@), gsel(w, yo@, y@), refs_view(roots@), wd),
+        r < 8 ==> !split_ok_where(r as int, gsel(r as int, yo@, y@), gsel(r as int, yo@, y@), refs_view(roots@), wd),
+{
+    let (names, rts) = internal_entities_of(y);
+    let t = tables_of(Ghost(y@), names, rts);
+    let l = lists_of(y, y);
+    // Entity Declared is not checked here (`wd` false): it follows `yo`.
+    let r1 = split_first_broken(Ghost(y@), Ghost(y@), &t, &l, roots, lo, false);
+    let ghost rv = refs_view(roots@);
+    proof {
+        assert(r1 != 5);
+    }
+    if lo <= 5 && r1 > 5 && wd {
+        let (onames, orts) = internal_entities_of(yo);
+        let to = tables_of(Ghost(yo@), onames, orts);
+        let lo2 = lists_of(yo, yo);
+        let r2 = split_first_broken(Ghost(yo@), Ghost(yo@), &to, &lo2, roots, 5, true);
+        if r2 == 5 {
+            proof {
+                assert forall|w: int| lo <= w < 5 implies #[trigger] split_ok_where(w, gsel(w, yo@, y@), gsel(w, yo@, y@), rv, wd) by {
+                    assert(split_ok_where(w, y@, y@, rv, false));
+                }
+            }
+            return 5;
+        }
+        proof {
+            assert(split_ok_where(5, yo@, yo@, rv, true));
+        }
+    }
+    proof {
+        assert forall|w: int| lo <= w < r1 implies #[trigger] split_ok_where(w, gsel(w, yo@, y@), gsel(w, yo@, y@), rv, wd) by {
+            assert(split_ok_where(w, y@, y@, rv, false));
+        }
+        if r1 < 8 {
+            assert(!split_ok_where(r1 as int, y@, y@, rv, false));
+        }
+    }
+    r1
+}
+
+/// One split's default roots, taken into the first broken constraint from `lo` so far,
+/// `best` (`dflt_first_broken`).
+#[allow(clippy::too_many_arguments, clippy::single_match)]
+fn roots_best(
+    Ghost(s): Ghost<Seq<u32>>,
+    Ghost(x): Ghost<Seq<u32>>,
+    Ghost(sa): Ghost<bool>,
+    o: &[u32],
+    own: &[u32],
+    roots: &[RootX],
+    Ghost(rts): Ghost<Seq<DefaultRoot>>,
+    Ghost(i): Ghost<int>,
+    Ghost(j): Ghost<int>,
+    wd: bool,
+    lo: u8,
+    best: u8,
+    Ghost(hi): Ghost<u8>,
+) -> (nb: u8)
+    requires
+        lo <= best <= hi,
+        hi <= 8,
+        rts == dtd_roots(sa, x),
+        sa == doc_standalone(s),
+        roots_ok(roots@, rts, o@, own@),
+        wd == prolog_declaring(x)(s.subrange(0, i)),
+        dsplit(s, x, i, j),
+        p_element()(s.subrange(i, j)),
+        best < hi ==> !x_dflt_ok(best as int, s, x),
+    ensures
+        lo <= nb <= best,
+        forall|w: int, k2: int, ns: Seq<RefT>|
+            lo <= w < nb && 0 <= k2 < rts.len() && #[trigger] attlist_default_refs()(rts[k2].3, ns) ==> #[trigger] dflt_root_ok(w, rts[k2], ns, wd),
+        nb < hi ==> !x_dflt_ok(nb as int, s, x),
+{
+    hide(dtd_roots);
+    hide(prolog_declaring);
+    hide(attlist_default_refs);
+    hide(split_ok);
+    hide(doc_split_raw);
+    let ghost b0 = best;
+    let mut best = best;
+    let mut k: usize = 0;
+    while k < roots.len() && best > lo
+        invariant
+            lo <= best <= b0,
+            b0 <= hi,
+            hi <= 8,
+            rts == dtd_roots(sa, x),
+            sa == doc_standalone(s),
+            roots_ok(roots@, rts, o@, own@),
+            wd == prolog_declaring(x)(s.subrange(0, i)),
+            dsplit(s, x, i, j),
+            p_element()(s.subrange(i, j)),
+            k <= roots@.len(),
+            forall|w: int, k2: int, ns: Seq<RefT>|
+                lo <= w < best && 0 <= k2 < k && #[trigger] attlist_default_refs()(rts[k2].3, ns) ==> #[trigger] dflt_root_ok(w, rts[k2], ns, wd),
+            best < hi ==> !x_dflt_ok(best as int, s, x),
+        decreases roots@.len() - k,
+    {
+        let (pl, ol, top, ref decl) = roots[k];
+        proof {
+            assert(roots@[k as int].0 <= o@.len() && roots@[k as int].1 <= own@.len());
+        }
+        match attlist_default_refs_of(decl.as_slice()) {
+            Some(refs) if refs.is_empty() => {
+                // No reference: no constraint to break (`from_roots` is empty).
+                proof {
+                    assert forall|w: int, k2: int, ns: Seq<RefT>|
+                        lo <= w < best && 0 <= k2 < k + 1 && #[trigger] attlist_default_refs()(rts[k2].3, ns) implies #[trigger] dflt_root_ok(w, rts[k2], ns, wd) by {
+                        if k2 == k as int {
+                            assert(rts[k as int].3 == decl@);
+                            assert(ns == refs_view(refs@));
+                            assert(ns.len() == 0);
+                            reveal(split_ok);
+                            assert forall|a: bool, n: Seq<u32>| !#[trigger] from_roots(gdef(w, rts[k2]), ns, a, n) by {}
+                        }
+                    }
+                }
+            },
+            Some(refs) => {
+                let y = slice_subrange(o, 0, pl);
+                let yo = slice_subrange(own, 0, ol);
+                let r = root_first_broken(y, yo, refs.as_slice(), wd && top, lo);
+                let ghost rv = refs_view(refs@);
+                proof {
+                    assert(rts[k as int] == (o@.subrange(0, pl as int), own@.subrange(0, ol as int), top, decl@));
+                    assert(gdef(5, rts[k as int]) == yo@);
+                    assert forall|w: int| w != 5 implies gdef(w, rts[k as int]) == y@ by {}
+                    assert(attlist_default_refs()(rts[k as int].3, rv));
+                    if r < best {
+                        assert(!split_ok_where(r as int, gsel(r as int, yo@, y@), gsel(r as int, yo@, y@), rv, wd && top));
+                        assert(gsel(r as int, yo@, y@) == gdef(r as int, rts[k as int]));
+                        lemma_dsplit(s, x, i as int, j as int);
+                        lemma_dflt_broken(s, x, i as int, j as int, k as int, rv, r as int);
+                    }
+                }
+                let ghost bb = best;
+                best = take_min(best, r);
+                proof {
+                    assert forall|w: int, k2: int, ns: Seq<RefT>|
+                        lo <= w < best && 0 <= k2 < k + 1 && #[trigger] attlist_default_refs()(rts[k2].3, ns) implies #[trigger] dflt_root_ok(w, rts[k2], ns, wd) by {
+                        if k2 == k as int {
+                            assert(ns == rv);
+                            assert(w < r);
+                            assert(split_ok_where(w, gsel(w, yo@, y@), gsel(w, yo@, y@), rv, wd && top));
+                            assert(gsel(w, yo@, y@) == gdef(w, rts[k as int]));
+                        } else {
+                            assert(w < bb);
+                        }
+                    }
+                }
+            },
+            None => {
+                proof {
+                    assert forall|w: int, k2: int, ns: Seq<RefT>|
+                        lo <= w < best && 0 <= k2 < k + 1 && #[trigger] attlist_default_refs()(rts[k2].3, ns) implies #[trigger] dflt_root_ok(w, rts[k2], ns, wd) by {
+                        if k2 == k as int {
+                            assert(rts[k as int].3 == decl@);
+                            assert(!attlist_default_refs()(decl@, ns));
+                        }
+                    }
+                }
+            },
+        }
+        k += 1;
+    }
+    best
+}
+
+/// Every split's default roots satisfy the constraints below `best`, so `x_dflt_ok` holds for
+/// them.
+proof fn lemma_dflt_all(s: Seq<u32>, x: Seq<u32>, ps: Seq<(usize, usize)>, rts: Seq<DefaultRoot>, lo: int, best: int)
+    requires
+        s.len() <= usize::MAX,
+        rts == dtd_roots(doc_standalone(s), x),
+        forall|i: int, j: int| #[trigger] dsplit(s, x, i, j) && p_element()(s.subrange(i, j)) ==> exists|q: int| 0 <= q < ps.len() && ps[q] == (i as usize, j as usize),
+        forall|w: int, q2: int, k: int, ns: Seq<RefT>|
+            lo <= w < best && 0 <= q2 < ps.len() && 0 <= k < rts.len() && #[trigger] attlist_default_refs()(rts[k].3, ns) ==> #[trigger] dflt_root_ok(
+                w,
+                rts[k],
+                ns,
+                prolog_declaring(x)(s.subrange(0, ps[q2].0 as int)),
+            ),
+    ensures
+        forall|w: int| lo <= w < best ==> #[trigger] x_dflt_ok(w, s, x),
+{
+    hide(dtd_roots);
+    hide(prolog_declaring);
+    hide(attlist_default_refs);
+    hide(split_ok);
+    reveal(x_dflt_ok);
+    assert forall|w: int| lo <= w < best implies #[trigger] x_dflt_ok(w, s, x) by {
+        assert forall|i: int, j: int, k: int, ns: Seq<RefT>|
+            #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < rts.len() && #[trigger] attlist_default_refs()(rts[k].3, ns)
+            implies dflt_root_ok(w, rts[k], ns, prolog_declaring(x)(s.subrange(0, i))) by {
+            lemma_dsplit(s, x, i, j);
+            let q2 = choose|q2: int| 0 <= q2 < ps.len() && ps[q2] == (i as usize, j as usize);
+            assert(ps[q2].0 as int == i);
+        }
+    }
+}
+
+/// Executable: the first constraint from `lo` below `hi` that the default values of the DTD
+/// as read from `x` break in some split `ps` of `s` (`x_dflt_ok`), or `hi`; `pd` gives where
+/// the prolog makes Entity Declared apply.
+#[allow(clippy::too_many_arguments)]
+fn dflt_first_broken(s: &[u32], x: &[u32], sa: bool, ps: &[(usize, usize)], pd: &[bool], lo: u8, hi: u8) -> (r: u8)
+    requires
+        lo <= hi <= 8,
+        sa == doc_standalone(s@),
+        is_ends(s@, 0, prolog_declaring(x@), pd@),
+        forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+        forall|i: int, j: int| #[trigger] dsplit(s@, x@, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
+    ensures
+        lo <= r <= hi,
+        forall|w: int| lo <= w < r ==> #[trigger] x_dflt_ok(w, s@, x@),
+        r < hi ==> !x_dflt_ok(r as int, s@, x@),
+{
+    hide(dtd_roots);
+    hide(prolog_declaring);
+    hide(attlist_default_refs);
+    hide(split_ok);
+    hide(doc_split_raw);
+    hide(dtd_read);
+    hide(dtd_text);
+    let _sl = s.len();
+    let ghost rts = dtd_roots(sa, x@);
+    // No constraint left to search: skip the read.
+    if lo >= hi {
+        return hi;
+    }
+    let (res, roots, own) = dtd_roots_x(sa, x);
+    let o: Vec<u32> = match res {
+        ReadX::Ok(o, _) => o,
+        _ => {
+            proof {
+                reveal(x_dflt_ok);
+                assert(rts.len() == 0);
+            }
+            return hi;
+        },
+    };
+    proof {
+        assert(roots_ok(roots@, rts, o@, own@));
+    }
+    let mut best: u8 = hi;
+    let mut q: usize = 0;
+    // Once `best` is `lo`, no earlier constraint can be found.
+    while q < ps.len() && best > lo
+        invariant
+            lo <= best <= hi,
+            hi <= 8,
+            rts == dtd_roots(sa, x@),
+            sa == doc_standalone(s@),
+            roots_ok(roots@, rts, o@, own@),
+            is_ends(s@, 0, prolog_declaring(x@), pd@),
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            q <= ps@.len(),
+            forall|w: int, q2: int, k: int, ns: Seq<RefT>|
+                lo <= w < best && 0 <= q2 < q && 0 <= k < rts.len() && #[trigger] attlist_default_refs()(rts[k].3, ns) ==> #[trigger] dflt_root_ok(w, rts[k], ns, prolog_declaring(x@)(s@.subrange(0, ps@[q2].0 as int))),
+            best < hi ==> !x_dflt_ok(best as int, s@, x@),
+        decreases ps@.len() - q,
+    {
+        let (i, _j) = ps[q];
+        let ghost j = _j;
+        proof {
+            lemma_dsplit(s@, x@, i as int, j as int);
+            assert(s@.subrange(0, i as int) == s@.subrange(0, i as int));
+        }
+        let wd = pd[i];
+        let ghost b0 = best;
+        best = roots_best(Ghost(s@), Ghost(x@), Ghost(sa), o.as_slice(), own.as_slice(), roots.as_slice(), Ghost(rts), Ghost(i as int), Ghost(j as int), wd, lo, best, Ghost(hi));
+        proof {
+            assert forall|w: int, q2: int, k2: int, ns: Seq<RefT>|
+                lo <= w < best && 0 <= q2 < q + 1 && 0 <= k2 < rts.len() && #[trigger] attlist_default_refs()(rts[k2].3, ns) implies #[trigger] dflt_root_ok(w, rts[k2], ns, prolog_declaring(x@)(s@.subrange(0, ps@[q2].0 as int))) by {
+                if q2 == q as int {
+                    assert(ps@[q2] == (i, j));
+                    assert(k2 < roots@.len());
+                } else {
+                    assert(w < b0);
+                }
+            }
+        }
+        q += 1;
+    }
+    proof {
+        lemma_dflt_all(s@, x@, ps@, rts, lo as int, best as int);
+    }
+    best
+}
+
 /// Executable: the first constraint from `lo` (0 to 10) that some split of `s` with the
 /// internal subset `x` breaks, or 11: 0 to 7 at the references (`x_first_broken_refs`), 8 to 10
 /// for the reading of `x` (`dtd_rule`).
@@ -5861,6 +6370,15 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
                         assert(dsplit(s@, x@, i, j));
                         assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
                     }
+                    reveal(x_dflt_ok);
+                    assert forall|i: int, j: int| #[trigger] doc_split_raw(s@, x@, i, j) implies !p_element()(s@.subrange(i, j)) by {
+                        lemma_dsplit(s@, x@, i, j);
+                        if p_element()(s@.subrange(i, j)) {
+                            assert(dsplit(s@, x@, i, j));
+                            assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
+                        }
+                    }
+                    assert(x_dflt_ok(w, s@, x@));
                 }
             }
         }
@@ -5946,11 +6464,23 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
             }
         }
     }
+    // The default values (decision 0009).
+    let b1 = best;
+    best = dflt_first_broken(s, x, sa, ps.as_slice(), pd.as_slice(), lo, b1);
+    proof {
+        if best < b1 {
+            lemma_dflt_ok_1(s@, x@);
+            assert(best != 1);
+            reveal(x_ok);
+            assert(!x_ok(best as int, s@, x@));
+        }
+    }
     proof {
         reveal(x_ok);
         reveal(x_refs_ok);
         assert forall|w: int| lo <= w < best implies #[trigger] x_ok(w, s@, x@) by {
             if w != 1 {
+                assert(x_dflt_ok(w, s@, x@));
                 assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies split_ok_where(
                     w,
                     gtext(w, s@, x@),
@@ -6039,6 +6569,8 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
     ensures
         exists|a: int| #[trigger] subset_at(s, a, a + x.len()) && s.subrange(a, a + x.len()) == x,
 {
+    hide(dtd_roots);
+    hide(attlist_default_refs);
     reveal(x_ok);
     reveal(x_refs_ok);
     let i = if w >= 8 {
@@ -6051,7 +6583,7 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
             && int_subset_legal_chars()(dtd_text(s, x)));
         assert(doc_split_raw(s, x, i, j));
         i
-    } else {
+    } else if !x_refs_ok(w, s, x) {
         let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
             !(#[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) ==> split_ok_where(
                 w,
@@ -6059,6 +6591,20 @@ proof fn lemma_x_position(w: int, s: Seq<u32>, x: Seq<u32>)
                 x,
                 ns,
                 prolog_declaring(x)(s.subrange(0, i)),
+            ));
+        assert(doc_split_raw(s, x, i, j));
+        i
+    } else {
+        reveal(x_dflt_ok);
+        let sa = doc_standalone(s);
+        let (i, j, k, ns) = choose|i: int, j: int, k: int, ns: Seq<RefT>|
+            !(#[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(sa, x).len()
+                && #[trigger] attlist_default_refs()(dtd_roots(sa, x)[k].3, ns) ==> split_ok_where(
+                w,
+                gdef(w, dtd_roots(sa, x)[k]),
+                gdef(w, dtd_roots(sa, x)[k]),
+                ns,
+                prolog_declaring(x)(s.subrange(0, i)) && dtd_roots(sa, x)[k].2,
             ));
         assert(doc_split_raw(s, x, i, j));
         i
@@ -6101,6 +6647,7 @@ pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
                 assert forall|x: Seq<u32>| #[trigger] x_ok(w, s@, x) by {
                     reveal(x_ok);
                     reveal(x_refs_ok);
+                    reveal(x_dflt_ok);
                 }
                 lemma_constraint_x(w, s@);
             }

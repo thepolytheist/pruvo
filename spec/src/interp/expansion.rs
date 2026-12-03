@@ -23,11 +23,9 @@ use crate::interp::attlist::ends_att_type;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_entity_value;
 use crate::interp::common::{ends_opt_s, ends_s};
-use crate::interp::dtd::{
-    ends_int_subset_gen, ends_int_subset_gen_a, is_ev_char_dquote, is_ev_char_squote,
-};
+use crate::interp::dtd::{ends_int_subset_gen_a, is_ev_char_dquote, is_ev_char_squote};
 #[cfg(verus_only)]
-use crate::interp::dtd::{int_subset_gen, int_subset_gen_a, markupdecl_gen};
+use crate::interp::dtd::{int_subset_gen_a, markupdecl_gen_a};
 #[cfg(verus_only)]
 use crate::interp::element_decl::lemma_element_decl_with;
 use crate::interp::element_decl::{copy_ends, cp_table_full};
@@ -582,7 +580,7 @@ fn ends_entity_value_legal(s: &[u32], k: usize) -> (r: Vec<bool>)
     )
 }
 
-/// Executable check for `int_subset_legal_chars` (ledger 0011).
+/// Executable check for `int_subset_legal_chars` (ledgers 0011, 0021).
 pub fn is_int_subset_legal_chars(s: &[u32]) -> (r: bool)
     ensures
         r == int_subset_legal_chars()(s@),
@@ -599,10 +597,19 @@ pub fn is_int_subset_legal_chars(s: &[u32]) -> (r: bool)
         { copy_ends(&t[k2]) };
     proof {
         lemma_element_decl_with();
-        assert(markupdecl_gen(p_cp(), entity_value_legal()) == markupdecl_legal_chars());
-        assert(int_subset_gen(p_cp(), entity_value_legal()) == int_subset_legal_chars());
+        assert(markupdecl_gen_a(p_cp(), entity_value_legal(), attlist_decl_legal()) == markupdecl_legal_chars());
+        assert(int_subset_gen_a(p_cp(), entity_value_legal(), attlist_decl_legal()) == int_subset_legal_chars());
     }
-    let e = ends_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &ends_entity_value_legal, Ghost(entity_value_legal()));
+    let e = ends_int_subset_gen_a(
+        s,
+        0,
+        &cp,
+        Ghost(p_cp()),
+        &ends_entity_value_legal,
+        Ghost(entity_value_legal()),
+        &ends_attlist_decl_legal,
+        Ghost(attlist_decl_legal()),
+    );
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e[s.len()]
 }

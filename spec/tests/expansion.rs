@@ -611,3 +611,121 @@ fn attlist_legal_chars() {
     assert!(!subset("<!ENTITY e 'x'><!ATTLIST d a CDATA '&#0;'>"));
     assert!(!subset("<!ENTITY e '&#0;'><!ATTLIST d a CDATA 'x'>"));
 }
+
+/// Entity references in attribute-list default values (decision 0009, ledger 0021): each default
+/// value is a root of the constraints, whether or not the document uses its element type, and
+/// its references bind among the declarations read before its declaration.
+#[test]
+fn default_values() {
+    let doc = |pre: &str, ext: &str, x: &str| {
+        outcome(&format!("{pre}<!DOCTYPE d{ext} [{x}]><d/>"), DEFAULT_BUDGET)
+    };
+    let sa = "<?xml version='1.0' standalone='yes'?>";
+    let ext = " SYSTEM 'x'";
+    let cases: &[(&str, &str)] = &[
+        // No < in Attribute Values: a used or unused element type, #FIXED, a second attribute,
+        // indirectly, and through a declaration read from a parameter entity.
+        (
+            "<!ENTITY e '&#60;'><!ATTLIST d a CDATA '&e;'>",
+            "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+        ),
+        (
+            "<!ENTITY e '&#60;'><!ATTLIST x a CDATA '&e;'>",
+            "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+        ),
+        (
+            "<!ENTITY e '&#60;'><!ATTLIST d a CDATA #FIXED '&e;'>",
+            "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+        ),
+        (
+            "<!ENTITY e '&#60;'><!ATTLIST d b CDATA 'y' a CDATA '&e;'>",
+            "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+        ),
+        (
+            "<!ENTITY f '&#60;'><!ENTITY e '&f;'><!ATTLIST d a CDATA '&e;'>",
+            "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+        ),
+        (
+            "<!ENTITY % p '<!ENTITY e \"&#38;#60;\">'>%p;<!ATTLIST d a CDATA '&e;'>",
+            "WFC-NO-LT-IN-ATTRIBUTE-VALUES",
+        ),
+        // The other constraints.
+        (
+            "<!ENTITY e SYSTEM 'x'><!ATTLIST d a CDATA '&e;'>",
+            "WFC-NO-EXTERNAL-ENTITY-REFERENCES",
+        ),
+        (
+            "<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'x' NDATA n><!ATTLIST d a CDATA '&e;'>",
+            "WFC-PARSED-ENTITY",
+        ),
+        (
+            "<!ENTITY e '&e;'><!ATTLIST d a CDATA '&e;'>",
+            "WFC-NO-RECURSION",
+        ),
+        (
+            "<!ENTITY e 'a&#38;b'><!ATTLIST d a CDATA '&e;'>",
+            "P-10-ATTVALUE",
+        ),
+        ("<!ATTLIST d a CDATA '&#0;'>", "WFC-LEGAL-CHARACTER"),
+        (
+            "<!ATTLIST d a CDATA 'x' b CDATA '&#xD800;'>",
+            "WFC-LEGAL-CHARACTER",
+        ),
+        // Entity Declared: declared after the declaration, directly or indirectly, or never.
+        (
+            "<!ATTLIST d a CDATA '&e;'><!ENTITY e 'x'>",
+            "WFC-ENTITY-DECLARED",
+        ),
+        (
+            "<!ENTITY e '&f;'><!ATTLIST d a CDATA '&e;'><!ENTITY f 'x'>",
+            "WFC-ENTITY-DECLARED",
+        ),
+        ("<!ATTLIST d a CDATA '&u;'>", "WFC-ENTITY-DECLARED"),
+        // Fine: the first declaration binds, and it binds before the AttlistDecl.
+        (
+            "<!ENTITY e 'x'><!ATTLIST d a CDATA '&e;'><!ENTITY e '&#60;'>",
+            "within",
+        ),
+        ("<!ATTLIST d a CDATA '&#60;' b CDATA '&lt;'>", "within"),
+        ("<!ENTITY e 'x'><!ATTLIST d a CDATA '&e;'>", "within"),
+        // §5.1: after an unread reference, the declarations are not processed.
+        ("%u;<!ENTITY e '&#60;'><!ATTLIST d a CDATA '&e;'>", "within"),
+    ];
+    for (x, want) in cases {
+        assert_eq!(doc("", "", x), *want, "{x}");
+    }
+    // With an external subset, an undeclared name may be declared there (Entity Declared does
+    // not apply), unless the document is standalone.
+    assert_eq!(
+        doc("", ext, "<!ATTLIST d a CDATA '&e;'><!ENTITY e 'x'>"),
+        "within"
+    );
+    assert_eq!(doc("", ext, "<!ATTLIST d a CDATA '&u;'>"), "within");
+    assert_eq!(
+        doc(sa, ext, "<!ATTLIST d a CDATA '&u;'>"),
+        "WFC-ENTITY-DECLARED"
+    );
+    assert_eq!(
+        doc("", ext, "<!ATTLIST d a CDATA '&e;'><!ENTITY e '&#60;'>"),
+        "within"
+    );
+    // Standalone: a declaration in a parameter entity does not declare for Entity Declared.
+    assert_eq!(
+        doc(
+            sa,
+            "",
+            "<!ENTITY % p '<!ENTITY e \"x\">'>%p;<!ATTLIST d a CDATA '&e;'>"
+        ),
+        "WFC-ENTITY-DECLARED"
+    );
+    // A default in a parameter entity is exempt from Entity Declared ("occurs within a
+    // parameter entity").
+    assert_eq!(
+        doc(
+            sa,
+            "",
+            "<!ENTITY % p '<!ATTLIST d a CDATA \"&#38;u;\">'>%p;"
+        ),
+        "within"
+    );
+}

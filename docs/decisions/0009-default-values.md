@@ -162,3 +162,27 @@ In `interp::params`:
   So it copies no prefix (`roots_ok`).
 - `lemma_mono_roots_text` and `lemma_dtd_roots_at` relate the fuel it uses (`x.len()`) to the
   least fuel.
+
+## Follow-up: default values as roots of the constraints (PR 3a, ledger 0021)
+
+PR 3 is split in two: 3a for the constraints, 3b for the budget (decision 5).
+
+- **Spec (`expansion.rs`):**
+  - `reachable` gains `default_reachable` (decisions 1 to 3).
+  - `reachable_declaring` gains `default_reachable_declaring` (decision 4).
+  - `markupdecl_legal_chars` takes `attlist_decl_legal` (decision 3).
+- **Checker (`interp::entities`):**
+  - `x_ok` for the reference constraints is `x_refs_ok && x_dflt_ok`. `x_dflt_ok` states each
+    constraint at the default roots of one candidate subset.
+  - `dflt_first_broken` reads the roots once per subset (`dtd_roots_x`). For each split and
+    root, `root_first_broken` builds the reference graph of the root's prefix, and for Entity
+    Declared that of the subset's own declarations before it.
+  - A root whose default values hold no reference is skipped, and the search stops once no
+    earlier constraint can be found.
+  - The tables are rebuilt for each root with references, from that root's prefix. That is at
+    least quadratic in the number of such declarations, and the table building itself can
+    add a further factor. Sharing the bindings across roots (each still limited to its own
+    prefix, so that a later declaration never serves an earlier default) is left for later.
+- **T4a:** `lemma_reach_child` covers the new disjunct (`lemma_default_reach_child`).
+
+PR 3b adds the default values' expansions to `doc_measures`.

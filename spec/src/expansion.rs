@@ -52,7 +52,7 @@ use crate::names::p_name_grammar;
 #[cfg(verus_only)]
 use crate::notation::p_notation_decl;
 #[cfg(verus_only)]
-use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_text};
+use crate::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -445,13 +445,28 @@ pub open spec fn dtd_measure(s: Seq<u32>, x0: Seq<u32>, m: (nat, nat, nat)) -> b
         }
 }
 
+/// The entity reference `(a, n)` is in a default value of an [52] `AttlistDecl` of the DTD as
+/// read of `s` (`dtd_roots`), or reached from one through replacement texts, where `y` is the DTD
+/// as read before that declaration: the references bind there (XML 1.0 (Fifth Edition) §3.3.2,
+/// §4.1; decision 0009).
+pub open spec fn default_reachable(s: Seq<u32>, y: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
+    exists|x0: Seq<u32>, i: int, j: int, k: int, ns: Seq<(bool, Seq<u32>)>, kk: int|
+        #![trigger doc_split_raw(s, x0, i, j), dtd_roots(doc_standalone(s), x0)[k], attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns), ns[kk]]
+        doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && 0 <= k < dtd_roots(doc_standalone(s), x0).len() && y == dtd_roots(
+            doc_standalone(s),
+            x0,
+        )[k].0 && attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns) && 0 <= kk < ns.len() && (ns[kk] == (a, n)
+            || exists|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p))
+}
+
 /// The entity reference `(a, n)` is in the document element of `s`, whose DTD as read is `x`,
-/// or reached from one through replacement texts.
+/// or reached from one through replacement texts; or it is in a default value, whose
+/// declarations before it are `x` (`default_reachable`, decision 0009, ledger 0021).
 pub open spec fn reachable(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
-    exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
+    (exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
         #![trigger doc_split(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
         doc_split(s, x, i, j) && element_refs()(s.subrange(i, j), ns) && 0 <= k < ns.len() && (ns[k] == (a, n)
-            || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))
+            || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))) || default_reachable(s, x, a, n)
 }
 
 /// Well-formedness constraint: No Recursion, XML 1.0 (Fifth Edition) §4.1: "A parsed entity
@@ -513,12 +528,13 @@ pub open spec fn attlist_decl_legal() -> Lang {
 }
 
 /// Production [29] `markupdecl`, XML 1.0 (Fifth Edition) §2.8, with every [9] `EntityValue` in
-/// it in `entity_value_legal`.
+/// it in `entity_value_legal` and every default value of an [52] `AttlistDecl` in
+/// `att_value_legal` (decision 0009, ledger 0021).
 pub open spec fn markupdecl_legal_chars() -> Lang {
     alt(
         p_element_decl(),
         alt(
-            p_attlist_decl(),
+            attlist_decl_legal(),
             alt(
                 entity_decl_with(entity_value_legal()),
                 alt(p_notation_decl(), alt(p_pi(), p_comment())),
@@ -528,7 +544,8 @@ pub open spec fn markupdecl_legal_chars() -> Lang {
 }
 
 /// Production [28b] `intSubset`, XML 1.0 (Fifth Edition) §2.8, with every [9] `EntityValue`
-/// in its entity declarations in `entity_value_legal`.
+/// in its entity declarations in `entity_value_legal` and every default value in
+/// `att_value_legal`.
 pub open spec fn int_subset_legal_chars() -> Lang {
     star(alt(markupdecl_legal_chars(), p_decl_sep()))
 }
@@ -536,7 +553,8 @@ pub open spec fn int_subset_legal_chars() -> Lang {
 /// Well-formedness constraint: Legal Character, XML 1.0 (Fifth Edition) §4.1, on the character
 /// references in the entity values of the internal subset: every one refers to a legal
 /// character, in every general and parameter entity declaration, whether the document
-/// references the entity or not (ledger 0011). The internal subset is `x` in every split of
+/// references the entity or not (ledger 0011), and in the default values of every attribute-list
+/// declaration, whether the document uses it or not (decision 0009, ledger 0021). The internal subset is `x` in every split of
 /// the document into a prolog, the document element and `Misc*`. An entity value with an
 /// illegal character reference has no replacement text (`rt_item`, ledger 0010).
 pub open spec fn entities_legal_characters() -> Lang {
@@ -583,12 +601,33 @@ pub open spec fn entities_att_text() -> Lang {
 /// `reachable`, in a split whose prolog is `prolog_declaring(x)`, with internal subset `x`:
 /// where WFC Entity Declared applies (decision 0005). Replacement texts are those the internal
 /// subset `x` itself declares, not the DTD as read: the WFC concerns references and
-/// declarations that do not occur within a parameter entity (§4.1, ledger 0015).
+/// declarations that do not occur within a parameter entity (§4.1, ledger 0015). Or it is in a
+/// default value of the internal subset itself, whose own declarations before it are `x`
+/// (`default_reachable_declaring`, decision 0009, ledger 0021).
 pub open spec fn reachable_declaring(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
-    exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
+    (exists|i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int|
         #![trigger doc_split_raw(s, x, i, j), element_refs()(s.subrange(i, j), ns), ns[k]]
         doc_split_raw(s, x, i, j) && prolog_declaring(x)(s.subrange(0, i)) && element_refs()(s.subrange(i, j), ns) && 0 <= k
-            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk))
+            < ns.len() && (ns[k] == (a, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, a, n, kk)))
+        || default_reachable_declaring(s, x, a, n)
+}
+
+/// The entity reference `(a, n)` is in a default value of an [52] `AttlistDecl` of the internal
+/// subset itself, not in a parameter entity (`dtd_roots`, `top`), in a split whose prolog is
+/// `prolog_declaring`, or reached from one through the replacement texts of the declarations
+/// `y` of the internal subset itself before it: §4.1, WFC Entity Declared, "The declaration of
+/// a general entity MUST precede any reference to it which appears in a default value in an
+/// attribute-list declaration" (decision 0009).
+pub open spec fn default_reachable_declaring(s: Seq<u32>, y: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
+    exists|x0: Seq<u32>, i: int, j: int, k: int, ns: Seq<(bool, Seq<u32>)>, kk: int|
+        #![trigger doc_split_raw(s, x0, i, j), dtd_roots(doc_standalone(s), x0)[k], attlist_default_refs()(dtd_roots(doc_standalone(s), x0)[k].3, ns), ns[kk]]
+        doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && prolog_declaring(x0)(s.subrange(0, i)) && 0 <= k < dtd_roots(
+            doc_standalone(s),
+            x0,
+        ).len() && dtd_roots(doc_standalone(s), x0)[k].2 && y == dtd_roots(doc_standalone(s), x0)[k].1 && attlist_default_refs()(
+            dtd_roots(doc_standalone(s), x0)[k].3,
+            ns,
+        ) && 0 <= kk < ns.len() && (ns[kk] == (a, n) || exists|p: nat| ref_path(y, ns[kk].0, ns[kk].1, a, n, p))
 }
 
 /// Well-formedness constraint: Entity Declared, XML 1.0 (Fifth Edition) §4.1, on every entity
