@@ -54,6 +54,7 @@ use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::references::{ends_pe_reference, is_pe_reference};
+use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -1401,6 +1402,900 @@ pub fn dtd_read_x(sa: bool, x: &[u32]) -> (r: ReadX)
     proof {
         assert(e@ =~= Seq::<u32>::empty());
         crate::interp::fuel::lemma_dtd_read_fuel(sa, x@);
+    }
+    r
+}
+
+// --- The budgeted reading (decision 0008) -----------------------------------------------------
+
+/// The outcome of the executable budgeted reading: `ReadB`, with the output as a vector and the
+/// measure in machine integers.
+pub enum ReadBX {
+    Ok(Vec<u32>, bool, (u64, u64, u64)),
+    Fail(Rule),
+    Limit(Limit),
+    Fuel,
+}
+
+/// A measure in machine integers, as naturals.
+pub open spec fn mv(u: (u64, u64, u64)) -> (nat, nat, nat) {
+    (u.0 as nat, u.1 as nat, u.2 as nat)
+}
+
+/// The `ReadB` an executable outcome stands for.
+pub open spec fn rbx_view(r: ReadBX) -> ReadB {
+    match r {
+        ReadBX::Ok(o, c, u) => ReadB::Ok(o@, c, mv(u)),
+        ReadBX::Fail(rule) => ReadB::Fail(rule),
+        ReadBX::Limit(l) => ReadB::Limit(l),
+        ReadBX::Fuel => ReadB::Fuel,
+    }
+}
+
+/// The measure `u` is within the budget `lim`.
+pub open spec fn within(u: (nat, nat, nat), lim: (nat, nat, nat)) -> bool {
+    u.0 <= lim.0 && u.1 <= lim.1 && u.2 <= lim.2
+}
+
+/// A successful outcome ends within the budget.
+pub open spec fn ends_within(r: ReadB, lim: (nat, nat, nat)) -> bool {
+    match r {
+        ReadB::Ok(_, _, u) => within(u, lim),
+        _ => true,
+    }
+}
+
+/// `r` with `a` emitted before it.
+pub open spec fn prepend_b(a: Seq<u32>, r: ReadB) -> ReadB {
+    match r {
+        ReadB::Ok(o, c, u) => ReadB::Ok(a + o, c, u),
+        other => other,
+    }
+}
+
+proof fn lemma_prepend_b(a: Seq<u32>, b: Seq<u32>, r: ReadB)
+    ensures
+        prepend_b(a, prepend_b(b, r)) == prepend_b(a + b, r),
+        prepend_b(Seq::empty(), r) == r,
+{
+    match r {
+        ReadB::Ok(o, c, u) => {
+            assert((a + b) + o =~= a + (b + o));
+            assert(Seq::<u32>::empty() + o =~= o);
+        },
+        _ => {},
+    }
+}
+
+/// One step of `read_text_b` from `k`: the first item, then the rest.
+proof fn lemma_text_step_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+    k: int,
+    i: int,
+)
+    requires
+        0 <= k < t.len(),
+        wfc_pes_in_internal_subset()(t.subrange(k, t.len() as int)),
+        item_split(t.subrange(k, t.len() as int), i),
+        first_item(t.subrange(k, t.len() as int)) == i,
+    ensures
+        1 <= i <= t.len() - k,
+        wfc_pes_in_internal_subset()(t.subrange(k + i, t.len() as int)),
+        read_text_b(f, sa, lim, pre, own, cut, stack, u, t.subrange(k, t.len() as int)) == match read_item_b(
+            f,
+            sa,
+            lim,
+            pre,
+            own,
+            cut,
+            stack,
+            u,
+            t.subrange(k, k + i),
+        ) {
+            ReadB::Ok(o1, c1, u1) => prepend_b(
+                o1,
+                read_text_b(f, sa, lim, pre + o1, own_after(stack, own, t.subrange(k, k + i)), c1, stack, u1, t.subrange(k + i, t.len() as int)),
+            ),
+            other => other,
+        },
+{
+    hide(first_item);
+    hide(markupdecl_without_pe);
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    lemma_text_step(f, sa, pre, own, cut, stack, t, k, i);
+    let u0 = t.subrange(k, t.len() as int);
+    assert(u0.subrange(0, i) =~= t.subrange(k, k + i));
+    assert(u0.subrange(i, u0.len() as int) =~= t.subrange(k + i, t.len() as int));
+    let it = u0.subrange(0, i);
+    let rest = u0.subrange(i, u0.len() as int);
+    assert(u0.len() != 0);
+    assert(first_item(u0) == i);
+    assert(wfc_pes_in_internal_subset()(u0));
+    assert(own_after(stack, own, it) == (if stack.len() == 0 && !p_pe_reference()(it) { own + it } else { own }));
+    assert(read_text_b(f, sa, lim, pre, own, cut, stack, u, u0) == match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+        ReadB::Ok(o1, c1, u1) => match read_text_b(f, sa, lim, pre + o1, own_after(stack, own, it), c1, stack, u1, rest) {
+            ReadB::Ok(o2, c2, u2) => ReadB::Ok(o1 + o2, c2, u2),
+            other => other,
+        },
+        other => other,
+    });
+}
+
+/// Executable: one item `it` read with fuel `f` and the budget `lim` from the measure `u`
+/// (`read_item_b`).
+#[allow(clippy::too_many_arguments)]
+fn read_item_bx(
+    f: usize,
+    sa: bool,
+    lim: (u64, u64, u64),
+    pre: &[u32],
+    own: &[u32],
+    cut: bool,
+    stack: &mut Vec<Vec<u32>>,
+    u: (u64, u64, u64),
+    it: &[u32],
+) -> (r: ReadBX)
+    requires
+        within(mv(u), mv(lim)),
+    ensures
+        rbx_view(r) == read_item_b(f as nat, sa, mv(lim), pre@, own@, cut, sv(old(stack)@), mv(u), it@),
+        ends_within(rbx_view(r), mv(lim)),
+        final(stack)@ == old(stack)@,
+    decreases f, it@.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(pe_binds);
+    hide(pe_rt_of);
+    hide(pe_rt);
+    hide(entity_or_attlist_decl);
+    hide(p_pe_reference);
+    hide(p_name_grammar);
+    proof {
+        reveal_strlit(" ");
+        assert(str(" ") =~= seq![0x20u32]);
+    }
+    if is_pe_reference(it) && it.len() >= 2 {
+        let n = slice_subrange(it, 1, it.len() - 1);
+        proof {
+            lemma_ref_name(it@);
+            assert(n@ == it@.subrange(1, it@.len() - 1));
+        }
+        if sa && stack.is_empty() {
+            let (d, _) = pe_lookup(own, n);
+            if !d {
+                return ReadBX::Fail(Rule::WfcEntityDeclared);
+            }
+        }
+        let (_, rt) = pe_lookup(pre, n);
+        match rt {
+            Some(r) => {
+                proof {
+                    assert(pe_rt_of(pre@, n@, r@));
+                }
+                if f == 0 {
+                    return ReadBX::Fuel;
+                }
+                if stack_contains(stack.as_slice(), n) {
+                    return ReadBX::Fail(Rule::WfcNoRecursion);
+                }
+                if !is_pes_in_internal_subset(&r) {
+                    return ReadBX::Fail(Rule::WfcPeBetweenDeclarations);
+                }
+                let ghost u1 = measure_inc(mv(u), (stack@.len() + 1) as nat, r@);
+                proof {
+                    assert(sv(stack@).len() == stack@.len());
+                    assert(pe_rt(pre@, n@) == r@) by {
+                        reveal(pe_rt);
+                        reveal(pe_rt_of);
+                    }
+                }
+                // The measure with this inclusion, in wide integers.
+                let d1: u128 = stack.len() as u128 + 1;
+                let c1: u128 = u.1 as u128 + 1;
+                let s1: u128 = u.2 as u128 + r.len() as u128;
+                let dm: u128 = if (u.0 as u128) < d1 {
+                    d1
+                } else {
+                    u.0 as u128
+                };
+                proof {
+                    assert(dm == u1.0 && c1 == u1.1 && s1 == u1.2);
+                }
+                if dm > lim.0 as u128 {
+                    proof {
+                        assert(first_over(u1, mv(lim)) == Some(Limit::EntityExpansionDepth));
+                    }
+                    return ReadBX::Limit(Limit::EntityExpansionDepth);
+                }
+                if c1 > lim.1 as u128 {
+                    proof {
+                        assert(first_over(u1, mv(lim)) == Some(Limit::EntityExpansionCount));
+                    }
+                    return ReadBX::Limit(Limit::EntityExpansionCount);
+                }
+                if s1 > lim.2 as u128 {
+                    proof {
+                        assert(first_over(u1, mv(lim)) == Some(Limit::EntityExpansionSize));
+                    }
+                    return ReadBX::Limit(Limit::EntityExpansionSize);
+                }
+                let un: (u64, u64, u64) = (dm as u64, c1 as u64, s1 as u64);
+                proof {
+                    assert(mv(un) == u1);
+                    assert(first_over(u1, mv(lim)) is None);
+                }
+                let sp: [u32; 1] = [0x20];
+                let pre2 = concat(pre, &sp);
+                let ghost s0 = stack@;
+                stack.push(copy_slice(n));
+                proof {
+                    assert(sv(stack@) =~= sv(s0).push(n@));
+                }
+                let res = read_text_bx(f - 1, sa, lim, &pre2, own, cut, stack, un, &r);
+                let _ = stack.pop();
+                proof {
+                    assert(stack@ =~= s0);
+                }
+                proof {
+                    assert(sp@ =~= str(" "));
+                    assert(rbx_view(res) == read_text_b((f - 1) as nat, sa, mv(lim), pre@ + str(" "), own@, cut, sv(s0).push(n@), u1, pe_rt(pre@, n@)));
+                }
+                match res {
+                    ReadBX::Ok(o, c, u2) => {
+                        let o1 = concat(&sp, &o);
+                        let o2 = concat(&o1, &sp);
+                        assert(o2@ == str(" ") + o@ + str(" "));
+                        ReadBX::Ok(o2, c, u2)
+                    },
+                    other => other,
+                }
+            },
+            None => {
+                ReadBX::Ok(Vec::new(), cut || !sa, u)
+            },
+        }
+    } else if cut && is_entity_or_attlist_decl(it) {
+        ReadBX::Ok(Vec::new(), cut, u)
+    } else {
+        ReadBX::Ok(copy_slice(it), cut, u)
+    }
+}
+
+/// Executable: the text `t` read with fuel `f` and the budget `lim` from the measure `u`
+/// (`read_text_b`), item by item.
+#[allow(clippy::too_many_arguments)]
+fn read_text_bx(
+    f: usize,
+    sa: bool,
+    lim: (u64, u64, u64),
+    pre: &[u32],
+    own: &[u32],
+    cut: bool,
+    stack: &mut Vec<Vec<u32>>,
+    u: (u64, u64, u64),
+    t: &[u32],
+) -> (r: ReadBX)
+    requires
+        within(mv(u), mv(lim)),
+    ensures
+        rbx_view(r) == read_text_b(f as nat, sa, mv(lim), pre@, own@, cut, sv(old(stack)@), mv(u), t@),
+        ends_within(rbx_view(r), mv(lim)),
+        final(stack)@ == old(stack)@,
+    decreases f, t@.len(), 1nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(read_item_b);
+    hide(first_item);
+    hide(item_split);
+    hide(p_pe_reference);
+    if t.is_empty() || !is_pes_in_internal_subset(t) {
+        return ReadBX::Ok(Vec::new(), cut, u);
+    }
+    let tc = cp_table_full(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == t@,
+            k2 <= _s2@.len(),
+            tc@.len() == t@.len() + 1,
+            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, p_cp(), r@),
+        { copy_ends(&tc[k2]) };
+    let suf = suf_table(t, &cp);
+    let len = t.len();
+    let ghost st = sv(stack@);
+    let ghost limn = mv(lim);
+    let ghost whole = read_text_b(f as nat, sa, limn, pre@, own@, cut, st, mv(u), t@);
+    let mut k: usize = 0;
+    let mut cur = copy_slice(pre);
+    let mut acc: Vec<u32> = Vec::new();
+    let mut ownl = copy_slice(own);
+    let mut c = cut;
+    let mut um = u;
+    proof {
+        assert(t@.subrange(0, len as int) =~= t@);
+        lemma_prepend_b(Seq::empty(), Seq::empty(), whole);
+    }
+    while k < len
+        invariant
+            len == t@.len(),
+            k <= len,
+            ends_fn_at(&cp, t, p_cp()),
+            suf_ok(t@, suf@),
+            suf@[k as int],
+            stack@ == old(stack)@,
+            st == sv(stack@),
+            limn == mv(lim),
+            within(mv(um), limn),
+            cur@ == pre@ + acc@,
+            whole == read_text_b(f as nat, sa, limn, pre@, own@, cut, st, mv(u), t@),
+            prepend_b(acc@, read_text_b(f as nat, sa, limn, cur@, ownl@, c, st, mv(um), t@.subrange(k as int, len as int))) == whole,
+        decreases len - k,
+    {
+        let ghost u0 = t@.subrange(k as int, len as int);
+        let i = match first_item_at(t, &cp, &suf, k) {
+            Some(i) => i,
+            None => {
+                proof {
+                    lemma_has_split(u0);
+                }
+                return ReadBX::Fail(Rule::WfcPeBetweenDeclarations);
+            },
+        };
+        proof {
+            lemma_text_step_b(f as nat, sa, limn, cur@, ownl@, c, st, mv(um), t@, k as int, i as int);
+        }
+        let it = slice_subrange(t, k, k + i);
+        let r = read_item_bx(f, sa, lim, &cur, &ownl, c, stack, um, it);
+        match r {
+            ReadBX::Ok(o1, c1, u1) => {
+                let ghost acc0 = acc@;
+                let cur2 = concat(&cur, &o1);
+                cur = cur2;
+                let acc2 = concat(&acc, &o1);
+                acc = acc2;
+                if stack.is_empty() && !is_pe_reference(it) {
+                    let o2 = concat(&ownl, it);
+                    ownl = o2;
+                }
+                c = c1;
+                um = u1;
+                k += i;
+                proof {
+                    lemma_prepend_b(acc0, o1@, read_text_b(f as nat, sa, limn, cur@, ownl@, c, st, mv(um), t@.subrange(k as int, len as int)));
+                    assert(cur@ =~= pre@ + acc@);
+                }
+            },
+            other => {
+                return other;
+            },
+        }
+    }
+    proof {
+        assert(t@.subrange(len as int, len as int) =~= Seq::<u32>::empty());
+    }
+    ReadBX::Ok(acc, c, um)
+}
+
+// --- The budgeted reading and the reading ----------------------------------------------------
+
+/// The `Read` a budgeted outcome stands for, when it is not a limit.
+pub open spec fn strip(r: ReadB) -> Read {
+    match r {
+        ReadB::Ok(o, c, _) => Read::Ok(o, c),
+        ReadB::Fail(rule) => Read::Fail(rule),
+        _ => Read::Fuel,
+    }
+}
+
+/// The budgeted reading of an item stops at a limit, or agrees with `read_item`.
+pub proof fn lemma_agree_item(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+)
+    ensures
+        read_item_b(f, sa, lim, pre, own, cut, stack, u, it) is Limit || strip(read_item_b(f, sa, lim, pre, own, cut, stack, u, it))
+            == read_item(f, sa, pre, own, cut, stack, it),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                if first_over(u1, lim) is None {
+                    lemma_agree_text((f - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r);
+                }
+            }
+        }
+    }
+}
+
+/// The budgeted reading of a text stops at a limit, or agrees with `read_text`.
+pub proof fn lemma_agree_text(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+)
+    ensures
+        read_text_b(f, sa, lim, pre, own, cut, stack, u, t) is Limit || strip(read_text_b(f, sa, lim, pre, own, cut, stack, u, t))
+            == read_text(f, sa, pre, own, cut, stack, t),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_agree_item(f, sa, lim, pre, own, cut, stack, u, it);
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_agree_text(f, sa, lim, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// More fuel does not change an item's budgeted reading that did not run out.
+proof fn lemma_mono_item_b(
+    f: nat,
+    g: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+)
+    requires
+        f <= g,
+        !(read_item_b(f, sa, lim, pre, own, cut, stack, u, it) is Fuel),
+    ensures
+        read_item_b(g, sa, lim, pre, own, cut, stack, u, it) == read_item_b(f, sa, lim, pre, own, cut, stack, u, it),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                if first_over(u1, lim) is None {
+                    lemma_mono_text_b((f - 1) as nat, (g - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r);
+                }
+            }
+        }
+    }
+}
+
+/// More fuel does not change a text's budgeted reading that did not run out.
+proof fn lemma_mono_text_b(
+    f: nat,
+    g: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+)
+    requires
+        f <= g,
+        !(read_text_b(f, sa, lim, pre, own, cut, stack, u, t) is Fuel),
+    ensures
+        read_text_b(g, sa, lim, pre, own, cut, stack, u, t) == read_text_b(f, sa, lim, pre, own, cut, stack, u, t),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_mono_item_b(f, g, sa, lim, pre, own, cut, stack, u, it);
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_mono_text_b(f, g, sa, lim, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// Within the depth limit, fuel one more than the depth left never runs out.
+proof fn lemma_depth_item_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+)
+    requires
+        stack.len() <= lim.0,
+        f + stack.len() >= lim.0 + 1,
+    ensures
+        !(read_item_b(f, sa, lim, pre, own, cut, stack, u, it) is Fuel),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                if first_over(u1, lim) is None {
+                    lemma_depth_text_b((f - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r);
+                }
+            }
+        }
+    }
+}
+
+/// Within the depth limit, fuel one more than the depth left never runs out.
+proof fn lemma_depth_text_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+)
+    requires
+        stack.len() <= lim.0,
+        f + stack.len() >= lim.0 + 1,
+    ensures
+        !(read_text_b(f, sa, lim, pre, own, cut, stack, u, t) is Fuel),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_depth_item_b(f, sa, lim, pre, own, cut, stack, u, it);
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_depth_text_b(f, sa, lim, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// The budgeted reading of the internal subset `x` never runs out of fuel, and it stops at a
+/// limit or agrees with the reading (`dtd_read`).
+pub proof fn lemma_dtd_read_b(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
+    ensures
+        !(dtd_read_b(sa, lim, x) is Fuel),
+        dtd_read_b(sa, lim, x) is Limit || strip(dtd_read_b(sa, lim, x)) == dtd_read(sa, x),
+{
+    let e = Seq::<u32>::empty();
+    let z = (0nat, 0nat, 0nat);
+    lemma_depth_text_b(lim.0 + 1, sa, lim, e, e, false, Seq::empty(), z, x);
+    crate::interp::fuel::lemma_dtd_read_fuel(sa, x);
+    let g = if x.len() > lim.0 + 1 { x.len() as nat } else { lim.0 + 1 };
+    lemma_mono_text_b(lim.0 + 1, g, sa, lim, e, e, false, Seq::empty(), z, x);
+    lemma_agree_text(g, sa, lim, e, e, false, Seq::empty(), z, x);
+    lemma_mono_text(x.len() as nat, g, sa, e, e, false, Seq::empty(), x);
+}
+
+/// The measure `a` is at most `b`, in every part.
+pub open spec fn le3(a: (nat, nat, nat), b: (nat, nat, nat)) -> bool {
+    a.0 <= b.0 && a.1 <= b.1 && a.2 <= b.2
+}
+
+/// The measure of a successful outcome, or none.
+pub open spec fn ok_measure(r: ReadB) -> Option<(nat, nat, nat)> {
+    match r {
+        ReadB::Ok(_, _, u) => Some(u),
+        _ => None,
+    }
+}
+
+/// An item's budgeted reading only adds to the measure, and a successful one reads the same with
+/// any budget `lim2` its measure fits.
+proof fn lemma_budget_item(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    lim2: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+)
+    ensures
+        read_item_b(f, sa, lim, pre, own, cut, stack, u, it) is Ok ==> le3(u, ok_measure(read_item_b(f, sa, lim, pre, own, cut, stack, u, it))->0),
+        read_item_b(f, sa, lim, pre, own, cut, stack, u, it) is Ok && within(ok_measure(read_item_b(f, sa, lim, pre, own, cut, stack, u, it))->0, lim2)
+            ==> read_item_b(f, sa, lim2, pre, own, cut, stack, u, it) == read_item_b(f, sa, lim, pre, own, cut, stack, u, it),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                if first_over(u1, lim) is None {
+                    lemma_budget_text((f - 1) as nat, sa, lim, lim2, pre + str(" "), own, cut, stack.push(n), u1, r);
+                }
+            }
+        }
+    }
+}
+
+/// A text's budgeted reading only adds to the measure, and a successful one reads the same with
+/// any budget `lim2` its measure fits.
+proof fn lemma_budget_text(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    lim2: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+)
+    ensures
+        read_text_b(f, sa, lim, pre, own, cut, stack, u, t) is Ok ==> le3(u, ok_measure(read_text_b(f, sa, lim, pre, own, cut, stack, u, t))->0),
+        read_text_b(f, sa, lim, pre, own, cut, stack, u, t) is Ok && within(ok_measure(read_text_b(f, sa, lim, pre, own, cut, stack, u, t))->0, lim2)
+            ==> read_text_b(f, sa, lim2, pre, own, cut, stack, u, t) == read_text_b(f, sa, lim, pre, own, cut, stack, u, t),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_budget_item(f, sa, lim, lim2, pre, own, cut, stack, u, it);
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_budget_text(f, sa, lim, lim2, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// A budgeted reading of the internal subset that succeeds reads the same with any budget its
+/// measure fits: in particular with any larger budget (decision 0008).
+pub proof fn lemma_dtd_read_b_budget(sa: bool, lim: (nat, nat, nat), lim2: (nat, nat, nat), x: Seq<u32>)
+    requires
+        dtd_read_b(sa, lim, x) is Ok,
+        within(ok_measure(dtd_read_b(sa, lim, x))->0, lim2),
+    ensures
+        dtd_read_b(sa, lim2, x) == dtd_read_b(sa, lim, x),
+{
+    let e = Seq::<u32>::empty();
+    let st = Seq::<Seq<u32>>::empty();
+    let z = (0nat, 0nat, 0nat);
+    let g = if lim.0 > lim2.0 { lim.0 + 1 } else { lim2.0 + 1 };
+    lemma_mono_text_b(lim.0 + 1, g, sa, lim, e, e, false, st, z, x);
+    lemma_budget_text(g, sa, lim, lim2, e, e, false, st, z, x);
+    lemma_depth_text_b(lim2.0 + 1, sa, lim2, e, e, false, st, z, x);
+    lemma_mono_text_b(lim2.0 + 1, g, sa, lim2, e, e, false, st, z, x);
+}
+
+/// A successful budgeted reading of the internal subset ends within its budget.
+pub proof fn lemma_dtd_read_b_within(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
+    ensures
+        ends_within(dtd_read_b(sa, lim, x), lim),
+{
+    lemma_within_text(lim.0 + 1, sa, lim, Seq::empty(), Seq::empty(), false, Seq::empty(), (0nat, 0nat, 0nat), x);
+}
+
+/// A budgeted reading from within the budget ends within it.
+proof fn lemma_within_item(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+)
+    requires
+        within(u, lim),
+    ensures
+        ends_within(read_item_b(f, sa, lim, pre, own, cut, stack, u, it), lim),
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                if first_over(u1, lim) is None {
+                    lemma_within_text((f - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r);
+                }
+            }
+        }
+    }
+}
+
+/// A budgeted reading from within the budget ends within it.
+proof fn lemma_within_text(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+)
+    requires
+        within(u, lim),
+    ensures
+        ends_within(read_text_b(f, sa, lim, pre, own, cut, stack, u, t), lim),
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_within_item(f, sa, lim, pre, own, cut, stack, u, it);
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_within_text(f, sa, lim, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// Executable: the internal subset `x` read with the budget `lim` (`dtd_read_b`).
+pub fn dtd_read_bx(sa: bool, lim: (u64, u64, u64), x: &[u32]) -> (r: ReadBX)
+    ensures
+        rbx_view(r) == dtd_read_b(sa, mv(lim), x@),
+        !(rbx_view(r) is Fuel),
+{
+    let mut stack: Vec<Vec<u32>> = Vec::new();
+    proof {
+        assert(sv(stack@) =~= Seq::<Seq<u32>>::empty());
+    }
+    let e: Vec<u32> = Vec::new();
+    let ghost limn = mv(lim);
+    let ghost z = (0nat, 0nat, 0nat);
+    // Fuel one more than the depth limit never runs out; so does fuel `x.len()`, which bounds
+    // the nesting of any reading (`interp::fuel`). The smaller of the two fits a `usize`.
+    let f: usize = if (lim.0 as u128) < (x.len() as u128) {
+        lim.0 as usize + 1
+    } else {
+        x.len()
+    };
+    let r = read_text_bx(f, sa, lim, e.as_slice(), e.as_slice(), false, &mut stack, (0, 0, 0), x);
+    proof {
+        assert(e@ =~= Seq::<u32>::empty());
+        assert(mv((0u64, 0u64, 0u64)) == z);
+        let es = Seq::<u32>::empty();
+        let st = Seq::<Seq<u32>>::empty();
+        if (lim.0 as u128) < (x.len() as u128) {
+            assert(f as nat == limn.0 + 1);
+        } else {
+            // At fuel `x.len()` the reading does not run out, so neither does the budgeted one.
+            crate::interp::fuel::lemma_dtd_read_fuel(sa, x@);
+            lemma_agree_text(f as nat, sa, limn, es, es, false, st, z, x@);
+            lemma_mono_text_b(f as nat, limn.0 + 1, sa, limn, es, es, false, st, z, x@);
+        }
+        lemma_depth_text_b(limn.0 + 1, sa, limn, es, es, false, st, z, x@);
     }
     r
 }
