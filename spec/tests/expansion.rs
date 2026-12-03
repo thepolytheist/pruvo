@@ -105,6 +105,39 @@ fn references() {
     assert_eq!(att("]]>"), owned(&[]));
 }
 
+use pruvo_spec::interp::refscan::{element_char_refs_of, rt_char_refs_of};
+
+/// The character references of an element and of replacement texts: only those read as
+/// references, in order, each the whole `CharRef` (decision 0010).
+#[test]
+fn char_references() {
+    let el = |s: &str| refs(element_char_refs_of(&cps(s)));
+    assert_eq!(
+        el(
+            "<a x='&#0;&e;' y=\"&#x3C;\">t&#65;&g;<![CDATA[&#1;]]><!-- &#2; --><?p &#3;?><b z='&#xD800;'>&#x110000;</b></a>"
+        ),
+        owned(&[
+            (false, "&#0;"),
+            (false, "&#x3C;"),
+            (false, "&#65;"),
+            (false, "&#xD800;"),
+            (false, "&#x110000;")
+        ])
+    );
+    assert_eq!(el("<a>&e;</a>"), owned(&[]));
+    assert_eq!(el("<a>&#;</a>"), None);
+    let content = |s: &str| refs(rt_char_refs_of(false, &cps(s)));
+    assert_eq!(
+        content("&#0;<b x='&#1;'/>&e;<!--&#2;-->"),
+        owned(&[(false, "&#0;"), (false, "&#1;")])
+    );
+    assert_eq!(content("&#38;#0;"), owned(&[(false, "&#38;")]));
+    assert_eq!(content("<b>"), None);
+    let att = |s: &str| refs(rt_char_refs_of(true, &cps(s)));
+    assert_eq!(att("a'&e;&#60;"), owned(&[(false, "&#60;")]));
+    assert_eq!(att("a<b"), None);
+}
+
 use pruvo_spec::interp::entities::internal_entities_of;
 
 /// The replacement texts of a subset's internal entities: one per binding declaration
