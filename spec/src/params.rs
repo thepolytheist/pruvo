@@ -343,9 +343,10 @@ pub open spec fn roots_text(
 }
 
 /// The `AttlistDecl`s of the internal subset `x` as read (`dtd_read`), with the DTD as read
-/// before each (decision 0009): at the fuel `dtd_read` takes.
+/// before each (decision 0009): at the fuel `dtd_read` takes. A reading that fails has none: its
+/// document is not well-formed (§4.1, §2.8), whatever its default values.
 pub open spec fn dtd_roots(sa: bool, x: Seq<u32>) -> Seq<DefaultRoot> {
-    if exists|f: nat| !(#[trigger] dtd_read_at(f, sa, x) is Fuel) {
+    if dtd_read(sa, x) is Ok {
         let f = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, x) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, x) is Fuel;
         roots_text(f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x)
     } else {

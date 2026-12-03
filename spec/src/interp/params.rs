@@ -1919,13 +1919,14 @@ proof fn lemma_mono_roots_text(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq
     }
 }
 
-/// The `AttlistDecl`s at any fuel whose reading does not run out are `dtd_roots`.
+/// The `AttlistDecl`s at any fuel whose reading succeeds are `dtd_roots`.
 pub proof fn lemma_dtd_roots_at(sa: bool, x: Seq<u32>, f: nat)
     requires
-        !(dtd_read_at(f, sa, x) is Fuel),
+        dtd_read_at(f, sa, x) is Ok,
     ensures
         dtd_roots(sa, x) == roots_text(f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x),
 {
+    lemma_dtd_read_at(sa, x, f);
     let m0 = lemma_least_fuel(sa, x, f);
     assert(!(dtd_read_at(m0, sa, x) is Fuel) && forall|g: nat| g < m0 ==> dtd_read_at(g, sa, x) is Fuel);
     let m = choose|m: nat| !(#[trigger] dtd_read_at(m, sa, x) is Fuel) && forall|g: nat| g < m ==> dtd_read_at(g, sa, x) is Fuel;
@@ -1937,14 +1938,14 @@ pub proof fn lemma_dtd_roots_at(sa: bool, x: Seq<u32>, f: nat)
 
 /// Executable: the internal subset `x` as read (`dtd_read`), with its `AttlistDecl`s
 /// (`dtd_roots`), their prefixes taken from the output and from the internal subset's own
-/// declarations (the third component).
+/// declarations (the third component). A reading that fails returns no roots.
 pub fn dtd_roots_x(sa: bool, x: &[u32]) -> (r: (ReadX, Vec<RootX>, Vec<u32>))
     ensures
         rx_view(r.0) == dtd_read(sa, x@),
         !(rx_view(r.0) is Fuel),
         match r.0 {
             ReadX::Ok(o, _) => roots_ok(r.1@, dtd_roots(sa, x@), o@, r.2@),
-            _ => true,
+            _ => r.1@.len() == 0 && dtd_roots(sa, x@) == Seq::<DefaultRoot>::empty(),
         },
 {
     let mut stack: Vec<Vec<u32>> = Vec::new();
@@ -1952,16 +1953,22 @@ pub fn dtd_roots_x(sa: bool, x: &[u32]) -> (r: (ReadX, Vec<RootX>, Vec<u32>))
         assert(sv(stack@) =~= Seq::<Seq<u32>>::empty());
     }
     let e: Vec<u32> = Vec::new();
-    let r = roots_text_x(x.len(), sa, e.as_slice(), e.as_slice(), false, &mut stack, x);
+    let (res, rs, own) = roots_text_x(x.len(), sa, e.as_slice(), e.as_slice(), false, &mut stack, x);
     proof {
         assert(e@ =~= Seq::<u32>::empty());
         crate::interp::fuel::lemma_dtd_read_fuel(sa, x@);
-        lemma_dtd_roots_at(sa, x@, x@.len() as nat);
-        if let ReadX::Ok(o, _) = &r.0 {
-            assert(e@ + o@ =~= o@);
-        }
     }
-    r
+    match res {
+        ReadX::Ok(o, c) => {
+            proof {
+                lemma_dtd_roots_at(sa, x@, x@.len() as nat);
+                assert(e@ + o@ =~= o@);
+            }
+            (ReadX::Ok(o, c), rs, own)
+        },
+        // A failed reading has no roots (`dtd_roots`).
+        other => (other, Vec::new(), own),
+    }
 }
 
 // --- The budgeted reading (decision 0008) -----------------------------------------------------

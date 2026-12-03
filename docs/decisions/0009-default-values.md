@@ -146,7 +146,8 @@ New items only, in `params.rs`:
 
   A declaration the §5.1 cutoff skips is not listed, and the declarations in an included
   parameter entity are listed in reading order.
-- `dtd_roots(sa, x)` takes them at the fuel `dtd_read` takes.
+- `dtd_roots(sa, x)` takes them at the fuel `dtd_read` takes. A reading that fails has none: its
+  document is not well-formed whatever its default values, and `dtd_roots_x` then returns none.
 
 Where Entity Declared applies (`prolog_declaring`), the subset has no parameter-entity reference
 or is standalone. Either way nothing is cut, so the roots with `top` are every `AttlistDecl`

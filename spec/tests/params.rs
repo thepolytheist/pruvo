@@ -303,6 +303,11 @@ fn default_roots() {
         Some(vec![])
     );
     assert_eq!(roots(false, ""), Some(vec![]));
-    // No roots when the reading fails.
+    // No roots when the reading fails, even for a declaration read before the failure.
     assert_eq!(roots(false, "<!ENTITY % p '&#37;p;'> %p;"), None);
+    let (r, rs, _) = dtd_roots_x(
+        false,
+        &cps("<!ENTITY % p '<!ATTLIST d a CDATA \"x\">&#37;p;'>%p;"),
+    );
+    assert!(matches!(r, ReadX::Fail(_)) && rs.is_empty());
 }
