@@ -6281,8 +6281,10 @@ pub open spec fn dtd_stops(s: Seq<u32>) -> bool {
     &&& exists|k: int| 3 <= k < 6 && #[trigger] doc_event(s, DEFAULT_BUDGET, k) && forall|k2: int| 0 <= k2 < k ==> !doc_event(s, DEFAULT_BUDGET, k2)
 }
 
-/// Executable: `dtd_stops`.
-fn stops_default(s: &[u32]) -> (r: bool)
+/// Executable: `dtd_stops`: whether `check_expansion_constraints` and `check_entity_refs`
+/// return `None` because the reading of the DTD stopped at a limit, not because the document
+/// breaks none of their constraints.
+pub fn stops_default(s: &[u32]) -> (r: bool)
     ensures
         r == dtd_stops(s@),
 {
@@ -7031,6 +7033,19 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r:
     ensures
         lim3(s@, x@, b, r),
 {
+    // Without a split, no limit counts: skip the read.
+    let ps = splits_with(s, tel, x);
+    if ps.is_empty() {
+        let _sl = s.len();
+        proof {
+            reveal(x_exceeds);
+            let bb = bsub(b, ok_m(dtd_read_b(doc_standalone(s@), budget_lim(b), x@)));
+            lemma_x_limits_end(s@, x@, bb, ps@, Limit::EntityExpansionDepth, false);
+            lemma_x_limits_end(s@, x@, bb, ps@, Limit::EntityExpansionCount, false);
+            lemma_x_limits_end(s@, x@, bb, ps@, Limit::EntityExpansionSize, false);
+        }
+        return (false, false, false);
+    }
     let lim = (b.max_depth, b.max_count, b.max_size);
     let rd = dtd_read_bx(sa, lim, x);
     proof {

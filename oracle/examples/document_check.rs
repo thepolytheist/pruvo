@@ -1,4 +1,6 @@
-//! Reads one candidate document per line on stdin and prints nine digits, each `1` or `0`:
+//! Reads one candidate document per line on stdin and prints nine digits, each `1` or `0`
+//! (the last two are `2` when the reading of the DTD stopped at a limit of `DEFAULT_BUDGET`, so
+//! those checks did not run; decision 0008):
 //! whether the verified checker accepts it as a [1] document, whether its root element also
 //! satisfies WFC Element Type Match, whether it satisfies WFC Unique Att Spec, WFC Entity
 //! Declared, WFC Parsed Entity, WFC No External Entity References, WFC No < in Attribute
@@ -13,6 +15,7 @@ use pruvo_spec::interp::document::{
 use pruvo_spec::interp::entities::{
     check_entity_refs, check_expansion_constraints, is_entity_declared,
     is_no_external_entity_references, is_no_lt_in_attribute_values, is_parsed_entity,
+    stops_default,
 };
 use std::io::BufRead;
 
@@ -24,6 +27,8 @@ fn main() {
             .replace("\\t", "\t")
             .replace("\\n", "\n");
         let s: Vec<u32> = line.chars().map(u32::from).collect();
+        let stopped = stops_default(&s);
+        let refs_digit = |none: bool| if stopped { 2 } else { u8::from(none) };
         println!(
             "{}{}{}{}{}{}{}{}{}",
             u8::from(is_document(&s)),
@@ -33,8 +38,8 @@ fn main() {
             u8::from(is_parsed_entity(&s)),
             u8::from(is_no_external_entity_references(&s)),
             u8::from(is_no_lt_in_attribute_values(&s)),
-            u8::from(check_expansion_constraints(&s).is_none()),
-            u8::from(check_entity_refs(&s).is_none())
+            refs_digit(check_expansion_constraints(&s).is_none()),
+            refs_digit(check_entity_refs(&s).is_none())
         );
     }
 }
