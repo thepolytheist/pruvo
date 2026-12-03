@@ -6058,7 +6058,7 @@ fn roots_best(
     let ghost b0 = best;
     let mut best = best;
     let mut k: usize = 0;
-    while k < roots.len()
+    while k < roots.len() && best > lo
         invariant
             lo <= best <= b0,
             b0 <= hi,
@@ -6080,6 +6080,21 @@ fn roots_best(
             assert(roots@[k as int].0 <= o@.len() && roots@[k as int].1 <= own@.len());
         }
         match attlist_default_refs_of(decl.as_slice()) {
+            Some(refs) if refs.is_empty() => {
+                // No reference: no constraint to break (`from_roots` is empty).
+                proof {
+                    assert forall|w: int, k2: int, ns: Seq<RefT>|
+                        lo <= w < best && 0 <= k2 < k + 1 && #[trigger] attlist_default_refs()(rts[k2].3, ns) implies #[trigger] dflt_root_ok(w, rts[k2], ns, wd) by {
+                        if k2 == k as int {
+                            assert(rts[k as int].3 == decl@);
+                            assert(ns == refs_view(refs@));
+                            assert(ns.len() == 0);
+                            reveal(split_ok);
+                            assert forall|a: bool, n: Seq<u32>| !#[trigger] from_roots(gdef(w, rts[k2]), ns, a, n) by {}
+                        }
+                    }
+                }
+            },
             Some(refs) => {
                 let y = slice_subrange(o, 0, pl);
                 let yo = slice_subrange(own, 0, ol);
@@ -6188,6 +6203,10 @@ fn dflt_first_broken(s: &[u32], x: &[u32], sa: bool, ps: &[(usize, usize)], pd: 
     hide(dtd_text);
     let _sl = s.len();
     let ghost rts = dtd_roots(sa, x@);
+    // No constraint left to search: skip the read.
+    if lo >= hi {
+        return hi;
+    }
     let (res, roots, own) = dtd_roots_x(sa, x);
     let o: Vec<u32> = match res {
         ReadX::Ok(o, _) => o,
@@ -6204,7 +6223,8 @@ fn dflt_first_broken(s: &[u32], x: &[u32], sa: bool, ps: &[(usize, usize)], pd: 
     }
     let mut best: u8 = hi;
     let mut q: usize = 0;
-    while q < ps.len()
+    // Once `best` is `lo`, no earlier constraint can be found.
+    while q < ps.len() && best > lo
         invariant
             lo <= best <= hi,
             hi <= 8,

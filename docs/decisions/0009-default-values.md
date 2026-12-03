@@ -177,8 +177,12 @@ PR 3 is split in two: 3a for the constraints, 3b for the budget (decision 5).
   - `dflt_first_broken` reads the roots once per subset (`dtd_roots_x`). For each split and
     root, `root_first_broken` builds the reference graph of the root's prefix, and for Entity
     Declared that of the subset's own declarations before it.
-  - The tables are rebuilt for each root, so the work is quadratic in the number of
-    declarations; deriving each prefix's bindings from the whole DTD's is left for later.
+  - A root whose default values hold no reference is skipped, and the search stops once no
+    earlier constraint can be found.
+  - The tables are rebuilt for each root with references, from that root's prefix. That is at
+    least quadratic in the number of such declarations, and the table building itself can
+    add a further factor. Sharing the bindings across roots (each still limited to its own
+    prefix, so that a later declaration never serves an earlier default) is left for later.
 - **T4a:** `lemma_reach_child` covers the new disjunct (`lemma_default_reach_child`).
 
 PR 3b adds the default values' expansions to `doc_measures`.
