@@ -1,7 +1,7 @@
 # 0008: The budget applies while the DTD is read (amends T4a, part 2)
 
-- **Status:** Proposed: the design and the amended T4a statement are for review; definitions,
-  checkers and proofs follow
+- **Status:** Accepted; implemented in #50 (the budgeted reading) and the PR of ledger 0016
+  (the verdict, the measures and the amended T4a)
 - **Date:** 2026-12-03
 - **Plan step:** Phase 1, step 4 (plan §4); PR 3b of [decision 0007](0007-parameter-entities.md);
   theorem T4 (plan §6.2), amending the statement frozen by
@@ -151,3 +151,23 @@ no least-fuel choice is needed. Proven in `interp::params`:
 
 No existing definition changes here; PR 3 puts the reading into `doc_measures` and
 `spec_expansion_result`.
+
+## Follow-up: the verdict, the measures and T4a (PR 3, ledger 0016)
+
+- **Spec (`expansion.rs`):**
+  - `dtd_fails(s, b, rule)` and `dtd_limit(s, b, l)` are about the budgeted reading. They come
+    right after [1] `document` in `spec_expansion_result`.
+  - `doc_measures` combines `dtd_measure` with the element's measure (`combine_doc`).
+  - `t4a_statement` part 2 is amended as above.
+- **Checker (`interp::entities`):**
+  - `dtd_events` finds the first reading event over every candidate subset.
+  - `check_expansion` maps that event to the outcome. Once every reading succeeds
+    (`all_ok`), it checks the element's measures against the budget less the DTD's (`bsub`,
+    `lemma_over_bsub`).
+  - `check_expansion_constraints` and `check_entity_refs` read with `DEFAULT_BUDGET` and report
+    nothing when that reading stops at a limit (`dtd_stops`).
+  - Constraints 8 to 10 of the search stay, over the reading without a budget (`dtd_fails_u`).
+    They hold whenever every budgeted reading succeeds (`lemma_no_event`).
+- **T4a (`interp::t4a`):**
+  - Part 3 follows from `lemma_dtd_read_b_budget`.
+  - Part 1's length bound takes the DTD's measure from the budgeted reading within `b`.

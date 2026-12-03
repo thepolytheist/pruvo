@@ -449,8 +449,14 @@ fn dtd_as_read() {
     // its replacement text is checked like any other.
     let pe = |decl: &str, body: &str| format!("<!DOCTYPE d [<!ENTITY % p '{decl}'>%p;]>{body}");
     assert_eq!(outcome(&pe("<!ENTITY e \"x\">", "<d>&e;</d>"), w), "within");
+    // Its inclusion counts too (decision 0008): one expansion copying 15 characters, then two
+    // of `e` copying one each.
     assert_eq!(
-        outcome(&pe("<!ENTITY e \"x\">", "<d>&e;&e;</d>"), budget(1, 1, 1)),
+        outcome(&pe("<!ENTITY e \"x\">", "<d>&e;&e;</d>"), budget(1, 3, 17)),
+        "within"
+    );
+    assert_eq!(
+        outcome(&pe("<!ENTITY e \"x\">", "<d>&e;&e;</d>"), budget(1, 2, 17)),
         "count"
     );
     assert_eq!(
@@ -523,4 +529,35 @@ fn dtd_as_read() {
         "[<!NOTATION n SYSTEM 'n'><!ENTITY e '&u;'><!ENTITY % p",
     );
     assert_eq!(check_entity_refs(&cps(&unp)), Some(Rule::WfcParsedEntity));
+}
+
+#[test]
+fn dtd_budget() {
+    // The reading of the DTD and the expansion of the element share one budget (decision
+    // 0008): depth is the deeper of the two, counts and sizes add up. Here the reading includes
+    // `p` once (depth 1, count 1, size 16) and the element expands `e` once (1, 1, 2).
+    let doc = "<!DOCTYPE d [<!ENTITY % p '<!ENTITY e \"xx\">'>%p;]><d>&e;</d>";
+    assert_eq!(outcome(doc, budget(1, 2, 18)), "within");
+    assert_eq!(outcome(doc, budget(0, 2, 18)), "depth");
+    assert_eq!(outcome(doc, budget(1, 1, 18)), "count");
+    assert_eq!(outcome(doc, budget(1, 2, 17)), "size");
+    // The reading's first event decides: a limit reached while reading hides a later failure,
+    // and a failure reached first is reported whatever the budget.
+    let late = "<!DOCTYPE d [<!ENTITY % a '<?p?>'>%a;%a;<!ENTITY % r '&#37;r;'>%r;]><d/>";
+    assert_eq!(outcome(late, DEFAULT_BUDGET), "WFC-NO-RECURSION");
+    assert_eq!(outcome(late, budget(5, 2, 100)), "count");
+    let early = "<!DOCTYPE d [<!ENTITY % r '&#37;r;'>%r;<!ENTITY % a '<?p?>'>%a;%a;]><d/>";
+    assert_eq!(outcome(early, budget(5, 1, 100)), "WFC-NO-RECURSION");
+    // A doubling chain of parameter entities stops at the count limit while it is read,
+    // instead of reading 2^39 declarations.
+    let mut chain = String::from("<!DOCTYPE d [<!ENTITY % a0 '<!ENTITY e \"x\">'>");
+    for k in 1..40 {
+        chain.push_str(&format!(
+            "<!ENTITY % a{k} '&#37;a{};&#37;a{};'>",
+            k - 1,
+            k - 1
+        ));
+    }
+    chain.push_str("%a39;]><d>&e;</d>");
+    assert_eq!(outcome(&chain, budget(64, 20, 10_000_000)), "count");
 }

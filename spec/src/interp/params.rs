@@ -2261,6 +2261,123 @@ proof fn lemma_within_text(
     }
 }
 
+/// The rules a reading can fail with (decision 0007).
+pub open spec fn read_rule(r: Rule) -> bool {
+    r == Rule::WfcEntityDeclared || r == Rule::WfcNoRecursion || r == Rule::WfcPeBetweenDeclarations
+}
+
+/// A budgeted reading of an item fails only with the rules of the reading.
+proof fn lemma_fail_item_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    it: Seq<u32>,
+)
+    ensures
+        match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+            ReadB::Fail(r) => read_rule(r),
+            _ => true,
+        },
+    decreases f, it.len(), 0nat,
+{
+    hide(wfc_pes_in_internal_subset);
+    hide(entity_or_attlist_decl);
+    hide(pe_binds);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                let u1 = measure_inc(u, stack.len() + 1, r);
+                if first_over(u1, lim) is None {
+                    lemma_fail_text_b((f - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r);
+                }
+            }
+        }
+    }
+}
+
+/// A budgeted reading of a text fails only with the rules of the reading.
+proof fn lemma_fail_text_b(
+    f: nat,
+    sa: bool,
+    lim: (nat, nat, nat),
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    stack: Seq<Seq<u32>>,
+    u: (nat, nat, nat),
+    t: Seq<u32>,
+)
+    ensures
+        match read_text_b(f, sa, lim, pre, own, cut, stack, u, t) {
+            ReadB::Fail(r) => read_rule(r),
+            _ => true,
+        },
+    decreases f, t.len(), 1nat,
+{
+    hide(item);
+    hide(wfc_pes_in_internal_subset);
+    hide(p_pe_reference);
+    hide(entity_or_attlist_decl);
+    hide(pe_rt_of);
+    hide(pe_binds);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            lemma_fail_item_b(f, sa, lim, pre, own, cut, stack, u, it);
+            match read_item_b(f, sa, lim, pre, own, cut, stack, u, it) {
+                ReadB::Ok(o1, c1, u1) => {
+                    let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                        own + it
+                    } else {
+                        own
+                    };
+                    lemma_fail_text_b(f, sa, lim, pre + o1, own2, c1, stack, u1, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// The budgeted reading of the internal subset fails only with the rules of the reading, and
+/// otherwise succeeds or stops at a limit.
+pub proof fn lemma_dtd_read_b_cases(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
+    ensures
+        dtd_read_b(sa, lim, x) is Ok || dtd_read_b(sa, lim, x) is Limit || (dtd_read_b(sa, lim, x) is Fail && read_rule(
+            dtd_read_b(sa, lim, x)->Fail_0,
+        )),
+{
+    lemma_dtd_read_b(sa, lim, x);
+    lemma_fail_text_b(lim.0 + 1, sa, lim, Seq::empty(), Seq::empty(), false, Seq::empty(), (0nat, 0nat, 0nat), x);
+}
+
+/// Two budgeted readings of the internal subset that succeed have the same outcome.
+pub proof fn lemma_dtd_read_b_same(sa: bool, lim1: (nat, nat, nat), lim2: (nat, nat, nat), x: Seq<u32>)
+    requires
+        dtd_read_b(sa, lim1, x) is Ok,
+        dtd_read_b(sa, lim2, x) is Ok,
+    ensures
+        dtd_read_b(sa, lim1, x) == dtd_read_b(sa, lim2, x),
+{
+    let lim3 = (
+        if lim1.0 < lim2.0 { lim2.0 } else { lim1.0 },
+        if lim1.1 < lim2.1 { lim2.1 } else { lim1.1 },
+        if lim1.2 < lim2.2 { lim2.2 } else { lim1.2 },
+    );
+    lemma_dtd_read_b_within(sa, lim1, x);
+    lemma_dtd_read_b_within(sa, lim2, x);
+    lemma_dtd_read_b_budget(sa, lim1, lim3, x);
+    lemma_dtd_read_b_budget(sa, lim2, lim3, x);
+}
+
 /// Executable: the internal subset `x` read with the budget `lim` (`dtd_read_b`).
 pub fn dtd_read_bx(sa: bool, lim: (u64, u64, u64), x: &[u32]) -> (r: ReadBX)
     ensures

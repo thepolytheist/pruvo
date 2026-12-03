@@ -179,9 +179,14 @@ def main():
             "libxml2": rejected("pruvo-oracle-libxml2", d, "xmllint --noout --nonet"),
             "expat": rejected("pruvo-oracle-expat", d, "xmlwf"),
         }
-    disagreements, set_aside = [], 0
+    disagreements, set_aside, stopped = [], 0, 0
     for i, c in enumerate(cases):
         f = f"d{i}.xml"
+        if "2" in out[i]:
+            # The reading of the DTD stopped at a limit of the budget: the last two checks did
+            # not run (decision 0008), so there is no verdict to compare.
+            stopped += 1
+            continue
         accepted = out[i] == "111111111"
         if accepted and wfc_filter(c):
             set_aside += 1
@@ -197,6 +202,7 @@ def main():
           f"and the step-3 entity rules: {sum(x[:8] == '11111111' for x in out)}  "
           f"and indirect references: {sum(x == '111111111' for x in out)}  "
           f"set aside (constraints not specified yet): {set_aside}  "
+          f"stopped at the budget: {stopped}  "
           f"disagreements: {len(disagreements)}")
     for c, res in disagreements[:60]:
         print(repr(c), " ".join(f"{k}={'accept' if b else 'reject'}" for k, b in res.items()))
