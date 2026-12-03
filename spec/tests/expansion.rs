@@ -132,6 +132,12 @@ fn char_references() {
         owned(&[(false, "&#0;"), (false, "&#1;")])
     );
     assert_eq!(content("&#38;#0;"), owned(&[(false, "&#38;")]));
+    // Two readings: the entity value '&#38;#0;' has replacement text `&#0;`, whose reference
+    // is then read as a reference (§4.4.5, then §4.4.2).
+    assert_eq!(
+        content(&rt("'&#38;#0;'").unwrap()),
+        owned(&[(false, "&#0;")])
+    );
     assert_eq!(content("<b>"), None);
     let att = |s: &str| refs(rt_char_refs_of(true, &cps(s)));
     assert_eq!(att("a'&e;&#60;"), owned(&[(false, "&#60;")]));
