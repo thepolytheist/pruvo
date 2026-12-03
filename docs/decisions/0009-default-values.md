@@ -204,23 +204,24 @@ PR 3b adds the default values' expansions to `doc_measures`.
 
 ## Follow-up: the harness (PR 4)
 
-`oracle/spike/default_diff.py` builds 3,360 documents. Each combines:
-- a declaration of `e` and one of `f` (the rows of the table above);
+`oracle/spike/default_diff.py` builds 4,032 documents. Each combines:
+- a declaration of `e` (once, or twice in either order, for the first binding declaration)
+  and one of `f` (the rows of the table above);
 - an `AttlistDecl` whose defaults reference `e` or `u`, or hold a character reference;
 - an order: the declarations before it, after it, after `%u;`, or with the `AttlistDecl`
   read from a parameter entity;
 - `standalone='yes'` or not, and an external subset or not.
 
 The script compares the verified verdict (`oracle/examples/pe_check.rs`) with libxml2 and
-expat. Documents with `SYSTEM` are compared with libxml2 only, as in `pe_diff.py`. 268
+expat. Documents with `SYSTEM` are compared with libxml2 only, as in `pe_diff.py`. 310
 disagree, in three shapes:
 
-- **152, after `%u;`:** libxml2 processes the declarations after the cutoff, so it rejects a
+- **176, after `%u;`:** libxml2 processes the declarations after the cutoff, so it rejects a
   default value the spec and expat do not process (ledger 0017).
-- **24, after `%u;`:** expat does not check the declarations after the cutoff at all, so it
+- **30, after `%u;`:** expat does not check the declarations after the cutoff at all, so it
   accepts `&#0;` in a default value there. It also accepts a `<` or a bare `&` in one. The
   spec and libxml2 reject (ledger 0023, IMPL-BUG:expat).
-- **92, read from a parameter entity, with `standalone='yes'`:** libxml2 applies Entity
+- **104, read from a parameter entity, with `standalone='yes'`:** libxml2 applies Entity
   Declared to an undeclared reference in a default value read from a parameter entity. The
   spec, as decision 4 says, and expat treat the reference as occurring within the parameter
   entity (ledger 0024, STD-AMBIGUITY).

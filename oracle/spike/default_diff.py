@@ -49,6 +49,8 @@ ES = [
     "<!ENTITY e '&e;'>",
     "<!ENTITY e '&f;'>",
     "<!ENTITY e '<b/>'>",
+    "<!ENTITY e 'x'><!ENTITY e '&#60;'>",
+    "<!ENTITY e '&#60;'><!ENTITY e 'x'>",
     "<!ENTITY e SYSTEM 'e.ent'>",
     "<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'e.ent' NDATA n>",
 ]
