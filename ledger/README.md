@@ -34,3 +34,7 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0014](0014.md) | The binding declaration of a parameter entity is not pinned to a position (`pe_binds` depended on a parse) | SPEC-BUG |
 | [0015](0015.md) | Entities bind and expand over the internal subset, not over the DTD as read (decision 0007, PR 3a) | SPEC-BUG |
 | [0016](0016.md) | Parameter-entity inclusions escape the expansion budget, and the checker reads the DTD without a bound (decision 0008) | SPEC-BUG |
+| [0017](0017.md) | libxml2 processes entity declarations after an unread parameter-entity reference (§5.1) | IMPL-BUG:libxml2 |
+| [0018](0018.md) | libxml2 accepts, with `standalone='yes'`, a reference to an entity declared only inside a parameter entity | IMPL-BUG:libxml2 |
+| [0019](0019.md) | A parameter-entity reference inside an entity value in an internal parameter entity's replacement text: the spec rejects, libxml2 and expat accept | STD-AMBIGUITY |
+| [0020](0020.md) | With `standalone='yes'`, a binding declaration from a parameter entity and another outside it: the spec and libxml2 accept, expat rejects | STD-AMBIGUITY |
