@@ -729,3 +729,41 @@ fn default_values() {
         "within"
     );
 }
+
+/// Default values are expanded when their declaration is processed, so their expansions count
+/// in the budget with the DTD's and the document element's (decision 0009, ledger 0022).
+#[test]
+fn default_values_budget() {
+    // `b` expands to `&a;&a;` (6 characters) and each `a` to `xx`: depth 2, count 3, size 10,
+    // here in a default value of an element type the document does not use.
+    let doc = "<!DOCTYPE d [<!ENTITY a 'xx'><!ENTITY b '&a;&a;'><!ATTLIST x z CDATA '&b;'>]><d/>";
+    assert_eq!(outcome(doc, budget(2, 3, 10)), "within");
+    assert_eq!(outcome(doc, budget(1, 3, 10)), "depth");
+    assert_eq!(outcome(doc, budget(2, 2, 10)), "count");
+    assert_eq!(outcome(doc, budget(2, 3, 9)), "size");
+    // Two default values add up, with each other and with the document element.
+    let two = "<!DOCTYPE d [<!ENTITY a 'xx'><!ATTLIST x z CDATA '&a;'><!ATTLIST y z CDATA '&a;&a;'>]><d>&a;</d>";
+    assert_eq!(outcome(two, budget(1, 4, 8)), "within");
+    assert_eq!(outcome(two, budget(1, 3, 8)), "count");
+    assert_eq!(outcome(two, budget(1, 4, 7)), "size");
+    // With a parameter entity's inclusion, which counts as one more.
+    let pe =
+        "<!DOCTYPE d [<!ENTITY a 'xx'><!ENTITY % p '<!ATTLIST x z CDATA \"&#38;a;\">'>%p;]><d/>";
+    let pe_text = "<!ATTLIST x z CDATA \"&a;\">".chars().count() as u64;
+    assert_eq!(outcome(pe, budget(1, 2, pe_text + 2)), "within");
+    assert_eq!(outcome(pe, budget(1, 1, pe_text + 2)), "count");
+    // A billion laughs hidden in an unused default value is stopped.
+    let mut lol = String::from("<!DOCTYPE d [<!ENTITY a0 'lol'>");
+    for k in 1..=20 {
+        lol.push_str(&format!("<!ENTITY a{k} '&a{p};&a{p};'>", p = k - 1));
+    }
+    lol.push_str("<!ATTLIST x z CDATA '&a20;'>]><d/>");
+    assert_eq!(outcome(&lol, DEFAULT_BUDGET), "count");
+    // A default value read after the §5.1 cutoff is not processed, so it costs nothing.
+    // `a` is declared before the cutoff, so the skipped default would cost something if
+    // it were counted; without the cutoff it is.
+    let cut = "<!DOCTYPE d [<!ENTITY a 'xx'>%u;<!ATTLIST x z CDATA '&a;'>]><d/>";
+    assert_eq!(outcome(cut, budget(0, 0, 0)), "within");
+    let kept = "<!DOCTYPE d [<!ENTITY a 'xx'><!ATTLIST x z CDATA '&a;'>]><d/>";
+    assert_eq!(outcome(kept, budget(0, 0, 0)), "depth");
+}

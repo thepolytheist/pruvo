@@ -22,8 +22,9 @@ Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [dec
 0006](docs/decisions/0006-entity-expansion.md); `spec_expansion_result` is checked, T4a is
 proven; Entity Declared, Parsed Entity and No External Entity References also apply to
 indirect references there, [ledger 0013](ledger/0013.md)). The references in attribute-list
-default values are roots of these constraints, bound where declared ([decision
-0009](docs/decisions/0009-default-values.md), [ledger 0021](ledger/0021.md)). See
+default values are roots of these constraints, bound where declared, and their expansions count
+in the budget ([decision 0009](docs/decisions/0009-default-values.md), ledgers
+[0021](ledger/0021.md) and [0022](ledger/0022.md)). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

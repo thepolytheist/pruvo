@@ -24,9 +24,13 @@ use crate::interp::entities::{all_ok, doc_event, lemma_no_event};
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_cat_lit_left;
 #[cfg(verus_only)]
-use crate::interp::params::{lemma_dtd_read_b_budget, lemma_dtd_read_b_within};
+use crate::interp::params::{
+    lemma_dtd_read_b_budget, lemma_dtd_read_b_within, lemma_dtd_roots_attlist,
+};
 #[cfg(verus_only)]
-use crate::interp::refscan::{lemma_content_refs_iff, lemma_element_refs_iff};
+use crate::interp::refscan::{
+    Sc, lemma_attlist_default_refs_scan, lemma_content_refs_iff, lemma_element_refs_iff, scan,
+};
 #[cfg(verus_only)]
 use crate::interp::simtrace::*;
 #[cfg(verus_only)]
@@ -415,6 +419,7 @@ pub proof fn lemma_exp_bounded(x: Seq<u32>, f: nat)
 pub proof fn lemma_doc_expansion_bound(s: Seq<u32>, e: Seq<u32>, b: Budget)
     requires
         all_ok(s, b),
+        p_doc_ok(s),
         doc_expansion(s, e),
     ensures
         exists|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && e.len() <= s.len() + m.2,
@@ -465,8 +470,71 @@ pub proof fn lemma_doc_expansion_bound(s: Seq<u32>, e: Seq<u32>, b: Budget)
         _ => (0nat, 0nat, 0nat),
     };
     assert(dtd_measure(s, x0, md));
-    let m = combine_doc(md, me);
+    // The default values have a measure too (decision 0009).
+    let mdf = lemma_dflt_measures_exist(s, x0, i, j);
+    let m = combine_doc(combine_doc(md, mdf), me);
     assert(doc_measures(s, m));
+}
+
+/// The references of a default root have a measure (`root_measure`).
+proof fn lemma_root_measure_exists(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, k: int) -> (m: (nat, nat, nat))
+    requires
+        p_doc_ok(s),
+        doc_split_raw(s, x0, i, j),
+        p_element()(s.subrange(i, j)),
+        0 <= k < dtd_roots(doc_standalone(s), x0).len(),
+    ensures
+        root_measure(dtd_roots(doc_standalone(s), x0)[k], m),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    hide(p_doc_ok);
+    let r = dtd_roots(doc_standalone(s), x0)[k];
+    let y = r.0;
+    lemma_dtd_roots_attlist(doc_standalone(s), x0);
+    lemma_attlist_default_refs_scan();
+    let ns = scan(Sc::Tag, r.3).1;
+    assert(attlist_default_refs()(r.3, ns));
+    assert forall|kk: int| 0 <= kk < ns.len() implies good(y, #[trigger] ns[kk].0, ns[kk].1) by {
+        assert(ns[kk] == ns[kk]);
+        assert(default_reachable(s, y, ns[kk].0, ns[kk].1));
+        assert(reachable(s, y, ns[kk].0, ns[kk].1));
+        lemma_reachable_good(s, y, ns[kk].0, ns[kk].1);
+    }
+    let f = lemma_common_fuel(y, ns);
+    lemma_exp_bounded(y, f);
+    let mi = measure_at(y, f);
+    assert forall|kk: int| #![trigger ns[kk]] 0 <= kk < ns.len() implies exists|mm: (nat, nat, nat)| #[trigger] mi(ns[kk].0, ns[kk].1, mm) by {
+        assert(has_exp(exp_at(y, f), ns[kk]));
+        let t = choose|t: Seq<u32>| #[trigger] exp_at(y, f)(ns[kk].0, ns[kk].1, t);
+    }
+    let ms = Seq::new(ns.len(), |kk: int| choose|mm: (nat, nat, nat)| #[trigger] mi(ns[kk].0, ns[kk].1, mm));
+    assert forall|kk: int| 0 <= kk < ns.len() implies mi(ns[kk].0, ns[kk].1, #[trigger] ms[kk]) by {}
+    let m = combine_measures(ms);
+    assert(measures_of(mi, ns, m));
+    m
+}
+
+/// The default values have a measure (`dflt_measures`).
+proof fn lemma_dflt_measures_exist(s: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> (m: (nat, nat, nat))
+    requires
+        p_doc_ok(s),
+        doc_split_raw(s, x0, i, j),
+        p_element()(s.subrange(i, j)),
+    ensures
+        dflt_measures(s, x0, m),
+{
+    hide(doc_split_raw);
+    hide(dtd_roots);
+    hide(p_doc_ok);
+    hide(root_measure);
+    let rs = dtd_roots(doc_standalone(s), x0);
+    assert forall|k: int| #![trigger rs[k]] 0 <= k < rs.len() implies exists|mm: (nat, nat, nat)| #[trigger] root_measure(rs[k], mm) by {
+        let mm = lemma_root_measure_exists(s, x0, i, j, k);
+    }
+    let ms = Seq::new(rs.len(), |k: int| choose|mm: (nat, nat, nat)| #[trigger] root_measure(rs[k], mm));
+    assert forall|k: int| 0 <= k < ms.len() implies root_measure(rs[k], #[trigger] ms[k]) by {}
+    combine_measures(ms)
 }
 
 // --- Existence: more fuel keeps every expansion ------------------------------------------------
@@ -1353,6 +1421,7 @@ proof fn lemma_t4a_at(s: Seq<u32>, b: Budget)
         lemma_within_not_exceeds(s, b);
         lemma_doc_expansion_exists(s);
         assert forall|e: Seq<u32>| #[trigger] doc_expansion(s, e) implies e.len() <= s.len() + b.max_size as nat by {
+            assert(p_doc_ok(s));
             lemma_doc_expansion_bound(s, e, b);
             let m = choose|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && e.len() <= s.len() + m.2;
             lemma_t4a_measures(s, b, m);

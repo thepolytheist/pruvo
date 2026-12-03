@@ -32,9 +32,14 @@ use crate::entities::*;
 use crate::entity_decl::{p_entity_def, p_ge_decl};
 #[cfg(verus_only)]
 use crate::entity_decl::{p_external_id, p_ndata_decl};
+#[cfg(verus_only)]
+use crate::expansion::combine_measures;
 use crate::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
 #[cfg(verus_only)]
-use crate::expansion::{attlist_default_refs, default_reachable, default_reachable_declaring};
+use crate::expansion::{
+    attlist_default_refs, default_reachable, default_reachable_declaring, dflt_measures,
+    root_measure,
+};
 #[cfg(verus_only)]
 use crate::expansion::{
     budget_lim, combine_doc, doc_split, doc_split_raw, dtd_fails, dtd_limit, dtd_measure,
@@ -78,9 +83,14 @@ use crate::interp::entity_decl::{ends_entity_def, ends_ndata_decl};
 use crate::interp::expansion::{is_int_subset_legal_chars, replacement_text_of};
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
+use crate::interp::measure::{Sx, join_sx, split_summary};
 #[cfg(verus_only)]
-use crate::interp::measure::split_exceeds;
-use crate::interp::measure::split_limits;
+use crate::interp::measure::{
+    caps_of, cl, comb, comp, cv, join_o, le_c, lemma_comb_summ, lemma_measures_of_empty,
+    lemma_summ_over, limit_comp, msr, split_exceeds, summ_ok, sv,
+};
+#[cfg(verus_only)]
+use crate::interp::measure::{caps_ok, combine2};
 use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
@@ -6342,6 +6352,8 @@ fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8
         forall|w: int| lo <= w < r ==> #[trigger] x_ok(w, s@, x@),
         r < 8 ==> !x_ok(r as int, s@, x@),
 {
+    hide(dtd_read);
+    hide(attlist_default_refs);
     let _sl = s.len();
     let ps = splits_with(s, tel, x);
     if ps.is_empty() {
@@ -7311,11 +7323,308 @@ pub proof fn lemma_no_event(s: Seq<u32>, b: Budget)
 
 // --- Step 3: the expansion budget -------------------------------------------------------------
 
-/// Some split of `s` with the internal subset `x` has roots over the limit `l` of `b`.
+/// `p` and `q` hold of the same measures.
+pub open spec fn same_m(p: spec_fn((nat, nat, nat)) -> bool, q: spec_fn((nat, nat, nat)) -> bool) -> bool {
+    forall|m: (nat, nat, nat)| #![trigger p(m)] #![trigger q(m)] p(m) <==> q(m)
+}
+
+/// A summary of `p` is one of any `q` holding of the same measures.
+proof fn lemma_summ_same(p: spec_fn((nat, nat, nat)) -> bool, q: spec_fn((nat, nat, nat)) -> bool, o: Option<(nat, nat, nat)>, c: (nat, nat, nat))
+    requires
+        summ_ok(p, o, c),
+        same_m(p, q),
+    ensures
+        summ_ok(q, o, c),
+{
+    if exists|m: (nat, nat, nat)| #[trigger] q(m) {
+        let m = choose|m: (nat, nat, nat)| #[trigger] q(m);
+        assert(p(m));
+    }
+    if o is Some {
+        assert forall|k: int| 0 <= k < 3 implies {
+            &&& forall|m: (nat, nat, nat)| #[trigger] q(m) ==> cl(comp(m, k), comp(c, k)) <= comp(o->Some_0, k)
+            &&& exists|m: (nat, nat, nat)| #[trigger] q(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k)
+        } by {
+            assert forall|m: (nat, nat, nat)| #[trigger] q(m) implies cl(comp(m, k), comp(c, k)) <= comp(o->Some_0, k) by {
+                assert(p(m));
+            }
+            let m = choose|m: (nat, nat, nat)| #[trigger] p(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(o->Some_0, k);
+            assert(q(m));
+        }
+    }
+}
+
+/// The measure `u` alone.
+pub open spec fn point_m(u: (nat, nat, nat)) -> spec_fn((nat, nat, nat)) -> bool {
+    |m: (nat, nat, nat)| m == u
+}
+
+/// The summary of one measure within the caps is that measure.
+proof fn lemma_point_summ(u: (nat, nat, nat), c: (nat, nat, nat))
+    requires
+        u.0 <= c.0 && u.1 <= c.1 && u.2 <= c.2,
+    ensures
+        summ_ok(point_m(u), Some(u), c),
+{
+    assert(point_m(u)(u));
+    assert forall|k: int| 0 <= k < 3 implies {
+        &&& forall|m: (nat, nat, nat)| #[trigger] point_m(u)(m) ==> cl(comp(m, k), comp(c, k)) <= comp(u, k)
+        &&& exists|m: (nat, nat, nat)| #[trigger] point_m(u)(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp(u, k)
+    } by {
+        assert(cl(comp(u, k), comp(c, k)) == comp(u, k));
+    }
+}
+
+/// `combine_doc` is `combine2`.
+proof fn lemma_combine_doc(a: (nat, nat, nat), b: (nat, nat, nat))
+    ensures
+        combine_doc(a, b) == combine2(a, b),
+{
+}
+
+/// Combining one more measure at the end.
+proof fn lemma_combine_push(ms: Seq<(nat, nat, nat)>, x: (nat, nat, nat))
+    ensures
+        combine_measures(ms.push(x)) == combine2(combine_measures(ms), x),
+    decreases ms.len(),
+{
+    let p = ms.push(x);
+    if ms.len() == 0 {
+        assert(p.subrange(1, p.len() as int) =~= Seq::<(nat, nat, nat)>::empty());
+        reveal_with_fuel(combine_measures, 2);
+    } else {
+        let rest = ms.subrange(1, ms.len() as int);
+        lemma_combine_push(rest, x);
+        assert(p.subrange(1, p.len() as int) =~= rest.push(x));
+    }
+}
+
+/// The measures of the default roots `rs[0..k]`, combined (`dflt_measures` when `k` is all of
+/// them).
+pub open spec fn dflt_upto(rs: Seq<DefaultRoot>, k: int) -> spec_fn((nat, nat, nat)) -> bool {
+    |m: (nat, nat, nat)|
+        exists|ms: Seq<(nat, nat, nat)>|
+            #![trigger combine_measures(ms)]
+            ms.len() == k && (forall|i: int| 0 <= i < k ==> root_measure(rs[i], #[trigger] ms[i])) && m == combine_measures(ms)
+}
+
+/// The measures of one default root.
+pub open spec fn root_p(r: DefaultRoot) -> spec_fn((nat, nat, nat)) -> bool {
+    |m: (nat, nat, nat)| root_measure(r, m)
+}
+
+/// No default roots: the empty combination.
+proof fn lemma_dflt_zero(rs: Seq<DefaultRoot>)
+    ensures
+        same_m(dflt_upto(rs, 0), point_m((0nat, 0nat, 0nat))),
+{
+    let e = Seq::<(nat, nat, nat)>::empty();
+    assert(combine_measures(e) == (0nat, 0nat, 0nat));
+    assert forall|m: (nat, nat, nat)| #![trigger dflt_upto(rs, 0)(m)] #![trigger point_m((0nat, 0nat, 0nat))(m)] dflt_upto(rs, 0)(m) <==> point_m(
+        (0nat, 0nat, 0nat),
+    )(m) by {
+        if dflt_upto(rs, 0)(m) {
+            let ms = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger combine_measures(ms)]
+                ms.len() == 0 && (forall|i: int| 0 <= i < 0 ==> root_measure(rs[i], #[trigger] ms[i])) && m == combine_measures(ms);
+            assert(ms =~= e);
+        }
+        if m == (0nat, 0nat, 0nat) {
+            assert(e.len() == 0 && m == combine_measures(e));
+        }
+    }
+}
+
+/// One more default root.
+proof fn lemma_dflt_step(rs: Seq<DefaultRoot>, k: int)
+    requires
+        0 <= k,
+    ensures
+        same_m(dflt_upto(rs, k + 1), comb(dflt_upto(rs, k), root_p(rs[k]))),
+{
+    assert forall|m: (nat, nat, nat)| #![trigger dflt_upto(rs, k + 1)(m)] #![trigger comb(dflt_upto(rs, k), root_p(rs[k]))(m)] dflt_upto(rs, k + 1)(m)
+        <==> comb(dflt_upto(rs, k), root_p(rs[k]))(m) by {
+        if dflt_upto(rs, k + 1)(m) {
+            let ms = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger combine_measures(ms)]
+                ms.len() == k + 1 && (forall|i: int| 0 <= i < k + 1 ==> root_measure(rs[i], #[trigger] ms[i])) && m == combine_measures(ms);
+            let ms0 = ms.subrange(0, k);
+            assert(ms =~= ms0.push(ms[k]));
+            lemma_combine_push(ms0, ms[k]);
+            assert forall|i: int| 0 <= i < k implies root_measure(rs[i], #[trigger] ms0[i]) by {
+                assert(ms0[i] == ms[i]);
+            }
+            assert(dflt_upto(rs, k)(combine_measures(ms0)));
+            assert(root_p(rs[k])(ms[k]));
+        }
+        if comb(dflt_upto(rs, k), root_p(rs[k]))(m) {
+            let (m1, m2) = choose|m1: (nat, nat, nat), m2: (nat, nat, nat)|
+                #[trigger] dflt_upto(rs, k)(m1) && #[trigger] root_p(rs[k])(m2) && m == combine2(m1, m2);
+            let ms0 = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger combine_measures(ms)]
+                ms.len() == k && (forall|i: int| 0 <= i < k ==> root_measure(rs[i], #[trigger] ms[i])) && m1 == combine_measures(ms);
+            let ms = ms0.push(m2);
+            lemma_combine_push(ms0, m2);
+            assert forall|i: int| 0 <= i < k + 1 implies root_measure(rs[i], #[trigger] ms[i]) by {
+                if i < k {
+                    assert(ms[i] == ms0[i]);
+                }
+            }
+        }
+    }
+}
+
+/// The measures of a default root are those of its references, which are `ns0`.
+proof fn lemma_root_p(r: DefaultRoot, ns0: Seq<RefT>)
+    requires
+        forall|ns: Seq<RefT>| #[trigger] attlist_default_refs()(r.3, ns) <==> ns == ns0,
+    ensures
+        same_m(root_p(r), msr(r.0, ns0)),
+{
+    assert(attlist_default_refs()(r.3, ns0));
+    assert forall|m: (nat, nat, nat)| #![trigger root_p(r)(m)] #![trigger msr(r.0, ns0)(m)] root_p(r)(m) <==> msr(r.0, ns0)(m) by {
+        if root_p(r)(m) {
+            let (ns, f) = choose|ns: Seq<RefT>, f: nat| #[trigger] attlist_default_refs()(r.3, ns) && #[trigger] measures_of(measure_at(r.0, f), ns, m);
+            assert(ns == ns0);
+        }
+        if msr(r.0, ns0)(m) {
+            let f = choose|f: nat| #[trigger] measures_of(measure_at(r.0, f), ns0, m);
+        }
+    }
+}
+
+/// Executable: the summary of `dflt_upto(rts, rts.len())`, the measures of the default values,
+/// capped by `b`, from the roots read as `dtd_roots_x` gives them.
+fn dflt_summary(o: &[u32], Ghost(own): Ghost<Seq<u32>>, roots: &[RootX], Ghost(rts): Ghost<Seq<DefaultRoot>>, b: Budget) -> (r: Sx)
+    requires
+        roots_ok(roots@, rts, o@, own),
+    ensures
+        summ_ok(dflt_upto(rts, rts.len() as int), sv(r), caps_of(b)),
+        le_c(sv(r), caps_of(b)),
+{
+    hide(attlist_default_refs);
+    hide(root_measure);
+    let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
+    let ghost cc = caps_of(b);
+    let mut acc: Sx = Some((0, 0, 0));
+    proof {
+        assert(cv(c) == cc);
+        lemma_point_summ((0nat, 0nat, 0nat), cc);
+        lemma_dflt_zero(rts);
+        lemma_summ_same(point_m((0nat, 0nat, 0nat)), dflt_upto(rts, 0), sv(acc), cc);
+    }
+    let mut k: usize = 0;
+    while k < roots.len()
+        invariant
+            k <= roots@.len(),
+            roots_ok(roots@, rts, o@, own),
+            cv(c) == cc,
+            cc == caps_of(b),
+            caps_ok(c),
+            summ_ok(dflt_upto(rts, k as int), sv(acc), cc),
+            le_c(sv(acc), cc),
+        decreases roots@.len() - k,
+    {
+        let (pl, _ol, _top, ref decl) = roots[k];
+        proof {
+            assert(roots@[k as int].0 <= o@.len());
+            assert(rts[k as int] == (o@.subrange(0, pl as int), own.subrange(0, roots@[k as int].1 as int), roots@[k as int].2, decl@));
+        }
+        match attlist_default_refs_of(decl.as_slice()) {
+            None => {
+                proof {
+                    let p = dflt_upto(rts, rts.len() as int);
+                    assert forall|m: (nat, nat, nat)| !#[trigger] p(m) by {
+                        if p(m) {
+                            let ms = choose|ms: Seq<(nat, nat, nat)>|
+                                #![trigger combine_measures(ms)]
+                                ms.len() == rts.len() && (forall|i: int| 0 <= i < rts.len() ==> root_measure(rts[i], #[trigger] ms[i])) && m
+                                    == combine_measures(ms);
+                            assert(root_measure(rts[k as int], ms[k as int]));
+                            reveal(root_measure);
+                            let (ns, f) = choose|ns: Seq<RefT>, f: nat| #[trigger] attlist_default_refs()(rts[k as int].3, ns) && #[trigger] measures_of(
+                                measure_at(rts[k as int].0, f),
+                                ns,
+                                m,
+                            );
+                            assert(attlist_default_refs()(decl@, ns));
+                        }
+                    }
+                }
+                return None;
+            },
+            Some(refs) => {
+                let y = slice_subrange(o, 0, pl);
+                let sk: Sx = if refs.is_empty() {
+                    proof {
+                        assert forall|m: (nat, nat, nat)| #![trigger msr(y@, refs_view(refs@))(m)] #![trigger point_m((0nat, 0nat, 0nat))(m)] msr(
+                            y@,
+                            refs_view(refs@),
+                        )(m) <==> point_m((0nat, 0nat, 0nat))(m) by {
+                            lemma_measures_of_empty(measure_at(y@, 0), refs_view(refs@), m);
+                            if msr(y@, refs_view(refs@))(m) {
+                                let f = choose|f: nat| #[trigger] measures_of(measure_at(y@, f), refs_view(refs@), m);
+                                lemma_measures_of_empty(measure_at(y@, f), refs_view(refs@), m);
+                            }
+                            if m == (0nat, 0nat, 0nat) {
+                                assert(measures_of(measure_at(y@, 0), refs_view(refs@), m));
+                            }
+                        }
+                        lemma_point_summ((0nat, 0nat, 0nat), cc);
+                        lemma_summ_same(point_m((0nat, 0nat, 0nat)), msr(y@, refs_view(refs@)), Some((0nat, 0nat, 0nat)), cc);
+                    }
+                    Some((0, 0, 0))
+                } else {
+                    let (names, rtx) = internal_entities_of(y);
+                    let t = tables_of(Ghost(y@), names, rtx);
+                    split_summary(Ghost(y@), &t, refs.as_slice(), b)
+                };
+                let ghost a0 = acc;
+                acc = join_sx(acc, sk, c);
+                proof {
+                    lemma_root_p(rts[k as int], refs_view(refs@));
+                    lemma_summ_same(msr(y@, refs_view(refs@)), root_p(rts[k as int]), sv(sk), cc);
+                    lemma_comb_summ(dflt_upto(rts, k as int), root_p(rts[k as int]), sv(a0), sv(sk), cc);
+                    lemma_dflt_step(rts, k as int);
+                    lemma_summ_same(comb(dflt_upto(rts, k as int), root_p(rts[k as int])), dflt_upto(rts, k as int + 1), sv(acc), cc);
+                }
+            },
+        }
+        k += 1;
+    }
+    acc
+}
+
+/// The measures of the default values (`dflt_measures`).
+pub open spec fn dflt_p(s: Seq<u32>, x: Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool {
+    |m: (nat, nat, nat)| dflt_measures(s, x, m)
+}
+
+/// The measures of the document whose internal subset `x` reads with the measure `u`, whose
+/// default values' are `dflt_measures`, and whose element's roots are `ns` (`doc_measures`).
+pub open spec fn doc_part(s: Seq<u32>, x: Seq<u32>, ns: Seq<RefT>, u: (nat, nat, nat)) -> spec_fn((nat, nat, nat)) -> bool {
+    comb(comb(point_m(u), dflt_p(s, x)), msr(dtd_text(s, x), ns))
+}
+
+/// The measure of a successful reading, else zero.
+pub open spec fn ok_m(r: ReadB) -> (nat, nat, nat) {
+    match r {
+        ReadB::Ok(_, _, u) => u,
+        _ => (0nat, 0nat, 0nat),
+    }
+}
+
+/// Some split of `s` with the internal subset `x`, whose budgeted reading succeeds, has a
+/// measure over the limit `l` of `b` (decisions 0008 and 0009).
 #[verifier::opaque]
-pub open spec fn x_exceeds_at(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget) -> bool {
-    exists|i: int, j: int, ns: Seq<RefT>|
-        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, b)
+pub open spec fn x_exceeds(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget) -> bool {
+    dtd_read_b(doc_standalone(s), budget_lim(b), x) is Ok && exists|i: int, j: int, ns: Seq<RefT>, m: (nat, nat, nat)|
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && #[trigger] doc_part(
+            s,
+            x,
+            ns,
+            ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x)),
+        )(m) && over(l, m, b)
 }
 
 /// A non-empty internal subset with a split over a limit is at a candidate position.
@@ -7327,186 +7636,14 @@ proof fn lemma_x_exceeds_position(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget)
         exists|a: int| #[trigger] subset_at(s, a, a + x.len()) && s.subrange(a, a + x.len()) == x,
 {
     reveal(x_exceeds);
-    reveal(x_exceeds_at);
     let u = ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x));
-    let bb = bsub(b, u);
-    let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, bb);
+    let (i, j, ns, m) = choose|i: int, j: int, ns: Seq<RefT>, m: (nat, nat, nat)|
+        #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && #[trigger] doc_part(s, x, ns, u)(m) && over(l, m, b);
     assert(prolog_with(x)(s.subrange(0, i)));
     assert(any_str()(s.subrange(i, s.len() as int)));
     assert(s.subrange(0, s.len() as int) =~= s);
     assert(cat(prolog_with(x), any_str())(s));
     lemma_subset_position_with(s, x, any_str());
-}
-
-/// The three limits at once.
-pub open spec fn lim3_at(s: Seq<u32>, x: Seq<u32>, b: Budget, r: (bool, bool, bool)) -> bool {
-    &&& r.0 == x_exceeds_at(Limit::EntityExpansionDepth, s, x, b)
-    &&& r.1 == x_exceeds_at(Limit::EntityExpansionCount, s, x, b)
-    &&& r.2 == x_exceeds_at(Limit::EntityExpansionSize, s, x, b)
-}
-
-/// One split, taken into the limits found so far.
-#[allow(clippy::too_many_arguments)]
-fn split_lims(s: &[u32], Ghost(d): Ghost<Seq<u32>>, Ghost(x): Ghost<Seq<u32>>, t: &Tables, i: usize, j: usize, b: Budget, acc: (bool, bool, bool)) -> (r: (bool, bool, bool))
-    requires
-        tables_ok(d, t.names@, t.rts@, t.rc@, t.ra@),
-        d == dtd_text(s@, x),
-        dsplit(s@, x, i as int, j as int),
-        p_element()(s@.subrange(i as int, j as int)),
-        acc.0 ==> x_exceeds_at(Limit::EntityExpansionDepth, s@, x, b),
-        acc.1 ==> x_exceeds_at(Limit::EntityExpansionCount, s@, x, b),
-        acc.2 ==> x_exceeds_at(Limit::EntityExpansionSize, s@, x, b),
-    ensures
-        r.0 ==> x_exceeds_at(Limit::EntityExpansionDepth, s@, x, b),
-        r.1 ==> x_exceeds_at(Limit::EntityExpansionCount, s@, x, b),
-        r.2 ==> x_exceeds_at(Limit::EntityExpansionSize, s@, x, b),
-        acc.0 ==> r.0,
-        acc.1 ==> r.1,
-        acc.2 ==> r.2,
-        forall|ns: Seq<RefT>| #[trigger] element_refs()(s@.subrange(i as int, j as int), ns) ==> {
-            &&& split_exceeds(d, ns, Limit::EntityExpansionDepth, b) ==> r.0
-            &&& split_exceeds(d, ns, Limit::EntityExpansionCount, b) ==> r.1
-            &&& split_exceeds(d, ns, Limit::EntityExpansionSize, b) ==> r.2
-        },
-{
-    proof {
-        lemma_dsplit(s@, x, i as int, j as int);
-    }
-    let roots = element_refs_known(slice_subrange(s, i, j));
-    let (d0, c, z) = split_limits(Ghost(d), t, roots.as_slice(), b);
-    proof {
-        reveal(x_exceeds_at);
-        assert(element_refs()(s@.subrange(i as int, j as int), refs_view(roots@)));
-    }
-    (acc.0 || d0, acc.1 || c, acc.2 || z)
-}
-
-/// The splits `ps` cover every split, so a split over the limit `l` was seen.
-proof fn lemma_x_limits_end(s: Seq<u32>, x: Seq<u32>, b: Budget, ps: Seq<(usize, usize)>, l: Limit, seen: bool)
-    requires
-        s.len() <= usize::MAX,
-        forall|i: int, j: int| #[trigger] dsplit(s, x, i, j) && p_element()(s.subrange(i, j)) ==> exists|q: int| 0 <= q < ps.len() && ps[q] == (i as usize, j as usize),
-        forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps.len() && #[trigger] element_refs()(s.subrange(ps[q2].0 as int, ps[q2].1 as int), ns) ==> (split_exceeds(dtd_text(s, x), ns, l, b) ==> seen),
-    ensures
-        x_exceeds_at(l, s, x, b) ==> seen,
-{
-    reveal(x_exceeds_at);
-    if x_exceeds_at(l, s, x, b) {
-        let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, b);
-        lemma_element_refs_iff(s.subrange(i, j));
-        lemma_dsplit(s, x, i, j);
-        assert(dsplit(s, x, i, j));
-        let q2 = choose|q2: int| 0 <= q2 < ps.len() && ps[q2] == (i as usize, j as usize);
-        assert(ps[q2].0 as int == i && ps[q2].1 as int == j);
-        assert(element_refs()(s.subrange(ps[q2].0 as int, ps[q2].1 as int), ns));
-    }
-}
-
-/// Executable: the limits some split of `s` with the internal subset `x` exceeds.
-fn x_limits_at(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r: (bool, bool, bool))
-    requires
-        p_document()(s@),
-        sa == doc_standalone(s@),
-        tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
-    ensures
-        lim3_at(s@, x@, b, r),
-{
-    let ps = splits_with(s, tel, x);
-    if ps.is_empty() {
-        let _sl = s.len();
-        proof {
-            lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionDepth, false);
-            lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionCount, false);
-            lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionSize, false);
-        }
-        return (false, false, false);
-    }
-    let d = dtd_text_of(sa, x, Ghost(s@));
-    let (names, rts) = internal_entities_of(&d);
-    let t = tables_of(Ghost(d@), names, rts);
-    let mut acc = (false, false, false);
-    let mut q: usize = 0;
-    while q < ps.len()
-        invariant
-            d@ == dtd_text(s@, x@),
-            tables_ok(d@, t.names@, t.rts@, t.rc@, t.ra@),
-            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
-            q <= ps@.len(),
-            acc.0 ==> x_exceeds_at(Limit::EntityExpansionDepth, s@, x@, b),
-            acc.1 ==> x_exceeds_at(Limit::EntityExpansionCount, s@, x@, b),
-            acc.2 ==> x_exceeds_at(Limit::EntityExpansionSize, s@, x@, b),
-            forall|i: int, j: int| #[trigger] dsplit(s@, x@, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
-            forall|q2: int, ns: Seq<RefT>|
-                0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) ==> {
-                    &&& split_exceeds(d@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
-                    &&& split_exceeds(d@, ns, Limit::EntityExpansionCount, b) ==> acc.1
-                    &&& split_exceeds(d@, ns, Limit::EntityExpansionSize, b) ==> acc.2
-                },
-        decreases ps@.len() - q,
-    {
-        let (i, j) = ps[q];
-        let ghost a0 = acc;
-        acc = split_lims(s, Ghost(d@), Ghost(x@), &t, i, j, b, acc);
-        proof {
-            assert forall|q2: int, ns: Seq<RefT>|
-                0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies {
-                    &&& split_exceeds(d@, ns, Limit::EntityExpansionDepth, b) ==> acc.0
-                    &&& split_exceeds(d@, ns, Limit::EntityExpansionCount, b) ==> acc.1
-                    &&& split_exceeds(d@, ns, Limit::EntityExpansionSize, b) ==> acc.2
-                } by {
-                if q2 == q {
-                    assert(ps@[q2] == (i, j));
-                }
-            }
-        }
-        q += 1;
-    }
-    let _sl = s.len();
-    proof {
-        assert forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(d@, ns, Limit::EntityExpansionCount, b) || acc.1) by {}
-        assert forall|q2: int, ns: Seq<RefT>|
-            0 <= q2 < ps@.len() && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) implies (!split_exceeds(d@, ns, Limit::EntityExpansionSize, b) || acc.2) by {}
-        lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionDepth, acc.0);
-        lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionCount, acc.1);
-        lemma_x_limits_end(s@, x@, b, ps@, Limit::EntityExpansionSize, acc.2);
-    }
-    acc
-}
-
-/// The budget `b` less the measure `u` of reading the DTD, for the document element's
-/// expansion: the depth is not shared, counts and sizes are (`combine_doc`).
-pub open spec fn bsub(b: Budget, u: (nat, nat, nat)) -> Budget {
-    Budget { max_depth: b.max_depth, max_count: (b.max_count - u.1) as u64, max_size: (b.max_size - u.2) as u64 }
-}
-
-/// The measure of a successful reading, else zero.
-pub open spec fn ok_m(r: ReadB) -> (nat, nat, nat) {
-    match r {
-        ReadB::Ok(_, _, u) => u,
-        _ => (0nat, 0nat, 0nat),
-    }
-}
-
-/// Some split of `s` with the internal subset `x`, whose budgeted reading succeeds with the
-/// measure `u`, has roots over the limit `l` of the budget less `u` (`bsub`).
-#[verifier::opaque]
-pub open spec fn x_exceeds(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget) -> bool {
-    dtd_read_b(doc_standalone(s), budget_lim(b), x) is Ok && x_exceeds_at(l, s, x, bsub(b, ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x))))
-}
-
-/// Within the budget, the DTD's measure and the element's together are over a limit exactly
-/// when the element's is over that limit of the budget less the DTD's.
-proof fn lemma_over_bsub(l: Limit, b: Budget, u: (nat, nat, nat), me: (nat, nat, nat))
-    requires
-        within(u, budget_lim(b)),
-    ensures
-        over(l, combine_doc(u, me), b) <==> over(l, me, bsub(b, u)),
-{
 }
 
 /// The three limits at once.
@@ -7523,21 +7660,26 @@ proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
     ensures
         exceeds(s, b, l) <==> exists|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b),
 {
+    hide(dflt_measures);
     reveal(all_ok);
     reveal(x_exceeds);
-    reveal(x_exceeds_at);
-    reveal(split_exceeds);
     let sa = doc_standalone(s);
     let lb = budget_lim(b);
     if exceeds(s, b, l) {
         let m = choose|m: (nat, nat, nat)| #[trigger] doc_measures(s, m) && over(l, m, b);
-        let (x, i, j, ns, f, md, me) = choose|x0: Seq<u32>, i: int, j: int, ns: Seq<RefT>, f: nat, md: (nat, nat, nat), me: (nat, nat, nat)|
-            #![trigger doc_split_raw(s, x0, i, j), measures_of(measure_at(dtd_text(s, x0), f), ns, me), dtd_measure(s, x0, md)]
-            doc_split_raw(s, x0, i, j) && dtd_measure(s, x0, md) && element_refs()(s.subrange(i, j), ns) && measures_of(
-                measure_at(dtd_text(s, x0), f),
-                ns,
-                me,
-            ) && m == combine_doc(md, me);
+        let (x, i, j, ns, f, md, mdf, me) = choose|
+            x0: Seq<u32>,
+            i: int,
+            j: int,
+            ns: Seq<RefT>,
+            f: nat,
+            md: (nat, nat, nat),
+            mdf: (nat, nat, nat),
+            me: (nat, nat, nat),
+        |
+            #![trigger doc_split_raw(s, x0, i, j), measures_of(measure_at(dtd_text(s, x0), f), ns, me), dtd_measure(s, x0, md), dflt_measures(s, x0, mdf)]
+            doc_split_raw(s, x0, i, j) && dtd_measure(s, x0, md) && dflt_measures(s, x0, mdf) && element_refs()(s.subrange(i, j), ns)
+                && measures_of(measure_at(dtd_text(s, x0), f), ns, me) && m == combine_doc(combine_doc(md, mdf), me);
         let lim1 = choose|lim: (nat, nat, nat)|
             match #[trigger] dtd_read_b(sa, lim, x) {
                 ReadB::Ok(_, _, u) => u == md,
@@ -7546,31 +7688,53 @@ proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
         lemma_element_refs_iff(s.subrange(i, j));
         assert(dtd_read_b(sa, lb, x) is Ok);
         lemma_dtd_read_b_same(sa, lim1, lb, x);
-        lemma_dtd_read_b_within(sa, lb, x);
         let u = ok_m(dtd_read_b(sa, lb, x));
         assert(u == md);
-        lemma_over_bsub(l, b, u, me);
-        assert(split_exceeds(dtd_text(s, x), ns, l, bsub(b, u)));
-        assert(x_exceeds_at(l, s, x, bsub(b, u)));
+        lemma_combine_doc(md, mdf);
+        lemma_combine_doc(combine_doc(md, mdf), me);
+        let m1 = combine2(u, mdf);
+        assert(point_m(u)(u));
+        assert(dflt_p(s, x)(mdf));
+        assert(comb(point_m(u), dflt_p(s, x))(m1));
+        assert(msr(dtd_text(s, x), ns)(me));
+        assert(doc_part(s, x, ns, u)(m));
         assert(x_exceeds(l, s, x, b));
     }
     if exists|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b) {
         let x = choose|x: Seq<u32>| #[trigger] x_exceeds(l, s, x, b);
         let u = ok_m(dtd_read_b(sa, lb, x));
-        let bb = bsub(b, u);
-        let (i, j, ns) = choose|i: int, j: int, ns: Seq<RefT>|
-            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && split_exceeds(dtd_text(s, x), ns, l, bb);
-        let d = dtd_text(s, x);
-        let (f, me) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measures_of(measure_at(d, f), ns, m) && over(l, m, bb);
+        let (i, j, ns, m) = choose|i: int, j: int, ns: Seq<RefT>, m: (nat, nat, nat)|
+            #[trigger] doc_split_raw(s, x, i, j) && #[trigger] element_refs()(s.subrange(i, j), ns) && #[trigger] doc_part(s, x, ns, u)(m) && over(l, m, b);
+        let (m1, me) = choose|m1: (nat, nat, nat), me: (nat, nat, nat)|
+            #[trigger] comb(point_m(u), dflt_p(s, x))(m1) && #[trigger] msr(dtd_text(s, x), ns)(me) && m == combine2(m1, me);
+        let (u2, mdf) = choose|u2: (nat, nat, nat), mdf: (nat, nat, nat)|
+            #[trigger] point_m(u)(u2) && #[trigger] dflt_p(s, x)(mdf) && m1 == combine2(u2, mdf);
+        let f = choose|f: nat| #[trigger] measures_of(measure_at(dtd_text(s, x), f), ns, me);
         lemma_dtd_read_b_within(sa, lb, x);
         assert(dtd_measure(s, x, u));
-        lemma_over_bsub(l, b, u, me);
-        assert(doc_measures(s, combine_doc(u, me)));
+        assert(dflt_measures(s, x, mdf));
+        lemma_combine_doc(u, mdf);
+        lemma_combine_doc(combine_doc(u, mdf), me);
+        assert(doc_measures(s, combine_doc(combine_doc(u, mdf), me)));
+    }
+}
+
+/// The capped summary `o` of a document's measures decides each limit.
+fn flags_of(o: Sx, b: Budget) -> (r: (bool, bool, bool))
+    ensures
+        r.0 == (sv(o) is Some && comp(sv(o)->Some_0, 0) > comp(caps_of(b), 0) - 1),
+        r.1 == (sv(o) is Some && comp(sv(o)->Some_0, 1) > comp(caps_of(b), 1) - 1),
+        r.2 == (sv(o) is Some && comp(sv(o)->Some_0, 2) > comp(caps_of(b), 2) - 1),
+{
+    match o {
+        None => (false, false, false),
+        Some(t) => (t.0 > b.max_depth as u128, t.1 > b.max_count as u128, t.2 > b.max_size as u128),
     }
 }
 
 /// Executable: the limits of `b` that some split of `s` with the internal subset `x` exceeds,
-/// with the measure of reading `x` counted (decision 0008).
+/// with the measures of reading `x` (decision 0008) and of its default values (decision 0009)
+/// counted.
 fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r: (bool, bool, bool))
     requires
         p_document()(s@),
@@ -7580,16 +7744,20 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r:
     ensures
         lim3(s@, x@, b, r),
 {
+    hide(dflt_measures);
+    hide(doc_part);
     // Without a split, no limit counts: skip the read.
     let ps = splits_with(s, tel, x);
+    let _sl = s.len();
     if ps.is_empty() {
-        let _sl = s.len();
         proof {
             reveal(x_exceeds);
-            let bb = bsub(b, ok_m(dtd_read_b(doc_standalone(s@), budget_lim(b), x@)));
-            lemma_x_limits_end(s@, x@, bb, ps@, Limit::EntityExpansionDepth, false);
-            lemma_x_limits_end(s@, x@, bb, ps@, Limit::EntityExpansionCount, false);
-            lemma_x_limits_end(s@, x@, bb, ps@, Limit::EntityExpansionSize, false);
+            assert forall|i: int, j: int, ns: Seq<RefT>| #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) implies false by {
+                lemma_element_refs_iff(s@.subrange(i, j));
+                lemma_dsplit(s@, x@, i, j);
+                assert(dsplit(s@, x@, i, j));
+                assert(exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize));
+            }
         }
         return (false, false, false);
     }
@@ -7597,18 +7765,160 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r:
     let rd = dtd_read_bx(sa, lim, x);
     proof {
         assert(mv(lim) == budget_lim(b));
-        reveal(x_exceeds);
         lemma_dtd_read_b_within(sa, mv(lim), x@);
     }
-    match rd {
-        ReadBX::Ok(_, _, u) => {
-            let bb = Budget { max_depth: b.max_depth, max_count: b.max_count - u.1, max_size: b.max_size - u.2 };
+    let u = match rd {
+        ReadBX::Ok(_, _, u) => u,
+        _ => {
             proof {
-                assert(bb == bsub(b, mv(u)));
+                reveal(x_exceeds);
             }
-            x_limits_at(s, tel, x, sa, bb)
+            return (false, false, false);
         },
-        _ => (false, false, false),
+    };
+    let ghost ug = ok_m(dtd_read_b(doc_standalone(s@), budget_lim(b), x@));
+    let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
+    let ghost cc = caps_of(b);
+    let su: Sx = Some((u.0 as u128, u.1 as u128, u.2 as u128));
+    proof {
+        assert(cv(c) == cc);
+        assert(ug == mv(u));
+        assert(sv(su) == Some(ug));
+        lemma_point_summ(ug, cc);
+    }
+    // The default values' measures (decision 0009).
+    let ghost rts = dtd_roots(sa, x@);
+    let (rr, roots, _own) = dtd_roots_x(sa, x);
+    let sd: Sx = match rr {
+        ReadX::Ok(o, _) => dflt_summary(o.as_slice(), Ghost(_own@), roots.as_slice(), Ghost(rts), b),
+        _ => {
+            proof {
+                assert(rts.len() == 0);
+                lemma_dflt_zero(rts);
+                lemma_point_summ((0nat, 0nat, 0nat), cc);
+                lemma_summ_same(point_m((0nat, 0nat, 0nat)), dflt_upto(rts, 0), Some((0nat, 0nat, 0nat)), cc);
+            }
+            Some((0, 0, 0))
+        },
+    };
+    let sud = join_sx(su, sd, c);
+    proof {
+        let pd = dflt_p(s@, x@);
+        reveal(dflt_measures);
+        assert(same_m(dflt_upto(rts, rts.len() as int), pd));
+        lemma_summ_same(dflt_upto(rts, rts.len() as int), pd, sv(sd), cc);
+        lemma_comb_summ(point_m(ug), pd, sv(su), sv(sd), cc);
+    }
+    let d = dtd_text_of(sa, x, Ghost(s@));
+    let (names, rtx) = internal_entities_of(&d);
+    let t = tables_of(Ghost(d@), names, rtx);
+    let mut acc = (false, false, false);
+    let mut q: usize = 0;
+    while q < ps.len()
+        invariant
+            d@ == dtd_text(s@, x@),
+            tables_ok(d@, t.names@, t.rts@, t.rc@, t.ra@),
+            forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
+            q <= ps@.len(),
+            cv(c) == cc,
+            cc == caps_of(b),
+            caps_ok(c),
+            ug == ok_m(dtd_read_b(doc_standalone(s@), budget_lim(b), x@)),
+            dtd_read_b(doc_standalone(s@), budget_lim(b), x@) is Ok,
+            summ_ok(comb(point_m(ug), dflt_p(s@, x@)), sv(sud), cc),
+            le_c(sv(sud), cc),
+            acc.0 ==> x_exceeds(Limit::EntityExpansionDepth, s@, x@, b),
+            acc.1 ==> x_exceeds(Limit::EntityExpansionCount, s@, x@, b),
+            acc.2 ==> x_exceeds(Limit::EntityExpansionSize, s@, x@, b),
+            forall|q2: int, ns: Seq<RefT>, l: Limit|
+                0 <= q2 < q && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns) && (exists|m: (nat, nat, nat)|
+                    #[trigger] doc_part(s@, x@, ns, ug)(m) && over(l, m, b)) ==> #[trigger] lim_of(acc, l),
+        decreases ps@.len() - q,
+    {
+        let (i, j) = ps[q];
+        proof {
+            lemma_dsplit(s@, x@, i as int, j as int);
+        }
+        let roots_e = element_refs_known(slice_subrange(s, i, j));
+        let se = split_summary(Ghost(d@), &t, roots_e.as_slice(), b);
+        let tot = join_sx(sud, se, c);
+        let fl = flags_of(tot, b);
+        let ghost a0 = acc;
+        acc = or3(acc, fl);
+        proof {
+            let ns = refs_view(roots_e@);
+            reveal(doc_part);
+            lemma_comb_summ(comb(point_m(ug), dflt_p(s@, x@)), msr(d@, ns), sv(sud), sv(se), cc);
+            assert(doc_part(s@, x@, ns, ug) == comb(comb(point_m(ug), dflt_p(s@, x@)), msr(d@, ns)));
+            lemma_summ_over(doc_part(s@, x@, ns, ug), sv(tot), b, Limit::EntityExpansionDepth);
+            lemma_summ_over(doc_part(s@, x@, ns, ug), sv(tot), b, Limit::EntityExpansionCount);
+            lemma_summ_over(doc_part(s@, x@, ns, ug), sv(tot), b, Limit::EntityExpansionSize);
+            assert(element_refs()(s@.subrange(i as int, j as int), ns));
+            reveal(x_exceeds);
+            assert forall|l: Limit| lim_of(fl, l) implies x_exceeds(l, s@, x@, b) by {
+                lemma_lim_of(fl, sv(tot), b, l);
+                let m = choose|m: (nat, nat, nat)| #[trigger] doc_part(s@, x@, ns, ug)(m) && over(l, m, b);
+                assert(doc_split_raw(s@, x@, i as int, j as int));
+            }
+            assert forall|q2: int, ns2: Seq<RefT>, l: Limit|
+                0 <= q2 < q + 1 && #[trigger] element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns2) && (exists|m: (nat, nat, nat)|
+                    #[trigger] doc_part(s@, x@, ns2, ug)(m) && over(l, m, b)) implies #[trigger] lim_of(acc, l) by {
+                if q2 == q as int {
+                    assert(ps@[q2] == (i, j));
+                    assert(ns2 == ns);
+                    lemma_lim_of(fl, sv(tot), b, l);
+                } else {
+                    assert(lim_of(a0, l));
+                }
+            }
+        }
+        q += 1;
+    }
+    proof {
+        reveal(x_exceeds);
+        assert forall|l: Limit| x_exceeds(l, s@, x@, b) implies lim_of(acc, l) by {
+            let (i, j, ns, m) = choose|i: int, j: int, ns: Seq<RefT>, m: (nat, nat, nat)|
+                #[trigger] doc_split_raw(s@, x@, i, j) && #[trigger] element_refs()(s@.subrange(i, j), ns) && #[trigger] doc_part(s@, x@, ns, ug)(m) && over(
+                    l,
+                    m,
+                    b,
+                );
+            lemma_element_refs_iff(s@.subrange(i, j));
+            lemma_dsplit(s@, x@, i, j);
+            assert(dsplit(s@, x@, i, j));
+            let q2 = choose|q2: int| 0 <= q2 < ps@.len() && ps@[q2] == (i as usize, j as usize);
+            assert(ps@[q2].0 as int == i && ps@[q2].1 as int == j);
+            assert(element_refs()(s@.subrange(ps@[q2].0 as int, ps@[q2].1 as int), ns));
+        }
+        assert(lim_of(acc, Limit::EntityExpansionDepth) == acc.0);
+        assert(lim_of(acc, Limit::EntityExpansionCount) == acc.1);
+        assert(lim_of(acc, Limit::EntityExpansionSize) == acc.2);
+    }
+    acc
+}
+
+/// The flags of a summary, per limit.
+proof fn lemma_lim_of(fl: (bool, bool, bool), o: Option<(nat, nat, nat)>, b: Budget, l: Limit)
+    requires
+        fl.0 == (o is Some && comp(o->Some_0, 0) > comp(caps_of(b), 0) - 1),
+        fl.1 == (o is Some && comp(o->Some_0, 1) > comp(caps_of(b), 1) - 1),
+        fl.2 == (o is Some && comp(o->Some_0, 2) > comp(caps_of(b), 2) - 1),
+    ensures
+        lim_of(fl, l) == (o is Some && comp(o->Some_0, limit_comp(l)) > comp(caps_of(b), limit_comp(l)) - 1),
+{
+    match l {
+        Limit::EntityExpansionDepth => {},
+        Limit::EntityExpansionCount => {},
+        Limit::EntityExpansionSize => {},
+    }
+}
+
+/// The flag of the limit `l`.
+pub open spec fn lim_of(r: (bool, bool, bool), l: Limit) -> bool {
+    match l {
+        Limit::EntityExpansionDepth => r.0,
+        Limit::EntityExpansionCount => r.1,
+        Limit::EntityExpansionSize => r.2,
     }
 }
 

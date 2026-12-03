@@ -186,3 +186,18 @@ PR 3 is split in two: 3a for the constraints, 3b for the budget (decision 5).
 - **T4a:** `lemma_reach_child` covers the new disjunct (`lemma_default_reach_child`).
 
 PR 3b adds the default values' expansions to `doc_measures`.
+
+## Follow-up: the default values in the budget (PR 3b, ledger 0022)
+
+- **Spec (`expansion.rs`):** `root_measure` and `dflt_measures` (new) give the measures of the
+  default values. `doc_measures` combines them with the DTD's and the element's (decision 5).
+- **Checker:**
+  - `interp::measure::split_summary` returns the capped summary of a set of roots.
+    `lemma_comb_summ` combines two summaries, and `lemma_summ_over` decides a limit from one.
+  - `interp::entities::x_limits` joins the capped summaries of the reading, of each default
+    root (`dflt_summary`) and of the element. It decides each limit from the result.
+  - This replaces subtracting the reading's measure from the budget (`bsub`).
+- **T4a:** the statement is unchanged.
+  - Part 1's length bound needs a measure of the default values (`lemma_dflt_measures_exist`).
+  - Each reference in a default value expands, by No Recursion over `reachable` (PR 3a),
+    through `lemma_reachable_good`. That lemma already held for any prefix.
