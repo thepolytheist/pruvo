@@ -12,6 +12,10 @@ use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
 use crate::defaults::*;
 #[cfg(verus_only)]
+use crate::element::{p_empty_elem_tag, p_etag, p_stag};
+#[cfg(verus_only)]
+use crate::expansion::{content_t_with, nothing};
+#[cfg(verus_only)]
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -30,6 +34,10 @@ use crate::interp::normalize::{
 use crate::interp::params::ReadX;
 use crate::interp::params::dtd_roots_x;
 #[cfg(verus_only)]
+use crate::interp::simtrace::*;
+#[cfg(verus_only)]
+use crate::interp::t4a::g_all;
+#[cfg(verus_only)]
 use crate::interp::unique::{
     att_c, firsts, lemma_att_type_det, lemma_det2, lemma_firsts_basic, lemma_firsts_cat,
     lemma_literals_det, lemma_starts, quote_c,
@@ -40,6 +48,8 @@ use crate::names::p_name_grammar;
 use crate::normalize::{att_def_for, att_def_typed, attlist_binds, attlist_declares};
 #[cfg(verus_only)]
 use crate::params::dtd_roots;
+#[cfg(verus_only)]
+use crate::traced::*;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -577,6 +587,218 @@ pub fn att_default_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (res: Option
         lemma_default_none(sa, x@, n@, a@);
     }
     None
+}
+
+// --- [39] with start tags holds as written (decision 0004) -------------------------------------
+
+/// Equal traces.
+pub open spec fn eqr() -> Rel<Seq<u32>, Seq<u32>> {
+    |s: Seq<u32>, o1: Seq<Seq<u32>>, o2: Seq<Seq<u32>>| o1 == o2
+}
+
+/// `a` keeps every trace in `b`.
+pub open spec fn sub_t(a: Traced<Seq<u32>>, b: Traced<Seq<u32>>) -> bool {
+    forall|s: Seq<u32>, o: Seq<Seq<u32>>| #[trigger] a(s, o) ==> b(s, o)
+}
+
+proof fn lemma_eqr_ok()
+    ensures
+        rel_ok(eqr(), g_all()),
+        emit_ok(nothing(), nothing(), nothing(), nothing(), eqr()),
+{
+    reveal(rel_ok);
+}
+
+/// `sub_t` as a simulation with equal traces.
+proof fn lemma_sub_sim(a: Traced<Seq<u32>>, b: Traced<Seq<u32>>)
+    ensures
+        sub_t(a, b) ==> sim(a, b, eqr(), g_all()),
+        sim(a, b, eqr(), g_all()) ==> sub_t(a, b),
+{
+    if sub_t(a, b) {
+        assert forall|s: Seq<u32>, o: Seq<Seq<u32>>| #[trigger] a(s, o) && g_all()(o) implies exists|o2: Seq<Seq<u32>>|
+            #[trigger] b(s, o2) && eqr()(s, o, o2) by {
+            assert(b(s, o) && eqr()(s, o, o));
+        }
+    }
+    if sim(a, b, eqr(), g_all()) {
+        assert forall|s: Seq<u32>, o: Seq<Seq<u32>>| #[trigger] a(s, o) implies b(s, o) by {
+            assert(g_all()(o));
+            let o2 = choose|o2: Seq<Seq<u32>>| #[trigger] b(s, o2) && eqr()(s, o, o2);
+        }
+    }
+}
+
+/// `tag_element_t_with` is monotone in its inner `element`.
+proof fn lemma_tag_with_mono(ec: Traced<Seq<u32>>, el1: Traced<Seq<u32>>, el2: Traced<Seq<u32>>)
+    requires
+        sub_t(el1, el2),
+    ensures
+        sub_t(tag_element_t_with(ec, el1), tag_element_t_with(ec, el2)),
+        sub_t(content_t_with(nothing(), nothing(), ec, el1), content_t_with(nothing(), nothing(), ec, el2)),
+{
+    let r = eqr();
+    let g = g_all::<Seq<u32>>();
+    lemma_eqr_ok();
+    lemma_sub_sim(el1, el2);
+    assert(sub_t(ec, ec));
+    lemma_sub_sim(ec, ec);
+    lemma_sim_content_with(nothing(), nothing(), ec, el1, nothing(), nothing(), ec, el2, r, g);
+    lemma_sim_lang(p_empty_elem_tag(), whole(), whole(), r, g);
+    lemma_sim_lang(p_stag(), whole(), whole(), r, g);
+    lemma_sim_lang(p_etag(), nothing(), nothing(), r, g);
+    let c1 = content_t_with(nothing(), nothing(), ec, el1);
+    let c2 = content_t_with(nothing(), nothing(), ec, el2);
+    lemma_sim_cat(c1, t_lang(p_etag(), nothing()), c2, t_lang(p_etag(), nothing()), r, g);
+    lemma_sim_cat(t_lang(p_stag(), whole()), t_cat(c1, t_lang(p_etag(), nothing())), t_lang(p_stag(), whole()), t_cat(c2, t_lang(p_etag(), nothing())), r, g);
+    lemma_sim_alt(
+        t_lang(p_empty_elem_tag(), whole()),
+        t_cat(t_lang(p_stag(), whole()), t_cat(c1, t_lang(p_etag(), nothing()))),
+        t_lang(p_empty_elem_tag(), whole()),
+        t_cat(t_lang(p_stag(), whole()), t_cat(c2, t_lang(p_etag(), nothing()))),
+        r,
+        g,
+    );
+    lemma_sub_sim(c1, c2);
+    lemma_sub_sim(tag_element_t_with(ec, el1), tag_element_t_with(ec, el2));
+}
+
+/// Deeper nesting keeps every element.
+proof fn lemma_tag_at_mono(ec: Traced<Seq<u32>>, d1: nat, d2: nat)
+    requires
+        d1 <= d2,
+    ensures
+        sub_t(tag_element_t_at(ec, d1), tag_element_t_at(ec, d2)),
+    decreases d2,
+{
+    if d1 < d2 {
+        let dm = (d2 - 1) as nat;
+        lemma_tag_at_mono(ec, d1, dm);
+        if dm == 0 {
+            assert(sub_t(tag_element_t_at(ec, d1), tag_element_t_at(ec, d2))) by {
+                assert forall|s: Seq<u32>, o: Seq<Seq<u32>>| #[trigger] tag_element_t_at(ec, d1)(s, o) implies tag_element_t_at(ec, d2)(s, o) by {
+                    assert(!tag_element_t_at(ec, 0)(s, o));
+                }
+            }
+        } else {
+            lemma_tag_at_mono(ec, (dm - 1) as nat, dm);
+            lemma_tag_with_mono(ec, tag_element_t_at(ec, (dm - 1) as nat), tag_element_t_at(ec, dm));
+            assert(tag_element_t_at(ec, dm) == tag_element_t_with(ec, tag_element_t_at(ec, (dm - 1) as nat)));
+            assert(tag_element_t_at(ec, d2) == tag_element_t_with(ec, tag_element_t_at(ec, dm)));
+        }
+    }
+}
+
+/// The item of [43] `content` with the inner `element` `el`, and `CharData?` after it.
+pub open spec fn tag_item(ec: Traced<Seq<u32>>, el: Traced<Seq<u32>>) -> Traced<Seq<u32>> {
+    t_cat(
+        t_alt(el, t_alt(crate::expansion::reference_t(nothing(), ec), t_alt(t_lang(crate::cdata::p_cd_sect(), nothing()), t_alt(t_lang(crate::pi::p_pi(), nothing()), t_lang(crate::comment::p_comment(), nothing()))))),
+        t_opt(t_lang(crate::chardata::p_char_data(), nothing())),
+    )
+}
+
+/// The items of `content` read with elements of any depth are read with elements of one depth.
+proof fn lemma_items_lift(ec: Traced<Seq<u32>>, s: Seq<u32>, o: Seq<Seq<u32>>) -> (d: nat)
+    requires
+        in_t_star(tag_item(ec, tag_element_t(ec)), s, o),
+    ensures
+        in_t_star(tag_item(ec, tag_element_t_at(ec, d)), s, o),
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        let u = tag_element_t(ec);
+        let (i, j) = choose|i: int, j: int|
+            1 <= i <= s.len() && 0 <= j <= o.len() && #[trigger] tag_item(ec, u)(s.subrange(0, i), o.subrange(0, j))
+                && in_t_star(tag_item(ec, u), s.subrange(i, s.len() as int), o.subrange(j, o.len() as int));
+        let s1 = s.subrange(0, i);
+        let o1 = o.subrange(0, j);
+        let d2 = lemma_items_lift(ec, s.subrange(i, s.len() as int), o.subrange(j, o.len() as int));
+        // The first item's element, if it is one, has some depth.
+        let rest = t_alt(crate::expansion::reference_t(nothing(), ec), t_alt(t_lang(crate::cdata::p_cd_sect(), nothing()), t_alt(t_lang(crate::pi::p_pi(), nothing()), t_lang(crate::comment::p_comment(), nothing()))));
+        let cd = t_opt(t_lang(crate::chardata::p_char_data(), nothing()));
+        let (k, l) = choose|k: int, l: int|
+            0 <= k <= s1.len() && 0 <= l <= o1.len() && t_alt(u, rest)(s1.subrange(0, k), o1.subrange(0, l)) && cd(
+                s1.subrange(k, s1.len() as int),
+                o1.subrange(l, o1.len() as int),
+            );
+        let d1: nat = if u(s1.subrange(0, k), o1.subrange(0, l)) {
+            choose|d: nat| #[trigger] tag_element_t_at(ec, d)(s1.subrange(0, k), o1.subrange(0, l))
+        } else {
+            0
+        };
+        let d: nat = if d1 >= d2 { d1 } else { d2 };
+        lemma_tag_at_mono(ec, d1, d);
+        lemma_tag_at_mono(ec, d2, d);
+        assert(tag_item(ec, tag_element_t_at(ec, d))(s1, o1));
+        let r = eqr();
+        let g = g_all::<Seq<u32>>();
+        lemma_eqr_ok();
+        lemma_sub_sim(tag_element_t_at(ec, d2), tag_element_t_at(ec, d));
+        lemma_sub_sim(rest, rest);
+        lemma_sub_sim(cd, cd);
+        lemma_sim_alt(tag_element_t_at(ec, d2), rest, tag_element_t_at(ec, d), rest, r, g);
+        lemma_sim_cat(t_alt(tag_element_t_at(ec, d2), rest), cd, t_alt(tag_element_t_at(ec, d), rest), cd, r, g);
+        lemma_sim_star(tag_item(ec, tag_element_t_at(ec, d2)), tag_item(ec, tag_element_t_at(ec, d)), r, g);
+        lemma_sub_sim(t_star(tag_item(ec, tag_element_t_at(ec, d2))), t_star(tag_item(ec, tag_element_t_at(ec, d))));
+        assert(t_star(tag_item(ec, tag_element_t_at(ec, d2)))(s.subrange(i, s.len() as int), o.subrange(j, o.len() as int)));
+        assert(in_t_star(tag_item(ec, tag_element_t_at(ec, d)), s.subrange(i, s.len() as int), o.subrange(j, o.len() as int)));
+        d
+    }
+}
+
+/// **[39] with start tags holds as written**: the elements of any depth are exactly those of
+/// `tag_element_t_with` with elements of any depth inside (decision 0004).
+pub proof fn lemma_tag_element_fixpoint(ec: Traced<Seq<u32>>, s: Seq<u32>, o: Seq<Seq<u32>>)
+    ensures
+        tag_element_t(ec)(s, o) == tag_element_t_with(ec, tag_element_t(ec))(s, o),
+{
+    let u = tag_element_t(ec);
+    if u(s, o) {
+        let d = choose|d: nat| #[trigger] tag_element_t_at(ec, d)(s, o);
+        assert(d > 0);
+        let dm = (d - 1) as nat;
+        assert(sub_t(tag_element_t_at(ec, dm), u)) by {
+            assert forall|s2: Seq<u32>, o2: Seq<Seq<u32>>| #[trigger] tag_element_t_at(ec, dm)(s2, o2) implies u(s2, o2) by {}
+        }
+        lemma_tag_with_mono(ec, tag_element_t_at(ec, dm), u);
+        assert(tag_element_t_at(ec, d) == tag_element_t_with(ec, tag_element_t_at(ec, dm)));
+    }
+    if tag_element_t_with(ec, u)(s, o) {
+        let et = t_lang(p_etag(), nothing());
+        if !t_lang(p_empty_elem_tag(), whole())(s, o) {
+            let c = content_t_with(nothing(), nothing(), ec, u);
+            let (i, j) = choose|i: int, j: int|
+                0 <= i <= s.len() && 0 <= j <= o.len() && t_lang(p_stag(), whole())(s.subrange(0, i), o.subrange(0, j)) && t_cat(c, et)(
+                    s.subrange(i, s.len() as int),
+                    o.subrange(j, o.len() as int),
+                );
+            let s2 = s.subrange(i, s.len() as int);
+            let o2 = o.subrange(j, o.len() as int);
+            let (k, l) = choose|k: int, l: int|
+                0 <= k <= s2.len() && 0 <= l <= o2.len() && c(s2.subrange(0, k), o2.subrange(0, l)) && et(
+                    s2.subrange(k, s2.len() as int),
+                    o2.subrange(l, o2.len() as int),
+                );
+            let s3 = s2.subrange(0, k);
+            let o3 = o2.subrange(0, l);
+            let cd = t_opt(t_lang(crate::chardata::p_char_data(), nothing()));
+            let (a, b) = choose|a: int, b: int|
+                0 <= a <= s3.len() && 0 <= b <= o3.len() && cd(s3.subrange(0, a), o3.subrange(0, b)) && t_star(tag_item(ec, u))(
+                    s3.subrange(a, s3.len() as int),
+                    o3.subrange(b, o3.len() as int),
+                );
+            let d = lemma_items_lift(ec, s3.subrange(a, s3.len() as int), o3.subrange(b, o3.len() as int));
+            assert(content_t_with(nothing(), nothing(), ec, tag_element_t_at(ec, d))(s3, o3));
+            assert(tag_element_t_with(ec, tag_element_t_at(ec, d))(s, o));
+            assert(tag_element_t_at(ec, d + 1) == tag_element_t_with(ec, tag_element_t_at(ec, d)));
+            assert(tag_element_t_at(ec, d + 1)(s, o));
+        } else {
+            assert(tag_element_t_at(ec, 1) == tag_element_t_with(ec, tag_element_t_at(ec, 0)));
+            assert(tag_element_t_at(ec, 1)(s, o));
+        }
+    }
 }
 
 } // verus!
