@@ -26,7 +26,8 @@ default values are roots of these constraints, bound where declared, and their e
 in the budget ([decision 0009](docs/decisions/0009-default-values.md), ledgers
 [0021](ledger/0021.md) and [0022](ledger/0022.md)). Line-end and attribute-value normalization, with declared types (`le_norm`, `att_norm`, `att_type_of`,
 [decision 0012](docs/decisions/0012-document-tree.md)), and attribute defaults with the tree's
-measures (`att_default_of`, `tree_measures`) are specified. See
+measures (`att_default_of`, `tree_measures`), and the raw tree (`doc_tree`) with
+`OUT-OF-SCOPE-UNREAD-ENTITY` are specified. See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

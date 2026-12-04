@@ -62,4 +62,11 @@ pub open spec fn t_star<A>(a: Traced<A>) -> Traced<A> {
     |s: Seq<u32>, o: Seq<A>| in_t_star(a, s, o)
 }
 
+/// A node wrapping a part: a string of `a`, whose trace is `inner`, emits the one item `x` that
+/// `w` relates it to (decision 0012, point 4): an element of the tree, whose children are the
+/// trace of its content.
+pub open spec fn t_wrap<A>(a: Traced<A>, w: spec_fn(Seq<u32>, Seq<A>, A) -> bool) -> Traced<A> {
+    |s: Seq<u32>, o: Seq<A>| exists|inner: Seq<A>, x: A| #[trigger] a(s, inner) && #[trigger] w(s, inner, x) && o == seq![x]
+}
+
 } // verus!

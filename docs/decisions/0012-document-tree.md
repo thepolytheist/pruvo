@@ -2,8 +2,8 @@
 
 - **Status:** Accepted (#64); being implemented. PR 2a (#65): `le_norm` and `att_norm` for a given
   declared type, with their checkers (`spec/src/normalize.rs`). PR 2b (#66): the declared type,
-  `att_type_of`. PR 3a: defaults and `tree_measures` (`spec/src/defaults.rs`), with the checker
-  of `att_default_of`
+  `att_type_of`. PR 3a (#68): defaults and `tree_measures` (`spec/src/defaults.rs`), with the
+  checker of `att_default_of`. PR 4a: the raw tree's definitions (`spec/src/tree.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
@@ -116,11 +116,14 @@ of the default's `AttlistDecl` `r` (its `DefaultRoot`, decision 0009), the same 
 its references bind. It measures only the default of attribute `a`:
 
 - its depth and count are those of its references, as in `root_measure`;
-- its size is the length of the whole value before the spaces of a non-`CDATA` type are
-  collapsed: its literal characters and the full expansion of its references. That bounds both
-  the applied value, which collapsing can only shorten, and the work of expanding the references
-  again for each element. The builder may share the expansion, but the charge does not depend on
-  it.
+- its size is the value as written between its quotes, references included, plus every
+  replacement text the expansions of its references copy (as `measure_with` counts them). That
+  bounds the whole value before the spaces of a non-`CDATA` type are collapsed (its literal
+  characters and the full expansion of its references), so it bounds both the applied value,
+  which collapsing can only shorten, and the work of expanding the references again for each
+  element. It charges more than that length by the references' own spelling: a stricter limit,
+  never a looser one, and simpler to state and check. The builder may share the expansion, but
+  the charge does not depend on it. (Amended in PR 4a; PR 3a, #68, defined it so.)
 
 `root_measure` (decision 0009)
 measures every default of the declaration together. That is right for charging a declaration once
@@ -236,7 +239,9 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
    parts: 3a, the definitions, with the checker of the default value of an attribute; 3b, the
    checker of `tree_measures`.
 4. The raw tree: `t_wrap`, the tree grammar for [39], expansion into content,
-   `OUT-OF-SCOPE-UNREAD-ENTITY`, and the executable builder.
+   `OUT-OF-SCOPE-UNREAD-ENTITY`, and the executable builder. With the checker of `tree_measures`
+   (3b), which reads the same start tags. In three parts: 4a, the definitions; 4b, the builder;
+   4c, the checker of `tree_measures`.
 5. Namespace processing into `model::Document`, the namespace constraints (decision 0011, PR 5),
    and `spec_document_result`.
 6. Decision 0013, the canonical form: compare the tree with the W3C suite's output files and

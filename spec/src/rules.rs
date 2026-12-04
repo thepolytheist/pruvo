@@ -49,6 +49,10 @@ pub enum Rule {
     /// replacement text of a parameter entity included in a [28a] `DeclSep` is not whole
     /// declarations (decision 0007).
     WfcPeBetweenDeclarations,
+    /// The document reads an entity reference that has no replacement text: an external parsed
+    /// entity, which v1 does not fetch, or an undeclared name where WFC Entity Declared does not
+    /// apply. Outside v1 (decision 0012, point 5), not a well-formedness error.
+    OutOfScopeUnreadEntity,
 }
 
 /// Outcome of a well-formedness check.
@@ -81,6 +85,7 @@ impl Rule {
             Rule::P43Content => "P-43-CONTENT",
             Rule::P10AttValue => "P-10-ATTVALUE",
             Rule::WfcPeBetweenDeclarations => "WFC-PE-BETWEEN-DECLARATIONS",
+            Rule::OutOfScopeUnreadEntity => "OUT-OF-SCOPE-UNREAD-ENTITY",
         }
     }
 }
