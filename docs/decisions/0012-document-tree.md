@@ -4,8 +4,9 @@
   declared type, with their checkers (`spec/src/normalize.rs`). PR 2b (#66): the declared type,
   `att_type_of`. PR 3a (#68): defaults and `tree_measures` (`spec/src/defaults.rs`), with the
   checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`spec/src/tree.rs`). PR 4b.1 (#70): the
-  parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2: an element's attributes
-  (`spec/src/interp/attrs.rs`)
+  parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2 (#71): an element's attributes
+  (`spec/src/interp/attrs.rs`). PR 4b.3a: the tree is unique up to `merge_text`
+  (`spec/src/interp/content.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
@@ -245,6 +246,9 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
    (3b), which reads the same start tags. In three parts: 4a, the definitions; 4b, the builder;
    4c, the checker of `tree_measures`. The builder comes in steps: 4b.1, the parts of a start tag;
    4b.2, the attributes of an element; 4b.3, the content and the elements; 4b.4, `doc_tree`.
+   Step 4b.3 is in two parts: 4b.3a, the proofs that content, elements and the nodes a
+   reference reads have one trace up to `merge_text` (an empty `CharData` may be read as an empty
+   text node or as nothing); 4b.3b, the builder of the content and the elements.
 5. Namespace processing into `model::Document`, the namespace constraints (decision 0011, PR 5),
    and `spec_document_result`.
 6. Decision 0013, the canonical form: compare the tree with the W3C suite's output files and

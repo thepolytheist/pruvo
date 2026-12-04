@@ -21,7 +21,7 @@ use crate::element::{
     content_with, element_at, element_with, p_attribute, p_empty_elem_tag, p_etag, p_stag,
 };
 #[cfg(verus_only)]
-use crate::expansion::{nothing, reference_t};
+use crate::expansion::{nothing, ref_name, reference_t, rt_of};
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
@@ -34,6 +34,10 @@ use crate::interp::references::{lemma_reference_shape, ref_shape};
 use crate::interp::tags::lemma_t_mid;
 #[cfg(verus_only)]
 use crate::interp::traced::lemma_t_star_first;
+#[cfg(verus_only)]
+use crate::interp::traced::t_sub;
+#[cfg(verus_only)]
+use crate::interp::tree::{lemma_tree_at_mono, lemma_tree_with_mono};
 #[cfg(verus_only)]
 use crate::interp::unique::*;
 #[cfg(verus_only)]
@@ -1589,6 +1593,96 @@ pub proof fn lemma_tu_element_at(ctx: TreeCtx, ec: Traced<RawNode>, d: nat)
         lemma_tu_element_with(ctx, ec, tree_element_at(ctx, ec, (d - 1) as nat), element_at((d - 1) as nat));
         assert(tree_element_at(ctx, ec, d) == tree_element_with(ctx, ec, tree_element_at(ctx, ec, (d - 1) as nat)));
         assert(element_at(d) == element_with(element_at((d - 1) as nat)));
+    }
+}
+
+// --- Replacement texts and references ------------------------------------------------------------
+
+/// The content of a whole string, read with elements nested at most `d` deep, has one trace up
+/// to `merge_text`.
+pub proof fn lemma_content_whole(ctx: TreeCtx, ec: Traced<RawNode>, d: nat, r: Seq<u32>, o1: Seq<RawNode>, o2: Seq<RawNode>)
+    requires
+        tl(ec, p_entity_ref()),
+        tfun(ec),
+        tree_content_with(ec, tree_element_at(ctx, ec, d))(r, o1),
+        tree_content_with(ec, tree_element_at(ctx, ec, d))(r, o2),
+    ensures
+        merge_text(o1) == merge_text(o2),
+{
+    reveal_strlit("</");
+    let h = lit(str("</"));
+    let s = r + str("</");
+    assert(lt_slash(h));
+    lemma_tu_element_at(ctx, ec, d);
+    lemma_element_at_det(d);
+    lemma_tu_content(ec, tree_element_at(ctx, ec, d), element_at(d), h);
+    assert(s.subrange(0, r.len() as int) =~= r);
+    assert(s.subrange(r.len() as int, r.len() as int + 2) =~= str("</"));
+    lemma_starts(h, s, r.len() as int, r.len() as int + 2);
+    lemma_tu(tree_content_with(ec, tree_element_at(ctx, ec, d)), h, s, 0, r.len() as int, r.len() as int, o1, o2);
+}
+
+/// [43] traced to nodes, at any depth, has one trace of a string up to `merge_text`.
+pub proof fn lemma_content_t_fun(ctx: TreeCtx, ec: Traced<RawNode>)
+    requires
+        tl(ec, p_entity_ref()),
+        tfun(ec),
+    ensures
+        tfun(tree_content_t(ctx, ec)),
+{
+    assert forall|r: Seq<u32>, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #[trigger] tree_content_t(ctx, ec)(r, o1) && #[trigger] tree_content_t(ctx, ec)(r, o2) implies merge_text(o1) == merge_text(o2) by {
+        let d1 = choose|d: nat| #[trigger] tree_content_with(ec, tree_element_at(ctx, ec, d))(r, o1);
+        let d2 = choose|d: nat| #[trigger] tree_content_with(ec, tree_element_at(ctx, ec, d))(r, o2);
+        let d: nat = if d1 >= d2 {
+            d1
+        } else {
+            d2
+        };
+        lemma_tree_at_mono(ctx, ec, d1, d);
+        lemma_tree_at_mono(ctx, ec, d2, d);
+        lemma_tree_with_mono(ctx, ec, tree_element_at(ctx, ec, d1), tree_element_at(ctx, ec, d));
+        lemma_tree_with_mono(ctx, ec, tree_element_at(ctx, ec, d2), tree_element_at(ctx, ec, d));
+        lemma_content_whole(ctx, ec, d, r, o1, o2);
+    }
+}
+
+/// Any two node lists `inner` gives a name have the same `merge_text`.
+pub open spec fn nfun(inner: spec_fn(Seq<u32>, Seq<RawNode>) -> bool) -> bool {
+    forall|n: Seq<u32>, ns1: Seq<RawNode>, ns2: Seq<RawNode>| #[trigger] inner(n, ns1) && #[trigger] inner(n, ns2) ==> merge_text(ns1) == merge_text(ns2)
+}
+
+/// The references whose nodes `inner` gives.
+pub proof fn lemma_ref_nodes(inner: spec_fn(Seq<u32>, Seq<RawNode>) -> bool)
+    requires
+        nfun(inner),
+    ensures
+        tl(ref_nodes(inner), p_entity_ref()),
+        tfun(ref_nodes(inner)),
+{
+}
+
+/// The nodes a reference reads, through references nested at most `f` deep, are one list up to
+/// `merge_text`.
+pub proof fn lemma_nodes_fun(ctx: TreeCtx, f: nat)
+    ensures
+        nfun(nodes_at(ctx, f)),
+    decreases f,
+{
+    if f > 0 {
+        let inner = nodes_at(ctx, (f - 1) as nat);
+        lemma_nodes_fun(ctx, (f - 1) as nat);
+        lemma_ref_nodes(inner);
+        lemma_content_t_fun(ctx, ref_nodes(inner));
+        assert(nodes_at(ctx, f) == nodes_with(ctx, inner));
+        assert forall|n: Seq<u32>, ns1: Seq<RawNode>, ns2: Seq<RawNode>|
+            #[trigger] nodes_at(ctx, f)(n, ns1) && #[trigger] nodes_at(ctx, f)(n, ns2) implies merge_text(ns1) == merge_text(ns2) by {
+            if exists|r: Seq<u32>| rt_of(ctx.x, n, r) {
+                let r1 = choose|r: Seq<u32>| rt_of(ctx.x, n, r) && tree_content_t(ctx, ref_nodes(inner))(r, ns1);
+                let r2 = choose|r: Seq<u32>| rt_of(ctx.x, n, r) && tree_content_t(ctx, ref_nodes(inner))(r, ns2);
+                crate::interp::entities::lemma_rt_of_unique(ctx.x, n, r1, r2);
+            }
+        }
     }
 }
 

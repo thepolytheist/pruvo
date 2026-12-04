@@ -48,7 +48,7 @@ pub open spec fn tree_item(ec: Traced<RawNode>, el: Traced<RawNode>) -> Traced<R
 }
 
 /// `tree_content_with` and `tree_element_with` are monotone in their inner `element`.
-proof fn lemma_tree_with_mono(ctx: TreeCtx, ec: Traced<RawNode>, el1: Traced<RawNode>, el2: Traced<RawNode>)
+pub proof fn lemma_tree_with_mono(ctx: TreeCtx, ec: Traced<RawNode>, el1: Traced<RawNode>, el2: Traced<RawNode>)
     requires
         t_sub(el1, el2),
     ensures
@@ -79,7 +79,7 @@ proof fn lemma_tree_with_mono(ctx: TreeCtx, ec: Traced<RawNode>, el1: Traced<Raw
 }
 
 /// Deeper nesting keeps every element.
-proof fn lemma_tree_at_mono(ctx: TreeCtx, ec: Traced<RawNode>, d1: nat, d2: nat)
+pub proof fn lemma_tree_at_mono(ctx: TreeCtx, ec: Traced<RawNode>, d1: nat, d2: nat)
     requires
         d1 <= d2,
     ensures
