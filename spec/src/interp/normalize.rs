@@ -12,7 +12,9 @@
 //! with only legal character references, a sub-grammar of it (`lemma_items_sub`).
 
 #[cfg(verus_only)]
-use crate::common::p_att_value;
+use crate::attlist::{p_att_def, p_att_type, p_default_decl};
+#[cfg(verus_only)]
+use crate::common::{p_att_value, p_s, space};
 #[cfg(verus_only)]
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
@@ -20,16 +22,29 @@ use crate::expansion::{
     att_text_char, att_text_t, char_of_ref, legal_char_ref, predefined_char, ref_name, reference_t,
     rt_of,
 };
+use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::common::is_att_value;
+use crate::interp::attlist::{ends_att_def, ends_att_type, ends_default_decl};
+use crate::interp::common::{ends_opt_s, ends_s, is_att_value};
+use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::entities::lemma_rt_of_unique;
 use crate::interp::entities::{
-    declared_names_of, in_names, internal_entities_of, is_predefined, seq_eq,
+    copy_slice, declared_names_of, in_names, internal_entities_of, is_predefined, seq_eq,
 };
 #[cfg(verus_only)]
+use crate::interp::entities::{lemma_cat_in, lemma_mid};
+#[cfg(verus_only)]
 use crate::interp::expansion::lemma_char_ref_not_entity_ref_pub;
+#[cfg(verus_only)]
+use crate::interp::grammar::lemma_plus_class;
+use crate::interp::names::is_name;
+#[cfg(verus_only)]
+use crate::interp::names::lemma_name_grammar;
+#[cfg(verus_only)]
+use crate::interp::params::ReadX;
+use crate::interp::params::dtd_roots_x;
 use crate::interp::references::{is_entity_ref, legal_char_of_ref};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_reference_shape, ref_shape};
@@ -38,7 +53,16 @@ use crate::interp::refgraph::rt_table;
 #[cfg(verus_only)]
 use crate::interp::traced::*;
 #[cfg(verus_only)]
+use crate::interp::unique::{
+    det, firsts, lemma_att_def_det, lemma_att_type_det, lemma_close_det, lemma_det2,
+    lemma_firsts_basic, lemma_firsts_cat, lemma_firsts_star_cat, lemma_starts, sp_gt_c,
+};
+#[cfg(verus_only)]
+use crate::names::p_name_grammar;
+#[cfg(verus_only)]
 use crate::normalize::*;
+#[cfg(verus_only)]
+use crate::params::dtd_roots;
 #[cfg(verus_only)]
 use crate::references::{char_ref_value, p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
@@ -1000,6 +1024,702 @@ pub fn att_norm_in(x: &[u32], ty: &[u32], v: &[u32], f: usize) -> (res: Option<V
 {
     let c = norm_ctx_of(x);
     att_norm_of(&c, Ghost(x@), ty, v, f)
+}
+
+// --- One declared type per declaration ----------------------------------------------------------
+
+/// A string that starts with white space or `>`: what follows a [53] `AttDef` in a [52]
+/// `AttlistDecl`.
+pub open spec fn sp_gt_start() -> Lang {
+    |u: Seq<u32>| u.len() > 0 && sp_gt_c()(u[0])
+}
+
+/// Two `S` runs from `i`, each followed by a character that is not white space, end together.
+proof fn lemma_s_max(x: Seq<u32>, i: int, j1: int, j2: int)
+    requires
+        0 <= i <= j1 <= x.len(),
+        i <= j2 <= x.len(),
+        p_s()(x.subrange(i, j1)),
+        p_s()(x.subrange(i, j2)),
+        j1 < x.len() && !space()(x[j1]),
+        j2 < x.len() && !space()(x[j2]),
+    ensures
+        j1 == j2,
+{
+    lemma_plus_class(space(), x.subrange(i, j1));
+    lemma_plus_class(space(), x.subrange(i, j2));
+    if j1 < j2 {
+        assert(x.subrange(i, j2)[j1 - i] == x[j1]);
+    }
+    if j2 < j1 {
+        assert(x.subrange(i, j1)[j2 - i] == x[j2]);
+    }
+}
+
+/// A name starts with a character that is not white space.
+proof fn lemma_name_not_space(x: Seq<u32>, i: int, n: Seq<u32>)
+    requires
+        p_name_grammar()(n),
+        0 <= i,
+        i + n.len() <= x.len(),
+        x.subrange(i, i + n.len()) == n,
+    ensures
+        i < x.len(),
+        !space()(x[i]),
+{
+    lemma_firsts_basic();
+    assert(n.len() > 0 && crate::names::name_start_char()(n[0]));
+    assert(x.subrange(i, i + n.len())[0] == x[i]);
+}
+
+/// The parts of an `AttDef` named `a` with type `t` at `[p, e)` in `x`: `S a S t S DefaultDecl`.
+proof fn lemma_typed_parts(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, p: int, e: int) -> (res: (int, int))
+    requires
+        0 <= p <= e <= x.len(),
+        att_def_typed(a, t)(x.subrange(p, e)),
+    ensures
+        ({
+            let (s1, s3) = res;
+            &&& p <= s1
+            &&& s1 + a.len() <= s3
+            &&& s3 + t.len() <= e
+            &&& p_s()(x.subrange(p, s1))
+            &&& x.subrange(s1, s1 + a.len()) == a
+            &&& p_s()(x.subrange(s1 + a.len(), s3))
+            &&& x.subrange(s3, s3 + t.len()) == t
+            &&& cat(p_s(), p_default_decl())(x.subrange(s3 + t.len(), e))
+        }),
+{
+    let r4 = cat(p_s(), p_default_decl());
+    let s1 = lemma_mid(p_s(), cat(lit(a), cat(p_s(), cat(lit(t), r4))), x, p, e);
+    let s2 = lemma_mid(lit(a), cat(p_s(), cat(lit(t), r4)), x, s1, e);
+    let s3 = lemma_mid(p_s(), cat(lit(t), r4), x, s2, e);
+    let s4 = lemma_mid(lit(t), r4, x, s3, e);
+    assert(x.subrange(s1, s2).len() == a.len());
+    assert(x.subrange(s3, s4).len() == t.len());
+    (s1, s3)
+}
+
+/// An `AttDef` named `a` with a type `t` is an `AttDef`, and one named `a`.
+proof fn lemma_typed_is_def(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, p: int, e: int)
+    requires
+        0 <= p <= e <= x.len(),
+        att_def_typed(a, t)(x.subrange(p, e)),
+        p_name_grammar()(a),
+        p_att_type()(t),
+    ensures
+        att_def_for(a)(x.subrange(p, e)),
+        p_att_def()(x.subrange(p, e)),
+{
+    let (s1, s3) = lemma_typed_parts(x, a, t, p, e);
+    let s2 = s1 + a.len();
+    let s4 = s3 + t.len();
+    let r4 = cat(p_s(), p_default_decl());
+    lemma_cat_in(p_att_type(), r4, x, s3, s4, e);
+    lemma_cat_in(p_s(), cat(p_att_type(), r4), x, s2, s3, e);
+    lemma_cat_in(lit(a), cat(p_s(), cat(p_att_type(), r4)), x, s1, s2, e);
+    lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(p_att_type(), r4))), x, p, s1, e);
+    lemma_cat_in(p_name_grammar(), cat(p_s(), cat(p_att_type(), r4)), x, s1, s2, e);
+    lemma_cat_in(p_s(), cat(p_name_grammar(), cat(p_s(), cat(p_att_type(), r4))), x, p, s1, e);
+}
+
+/// The `AttDef` pieces before the binding definitions of two parses start at the same places, so
+/// the binding definitions do too: a piece of one at the start of the other's binding definition
+/// would end where it ends (`lemma_att_def_det`), and so be a definition of `a`.
+proof fn lemma_att_walk(x: Seq<u32>, a: Seq<u32>, q: int, p1: int, e1: int, p2: int, e2: int)
+    requires
+        0 <= q <= p1 < e1 < x.len(),
+        q <= p2 < e2 < x.len(),
+        in_star(minus(p_att_def(), att_def_for(a)), x.subrange(q, p1)),
+        in_star(minus(p_att_def(), att_def_for(a)), x.subrange(q, p2)),
+        att_def_for(a)(x.subrange(p1, e1)),
+        att_def_for(a)(x.subrange(p2, e2)),
+        p_att_def()(x.subrange(p1, e1)),
+        p_att_def()(x.subrange(p2, e2)),
+        sp_gt_c()(x[e1]),
+        sp_gt_c()(x[e2]),
+    ensures
+        p1 == p2,
+    decreases p1 + p2 - 2 * q,
+{
+    hide(p_att_def);
+    hide(att_def_for);
+    let m = minus(p_att_def(), att_def_for(a));
+    let f = sp_gt_start();
+    lemma_att_def_det(f);
+    assert(firsts(p_att_def(), space()));
+    lemma_starts(f, x, e1, e1 + 1);
+    lemma_starts(f, x, e2, e2 + 1);
+    // The first piece of each run that does not end at `q`, and what follows it.
+    let k1 = if q < p1 {
+        let u = x.subrange(q, p1);
+        let h = choose|h: int| 1 <= h <= u.len() && #[trigger] m(u.subrange(0, h)) && in_star(m, u.subrange(h, u.len() as int));
+        assert(u.subrange(0, h) =~= x.subrange(q, q + h));
+        assert(u.subrange(h, u.len() as int) =~= x.subrange(q + h, p1));
+        if q + h < p1 {
+            let w = x.subrange(q + h, p1);
+            let h2 = choose|h2: int| 1 <= h2 <= w.len() && #[trigger] m(w.subrange(0, h2)) && in_star(m, w.subrange(h2, w.len() as int));
+            assert(w.subrange(0, h2)[0] == x[q + h]);
+        } else {
+            assert(x.subrange(p1, e1)[0] == x[p1]);
+        }
+        lemma_starts(f, x, q + h, q + h + 1);
+        q + h
+    } else {
+        q
+    };
+    let k2 = if q < p2 {
+        let u = x.subrange(q, p2);
+        let h = choose|h: int| 1 <= h <= u.len() && #[trigger] m(u.subrange(0, h)) && in_star(m, u.subrange(h, u.len() as int));
+        assert(u.subrange(0, h) =~= x.subrange(q, q + h));
+        assert(u.subrange(h, u.len() as int) =~= x.subrange(q + h, p2));
+        if q + h < p2 {
+            let w = x.subrange(q + h, p2);
+            let h2 = choose|h2: int| 1 <= h2 <= w.len() && #[trigger] m(w.subrange(0, h2)) && in_star(m, w.subrange(h2, w.len() as int));
+            assert(w.subrange(0, h2)[0] == x[q + h]);
+        } else {
+            assert(x.subrange(p2, e2)[0] == x[p2]);
+        }
+        lemma_starts(f, x, q + h, q + h + 1);
+        q + h
+    } else {
+        q
+    };
+    if q < p1 && q < p2 {
+        lemma_det2(p_att_def(), p_att_def(), f, x, q, k1, k2);
+        lemma_att_walk(x, a, k1, p1, e1, p2, e2);
+    } else if q == p1 && q < p2 {
+        lemma_det2(p_att_def(), p_att_def(), f, x, q, e1, k2);
+    } else if q < p1 && q == p2 {
+        lemma_det2(p_att_def(), p_att_def(), f, x, q, k1, e2);
+    }
+}
+
+/// The positions of a parse of `attlist_binds(d, n, a, t)`: the name ends at `c`, the binding
+/// definition is `[p, e)`, and the rest from `e` starts with white space or `>`.
+proof fn lemma_binds_parts(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>) -> (res: (int, int, int))
+    requires
+        attlist_binds(d, n, a, t),
+    ensures
+        ({
+            let (c, p, e) = res;
+            &&& p_name_grammar()(n)
+            &&& p_name_grammar()(a)
+            &&& p_att_type()(t)
+            &&& 9 + n.len() < c + 1
+            &&& c <= p < e < d.len()
+            &&& p_s()(d.subrange(9, c - n.len()))
+            &&& d.subrange(c - n.len(), c) == n
+            &&& in_star(minus(p_att_def(), att_def_for(a)), d.subrange(c, p))
+            &&& att_def_typed(a, t)(d.subrange(p, e))
+            &&& att_def_for(a)(d.subrange(p, e))
+            &&& p_att_def()(d.subrange(p, e))
+            &&& sp_gt_c()(d[e])
+        }),
+{
+    hide(p_att_def);
+    hide(p_att_type);
+    hide(p_default_decl);
+    hide(att_def_for);
+    hide(att_def_typed);
+    reveal_strlit("<!ATTLIST");
+    let len = d.len() as int;
+    let m = minus(p_att_def(), att_def_for(a));
+    let tl = cat(star(p_att_def()), cat(opt(p_s()), lit(str(">"))));
+    let r3 = cat(star(m), cat(att_def_typed(a, t), tl));
+    let r2 = cat(lit(n), r3);
+    let r1 = cat(p_s(), r2);
+    assert(d.subrange(0, len) =~= d);
+    let m1 = lemma_mid(lit(str("<!ATTLIST")), r1, d, 0, len);
+    assert(d.subrange(0, m1).len() == 9);
+    let m2 = lemma_mid(p_s(), r2, d, m1, len);
+    let m3 = lemma_mid(lit(n), r3, d, m2, len);
+    assert(d.subrange(m2, m3).len() == n.len());
+    let m4 = lemma_mid(star(m), cat(att_def_typed(a, t), tl), d, m3, len);
+    let m5 = lemma_mid(att_def_typed(a, t), tl, d, m4, len);
+    lemma_typed_is_def(d, a, t, m4, m5);
+    lemma_firsts_basic();
+    assert(firsts(p_att_def(), space())) by {
+        lemma_att_def_det(sp_gt_start());
+    }
+    lemma_close_det(crate::interp::unique::anything());
+    lemma_firsts_star_cat(p_att_def(), cat(opt(p_s()), lit(str(">"))), space(), sp_gt_c(), sp_gt_c());
+    assert(d.subrange(m5, len)[0] == d[m5]);
+    let (s1, _s3) = lemma_typed_parts(d, a, t, m4, m5);
+    lemma_plus_class(space(), d.subrange(m4, s1));
+    (m3, m4, m5)
+}
+
+/// An `AttlistDecl` gives an attribute at most one type in `attlist_binds`.
+pub proof fn lemma_attlist_binds_unique(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t1: Seq<u32>, t2: Seq<u32>)
+    requires
+        attlist_binds(d, n, a, t1),
+        attlist_binds(d, n, a, t2),
+    ensures
+        t1 == t2,
+{
+    hide(p_att_def);
+    hide(p_att_type);
+    hide(p_default_decl);
+    hide(att_def_for);
+    hide(att_def_typed);
+    hide(attlist_binds);
+    let (c1, p1, e1) = lemma_binds_parts(d, n, a, t1);
+    let (c2, p2, e2) = lemma_binds_parts(d, n, a, t2);
+    lemma_name_not_space(d, c1 - n.len(), n);
+    lemma_name_not_space(d, c2 - n.len(), n);
+    lemma_s_max(d, 9, c1 - n.len(), c2 - n.len());
+    lemma_att_walk(d, a, c1, p1, e1, p2, e2);
+    let f = sp_gt_start();
+    lemma_att_def_det(f);
+    lemma_starts(f, d, e1, e1 + 1);
+    lemma_starts(f, d, e2, e2 + 1);
+    lemma_det2(p_att_def(), p_att_def(), f, d, p1, e1, e2);
+    let p = p1;
+    let e = e1;
+    let (s1, s3) = lemma_typed_parts(d, a, t1, p, e);
+    let (u1, u3) = lemma_typed_parts(d, a, t2, p, e);
+    lemma_name_not_space(d, s1, a);
+    lemma_name_not_space(d, u1, a);
+    lemma_s_max(d, p, s1, u1);
+    let g = cat(p_s(), p_default_decl());
+    lemma_firsts_cat(p_s(), p_default_decl(), space());
+    lemma_att_type_det(g);
+    assert(firsts(p_att_type(), crate::interp::unique::att_c()));
+    assert(t1.len() > 0 && crate::interp::unique::att_c()(t1[0]));
+    assert(t2.len() > 0 && crate::interp::unique::att_c()(t2[0]));
+    assert(d.subrange(s3, s3 + t1.len())[0] == d[s3]);
+    assert(d.subrange(u3, u3 + t2.len())[0] == d[u3]);
+    lemma_s_max(d, s1 + a.len(), s3, u3);
+    lemma_starts(g, d, s3 + t1.len(), e);
+    lemma_starts(g, d, u3 + t2.len(), e);
+    lemma_det2(p_att_type(), p_att_type(), g, d, s3, s3 + t1.len(), u3 + t2.len());
+}
+
+// --- The declared type of an attribute, executable --------------------------------------------
+
+/// `<!ATTLIST S n` and the definitions before the binding one: the part of `attlist_binds`
+/// before its `AttDef`.
+pub open spec fn pre_l(n: Seq<u32>, a: Seq<u32>) -> Lang {
+    cat(lit(str("<!ATTLIST")), cat(p_s(), cat(lit(n), star(minus(p_att_def(), att_def_for(a))))))
+}
+
+/// The part of an `AttlistDecl` after an `AttDef`: `AttDef* S? '>'`.
+pub open spec fn tail_l() -> Lang {
+    cat(star(p_att_def()), cat(opt(p_s()), lit(str(">"))))
+}
+
+/// `attlist_binds` by the positions of its binding definition.
+proof fn lemma_binds_split(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>, p: int, e: int)
+    requires
+        p_name_grammar()(n),
+        p_name_grammar()(a),
+        p_att_type()(t),
+        0 <= p <= e <= d.len(),
+        pre_l(n, a)(d.subrange(0, p)),
+        att_def_typed(a, t)(d.subrange(p, e)),
+        tail_l()(d.subrange(e, d.len() as int)),
+    ensures
+        attlist_binds(d, n, a, t),
+{
+    let len = d.len() as int;
+    let m = minus(p_att_def(), att_def_for(a));
+    let m1 = lemma_mid(lit(str("<!ATTLIST")), cat(p_s(), cat(lit(n), star(m))), d, 0, p);
+    let m2 = lemma_mid(p_s(), cat(lit(n), star(m)), d, m1, p);
+    let m3 = lemma_mid(lit(n), star(m), d, m2, p);
+    lemma_cat_in(att_def_typed(a, t), tail_l(), d, p, e, len);
+    lemma_cat_in(star(m), cat(att_def_typed(a, t), tail_l()), d, m3, p, len);
+    lemma_cat_in(lit(n), cat(star(m), cat(att_def_typed(a, t), tail_l())), d, m2, m3, len);
+    lemma_cat_in(p_s(), cat(lit(n), cat(star(m), cat(att_def_typed(a, t), tail_l()))), d, m1, m2, len);
+    lemma_cat_in(lit(str("<!ATTLIST")), cat(p_s(), cat(lit(n), cat(star(m), cat(att_def_typed(a, t), tail_l())))), d, 0, m1, len);
+    assert(d.subrange(0, len) =~= d);
+}
+
+/// The positions of the binding definition of `attlist_binds`, in the terms of `pre_l`.
+proof fn lemma_binds_positions(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>) -> (res: (int, int))
+    requires
+        attlist_binds(d, n, a, t),
+    ensures
+        0 <= res.0 <= res.1 <= d.len(),
+        pre_l(n, a)(d.subrange(0, res.0)),
+        att_def_typed(a, t)(d.subrange(res.0, res.1)),
+        att_def_for(a)(d.subrange(res.0, res.1)),
+        tail_l()(d.subrange(res.1, d.len() as int)),
+{
+    let len = d.len() as int;
+    let m = minus(p_att_def(), att_def_for(a));
+    let r3 = cat(star(m), cat(att_def_typed(a, t), tail_l()));
+    assert(d.subrange(0, len) =~= d);
+    let m1 = lemma_mid(lit(str("<!ATTLIST")), cat(p_s(), cat(lit(n), r3)), d, 0, len);
+    let m2 = lemma_mid(p_s(), cat(lit(n), r3), d, m1, len);
+    let m3 = lemma_mid(lit(n), r3, d, m2, len);
+    let m4 = lemma_mid(star(m), cat(att_def_typed(a, t), tail_l()), d, m3, len);
+    let m5 = lemma_mid(att_def_typed(a, t), tail_l(), d, m4, len);
+    lemma_cat_in(lit(n), star(m), d, m2, m3, m4);
+    lemma_cat_in(p_s(), cat(lit(n), star(m)), d, m1, m2, m4);
+    lemma_cat_in(lit(str("<!ATTLIST")), cat(p_s(), cat(lit(n), star(m))), d, 0, m1, m4);
+    lemma_typed_is_def(d, a, t, m4, m5);
+    (m4, m5)
+}
+
+/// Executable: where `cat(l1, l2)` splits `s[i..e]`, if it does.
+fn find_cat_split<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    i: usize,
+    e: usize,
+    f1: &F1,
+    f2: &F2,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+) -> (res: Option<usize>)
+    requires
+        i <= e <= s@.len(),
+        ends_fn_at(f1, s, l1),
+        ends_fn_at(f2, s, l2),
+    ensures
+        res.is_some() ==> i <= res.unwrap() <= e && l1(s@.subrange(i as int, res.unwrap() as int)) && l2(
+            s@.subrange(res.unwrap() as int, e as int),
+        ),
+        res.is_none() ==> !cat(l1, l2)(s@.subrange(i as int, e as int)),
+{
+    let r1 = f1(s, i);
+    let mut m: usize = i;
+    while m <= e
+        invariant
+            i <= m <= e + 1,
+            e <= s@.len(),
+            ends_fn_at(f2, s, l2),
+            is_ends(s@, i as int, l1, r1@),
+            forall|m2: int| i <= m2 < m ==> !(l1(s@.subrange(i as int, m2)) && #[trigger] l2(s@.subrange(m2, e as int))),
+        decreases e + 1 - m,
+    {
+        if r1[m] {
+            let r2 = f2(s, m);
+            if r2[e] {
+                return Some(m);
+            }
+        }
+        m += 1;
+    }
+    proof {
+        if cat(l1, l2)(s@.subrange(i as int, e as int)) {
+            let mm = lemma_mid(l1, l2, s@, i as int, e as int);
+        }
+    }
+    None
+}
+
+/// Executable: the type the [52] `AttlistDecl` `d` gives the attribute `a` of the element type
+/// `n` (`attlist_binds`), if it gives one; it is the only one.
+pub fn attlist_binds_of(d: &[u32], n: &[u32], a: &[u32]) -> (res: Option<Vec<u32>>)
+    ensures
+        forall|t: Seq<u32>| #[trigger] attlist_binds(d@, n@, a@, t) <==> (res.is_some() && t == res.unwrap()@),
+{
+    proof {
+        lemma_name_grammar(n@);
+        lemma_name_grammar(a@);
+    }
+    if !is_name(n) || !is_name(a) {
+        return None;
+    }
+    let ghost gm = minus(p_att_def(), att_def_for(a@));
+    let kw: &[u32] = &[0x3C, 0x21, 0x41, 0x54, 0x54, 0x4C, 0x49, 0x53, 0x54];
+    proof {
+        reveal_strlit("<!ATTLIST");
+        assert(kw@ =~= str("<!ATTLIST"));
+    }
+    let f_kw = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(str("<!ATTLIST")), r@),
+        { ends_lit(s, k, kw) };
+    let f_n = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(n@), r@),
+        { ends_lit(s, k, n) };
+    let f_a = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, lit(a@), r@),
+        { ends_lit(s, k, a) };
+    let f_sdd = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_s(), p_default_decl()), r@),
+        { ends_cat(s, k, &ends_s, &ends_default_decl, Ghost(p_s()), Ghost(p_default_decl())) };
+    let f_r3 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_att_type(), cat(p_s(), p_default_decl())), r@),
+        { ends_cat(s, k, &ends_att_type, &f_sdd, Ghost(p_att_type()), Ghost(cat(p_s(), p_default_decl()))) };
+    let f_r2 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl()))), r@),
+        { ends_cat(s, k, &ends_s, &f_r3, Ghost(p_s()), Ghost(cat(p_att_type(), cat(p_s(), p_default_decl())))) };
+    let f_r1 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(lit(a@), cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl())))), r@),
+        { ends_cat(s, k, &f_a, &f_r2, Ghost(lit(a@)), Ghost(cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl()))))) };
+    let f_for = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, att_def_for(a@), r@),
+        {
+            ends_cat(
+                s,
+                k,
+                &ends_s,
+                &f_r1,
+                Ghost(p_s()),
+                Ghost(cat(lit(a@), cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl()))))),
+            )
+        };
+    let f_m = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, minus(p_att_def(), att_def_for(a@)), r@),
+        { ends_minus(s, k, &ends_att_def, &f_for, Ghost(p_att_def()), Ghost(att_def_for(a@))) };
+    let f_sm = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(minus(p_att_def(), att_def_for(a@))), r@),
+        { ends_star(s, k, &f_m, Ghost(minus(p_att_def(), att_def_for(a@)))) };
+    let f_pre = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, pre_l(n@, a@), r@),
+        {
+            ends_cat4(
+                s,
+                k,
+                &f_kw,
+                &ends_s,
+                &f_n,
+                &f_sm,
+                Ghost(lit(str("<!ATTLIST"))),
+                Ghost(p_s()),
+                Ghost(lit(n@)),
+                Ghost(star(minus(p_att_def(), att_def_for(a@)))),
+            )
+        };
+    let gt: &[u32] = &[0x3E];
+    proof {
+        reveal_strlit(">");
+        assert(gt@ =~= str(">"));
+    }
+    let f_close = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(opt(p_s()), lit(str(">"))), r@),
+        {
+            let f_gt = |s2: &[u32], k2: usize| -> (r2: Vec<bool>)
+                requires
+                    k2 <= s2@.len(),
+                ensures
+                    is_ends(s2@, k2 as int, lit(str(">")), r2@),
+                { ends_lit(s2, k2, gt) };
+            ends_cat(s, k, &ends_opt_s, &f_gt, Ghost(opt(p_s())), Ghost(lit(str(">"))))
+        };
+    let f_sd = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, star(p_att_def()), r@),
+        { ends_star(s, k, &ends_att_def, Ghost(p_att_def())) };
+    let f_tail = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, tail_l(), r@),
+        { ends_cat(s, k, &f_sd, &f_close, Ghost(star(p_att_def())), Ghost(cat(opt(p_s()), lit(str(">"))))) };
+    let f_ft = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+        ensures
+            is_ends(s@, k as int, cat(att_def_for(a@), tail_l()), r@),
+        { ends_cat(s, k, &f_for, &f_tail, Ghost(att_def_for(a@)), Ghost(tail_l())) };
+    let len = d.len();
+    // Where the binding definition starts, then where it ends.
+    let p = match find_cat_split(d, 0, len, &f_pre, &f_ft, Ghost(pre_l(n@, a@)), Ghost(cat(att_def_for(a@), tail_l()))) {
+        Some(p) => p,
+        None => {
+            proof {
+                assert(d@.subrange(0, len as int) =~= d@);
+                assert forall|t: Seq<u32>| !#[trigger] attlist_binds(d@, n@, a@, t) by {
+                    if attlist_binds(d@, n@, a@, t) {
+                        let (p0, e0) = lemma_binds_positions(d@, n@, a@, t);
+                        lemma_cat_in(att_def_for(a@), tail_l(), d@, p0, e0, len as int);
+                        lemma_cat_in(pre_l(n@, a@), cat(att_def_for(a@), tail_l()), d@, 0, p0, len as int);
+                    }
+                }
+            }
+            return None;
+        },
+    };
+    let e = match find_cat_split(d, p, len, &f_for, &f_tail, Ghost(att_def_for(a@)), Ghost(tail_l())) {
+        Some(e) => e,
+        None => {
+            return None;
+        },
+    };
+    // The type in the definition `d[p..e]`: `S a S AttType S DefaultDecl`.
+    let ghost r1 = cat(lit(a@), cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl()))));
+    let q1 = match find_cat_split(d, p, e, &ends_s, &f_r1, Ghost(p_s()), Ghost(r1)) {
+        Some(q) => q,
+        None => {
+            return None;
+        },
+    };
+    let q2 = match find_cat_split(
+        d,
+        q1,
+        e,
+        &f_a,
+        &f_r2,
+        Ghost(lit(a@)),
+        Ghost(cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl())))),
+    ) {
+        Some(q) => q,
+        None => {
+            return None;
+        },
+    };
+    let q3 = match find_cat_split(d, q2, e, &ends_s, &f_r3, Ghost(p_s()), Ghost(cat(p_att_type(), cat(p_s(), p_default_decl())))) {
+        Some(q) => q,
+        None => {
+            return None;
+        },
+    };
+    let r = match find_cat_split(d, q3, e, &ends_att_type, &f_sdd, Ghost(p_att_type()), Ghost(cat(p_s(), p_default_decl()))) {
+        Some(r) => r,
+        None => {
+            return None;
+        },
+    };
+    let t = copy_slice(slice_subrange(d, q3, r));
+    proof {
+        let sdd = cat(p_s(), p_default_decl());
+        lemma_cat_in(lit(t@), sdd, d@, q3 as int, r as int, e as int);
+        lemma_cat_in(p_s(), cat(lit(t@), sdd), d@, q2 as int, q3 as int, e as int);
+        lemma_cat_in(lit(a@), cat(p_s(), cat(lit(t@), sdd)), d@, q1 as int, q2 as int, e as int);
+        lemma_cat_in(p_s(), cat(lit(a@), cat(p_s(), cat(lit(t@), sdd))), d@, p as int, q1 as int, e as int);
+        lemma_binds_split(d@, n@, a@, t@, p as int, e as int);
+        assert forall|t2: Seq<u32>| #[trigger] attlist_binds(d@, n@, a@, t2) implies t2 == t@ by {
+            lemma_attlist_binds_unique(d@, n@, a@, t2, t@);
+        }
+    }
+    Some(t)
+}
+
+/// `att_type_of` when the `k`th declaration read is the first to declare the attribute.
+proof fn lemma_type_first(sa: bool, x: Seq<u32>, n: Seq<u32>, a: Seq<u32>, k: int, t: Seq<u32>)
+    requires
+        0 <= k < dtd_roots(sa, x).len(),
+        attlist_binds(dtd_roots(sa, x)[k].3, n, a, t),
+        forall|k2: int| 0 <= k2 < k ==> !#[trigger] attlist_declares(dtd_roots(sa, x)[k2].3, n, a),
+    ensures
+        forall|t2: Seq<u32>| #[trigger] att_type_of(sa, x, n, a, t2) <==> t2 == t,
+{
+    hide(dtd_roots);
+    hide(attlist_binds);
+    let rs = dtd_roots(sa, x);
+    assert(attlist_declares(rs[k].3, n, a));
+    assert forall|t2: Seq<u32>| #[trigger] att_type_of(sa, x, n, a, t2) <==> t2 == t by {
+        if att_type_of(sa, x, n, a, t2) {
+            let k3 = choose|k3: int|
+                0 <= k3 < rs.len() && #[trigger] attlist_binds(rs[k3].3, n, a, t2) && forall|k2: int|
+                    0 <= k2 < k3 ==> !#[trigger] attlist_declares(rs[k2].3, n, a);
+            if k3 < k {
+                assert(attlist_declares(rs[k3].3, n, a));
+            }
+            if k3 > k {
+                assert(!attlist_declares(rs[k].3, n, a));
+            }
+            lemma_attlist_binds_unique(rs[k].3, n, a, t2, t);
+        }
+    }
+}
+
+/// `att_type_of` when no declaration read declares the attribute.
+proof fn lemma_type_none(sa: bool, x: Seq<u32>, n: Seq<u32>, a: Seq<u32>)
+    requires
+        forall|k2: int| 0 <= k2 < dtd_roots(sa, x).len() ==> !#[trigger] attlist_declares(dtd_roots(sa, x)[k2].3, n, a),
+    ensures
+        forall|t2: Seq<u32>| #[trigger] att_type_of(sa, x, n, a, t2) <==> t2 == str("CDATA"),
+{
+    hide(dtd_roots);
+    hide(attlist_binds);
+}
+
+/// Executable: the declared type of the attribute `a` of the element type `n`, read with the
+/// declarations of the internal subset `x` as read (`att_type_of`): the only one.
+pub fn att_type_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
+    ensures
+        forall|t: Seq<u32>| #[trigger] att_type_of(sa, x@, n@, a@, t) <==> t == r@,
+{
+    hide(dtd_roots);
+    hide(attlist_binds);
+    hide(crate::params::dtd_read);
+    hide(att_type_of);
+    let (_rx, roots, _o) = dtd_roots_x(sa, x);
+    let ghost rs = dtd_roots(sa, x@);
+    assert(roots@.len() == rs.len() && forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@) by {
+        match _rx {
+            ReadX::Ok(o, _) => {
+                assert forall|i: int| 0 <= i < rs.len() implies #[trigger] rs[i].3 == roots@[i].3@ by {
+                    assert(roots@[i].0 <= o@.len());
+                }
+            },
+            _ => {},
+        }
+    }
+    let mut k: usize = 0;
+    while k < roots.len()
+        invariant
+            k <= roots@.len(),
+            rs == dtd_roots(sa, x@),
+            roots@.len() == rs.len(),
+            forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@,
+            forall|k2: int| 0 <= k2 < k ==> !#[trigger] attlist_declares(rs[k2].3, n@, a@),
+        decreases roots@.len() - k,
+    {
+        let res = attlist_binds_of(&roots[k].3, n, a);
+        proof {
+            assert(rs[k as int].3 == roots@[k as int].3@);
+        }
+        if let Some(t) = res {
+            proof {
+                lemma_type_first(sa, x@, n@, a@, k as int, t@);
+            }
+            return t;
+        }
+        proof {
+            assert(!attlist_declares(rs[k as int].3, n@, a@));
+        }
+        k += 1;
+    }
+    let cdata = vec![0x43u32, 0x44, 0x41, 0x54, 0x41];
+    proof {
+        reveal_strlit("CDATA");
+        assert(cdata@ =~= str("CDATA"));
+        lemma_type_none(sa, x@, n@, a@);
+    }
+    cdata
 }
 
 } // verus!
