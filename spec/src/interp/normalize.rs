@@ -483,18 +483,57 @@ pub open spec fn att_value_norm_l(x: Seq<u32>, f: nat, v: Seq<u32>, o: Seq<u32>)
     &&& in_t_star(item_l(nl_at(x, f)), v.subrange(1, v.len() - 1), o)
 }
 
+/// `att_norm` read with `item_l`, at depth `f`: what `att_norm_of` computes.
+pub open spec fn att_norm_l(x: Seq<u32>, f: nat, ty: Seq<u32>, v: Seq<u32>, o: Seq<u32>) -> bool {
+    exists|u: Seq<u32>|
+        #[trigger] att_value_norm_l(x, f, v, u) && o == if ty == str("CDATA") {
+            u
+        } else {
+            att_collapse(u)
+        }
+}
+
+/// A value of `att_value_norm_l` is one of `att_value_norm`.
+pub proof fn lemma_att_value_norm_l_sub(x: Seq<u32>, f: nat, v: Seq<u32>, u: Seq<u32>)
+    requires
+        att_value_norm_l(x, f, v, u),
+    ensures
+        att_value_norm(x, v, u),
+{
+    let inside = v.subrange(1, v.len() - 1);
+    lemma_nl_sub(x, f);
+    lemma_items_sub(nl_at(x, f), norm_at(x, f), inside, u);
+    lemma_att_text_is(norm_at(x, f), inside, u);
+}
+
+/// A value of `att_norm_l` is one of `att_norm`.
+pub proof fn lemma_att_norm_l_sub(x: Seq<u32>, f: nat, ty: Seq<u32>, v: Seq<u32>, o: Seq<u32>)
+    requires
+        att_norm_l(x, f, ty, v, o),
+    ensures
+        att_norm(x, ty, v, o),
+{
+    let u = choose|u: Seq<u32>| #[trigger] att_value_norm_l(x, f, v, u) && o == if ty == str("CDATA") {
+        u
+    } else {
+        att_collapse(u)
+    };
+    lemma_att_value_norm_l_sub(x, f, v, u);
+}
+
 // --- The scanner ------------------------------------------------------------------------------
 
 /// The declarations a value is read with, as tables: the internal entities with their replacement
 /// texts, and the declared names.
+/// The fields are private: only `norm_ctx_of` builds one, so the tables always agree.
 pub struct NormCtx {
-    pub names: Vec<Vec<u32>>,
-    pub rts: Vec<Vec<u32>>,
-    pub decl: Vec<Vec<u32>>,
+    names: Vec<Vec<u32>>,
+    rts: Vec<Vec<u32>>,
+    decl: Vec<Vec<u32>>,
 }
 
 /// `c` holds the tables of the declarations `x`.
-pub open spec fn ctx_ok(x: Seq<u32>, c: NormCtx) -> bool {
+pub closed spec fn ctx_ok(x: Seq<u32>, c: NormCtx) -> bool {
     &&& rt_table(x, c.names@, c.rts@)
     &&& forall|n: Seq<u32>| ge_declared_in(x, n) <==> exists|j: int| 0 <= j < c.decl@.len() && #[trigger] c.decl@[j]@ == n
 }
@@ -900,9 +939,9 @@ pub fn att_norm_of(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, ty: &[u32], v: &[u32]
     requires
         ctx_ok(x, *c),
     ensures
+        forall|o: Seq<u32>| #[trigger] att_norm_l(x, f as nat, ty@, v@, o) <==> (res.is_some() && o == res.unwrap()@),
         res.is_some() ==> att_norm(x, ty@, v@, res.unwrap()@),
         res.is_some() ==> forall|o: Seq<u32>| #[trigger] att_norm(x, ty@, v@, o) ==> o == res.unwrap()@,
-        res.is_none() ==> forall|u: Seq<u32>| !#[trigger] att_value_norm_l(x, f as nat, v@, u),
 {
     if !is_att_value(v) || v.len() < 2 {
         return None;
@@ -926,6 +965,7 @@ pub fn att_norm_of(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, ty: &[u32], v: &[u32]
         lemma_items_sub(nl_at(x, f as nat), norm_at(x, f as nat), inside@, u@);
         lemma_att_text_is(norm_at(x, f as nat), inside@, u@);
         assert(att_value_norm(x, v@, u@));
+        assert(att_value_norm_l(x, f as nat, v@, u@));
     }
     let o = if seq_eq(ty, cdata) {
         u
@@ -937,16 +977,26 @@ pub fn att_norm_of(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, ty: &[u32], v: &[u32]
         assert forall|o2: Seq<u32>| #[trigger] att_norm(x, ty@, v@, o2) implies o2 == o@ by {
             lemma_att_norm_unique(x, ty@, v@, o2, o@);
         }
+        assert(att_norm_l(x, f as nat, ty@, v@, o@));
+        assert forall|o2: Seq<u32>| #[trigger] att_norm_l(x, f as nat, ty@, v@, o2) implies o2 == o@ by {
+            lemma_att_norm_l_sub(x, f as nat, ty@, v@, o2);
+            lemma_att_norm_unique(x, ty@, v@, o2, o@);
+        }
     }
     Some(o)
 }
 
 /// Executable: `att_norm_of` with the tables of the declarations `x` built here.
+///
+/// It builds the tables on every call: for many values, build them once with `norm_ctx_of` and
+/// call `att_norm_of`. Neither bounds the size of the expansion beyond the depth `f`. Call them
+/// only on a document whose expansion is within budget (`spec_expansion_result`), as the tree
+/// does (decision 0012, point 7).
 pub fn att_norm_in(x: &[u32], ty: &[u32], v: &[u32], f: usize) -> (res: Option<Vec<u32>>)
     ensures
+        forall|o: Seq<u32>| #[trigger] att_norm_l(x@, f as nat, ty@, v@, o) <==> (res.is_some() && o == res.unwrap()@),
         res.is_some() ==> att_norm(x@, ty@, v@, res.unwrap()@),
         res.is_some() ==> forall|o: Seq<u32>| #[trigger] att_norm(x@, ty@, v@, o) ==> o == res.unwrap()@,
-        res.is_none() ==> forall|u: Seq<u32>| !#[trigger] att_value_norm_l(x@, f as nat, v@, u),
 {
     let c = norm_ctx_of(x);
     att_norm_of(&c, Ghost(x@), ty, v, f)
