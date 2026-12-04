@@ -86,7 +86,9 @@ The spec is a security boundary. Treat every change to it as one.
 - **A PR that changes or removes an existing spec definition** links a ledger entry
   (`ledger/`) explaining why, and changes nothing else except the checkers and proofs in
   `spec/src/interp/` that must follow the new definition. Those checker updates exist only
-  to match the changed definition; they never alter what any other definition says.
+  to match the changed definition; they never alter what any other definition says. The
+  only other files it may touch are the docs that describe the change: `docs/traceability.md`
+  and any `ELI5.md` guide the change makes wrong.
 - **A definition is never changed to make a proof go through.** The ledger entry, not a
   failing proof, is the reason for every spec change.
 - **New** spec items may land together with their first checker and proof, since neither
