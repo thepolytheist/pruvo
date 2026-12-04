@@ -113,8 +113,11 @@ of the default's `AttlistDecl` `r` (its `DefaultRoot`, decision 0009), the same 
 its references bind. It measures only the default of attribute `a`:
 
 - its depth and count are those of its references, as in `root_measure`;
-- its size is the length of the whole value as applied: its literal characters and the expansion
-  of its references, normalized (`att_norm`).
+- its size is the length of the whole value before the spaces of a non-`CDATA` type are
+  collapsed: its literal characters and the full expansion of its references. That bounds both
+  the applied value, which collapsing can only shorten, and the work of expanding the references
+  again for each element. The builder may share the expansion, but the charge does not depend on
+  it.
 
 `root_measure` (decision 0009)
 measures every default of the declaration together. That is right for charging a declaration once
