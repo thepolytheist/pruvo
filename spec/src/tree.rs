@@ -219,7 +219,8 @@ pub open spec fn defaulted_att(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, a
 
 /// The attributes `ats` of the element whose start tag is `tag`, of type `n` (decision 0012,
 /// points 2 and 3): first the specified ones, in order, then one for each attribute that has a
-/// default and that the tag does not specify, ordered by where their binding definitions are
+/// default and that the tag does not specify (and none for one it does), ordered by where their
+/// binding definitions are
 /// read (`default_at`: the `AttlistDecl`, then the place in it).
 pub open spec fn tag_attributes(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawAttribute>) -> bool {
     exists|ps: Seq<Seq<u32>>, ks: Seq<int>, pos: Seq<int>|
@@ -233,6 +234,7 @@ pub open spec fn tag_attributes(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: S
             &&& m <= ats.len()
             &&& forall|i: int| 0 <= i < m ==> specified_att(ctx, n, ps[1 + 2 * i], ps[2 + 2 * i], #[trigger] ats[i])
             &&& ks.len() == ats.len() - m && pos.len() == ats.len() - m
+            &&& forall|i: int| 0 <= i < ks.len() ==> !specified.contains(#[trigger] ats[m + i].name)
             &&& forall|i: int| 0 <= i < ks.len() ==> #[trigger] defaulted_att(ctx, n, ats[m + i].name, ks[i], ats[m + i]) && default_at(
                 ctx,
                 n,
