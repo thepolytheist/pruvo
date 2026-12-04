@@ -21,6 +21,8 @@ use crate::element::{
     content_with, element_at, element_with, p_attribute, p_empty_elem_tag, p_etag, p_stag,
 };
 #[cfg(verus_only)]
+use crate::expansion::{nothing, reference_t};
+#[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::entities::lemma_mid;
@@ -41,7 +43,7 @@ use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::p_eq;
 #[cfg(verus_only)]
-use crate::references::p_reference;
+use crate::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
 use crate::traced::*;
 #[cfg(verus_only)]
@@ -1246,6 +1248,347 @@ pub proof fn lemma_tu_char_data(f: Lang)
         if o2.len() == 0 {
             assert(o2 =~= Seq::<RawNode>::empty());
         }
+    }
+}
+
+// --- Items as nodes ------------------------------------------------------------------------------
+
+/// The items of [43] traced to nodes, as in `tree::tree_content_with`, with `ec` for a reference to
+/// an entity and `el` for an element.
+pub open spec fn item_t(ec: Traced<RawNode>, el: Traced<RawNode>) -> Traced<RawNode> {
+    t_alt(
+        el,
+        t_alt(
+            reference_t(char_leaf(), ec),
+            t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf()))),
+        ),
+    )
+}
+
+/// The items cannot start at one place.
+proof fn lemma_items_excl(e: Lang)
+    requires
+        elem_like(e),
+    ensures
+        excl(p_pi(), p_comment()),
+        excl(p_cd_sect(), alt(p_pi(), p_comment())),
+        excl(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))),
+        excl(e, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment())))),
+{
+    let (r, cd, pi, cm) = (p_reference(), p_cd_sect(), p_pi(), p_comment());
+    let lt = |x: u32| x == 0x3C;
+    let amp = |x: u32| x == 0x26;
+    let ns = name_start_char();
+    let bang = |x: u32| x == 0x21;
+    let qm = |x: u32| x == 0x3F;
+    let lsq = |x: u32| x == 0x5B;
+    let dash = |x: u32| x == 0x2D;
+    assert forall|t: Seq<u32>| #[trigger] r(t) implies t.len() > 0 && amp(t[0]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] cd(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && lsq(t[2]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] pi(t) implies t.len() > 1 && lt(t[0]) && qm(t[1]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] cm(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && dash(t[2]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] e(t) implies t.len() > 1 && lt(t[0]) && ns(t[1]) by {}
+    lemma_excl_at(e, r, 0, lt, amp);
+    lemma_excl_at(e, cd, 1, ns, bang);
+    lemma_excl_at(e, pi, 1, ns, qm);
+    lemma_excl_at(e, cm, 1, ns, bang);
+    lemma_excl_at(r, cd, 0, amp, lt);
+    lemma_excl_at(r, pi, 0, amp, lt);
+    lemma_excl_at(r, cm, 0, amp, lt);
+    lemma_excl_at(cd, pi, 1, bang, qm);
+    lemma_excl_at(cd, cm, 2, lsq, dash);
+    lemma_excl_at(pi, cm, 1, qm, bang);
+    lemma_excl_alt_right(cd, pi, cm);
+    lemma_excl_alt_right(r, pi, cm);
+    lemma_excl_alt_right(r, cd, alt(pi, cm));
+    lemma_excl_alt_right(e, pi, cm);
+    lemma_excl_alt_right(e, cd, alt(pi, cm));
+    lemma_excl_alt_right(e, r, alt(cd, alt(pi, cm)));
+}
+
+/// A sublanguage of one that ends at one place ends at one place.
+pub proof fn lemma_det_sub(l1: Lang, l2: Lang, f: Lang)
+    requires
+        forall|t: Seq<u32>| #[trigger] l1(t) ==> l2(t),
+        det(l2, f),
+    ensures
+        det(l1, f),
+{
+    reveal(det2);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int|
+        0 <= i <= j <= s.len() && i <= k <= s.len() && l1(s.subrange(i, j)) && l1(s.subrange(i, k)) && starts(f, s, j) && starts(
+            f,
+            s,
+            k,
+        ) implies j == k by {
+        lemma_det2(l2, l2, f, s, i, j, k);
+    }
+}
+
+/// An entity reference and a character reference cannot start at one place.
+proof fn lemma_refs_excl()
+    ensures
+        excl(p_entity_ref(), p_char_ref()),
+{
+    reveal_strlit("&");
+    reveal_strlit("&#");
+    reveal_strlit("&#x");
+    lemma_firsts_basic();
+    let ns = name_start_char();
+    let hash = |x: u32| x == 0x23;
+    assert forall|t: Seq<u32>| #[trigger] p_entity_ref()(t) implies t.len() > 1 && ns(t[1]) by {
+        let b = cat(p_name_grammar(), lit(str(";")));
+        lemma_firsts_cat(p_name_grammar(), lit(str(";")), ns);
+        crate::interp::grammar::lemma_cat_lit_left(str("&"), b, t);
+        assert(t.subrange(1, t.len() as int)[0] == t[1]);
+    }
+    assert forall|t: Seq<u32>| #[trigger] p_char_ref()(t) implies t.len() > 1 && hash(t[1]) by {
+        let b1 = cat(plus(class(crate::prolog::digit())), lit(str(";")));
+        let b2 = cat(plus(class(crate::references::hex_digit())), lit(str(";")));
+        if cat(lit(str("&#")), b1)(t) {
+            lemma_prefix(str("&#"), b1, t, 1);
+        } else {
+            lemma_prefix(str("&#x"), b2, t, 1);
+        }
+    }
+    lemma_excl_at(p_entity_ref(), p_char_ref(), 1, ns, hash);
+}
+
+/// A PI's node is its parts.
+proof fn lemma_pi_leaf()
+    ensures
+        tl(pi_leaf(), p_pi()),
+        tfun(pi_leaf()),
+{
+    assert forall|s: Seq<u32>, o1: Seq<RawNode>, o2: Seq<RawNode>| #[trigger] pi_leaf()(s, o1) && #[trigger] pi_leaf()(s, o2) implies merge_text(
+        o1,
+    ) == merge_text(o2) by {
+        let (t1, c1) = choose|t: Seq<u32>, c: Seq<u32>| #[trigger] pi_parts(s, t, c) && o1 == seq![RawNode::Pi(t, c)];
+        let (t2, c2) = choose|t: Seq<u32>, c: Seq<u32>| #[trigger] pi_parts(s, t, c) && o2 == seq![RawNode::Pi(t, c)];
+        crate::interp::tree::lemma_pi_parts_unique(s, t1, c1, t2, c2);
+    }
+}
+
+/// An item ends at one place, and its traces have the same `merge_text`.
+pub proof fn lemma_tu_item(ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang, f: Lang)
+    requires
+        tl(ec, p_entity_ref()),
+        tfun(ec),
+        tl(el, e),
+        tu(el, f),
+        elem_like(e),
+    ensures
+        tu(item_t(ec, el), f),
+        tl(item_t(ec, el), item_with(e)),
+{
+    let crt = t_lang(p_char_ref(), char_leaf());
+    let cdt = t_lang(p_cd_sect(), cdata_leaf());
+    let cmt = t_lang(p_comment(), comment_leaf());
+    lemma_reference_det(f);
+    lemma_det_sub(p_entity_ref(), p_reference(), f);
+    lemma_det_sub(p_char_ref(), p_reference(), f);
+    lemma_cd_sect_det(f);
+    lemma_pi_det(f);
+    lemma_comment_det(f);
+    lemma_tl_lang(p_char_ref(), char_leaf());
+    lemma_tl_lang(p_cd_sect(), cdata_leaf());
+    lemma_tl_lang(p_comment(), comment_leaf());
+    lemma_pi_leaf();
+    lemma_tu_of_det(ec, p_entity_ref(), f);
+    lemma_tu_of_det(crt, p_char_ref(), f);
+    lemma_tu_of_det(cdt, p_cd_sect(), f);
+    lemma_tu_of_det(cmt, p_comment(), f);
+    lemma_tu_of_det(pi_leaf(), p_pi(), f);
+    lemma_refs_excl();
+    lemma_items_excl(e);
+    lemma_tu_alt(ec, crt, p_entity_ref(), p_char_ref(), f);
+    lemma_tu_alt(pi_leaf(), cmt, p_pi(), p_comment(), f);
+    lemma_tu_alt(cdt, t_alt(pi_leaf(), cmt), p_cd_sect(), alt(p_pi(), p_comment()), f);
+    lemma_tu_alt(
+        reference_t(char_leaf(), ec),
+        t_alt(cdt, t_alt(pi_leaf(), cmt)),
+        p_reference(),
+        alt(p_cd_sect(), alt(p_pi(), p_comment())),
+        f,
+    );
+    lemma_tu_alt(
+        el,
+        t_alt(reference_t(char_leaf(), ec), t_alt(cdt, t_alt(pi_leaf(), cmt))),
+        e,
+        alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))),
+        f,
+    );
+}
+
+// --- Content and elements as nodes ---------------------------------------------------------------
+
+/// [43] `content` traced to nodes ends at one place before a string that starts with `</`, and
+/// its traces have the same `merge_text`.
+pub proof fn lemma_tu_content(ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang, h: Lang)
+    requires
+        tl(ec, p_entity_ref()),
+        tfun(ec),
+        tl(el, e),
+        forall|f: Lang| #[trigger] tu(el, f),
+        elem_like(e),
+        lt_slash(h),
+    ensures
+        tu(tree_content_with(ec, el), h),
+        tl(tree_content_with(ec, el), content_with(e)),
+{
+    let cdl = opt(p_char_data());
+    let cdt = t_opt(t_lang(p_char_data(), text_leaf()));
+    let it = item_t(ec, el);
+    let ict = t_cat(it, cdt);
+    let lic = cat(item_with(e), cdl);
+    let g = cat(star(lic), h);
+    lemma_item_vs_etag(e, h);
+    lemma_excl_cat_left(item_with(e), cdl, h);
+    lemma_firsts_cat(item_with(e), cdl, lt_amp_c());
+    assert(firsts(h, lt_amp_c()));
+    lemma_firsts_star_cat(lic, h, lt_amp_c(), lt_amp_c(), lt_amp_c());
+    lemma_tu_char_data(g);
+    assert(tu(el, cat(cdl, g)));
+    lemma_tu_item(ec, el, e, cat(cdl, g));
+    lemma_tu_cat(it, cdt, item_with(e), cdl, g);
+    lemma_tu_star(ict, lic, h);
+    lemma_tu_cat(cdt, t_star(ict), cdl, star(lic), h);
+}
+
+/// The element node of a start tag's attributes and merged content is one node.
+proof fn lemma_element_node_fun(ctx: TreeCtx, s: Seq<u32>, i1: Seq<RawNode>, i2: Seq<RawNode>, x1: RawNode, x2: RawNode)
+    requires
+        element_node(ctx, s, i1, x1),
+        element_node(ctx, s, i2, x2),
+        merge_text(i1) == merge_text(i2),
+    ensures
+        x1 == x2,
+{
+    let e1 = choose|e: RawElement|
+        #![trigger tag_attributes(ctx, s, e.name, e.attributes)]
+        x1 == RawNode::Element(e) && tag_attributes(ctx, s, e.name, e.attributes) && e.children == merge_text(i1);
+    let e2 = choose|e: RawElement|
+        #![trigger tag_attributes(ctx, s, e.name, e.attributes)]
+        x2 == RawNode::Element(e) && tag_attributes(ctx, s, e.name, e.attributes) && e.children == merge_text(i2);
+    crate::interp::attrs::lemma_tag_attributes_unique(ctx, s, e1.name, e1.attributes, e2.name, e2.attributes);
+    assert(e1 == e2);
+}
+
+/// The two wrappers of `tree::tree_element_with` give one node.
+proof fn lemma_element_wrappers(ctx: TreeCtx)
+    ensures
+        wfun(|s: Seq<u32>, inner: Seq<RawNode>, x: RawNode| element_node(ctx, s, inner, x)),
+        wfun(
+            |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+                exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x),
+        ),
+{
+    let w1 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode| element_node(ctx, s, inner, x);
+    let w2 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+        exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x);
+    assert forall|s: Seq<u32>, i1: Seq<RawNode>, i2: Seq<RawNode>, x1: RawNode, x2: RawNode|
+        #[trigger] w1(s, i1, x1) && #[trigger] w1(s, i2, x2) && merge_text(i1) == merge_text(i2) implies x1 == x2 by {
+        lemma_element_node_fun(ctx, s, i1, i2, x1, x2);
+    }
+    assert forall|s: Seq<u32>, i1: Seq<RawNode>, i2: Seq<RawNode>, x1: RawNode, x2: RawNode|
+        #[trigger] w2(s, i1, x1) && #[trigger] w2(s, i2, x2) && merge_text(i1) == merge_text(i2) implies x1 == x2 by {
+        let a = choose|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), i1, x1);
+        let b = choose|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), i2, x2);
+        lemma_tags_det(anything());
+        lemma_starts(anything(), s, a, a);
+        lemma_starts(anything(), s, b, b);
+        lemma_det2(p_stag(), p_stag(), anything(), s, 0, a, b);
+        lemma_element_node_fun(ctx, s.subrange(0, a), i1, i2, x1, x2);
+    }
+}
+
+/// [39] traced to one node ends at one place, whatever follows it, and has one trace.
+pub proof fn lemma_tu_element_with(ctx: TreeCtx, ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang)
+    requires
+        tl(ec, p_entity_ref()),
+        tfun(ec),
+        tl(el, e),
+        forall|f: Lang| #[trigger] tu(el, f),
+        elem_like(e),
+    ensures
+        forall|f: Lang| #[trigger] tu(tree_element_with(ctx, ec, el), f),
+        tl(tree_element_with(ctx, ec, el), element_with(e)),
+{
+    let w1 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode| element_node(ctx, s, inner, x);
+    let w2 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+        exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x);
+    lemma_element_wrappers(ctx);
+    let a1 = t_lang(p_empty_elem_tag(), nothing::<RawNode>());
+    let st = t_lang(p_stag(), nothing::<RawNode>());
+    let et = t_lang(p_etag(), nothing::<RawNode>());
+    let ct = tree_content_with(ec, el);
+    let ce = cat(content_with(e), p_etag());
+    let inner2 = t_cat(st, t_cat(ct, et));
+    lemma_tl_lang(p_empty_elem_tag(), nothing::<RawNode>());
+    lemma_tl_lang(p_stag(), nothing::<RawNode>());
+    lemma_tl_lang(p_etag(), nothing::<RawNode>());
+    lemma_empty_vs_stag(ce);
+    lemma_etag_lt_slash();
+    assert forall|f: Lang| #[trigger] tu(tree_element_with(ctx, ec, el), f) by {
+        let h = cat(p_etag(), f);
+        lemma_lt_slash_cat(p_etag(), f);
+        lemma_tu_content(ec, el, e, h);
+        lemma_tags_det(f);
+        lemma_tags_det(cat(ce, f));
+        lemma_tu_of_det(a1, p_empty_elem_tag(), f);
+        lemma_tu_of_det(et, p_etag(), f);
+        lemma_tu_of_det(st, p_stag(), cat(ce, f));
+        lemma_tu_cat(ct, et, content_with(e), p_etag(), f);
+        lemma_tu_cat(st, t_cat(ct, et), p_stag(), ce, f);
+        lemma_tu_wrap(a1, p_empty_elem_tag(), w1, f);
+        lemma_tu_wrap(inner2, cat(p_stag(), ce), w2, f);
+        lemma_tu_alt(t_wrap(a1, w1), t_wrap(inner2, w2), p_empty_elem_tag(), cat(p_stag(), ce), f);
+    }
+    let f = anything();
+    let h = cat(p_etag(), f);
+    lemma_lt_slash_cat(p_etag(), f);
+    lemma_tu_content(ec, el, e, h);
+    lemma_tags_det(f);
+    lemma_tags_det(cat(ce, f));
+    lemma_tu_of_det(a1, p_empty_elem_tag(), f);
+    lemma_tu_of_det(et, p_etag(), f);
+    lemma_tu_of_det(st, p_stag(), cat(ce, f));
+    lemma_tu_cat(ct, et, content_with(e), p_etag(), f);
+    lemma_tu_cat(st, t_cat(ct, et), p_stag(), ce, f);
+    lemma_tu_wrap(a1, p_empty_elem_tag(), w1, f);
+    lemma_tu_wrap(inner2, cat(p_stag(), ce), w2, f);
+    lemma_tu_alt(t_wrap(a1, w1), t_wrap(inner2, w2), p_empty_elem_tag(), cat(p_stag(), ce), f);
+}
+
+/// [39] traced to nodes, nested at most `d` deep, ends at one place and has one trace, when the
+/// references in it do.
+pub proof fn lemma_tu_element_at(ctx: TreeCtx, ec: Traced<RawNode>, d: nat)
+    requires
+        tl(ec, p_entity_ref()),
+        tfun(ec),
+    ensures
+        forall|f: Lang| #[trigger] tu(tree_element_at(ctx, ec, d), f),
+        tl(tree_element_at(ctx, ec, d), element_at(d)),
+    decreases d,
+{
+    if d == 0 {
+        assert forall|f: Lang| #[trigger] tu(tree_element_at(ctx, ec, d), f) by {
+            reveal(tu);
+        }
+    } else {
+        lemma_tu_element_at(ctx, ec, (d - 1) as nat);
+        lemma_element_at_det((d - 1) as nat);
+        lemma_tu_element_with(ctx, ec, tree_element_at(ctx, ec, (d - 1) as nat), element_at((d - 1) as nat));
+        assert(tree_element_at(ctx, ec, d) == tree_element_with(ctx, ec, tree_element_at(ctx, ec, (d - 1) as nat)));
+        assert(element_at(d) == element_with(element_at((d - 1) as nat)));
     }
 }
 

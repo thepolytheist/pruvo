@@ -215,7 +215,7 @@ pub proof fn lemma_tree_element_fixpoint(ctx: TreeCtx, ec: Traced<RawNode>, s: S
 // --- Leaves ----------------------------------------------------------------------------------------
 
 /// The characters of a [17] `PITarget` are name characters, none of them white space.
-proof fn lemma_target_chars(t: Seq<u32>)
+pub proof fn lemma_target_chars(t: Seq<u32>)
     requires
         p_pi_target()(t),
     ensures
@@ -314,6 +314,65 @@ pub fn pi_parts_of(s: &[u32]) -> (res: Option<(Vec<u32>, Vec<u32>)>)
     } else {
         None
     }
+}
+
+/// A [16] `PI` has one target and one content (`pi_parts`).
+pub proof fn lemma_pi_parts_unique(x: Seq<u32>, t1: Seq<u32>, c1: Seq<u32>, t2: Seq<u32>, c2: Seq<u32>)
+    requires
+        pi_parts(x, t1, c1),
+        pi_parts(x, t2, c2),
+    ensures
+        t1 == t2,
+        c1 == c2,
+{
+    let (i1, j1) = choose|i: int, j: int|
+        #![trigger x.subrange(2, i), x.subrange(j, x.len() - 2)]
+        2 <= i <= j <= x.len() - 2 && t1 == x.subrange(2, i) && c1 == x.subrange(j, x.len() - 2) && p_pi_target()(t1) && (
+        (i == j && j == x.len() - 2) || (p_s()(x.subrange(i, j)) && pi_content()(c1) && (j == x.len() - 2 || !space()(x[j]))));
+    let (i2, j2) = choose|i: int, j: int|
+        #![trigger x.subrange(2, i), x.subrange(j, x.len() - 2)]
+        2 <= i <= j <= x.len() - 2 && t2 == x.subrange(2, i) && c2 == x.subrange(j, x.len() - 2) && p_pi_target()(t2) && (
+        (i == j && j == x.len() - 2) || (p_s()(x.subrange(i, j)) && pi_content()(c2) && (j == x.len() - 2 || !space()(x[j]))));
+    lemma_target_chars(t1);
+    lemma_target_chars(t2);
+    assert forall|q: int| 2 <= q < i1 implies p_name_char(#[trigger] x[q]) && !space()(x[q]) by {
+        assert(x[q] == t1[q - 2]);
+    }
+    assert forall|q: int| 2 <= q < i2 implies p_name_char(#[trigger] x[q]) && !space()(x[q]) by {
+        assert(x[q] == t2[q - 2]);
+    }
+    let case1 = i1 == j1 && j1 == x.len() - 2;
+    let case2 = i2 == j2 && j2 == x.len() - 2;
+    if !case1 {
+        lemma_plus_class(space(), x.subrange(i1, j1));
+        assert forall|q: int| i1 <= q < j1 implies space()(#[trigger] x[q]) by {
+            assert(x.subrange(i1, j1)[q - i1] == x[q]);
+        }
+        assert(x.subrange(i1, j1)[0] == x[i1]);
+    }
+    if !case2 {
+        lemma_plus_class(space(), x.subrange(i2, j2));
+        assert forall|q: int| i2 <= q < j2 implies space()(#[trigger] x[q]) by {
+            assert(x.subrange(i2, j2)[q - i2] == x[q]);
+        }
+        assert(x.subrange(i2, j2)[0] == x[i2]);
+    }
+    if i1 < i2 {
+        assert(!space()(x[i1]));
+    }
+    if i2 < i1 {
+        assert(!space()(x[i2]));
+    }
+    assert(i1 == i2);
+    if !case1 && !case2 {
+        if j1 < j2 {
+            assert(space()(x[j1]));
+        }
+        if j2 < j1 {
+            assert(space()(x[j2]));
+        }
+    }
+    assert(j1 == j2);
 }
 
 } // verus!
