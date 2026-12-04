@@ -1,0 +1,59 @@
+<!-- eli5:generated commit=c96b8e7 -->
+# The spec (`pruvo-spec`)
+
+This is the XML 1.0 standard rewritten as precise definitions a computer can check: the single source of truth that every other part of Pruvo is measured against.
+
+## Where it fits
+
+- Up one level: [project overview](../../ELI5.md).
+- The checkers in [`interp/`](interp/ELI5.md) compute what these definitions say, and are
+  proven to agree with them. The split is deliberate: a change that touches only `interp/`
+  cannot change what the spec says, so reviewers can concentrate on the files here.
+- The [`oracle`](../../oracle/ELI5.md) runs the checkers, never these definitions directly.
+  The definitions are "spec functions", which describe answers but don't run.
+- `spec/tests/` holds example-based tests that call the checkers (for instance
+  `tests/tree.rs`). [`docs/traceability.md`](../../docs/traceability.md) maps each W3C
+  production and constraint to the definition here that encodes it.
+
+## What's inside
+
+Most files are named after a section of the XML standard and hold one definition per
+numbered production, such as `p_element` for production [39]:
+
+- **Building blocks:** `grammar.rs` and `traced.rs` (below), `chars.rs` and `names.rs` (the
+  allowed characters and names), and `rules.rs`, the stable list of rule IDs. Every rejection
+  names exactly one rule ID.
+- **Syntax:** `document.rs`, `prolog.rs`, `dtd.rs`, `element.rs`, and the files for each kind of
+  declaration and markup (`attlist.rs`, `entity_decl.rs`, `comment.rs`, `pi.rs`, `cdata.rs`, ...).
+- **Meaning:** `entities.rs` (rules about entity references), `params.rs` (how the DTD inside
+  the document is read, including parameter entities), `expansion.rs` (what references expand
+  to, and the resource budget), `normalize.rs` and `defaults.rs` (attribute values and
+  defaults), `tree.rs` (the document tree), `model.rs` (the final result types).
+- `interp/`: the checkers and proofs.
+
+## `grammar.rs` and `traced.rs`
+
+These two files are the notation everything else is written in. `grammar.rs` gives the W3C
+grammar notation as combinators: `lit`, `class`, `cat`, `alt`, `minus`, `opt`, `star` and
+`plus`. So production [39] reads almost symbol for symbol like the standard.
+
+`traced.rs` lifts the same combinators so that a match also produces a *trace*: a list of
+the things its pieces emit. Pruvo uses traces whenever it needs more than yes or no:
+
+- the entity references in a piece of text;
+- the text after expansion;
+- the nodes of the document tree.
+
+## Gotchas
+
+- **Recursive grammar rules are written by nesting depth.** An element can contain
+  elements, so rules like it are defined in layers: `element_at(d)` is elements at most `d`
+  levels deep, and `p_element` takes all depths (decision 0004).
+- **"The DTD as read" is not the DTD as written.** Parameter entities can add declarations
+  while the internal subset is read (`params.rs`). Most later rules look up declarations in
+  the result (`dtd_text`, `dtd_roots`), not in the raw text.
+- **Change discipline.** An existing definition changes only with a ledger entry explaining
+  why, never to make a proof pass. The full rules are in [`AGENTS.md`](../../AGENTS.md).
+- **The whole-document result isn't finished.** `model::Outcome` describes it (a tree, a
+  broken rule, or a resource limit), but the tree is still being built (decision 0012). Until
+  then the top-level verdicts are per-area, such as `spec_expansion_result`.

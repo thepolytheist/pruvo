@@ -1,0 +1,56 @@
+<!-- eli5:generated commit=c96b8e7 -->
+# The oracle (conformance harness)
+
+This folder is where Pruvo's answers get compared against the outside world: the official W3C test suite and three widely used XML parsers.
+
+## Where it fits
+
+- Up one level: [project overview](../ELI5.md).
+- It runs the verified checkers from [`spec/src/interp/`](../spec/src/interp/ELI5.md), and
+  nothing else of Pruvo's.
+- Its findings go to [`ledger/`](../ledger/README.md): each disagreement gets a file and one
+  classification, such as "our spec is wrong" or "the other library is wrong".
+- [`docs/conformance.md`](../docs/conformance.md) records the latest W3C-suite results.
+- The human-written [README](README.md) explains how to build and run the reference parsers.
+
+## What's inside
+
+- `docker/`: one Dockerfile each for libxml2, expat and Xerces-C, built from pinned,
+  checksum-checked sources and always run with networking off. CI
+  (`.github/workflows/oracle.yml`) builds them and checks that each accepts a good document
+  and rejects a bad one.
+- `examples/`: small Rust programs. Most read documents on stdin and print Pruvo's verdict by
+  calling the verified checkers. For example, `suite_check.rs` runs the full sequence of
+  document checks used for the W3C suite. A few do other jobs: `billion_laughs.rs` measures
+  entity-expansion attacks against the budget, and the `*_classes.rs` programs print which
+  code points the checkers accept in a given position, for the spikes to compare.
+- `spike/`: Python scripts that drive comparisons. `xmlts_run.py` runs the W3C suite. The
+  `*_diff.py` scripts each focus on one area (parameter entities, attribute values,
+  PIs, ...): they generate documents, ask Pruvo and the Docker parsers, and print the
+  disagreements.
+- `src/lib.rs`: the future Rust harness. It is empty; the spikes do the job for now.
+
+## Bridges
+
+**Python scripts → Pruvo:** a script starts an example with
+`cargo run --release -p pruvo-oracle --example <name>`. It sends one document per line as
+hexadecimal code points, so tabs, newlines and characters outside the BMP survive intact.
+The example replies with `ok`, the ID of the first rule broken, or `limit` when the document
+is over the expansion budget (`DEFAULT_BUDGET`).
+
+**Python scripts → reference parsers:** documents go into `docker run --network none`
+containers (`xmllint` for libxml2, `xmlwf` for expat, `SAX2Count` for Xerces-C). The answer
+is only the exit status: 0 for accepted, anything else for rejected.
+
+**Translation done outside the proofs:** the scripts decode bytes to code points, drop the
+byte-order mark, and find the internal subset with a plain scan. That code is not verified,
+so a disagreement can come from it rather than from the spec.
+
+## Gotchas
+
+- The comparison is accept/reject only. Comparing the documents' trees with the other
+  parsers' output needs the document tree, which is still in progress.
+- Each parser runs with chosen flags (for example `xmlwf -p`, so that expat reads parameter
+  entities). Some disagreements are only defaults. The ledger classifies those as `CONFIG`.
+- Some W3C tests are skipped on purpose and reported separately: XML 1.1, other editions,
+  external entities, other encodings. The rules are in `spike/xmlts_run.py`'s header.
