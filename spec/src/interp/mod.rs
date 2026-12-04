@@ -6,6 +6,7 @@
 //! spec says.
 
 pub mod attlist;
+pub mod attrs;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;
