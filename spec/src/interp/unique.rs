@@ -136,7 +136,7 @@ pub proof fn lemma_starts(f: Lang, s: Seq<u32>, j: int, e: int)
 }
 
 /// A follower made of `b` then `f`.
-proof fn lemma_starts_cat(b: Lang, f: Lang, s: Seq<u32>, m: int, j: int)
+pub proof fn lemma_starts_cat(b: Lang, f: Lang, s: Seq<u32>, m: int, j: int)
     requires
         0 <= m <= j <= s.len(),
         b(s.subrange(m, j)),

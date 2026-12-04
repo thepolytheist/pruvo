@@ -29,6 +29,10 @@ use crate::interp::grammar::{contains, lemma_contains, lemma_delimited};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_reference_shape, ref_shape};
 #[cfg(verus_only)]
+use crate::interp::tags::lemma_t_mid;
+#[cfg(verus_only)]
+use crate::interp::traced::lemma_t_star_first;
+#[cfg(verus_only)]
 use crate::interp::unique::*;
 #[cfg(verus_only)]
 use crate::names::{name_char, name_start_char, p_name_grammar};
@@ -38,6 +42,8 @@ use crate::pi::p_pi;
 use crate::prolog::p_eq;
 #[cfg(verus_only)]
 use crate::references::p_reference;
+#[cfg(verus_only)]
+use crate::traced::*;
 #[cfg(verus_only)]
 use crate::tree::*;
 use vstd::prelude::*;
@@ -915,6 +921,331 @@ pub proof fn lemma_element_at_det(d: nat)
         lemma_element_at_det((d - 1) as nat);
         lemma_element_with_det(element_at((d - 1) as nat));
         assert(element_at(d) == element_with(element_at((d - 1) as nat)));
+    }
+}
+
+// --- Traces that end at one place, up to `merge_text` --------------------------------------------
+
+/// A trace of `a` that starts at one place, followed by a string of `f`, ends at one place, and
+/// any two such traces have the same `merge_text`.
+#[verifier::opaque]
+pub open spec fn tu(a: Traced<RawNode>, f: Lang) -> bool {
+    forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger a(s.subrange(i, j), o1), a(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && a(s.subrange(i, j), o1) && a(s.subrange(i, k), o2) && starts(f, s, j)
+            && starts(f, s, k) ==> j == k && merge_text(o1) == merge_text(o2)
+}
+
+/// The strings of `a` are in `l`.
+pub open spec fn tl(a: Traced<RawNode>, l: Lang) -> bool {
+    forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] a(s, o) ==> l(s)
+}
+
+/// Any two traces of `a` of one string have the same `merge_text`.
+pub open spec fn tfun(a: Traced<RawNode>) -> bool {
+    forall|s: Seq<u32>, o1: Seq<RawNode>, o2: Seq<RawNode>| #[trigger] a(s, o1) && #[trigger] a(s, o2) ==> merge_text(o1) == merge_text(o2)
+}
+
+pub proof fn lemma_tu(a: Traced<RawNode>, f: Lang, s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>)
+    requires
+        tu(a, f),
+        0 <= i <= j <= s.len(),
+        i <= k <= s.len(),
+        a(s.subrange(i, j), o1),
+        a(s.subrange(i, k), o2),
+        starts(f, s, j),
+        starts(f, s, k),
+    ensures
+        j == k,
+        merge_text(o1) == merge_text(o2),
+{
+    reveal(tu);
+}
+
+/// A traced language whose language ends at one place and whose traces of a string agree.
+pub proof fn lemma_tu_of_det(a: Traced<RawNode>, l: Lang, f: Lang)
+    requires
+        tl(a, l),
+        det(l, f),
+        tfun(a),
+    ensures
+        tu(a, f),
+{
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger a(s.subrange(i, j), o1), a(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && a(s.subrange(i, j), o1) && a(s.subrange(i, k), o2) && starts(f, s, j)
+            && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        lemma_det2(l, l, f, s, i, j, k);
+    }
+}
+
+/// `t_lang`.
+pub proof fn lemma_tl_lang(l: Lang, out: spec_fn(Seq<u32>) -> Seq<RawNode>)
+    ensures
+        tl(t_lang(l, out), l),
+        tfun(t_lang(l, out)),
+{
+}
+
+/// `t_cat`.
+pub proof fn lemma_tu_cat(a: Traced<RawNode>, b: Traced<RawNode>, la: Lang, lb: Lang, f: Lang)
+    requires
+        tl(a, la),
+        tl(b, lb),
+        tu(a, cat(lb, f)),
+        tu(b, f),
+    ensures
+        tu(t_cat(a, b), f),
+        tl(t_cat(a, b), cat(la, lb)),
+{
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger t_cat(a, b)(s.subrange(i, j), o1), t_cat(a, b)(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && t_cat(a, b)(s.subrange(i, j), o1) && t_cat(a, b)(s.subrange(i, k), o2)
+            && starts(f, s, j) && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        let (m1, q1) = lemma_t_mid(a, b, s, i, j, o1);
+        let (m2, q2) = lemma_t_mid(a, b, s, i, k, o2);
+        lemma_starts_cat(lb, f, s, m1, j);
+        lemma_starts_cat(lb, f, s, m2, k);
+        lemma_tu(a, cat(lb, f), s, i, m1, m2, o1.subrange(0, q1), o2.subrange(0, q2));
+        lemma_tu(b, f, s, m1, j, k, o1.subrange(q1, o1.len() as int), o2.subrange(q2, o2.len() as int));
+        assert(o1 =~= o1.subrange(0, q1) + o1.subrange(q1, o1.len() as int));
+        assert(o2 =~= o2.subrange(0, q2) + o2.subrange(q2, o2.len() as int));
+        lemma_mt_cong(o1.subrange(0, q1), o2.subrange(0, q2), o1.subrange(q1, o1.len() as int), o2.subrange(q2, o2.len() as int));
+    }
+    assert forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] t_cat(a, b)(s, o) implies cat(la, lb)(s) by {
+        assert(s.subrange(0, s.len() as int) =~= s);
+        let (m, q) = lemma_t_mid(a, b, s, 0, s.len() as int, o);
+    }
+}
+
+/// `t_alt`.
+pub proof fn lemma_tu_alt(a: Traced<RawNode>, b: Traced<RawNode>, la: Lang, lb: Lang, f: Lang)
+    requires
+        tl(a, la),
+        tl(b, lb),
+        tu(a, f),
+        tu(b, f),
+        excl(la, lb),
+    ensures
+        tu(t_alt(a, b), f),
+        tl(t_alt(a, b), alt(la, lb)),
+{
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger t_alt(a, b)(s.subrange(i, j), o1), t_alt(a, b)(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && t_alt(a, b)(s.subrange(i, j), o1) && t_alt(a, b)(s.subrange(i, k), o2)
+            && starts(f, s, j) && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        if a(s.subrange(i, j), o1) && a(s.subrange(i, k), o2) {
+        } else if b(s.subrange(i, j), o1) && b(s.subrange(i, k), o2) {
+        } else if a(s.subrange(i, j), o1) {
+            lemma_excl_use(la, lb, s, i, j, k);
+        } else {
+            lemma_excl_use(la, lb, s, i, k, j);
+        }
+    }
+}
+
+/// `t_opt`.
+pub proof fn lemma_tu_opt(a: Traced<RawNode>, la: Lang, f: Lang)
+    requires
+        tl(a, la),
+        tu(a, f),
+        excl(la, f),
+    ensures
+        tu(t_opt(a), f),
+        tl(t_opt(a), opt(la)),
+{
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger t_opt(a)(s.subrange(i, j), o1), t_opt(a)(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && t_opt(a)(s.subrange(i, j), o1) && t_opt(a)(s.subrange(i, k), o2)
+            && starts(f, s, j) && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        if a(s.subrange(i, j), o1) && a(s.subrange(i, k), o2) {
+        } else if a(s.subrange(i, k), o2) {
+            let e = choose|e: int| j <= e <= s.len() && #[trigger] f(s.subrange(j, e));
+            lemma_excl_use(la, f, s, i, k, e);
+        } else if a(s.subrange(i, j), o1) {
+            let e = choose|e: int| k <= e <= s.len() && #[trigger] f(s.subrange(k, e));
+            lemma_excl_use(la, f, s, i, j, e);
+        } else {
+            assert(o1 =~= o2);
+        }
+    }
+}
+
+/// The strings of `t_star(a)` are in `star(la)`.
+proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, o: Seq<RawNode>)
+    requires
+        tl(a, la),
+        in_t_star(a, s, o),
+    ensures
+        in_star(la, s),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let (i, j) = choose|i: int, j: int|
+            1 <= i <= s.len() && 0 <= j <= o.len() && #[trigger] a(s.subrange(0, i), o.subrange(0, j)) && in_t_star(
+                a,
+                s.subrange(i, s.len() as int),
+                o.subrange(j, o.len() as int),
+            );
+        lemma_tl_star_at(a, la, s.subrange(i, s.len() as int), o.subrange(j, o.len() as int));
+        assert(la(s.subrange(0, i)));
+    }
+}
+
+/// The first piece of a `t_star` match of `s[i..j]`.
+proof fn lemma_star_piece(a: Traced<RawNode>, s: Seq<u32>, i: int, j: int, o: Seq<RawNode>) -> (res: (int, Seq<RawNode>))
+    requires
+        0 <= i < j <= s.len(),
+        in_t_star(a, s.subrange(i, j), o),
+    ensures
+        i < res.0 <= j,
+        a(s.subrange(i, res.0), res.1),
+        res.1.len() <= o.len(),
+        o.subrange(0, res.1.len() as int) == res.1,
+        in_t_star(a, s.subrange(res.0, j), o.subrange(res.1.len() as int, o.len() as int)),
+{
+    let u = s.subrange(0, j);
+    assert(u.subrange(i, u.len() as int) =~= s.subrange(i, j));
+    let (p, oo) = lemma_t_star_first(a, u, i, o);
+    assert(u.subrange(i, p) =~= s.subrange(i, p));
+    assert(u.subrange(p, u.len() as int) =~= s.subrange(p, j));
+    (p, oo)
+}
+
+/// The induction of `lemma_tu_star`.
+proof fn lemma_tu_star_at(
+    a: Traced<RawNode>,
+    la: Lang,
+    f: Lang,
+    s: Seq<u32>,
+    i: int,
+    j: int,
+    k: int,
+    o1: Seq<RawNode>,
+    o2: Seq<RawNode>,
+)
+    requires
+        tl(a, la),
+        tu(a, cat(star(la), f)),
+        excl(la, f),
+        0 <= i <= j <= s.len(),
+        i <= k <= s.len(),
+        in_t_star(a, s.subrange(i, j), o1),
+        in_t_star(a, s.subrange(i, k), o2),
+        starts(f, s, j),
+        starts(f, s, k),
+    ensures
+        j == k,
+        merge_text(o1) == merge_text(o2),
+    decreases j - i + k - i,
+{
+    if j == i && k == i {
+    } else if j == i {
+        let (p, oo) = lemma_star_piece(a, s, i, k, o2);
+        let e = choose|e: int| j <= e <= s.len() && #[trigger] f(s.subrange(j, e));
+        lemma_excl_use(la, f, s, i, p, e);
+    } else if k == i {
+        let (p, oo) = lemma_star_piece(a, s, i, j, o1);
+        let e = choose|e: int| k <= e <= s.len() && #[trigger] f(s.subrange(k, e));
+        lemma_excl_use(la, f, s, i, p, e);
+    } else {
+        let (p1, a1) = lemma_star_piece(a, s, i, j, o1);
+        let (p2, a2) = lemma_star_piece(a, s, i, k, o2);
+        let r1 = o1.subrange(a1.len() as int, o1.len() as int);
+        let r2 = o2.subrange(a2.len() as int, o2.len() as int);
+        lemma_tl_star_at(a, la, s.subrange(p1, j), r1);
+        lemma_tl_star_at(a, la, s.subrange(p2, k), r2);
+        lemma_starts_cat(star(la), f, s, p1, j);
+        lemma_starts_cat(star(la), f, s, p2, k);
+        lemma_tu(a, cat(star(la), f), s, i, p1, p2, a1, a2);
+        lemma_tu_star_at(a, la, f, s, p1, j, k, r1, r2);
+        assert(o1 =~= a1 + r1);
+        assert(o2 =~= a2 + r2);
+        lemma_mt_cong(a1, a2, r1, r2);
+    }
+}
+
+/// `t_star`.
+pub proof fn lemma_tu_star(a: Traced<RawNode>, la: Lang, f: Lang)
+    requires
+        tl(a, la),
+        tu(a, cat(star(la), f)),
+        excl(la, f),
+    ensures
+        tu(t_star(a), f),
+        tl(t_star(a), star(la)),
+{
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger t_star(a)(s.subrange(i, j), o1), t_star(a)(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && t_star(a)(s.subrange(i, j), o1) && t_star(a)(s.subrange(i, k), o2)
+            && starts(f, s, j) && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        lemma_tu_star_at(a, la, f, s, i, j, k, o1, o2);
+    }
+    assert forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] t_star(a)(s, o) implies star(la)(s) by {
+        lemma_tl_star_at(a, la, s, o);
+    }
+}
+
+/// A wrapper that gives one node for inner traces with the same `merge_text`.
+pub open spec fn wfun(w: spec_fn(Seq<u32>, Seq<RawNode>, RawNode) -> bool) -> bool {
+    forall|s: Seq<u32>, i1: Seq<RawNode>, i2: Seq<RawNode>, x1: RawNode, x2: RawNode|
+        #[trigger] w(s, i1, x1) && #[trigger] w(s, i2, x2) && merge_text(i1) == merge_text(i2) ==> x1 == x2
+}
+
+/// `t_wrap`.
+pub proof fn lemma_tu_wrap(a: Traced<RawNode>, la: Lang, w: spec_fn(Seq<u32>, Seq<RawNode>, RawNode) -> bool, f: Lang)
+    requires
+        tl(a, la),
+        tu(a, f),
+        wfun(w),
+    ensures
+        tu(t_wrap(a, w), f),
+        tl(t_wrap(a, w), la),
+{
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger t_wrap(a, w)(s.subrange(i, j), o1), t_wrap(a, w)(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && t_wrap(a, w)(s.subrange(i, j), o1) && t_wrap(a, w)(s.subrange(i, k), o2)
+            && starts(f, s, j) && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        let (n1, x1) = choose|n1: Seq<RawNode>, x1: RawNode| #[trigger] a(s.subrange(i, j), n1) && #[trigger] w(s.subrange(i, j), n1, x1) && o1 == seq![x1];
+        let (n2, x2) = choose|n2: Seq<RawNode>, x2: RawNode| #[trigger] a(s.subrange(i, k), n2) && #[trigger] w(s.subrange(i, k), n2, x2) && o2 == seq![x2];
+        lemma_tu(a, f, s, i, j, k, n1, n2);
+    }
+}
+
+/// `t_opt(t_lang(CharData, text_leaf))` before a string that starts with `<` or `&`.
+pub proof fn lemma_tu_char_data(f: Lang)
+    requires
+        firsts(f, lt_amp_c()),
+    ensures
+        tu(t_opt(t_lang(p_char_data(), text_leaf())), f),
+        tl(t_opt(t_lang(p_char_data(), text_leaf())), opt(p_char_data())),
+{
+    let cd = opt(p_char_data());
+    let a = t_opt(t_lang(p_char_data(), text_leaf()));
+    lemma_char_data_run();
+    assert forall|t: Seq<u32>| #[trigger] f(t) implies t.len() > 0 && !not_lt_amp()(t[0]) by {}
+    lemma_det_run(cd, cd, not_lt_amp(), f);
+    reveal(tu);
+    assert forall|s: Seq<u32>, i: int, j: int, k: int, o1: Seq<RawNode>, o2: Seq<RawNode>|
+        #![trigger a(s.subrange(i, j), o1), a(s.subrange(i, k), o2), starts(f, s, j), starts(f, s, k)]
+        0 <= i <= j <= s.len() && i <= k <= s.len() && a(s.subrange(i, j), o1) && a(s.subrange(i, k), o2) && starts(f, s, j)
+            && starts(f, s, k) implies j == k && merge_text(o1) == merge_text(o2) by {
+        lemma_det2(cd, cd, f, s, i, j, k);
+        let w = s.subrange(i, j);
+        lemma_mt_unfold(seq![RawNode::Text(w)]);
+        assert(seq![RawNode::Text(w)].subrange(1, 1) =~= Seq::<RawNode>::empty());
+        if o1.len() == 0 {
+            assert(o1 =~= Seq::<RawNode>::empty());
+        }
+        if o2.len() == 0 {
+            assert(o2 =~= Seq::<RawNode>::empty());
+        }
     }
 }
 
