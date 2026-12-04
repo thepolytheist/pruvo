@@ -1,0 +1,57 @@
+<!-- eli5:generated commit=c96b8e7 -->
+# The checkers and their proofs (`interp`)
+
+These are the runnable versions of the spec: functions that take real text and answer the spec's questions, together with the machine-checked proofs that their answers are exactly the spec's.
+
+## Where it fits
+
+- Up one level: [the spec](../ELI5.md), which holds the definitions these must match. Each
+  file here mirrors the spec file with the same name: `interp/element.rs` checks
+  `element.rs`, and so on.
+- Called by the [oracle](../../../oracle/ELI5.md) examples (for example `check_expansion`,
+  `check_int_subset`, `is_document`) and by the tests in `spec/tests/`.
+- The future verified parser (`parser/`) will be proven equal to the spec, not to these
+  checkers. These are the slow, obviously-correct reference.
+
+## What's inside
+
+Besides one checker module per spec module, a few files hold shared machinery:
+
+- `ends.rs`: a generic matcher. For each grammar combinator it computes every place a match
+  can end. A checker for a production is then just the production rewritten with these
+  functions, and the proofs come for free.
+- `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
+  and depth-layered rules.
+- `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how
+  "there is only one way to read this text" is proven.
+- `refscan.rs`, `refgraph.rs`, `simtrace.rs`: find the entity references in text, build the
+  graph of which entity refers to which, and relate the different traces of one text.
+- `entities.rs`, `params.rs`, `fuel.rs`: the entity layer. This includes `check_expansion`, the
+  verdict on a document's entities and its resource budget, and the proof that reading the
+  DTD always finishes.
+- `measure.rs`, `t4a.rs`: the proof of theorem T4a, which says that staying within the budget
+  really bounds how much expansion can produce.
+- `normalize.rs`, `defaults.rs`, `tags.rs`, `attrs.rs`, `content.rs`, `tree.rs`: the document
+  tree, which is in progress: attribute values, defaults, start tags, an element's
+  attributes, and proofs that each document has only one tree.
+
+## The contract every checker states
+
+Each checker promises `r == <spec fn>(...)`: equality, not just "if it says yes, the spec
+agrees". When a checker works under a limit (for example a fuel bound on how deeply
+entities nest), it is proven equal to a version of the spec with that limit, plus a lemma
+connecting the limited version to the full one. Search for names ending in `_l` and for
+`lemma_*_unique`.
+
+## Gotchas
+
+- **The proofs only count under Verus.** `cargo test` runs the checkers but doesn't check
+  any proof. Run `cargo verus verify` for that.
+- **Size is uneven.** `entities.rs` alone is about 8,600 lines. Read a file's top-of-file
+  comment and its `pub fn` signatures before diving in.
+- **Some top-of-file comments lag behind.** For example, `attrs.rs` says it holds only the
+  defaults so far, but it also builds an element's whole attribute list (`tag_attributes_of`).
+  Trust the `pub fn` contracts over the comments.
+- **Resource limits are separate.** Checkers that read replacement text assume the document
+  is within the expansion budget. Each says so in its doc comment, so check the budget first
+  (`check_expansion`).

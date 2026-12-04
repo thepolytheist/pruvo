@@ -1,0 +1,57 @@
+<!-- eli5:generated commit=c96b8e7 -->
+# Pruvo
+
+Pruvo is a precise, machine-checked description of what XML 1.0 says, so that "is this XML document correct, and what does it mean?" has one answer anyone can run.
+
+## Where it fits
+
+The project is built in layers, and today only the first one has real code:
+
+- **The spec** ([`spec/src/`](spec/src/ELI5.md)) writes the XML 1.0 rules down in Verus, a
+  Rust dialect whose proofs a computer checks. This is the part everyone has to trust, so a
+  human reviews every change to it against the W3C text.
+- **The checkers** ([`spec/src/interp/`](spec/src/interp/ELI5.md)) are ordinary Rust
+  functions that answer the spec's questions for an actual input. Each one is proven to give
+  exactly the spec's answer, so you can run the spec like a program.
+- **The oracle** ([`oracle/`](oracle/ELI5.md)) runs those checkers against the official W3C
+  test suite and against three widely used parsers (libxml2, expat, Xerces-C). Every
+  disagreement is written up in [`ledger/`](ledger/README.md) and given a cause.
+- **Later layers**, still empty shells: `parser/` will hold a fast parser proven to agree
+  with the spec, and `ffi/` a C interface that looks like libxml2's.
+
+Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
+the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
+limit". That answer is not complete yet. The whole-document result and its tree are still
+being built, and the namespace rules are not specified yet. So a document with, for example,
+an undeclared prefix can still be reported as well-formed today.
+
+## What's inside
+
+- `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
+  in `tests/`.
+- `oracle/`: the comparison harness and the Docker builds of the other parsers.
+- `ledger/`: one file per disagreement between the spec, the test suite and the other
+  parsers, each with exactly one classification.
+- `docs/`: [`plan.md`](docs/plan.md) (the roadmap and the theorems still to prove),
+  `decisions/` (numbered design records that the code cites as "decision 0012"), and
+  [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
+  encodes it.
+- `src/lib.rs`: the `pruvo` crate, which only re-exports the spec for now.
+- `tests/pins.rs`: fails if a pinned version or checksum differs from [`PINS.md`](PINS.md).
+- `scripts/`: installers for the pinned Verus and W3C test suite, and the agent-readiness check.
+- `parser/`, `ffi/`, `fuzz/`: placeholders for later phases.
+
+## Gotchas
+
+- `cargo build` and `cargo test` don't check the proofs. Only `cargo verus verify` does
+  (see [`AGENTS.md`](AGENTS.md) for the commands). Code can compile and still be unproven.
+- Proof-only items (`spec fn`, `proof fn`) disappear from normal builds. That is why so many
+  imports carry `#[cfg(verus_only)]`.
+- The status line in [`README.md`](README.md) is older than the code: far more than `Char`
+  and `Name` is specified now. `AGENTS.md` and `docs/traceability.md` are current.
+- Pruvo only checks well-formedness; it does not validate against a DTD. A document that
+  breaks a DTD's validity rules but is well-formed is accepted. Some features are out of
+  scope: external entities and XML 1.1, for example. For those, the plan is a defined
+  rejection with a named rule rather than a guess. The rule for a reference the tree
+  cannot read, such as one to an external entity, is already specified
+  (`OUT-OF-SCOPE-UNREAD-ENTITY`).
