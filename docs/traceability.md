@@ -114,6 +114,12 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §3.1 | WFC: No `<` in Attribute Values (indirect references) | `expansion::entities_att_no_lt` (decision 0006) | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` | `interp::entities::check_expansion_constraints` (over `interp::refgraph`; `expansion_first_broken`, proven per rule: `lemma_reach_ok`, `lemma_x_ok`) | `spec/tests/expansion.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.3.3, §4.4.5 | Replacement text referenced in an attribute value is text [10] `AttValue` allows | `expansion::entities_att_text` (decision 0006) | `P-10-ATTVALUE` | `interp::entities::check_expansion_constraints` (over `interp::refgraph`; `expansion_first_broken`, proven per rule: `lemma_reach_ok`, `lemma_x_ok`) | `spec/tests/expansion.rs`; `oracle/spike/content_diff.py` |
 | XML 1.0 5e §3.1 | WFC: No External Entity References (indirect references) | see the row for direct and indirect references in attribute values (decision 0006, PR 4) | | | |
+| NS 1.0 3e §3, §4 | [1]–[4], [7]–[11] (`NSAttName`, `NCName`, `QName` and their parts; [5] and [6] are orphaned, appendix F) | not yet: proposed in decision 0011 (`namespaces.rs`, `ns_p_nc_name`, `ns_p_qname`) | | | |
+| NS 1.0 3e §5, §7 | [12]–[21] as name constraints: element and attribute names match `QName`, other `Name` tokens match `NCName` | not yet: proposed in decision 0011 | `NS-P-7-QNAME`, `NS-P-4-NCNAME` (proposed) | | W3C suite `rmt-ns10-013` to `-016`, `-042` to `-044` (ledger 0027) |
+| NS 1.0 3e §3 | NSC: Reserved Prefixes and Namespace Names | not yet: proposed in decision 0011, over the document's tree (decision 0012) | `NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES` (proposed) | | ledger 0027 |
+| NS 1.0 3e §5 | NSC: Prefix Declared | not yet: as above | `NSC-PREFIX-DECLARED` (proposed) | | ledger 0027 |
+| NS 1.0 3e §5 | NSC: No Prefix Undeclaring | not yet: as above | `NSC-NO-PREFIX-UNDECLARING` (proposed) | | ledger 0027 |
+| NS 1.0 3e §6.3 | NSC: Attributes Unique | not yet: as above | `NSC-ATTRIBUTES-UNIQUE` (proposed) | | ledger 0027 |
 
 ## Data model
 
