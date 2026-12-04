@@ -162,6 +162,29 @@ if a pin in `Cargo.toml`, `rust-toolchain.toml`, `scripts/`, `oracle/docker/` or
 `.github/workflows/` is missing from `PINS.md`. Bump a pin in its own commit, everywhere it
 appears, and upgrade Verus and Rust together.
 
+## ELI5 guides
+
+The `ELI5.md` files (at the root, in `spec/src/`, `spec/src/interp/` and `oracle/`) are
+plain-language maps for newcomers: what each part is for and how it connects to the rest. They
+were written by the [eli5 skill](https://github.com/thepolytheist/eli5). The first line of
+each is a marker, `<!-- eli5:generated commit=<sha> -->`, that records the commit the guide
+describes.
+
+- **Keep them true in the same PR.** If a change makes a guide wrong, fix the guide in the
+  PR that makes the change. For example: a module's role, how parts connect, a command, the
+  oracle's input or verdict contract, or what is specified so far. A guide that is wrong is
+  worse than no guide.
+- **Prefer the skill's `refresh` mode** to editing by hand. It rewrites only the guides whose
+  code (or whose callers named under "Where it fits") changed since the commit in the marker.
+  When you edit by hand, keep the marker line, and set its commit to `git rev-parse --short
+  HEAD` only after rechecking the whole guide against the code.
+- **New subsystems.** A new top-level folder, or a new part of `spec/src/interp/` that a
+  newcomer would get lost in, needs a guide or at least a line in its parent's "What's
+  inside". Run the skill to add one.
+- **Same rules as the skill.** Claim only what the code shows. Link up to the parent guide
+  instead of restating it. Never overwrite an `ELI5.md` without the marker, because a human
+  wrote it. The skill's `scripts/check.sh --eli5-only <repo>` checks links and markers.
+
 ## Out of scope for v1
 
 External entities and external DTDs, DTD validation, XML 1.1, encodings other than UTF-8 and
