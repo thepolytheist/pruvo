@@ -9,6 +9,30 @@
 //! `merge_text` stay so when concatenated (`lemma_mt_cong`).
 
 #[cfg(verus_only)]
+use crate::cdata::{any_char, p_cd_end, p_cd_sect, p_cd_start, p_cdata};
+#[cfg(verus_only)]
+use crate::comment::p_comment;
+#[cfg(verus_only)]
+use crate::common::{p_att_value, p_s, space};
+#[cfg(verus_only)]
+use crate::element::{p_attribute, p_empty_elem_tag, p_etag, p_stag};
+#[cfg(verus_only)]
+use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::interp::grammar::{contains, lemma_contains, lemma_delimited};
+#[cfg(verus_only)]
+use crate::interp::references::{lemma_reference_shape, ref_shape};
+#[cfg(verus_only)]
+use crate::interp::unique::*;
+#[cfg(verus_only)]
+use crate::names::{name_char, name_start_char, p_name_grammar};
+#[cfg(verus_only)]
+use crate::pi::p_pi;
+#[cfg(verus_only)]
+use crate::prolog::p_eq;
+#[cfg(verus_only)]
+use crate::references::p_reference;
+#[cfg(verus_only)]
 use crate::tree::*;
 use vstd::prelude::*;
 
@@ -190,6 +214,378 @@ pub proof fn lemma_mt_cong(a1: Seq<RawNode>, a2: Seq<RawNode>, b1: Seq<RawNode>,
 {
     lemma_mt_append(a1, b1);
     lemma_mt_append(a2, b2);
+}
+
+// --- Tags end at one place ----------------------------------------------------------------------
+
+/// `/` or `>`.
+pub open spec fn slash_gt_c() -> spec_fn(u32) -> bool {
+    |x: u32| x == 0x2F || x == 0x3E
+}
+
+/// White space, `/` or `>`.
+pub open spec fn sp_slash_gt_c() -> spec_fn(u32) -> bool {
+    |x: u32| space()(x) || x == 0x2F || x == 0x3E
+}
+
+/// White space or `=`.
+pub open spec fn sp_eq_c() -> spec_fn(u32) -> bool {
+    |x: u32| space()(x) || x == 0x3D
+}
+
+/// `S Attribute`, the repeated part of [40] and [44].
+pub open spec fn s_attr() -> Lang {
+    cat(p_s(), p_attribute())
+}
+
+/// `S? '/>'`, the end of [44].
+pub open spec fn close_slash() -> Lang {
+    cat(opt(p_s()), lit(str("/>")))
+}
+
+/// `ws_then` with a larger class.
+proof fn lemma_ws_weaken(l: Lang, p: spec_fn(u32) -> bool, q: spec_fn(u32) -> bool)
+    requires
+        ws_then(l, p),
+        forall|x: u32| #[trigger] p(x) ==> q(x),
+    ensures
+        ws_then(l, q),
+{
+    assert forall|t: Seq<u32>| #[trigger] l(t) implies exists|r: int| ws_at(t, r) && q(t[r]) by {
+        let r = choose|r: int| ws_at(t, r) && p(t[r]);
+    }
+}
+
+/// `Eq AttValue` ends at one place and starts with white space or `=`.
+proof fn lemma_eq_value_det(f: Lang)
+    ensures
+        det(cat(p_eq(), p_att_value()), f),
+        firsts(cat(p_eq(), p_att_value()), sp_eq_c()),
+{
+    reveal_strlit("=");
+    lemma_runs();
+    lemma_literals_det(f);
+    let av = p_att_value();
+    let g = cat(av, f);
+    let eqc = |x: u32| x == 0x3D;
+    lemma_firsts_cat(av, f, quote_c());
+    lemma_literals_det(cat(opt(p_s()), cat(lit(str("=")), opt(p_s()))));
+    // `S?` before the value, then `=` before that, then `S?` before `=`.
+    lemma_det_run(opt(p_s()), opt(p_s()), space(), g);
+    lemma_det_cat_lit(str("="), opt(p_s()), g);
+    lemma_firsts_lit(str("="), eqc);
+    lemma_firsts_cat(lit(str("=")), opt(p_s()), eqc);
+    lemma_det_cat_run(opt(p_s()), cat(lit(str("=")), opt(p_s())), g, space(), eqc);
+    lemma_det_cat(p_eq(), av, f);
+    lemma_firsts_cat_run(opt(p_s()), cat(lit(str("=")), opt(p_s())), space(), eqc, sp_eq_c());
+    lemma_firsts_cat(p_eq(), av, sp_eq_c());
+}
+
+/// [41] `Attribute` and `S Attribute` end at one place; an attribute starts with a name.
+pub proof fn lemma_attribute_det(f: Lang)
+    ensures
+        det(p_attribute(), f),
+        firsts(p_attribute(), name_start_char()),
+        det(s_attr(), f),
+        firsts(s_attr(), space()),
+        ws_then(s_attr(), name_start_char()),
+{
+    lemma_runs();
+    lemma_firsts_basic();
+    lemma_eq_value_det(f);
+    lemma_det_cat_run(p_name_grammar(), cat(p_eq(), p_att_value()), f, name_char(), sp_eq_c());
+    lemma_firsts_cat(p_name_grammar(), cat(p_eq(), p_att_value()), name_start_char());
+    lemma_det_cat_run(p_s(), p_attribute(), f, space(), name_start_char());
+    lemma_firsts_cat(p_s(), p_attribute(), space());
+    lemma_ws_of_firsts(p_attribute(), name_start_char());
+    lemma_ws_cat_run(p_s(), p_attribute(), name_start_char());
+}
+
+/// `(S Attribute)*` ends at one place before anything that starts, after white space, with `/`
+/// or `>`.
+pub proof fn lemma_attrs_det(g: Lang)
+    requires
+        ws_then(g, slash_gt_c()),
+    ensures
+        det(star(s_attr()), g),
+{
+    lemma_attribute_det(cat(star(s_attr()), g));
+    lemma_excl_ws(s_attr(), g, name_start_char(), slash_gt_c());
+    lemma_det_star(s_attr(), g);
+}
+
+/// `S? '/>'` ends at one place, and starts with white space or `/`.
+pub proof fn lemma_close_slash_det(f: Lang)
+    ensures
+        det(close_slash(), f),
+        ws_then(cat(close_slash(), f), slash_gt_c()),
+        firsts(close_slash(), sp_slash_gt_c()),
+{
+    reveal_strlit("/>");
+    lemma_runs();
+    let sl = |x: u32| x == 0x2F;
+    lemma_firsts_lit(str("/>"), sl);
+    lemma_det_lit(str("/>"), f);
+    lemma_det_cat_run(opt(p_s()), lit(str("/>")), f, space(), sl);
+    lemma_ws_of_firsts(lit(str("/>")), sl);
+    lemma_ws_cat_run(opt(p_s()), lit(str("/>")), sl);
+    lemma_ws_cat(close_slash(), f, sl);
+    lemma_ws_weaken(cat(close_slash(), f), sl, slash_gt_c());
+    lemma_firsts_cat_run(opt(p_s()), lit(str("/>")), space(), sl, sp_slash_gt_c());
+}
+
+/// A tag's `'<' Name (S Attribute)* X` ends at one place when `X` does and starts with white
+/// space, `/` or `>`.
+proof fn lemma_tag_det(x: Lang, f: Lang)
+    requires
+        det(x, f),
+        ws_then(cat(x, f), slash_gt_c()),
+        firsts(x, sp_slash_gt_c()),
+    ensures
+        det(cat(lit(str("<")), cat(p_name_grammar(), cat(star(s_attr()), x))), f),
+{
+    lemma_runs();
+    lemma_attribute_det(f);
+    lemma_attrs_det(cat(x, f));
+    lemma_det_cat(star(s_attr()), x, f);
+    lemma_firsts_star_cat(s_attr(), x, space(), sp_slash_gt_c(), sp_slash_gt_c());
+    lemma_det_cat_run(p_name_grammar(), cat(star(s_attr()), x), f, name_char(), sp_slash_gt_c());
+    lemma_det_cat_lit(str("<"), cat(p_name_grammar(), cat(star(s_attr()), x)), f);
+}
+
+/// [40] `STag`, [44] `EmptyElemTag` and [42] `ETag` end at one place.
+pub proof fn lemma_tags_det(f: Lang)
+    ensures
+        det(p_stag(), f),
+        det(p_empty_elem_tag(), f),
+        det(p_etag(), f),
+{
+    let close = cat(opt(p_s()), lit(str(">")));
+    lemma_close_det(f);
+    lemma_ws_weaken(cat(close, f), gt_c(), slash_gt_c());
+    assert forall|x: u32| #[trigger] sp_gt_c()(x) implies sp_slash_gt_c()(x) by {}
+    assert(firsts(close, sp_slash_gt_c()));
+    lemma_tag_det(close, f);
+    lemma_close_slash_det(f);
+    lemma_tag_det(close_slash(), f);
+    lemma_runs();
+    lemma_det_cat_run(p_name_grammar(), close, f, name_char(), sp_gt_c());
+    lemma_det_cat_lit(str("</"), cat(p_name_grammar(), close), f);
+}
+
+// --- The other items end at one place ---------------------------------------------------------
+
+/// [67] `Reference` ends at one place: at its only `;`.
+pub proof fn lemma_reference_det(f: Lang)
+    ensures
+        det(p_reference(), f),
+{
+    assert forall|t: Seq<u32>| #[trigger] p_reference()(t) implies t.len() >= 1 && t[t.len() - 1] == 0x3B && forall|q: int|
+        0 < q < t.len() - 1 ==> t[q] != 0x3B by {
+        lemma_reference_shape(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] p_reference()(t) implies t.len() >= 2 by {
+        lemma_reference_shape(t);
+    }
+    lemma_det_ends_with(p_reference(), 0x3B, f);
+}
+
+/// A [18] `CDSect`: `<![CDATA[`, then characters without `]]>`, then `]]>`.
+proof fn lemma_cd_sect_shape(t: Seq<u32>)
+    requires
+        p_cd_sect()(t),
+    ensures
+        t.len() >= 12,
+        t.subrange(t.len() - 3, t.len() as int) == str("]]>"),
+        !contains(t.subrange(9, t.len() - 3), str("]]>")),
+{
+    reveal_strlit("<![CDATA[");
+    reveal_strlit("]]>");
+    lemma_delimited(str("<![CDATA["), p_cdata(), str("]]>"), t);
+    let w = t.subrange(9, t.len() - 3);
+    lemma_contains(any_char(), str("]]>"), w);
+    crate::interp::grammar::lemma_star_class(any_char(), w);
+}
+
+/// [18] `CDSect` ends at one place: at its first `]]>` after `<![CDATA[`.
+pub proof fn lemma_cd_sect_det(f: Lang)
+    ensures
+        det(p_cd_sect(), f),
+{
+    reveal(det2);
+    reveal_strlit("]]>");
+    assert forall|s: Seq<u32>, i: int, j: int, k: int|
+        0 <= i <= j <= s.len() && i <= k <= s.len() && p_cd_sect()(s.subrange(i, j)) && p_cd_sect()(s.subrange(i, k)) && starts(
+            f,
+            s,
+            j,
+        ) && starts(f, s, k) implies j == k by {
+        if j != k {
+            let (a, b) = if j < k {
+                (j, k)
+            } else {
+                (k, j)
+            };
+            let ta = s.subrange(i, a);
+            let tb = s.subrange(i, b);
+            lemma_cd_sect_shape(ta);
+            lemma_cd_sect_shape(tb);
+            assert(ta.subrange(ta.len() - 3, ta.len() as int)[0] == s[a - 3]);
+            assert(ta.subrange(ta.len() - 3, ta.len() as int)[1] == s[a - 2]);
+            assert(ta.subrange(ta.len() - 3, ta.len() as int)[2] == s[a - 1]);
+            assert(tb.subrange(tb.len() - 3, tb.len() as int)[0] == s[b - 3]);
+            assert(tb.subrange(tb.len() - 3, tb.len() as int)[1] == s[b - 2]);
+            assert(tb.subrange(tb.len() - 3, tb.len() as int)[2] == s[b - 1]);
+            if a <= b - 3 {
+                let w = tb.subrange(9, tb.len() - 3);
+                assert(w.subrange(a - 3 - i - 9, a - i - 9) =~= s.subrange(a - 3, a));
+                assert(s.subrange(a - 3, a) =~= str("]]>"));
+                let kk = a - 3 - i - 9;
+                assert(w.subrange(kk, kk + str("]]>").len()) == str("]]>"));
+                assert(contains(w, str("]]>")));
+            }
+        }
+    }
+}
+
+// --- Kinds of item ------------------------------------------------------------------------------
+
+/// Every string of `e` starts with `<` and a name start character: a tag.
+pub open spec fn elem_like(e: Lang) -> bool {
+    forall|t: Seq<u32>| #[trigger] e(t) ==> t.len() >= 2 && t[0] == 0x3C && name_start_char()(t[1])
+}
+
+/// An item of [43] `content` other than CharData: `element | Reference | CDSect | PI | Comment`.
+pub open spec fn item_with(e: Lang) -> Lang {
+    alt(e, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))))
+}
+
+/// The first characters of the items: what tells them apart.
+proof fn lemma_item_starts(t: Seq<u32>)
+    ensures
+        p_reference()(t) ==> t.len() >= 2 && t[0] == 0x26,
+        p_cd_sect()(t) ==> t.len() >= 3 && t[0] == 0x3C && t[1] == 0x21 && t[2] == 0x5B,
+        p_pi()(t) ==> t.len() >= 2 && t[0] == 0x3C && t[1] == 0x3F,
+        p_comment()(t) ==> t.len() >= 3 && t[0] == 0x3C && t[1] == 0x21 && t[2] == 0x2D,
+{
+    reveal_strlit("<![CDATA[");
+    reveal_strlit("<?");
+    reveal_strlit("<!--");
+    if p_reference()(t) {
+        lemma_reference_shape(t);
+    }
+    if p_cd_sect()(t) {
+        lemma_prefix(str("<![CDATA["), cat(p_cdata(), p_cd_end()), t, 0);
+        lemma_prefix(str("<![CDATA["), cat(p_cdata(), p_cd_end()), t, 1);
+        lemma_prefix(str("<![CDATA["), cat(p_cdata(), p_cd_end()), t, 2);
+    }
+    if p_pi()(t) {
+        lemma_prefix(
+            str("<?"),
+            cat(cat(crate::pi::p_pi_target(), opt(cat(p_s(), crate::pi::pi_content()))), lit(str("?>"))),
+            t,
+            0,
+        );
+        lemma_prefix(
+            str("<?"),
+            cat(cat(crate::pi::p_pi_target(), opt(cat(p_s(), crate::pi::pi_content()))), lit(str("?>"))),
+            t,
+            1,
+        );
+    }
+    if p_comment()(t) {
+        let b = cat(star(crate::comment::comment_piece()), lit(str("-->")));
+        lemma_prefix(str("<!--"), b, t, 0);
+        lemma_prefix(str("<!--"), b, t, 1);
+        lemma_prefix(str("<!--"), b, t, 2);
+    }
+}
+
+/// `excl` of an `alt` on the right.
+proof fn lemma_excl_alt_right(a: Lang, b: Lang, c: Lang)
+    requires
+        excl(a, b),
+        excl(a, c),
+    ensures
+        excl(a, alt(b, c)),
+{
+    reveal(excl);
+}
+
+/// `excl` of an `alt` on the left.
+proof fn lemma_excl_alt_left(a: Lang, b: Lang, c: Lang)
+    requires
+        excl(a, c),
+        excl(b, c),
+    ensures
+        excl(alt(a, b), c),
+{
+    reveal(excl);
+}
+
+/// An item ends at one place, whatever follows it.
+pub proof fn lemma_item_det(e: Lang, f: Lang)
+    requires
+        det(e, f),
+        elem_like(e),
+    ensures
+        det(item_with(e), f),
+{
+    let (r, cd, pi, cm) = (p_reference(), p_cd_sect(), p_pi(), p_comment());
+    assert forall|t: Seq<u32>| r(t) || cd(t) || pi(t) || cm(t) implies #[trigger] t.len() >= 2 by {
+        lemma_item_starts(t);
+    }
+    let lt = |x: u32| x == 0x3C;
+    let amp = |x: u32| x == 0x26;
+    let ns = name_start_char();
+    let bang = |x: u32| x == 0x21;
+    let qm = |x: u32| x == 0x3F;
+    let lsq = |x: u32| x == 0x5B;
+    let dash = |x: u32| x == 0x2D;
+    assert forall|t: Seq<u32>| #[trigger] r(t) implies t.len() > 0 && amp(t[0]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] cd(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && lsq(t[2]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] pi(t) implies t.len() > 1 && lt(t[0]) && qm(t[1]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] cm(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && dash(t[2]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] e(t) implies t.len() > 1 && lt(t[0]) && ns(t[1]) by {}
+    // Pairwise apart.
+    lemma_excl_at(e, r, 0, lt, amp);
+    lemma_excl_at(e, cd, 1, ns, bang);
+    lemma_excl_at(e, pi, 1, ns, qm);
+    lemma_excl_at(e, cm, 1, ns, bang);
+    lemma_excl_at(r, cd, 0, amp, lt);
+    lemma_excl_at(r, pi, 0, amp, lt);
+    lemma_excl_at(r, cm, 0, amp, lt);
+    lemma_excl_at(cd, pi, 1, bang, qm);
+    lemma_excl_at(cd, cm, 2, lsq, dash);
+    lemma_excl_at(pi, cm, 1, qm, bang);
+    lemma_excl_alt_right(pi, cm, cm);
+    lemma_excl_alt_right(cd, pi, cm);
+    lemma_excl_alt_right(r, pi, cm);
+    lemma_excl_alt_right(r, cd, alt(pi, cm));
+    lemma_excl_alt_right(e, pi, cm);
+    lemma_excl_alt_right(e, cd, alt(pi, cm));
+    lemma_excl_alt_right(e, r, alt(cd, alt(pi, cm)));
+    // Each ends at one place.
+    lemma_reference_det(f);
+    lemma_cd_sect_det(f);
+    lemma_pi_det(f);
+    lemma_comment_det(f);
+    lemma_det2_of_excl(pi, cm, f);
+    lemma_det_alt(pi, cm, f);
+    lemma_det2_of_excl(cd, alt(pi, cm), f);
+    lemma_det_alt(cd, alt(pi, cm), f);
+    lemma_det2_of_excl(r, alt(cd, alt(pi, cm)), f);
+    lemma_det_alt(r, alt(cd, alt(pi, cm)), f);
+    lemma_det2_of_excl(e, alt(r, alt(cd, alt(pi, cm))), f);
+    lemma_det_alt(e, alt(r, alt(cd, alt(pi, cm))), f);
 }
 
 } // verus!
