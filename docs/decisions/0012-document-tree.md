@@ -104,19 +104,29 @@ far larger than the budget allows: the amplification the budget exists to stop. 
 measures `tree_measures(s, m)` therefore combine:
 
 - the document's measures `doc_measures`;
-- for every element and every default applied to it, the measure of the references in that one
-  default value, once per application, with counts and sizes adding up as for references side
-  by side (`combine_measures`).
+- for every element and every default applied to it, the measure of that one default value,
+  once per application, with counts and sizes adding up as for references side by side
+  (`combine_measures`).
 
 That per-default measure, `default_measure(r, a, m)`, is new. It is taken over the binding prefix
 of the default's `AttlistDecl` `r` (its `DefaultRoot`, decision 0009), the same prefix in which
-those references bind. It measures only the default of attribute `a`. `root_measure` (decision 0009)
+its references bind. It measures only the default of attribute `a`:
+
+- its depth and count are those of its references, as in `root_measure`;
+- its size is the length of the whole value as applied: its literal characters and the expansion
+  of its references, normalized (`att_norm`).
+
+`root_measure` (decision 0009)
 measures every default of the declaration together. That is right for charging a declaration once
 when it is processed, but it would overcharge an element that specifies some of those attributes
 and receives only the others' defaults.
 
-A default without references costs nothing, as a literal attribute value costs nothing today. The
-tree's limits are checked against `tree_measures` (decision 7). Sharing one expanded value
+A default without references still costs its length on every application. A literal value
+written in a tag costs nothing, because it is part of the input and the input bounds it. A
+default's literal text is written once and copied into every element that receives it. Without
+this charge, a 64 KiB literal default applied to 50,000 elements would give more than 3 GB of
+attribute values from about 264 KiB of input. The tree's limits are checked against
+`tree_measures` (decision 7). Sharing one expanded value
 between elements was the alternative. It bounds the work of a parser that shares, but not the
 tree the spec describes, nor any output written from it.
 
