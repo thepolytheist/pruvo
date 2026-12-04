@@ -18,7 +18,9 @@ NS adds two kinds of rule on top of XML 1.0 well-formedness:
 
 - **Names (NS §7).** A document is namespace-well-formed only if:
   - every element and attribute name matches [7] `QName`;
-  - every other token that XML 1.0 requires to match `Name` matches [4] `NCName`.
+  - every other token that XML 1.0 requires, for well-formedness, to match `Name` matches [4]
+    `NCName`. Tokens that must match `Name` only for validity, such as `ID` values, are left to
+    namespace validity, which is out of scope.
 
   NS restates productions [12] to [21] of XML 1.0 with `QName`: the tags, `doctypedecl`,
   `elementdecl`, `cp`, `Mixed`, `AttlistDecl` and `AttDef`. In `AttDef`, `NSAttName` may also
@@ -69,7 +71,7 @@ rejection.
 | `<!ATTLIST a xmlns:p CDATA "">`, `<a/>` | accept | reject: "must not undeclare prefix" | reject: No Prefix Undeclaring applies to the attribute, specified or defaulted |
 | `<!ATTLIST a xmlns:xml CDATA "u">`, `<a/>` | accept | reject | reject: Reserved Prefixes |
 | `<!ELEMENT a:b:c EMPTY>`, `<!ATTLIST a x:y:z …>` | accept | reject | reject: [17] and [21] take a `QName` |
-| `NOTATION (n|m:k)` in an `AttType`, `NDATA m:k` | accept | reject | reject: XML 1.0 requires `Name` there ([58], [76]), so NS requires `NCName` |
+| `NOTATION (n\|m:k)` in an `AttType`, `NDATA m:k` | accept | reject | reject: XML 1.0 requires `Name` there ([58], [76]), so NS requires `NCName` |
 | `xmlns:p="u&#9;" xmlns:q="u " p:x="1" q:x="2"` | reject: "'u\t' is not a valid URI" | accept | accept: the normalized values `u` + tab and `u` + space differ (§3.3.3: a character reference adds its character, not a space), and NS §8 does not require URI checks |
 
 Every libxml2 column that differs from NS is either a check NS does not require (URI syntax) or
@@ -101,8 +103,9 @@ an XML 1.0 rule when there is one.
   - `elementdecl` and `AttlistDecl` element names;
   - the names in content models (`cp`, `Mixed`);
   - `AttDef` attribute names.
-- `NS-P-4-NCNAME`: every other token that XML 1.0 requires to match `Name` matches [4]
-  `NCName`. These are:
+- `NS-P-4-NCNAME`: every other token that XML 1.0 requires, for well-formedness, to match `Name`
+  matches [4] `NCName`. A token that must match `Name` only for validity, such as an `ID` value,
+  is not one of them. These are:
   - PI targets;
   - general and parameter entity names, in declarations and in references;
   - notation names, in `NotationDecl`, `NotationType` and `NDATA`.
