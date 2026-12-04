@@ -168,4 +168,101 @@ pub proof fn lemma_t_scan_done<A>(a: Traced<A>, u: Seq<u32>, out: Seq<A>)
     }
 }
 
+// --- Monotonicity ------------------------------------------------------------------------------
+//
+// Replacing a part of a traced grammar by one that keeps all its traces keeps all the traces of
+// the whole.
+
+/// `a` keeps every trace in `b`.
+pub open spec fn t_sub<A>(a: Traced<A>, b: Traced<A>) -> bool {
+    forall|s: Seq<u32>, o: Seq<A>| #[trigger] a(s, o) ==> b(s, o)
+}
+
+pub proof fn lemma_t_sub_alt<A>(a1: Traced<A>, b1: Traced<A>, a2: Traced<A>, b2: Traced<A>)
+    requires
+        t_sub(a1, a2),
+        t_sub(b1, b2),
+    ensures
+        t_sub(t_alt(a1, b1), t_alt(a2, b2)),
+{
+    assert forall|s: Seq<u32>, o: Seq<A>| #[trigger] t_alt(a1, b1)(s, o) implies t_alt(a2, b2)(s, o) by {
+        if a1(s, o) {
+            assert(a2(s, o));
+        } else {
+            assert(b2(s, o));
+        }
+    }
+}
+
+pub proof fn lemma_t_sub_cat<A>(a1: Traced<A>, b1: Traced<A>, a2: Traced<A>, b2: Traced<A>)
+    requires
+        t_sub(a1, a2),
+        t_sub(b1, b2),
+    ensures
+        t_sub(t_cat(a1, b1), t_cat(a2, b2)),
+{
+    assert forall|s: Seq<u32>, o: Seq<A>| #[trigger] t_cat(a1, b1)(s, o) implies t_cat(a2, b2)(s, o) by {
+        let (i, j) = choose|i: int, j: int|
+            0 <= i <= s.len() && 0 <= j <= o.len() && a1(s.subrange(0, i), o.subrange(0, j)) && b1(
+                s.subrange(i, s.len() as int),
+                o.subrange(j, o.len() as int),
+            );
+        assert(a2(s.subrange(0, i), o.subrange(0, j)));
+        assert(b2(s.subrange(i, s.len() as int), o.subrange(j, o.len() as int)));
+    }
+}
+
+pub proof fn lemma_t_sub_opt<A>(a1: Traced<A>, a2: Traced<A>)
+    requires
+        t_sub(a1, a2),
+    ensures
+        t_sub(t_opt(a1), t_opt(a2)),
+{
+    assert forall|s: Seq<u32>, o: Seq<A>| #[trigger] t_opt(a1)(s, o) implies t_opt(a2)(s, o) by {
+        if a1(s, o) {
+            assert(a2(s, o));
+        }
+    }
+}
+
+proof fn lemma_t_sub_in_star<A>(a1: Traced<A>, a2: Traced<A>, s: Seq<u32>, o: Seq<A>)
+    requires
+        t_sub(a1, a2),
+        in_t_star(a1, s, o),
+    ensures
+        in_t_star(a2, s, o),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let (i, j) = choose|i: int, j: int|
+            1 <= i <= s.len() && 0 <= j <= o.len() && #[trigger] a1(s.subrange(0, i), o.subrange(0, j))
+                && in_t_star(a1, s.subrange(i, s.len() as int), o.subrange(j, o.len() as int));
+        lemma_t_sub_in_star(a1, a2, s.subrange(i, s.len() as int), o.subrange(j, o.len() as int));
+        assert(a2(s.subrange(0, i), o.subrange(0, j)));
+    }
+}
+
+pub proof fn lemma_t_sub_star<A>(a1: Traced<A>, a2: Traced<A>)
+    requires
+        t_sub(a1, a2),
+    ensures
+        t_sub(t_star(a1), t_star(a2)),
+{
+    assert forall|s: Seq<u32>, o: Seq<A>| #[trigger] t_star(a1)(s, o) implies t_star(a2)(s, o) by {
+        lemma_t_sub_in_star(a1, a2, s, o);
+    }
+}
+
+pub proof fn lemma_t_sub_wrap<A>(a1: Traced<A>, a2: Traced<A>, w: spec_fn(Seq<u32>, Seq<A>, A) -> bool)
+    requires
+        t_sub(a1, a2),
+    ensures
+        t_sub(t_wrap(a1, w), t_wrap(a2, w)),
+{
+    assert forall|s: Seq<u32>, o: Seq<A>| #[trigger] t_wrap(a1, w)(s, o) implies t_wrap(a2, w)(s, o) by {
+        let (inner, x) = choose|inner: Seq<A>, x: A| #[trigger] a1(s, inner) && #[trigger] w(s, inner, x) && o == seq![x];
+        assert(a2(s, inner));
+    }
+}
+
 } // verus!

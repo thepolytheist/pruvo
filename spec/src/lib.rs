@@ -5,7 +5,7 @@
 //!
 //! - Modules at the top level (`attlist`, `chars`, `names`, `common`, `chardata`, `comment`, `defaults`, `document`, `dtd`, `pi`, `cdata`, `prolog`, `references`, `element`, `element_decl`,
 //!   `encoding`, `entity_decl`, `entities`, `expansion`, `normalize`, `notation`, `grammar`,
-//!   `traced`, `model`, `rules`) hold the **spec**:
+//!   `traced`, `tree`, `model`, `rules`) hold the **spec**:
 //!   `spec fn` definitions only, one per production or constraint, each citing the W3C
 //!   section it encodes.
 //! - [`interp`] holds the **executable reference interpreter**: checkers proven equal to
@@ -42,3 +42,4 @@ pub mod prolog;
 pub mod references;
 pub mod rules;
 pub mod traced;
+pub mod tree;
