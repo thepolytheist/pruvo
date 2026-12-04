@@ -8431,4 +8431,201 @@ pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
     }
 }
 
+// --- One binding declaration per name -----------------------------------------------------------
+
+/// The first item of an `intSubset` without a `GEDecl` named `n`: a [29] `markupdecl`, which
+/// starts with `<`; a [69] `PEReference`, which starts with `%` and ends at its first `;`; or one
+/// white-space character.
+proof fn lemma_isub_first(n: Seq<u32>, t: Seq<u32>)
+    requires
+        isub_item_without(n)(t),
+    ensures
+        t.len() > 0,
+        p_markupdecl()(t) ==> t[0] == 0x3C,
+        p_pe_reference()(t) ==> crate::interp::references::ref_shape(t, 0x25),
+        !p_markupdecl()(t) && !p_pe_reference()(t) ==> t.len() == 1 && space()(t[0]),
+{
+    if p_markupdecl()(t) {
+        crate::interp::unique::lemma_markupdecl_lt(t);
+    }
+    if p_pe_reference()(t) {
+        crate::interp::references::lemma_pe_reference_shape(t);
+    }
+}
+
+/// Two items of an `intSubset` without a `GEDecl` named `n` that start at `q` end at the same
+/// place.
+proof fn lemma_isub_same_end(x: Seq<u32>, n: Seq<u32>, q: int, j: int, k: int)
+    requires
+        0 <= q < j <= x.len(),
+        q < k <= x.len(),
+        isub_item_without(n)(x.subrange(q, j)),
+        isub_item_without(n)(x.subrange(q, k)),
+    ensures
+        j == k,
+{
+    let t1 = x.subrange(q, j);
+    let t2 = x.subrange(q, k);
+    lemma_isub_first(n, t1);
+    lemma_isub_first(n, t2);
+    assert(t1[0] == x[q] && t2[0] == x[q]);
+    if p_markupdecl()(t1) && p_markupdecl()(t2) {
+        crate::interp::unique::lemma_markupdecl_det(crate::interp::unique::anything());
+        crate::interp::unique::lemma_starts(crate::interp::unique::anything(), x, j, j);
+        crate::interp::unique::lemma_starts(crate::interp::unique::anything(), x, k, k);
+        crate::interp::unique::lemma_det2(
+            p_markupdecl(),
+            p_markupdecl(),
+            crate::interp::unique::anything(),
+            x,
+            q,
+            j,
+            k,
+        );
+    } else if p_pe_reference()(t1) && p_pe_reference()(t2) {
+        if j < k {
+            assert(t1[t1.len() - 1] == x[j - 1]);
+            assert(t2[j - 1 - q] == x[j - 1]);
+        }
+        if k < j {
+            assert(t2[t2.len() - 1] == x[k - 1]);
+            assert(t1[k - 1 - q] == x[k - 1]);
+        }
+    }
+}
+
+/// Two parses without a `GEDecl` named `n`, from `q` to `i1` and from `q` to a later `i2`, while a
+/// `GEDecl` named `n` starts at `i1`: impossible. Their items start at the same places
+/// (`lemma_isub_same_end`), so the second would hold that declaration as an item.
+proof fn lemma_no_earlier_binding(x: Seq<u32>, n: Seq<u32>, q: int, i1: int, k1: int, i2: int)
+    requires
+        0 <= q <= i1 < i2 <= x.len(),
+        i1 < k1 <= x.len(),
+        in_star(isub_item_without(n), x.subrange(q, i2)),
+        in_star(isub_item_without(n), x.subrange(q, i1)),
+        p_markupdecl()(x.subrange(i1, k1)),
+        ge_decl_named(n)(x.subrange(i1, k1)),
+    ensures
+        false,
+    decreases i2 - q,
+{
+    let u = x.subrange(q, i2);
+    let m = choose|m: int|
+        1 <= m <= u.len() && #[trigger] isub_item_without(n)(u.subrange(0, m)) && in_star(
+            isub_item_without(n),
+            u.subrange(m, u.len() as int),
+        );
+    assert(u.subrange(0, m) =~= x.subrange(q, q + m));
+    assert(u.subrange(m, u.len() as int) =~= x.subrange(q + m, i2));
+    if q == i1 {
+        let d = x.subrange(i1, k1);
+        assert(isub_item_without(n)(d) || !isub_item_without(n)(d));
+        crate::interp::unique::lemma_markupdecl_lt(d);
+        assert(d[0] == x[q]);
+        let t = x.subrange(q, q + m);
+        lemma_isub_first(n, t);
+        assert(t[0] == x[q]);
+        if p_markupdecl()(t) {
+            crate::interp::unique::lemma_markupdecl_det(crate::interp::unique::anything());
+            crate::interp::unique::lemma_starts(crate::interp::unique::anything(), x, q + m, q + m);
+            crate::interp::unique::lemma_starts(crate::interp::unique::anything(), x, k1, k1);
+            crate::interp::unique::lemma_det2(
+                p_markupdecl(),
+                p_markupdecl(),
+                crate::interp::unique::anything(),
+                x,
+                q,
+                q + m,
+                k1,
+            );
+            assert(t == d);
+        }
+    } else {
+        let v = x.subrange(q, i1);
+        let m2 = choose|m2: int|
+            1 <= m2 <= v.len() && #[trigger] isub_item_without(n)(v.subrange(0, m2)) && in_star(
+                isub_item_without(n),
+                v.subrange(m2, v.len() as int),
+            );
+        assert(v.subrange(0, m2) =~= x.subrange(q, q + m2));
+        assert(v.subrange(m2, v.len() as int) =~= x.subrange(q + m2, i1));
+        lemma_isub_same_end(x, n, q, q + m, q + m2);
+        lemma_no_earlier_binding(x, n, q + m, i1, k1, i2);
+    }
+}
+
+/// The general entity `n` has at most one binding declaration in `x` (§4.2): two binding
+/// declarations, with `EntityDef`s in `d1` and `d2`, start at the same place.
+proof fn lemma_binds_at_unique(x: Seq<u32>, n: Seq<u32>, i1: int, d1: Lang, i2: int, d2: Lang)
+    requires
+        binds_at(x, i1, n, d1),
+        binds_at(x, i2, n, d2),
+    ensures
+        i1 == i2,
+{
+    reveal(binds_at);
+    lemma_isub_star();
+    let len = x.len() as int;
+    if i1 != i2 {
+        let (a, b, da) = if i1 < i2 {
+            (i1, i2, d1)
+        } else {
+            (i2, i1, d2)
+        };
+        assert(binds_at(x, a, n, da));
+        let k = lemma_mid(ge_decl_def(n, da), p_int_subset(), x, a, len);
+        lemma_ge_def_named(x.subrange(a, k), n, da);
+        lemma_ge_named_item(x.subrange(a, k), n);
+        lemma_markupdecl_starts_lt_named(x.subrange(a, k), n);
+        assert(x.subrange(0, b).subrange(0, b) =~= x.subrange(0, b));
+        lemma_no_earlier_binding(x, n, 0, a, k, b);
+    }
+}
+
+/// A `GEDecl` named `n` that is an item of `intSubset` is a [29] `markupdecl`: it starts with `<`,
+/// not with `%` or white space.
+proof fn lemma_markupdecl_starts_lt_named(t: Seq<u32>, n: Seq<u32>)
+    requires
+        ge_decl_named(n)(t),
+        isub_item()(t),
+    ensures
+        p_markupdecl()(t),
+{
+    reveal_strlit("<!ENTITY");
+    lemma_cat_lit_left(str("<!ENTITY"), cat(p_s(), cat(lit(n), cat(p_s(), cat(p_entity_def(), cat(opt(p_s()), lit(str(">"))))))), t);
+    assert(str("<!ENTITY")[0] == 0x3C);
+    assert(t.subrange(0, 8)[0] == t[0]);
+    if p_pe_reference()(t) {
+        crate::interp::references::lemma_pe_reference_shape(t);
+    }
+}
+
+/// The replacement text of the general entity `n` in `x` (`rt_of`) is unique: its binding
+/// declaration is (`lemma_binds_at_unique`), and so is the replacement text of its value
+/// (`fuel::lemma_rt_unique`).
+pub proof fn lemma_rt_of_unique(x: Seq<u32>, n: Seq<u32>, r1: Seq<u32>, r2: Seq<u32>)
+    requires
+        rt_of(x, n, r1),
+        rt_of(x, n, r2),
+    ensures
+        r1 == r2,
+{
+    lemma_binds_at(x, n, def_rt(r1));
+    lemma_binds_at(x, n, def_rt(r2));
+    reveal(binds_op);
+    assert(rt_of(x, n, r1) == ge_binds(x, n, def_rt(r1)));
+    assert(rt_of(x, n, r2) == ge_binds(x, n, def_rt(r2)));
+    let i1 = choose|i: int| #[trigger] binds_at(x, i, n, def_rt(r1));
+    let i2 = choose|i: int| #[trigger] binds_at(x, i, n, def_rt(r2));
+    lemma_binds_at_unique(x, n, i1, def_rt(r1), i2, def_rt(r2));
+    reveal(binds_at);
+    let len = x.len() as int;
+    let p1 = lemma_gdd_extent(x, i1, n, def_rt(r1), p_int_subset());
+    let p2 = lemma_gdd_extent(x, i1, n, def_rt(r2), p_int_subset());
+    lemma_gdd_positions_unique(x, i1, n.len() as int, p1.0, p1.1, p1.2, p2.0, p2.1, p2.2);
+    let v = x.subrange(p1.1, p1.2);
+    assert(replacement_text(v, r1) && replacement_text(v, r2));
+    crate::interp::fuel::lemma_rt_unique(v.subrange(1, v.len() - 1), r1, r2);
+}
+
 } // verus!

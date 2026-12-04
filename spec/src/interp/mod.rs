@@ -26,6 +26,7 @@ pub mod grammar;
 pub mod measure;
 pub mod model;
 pub mod names;
+pub mod normalize;
 pub mod notation;
 pub mod params;
 pub mod pi;
