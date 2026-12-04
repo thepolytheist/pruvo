@@ -1666,6 +1666,10 @@ proof fn lemma_ta_found(ctx: TreeCtx, f: nat, tag: Seq<u32>, ps: Seq<Seq<u32>>, 
 
 /// Executable: the element type and the attributes of the element whose start tag is `tag`
 /// (`tree::tag_attributes`), with values normalized within the fuel bound `f`: the only ones.
+///
+/// The fuel bound `f` limits only the depth of the expansion, and the DTD is read without a
+/// budget: call it only on a document whose expansion is within budget (`spec_expansion_result`),
+/// as the tree does (decision 0012, point 7). It does not check the budget itself.
 pub fn tag_attributes_of(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize, Ghost(ctx): Ghost<TreeCtx>) -> (res: Option<(Vec<u32>, Vec<AttX>)>)
     requires
         ctx.sa == sa,
@@ -1755,6 +1759,13 @@ pub fn tag_attributes_of(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize,
 }
 
 /// Executable: `tag_attributes_of` for the context `TreeCtx { sa, x0, x }`.
+/// `x0` is the internal subset as written (for the attribute-list declarations); `x` is the DTD as
+/// read, with the parameter entities it includes (where references in specified values bind). For
+/// the tree, both come from the line-end-normalized document (`tree::tree_ctx`).
+///
+/// The fuel bound `f` limits only the depth of the expansion, and the DTD is read without a
+/// budget: call it only on a document whose expansion is within budget (`spec_expansion_result`),
+/// as the tree does (decision 0012, point 7). It does not check the budget itself.
 pub fn tag_attributes_in(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize) -> (res: Option<(Vec<u32>, Vec<AttX>)>)
     ensures
         forall|n: Seq<u32>, ats: Seq<RawAttribute>|
