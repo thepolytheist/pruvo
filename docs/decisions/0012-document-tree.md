@@ -63,8 +63,8 @@ The budget is the exception. A literal CR LF in an entity value counts as two ch
 measures of `s` and as one in those of `le_norm(s)`. So `spec_expansion_result` can report a size
 limit for `s` and not for `le_norm(s)`. The budget stays measured on `s`, as written. Since
 `le_norm` never lengthens a text, a document within budget on `s` is within budget on
-`le_norm(s)`, and the tree, built from `le_norm(s)`, stays bounded by the measures of `s`. That
-monotonicity is a lemma too.
+`le_norm(s)`. That monotonicity is a lemma too. It is not enough to bound the tree, which also
+holds every application of a default (decision 3).
 
 **2. Attribute-value normalization (§3.3.3).** `att_norm(x, t, v)` is the normalized value of
 the [10] `AttValue` `v`, read with the declarations `x`, for an attribute of declared type `t`.
@@ -95,6 +95,23 @@ not specify it. The added attributes:
 
 A declaration after an unread parameter-entity reference is not processed (§5.1), so its
 defaults are not applied. This follows expat; ledger 0017 records that libxml2 differs.
+
+**Each application of a default is charged to the budget.** The document's measures (decision
+0006, ledger 0022) charge the expansion of a default value once, when its declaration is
+processed. The tree copies that value into every element of the type that omits the attribute.
+So a default whose references expand to a large text, applied to many elements, would give a tree
+far larger than the budget allows: the amplification the budget exists to stop. The tree's
+measures `tree_measures(s, m)` therefore combine:
+
+- the document's measures `doc_measures`;
+- for every element and every default applied to it, the measure of that default's references
+  (`root_measure`, decision 0009), once per application, with counts and sizes adding up as for
+  references side by side (`combine_measures`).
+
+A default without references costs nothing, as a literal attribute value costs nothing today. The
+tree's limits are checked against `tree_measures` (decision 7). Sharing one expanded value
+between elements was the alternative. It bounds the work of a parser that shares, but not the
+tree the spec describes, nor any output written from it.
 
 **4. The raw tree.** A new module `spec/src/tree.rs` defines `RawElement` with:
 
@@ -146,16 +163,19 @@ order:
    ending with `spec_expansion_result` and its budget;
 2. decision 0011's name rules;
 3. `OUT-OF-SCOPE-UNREAD-ENTITY`;
-4. the namespace constraints;
-5. `Accepted(document)`.
+4. the budget over `tree_measures` (decision 3): `ResourceLimit` for the first limit (depth,
+   count, size) they exceed;
+5. the namespace constraints;
+6. `Accepted(document)`.
 
 Every rejection names its rule, and every outcome is a value of `model::Outcome`.
 
 **8. The tree is a relation, then a function.** `doc_tree(s, d)` relates a document to its
 tree, as `doc_expansion` does to its expansion. A lemma shows that a document has exactly one
 raw tree when it passes every check before the tree in decision 7: the XML 1.0 rules and the
-budget (`spec_expansion_result` within budget), decision 0011's name rules, and
-`OUT-OF-SCOPE-UNREAD-ENTITY`. The budget alone is not enough: a document within budget can
+budget (`spec_expansion_result` within budget), decision 0011's name rules,
+`OUT-OF-SCOPE-UNREAD-ENTITY`, and the budget over `tree_measures`. A second lemma bounds the size
+of that tree by `tree_measures` and the length of `s`, as T4a bounds the expansion. The budget alone is not enough: a document within budget can
 still hold an unread reference, and decision 5 rejects it because no tree holds it. The proof
 builds on T4a's existence of the expansion and on the uniqueness of traces (`interp::refscan`). The executable builder in `interp/tree.rs` is proven equal to it.
 
@@ -188,7 +208,7 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
 1. This record.
 2. `le_norm` and `att_norm`, with declared types from the DTD as read. These are new items,
    with their checkers.
-3. Defaults: the attribute list of an element type, from `dtd_roots`.
+3. Defaults: the attribute list of an element type, from `dtd_roots`, and `tree_measures`.
 4. The raw tree: `t_wrap`, the tree grammar for [39], expansion into content,
    `OUT-OF-SCOPE-UNREAD-ENTITY`, and the executable builder.
 5. Namespace processing into `model::Document`, the namespace constraints (decision 0011, PR 5),
