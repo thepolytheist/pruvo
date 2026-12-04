@@ -219,7 +219,7 @@ pub fn is_pi_target(s: &[u32]) -> (r: bool)
 }
 
 /// Executable check of `pi_content`.
-fn is_pi_content(s: &[u32]) -> (r: bool)
+pub fn is_pi_content(s: &[u32]) -> (r: bool)
     ensures
         r == pi_content()(s@),
 {

@@ -9,16 +9,31 @@ use crate::chardata::p_char_data;
 #[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
+use crate::common::{p_s, space};
+#[cfg(verus_only)]
 use crate::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use crate::expansion::{nothing, reference_t};
+use crate::interp::common::is_space;
+use crate::interp::entities::copy_slice;
+#[cfg(verus_only)]
+use crate::interp::grammar::lemma_plus_class;
+use crate::interp::names::is_name_char;
+#[cfg(verus_only)]
+use crate::interp::names::lemma_name_grammar;
+use crate::interp::pi::{is_pi_content, is_pi_target};
 #[cfg(verus_only)]
 use crate::interp::traced::*;
+#[cfg(verus_only)]
+use crate::names::{p_name, p_name_char};
+#[cfg(verus_only)]
+use crate::pi::{p_pi_target, pi_content};
 #[cfg(verus_only)]
 use crate::traced::*;
 #[cfg(verus_only)]
 use crate::tree::*;
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -33,7 +48,7 @@ pub open spec fn tree_item(ec: Traced<RawNode>, el: Traced<RawNode>) -> Traced<R
 }
 
 /// `tree_content_with` and `tree_element_with` are monotone in their inner `element`.
-proof fn lemma_tree_with_mono(ctx: TreeCtx, ec: Traced<RawNode>, el1: Traced<RawNode>, el2: Traced<RawNode>)
+pub proof fn lemma_tree_with_mono(ctx: TreeCtx, ec: Traced<RawNode>, el1: Traced<RawNode>, el2: Traced<RawNode>)
     requires
         t_sub(el1, el2),
     ensures
@@ -64,7 +79,7 @@ proof fn lemma_tree_with_mono(ctx: TreeCtx, ec: Traced<RawNode>, el1: Traced<Raw
 }
 
 /// Deeper nesting keeps every element.
-proof fn lemma_tree_at_mono(ctx: TreeCtx, ec: Traced<RawNode>, d1: nat, d2: nat)
+pub proof fn lemma_tree_at_mono(ctx: TreeCtx, ec: Traced<RawNode>, d1: nat, d2: nat)
     requires
         d1 <= d2,
     ensures
@@ -195,6 +210,169 @@ pub proof fn lemma_tree_element_fixpoint(ctx: TreeCtx, ec: Traced<RawNode>, s: S
             assert(tree_element_at(ctx, ec, d + 1)(s, o));
         }
     }
+}
+
+// --- Leaves ----------------------------------------------------------------------------------------
+
+/// The characters of a [17] `PITarget` are name characters, none of them white space.
+pub proof fn lemma_target_chars(t: Seq<u32>)
+    requires
+        p_pi_target()(t),
+    ensures
+        t.len() > 0,
+        forall|q: int| 0 <= q < t.len() ==> p_name_char(#[trigger] t[q]) && !space()(t[q]),
+{
+    lemma_name_grammar(t);
+    assert(p_name(t));
+}
+
+/// Executable: the target and content of a [16] `PI` (`pi_parts`), the only ones.
+pub fn pi_parts_of(s: &[u32]) -> (res: Option<(Vec<u32>, Vec<u32>)>)
+    ensures
+        forall|t: Seq<u32>, c: Seq<u32>| #[trigger] pi_parts(s@, t, c) <==> (res.is_some() && t == res.unwrap().0@ && c == res.unwrap().1@),
+{
+    if s.len() < 4 {
+        return None;
+    }
+    let end = s.len() - 2;
+    let mut i: usize = 2;
+    while i < end && is_name_char(s[i])
+        invariant
+            2 <= i <= end,
+            end == s@.len() - 2,
+            forall|q: int| 2 <= q < i ==> p_name_char(#[trigger] s@[q]),
+        decreases end - i,
+    {
+        i += 1;
+    }
+    let mut j: usize = i;
+    while j < end && is_space(s[j])
+        invariant
+            i <= j <= end,
+            end == s@.len() - 2,
+            forall|q: int| i <= q < j ==> space()(#[trigger] s@[q]),
+        decreases end - j,
+    {
+        j += 1;
+    }
+    let t = slice_subrange(s, 2, i);
+    let c = slice_subrange(s, j, end);
+    let ok = is_pi_target(t) && (i == end || (j > i && is_pi_content(c)));
+    let ghost x = s@;
+    proof {
+        // Any parts are these.
+        assert forall|t2: Seq<u32>, c2: Seq<u32>| #[trigger] pi_parts(x, t2, c2) implies ok && t2 == t@ && c2 == c@ by {
+            let (i2, j2) = choose|i2: int, j2: int|
+                #![trigger x.subrange(2, i2), x.subrange(j2, x.len() - 2)]
+                2 <= i2 <= j2 <= x.len() - 2 && t2 == x.subrange(2, i2) && c2 == x.subrange(j2, x.len() - 2) && p_pi_target()(t2) && (
+                (i2 == j2 && j2 == x.len() - 2) || (p_s()(x.subrange(i2, j2)) && pi_content()(c2) && (j2 == x.len() - 2 || !space()(x[j2]))));
+            lemma_target_chars(t2);
+            assert forall|q: int| 2 <= q < i2 implies p_name_char(#[trigger] x[q]) && !space()(x[q]) by {
+                assert(x[q] == t2[q - 2]);
+            }
+            let case1 = i2 == j2 && j2 == x.len() - 2;
+            if !case1 {
+                lemma_plus_class(space(), x.subrange(i2, j2));
+                assert(x.subrange(i2, j2)[0] == x[i2]);
+                assert forall|q: int| i2 <= q < j2 implies space()(#[trigger] x[q]) by {
+                    assert(x.subrange(i2, j2)[q - i2] == x[q]);
+                }
+            }
+            if i2 > i as int {
+                assert(p_name_char(x[i as int]));
+            }
+            if i2 < i as int {
+                assert(p_name_char(x[i2]));
+            }
+            assert(i2 == i);
+            if !case1 {
+                if j2 < j as int {
+                    assert(space()(x[j2]));
+                }
+                if j2 > j as int {
+                    assert(space()(x[j as int]));
+                }
+            }
+            assert(j2 == j);
+            assert(t2 =~= t@);
+            assert(c2 =~= c@);
+        }
+        if ok {
+            if i < end {
+                lemma_plus_class(space(), x.subrange(i as int, j as int));
+                assert forall|q: int| 0 <= q < j - i implies space()(#[trigger] x.subrange(i as int, j as int)[q]) by {
+                    assert(x.subrange(i as int, j as int)[q] == x[i + q]);
+                }
+            }
+            assert(t@ == x.subrange(2, i as int));
+            assert(c@ == x.subrange(j as int, x.len() - 2));
+            assert(pi_parts(x, t@, c@));
+        }
+    }
+    if ok {
+        Some((copy_slice(t), copy_slice(c)))
+    } else {
+        None
+    }
+}
+
+/// A [16] `PI` has one target and one content (`pi_parts`).
+pub proof fn lemma_pi_parts_unique(x: Seq<u32>, t1: Seq<u32>, c1: Seq<u32>, t2: Seq<u32>, c2: Seq<u32>)
+    requires
+        pi_parts(x, t1, c1),
+        pi_parts(x, t2, c2),
+    ensures
+        t1 == t2,
+        c1 == c2,
+{
+    let (i1, j1) = choose|i: int, j: int|
+        #![trigger x.subrange(2, i), x.subrange(j, x.len() - 2)]
+        2 <= i <= j <= x.len() - 2 && t1 == x.subrange(2, i) && c1 == x.subrange(j, x.len() - 2) && p_pi_target()(t1) && (
+        (i == j && j == x.len() - 2) || (p_s()(x.subrange(i, j)) && pi_content()(c1) && (j == x.len() - 2 || !space()(x[j]))));
+    let (i2, j2) = choose|i: int, j: int|
+        #![trigger x.subrange(2, i), x.subrange(j, x.len() - 2)]
+        2 <= i <= j <= x.len() - 2 && t2 == x.subrange(2, i) && c2 == x.subrange(j, x.len() - 2) && p_pi_target()(t2) && (
+        (i == j && j == x.len() - 2) || (p_s()(x.subrange(i, j)) && pi_content()(c2) && (j == x.len() - 2 || !space()(x[j]))));
+    lemma_target_chars(t1);
+    lemma_target_chars(t2);
+    assert forall|q: int| 2 <= q < i1 implies p_name_char(#[trigger] x[q]) && !space()(x[q]) by {
+        assert(x[q] == t1[q - 2]);
+    }
+    assert forall|q: int| 2 <= q < i2 implies p_name_char(#[trigger] x[q]) && !space()(x[q]) by {
+        assert(x[q] == t2[q - 2]);
+    }
+    let case1 = i1 == j1 && j1 == x.len() - 2;
+    let case2 = i2 == j2 && j2 == x.len() - 2;
+    if !case1 {
+        lemma_plus_class(space(), x.subrange(i1, j1));
+        assert forall|q: int| i1 <= q < j1 implies space()(#[trigger] x[q]) by {
+            assert(x.subrange(i1, j1)[q - i1] == x[q]);
+        }
+        assert(x.subrange(i1, j1)[0] == x[i1]);
+    }
+    if !case2 {
+        lemma_plus_class(space(), x.subrange(i2, j2));
+        assert forall|q: int| i2 <= q < j2 implies space()(#[trigger] x[q]) by {
+            assert(x.subrange(i2, j2)[q - i2] == x[q]);
+        }
+        assert(x.subrange(i2, j2)[0] == x[i2]);
+    }
+    if i1 < i2 {
+        assert(!space()(x[i1]));
+    }
+    if i2 < i1 {
+        assert(!space()(x[i2]));
+    }
+    assert(i1 == i2);
+    if !case1 && !case2 {
+        if j1 < j2 {
+            assert(space()(x[j1]));
+        }
+        if j2 < j1 {
+            assert(space()(x[j2]));
+        }
+    }
+    assert(j1 == j2);
 }
 
 } // verus!

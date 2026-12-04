@@ -12,6 +12,7 @@ pub mod chardata;
 pub mod chars;
 pub mod comment;
 pub mod common;
+pub mod content;
 pub mod defaults;
 pub mod depth;
 pub mod document;

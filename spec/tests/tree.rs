@@ -156,3 +156,27 @@ fn tag_attributes() {
         assert_eq!(attributes(x0, tag), want, "tag_attributes({x0:?}, {tag:?})");
     }
 }
+
+#[test]
+fn pi_parts() {
+    use pruvo_spec::interp::tree::pi_parts_of;
+    let cases: &[(&str, Option<(&str, &str)>)] = &[
+        ("<?t?>", Some(("t", ""))),
+        ("<?t x?>", Some(("t", "x"))),
+        // The white space after the target is not content; the rest is, as written.
+        ("<?t \t\n x  y ?>", Some(("t", "x  y "))),
+        ("<?a-b.c ?>", Some(("a-b.c", ""))),
+        // Not a PI's parts: no white space after the target, a reserved target, `?>` inside.
+        ("<?t%?>", None),
+        ("<?xml x?>", None),
+        ("<?XmL?>", None),
+        ("<?t a?>b?>", None),
+        ("<??>", None),
+        ("<?", None),
+    ];
+    for (s, want) in cases {
+        let got = pi_parts_of(&cps(s)).map(|(t, c)| (text(t), text(c)));
+        let want = want.map(|(t, c)| (t.to_string(), c.to_string()));
+        assert_eq!(got, want, "pi_parts({s:?})");
+    }
+}
