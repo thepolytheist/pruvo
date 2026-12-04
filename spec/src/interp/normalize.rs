@@ -1668,6 +1668,10 @@ proof fn lemma_type_none(sa: bool, x: Seq<u32>, n: Seq<u32>, a: Seq<u32>)
 
 /// Executable: the declared type of the attribute `a` of the element type `n`, read with the
 /// declarations of the internal subset `x` as read (`att_type_of`): the only one.
+///
+/// A lookup, not a check: when the DTD cannot be read, `dtd_roots` has no declarations and the
+/// type is `CDATA`, as for an attribute that is not declared. Call it only on a document that
+/// passes the checks before the tree, within budget (decision 0012, point 7).
 pub fn att_type_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
     ensures
         forall|t: Seq<u32>| #[trigger] att_type_of(sa, x@, n@, a@, t) <==> t == r@,
