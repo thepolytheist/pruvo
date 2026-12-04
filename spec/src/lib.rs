@@ -4,8 +4,8 @@
 //! This is the trusted artifact of the project. Layout:
 //!
 //! - Modules at the top level (`attlist`, `chars`, `names`, `common`, `chardata`, `comment`, `document`, `dtd`, `pi`, `cdata`, `prolog`, `references`, `element`, `element_decl`,
-//!   `encoding`, `entity_decl`, `entities`, `expansion`, `notation`, `grammar`, `traced`, `model`,
-//!   `rules`) hold the **spec**:
+//!   `encoding`, `entity_decl`, `entities`, `expansion`, `normalize`, `notation`, `grammar`,
+//!   `traced`, `model`, `rules`) hold the **spec**:
 //!   `spec fn` definitions only, one per production or constraint, each citing the W3C
 //!   section it encodes.
 //! - [`interp`] holds the **executable reference interpreter**: checkers proven equal to
@@ -33,6 +33,7 @@ pub mod grammar;
 pub mod interp;
 pub mod model;
 pub mod names;
+pub mod normalize;
 pub mod notation;
 pub mod params;
 pub mod pi;

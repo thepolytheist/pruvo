@@ -101,6 +101,10 @@ pub proof fn lemma_t4a_measures(s: Seq<u32>, b: Budget, m: (nat, nat, nat))
     ensures
         m.0 <= b.max_depth as nat && m.1 <= b.max_count as nat && m.2 <= b.max_size as nat,
 {
+    // The outcome and the measures are not unfolded here: only `lemma_within_not_exceeds` needs
+    // them.
+    hide(spec_expansion_result);
+    hide(doc_measures);
     lemma_within_not_exceeds(s, b);
     assert(!over(Limit::EntityExpansionDepth, m, b));
     assert(!over(Limit::EntityExpansionCount, m, b));
