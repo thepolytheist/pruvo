@@ -33,14 +33,17 @@ This folder is where Pruvo's answers get compared against the outside world: the
 ## Bridges
 
 **Python scripts → Pruvo:** a script starts an example with
-`cargo run --release -p pruvo-oracle --example <name>`. It sends one document per line as
-hexadecimal code points, so tabs, newlines and characters outside the BMP survive intact.
-The example replies with `ok`, the ID of the first rule broken, or `limit` when the document
-is over the expansion budget (`DEFAULT_BUDGET`).
+`cargo run --release -p pruvo-oracle --example <name>` and sends one document per line. The
+input format differs by example, and each example's top-of-file comment states it. For
+instance, `suite_check` takes hexadecimal code points, so tabs, newlines and characters
+outside the BMP survive intact. `pe_check` takes the text itself, with tabs and newlines written as `\t` and `\n`. Both then take a tab and the
+internal subset, or `-` if there is none. The example replies with `ok`, the ID of the first
+rule broken, or `limit` when the document is over the expansion budget (`DEFAULT_BUDGET`).
 
 **Python scripts → reference parsers:** documents go into `docker run --network none`
 containers (`xmllint` for libxml2, `xmlwf` for expat, `SAX2Count` for Xerces-C). The answer
-is only the exit status: 0 for accepted, anything else for rejected.
+is "rejected" when the exit status is non-zero or the output contains an `error` diagnostic,
+and "accepted" otherwise. Ledger entries 0001 and 0002 explain why diagnostics count.
 
 **Translation done outside the proofs:** the scripts decode bytes to code points, drop the
 byte-order mark, and find the internal subset with a plain scan. That code is not verified,

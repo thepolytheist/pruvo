@@ -21,7 +21,9 @@ The project is built in layers, and today only the first one has real code:
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
-limit". The answer will become a document tree once tree building is finished.
+limit". That answer is not complete yet. The whole-document result and its tree are still
+being built, and the namespace rules are not specified yet. So a document with, for example,
+an undeclared prefix can still be reported as well-formed today.
 
 ## What's inside
 
@@ -47,5 +49,9 @@ limit". The answer will become a document tree once tree building is finished.
   imports carry `#[cfg(verus_only)]`.
 - The status line in [`README.md`](README.md) is older than the code: far more than `Char`
   and `Name` is specified now. `AGENTS.md` and `docs/traceability.md` are current.
-- Some features are out of scope for now: external entities, DTD validation and XML 1.1.
-  When a document uses one, the spec rejects it with a named rule rather than guessing.
+- Pruvo only checks well-formedness; it does not validate against a DTD. A document that
+  breaks a DTD's validity rules but is well-formed is accepted. Some features are out of
+  scope: external entities and XML 1.1, for example. For those, the plan is a defined
+  rejection with a named rule rather than a guess. The rule for a reference the tree
+  cannot read, such as one to an external entity, is already specified
+  (`OUT-OF-SCOPE-UNREAD-ENTITY`).
