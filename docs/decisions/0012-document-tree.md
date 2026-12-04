@@ -1,0 +1,180 @@
+# 0012: The document tree
+
+- **Status:** Proposed: the design is for review; definitions, checkers and proofs follow
+- **Date:** 2026-12-04
+- **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
+  result; the prerequisite of decision 0011's namespace constraints
+
+## Context
+
+The spec decides well-formedness, but it does not yet say what a well-formed document
+*is*. The data model (`model::Document`, decision 0002) is there, but nothing builds one.
+Three things block it:
+
+- **No expansion into a tree.** The only expansion is `doc_expansion` (decision 0006), a flat
+  string: character references become characters, so `&#60;` and `<` look the same, and the
+  string cannot be parsed again.
+- **No normalization.** Neither line-end normalization (§2.11) nor attribute-value
+  normalization (§3.3.3) is specified. `model::Attribute::value` and `model::Node::Text` are
+  documented as normalized, but nothing defines that.
+- **No defaults.** Attributes defaulted from the DTD as read (§3.3.2) are not applied.
+  `dtd_roots` (decision 0009) already finds the attribute-list declarations that are read and
+  processed.
+
+Decision 0011's four namespace constraints are stated over this tree (decision 0011, point 3).
+The canonical output, plan step 7, compares this tree with the W3C suite's output files.
+
+## What the reference parsers produce (libxml2 2.15.4, expat 2.11.0)
+
+Probed in the pinned images. expat is shown as `xmlwf -d`, James Clark's canonical form, which
+is the form of the W3C suite's output files. libxml2 is shown as `xmllint --noent --nonet
+--c14n`. Both escape characters in their own way, so the table gives the values.
+
+| Document | Both produce |
+|---|---|
+| `<a x="  a   b "/>` | `x` is `␠␠a␠␠␠b␠`: undeclared, so `CDATA`, kept as written |
+| `<!ATTLIST a x NMTOKENS #IMPLIED>`, the same `<a>` | `x` is `a␠b`: not `CDATA`, so trimmed and collapsed |
+| `<!ATTLIST a x ID #IMPLIED>`, `<a x=" k "/>` | `x` is `k` |
+| `<!ENTITY e "x&#9;y">`, `<a x="&e;"/>` | `x` is `x␠y`: the tab is literal in the replacement text, so it becomes a space |
+| `<a x="x&#9;y"/>` | `x` is `x` tab `y`: a character reference adds its character |
+| `<a x="a`LF`b`CR LF`c`CR`d"/>` | `x` is `a␠b␠c␠d`: the line ends are normalized first, then each becomes a space |
+| `<!ATTLIST a x CDATA "d" y NMTOKEN " t ">`, `<a/>` | `x="d" y="t"`, both defaulted |
+| `<!ATTLIST a x CDATA "1"><!ATTLIST a x CDATA "2">`, `<a/>` | `x="1"`: the first declaration binds (§3.3) |
+| `standalone='yes'`, an external subset, an internal `ATTLIST` default | applied |
+| `<a>a`CR LF`b`CR`c&#13;d</a>` | `a`LF`b`LF`c`CR`d`: a CR written in the document is normalized, a CR from a reference is not |
+| `<a><![CDATA[x<y]]>z<!--c--><?p d?></a>` | the text `x<yz`, then the PI. libxml2 keeps the comment; `xmlwf -d` drops all comments |
+| `<!ENTITY e SYSTEM "e.ent">`, `<a>x&e;y</a>`, not fetched | `xy`: the reference is dropped |
+
+Where they differ:
+
+| Document | libxml2 | expat |
+|---|---|---|
+| `%u;` (external, unread), then `<!ATTLIST a x CDATA "d">`, `<a/>` | applies the default | does not apply it (§5.1). This is the split of ledger 0017 |
+
+## Decision (proposed)
+
+**1. Line ends first (§2.11).** `le_norm(s)` maps each CR LF pair, and each CR not followed by
+LF, to LF. The tree is built from `le_norm(s)`. The verdict rules keep reading `s` as it is,
+which is safe because the grammar treats CR and LF alike: both are `Char` and both are `S`. A
+lemma will show that `s` and `le_norm(s)` get the same verdict, so the two never disagree.
+
+**2. Attribute-value normalization (§3.3.3).** `att_norm(x, t, v)` is the normalized value of
+the [10] `AttValue` `v`, read with the declarations `x`, for an attribute of declared type `t`.
+It follows the text's algorithm step by step, as a traced grammar over `att_value_t` with these
+emitters:
+
+- a literal white-space character (space, tab, LF) becomes a space;
+- a character reference adds its character (`char_of_ref`), not a space;
+- an entity reference adds its replacement text, normalized the same way, recursively, at
+  depth `f` as in `exp_at`;
+- any other character is kept.
+
+Then, if the declared type is not `CDATA`, leading and trailing spaces are removed and each run
+of spaces becomes one. The declared type is that of the first binding declaration of the
+attribute for the element type, in the DTD as read and processed (`dtd_roots`, §5.1). An
+undeclared attribute is `CDATA`, as for any processor that has not read a declaration.
+
+**3. Defaults (§3.3.2).** For an element of type `n`, each attribute that the first binding
+declarations for `n` give a default value (a plain default or `#FIXED`) is added if the tag does
+not specify it. The added attributes:
+
+- are `specified: false`;
+- come after the specified attributes, in declaration order;
+- are normalized for their declared type;
+- have their entity references bound over the declarations read before their `AttlistDecl`
+  (decision 0009).
+
+A declaration after an unread parameter-entity reference is not processed (§5.1), so its
+defaults are not applied. This follows expat; ledger 0017 records that libxml2 differs.
+
+**4. The raw tree.** A new module `spec/src/tree.rs` defines `RawElement` with:
+
+- the name as written;
+- the attributes, each with its name, normalized value and `specified`;
+- children, which are elements, maximal text runs, comments and PIs.
+
+The raw tree is the document element of `le_norm(s)` read through a traced grammar for [39] that
+transcribes `element_t`. Each element node wraps the trace of its content, through a new
+combinator `t_wrap` in `traced.rs`. Text is character data, CDATA section content and the
+characters of character references, merged into maximal runs. A reference to an internal entity
+in content brings in the nodes of its replacement text, read as [43] `content`, at depth `f`. A
+predefined entity the subset does not declare is its character (§4.6). Comments and PIs are
+kept, both in the document element and in the replacement texts it reads.
+
+**5. References the tree cannot hold.** A reference in content can name an external parsed
+entity, which v1 does not fetch, or be an undeclared name where WFC Entity Declared does not
+apply (an unread external subset, `standalone='no'`). Neither parser fails on these: both drop
+the reference. Decision 0002 left the Infoset's unexpanded entity reference items out of the
+model and said external entities are rejected. AGENTS.md asks for a defined rejection of
+anything out of scope. So such a document is rejected with a new rule ID,
+`OUT-OF-SCOPE-UNREAD-ENTITY`, after all well-formedness and namespace rules. It is not reported
+as not well-formed.
+
+The model's `Outcome` has no variant for "well-formed but outside v1". The rule goes in
+`NotWellFormed` until a decision adds one. That would be a change to `Outcome`, with a ledger
+entry, and it is left for review here (see Points to check).
+
+**6. The document.** The raw tree becomes a `model::Document` by namespace processing (NS §6):
+
+- names split into prefix and local part;
+- prefixes resolved against the in-scope declarations, with `xml` bound implicitly;
+- `xmlns` and `xmlns:*` attributes moved to `namespace_attributes`;
+- `in_scope_namespaces` filled in.
+
+The namespace constraints of decision 0011 are predicates over the raw tree with its in-scope
+declarations. The `XMLDecl` becomes `xml_declaration`, and the prolog's and epilog's comments
+and PIs become `misc_before_root` and `misc_after_root`.
+
+**7. The outcome.** A new `spec_document_result(s, b) -> model::Outcome` composes everything, in
+order:
+
+1. the XML 1.0 rules, in the order the harness uses today (`oracle/examples/suite_check.rs`),
+   ending with `spec_expansion_result` and its budget;
+2. decision 0011's name rules;
+3. `OUT-OF-SCOPE-UNREAD-ENTITY`;
+4. the namespace constraints;
+5. `Accepted(document)`.
+
+Every rejection names its rule, and every outcome is a value of `model::Outcome`.
+
+**8. The tree is a relation, then a function.** `doc_tree(s, d)` relates a document to its
+tree, as `doc_expansion` does to its expansion. A lemma shows that a document within budget has
+exactly one tree, built on T4a's existence of the expansion and on the uniqueness of traces
+(`interp::refscan`). The executable builder in `interp/tree.rs` is proven equal to it.
+
+**Rule IDs.** One new ID, `OUT-OF-SCOPE-UNREAD-ENTITY`.
+
+## Alternatives considered
+
+- **Parse the flat expansion again.** `doc_expansion` cannot tell `&#60;` from `<`, so no
+  reparse of it gives the tree.
+- **Drop unread references, as both parsers do.** The Infoset would report an unexpanded entity
+  reference item there. Dropping it silently gives a tree that claims to be complete when it is
+  not. Decision 0002 chose rejection.
+- **Apply defaults after the §5.1 cutoff, as libxml2 does.** §5.1 says the declarations after an
+  unread parameter-entity reference are not processed. expat and the spec's reading of the DTD
+  already follow it.
+
+## Points to check in review
+
+- **`OUT-OF-SCOPE-UNREAD-ENTITY` as a `NotWellFormed` rule** (decision 5), or a new `Outcome`
+  variant such as `Unsupported(rule)`. The variant is more honest, but it changes `Outcome`,
+  which needs a ledger entry.
+- **The verdict on `s` and the tree on `le_norm(s)`** (decision 1), with a lemma that the two
+  agree, or every rule restated on `le_norm(s)`.
+- **Comments in the tree.** Both the model and libxml2 keep them. `xmlwf -d` drops them because
+  James Clark's canonical form has no comments. That choice belongs to the canonical form
+  (decision 0013), not to the tree.
+
+## The PRs
+
+1. This record.
+2. `le_norm` and `att_norm`, with declared types from the DTD as read. These are new items,
+   with their checkers.
+3. Defaults: the attribute list of an element type, from `dtd_roots`.
+4. The raw tree: `t_wrap`, the tree grammar for [39], expansion into content,
+   `OUT-OF-SCOPE-UNREAD-ENTITY`, and the executable builder.
+5. Namespace processing into `model::Document`, the namespace constraints (decision 0011, PR 5),
+   and `spec_document_result`.
+6. Decision 0013, the canonical form: compare the tree with the W3C suite's output files and
+   with expat's `xmlwf -d`.
