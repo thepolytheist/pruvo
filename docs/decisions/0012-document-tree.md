@@ -3,8 +3,9 @@
 - **Status:** Accepted (#64); being implemented. PR 2a (#65): `le_norm` and `att_norm` for a given
   declared type, with their checkers (`spec/src/normalize.rs`). PR 2b (#66): the declared type,
   `att_type_of`. PR 3a (#68): defaults and `tree_measures` (`spec/src/defaults.rs`), with the
-  checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`spec/src/tree.rs`). PR 4b.1: the parts
-  of a start tag
+  checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`spec/src/tree.rs`). PR 4b.1 (#70): the
+  parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2: an element's attributes
+  (`spec/src/interp/attrs.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

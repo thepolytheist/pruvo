@@ -1079,6 +1079,7 @@ proof fn lemma_untail(a: Lang, b: Lang, u: Seq<u32>, off: int, off2: int)
 }
 
 /// The name of an entity with replacement text is in the internal subset.
+#[verifier::spinoff_prover]
 proof fn lemma_name_in_subset(x: Seq<u32>, n: Seq<u32>, r: Seq<u32>)
     requires
         rt_of(x, n, r),

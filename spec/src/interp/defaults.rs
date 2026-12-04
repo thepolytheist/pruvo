@@ -68,7 +68,7 @@ pub open spec fn valued_any(a: Seq<u32>) -> Lang {
 }
 
 /// The parts of `att_def_valued(a, t, v)` at `[p, e)` in `x`: `S a S t S (#FIXED S)? v`.
-proof fn lemma_valued_parts(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: int, e: int) -> (res: (int, int, int, int))
+pub proof fn lemma_valued_parts(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: int, e: int) -> (res: (int, int, int, int))
     requires
         0 <= p <= e <= x.len(),
         att_def_valued(a, t, v)(x.subrange(p, e)),
@@ -102,7 +102,7 @@ proof fn lemma_valued_parts(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, 
 
 /// A valued definition named `a` with type `t` is one with that type (`att_def_typed`), and one
 /// of `valued_any`.
-proof fn lemma_valued_typed(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: int, e: int)
+pub proof fn lemma_valued_typed(x: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: int, e: int)
     requires
         0 <= p <= e <= x.len(),
         att_def_valued(a, t, v)(x.subrange(p, e)),
@@ -156,6 +156,7 @@ proof fn lemma_dv_start(x: Seq<u32>, v: Seq<u32>, s5: int, s6: int, e: int)
 }
 
 /// A valued definition at `[p, e)` gives one value.
+#[verifier::spinoff_prover]
 pub proof fn lemma_valued_unique(x: Seq<u32>, a: Seq<u32>, p: int, e: int, t1: Seq<u32>, v1: Seq<u32>, t2: Seq<u32>, v2: Seq<u32>)
     requires
         0 <= p <= e <= x.len(),
