@@ -11,13 +11,19 @@
 #[cfg(verus_only)]
 use crate::cdata::{any_char, p_cd_end, p_cd_sect, p_cd_start, p_cdata};
 #[cfg(verus_only)]
+use crate::chardata::{not_lt_amp, p_char_data};
+#[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
 use crate::common::{p_att_value, p_s, space};
 #[cfg(verus_only)]
-use crate::element::{p_attribute, p_empty_elem_tag, p_etag, p_stag};
+use crate::element::{
+    content_with, element_at, element_with, p_attribute, p_empty_elem_tag, p_etag, p_stag,
+};
 #[cfg(verus_only)]
 use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use crate::interp::grammar::{contains, lemma_contains, lemma_delimited};
 #[cfg(verus_only)]
@@ -586,6 +592,330 @@ pub proof fn lemma_item_det(e: Lang, f: Lang)
     lemma_det_alt(r, alt(cd, alt(pi, cm)), f);
     lemma_det2_of_excl(e, alt(r, alt(cd, alt(pi, cm))), f);
     lemma_det_alt(e, alt(r, alt(cd, alt(pi, cm))), f);
+}
+
+
+// --- Content and elements end at one place ------------------------------------------------------
+
+/// Every string of `h` starts with `</`: what follows the content of an element.
+pub open spec fn lt_slash(h: Lang) -> bool {
+    forall|t: Seq<u32>| #[trigger] h(t) ==> t.len() >= 2 && t[0] == 0x3C && t[1] == 0x2F
+}
+
+/// `<` or `&`.
+pub open spec fn lt_amp_c() -> spec_fn(u32) -> bool {
+    |x: u32| x == 0x3C || x == 0x26
+}
+
+/// `excl` of a concatenation from its first part.
+proof fn lemma_excl_cat_left(a: Lang, b: Lang, h: Lang)
+    requires
+        excl(a, h),
+    ensures
+        excl(cat(a, b), h),
+{
+    reveal(excl);
+    assert forall|s: Seq<u32>, i: int, j: int, e: int|
+        0 <= i <= j <= s.len() && i <= e <= s.len() && cat(a, b)(s.subrange(i, j)) && h(s.subrange(i, e)) implies false by {
+        let m = lemma_mid(a, b, s, i, j);
+        lemma_excl_use(a, h, s, i, m, e);
+    }
+}
+
+/// An item starts with `<` or `&`, and cannot start where a string of `h` does.
+proof fn lemma_item_vs_etag(e: Lang, h: Lang)
+    requires
+        elem_like(e),
+        lt_slash(h),
+    ensures
+        firsts(item_with(e), lt_amp_c()),
+        excl(item_with(e), h),
+{
+    let (r, cd, pi, cm) = (p_reference(), p_cd_sect(), p_pi(), p_comment());
+    let lt = |x: u32| x == 0x3C;
+    let amp = |x: u32| x == 0x26;
+    let sl = |x: u32| x == 0x2F;
+    let ns = name_start_char();
+    let bang = |x: u32| x == 0x21;
+    let qm = |x: u32| x == 0x3F;
+    assert forall|t: Seq<u32>| #[trigger] item_with(e)(t) implies t.len() > 0 && lt_amp_c()(t[0]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] h(t) implies t.len() > 1 && lt(t[0]) && sl(t[1]) by {}
+    assert forall|t: Seq<u32>| #[trigger] r(t) implies t.len() > 0 && amp(t[0]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] cd(t) implies t.len() > 1 && bang(t[1]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] pi(t) implies t.len() > 1 && qm(t[1]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] cm(t) implies t.len() > 1 && bang(t[1]) by {
+        lemma_item_starts(t);
+    }
+    assert forall|t: Seq<u32>| #[trigger] e(t) implies t.len() > 1 && ns(t[1]) by {}
+    lemma_excl_at(e, h, 1, ns, sl);
+    lemma_excl_at(r, h, 0, amp, lt);
+    lemma_excl_at(cd, h, 1, bang, sl);
+    lemma_excl_at(pi, h, 1, qm, sl);
+    lemma_excl_at(cm, h, 1, bang, sl);
+    lemma_excl_alt_left(pi, cm, h);
+    lemma_excl_alt_left(cd, alt(pi, cm), h);
+    lemma_excl_alt_left(r, alt(cd, alt(pi, cm)), h);
+    lemma_excl_alt_left(e, alt(r, alt(cd, alt(pi, cm))), h);
+}
+
+/// `CharData?` is a run of characters that are not `<` or `&`.
+proof fn lemma_char_data_run()
+    ensures
+        run_of(opt(p_char_data()), not_lt_amp()),
+{
+    assert forall|t: Seq<u32>, q: int| opt(p_char_data())(t) && 0 <= q < t.len() implies not_lt_amp()(#[trigger] t[q]) by {
+        crate::interp::grammar::lemma_star_class(not_lt_amp(), t);
+    }
+}
+
+/// [43] `content` ends at one place before a string that starts with `</`.
+pub proof fn lemma_content_det(e: Lang, h: Lang)
+    requires
+        forall|f: Lang| #[trigger] det(e, f),
+        elem_like(e),
+        lt_slash(h),
+    ensures
+        det(content_with(e), h),
+{
+    let cd = opt(p_char_data());
+    let it = item_with(e);
+    let ic = cat(it, cd);
+    let g = cat(star(ic), h);
+    lemma_item_vs_etag(e, h);
+    lemma_excl_cat_left(it, cd, h);
+    lemma_firsts_cat(it, cd, lt_amp_c());
+    assert(firsts(h, lt_amp_c()));
+    lemma_firsts_star_cat(ic, h, lt_amp_c(), lt_amp_c(), lt_amp_c());
+    lemma_char_data_run();
+    assert forall|t: Seq<u32>| #[trigger] g(t) implies t.len() > 0 && !not_lt_amp()(t[0]) by {}
+    lemma_det_run(cd, cd, not_lt_amp(), g);
+    assert(det(e, cat(cd, g)));
+    lemma_item_det(e, cat(cd, g));
+    lemma_det_cat(it, cd, g);
+    lemma_det_star(ic, h);
+    lemma_det_cat(cd, star(ic), h);
+}
+
+/// Strings of a concatenation whose first part starts with `</` start with `</`.
+proof fn lemma_lt_slash_cat(a: Lang, b: Lang)
+    requires
+        lt_slash(a),
+    ensures
+        lt_slash(cat(a, b)),
+{
+    assert forall|t: Seq<u32>| #[trigger] cat(a, b)(t) implies t.len() >= 2 && t[0] == 0x3C && t[1] == 0x2F by {
+        assert(t.subrange(0, t.len() as int) =~= t);
+        let m = lemma_mid(a, b, t, 0, t.len() as int);
+        assert(t.subrange(0, m)[0] == t[0]);
+        assert(t.subrange(0, m)[1] == t[1]);
+    }
+}
+
+/// A name followed by a string that starts with white space, `/` or `>` ends at one place.
+proof fn lemma_name_same(s: Seq<u32>, a: int, n1: int, j: int, x1: Lang, n2: int, m: int, x2: Lang)
+    requires
+        0 <= a <= n1 <= j <= s.len(),
+        a <= n2 <= m <= s.len(),
+        p_name_grammar()(s.subrange(a, n1)),
+        x1(s.subrange(n1, j)),
+        firsts(x1, sp_slash_gt_c()),
+        p_name_grammar()(s.subrange(a, n2)),
+        x2(s.subrange(n2, m)),
+        firsts(x2, sp_slash_gt_c()),
+    ensures
+        n1 == n2,
+{
+    lemma_runs();
+    assert forall|q: int| a <= q < n1 implies name_char()(#[trigger] s[q]) by {
+        assert(s.subrange(a, n1)[q - a] == s[q]);
+    }
+    assert forall|q: int| a <= q < n2 implies name_char()(#[trigger] s[q]) by {
+        assert(s.subrange(a, n2)[q - a] == s[q]);
+    }
+    assert(s.subrange(n1, j)[0] == s[n1]);
+    assert(s.subrange(n2, m)[0] == s[n2]);
+    crate::interp::tags::lemma_run_max(s, a, n1, n2, name_char());
+}
+
+/// After the same attributes, `S? '/>'` and `S? '>'` cannot both follow.
+proof fn lemma_attrs_then_ends(s: Seq<u32>, n: int, t1: int, j: int, t2: int, m: int)
+    requires
+        0 <= n <= t1 <= j <= s.len(),
+        n <= t2 <= m <= s.len(),
+        star(s_attr())(s.subrange(n, t1)),
+        close_slash()(s.subrange(t1, j)),
+        star(s_attr())(s.subrange(n, t2)),
+        cat(opt(p_s()), lit(str(">")))(s.subrange(t2, m)),
+    ensures
+        false,
+{
+    let close = cat(opt(p_s()), lit(str(">")));
+    let ends = alt(close_slash(), close);
+    let sl = |x: u32| x == 0x2F;
+    reveal_strlit("/>");
+    lemma_runs();
+    lemma_firsts_lit(str("/>"), sl);
+    lemma_ws_of_firsts(lit(str("/>")), sl);
+    lemma_ws_cat_run(opt(p_s()), lit(str("/>")), sl);
+    lemma_close_det(anything());
+    lemma_ws_weaken(close_slash(), sl, slash_gt_c());
+    lemma_ws_weaken(close, gt_c(), slash_gt_c());
+    assert forall|t: Seq<u32>| #[trigger] ends(t) implies exists|q: int| ws_at(t, q) && slash_gt_c()(t[q]) by {
+        if close_slash()(t) {
+        } else {
+        }
+    }
+    lemma_attrs_det(ends);
+    lemma_starts(ends, s, t1, j);
+    lemma_starts(ends, s, t2, m);
+    lemma_det2(star(s_attr()), star(s_attr()), ends, s, n, t1, t2);
+    lemma_excl(close_slash(), close, sl, gt_c(), s, t1, j, m);
+}
+
+/// An `EmptyElemTag` and an `STag` that start at one place: impossible.
+proof fn lemma_empty_stag_at(s: Seq<u32>, i: int, j: int, m: int)
+    requires
+        0 <= i <= j <= s.len(),
+        i <= m <= s.len(),
+        p_empty_elem_tag()(s.subrange(i, j)),
+        p_stag()(s.subrange(i, m)),
+    ensures
+        false,
+{
+    reveal_strlit("<");
+    let close = cat(opt(p_s()), lit(str(">")));
+    let tail1 = cat(star(s_attr()), close_slash());
+    let tail2 = cat(star(s_attr()), close);
+    let a1 = lemma_mid(lit(str("<")), cat(p_name_grammar(), tail1), s, i, j);
+    let a2 = lemma_mid(lit(str("<")), cat(p_name_grammar(), tail2), s, i, m);
+    assert(s.subrange(i, a1).len() == 1 && s.subrange(i, a2).len() == 1);
+    let n1 = lemma_mid(p_name_grammar(), tail1, s, a1, j);
+    let n2 = lemma_mid(p_name_grammar(), tail2, s, a2, m);
+    lemma_close_slash_det(anything());
+    lemma_close_det(anything());
+    lemma_attribute_det(anything());
+    lemma_firsts_star_cat(s_attr(), close_slash(), space(), sp_slash_gt_c(), sp_slash_gt_c());
+    assert forall|x: u32| #[trigger] sp_gt_c()(x) implies sp_slash_gt_c()(x) by {}
+    lemma_firsts_star_cat(s_attr(), close, space(), sp_slash_gt_c(), sp_slash_gt_c());
+    lemma_name_same(s, a1, n1, j, tail1, n2, m, tail2);
+    let t1 = lemma_mid(star(s_attr()), close_slash(), s, n1, j);
+    let t2 = lemma_mid(star(s_attr()), close, s, n2, m);
+    lemma_attrs_then_ends(s, n1, t1, j, t2, m);
+}
+
+/// An `EmptyElemTag` and an `STag` cannot start at one place.
+proof fn lemma_empty_vs_stag(r: Lang)
+    ensures
+        excl(p_empty_elem_tag(), cat(p_stag(), r)),
+{
+    reveal(excl);
+    assert forall|s: Seq<u32>, i: int, j: int, e: int|
+        0 <= i <= j <= s.len() && i <= e <= s.len() && p_empty_elem_tag()(s.subrange(i, j)) && cat(p_stag(), r)(
+            s.subrange(i, e),
+        ) implies false by {
+        let m = lemma_mid(p_stag(), r, s, i, e);
+        lemma_empty_stag_at(s, i, j, m);
+    }
+}
+
+/// A string of `'<' X` where `X` starts with a name starts with `<` and a name start character.
+proof fn lemma_lt_name(x: Lang, b: Lang, t: Seq<u32>)
+    requires
+        cat(lit(str("<")), cat(p_name_grammar(), x))(t),
+    ensures
+        t.len() >= 2 && t[0] == 0x3C && name_start_char()(t[1]),
+{
+    reveal_strlit("<");
+    lemma_firsts_basic();
+    lemma_firsts_cat(p_name_grammar(), x, name_start_char());
+    crate::interp::grammar::lemma_cat_lit_left(str("<"), cat(p_name_grammar(), x), t);
+    let u = t.subrange(1, t.len() as int);
+    assert(u[0] == t[1]);
+    assert(t.subrange(0, 1)[0] == t[0]);
+}
+
+/// Every string of [39] (with any inner `element`) starts with a tag.
+proof fn lemma_element_with_like(e: Lang)
+    ensures
+        elem_like(element_with(e)),
+{
+    assert forall|t: Seq<u32>| #[trigger] element_with(e)(t) implies t.len() >= 2 && t[0] == 0x3C && name_start_char()(t[1]) by {
+        if p_empty_elem_tag()(t) {
+            lemma_lt_name(cat(star(s_attr()), close_slash()), anything(), t);
+        } else {
+            assert(t.subrange(0, t.len() as int) =~= t);
+            let m = lemma_mid(p_stag(), cat(content_with(e), p_etag()), t, 0, t.len() as int);
+            let tag = t.subrange(0, m);
+            lemma_lt_name(cat(star(s_attr()), cat(opt(p_s()), lit(str(">")))), anything(), tag);
+            assert(tag[0] == t[0] && tag[1] == t[1]);
+        }
+    }
+}
+
+/// [42] `ETag` strings start with `</`.
+proof fn lemma_etag_lt_slash()
+    ensures
+        lt_slash(p_etag()),
+{
+    reveal_strlit("</");
+    assert forall|t: Seq<u32>| #[trigger] p_etag()(t) implies t.len() >= 2 && t[0] == 0x3C && t[1] == 0x2F by {
+        let b = cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))));
+        lemma_prefix(str("</"), b, t, 0);
+        lemma_prefix(str("</"), b, t, 1);
+    }
+}
+
+/// [39] ends at one place when its inner elements do.
+pub proof fn lemma_element_with_det(e: Lang)
+    requires
+        forall|f: Lang| #[trigger] det(e, f),
+        elem_like(e),
+    ensures
+        forall|f: Lang| #[trigger] det(element_with(e), f),
+        elem_like(element_with(e)),
+{
+    lemma_element_with_like(e);
+    assert forall|f: Lang| #[trigger] det(element_with(e), f) by {
+        let ce = cat(content_with(e), p_etag());
+        let h = cat(p_etag(), f);
+        lemma_etag_lt_slash();
+        lemma_lt_slash_cat(p_etag(), f);
+        lemma_content_det(e, h);
+        lemma_tags_det(f);
+        lemma_det_cat(content_with(e), p_etag(), f);
+        lemma_tags_det(cat(ce, f));
+        lemma_det_cat(p_stag(), ce, f);
+        lemma_empty_vs_stag(ce);
+        lemma_det2_of_excl(p_empty_elem_tag(), cat(p_stag(), ce), f);
+        lemma_det_alt(p_empty_elem_tag(), cat(p_stag(), ce), f);
+    }
+}
+
+/// [39] `element`, nested at most `d` deep, ends at one place, whatever follows it, and starts
+/// with a tag.
+pub proof fn lemma_element_at_det(d: nat)
+    ensures
+        forall|f: Lang| #[trigger] det(element_at(d), f),
+        elem_like(element_at(d)),
+    decreases d,
+{
+    if d == 0 {
+        assert forall|f: Lang| #[trigger] det(element_at(d), f) by {
+            reveal(det2);
+        }
+    } else {
+        lemma_element_at_det((d - 1) as nat);
+        lemma_element_with_det(element_at((d - 1) as nat));
+        assert(element_at(d) == element_with(element_at((d - 1) as nat)));
+    }
 }
 
 } // verus!
