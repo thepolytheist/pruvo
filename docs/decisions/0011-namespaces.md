@@ -72,6 +72,7 @@ rejection.
 | `<!ATTLIST a xmlns:xml CDATA "u">`, `<a/>` | accept | reject | reject: Reserved Prefixes |
 | `<!ELEMENT a:b:c EMPTY>`, `<!ATTLIST a x:y:z …>` | accept | reject | reject: [17] and [21] take a `QName` |
 | `NOTATION (n\|m:k)` in an `AttType`, `NDATA m:k` | accept | reject | reject: XML 1.0 requires `Name` there ([58], [76]), so NS requires `NCName` |
+| `<!ENTITY e "&p:x;">` or `"%p:x;"`, `e` never referenced | accept | reject | reject: the reference's name is a `Name` token of the internal subset ([9], [68], [69]) |
 | `xmlns:p="u&#9;" xmlns:q="u " p:x="1" q:x="2"` | reject: "'u\t' is not a valid URI" | accept | accept: the normalized values `u` + tab and `u` + space differ (§3.3.3: a character reference adds its character, not a space), and NS §8 does not require URI checks |
 
 Every libxml2 column that differs from NS is either a check NS does not require (URI syntax) or
@@ -110,15 +111,20 @@ an XML 1.0 rule when there is one.
   - general and parameter entity names, in declarations and in references;
   - notation names, in `NotationDecl`, `NotationType` and `NDATA`.
 
-"In the document" means the text as read, as in decision 0010:
+"In the document" means the whole document as written, plus the text it reads (as in decision
+0010):
 
-- the document element as written;
-- the internal subset as written;
+- the document as written: the prolog (PI targets before the document element, the
+  `doctypedecl` name), the internal subset, the document element, and the `Misc` after it (PI
+  targets);
+- inside the internal subset, the names of the references in an `EntityValue` or a default
+  value (`&n;`, `%n;`): they are grammar tokens ([9], [10], [67] to [69]) whether or not the
+  entity is ever read;
 - the parameter entities' replacement texts read into the DTD (`dtd_text`);
 - the replacement text of every entity the document reaches, read in its context (`reachable`).
 
-An entity value that is never read holds no tokens. Its text is checked only as an
-`EntityValue`.
+Markup inside an entity value that is never read, such as `<p:b/>` in `<!ENTITY e "<p:b/>">`, is
+not a token: it is checked only as `EntityValue` text. Both reference parsers accept that case.
 
 **3. The constraints over bindings are stated over the document's tree.** Prefix Declared and
 scoping (§6.1, §6.2) are about elements and their ancestors. That includes elements that come
