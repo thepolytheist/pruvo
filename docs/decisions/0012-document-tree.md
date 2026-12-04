@@ -104,9 +104,16 @@ far larger than the budget allows: the amplification the budget exists to stop. 
 measures `tree_measures(s, m)` therefore combine:
 
 - the document's measures `doc_measures`;
-- for every element and every default applied to it, the measure of that default's references
-  (`root_measure`, decision 0009), once per application, with counts and sizes adding up as for
-  references side by side (`combine_measures`).
+- for every element and every default applied to it, the measure of the references in that one
+  default value, once per application, with counts and sizes adding up as for references side
+  by side (`combine_measures`).
+
+That per-default measure, `default_measure(r, a, m)`, is new. It is taken over the binding prefix
+of the default's `AttlistDecl` `r` (its `DefaultRoot`, decision 0009), the same prefix in which
+those references bind. It measures only the default of attribute `a`. `root_measure` (decision 0009)
+measures every default of the declaration together. That is right for charging a declaration once
+when it is processed, but it would overcharge an element that specifies some of those attributes
+and receives only the others' defaults.
 
 A default without references costs nothing, as a literal attribute value costs nothing today. The
 tree's limits are checked against `tree_measures` (decision 7). Sharing one expanded value
