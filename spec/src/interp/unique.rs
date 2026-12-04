@@ -1792,7 +1792,7 @@ proof fn lemma_det2_keyword_notation(g: Lang)
 }
 
 /// [54] `AttType` before a follower that starts with white space.
-proof fn lemma_att_type_det(g: Lang)
+pub proof fn lemma_att_type_det(g: Lang)
     requires
         firsts(g, space()),
     ensures
@@ -1908,7 +1908,7 @@ proof fn lemma_default_decl_det(h: Lang)
 }
 
 /// [53] `AttDef` before the rest of an attribute-list declaration.
-proof fn lemma_att_def_det(k: Lang)
+pub proof fn lemma_att_def_det(k: Lang)
     requires
         firsts(k, sp_gt_c()),
     ensures

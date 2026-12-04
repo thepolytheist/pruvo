@@ -5,15 +5,22 @@
 //! attribute: its [10] `AttValue` with each reference replaced and white space made spaces, then,
 //! for a declared type other than `CDATA`, trimmed and collapsed. Which type an attribute has, and
 //! which declarations bind its references, is up to the caller (decision 0012, point 2).
+//! `att_type_of` gives the declared type, from the declarations of the DTD as read.
 
 #[cfg(verus_only)]
-use crate::common::p_att_value;
+use crate::attlist::{p_att_def, p_att_type, p_default_decl};
+#[cfg(verus_only)]
+use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
 use crate::expansion::{att_text_t, char_of_ref, predefined_char, ref_name, rt_of};
 #[cfg(verus_only)]
-use crate::grammar::str;
+use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::names::p_name_grammar;
+#[cfg(verus_only)]
+use crate::params::dtd_roots;
 #[cfg(verus_only)]
 use crate::references::p_entity_ref;
 #[cfg(verus_only)]
@@ -139,6 +146,64 @@ pub open spec fn att_norm(x: Seq<u32>, ty: Seq<u32>, v: Seq<u32>, o: Seq<u32>) -
         } else {
             att_collapse(u)
         }
+}
+
+// --- Declared types, §3.3 ----------------------------------------------------------------------
+
+/// Production [53] `AttDef`, XML 1.0 (Fifth Edition) §3.3, with its `Name` fixed to `a`.
+pub open spec fn att_def_for(a: Seq<u32>) -> Lang {
+    cat(p_s(), cat(lit(a), cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl())))))
+}
+
+/// Production [53] `AttDef`, XML 1.0 (Fifth Edition) §3.3, with its `Name` fixed to `a` and its
+/// [54] `AttType` to `t`.
+pub open spec fn att_def_typed(a: Seq<u32>, t: Seq<u32>) -> Lang {
+    cat(p_s(), cat(lit(a), cat(p_s(), cat(lit(t), cat(p_s(), p_default_decl())))))
+}
+
+/// The [52] `AttlistDecl` `d` is for the element type `n`, and its first [53] `AttDef` for the
+/// attribute `a` gives it the [54] `AttType` `t`: XML 1.0 (Fifth Edition) §3.3, "When more than
+/// one definition is provided for the same attribute of a given element type, the first
+/// declaration is binding and later declarations are ignored."
+pub open spec fn attlist_binds(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>) -> bool {
+    &&& p_name_grammar()(n)
+    &&& p_name_grammar()(a)
+    &&& p_att_type()(t)
+    &&& cat(
+        lit(str("<!ATTLIST")),
+        cat(
+            p_s(),
+            cat(
+                lit(n),
+                cat(
+                    star(minus(p_att_def(), att_def_for(a))),
+                    cat(att_def_typed(a, t), cat(star(p_att_def()), cat(opt(p_s()), lit(str(">"))))),
+                ),
+            ),
+        ),
+    )(d)
+}
+
+/// The [52] `AttlistDecl` `d` declares the attribute `a` of the element type `n`.
+pub open spec fn attlist_declares(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>) -> bool {
+    exists|t: Seq<u32>| #[trigger] attlist_binds(d, n, a, t)
+}
+
+/// The declared type `t` of the attribute `a` of the element type `n`, read with the declarations
+/// of the internal subset `x0` as read (`dtd_roots`, decision 0009), with `sa` the document's
+/// `standalone`: XML 1.0 (Fifth Edition) §3.3. The `AttlistDecl`s for one element type are merged
+/// in the order read, and the first definition of an attribute binds. A declaration that is not
+/// read and processed (§5.1) does not count. An attribute that is not declared is `CDATA`
+/// (decision 0012, point 2), as for a processor that has not read a declaration (§3.3.3).
+pub open spec fn att_type_of(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>) -> bool {
+    let rs = dtd_roots(sa, x0);
+    if exists|k: int| 0 <= k < rs.len() && #[trigger] attlist_declares(rs[k].3, n, a) {
+        exists|k: int|
+            0 <= k < rs.len() && #[trigger] attlist_binds(rs[k].3, n, a, t) && forall|k2: int|
+                0 <= k2 < k ==> !#[trigger] attlist_declares(rs[k2].3, n, a)
+    } else {
+        t == str("CDATA")
+    }
 }
 
 } // verus!

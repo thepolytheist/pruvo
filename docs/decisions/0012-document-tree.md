@@ -1,7 +1,8 @@
 # 0012: The document tree
 
-- **Status:** Accepted (#64); being implemented. PR 2a: `le_norm` and `att_norm` for a given declared
-  type, with their checkers (`spec/src/normalize.rs`)
+- **Status:** Accepted (#64); being implemented. PR 2a (#65): `le_norm` and `att_norm` for a given
+  declared type, with their checkers (`spec/src/normalize.rs`). PR 2b: the declared type,
+  `att_type_of`
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
