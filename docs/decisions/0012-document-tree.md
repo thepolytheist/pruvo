@@ -55,15 +55,24 @@ Where they differ:
 
 **1. Line ends first (§2.11).** `le_norm(s)` maps each CR LF pair, and each CR not followed by
 LF, to LF. The tree is built from `le_norm(s)`. The verdict rules keep reading `s` as it is,
-which is safe because the grammar treats CR and LF alike: both are `Char` and both are `S`. A
-lemma will show that `s` and `le_norm(s)` get the same verdict, so the two never disagree.
+which is safe for the well-formedness rules because the grammar treats CR and LF alike: both are
+`Char` and both are `S`. A lemma will show that `s` and `le_norm(s)` get the same verdict from
+every rule except the expansion budget.
+
+The budget is the exception. A literal CR LF in an entity value counts as two characters in the
+measures of `s` and as one in those of `le_norm(s)`. So `spec_expansion_result` can report a size
+limit for `s` and not for `le_norm(s)`. The budget stays measured on `s`, as written. Since
+`le_norm` never lengthens a text, a document within budget on `s` is within budget on
+`le_norm(s)`, and the tree, built from `le_norm(s)`, stays bounded by the measures of `s`. That
+monotonicity is a lemma too.
 
 **2. Attribute-value normalization (§3.3.3).** `att_norm(x, t, v)` is the normalized value of
 the [10] `AttValue` `v`, read with the declarations `x`, for an attribute of declared type `t`.
 It follows the text's algorithm step by step, as a traced grammar over `att_value_t` with these
 emitters:
 
-- a literal white-space character (space, tab, LF) becomes a space;
+- a literal white-space character (space, tab, LF, CR) becomes a space. After `le_norm` a CR
+  can still be literal in a replacement text, where `&#13;` in an entity value put it;
 - a character reference adds its character (`char_of_ref`), not a space;
 - an entity reference adds its replacement text, normalized the same way, recursively, at
   depth `f` as in `exp_at`;
@@ -101,14 +110,19 @@ in content brings in the nodes of its replacement text, read as [43] `content`, 
 predefined entity the subset does not declare is its character (§4.6). Comments and PIs are
 kept, both in the document element and in the replacement texts it reads.
 
-**5. References the tree cannot hold.** A reference in content can name an external parsed
-entity, which v1 does not fetch, or be an undeclared name where WFC Entity Declared does not
-apply (an unread external subset, `standalone='no'`). Neither parser fails on these: both drop
-the reference. Decision 0002 left the Infoset's unexpanded entity reference items out of the
+**5. References the tree cannot hold.** A reference can name an external parsed entity, which
+v1 does not fetch, or be an undeclared name where WFC Entity Declared does not apply (an unread
+external subset, `standalone='no'`). This holds wherever the reference is read: in content, in a
+specified attribute value, in a default value applied to an element, or in a replacement text
+read from any of these. Neither the raw tree nor `att_norm` has a replacement text for it. In
+content, neither parser fails on these: both drop the reference. In an attribute value, WFC No
+External Entity References already rejects an external entity, which leaves the undeclared name,
+as in `<!DOCTYPE a SYSTEM "x.dtd"><a x="&missing;"/>`. Decision 0002 left the Infoset's unexpanded entity reference items out of the
 model and said external entities are rejected. AGENTS.md asks for a defined rejection of
 anything out of scope. So such a document is rejected with a new rule ID,
-`OUT-OF-SCOPE-UNREAD-ENTITY`, after all well-formedness and namespace rules. It is not reported
-as not well-formed.
+`OUT-OF-SCOPE-UNREAD-ENTITY`. It comes after the XML 1.0 rules and decision 0011's name rules,
+and before the namespace constraints, in the order of decision 7. It is not reported as not
+well-formed.
 
 The model's `Outcome` has no variant for "well-formed but outside v1". The rule goes in
 `NotWellFormed` until a decision adds one. That would be a change to `Outcome`, with a ledger
@@ -138,9 +152,12 @@ order:
 Every rejection names its rule, and every outcome is a value of `model::Outcome`.
 
 **8. The tree is a relation, then a function.** `doc_tree(s, d)` relates a document to its
-tree, as `doc_expansion` does to its expansion. A lemma shows that a document within budget has
-exactly one tree, built on T4a's existence of the expansion and on the uniqueness of traces
-(`interp::refscan`). The executable builder in `interp/tree.rs` is proven equal to it.
+tree, as `doc_expansion` does to its expansion. A lemma shows that a document has exactly one
+raw tree when it passes every check before the tree in decision 7: the XML 1.0 rules and the
+budget (`spec_expansion_result` within budget), decision 0011's name rules, and
+`OUT-OF-SCOPE-UNREAD-ENTITY`. The budget alone is not enough: a document within budget can
+still hold an unread reference, and decision 5 rejects it because no tree holds it. The proof
+builds on T4a's existence of the expansion and on the uniqueness of traces (`interp::refscan`). The executable builder in `interp/tree.rs` is proven equal to it.
 
 **Rule IDs.** One new ID, `OUT-OF-SCOPE-UNREAD-ENTITY`.
 
