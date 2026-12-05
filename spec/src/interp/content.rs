@@ -550,47 +550,7 @@ pub proof fn lemma_item_det(e: Lang, f: Lang)
         det(item_with(e), f),
 {
     let (r, cd, pi, cm) = (p_reference(), p_cd_sect(), p_pi(), p_comment());
-    assert forall|t: Seq<u32>| r(t) || cd(t) || pi(t) || cm(t) implies #[trigger] t.len() >= 2 by {
-        lemma_item_starts(t);
-    }
-    let lt = |x: u32| x == 0x3C;
-    let amp = |x: u32| x == 0x26;
-    let ns = name_start_char();
-    let bang = |x: u32| x == 0x21;
-    let qm = |x: u32| x == 0x3F;
-    let lsq = |x: u32| x == 0x5B;
-    let dash = |x: u32| x == 0x2D;
-    assert forall|t: Seq<u32>| #[trigger] r(t) implies t.len() > 0 && amp(t[0]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] cd(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && lsq(t[2]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] pi(t) implies t.len() > 1 && lt(t[0]) && qm(t[1]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] cm(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && dash(t[2]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] e(t) implies t.len() > 1 && lt(t[0]) && ns(t[1]) by {}
-    // Pairwise apart.
-    lemma_excl_at(e, r, 0, lt, amp);
-    lemma_excl_at(e, cd, 1, ns, bang);
-    lemma_excl_at(e, pi, 1, ns, qm);
-    lemma_excl_at(e, cm, 1, ns, bang);
-    lemma_excl_at(r, cd, 0, amp, lt);
-    lemma_excl_at(r, pi, 0, amp, lt);
-    lemma_excl_at(r, cm, 0, amp, lt);
-    lemma_excl_at(cd, pi, 1, bang, qm);
-    lemma_excl_at(cd, cm, 2, lsq, dash);
-    lemma_excl_at(pi, cm, 1, qm, bang);
-    lemma_excl_alt_right(pi, cm, cm);
-    lemma_excl_alt_right(cd, pi, cm);
-    lemma_excl_alt_right(r, pi, cm);
-    lemma_excl_alt_right(r, cd, alt(pi, cm));
-    lemma_excl_alt_right(e, pi, cm);
-    lemma_excl_alt_right(e, cd, alt(pi, cm));
-    lemma_excl_alt_right(e, r, alt(cd, alt(pi, cm)));
+    lemma_items_excl(e);
     // Each ends at one place.
     lemma_reference_det(f);
     lemma_cd_sect_det(f);
