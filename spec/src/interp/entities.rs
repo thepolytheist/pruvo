@@ -6012,7 +6012,7 @@ fn element_legal(e: &[u32]) -> (r: bool)
 
 /// Executable: every split `(i, j)` of the document `s` with internal subset `x` whose middle is a
 /// [39] `element`.
-pub fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
+pub(crate) fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,

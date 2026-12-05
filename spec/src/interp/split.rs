@@ -1081,9 +1081,11 @@ pub proof fn lemma_doc_split_unique(s: Seq<u32>, x1: Seq<u32>, i1: int, j1: int,
 }
 
 /// Executable: the split of the document `s` (`doc_split_raw`) whose middle is a [39] `element`,
-/// with the internal subset `s[a..b]`, as `(a, b, i, j)`; there is at most one
-/// (`lemma_doc_split_unique`). `tel` is `s`'s `element_table`.
-pub fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, usize, usize)>)
+/// as `(a, b, i, j)`, with an internal subset whose value is `s[a..b]`; there is at most one
+/// (`lemma_doc_split_unique`). `tel` is `s`'s `element_table`. Only the value of `s[a..b]` is
+/// promised: the range need not be that of the document type declaration's brackets (a comment
+/// before it can hold the same text). Callers use `document_split`.
+pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, usize, usize)>)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,
@@ -1221,16 +1223,15 @@ pub fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, u
     None
 }
 
-/// Executable: the split of `s` as `doc_split_of`, for any `s`. `None` when `s` is not a [1]
-/// `document`.
-pub fn document_split(s: &[u32]) -> (r: Option<(usize, usize, usize, usize)>)
+/// Executable: the split of the document `s` (`doc_split_raw`) whose middle is a [39] `element`, as
+/// `(x, i, j)`: the internal subset `x` (empty when the document has none, or `[]`) and the
+/// document element `s[i..j]`. There is at most one (`lemma_doc_split_unique`). `None` when there
+/// is none, as when `s` is not a [1] `document`.
+pub fn document_split(s: &[u32]) -> (r: Option<(Vec<u32>, usize, usize)>)
     ensures
-        r.is_some() ==> r.unwrap().0 <= r.unwrap().1 <= s@.len() && doc_split_raw(
-            s@,
-            s@.subrange(r.unwrap().0 as int, r.unwrap().1 as int),
-            r.unwrap().2 as int,
-            r.unwrap().3 as int,
-        ) && p_element()(s@.subrange(r.unwrap().2 as int, r.unwrap().3 as int)),
+        r.is_some() ==> doc_split_raw(s@, r.unwrap().0@, r.unwrap().1 as int, r.unwrap().2 as int) && p_element()(
+            s@.subrange(r.unwrap().1 as int, r.unwrap().2 as int),
+        ),
         r.is_none() ==> forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) ==> !p_element()(s@.subrange(i, j)),
 {
     let tel = element_table(s);
@@ -1240,7 +1241,13 @@ pub fn document_split(s: &[u32]) -> (r: Option<(usize, usize, usize, usize)>)
         }
         return None;
     }
-    doc_split_of(s, tel.as_slice())
+    match doc_split_of(s, tel.as_slice()) {
+        Some((a, b, i, j)) => {
+            let x = crate::interp::entities::copy_slice(slice_subrange(s, a, b));
+            Some((x, i, j))
+        },
+        None => None,
+    }
 }
 
 } // verus!
