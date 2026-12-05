@@ -31,7 +31,9 @@ numbered production, such as `p_element` for production [39]:
 - **Meaning:** `entities.rs` (rules about entity references), `params.rs` (how the DTD inside
   the document is read, including parameter entities), `expansion.rs` (what references expand
   to, and the resource budget), `normalize.rs` and `defaults.rs` (attribute values and
-  defaults), `tree.rs` (the document tree), `model.rs` (the final result types).
+  defaults), `tree.rs` (the document tree), `docmodel.rs` (the whole document as the final result: the
+  XML declaration's values, the comments and processing instructions around the root element,
+  and the root element), `model.rs` (the final result types).
 - `interp/`: the checkers and proofs.
 
 ## `grammar.rs` and `traced.rs`

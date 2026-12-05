@@ -1043,7 +1043,7 @@ pub proof fn lemma_tu_opt(a: Traced<RawNode>, la: Lang, f: Lang)
 }
 
 /// The strings of `t_star(a)` are in `star(la)`.
-proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, o: Seq<RawNode>)
+pub(crate) proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, o: Seq<RawNode>)
     requires
         tl(a, la),
         in_t_star(a, s, o),

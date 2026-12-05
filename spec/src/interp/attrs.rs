@@ -881,6 +881,7 @@ proof fn lemma_dnames_agree(
 }
 
 /// An element's start tag gives it one type and one list of attributes.
+#[verifier::spinoff_prover]
 pub proof fn lemma_tag_attributes_unique(ctx: TreeCtx, tag: Seq<u32>, n1: Seq<u32>, ats1: Seq<RawAttribute>, n2: Seq<u32>, ats2: Seq<RawAttribute>)
     requires
         tag_attributes(ctx, tag, n1, ats1),

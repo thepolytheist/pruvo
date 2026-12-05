@@ -105,7 +105,7 @@ proof fn lemma_values_have_no_quotes()
 }
 
 /// The three `kv` productions have the quote shape and start with their keyword.
-proof fn lemma_parts_shape()
+pub(crate) proof fn lemma_parts_shape()
     ensures
         forall|z: Seq<u32>| #[trigger] p_version_info()(z) ==> quote_shape(z),
         forall|z: Seq<u32>| #[trigger] p_encoding_decl()(z) ==> quote_shape(z) && fns_char_is(
@@ -152,7 +152,7 @@ pub open spec fn decl_tail_enc() -> Lang {
 }
 
 /// `S? '?>'` is whitespace followed by `?>`.
-proof fn lemma_decl_end(y: Seq<u32>)
+pub(crate) proof fn lemma_decl_end(y: Seq<u32>)
     ensures
         decl_end()(y) == (y.len() >= 2 && y[y.len() - 2] == 0x3F && y[y.len() - 1] == 0x3E
             && forall|j: int| 0 <= j < y.len() - 2 ==> space()(#[trigger] y[j])),
@@ -176,7 +176,7 @@ proof fn lemma_decl_end(y: Seq<u32>)
 }
 
 /// No `S? '?>'` string starts (after whitespace) with a letter.
-proof fn lemma_decl_end_first(y: Seq<u32>, ch: u32)
+pub(crate) proof fn lemma_decl_end_first(y: Seq<u32>, ch: u32)
     requires
         decl_end()(y),
         ch != 0x3F,
@@ -191,7 +191,7 @@ proof fn lemma_decl_end_first(y: Seq<u32>, ch: u32)
 }
 
 /// No `SDDecl? S? '?>'` string starts (after whitespace) with `e`.
-proof fn lemma_decl_tail_sd_first(y: Seq<u32>)
+pub(crate) proof fn lemma_decl_tail_sd_first(y: Seq<u32>)
     requires
         decl_tail_sd()(y),
     ensures
@@ -213,7 +213,7 @@ proof fn lemma_decl_tail_sd_first(y: Seq<u32>)
 // --- Executable pieces --------------------------------------------------------------------
 
 /// The index of the first non-whitespace character of `s` (or `s.len()`).
-fn first_nonspace_exec(s: &[u32]) -> (f: usize)
+pub(crate) fn first_nonspace_exec(s: &[u32]) -> (f: usize)
     ensures
         first_nonspace(s@, f as int),
         f as int == fns_index(s@),
@@ -235,7 +235,7 @@ fn first_nonspace_exec(s: &[u32]) -> (f: usize)
 }
 
 /// The index of the second quote character in `s`, if there is one.
-fn second_quote(s: &[u32]) -> (r: Option<usize>)
+pub(crate) fn second_quote(s: &[u32]) -> (r: Option<usize>)
     ensures
         match r {
             Some(k) => k < s@.len() && quote_shape(s@.subrange(0, k + 1)),
