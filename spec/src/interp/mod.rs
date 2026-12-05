@@ -40,6 +40,7 @@ pub mod references;
 pub mod refgraph;
 pub mod refscan;
 pub mod simtrace;
+pub mod split;
 pub mod t4a;
 pub mod tags;
 pub mod traced;
