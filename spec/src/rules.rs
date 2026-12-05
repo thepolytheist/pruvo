@@ -61,6 +61,12 @@ pub enum Rule {
     NscNoPrefixUndeclaring,
     /// NSC Attributes Unique, Namespaces in XML 1.0 (Third Edition) §6.3.
     NscAttributesUnique,
+    /// NS-P-7-QNAME: element and attribute names match [7] `QName`, Namespaces in XML 1.0
+    /// (Third Edition) §7 (decision 0011, point 2).
+    NsP7QName,
+    /// NS-P-4-NCNAME: the other names XML 1.0 requires for well-formedness match [4] `NCName`,
+    /// Namespaces in XML 1.0 (Third Edition) §7 (decision 0011, point 2).
+    NsP4NcName,
 }
 
 /// Outcome of a well-formedness check.
@@ -100,6 +106,8 @@ impl Rule {
             Rule::NscPrefixDeclared => "NSC-PREFIX-DECLARED",
             Rule::NscNoPrefixUndeclaring => "NSC-NO-PREFIX-UNDECLARING",
             Rule::NscAttributesUnique => "NSC-ATTRIBUTES-UNIQUE",
+            Rule::NsP7QName => "NS-P-7-QNAME",
+            Rule::NsP4NcName => "NS-P-4-NCNAME",
         }
     }
 }
