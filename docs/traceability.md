@@ -129,10 +129,10 @@ this file in the same PR as any spec change.
 | NS 1.0 3e §4 | [10] `Prefix` | `namespaces::ns_p_prefix` | n/a | `interp::namespaces::is_prefix` | `spec/tests/namespaces.rs` |
 | NS 1.0 3e §4 | [11] `LocalPart` | `namespaces::ns_p_local_part` | n/a | `interp::namespaces::is_local_part` | `spec/tests/namespaces.rs` |
 | NS 1.0 3e §5, §7 | [12]–[21] as name constraints: element and attribute names match `QName`, other `Name` tokens match `NCName` | not yet: proposed in decision 0011 | `NS-P-7-QNAME`, `NS-P-4-NCNAME` (proposed) | | W3C suite `rmt-ns10-013` to `-016`, `-042` to `-044` (ledger 0027) |
-| NS 1.0 3e §3 | NSC: Reserved Prefixes and Namespace Names | not yet: proposed in decision 0011, over the document's tree (decision 0012) | `NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES` (proposed) | | ledger 0027 |
-| NS 1.0 3e §5 | NSC: Prefix Declared | not yet: as above | `NSC-PREFIX-DECLARED` (proposed) | | ledger 0027 |
-| NS 1.0 3e §5 | NSC: No Prefix Undeclaring | not yet: as above | `NSC-NO-PREFIX-UNDECLARING` (proposed) | | ledger 0027 |
-| NS 1.0 3e §6.3 | NSC: Attributes Unique | not yet: as above | `NSC-ATTRIBUTES-UNIQUE` (proposed) | | ledger 0027 |
+| NS 1.0 3e §3 | NSC: Reserved Prefixes and Namespace Names | `namespaces::nsc_reserved_at` (per element; `reserved_ok`), over the raw tree by `nsc_holds(0, e)`; the scope of declarations is `decls_of`, `elem_all`, `root_env`; the first violated, in order, is `nsc_violation` | `NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES` | `interp::namespaces::nsc_events`, `nsc_violation_x` (over the tree's events) | `spec/tests/namespaces.rs`; ledger 0027 |
+| NS 1.0 3e §5 | NSC: Prefix Declared | `namespaces::nsc_prefix_declared_at` (`prefix_declared`, `lookup`), by `nsc_holds(1, e)`; the scope of declarations is `decls_of`, `elem_all`, `root_env`; the first violated, in order, is `nsc_violation` | `NSC-PREFIX-DECLARED` | `interp::namespaces::nsc_events`, `nsc_violation_x` (over the tree's events) | `spec/tests/namespaces.rs`; ledger 0027 |
+| NS 1.0 3e §5 | NSC: No Prefix Undeclaring | `namespaces::nsc_no_prefix_undeclaring_at`, by `nsc_holds(2, e)`; the scope of declarations is `decls_of`, `elem_all`, `root_env`; the first violated, in order, is `nsc_violation` | `NSC-NO-PREFIX-UNDECLARING` | `interp::namespaces::nsc_events`, `nsc_violation_x` (over the tree's events) | `spec/tests/namespaces.rs`; ledger 0027 |
+| NS 1.0 3e §6.3 | NSC: Attributes Unique | `namespaces::nsc_attributes_unique_at` (`att_expanded`), by `nsc_holds(3, e)`; the scope of declarations is `decls_of`, `elem_all`, `root_env`; the first violated, in order, is `nsc_violation` | `NSC-ATTRIBUTES-UNIQUE` | `interp::namespaces::nsc_events`, `nsc_violation_x` (over the tree's events) | `spec/tests/namespaces.rs`; ledger 0027 |
 
 ## Data model
 

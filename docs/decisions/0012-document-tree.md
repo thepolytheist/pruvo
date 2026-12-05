@@ -11,7 +11,8 @@
   (`spec/src/interp/split.rs`). PR 4b.4b (#76): a document has at most one raw tree, and its
   executable (`spec/src/interp/doctree.rs`). Ledger 0028 (#78) restates `tag_default_measure`
   so that it can be used. PR 4c.1 (#79): the defaults' charges over given start tags
-  (`spec/src/interp/treemeasure.rs`). PR 5.1: the NS productions (`spec/src/namespaces.rs`)
+  (`spec/src/interp/treemeasure.rs`). PR 5.1 (#80): the NS productions (`spec/src/namespaces.rs`). PR 5.2: the four namespace
+  constraints over a given raw tree, with their checker over the tree's events
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

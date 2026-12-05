@@ -1,7 +1,8 @@
 # 0011: Namespaces in XML 1.0
 
-- **Status:** Proposed: the design is for review. The productions of point 1 are specified, with
-  their checkers (`namespaces.rs`, `interp/namespaces.rs`); the rest follows
+- **Status:** Proposed: the design is for review. The productions of point 1 and the four
+  constraints of point 3 over a given raw tree are specified, with their checkers
+  (`namespaces.rs`, `interp/namespaces.rs`); the name rules of point 2 follow
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 2 and 3 (plan §4): the productions and constraints of Namespaces
   in XML 1.0 (Third Edition), in scope for v1 (plan §2); ledger 0027

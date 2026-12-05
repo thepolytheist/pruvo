@@ -28,7 +28,8 @@ in the budget ([decision 0009](docs/decisions/0009-default-values.md), ledgers
 [decision 0012](docs/decisions/0012-document-tree.md)), and attribute defaults with the tree's
 measures (`att_default_of`, `tree_measures`), and the raw tree (`doc_tree`) with
 `OUT-OF-SCOPE-UNREAD-ENTITY` are specified. So are the Namespaces productions [1]–[4] and
-[7]–[11] (`spec/src/namespaces.rs`, [decision 0011](docs/decisions/0011-namespaces.md)). See
+[7]–[11] and the four namespace constraints over the raw tree (`spec/src/namespaces.rs`,
+[decision 0011](docs/decisions/0011-namespaces.md)). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

@@ -22,7 +22,8 @@ numbered production, such as `p_element` for production [39]:
 
 - **Building blocks:** `grammar.rs` and `traced.rs` (below), `chars.rs` and `names.rs` (the
   allowed characters and names), `namespaces.rs` (the names of the Namespaces standard: a
-  name without a colon, and a name split into prefix and local part), and `rules.rs`, the
+  name without a colon, and a name split into prefix and local part; and its four rules about
+  which prefixes are declared where, checked over the document tree), and `rules.rs`, the
   stable list of rule IDs. Every rejection names exactly one rule ID.
 - **Syntax:** `document.rs`, `prolog.rs`, `dtd.rs`, `element.rs`, and the files for each kind of
   declaration and markup (`attlist.rs`, `entity_decl.rs`, `comment.rs`, `pi.rs`, `cdata.rs`, ...).
