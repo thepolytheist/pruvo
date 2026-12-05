@@ -34,6 +34,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `normalize.rs`, `defaults.rs`, `tags.rs`, `attrs.rs`, `content.rs`, `tree.rs`: the document
   tree, which is in progress: attribute values, defaults, start tags, an element's
   attributes, and proofs that each document has only one tree.
+- `treel.rs`, `build.rs`: the tree builder. `treel.rs` restates the tree grammar the way the
+  builder reads it (attributes within a fuel bound, only legal character references) and proves
+  it is a part of the spec's. `build.rs` walks an element and returns its node as a list of
+  events (start, end, text, comment, PI), proven to be exactly what that grammar reads
+  (`element_events`).
 
 ## The contract every checker states
 

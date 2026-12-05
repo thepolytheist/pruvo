@@ -7,6 +7,7 @@
 
 pub mod attlist;
 pub mod attrs;
+pub mod build;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;
@@ -43,5 +44,6 @@ pub mod t4a;
 pub mod tags;
 pub mod traced;
 pub mod tree;
+pub mod treel;
 pub mod unique;
 pub mod xml_decl;

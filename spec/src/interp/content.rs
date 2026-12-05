@@ -50,6 +50,7 @@ use crate::prolog::p_eq;
 use crate::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
 use crate::traced::*;
+use crate::tree::RawAttribute;
 #[cfg(verus_only)]
 use crate::tree::*;
 use vstd::prelude::*;
@@ -479,7 +480,7 @@ pub open spec fn item_with(e: Lang) -> Lang {
 }
 
 /// The first characters of the items: what tells them apart.
-proof fn lemma_item_starts(t: Seq<u32>)
+pub proof fn lemma_item_starts(t: Seq<u32>)
     ensures
         p_reference()(t) ==> t.len() >= 2 && t[0] == 0x26,
         p_cd_sect()(t) ==> t.len() >= 3 && t[0] == 0x3C && t[1] == 0x21 && t[2] == 0x5B,
@@ -550,47 +551,7 @@ pub proof fn lemma_item_det(e: Lang, f: Lang)
         det(item_with(e), f),
 {
     let (r, cd, pi, cm) = (p_reference(), p_cd_sect(), p_pi(), p_comment());
-    assert forall|t: Seq<u32>| r(t) || cd(t) || pi(t) || cm(t) implies #[trigger] t.len() >= 2 by {
-        lemma_item_starts(t);
-    }
-    let lt = |x: u32| x == 0x3C;
-    let amp = |x: u32| x == 0x26;
-    let ns = name_start_char();
-    let bang = |x: u32| x == 0x21;
-    let qm = |x: u32| x == 0x3F;
-    let lsq = |x: u32| x == 0x5B;
-    let dash = |x: u32| x == 0x2D;
-    assert forall|t: Seq<u32>| #[trigger] r(t) implies t.len() > 0 && amp(t[0]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] cd(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && lsq(t[2]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] pi(t) implies t.len() > 1 && lt(t[0]) && qm(t[1]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] cm(t) implies t.len() > 2 && lt(t[0]) && bang(t[1]) && dash(t[2]) by {
-        lemma_item_starts(t);
-    }
-    assert forall|t: Seq<u32>| #[trigger] e(t) implies t.len() > 1 && lt(t[0]) && ns(t[1]) by {}
-    // Pairwise apart.
-    lemma_excl_at(e, r, 0, lt, amp);
-    lemma_excl_at(e, cd, 1, ns, bang);
-    lemma_excl_at(e, pi, 1, ns, qm);
-    lemma_excl_at(e, cm, 1, ns, bang);
-    lemma_excl_at(r, cd, 0, amp, lt);
-    lemma_excl_at(r, pi, 0, amp, lt);
-    lemma_excl_at(r, cm, 0, amp, lt);
-    lemma_excl_at(cd, pi, 1, bang, qm);
-    lemma_excl_at(cd, cm, 2, lsq, dash);
-    lemma_excl_at(pi, cm, 1, qm, bang);
-    lemma_excl_alt_right(pi, cm, cm);
-    lemma_excl_alt_right(cd, pi, cm);
-    lemma_excl_alt_right(r, pi, cm);
-    lemma_excl_alt_right(r, cd, alt(pi, cm));
-    lemma_excl_alt_right(e, pi, cm);
-    lemma_excl_alt_right(e, cd, alt(pi, cm));
-    lemma_excl_alt_right(e, r, alt(cd, alt(pi, cm)));
+    lemma_items_excl(e);
     // Each ends at one place.
     lemma_reference_det(f);
     lemma_cd_sect_det(f);
@@ -635,7 +596,7 @@ proof fn lemma_excl_cat_left(a: Lang, b: Lang, h: Lang)
 }
 
 /// An item starts with `<` or `&`, and cannot start where a string of `h` does.
-proof fn lemma_item_vs_etag(e: Lang, h: Lang)
+pub proof fn lemma_item_vs_etag(e: Lang, h: Lang)
     requires
         elem_like(e),
         lt_slash(h),
@@ -679,7 +640,7 @@ proof fn lemma_item_vs_etag(e: Lang, h: Lang)
 }
 
 /// `CharData?` is a run of characters that are not `<` or `&`.
-proof fn lemma_char_data_run()
+pub proof fn lemma_char_data_run()
     ensures
         run_of(opt(p_char_data()), not_lt_amp()),
 {
@@ -824,7 +785,7 @@ proof fn lemma_empty_stag_at(s: Seq<u32>, i: int, j: int, m: int)
 }
 
 /// An `EmptyElemTag` and an `STag` cannot start at one place.
-proof fn lemma_empty_vs_stag(r: Lang)
+pub proof fn lemma_empty_vs_stag(r: Lang)
     ensures
         excl(p_empty_elem_tag(), cat(p_stag(), r)),
 {
@@ -1103,7 +1064,7 @@ proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, o: Seq<RawN
 }
 
 /// The first piece of a `t_star` match of `s[i..j]`.
-proof fn lemma_star_piece(a: Traced<RawNode>, s: Seq<u32>, i: int, j: int, o: Seq<RawNode>) -> (res: (int, Seq<RawNode>))
+pub proof fn lemma_star_piece(a: Traced<RawNode>, s: Seq<u32>, i: int, j: int, o: Seq<RawNode>) -> (res: (int, Seq<RawNode>))
     requires
         0 <= i < j <= s.len(),
         in_t_star(a, s.subrange(i, j), o),
@@ -1338,7 +1299,7 @@ pub proof fn lemma_det_sub(l1: Lang, l2: Lang, f: Lang)
 }
 
 /// An entity reference and a character reference cannot start at one place.
-proof fn lemma_refs_excl()
+pub proof fn lemma_refs_excl()
     ensures
         excl(p_entity_ref(), p_char_ref()),
 {
@@ -1683,6 +1644,47 @@ pub proof fn lemma_nodes_fun(ctx: TreeCtx, f: nat)
                 crate::interp::entities::lemma_rt_of_unique(ctx.x, n, r1, r2);
             }
         }
+    }
+}
+
+// --- The tree as events --------------------------------------------------------------------------
+
+/// A node of the tree as it is written out: a start tag (type and attributes), an end tag, text, a
+/// comment or a processing instruction.
+pub enum Event {
+    Start(Seq<u32>, Seq<RawAttribute>),
+    End,
+    Text(Seq<u32>),
+    Comment(Seq<u32>),
+    Pi(Seq<u32>, Seq<u32>),
+}
+
+/// The events of the first `k` children of the element node `n`.
+pub open spec fn ser_children(n: RawNode, k: nat) -> Seq<Event>
+    decreases n, k,
+{
+    match n {
+        RawNode::Element(e) => if k == 0 || k > e.children.len() {
+            Seq::empty()
+        } else {
+            ser_children(n, (k - 1) as nat) + ser_node(e.children[k - 1])
+        },
+        _ => Seq::empty(),
+    }
+}
+
+/// The events of the node `n`: an element is its start tag, its children's events and its end tag.
+pub open spec fn ser_node(n: RawNode) -> Seq<Event>
+    decreases n, match n {
+        RawNode::Element(e) => e.children.len() + 1,
+        _ => 0,
+    },
+{
+    match n {
+        RawNode::Element(e) => seq![Event::Start(e.name, e.attributes)] + ser_children(n, e.children.len()) + seq![Event::End],
+        RawNode::Text(t) => seq![Event::Text(t)],
+        RawNode::Comment(c) => seq![Event::Comment(c)],
+        RawNode::Pi(t, c) => seq![Event::Pi(t, c)],
     }
 }
 
