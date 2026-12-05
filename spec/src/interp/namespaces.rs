@@ -18,9 +18,8 @@ use crate::interp::chars::is_char;
 use crate::interp::content::{Event, ser_children, ser_node};
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
-use crate::interp::ends::{ends_alt, ends_cat, ends_lit, ends_minus, ends_star_class, matches};
+use crate::interp::ends::{ends_alt, ends_cat, ends_lit, ends_minus, matches, no_ends};
 use crate::interp::entities::{copy_slice, seq_eq};
-use crate::interp::grammar::has_prefix;
 #[cfg(verus_only)]
 use crate::interp::grammar::{contains, lemma_cat_lit_left, lemma_contains};
 use crate::interp::names::ends_name;
@@ -110,16 +109,6 @@ pub open spec fn has_colon() -> Lang {
     cat(star(class(any_char())), cat(lit(str(":")), star(class(any_char()))))
 }
 
-/// Ends of `Char*`.
-fn ends_any_star(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, star(class(any_char())), r@),
-{
-    ends_star_class(s, k, &is_char, Ghost(any_char()))
-}
-
 /// Ends of `':'`.
 fn ends_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -135,24 +124,84 @@ fn ends_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t.as_slice())
 }
 
-/// Ends of `':' Char*`.
-fn ends_colon_tail(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, cat(lit(str(":")), star(class(any_char()))), r@),
-{
-    ends_cat(s, k, &ends_colon, &ends_any_star, Ghost(lit(str(":"))), Ghost(star(class(any_char()))))
+/// `s[a..b]` has a colon.
+pub open spec fn colon_in(s: Seq<u32>, a: int, b: int) -> bool {
+    exists|t: int| a <= t < b && #[trigger] s[t] == 0x3A
 }
 
-/// Ends of `Char* ':' Char*`.
+/// Ends of `Char* ':' Char*`, in one scan: the ends after a colon, up to the first character
+/// that is not a `Char`. (Transcribed with `ends_cat`, it would be quadratic in the length.)
 fn ends_has_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
         is_ends(s@, k as int, has_colon(), r@),
 {
-    ends_cat(s, k, &ends_any_star, &ends_colon_tail, Ghost(star(class(any_char()))), Ghost(cat(lit(str(":")), star(class(any_char())))))
+    let mut r = no_ends(s);
+    let mut j: usize = k;
+    let mut seen = false;
+    while j < s.len() && is_char(s[j])
+        invariant
+            k <= j <= s@.len(),
+            r@.len() == s@.len() + 1,
+            forall|t: int| k <= t < j ==> p_char(#[trigger] s@[t]),
+            seen == colon_in(s@, k as int, j as int),
+            forall|q: int| 0 <= q <= s@.len() ==> (#[trigger] r@[q] <==> (k < q <= j && colon_in(s@, k as int, q))),
+        decreases s@.len() - j,
+    {
+        if s[j] == 0x3A {
+            seen = true;
+        }
+        proof {
+            if seen {
+                assert(colon_in(s@, k as int, j as int + 1)) by {
+                    if s@[j as int] != 0x3A {
+                        let t = choose|t: int| k <= t < j && #[trigger] s@[t] == 0x3A;
+                    }
+                }
+            } else {
+                assert(!colon_in(s@, k as int, j as int + 1)) by {
+                    if colon_in(s@, k as int, j as int + 1) {
+                        let t = choose|t: int| k <= t < j + 1 && #[trigger] s@[t] == 0x3A;
+                        assert(colon_in(s@, k as int, j as int));
+                    }
+                }
+            }
+        }
+        j += 1;
+        if seen {
+            r.set(j, true);
+        }
+    }
+    proof {
+        reveal_strlit(":");
+        let c = str(":");
+        assert(c =~= seq![0x3Au32]);
+        assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (k <= q && has_colon()(s@.subrange(k as int, q)))) by {
+            if k <= q {
+                let x = s@.subrange(k as int, q);
+                lemma_contains(any_char(), c, x);
+                assert(contains(x, c) <==> colon_in(s@, k as int, q)) by {
+                    if contains(x, c) {
+                        let m = choose|m: int| 0 <= m && m + c.len() <= x.len() && #[trigger] x.subrange(m, m + c.len()) == c;
+                        assert(x.subrange(m, m + 1)[0] == s@[k + m]);
+                    }
+                    if colon_in(s@, k as int, q) {
+                        let t = choose|t: int| k <= t < q && #[trigger] s@[t] == 0x3A;
+                        assert(x.subrange(t - k, t - k + 1) =~= c);
+                    }
+                }
+                if q > j {
+                    assert(!any_char()(x[j - k]));
+                } else {
+                    assert forall|i: int| 0 <= i < x.len() implies any_char()(#[trigger] x[i]) by {
+                        assert(x[i] == s@[k + i]);
+                    }
+                }
+            }
+        }
+    }
+    r
 }
 
 /// Ends of [4] `NCName`.
@@ -449,23 +498,62 @@ pub fn is_prefixed_name(q: &[u32]) -> (r: bool)
     matches(q, &ends_prefixed_name, Ghost(ns_p_prefixed_name()))
 }
 
-/// Executable check for production [3] `DefaultAttName`.
-pub fn is_default_att_name(s: &[u32]) -> (r: bool)
+/// Ends of [3] `DefaultAttName`.
+pub fn ends_default_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
     ensures
-        r == ns_p_default_att_name()(s@),
+        is_ends(s@, k as int, ns_p_default_att_name(), r@),
 {
     let t: [u32; 5] = [0x78, 0x6D, 0x6C, 0x6E, 0x73];
     proof {
         reveal_strlit("xmlns");
         assert(t@ =~= str("xmlns"));
     }
-    let r = s.len() == 5 && has_prefix(s, t.as_slice());
+    ends_lit(s, k, t.as_slice())
+}
+
+/// Ends of `'xmlns:'`.
+fn ends_xmlns_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, lit(str("xmlns:")), r@),
+{
+    let t: [u32; 6] = [0x78, 0x6D, 0x6C, 0x6E, 0x73, 0x3A];
     proof {
-        if s@.len() == 5 {
-            assert(s@.subrange(0, 5) =~= s@);
-        }
+        reveal_strlit("xmlns:");
+        assert(t@ =~= str("xmlns:"));
     }
-    r
+    ends_lit(s, k, t.as_slice())
+}
+
+/// Ends of [2] `PrefixedAttName`.
+pub fn ends_prefixed_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_prefixed_att_name(), r@),
+{
+    ends_cat(s, k, &ends_xmlns_colon, &ends_nc_name, Ghost(lit(str("xmlns:"))), Ghost(ns_p_nc_name()))
+}
+
+/// Ends of [1] `NSAttName`.
+pub fn ends_ns_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_ns_att_name(), r@),
+{
+    ends_alt(s, k, &ends_prefixed_att_name, &ends_default_att_name, Ghost(ns_p_prefixed_att_name()), Ghost(ns_p_default_att_name()))
+}
+
+/// Executable check for production [3] `DefaultAttName`.
+pub fn is_default_att_name(s: &[u32]) -> (r: bool)
+    ensures
+        r == ns_p_default_att_name()(s@),
+{
+    matches(s, &ends_default_att_name, Ghost(ns_p_default_att_name()))
 }
 
 /// Executable check for production [2] `PrefixedAttName`.
@@ -473,13 +561,7 @@ pub fn is_prefixed_att_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_prefixed_att_name()(s@),
 {
-    let t: [u32; 6] = [0x78, 0x6D, 0x6C, 0x6E, 0x73, 0x3A];
-    proof {
-        reveal_strlit("xmlns:");
-        assert(t@ =~= str("xmlns:"));
-        lemma_cat_lit_left(str("xmlns:"), ns_p_nc_name(), s@);
-    }
-    has_prefix(s, t.as_slice()) && is_nc_name(slice_subrange(s, 6, s.len()))
+    matches(s, &ends_prefixed_att_name, Ghost(ns_p_prefixed_att_name()))
 }
 
 /// Executable check for production [1] `NSAttName`.
@@ -487,7 +569,7 @@ pub fn is_ns_att_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_ns_att_name()(s@),
 {
-    is_prefixed_att_name(s) || is_default_att_name(s)
+    matches(s, &ends_ns_att_name, Ghost(ns_p_ns_att_name()))
 }
 
 
