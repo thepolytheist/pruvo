@@ -50,6 +50,7 @@ use crate::prolog::p_eq;
 use crate::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
 use crate::traced::*;
+use crate::tree::RawAttribute;
 #[cfg(verus_only)]
 use crate::tree::*;
 use vstd::prelude::*;
@@ -1643,6 +1644,47 @@ pub proof fn lemma_nodes_fun(ctx: TreeCtx, f: nat)
                 crate::interp::entities::lemma_rt_of_unique(ctx.x, n, r1, r2);
             }
         }
+    }
+}
+
+// --- The tree as events --------------------------------------------------------------------------
+
+/// A node of the tree as it is written out: a start tag (type and attributes), an end tag, text, a
+/// comment or a processing instruction.
+pub enum Event {
+    Start(Seq<u32>, Seq<RawAttribute>),
+    End,
+    Text(Seq<u32>),
+    Comment(Seq<u32>),
+    Pi(Seq<u32>, Seq<u32>),
+}
+
+/// The events of the first `k` children of the element node `n`.
+pub open spec fn ser_children(n: RawNode, k: nat) -> Seq<Event>
+    decreases n, k,
+{
+    match n {
+        RawNode::Element(e) => if k == 0 || k > e.children.len() {
+            Seq::empty()
+        } else {
+            ser_children(n, (k - 1) as nat) + ser_node(e.children[k - 1])
+        },
+        _ => Seq::empty(),
+    }
+}
+
+/// The events of the node `n`: an element is its start tag, its children's events and its end tag.
+pub open spec fn ser_node(n: RawNode) -> Seq<Event>
+    decreases n, match n {
+        RawNode::Element(e) => e.children.len() + 1,
+        _ => 0,
+    },
+{
+    match n {
+        RawNode::Element(e) => seq![Event::Start(e.name, e.attributes)] + ser_children(n, e.children.len()) + seq![Event::End],
+        RawNode::Text(t) => seq![Event::Text(t)],
+        RawNode::Comment(c) => seq![Event::Comment(c)],
+        RawNode::Pi(t, c) => seq![Event::Pi(t, c)],
     }
 }
 
