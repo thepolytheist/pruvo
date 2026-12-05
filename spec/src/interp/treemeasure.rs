@@ -9,7 +9,9 @@
 #[cfg(verus_only)]
 use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
-use crate::defaults::{default_measure, tag_names_t, whole};
+use crate::defaults::{
+    att_default_measure, default_measure, has_default, tag_default_measure, tag_names_t, whole,
+};
 use crate::expansion::Budget;
 #[cfg(verus_only)]
 use crate::expansion::combine_measures;
@@ -17,6 +19,10 @@ use crate::expansion::combine_measures;
 use crate::expansion::{att_value_t, measure_at, measures_of, name_leaf, nothing};
 #[cfg(verus_only)]
 use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::interp::attrs::specified_names;
+#[cfg(verus_only)]
+use crate::interp::defaults::{lemma_tdm_intro, lemma_tdm_witness, tdm_body};
 use crate::interp::entities::internal_entities_of;
 use crate::interp::measure::{Sx, split_summary};
 #[cfg(verus_only)]
@@ -25,6 +31,8 @@ use crate::interp::refgraph::tables_of;
 use crate::interp::refscan::att_value_refs_of;
 #[cfg(verus_only)]
 use crate::interp::refscan::{RefT, refs_view};
+#[cfg(verus_only)]
+use crate::interp::tags::lemma_tag_parts_unique;
 #[cfg(verus_only)]
 use crate::interp::tags::{lemma_t_mid, one};
 #[cfg(verus_only)]
@@ -737,6 +745,109 @@ pub proof fn lemma_fold_step(p: spec_fn(Seq<u32>) -> spec_fn((nat, nat, nat)) ->
                 }
             }
             assert(ms_for(p, l.subrange(0, k + 1), ms));
+        }
+    }
+}
+
+// --- One start tag ------------------------------------------------------------------------------
+
+/// The measures of applying the default of the attribute `a` of the element type `n`.
+pub open spec fn pa(sa: bool, x0: Seq<u32>, n: Seq<u32>) -> spec_fn(Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool {
+    |a: Seq<u32>| |m: (nat, nat, nat)| att_default_measure(sa, x0, n, a, m)
+}
+
+/// The names of a tag after its element type are the attributes it specifies.
+proof fn lemma_names_specified(ps: Seq<Seq<u32>>)
+    requires
+        ps.len() % 2 == 1,
+    ensures
+        names_of(ps).len() >= 1,
+        names_of(ps)[0] == ps[0],
+        names_of(ps).subrange(1, names_of(ps).len() as int) == specified_names(ps),
+{
+    let nm = names_of(ps);
+    assert(nm.subrange(1, nm.len() as int) =~= specified_names(ps)) by {
+        assert forall|i: int| 0 <= i < specified_names(ps).len() implies nm.subrange(1, nm.len() as int)[i] == specified_names(ps)[i] by {
+            assert(nm[i + 1] == ps[2 * (i + 1) - 1]);
+        }
+    }
+}
+
+/// `l` lists, once each, the attributes with a default that the tag with parts `ps` does not
+/// specify.
+pub open spec fn l_ok(sa: bool, x0: Seq<u32>, ps: Seq<Seq<u32>>, l: Seq<Seq<u32>>) -> bool {
+    &&& l.no_duplicates()
+    &&& forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (has_default(sa, x0, ps[0], a) && !specified_names(ps).contains(a))
+}
+
+/// From a tag's default measure to the fold over `l`.
+#[verifier::spinoff_prover]
+proof fn lemma_tag_dm_to(sa: bool, x0: Seq<u32>, tag: Seq<u32>, ps: Seq<Seq<u32>>, l: Seq<Seq<u32>>, m: (nat, nat, nat))
+    requires
+        tag_parts_t()(tag, ps),
+        l_ok(sa, x0, ps, l),
+        tag_default_measure(sa, x0, tag, m),
+    ensures
+        fold_upto(pa(sa, x0, ps[0]), l, l.len() as int)(m),
+{
+    hide(att_default_measure);
+    hide(has_default);
+    let p = pa(sa, x0, ps[0]);
+    let (names, as_, ms) = lemma_tdm_witness(sa, x0, tag, m);
+    let ps2 = lemma_tag_parts_of_names(tag, names);
+    lemma_tag_parts_unique(tag, ps, ps2);
+    lemma_tag_names(tag, ps);
+    lemma_names_specified(ps);
+    assert forall|i: int| 0 <= i < as_.len() implies p(as_[i])(#[trigger] ms[i]) by {
+        assert(att_default_measure(sa, x0, names[0], as_[i], ms[i]));
+    }
+    assert forall|a: Seq<u32>| #[trigger] as_.contains(a) <==> l.contains(a) by {}
+    let ml = lemma_reorder(p, as_, ms, l);
+    assert(l.subrange(0, l.len() as int) =~= l);
+    assert(fold_upto(p, l, l.len() as int)(combine_measures(ml)));
+}
+
+/// From the fold over `l` to a tag's default measure.
+#[verifier::spinoff_prover]
+proof fn lemma_tag_dm_from(sa: bool, x0: Seq<u32>, tag: Seq<u32>, ps: Seq<Seq<u32>>, l: Seq<Seq<u32>>, m: (nat, nat, nat))
+    requires
+        tag_parts_t()(tag, ps),
+        l_ok(sa, x0, ps, l),
+        fold_upto(pa(sa, x0, ps[0]), l, l.len() as int)(m),
+    ensures
+        tag_default_measure(sa, x0, tag, m),
+{
+    hide(att_default_measure);
+    hide(has_default);
+    let p = pa(sa, x0, ps[0]);
+    lemma_tag_names(tag, ps);
+    lemma_names_specified(ps);
+    assert(l.subrange(0, l.len() as int) =~= l);
+    let ms = choose|ms: Seq<(nat, nat, nat)>| #![trigger combine_measures(ms)] ms_for(p, l.subrange(0, l.len() as int), ms) && m
+        == combine_measures(ms);
+    let names = names_of(ps);
+    assert forall|i: int| 0 <= i < l.len() implies #[trigger] att_default_measure(sa, x0, names[0], l[i], ms[i]) by {
+        assert(p(l[i])(ms[i]));
+    }
+    assert(tdm_body(sa, x0, tag, m, names, l, ms));
+    lemma_tdm_intro(sa, x0, tag, m, names, l, ms);
+}
+
+/// The measures of the defaults applied to a tag are those of the defaults in `l`, combined in its
+/// order.
+pub proof fn lemma_tag_dm(sa: bool, x0: Seq<u32>, tag: Seq<u32>, ps: Seq<Seq<u32>>, l: Seq<Seq<u32>>)
+    requires
+        tag_parts_t()(tag, ps),
+        l_ok(sa, x0, ps, l),
+    ensures
+        forall|m: (nat, nat, nat)| #[trigger] tag_default_measure(sa, x0, tag, m) <==> fold_upto(pa(sa, x0, ps[0]), l, l.len() as int)(m),
+{
+    assert forall|m: (nat, nat, nat)| #[trigger] tag_default_measure(sa, x0, tag, m) <==> fold_upto(pa(sa, x0, ps[0]), l, l.len() as int)(m) by {
+        if tag_default_measure(sa, x0, tag, m) {
+            lemma_tag_dm_to(sa, x0, tag, ps, l, m);
+        }
+        if fold_upto(pa(sa, x0, ps[0]), l, l.len() as int)(m) {
+            lemma_tag_dm_from(sa, x0, tag, ps, l, m);
         }
     }
 }
