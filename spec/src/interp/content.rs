@@ -480,7 +480,7 @@ pub open spec fn item_with(e: Lang) -> Lang {
 }
 
 /// The first characters of the items: what tells them apart.
-proof fn lemma_item_starts(t: Seq<u32>)
+pub proof fn lemma_item_starts(t: Seq<u32>)
     ensures
         p_reference()(t) ==> t.len() >= 2 && t[0] == 0x26,
         p_cd_sect()(t) ==> t.len() >= 3 && t[0] == 0x3C && t[1] == 0x21 && t[2] == 0x5B,
@@ -596,7 +596,7 @@ proof fn lemma_excl_cat_left(a: Lang, b: Lang, h: Lang)
 }
 
 /// An item starts with `<` or `&`, and cannot start where a string of `h` does.
-proof fn lemma_item_vs_etag(e: Lang, h: Lang)
+pub proof fn lemma_item_vs_etag(e: Lang, h: Lang)
     requires
         elem_like(e),
         lt_slash(h),
@@ -640,7 +640,7 @@ proof fn lemma_item_vs_etag(e: Lang, h: Lang)
 }
 
 /// `CharData?` is a run of characters that are not `<` or `&`.
-proof fn lemma_char_data_run()
+pub proof fn lemma_char_data_run()
     ensures
         run_of(opt(p_char_data()), not_lt_amp()),
 {
@@ -785,7 +785,7 @@ proof fn lemma_empty_stag_at(s: Seq<u32>, i: int, j: int, m: int)
 }
 
 /// An `EmptyElemTag` and an `STag` cannot start at one place.
-proof fn lemma_empty_vs_stag(r: Lang)
+pub proof fn lemma_empty_vs_stag(r: Lang)
     ensures
         excl(p_empty_elem_tag(), cat(p_stag(), r)),
 {
@@ -1299,7 +1299,7 @@ pub proof fn lemma_det_sub(l1: Lang, l2: Lang, f: Lang)
 }
 
 /// An entity reference and a character reference cannot start at one place.
-proof fn lemma_refs_excl()
+pub proof fn lemma_refs_excl()
     ensures
         excl(p_entity_ref(), p_char_ref()),
 {

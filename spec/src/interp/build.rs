@@ -14,6 +14,8 @@ use crate::chardata::p_char_data;
 use crate::element::{element_at, p_element, p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use crate::expansion::{nothing, ref_name, reference_t, rt_of};
+#[cfg(verus_only)]
+use crate::grammar::*;
 use crate::interp::attrs::AttX;
 #[cfg(verus_only)]
 use crate::interp::attrs::attxs;
@@ -43,6 +45,8 @@ use crate::interp::tree::pi_parts_of;
 use crate::interp::tree::{lemma_tree_at_mono, lemma_tree_with_mono, rest_item, tree_item};
 #[cfg(verus_only)]
 use crate::interp::treel::*;
+#[cfg(verus_only)]
+use crate::interp::unique::{anything, det, lemma_det2, lemma_starts};
 #[cfg(verus_only)]
 use crate::references::{char_ref_value, p_char_ref, p_entity_ref};
 #[cfg(verus_only)]
@@ -412,6 +416,108 @@ fn text_run(s: &[u32], i: usize, hi: usize) -> (j: usize)
         j += 1;
     }
     j
+}
+
+// --- What the builder's traces say about the string -----------------------------------------------
+
+/// Deeper elements keep every element.
+pub proof fn lemma_element_at_mono(d1: nat, d2: nat)
+    requires
+        d1 <= d2,
+    ensures
+        forall|t: Seq<u32>| #[trigger] element_at(d1)(t) ==> element_at(d2)(t),
+{
+    crate::interp::element::lemma_element_nests();
+    crate::interp::element::lemma_element_at_iter(d1);
+    crate::interp::element::lemma_element_at_iter(d2);
+    crate::interp::depth::lemma_iter_mono_le(0x3C, crate::interp::element::element_fn(), d1, d2);
+}
+
+/// The builder's references and elements are the tree's, and the tree's have the languages of
+/// their grammar.
+proof fn lemma_l_langs(ctx: TreeCtx, fa: nat, f: nat, d: nat)
+    ensures
+        tl(elf(ctx, fa, f, d), element_at(d)),
+        tl(item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), item_with(element_at(d))),
+{
+    let ec1 = ecl(ctx, fa, f);
+    let ec2 = ref_nodes(nodes_at(ctx, f));
+    let el2 = tree_element_at(ctx, ec2, d);
+    lemma_nodes_l_sub(ctx, fa, f);
+    lemma_element_l_sub(ctx, fa, ec1, ec2, d);
+    lemma_nodes_fun(ctx, f);
+    lemma_ref_nodes(nodes_at(ctx, f));
+    lemma_tu_element_at(ctx, ec2, d);
+    lemma_element_at_det(d);
+    assert(tu(el2, anything()));
+    lemma_tu_item(ec2, el2, element_at(d), anything());
+}
+
+/// Two items of [43] that start at one place end at one place.
+pub proof fn lemma_item_end(d1: nat, d2: nat, s: Seq<u32>, i: int, k1: int, k2: int)
+    requires
+        0 <= i <= k1 <= s.len(),
+        i <= k2 <= s.len(),
+        item_with(element_at(d1))(s.subrange(i, k1)),
+        item_with(element_at(d2))(s.subrange(i, k2)),
+    ensures
+        k1 == k2,
+{
+    let d: nat = if d1 >= d2 {
+        d1
+    } else {
+        d2
+    };
+    lemma_element_at_mono(d1, d);
+    lemma_element_at_mono(d2, d);
+    lemma_element_at_det(d);
+    lemma_item_det(element_at(d), anything());
+    lemma_starts(anything(), s, k1, k1);
+    lemma_starts(anything(), s, k2, k2);
+    lemma_det2(item_with(element_at(d)), item_with(element_at(d)), anything(), s, i, k1, k2);
+}
+
+/// Two elements that start at one place end at one place.
+pub proof fn lemma_element_end(d1: nat, d2: nat, s: Seq<u32>, i: int, k1: int, k2: int)
+    requires
+        0 <= i <= k1 <= s.len(),
+        i <= k2 <= s.len(),
+        element_at(d1)(s.subrange(i, k1)),
+        element_at(d2)(s.subrange(i, k2)),
+    ensures
+        k1 == k2,
+{
+    let d: nat = if d1 >= d2 {
+        d1
+    } else {
+        d2
+    };
+    lemma_element_at_mono(d1, d);
+    lemma_element_at_mono(d2, d);
+    lemma_element_at_det(d);
+    assert(det(element_at(d), anything()));
+    lemma_starts(anything(), s, k1, k1);
+    lemma_starts(anything(), s, k2, k2);
+    lemma_det2(element_at(d), element_at(d), anything(), s, i, k1, k2);
+}
+
+/// Where the text before an item ends: the first `<` or `&`.
+pub proof fn lemma_text_end(s: Seq<u32>, a: int, p: int, j: int, hi: int)
+    requires
+        0 <= a <= p <= hi <= s.len(),
+        a <= j <= hi,
+        opt(p_char_data())(s.subrange(a, p)),
+        p == hi || s[p] == 0x3C || s[p] == 0x26,
+        forall|q: int| a <= q < j ==> s[q] != 0x3C && s[q] != 0x26,
+        j == hi || s[j] == 0x3C || s[j] == 0x26,
+    ensures
+        p == j,
+{
+    lemma_char_data_run();
+    if j < p {
+        assert(s.subrange(a, p)[j - a] == s[j]);
+        assert(crate::chardata::not_lt_amp()(s.subrange(a, p)[j - a]));
+    }
 }
 
 // --- The builder ----------------------------------------------------------------------------------
@@ -1028,6 +1134,7 @@ proof fn lemma_empty_element(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>,
 
 /// A start tag with attributes, content and an end tag: an element node whose children are the
 /// content's merged nodes.
+#[verifier::spinoff_prover]
 proof fn lemma_full_element(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, m: int, e: int, hi: int, o: Seq<RawNode>, el: RawElement)
     requires
         0 <= lo < m <= e < hi <= s.len(),
