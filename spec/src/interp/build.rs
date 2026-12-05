@@ -34,10 +34,14 @@ use crate::interp::element::{element_table, ends_empty_elem_tag, ends_etag, ends
 use crate::interp::ends::is_ends;
 use crate::interp::entities::copy_slice;
 #[cfg(verus_only)]
+use crate::interp::entities::lemma_mid;
+#[cfg(verus_only)]
 use crate::interp::normalize::ctx_ok;
 use crate::interp::normalize::{EntityX, NormCtx, entity_of, norm_ctx_of};
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{is_char_ref, is_entity_ref, legal_char_of_ref};
+#[cfg(verus_only)]
+use crate::interp::tags::lemma_t_mid;
 #[cfg(verus_only)]
 use crate::interp::traced::{lemma_t_star_append, t_sub};
 use crate::interp::tree::pi_parts_of;
@@ -546,6 +550,248 @@ proof fn lemma_delimited_len(o: Seq<u32>, inner: Lang, c: Seq<u32>, t: Seq<u32>)
         t.len() >= o.len() + c.len(),
 {
     crate::interp::grammar::lemma_delimited(o, inner, c, t);
+}
+
+// --- Completeness: what a trace of the builder grammar says about the string ----------------------
+
+/// An item starts with `<` or `&` and has at least two characters.
+proof fn lemma_item_first(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: Seq<RawNode>)
+    requires
+        item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(t, o),
+    ensures
+        t.len() >= 2,
+        t[0] == 0x3C || t[0] == 0x26,
+{
+    lemma_l_langs(ctx, fa, f, d);
+    lemma_element_at_det(d);
+    lemma_item_starts(t);
+}
+
+/// The content of an element (`content_l`) at some depth.
+pub open spec fn content_has(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi: int) -> bool {
+    exists|d: nat, o: Seq<RawNode>| #[trigger] content_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(s.subrange(lo, hi), o)
+}
+
+/// Items and text, after the text before the first item, at some depth.
+pub open spec fn star_has(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int) -> bool {
+    exists|d: nat, t: Seq<RawNode>| #[trigger] in_t_star(tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), s.subrange(i, hi), t)
+}
+
+/// After the text before the first item come items and text; the text ends at the first `<` or `&`.
+proof fn lemma_content_start(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi: int, j0: int)
+    requires
+        0 <= lo <= j0 <= hi <= s.len(),
+        content_has(ctx, fa, f, s, lo, hi),
+        forall|q: int| lo <= q < j0 ==> s[q] != 0x3C && s[q] != 0x26,
+        j0 == hi || s[j0] == 0x3C || s[j0] == 0x26,
+    ensures
+        p_char_data()(s.subrange(lo, j0)),
+        star_has(ctx, fa, f, s, j0, hi),
+{
+    hide(element_at_l);
+    hide(nodes_at_l);
+    let (d, o) = choose|d: nat, o: Seq<RawNode>| #[trigger] content_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(s.subrange(lo, hi), o);
+    let cd = t_opt(t_lang(p_char_data(), text_leaf()));
+    let ti = tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d));
+    let (p, q) = lemma_t_mid(cd, t_star(ti), s, lo, hi, o);
+    if p < hi {
+        lemma_next_first(ctx, fa, f, d, s, p, hi, o.subrange(q, o.len() as int));
+    }
+    lemma_text_end(s, lo, p, j0, hi);
+    if p == lo {
+        lemma_char_data_empty();
+        assert(s.subrange(lo, lo) =~= Seq::<u32>::empty());
+    }
+}
+
+/// The empty string is [14] `CharData`.
+proof fn lemma_char_data_empty()
+    ensures
+        p_char_data()(Seq::<u32>::empty()),
+{
+    reveal_strlit("]]>");
+    let c = crate::chardata::not_lt_amp();
+    let e = Seq::<u32>::empty();
+    crate::interp::grammar::lemma_star_class(c, e);
+    if cat(star(class(c)), cat(lit(str("]]>")), star(class(c))))(e) {
+        let m = lemma_mid(star(class(c)), cat(lit(str("]]>")), star(class(c))), e, 0, 0);
+        assert(e.subrange(m, 0) =~= e);
+        crate::interp::grammar::lemma_cat_lit_left(str("]]>"), star(class(c)), e);
+    }
+}
+
+/// Items and text that start before `hi` start with `<` or `&`.
+proof fn lemma_next_first(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, q: int, hi: int, t: Seq<RawNode>)
+    requires
+        0 <= q < hi <= s.len(),
+        in_t_star(tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), s.subrange(q, hi), t),
+    ensures
+        s[q] == 0x3C || s[q] == 0x26,
+{
+    hide(element_at_l);
+    hide(nodes_at_l);
+    let ti = tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d));
+    let (p, oo) = lemma_star_piece(ti, s, q, hi, t);
+    let (k, j) = lemma_t_mid(item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), t_opt(t_lang(p_char_data(), text_leaf())), s, q, p, oo);
+    lemma_item_first(ctx, fa, f, d, s.subrange(q, k), oo.subrange(0, j));
+    assert(s.subrange(q, k)[0] == s[q]);
+}
+
+/// The next item, the text after it, and the rest.
+proof fn lemma_content_next(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int) -> (r: (int, int, nat, Seq<RawNode>))
+    requires
+        0 <= i < hi <= s.len(),
+        star_has(ctx, fa, f, s, i, hi),
+    ensures
+        ({
+            let (k2, q, d, o) = r;
+            &&& i < k2 <= q <= hi
+            &&& item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(s.subrange(i, k2), o)
+            &&& opt(p_char_data())(s.subrange(k2, q))
+            &&& star_has(ctx, fa, f, s, q, hi)
+            &&& (q == hi || s[q] == 0x3C || s[q] == 0x26)
+        }),
+{
+    hide(element_at_l);
+    hide(nodes_at_l);
+    let (d, t) = choose|d: nat, t: Seq<RawNode>| #[trigger] in_t_star(tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), s.subrange(i, hi), t);
+    let ti = tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d));
+    let (q, oo) = lemma_star_piece(ti, s, i, hi, t);
+    let cd = t_opt(t_lang(p_char_data(), text_leaf()));
+    let (k2, j) = lemma_t_mid(item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), cd, s, i, q, oo);
+    lemma_item_first(ctx, fa, f, d, s.subrange(i, k2), oo.subrange(0, j));
+    let rest = t.subrange(oo.len() as int, t.len() as int);
+    assert(star_has(ctx, fa, f, s, q, hi));
+    if q < hi {
+        lemma_next_first(ctx, fa, f, d, s, q, hi, rest);
+    }
+    (k2, q, d, oo.subrange(0, j))
+}
+
+/// The characters of a name are not `<`.
+proof fn lemma_name_no_lt(nm: Seq<u32>)
+    requires
+        crate::names::p_name_grammar()(nm),
+    ensures
+        forall|q: int| 0 <= q < nm.len() ==> nm[q] != 0x3C,
+{
+    crate::interp::names::lemma_name_grammar(nm);
+    assert(crate::names::p_name(nm));
+    assert forall|q: int| 0 <= q < nm.len() implies nm[q] != 0x3C by {
+        if q == 0 {
+            assert(crate::names::p_name_start_char(nm[0]));
+        } else {
+            assert(crate::names::p_name_char(nm[q]));
+        }
+    }
+}
+
+/// The characters of an end tag after its `<` are not `<`.
+#[verifier::spinoff_prover]
+proof fn lemma_etag_lt(t: Seq<u32>)
+    requires
+        p_etag()(t),
+    ensures
+        t.len() >= 3,
+        t[0] == 0x3C,
+        forall|q: int| 1 <= q < t.len() ==> t[q] != 0x3C,
+{
+    reveal_strlit("</");
+    reveal_strlit(">");
+    let rest = cat(crate::names::p_name_grammar(), cat(opt(crate::common::p_s()), lit(str(">"))));
+    crate::interp::grammar::lemma_cat_lit_left(str("</"), rest, t);
+    let u = t.subrange(2, t.len() as int);
+    assert(u.subrange(0, u.len() as int) =~= u);
+    let a = lemma_mid(crate::names::p_name_grammar(), cat(opt(crate::common::p_s()), lit(str(">"))), u, 0, u.len() as int);
+    let b = lemma_mid(opt(crate::common::p_s()), lit(str(">")), u, a, u.len() as int);
+    crate::interp::unique::lemma_runs();
+    lemma_name_no_lt(u.subrange(0, a));
+    assert forall|q: int| 0 <= q < u.len() implies u[q] != 0x3C by {
+        if q < a {
+            assert(u.subrange(0, a)[q] == u[q]);
+        } else if q < b {
+            assert(u.subrange(a, b)[q - a] == u[q]);
+            assert(crate::common::space()(u.subrange(a, b)[q - a]));
+        } else {
+            assert(u.subrange(b, u.len() as int)[q - b] == u[q]);
+        }
+    }
+    assert forall|q: int| 1 <= q < t.len() implies t[q] != 0x3C by {
+        if q == 1 {
+            assert(t.subrange(0, 2)[1] == t[1]);
+        } else {
+            assert(u[q - 2] == t[q]);
+        }
+    }
+    assert(t.subrange(0, 2)[0] == t[0]);
+}
+
+/// An element at `s[lo..hi]`, read by the builder grammar: an empty-element tag with attributes,
+/// or a start tag with attributes, content and an end tag.
+pub open spec fn full_ok(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, lo: int, hi: int) -> bool {
+    exists|m: int, e: int|
+        #![trigger s.subrange(lo, m), s.subrange(e, hi)]
+        lo < m <= e < hi && p_stag()(s.subrange(lo, m)) && p_etag()(s.subrange(e, hi)) && content_has(ctx, fa, f, s, m, e) && exists|
+            n: Seq<u32>,
+            a: Seq<RawAttribute>,
+        | #[trigger] tag_attributes_l(ctx, fa, s.subrange(lo, m), n, a)
+}
+
+/// The two forms of an element.
+proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, lo: int, hi: int, x: RawNode)
+    requires
+        0 <= lo <= hi <= s.len(),
+        elf(ctx, fa, f, d)(s.subrange(lo, hi), seq![x]),
+    ensures
+        (p_empty_elem_tag()(s.subrange(lo, hi)) && exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] tag_attributes_l(ctx, fa, s.subrange(lo, hi), n, a))
+            || (!p_empty_elem_tag()(s.subrange(lo, hi)) && full_ok(ctx, fa, f, d, s, lo, hi)),
+{
+    hide(nodes_at_l);
+    let ec = ecf(ctx, fa, f);
+    let w = s.subrange(lo, hi);
+    assert(d > 0);
+    let el1 = element_at_l(ctx, fa, ec, (d - 1) as nat);
+    assert(elf(ctx, fa, f, d) == element_with_l(ctx, fa, ec, el1));
+    let a1 = t_lang(p_empty_elem_tag(), nothing::<RawNode>());
+    let st = t_lang(p_stag(), nothing::<RawNode>());
+    let et = t_lang(p_etag(), nothing::<RawNode>());
+    let ct = content_l(ec, el1);
+    let a2 = t_cat(st, t_cat(ct, et));
+    if t_wrap(a1, wrap1_l(ctx, fa))(w, seq![x]) {
+        let (inner, y) = choose|inner: Seq<RawNode>, y: RawNode| #[trigger] a1(w, inner) && #[trigger] wrap1_l(ctx, fa)(w, inner, y) && seq![x] == seq![y];
+        let e = choose|e: RawElement|
+            #![trigger tag_attributes_l(ctx, fa, w, e.name, e.attributes)]
+            y == RawNode::Element(e) && tag_attributes_l(ctx, fa, w, e.name, e.attributes) && e.children == merge_text(inner);
+    } else {
+        assert(t_wrap(a2, wrap2_l(ctx, fa))(w, seq![x]));
+        let (inner, y) = choose|inner: Seq<RawNode>, y: RawNode| #[trigger] a2(w, inner) && #[trigger] wrap2_l(ctx, fa)(w, inner, y) && seq![x] == seq![y];
+        let (m, q1) = lemma_t_mid(st, t_cat(ct, et), s, lo, hi, inner);
+        let (e, q2) = lemma_t_mid(ct, et, s, m, hi, inner.subrange(q1, inner.len() as int));
+        lemma_etag_lt(s.subrange(e, hi));
+        assert(content_has(ctx, fa, f, s, m, e)) by {
+            assert(content_l(ecf(ctx, fa, f), elf(ctx, fa, f, (d - 1) as nat))(s.subrange(m, e), inner.subrange(q1, inner.len() as int).subrange(0, q2)));
+        }
+        let i0 = choose|i0: int| 0 <= i0 <= w.len() && #[trigger] p_stag()(w.subrange(0, i0)) && element_node_l(ctx, fa, w.subrange(0, i0), inner, y);
+        // The start tag ends at one place.
+        lemma_tags_det(anything());
+        assert(w.subrange(0, i0) =~= s.subrange(lo, lo + i0));
+        lemma_starts(anything(), s, lo + i0, lo + i0);
+        lemma_starts(anything(), s, m, m);
+        lemma_det2(p_stag(), p_stag(), anything(), s, lo, lo + i0, m);
+        let el = choose|el: RawElement|
+            #![trigger tag_attributes_l(ctx, fa, w.subrange(0, i0), el.name, el.attributes)]
+            y == RawNode::Element(el) && tag_attributes_l(ctx, fa, w.subrange(0, i0), el.name, el.attributes) && el.children == merge_text(inner);
+        assert(tag_attributes_l(ctx, fa, s.subrange(lo, m), el.name, el.attributes));
+        assert(full_ok(ctx, fa, f, d, s, lo, hi));
+        // Not also an empty-element tag.
+        if p_empty_elem_tag()(w) {
+            lemma_empty_vs_stag(anything());
+            assert(w.subrange(0, m - lo) =~= s.subrange(lo, m));
+            assert(cat(p_stag(), anything())(w));
+            assert(w.subrange(0, w.len() as int) =~= w);
+            crate::interp::unique::lemma_excl_use(p_empty_elem_tag(), cat(p_stag(), anything()), w, 0, w.len() as int, w.len() as int);
+        }
+    }
 }
 
 // --- The builder ----------------------------------------------------------------------------------

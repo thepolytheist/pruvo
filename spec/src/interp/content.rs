@@ -1064,7 +1064,7 @@ proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, o: Seq<RawN
 }
 
 /// The first piece of a `t_star` match of `s[i..j]`.
-proof fn lemma_star_piece(a: Traced<RawNode>, s: Seq<u32>, i: int, j: int, o: Seq<RawNode>) -> (res: (int, Seq<RawNode>))
+pub proof fn lemma_star_piece(a: Traced<RawNode>, s: Seq<u32>, i: int, j: int, o: Seq<RawNode>) -> (res: (int, Seq<RawNode>))
     requires
         0 <= i < j <= s.len(),
         in_t_star(a, s.subrange(i, j), o),
