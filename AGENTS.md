@@ -33,7 +33,8 @@ and `NS-P-4-NCNAME` over the tree, the DTD and the references (`spec/src/nsnames
 namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
-(`spec/src/docmodel.rs`). See
+(`spec/src/docmodel.rs`), and the outcome of a whole document, `spec_document_result`
+(`spec/src/outcome.rs`; its checker waits for the tree builder's completeness). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

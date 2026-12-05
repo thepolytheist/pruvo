@@ -54,6 +54,9 @@ Besides one checker module per spec module, a few files hold shared machinery:
   element and attribute names, or names without a colon for all the others. Content models nest,
   so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
 
+- `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
+  one tree. Its checker is not written yet: it needs the tree builder to find every tree.
+
 ## The contract every checker states
 
 Each checker promises `r == <spec fn>(...)`: equality, not just "if it says yes, the spec

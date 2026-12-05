@@ -39,6 +39,7 @@ pub mod namespaces;
 pub mod normalize;
 pub mod notation;
 pub mod nsnames;
+pub mod outcome;
 pub mod params;
 pub mod pi;
 pub mod prolog;
