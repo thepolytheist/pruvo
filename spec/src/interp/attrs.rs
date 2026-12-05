@@ -1066,7 +1066,7 @@ pub open spec fn specified_names(ps: Seq<Seq<u32>>) -> Seq<Seq<u32>> {
 }
 
 /// Executable: the tag with parts `parts` specifies the attribute `a`.
-fn is_specified(parts: &[Vec<u32>], a: &[u32]) -> (r: bool)
+pub(crate) fn is_specified(parts: &[Vec<u32>], a: &[u32]) -> (r: bool)
     requires
         parts@.len() >= 1,
     ensures
@@ -1229,7 +1229,7 @@ pub open spec fn no_defaulted(ctx: TreeCtx, f: nat, n: Seq<u32>, a: Seq<u32>, k:
 }
 
 /// A binding definition is in one of the `AttlistDecl`s read.
-proof fn lemma_default_at_bound(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int)
+pub proof fn lemma_default_at_bound(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int)
     requires
         default_at(ctx, n, a, k, p),
     ensures
