@@ -572,6 +572,53 @@ pub fn norm_ctx_of(x: &[u32]) -> (c: NormCtx)
     NormCtx { names, rts, decl }
 }
 
+/// What a reference to an entity reads, by its name (decision 0012, point 5): the replacement text
+/// of an internal entity, the character of a predefined entity the declarations do not declare,
+/// or nothing.
+pub enum EntityX {
+    Rt(Vec<u32>),
+    Char(u32),
+    Unread,
+}
+
+/// Executable: what a reference to `n` reads over the declarations `x`.
+pub fn entity_of(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, n: &[u32]) -> (r: EntityX)
+    requires
+        ctx_ok(x, *c),
+    ensures
+        match r {
+            EntityX::Rt(t) => rt_of(x, n@, t@),
+            EntityX::Char(ch) => (forall|r2: Seq<u32>| !rt_of(x, n@, r2)) && predefined_entity(n@) && !ge_declared_in(x, n@)
+                && ch == predefined_char(n@),
+            EntityX::Unread => (forall|r2: Seq<u32>| !rt_of(x, n@, r2)) && !(predefined_entity(n@) && !ge_declared_in(x, n@)),
+        },
+{
+    match find_name(&c.names, n) {
+        Some(k) => {
+            let r = copy_slice(&c.rts[k]);
+            proof {
+                assert(rt_of(x, n@, c.rts@[k as int]@));
+            }
+            EntityX::Rt(r)
+        },
+        None => {
+            proof {
+                assert forall|r2: Seq<u32>| !rt_of(x, n@, r2) by {
+                    if rt_of(x, n@, r2) {
+                        let k2 = choose|k2: int| 0 <= k2 < c.names@.len() && c.names@[k2]@ == n@ && c.rts@[k2]@ == r2;
+                    }
+                }
+            }
+            let declared = in_names(&c.decl, n);
+            if is_predefined(n) && !declared {
+                EntityX::Char(predefined_char_of(n))
+            } else {
+                EntityX::Unread
+            }
+        },
+    }
+}
+
 /// Executable: where `n` is in `names`, if it is.
 fn find_name(names: &[Vec<u32>], n: &[u32]) -> (r: Option<usize>)
     ensures
