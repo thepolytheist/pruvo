@@ -22,6 +22,7 @@ pub mod chars;
 pub mod comment;
 pub mod common;
 pub mod defaults;
+pub mod docmodel;
 pub mod document;
 pub mod dtd;
 pub mod element;
