@@ -50,7 +50,7 @@ use crate::interp::tags::tag_parts_of;
 #[cfg(verus_only)]
 use crate::interp::tags::vv;
 #[cfg(verus_only)]
-use crate::interp::tags::{lemma_t_mid, one};
+use crate::interp::tags::{att_piece, lemma_t_mid, one, tag_end};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -198,9 +198,34 @@ pub fn default_summary(y: &[u32], v: &[u32], b: Budget) -> (r: Sx)
                 }
                 return None;
             }
-            let (names, rtx) = internal_entities_of(y);
-            let t = tables_of(Ghost(y@), names, rtx);
-            let sk = split_summary(Ghost(y@), &t, refs.as_slice(), b);
+            // With no references the measure is (0, 0, 0) before the value's own characters,
+            // so the reference tables and the graph are not needed.
+            let sk: Sx = if refs.is_empty() {
+                proof {
+                    let ns = refs_view(refs@);
+                    let e = Seq::<(nat, nat, nat)>::empty();
+                    assert(combine_measures(e) == (0nat, 0nat, 0nat));
+                    assert forall|m: (nat, nat, nat)| #[trigger] msr(y@, ns)(m) <==> m == (0nat, 0nat, 0nat) by {
+                        if msr(y@, ns)(m) {
+                            let f = choose|f: nat| #[trigger] measures_of(measure_at(y@, f), ns, m);
+                            let ms = choose|ms: Seq<(nat, nat, nat)>|
+                                #![trigger combine_measures(ms)]
+                                ms.len() == ns.len() && (forall|i: int| 0 <= i < ns.len() ==> measure_at(y@, f)(ns[i].0, ns[i].1, #[trigger] ms[i]))
+                                    && m == combine_measures(ms);
+                            assert(ms =~= e);
+                        }
+                        if m == (0nat, 0nat, 0nat) {
+                            assert(measures_of(measure_at(y@, 0), ns, m));
+                        }
+                    }
+                    lemma_zero_summ(msr(y@, ns), cc);
+                }
+                Some((0, 0, 0))
+            } else {
+                let (names, rtx) = internal_entities_of(y);
+                let t = tables_of(Ghost(y@), names, rtx);
+                split_summary(Ghost(y@), &t, refs.as_slice(), b)
+            };
             let d = v.len() - 2;
             let c2: u128 = b.max_size as u128 + 1;
             let r: Sx = match sk {
@@ -232,14 +257,6 @@ pub open spec fn evens(o: Seq<Seq<u32>>) -> Seq<Seq<u32>> {
     Seq::new(o.len() / 2, |i: int| o[2 * i])
 }
 
-/// `S Name Eq AttValue`, with the name and the value as items (`tag_parts_t`).
-pub open spec fn item_p() -> Traced<Seq<u32>> {
-    t_cat(
-        t_lang(p_s(), nothing()),
-        t_cat(t_lang(p_name_grammar(), one()), t_cat(t_lang(p_eq(), nothing()), t_lang(p_att_value(), one()))),
-    )
-}
-
 /// `S Name Eq AttValue`, with the name as its item (`tag_names_t`).
 pub open spec fn item_n() -> Traced<Seq<u32>> {
     t_cat(
@@ -269,7 +286,7 @@ pub proof fn lemma_t_cat_in<A>(a: Traced<A>, b: Traced<A>, x: Seq<u32>, lo: int,
 proof fn lemma_item_p(x: Seq<u32>, lo: int, hi: int, o: Seq<Seq<u32>>)
     requires
         0 <= lo <= hi <= x.len(),
-        item_p()(x.subrange(lo, hi), o),
+        att_piece()(x.subrange(lo, hi), o),
     ensures
         o.len() == 2,
         item_n()(x.subrange(lo, hi), seq![o[0]]),
@@ -327,7 +344,7 @@ proof fn lemma_item_n(x: Seq<u32>, lo: int, hi: int, o: Seq<Seq<u32>>) -> (op: S
         o.len() == 1,
         op.len() == 2,
         op[0] == o[0],
-        item_p()(x.subrange(lo, hi), op),
+        att_piece()(x.subrange(lo, hi), op),
 {
     let (p1, j1) = lemma_t_mid(
         t_lang(p_s(), nothing()),
@@ -380,7 +397,7 @@ proof fn lemma_item_n(x: Seq<u32>, lo: int, hi: int, o: Seq<Seq<u32>>) -> (op: S
 /// The attributes of a tag, as parts and as names.
 proof fn lemma_items_pn(s: Seq<u32>, o: Seq<Seq<u32>>)
     requires
-        in_t_star(item_p(), s, o),
+        in_t_star(att_piece(), s, o),
     ensures
         o.len() % 2 == 0,
         in_t_star(item_n(), s, evens(o)),
@@ -388,8 +405,8 @@ proof fn lemma_items_pn(s: Seq<u32>, o: Seq<Seq<u32>>)
 {
     if s.len() > 0 {
         let (i, j) = choose|i: int, j: int|
-            1 <= i <= s.len() && 0 <= j <= o.len() && #[trigger] item_p()(s.subrange(0, i), o.subrange(0, j)) && in_t_star(
-                item_p(),
+            1 <= i <= s.len() && 0 <= j <= o.len() && #[trigger] att_piece()(s.subrange(0, i), o.subrange(0, j)) && in_t_star(
+                att_piece(),
                 s.subrange(i, s.len() as int),
                 o.subrange(j, o.len() as int),
             );
@@ -410,7 +427,7 @@ proof fn lemma_items_np(s: Seq<u32>, on: Seq<Seq<u32>>) -> (o: Seq<Seq<u32>>)
     requires
         in_t_star(item_n(), s, on),
     ensures
-        in_t_star(item_p(), s, o),
+        in_t_star(att_piece(), s, o),
         o.len() == 2 * on.len(),
         evens(o) == on,
     decreases s.len(),
@@ -443,15 +460,10 @@ proof fn lemma_items_np(s: Seq<u32>, on: Seq<Seq<u32>>) -> (o: Seq<Seq<u32>>)
     }
 }
 
-/// The end of a start tag: `S? ('>' | '/>')`.
-pub open spec fn tag_end_t() -> Traced<Seq<u32>> {
-    t_cat(t_opt(t_lang(p_s(), nothing())), t_alt(t_lang(lit(str(">")), nothing()), t_lang(lit(str("/>")), nothing())))
-}
-
 /// A tag end has no items.
 proof fn lemma_tag_end_empty(s: Seq<u32>, o: Seq<Seq<u32>>)
     requires
-        tag_end_t()(s, o),
+        tag_end()(s, o),
     ensures
         o.len() == 0,
 {
@@ -479,11 +491,11 @@ pub proof fn lemma_tag_names(tag: Seq<u32>, ps: Seq<Seq<u32>>)
     let len = tag.len() as int;
     assert(tag.subrange(0, len) =~= tag);
     let lt = t_lang(lit(str("<")), nothing::<Seq<u32>>());
-    let (a, ja) = lemma_t_mid(lt, t_cat(t_lang(p_name_grammar(), one()), t_cat(t_star(item_p()), tag_end_t())), tag, 0, len, ps);
+    let (a, ja) = lemma_t_mid(lt, t_cat(t_lang(p_name_grammar(), one()), t_cat(t_star(att_piece()), tag_end())), tag, 0, len, ps);
     let o1 = ps.subrange(ja, ps.len() as int);
-    let (b, jb) = lemma_t_mid(t_lang(p_name_grammar(), one()), t_cat(t_star(item_p()), tag_end_t()), tag, a, len, o1);
+    let (b, jb) = lemma_t_mid(t_lang(p_name_grammar(), one()), t_cat(t_star(att_piece()), tag_end()), tag, a, len, o1);
     let o2 = o1.subrange(jb, o1.len() as int);
-    let (c, jc) = lemma_t_mid(t_star(item_p()), tag_end_t(), tag, b, len, o2);
+    let (c, jc) = lemma_t_mid(t_star(att_piece()), tag_end(), tag, b, len, o2);
     let os = o2.subrange(0, jc);
     lemma_tag_end_empty(tag.subrange(c, len), o2.subrange(jc, o2.len() as int));
     lemma_items_pn(tag.subrange(b, c), os);
@@ -495,10 +507,10 @@ pub proof fn lemma_tag_names(tag: Seq<u32>, ps: Seq<Seq<u32>>)
     }
     let e: Seq<Seq<u32>> = Seq::empty();
     assert(o2.subrange(jc, o2.len() as int) =~= e);
-    assert(tag_end_t()(tag.subrange(c, len), e));
-    lemma_t_cat_in(t_star(item_n()), tag_end_t(), tag, b, c, len, evens(os), e);
-    lemma_t_cat_in(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end_t()), tag, a, b, len, seq![name], evens(os) + e);
-    lemma_t_cat_in(lt, t_cat(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end_t())), tag, 0, a, len, e, seq![name] + (evens(os) + e));
+    assert(tag_end()(tag.subrange(c, len), e));
+    lemma_t_cat_in(t_star(item_n()), tag_end(), tag, b, c, len, evens(os), e);
+    lemma_t_cat_in(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end()), tag, a, b, len, seq![name], evens(os) + e);
+    lemma_t_cat_in(lt, t_cat(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end())), tag, 0, a, len, e, seq![name] + (evens(os) + e));
     assert(e + (seq![name] + (evens(os) + e)) =~= names_of(ps)) by {
         assert forall|k: int| 0 <= k < names_of(ps).len() implies names_of(ps)[k] == (seq![name] + evens(os))[k] by {
             if k > 0 {
@@ -524,11 +536,11 @@ pub proof fn lemma_tag_parts_of_names(tag: Seq<u32>, ns: Seq<Seq<u32>>) -> (ps: 
     let len = tag.len() as int;
     assert(tag.subrange(0, len) =~= tag);
     let lt = t_lang(lit(str("<")), nothing::<Seq<u32>>());
-    let (a, ja) = lemma_t_mid(lt, t_cat(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end_t())), tag, 0, len, ns);
+    let (a, ja) = lemma_t_mid(lt, t_cat(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end())), tag, 0, len, ns);
     let o1 = ns.subrange(ja, ns.len() as int);
-    let (b, jb) = lemma_t_mid(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end_t()), tag, a, len, o1);
+    let (b, jb) = lemma_t_mid(t_lang(p_name_grammar(), whole()), t_cat(t_star(item_n()), tag_end()), tag, a, len, o1);
     let o2 = o1.subrange(jb, o1.len() as int);
-    let (c, jc) = lemma_t_mid(t_star(item_n()), tag_end_t(), tag, b, len, o2);
+    let (c, jc) = lemma_t_mid(t_star(item_n()), tag_end(), tag, b, len, o2);
     let on = o2.subrange(0, jc);
     lemma_tag_end_empty(tag.subrange(c, len), o2.subrange(jc, o2.len() as int));
     let os = lemma_items_np(tag.subrange(b, c), on);
@@ -540,10 +552,10 @@ pub proof fn lemma_tag_parts_of_names(tag: Seq<u32>, ns: Seq<Seq<u32>>) -> (ps: 
     }
     let e: Seq<Seq<u32>> = Seq::empty();
     assert(o2.subrange(jc, o2.len() as int) =~= e);
-    assert(tag_end_t()(tag.subrange(c, len), e));
-    lemma_t_cat_in(t_star(item_p()), tag_end_t(), tag, b, c, len, os, e);
-    lemma_t_cat_in(t_lang(p_name_grammar(), one()), t_cat(t_star(item_p()), tag_end_t()), tag, a, b, len, seq![name], os + e);
-    lemma_t_cat_in(lt, t_cat(t_lang(p_name_grammar(), one()), t_cat(t_star(item_p()), tag_end_t())), tag, 0, a, len, e, seq![name] + (os + e));
+    assert(tag_end()(tag.subrange(c, len), e));
+    lemma_t_cat_in(t_star(att_piece()), tag_end(), tag, b, c, len, os, e);
+    lemma_t_cat_in(t_lang(p_name_grammar(), one()), t_cat(t_star(att_piece()), tag_end()), tag, a, b, len, seq![name], os + e);
+    lemma_t_cat_in(lt, t_cat(t_lang(p_name_grammar(), one()), t_cat(t_star(att_piece()), tag_end())), tag, 0, a, len, e, seq![name] + (os + e));
     let ps = e + (seq![name] + (os + e));
     assert(ps =~= seq![name] + os);
     assert(ns =~= names_of(ps)) by {
@@ -713,6 +725,27 @@ pub proof fn lemma_reorder(
 pub open spec fn fold_upto(p: spec_fn(Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool, l: Seq<Seq<u32>>, k: int) -> spec_fn((nat, nat, nat)) -> bool {
     |m: (nat, nat, nat)|
         exists|ms: Seq<(nat, nat, nat)>| #![trigger combine_measures(ms)] ms_for(p, l.subrange(0, k), ms) && m == combine_measures(ms)
+}
+
+/// With no measure for the first `k` items, there is none for more.
+pub proof fn lemma_fold_none(p: spec_fn(Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool, l: Seq<Seq<u32>>, k: int, j: int)
+    requires
+        0 <= k <= j <= l.len(),
+        !exists|m: (nat, nat, nat)| #[trigger] fold_upto(p, l, k)(m),
+    ensures
+        !exists|m: (nat, nat, nat)| #[trigger] fold_upto(p, l, j)(m),
+    decreases j - k,
+{
+    if k < j {
+        lemma_fold_step(p, l, k);
+        assert forall|m: (nat, nat, nat)| !#[trigger] fold_upto(p, l, k + 1)(m) by {
+            if fold_upto(p, l, k + 1)(m) {
+                assert(comb(fold_upto(p, l, k), p(l[k]))(m));
+                let (m1, m2) = choose|m1: (nat, nat, nat), m2: (nat, nat, nat)| #[trigger] fold_upto(p, l, k)(m1) && #[trigger] p(l[k])(m2) && m == combine2(m1, m2);
+            }
+        }
+        lemma_fold_none(p, l, k + 1, j);
+    }
 }
 
 /// No items: the empty combination.
@@ -1094,6 +1127,10 @@ fn fold_defaults(
 
 /// Executable: the summary of the measures of the defaults applied to the element whose start tag
 /// is `tag` (`tag_default_measure`), capped by `b`.
+///
+/// `b` caps the summary's values, not the work: the DTD is read without a budget (`defaults_for`,
+/// `dtd_roots_x`). Call it only on a document whose expansion is within budget
+/// (`spec_expansion_result`), as `attrs::tag_attributes_in` requires.
 #[verifier::spinoff_prover]
 pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
     ensures
@@ -1224,6 +1261,9 @@ pub proof fn lemma_tags_fold(sa: bool, x0: Seq<u32>, tags: Seq<Seq<u32>>)
 
 /// Executable: the summary of the measures of the defaults applied to the elements whose start
 /// tags are `tags` (`tags_measure`), capped by `b`.
+///
+/// As for `tag_summary`, call it only on a document whose expansion is within budget. It stops at
+/// the first tag with no summary, since then the whole has none.
 pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: Sx)
     ensures
         summ_ok(|m: (nat, nat, nat)| tags_measure(sa, x0@, vv(tags@), m), sv(r), caps_of(b)),
@@ -1240,7 +1280,7 @@ pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: S
         lemma_zero_summ(fold_upto(pp, ts, 0), cc);
     }
     let mut i: usize = 0;
-    while i < tags.len()
+    while i < tags.len() && acc.is_some()
         invariant
             ts == vv(tags@),
             pp == tp(sa, x0@),
@@ -1265,8 +1305,11 @@ pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: S
         i += 1;
     }
     proof {
-        lemma_tags_fold(sa, x0@, ts);
         assert(ts.len() == tags@.len());
+        if acc is None {
+            lemma_fold_none(pp, ts, i as int, ts.len() as int);
+        }
+        lemma_tags_fold(sa, x0@, ts);
         crate::interp::measure::lemma_summ_ext(fold_upto(pp, ts, ts.len() as int), |m: (nat, nat, nat)| tags_measure(sa, x0@, ts, m), sv(acc), cc);
     }
     acc
