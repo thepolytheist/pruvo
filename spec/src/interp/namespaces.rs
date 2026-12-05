@@ -25,6 +25,9 @@ use crate::interp::grammar::{contains, lemma_cat_lit_left, lemma_contains};
 use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::model::{Attribute, Misc, Name, NamespaceBinding};
+#[cfg(verus_only)]
+use crate::model::{Element, Node};
 #[cfg(verus_only)]
 use crate::names::*;
 #[cfg(verus_only)]
@@ -602,6 +605,11 @@ pub proof fn lemma_ev_elem(c: ElemCheck, env: Seq<Binding>, marks: Seq<nat>, e: 
         ev_ok(c, env, marks, ser_node(RawNode::Element(e)) + rest) == (elem_all(c, env, e) && ev_ok(c, env, marks, rest)),
     decreases e, e.children.len() + 1,
 {
+    hide(ns_name);
+    hide(ns_attributes);
+    hide(ns_decl_attributes);
+    hide(in_scope);
+    hide(decls_of);
     let n = RawNode::Element(e);
     let env2 = env + decls_of(e.attributes);
     let m2 = marks.push(env.len());
@@ -1489,6 +1497,622 @@ pub fn nsc_violation_x(v: &[EventX]) -> (r: Option<Rule>)
         return Some(Rule::NscAttributesUnique);
     }
     None
+}
+
+// --- The model element as events (namespace processing) -----------------------------------------
+
+/// A model element written out: a start tag (name, attributes, namespace attributes, in-scope
+/// namespaces), an end tag, text, or a comment or processing instruction.
+pub enum MEvent {
+    Start(Name, Seq<Attribute>, Seq<Attribute>, Seq<NamespaceBinding>),
+    End,
+    Text(Seq<u32>),
+    Misc(Misc),
+}
+
+/// The events of a model node.
+pub open spec fn ser_mnode(n: Node) -> Seq<MEvent>
+    decreases n,
+{
+    match n {
+        Node::Element(e) => seq![MEvent::Start(e.name, e.attributes, e.namespace_attributes, e.in_scope_namespaces)]
+            + ser_mnodes(e.children) + seq![MEvent::End],
+        Node::Text(t) => seq![MEvent::Text(t)],
+        Node::Misc(m) => seq![MEvent::Misc(m)],
+    }
+}
+
+/// The events of a list of model nodes, one after the other.
+pub open spec fn ser_mnodes(cs: Seq<Node>) -> Seq<MEvent>
+    decreases cs,
+{
+    if cs.len() == 0 {
+        Seq::empty()
+    } else {
+        ser_mnode(cs[0]) + ser_mnodes(cs.drop_first())
+    }
+}
+
+/// The events of a list with one more node.
+pub proof fn lemma_ser_mnodes_push(cs: Seq<Node>, x: Node)
+    ensures
+        ser_mnodes(cs.push(x)) == ser_mnodes(cs) + ser_mnode(x),
+    decreases cs.len(),
+{
+    if cs.len() == 0 {
+        assert(cs.push(x).drop_first() =~= Seq::<Node>::empty());
+        assert(cs.push(x)[0] == x);
+        assert(ser_mnodes(Seq::<Node>::empty()) == Seq::<MEvent>::empty());
+        assert(ser_mnodes(cs) == Seq::<MEvent>::empty());
+        assert(ser_mnodes(cs.push(x)) =~= ser_mnode(x));
+    } else {
+        assert(cs.push(x).drop_first() =~= cs.drop_first().push(x));
+        lemma_ser_mnodes_push(cs.drop_first(), x);
+        assert(ser_mnodes(cs.push(x)) =~= ser_mnodes(cs) + ser_mnode(x));
+    }
+}
+
+/// Namespace processing over the raw tree's events: each start tag becomes the model's, with
+/// the bindings `env` in scope and the lengths `marks` that `env` returns to at end tags; an
+/// empty text is dropped.
+pub open spec fn ns_out(env: Seq<Binding>, marks: Seq<nat>, es: Seq<Event>) -> Seq<MEvent>
+    decreases es.len(),
+{
+    if es.len() == 0 {
+        Seq::empty()
+    } else {
+        let rest = es.subrange(1, es.len() as int);
+        match es[0] {
+            Event::Start(n, a) => {
+                let env2 = env + decls_of(a);
+                seq![MEvent::Start(ns_name(env2, n, true), ns_attributes(env2, a), ns_decl_attributes(env2, a), in_scope(env2))]
+                    + ns_out(env2, marks.push(env.len()), rest)
+            },
+            Event::End => if marks.len() == 0 {
+                seq![MEvent::End] + ns_out(env, marks, rest)
+            } else {
+                seq![MEvent::End] + ns_out(env.subrange(0, marks.last() as int), marks.drop_last(), rest)
+            },
+            Event::Text(t) => if t.len() == 0 {
+                ns_out(env, marks, rest)
+            } else {
+                seq![MEvent::Text(t)] + ns_out(env, marks, rest)
+            },
+            Event::Comment(c) => seq![MEvent::Misc(Misc::Comment(c))] + ns_out(env, marks, rest),
+            Event::Pi(t, d) => seq![MEvent::Misc(Misc::ProcessingInstruction { target: t, data: d })] + ns_out(env, marks, rest),
+        }
+    }
+}
+
+/// Over an element's events followed by `rest`, `ns_out` gives the events of its model element
+/// and then those of `rest`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_ns_out_elem(env: Seq<Binding>, marks: Seq<nat>, e: RawElement, rest: Seq<Event>)
+    ensures
+        ns_out(env, marks, ser_node(RawNode::Element(e)) + rest) == ser_mnode(Node::Element(ns_element(env, e))) + ns_out(env, marks, rest),
+    decreases e, e.children.len() + 1,
+{
+    hide(ns_name);
+    hide(ns_attributes);
+    hide(ns_decl_attributes);
+    hide(in_scope);
+    hide(decls_of);
+    let n = RawNode::Element(e);
+    let env2 = env + decls_of(e.attributes);
+    let m2 = marks.push(env.len());
+    let body = ser_children(n, e.children.len());
+    let tail = seq![Event::End] + rest;
+    lemma_ns_out_children(env2, m2, e, e.children.len(), tail);
+    let all = ser_node(n) + rest;
+    assert(ser_node(n) == seq![Event::Start(e.name, e.attributes)] + body + seq![Event::End]);
+    assert(all.subrange(1, all.len() as int) =~= body + tail);
+    assert(all[0] == Event::Start(e.name, e.attributes));
+    assert(tail[0] == Event::End);
+    assert(env2.subrange(0, env.len() as int) =~= env);
+    assert(m2.drop_last() =~= marks);
+    assert(tail.subrange(1, tail.len() as int) =~= rest);
+    let me = ns_element(env, e);
+    assert(ns_out(env2, m2, tail) == seq![MEvent::End] + ns_out(env, marks, rest));
+    assert(ser_mnode(Node::Element(me)) == seq![MEvent::Start(me.name, me.attributes, me.namespace_attributes, me.in_scope_namespaces)]
+        + ser_mnodes(me.children) + seq![MEvent::End]);
+    assert(ns_out(env, marks, all) =~= ser_mnode(Node::Element(me)) + ns_out(env, marks, rest));
+}
+
+/// Over the events of the first `k` children of `e` followed by `rest`, `ns_out` gives the
+/// events of their model nodes and then those of `rest`.
+pub proof fn lemma_ns_out_children(env: Seq<Binding>, marks: Seq<nat>, e: RawElement, k: nat, rest: Seq<Event>)
+    requires
+        k <= e.children.len(),
+    ensures
+        ns_out(env, marks, ser_children(RawNode::Element(e), k) + rest) == ser_mnodes(ns_children(env, e, k)) + ns_out(env, marks, rest),
+    decreases e, k,
+{
+    let n = RawNode::Element(e);
+    if k == 0 {
+        assert(ser_children(n, 0) + rest =~= rest);
+        assert(ns_children(env, e, 0) =~= Seq::<Node>::empty());
+        assert(ser_mnodes(Seq::<Node>::empty()) =~= Seq::<MEvent>::empty());
+        assert(ser_mnodes(ns_children(env, e, 0)) + ns_out(env, marks, rest) =~= ns_out(env, marks, rest));
+    } else {
+        let ch = e.children[k - 1];
+        let sn = ser_node(ch);
+        let r0 = ns_children(env, e, (k - 1) as nat);
+        lemma_ns_out_children(env, marks, e, (k - 1) as nat, sn + rest);
+        assert(ser_children(n, k) + rest =~= ser_children(n, (k - 1) as nat) + (sn + rest));
+        let l = sn + rest;
+        match ch {
+            RawNode::Element(d) => {
+                lemma_ns_out_elem(env, marks, d, rest);
+                lemma_ser_mnodes_push(r0, Node::Element(ns_element(env, d)));
+            },
+            RawNode::Text(t) => {
+                assert(l.subrange(1, l.len() as int) =~= rest);
+                if t.len() > 0 {
+                    lemma_ser_mnodes_push(r0, Node::Text(t));
+                }
+            },
+            RawNode::Comment(c) => {
+                assert(l.subrange(1, l.len() as int) =~= rest);
+                lemma_ser_mnodes_push(r0, Node::Misc(Misc::Comment(c)));
+            },
+            RawNode::Pi(t, d) => {
+                assert(l.subrange(1, l.len() as int) =~= rest);
+                lemma_ser_mnodes_push(r0, Node::Misc(Misc::ProcessingInstruction { target: t, data: d }));
+            },
+        }
+        assert(ser_mnodes(ns_children(env, e, k)) + ns_out(env, marks, rest) =~= ser_mnodes(r0) + ns_out(env, marks, l));
+    }
+}
+
+// --- Executable namespace processing ------------------------------------------------------------
+
+/// An executable model name.
+pub struct NameX {
+    pub namespace: Option<Vec<u32>>,
+    pub local: Vec<u32>,
+    pub prefix: Option<Vec<u32>>,
+}
+
+/// The name a `NameX` stands for.
+pub open spec fn name_v(n: NameX) -> Name {
+    Name { namespace: ov(n.namespace), local: n.local@, prefix: ov(n.prefix) }
+}
+
+/// An executable model attribute.
+pub struct AttributeX {
+    pub name: NameX,
+    pub value: Vec<u32>,
+    pub specified: bool,
+}
+
+/// The attribute an `AttributeX` stands for.
+pub open spec fn att_v(a: AttributeX) -> Attribute {
+    Attribute { name: name_v(a.name), value: a.value@, specified: a.specified }
+}
+
+/// The attributes `AttributeX`s stand for.
+pub open spec fn atts_v(v: Seq<AttributeX>) -> Seq<Attribute> {
+    v.map_values(|a: AttributeX| att_v(a))
+}
+
+/// The in-scope namespaces executable bindings stand for.
+pub open spec fn nbs_v(v: Seq<BX>) -> Seq<NamespaceBinding> {
+    v.map_values(|b: BX| NamespaceBinding { prefix: ov(b.0), namespace: b.1@ })
+}
+
+/// An executable model event.
+pub enum MEventX {
+    Start(NameX, Vec<AttributeX>, Vec<AttributeX>, Vec<BX>),
+    End,
+    Text(Vec<u32>),
+    Comment(Vec<u32>),
+    Pi(Vec<u32>, Vec<u32>),
+}
+
+/// The event an `MEventX` stands for.
+pub open spec fn mev_v(e: MEventX) -> MEvent {
+    match e {
+        MEventX::Start(n, a, d, b) => MEvent::Start(name_v(n), atts_v(a@), atts_v(d@), nbs_v(b@)),
+        MEventX::End => MEvent::End,
+        MEventX::Text(t) => MEvent::Text(t@),
+        MEventX::Comment(c) => MEvent::Misc(Misc::Comment(c@)),
+        MEventX::Pi(t, d) => MEvent::Misc(Misc::ProcessingInstruction { target: t@, data: d@ }),
+    }
+}
+
+/// The events `MEventX`s stand for.
+pub open spec fn mevs(v: Seq<MEventX>) -> Seq<MEvent> {
+    v.map_values(|e: MEventX| mev_v(e))
+}
+
+/// A copy of an optional string.
+#[allow(clippy::manual_map)]
+fn copy_opt(o: &Option<Vec<u32>>) -> (r: Option<Vec<u32>>)
+    ensures
+        ov(r) == ov(*o),
+{
+    match o {
+        Some(p) => Some(copy_slice(p.as_slice())),
+        None => None,
+    }
+}
+
+/// Two optional strings are equal.
+fn opt_eq(a: &Option<Vec<u32>>, b: &Option<Vec<u32>>) -> (r: bool)
+    ensures
+        r == (ov(*a) == ov(*b)),
+{
+    match (a, b) {
+        (Some(p), Some(q)) => seq_eq(p.as_slice(), q.as_slice()),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+/// Executable `lookup` of the default namespace.
+fn lookup_default_x(env: &[BX]) -> (r: Option<usize>)
+    ensures
+        match r {
+            Some(i) => i < env@.len() && lookup(envv(env@), None) == Some(env@[i as int].1@),
+            None => lookup(envv(env@), None) is None,
+        },
+{
+    let ghost ev = envv(env@);
+    let mut j: usize = env.len();
+    proof {
+        assert(ev.subrange(0, j as int) =~= ev);
+    }
+    while j > 0
+        invariant
+            ev == envv(env@),
+            j <= env@.len(),
+            lookup(ev, None) == lookup(ev.subrange(0, j as int), None),
+        decreases j,
+    {
+        let ghost s = ev.subrange(0, j as int);
+        proof {
+            assert(s.drop_last() =~= ev.subrange(0, j as int - 1));
+            assert(s.last() == bview(env@[j as int - 1]));
+        }
+        if env[j - 1].0.is_none() {
+            if env[j - 1].1.is_empty() {
+                return None;
+            }
+            return Some(j - 1);
+        }
+        j -= 1;
+    }
+    None
+}
+
+/// Executable `ns_name`.
+#[allow(unused_variables, clippy::manual_map)]
+fn ns_name_x(env: &[BX], q: &[u32], elem: bool) -> (r: NameX)
+    ensures
+        name_v(r) == ns_name(envv(env@), q@, elem),
+{
+    let ghost ev = envv(env@);
+    match qname_parts_of(q) {
+        Some((Some(p), l)) => {
+            let ns = match lookup_x(env, p.as_slice()) {
+                Some(i) => Some(copy_slice(env[i].1.as_slice())),
+                None => None,
+            };
+            proof {
+                assert(qname_parts(q@, Some(p@), l@));
+                let (p2, l2) = choose|p2: Seq<u32>, l2: Seq<u32>| #[trigger] qname_parts(q@, Some(p2), l2);
+                lemma_qname_parts_unique(q@, Some(p2), l2, Some(p@), l@);
+            }
+            NameX { namespace: ns, local: l, prefix: Some(p) }
+        },
+        other => {
+            proof {
+                assert forall|p2: Seq<u32>, l2: Seq<u32>| !#[trigger] qname_parts(q@, Some(p2), l2) by {
+                    if qname_parts(q@, Some(p2), l2) {
+                        match other {
+                            Some((None, l)) => lemma_qname_parts_unique(q@, Some(p2), l2, None, l@),
+                            _ => {},
+                        }
+                    }
+                }
+            }
+            let ns = if elem {
+                match lookup_default_x(env) {
+                    Some(i) => Some(copy_slice(env[i].1.as_slice())),
+                    None => None,
+                }
+            } else {
+                None
+            };
+            NameX { namespace: ns, local: copy_slice(q), prefix: None }
+        },
+    }
+}
+
+/// Executable `ns_attribute`.
+fn ns_attribute_x(env: &[BX], a: &AttX) -> (r: AttributeX)
+    ensures
+        att_v(r) == ns_attribute(envv(env@), attx(*a)),
+{
+    let name = match ns_decl_x(a.0.as_slice()) {
+        Some(None) => NameX { namespace: Some(xmlns_ns_x()), local: xmlns_x(), prefix: None },
+        Some(Some(p)) => NameX { namespace: Some(xmlns_ns_x()), local: p, prefix: Some(xmlns_x()) },
+        None => ns_name_x(env, a.0.as_slice(), false),
+    };
+    AttributeX { name, value: copy_slice(a.1.as_slice()), specified: a.2 }
+}
+
+/// Executable `ns_attributes` and `ns_decl_attributes`.
+fn ns_atts_x(env: &[BX], atts: &[AttX]) -> (r: (Vec<AttributeX>, Vec<AttributeX>))
+    ensures
+        atts_v(r.0@) == ns_attributes(envv(env@), attxs(atts@)),
+        atts_v(r.1@) == ns_decl_attributes(envv(env@), attxs(atts@)),
+{
+    let ghost ev = envv(env@);
+    let ghost av = attxs(atts@);
+    let mut plain: Vec<AttributeX> = Vec::new();
+    let mut decl: Vec<AttributeX> = Vec::new();
+    let mut i: usize = 0;
+    proof {
+        assert(av.subrange(0, 0) =~= Seq::<RawAttribute>::empty());
+        assert(atts_v(plain@) =~= Seq::<Attribute>::empty());
+        assert(atts_v(decl@) =~= Seq::<Attribute>::empty());
+    }
+    while i < atts.len()
+        invariant
+            ev == envv(env@),
+            av == attxs(atts@),
+            i <= atts@.len(),
+            atts_v(plain@) == ns_attributes(ev, av.subrange(0, i as int)),
+            atts_v(decl@) == ns_decl_attributes(ev, av.subrange(0, i as int)),
+        decreases atts@.len() - i,
+    {
+        let ghost p0 = plain@;
+        let ghost d0 = decl@;
+        proof {
+            let s1 = av.subrange(0, i as int + 1);
+            assert(s1.drop_last() =~= av.subrange(0, i as int));
+            assert(s1.last() == attx(atts@[i as int]));
+        }
+        let is_decl = ns_decl_x(atts[i].0.as_slice()).is_some();
+        let x = ns_attribute_x(env, &atts[i]);
+        if is_decl {
+            decl.push(x);
+            proof {
+                assert(atts_v(decl@) =~= atts_v(d0).push(att_v(x)));
+            }
+        } else {
+            plain.push(x);
+            proof {
+                assert(atts_v(plain@) =~= atts_v(p0).push(att_v(x)));
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert(av.subrange(0, atts@.len() as int) =~= av);
+    }
+    (plain, decl)
+}
+
+/// Executable `in_scope`.
+fn in_scope_x(env: &[BX]) -> (r: Vec<BX>)
+    ensures
+        nbs_v(r@) == in_scope(envv(env@)),
+{
+    let ghost ev = envv(env@);
+    let mut r: Vec<BX> = Vec::new();
+    let mut i: usize = env.len();
+    proof {
+        assert(ev.subrange(i as int, ev.len() as int) =~= Seq::<Binding>::empty());
+        assert(nbs_v(r@) =~= Seq::<NamespaceBinding>::empty());
+    }
+    while i > 0
+        invariant
+            ev == envv(env@),
+            i <= env@.len(),
+            nbs_v(r@) == in_scope(ev.subrange(i as int, ev.len() as int)),
+        decreases i,
+    {
+        let b = &env[i - 1];
+        let mut later = false;
+        let mut j: usize = i;
+        while j < env.len() && !later
+            invariant
+                ev == envv(env@),
+                0 < i <= j <= env@.len(),
+                later == exists|t: int| i <= t < j && #[trigger] ev[t].0 == ev[i - 1].0,
+            decreases env@.len() - j,
+        {
+            proof {
+                assert(ev[j as int] == bview(env@[j as int]));
+                assert(ev[i - 1] == bview(env@[i - 1]));
+            }
+            if opt_eq(&env[j].0, &env[i - 1].0) {
+                later = true;
+                proof {
+                    assert(ev[j as int].0 == ev[i - 1].0);
+                }
+            }
+            proof {
+                if !later {
+                    assert forall|t: int| i <= t < j + 1 implies #[trigger] ev[t].0 != ev[i - 1].0 by {
+                        if t < j {
+                            if ev[t].0 == ev[i - 1].0 {
+                                assert(exists|t: int| i <= t < j && #[trigger] ev[t].0 == ev[i - 1].0);
+                            }
+                        }
+                    }
+                }
+            }
+            j += 1;
+        }
+        let ghost sub = ev.subrange(i - 1, ev.len() as int);
+        proof {
+            assert(sub.drop_first() =~= ev.subrange(i as int, ev.len() as int));
+            assert(sub[0] == ev[i - 1]);
+            assert(later == exists|t: int| 0 <= t < sub.len() - 1 && #[trigger] sub.drop_first()[t].0 == sub[0].0) by {
+                if later {
+                    let t = choose|t: int| i <= t < j && #[trigger] ev[t].0 == ev[i - 1].0;
+                    assert(sub.drop_first()[t - i] == ev[t]);
+                }
+                if exists|t: int| 0 <= t < sub.len() - 1 && #[trigger] sub.drop_first()[t].0 == sub[0].0 {
+                    let t = choose|t: int| 0 <= t < sub.len() - 1 && #[trigger] sub.drop_first()[t].0 == sub[0].0;
+                    assert(sub.drop_first()[t] == ev[t + i]);
+                    if !later {
+                        assert(ev[t + i].0 != ev[i - 1].0);
+                    }
+                }
+            }
+        }
+        let skip = later || (b.0.is_none() && b.1.is_empty());
+        if !skip {
+            let ghost r0 = r@;
+            r.insert(0, (copy_opt(&b.0), copy_slice(b.1.as_slice())));
+            proof {
+                assert(nbs_v(r@) =~= seq![NamespaceBinding { prefix: sub[0].0, namespace: sub[0].1 }] + nbs_v(r0));
+            }
+        }
+        i -= 1;
+    }
+    proof {
+        assert(ev.subrange(0, ev.len() as int) =~= ev);
+    }
+    r
+}
+
+/// Executable namespace processing: the model element of the tree whose events are `v`, as
+/// events (`ser_mnode(Node::Element(ns_root(e)))`).
+#[allow(clippy::manual_map)]
+pub fn ns_events(v: &[EventX]) -> (r: Vec<MEventX>)
+    ensures
+        forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) ==> mevs(r@) == #[trigger] ser_mnode(Node::Element(ns_root(e))),
+{
+    let ghost all = evs(v@);
+    let mut env = root_env_x();
+    let mut marks: Vec<usize> = Vec::new();
+    let mut out: Vec<MEventX> = Vec::new();
+    let mut i: usize = 0;
+    proof {
+        assert(all.subrange(0, all.len() as int) =~= all);
+        assert(marks@.map_values(|m: usize| m as nat) =~= Seq::<nat>::empty());
+        assert(mevs(out@) =~= Seq::<MEvent>::empty());
+    }
+    while i < v.len()
+        invariant
+            all == evs(v@),
+            i <= v@.len(),
+            ns_out(root_env(), Seq::empty(), all) == mevs(out@) + ns_out(envv(env@), marks@.map_values(|m: usize| m as nat), all.subrange(i as int, all.len() as int)),
+            forall|k: int| 0 <= k < marks@.len() ==> #[trigger] marks@[k] <= env@.len(),
+            forall|a: int, b: int| 0 <= a < b < marks@.len() ==> #[trigger] marks@[a] <= #[trigger] marks@[b],
+        decreases v@.len() - i,
+    {
+        let ghost s = all.subrange(i as int, all.len() as int);
+        let ghost mv = marks@.map_values(|m: usize| m as nat);
+        let ghost o0 = out@;
+        let ghost e0 = env@;
+        proof {
+            assert(s[0] == ev_view(v@[i as int]));
+            assert(s.subrange(1, s.len() as int) =~= all.subrange(i as int + 1, all.len() as int));
+        }
+        match &v[i] {
+            EventX::Start(n, a) => {
+                let ds = decls_x(a.as_slice());
+                let old = env.len();
+                let mut k: usize = 0;
+                while k < ds.len()
+                    invariant
+                        k <= ds@.len(),
+                        envv(env@) == envv(e0) + envv(ds@).subrange(0, k as int),
+                        env@.len() == e0.len() + k,
+                        forall|q: int| 0 <= q < e0.len() ==> #[trigger] env@[q] == e0[q],
+                    decreases ds@.len() - k,
+                {
+                    let item: BX = (copy_opt(&ds[k].0), copy_slice(ds[k].1.as_slice()));
+                    proof {
+                        assert(bview(item) == bview(ds@[k as int]));
+                    }
+                    let ghost before = env@;
+                    env.push(item);
+                    proof {
+                        assert(envv(env@) =~= envv(before).push(bview(item)));
+                        assert(envv(ds@).subrange(0, k as int + 1) =~= envv(ds@).subrange(0, k as int).push(bview(ds@[k as int])));
+                        assert(envv(env@) =~= envv(e0) + envv(ds@).subrange(0, k as int + 1));
+                    }
+                    k += 1;
+                }
+                proof {
+                    assert(envv(ds@).subrange(0, ds@.len() as int) =~= envv(ds@));
+                }
+                let name = ns_name_x(env.as_slice(), n.as_slice(), true);
+                let (pa, da) = ns_atts_x(env.as_slice(), a.as_slice());
+                let sc = in_scope_x(env.as_slice());
+                out.push(MEventX::Start(name, pa, da, sc));
+                marks.push(old);
+                proof {
+                    assert(marks@.map_values(|m: usize| m as nat) =~= mv.push(old as nat));
+                    assert(mevs(out@) =~= mevs(o0).push(mev_v(out@.last())));
+                }
+            },
+            EventX::End => {
+                out.push(MEventX::End);
+                proof {
+                    assert(mevs(out@) =~= mevs(o0).push(MEvent::End));
+                }
+                if !marks.is_empty() {
+                    let m = marks.pop().unwrap();
+                    while env.len() > m
+                        invariant
+                            m <= e0.len(),
+                            env@.len() >= m,
+                            env@.len() <= e0.len(),
+                            env@ == e0.subrange(0, env@.len() as int),
+                        decreases env@.len(),
+                    {
+                        env.pop();
+                        proof {
+                            assert(env@ =~= e0.subrange(0, env@.len() as int));
+                        }
+                    }
+                    proof {
+                        assert(env@ =~= e0.subrange(0, m as int));
+                        assert(marks@.map_values(|m: usize| m as nat) =~= mv.drop_last());
+                        assert(envv(env@) =~= envv(e0).subrange(0, m as int));
+                    }
+                }
+            },
+            EventX::Text(t) => {
+                if !t.is_empty() {
+                    out.push(MEventX::Text(copy_slice(t.as_slice())));
+                    proof {
+                        assert(mevs(out@) =~= mevs(o0).push(MEvent::Text(t@)));
+                    }
+                }
+            },
+            EventX::Comment(c) => {
+                out.push(MEventX::Comment(copy_slice(c.as_slice())));
+                proof {
+                    assert(mevs(out@) =~= mevs(o0).push(MEvent::Misc(Misc::Comment(c@))));
+                }
+            },
+            EventX::Pi(t, d) => {
+                out.push(MEventX::Pi(copy_slice(t.as_slice()), copy_slice(d.as_slice())));
+                proof {
+                    assert(mevs(out@) =~= mevs(o0).push(MEvent::Misc(Misc::ProcessingInstruction { target: t@, data: d@ })));
+                }
+            },
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) implies mevs(out@) == #[trigger] ser_mnode(Node::Element(ns_root(e))) by {
+            lemma_ns_out_elem(root_env(), Seq::empty(), e, Seq::empty());
+            assert(ser_node(RawNode::Element(e)) + Seq::<Event>::empty() =~= ser_node(RawNode::Element(e)));
+            assert(ns_out(root_env(), Seq::<nat>::empty(), Seq::<Event>::empty()) == Seq::<MEvent>::empty());
+            assert(mevs(out@) =~= mevs(out@) + Seq::<MEvent>::empty());
+        }
+    }
+    out
 }
 
 } // verus!

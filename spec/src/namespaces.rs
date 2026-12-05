@@ -1,5 +1,6 @@
 //! Namespaces in XML 1.0 (Third Edition): the productions (decision 0011, point 1) and the four
-//! namespace constraints over the document's raw tree (decision 0011, point 3; decision 0012).
+//! namespace constraints over the document's raw tree (decision 0011, point 3; decision 0012),
+//! and namespace processing of that tree into `model::Element`s (decision 0012, point 6).
 //!
 //! "NS" below is Namespaces in XML 1.0 (Third Edition), W3C Recommendation 8 December 2009. Its
 //! productions are named `ns_p_*` to keep them apart from XML 1.0's. The orphaned productions
@@ -10,6 +11,8 @@
 use crate::cdata::any_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::model::{Attribute, Element, Misc, Name, NamespaceBinding, Node};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -300,6 +303,142 @@ pub open spec fn nsc_violation(e: RawElement) -> Option<Rule> {
     } else {
         None
     }
+}
+
+// --- Namespace processing (NS §6; decision 0012, point 6) --------------------------------------------
+
+/// The model name of an element (`elem`) or attribute named `q`, with the bindings `env` in scope
+/// (NS §6.2): a prefixed name is in the namespace its prefix is bound to; an unprefixed element
+/// name is in the default namespace, if any; an unprefixed attribute name is in none. For a
+/// tree that passes Prefix Declared, every prefix other than `xmlns` is bound.
+pub open spec fn ns_name(env: Seq<Binding>, q: Seq<u32>, elem: bool) -> Name {
+    if exists|p: Seq<u32>, l: Seq<u32>| #[trigger] qname_parts(q, Some(p), l) {
+        let (p, l) = choose|p: Seq<u32>, l: Seq<u32>| #[trigger] qname_parts(q, Some(p), l);
+        Name { namespace: lookup(env, Some(p)), local: l, prefix: Some(p) }
+    } else {
+        Name { namespace: if elem { lookup(env, None) } else { None }, local: q, prefix: None }
+    }
+}
+
+/// The model name of a namespace declaration attribute that declares `p` (NS §3): in the
+/// `xmlns` namespace; `xmlns` itself has no prefix, and `xmlns:p` has local part `p` and
+/// prefix `xmlns`.
+pub open spec fn decl_name(p: Option<Seq<u32>>) -> Name {
+    match p {
+        None => Name { namespace: Some(xmlns_ns()), local: str("xmlns"), prefix: None },
+        Some(p) => Name { namespace: Some(xmlns_ns()), local: p, prefix: Some(str("xmlns")) },
+    }
+}
+
+/// The model attribute of the raw attribute `a`, with the bindings `env` in scope. Its value
+/// is the raw tree's normalized value (§3.3.3); `specified` says whether the tag gave it.
+pub open spec fn ns_attribute(env: Seq<Binding>, a: RawAttribute) -> Attribute {
+    Attribute {
+        name: match ns_decl(a.name) {
+            Some(p) => decl_name(p),
+            None => ns_name(env, a.name, false),
+        },
+        value: a.value,
+        specified: a.specified,
+    }
+}
+
+/// The attributes among `atts` that are not namespace declarations, as model attributes, in
+/// order (Infoset §2.2 [attributes]).
+pub open spec fn ns_attributes(env: Seq<Binding>, atts: Seq<RawAttribute>) -> Seq<Attribute>
+    decreases atts.len(),
+{
+    if atts.len() == 0 {
+        Seq::empty()
+    } else {
+        let r = ns_attributes(env, atts.drop_last());
+        if ns_decl(atts.last().name) is None {
+            r.push(ns_attribute(env, atts.last()))
+        } else {
+            r
+        }
+    }
+}
+
+/// The namespace declarations among `atts`, as model attributes, in order (Infoset §2.2
+/// [namespace attributes]).
+pub open spec fn ns_decl_attributes(env: Seq<Binding>, atts: Seq<RawAttribute>) -> Seq<Attribute>
+    decreases atts.len(),
+{
+    if atts.len() == 0 {
+        Seq::empty()
+    } else {
+        let r = ns_decl_attributes(env, atts.drop_last());
+        if ns_decl(atts.last().name) is Some {
+            r.push(ns_attribute(env, atts.last()))
+        } else {
+            r
+        }
+    }
+}
+
+/// The bindings in scope with the bindings `env` (Infoset §2.2 [in-scope namespaces]): one
+/// per prefix bound in `env`, from the binding that wins (`lookup`), in the order of those
+/// bindings; the default namespace only when its value is not empty (NS §6.2). The first is
+/// `xml`, unless an element redeclares it.
+pub open spec fn in_scope(env: Seq<Binding>) -> Seq<NamespaceBinding>
+    decreases env.len(),
+{
+    if env.len() == 0 {
+        Seq::empty()
+    } else {
+        let rest = in_scope(env.drop_first());
+        let b = env[0];
+        if (exists|j: int| 0 <= j < env.len() - 1 && #[trigger] env.drop_first()[j].0 == b.0) || (b.0 is None && b.1.len() == 0) {
+            rest
+        } else {
+            seq![NamespaceBinding { prefix: b.0, namespace: b.1 }] + rest
+        }
+    }
+}
+
+/// The model element of the raw element `e`, with the bindings `env` in scope before its own
+/// declarations (NS §6; decision 0012, point 6).
+pub open spec fn ns_element(env: Seq<Binding>, e: RawElement) -> Element
+    decreases e, e.children.len() + 1,
+{
+    let env2 = env + decls_of(e.attributes);
+    Element {
+        name: ns_name(env2, e.name, true),
+        attributes: ns_attributes(env2, e.attributes),
+        namespace_attributes: ns_decl_attributes(env2, e.attributes),
+        in_scope_namespaces: in_scope(env2),
+        children: ns_children(env2, e, e.children.len()),
+    }
+}
+
+/// The model nodes of the first `k` children of `e`, with the bindings `env` in scope at `e`
+/// (its own included). An empty text node is dropped: the model's text is never empty
+/// (`model::inv_children`). A comment and a processing instruction become `Misc` nodes.
+pub open spec fn ns_children(env: Seq<Binding>, e: RawElement, k: nat) -> Seq<Node>
+    decreases e, k,
+{
+    if k == 0 || k > e.children.len() {
+        Seq::empty()
+    } else {
+        let r = ns_children(env, e, (k - 1) as nat);
+        match e.children[k - 1] {
+            RawNode::Element(d) => r.push(Node::Element(ns_element(env, d))),
+            RawNode::Text(t) => if t.len() == 0 {
+                r
+            } else {
+                r.push(Node::Text(t))
+            },
+            RawNode::Comment(c) => r.push(Node::Misc(Misc::Comment(c))),
+            RawNode::Pi(t, d) => r.push(Node::Misc(Misc::ProcessingInstruction { target: t, data: d })),
+        }
+    }
+}
+
+/// The model element of the document element `e`: namespace processing with only `xml` in
+/// scope (`root_env`).
+pub open spec fn ns_root(e: RawElement) -> Element {
+    ns_element(root_env(), e)
 }
 
 } // verus!
