@@ -1,5 +1,6 @@
-//! Checkers for the document model (`crate::docmodel`): the values of an XML declaration, and the
-//! comments and processing instructions of a run of [27] `Misc`.
+//! Checkers for the document model (`crate::docmodel`): the values of an XML declaration, the
+//! comments and processing instructions of a run of [27] `Misc`, the parts of the prolog, and the
+//! document as a `model::Document` (`document_model`).
 
 #[cfg(verus_only)]
 use crate::cdata::any_char;
@@ -10,18 +11,31 @@ use crate::common::{p_s, space};
 #[cfg(verus_only)]
 use crate::docmodel::*;
 #[cfg(verus_only)]
+use crate::element::p_element;
+#[cfg(verus_only)]
 use crate::encoding::p_encoding_decl;
 #[cfg(verus_only)]
+use crate::entities::empty_when_empty;
+#[cfg(verus_only)]
 use crate::entities::{doctypedecl_with, prolog_with};
+#[cfg(verus_only)]
+use crate::expansion::doc_split_raw;
 #[cfg(verus_only)]
 use crate::expansion::nothing;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
+#[cfg(verus_only)]
+use crate::interp::build::evs;
 use crate::interp::comment::ends_comment;
 use crate::interp::common::is_space;
 #[cfg(verus_only)]
+use crate::interp::content::ser_node;
+#[cfg(verus_only)]
 use crate::interp::content::{lemma_tl_star_at, tl};
+use crate::interp::doctree::doc_tree_events;
+#[cfg(verus_only)]
+use crate::interp::doctree::{doc_tree_l, lemma_tree_is_element};
 use crate::interp::dtd::is_int_subset;
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
@@ -35,11 +49,18 @@ use crate::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right};
 use crate::interp::names::is_name_start_char;
 #[cfg(verus_only)]
 use crate::interp::namespaces::ov;
+use crate::interp::namespaces::{MEventX, ns_events};
+#[cfg(verus_only)]
+use crate::interp::namespaces::{mevs, ser_mnode};
+use crate::interp::normalize::le_norm_of;
 use crate::interp::pi::ends_pi;
 #[cfg(verus_only)]
 use crate::interp::prolog_layout::*;
+use crate::interp::split::document_split;
 #[cfg(verus_only)]
 use crate::interp::split::{lemma_comment_lt, lemma_pi_lt};
+#[cfg(verus_only)]
+use crate::interp::split::{lemma_doc_split_unique, lemma_elem_start, lemma_prolog_parts_unique};
 #[cfg(verus_only)]
 use crate::interp::split::{
     lemma_prolog_decl_at, lemma_prolog_doctype_at, lemma_prolog_misc_at, lemma_prolog_parts,
@@ -59,9 +80,15 @@ use crate::interp::xml_decl::{
 };
 use crate::interp::xml_decl::{ends_xml_decl, first_nonspace_exec, second_quote};
 #[cfg(verus_only)]
+use crate::model::{Document, Node};
+#[cfg(verus_only)]
 use crate::model::{Misc, XmlDeclaration};
 #[cfg(verus_only)]
 use crate::names::name_start_char;
+#[cfg(verus_only)]
+use crate::namespaces::ns_root;
+#[cfg(verus_only)]
+use crate::normalize::le_norm;
 #[cfg(verus_only)]
 use crate::pi::{p_pi, p_pi_target, pi_content};
 #[cfg(verus_only)]
@@ -70,6 +97,10 @@ use crate::prolog::p_misc;
 use crate::prolog::{p_sd_decl, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
 use crate::traced::*;
+#[cfg(verus_only)]
+use crate::tree::nodes_at;
+#[cfg(verus_only)]
+use crate::tree::{RawElement, doc_tree, ref_nodes, tree_ctx, tree_element_t};
 #[cfg(verus_only)]
 use crate::tree::{RawNode, comment_leaf, pi_leaf, pi_parts};
 use vstd::prelude::*;
@@ -1011,7 +1042,7 @@ fn tail_at(t: &[u32], b: usize) -> (r: bool)
         r == (b + 1 < t@.len() && t@[b as int] == 0x3C && ((b + 2 < t@.len() && t@[b + 1] == 0x21 && t@[b + 2] == 0x44)
             || name_start_char()(t@[b + 1]))),
 {
-    let r = b + 1 < t.len() && t[b] == 0x3C && ((b + 2 < t.len() && t[b + 1] == 0x21 && t[b + 2] == 0x44) || is_name_start_char(t[b + 1]));
+    let r = !t.is_empty() && b < t.len() - 1 && t[b] == 0x3C && ((b < t.len() - 2 && t[b + 1] == 0x21 && t[b + 2] == 0x44) || is_name_start_char(t[b + 1]));
     proof {
         if r {
             let e = if b + 3 <= t@.len() { b + 3 } else { b + 2 };
@@ -1104,6 +1135,521 @@ pub fn prolog_positions(t: &[u32], x: &[u32], i: usize) -> (p: (usize, usize, us
         b
     };
     (a, b, c)
+}
+
+// --- The document ---------------------------------------------------------------------------------
+
+/// A [23] `XMLDecl` with values is a [23] `XMLDecl`.
+#[verifier::spinoff_prover]
+proof fn lemma_decl_of_grammar(s: Seq<u32>, d: XmlDeclaration)
+    requires
+        xml_decl_of(s, d),
+    ensures
+        p_xml_decl()(s),
+{
+    hide(p_version_info);
+    hide(p_encoding_decl);
+    hide(p_sd_decl);
+    hide(p_s);
+    reveal_strlit("<?xml");
+    reveal_strlit("?>");
+    let (a, b, c, e) = choose|a: Seq<u32>, b: Seq<u32>, c: Seq<u32>, e: Seq<u32>|
+        #![trigger p_version_info()(a), opt(p_encoding_decl())(b), opt(p_sd_decl())(c), opt(p_s())(e)]
+        s == str("<?xml") + a + b + c + e + str("?>") && p_version_info()(a) && opt(p_encoding_decl())(b) && opt(p_sd_decl())(c)
+            && opt(p_s())(e) && d.version == quoted_value(a) && d.encoding == (if b.len() == 0 {
+            None
+        } else {
+            Some(quoted_value(b))
+        }) && d.standalone == (if c.len() == 0 {
+            None
+        } else {
+            Some(quoted_value(c) == str("yes"))
+        });
+    let t5 = str("?>");
+    let t4 = e + t5;
+    let t3 = c + t4;
+    let t2 = b + t3;
+    let t1 = a + t2;
+    assert(t4.subrange(0, e.len() as int) =~= e && t4.subrange(e.len() as int, t4.len() as int) =~= t5);
+    assert(cat(opt(p_s()), lit(t5))(t4));
+    assert(t3.subrange(0, c.len() as int) =~= c && t3.subrange(c.len() as int, t3.len() as int) =~= t4);
+    assert(cat(opt(p_sd_decl()), cat(opt(p_s()), lit(t5)))(t3));
+    assert(t2.subrange(0, b.len() as int) =~= b && t2.subrange(b.len() as int, t2.len() as int) =~= t3);
+    assert(cat(opt(p_encoding_decl()), cat(opt(p_sd_decl()), cat(opt(p_s()), lit(t5))))(t2));
+    assert(t1.subrange(0, a.len() as int) =~= a && t1.subrange(a.len() as int, t1.len() as int) =~= t2);
+    assert(s =~= str("<?xml") + t1);
+    assert(s.subrange(0, 5) =~= str("<?xml") && s.subrange(5, s.len() as int) =~= t1);
+}
+
+/// The positions of a `prolog_model` reading are the prolog's parts.
+#[verifier::spinoff_prover]
+proof fn lemma_prolog_model_parts(x: Seq<u32>, t: Seq<u32>, i: int, d: Option<XmlDeclaration>, ms: Seq<RawNode>) -> (res: (
+    int,
+    int,
+    int,
+    Seq<RawNode>,
+    Seq<RawNode>,
+))
+    requires
+        0 <= i <= t.len(),
+        prolog_model(x, t.subrange(0, i), d, ms),
+    ensures
+        prolog_parts(x, t, i, (res.0, res.1, res.2)),
+        match d {
+            None => res.0 == 0,
+            Some(dd) => xml_decl_of(t.subrange(0, res.0), dd),
+        },
+        in_t_star(misc_t(), t.subrange(res.0, res.1), res.3),
+        res.2 > res.1 ==> in_t_star(misc_t(), t.subrange(res.2, i), res.4),
+        res.2 == res.1 ==> res.4 == Seq::<RawNode>::empty(),
+        ms == res.3 + res.4,
+{
+    hide(xml_decl_of);
+    hide(doctypedecl_with);
+    hide(p_misc);
+    let pr = t.subrange(0, i);
+    let (a, b, c, m1, m2) = choose|a: int, b: int, c: int, m1: Seq<RawNode>, m2: Seq<RawNode>|
+        #![trigger t_star(misc_t())(pr.subrange(a, b), m1), t_star(misc_t())(pr.subrange(c, pr.len() as int), m2)]
+        0 <= a <= b <= c <= pr.len() && match d {
+            None => a == 0,
+            Some(d) => xml_decl_of(pr.subrange(0, a), d),
+        } && t_star(misc_t())(pr.subrange(a, b), m1) && ((doctypedecl_with(x)(pr.subrange(b, c)) && t_star(misc_t())(
+            pr.subrange(c, pr.len() as int),
+            m2,
+        )) || (b == c && c == pr.len() && empty_when_empty(x)(Seq::empty()) && m2 == Seq::<RawNode>::empty())) && ms == m1 + m2;
+    assert(pr.subrange(0, a) =~= t.subrange(0, a));
+    assert(pr.subrange(a, b) =~= t.subrange(a, b));
+    assert(pr.subrange(b, c) =~= t.subrange(b, c));
+    assert(pr.subrange(c, pr.len() as int) =~= t.subrange(c, i));
+    match d {
+        None => {
+            assert(t.subrange(0, 0).len() == 0);
+        },
+        Some(dd) => {
+            lemma_decl_of_grammar(t.subrange(0, a), dd);
+        },
+    }
+    lemma_misc_trace_star(t.subrange(a, b), m1);
+    if doctypedecl_with(x)(pr.subrange(b, c)) {
+        crate::interp::split::lemma_doctype_nonempty(x, pr.subrange(b, c));
+        assert(c > b);
+        lemma_misc_trace_star(t.subrange(c, i), m2);
+    }
+    (a, b, c, m1, m2)
+}
+
+/// An optional XML declaration's values.
+pub open spec fn decl_ov(o: Option<XmlDeclX>) -> Option<XmlDeclaration> {
+    match o {
+        Some(d) => Some(decl_v(d)),
+        None => None,
+    }
+}
+
+/// An executable document: its XML declaration, the comments and PIs before and after its
+/// document element, and the document element as events (`namespaces::ser_mnode`).
+pub struct DocumentX {
+    pub xml_declaration: Option<XmlDeclX>,
+    pub misc_before: Vec<MiscX>,
+    pub root: Vec<MEventX>,
+    pub misc_after: Vec<MiscX>,
+}
+
+/// `r` stands for the document `d`.
+pub open spec fn doc_ok(r: DocumentX, d: Document) -> bool {
+    &&& decl_ov(r.xml_declaration) == d.xml_declaration
+    &&& miscs_xv(r.misc_before@) == d.misc_before_root
+    &&& mevs(r.root@) == ser_mnode(Node::Element(d.root))
+    &&& miscs_xv(r.misc_after@) == d.misc_after_root
+}
+
+/// What the document reader found, in `t = le_norm(s)`: the split `(x, i, j)` at the document
+/// element, the prolog's parts `(a, b, c)`, the XML declaration's values `xd`, and the traces of the
+/// three runs of `Misc`.
+pub open spec fn doc_found(
+    s: Seq<u32>,
+    x: Seq<u32>,
+    i: int,
+    j: int,
+    a: int,
+    b: int,
+    c: int,
+    xd: Option<XmlDeclaration>,
+    r1: Seq<RawNode>,
+    r2: Seq<RawNode>,
+    ra: Seq<RawNode>,
+) -> bool {
+    let t = le_norm(s);
+    &&& doc_split_raw(t, x, i, j)
+    &&& p_element()(t.subrange(i, j))
+    &&& i + 1 < t.len() && t[i] == 0x3C && name_start_char()(t[i + 1])
+    &&& prolog_parts(x, t, i, (a, b, c))
+    &&& (a == 0 <==> xd is None)
+    &&& a > 0 ==> xml_decl_of(t.subrange(0, a), xd->Some_0)
+    &&& in_t_star(misc_t(), t.subrange(a, b), r1)
+    &&& c > b ==> in_t_star(misc_t(), t.subrange(c, i), r2)
+    &&& c == b ==> r2 == Seq::<RawNode>::empty()
+    &&& in_t_star(misc_t(), t.subrange(j, t.len() as int), ra)
+}
+
+/// A reading of the prolog, from its parts.
+proof fn lemma_prolog_model_intro(
+    x: Seq<u32>,
+    pr: Seq<u32>,
+    a: int,
+    b: int,
+    c: int,
+    xd: Option<XmlDeclaration>,
+    r1: Seq<RawNode>,
+    r2: Seq<RawNode>,
+)
+    requires
+        0 <= a <= b <= c <= pr.len(),
+        match xd {
+            None => a == 0,
+            Some(d) => xml_decl_of(pr.subrange(0, a), d),
+        },
+        t_star(misc_t())(pr.subrange(a, b), r1),
+        (doctypedecl_with(x)(pr.subrange(b, c)) && t_star(misc_t())(pr.subrange(c, pr.len() as int), r2)) || (b == c && c == pr.len()
+            && empty_when_empty(x)(Seq::empty()) && r2 == Seq::<RawNode>::empty()),
+    ensures
+        prolog_model(x, pr, xd, r1 + r2),
+{
+    hide(xml_decl_of);
+    hide(doctypedecl_with);
+    assert(t_star(misc_t())(pr.subrange(c, pr.len() as int), r2) == t_star(misc_t())(pr.subrange(c, pr.len() as int), r2));
+}
+
+/// What the reader found is a reading of the document.
+#[verifier::spinoff_prover]
+proof fn lemma_doc_exists(
+    s: Seq<u32>,
+    x: Seq<u32>,
+    i: int,
+    j: int,
+    a: int,
+    b: int,
+    c: int,
+    xd: Option<XmlDeclaration>,
+    r1: Seq<RawNode>,
+    r2: Seq<RawNode>,
+    ra: Seq<RawNode>,
+    e: RawElement,
+)
+    requires
+        doc_found(s, x, i, j, a, b, c, xd, r1, r2, ra),
+        doc_tree(s, e),
+    ensures
+        doc_model(
+            s,
+            Document { xml_declaration: xd, misc_before_root: miscs_of(r1 + r2), root: ns_root(e), misc_after_root: miscs_of(ra) },
+        ),
+{
+    hide(xml_decl_of);
+    hide(doctypedecl_with);
+    hide(doc_tree);
+    hide(p_element);
+    let t = le_norm(s);
+    let pr = t.subrange(0, i);
+    assert(pr.subrange(0, a) =~= t.subrange(0, a));
+    assert(pr.subrange(a, b) =~= t.subrange(a, b));
+    assert(pr.subrange(b, c) =~= t.subrange(b, c));
+    assert(pr.subrange(c, pr.len() as int) =~= t.subrange(c, i));
+    if c == b {
+        assert(c == pr.len());
+        assert(empty_when_empty(x)(Seq::<u32>::empty()));
+    }
+    assert(t_star(misc_t())(pr.subrange(a, b), r1));
+    let dok = match xd {
+        None => a == 0,
+        Some(dd) => xml_decl_of(pr.subrange(0, a), dd),
+    };
+    assert(dok);
+    if c > b {
+        assert(doctypedecl_with(x)(pr.subrange(b, c)));
+        assert(t_star(misc_t())(pr.subrange(c, pr.len() as int), r2));
+    } else {
+        assert(b == c && c == pr.len() && empty_when_empty(x)(Seq::empty()) && r2 == Seq::<RawNode>::empty());
+    }
+    assert(0 <= a <= b <= c <= pr.len());
+    lemma_prolog_model_intro(x, pr, a, b, c, xd, r1, r2);
+    assert(t_star(misc_t())(t.subrange(j, t.len() as int), ra));
+}
+
+/// Every reading of the document has what the reader found.
+#[verifier::spinoff_prover]
+proof fn lemma_doc_unique(
+    s: Seq<u32>,
+    x: Seq<u32>,
+    i: int,
+    j: int,
+    a: int,
+    b: int,
+    c: int,
+    xd: Option<XmlDeclaration>,
+    r1: Seq<RawNode>,
+    r2: Seq<RawNode>,
+    ra: Seq<RawNode>,
+    d: Document,
+) -> (e: RawElement)
+    requires
+        doc_found(s, x, i, j, a, b, c, xd, r1, r2, ra),
+        forall|d2: XmlDeclaration| #[trigger] xml_decl_of(le_norm(s).subrange(0, a), d2) ==> Some(d2) == xd,
+        forall|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), le_norm(s).subrange(a, b), r) ==> miscs_of(r) == miscs_of(r1),
+        c > b ==> forall|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), le_norm(s).subrange(c, i), r) ==> miscs_of(r) == miscs_of(r2),
+        forall|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), le_norm(s).subrange(j, le_norm(s).len() as int), r) ==> miscs_of(r) == miscs_of(ra),
+        doc_model(s, d),
+    ensures
+        doc_tree(s, e),
+        d == (Document { xml_declaration: xd, misc_before_root: miscs_of(r1 + r2), root: ns_root(e), misc_after_root: miscs_of(ra) }),
+{
+    hide(xml_decl_of);
+    hide(doctypedecl_with);
+    hide(doc_tree);
+    let t = le_norm(s);
+    let (x2, i2, j2, e, xd2, mb, ma) = choose|x2: Seq<u32>, i2: int, j2: int, e: RawElement, xd2: Option<XmlDeclaration>, mb: Seq<RawNode>, ma: Seq<RawNode>|
+        #![trigger doc_split_raw(t, x2, i2, j2), doc_tree(s, e), prolog_model(x2, t.subrange(0, i2), xd2, mb), t_star(misc_t())(t.subrange(j2, t.len() as int), ma)]
+        doc_split_raw(t, x2, i2, j2) && p_element()(t.subrange(i2, j2)) && doc_tree(s, e) && prolog_model(x2, t.subrange(0, i2), xd2, mb)
+            && t_star(misc_t())(t.subrange(j2, t.len() as int), ma) && d == Document {
+            xml_declaration: xd2,
+            misc_before_root: miscs_of(mb),
+            root: ns_root(e),
+            misc_after_root: miscs_of(ma),
+        };
+    lemma_doc_split_unique(t, x, i, j, x2, i2, j2);
+    let res = lemma_prolog_model_parts(x, t, i, xd2, mb);
+    lemma_prolog_parts_unique(x, t, i, (a, b, c), (res.0, res.1, res.2));
+    match xd2 {
+        Some(dd) => {
+            reveal(xml_decl_of);
+            assert(a > 0);
+        },
+        None => {},
+    }
+    assert(miscs_of(mb) =~= miscs_of(res.3) + miscs_of(res.4));
+    assert(miscs_of(r1 + r2) =~= miscs_of(r1) + miscs_of(r2));
+    if c == b {
+        assert(miscs_of(res.4) =~= miscs_of(r2));
+    }
+    e
+}
+
+/// `v` is the comments and PIs of the run of `Misc` `u`, the only ones (`misc_run_of`).
+#[verifier::opaque]
+pub open spec fn misc_ok(u: Seq<u32>, v: Seq<MiscX>) -> bool {
+    &&& exists|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u, r) && miscs_xv(v) == miscs_of(r)
+    &&& forall|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u, r) ==> miscs_xv(v) == miscs_of(r)
+}
+
+/// `d` is the values of the XML declaration `u`, the only ones (`xml_decl_values`).
+#[verifier::opaque]
+pub open spec fn decl_ok(u: Seq<u32>, d: XmlDeclX) -> bool {
+    &&& xml_decl_of(u, decl_v(d))
+    &&& forall|d2: XmlDeclaration| #[trigger] xml_decl_of(u, d2) ==> d2 == decl_v(d)
+}
+
+/// `misc_run_of`, with its result as `misc_ok`.
+fn misc_ok_of(u: &[u32]) -> (v: Vec<MiscX>)
+    requires
+        star(p_misc())(u@),
+    ensures
+        misc_ok(u@, v@),
+{
+    let v = misc_run_of(u);
+    proof {
+        reveal(misc_ok);
+    }
+    v
+}
+
+/// `xml_decl_values`, with its result as `decl_ok`.
+fn decl_ok_of(u: &[u32]) -> (d: XmlDeclX)
+    requires
+        p_xml_decl()(u@),
+    ensures
+        decl_ok(u@, d),
+{
+    let d = xml_decl_values(u);
+    proof {
+        reveal(decl_ok);
+    }
+    d
+}
+
+/// What the prolog's parts say about its pieces.
+proof fn lemma_parts_facts(x: Seq<u32>, t: Seq<u32>, i: int, a: int, b: int, c: int)
+    requires
+        prolog_parts(x, t, i, (a, b, c)),
+    ensures
+        0 <= a <= b <= c <= i <= t.len(),
+        a > 0 ==> p_xml_decl()(t.subrange(0, a)),
+        star(p_misc())(t.subrange(a, b)),
+        c > b ==> star(p_misc())(t.subrange(c, i)),
+{
+}
+
+/// The document reader's result is the document: from what it found (the split, the prolog's parts,
+/// the values of the XML declaration and the comments and PIs of the three `Misc` runs, each the
+/// only one), `r` stands for a reading of `s` and for every reading.
+#[verifier::spinoff_prover]
+proof fn lemma_doc_reader(
+    s: Seq<u32>,
+    x: Seq<u32>,
+    i: int,
+    j: int,
+    a: int,
+    b: int,
+    c: int,
+    decl: Option<XmlDeclX>,
+    v1: Seq<MiscX>,
+    v2: Seq<MiscX>,
+    va: Seq<MiscX>,
+    e: RawElement,
+    r: DocumentX,
+)
+    requires
+        doc_split_raw(le_norm(s), x, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        i + 1 < le_norm(s).len() && le_norm(s)[i] == 0x3C && name_start_char()(le_norm(s)[i + 1]),
+        prolog_parts(x, le_norm(s), i, (a, b, c)),
+        a == 0 <==> decl is None,
+        a > 0 ==> decl_ok(le_norm(s).subrange(0, a), decl->Some_0),
+        misc_ok(le_norm(s).subrange(a, b), v1),
+        c > b ==> misc_ok(le_norm(s).subrange(c, i), v2),
+        c == b ==> v2.len() == 0,
+        misc_ok(le_norm(s).subrange(j, le_norm(s).len() as int), va),
+        doc_tree(s, e),
+        forall|e2: RawElement| #[trigger] doc_tree(s, e2) ==> mevs(r.root@) == ser_mnode(Node::Element(ns_root(e2))),
+        r.xml_declaration == decl,
+        r.misc_before@ == v1 + v2,
+        r.misc_after@ == va,
+    ensures
+        exists|d: Document| #[trigger] doc_model(s, d) && doc_ok(r, d),
+        forall|d: Document| #[trigger] doc_model(s, d) ==> doc_ok(r, d),
+{
+    hide(doc_model);
+    hide(doc_tree);
+    hide(xml_decl_of);
+    reveal(misc_ok);
+    reveal(decl_ok);
+    let t = le_norm(s);
+    let r1 = choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), t.subrange(a, b), r) && miscs_xv(v1) == miscs_of(r);
+    let r2 = if c > b {
+        choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), t.subrange(c, i), r) && miscs_xv(v2) == miscs_of(r)
+    } else {
+        Seq::<RawNode>::empty()
+    };
+    let ra = choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), t.subrange(j, t.len() as int), r) && miscs_xv(va) == miscs_of(r);
+    let xd = decl_ov(decl);
+    if c == b {
+        assert(miscs_xv(v2) =~= miscs_of(r2));
+    }
+    assert(miscs_xv(v1 + v2) =~= miscs_xv(v1) + miscs_xv(v2));
+    assert(miscs_of(r1 + r2) =~= miscs_of(r1) + miscs_of(r2));
+    assert(doc_found(s, x, i, j, a, b, c, xd, r1, r2, ra));
+    let d0 = Document { xml_declaration: xd, misc_before_root: miscs_of(r1 + r2), root: ns_root(e), misc_after_root: miscs_of(ra) };
+    lemma_doc_exists(s, x, i, j, a, b, c, xd, r1, r2, ra, e);
+    assert(doc_ok(r, d0));
+    assert forall|d: Document| #[trigger] doc_model(s, d) implies doc_ok(r, d) by {
+        if a > 0 {
+            assert forall|d2: XmlDeclaration| #[trigger] xml_decl_of(t.subrange(0, a), d2) implies Some(d2) == xd by {}
+        } else {
+            assert forall|d2: XmlDeclaration| #[trigger] xml_decl_of(t.subrange(0, a), d2) implies Some(d2) == xd by {
+                reveal(xml_decl_of);
+                reveal_strlit("<?xml");
+                let (a2, b2, c2, e2) = choose|a2: Seq<u32>, b2: Seq<u32>, c2: Seq<u32>, e2: Seq<u32>|
+                    #![trigger p_version_info()(a2), opt(p_encoding_decl())(b2), opt(p_sd_decl())(c2), opt(p_s())(e2)]
+                    t.subrange(0, a) == str("<?xml") + a2 + b2 + c2 + e2 + str("?>") && p_version_info()(a2) && opt(p_encoding_decl())(b2)
+                        && opt(p_sd_decl())(c2) && opt(p_s())(e2) && d2.version == quoted_value(a2) && d2.encoding == (if b2.len() == 0 {
+                        None
+                    } else {
+                        Some(quoted_value(b2))
+                    }) && d2.standalone == (if c2.len() == 0 {
+                        None
+                    } else {
+                        Some(quoted_value(c2) == str("yes"))
+                    });
+            }
+        }
+        let e2 = lemma_doc_unique(s, x, i, j, a, b, c, xd, r1, r2, ra, d);
+    }
+}
+
+/// Executable: the document `s` as a `model::Document` (`doc_model`), the only one, with the tree
+/// read within the fuel bounds `f` and `fa` (`doctree::doc_tree_events`). `None` exactly when the
+/// builder finds no tree within them. Like the tree's builder, it is for a document whose expansion
+/// is within budget (decision 0012, point 7).
+#[verifier::spinoff_prover]
+pub fn document_model(s: &[u32], f: usize, fa: usize) -> (r: Option<DocumentX>)
+    ensures
+        r is Some ==> exists|d: Document| #[trigger] doc_model(s@, d) && doc_ok(r->Some_0, d),
+        r is Some ==> forall|d: Document| #[trigger] doc_model(s@, d) ==> doc_ok(r->Some_0, d),
+        r is None ==> forall|e: RawElement| !#[trigger] doc_tree_l(s@, f as nat, fa as nat, e),
+{
+    hide(doc_model);
+    hide(doc_tree);
+    hide(xml_decl_of);
+    hide(prolog_parts);
+    hide(doc_split_raw);
+    hide(crate::params::dtd_read);
+    let ev = match doc_tree_events(s, f, fa) {
+        Some(v) => v,
+        None => {
+            return None;
+        },
+    };
+    let root = ns_events(ev.as_slice());
+    let t = le_norm_of(s);
+    let ghost e = choose|e: RawElement| #[trigger] doc_tree(s@, e) && doc_tree_l(s@, f as nat, fa as nat, e) && evs(ev@) == ser_node(RawNode::Element(e));
+    let (x0, i, j) = match document_split(t.as_slice()) {
+        Some(p) => p,
+        None => {
+            proof {
+                reveal(doc_tree);
+                let tt = t@;
+                let (x2, i2, j2, f2) = choose|x2: Seq<u32>, i2: int, j2: int, f2: nat|
+                    #![trigger doc_split_raw(tt, x2, i2, j2), nodes_at(tree_ctx(tt, x2), f2)]
+                    doc_split_raw(tt, x2, i2, j2) && tree_element_t(tree_ctx(tt, x2), ref_nodes(nodes_at(tree_ctx(tt, x2), f2)))(
+                        tt.subrange(i2, j2),
+                        seq![RawNode::Element(e)],
+                    );
+                lemma_tree_is_element(tree_ctx(tt, x2), f2, tt.subrange(i2, j2), seq![RawNode::Element(e)]);
+            }
+            return None;
+        },
+    };
+    proof {
+        reveal(doc_split_raw);
+        assert(0 <= i <= j <= t@.len());
+        assert(prolog_with(x0@)(t@.subrange(0, i as int)));
+        assert(star(p_misc())(t@.subrange(j as int, t@.len() as int)));
+        lemma_elem_start(t@, i as int, j as int);
+    }
+    let (a, b, c) = prolog_positions(t.as_slice(), x0.as_slice(), i);
+    proof {
+        lemma_parts_facts(x0@, t@, i as int, a as int, b as int, c as int);
+    }
+    let decl = if a > 0 {
+        Some(decl_ok_of(slice_subrange(t.as_slice(), 0, a)))
+    } else {
+        None
+    };
+    let m1 = misc_ok_of(slice_subrange(t.as_slice(), a, b));
+    let mut m2: Vec<MiscX> = if c > b {
+        misc_ok_of(slice_subrange(t.as_slice(), c, i))
+    } else {
+        Vec::new()
+    };
+    let after = misc_ok_of(slice_subrange(t.as_slice(), j, t.len()));
+    let ghost v1 = m1@;
+    let ghost v2 = m2@;
+    let mut before = m1;
+    before.append(&mut m2);
+    let r = DocumentX { xml_declaration: decl, misc_before: before, root, misc_after: after };
+    proof {
+        lemma_doc_reader(s@, x0@, i as int, j as int, a as int, b as int, c as int, decl, v1, v2, after@, e, r);
+    }
+    Some(r)
 }
 
 } // verus!

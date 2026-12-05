@@ -7,6 +7,8 @@ use crate::comment::p_comment;
 #[cfg(verus_only)]
 use crate::common::p_s;
 #[cfg(verus_only)]
+use crate::element::p_element;
+#[cfg(verus_only)]
 use crate::encoding::p_encoding_decl;
 #[cfg(verus_only)]
 use crate::entities::{doctypedecl_with, empty_when_empty};
@@ -112,7 +114,8 @@ pub open spec fn prolog_model(x: Seq<u32>, s: Seq<u32>, d: Option<XmlDeclaration
 }
 
 /// The document `s` as a `model::Document` `d` (decision 0012, point 6). It is read from the
-/// line-end-normalized document, as its tree is (`tree::doc_tree`):
+/// line-end-normalized document, as its tree is (`tree::doc_tree`), split at its document element
+/// (`expansion::doc_split_raw` with a [39] `element` in the middle, which fixes the split):
 /// - the prolog gives the XML declaration and the comments and PIs before the document element
 ///   (`prolog_model`);
 /// - the trailing `Misc*` of [1] `document` gives those after it;
@@ -121,7 +124,7 @@ pub open spec fn doc_model(s: Seq<u32>, d: Document) -> bool {
     let t = le_norm(s);
     exists|x: Seq<u32>, i: int, j: int, e: RawElement, xd: Option<XmlDeclaration>, mb: Seq<RawNode>, ma: Seq<RawNode>|
         #![trigger doc_split_raw(t, x, i, j), doc_tree(s, e), prolog_model(x, t.subrange(0, i), xd, mb), t_star(misc_t())(t.subrange(j, t.len() as int), ma)]
-        doc_split_raw(t, x, i, j) && doc_tree(s, e) && prolog_model(x, t.subrange(0, i), xd, mb) && t_star(misc_t())(
+        doc_split_raw(t, x, i, j) && p_element()(t.subrange(i, j)) && doc_tree(s, e) && prolog_model(x, t.subrange(0, i), xd, mb) && t_star(misc_t())(
             t.subrange(j, t.len() as int),
             ma,
         ) && d == Document { xml_declaration: xd, misc_before_root: miscs_of(mb), root: ns_root(e), misc_after_root: miscs_of(ma) }

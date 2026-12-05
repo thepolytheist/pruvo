@@ -1109,6 +1109,17 @@ pub(crate) proof fn lemma_prolog_doctype_at(x: Seq<u32>, s: Seq<u32>, i: int, p:
     }
 }
 
+/// A document type declaration is not empty.
+pub(crate) proof fn lemma_doctype_nonempty(x: Seq<u32>, w: Seq<u32>)
+    requires
+        doctypedecl_with(x)(w),
+    ensures
+        w.len() > 9,
+{
+    assert(w.subrange(0, w.len() as int) =~= w);
+    let pp = lemma_dt_parts(x, w, 0, w.len() as int);
+}
+
 /// The document element starts with `tail_start`.
 proof fn lemma_elem_starts(s: Seq<u32>, i: int)
     requires
@@ -1175,7 +1186,7 @@ proof fn lemma_split_subset(s: Seq<u32>, x: Seq<u32>, i: int) -> (a: int)
 }
 
 /// Where the document element of a split starts.
-proof fn lemma_elem_start(s: Seq<u32>, i: int, j: int) -> (d: nat)
+pub(crate) proof fn lemma_elem_start(s: Seq<u32>, i: int, j: int) -> (d: nat)
     requires
         0 <= i <= j <= s.len(),
         p_element()(s.subrange(i, j)),

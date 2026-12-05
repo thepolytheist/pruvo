@@ -142,7 +142,7 @@ pub proof fn lemma_nodes_mono(ctx: TreeCtx, f1: nat, f2: nat)
 
 /// The element of a split, as [39] traced to nodes with references read at most `f` deep, is a
 /// [39] `element`.
-proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (d: nat)
+pub(crate) proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (d: nat)
     requires
         tree_element_t(ctx, ref_nodes(nodes_at(ctx, f)))(w, o),
     ensures
