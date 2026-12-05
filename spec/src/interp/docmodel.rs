@@ -33,9 +33,9 @@ use crate::interp::common::is_space;
 use crate::interp::content::ser_node;
 #[cfg(verus_only)]
 use crate::interp::content::{lemma_tl_star_at, tl};
-use crate::interp::doctree::doc_tree_events;
+use crate::interp::doctree::doc_tree_parts;
 #[cfg(verus_only)]
-use crate::interp::doctree::{doc_tree_l, lemma_tree_is_element};
+use crate::interp::doctree::{doc_tree_l, split_at_element};
 use crate::interp::dtd::is_int_subset;
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
@@ -52,11 +52,9 @@ use crate::interp::namespaces::ov;
 use crate::interp::namespaces::{MEventX, ns_events};
 #[cfg(verus_only)]
 use crate::interp::namespaces::{mevs, ser_mnode};
-use crate::interp::normalize::le_norm_of;
 use crate::interp::pi::ends_pi;
 #[cfg(verus_only)]
 use crate::interp::prolog_layout::*;
-use crate::interp::split::document_split;
 #[cfg(verus_only)]
 use crate::interp::split::{lemma_comment_lt, lemma_pi_lt};
 #[cfg(verus_only)]
@@ -98,9 +96,7 @@ use crate::prolog::{p_sd_decl, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
 use crate::traced::*;
 #[cfg(verus_only)]
-use crate::tree::nodes_at;
-#[cfg(verus_only)]
-use crate::tree::{RawElement, doc_tree, ref_nodes, tree_ctx, tree_element_t};
+use crate::tree::{RawElement, doc_tree};
 #[cfg(verus_only)]
 use crate::tree::{RawNode, comment_leaf, pi_leaf, pi_parts};
 use vstd::prelude::*;
@@ -1293,6 +1289,7 @@ pub open spec fn doc_found(
 }
 
 /// A reading of the prolog, from its parts.
+#[verifier::spinoff_prover]
 proof fn lemma_prolog_model_intro(
     x: Seq<u32>,
     pr: Seq<u32>,
@@ -1584,6 +1581,7 @@ pub fn document_model(s: &[u32], f: usize, fa: usize) -> (r: Option<DocumentX>)
     ensures
         r is Some ==> exists|d: Document| #[trigger] doc_model(s@, d) && doc_ok(r->Some_0, d),
         r is Some ==> forall|d: Document| #[trigger] doc_model(s@, d) ==> doc_ok(r->Some_0, d),
+        r is Some ==> exists|e: RawElement| #[trigger] doc_tree_l(s@, f as nat, fa as nat, e),
         r is None ==> forall|e: RawElement| !#[trigger] doc_tree_l(s@, f as nat, fa as nat, e),
 {
     hide(doc_model);
@@ -1592,33 +1590,16 @@ pub fn document_model(s: &[u32], f: usize, fa: usize) -> (r: Option<DocumentX>)
     hide(prolog_parts);
     hide(doc_split_raw);
     hide(crate::params::dtd_read);
-    let ev = match doc_tree_events(s, f, fa) {
-        Some(v) => v,
+    let (t, x0, i, j, ev) = match doc_tree_parts(s, f, fa) {
+        Some(p) => p,
         None => {
             return None;
         },
     };
     let root = ns_events(ev.as_slice());
-    let t = le_norm_of(s);
     let ghost e = choose|e: RawElement| #[trigger] doc_tree(s@, e) && doc_tree_l(s@, f as nat, fa as nat, e) && evs(ev@) == ser_node(RawNode::Element(e));
-    let (x0, i, j) = match document_split(t.as_slice()) {
-        Some(p) => p,
-        None => {
-            proof {
-                reveal(doc_tree);
-                let tt = t@;
-                let (x2, i2, j2, f2) = choose|x2: Seq<u32>, i2: int, j2: int, f2: nat|
-                    #![trigger doc_split_raw(tt, x2, i2, j2), nodes_at(tree_ctx(tt, x2), f2)]
-                    doc_split_raw(tt, x2, i2, j2) && tree_element_t(tree_ctx(tt, x2), ref_nodes(nodes_at(tree_ctx(tt, x2), f2)))(
-                        tt.subrange(i2, j2),
-                        seq![RawNode::Element(e)],
-                    );
-                lemma_tree_is_element(tree_ctx(tt, x2), f2, tt.subrange(i2, j2), seq![RawNode::Element(e)]);
-            }
-            return None;
-        },
-    };
     proof {
+        reveal(split_at_element);
         reveal(doc_split_raw);
         assert(0 <= i <= j <= t@.len());
         assert(prolog_with(x0@)(t@.subrange(0, i as int)));
