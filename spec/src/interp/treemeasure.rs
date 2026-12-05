@@ -9,8 +9,11 @@
 #[cfg(verus_only)]
 use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
+use crate::defaults::att_default_of;
+#[cfg(verus_only)]
 use crate::defaults::{
-    att_default_measure, default_measure, has_default, tag_default_measure, tag_names_t, whole,
+    att_default_measure, default_measure, has_default, tag_default_measure, tag_names_t,
+    tags_measure, whole,
 };
 use crate::expansion::Budget;
 #[cfg(verus_only)]
@@ -21,18 +24,31 @@ use crate::expansion::{att_value_t, measure_at, measures_of, name_leaf, nothing}
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::attrs::specified_names;
+use crate::interp::attrs::{defaults_for, is_specified};
+#[cfg(verus_only)]
+use crate::interp::attrs::{
+    key_lt, lemma_default_at_bound, lemma_default_at_unique, lemma_default_of_unique,
+    lemma_has_default_at,
+};
 #[cfg(verus_only)]
 use crate::interp::defaults::{lemma_tdm_intro, lemma_tdm_witness, tdm_body};
 use crate::interp::entities::internal_entities_of;
+use crate::interp::measure::join_sx;
 use crate::interp::measure::{Sx, split_summary};
 #[cfg(verus_only)]
 use crate::interp::measure::{caps_of, cl, comb, combine2, comp, cv, le_c, msr, summ_ok, sv};
+#[cfg(verus_only)]
+use crate::interp::measure::{caps_ok, join_o, lemma_comb_summ};
+use crate::interp::params::{ReadX, dtd_roots_x};
 use crate::interp::refgraph::tables_of;
 use crate::interp::refscan::att_value_refs_of;
 #[cfg(verus_only)]
 use crate::interp::refscan::{RefT, refs_view};
 #[cfg(verus_only)]
 use crate::interp::tags::lemma_tag_parts_unique;
+use crate::interp::tags::tag_parts_of;
+#[cfg(verus_only)]
+use crate::interp::tags::vv;
 #[cfg(verus_only)]
 use crate::interp::tags::{lemma_t_mid, one};
 #[cfg(verus_only)]
@@ -43,9 +59,13 @@ use crate::params::DefaultRoot;
 use crate::prolog::p_eq;
 #[cfg(verus_only)]
 use crate::traced::*;
+use crate::tree::TreeCtx;
+#[cfg(verus_only)]
+use crate::tree::default_at;
 #[cfg(verus_only)]
 use crate::tree::tag_parts_t;
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -850,6 +870,406 @@ pub proof fn lemma_tag_dm(sa: bool, x0: Seq<u32>, tag: Seq<u32>, ps: Seq<Seq<u32
             lemma_tag_dm_from(sa, x0, tag, ps, l, m);
         }
     }
+}
+
+/// The summary of the one measure `(0, 0, 0)`.
+proof fn lemma_zero_summ(p: spec_fn((nat, nat, nat)) -> bool, c: (nat, nat, nat))
+    requires
+        forall|m: (nat, nat, nat)| #[trigger] p(m) <==> m == (0nat, 0nat, 0nat),
+        c.0 > 0 && c.1 > 0 && c.2 > 0,
+    ensures
+        summ_ok(p, Some((0nat, 0nat, 0nat)), c),
+{
+    assert(p((0nat, 0nat, 0nat)));
+    assert forall|k: int| 0 <= k < 3 implies {
+        &&& forall|m: (nat, nat, nat)| #[trigger] p(m) ==> cl(comp(m, k), comp(c, k)) <= comp((0nat, 0nat, 0nat), k)
+        &&& exists|m: (nat, nat, nat)| #[trigger] p(m) && cl(comp(m, k), comp(c, k)) == #[trigger] comp((0nat, 0nat, 0nat), k)
+    } by {
+        assert(p((0nat, 0nat, 0nat)) && cl(comp((0nat, 0nat, 0nat), k), comp(c, k)) == comp((0nat, 0nat, 0nat), k));
+    }
+}
+
+/// The measures of applying the default value `v` of the attribute `a`, bound at the `k`th root,
+/// are those of `dm_p` over that root's declarations.
+proof fn lemma_pa_dm(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>, k: int, v: Seq<u32>)
+    requires
+        att_default_of(sa, x0, n, a, k, v),
+    ensures
+        forall|m: (nat, nat, nat)| #[trigger] dm_p(crate::params::dtd_roots(sa, x0)[k].0, v)(m) <==> pa(sa, x0, n)(a)(m),
+{
+    assert forall|m: (nat, nat, nat)| #[trigger] dm_p(crate::params::dtd_roots(sa, x0)[k].0, v)(m) <==> pa(sa, x0, n)(a)(m) by {
+        lemma_dm_p(crate::params::dtd_roots(sa, x0)[k], v, m);
+        if pa(sa, x0, n)(a)(m) {
+            let (k2, v2) = choose|k2: int, v2: Seq<u32>|
+                #[trigger] att_default_of(sa, x0, n, a, k2, v2) && default_measure(crate::params::dtd_roots(sa, x0)[k2], v2, m);
+            lemma_default_of_unique(sa, x0, n, a, k, v, k2, v2);
+        }
+    }
+}
+
+/// One more default, in the summary of the fold.
+proof fn lemma_ts_push(
+    pp: spec_fn(Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool,
+    l0: Seq<Seq<u32>>,
+    a: Seq<u32>,
+    a0: Option<(nat, nat, nat)>,
+    sk: Option<(nat, nat, nat)>,
+    cc: (nat, nat, nat),
+)
+    requires
+        summ_ok(fold_upto(pp, l0, l0.len() as int), a0, cc),
+        summ_ok(pp(a), sk, cc),
+    ensures
+        summ_ok(fold_upto(pp, l0.push(a), l0.len() as int + 1), join_o(a0, sk, cc), cc),
+{
+    let l = l0.push(a);
+    assert(l.subrange(0, l0.len() as int) =~= l0.subrange(0, l0.len() as int));
+    assert forall|m: (nat, nat, nat)| #[trigger] fold_upto(pp, l0, l0.len() as int)(m) <==> fold_upto(pp, l, l0.len() as int)(m) by {}
+    crate::interp::measure::lemma_summ_ext(fold_upto(pp, l0, l0.len() as int), fold_upto(pp, l, l0.len() as int), a0, cc);
+    lemma_comb_summ(fold_upto(pp, l, l0.len() as int), pp(a), a0, sk, cc);
+    lemma_fold_step(pp, l, l0.len() as int);
+    assert(l[l0.len() as int] == a);
+    crate::interp::measure::lemma_summ_ext(comb(fold_upto(pp, l, l0.len() as int), pp(a)), fold_upto(pp, l, l.len() as int), join_o(a0, sk, cc), cc);
+}
+
+/// A new item pushed onto a list without duplicates.
+proof fn lemma_push_new(l0: Seq<Seq<u32>>, a: Seq<u32>)
+    requires
+        l0.no_duplicates(),
+        !l0.contains(a),
+    ensures
+        l0.push(a).no_duplicates(),
+        forall|x: Seq<u32>| #[trigger] l0.push(a).contains(x) <==> (l0.contains(x) || x == a),
+{
+    let l = l0.push(a);
+    assert forall|i: int, j: int| 0 <= i < l.len() && 0 <= j < l.len() && i != j implies l[i] != l[j] by {
+        if i < l0.len() && j < l0.len() {
+            assert(l[i] == l0[i] && l[j] == l0[j]);
+        } else if i < l0.len() {
+            assert(l0.contains(l[i]));
+        } else {
+            assert(l0.contains(l[j]));
+        }
+    }
+    assert forall|x: Seq<u32>| #[trigger] l.contains(x) <==> (l0.contains(x) || x == a) by {
+        if l.contains(x) {
+            let i = choose|i: int| 0 <= i < l.len() && l[i] == x;
+            if i < l0.len() {
+                assert(l0[i] == x);
+            }
+        }
+        if l0.contains(x) {
+            let i = choose|i: int| 0 <= i < l0.len() && l0[i] == x;
+            assert(l[i] == x);
+        }
+        if x == a {
+            assert(l[l0.len() as int] == x);
+        }
+    }
+}
+
+/// Executable: the summary of the defaults `defs` of the element type `ps[0]` that the tag with
+/// parts `parts` does not specify, combined, with the list of their names.
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+fn fold_defaults(
+    Ghost(sa): Ghost<bool>,
+    Ghost(x0): Ghost<Seq<u32>>,
+    parts: &[Vec<u32>],
+    defs: &[crate::interp::attrs::DefX],
+    o: &[u32],
+    roots: &[crate::interp::params::RootX],
+    b: Budget,
+    Ghost(ctx): Ghost<TreeCtx>,
+    Ghost(ps): Ghost<Seq<Seq<u32>>>,
+) -> (r: (Sx, Ghost<Seq<Seq<u32>>>))
+    requires
+        ctx.sa == sa && ctx.x0 == x0,
+        ps == vv(parts@),
+        parts@.len() >= 1,
+        roots@.len() == crate::params::dtd_roots(sa, x0).len(),
+        forall|i: int|
+            0 <= i < crate::params::dtd_roots(sa, x0).len() ==> #[trigger] roots@[i].0 <= o@.len() && crate::params::dtd_roots(sa, x0)[i].0
+                == o@.subrange(0, roots@[i].0 as int),
+        forall|i: int| 0 <= i < defs@.len() ==> #[trigger] defs@[i].1 < crate::params::dtd_roots(sa, x0).len(),
+        forall|i: int|
+            0 <= i < defs@.len() ==> att_default_of(sa, x0, ps[0], #[trigger] defs@[i].0@, defs@[i].1 as int, defs@[i].3@),
+        forall|i: int, j: int| #![trigger defs@[i], defs@[j]] 0 <= i < j < defs@.len() ==> defs@[i].0@ != defs@[j].0@,
+    ensures
+        summ_ok(fold_upto(pa(sa, x0, ps[0]), r.1@, r.1@.len() as int), sv(r.0), caps_of(b)),
+        le_c(sv(r.0), caps_of(b)),
+        r.1@.no_duplicates(),
+        forall|x: Seq<u32>| #[trigger] r.1@.contains(x) <==> exists|j: int| 0 <= j < defs@.len() && defs@[j].0@ == x && !specified_names(ps).contains(x),
+{
+    hide(crate::params::dtd_roots);
+    hide(att_default_of);
+    hide(att_default_measure);
+    let ghost cc = caps_of(b);
+    let ghost rs = crate::params::dtd_roots(sa, x0);
+    let ghost pp = pa(sa, x0, ps[0]);
+    let ghost sp = specified_names(ps);
+    let ghost n = ps[0];
+    let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
+    let mut acc: Sx = Some((0, 0, 0));
+    let ghost mut l: Seq<Seq<u32>> = Seq::empty();
+    proof {
+        assert(cv(c) == cc);
+        lemma_fold_zero(pp, l);
+        lemma_zero_summ(fold_upto(pp, l, 0), cc);
+    }
+    let mut q: usize = 0;
+    while q < defs.len()
+        invariant
+            ps == vv(parts@),
+            parts@.len() >= 1,
+            n == ps[0],
+            pp == pa(sa, x0, ps[0]),
+            sp == specified_names(ps),
+            rs == crate::params::dtd_roots(sa, x0),
+            roots@.len() == rs.len(),
+            forall|i: int| 0 <= i < rs.len() ==> #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int),
+            forall|i: int| 0 <= i < defs@.len() ==> #[trigger] defs@[i].1 < rs.len(),
+            forall|i: int|
+                0 <= i < defs@.len() ==> att_default_of(sa, x0, n, #[trigger] defs@[i].0@, defs@[i].1 as int, defs@[i].3@),
+            forall|i: int, j: int| #![trigger defs@[i], defs@[j]] 0 <= i < j < defs@.len() ==> defs@[i].0@ != defs@[j].0@,
+            q <= defs@.len(),
+            l.no_duplicates(),
+            forall|x: Seq<u32>| #[trigger] l.contains(x) <==> exists|j: int| 0 <= j < q && defs@[j].0@ == x && !sp.contains(x),
+            cv(c) == cc,
+            cc == caps_of(b),
+            caps_ok(c),
+            summ_ok(fold_upto(pp, l, l.len() as int), sv(acc), cc),
+            le_c(sv(acc), cc),
+        decreases defs@.len() - q,
+    {
+        let a = defs[q].0.as_slice();
+        let k = defs[q].1;
+        if is_specified(parts, a) {
+            proof {
+                assert forall|x: Seq<u32>| #[trigger] l.contains(x) <==> exists|j: int| 0 <= j < q + 1 && defs@[j].0@ == x && !sp.contains(x) by {
+                    if exists|j: int| 0 <= j < q + 1 && defs@[j].0@ == x && !sp.contains(x) {
+                        let j = choose|j: int| 0 <= j < q + 1 && defs@[j].0@ == x && !sp.contains(x);
+                        assert(j != q);
+                    }
+                }
+            }
+            q += 1;
+            continue;
+        }
+        proof {
+            assert(defs@[q as int].1 < rs.len());
+        }
+        let pre = slice_subrange(o, 0, roots[k].0);
+        let v = defs[q].3.as_slice();
+        let sk = default_summary(pre, v, b);
+        let ghost a0 = acc;
+        let ghost l0 = l;
+        acc = join_sx(acc, sk, c);
+        proof {
+            assert(pre@ == rs[k as int].0);
+            assert(att_default_of(sa, x0, n, defs@[q as int].0@, defs@[q as int].1 as int, defs@[q as int].3@));
+            lemma_pa_dm(sa, x0, n, a@, k as int, v@);
+            crate::interp::measure::lemma_summ_ext(dm_p(pre@, v@), pp(a@), sv(sk), cc);
+            lemma_ts_push(pp, l0, a@, sv(a0), sv(sk), cc);
+            assert(!l0.contains(a@)) by {
+                if l0.contains(a@) {
+                    let j = choose|j: int| 0 <= j < q && defs@[j].0@ == a@ && !sp.contains(a@);
+                }
+            }
+            lemma_push_new(l0, a@);
+            l = l0.push(a@);
+            assert forall|x: Seq<u32>| #[trigger] l.contains(x) <==> exists|j: int| 0 <= j < q + 1 && defs@[j].0@ == x && !sp.contains(x) by {
+                if exists|j: int| 0 <= j < q + 1 && defs@[j].0@ == x && !sp.contains(x) {
+                    let j = choose|j: int| 0 <= j < q + 1 && defs@[j].0@ == x && !sp.contains(x);
+                    if j < q {
+                        assert(l0.contains(x));
+                    }
+                }
+            }
+        }
+        q += 1;
+    }
+    (acc, Ghost(l))
+}
+
+/// Executable: the summary of the measures of the defaults applied to the element whose start tag
+/// is `tag` (`tag_default_measure`), capped by `b`.
+#[verifier::spinoff_prover]
+pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
+    ensures
+        summ_ok(|m: (nat, nat, nat)| tag_default_measure(sa, x0@, tag@, m), sv(r), caps_of(b)),
+        le_c(sv(r), caps_of(b)),
+{
+    hide(crate::params::dtd_read);
+    hide(crate::params::dtd_roots);
+    hide(att_default_of);
+    hide(default_at);
+    hide(has_default);
+    hide(att_default_measure);
+    hide(tag_default_measure);
+    let ghost ctx = TreeCtx { sa, x0: x0@, x: Seq::empty() };
+    let ghost cc = caps_of(b);
+    let ghost tp = |m: (nat, nat, nat)| tag_default_measure(sa, x0@, tag@, m);
+    let parts = match tag_parts_of(tag) {
+        Some(p) => p,
+        None => {
+            proof {
+                assert forall|m: (nat, nat, nat)| !#[trigger] tp(m) by {
+                    if tp(m) {
+                        let (names, as_, ms) = lemma_tdm_witness(sa, x0@, tag@, m);
+                        let ps2 = lemma_tag_parts_of_names(tag@, names);
+                    }
+                }
+            }
+            return None;
+        },
+    };
+    let ghost ps = vv(parts@);
+    proof {
+        lemma_tag_names(tag@, ps);
+        assert(parts@.len() == ps.len());
+        assert(parts@[0]@ == ps[0]);
+    }
+    let n = parts[0].as_slice();
+    let ghost pp = pa(sa, x0@, ps[0]);
+    let ghost sp = specified_names(ps);
+    let defs = defaults_for(sa, x0, n, Ghost(ctx));
+    let (rx, roots, _w) = dtd_roots_x(sa, x0);
+    let ghost rs = crate::params::dtd_roots(sa, x0@);
+    let o: Vec<u32> = match rx {
+        ReadX::Ok(o, _) => o,
+        _ => Vec::new(),
+    };
+    proof {
+        assert(roots@.len() == rs.len());
+        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {
+            match rx {
+                ReadX::Ok(o2, _) => {
+                    assert(o2 == o);
+                    assert(roots@[i].0 <= o2@.len());
+                },
+                _ => {},
+            }
+        }
+        assert forall|q: int| 0 <= q < defs@.len() implies #[trigger] defs@[q].1 < rs.len() by {
+            lemma_default_at_bound(ctx, n@, defs@[q].0@, defs@[q].1 as int, defs@[q].2 as int);
+        }
+        assert forall|i: int, j: int| #![trigger defs@[i], defs@[j]] 0 <= i < j < defs@.len() implies defs@[i].0@ != defs@[j].0@ by {
+            if defs@[i].0@ == defs@[j].0@ {
+                lemma_default_at_unique(ctx, n@, defs@[i].0@, defs@[i].1 as int, defs@[i].2 as int, defs@[j].1 as int, defs@[j].2 as int);
+                assert(key_lt(defs@[i].1 as int, defs@[i].2 as int, defs@[j].1 as int, defs@[j].2 as int));
+            }
+        }
+    }
+    proof {
+        assert forall|i: int| 0 <= i < defs@.len() implies att_default_of(sa, x0@, ps[0], #[trigger] defs@[i].0@, defs@[i].1 as int, defs@[i].3@) by {
+            assert(default_at(ctx, n@, defs@[i].0@, defs@[i].1 as int, defs@[i].2 as int));
+        }
+    }
+    let (acc, Ghost(l)) = fold_defaults(Ghost(sa), Ghost(x0@), parts.as_slice(), defs.as_slice(), o.as_slice(), roots.as_slice(), b, Ghost(ctx), Ghost(ps));
+    proof {
+        assert forall|x: Seq<u32>| #[trigger] l.contains(x) <==> (has_default(sa, x0@, ps[0], x) && !sp.contains(x)) by {
+            if l.contains(x) {
+                let j = choose|j: int| 0 <= j < defs@.len() && defs@[j].0@ == x && !sp.contains(x);
+                assert(default_at(ctx, n@, defs@[j].0@, defs@[j].1 as int, defs@[j].2 as int));
+                assert(att_default_of(sa, x0@, n@, defs@[j].0@, defs@[j].1 as int, defs@[j].3@));
+                reveal(has_default);
+            }
+            if has_default(sa, x0@, ps[0], x) && !sp.contains(x) {
+                reveal(has_default);
+                let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] att_default_of(sa, x0@, ps[0], x, k, v);
+                let p = lemma_has_default_at(ctx, n@, x, k, v);
+                let j = choose|j: int| 0 <= j < defs@.len() && defs@[j].0@ == x && defs@[j].1 == k && defs@[j].2 == p;
+            }
+        }
+        assert(l_ok(sa, x0@, ps, l));
+        lemma_tag_dm(sa, x0@, tag@, ps, l);
+        assert forall|m: (nat, nat, nat)| #[trigger] fold_upto(pp, l, l.len() as int)(m) <==> tp(m) by {}
+        crate::interp::measure::lemma_summ_ext(fold_upto(pp, l, l.len() as int), tp, sv(acc), cc);
+    }
+    acc
+}
+
+// --- Start tags -----------------------------------------------------------------------------------
+
+/// The measures of the defaults applied to the element with start tag `t`.
+pub open spec fn tp(sa: bool, x0: Seq<u32>) -> spec_fn(Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool {
+    |t: Seq<u32>| |m: (nat, nat, nat)| tag_default_measure(sa, x0, t, m)
+}
+
+/// `tags_measure` is the fold of `tp` over the tags.
+pub proof fn lemma_tags_fold(sa: bool, x0: Seq<u32>, tags: Seq<Seq<u32>>)
+    ensures
+        forall|m: (nat, nat, nat)| #[trigger] tags_measure(sa, x0, tags, m) <==> fold_upto(tp(sa, x0), tags, tags.len() as int)(m),
+{
+    hide(tag_default_measure);
+    assert(tags.subrange(0, tags.len() as int) =~= tags);
+    assert forall|m: (nat, nat, nat)| #[trigger] tags_measure(sa, x0, tags, m) <==> fold_upto(tp(sa, x0), tags, tags.len() as int)(m) by {
+        if tags_measure(sa, x0, tags, m) {
+            let ms = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger combine_measures(ms)]
+                ms.len() == tags.len() && (forall|i: int| 0 <= i < tags.len() ==> tag_default_measure(sa, x0, tags[i], #[trigger] ms[i]))
+                    && m == combine_measures(ms);
+            assert(ms_for(tp(sa, x0), tags.subrange(0, tags.len() as int), ms));
+        }
+        if fold_upto(tp(sa, x0), tags, tags.len() as int)(m) {
+            let ms = choose|ms: Seq<(nat, nat, nat)>| #![trigger combine_measures(ms)] ms_for(tp(sa, x0), tags.subrange(0, tags.len() as int), ms)
+                && m == combine_measures(ms);
+            assert forall|i: int| 0 <= i < tags.len() implies tag_default_measure(sa, x0, tags[i], #[trigger] ms[i]) by {
+                assert(tp(sa, x0)(tags[i])(ms[i]));
+            }
+        }
+    }
+}
+
+/// Executable: the summary of the measures of the defaults applied to the elements whose start
+/// tags are `tags` (`tags_measure`), capped by `b`.
+pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: Sx)
+    ensures
+        summ_ok(|m: (nat, nat, nat)| tags_measure(sa, x0@, vv(tags@), m), sv(r), caps_of(b)),
+        le_c(sv(r), caps_of(b)),
+{
+    let ghost cc = caps_of(b);
+    let ghost ts = vv(tags@);
+    let ghost pp = tp(sa, x0@);
+    let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
+    let mut acc: Sx = Some((0, 0, 0));
+    proof {
+        assert(cv(c) == cc);
+        lemma_fold_zero(pp, ts);
+        lemma_zero_summ(fold_upto(pp, ts, 0), cc);
+    }
+    let mut i: usize = 0;
+    while i < tags.len()
+        invariant
+            ts == vv(tags@),
+            pp == tp(sa, x0@),
+            i <= tags@.len(),
+            cv(c) == cc,
+            cc == caps_of(b),
+            caps_ok(c),
+            summ_ok(fold_upto(pp, ts, i as int), sv(acc), cc),
+            le_c(sv(acc), cc),
+        decreases tags@.len() - i,
+    {
+        let sk = tag_summary(sa, x0, tags[i].as_slice(), b);
+        let ghost a0 = acc;
+        acc = join_sx(acc, sk, c);
+        proof {
+            assert(ts[i as int] == tags@[i as int]@);
+            crate::interp::measure::lemma_summ_ext(|m: (nat, nat, nat)| tag_default_measure(sa, x0@, tags@[i as int]@, m), pp(ts[i as int]), sv(sk), cc);
+            lemma_comb_summ(fold_upto(pp, ts, i as int), pp(ts[i as int]), sv(a0), sv(sk), cc);
+            lemma_fold_step(pp, ts, i as int);
+            crate::interp::measure::lemma_summ_ext(comb(fold_upto(pp, ts, i as int), pp(ts[i as int])), fold_upto(pp, ts, i as int + 1), sv(acc), cc);
+        }
+        i += 1;
+    }
+    proof {
+        lemma_tags_fold(sa, x0@, ts);
+        assert(ts.len() == tags@.len());
+        crate::interp::measure::lemma_summ_ext(fold_upto(pp, ts, ts.len() as int), |m: (nat, nat, nat)| tags_measure(sa, x0@, ts, m), sv(acc), cc);
+    }
+    acc
 }
 
 } // verus!
