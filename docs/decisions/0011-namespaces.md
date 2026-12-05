@@ -1,6 +1,7 @@
 # 0011: Namespaces in XML 1.0
 
-- **Status:** Proposed: the design is for review; definitions, checkers and proofs follow
+- **Status:** Proposed: the design is for review. The productions of point 1 are specified, with
+  their checkers (`namespaces.rs`, `interp/namespaces.rs`); the rest follows
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 2 and 3 (plan §4): the productions and constraints of Namespaces
   in XML 1.0 (Third Edition), in scope for v1 (plan §2); ledger 0027
