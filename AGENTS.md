@@ -30,7 +30,8 @@ measures (`att_default_of`, `tree_measures`), and the raw tree (`doc_tree`) with
 `OUT-OF-SCOPE-UNREAD-ENTITY` are specified. So are the Namespaces productions [1]–[4] and
 [7]–[11], the four namespace constraints over the raw tree, and namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
-[decision 0011](docs/decisions/0011-namespaces.md)). See
+[decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
+(`spec/src/docmodel.rs`). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

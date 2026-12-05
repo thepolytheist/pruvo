@@ -7357,6 +7357,7 @@ fn x_events(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r:
 
 /// Executable: the first reading event of the document `s` with the budget `b`
 /// (`doc_event`, 0 to 5), or 6 when the reading of every internal subset succeeds.
+#[verifier::spinoff_prover]
 fn dtd_events(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: u8)
     requires
         p_document()(s@),
