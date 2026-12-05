@@ -252,7 +252,12 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
    Step 4b.4 is in three parts: 4b.4a, the proof that a document splits one way (its internal
    subset and document element in `expansion::doc_split_raw`) and its executable; 4b.4b, the
    executable `doc_tree` and the proof that a document has at most one raw tree; 4b.4c, the fuel
-   bounds from the budget, so that the executable finds the tree whenever there is one.
+   bounds, so that the executable finds the tree whenever there is one: the existence half of
+   point 8. Step 4b.4c comes after 4c and PR 5, which do not depend on it (the executable already
+   returns the only tree when it returns one). It is in three parts: the entities a document
+   reaches read their nodes within a fuel bound from the length of the DTD as read (as T4a's
+   `lemma_reachable_good`); every start tag has its attributes; and the content has a trace in the
+   builder grammar.
    Step 4b.3 is in two parts: 4b.3a, the proofs that content, elements and the nodes a
    reference reads have one trace up to `merge_text` (an empty `CharData` may be read as an empty
    text node or as nothing); 4b.3b, the builder of the content and the elements.
