@@ -85,3 +85,69 @@ fn defaults() {
         assert_eq!(default(x, n, a), want, "att_default_of({x:?}, {n}, {a})");
     }
 }
+
+/// The capped summary of the defaults' charges for one start tag, as `(depth, count, size)`.
+fn tag_charge(x: &str, tag: &str, b: pruvo_spec::expansion::Budget) -> Option<(u128, u128, u128)> {
+    pruvo_spec::interp::treemeasure::tag_summary(false, &cps(x), &cps(tag), b)
+}
+
+#[test]
+fn defaults_charges() {
+    use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
+    let b = DEFAULT_BUDGET;
+    // A literal default costs its length between the quotes, once per element that receives it.
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'abc'>", "<a>", b),
+        Some((0, 0, 3))
+    );
+    // A specified attribute receives no default, so costs nothing.
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'abc'>", "<a x='1'>", b),
+        Some((0, 0, 0))
+    );
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'abc'>", "<b/>", b),
+        Some((0, 0, 0))
+    );
+    // Two defaults add up.
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'ab' y CDATA 'c'>", "<a>", b),
+        Some((0, 0, 3))
+    );
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'ab' y CDATA 'c'>", "<a y='z'>", b),
+        Some((0, 0, 2))
+    );
+    // A reference in a default: its expansion's depth, count and copied text, plus the value as written.
+    assert_eq!(
+        tag_charge("<!ENTITY e 'hello'><!ATTLIST a x CDATA '&e;'>", "<a>", b),
+        Some((1, 1, 8))
+    );
+    // Capped at the budget's limit plus one.
+    let small = Budget {
+        max_depth: 64,
+        max_count: 100,
+        max_size: 2,
+    };
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'abc'>", "<a>", small),
+        Some((0, 0, 3))
+    );
+    assert_eq!(
+        tag_charge("<!ATTLIST a x CDATA 'abcdef'>", "<a>", small),
+        Some((0, 0, 3))
+    );
+    // Not a start tag.
+    assert_eq!(tag_charge("<!ATTLIST a x CDATA 'abc'>", "a", b), None);
+    // Several start tags.
+    let tags = vec![cps("<a>"), cps("<a x='q'>"), cps("<a/>")];
+    assert_eq!(
+        pruvo_spec::interp::treemeasure::tags_summary(
+            false,
+            &cps("<!ATTLIST a x CDATA 'abc'>"),
+            &tags,
+            b
+        ),
+        Some((0, 0, 6))
+    );
+}

@@ -41,6 +41,9 @@ Besides one checker module per spec module, a few files hold shared machinery:
   (`element_events`).
 - `split.rs`: where a document's parts are. It proves that the prolog, the internal subset and
   the document element can be found only one way, and finds them (`document_split`).
+- `treemeasure.rs`: what the defaults cost. Each default value an element receives is charged to
+  the expansion budget; this file computes those charges for given start tags, capped as the
+  budget checks need them (`tag_summary`, `tags_summary`).
 - `doctree.rs`: the document's tree. It proves a document has at most one, and builds it
   (`doc_tree_events`) from the parts `split.rs` finds and the events `build.rs` makes. The
   builder reads references nested only up to a fuel bound it is given, so with too little fuel it

@@ -8,8 +8,10 @@
   (`spec/src/interp/attrs.rs`). PR 4b.3a (#72): the tree is unique up to `merge_text`
   (`spec/src/interp/content.rs`). PR 4b.3b (#74): the builder of the content and the elements
   (`spec/src/interp/build.rs`). PR 4b.4a (#75): the document splits one way
-  (`spec/src/interp/split.rs`). PR 4b.4b: a document has at most one raw tree, and its
-  executable (`spec/src/interp/doctree.rs`)
+  (`spec/src/interp/split.rs`). PR 4b.4b (#76): a document has at most one raw tree, and its
+  executable (`spec/src/interp/doctree.rs`). Ledger 0028 (#78) restates `tag_default_measure`
+  so that it can be used. PR 4c.1: the defaults' charges over given start tags
+  (`spec/src/interp/treemeasure.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
