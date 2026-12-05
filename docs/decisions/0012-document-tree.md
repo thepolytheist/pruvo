@@ -253,8 +253,13 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
    subset and document element in `expansion::doc_split_raw`) and its executable; 4b.4b, the
    executable `doc_tree` and the proof that a document has at most one raw tree; 4b.4c, the fuel
    bounds, so that the executable finds the tree whenever there is one: the existence half of
-   point 8. Step 4b.4c comes after 4c and PR 5, which do not depend on it (the executable already
-   returns the only tree when it returns one). It is in three parts: the entities a document
+   point 8. The definitions of 4c and PR 5 do not depend on 4b.4c, nor do checkers that
+   work on a tree or start tags the builder has found: the namespace constraints over a given
+   raw tree, and the defaults' charges over given start tags. Those come first. What needs
+   4b.4c is any checker proven equal to a result over every document within budget: the checker
+   of `tree_measures` (whose start tags are read through references within a fuel bound, as the
+   tree's are) and of `spec_document_result`. Each must find the tree, or the start tags,
+   whenever there is one. They come after it. It is in three parts: the entities a document
    reaches read their nodes within a fuel bound from the length of the DTD as read (as T4a's
    `lemma_reachable_good`); every start tag has its attributes; and the content has a trace in the
    builder grammar.
