@@ -31,7 +31,7 @@ use crate::interp::ends::is_ends;
 use crate::interp::entities::copy_slice;
 #[cfg(verus_only)]
 use crate::interp::normalize::ctx_ok;
-use crate::interp::normalize::{EntityX, NormCtx, entity_of};
+use crate::interp::normalize::{EntityX, NormCtx, entity_of, norm_ctx_of};
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{is_char_ref, is_entity_ref, legal_char_of_ref};
 #[cfg(verus_only)]
@@ -1151,7 +1151,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
         {
             e -= 1;
         }
-        if e <= m || s[e] != 0x3C {
+        if s[e] != 0x3C {
             return None;
         }
         let et = ends_etag(s, e);
@@ -1187,6 +1187,31 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
             None => None,
         }
     }
+}
+
+/// Executable: the events of the element node of the [39] `element` `s`, with `standalone`
+/// `sa`, the internal subset as written `x0` and the DTD as read `x` (`tree::TreeCtx`);
+/// references read through references nested at most `f` deep, attribute values normalized
+/// within the fuel bound `fa`.
+///
+/// Like `tag_attributes_in`, it is for a document whose expansion is within budget
+/// (`spec_expansion_result`, decision 0012, point 7): the fuel bounds limit only depth.
+pub fn element_events(sa: bool, x0: &[u32], x: &[u32], s: &[u32], f: usize, fa: usize) -> (r: Option<Vec<EventX>>)
+    ensures
+        r.is_some() ==> s@.len() > 0 && exists|xn: RawNode|
+            #[trigger] elf(TreeCtx { sa, x0: x0@, x: x@ }, f as nat, s@.len())(s@, seq![xn]) && evs(r.unwrap()@) == ser_node(xn),
+{
+    if s.is_empty() {
+        return None;
+    }
+    let ghost ctx = TreeCtx { sa, x0: x0@, x: x@ };
+    let b = TreeX { sa, x0: copy_slice(x0), x: copy_slice(x), c: norm_ctx_of(x), fa };
+    let tab = element_table(s);
+    let r = build_element(&b, Ghost(ctx), s, &tab, 0, s.len(), f);
+    proof {
+        assert(s@.subrange(0, s@.len() as int) =~= s@);
+    }
+    r
 }
 
 } // verus!

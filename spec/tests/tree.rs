@@ -180,3 +180,83 @@ fn pi_parts() {
         assert_eq!(got, want, "pi_parts({s:?})");
     }
 }
+
+/// The events of the element `s`, with the internal subset `x0`, also the DTD as read, as one
+/// line: `<n a="v"(d)>`, text in quotes, `!c` for a comment, `?t c` for a PI, `/` for an end.
+fn events(x0: &str, s: &str) -> Option<String> {
+    use pruvo_spec::interp::build::{EventX, element_events};
+    let x = cps(x0);
+    element_events(false, &x, &x, &cps(s), 8, 8).map(|ev| {
+        ev.into_iter()
+            .map(|e| match e {
+                EventX::Start(n, ats) => {
+                    let ats: String = ats
+                        .into_iter()
+                        .map(|(a, v, sp)| {
+                            format!(
+                                " {}=\"{}\"{}",
+                                text(a),
+                                text(v),
+                                if sp { "" } else { "(d)" }
+                            )
+                        })
+                        .collect();
+                    format!("<{}{}>", text(n), ats)
+                }
+                EventX::End => "/".to_string(),
+                EventX::Text(t) => format!("{:?}", text(t)),
+                EventX::Comment(c) => format!("!{}", text(c)),
+                EventX::Pi(t, c) => format!("?{} {}", text(t), text(c)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    })
+}
+
+#[test]
+fn element_events_cases() {
+    let ents = "<!ENTITY e 'x<b>y</b>z'><!ENTITY t 'tt'><!ENTITY n '&t;&t;'>";
+    let cases: &[(&str, &str, Option<&str>)] = &[
+        ("", "<a/>", Some("<a> /")),
+        ("", "<a></a>", Some("<a> /")),
+        ("", "<a>hi</a>", Some("<a> \"hi\" /")),
+        (
+            "",
+            "<a x='1'><b/>t<c>u</c></a>",
+            Some("<a x=\"1\"> <b> / \"t\" <c> \"u\" / /"),
+        ),
+        // Text merges across character references, CDATA sections and references.
+        (
+            "",
+            "<a>x&#65;y<![CDATA[<z>]]>w</a>",
+            Some("<a> \"xAy<z>w\" /"),
+        ),
+        ("", "<a>&lt;&amp;</a>", Some("<a> \"<&\" /")),
+        // An empty CDATA section adds no text node.
+        ("", "<a><![CDATA[]]><b/></a>", Some("<a> <b> / /")),
+        // Comments and PIs are nodes.
+        ("", "<a><!-- c --><?p  q r?></a>", Some("<a> ! c  ?p q r /")),
+        // References read their replacement texts, elements and all.
+        (
+            ents,
+            "<a>[&e;]</a>",
+            Some("<a> \"[x\" <b> \"y\" / \"z]\" /"),
+        ),
+        (ents, "<a>&n;</a>", Some("<a> \"tttt\" /")),
+        // Defaults.
+        ("<!ATTLIST a d CDATA 'v'>", "<a/>", Some("<a d=\"v\"(d)> /")),
+        // No tree: an undeclared or unparsed reference, an illegal character reference, not an
+        // element.
+        ("", "<a>&u;</a>", None),
+        ("", "<a>&#0;</a>", None),
+        ("", "<a>", None),
+        ("", "<a></a>x", None),
+    ];
+    for (x0, s, want) in cases {
+        assert_eq!(
+            events(x0, s).as_deref(),
+            *want,
+            "element_events({x0:?}, {s:?})"
+        );
+    }
+}
