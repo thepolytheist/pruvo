@@ -2,6 +2,8 @@
 //! comments and processing instructions of a run of [27] `Misc`.
 
 #[cfg(verus_only)]
+use crate::cdata::any_char;
+#[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
 use crate::common::{p_s, space};
@@ -16,6 +18,8 @@ use crate::grammar::Lang;
 use crate::grammar::*;
 use crate::interp::comment::ends_comment;
 use crate::interp::common::is_space;
+#[cfg(verus_only)]
+use crate::interp::content::{lemma_tl_star_at, tl};
 use crate::interp::entities::copy_slice;
 use crate::interp::entities::seq_eq;
 #[cfg(verus_only)]
@@ -45,7 +49,9 @@ use crate::interp::xml_decl::{first_nonspace_exec, second_quote};
 #[cfg(verus_only)]
 use crate::model::{Misc, XmlDeclaration};
 #[cfg(verus_only)]
-use crate::pi::p_pi;
+use crate::pi::{p_pi, p_pi_target, pi_content};
+#[cfg(verus_only)]
+use crate::prolog::p_misc;
 #[cfg(verus_only)]
 use crate::prolog::{p_sd_decl, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
@@ -823,4 +829,160 @@ pub fn xml_decl_values(s: &[u32]) -> (r: XmlDeclX)
     }
     r
 }
+// --- Traces and languages ------------------------------------------------------------------------
+
+/// A suffix of PI content is PI content.
+proof fn lemma_pi_content_suffix(w: Seq<u32>, f: int)
+    requires
+        pi_content()(w),
+        0 <= f <= w.len(),
+    ensures
+        pi_content()(w.subrange(f, w.len() as int)),
+{
+    reveal_strlit("?>");
+    let t = str("?>");
+    assert(t =~= seq![0x3Fu32, 0x3E]);
+    let v = w.subrange(f, w.len() as int);
+    crate::interp::grammar::lemma_star_without(any_char(), t, w);
+    crate::interp::grammar::lemma_star_without(any_char(), t, v);
+    assert forall|q: int| 0 <= q < v.len() implies any_char()(#[trigger] v[q]) by {
+        assert(v[q] == w[q + f]);
+    }
+    if crate::interp::grammar::contains(v, t) {
+        let k = choose|k: int| 0 <= k && k + t.len() <= v.len() && #[trigger] v.subrange(k, k + t.len()) == t;
+        assert(w.subrange(k + f, k + f + t.len()) =~= v.subrange(k, k + t.len()));
+    }
+}
+
+/// Every [16] `PI` has a target and content (`pi_parts`): the white space after the target goes
+/// as far as it can, and the rest is still PI content.
+pub proof fn lemma_pi_has_parts(x: Seq<u32>)
+    requires
+        p_pi()(x),
+    ensures
+        exists|t: Seq<u32>, c: Seq<u32>| #[trigger] pi_parts(x, t, c),
+{
+    reveal_strlit("<?");
+    reveal_strlit("?>");
+    let tc = cat(p_pi_target(), opt(cat(p_s(), pi_content())));
+    crate::interp::grammar::lemma_delimited(str("<?"), tc, str("?>"), x);
+    let n = x.len() - 2;
+    let y = x.subrange(2, n);
+    let i = choose|i: int| 0 <= i <= y.len() && p_pi_target()(y.subrange(0, i)) && opt(cat(p_s(), pi_content()))(y.subrange(i, y.len() as int));
+    let t = x.subrange(2, i + 2);
+    assert(y.subrange(0, i) =~= t);
+    let z = y.subrange(i, y.len() as int);
+    if z.len() == 0 {
+        let c = x.subrange(n, n);
+        assert(pi_parts(x, t, c));
+    } else {
+        let k = choose|k: int| 0 <= k <= z.len() && p_s()(z.subrange(0, k)) && pi_content()(z.subrange(k, z.len() as int));
+        let w = z.subrange(k, z.len() as int);
+        lemma_fns_index(w);
+        let f = fns_index(w);
+        lemma_pi_content_suffix(w, f);
+        let j = i + 2 + k + f;
+        let c = x.subrange(j, n);
+        assert(w.subrange(f, w.len() as int) =~= c);
+        lemma_plus_class(space(), z.subrange(0, k));
+        let sp = x.subrange(i + 2, j);
+        assert forall|q: int| 0 <= q < sp.len() implies space()(#[trigger] sp[q]) by {
+            if q < k {
+                assert(sp[q] == z.subrange(0, k)[q]);
+            } else {
+                assert(sp[q] == w[q - k]);
+            }
+        }
+        lemma_plus_class(space(), sp);
+        if j < n {
+            assert(x[j] == w[f]);
+        }
+        assert(pi_parts(x, t, c));
+    }
+}
+
+/// Every [27] `Misc` string has a trace.
+proof fn lemma_misc_has_trace(z: Seq<u32>)
+    requires
+        p_misc()(z),
+    ensures
+        exists|o: Seq<RawNode>| #[trigger] misc_t()(z, o),
+{
+    if p_comment()(z) {
+        assert(misc_t()(z, comment_leaf()(z)));
+    } else if p_pi()(z) {
+        lemma_pi_has_parts(z);
+        let (t, c) = choose|t: Seq<u32>, c: Seq<u32>| #[trigger] pi_parts(z, t, c);
+        assert(pi_leaf()(z, seq![RawNode::Pi(t, c)]));
+        assert(misc_t()(z, seq![RawNode::Pi(t, c)]));
+    } else {
+        assert(misc_t()(z, Seq::<RawNode>::empty()));
+    }
+}
+
+/// Every string of [27] `Misc*` has a trace of `misc_t`.
+pub proof fn lemma_misc_star_has_trace(u: Seq<u32>)
+    requires
+        star(p_misc())(u),
+    ensures
+        exists|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u, r),
+    decreases u.len(),
+{
+    if u.len() == 0 {
+        assert(in_t_star(misc_t(), u, Seq::<RawNode>::empty()));
+    } else {
+        let i = choose|i: int| 1 <= i <= u.len() && #[trigger] p_misc()(u.subrange(0, i)) && in_star(p_misc(), u.subrange(i, u.len() as int));
+        let rest = u.subrange(i, u.len() as int);
+        lemma_misc_star_has_trace(rest);
+        let r2 = choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), rest, r);
+        lemma_misc_has_trace(u.subrange(0, i));
+        let o = choose|o: Seq<RawNode>| #[trigger] misc_t()(u.subrange(0, i), o);
+        let r = o + r2;
+        assert(r.subrange(0, o.len() as int) =~= o);
+        assert(r.subrange(o.len() as int, r.len() as int) =~= r2);
+        assert(in_t_star(misc_t(), u, r));
+    }
+}
+
+/// The strings of `misc_t` are [27] `Misc`.
+proof fn lemma_misc_tl()
+    ensures
+        tl(misc_t(), p_misc()),
+{
+    assert forall|z: Seq<u32>, o: Seq<RawNode>| #[trigger] misc_t()(z, o) implies p_misc()(z) by {}
+}
+
+/// A string with a trace of `misc_t*` is in [27] `Misc*`.
+pub proof fn lemma_misc_trace_star(u: Seq<u32>, r: Seq<RawNode>)
+    requires
+        in_t_star(misc_t(), u, r),
+    ensures
+        star(p_misc())(u),
+{
+    lemma_misc_tl();
+    lemma_tl_star_at(misc_t(), p_misc(), u, r);
+}
+
+/// Executable: the comments and PIs of a run of [27] `Misc` that `u` is.
+pub fn misc_run_of(u: &[u32]) -> (v: Vec<MiscX>)
+    requires
+        star(p_misc())(u@),
+    ensures
+        exists|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u@, r) && miscs_xv(v@) == miscs_of(r),
+        forall|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u@, r) ==> miscs_xv(v@) == miscs_of(r),
+{
+    proof {
+        lemma_misc_star_has_trace(u@);
+    }
+    match misc_run(u) {
+        Some(v) => v,
+        None => {
+            proof {
+                let r = choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u@, r);
+            }
+            Vec::new()
+        },
+    }
+}
+
 } // verus!
