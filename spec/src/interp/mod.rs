@@ -50,6 +50,7 @@ pub mod t4a;
 pub mod tags;
 pub mod traced;
 pub mod tree;
+pub mod treefuel;
 pub mod treel;
 pub mod treemeasure;
 pub mod unique;

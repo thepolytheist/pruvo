@@ -142,7 +142,7 @@ pub proof fn lemma_nodes_mono(ctx: TreeCtx, f1: nat, f2: nat)
 
 /// The element of a split, as [39] traced to nodes with references read at most `f` deep, is a
 /// [39] `element`.
-proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (d: nat)
+pub(crate) proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (d: nat)
     requires
         tree_element_t(ctx, ref_nodes(nodes_at(ctx, f)))(w, o),
     ensures
@@ -159,7 +159,7 @@ proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode
 }
 
 /// Two element nodes of one string, read at two fuel bounds and two depths, are the same.
-proof fn lemma_tree_one(ctx: TreeCtx, w: Seq<u32>, f1: nat, d1: nat, x1: RawNode, f2: nat, d2: nat, x2: RawNode)
+pub(crate) proof fn lemma_tree_one(ctx: TreeCtx, w: Seq<u32>, f1: nat, d1: nat, x1: RawNode, f2: nat, d2: nat, x2: RawNode)
     requires
         tree_element_at(ctx, ref_nodes(nodes_at(ctx, f1)), d1)(w, seq![x1]),
         tree_element_at(ctx, ref_nodes(nodes_at(ctx, f2)), d2)(w, seq![x2]),
@@ -232,7 +232,7 @@ pub open spec fn doc_tree_l(s: Seq<u32>, f: nat, fa: nat, e: RawElement) -> bool
 }
 
 /// A trace of [39] is one element node.
-proof fn lemma_tree_node(ctx: TreeCtx, ec: Traced<RawNode>, d: nat, w: Seq<u32>, o: Seq<RawNode>)
+pub(crate) proof fn lemma_tree_node(ctx: TreeCtx, ec: Traced<RawNode>, d: nat, w: Seq<u32>, o: Seq<RawNode>)
     requires
         tree_element_at(ctx, ec, d)(w, o),
     ensures
