@@ -647,6 +647,7 @@ proof fn lemma_content_next(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, 
             let (k2, q, d, o) = r;
             &&& i < k2 <= q <= hi
             &&& item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(s.subrange(i, k2), o)
+            &&& item_hyp(ctx, fa, f, s, i, hi, k2, d, o)
             &&& opt(p_char_data())(s.subrange(k2, q))
             &&& star_has(ctx, fa, f, s, q, hi)
             &&& (q == hi || s[q] == 0x3C || s[q] == 0x26)
@@ -794,6 +795,56 @@ proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>,
     }
 }
 
+/// What an item is, by its first characters.
+proof fn lemma_item_kind(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: Seq<RawNode>)
+    requires
+        item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(t, o),
+    ensures
+        t.len() >= 2,
+        t[0] == 0x26 ==> (p_char_ref()(t) && crate::references::wfc_legal_character(t)) || (p_entity_ref()(t) && nodes_at_l(
+            ctx,
+            fa,
+            f,
+        )(ref_name(t), o)),
+        t[0] == 0x3C && t[1] == 0x21 && t.len() > 2 && t[2] == 0x2D ==> crate::comment::p_comment()(t),
+        t[0] == 0x3C && t[1] == 0x21 && !(t.len() > 2 && t[2] == 0x2D) ==> crate::cdata::p_cd_sect()(t),
+        t[0] == 0x3C && t[1] == 0x3F ==> pi_leaf()(t, o),
+        t[0] == 0x3C && t[1] != 0x21 && t[1] != 0x3F ==> elf(ctx, fa, f, d)(t, o),
+{
+    hide(element_at_l);
+    lemma_item_first(ctx, fa, f, d, t, o);
+    lemma_l_langs(ctx, fa, f, d);
+    lemma_element_at_det(d);
+    lemma_item_starts(t);
+    let el = elf(ctx, fa, f, d);
+    if el(t, o) {
+        assert(element_at(d)(t));
+        assert(crate::names::name_start_char()(t[1]));
+    }
+}
+
+/// An element's trace is one node.
+proof fn lemma_elf_one(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>, o: Seq<RawNode>)
+    requires
+        elf(ctx, fa, f, d)(w, o),
+    ensures
+        o == seq![o[0]],
+        o.len() == 1,
+{
+    hide(nodes_at_l);
+    let ec = ecf(ctx, fa, f);
+    assert(d > 0);
+    let el1 = element_at_l(ctx, fa, ec, (d - 1) as nat);
+    assert(elf(ctx, fa, f, d) == element_with_l(ctx, fa, ec, el1));
+    let a1 = t_lang(p_empty_elem_tag(), nothing::<RawNode>());
+    let a2 = t_cat(t_lang(p_stag(), nothing::<RawNode>()), t_cat(content_l(ec, el1), t_lang(p_etag(), nothing::<RawNode>())));
+    if t_wrap(a1, wrap1_l(ctx, fa))(w, o) {
+        let (inner, y) = choose|inner: Seq<RawNode>, y: RawNode| #[trigger] a1(w, inner) && #[trigger] wrap1_l(ctx, fa)(w, inner, y) && o == seq![y];
+    } else {
+        let (inner, y) = choose|inner: Seq<RawNode>, y: RawNode| #[trigger] a2(w, inner) && #[trigger] wrap2_l(ctx, fa)(w, inner, y) && o == seq![y];
+    }
+}
+
 // --- The builder ----------------------------------------------------------------------------------
 
 /// What the tree is read with, executable: the context, the tables of the DTD as read, and the
@@ -837,9 +888,13 @@ pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> 
         treex_ok(*b, ctx),
     ensures
         r.is_some() ==> exists|ns: Seq<RawNode>| #[trigger] nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) && evs(r.unwrap()@) == ser_list(merge_text(ns)),
+        forall|ns: Seq<RawNode>| #[trigger] nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) ==> r.is_some(),
     decreases f, 0usize, 0usize,
 {
     if f == 0 {
+        proof {
+            assert forall|ns: Seq<RawNode>| !#[trigger] nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) by {}
+        }
         return None;
     }
     let ghost inner = nodes_at_l(ctx, b.fa as nat, (f - 1) as nat);
@@ -861,7 +916,26 @@ pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> 
                     }
                     Some(ev)
                 },
-                None => None,
+                None => {
+                    proof {
+                        assert forall|ns: Seq<RawNode>| !#[trigger] nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) by {
+                            if nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) {
+                                let r2 = choose|r2: Seq<u32>| rt_of(ctx.x, n@, r2) && content_t_l(ctx, b.fa as nat, ref_nodes(inner))(r2, ns);
+                                crate::interp::entities::lemma_rt_of_unique(ctx.x, n@, r@, r2);
+                                let d = choose|d: nat| #[trigger] content_l(ref_nodes(inner), element_at_l(ctx, b.fa as nat, ref_nodes(inner), d))(r@, ns);
+                                assert(r@.subrange(0, r@.len() as int) =~= r@);
+                                assert(ecf(ctx, b.fa as nat, (f - 1) as nat) == ref_nodes(inner));
+                                assert(elf(ctx, b.fa as nat, (f - 1) as nat, d) == element_at_l(ctx, b.fa as nat, ref_nodes(inner), d));
+                                assert(content_l(ecf(ctx, b.fa as nat, (f - 1) as nat), elf(ctx, b.fa as nat, (f - 1) as nat, d))(
+                                    r@.subrange(0, r@.len() as int),
+                                    ns,
+                                ));
+                                assert(content_has(ctx, b.fa as nat, (f - 1) as nat, r@, 0, r@.len() as int));
+                            }
+                        }
+                    }
+                    None
+                },
             }
         },
         EntityX::Char(ch) => {
@@ -883,7 +957,12 @@ pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> 
             }
             Some(ev)
         },
-        EntityX::Unread => None,
+        EntityX::Unread => {
+            proof {
+                assert forall|ns: Seq<RawNode>| !#[trigger] nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) by {}
+            }
+            None
+        },
     }
 }
 
@@ -969,6 +1048,7 @@ pub fn build_content(
         r.is_some() ==> exists|o: Seq<RawNode>|
             #[trigger] content_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (hi - lo) as nat))(s@.subrange(lo as int, hi as int), o)
                 && evs(r.unwrap()@) == ser_list(merge_text(o)),
+        content_has(ctx, b.fa as nat, f as nat, s@, lo as int, hi as int) ==> r.is_some(),
     decreases f, hi - lo, 2usize,
 {
     hide(element_at_l);
@@ -983,6 +1063,11 @@ pub fn build_content(
     let ghost ict = tree_item_l(ec, el);
     // The text before the first item.
     let j0 = text_run(s, lo, hi);
+    proof {
+        if content_has(ctx, b.fa as nat, f as nat, s@, lo as int, hi as int) {
+            lemma_content_start(ctx, b.fa as nat, f as nat, s@, lo as int, hi as int, j0 as int);
+        }
+    }
     if !is_char_data(slice_subrange(s, lo, j0)) {
         return None;
     }
@@ -1023,18 +1108,41 @@ pub fn build_content(
             in_t_star(ict, s@.subrange(j0 as int, i as int), ostar),
             evs(out@) == ser_list(merge_text(o0 + ostar)),
             i == hi || s@[i as int] == 0x3C || s@[i as int] == 0x26,
+            content_has(ctx, b.fa as nat, f as nat, s@, lo as int, hi as int) ==> star_has(ctx, b.fa as nat, f as nat, s@, i as int, hi as int),
         decreases hi - i,
     {
-        let (k, ev_it) = match build_item(b, Ghost(ctx), s, tab, i, hi, f) {
-            Some(p) => p,
-            None => {
-                return None;
-            },
+        let ri = build_item(b, Ghost(ctx), s, tab, i, hi, f);
+        if ri.is_none() {
+            proof {
+                if content_has(ctx, b.fa as nat, f as nat, s@, lo as int, hi as int) {
+                    let (k2, q, d, o) = lemma_content_next(ctx, b.fa as nat, f as nat, s@, i as int, hi as int);
+                }
+            }
+            return None;
+        }
+        let k = match &ri {
+            Some(p) => p.0,
+            None => 0,
         };
         let j = text_run(s, k, hi);
+        proof {
+            if content_has(ctx, b.fa as nat, f as nat, s@, lo as int, hi as int) {
+                let (k2, q, d, o) = lemma_content_next(ctx, b.fa as nat, f as nat, s@, i as int, hi as int);
+                assert(k == k2);
+                lemma_text_end(s@, k as int, q, j as int, hi as int);
+                if q == k {
+                    lemma_char_data_empty();
+                    assert(s@.subrange(k as int, k as int) =~= Seq::<u32>::empty());
+                }
+            }
+        }
         if !is_char_data(slice_subrange(s, k, j)) {
             return None;
         }
+        let ev_it = match ri {
+            Some(p) => p.1,
+            None => Vec::new(),
+        };
         let ghost oi = choose|oi: Seq<RawNode>|
             #[trigger] item_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (k - i) as nat))(s@.subrange(i as int, k as int), oi) && evs(ev_it@)
                 == ser_list(merge_text(oi));
@@ -1303,6 +1411,45 @@ fn pi_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usiz
     }
 }
 
+/// An item of the builder grammar at `s[i..k2]`, before `hi`.
+pub open spec fn item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int, k2: int, d: nat, o: Seq<RawNode>) -> bool {
+    i < k2 <= hi && item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(s.subrange(i, k2), o)
+}
+
+/// What an item at `s[i..k2]` is, by the characters of `s`.
+proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int, k2: int, d: nat, o: Seq<RawNode>)
+    requires
+        0 <= i,
+        hi <= s.len(),
+        item_hyp(ctx, fa, f, s, i, hi, k2, d, o),
+    ensures
+        k2 >= i + 2,
+        s[i] == 0x26 ==> (p_char_ref()(s.subrange(i, k2)) && crate::references::wfc_legal_character(s.subrange(i, k2))) || (p_entity_ref()(
+            s.subrange(i, k2),
+        ) && nodes_at_l(ctx, fa, f)(ref_name(s.subrange(i, k2)), o)),
+        s[i] == 0x26 ==> s[k2 - 1] == 0x3B && forall|q: int| i <= q < k2 - 1 ==> s[q] != 0x3B,
+        s[i] == 0x3C || s[i] == 0x26,
+        s[i] == 0x3C && s[i + 1] == 0x21 && k2 > i + 2 && s[i + 2] == 0x2D ==> crate::comment::p_comment()(s.subrange(i, k2)),
+        s[i] == 0x3C && s[i + 1] == 0x21 && !(k2 > i + 2 && s[i + 2] == 0x2D) ==> crate::cdata::p_cd_sect()(s.subrange(i, k2)),
+        s[i] == 0x3C && s[i + 1] == 0x3F ==> pi_leaf()(s.subrange(i, k2), o),
+        s[i] == 0x3C && s[i + 1] != 0x21 && s[i + 1] != 0x3F ==> elf(ctx, fa, f, d)(s.subrange(i, k2), o),
+{
+    let t = s.subrange(i, k2);
+    lemma_item_kind(ctx, fa, f, d, t, o);
+    lemma_item_first(ctx, fa, f, d, t, o);
+    assert(t[0] == s[i] && t[1] == s[i + 1]);
+    if t.len() > 2 {
+        assert(t[2] == s[i + 2]);
+    }
+    if s[i] == 0x26 {
+        crate::interp::references::lemma_reference_shape(t);
+        assert(t[t.len() - 1] == s[k2 - 1]);
+        assert forall|q: int| i <= q < k2 - 1 implies s[q] != 0x3B by {
+            assert(t[q - i] == s[q]);
+        }
+    }
+}
+
 /// Executable: the end of the item of [43] that starts at `i`, before `hi`, and the events of
 /// `merge_text` of its nodes.
 #[allow(clippy::manual_map)]
@@ -1315,11 +1462,14 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
         table_ok(s@, tab@),
     ensures
         r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, b.fa as nat, f as nat, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, b.fa as nat, f as nat, s@, i as int, hi as int, k2, d, o) ==> r.is_some()
+            && r.unwrap().0 == k2,
     decreases f, hi - i, 1usize,
 {
     hide(element_at_l);
     hide(nodes_at_l);
     hide(item_at);
+    let ghost fa = b.fa as nat;
     let c0 = s[i];
     if c0 == 0x26 {
         // A reference: up to the first `;`.
@@ -1328,9 +1478,23 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
             invariant
                 i < k <= hi,
                 hi <= s@.len(),
+                forall|q: int| i < q < k ==> s@[q] != 0x3B,
             decreases hi - k,
         {
             k += 1;
+        }
+        // Any item here is a reference that ends at this `;`.
+        proof {
+            assert forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) implies k
+                + 1 == k2 by {
+                lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                if k < k2 - 1 {
+                    assert(s@[k as int] != 0x3B);
+                }
+                if k > k2 - 1 {
+                    assert(s@[k2 - 1] != 0x3B);
+                }
+            }
         }
         if k == hi {
             return None;
@@ -1338,36 +1502,103 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
         let k = k + 1;
         let t = slice_subrange(s, i, k);
         if is_char_ref(t) {
-            match char_ref_item(Ghost(ctx), Ghost(b.fa as nat), s, i, k, Ghost(f as nat)) {
+            let rc = char_ref_item(Ghost(ctx), Ghost(b.fa as nat), s, i, k, Ghost(f as nat));
+            proof {
+                assert forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) implies rc.is_some() by {
+                    lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                    if p_entity_ref()(t@) {
+                        crate::interp::content::lemma_refs_excl();
+                        assert(t@.subrange(0, t@.len() as int) =~= t@);
+                        crate::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), t@, 0, t@.len() as int, t@.len() as int);
+                    }
+                }
+            }
+            match rc {
                 Some(ev) => Some((k, ev)),
                 None => None,
             }
         } else if is_entity_ref(t) {
             let name = slice_subrange(s, i + 1, k - 1);
+            proof {
+                assert(name@ =~= ref_name(t@));
+            }
             match build_ref(b, Ghost(ctx), name, f) {
                 Some(ev) => {
                     proof {
-                        assert(name@ =~= ref_name(t@));
                         lemma_ref_item(ctx, b.fa as nat, f as nat, s@, i as int, k as int, ev@);
                     }
                     Some((k, ev))
                 },
-                None => None,
+                None => {
+                    proof {
+                        assert forall|k2: int, d: nat, o: Seq<RawNode>| !#[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) by {
+                            if item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) {
+                                lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                                assert(nodes_at_l(ctx, fa, f as nat)(name@, o));
+                            }
+                        }
+                    }
+                    None
+                },
             }
         } else {
+            proof {
+                assert forall|k2: int, d: nat, o: Seq<RawNode>| !#[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) by {
+                    if item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) {
+                        lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                    }
+                }
+            }
             None
         }
     } else if c0 == 0x3C && i + 1 < hi {
         let c1 = s[i + 1];
         if c1 == 0x21 && i + 2 < hi && s[i + 2] == 0x2D {
-            comment_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat))
+            let rc = comment_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat));
+            proof {
+                assert forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) implies rc.is_some()
+                    && rc.unwrap().0 == k2 by {
+                    lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                    if k2 == i + 2 {
+                        lemma_item_starts(s@.subrange(i as int, k2));
+                    }
+                }
+            }
+            rc
         } else if c1 == 0x21 {
-            cd_sect_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat))
+            let rc = cd_sect_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat));
+            proof {
+                assert forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) implies rc.is_some()
+                    && rc.unwrap().0 == k2 by {
+                    lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                }
+            }
+            rc
         } else if c1 == 0x3F {
-            pi_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat))
+            let rc = pi_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat));
+            proof {
+                assert forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) implies rc.is_some()
+                    && rc.unwrap().0 == k2 by {
+                    lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                }
+            }
+            rc
         } else {
             match first_end(&tab[i], i, hi) {
                 Some(k) => {
+                    // Any element here ends at `k`.
+                    proof {
+                        assert forall|k2: int, d: nat, o: Seq<RawNode>| #[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) implies k
+                            == k2 && elf(ctx, fa, f as nat, d)(s@.subrange(i as int, k as int), seq![o[0]]) by {
+                            lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                            lemma_l_langs(ctx, fa, f as nat, d);
+                            assert(element_at(d)(s@.subrange(i as int, k2)));
+                            assert(tab@[i as int]@[k as int]);
+                            let d2 = choose|d2: nat| #[trigger] element_at(d2)(s@.subrange(i as int, k as int));
+                            lemma_element_end(d, d2, s@, i as int, k2, k as int);
+                            lemma_elf_one(ctx, fa, f as nat, d, s@.subrange(i as int, k2), o);
+                        }
+                    }
                     match build_element(b, Ghost(ctx), s, tab, i, k, f) {
                         Some(ev) => {
                             proof {
@@ -1378,10 +1609,29 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
                         None => None,
                     }
                 },
-                None => None,
+                None => {
+                    proof {
+                        assert forall|k2: int, d: nat, o: Seq<RawNode>| !#[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) by {
+                            if item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) {
+                                lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                                lemma_l_langs(ctx, fa, f as nat, d);
+                                assert(element_at(d)(s@.subrange(i as int, k2)));
+                                assert(tab@[i as int]@[k2]);
+                            }
+                        }
+                    }
+                    None
+                },
             }
         }
     } else {
+        proof {
+            assert forall|k2: int, d: nat, o: Seq<RawNode>| !#[trigger] item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) by {
+                if item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o) {
+                    lemma_item_hyp(ctx, fa, f as nat, s@, i as int, hi as int, k2, d, o);
+                }
+            }
+        }
         None
     }
 }
@@ -1517,6 +1767,30 @@ proof fn lemma_full_element(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int,
     assert(elf(ctx, fa, f, d) == element_with_l(ctx, fa, ec, elm));
 }
 
+/// An element at `s[lo..hi]` that is not an empty-element tag: where its start tag ends and its
+/// end tag starts.
+proof fn lemma_has_full(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi: int) -> (me: (int, int))
+    requires
+        0 <= lo <= hi <= s.len(),
+        exists|d: nat, x: RawNode| #[trigger] elf(ctx, fa, f, d)(s.subrange(lo, hi), seq![x]),
+        !p_empty_elem_tag()(s.subrange(lo, hi)),
+    ensures
+        lo < me.0 <= me.1 < hi,
+        p_stag()(s.subrange(lo, me.0)),
+        p_etag()(s.subrange(me.1, hi)),
+        content_has(ctx, fa, f, s, me.0, me.1),
+        exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] tag_attributes_l(ctx, fa, s.subrange(lo, me.0), n, a),
+{
+    let (d, x) = choose|d: nat, x: RawNode| #[trigger] elf(ctx, fa, f, d)(s.subrange(lo, hi), seq![x]);
+    lemma_element_cases(ctx, fa, f, d, s, lo, hi, x);
+    choose|m: int, e: int|
+        #![trigger s.subrange(lo, m), s.subrange(e, hi)]
+        lo < m <= e < hi && p_stag()(s.subrange(lo, m)) && p_etag()(s.subrange(e, hi)) && content_has(ctx, fa, f, s, m, e) && exists|
+            n: Seq<u32>,
+            a: Seq<RawAttribute>,
+        | #[trigger] tag_attributes_l(ctx, fa, s.subrange(lo, m), n, a)
+}
+
 /// Executable: the events of the element node of `s[lo..hi]`, elements nested at most `hi - lo`
 /// deep, references read through references nested at most `f` deep.
 pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Vec<bool>>, lo: usize, hi: usize, f: usize) -> (r: Option<
@@ -1529,11 +1803,14 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
     ensures
         r.is_some() ==> exists|x: RawNode|
             #[trigger] elf(ctx, b.fa as nat, f as nat, (hi - lo) as nat)(s@.subrange(lo as int, hi as int), seq![x]) && evs(r.unwrap()@) == ser_node(x),
+        forall|d: nat, x: RawNode| #[trigger] elf(ctx, b.fa as nat, f as nat, d)(s@.subrange(lo as int, hi as int), seq![x]) ==> r.is_some(),
     decreases f, hi - lo, 0usize,
 {
     hide(element_at_l);
     hide(nodes_at_l);
     hide(content_l);
+    let ghost fa = b.fa as nat;
+    let ghost w = exists|d: nat, x: RawNode| #[trigger] elf(ctx, fa, f as nat, d)(s@.subrange(lo as int, hi as int), seq![x]);
     let ee = ends_empty_elem_tag(s, lo);
     if ee[hi] {
         let tag = slice_subrange(s, lo, hi);
@@ -1551,17 +1828,47 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
                 }
                 Some(ev)
             },
-            None => None,
+            None => {
+                proof {
+                    if w {
+                        let (d, x) = choose|d: nat, x: RawNode| #[trigger] elf(ctx, fa, f as nat, d)(s@.subrange(lo as int, hi as int), seq![x]);
+                        lemma_element_cases(ctx, fa, f as nat, d, s@, lo as int, hi as int, x);
+                        assert(tag@ == s@.subrange(lo as int, hi as int));
+                    }
+                }
+                None
+            },
         }
     } else {
         let st = ends_stag(s, lo);
+        proof {
+            lemma_tags_det(anything());
+        }
         let m = match first_end(&st, lo, hi) {
             Some(m) => m,
             None => {
+                proof {
+                    if w {
+                    let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                        assert(st@[me.0]);
+                    }
+                }
                 return None;
             },
         };
+        // Any element here has its start tag end at `m`.
+        proof {
+            if w {
+                let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                lemma_first_is_only(p_stag(), s@, lo as int, hi as int, st@, m as int, me.0);
+            }
+        }
         if m >= hi {
+            proof {
+                if w {
+                    let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                }
+            }
             return None;
         }
         // The end tag starts at the last `<`.
@@ -1570,20 +1877,48 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
             invariant
                 m <= e < hi,
                 hi <= s@.len(),
+                forall|q: int| e < q < hi ==> s@[q] != 0x3C,
             decreases e,
         {
             e -= 1;
+        }
+        // Any element here has its end tag start at `e`.
+        proof {
+            if w {
+                let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                lemma_first_is_only(p_stag(), s@, lo as int, hi as int, st@, m as int, me.0);
+                lemma_etag_lt(s@.subrange(me.1, hi as int));
+                assert(s@.subrange(me.1, hi as int)[0] == s@[me.1]);
+                if e > me.1 {
+                    assert(s@.subrange(me.1, hi as int)[e - me.1] == s@[e as int]);
+                }
+                if e < me.1 {
+                    assert(s@[me.1] != 0x3C);
+                }
+                assert(e == me.1);
+            }
         }
         if s[e] != 0x3C {
             return None;
         }
         let et = ends_etag(s, e);
         if !et[hi] {
+            proof {
+                if w {
+                    let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                    assert(et@[hi as int]);
+                }
+            }
             return None;
         }
         let evc = match build_content(b, Ghost(ctx), s, tab, m, e, f) {
             Some(v) => v,
             None => {
+                proof {
+                    if w {
+                        let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                    }
+                }
                 return None;
             },
         };
@@ -1607,7 +1942,15 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
                 }
                 Some(ev)
             },
-            None => None,
+            None => {
+                proof {
+                    if w {
+                        let me = lemma_has_full(ctx, fa, f as nat, s@, lo as int, hi as int);
+                        assert(tag@ == s@.subrange(lo as int, m as int));
+                    }
+                }
+                None
+            },
         }
     }
 }
