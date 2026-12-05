@@ -2115,4 +2115,255 @@ pub fn ns_events(v: &[EventX]) -> (r: Vec<MEventX>)
     out
 }
 
+// --- Names in the tree, over events --------------------------------------------------------------
+
+/// Every event of `es` passes `p`.
+pub open spec fn ev_all(p: spec_fn(Event) -> bool, es: Seq<Event>) -> bool {
+    forall|i: int| 0 <= i < es.len() ==> p(#[trigger] es[i])
+}
+
+/// `qnames_at` on start tags.
+pub open spec fn qn_ev() -> spec_fn(Event) -> bool {
+    |ev: Event| match ev {
+        Event::Start(n, a) => qnames_at(Seq::empty(), n, a),
+        _ => true,
+    }
+}
+
+/// PI targets are [4] `NCName`s.
+pub open spec fn pi_ev() -> spec_fn(Event) -> bool {
+    |ev: Event| match ev {
+        Event::Pi(t, _) => ns_p_nc_name()(t),
+        _ => true,
+    }
+}
+
+/// `ev_all` of a concatenation.
+proof fn lemma_ev_all_cat(p: spec_fn(Event) -> bool, a: Seq<Event>, b: Seq<Event>)
+    ensures
+        ev_all(p, a + b) == (ev_all(p, a) && ev_all(p, b)),
+{
+    if ev_all(p, a + b) {
+        assert forall|i: int| 0 <= i < a.len() implies p(#[trigger] a[i]) by {
+            assert((a + b)[i] == a[i]);
+        }
+        assert forall|i: int| 0 <= i < b.len() implies p(#[trigger] b[i]) by {
+            assert((a + b)[i + a.len()] == b[i]);
+        }
+    }
+    if ev_all(p, a) && ev_all(p, b) {
+        assert forall|i: int| 0 <= i < (a + b).len() implies p(#[trigger] (a + b)[i]) by {
+            if i < a.len() {
+                assert((a + b)[i] == a[i]);
+            } else {
+                assert((a + b)[i] == b[i - a.len()]);
+            }
+        }
+    }
+}
+
+/// `tree_qnames` over the events of an element.
+pub proof fn lemma_qn_elem(env: Seq<Binding>, e: RawElement)
+    ensures
+        elem_all(qnames_check(), env, e) == ev_all(qn_ev(), ser_node(RawNode::Element(e))),
+    decreases e, e.children.len() + 1,
+{
+    let n = RawNode::Element(e);
+    let env2 = env + decls_of(e.attributes);
+    lemma_qn_children(env2, e, e.children.len());
+    let st = seq![Event::Start(e.name, e.attributes)];
+    let body = ser_children(n, e.children.len());
+    assert(ser_node(n) == st + body + seq![Event::End]);
+    lemma_ev_all_cat(qn_ev(), st + body, seq![Event::End]);
+    lemma_ev_all_cat(qn_ev(), st, body);
+    assert(qn_ev()(st[0]) == qnames_at(env2, e.name, e.attributes));
+    assert(ev_all(qn_ev(), seq![Event::End]) == qn_ev()(seq![Event::End][0]));
+}
+
+/// `children_all` of `qnames_check` over the events of the first `k` children.
+proof fn lemma_qn_children(env: Seq<Binding>, e: RawElement, k: nat)
+    requires
+        k <= e.children.len(),
+    ensures
+        children_all(qnames_check(), env, e, k) == ev_all(qn_ev(), ser_children(RawNode::Element(e), k)),
+    decreases e, k,
+{
+    let n = RawNode::Element(e);
+    if k > 0 {
+        let ch = e.children[k - 1];
+        lemma_qn_children(env, e, (k - 1) as nat);
+        lemma_ev_all_cat(qn_ev(), ser_children(n, (k - 1) as nat), ser_node(ch));
+        match ch {
+            RawNode::Element(d) => {
+                lemma_qn_elem(env, d);
+            },
+            _ => {
+                assert(ev_all(qn_ev(), ser_node(ch)) == qn_ev()(ser_node(ch)[0]));
+            },
+        }
+    }
+}
+
+/// `tree_pi_targets` over the events of an element.
+pub proof fn lemma_pi_elem(e: RawElement)
+    ensures
+        tree_pi_targets(e) == ev_all(pi_ev(), ser_node(RawNode::Element(e))),
+    decreases e, e.children.len() + 1,
+{
+    let n = RawNode::Element(e);
+    lemma_pi_children(e, e.children.len());
+    let st = seq![Event::Start(e.name, e.attributes)];
+    let body = ser_children(n, e.children.len());
+    assert(ser_node(n) == st + body + seq![Event::End]);
+    lemma_ev_all_cat(pi_ev(), st + body, seq![Event::End]);
+    lemma_ev_all_cat(pi_ev(), st, body);
+    assert(ev_all(pi_ev(), st) == pi_ev()(st[0]));
+    assert(ev_all(pi_ev(), seq![Event::End]) == pi_ev()(seq![Event::End][0]));
+}
+
+/// `children_pi_targets` over the events of the first `k` children.
+proof fn lemma_pi_children(e: RawElement, k: nat)
+    requires
+        k <= e.children.len(),
+    ensures
+        children_pi_targets(e, k) == ev_all(pi_ev(), ser_children(RawNode::Element(e), k)),
+    decreases e, k,
+{
+    let n = RawNode::Element(e);
+    if k > 0 {
+        let ch = e.children[k - 1];
+        lemma_pi_children(e, (k - 1) as nat);
+        lemma_ev_all_cat(pi_ev(), ser_children(n, (k - 1) as nat), ser_node(ch));
+        match ch {
+            RawNode::Element(d) => {
+                lemma_pi_elem(d);
+            },
+            _ => {
+                assert(ev_all(pi_ev(), ser_node(ch)) == pi_ev()(ser_node(ch)[0]));
+            },
+        }
+    }
+}
+
+/// Executable `qn_ev`.
+fn qn_event_x(ev: &EventX) -> (r: bool)
+    ensures
+        r == qn_ev()(ev_view(*ev)),
+{
+    match ev {
+        EventX::Start(n, a) => {
+            if !is_qname(n.as_slice()) {
+                return false;
+            }
+            let mut i: usize = 0;
+            while i < a.len()
+                invariant
+                    ev_view(*ev) == Event::Start(n@, attxs(a@)),
+                    ns_p_qname()(n@),
+                    i <= a@.len(),
+                    forall|k: int| 0 <= k < i ==> ns_p_qname()(#[trigger] attxs(a@)[k].name),
+                decreases a@.len() - i,
+            {
+                proof {
+                    assert(attxs(a@)[i as int] == attx(a@[i as int]));
+                }
+                if !is_qname(a[i].0.as_slice()) {
+                    proof {
+                        assert(!ns_p_qname()(attxs(a@)[i as int].name));
+                    }
+                    return false;
+                }
+                i += 1;
+            }
+            true
+        },
+        _ => true,
+    }
+}
+
+/// Executable `pi_ev`.
+fn pi_event_x(ev: &EventX) -> (r: bool)
+    ensures
+        r == pi_ev()(ev_view(*ev)),
+{
+    match ev {
+        EventX::Pi(t, _) => is_nc_name(t.as_slice()),
+        _ => true,
+    }
+}
+
+/// Executable: every element and attribute name in the tree whose events are `v` is a `QName`
+/// (`tree_qnames`).
+pub fn tree_qnames_x(v: &[EventX]) -> (r: bool)
+    ensures
+        forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) ==> r == #[trigger] tree_qnames(e),
+{
+    let ghost all = evs(v@);
+    let mut i: usize = 0;
+    while i < v.len()
+        invariant
+            all == evs(v@),
+            i <= v@.len(),
+            forall|k: int| 0 <= k < i ==> qn_ev()(#[trigger] all[k]),
+        decreases v@.len() - i,
+    {
+        if !qn_event_x(&v[i]) {
+            proof {
+                assert(all[i as int] == ev_view(v@[i as int]));
+                assert forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) implies !#[trigger] tree_qnames(e) by {
+                    lemma_qn_elem(root_env(), e);
+                }
+            }
+            return false;
+        }
+        proof {
+            assert(all[i as int] == ev_view(v@[i as int]));
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) implies #[trigger] tree_qnames(e) by {
+            lemma_qn_elem(root_env(), e);
+        }
+    }
+    true
+}
+
+/// Executable: the target of every PI in the content of the tree whose events are `v` is an
+/// `NCName` (`tree_pi_targets`).
+pub fn tree_pi_targets_x(v: &[EventX]) -> (r: bool)
+    ensures
+        forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) ==> r == #[trigger] tree_pi_targets(e),
+{
+    let ghost all = evs(v@);
+    let mut i: usize = 0;
+    while i < v.len()
+        invariant
+            all == evs(v@),
+            i <= v@.len(),
+            forall|k: int| 0 <= k < i ==> pi_ev()(#[trigger] all[k]),
+        decreases v@.len() - i,
+    {
+        if !pi_event_x(&v[i]) {
+            proof {
+                assert(all[i as int] == ev_view(v@[i as int]));
+                assert forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) implies !#[trigger] tree_pi_targets(e) by {
+                    lemma_pi_elem(e);
+                }
+            }
+            return false;
+        }
+        proof {
+            assert(all[i as int] == ev_view(v@[i as int]));
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|e: RawElement| evs(v@) == ser_node(RawNode::Element(e)) implies #[trigger] tree_pi_targets(e) by {
+            lemma_pi_elem(e);
+        }
+    }
+    true
+}
+
 } // verus!

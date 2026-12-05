@@ -441,4 +441,57 @@ pub open spec fn ns_root(e: RawElement) -> Element {
     ns_element(root_env(), e)
 }
 
+// --- Names in the tree (NS §7; decision 0011, point 2) -------------------------------------------
+
+/// NS §7 at one element of the raw tree: its name and the names of its attributes, specified or
+/// defaulted, are [7] `QName`s. (Every [1] `NSAttName` is a `QName`.)
+pub open spec fn qnames_at(env: Seq<Binding>, n: Seq<u32>, atts: Seq<RawAttribute>) -> bool {
+    &&& ns_p_qname()(n)
+    &&& forall|i: int| 0 <= i < atts.len() ==> ns_p_qname()(#[trigger] atts[i].name)
+}
+
+/// `qnames_at` as an element check.
+pub open spec fn qnames_check() -> ElemCheck {
+    |env: Seq<Binding>, n: Seq<u32>, atts: Seq<RawAttribute>| qnames_at(env, n, atts)
+}
+
+/// NS §7: every element and attribute name in the raw tree with document element `e` is a [7]
+/// `QName`. The tree holds the elements of the document element and of the replacement texts it
+/// reads (decision 0011, point 2).
+pub open spec fn tree_qnames(e: RawElement) -> bool {
+    elem_all(qnames_check(), root_env(), e)
+}
+
+/// NS §7: the target of every [16] `PI` in the content of `e` is a [4] `NCName`.
+pub open spec fn tree_pi_targets(e: RawElement) -> bool
+    decreases e, e.children.len() + 1,
+{
+    children_pi_targets(e, e.children.len())
+}
+
+/// NS §7: the target of every PI in the first `k` children of `e`, and in their content, is a
+/// [4] `NCName`.
+pub open spec fn children_pi_targets(e: RawElement, k: nat) -> bool
+    decreases e, k,
+{
+    if k == 0 || k > e.children.len() {
+        true
+    } else {
+        children_pi_targets(e, (k - 1) as nat) && match e.children[k - 1] {
+            RawNode::Element(d) => tree_pi_targets(d),
+            RawNode::Pi(t, _) => ns_p_nc_name()(t),
+            _ => true,
+        }
+    }
+}
+
+/// NS §7: the target of every PI among the comments and PIs `ms` outside the document element is a
+/// [4] `NCName`.
+pub open spec fn misc_pi_targets(ms: Seq<Misc>) -> bool {
+    forall|i: int| 0 <= i < ms.len() ==> match #[trigger] ms[i] {
+        Misc::ProcessingInstruction { target, data } => ns_p_nc_name()(target),
+        _ => true,
+    }
+}
+
 } // verus!

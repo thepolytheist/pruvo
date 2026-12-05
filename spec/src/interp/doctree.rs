@@ -142,7 +142,7 @@ pub proof fn lemma_nodes_mono(ctx: TreeCtx, f1: nat, f2: nat)
 
 /// The element of a split, as [39] traced to nodes with references read at most `f` deep, is a
 /// [39] `element`.
-pub(crate) proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (d: nat)
+proof fn lemma_tree_is_element(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (d: nat)
     requires
         tree_element_t(ctx, ref_nodes(nodes_at(ctx, f)))(w, o),
     ensures
@@ -272,12 +272,44 @@ proof fn lemma_elf_tree(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>, o: S
 /// when the builder grammar finds no tree within the fuel bounds (`doc_tree_l`). Like
 /// `build::element_events`, it is for a document whose expansion is within budget
 /// (`spec_expansion_result`, decision 0012, point 7).
+#[allow(clippy::manual_map)]
 pub fn doc_tree_events(s: &[u32], f: usize, fa: usize) -> (r: Option<Vec<EventX>>)
     ensures
         r.is_some() ==> exists|e: RawElement|
             #[trigger] doc_tree(s@, e) && doc_tree_l(s@, f as nat, fa as nat, e) && evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
         r.is_some() ==> forall|e: RawElement| #[trigger] doc_tree(s@, e) ==> evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
         r.is_none() ==> forall|e: RawElement| !#[trigger] doc_tree_l(s@, f as nat, fa as nat, e),
+{
+    match doc_tree_parts(s, f, fa) {
+        Some((_, _, _, _, ev)) => Some(ev),
+        None => None,
+    }
+}
+
+/// The line-end-normalized document, its internal subset, the bounds of its document element and
+/// the element's events (`doc_tree_parts`).
+pub type TreeParts = (Vec<u32>, Vec<u32>, usize, usize, Vec<EventX>);
+
+/// `t` is the line-end-normalized document `s`, split at its document element `t[i..j]` with the
+/// internal subset `x` (`expansion::doc_split_raw`).
+#[verifier::opaque]
+pub open spec fn split_at_element(s: Seq<u32>, t: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
+    &&& t == le_norm(s)
+    &&& 0 <= i <= j <= t.len()
+    &&& doc_split_raw(t, x, i, j)
+    &&& p_element()(t.subrange(i, j))
+}
+
+/// `doc_tree_events`, with the line-end-normalized document and its split at the document element
+/// (`expansion::doc_split_raw`), for callers that read the rest of the document.
+#[allow(clippy::manual_map)]
+pub(crate) fn doc_tree_parts(s: &[u32], f: usize, fa: usize) -> (res: Option<TreeParts>)
+    ensures
+        res.is_some() ==> split_at_element(s@, res.unwrap().0@, res.unwrap().1@, res.unwrap().2 as int, res.unwrap().3 as int),
+        res.is_some() ==> exists|e: RawElement|
+            #[trigger] doc_tree(s@, e) && doc_tree_l(s@, f as nat, fa as nat, e) && evs(res.unwrap().4@) == ser_node(RawNode::Element(e)),
+        res.is_some() ==> forall|e: RawElement| #[trigger] doc_tree(s@, e) ==> evs(res.unwrap().4@) == ser_node(RawNode::Element(e)),
+        res.is_none() ==> forall|e: RawElement| !#[trigger] doc_tree_l(s@, f as nat, fa as nat, e),
 {
     let t = le_norm_of(s);
     let (x0, i, j) = match document_split(t.as_slice()) {
@@ -304,6 +336,7 @@ pub fn doc_tree_events(s: &[u32], f: usize, fa: usize) -> (r: Option<Vec<EventX>
     let ghost ctx = tree_ctx(t@, x0@);
     let w = slice_subrange(t.as_slice(), i, j);
     let r = element_events(sa, x0.as_slice(), x.as_slice(), w, f, fa);
+    let ghost tv = t@;
     proof {
         assert(ctx == TreeCtx { sa, x0: x0@, x: x@ });
         assert(w@ == t@.subrange(i as int, j as int));
@@ -335,7 +368,13 @@ pub fn doc_tree_events(s: &[u32], f: usize, fa: usize) -> (r: Option<Vec<EventX>
             }
         }
     }
-    r
+    proof {
+        reveal(split_at_element);
+    }
+    match r {
+        Some(ev) => Some((t, x0, i, j, ev)),
+        None => None,
+    }
 }
 
 } // verus!

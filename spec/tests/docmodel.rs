@@ -88,3 +88,26 @@ fn documents() {
     // Not a document.
     assert_eq!(doc("<a>"), None);
 }
+
+/// The document element after namespace processing: a prefixed root in its namespace, with its
+/// declaration among its namespace attributes.
+#[test]
+fn prefixed_root() {
+    let d = document_model(&cps("<!--c--><p:a xmlns:p='urn:test'/>"), 8, 8).expect("a document");
+    assert_eq!(miscs(&d.misc_before), "<!--c-->");
+    match d.root.first() {
+        Some(MEventX::Start(n, atts, decls, _)) => {
+            assert_eq!(
+                n.namespace.as_deref().map(text).as_deref(),
+                Some("urn:test")
+            );
+            assert_eq!(n.prefix.as_deref().map(text).as_deref(), Some("p"));
+            assert_eq!(text(&n.local), "a");
+            assert!(atts.is_empty());
+            assert_eq!(decls.len(), 1);
+            assert_eq!(text(&decls[0].name.local), "p");
+            assert_eq!(text(&decls[0].value), "urn:test");
+        }
+        _ => panic!("no start tag"),
+    }
+}
