@@ -17,6 +17,8 @@ use crate::expansion::{nothing, ref_name, reference_t, rt_of};
 use crate::interp::attrs::AttX;
 #[cfg(verus_only)]
 use crate::interp::attrs::attxs;
+#[cfg(verus_only)]
+use crate::interp::attrs::tag_attributes_l;
 use crate::interp::attrs::tag_attributes_of;
 use crate::interp::cdata::ends_cd_sect;
 use crate::interp::chardata::is_char_data;
@@ -39,6 +41,8 @@ use crate::interp::traced::{lemma_t_star_append, t_sub};
 use crate::interp::tree::pi_parts_of;
 #[cfg(verus_only)]
 use crate::interp::tree::{lemma_tree_at_mono, lemma_tree_with_mono, rest_item, tree_item};
+#[cfg(verus_only)]
+use crate::interp::treel::*;
 #[cfg(verus_only)]
 use crate::references::{char_ref_value, p_char_ref, p_entity_ref};
 #[cfg(verus_only)]
@@ -431,13 +435,13 @@ pub open spec fn treex_ok(b: TreeX, ctx: TreeCtx) -> bool {
 }
 
 /// References read through references nested at most `f` deep.
-pub open spec fn ecf(ctx: TreeCtx, f: nat) -> Traced<RawNode> {
-    ref_nodes(nodes_at(ctx, f))
+pub open spec fn ecf(ctx: TreeCtx, fa: nat, f: nat) -> Traced<RawNode> {
+    ecl(ctx, fa, f)
 }
 
 /// Elements nested at most `d` deep, with such references.
-pub open spec fn elf(ctx: TreeCtx, f: nat, d: nat) -> Traced<RawNode> {
-    tree_element_at(ctx, ecf(ctx, f), d)
+pub open spec fn elf(ctx: TreeCtx, fa: nat, f: nat, d: nat) -> Traced<RawNode> {
+    ell(ctx, fa, f, d)
 }
 
 /// The element table of `s`.
@@ -446,45 +450,21 @@ pub open spec fn table_ok(s: Seq<u32>, tab: Seq<Vec<bool>>) -> bool {
     &&& forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, p_element(), #[trigger] tab[k]@)
 }
 
-/// Deeper elements keep every item and every content.
-proof fn lemma_lift(ctx: TreeCtx, ec: Traced<RawNode>, d1: nat, d2: nat)
-    requires
-        d1 <= d2,
-    ensures
-        t_sub(tree_item(ec, tree_element_at(ctx, ec, d1)), tree_item(ec, tree_element_at(ctx, ec, d2))),
-        t_sub(t_alt(tree_element_at(ctx, ec, d1), rest_item(ec)), t_alt(tree_element_at(ctx, ec, d2), rest_item(ec))),
-        t_sub(tree_content_with(ec, tree_element_at(ctx, ec, d1)), tree_content_with(ec, tree_element_at(ctx, ec, d2))),
-{
-    lemma_tree_at_mono(ctx, ec, d1, d2);
-    lemma_tree_with_mono(ctx, ec, tree_element_at(ctx, ec, d1), tree_element_at(ctx, ec, d2));
-    let cd = t_opt(t_lang(p_char_data(), text_leaf()));
-    let rest = rest_item(ec);
-    assert(t_sub(rest, rest));
-    assert(t_sub(cd, cd));
-    crate::interp::traced::lemma_t_sub_alt(tree_element_at(ctx, ec, d1), rest, tree_element_at(ctx, ec, d2), rest);
-    crate::interp::traced::lemma_t_sub_cat(
-        t_alt(tree_element_at(ctx, ec, d1), rest),
-        cd,
-        t_alt(tree_element_at(ctx, ec, d2), rest),
-        cd,
-    );
-}
-
 /// Executable: the events of `merge_text` of the nodes a reference to `n` reads, through
 /// references nested at most `f` deep.
 pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> (r: Option<Vec<EventX>>)
     requires
         treex_ok(*b, ctx),
     ensures
-        r.is_some() ==> exists|ns: Seq<RawNode>| #[trigger] nodes_at(ctx, f as nat)(n@, ns) && evs(r.unwrap()@) == ser_list(merge_text(ns)),
+        r.is_some() ==> exists|ns: Seq<RawNode>| #[trigger] nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns) && evs(r.unwrap()@) == ser_list(merge_text(ns)),
     decreases f, 0usize, 0usize,
 {
     if f == 0 {
         return None;
     }
-    let ghost inner = nodes_at(ctx, (f - 1) as nat);
+    let ghost inner = nodes_at_l(ctx, b.fa as nat, (f - 1) as nat);
     proof {
-        assert(nodes_at(ctx, f as nat) == nodes_with(ctx, inner));
+        assert(nodes_at_l(ctx, b.fa as nat, f as nat) == nodes_with_l(ctx, b.fa as nat, inner));
     }
     match entity_of(&b.c, Ghost(b.x@), n) {
         EntityX::Rt(r) => {
@@ -493,11 +473,11 @@ pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> 
                 Some(ev) => {
                     proof {
                         let o = choose|o: Seq<RawNode>|
-                            #[trigger] tree_content_with(ecf(ctx, (f - 1) as nat), elf(ctx, (f - 1) as nat, r@.len()))(r@.subrange(0, r@.len() as int), o)
+                            #[trigger] content_l(ecf(ctx, b.fa as nat, (f - 1) as nat), elf(ctx, b.fa as nat, (f - 1) as nat, r@.len()))(r@.subrange(0, r@.len() as int), o)
                                 && evs(ev@) == ser_list(merge_text(o));
                         assert(r@.subrange(0, r@.len() as int) =~= r@);
-                        assert(tree_content_t(ctx, ref_nodes(inner))(r@, o));
-                        assert(nodes_at(ctx, f as nat)(n@, o));
+                        assert(content_t_l(ctx, b.fa as nat, ref_nodes(inner))(r@, o));
+                        assert(nodes_at_l(ctx, b.fa as nat, f as nat)(n@, o));
                     }
                     Some(ev)
                 },
@@ -508,7 +488,7 @@ pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> 
             let ghost ns = seq![RawNode::Text(seq![ch])];
             proof {
                 assert(!exists|r2: Seq<u32>| rt_of(ctx.x, n@, r2));
-                assert(nodes_at(ctx, f as nat)(n@, ns));
+                assert(nodes_at_l(ctx, b.fa as nat, f as nat)(n@, ns));
                 lemma_mt_one(ns[0]);
                 assert(merge_text(ns) == ns);
                 lemma_ser_one(ns[0]);
@@ -530,6 +510,7 @@ pub fn build_ref(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, n: &[u32], f: usize) -> 
 /// One more item, and the text after it, in the content.
 proof fn lemma_content_step(
     ctx: TreeCtx,
+    fa: nat,
     f: nat,
     s: Seq<u32>,
     dd: nat,
@@ -544,20 +525,19 @@ proof fn lemma_content_step(
     requires
         0 <= j0 <= i < k <= j <= s.len(),
         k - i <= dd,
-        in_t_star(tree_item(ecf(ctx, f), elf(ctx, f, dd)), s.subrange(j0, i), ostar),
-        item_t(ecf(ctx, f), elf(ctx, f, (k - i) as nat))(s.subrange(i, k), oi),
+        in_t_star(tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, dd)), s.subrange(j0, i), ostar),
+        item_l(ecf(ctx, fa, f), elf(ctx, fa, f, (k - i) as nat))(s.subrange(i, k), oi),
         t_opt(t_lang(p_char_data(), text_leaf()))(s.subrange(k, j), oc),
     ensures
-        in_t_star(tree_item(ecf(ctx, f), elf(ctx, f, dd)), s.subrange(j0, j), ostar + (oi + oc)),
+        in_t_star(tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, dd)), s.subrange(j0, j), ostar + (oi + oc)),
 {
-    hide(tree_element_at);
-    hide(nodes_at);
-    let ec = ecf(ctx, f);
-    let el = elf(ctx, f, dd);
-    let ict = tree_item(ec, el);
-    lemma_lift(ctx, ec, (k - i) as nat, dd);
-    assert(item_t(ec, elf(ctx, f, (k - i) as nat)) == t_alt(elf(ctx, f, (k - i) as nat), rest_item(ec)));
-    assert(t_alt(el, rest_item(ec))(s.subrange(i, k), oi));
+    hide(element_at_l);
+    hide(nodes_at_l);
+    let ec = ecf(ctx, fa, f);
+    let el = elf(ctx, fa, f, dd);
+    let ict = tree_item_l(ec, el);
+    lemma_lift_l(ctx, fa, ec, (k - i) as nat, dd);
+    assert(item_l(ec, el)(s.subrange(i, k), oi));
     let piece = s.subrange(i, j);
     assert(piece.subrange(0, k - i) =~= s.subrange(i, k));
     assert(piece.subrange(k - i, piece.len() as int) =~= s.subrange(k, j));
@@ -569,25 +549,25 @@ proof fn lemma_content_step(
 }
 
 /// The text before the first item, then the items: the content.
-proof fn lemma_content_done(ctx: TreeCtx, f: nat, s: Seq<u32>, lo: int, j0: int, hi: int, o0: Seq<RawNode>, ostar: Seq<RawNode>)
+proof fn lemma_content_done(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, j0: int, hi: int, o0: Seq<RawNode>, ostar: Seq<RawNode>)
     requires
         0 <= lo <= j0 <= hi <= s.len(),
         t_opt(t_lang(p_char_data(), text_leaf()))(s.subrange(lo, j0), o0),
-        in_t_star(tree_item(ecf(ctx, f), elf(ctx, f, (hi - lo) as nat)), s.subrange(j0, hi), ostar),
+        in_t_star(tree_item_l(ecf(ctx, fa, f), elf(ctx, fa, f, (hi - lo) as nat)), s.subrange(j0, hi), ostar),
     ensures
-        tree_content_with(ecf(ctx, f), elf(ctx, f, (hi - lo) as nat))(s.subrange(lo, hi), o0 + ostar),
+        content_l(ecf(ctx, fa, f), elf(ctx, fa, f, (hi - lo) as nat))(s.subrange(lo, hi), o0 + ostar),
 {
-    hide(tree_element_at);
-    hide(nodes_at);
-    let ec = ecf(ctx, f);
-    let el = elf(ctx, f, (hi - lo) as nat);
+    hide(element_at_l);
+    hide(nodes_at_l);
+    let ec = ecf(ctx, fa, f);
+    let el = elf(ctx, fa, f, (hi - lo) as nat);
     let w = s.subrange(lo, hi);
     let o = o0 + ostar;
     assert(w.subrange(0, j0 - lo) =~= s.subrange(lo, j0));
     assert(w.subrange(j0 - lo, w.len() as int) =~= s.subrange(j0, hi));
     assert(o.subrange(0, o0.len() as int) =~= o0);
     assert(o.subrange(o0.len() as int, o.len() as int) =~= ostar);
-    assert(tree_content_with(ec, el) == t_cat(t_opt(t_lang(p_char_data(), text_leaf())), t_star(tree_item(ec, el))));
+    assert(content_l(ec, el) == t_cat(t_opt(t_lang(p_char_data(), text_leaf())), t_star(tree_item_l(ec, el))));
 }
 
 /// Executable: the events of `merge_text` of the content `s[lo..hi]`, elements nested at most
@@ -607,20 +587,20 @@ pub fn build_content(
         table_ok(s@, tab@),
     ensures
         r.is_some() ==> exists|o: Seq<RawNode>|
-            #[trigger] tree_content_with(ecf(ctx, f as nat), elf(ctx, f as nat, (hi - lo) as nat))(s@.subrange(lo as int, hi as int), o)
+            #[trigger] content_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (hi - lo) as nat))(s@.subrange(lo as int, hi as int), o)
                 && evs(r.unwrap()@) == ser_list(merge_text(o)),
     decreases f, hi - lo, 2usize,
 {
-    hide(tree_element_at);
-    hide(nodes_at);
-    hide(tree_content_with);
-    hide(tree_item);
-    hide(item_t);
-    let ghost ec = ecf(ctx, f as nat);
+    hide(element_at_l);
+    hide(nodes_at_l);
+    hide(content_l);
+    hide(tree_item_l);
+    hide(item_l);
+    let ghost ec = ecf(ctx, b.fa as nat, f as nat);
     let ghost dd = (hi - lo) as nat;
-    let ghost el = elf(ctx, f as nat, dd);
+    let ghost el = elf(ctx, b.fa as nat, f as nat, dd);
     let ghost cdt = t_opt(t_lang(p_char_data(), text_leaf()));
-    let ghost ict = tree_item(ec, el);
+    let ghost ict = tree_item_l(ec, el);
     // The text before the first item.
     let j0 = text_run(s, lo, hi);
     if !is_char_data(slice_subrange(s, lo, j0)) {
@@ -655,10 +635,10 @@ pub fn build_content(
             lo <= j0 <= i <= hi <= s@.len(),
             table_ok(s@, tab@),
             dd == hi - lo,
-            ec == ecf(ctx, f as nat),
-            el == elf(ctx, f as nat, dd),
+            ec == ecf(ctx, b.fa as nat, f as nat),
+            el == elf(ctx, b.fa as nat, f as nat, dd),
             cdt == t_opt(t_lang(p_char_data(), text_leaf())),
-            ict == tree_item(ec, el),
+            ict == tree_item_l(ec, el),
             cdt(s@.subrange(lo as int, j0 as int), o0),
             in_t_star(ict, s@.subrange(j0 as int, i as int), ostar),
             evs(out@) == ser_list(merge_text(o0 + ostar)),
@@ -676,7 +656,7 @@ pub fn build_content(
             return None;
         }
         let ghost oi = choose|oi: Seq<RawNode>|
-            #[trigger] item_t(ecf(ctx, f as nat), elf(ctx, f as nat, (k - i) as nat))(s@.subrange(i as int, k as int), oi) && evs(ev_it@)
+            #[trigger] item_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (k - i) as nat))(s@.subrange(i as int, k as int), oi) && evs(ev_it@)
                 == ser_list(merge_text(oi));
         let ghost oc: Seq<RawNode> = if j == k {
             Seq::empty()
@@ -685,7 +665,7 @@ pub fn build_content(
         };
         let ghost acc = o0 + ostar;
         proof {
-            lemma_content_step(ctx, f as nat, s@, dd, j0 as int, i as int, k as int, j as int, ostar, oi, oc);
+            lemma_content_step(ctx, b.fa as nat, f as nat, s@, dd, j0 as int, i as int, k as int, j as int, ostar, oi, oc);
             lemma_mt_append(acc, oi);
             lemma_mt_append(acc + oi, oc);
         }
@@ -711,20 +691,20 @@ pub fn build_content(
         i = j;
     }
     proof {
-        lemma_content_done(ctx, f as nat, s@, lo as int, j0 as int, hi as int, o0, ostar);
+        lemma_content_done(ctx, b.fa as nat, f as nat, s@, lo as int, j0 as int, hi as int, o0, ostar);
     }
     Some(out)
 }
 
 /// An item at `s[i..k]` with nodes `o` whose events are `ev`.
-pub open spec fn item_at(ctx: TreeCtx, f: nat, s: Seq<u32>, i: int, k: int, ev: Seq<EventX>) -> bool {
+pub open spec fn item_at(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, k: int, ev: Seq<EventX>) -> bool {
     exists|o: Seq<RawNode>|
-        #[trigger] item_t(ecf(ctx, f), elf(ctx, f, (k - i) as nat))(s.subrange(i, k), o) && evs(ev) == ser_list(merge_text(o))
+        #[trigger] item_l(ecf(ctx, fa, f), elf(ctx, fa, f, (k - i) as nat))(s.subrange(i, k), o) && evs(ev) == ser_list(merge_text(o))
 }
 
 /// A leaf item: its nodes are those of one of the leaves of [43], whatever the references and
 /// elements are.
-proof fn lemma_leaf_item(ctx: TreeCtx, f: nat, s: Seq<u32>, i: int, k: int, x: RawNode, ev: Seq<EventX>)
+proof fn lemma_leaf_item(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, k: int, x: RawNode, ev: Seq<EventX>)
     requires
         0 <= i <= k <= s.len(),
         t_alt(t_lang(crate::cdata::p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(crate::comment::p_comment(), comment_leaf())))(
@@ -733,30 +713,30 @@ proof fn lemma_leaf_item(ctx: TreeCtx, f: nat, s: Seq<u32>, i: int, k: int, x: R
         ),
         evs(ev) == ser_list(merge_text(seq![x])),
     ensures
-        item_at(ctx, f, s, i, k, ev),
+        item_at(ctx, fa, f, s, i, k, ev),
 {
     let o = seq![x];
-    assert(item_t(ecf(ctx, f), elf(ctx, f, (k - i) as nat))(s.subrange(i, k), o));
+    assert(item_l(ecf(ctx, fa, f), elf(ctx, fa, f, (k - i) as nat))(s.subrange(i, k), o));
 }
 
 /// Executable: a character reference at `s[i..k]`, when it refers to a legal character.
-fn char_ref_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, k: usize, Ghost(f): Ghost<nat>) -> (r: Option<Vec<EventX>>)
+fn char_ref_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usize, k: usize, Ghost(f): Ghost<nat>) -> (r: Option<Vec<EventX>>)
     requires
         i <= k <= s@.len(),
     ensures
-        r.is_some() ==> item_at(ctx, f, s@, i as int, k as int, r.unwrap()@),
+        r.is_some() ==> item_at(ctx, fa, f, s@, i as int, k as int, r.unwrap()@),
 {
     let t = slice_subrange(s, i, k);
     match legal_char_of_ref(t) {
         Some(ch) => {
             let ghost o = seq![RawNode::Text(seq![ch])];
-            let ghost ec = ecf(ctx, f);
+            let ghost ec = ecf(ctx, fa, f);
             proof {
                 assert(char_ref_value(t@) as u32 == ch);
                 assert(char_leaf()(t@) == o);
                 assert(t_lang(p_char_ref(), char_leaf())(t@, o));
-                assert(reference_t(char_leaf(), ec)(t@, o));
-                assert(item_t(ec, elf(ctx, f, (k - i) as nat))(t@, o));
+                assert(t_alt(ec, char_leaf_l())(t@, o));
+                assert(item_l(ec, elf(ctx, fa, f, (k - i) as nat))(t@, o));
                 lemma_mt_one(o[0]);
                 lemma_ser_one(o[0]);
             }
@@ -775,11 +755,11 @@ fn char_ref_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, k: usize, Ghos
 }
 
 /// Executable: a comment that starts at `i`, before `hi`.
-fn comment_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghost(f): Ghost<nat>) -> (r: Option<(usize, Vec<EventX>)>)
+fn comment_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usize, hi: usize, Ghost(f): Ghost<nat>) -> (r: Option<(usize, Vec<EventX>)>)
     requires
         i < hi <= s@.len(),
     ensures
-        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, fa, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
 {
     let e = ends_comment(s, i);
     match first_end(&e, i, hi) {
@@ -799,7 +779,7 @@ fn comment_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghos
             let ev = vec![EventX::Comment(body)];
             proof {
                 assert(evs(ev@) =~= ser_list(merge_text(seq![x])));
-                lemma_leaf_item(ctx, f, s@, i as int, k as int, x, ev@);
+                lemma_leaf_item(ctx, fa, f, s@, i as int, k as int, x, ev@);
             }
             Some((k, ev))
         },
@@ -808,11 +788,11 @@ fn comment_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghos
 }
 
 /// Executable: a CDATA section that starts at `i`, before `hi`.
-fn cd_sect_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghost(f): Ghost<nat>) -> (r: Option<(usize, Vec<EventX>)>)
+fn cd_sect_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usize, hi: usize, Ghost(f): Ghost<nat>) -> (r: Option<(usize, Vec<EventX>)>)
     requires
         i < hi <= s@.len(),
     ensures
-        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, fa, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
 {
     let e = ends_cd_sect(s, i);
     match first_end(&e, i, hi) {
@@ -837,7 +817,7 @@ fn cd_sect_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghos
                     lemma_ser_one(x);
                 }
                 assert(evs(ev@) =~= ser_list(merge_text(seq![x])));
-                lemma_leaf_item(ctx, f, s@, i as int, k as int, x, ev@);
+                lemma_leaf_item(ctx, fa, f, s@, i as int, k as int, x, ev@);
             }
             Some((k, ev))
         },
@@ -846,11 +826,11 @@ fn cd_sect_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghos
 }
 
 /// Executable: a processing instruction that starts at `i`, before `hi`.
-fn pi_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghost(f): Ghost<nat>) -> (r: Option<(usize, Vec<EventX>)>)
+fn pi_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usize, hi: usize, Ghost(f): Ghost<nat>) -> (r: Option<(usize, Vec<EventX>)>)
     requires
         i < hi <= s@.len(),
     ensures
-        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, fa, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
 {
     let e = ends_pi(s, i);
     match first_end(&e, i, hi) {
@@ -868,7 +848,7 @@ fn pi_item(Ghost(ctx): Ghost<TreeCtx>, s: &[u32], i: usize, hi: usize, Ghost(f):
                     let ev = vec![EventX::Pi(pt, pc)];
                     proof {
                         assert(evs(ev@) =~= ser_list(merge_text(seq![x])));
-                        lemma_leaf_item(ctx, f, s@, i as int, k as int, x, ev@);
+                        lemma_leaf_item(ctx, fa, f, s@, i as int, k as int, x, ev@);
                     }
                     Some((k, ev))
                 },
@@ -890,11 +870,11 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
         i < hi <= s@.len(),
         table_ok(s@, tab@),
     ensures
-        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, f as nat, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, b.fa as nat, f as nat, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
     decreases f, hi - i, 1usize,
 {
-    hide(tree_element_at);
-    hide(nodes_at);
+    hide(element_at_l);
+    hide(nodes_at_l);
     hide(item_at);
     let c0 = s[i];
     if c0 == 0x26 {
@@ -914,7 +894,7 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
         let k = k + 1;
         let t = slice_subrange(s, i, k);
         if is_char_ref(t) {
-            match char_ref_item(Ghost(ctx), s, i, k, Ghost(f as nat)) {
+            match char_ref_item(Ghost(ctx), Ghost(b.fa as nat), s, i, k, Ghost(f as nat)) {
                 Some(ev) => Some((k, ev)),
                 None => None,
             }
@@ -924,7 +904,7 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
                 Some(ev) => {
                     proof {
                         assert(name@ =~= ref_name(t@));
-                        lemma_ref_item(ctx, f as nat, s@, i as int, k as int, ev@);
+                        lemma_ref_item(ctx, b.fa as nat, f as nat, s@, i as int, k as int, ev@);
                     }
                     Some((k, ev))
                 },
@@ -936,18 +916,18 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
     } else if c0 == 0x3C && i + 1 < hi {
         let c1 = s[i + 1];
         if c1 == 0x21 && i + 2 < hi && s[i + 2] == 0x2D {
-            comment_item(Ghost(ctx), s, i, hi, Ghost(f as nat))
+            comment_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat))
         } else if c1 == 0x21 {
-            cd_sect_item(Ghost(ctx), s, i, hi, Ghost(f as nat))
+            cd_sect_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat))
         } else if c1 == 0x3F {
-            pi_item(Ghost(ctx), s, i, hi, Ghost(f as nat))
+            pi_item(Ghost(ctx), Ghost(b.fa as nat), s, i, hi, Ghost(f as nat))
         } else {
             match first_end(&tab[i], i, hi) {
                 Some(k) => {
                     match build_element(b, Ghost(ctx), s, tab, i, k, f) {
                         Some(ev) => {
                             proof {
-                                lemma_elem_item(ctx, f as nat, s@, i as int, k as int, ev@);
+                                lemma_elem_item(ctx, b.fa as nat, f as nat, s@, i as int, k as int, ev@);
                             }
                             Some((k, ev))
                         },
@@ -963,55 +943,54 @@ pub fn build_item(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ve
 }
 
 /// An entity reference at `s[i..k]` whose nodes have the events `ev`.
-proof fn lemma_ref_item(ctx: TreeCtx, f: nat, s: Seq<u32>, i: int, k: int, ev: Seq<EventX>)
+proof fn lemma_ref_item(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, k: int, ev: Seq<EventX>)
     requires
         0 <= i <= k <= s.len(),
         p_entity_ref()(s.subrange(i, k)),
-        exists|ns: Seq<RawNode>| #[trigger] nodes_at(ctx, f)(ref_name(s.subrange(i, k)), ns) && evs(ev) == ser_list(merge_text(ns)),
+        exists|ns: Seq<RawNode>| #[trigger] nodes_at_l(ctx, fa, f)(ref_name(s.subrange(i, k)), ns) && evs(ev) == ser_list(merge_text(ns)),
     ensures
-        item_at(ctx, f, s, i, k, ev),
+        item_at(ctx, fa, f, s, i, k, ev),
 {
-    hide(tree_element_at);
+    hide(element_at_l);
     let t = s.subrange(i, k);
-    let ec = ecf(ctx, f);
-    let ns = choose|ns: Seq<RawNode>| #[trigger] nodes_at(ctx, f)(ref_name(t), ns) && evs(ev) == ser_list(merge_text(ns));
+    let ec = ecf(ctx, fa, f);
+    let ns = choose|ns: Seq<RawNode>| #[trigger] nodes_at_l(ctx, fa, f)(ref_name(t), ns) && evs(ev) == ser_list(merge_text(ns));
     assert(ec(t, ns));
-    assert(reference_t(char_leaf(), ec)(t, ns));
-    assert(item_t(ec, elf(ctx, f, (k - i) as nat))(t, ns));
+    assert(t_alt(ec, char_leaf_l())(t, ns));
+    assert(item_l(ec, elf(ctx, fa, f, (k - i) as nat))(t, ns));
 }
 
 /// An element at `s[i..k]` whose node has the events `ev`.
-proof fn lemma_elem_item(ctx: TreeCtx, f: nat, s: Seq<u32>, i: int, k: int, ev: Seq<EventX>)
+proof fn lemma_elem_item(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, k: int, ev: Seq<EventX>)
     requires
         0 <= i <= k <= s.len(),
-        exists|x: RawNode| #[trigger] elf(ctx, f, (k - i) as nat)(s.subrange(i, k), seq![x]) && evs(ev) == ser_node(x),
+        exists|x: RawNode| #[trigger] elf(ctx, fa, f, (k - i) as nat)(s.subrange(i, k), seq![x]) && evs(ev) == ser_node(x),
     ensures
-        item_at(ctx, f, s, i, k, ev),
+        item_at(ctx, fa, f, s, i, k, ev),
 {
-    hide(tree_element_at);
-    let x = choose|x: RawNode| #[trigger] elf(ctx, f, (k - i) as nat)(s.subrange(i, k), seq![x]) && evs(ev) == ser_node(x);
-    lemma_elf_element(ctx, f, (k - i) as nat, s.subrange(i, k), x);
+    hide(element_at_l);
+    let x = choose|x: RawNode| #[trigger] elf(ctx, fa, f, (k - i) as nat)(s.subrange(i, k), seq![x]) && evs(ev) == ser_node(x);
+    lemma_elf_element(ctx, fa, f, (k - i) as nat, s.subrange(i, k), x);
     lemma_mt_one(x);
     lemma_ser_one(x);
-    assert(item_t(ecf(ctx, f), elf(ctx, f, (k - i) as nat))(s.subrange(i, k), seq![x]));
+    assert(item_l(ecf(ctx, fa, f), elf(ctx, fa, f, (k - i) as nat))(s.subrange(i, k), seq![x]));
 }
 
 /// An element's trace is one element node.
-proof fn lemma_elf_element(ctx: TreeCtx, f: nat, d: nat, w: Seq<u32>, x: RawNode)
+proof fn lemma_elf_element(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>, x: RawNode)
     requires
-        elf(ctx, f, d)(w, seq![x]),
+        elf(ctx, fa, f, d)(w, seq![x]),
     ensures
         x is Element,
 {
-    let ec = ecf(ctx, f);
+    let ec = ecf(ctx, fa, f);
     assert(d > 0);
-    let inner_el = tree_element_at(ctx, ec, (d - 1) as nat);
-    assert(elf(ctx, f, d) == tree_element_with(ctx, ec, inner_el));
-    let w1 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode| element_node(ctx, s, inner, x);
-    let w2 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
-        exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x);
+    let inner_el = element_at_l(ctx, fa, ec, (d - 1) as nat);
+    assert(elf(ctx, fa, f, d) == element_with_l(ctx, fa, ec, inner_el));
+    let w1 = wrap1_l(ctx, fa);
+    let w2 = wrap2_l(ctx, fa);
     let a1 = t_lang(p_empty_elem_tag(), nothing::<RawNode>());
-    let a2 = t_cat(t_lang(p_stag(), nothing::<RawNode>()), t_cat(tree_content_with(ec, inner_el), t_lang(p_etag(), nothing::<RawNode>())));
+    let a2 = t_cat(t_lang(p_stag(), nothing::<RawNode>()), t_cat(content_l(ec, inner_el), t_lang(p_etag(), nothing::<RawNode>())));
     if t_wrap(a1, w1)(w, seq![x]) {
         let (inner, y) = choose|inner: Seq<RawNode>, y: RawNode| #[trigger] a1(w, inner) && #[trigger] w1(w, inner, y) && seq![x] == seq![y];
         assert(seq![x][0] == seq![y][0]);
@@ -1019,29 +998,29 @@ proof fn lemma_elf_element(ctx: TreeCtx, f: nat, d: nat, w: Seq<u32>, x: RawNode
         assert(t_wrap(a2, w2)(w, seq![x]));
         let (inner, y) = choose|inner: Seq<RawNode>, y: RawNode| #[trigger] a2(w, inner) && #[trigger] w2(w, inner, y) && seq![x] == seq![y];
         assert(seq![x][0] == seq![y][0]);
-        let i = choose|i: int| 0 <= i <= w.len() && #[trigger] p_stag()(w.subrange(0, i)) && element_node(ctx, w.subrange(0, i), inner, y);
+        let i = choose|i: int| 0 <= i <= w.len() && #[trigger] p_stag()(w.subrange(0, i)) && element_node_l(ctx, fa, w.subrange(0, i), inner, y);
     }
 }
 
 /// An empty-element tag with attributes: an element node with no children.
-proof fn lemma_empty_element(ctx: TreeCtx, f: nat, d: nat, w: Seq<u32>, e: RawElement)
+proof fn lemma_empty_element(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>, e: RawElement)
     requires
         d > 0,
         p_empty_elem_tag()(w),
-        tag_attributes(ctx, w, e.name, e.attributes),
+        tag_attributes_l(ctx, fa, w, e.name, e.attributes),
         e.children == Seq::<RawNode>::empty(),
     ensures
-        elf(ctx, f, d)(w, seq![RawNode::Element(e)]),
+        elf(ctx, fa, f, d)(w, seq![RawNode::Element(e)]),
 {
-    hide(tree_element_at);
-    hide(tree_content_with);
-    let ec = ecf(ctx, f);
+    hide(element_at_l);
+    hide(content_l);
+    let ec = ecf(ctx, fa, f);
     let x = RawNode::Element(e);
-    let w1 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode| element_node(ctx, s, inner, x);
-    reveal_with_fuel(tree_element_at, 1);
-    assert(elf(ctx, f, d) == tree_element_with(ctx, ec, tree_element_at(ctx, ec, (d - 1) as nat)));
+    let w1 = wrap1_l(ctx, fa);
+    reveal_with_fuel(element_at_l, 1);
+    assert(elf(ctx, fa, f, d) == element_with_l(ctx, fa, ec, element_at_l(ctx, fa, ec, (d - 1) as nat)));
     assert(merge_text(Seq::<RawNode>::empty()) == Seq::<RawNode>::empty());
-    assert(element_node(ctx, w, Seq::empty(), x));
+    assert(element_node_l(ctx, fa, w, Seq::empty(), x));
     assert(t_lang(p_empty_elem_tag(), nothing::<RawNode>())(w, Seq::empty()));
     assert(w1(w, Seq::empty(), x));
     assert(t_wrap(t_lang(p_empty_elem_tag(), nothing::<RawNode>()), w1)(w, seq![x]));
@@ -1049,27 +1028,27 @@ proof fn lemma_empty_element(ctx: TreeCtx, f: nat, d: nat, w: Seq<u32>, e: RawEl
 
 /// A start tag with attributes, content and an end tag: an element node whose children are the
 /// content's merged nodes.
-proof fn lemma_full_element(ctx: TreeCtx, f: nat, s: Seq<u32>, lo: int, m: int, e: int, hi: int, o: Seq<RawNode>, el: RawElement)
+proof fn lemma_full_element(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, m: int, e: int, hi: int, o: Seq<RawNode>, el: RawElement)
     requires
         0 <= lo < m <= e < hi <= s.len(),
         p_stag()(s.subrange(lo, m)),
         p_etag()(s.subrange(e, hi)),
-        tree_content_with(ecf(ctx, f), elf(ctx, f, (e - m) as nat))(s.subrange(m, e), o),
-        tag_attributes(ctx, s.subrange(lo, m), el.name, el.attributes),
+        content_l(ecf(ctx, fa, f), elf(ctx, fa, f, (e - m) as nat))(s.subrange(m, e), o),
+        tag_attributes_l(ctx, fa, s.subrange(lo, m), el.name, el.attributes),
         el.children == merge_text(o),
     ensures
-        elf(ctx, f, (hi - lo) as nat)(s.subrange(lo, hi), seq![RawNode::Element(el)]),
+        elf(ctx, fa, f, (hi - lo) as nat)(s.subrange(lo, hi), seq![RawNode::Element(el)]),
 {
-    hide(tree_element_at);
-    hide(nodes_at);
-    let ec = ecf(ctx, f);
+    hide(element_at_l);
+    hide(nodes_at_l);
+    let ec = ecf(ctx, fa, f);
     let d = (hi - lo) as nat;
     let dm = (d - 1) as nat;
     let x = RawNode::Element(el);
     let w = s.subrange(lo, hi);
-    let elm = tree_element_at(ctx, ec, dm);
-    lemma_lift(ctx, ec, (e - m) as nat, dm);
-    let ct = tree_content_with(ec, elm);
+    let elm = element_at_l(ctx, fa, ec, dm);
+    lemma_lift_l(ctx, fa, ec, (e - m) as nat, dm);
+    let ct = content_l(ec, elm);
     assert(ct(s.subrange(m, e), o));
     let st_t = t_lang(p_stag(), nothing::<RawNode>());
     let et_t = t_lang(p_etag(), nothing::<RawNode>());
@@ -1085,13 +1064,12 @@ proof fn lemma_full_element(ctx: TreeCtx, f: nat, s: Seq<u32>, lo: int, m: int, 
     assert(w.subrange(m - lo, w.len() as int) =~= r2);
     assert(o.subrange(0, 0) =~= Seq::<RawNode>::empty());
     assert(t_cat(st_t, t_cat(ct, et_t))(w, o));
-    assert(element_node(ctx, w.subrange(0, m - lo), o, x));
-    let w2 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
-        exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x);
+    assert(element_node_l(ctx, fa, w.subrange(0, m - lo), o, x));
+    let w2 = wrap2_l(ctx, fa);
     assert(w2(w, o, x));
     assert(t_wrap(t_cat(st_t, t_cat(ct, et_t)), w2)(w, seq![x]));
-    reveal_with_fuel(tree_element_at, 1);
-    assert(elf(ctx, f, d) == tree_element_with(ctx, ec, elm));
+    reveal_with_fuel(element_at_l, 1);
+    assert(elf(ctx, fa, f, d) == element_with_l(ctx, fa, ec, elm));
 }
 
 /// Executable: the events of the element node of `s[lo..hi]`, elements nested at most `hi - lo`
@@ -1105,12 +1083,12 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
         table_ok(s@, tab@),
     ensures
         r.is_some() ==> exists|x: RawNode|
-            #[trigger] elf(ctx, f as nat, (hi - lo) as nat)(s@.subrange(lo as int, hi as int), seq![x]) && evs(r.unwrap()@) == ser_node(x),
+            #[trigger] elf(ctx, b.fa as nat, f as nat, (hi - lo) as nat)(s@.subrange(lo as int, hi as int), seq![x]) && evs(r.unwrap()@) == ser_node(x),
     decreases f, hi - lo, 0usize,
 {
-    hide(tree_element_at);
-    hide(nodes_at);
-    hide(tree_content_with);
+    hide(element_at_l);
+    hide(nodes_at_l);
+    hide(content_l);
     let ee = ends_empty_elem_tag(s, lo);
     if ee[hi] {
         let tag = slice_subrange(s, lo, hi);
@@ -1118,7 +1096,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
             Some((n, ats)) => {
                 let ghost e = RawElement { name: n@, attributes: attxs(ats@), children: Seq::empty() };
                 proof {
-                    lemma_empty_element(ctx, f as nat, (hi - lo) as nat, tag@, e);
+                    lemma_empty_element(ctx, b.fa as nat, f as nat, (hi - lo) as nat, tag@, e);
                     lemma_ser_element(e);
                     assert(ser_list(e.children) == Seq::<Event>::empty());
                 }
@@ -1168,11 +1146,11 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
         match tag_attributes_of(b.sa, b.x0.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
             Some((n, ats)) => {
                 let ghost o = choose|o: Seq<RawNode>|
-                    #[trigger] tree_content_with(ecf(ctx, f as nat), elf(ctx, f as nat, (e - m) as nat))(s@.subrange(m as int, e as int), o)
+                    #[trigger] content_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (e - m) as nat))(s@.subrange(m as int, e as int), o)
                         && evs(evc@) == ser_list(merge_text(o));
                 let ghost el = RawElement { name: n@, attributes: attxs(ats@), children: merge_text(o) };
                 proof {
-                    lemma_full_element(ctx, f as nat, s@, lo as int, m as int, e as int, hi as int, o, el);
+                    lemma_full_element(ctx, b.fa as nat, f as nat, s@, lo as int, m as int, e as int, hi as int, o, el);
                     lemma_ser_element(el);
                 }
                 let mut ev = vec![EventX::Start(n, ats)];
@@ -1199,7 +1177,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
 pub fn element_events(sa: bool, x0: &[u32], x: &[u32], s: &[u32], f: usize, fa: usize) -> (r: Option<Vec<EventX>>)
     ensures
         r.is_some() ==> s@.len() > 0 && exists|xn: RawNode|
-            #[trigger] elf(TreeCtx { sa, x0: x0@, x: x@ }, f as nat, s@.len())(s@, seq![xn]) && evs(r.unwrap()@) == ser_node(xn),
+            #[trigger] elf(TreeCtx { sa, x0: x0@, x: x@ }, fa as nat, f as nat, s@.len())(s@, seq![xn]) && evs(r.unwrap()@) == ser_node(xn),
 {
     if s.is_empty() {
         return None;
