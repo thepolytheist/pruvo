@@ -129,7 +129,7 @@ fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'"'`.
-fn ends_lit_x22(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x22(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -194,7 +194,7 @@ fn ends_entity_value_without_pe_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'''`.
-fn ends_lit_x27(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x27(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures

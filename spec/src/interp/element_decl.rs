@@ -597,7 +597,7 @@ pub fn ends_seq_with<F: Fn(&[u32], usize) -> Vec<bool>>(
 }
 
 /// Ends of `choice | seq` with the inner `cp` decided by `f`.
-fn ends_group_with<F: Fn(&[u32], usize) -> Vec<bool>>(
+pub(crate) fn ends_group_with<F: Fn(&[u32], usize) -> Vec<bool>>(
     s: &[u32],
     k: usize,
     f: &F,
@@ -683,7 +683,7 @@ pub open spec fn quantifier_char() -> spec_fn(u32) -> bool {
 }
 
 /// Executable check for `quantifier_char`.
-fn is_quantifier_char(c: u32) -> (r: bool)
+pub(crate) fn is_quantifier_char(c: u32) -> (r: bool)
     ensures
         r == quantifier_char()(c),
 {
@@ -691,7 +691,7 @@ fn is_quantifier_char(c: u32) -> (r: bool)
 }
 
 /// `('?' | '*' | '+')` is the one-character class `quantifier_char`.
-proof fn lemma_quantifier_class()
+pub(crate) proof fn lemma_quantifier_class()
     ensures
         quantifier() == class(quantifier_char()),
 {
@@ -831,7 +831,7 @@ pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
 // --- Generated: literals, the occurrence indicator, [51] Mixed --------------------------------
 
 /// Ends of `'('`.
-fn ends_lit_x28(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x28(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -846,7 +846,7 @@ fn ends_lit_x28(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `')'`.
-fn ends_lit_x29(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x29(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -861,7 +861,7 @@ fn ends_lit_x29(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'|'`.
-fn ends_lit_x7c(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x7c(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -891,7 +891,7 @@ fn ends_lit_x2c(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'EMPTY'`.
-fn ends_lit_empty(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_empty(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -906,7 +906,7 @@ fn ends_lit_empty(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'ANY'`.
-fn ends_lit_any(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_any(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -921,7 +921,7 @@ fn ends_lit_any(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'<!ELEMENT'`.
-fn ends_lit_element(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_element(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -936,7 +936,7 @@ fn ends_lit_element(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'>'`.
-fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -1026,7 +1026,7 @@ fn ends_quantifier(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `('?' | '*' | '+')?`.
-fn ends_opt_quantifier(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_opt_quantifier(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -1076,7 +1076,7 @@ fn ends_mixed_more(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'#PCDATA'`.
-fn ends_lit_pcdata(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_pcdata(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -1101,7 +1101,7 @@ fn ends_mixed_part_6(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `')*'`.
-fn ends_lit_x29_x2a(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_x29_x2a(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -1236,7 +1236,7 @@ pub fn is_mixed(s: &[u32]) -> (r: bool)
 // --- Productions that contain `cp` ----------------------------------------------------------
 
 /// Ends of [47] with the inner `cp` decided by `f`.
-fn ends_children_with<F: Fn(&[u32], usize) -> Vec<bool>>(
+pub(crate) fn ends_children_with<F: Fn(&[u32], usize) -> Vec<bool>>(
     s: &[u32],
     k: usize,
     f: &F,

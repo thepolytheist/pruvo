@@ -289,7 +289,7 @@ fn ends_notation_type_more(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'NOTATION'`.
-fn ends_lit_notation(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_notation(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -606,7 +606,7 @@ pub fn is_att_type(s: &[u32]) -> (r: bool)
 }
 
 /// Ends of `'#REQUIRED'`.
-fn ends_lit_required(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_required(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -621,7 +621,7 @@ fn ends_lit_required(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'#IMPLIED'`.
-fn ends_lit_implied(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_implied(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -636,7 +636,7 @@ fn ends_lit_implied(s: &[u32], k: usize) -> (r: Vec<bool>)
 }
 
 /// Ends of `'#FIXED'`.
-fn ends_lit_fixed(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_fixed(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -787,7 +787,7 @@ pub fn is_att_def(s: &[u32]) -> (r: bool)
 }
 
 /// Ends of `'<!ATTLIST'`.
-fn ends_lit_attlist(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_lit_attlist(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures

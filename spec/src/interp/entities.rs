@@ -275,7 +275,7 @@ fn ends_amp(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t)
 }
 
-fn ends_semi(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_semi(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -331,7 +331,7 @@ fn ends_lt(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t)
 }
 
-fn ends_gt(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_gt(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -2203,7 +2203,7 @@ pub fn declared_names_of(x: &[u32]) -> (names: Vec<Vec<u32>>)
 
 // --- Where the constraint applies: checkers --------------------------------------------------
 
-fn ends_kw_doctype(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_kw_doctype(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -2402,7 +2402,7 @@ fn ends_xml_decl_standalone(s: &[u32], k: usize) -> (r: Vec<bool>)
     )
 }
 
-fn ends_opt_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_opt_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -2435,7 +2435,7 @@ pub(crate) fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_star(s, k, &ends_misc, Ghost(p_misc()))
 }
 
-fn ends_s_external_id(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_s_external_id(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -2606,7 +2606,7 @@ fn ends_prolog_exempt_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize,
 
 // --- With the internal subset `x` ------------------------------------------------------------
 
-fn ends_empty_when_empty(s: &[u32], k: usize, x: &[u32]) -> (r: Vec<bool>)
+pub(crate) fn ends_empty_when_empty(s: &[u32], k: usize, x: &[u32]) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -2640,7 +2640,7 @@ fn ends_exactly(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>)
     }
 }
 
-fn ends_subset_part(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
+pub(crate) fn ends_subset_part(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
         lx == l(x@),
@@ -8538,6 +8538,7 @@ proof fn lemma_isub_same_end(x: Seq<u32>, n: Seq<u32>, q: int, j: int, k: int)
 /// Two parses without a `GEDecl` named `n`, from `q` to `i1` and from `q` to a later `i2`, while a
 /// `GEDecl` named `n` starts at `i1`: impossible. Their items start at the same places
 /// (`lemma_isub_same_end`), so the second would hold that declaration as an item.
+#[verifier::spinoff_prover]
 proof fn lemma_no_earlier_binding(x: Seq<u32>, n: Seq<u32>, q: int, i1: int, k1: int, i2: int)
     requires
         0 <= q <= i1 < i2 <= x.len(),

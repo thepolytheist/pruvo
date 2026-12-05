@@ -28,7 +28,9 @@ in the budget ([decision 0009](docs/decisions/0009-default-values.md), ledgers
 [decision 0012](docs/decisions/0012-document-tree.md)), and attribute defaults with the tree's
 measures (`att_default_of`, `tree_measures`), and the raw tree (`doc_tree`) with
 `OUT-OF-SCOPE-UNREAD-ENTITY` are specified. So are the Namespaces productions [1]–[4] and
-[7]–[11], the four namespace constraints over the raw tree, and namespace processing of its
+[7]–[11], the four namespace constraints over the raw tree, the two name rules `NS-P-7-QNAME`
+and `NS-P-4-NCNAME` over the tree, the DTD and the references (`spec/src/nsnames.rs`), and
+namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
 (`spec/src/docmodel.rs`). See
