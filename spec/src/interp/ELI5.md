@@ -42,7 +42,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `split.rs`: where a document's parts are. It proves that the prolog, the internal subset and
   the document element can be found only one way, and finds them (`document_split`).
 - `doctree.rs`: the document's tree. It proves a document has at most one, and builds it
-  (`doc_tree_events`) from the parts `split.rs` finds and the events `build.rs` makes.
+  (`doc_tree_events`) from the parts `split.rs` finds and the events `build.rs` makes. The
+  builder reads references nested only up to a fuel bound it is given, so with too little fuel it
+  returns nothing even when the document has a tree. Fuel bounds chosen from the budget, which
+  would make it find every tree of a document within budget, are not done yet.
 
 ## The contract every checker states
 
