@@ -34,6 +34,7 @@ pub mod grammar;
 pub mod interp;
 pub mod model;
 pub mod names;
+pub mod namespaces;
 pub mod normalize;
 pub mod notation;
 pub mod params;

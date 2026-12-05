@@ -10,8 +10,9 @@
   (`spec/src/interp/build.rs`). PR 4b.4a (#75): the document splits one way
   (`spec/src/interp/split.rs`). PR 4b.4b (#76): a document has at most one raw tree, and its
   executable (`spec/src/interp/doctree.rs`). Ledger 0028 (#78) restates `tag_default_measure`
-  so that it can be used. PR 4c.1: the defaults' charges over given start tags
-  (`spec/src/interp/treemeasure.rs`)
+  so that it can be used. PR 4c.1 (#79): the defaults' charges over given start tags
+  (`spec/src/interp/treemeasure.rs`). PR 5.1 (#80): the NS productions (`spec/src/namespaces.rs`). PR 5.2: the four namespace
+  constraints over a given raw tree, with their checker over the tree's events
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
@@ -269,6 +270,9 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
    reference reads have one trace up to `merge_text` (an empty `CharData` may be read as an empty
    text node or as nothing); 4b.3b, the builder of the content and the elements.
 5. Namespace processing into `model::Document`, the namespace constraints (decision 0011, PR 5),
-   and `spec_document_result`.
+   and `spec_document_result`. In parts: 5.1, the NS productions [1] to [4] and [7] to [11]
+   (from decision 0011's PR 2), which split a name into prefix and local part; 5.2, the four
+   namespace constraints over a given raw tree, with their checkers; 5.3, namespace processing
+   into `model::Document`; then `spec_document_result`, whose checker waits for 4b.4c.
 6. Decision 0013, the canonical form: compare the tree with the W3C suite's output files and
    with expat's `xmlwf -d`.

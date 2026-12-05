@@ -1229,7 +1229,7 @@ pub open spec fn no_defaulted(ctx: TreeCtx, f: nat, n: Seq<u32>, a: Seq<u32>, k:
 }
 
 /// A binding definition is in one of the `AttlistDecl`s read.
-pub proof fn lemma_default_at_bound(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int)
+pub(crate) proof fn lemma_default_at_bound(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int)
     requires
         default_at(ctx, n, a, k, p),
     ensures

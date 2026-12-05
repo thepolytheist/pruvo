@@ -53,6 +53,14 @@ pub enum Rule {
     /// entity, which v1 does not fetch, or an undeclared name where WFC Entity Declared does not
     /// apply. Outside v1 (decision 0012, point 5), not a well-formedness error.
     OutOfScopeUnreadEntity,
+    /// NSC Reserved Prefixes and Namespace Names, Namespaces in XML 1.0 (Third Edition) §3.
+    NscReservedPrefixesAndNamespaceNames,
+    /// NSC Prefix Declared, Namespaces in XML 1.0 (Third Edition) §5.
+    NscPrefixDeclared,
+    /// NSC No Prefix Undeclaring, Namespaces in XML 1.0 (Third Edition) §5.
+    NscNoPrefixUndeclaring,
+    /// NSC Attributes Unique, Namespaces in XML 1.0 (Third Edition) §6.3.
+    NscAttributesUnique,
 }
 
 /// Outcome of a well-formedness check.
@@ -86,6 +94,12 @@ impl Rule {
             Rule::P10AttValue => "P-10-ATTVALUE",
             Rule::WfcPeBetweenDeclarations => "WFC-PE-BETWEEN-DECLARATIONS",
             Rule::OutOfScopeUnreadEntity => "OUT-OF-SCOPE-UNREAD-ENTITY",
+            Rule::NscReservedPrefixesAndNamespaceNames => {
+                "NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES"
+            }
+            Rule::NscPrefixDeclared => "NSC-PREFIX-DECLARED",
+            Rule::NscNoPrefixUndeclaring => "NSC-NO-PREFIX-UNDECLARING",
+            Rule::NscAttributesUnique => "NSC-ATTRIBUTES-UNIQUE",
         }
     }
 }
