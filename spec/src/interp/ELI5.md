@@ -47,8 +47,12 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `doctree.rs`: the document's tree. It proves a document has at most one, and builds it
   (`doc_tree_events`) from the parts `split.rs` finds and the events `build.rs` makes. The
   builder reads references nested only up to a fuel bound it is given, so with too little fuel it
-  returns nothing even when the document has a tree. Fuel bounds chosen from the budget, which
-  would make it find every tree of a document within budget, are not done yet.
+  returns nothing even when the document has a tree.
+- `treefuel.rs`: how much fuel is enough. The names whose references can be read grow as the fuel
+  grows, and each step depends only on the step before, so they stop growing after at most as many
+  steps as there are names. At that fuel every tree, and every attribute value, is read. What is
+  still missing before the builder provably finds every tree: that the tree's character references
+  are legal, which the spec checks on the document before its line ends are normalized.
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,
