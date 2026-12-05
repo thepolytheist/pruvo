@@ -7,6 +7,7 @@
 
 pub mod attlist;
 pub mod attrs;
+pub mod build;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;
