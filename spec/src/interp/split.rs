@@ -623,20 +623,40 @@ proof fn lemma_dt_oe(s: Seq<u32>, b: int, x1: Seq<u32>, x2: Seq<u32>, p1: (int, 
         lemma_starts(anything(), s, p1.2, p1.2);
         lemma_starts(anything(), s, p2.2, p2.2);
         lemma_det2(se, se, anything(), s, r, p1.2, p2.2);
-    } else if p1.2 > r || p2.2 > r {
-        // White space, then `SYSTEM` or `PUBLIC` in one; white space, then `[` or `>` in the other.
-        let (x, pe, ce, uo) = if p1.2 > r { (x2, p2, c2, p1.2) } else { (x1, p1, c1, p2.2) };
-        lemma_after_name(x, s, b, ce, pe);
-        lemma_ws_of_firsts(p_external_id(), sp_c());
-        lemma_ws_cat_run(p_s(), p_external_id(), sp_c());
-        let tl = cat(opt(p_s()), first_is(bg_c()));
-        assert(s.subrange(pe.3, ce)[0] == s[pe.3]);
-        lemma_cat_in(opt(p_s()), first_is(bg_c()), s, r, pe.3, ce);
-        assert(firsts(first_is(bg_c()), bg_c()));
-        lemma_ws_of_firsts(first_is(bg_c()), bg_c());
-        lemma_ws_cat_run(opt(p_s()), first_is(bg_c()), bg_c());
-        lemma_excl(se, tl, sp_c(), bg_c(), s, r, uo, ce);
+    } else if p1.2 > r {
+        lemma_dt_oe_mixed(s, b, x2, p2, c2, r, p1.2);
+    } else if p2.2 > r {
+        lemma_dt_oe_mixed(s, b, x1, p1, c1, r, p2.2);
     }
+}
+
+/// `S ExternalID` at `s[r..uo]` cannot start where a doctype's `S?`, subset part and `>` do.
+#[verifier::spinoff_prover]
+proof fn lemma_dt_oe_mixed(s: Seq<u32>, b: int, x: Seq<u32>, pe: (int, int, int, int, int), ce: int, r: int, uo: int)
+    requires
+        dt_parts(x, s, b, ce, pe),
+        pe.1 == r,
+        pe.2 == r,
+        r <= uo <= s.len(),
+        cat(p_s(), p_external_id())(s.subrange(r, uo)),
+    ensures
+        false,
+{
+    let se = cat(p_s(), p_external_id());
+    lemma_runs();
+    lemma_firsts_basic();
+    lemma_external_id_det(anything());
+    assert(firsts(p_external_id(), sp_c()));
+    lemma_after_name(x, s, b, ce, pe);
+    lemma_ws_of_firsts(p_external_id(), sp_c());
+    lemma_ws_cat_run(p_s(), p_external_id(), sp_c());
+    let tl = cat(opt(p_s()), first_is(bg_c()));
+    assert(s.subrange(pe.3, ce)[0] == s[pe.3]);
+    lemma_cat_in(opt(p_s()), first_is(bg_c()), s, r, pe.3, ce);
+    assert(firsts(first_is(bg_c()), bg_c()));
+    lemma_ws_of_firsts(first_is(bg_c()), bg_c());
+    lemma_ws_cat_run(opt(p_s()), first_is(bg_c()), bg_c());
+    lemma_excl(se, tl, sp_c(), bg_c(), s, r, uo, ce);
 }
 
 /// A [28] `doctypedecl` ends at one place and holds one internal subset.
@@ -1017,6 +1037,7 @@ pub open spec fn x_at(s: Seq<u32>, x: Seq<u32>, a: int) -> bool {
 
 /// A non-empty internal subset of a prolog is between `[` and `]` in it, and is an [28b]
 /// `intSubset`.
+#[verifier::spinoff_prover]
 proof fn lemma_split_subset(s: Seq<u32>, x: Seq<u32>, i: int) -> (a: int)
     requires
         0 <= i <= s.len(),
@@ -1026,6 +1047,8 @@ proof fn lemma_split_subset(s: Seq<u32>, x: Seq<u32>, i: int) -> (a: int)
         x_at(s, x, a),
         p_int_subset()(x),
 {
+    hide(prolog_with);
+    hide(doctypedecl_with);
     let p = lemma_prolog_parts(x, s, i);
     let pp = lemma_dt_parts(x, s, p.1, p.2);
     let y = lemma_sp_parts(x, s, pp.3, pp.4);
@@ -1081,9 +1104,12 @@ pub proof fn lemma_doc_split_unique(s: Seq<u32>, x1: Seq<u32>, i1: int, j1: int,
 }
 
 /// Executable: the split of the document `s` (`doc_split_raw`) whose middle is a [39] `element`,
-/// with the internal subset `s[a..b]`, as `(a, b, i, j)`; there is at most one
-/// (`lemma_doc_split_unique`). `tel` is `s`'s `element_table`.
-pub fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, usize, usize)>)
+/// as `(a, b, i, j)`, with an internal subset whose value is `s[a..b]`; there is at most one
+/// (`lemma_doc_split_unique`). `tel` is `s`'s `element_table`. Only the value of `s[a..b]` is
+/// promised: the range need not be that of the document type declaration's brackets (a comment
+/// before it can hold the same text). Callers use `document_split`.
+#[verifier::spinoff_prover]
+pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, usize, usize)>)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,
@@ -1097,6 +1123,9 @@ pub fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, u
         ) && p_element()(s@.subrange(r.unwrap().2 as int, r.unwrap().3 as int)),
         r.is_none() ==> forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) ==> !p_element()(s@.subrange(i, j)),
 {
+    hide(p_document);
+    hide(prolog_with);
+    hide(star);
     let empty: &[u32] = &[];
     let ps = splits_with(s, tel, empty);
     if !ps.is_empty() {
@@ -1221,16 +1250,15 @@ pub fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, u
     None
 }
 
-/// Executable: the split of `s` as `doc_split_of`, for any `s`. `None` when `s` is not a [1]
-/// `document`.
-pub fn document_split(s: &[u32]) -> (r: Option<(usize, usize, usize, usize)>)
+/// Executable: the split of the document `s` (`doc_split_raw`) whose middle is a [39] `element`, as
+/// `(x, i, j)`: the internal subset `x` (empty when the document has none, or `[]`) and the
+/// document element `s[i..j]`. There is at most one (`lemma_doc_split_unique`). `None` when there
+/// is none, as when `s` is not a [1] `document`.
+pub fn document_split(s: &[u32]) -> (r: Option<(Vec<u32>, usize, usize)>)
     ensures
-        r.is_some() ==> r.unwrap().0 <= r.unwrap().1 <= s@.len() && doc_split_raw(
-            s@,
-            s@.subrange(r.unwrap().0 as int, r.unwrap().1 as int),
-            r.unwrap().2 as int,
-            r.unwrap().3 as int,
-        ) && p_element()(s@.subrange(r.unwrap().2 as int, r.unwrap().3 as int)),
+        r.is_some() ==> doc_split_raw(s@, r.unwrap().0@, r.unwrap().1 as int, r.unwrap().2 as int) && p_element()(
+            s@.subrange(r.unwrap().1 as int, r.unwrap().2 as int),
+        ),
         r.is_none() ==> forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) ==> !p_element()(s@.subrange(i, j)),
 {
     let tel = element_table(s);
@@ -1240,7 +1268,13 @@ pub fn document_split(s: &[u32]) -> (r: Option<(usize, usize, usize, usize)>)
         }
         return None;
     }
-    doc_split_of(s, tel.as_slice())
+    match doc_split_of(s, tel.as_slice()) {
+        Some((a, b, i, j)) => {
+            let x = crate::interp::entities::copy_slice(slice_subrange(s, a, b));
+            Some((x, i, j))
+        },
+        None => None,
+    }
 }
 
 } // verus!

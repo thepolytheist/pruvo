@@ -10,15 +10,8 @@ fn cps(s: &str) -> Vec<u32> {
 /// The internal subset and the document element of `s`, as text.
 fn split(s: &str) -> Option<(String, String)> {
     let v = cps(s);
-    document_split(&v).map(|(a, b, i, j)| {
-        let t = |lo: usize, hi: usize| {
-            v[lo..hi]
-                .iter()
-                .map(|&c| char::from_u32(c).unwrap())
-                .collect()
-        };
-        (t(a, b), t(i, j))
-    })
+    let t = |w: &[u32]| -> String { w.iter().map(|&c| char::from_u32(c).unwrap()).collect() };
+    document_split(&v).map(|(x, i, j)| (t(&x), t(&v[i..j])))
 }
 
 #[test]

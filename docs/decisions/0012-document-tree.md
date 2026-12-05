@@ -7,8 +7,9 @@
   parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2 (#71): an element's attributes
   (`spec/src/interp/attrs.rs`). PR 4b.3a (#72): the tree is unique up to `merge_text`
   (`spec/src/interp/content.rs`). PR 4b.3b (#74): the builder of the content and the elements
-  (`spec/src/interp/build.rs`). PR 4b.4a: the document splits one way
-  (`spec/src/interp/split.rs`)
+  (`spec/src/interp/build.rs`). PR 4b.4a (#75): the document splits one way
+  (`spec/src/interp/split.rs`). PR 4b.4b: a document has at most one raw tree, and its
+  executable (`spec/src/interp/doctree.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
