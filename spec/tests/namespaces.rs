@@ -1,8 +1,11 @@
 //! Tests for Namespaces in XML 1.0 (Third Edition): the productions (decision 0011, point 1) and
 //! the four namespace constraints over the raw tree (decision 0011, point 3).
 
+use pruvo_spec::interp::docmodel::{document_model, misc_pi_targets_x};
 use pruvo_spec::interp::doctree::doc_tree_events;
-use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX, ns_events};
+use pruvo_spec::interp::namespaces::{
+    AttributeX, MEventX, NameX, ns_events, tree_pi_targets_x, tree_qnames_x,
+};
 use pruvo_spec::interp::namespaces::{
     is_default_att_name, is_nc_name, is_ns_att_name, is_prefixed_att_name, is_prefixed_name,
     is_qname, nsc_violation_x, qname_parts_of,
@@ -278,5 +281,49 @@ fn namespace_processing() {
     ];
     for (s, want) in &cases {
         assert_eq!(model(s), *want, "{s:?}");
+    }
+}
+
+/// Whether the names in the tree of `s` are `QName`s, its PI targets in content `NCName`s, and its
+/// PI targets outside the document element `NCName`s.
+fn names(s: &str) -> (bool, bool, bool) {
+    let evs = doc_tree_events(&cps(s), 8, 8).unwrap_or_else(|| panic!("no tree for {s:?}"));
+    let d = document_model(&cps(s), 8, 8).unwrap();
+    let outside = misc_pi_targets_x(&d.misc_before) && misc_pi_targets_x(&d.misc_after);
+    (tree_qnames_x(&evs), tree_pi_targets_x(&evs), outside)
+}
+
+#[test]
+fn tree_names() {
+    let cases: &[(&str, (bool, bool, bool))] = &[
+        ("<a/>", (true, true, true)),
+        (
+            "<p:a xmlns:p='u' p:x='1' xml:lang='en'/>",
+            (true, true, true),
+        ),
+        // Not QNames (decision 0011, first table).
+        ("<a:b:c/>", (false, true, true)),
+        ("<a: />", (false, true, true)),
+        ("<:a/>", (false, true, true)),
+        ("<a x:y:z='1'/>", (false, true, true)),
+        ("<a xmlns:='u'/>", (false, true, true)),
+        // A defaulted attribute is checked too.
+        (
+            "<!DOCTYPE a [<!ATTLIST a b:c:d CDATA '1'>]><a/>",
+            (false, true, true),
+        ),
+        // An element read from an entity is in the tree.
+        (
+            "<!DOCTYPE a [<!ENTITY e '<b:c:d/>'>]><a>&e;</a>",
+            (false, true, true),
+        ),
+        // PI targets.
+        ("<a><?a:b?></a>", (true, false, true)),
+        ("<?a:b?><a/>", (true, true, false)),
+        ("<a/><?a:b c?>", (true, true, false)),
+        ("<a><?ab c:d?></a>", (true, true, true)),
+    ];
+    for (s, want) in cases {
+        assert_eq!(names(s), *want, "{s:?}");
     }
 }

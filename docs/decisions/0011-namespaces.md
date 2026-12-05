@@ -2,7 +2,9 @@
 
 - **Status:** Proposed: the design is for review. The productions of point 1 and the four
   constraints of point 3 over a given raw tree are specified, with their checkers
-  (`namespaces.rs`, `interp/namespaces.rs`); the name rules of point 2 follow
+  (`namespaces.rs`, `interp/namespaces.rs`). Of the name rules of point 2, the names in the tree
+  and the PI targets outside the document element are specified; the names in the DTD and of
+  references follow
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 2 and 3 (plan §4): the productions and constraints of Namespaces
   in XML 1.0 (Third Edition), in scope for v1 (plan §2); ledger 0027

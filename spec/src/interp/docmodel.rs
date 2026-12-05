@@ -49,7 +49,7 @@ use crate::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right};
 use crate::interp::names::is_name_start_char;
 #[cfg(verus_only)]
 use crate::interp::namespaces::ov;
-use crate::interp::namespaces::{MEventX, ns_events};
+use crate::interp::namespaces::{MEventX, is_nc_name, ns_events};
 #[cfg(verus_only)]
 use crate::interp::namespaces::{mevs, ser_mnode};
 use crate::interp::pi::ends_pi;
@@ -85,6 +85,8 @@ use crate::model::{Misc, XmlDeclaration};
 use crate::names::name_start_char;
 #[cfg(verus_only)]
 use crate::namespaces::ns_root;
+#[cfg(verus_only)]
+use crate::namespaces::{misc_pi_targets, ns_p_nc_name};
 #[cfg(verus_only)]
 use crate::normalize::le_norm;
 #[cfg(verus_only)]
@@ -1631,6 +1633,38 @@ pub fn document_model(s: &[u32], f: usize, fa: usize) -> (r: Option<DocumentX>)
         lemma_doc_reader(s@, x0@, i as int, j as int, a as int, b as int, c as int, decl, v1, v2, after@, e, r);
     }
     Some(r)
+}
+
+/// Executable: the target of every PI among the comments and PIs `ms` is an `NCName`
+/// (`namespaces::misc_pi_targets`).
+#[allow(clippy::collapsible_if)]
+pub fn misc_pi_targets_x(ms: &[MiscX]) -> (r: bool)
+    ensures
+        r == misc_pi_targets(miscs_xv(ms@)),
+{
+    let ghost mv = miscs_xv(ms@);
+    let mut i: usize = 0;
+    while i < ms.len()
+        invariant
+            mv == miscs_xv(ms@),
+            i <= ms@.len(),
+            forall|k: int| 0 <= k < i ==> match #[trigger] mv[k] {
+                Misc::ProcessingInstruction { target, data } => ns_p_nc_name()(target),
+                _ => true,
+            },
+        decreases ms@.len() - i,
+    {
+        proof {
+            assert(mv[i as int] == misc_xv(ms@[i as int]));
+        }
+        if let MiscX::Pi(t, _) = &ms[i] {
+            if !is_nc_name(t.as_slice()) {
+                return false;
+            }
+        }
+        i += 1;
+    }
+    true
 }
 
 } // verus!
