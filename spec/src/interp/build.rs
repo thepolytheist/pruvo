@@ -520,6 +520,34 @@ pub proof fn lemma_text_end(s: Seq<u32>, a: int, p: int, j: int, hi: int)
     }
 }
 
+/// The first end `first_end` finds of a language that ends at one place is its only end.
+pub proof fn lemma_first_is_only(l: Lang, s: Seq<u32>, i: int, hi: int, e: Seq<bool>, k: int, k2: int)
+    requires
+        0 <= i < hi <= s.len(),
+        is_ends(s, i, l, e),
+        det(l, anything()),
+        i < k <= hi,
+        e[k],
+        i < k2 <= hi,
+        l(s.subrange(i, k2)),
+    ensures
+        k == k2,
+{
+    lemma_starts(anything(), s, k, k);
+    lemma_starts(anything(), s, k2, k2);
+    lemma_det2(l, l, anything(), s, i, k, k2);
+}
+
+/// Strings of a delimited language are at least as long as the delimiters.
+proof fn lemma_delimited_len(o: Seq<u32>, inner: Lang, c: Seq<u32>, t: Seq<u32>)
+    requires
+        cat(lit(o), cat(inner, lit(c)))(t),
+    ensures
+        t.len() >= o.len() + c.len(),
+{
+    crate::interp::grammar::lemma_delimited(o, inner, c, t);
+}
+
 // --- The builder ----------------------------------------------------------------------------------
 
 /// What the tree is read with, executable: the context, the tables of the DTD as read, and the
@@ -831,6 +859,7 @@ fn char_ref_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i
         i <= k <= s@.len(),
     ensures
         r.is_some() ==> item_at(ctx, fa, f, s@, i as int, k as int, r.unwrap()@),
+        (p_char_ref()(s@.subrange(i as int, k as int)) && crate::references::wfc_legal_character(s@.subrange(i as int, k as int))) ==> r.is_some(),
 {
     let t = slice_subrange(s, i, k);
     match legal_char_of_ref(t) {
@@ -866,11 +895,23 @@ fn comment_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i:
         i < hi <= s@.len(),
     ensures
         r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, fa, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        forall|k2: int| i < k2 <= hi && #[trigger] crate::comment::p_comment()(s@.subrange(i as int, k2)) ==> r.is_some() && r.unwrap().0 == k2,
 {
     let e = ends_comment(s, i);
+    proof {
+        crate::interp::unique::lemma_comment_det(anything());
+    }
     match first_end(&e, i, hi) {
         Some(k) => {
             let t = slice_subrange(s, i, k);
+            proof {
+                reveal_strlit("<!--");
+                reveal_strlit("-->");
+                lemma_delimited_len(str("<!--"), star(crate::comment::comment_piece()), str("-->"), t@);
+                assert forall|k2: int| i < k2 <= hi && #[trigger] crate::comment::p_comment()(s@.subrange(i as int, k2)) implies k == k2 by {
+                    lemma_first_is_only(crate::comment::p_comment(), s@, i as int, hi as int, e@, k as int, k2);
+                }
+            }
             if t.len() < 7 {
                 return None;
             }
@@ -889,7 +930,14 @@ fn comment_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i:
             }
             Some((k, ev))
         },
-        None => None,
+        None => {
+            proof {
+                assert forall|k2: int| i < k2 <= hi && #[trigger] crate::comment::p_comment()(s@.subrange(i as int, k2)) implies false by {
+                    assert(e@[k2]);
+                }
+            }
+            None
+        },
     }
 }
 
@@ -899,11 +947,23 @@ fn cd_sect_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i:
         i < hi <= s@.len(),
     ensures
         r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, fa, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        forall|k2: int| i < k2 <= hi && #[trigger] crate::cdata::p_cd_sect()(s@.subrange(i as int, k2)) ==> r.is_some() && r.unwrap().0 == k2,
 {
     let e = ends_cd_sect(s, i);
+    proof {
+        crate::interp::content::lemma_cd_sect_det(anything());
+    }
     match first_end(&e, i, hi) {
         Some(k) => {
             let t = slice_subrange(s, i, k);
+            proof {
+                reveal_strlit("<![CDATA[");
+                reveal_strlit("]]>");
+                lemma_delimited_len(str("<![CDATA["), crate::cdata::p_cdata(), str("]]>"), t@);
+                assert forall|k2: int| i < k2 <= hi && #[trigger] crate::cdata::p_cd_sect()(s@.subrange(i as int, k2)) implies k == k2 by {
+                    lemma_first_is_only(crate::cdata::p_cd_sect(), s@, i as int, hi as int, e@, k as int, k2);
+                }
+            }
             if t.len() < 12 {
                 return None;
             }
@@ -927,7 +987,14 @@ fn cd_sect_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i:
             }
             Some((k, ev))
         },
-        None => None,
+        None => {
+            proof {
+                assert forall|k2: int| i < k2 <= hi && #[trigger] crate::cdata::p_cd_sect()(s@.subrange(i as int, k2)) implies false by {
+                    assert(e@[k2]);
+                }
+            }
+            None
+        },
     }
 }
 
@@ -937,11 +1004,20 @@ fn pi_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usiz
         i < hi <= s@.len(),
     ensures
         r.is_some() ==> i < r.unwrap().0 <= hi && item_at(ctx, fa, f, s@, i as int, r.unwrap().0 as int, r.unwrap().1@),
+        forall|k2: int, o: Seq<RawNode>| i < k2 <= hi && #[trigger] pi_leaf()(s@.subrange(i as int, k2), o) ==> r.is_some() && r.unwrap().0 == k2,
 {
     let e = ends_pi(s, i);
+    proof {
+        crate::interp::unique::lemma_pi_det(anything());
+    }
     match first_end(&e, i, hi) {
         Some(k) => {
             let t = slice_subrange(s, i, k);
+            proof {
+                assert forall|k2: int, o: Seq<RawNode>| i < k2 <= hi && #[trigger] pi_leaf()(s@.subrange(i as int, k2), o) implies k == k2 by {
+                    lemma_first_is_only(crate::pi::p_pi(), s@, i as int, hi as int, e@, k as int, k2);
+                }
+            }
             match pi_parts_of(t) {
                 Some((pt, pc)) => {
                     let ghost x = RawNode::Pi(pt@, pc@);
@@ -958,10 +1034,26 @@ fn pi_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i: usiz
                     }
                     Some((k, ev))
                 },
-                None => None,
+                None => {
+                    proof {
+                        assert forall|k2: int, o: Seq<RawNode>| i < k2 <= hi && #[trigger] pi_leaf()(s@.subrange(i as int, k2), o) implies false by {
+                            assert(k == k2);
+                            assert(s@.subrange(i as int, k2) == t@);
+                            let (pt, pc) = choose|pt: Seq<u32>, pc: Seq<u32>| #[trigger] pi_parts(t@, pt, pc) && o == seq![RawNode::Pi(pt, pc)];
+                        }
+                    }
+                    None
+                },
             }
         },
-        None => None,
+        None => {
+            proof {
+                assert forall|k2: int, o: Seq<RawNode>| i < k2 <= hi && #[trigger] pi_leaf()(s@.subrange(i as int, k2), o) implies false by {
+                    assert(e@[k2]);
+                }
+            }
+            None
+        },
     }
 }
 
