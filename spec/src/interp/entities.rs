@@ -6741,7 +6741,7 @@ fn lists_of(d: &[u32], x: &[u32]) -> (l: Lists)
 
 /// Executable: whether the document starts with an `XMLDecl` with `standalone='yes'`
 /// (`doc_standalone`).
-fn is_doc_standalone(s: &[u32]) -> (r: bool)
+pub(crate) fn is_doc_standalone(s: &[u32]) -> (r: bool)
     ensures
         r == doc_standalone(s@),
 {
@@ -6767,7 +6767,7 @@ fn is_doc_standalone(s: &[u32]) -> (r: bool)
 
 /// Executable: the DTD as read from the internal subset `x` of the document `s`, whose
 /// standalone flag is `sa` (`dtd_text`).
-fn dtd_text_of(sa: bool, x: &[u32], Ghost(s): Ghost<Seq<u32>>) -> (d: Vec<u32>)
+pub(crate) fn dtd_text_of(sa: bool, x: &[u32], Ghost(s): Ghost<Seq<u32>>) -> (d: Vec<u32>)
     requires
         sa == doc_standalone(s),
     ensures

@@ -189,33 +189,83 @@ fn events(x0: &str, s: &str) -> Option<String> {
 
 /// `events`, with references nested at most `f` deep.
 fn events_f(x0: &str, s: &str, f: usize) -> Option<String> {
-    use pruvo_spec::interp::build::{EventX, element_events};
+    use pruvo_spec::interp::build::element_events;
     let x = cps(x0);
-    element_events(false, &x, &x, &cps(s), f, 8).map(|ev| {
-        ev.into_iter()
-            .map(|e| match e {
-                EventX::Start(n, ats) => {
-                    let ats: String = ats
-                        .into_iter()
-                        .map(|(a, v, sp)| {
-                            format!(
-                                " {}=\"{}\"{}",
-                                text(a),
-                                text(v),
-                                if sp { "" } else { "(d)" }
-                            )
-                        })
-                        .collect();
-                    format!("<{}{}>", text(n), ats)
-                }
-                EventX::End => "/".to_string(),
-                EventX::Text(t) => format!("{:?}", text(t)),
-                EventX::Comment(c) => format!("!{}", text(c)),
-                EventX::Pi(t, c) => format!("?{} {}", text(t), text(c)),
-            })
-            .collect::<Vec<_>>()
-            .join(" ")
-    })
+    element_events(false, &x, &x, &cps(s), f, 8).map(render)
+}
+
+/// Events as text: a start tag with its attributes (`(d)` marks a default), `/` for an end, text
+/// in quotes, `!"..."` for a comment and `?"target""content"` for a PI.
+fn render(ev: Vec<pruvo_spec::interp::build::EventX>) -> String {
+    use pruvo_spec::interp::build::EventX;
+    ev.into_iter()
+        .map(|e| match e {
+            EventX::Start(n, ats) => {
+                let ats: String = ats
+                    .into_iter()
+                    .map(|(a, v, sp)| {
+                        format!(
+                            " {}=\"{}\"{}",
+                            text(a),
+                            text(v),
+                            if sp { "" } else { "(d)" }
+                        )
+                    })
+                    .collect();
+                format!("<{}{}>", text(n), ats)
+            }
+            EventX::End => "/".to_string(),
+            EventX::Text(t) => format!("{:?}", text(t)),
+            EventX::Comment(c) => format!("!{:?}", text(c)),
+            EventX::Pi(t, c) => format!("?{:?}{:?}", text(t), text(c)),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The tree of the document `s`, as events, with references nested at most `f` deep.
+fn doc_events(s: &str, f: usize) -> Option<String> {
+    pruvo_spec::interp::doctree::doc_tree_events(&cps(s), f, 8).map(render)
+}
+
+#[test]
+fn doc_tree_events_cases() {
+    let ents = "<!DOCTYPE a [<!ENTITY t 'tt'><!ENTITY n '&t;&t;'>]>";
+    let cases: &[(&str, Option<&str>)] = &[
+        ("<a/>", Some("<a> /")),
+        // The prolog's and epilog's comments and PIs are not in the document element.
+        ("<!-- c --><?p q?><a>x</a><!-- d -->", Some(r#"<a> "x" /"#)),
+        // Line ends are normalized first; a character reference still gives a CR.
+        (
+            "<?xml version='1.0'?>\r\n<a>x\r\ny\rz</a>",
+            Some(r#"<a> "x\ny\nz" /"#),
+        ),
+        ("<a>x&#13;y</a>", Some(r#"<a> "x\ry" /"#)),
+        // References bind in the DTD as read; defaults come from the internal subset.
+        (
+            "<!DOCTYPE a [<!ENTITY e 'v<b/>'>]><a>&e;</a>",
+            Some(r#"<a> "v" <b> / /"#),
+        ),
+        (
+            "<!DOCTYPE a [<!ATTLIST a d CDATA 'v'>]><a/>",
+            Some(r#"<a d="v"(d)> /"#),
+        ),
+        // A comment before the document type declaration with the same text as the subset.
+        ("<!-- [ ] --><!DOCTYPE a [ ]><a/>", Some("<a> /")),
+        (&format!("{ents}<a>&n;</a>"), Some(r#"<a> "tttt" /"#)),
+        // No tree: not a document, an undeclared entity.
+        ("<a/><b/>", None),
+        ("<a>&u;</a>", None),
+    ];
+    for (s, want) in cases {
+        assert_eq!(doc_events(s, 8).as_deref(), *want, "doc_tree_events({s:?})");
+    }
+    // References nested deeper than the fuel bound are not read.
+    assert_eq!(doc_events(&format!("{ents}<a>&n;</a>"), 1), None);
+    assert_eq!(
+        doc_events(&format!("{ents}<a>&n;</a>"), 2).as_deref(),
+        Some(r#"<a> "tttt" /"#)
+    );
 }
 
 #[test]
@@ -240,7 +290,11 @@ fn element_events_cases() {
         // An empty CDATA section adds no text node.
         ("", "<a><![CDATA[]]><b/></a>", Some("<a> <b> / /")),
         // Comments and PIs are nodes.
-        ("", "<a><!-- c --><?p  q r?></a>", Some("<a> ! c  ?p q r /")),
+        (
+            "",
+            "<a><!-- c --><?p  q r?></a>",
+            Some(r#"<a> !" c " ?"p""q r" /"#),
+        ),
         // References read their replacement texts, elements and all.
         (
             ents,

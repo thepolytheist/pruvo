@@ -439,7 +439,7 @@ pub proof fn lemma_element_at_mono(d1: nat, d2: nat)
 
 /// The builder's references and elements are the tree's, and the tree's have the languages of
 /// their grammar.
-proof fn lemma_l_langs(ctx: TreeCtx, fa: nat, f: nat, d: nat)
+pub proof fn lemma_l_langs(ctx: TreeCtx, fa: nat, f: nat, d: nat)
     ensures
         tl(elf(ctx, fa, f, d), element_at(d)),
         tl(item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d)), item_with(element_at(d))),
@@ -727,9 +727,10 @@ proof fn lemma_etag_lt(t: Seq<u32>)
     assert(t.subrange(0, 2)[0] == t[0]);
 }
 
-/// An element at `s[lo..hi]`, read by the builder grammar: an empty-element tag with attributes,
-/// or a start tag with attributes, content and an end tag.
-pub open spec fn full_ok(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, lo: int, hi: int) -> bool {
+/// An element at `s[lo..hi]` with a start tag and an end tag, read by the builder grammar: the
+/// start tag with its attributes, the content between, and the end tag. (Its callers handle the
+/// other form, an empty-element tag, apart.)
+pub open spec fn full_ok(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi: int) -> bool {
     exists|m: int, e: int|
         #![trigger s.subrange(lo, m), s.subrange(e, hi)]
         lo < m <= e < hi && p_stag()(s.subrange(lo, m)) && p_etag()(s.subrange(e, hi)) && content_has(ctx, fa, f, s, m, e) && exists|
@@ -745,7 +746,7 @@ proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>,
         elf(ctx, fa, f, d)(s.subrange(lo, hi), seq![x]),
     ensures
         (p_empty_elem_tag()(s.subrange(lo, hi)) && exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] tag_attributes_l(ctx, fa, s.subrange(lo, hi), n, a))
-            || (!p_empty_elem_tag()(s.subrange(lo, hi)) && full_ok(ctx, fa, f, d, s, lo, hi)),
+            || (!p_empty_elem_tag()(s.subrange(lo, hi)) && full_ok(ctx, fa, f, s, lo, hi)),
 {
     hide(nodes_at_l);
     let ec = ecf(ctx, fa, f);
@@ -783,7 +784,7 @@ proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>,
             #![trigger tag_attributes_l(ctx, fa, w.subrange(0, i0), el.name, el.attributes)]
             y == RawNode::Element(el) && tag_attributes_l(ctx, fa, w.subrange(0, i0), el.name, el.attributes) && el.children == merge_text(inner);
         assert(tag_attributes_l(ctx, fa, s.subrange(lo, m), el.name, el.attributes));
-        assert(full_ok(ctx, fa, f, d, s, lo, hi));
+        assert(full_ok(ctx, fa, f, s, lo, hi));
         // Not also an empty-element tag.
         if p_empty_elem_tag()(w) {
             lemma_empty_vs_stag(anything());
@@ -1976,7 +1977,11 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
 /// within the fuel bound `fa`.
 ///
 /// Like `tag_attributes_in`, it is for a document whose expansion is within budget
-/// (`spec_expansion_result`, decision 0012, point 7): the fuel bounds limit only depth.
+/// (`spec_expansion_result`, decision 0012, point 7): the fuel bounds limit only depth. For the
+/// document's tree (`tree::doc_tree`), `s` and `x0` come from the line-end-normalized document,
+/// and `x` is the DTD read from that `x0` (`tree::tree_ctx`), as `doctree::doc_tree_events`
+/// passes them: line ends are normalized before the DTD is read, not after expansion, so a
+/// character reference can still produce a CR.
 pub fn element_events(sa: bool, x0: &[u32], x: &[u32], s: &[u32], f: usize, fa: usize) -> (r: Option<Vec<EventX>>)
     ensures
         r.is_some() ==> s@.len() > 0 && exists|xn: RawNode|
