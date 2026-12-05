@@ -10,6 +10,7 @@ use pruvo_spec::interp::namespaces::{
     is_default_att_name, is_nc_name, is_ns_att_name, is_prefixed_att_name, is_prefixed_name,
     is_qname, nsc_violation_x, qname_parts_of,
 };
+use pruvo_spec::interp::nsnames::{doc_dtd_names, dtd_ncnames_x};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -325,5 +326,127 @@ fn tree_names() {
     ];
     for (s, want) in cases {
         assert_eq!(names(s), *want, "{s:?}");
+    }
+}
+
+/// Whether the names outside the tree of `s` are `QName`s (`NS-P-7-QNAME`) and `NCName`s
+/// (`NS-P-4-NCNAME`): the DTD as written and as read, the `doctypedecl` name, and the references in
+/// the document element.
+fn dtd_names(s: &str) -> (bool, bool) {
+    doc_dtd_names(&cps(s), 8, 8).unwrap_or_else(|| panic!("no tree for {s:?}"))
+}
+
+#[test]
+fn dtd_and_reference_names() {
+    let cases: &[(&str, (bool, bool))] = &[
+        ("<a/>", (true, true)),
+        ("<!DOCTYPE a><a/>", (true, true)),
+        // A full DTD with prefixed element and attribute names, NCNames elsewhere.
+        (
+            "<!DOCTYPE p:a [<!ENTITY e 'v &#65;'><!ELEMENT p:a (p:b|c)*>\
+             <!ELEMENT p:b (#PCDATA|p:c)*>\
+             <!ATTLIST p:a xmlns:p CDATA #FIXED 'u' p:x NOTATION (n) #IMPLIED y CDATA '&e;'>\
+             <!ENTITY % pe ' '><!NOTATION n SYSTEM 's'>\
+             <!ENTITY u SYSTEM 'f' NDATA n><?pi d?><!-- c -->%pe;]>\
+             <p:a xmlns:p='u' a='&e;'>&e;</p:a>",
+            (true, true),
+        ),
+        // Element and attribute names (NS [16] to [21]).
+        ("<!DOCTYPE a:b:c><a/>", (false, true)),
+        ("<!DOCTYPE a [<!ELEMENT a:b:c EMPTY>]><a/>", (false, true)),
+        ("<!DOCTYPE a [<!ELEMENT a (b:c:d)>]><a/>", (false, true)),
+        (
+            "<!DOCTYPE a [<!ELEMENT a ((b,(c|d:e:f)?))+>]><a/>",
+            (false, true),
+        ),
+        (
+            "<!DOCTYPE a [<!ELEMENT a (#PCDATA|b:c:d)*>]><a/>",
+            (false, true),
+        ),
+        (
+            "<!DOCTYPE a [<!ATTLIST a:b:c x CDATA #IMPLIED>]><a/>",
+            (false, true),
+        ),
+        (
+            "<!DOCTYPE a [<!ATTLIST a x:y:z CDATA #IMPLIED>]><a/>",
+            (false, true),
+        ),
+        // A colon is allowed in an element or attribute name...
+        ("<!DOCTYPE a [<!ELEMENT p:a EMPTY>]><a/>", (true, true)),
+        // ...but not in the other names (NS §7).
+        ("<!DOCTYPE a [<!ENTITY a:b 'x'>]><a/>", (true, false)),
+        ("<!DOCTYPE a [<!ENTITY % a:b 'x'>]><a/>", (true, false)),
+        (
+            "<!DOCTYPE a [<!NOTATION a:b SYSTEM 's'>]><a/>",
+            (true, false),
+        ),
+        (
+            "<!DOCTYPE a [<!NOTATION n SYSTEM 's'><!ENTITY u SYSTEM 'f' NDATA a:b>]><a/>",
+            (true, false),
+        ),
+        (
+            "<!DOCTYPE a [<!ATTLIST a x NOTATION (n|a:b) #IMPLIED>]><a/>",
+            (true, false),
+        ),
+        ("<!DOCTYPE a [<?a:b?>]><a/>", (true, false)),
+        // References in entity values and default values are tokens, read or not.
+        ("<!DOCTYPE a [<!ENTITY e '&a:b;'>]><a/>", (true, false)),
+        (
+            "<!DOCTYPE a [<!ENTITY a:b 'x'><!ATTLIST a x CDATA '&a:b;'>]><a/>",
+            (true, false),
+        ),
+        // References in the document element, in content and in attribute values.
+        (
+            "<!DOCTYPE a [<!ENTITY a:b 'x'>]><a>&a:b;</a>",
+            (true, false),
+        ),
+        (
+            "<!DOCTYPE a [<!ENTITY a:b 'x'>]><a x='&a:b;'/>",
+            (true, false),
+        ),
+        // A parameter-entity reference between declarations.
+        ("<!DOCTYPE a [<!ENTITY % e ' '>%e;]><a/>", (true, true)),
+        // Markup in an entity value that is never read is not checked.
+        ("<!DOCTYPE a [<!ENTITY e '<a:b:c/>'>]><a/>", (true, true)),
+        // The declarations a parameter entity adds are (`dtd_text`).
+        (
+            "<!DOCTYPE a [<!ENTITY % p '<!ELEMENT a:b:c EMPTY>'>%p;]><a/>",
+            (false, true),
+        ),
+        (
+            "<!DOCTYPE a [<!ENTITY % p '<!ENTITY a:b \"x\">'>%p;]><a/>",
+            (true, false),
+        ),
+        // A PI's content is not a name.
+        ("<!DOCTYPE a [<?ab c:d:e?>]><a/>", (true, true)),
+    ];
+    for (s, want) in cases {
+        assert_eq!(dtd_names(s), *want, "{s:?}");
+    }
+}
+
+/// `dtd_ncnames_x` on the document element `e` with the internal subset `x`, which reads as
+/// itself (no parameter entities): only reference names can fail, since `a:b` is never declared.
+fn ref_ncnames(x: &str, e: &str) -> bool {
+    let x = cps(x);
+    let t = cps(e);
+    dtd_ncnames_x(&t, &x, &x, 0, t.len())
+}
+
+#[test]
+fn reference_names_alone() {
+    let cases: &[(&str, &str, bool)] = &[
+        // In a default value.
+        ("<!ATTLIST z x CDATA '&a:b;'>", "<a/>", false),
+        ("<!ATTLIST z x CDATA '&ab;'>", "<a/>", true),
+        // In the document element's content and attribute values.
+        ("", "<a>&a:b;</a>", false),
+        ("", "<a>&ab;</a>", true),
+        ("", "<a x='&a:b;'/>", false),
+        ("", "<a x='&ab;'/>", true),
+        ("", "<a><b y='1 &a:b;'/></a>", false),
+    ];
+    for (x, e, want) in cases {
+        assert_eq!(ref_ncnames(x, e), *want, "{x:?} {e:?}");
     }
 }

@@ -228,6 +228,7 @@ pub type DefX = (Vec<u32>, usize, usize, Vec<u32>);
 /// element type `n`, ordered by where their definitions start.
 // Verus does not take `let` chains, so the tests nest.
 #[allow(clippy::collapsible_if)]
+#[verifier::spinoff_prover]
 fn decl_defaults(sa: bool, x0: &[u32], n: &[u32], k: usize, d: &[u32], Ghost(ctx): Ghost<TreeCtx>) -> (out: Vec<DefX>)
     requires
         ctx.sa == sa,

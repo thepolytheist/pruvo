@@ -50,6 +50,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
   returns nothing even when the document has a tree. Fuel bounds chosen from the budget, which
   would make it find every tree of a document within budget, are not done yet.
 
+- `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
+  element and attribute names, or names without a colon for all the others. Content models nest,
+  so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
+
 ## The contract every checker states
 
 Each checker promises `r == <spec fn>(...)`: equality, not just "if it says yes, the spec

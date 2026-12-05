@@ -493,6 +493,25 @@ pub fn is_qname(q: &[u32]) -> (r: bool)
     matches(q, &ends_qname, Ghost(ns_p_qname()))
 }
 
+/// Executable check for production [7] `QName`, through its parts (`qname_parts_of`): linear in
+/// the length of `q`, where the matcher (`is_qname`) is quadratic.
+pub fn is_qname_by_parts(q: &[u32]) -> (r: bool)
+    ensures
+        r == ns_p_qname()(q@),
+{
+    proof {
+        lemma_qname(q@);
+    }
+    let parts = qname_parts_of(q);
+    proof {
+        if parts is Some {
+            let t = parts->Some_0;
+            assert(qname_parts(q@, parts_view(t).0, parts_view(t).1));
+        }
+    }
+    parts.is_some()
+}
+
 /// Executable check for production [8] `PrefixedName`.
 pub fn is_prefixed_name(q: &[u32]) -> (r: bool)
     ensures
@@ -2252,7 +2271,7 @@ fn qn_event_x(ev: &EventX) -> (r: bool)
 {
     match ev {
         EventX::Start(n, a) => {
-            if !is_qname(n.as_slice()) {
+            if !is_qname_by_parts(n.as_slice()) {
                 return false;
             }
             let mut i: usize = 0;
@@ -2267,7 +2286,7 @@ fn qn_event_x(ev: &EventX) -> (r: bool)
                 proof {
                     assert(attxs(a@)[i as int] == attx(a@[i as int]));
                 }
-                if !is_qname(a[i].0.as_slice()) {
+                if !is_qname_by_parts(a[i].0.as_slice()) {
                     proof {
                         assert(!ns_p_qname()(attxs(a@)[i as int].name));
                     }

@@ -25,8 +25,10 @@ numbered production, such as `p_element` for production [39]:
   name without a colon, and a name split into prefix and local part; and its four rules about
   which prefixes are declared where, checked over the document tree; which names must be
   qualified names or have no colon; and how the tree's
-  elements become the final result's elements, with their names resolved to namespaces), and `rules.rs`, the
-  stable list of rule IDs. Every rejection names exactly one rule ID.
+  elements become the final result's elements, with their names resolved to namespaces), and `nsnames.rs` (the DTD's
+  declarations again, with their names as parameters, so the same grammar can require qualified
+  names in one place and names without a colon in another), and `rules.rs`, the stable list of
+  rule IDs. Every rejection names exactly one rule ID.
 - **Syntax:** `document.rs`, `prolog.rs`, `dtd.rs`, `element.rs`, and the files for each kind of
   declaration and markup (`attlist.rs`, `entity_decl.rs`, `comment.rs`, `pi.rs`, `cdata.rs`, ...).
 - **Meaning:** `entities.rs` (rules about entity references), `params.rs` (how the DTD inside
