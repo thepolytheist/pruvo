@@ -6,8 +6,9 @@
   checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`spec/src/tree.rs`). PR 4b.1 (#70): the
   parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2 (#71): an element's attributes
   (`spec/src/interp/attrs.rs`). PR 4b.3a (#72): the tree is unique up to `merge_text`
-  (`spec/src/interp/content.rs`). PR 4b.3b: the builder of the content and the elements
-  (`spec/src/interp/build.rs`)
+  (`spec/src/interp/content.rs`). PR 4b.3b (#74): the builder of the content and the elements
+  (`spec/src/interp/build.rs`). PR 4b.4a: the document splits one way
+  (`spec/src/interp/split.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
@@ -247,6 +248,10 @@ builds on T4a's existence of the expansion and on the uniqueness of traces (`int
    (3b), which reads the same start tags. In three parts: 4a, the definitions; 4b, the builder;
    4c, the checker of `tree_measures`. The builder comes in steps: 4b.1, the parts of a start tag;
    4b.2, the attributes of an element; 4b.3, the content and the elements; 4b.4, `doc_tree`.
+   Step 4b.4 is in three parts: 4b.4a, the proof that a document splits one way (its internal
+   subset and document element in `expansion::doc_split_raw`) and its executable; 4b.4b, the
+   executable `doc_tree` and the proof that a document has at most one raw tree; 4b.4c, the fuel
+   bounds from the budget, so that the executable finds the tree whenever there is one.
    Step 4b.3 is in two parts: 4b.3a, the proofs that content, elements and the nodes a
    reference reads have one trace up to `merge_text` (an empty `CharData` may be read as an empty
    text node or as nothing); 4b.3b, the builder of the content and the elements.

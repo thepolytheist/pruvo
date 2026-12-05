@@ -2465,7 +2465,7 @@ pub fn ends_markupdecl_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize
 }
 
 /// Ends of [28b] `intSubset`, with the content particles decided by `fcp`.
-fn ends_int_subset_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+pub fn ends_int_subset_c<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
         ends_fn_at(fcp, s, p_cp()),
@@ -5808,12 +5808,13 @@ proof fn lemma_constraint_x(w: int, s: Seq<u32>)
 }
 
 /// `doc_split_raw`, opaque, to keep the document grammar out of the search's proofs.
+/// `doc_split_raw`, opaque.
 #[verifier::opaque]
-spec fn dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
+pub open spec fn dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int) -> bool {
     doc_split_raw(s, x, i, j)
 }
 
-proof fn lemma_dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
+pub proof fn lemma_dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
     ensures
         dsplit(s, x, i, j) <==> doc_split_raw(s, x, i, j),
         dsplit(s, x, i, j) ==> 0 <= i <= j <= s.len(),
@@ -6009,7 +6010,9 @@ fn element_legal(e: &[u32]) -> (r: bool)
     r
 }
 
-fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
+/// Executable: every split `(i, j)` of the document `s` with internal subset `x` whose middle is a
+/// [39] `element`.
+pub fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,
