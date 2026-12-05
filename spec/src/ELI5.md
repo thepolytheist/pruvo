@@ -36,7 +36,8 @@ numbered production, such as `p_element` for production [39]:
   to, and the resource budget), `normalize.rs` and `defaults.rs` (attribute values and
   defaults), `tree.rs` (the document tree), `docmodel.rs` (the whole document as the final result: the
   XML declaration's values, the comments and processing instructions around the root element,
-  and the root element), `model.rs` (the final result types).
+  and the root element), `model.rs` (the final result types), and `outcome.rs` (`spec_document_result`: every rule in
+  order, then the document, the spec's answer for a whole document).
 - `interp/`: the checkers and proofs.
 
 ## `grammar.rs` and `traced.rs`

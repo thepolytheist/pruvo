@@ -14,7 +14,9 @@
   (`spec/src/interp/treemeasure.rs`). PR 5.1 and 5.2 (#80): the NS productions and the four namespace constraints over a given raw
   tree (`spec/src/namespaces.rs`). PR 5.3a (#81): namespace processing of the raw tree's elements into
   `model::Element`s, with its checker over the tree's events. PR 5.3b: the document as a
-  `model::Document` (`spec/src/docmodel.rs`), with its checker
+  `model::Document` (`spec/src/docmodel.rs`), with its checker. PR 5.4: `spec_document_result`
+  (`spec/src/outcome.rs`), with lemmas that its choices are the document's one split and one
+  tree (`spec/src/interp/outcome.rs`); its checker waits for 4b.4c and 4c
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
