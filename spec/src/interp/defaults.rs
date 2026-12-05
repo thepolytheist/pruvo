@@ -802,4 +802,67 @@ pub proof fn lemma_tag_element_fixpoint(ec: Traced<Seq<u32>>, s: Seq<u32>, o: Se
     }
 }
 
+// --- Using `tag_default_measure` (ledger 0028) -------------------------------------------------------
+
+/// The body of `tag_default_measure`, as written there.
+pub open spec fn tdm_body(
+    sa: bool,
+    x0: Seq<u32>,
+    tag: Seq<u32>,
+    m: (nat, nat, nat),
+    names: Seq<Seq<u32>>,
+    as_: Seq<Seq<u32>>,
+    ms: Seq<(nat, nat, nat)>,
+) -> bool {
+    let n = names[0];
+    let specified = names.subrange(1, names.len() as int);
+    &&& tag_names_t()(tag, names)
+    &&& names.len() >= 1
+    &&& as_.no_duplicates()
+    &&& forall|a: Seq<u32>| #[trigger] as_.contains(a) <==> (has_default(sa, x0, n, a) && !specified.contains(a))
+    &&& ms.len() == as_.len()
+    &&& forall|i: int| 0 <= i < as_.len() ==> #[trigger] att_default_measure(sa, x0, n, as_[i], ms[i])
+    &&& m == crate::expansion::combine_measures(ms)
+}
+
+/// `tag_default_measure` gives its witnesses (ledger 0028: before, its inner quantifier could
+/// not be instantiated, so no proof could use it).
+pub proof fn lemma_tdm_witness(sa: bool, x0: Seq<u32>, tag: Seq<u32>, m: (nat, nat, nat)) -> (w: (
+    Seq<Seq<u32>>,
+    Seq<Seq<u32>>,
+    Seq<(nat, nat, nat)>,
+))
+    requires
+        tag_default_measure(sa, x0, tag, m),
+    ensures
+        tdm_body(sa, x0, tag, m, w.0, w.1, w.2),
+{
+    hide(att_default_measure);
+    hide(has_default);
+    let (names, as_, ms) = choose|names: Seq<Seq<u32>>, as_: Seq<Seq<u32>>, ms: Seq<(nat, nat, nat)>|
+        #![trigger tag_names_t()(tag, names), crate::expansion::combine_measures(ms), as_.len()]
+        tdm_body(sa, x0, tag, m, names, as_, ms);
+    (names, as_, ms)
+}
+
+/// Witnesses give `tag_default_measure` (ledger 0028: before, it could not be shown for a tag
+/// with a defaulted attribute).
+pub proof fn lemma_tdm_intro(
+    sa: bool,
+    x0: Seq<u32>,
+    tag: Seq<u32>,
+    m: (nat, nat, nat),
+    names: Seq<Seq<u32>>,
+    as_: Seq<Seq<u32>>,
+    ms: Seq<(nat, nat, nat)>,
+)
+    requires
+        tdm_body(sa, x0, tag, m, names, as_, ms),
+    ensures
+        tag_default_measure(sa, x0, tag, m),
+{
+    hide(att_default_measure);
+    hide(has_default);
+}
+
 } // verus!

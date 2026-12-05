@@ -3513,6 +3513,7 @@ proof fn lemma_unparsed_def(t: Seq<u32>)
 }
 
 /// `q star(P) X star(P) q` is `q star(P) q` when `X` is in `P`.
+#[verifier::spinoff_prover]
 proof fn lemma_quoted_with(q: Seq<u32>, p: Lang, x: Lang, t: Seq<u32>)
     requires
         cat(lit(q), cat(star(p), cat(x, cat(star(p), lit(q)))))(t),
@@ -5712,6 +5713,7 @@ proof fn lemma_declared_to(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>)
 
 /// Entity Declared holds at every reference reached from a declaring split exactly when it
 /// holds for every internal subset.
+#[verifier::spinoff_prover]
 proof fn lemma_constraint_declared(s: Seq<u32>)
     ensures
         constraint(5)(s) <==> forall|x: Seq<u32>| #[trigger] x_refs_ok(5, s, x) && x_dflt_ok(5, s, x),

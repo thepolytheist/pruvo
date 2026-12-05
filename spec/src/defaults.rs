@@ -134,6 +134,13 @@ pub open spec fn default_measure(r: DefaultRoot, v: Seq<u32>, m: (nat, nat, nat)
             && m == (mm.0, mm.1, (v.len() - 2) as nat + mm.2)
 }
 
+/// The measure `m` of applying the default value of the attribute `a` of the element type `n`
+/// (§3.3.2): the `default_measure` of the value of its binding definition (`att_default_of`), in
+/// the `AttlistDecl` of the DTD as read that holds it.
+pub open spec fn att_default_measure(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>, m: (nat, nat, nat)) -> bool {
+    exists|k: int, v: Seq<u32>| #[trigger] att_default_of(sa, x0, n, a, k, v) && default_measure(dtd_roots(sa, x0)[k], v, m)
+}
+
 /// The measure `m` of the defaults applied to the element whose start tag is `tag`: one
 /// `default_measure` for each attribute that has a default value for its element type and that
 /// the tag does not specify (§3.3.2), combined as references side by side are
@@ -150,10 +157,7 @@ pub open spec fn tag_default_measure(sa: bool, x0: Seq<u32>, tag: Seq<u32>, m: (
             &&& as_.no_duplicates()
             &&& forall|a: Seq<u32>| #[trigger] as_.contains(a) <==> (has_default(sa, x0, n, a) && !specified.contains(a))
             &&& ms.len() == as_.len()
-            &&& forall|i: int|
-                #![trigger ms[i]]
-                0 <= i < as_.len() ==> exists|k: int, v: Seq<u32>|
-                    #[trigger] att_default_of(sa, x0, n, as_[i], k, v) && default_measure(dtd_roots(sa, x0)[k], v, ms[i])
+            &&& forall|i: int| 0 <= i < as_.len() ==> #[trigger] att_default_measure(sa, x0, n, as_[i], ms[i])
             &&& m == combine_measures(ms)
         }
 }
