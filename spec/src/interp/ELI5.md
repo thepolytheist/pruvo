@@ -39,6 +39,8 @@ Besides one checker module per spec module, a few files hold shared machinery:
   it is a part of the spec's. `build.rs` walks an element and returns its node as a list of
   events (start, end, text, comment, PI), proven to be exactly what that grammar reads
   (`element_events`).
+- `split.rs`: where a document's parts are. It proves that the prolog, the internal subset and
+  the document element can be found only one way, and finds them (`document_split`).
 
 ## The contract every checker states
 

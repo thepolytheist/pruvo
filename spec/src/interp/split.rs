@@ -11,7 +11,11 @@ use crate::comment::p_comment;
 #[cfg(verus_only)]
 use crate::common::*;
 #[cfg(verus_only)]
+use crate::document::p_document;
+#[cfg(verus_only)]
 use crate::dtd::*;
+#[cfg(verus_only)]
+use crate::element::{element_at, p_element};
 #[cfg(verus_only)]
 use crate::encoding::*;
 #[cfg(verus_only)]
@@ -19,9 +23,17 @@ use crate::entities::{doctypedecl_with, empty_when_empty, exactly, prolog_with, 
 #[cfg(verus_only)]
 use crate::entity_decl::p_external_id;
 #[cfg(verus_only)]
-use crate::grammar::*;
+use crate::expansion::doc_split_raw;
 #[cfg(verus_only)]
-use crate::interp::entities::{lemma_cat_in, lemma_mid};
+use crate::grammar::*;
+use crate::interp::document::document_ends;
+use crate::interp::element::element_table;
+use crate::interp::element_decl::cp_table_full;
+#[cfg(verus_only)]
+use crate::interp::ends::{ends_fn_at, is_ends};
+#[cfg(verus_only)]
+use crate::interp::entities::{dsplit, lemma_cat_in, lemma_dsplit, lemma_mid};
+use crate::interp::entities::{ends_int_subset_c, splits_with};
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
@@ -35,6 +47,7 @@ use crate::prolog::*;
 #[cfg(verus_only)]
 use crate::references::p_pe_reference;
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -989,6 +1002,245 @@ proof fn lemma_tail_starts(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int))
     } else {
         lemma_elem_starts(s, i);
     }
+}
+
+// --- The document -------------------------------------------------------------------------------
+
+/// The internal subset `x` is at `s[a..a + x.len()]`, between `[` and `]`.
+pub open spec fn x_at(s: Seq<u32>, x: Seq<u32>, a: int) -> bool {
+    &&& 1 <= a
+    &&& a + x.len() < s.len()
+    &&& s[a - 1] == 0x5B
+    &&& s.subrange(a, a + x.len()) == x
+    &&& s[a + x.len()] == 0x5D
+}
+
+/// A non-empty internal subset of a prolog is between `[` and `]` in it, and is an [28b]
+/// `intSubset`.
+proof fn lemma_split_subset(s: Seq<u32>, x: Seq<u32>, i: int) -> (a: int)
+    requires
+        0 <= i <= s.len(),
+        prolog_with(x)(s.subrange(0, i)),
+        x.len() > 0,
+    ensures
+        x_at(s, x, a),
+        p_int_subset()(x),
+{
+    let p = lemma_prolog_parts(x, s, i);
+    let pp = lemma_dt_parts(x, s, p.1, p.2);
+    let y = lemma_sp_parts(x, s, pp.3, pp.4);
+    assert(y - (pp.3 + 1) == x.len());
+    pp.3 + 1
+}
+
+/// Where the document element of a split starts.
+proof fn lemma_elem_start(s: Seq<u32>, i: int, j: int) -> (d: nat)
+    requires
+        0 <= i <= j <= s.len(),
+        p_element()(s.subrange(i, j)),
+    ensures
+        element_at(d)(s.subrange(i, j)),
+        i + 1 < j,
+        s[i] == 0x3C && name_start_char()(s[i + 1]),
+{
+    let d = choose|d: nat| #[trigger] element_at(d)(s.subrange(i, j));
+    crate::interp::content::lemma_element_at_det(d);
+    assert(s.subrange(i, j)[0] == s[i] && s.subrange(i, j)[1] == s[i + 1]);
+    d
+}
+
+/// The document splits one way: the internal subset and the document element are the same in
+/// any two splits of `s` whose middle is a [39] `element`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_doc_split_unique(s: Seq<u32>, x1: Seq<u32>, i1: int, j1: int, x2: Seq<u32>, i2: int, j2: int)
+    requires
+        doc_split_raw(s, x1, i1, j1),
+        p_element()(s.subrange(i1, j1)),
+        doc_split_raw(s, x2, i2, j2),
+        p_element()(s.subrange(i2, j2)),
+    ensures
+        x1 == x2,
+        i1 == i2,
+        j1 == j2,
+{
+    hide(p_document);
+    hide(element_at);
+    hide(prolog_with);
+    hide(star);
+    let d1 = lemma_elem_start(s, i1, j1);
+    let d2 = lemma_elem_start(s, i2, j2);
+    lemma_prolog_unique(s, x1, i1, x2, i2);
+    let d = if d1 <= d2 { d2 } else { d1 };
+    crate::interp::build::lemma_element_at_mono(d1, d);
+    crate::interp::build::lemma_element_at_mono(d2, d);
+    crate::interp::content::lemma_element_at_det(d);
+    assert(det(element_at(d), anything()));
+    lemma_starts(anything(), s, j1, j1);
+    lemma_starts(anything(), s, j2, j2);
+    lemma_det2(element_at(d), element_at(d), anything(), s, i1, j1, j2);
+}
+
+/// Executable: the split of the document `s` (`doc_split_raw`) whose middle is a [39] `element`,
+/// with the internal subset `s[a..b]`, as `(a, b, i, j)`; there is at most one
+/// (`lemma_doc_split_unique`). `tel` is `s`'s `element_table`.
+pub fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, usize, usize)>)
+    requires
+        p_document()(s@),
+        tel@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+    ensures
+        r.is_some() ==> r.unwrap().0 <= r.unwrap().1 <= s@.len() && doc_split_raw(
+            s@,
+            s@.subrange(r.unwrap().0 as int, r.unwrap().1 as int),
+            r.unwrap().2 as int,
+            r.unwrap().3 as int,
+        ) && p_element()(s@.subrange(r.unwrap().2 as int, r.unwrap().3 as int)),
+        r.is_none() ==> forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) ==> !p_element()(s@.subrange(i, j)),
+{
+    let empty: &[u32] = &[];
+    let ps = splits_with(s, tel, empty);
+    if !ps.is_empty() {
+        let (i, j) = ps[0];
+        proof {
+            lemma_dsplit(s@, empty@, i as int, j as int);
+            assert(s@.subrange(0, 0) =~= empty@);
+        }
+        return Some((0, 0, i, j));
+    }
+    let tcp = cp_table_full(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            tcp@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, crate::element_decl::p_cp(), #[trigger] tcp@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, crate::element_decl::p_cp(), r@),
+        { crate::interp::ends::copy_ends_of(&tcp[k2]) };
+    // Every split has a non-empty internal subset, between `[` and `]`.
+    proof {
+        assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) && p_element()(s@.subrange(i, j)) implies x.len() > 0 by {
+            if x.len() == 0 {
+                assert(x =~= empty@);
+                lemma_dsplit(s@, x, i, j);
+            }
+        }
+    }
+    let mut i: usize = 0;
+    while i < s.len()
+        invariant
+            p_document()(s@),
+            tel@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            ends_fn_at(&cp, s, crate::element_decl::p_cp()),
+            i <= s@.len(),
+            forall|x: Seq<u32>, i2: int, j: int| #[trigger] doc_split_raw(s@, x, i2, j) && p_element()(s@.subrange(i2, j)) ==> x.len() > 0,
+            forall|x: Seq<u32>, i2: int, j: int, a: int|
+                #![trigger doc_split_raw(s@, x, i2, j), x_at(s@, x, a)]
+                doc_split_raw(s@, x, i2, j) && p_element()(s@.subrange(i2, j)) && x_at(s@, x, a) ==> a > i,
+        decreases s@.len() - i,
+    {
+        if s[i] == 0x5B {
+            let a = i + 1;
+            let e1 = ends_int_subset_c(s, a, &cp);
+            let mut bb: usize = a;
+            while bb < s.len()
+                invariant
+                    p_document()(s@),
+                    tel@.len() == s@.len() + 1,
+                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    a == i + 1,
+                    i < s@.len(),
+                    a <= bb <= s@.len(),
+                    is_ends(s@, a as int, p_int_subset(), e1@),
+                    forall|x: Seq<u32>, i2: int, j: int| #[trigger] doc_split_raw(s@, x, i2, j) && p_element()(s@.subrange(i2, j)) ==> x.len() > 0,
+                    forall|x: Seq<u32>, i2: int, j: int, a2: int|
+                        #![trigger doc_split_raw(s@, x, i2, j), x_at(s@, x, a2)]
+                        doc_split_raw(s@, x, i2, j) && p_element()(s@.subrange(i2, j)) && x_at(s@, x, a2) ==> a2 > a || (a2 == a && a + x.len()
+                            >= bb),
+                decreases s@.len() - bb,
+            {
+                if bb > a && e1[bb] && s[bb] == 0x5D {
+                    let x = slice_subrange(s, a, bb);
+                    let ps = splits_with(s, tel, x);
+                    if !ps.is_empty() {
+                        let (i2, j) = ps[0];
+                        proof {
+                            lemma_dsplit(s@, x@, i2 as int, j as int);
+                        }
+                        return Some((a, bb, i2, j));
+                    }
+                    proof {
+                        assert forall|x2: Seq<u32>, i2: int, j: int| #[trigger] doc_split_raw(s@, x2, i2, j) && p_element()(s@.subrange(i2, j))
+                            implies x2 != x@ by {
+                            if x2 == x@ {
+                                lemma_dsplit(s@, x2, i2, j);
+                            }
+                        }
+                    }
+                }
+                proof {
+                    assert forall|x2: Seq<u32>, i2: int, j: int, a2: int|
+                        #![trigger doc_split_raw(s@, x2, i2, j), x_at(s@, x2, a2)]
+                        doc_split_raw(s@, x2, i2, j) && p_element()(s@.subrange(i2, j)) && x_at(s@, x2, a2) implies a2 > a || (a2 == a
+                            && a + x2.len() >= bb + 1) by {
+                        if a2 == a && a + x2.len() == bb {
+                            let a3 = lemma_split_subset(s@, x2, i2);
+                            assert(e1@[bb as int]);
+                            assert(s@.subrange(a as int, bb as int) == x2);
+                        }
+                    }
+                }
+                bb += 1;
+            }
+            proof {
+                assert forall|x2: Seq<u32>, i2: int, j: int, a2: int|
+                    #![trigger doc_split_raw(s@, x2, i2, j), x_at(s@, x2, a2)]
+                    doc_split_raw(s@, x2, i2, j) && p_element()(s@.subrange(i2, j)) && x_at(s@, x2, a2) implies a2 > i + 1 by {}
+            }
+        }
+        proof {
+            assert forall|x2: Seq<u32>, i2: int, j: int, a2: int|
+                #![trigger doc_split_raw(s@, x2, i2, j), x_at(s@, x2, a2)]
+                doc_split_raw(s@, x2, i2, j) && p_element()(s@.subrange(i2, j)) && x_at(s@, x2, a2) implies a2 > i + 1 by {
+                if a2 == i + 1 {
+                    assert(s@[a2 - 1] == 0x5B);
+                }
+            }
+        }
+        i += 1;
+    }
+    proof {
+        assert forall|x: Seq<u32>, i2: int, j: int| #[trigger] doc_split_raw(s@, x, i2, j) implies !p_element()(s@.subrange(i2, j)) by {
+            if p_element()(s@.subrange(i2, j)) {
+                lemma_dsplit(s@, x, i2, j);
+                let a = lemma_split_subset(s@, x, i2);
+            }
+        }
+    }
+    None
+}
+
+/// Executable: the split of `s` as `doc_split_of`, for any `s`. `None` when `s` is not a [1]
+/// `document`.
+pub fn document_split(s: &[u32]) -> (r: Option<(usize, usize, usize, usize)>)
+    ensures
+        r.is_some() ==> r.unwrap().0 <= r.unwrap().1 <= s@.len() && doc_split_raw(
+            s@,
+            s@.subrange(r.unwrap().0 as int, r.unwrap().1 as int),
+            r.unwrap().2 as int,
+            r.unwrap().3 as int,
+        ) && p_element()(s@.subrange(r.unwrap().2 as int, r.unwrap().3 as int)),
+        r.is_none() ==> forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) ==> !p_element()(s@.subrange(i, j)),
+{
+    let tel = element_table(s);
+    if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
+        proof {
+            assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) implies !p_element()(s@.subrange(i, j)) by {}
+        }
+        return None;
+    }
+    doc_split_of(s, tel.as_slice())
 }
 
 } // verus!
