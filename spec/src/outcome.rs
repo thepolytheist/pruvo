@@ -23,6 +23,8 @@ use crate::entities::{
 #[cfg(verus_only)]
 use crate::expansion::{Budget, doc_split_raw, over, spec_expansion_result};
 #[cfg(verus_only)]
+use crate::grammar::{cat, star};
+#[cfg(verus_only)]
 use crate::model::{Document, Limit, Outcome};
 #[cfg(verus_only)]
 use crate::namespaces::{misc_pi_targets, nsc_violation, tree_pi_targets, tree_qnames};
@@ -30,6 +32,8 @@ use crate::namespaces::{misc_pi_targets, nsc_violation, tree_pi_targets, tree_qn
 use crate::normalize::le_norm;
 #[cfg(verus_only)]
 use crate::nsnames::{dtd_ncnames, dtd_qnames};
+#[cfg(verus_only)]
+use crate::prolog::{p_misc, p_prolog};
 #[cfg(verus_only)]
 use crate::rules::Rule;
 #[cfg(verus_only)]
@@ -110,9 +114,11 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
 ///
 /// 1. the XML 1.0 rules as the W3C suite harness checks them: [1] `document`; the internal
 ///    subset (`dtd::spec_int_subset_result`: [28b], WFC PEs in Internal Subset); WFC Element Type
-///    Match, Unique Att Spec, Entity Declared, Parsed Entity, No External Entity References and
-///    No < in Attribute Values on the document element; then the expansion of the document's
-///    entities with the budget (`expansion::spec_expansion_result`);
+///    Match and Unique Att Spec on the document element, read as [22] `prolog`, the element,
+///    `Misc*` (as `interp::document::is_document_type_match` and `is_document_unique_att_spec`
+///    check them); Entity Declared, Parsed Entity, No External Entity References and No < in
+///    Attribute Values on the document element; then the expansion of the document's entities
+///    with the budget (`expansion::spec_expansion_result`);
 /// 2. Namespaces in XML 1.0 (Third Edition) §7: `NS-P-7-QNAME` (`ns_qnames`), then
 ///    `NS-P-4-NCNAME` (`ns_ncnames`), decision 0011, point 4;
 /// 3. `OUT-OF-SCOPE-UNREAD-ENTITY` (`tree::out_of_scope_unread`, decision 0012, point 5);
@@ -128,9 +134,9 @@ pub open spec fn spec_document_result(s: Seq<u32>, b: Budget) -> Outcome {
         Outcome::NotWellFormed(Rule::P1Document)
     } else if spec_int_subset_result(subset_of(s)) is NotWellFormed {
         Outcome::NotWellFormed(spec_int_subset_result(subset_of(s))->NotWellFormed_0)
-    } else if !wfc_element_type_match()(s) {
+    } else if !cat(p_prolog(), cat(wfc_element_type_match(), star(p_misc())))(s) {
         Outcome::NotWellFormed(Rule::WfcElementTypeMatch)
-    } else if !wfc_unique_att_spec()(s) {
+    } else if !cat(p_prolog(), cat(wfc_unique_att_spec(), star(p_misc())))(s) {
         Outcome::NotWellFormed(Rule::WfcUniqueAttSpec)
     } else if !wfc_entity_declared()(s) {
         Outcome::NotWellFormed(Rule::WfcEntityDeclared)
