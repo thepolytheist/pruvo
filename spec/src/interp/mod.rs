@@ -47,5 +47,6 @@ pub mod tags;
 pub mod traced;
 pub mod tree;
 pub mod treel;
+pub mod treemeasure;
 pub mod unique;
 pub mod xml_decl;

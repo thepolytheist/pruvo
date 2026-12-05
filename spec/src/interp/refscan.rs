@@ -2317,6 +2317,29 @@ pub proof fn lemma_attlist_default_refs_scan()
     }
 }
 
+/// **The references of an [10] `AttValue` are the machine's output from a tag**: an `AttValue`
+/// has exactly one trace, the machine's.
+pub proof fn lemma_att_value_refs_scan()
+    ensures
+        forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] att_value_t(np(), np(), name_leaf(true))(s, ns) <==> (p_att_value()(s) && ns == scan(
+            false,
+            Sc::Tag,
+            s,
+        ).1),
+{
+    lemma_tcons_att_value(false);
+    lemma_tagree_tags(false);
+    assert(cleaf(false) == np());
+    assert(eleaf(false, true) == name_leaf(true));
+    assert forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] att_value_t(np(), np(), name_leaf(true))(s, ns) <==> (p_att_value()(s) && ns
+        == scan(false, Sc::Tag, s).1) by {
+        if p_att_value()(s) && ns == scan(false, Sc::Tag, s).1 {
+            let o = choose|o: Seq<RefT>| #[trigger] att_value_t(np(), np(), name_leaf(true))(s, o);
+            assert(scan(false, Sc::Tag, s) == (Sc::Tag, o));
+        }
+    }
+}
+
 /// The machine's state (executable): a reference being read is kept as the position after its
 /// `&`.
 #[derive(Clone, Copy)]
@@ -2699,6 +2722,24 @@ pub fn attlist_default_refs_of(s: &[u32]) -> (res: Option<Vec<(bool, Vec<u32>)>>
         lemma_attlist_default_refs_scan();
     }
     if is_attlist_decl(s) {
+        Some(scan_x(s, ScX::Tag, false))
+    } else {
+        None
+    }
+}
+
+/// Executable: the references of `s` as an [10] `AttValue` (`att_value_t` with the names of its
+/// references as leaves), if it is one.
+pub fn att_value_refs_of(s: &[u32]) -> (res: Option<Vec<(bool, Vec<u32>)>>)
+    ensures
+        forall|ns: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(s@, ns) <==> (res.is_some() && refs_view(res.unwrap()@)
+            == ns),
+{
+    proof {
+        lemma_att_value_refs_scan();
+        assert(np() == nothing::<RefT>());
+    }
+    if crate::interp::common::is_att_value(s) {
         Some(scan_x(s, ScX::Tag, false))
     } else {
         None
