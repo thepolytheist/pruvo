@@ -313,6 +313,43 @@ pub proof fn lemma_cp_n_in_input(q: Lang, s: Seq<u32>, d: nat)
     }
 }
 
+/// A string is in `cp_n(q)` exactly when it is in `cp_at_n(q, lparens + 1)`.
+pub proof fn lemma_cp_n_iff(q: Lang, t: Seq<u32>)
+    ensures
+        cp_n(q)(t) == cp_at_n(q, lparens(t) + 1)(t),
+{
+    if cp_n(q)(t) {
+        let d = choose|d: nat| #[trigger] cp_at_n(q, d)(t);
+        lemma_cp_at_n_bound(q, d);
+    }
+}
+
+/// **[48] with the names `q` holds as written** (decision 0004): the content particles of any
+/// depth are exactly the strings of `cp_with_n(q, cp_n(q))`.
+pub proof fn lemma_cp_n_fixpoint(q: Lang, t: Seq<u32>)
+    ensures
+        cp_n(q)(t) == cp_with_n(q, cp_n(q))(t),
+{
+    if cp_n(q)(t) {
+        let d = choose|d: nat| #[trigger] cp_at_n(q, d)(t);
+        assert(d > 0);
+        let dm = (d - 1) as nat;
+        assert(cp_at_n(q, d) == cp_with_n(q, cp_at_n(q, dm)));
+        assert forall|u: Seq<u32>| lparens(u) <= lparens(t) && #[trigger] cp_at_n(q, dm)(u) implies cp_n(q)(u) by {}
+        lemma_sub_cp_with_n(q, cp_at_n(q, dm), cp_n(q), lparens(t) as int);
+    }
+    if cp_with_n(q, cp_n(q))(t) {
+        let p = lparens(t);
+        assert forall|u: Seq<u32>| lparens(u) <= p - 1 && #[trigger] cp_n(q)(u) implies cp_at_n(q, p)(u) by {
+            lemma_cp_n_iff(q, u);
+            lemma_cp_at_n_mono_le(q, lparens(u) + 1, p);
+        }
+        lemma_sub_cp_with_n(q, cp_n(q), cp_at_n(q, p), p - 1);
+        assert(cp_at_n(q, p + 1) == cp_with_n(q, cp_at_n(q, p)));
+        assert(cp_at_n(q, p + 1)(t));
+    }
+}
+
 /// Ends of `cp_with_n(qm(m), a)` with the inner `cp` decided by `f`.
 pub fn ends_cp_with_n<F: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, m: bool, f: &F, Ghost(a): Ghost<Lang>) -> (r: Vec<bool>)
     requires

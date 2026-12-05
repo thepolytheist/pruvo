@@ -10,7 +10,7 @@ use pruvo_spec::interp::namespaces::{
     is_default_att_name, is_nc_name, is_ns_att_name, is_prefixed_att_name, is_prefixed_name,
     is_qname, nsc_violation_x, qname_parts_of,
 };
-use pruvo_spec::interp::nsnames::doc_dtd_names;
+use pruvo_spec::interp::nsnames::{doc_dtd_names, dtd_ncnames_x};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -422,5 +422,31 @@ fn dtd_and_reference_names() {
     ];
     for (s, want) in cases {
         assert_eq!(dtd_names(s), *want, "{s:?}");
+    }
+}
+
+/// `dtd_ncnames_x` on the document element `e` with the internal subset `x`, which reads as
+/// itself (no parameter entities): only reference names can fail, since `a:b` is never declared.
+fn ref_ncnames(x: &str, e: &str) -> bool {
+    let x = cps(x);
+    let t = cps(e);
+    dtd_ncnames_x(&t, &x, &x, 0, t.len())
+}
+
+#[test]
+fn reference_names_alone() {
+    let cases: &[(&str, &str, bool)] = &[
+        // In a default value.
+        ("<!ATTLIST z x CDATA '&a:b;'>", "<a/>", false),
+        ("<!ATTLIST z x CDATA '&ab;'>", "<a/>", true),
+        // In the document element's content and attribute values.
+        ("", "<a>&a:b;</a>", false),
+        ("", "<a>&ab;</a>", true),
+        ("", "<a x='&a:b;'/>", false),
+        ("", "<a x='&ab;'/>", true),
+        ("", "<a><b y='1 &a:b;'/></a>", false),
+    ];
+    for (x, e, want) in cases {
+        assert_eq!(ref_ncnames(x, e), *want, "{x:?} {e:?}");
     }
 }
