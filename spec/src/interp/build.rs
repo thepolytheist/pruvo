@@ -1417,6 +1417,7 @@ pub open spec fn item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi
 }
 
 /// What an item at `s[i..k2]` is, by the characters of `s`.
+#[verifier::spinoff_prover]
 proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int, k2: int, d: nat, o: Seq<RawNode>)
     requires
         0 <= i,
@@ -1442,11 +1443,25 @@ proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: 
         assert(t[2] == s[i + 2]);
     }
     if s[i] == 0x26 {
-        crate::interp::references::lemma_reference_shape(t);
-        assert(t[t.len() - 1] == s[k2 - 1]);
-        assert forall|q: int| i <= q < k2 - 1 implies s[q] != 0x3B by {
-            assert(t[q - i] == s[q]);
-        }
+        lemma_ref_semi(s, i, k2);
+    }
+}
+
+/// A [67] `Reference` at `s[i..k2]` ends at the first `;` after `i`.
+proof fn lemma_ref_semi(s: Seq<u32>, i: int, k2: int)
+    requires
+        0 <= i < k2 <= s.len(),
+        p_char_ref()(s.subrange(i, k2)) || p_entity_ref()(s.subrange(i, k2)),
+    ensures
+        s[k2 - 1] == 0x3B,
+        forall|q: int| i <= q < k2 - 1 ==> s[q] != 0x3B,
+{
+    let t = s.subrange(i, k2);
+    assert(crate::references::p_reference()(t));
+    crate::interp::references::lemma_reference_shape(t);
+    assert(t[t.len() - 1] == s[k2 - 1]);
+    assert forall|q: int| i <= q < k2 - 1 implies s[q] != 0x3B by {
+        assert(t[q - i] == s[q]);
     }
 }
 
@@ -1966,8 +1981,21 @@ pub fn element_events(sa: bool, x0: &[u32], x: &[u32], s: &[u32], f: usize, fa: 
     ensures
         r.is_some() ==> s@.len() > 0 && exists|xn: RawNode|
             #[trigger] elf(TreeCtx { sa, x0: x0@, x: x@ }, fa as nat, f as nat, s@.len())(s@, seq![xn]) && evs(r.unwrap()@) == ser_node(xn),
+        r.is_some() ==> exists|xn: RawNode|
+            #[trigger] tree_element_t(TreeCtx { sa, x0: x0@, x: x@ }, ref_nodes(nodes_at(TreeCtx { sa, x0: x0@, x: x@ }, f as nat)))(s@, seq![xn])
+                && evs(r.unwrap()@) == ser_node(xn),
+        forall|d: nat, xn: RawNode| #[trigger] elf(TreeCtx { sa, x0: x0@, x: x@ }, fa as nat, f as nat, d)(s@, seq![xn]) ==> r.is_some(),
 {
     if s.is_empty() {
+        proof {
+            assert forall|d: nat, xn: RawNode| !#[trigger] elf(TreeCtx { sa, x0: x0@, x: x@ }, fa as nat, f as nat, d)(s@, seq![xn]) by {
+                if elf(TreeCtx { sa, x0: x0@, x: x@ }, fa as nat, f as nat, d)(s@, seq![xn]) {
+                    lemma_l_langs(TreeCtx { sa, x0: x0@, x: x@ }, fa as nat, f as nat, d);
+                    lemma_element_at_det(d);
+                    assert(element_at(d)(s@));
+                }
+            }
+        }
         return None;
     }
     let ghost ctx = TreeCtx { sa, x0: x0@, x: x@ };
@@ -1976,6 +2004,18 @@ pub fn element_events(sa: bool, x0: &[u32], x: &[u32], s: &[u32], f: usize, fa: 
     let r = build_element(&b, Ghost(ctx), s, &tab, 0, s.len(), f);
     proof {
         assert(s@.subrange(0, s@.len() as int) =~= s@);
+        assert forall|d: nat, xn: RawNode| #[trigger] elf(ctx, fa as nat, f as nat, d)(s@, seq![xn]) implies r.is_some() by {
+            assert(b.fa == fa);
+            assert(elf(ctx, b.fa as nat, f as nat, d)(s@.subrange(0, s.len() as int), seq![xn]));
+        }
+        if r.is_some() {
+            let xn = choose|xn: RawNode| #[trigger] elf(ctx, fa as nat, f as nat, s@.len())(s@, seq![xn]) && evs(r.unwrap()@) == ser_node(xn);
+            let ec2 = ref_nodes(nodes_at(ctx, f as nat));
+            lemma_nodes_l_sub(ctx, fa as nat, f as nat);
+            lemma_element_l_sub(ctx, fa as nat, ecl(ctx, fa as nat, f as nat), ec2, s@.len());
+            assert(tree_element_at(ctx, ec2, s@.len())(s@, seq![xn]));
+            assert(tree_element_t(ctx, ec2)(s@, seq![xn]));
+        }
     }
     r
 }

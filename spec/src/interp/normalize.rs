@@ -1430,11 +1430,13 @@ pub fn find_cat_split<F1: Fn(&[u32], usize) -> Vec<bool>, F2: Fn(&[u32], usize) 
         res.is_none() ==> !cat(l1, l2)(s@.subrange(i as int, e as int)),
 {
     let r1 = f1(s, i);
+    let _n = r1.len();
     let mut m: usize = i;
     while m <= e
         invariant
             i <= m <= e + 1,
             e <= s@.len(),
+            _n == r1@.len(),
             ends_fn_at(f2, s, l2),
             is_ends(s@, i as int, l1, r1@),
             forall|m2: int| i <= m2 < m ==> !(l1(s@.subrange(i as int, m2)) && #[trigger] l2(s@.subrange(m2, e as int))),

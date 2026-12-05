@@ -5,8 +5,9 @@
   `att_type_of`. PR 3a (#68): defaults and `tree_measures` (`spec/src/defaults.rs`), with the
   checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`spec/src/tree.rs`). PR 4b.1 (#70): the
   parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2 (#71): an element's attributes
-  (`spec/src/interp/attrs.rs`). PR 4b.3a: the tree is unique up to `merge_text`
-  (`spec/src/interp/content.rs`)
+  (`spec/src/interp/attrs.rs`). PR 4b.3a (#72): the tree is unique up to `merge_text`
+  (`spec/src/interp/content.rs`). PR 4b.3b: the builder of the content and the elements
+  (`spec/src/interp/build.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

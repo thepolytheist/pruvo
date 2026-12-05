@@ -184,9 +184,14 @@ fn pi_parts() {
 /// The events of the element `s`, with the internal subset `x0`, also the DTD as read, as one
 /// line: `<n a="v"(d)>`, text in quotes, `!c` for a comment, `?t c` for a PI, `/` for an end.
 fn events(x0: &str, s: &str) -> Option<String> {
+    events_f(x0, s, 8)
+}
+
+/// `events`, with references nested at most `f` deep.
+fn events_f(x0: &str, s: &str, f: usize) -> Option<String> {
     use pruvo_spec::interp::build::{EventX, element_events};
     let x = cps(x0);
-    element_events(false, &x, &x, &cps(s), 8, 8).map(|ev| {
+    element_events(false, &x, &x, &cps(s), f, 8).map(|ev| {
         ev.into_iter()
             .map(|e| match e {
                 EventX::Start(n, ats) => {
@@ -251,6 +256,7 @@ fn element_events_cases() {
         ("", "<a>&#0;</a>", None),
         ("", "<a>", None),
         ("", "<a></a>x", None),
+        ("<!ENTITY u SYSTEM 'u.xml'>", "<a>&u;</a>", None),
     ];
     for (x0, s, want) in cases {
         assert_eq!(
@@ -259,4 +265,13 @@ fn element_events_cases() {
             "element_events({x0:?}, {s:?})"
         );
     }
+    // References nested deeper than the fuel bound are not read.
+    assert_eq!(events_f(ents, "<a>&t;</a>", 0), None);
+    assert_eq!(events_f(ents, "<a>&n;</a>", 1), None);
+    assert_eq!(
+        events_f(ents, "<a>&n;</a>", 2).as_deref(),
+        Some("<a> \"tttt\" /")
+    );
+    // Element Type Match is a separate constraint: the tree grammar reads a mismatched end tag.
+    assert_eq!(events("", "<a></b>").as_deref(), Some("<a> /"));
 }
