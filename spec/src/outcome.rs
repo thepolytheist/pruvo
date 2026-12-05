@@ -1,9 +1,10 @@
 //! The outcome of a whole document (decision 0012, point 7): every rule of the spec, in order,
 //! and the document as a `model::Document` when none fails.
 //!
-//! The XML 1.0 rules are read on the document `s` as given, as they were before (decision 0012,
-//! point 1). The tree, its names and the namespace constraints are read on `le_norm(s)`, as
-//! `tree::doc_tree` and `docmodel::doc_model` are.
+//! Every rule reads the document with its line ends normalized, `le_norm(s)`: XML 1.0 (Fifth
+//! Edition) §2.11, "as if it normalized all line breaks ... on input, before parsing" (ledger 0029,
+//! amending decision 0012, point 1). The tree, its names and the namespace constraints read it
+//! there too, as `tree::doc_tree` and `docmodel::doc_model` do.
 
 #[cfg(verus_only)]
 use crate::defaults::tree_measures;
@@ -110,9 +111,10 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
     choose|d: Document| #[trigger] doc_model(s, d)
 }
 
-/// The outcome of the document `s` with the budget `b` (decision 0012, point 7). In order:
+/// The outcome of the document `s` with the budget `b` (decision 0012, point 7), read with its line
+/// ends normalized, `t = le_norm(s)` (§2.11, ledger 0029). In order:
 ///
-/// 1. the XML 1.0 rules as the W3C suite harness checks them: [1] `document`; the internal
+/// 1. the XML 1.0 rules on `t` as the W3C suite harness checks them: [1] `document`; the internal
 ///    subset (`dtd::spec_int_subset_result`: [28b], WFC PEs in Internal Subset); WFC Element Type
 ///    Match and Unique Att Spec on the document element, read as [22] `prolog`, the element,
 ///    `Misc*` (as `interp::document::is_document_type_match` and `is_document_unique_att_spec`
@@ -122,7 +124,7 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
 /// 2. Namespaces in XML 1.0 (Third Edition) §7: `NS-P-7-QNAME` (`ns_qnames`), then
 ///    `NS-P-4-NCNAME` (`ns_ncnames`), decision 0011, point 4;
 /// 3. `OUT-OF-SCOPE-UNREAD-ENTITY` (`tree::out_of_scope_unread`, decision 0012, point 5);
-/// 4. the budget over the tree's measures (`tree_exceeds`): depth, count, size;
+/// 4. the budget over the tree's measures on `t` (`tree_exceeds`): depth, count, size;
 /// 5. the namespace constraints (`nsc_rule_of`);
 /// 6. the document (`document_of`).
 ///
@@ -130,37 +132,38 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
 /// names a document: `interp::doctree::lemma_doc_tree_unique` proves there is at most one; that
 /// there is one is the completeness proof of the tree builder (decision 0012, PR 4b.4c).
 pub open spec fn spec_document_result(s: Seq<u32>, b: Budget) -> Outcome {
-    if !p_document()(s) {
+    let t = le_norm(s);
+    if !p_document()(t) {
         Outcome::NotWellFormed(Rule::P1Document)
-    } else if spec_int_subset_result(subset_of(s)) is NotWellFormed {
-        Outcome::NotWellFormed(spec_int_subset_result(subset_of(s))->NotWellFormed_0)
-    } else if !cat(p_prolog(), cat(wfc_element_type_match(), star(p_misc())))(s) {
+    } else if spec_int_subset_result(subset_of(t)) is NotWellFormed {
+        Outcome::NotWellFormed(spec_int_subset_result(subset_of(t))->NotWellFormed_0)
+    } else if !cat(p_prolog(), cat(wfc_element_type_match(), star(p_misc())))(t) {
         Outcome::NotWellFormed(Rule::WfcElementTypeMatch)
-    } else if !cat(p_prolog(), cat(wfc_unique_att_spec(), star(p_misc())))(s) {
+    } else if !cat(p_prolog(), cat(wfc_unique_att_spec(), star(p_misc())))(t) {
         Outcome::NotWellFormed(Rule::WfcUniqueAttSpec)
-    } else if !wfc_entity_declared()(s) {
+    } else if !wfc_entity_declared()(t) {
         Outcome::NotWellFormed(Rule::WfcEntityDeclared)
-    } else if !wfc_parsed_entity()(s) {
+    } else if !wfc_parsed_entity()(t) {
         Outcome::NotWellFormed(Rule::WfcParsedEntity)
-    } else if !wfc_no_external_entity_references()(s) {
+    } else if !wfc_no_external_entity_references()(t) {
         Outcome::NotWellFormed(Rule::WfcNoExternalEntityReferences)
-    } else if !wfc_no_lt_in_attribute_values()(s) {
+    } else if !wfc_no_lt_in_attribute_values()(t) {
         Outcome::NotWellFormed(Rule::WfcNoLtInAttributeValues)
-    } else if spec_expansion_result(s, b) is NotWellFormed {
-        Outcome::NotWellFormed(spec_expansion_result(s, b)->NotWellFormed_0)
-    } else if spec_expansion_result(s, b) is ResourceLimit {
-        Outcome::ResourceLimit(spec_expansion_result(s, b)->ResourceLimit_0)
+    } else if spec_expansion_result(t, b) is NotWellFormed {
+        Outcome::NotWellFormed(spec_expansion_result(t, b)->NotWellFormed_0)
+    } else if spec_expansion_result(t, b) is ResourceLimit {
+        Outcome::ResourceLimit(spec_expansion_result(t, b)->ResourceLimit_0)
     } else if !ns_qnames(s) {
         Outcome::NotWellFormed(Rule::NsP7QName)
     } else if !ns_ncnames(s) {
         Outcome::NotWellFormed(Rule::NsP4NcName)
     } else if out_of_scope_unread(s) {
         Outcome::NotWellFormed(Rule::OutOfScopeUnreadEntity)
-    } else if tree_exceeds(s, b, Limit::EntityExpansionDepth) {
+    } else if tree_exceeds(t, b, Limit::EntityExpansionDepth) {
         Outcome::ResourceLimit(Limit::EntityExpansionDepth)
-    } else if tree_exceeds(s, b, Limit::EntityExpansionCount) {
+    } else if tree_exceeds(t, b, Limit::EntityExpansionCount) {
         Outcome::ResourceLimit(Limit::EntityExpansionCount)
-    } else if tree_exceeds(s, b, Limit::EntityExpansionSize) {
+    } else if tree_exceeds(t, b, Limit::EntityExpansionSize) {
         Outcome::ResourceLimit(Limit::EntityExpansionSize)
     } else if nsc_rule_of(s) is Some {
         Outcome::NotWellFormed(nsc_rule_of(s)->Some_0)

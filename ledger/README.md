@@ -46,3 +46,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0026](0026.md) | The encoding declaration is not checked against the encoding of the bytes (§4.3.3; W3C suite `rmt-e2e-61`, `hst-lhs-007`, `hst-lhs-008`) | SPEC-BUG |
 | [0027](0027.md) | Namespaces in XML 1.0 is not specified, so the spec accepts the 23 namespace not-wf tests of the W3C suite | SPEC-BUG |
 | [0028](0028.md) | `tag_default_measure` cannot be used: its inner quantifier's only trigger is inside a nested `exists` | SPEC-BUG |
+| [0029](0029.md) | The verdict reads the document before line-end normalization (§2.11); now every rule reads `le_norm(s)` | SPEC-BUG |

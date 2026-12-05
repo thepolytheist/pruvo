@@ -52,7 +52,7 @@ Besides one checker module per spec module, a few files hold shared machinery:
   grows, and each step depends only on the step before, so they stop growing after at most as many
   steps as there are names. At that fuel every tree, and every attribute value, is read. What is
   still missing before the builder provably finds every tree: that the tree's character references
-  are legal, which the spec checks on the document before its line ends are normalized.
+  are legal, from the spec's check of them on the line-end-normalized document (ledger 0029).
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,
