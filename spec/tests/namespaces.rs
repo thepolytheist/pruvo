@@ -2,6 +2,7 @@
 //! the four namespace constraints over the raw tree (decision 0011, point 3).
 
 use pruvo_spec::interp::doctree::doc_tree_events;
+use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX, ns_events};
 use pruvo_spec::interp::namespaces::{
     is_default_att_name, is_nc_name, is_ns_att_name, is_prefixed_att_name, is_prefixed_name,
     is_qname, nsc_violation_x, qname_parts_of,
@@ -173,5 +174,109 @@ fn namespace_constraints() {
     ];
     for (s, want) in &cases {
         assert_eq!(nsc(s), *want, "{s:?}");
+    }
+}
+
+fn name_s(n: &NameX) -> String {
+    let ns = n
+        .namespace
+        .clone()
+        .map(text)
+        .map(|u| format!("{{{u}}}"))
+        .unwrap_or_default();
+    let p = n
+        .prefix
+        .clone()
+        .map(|p| format!("{}:", text(p)))
+        .unwrap_or_default();
+    format!("{ns}{p}{}", text(n.local.clone()))
+}
+
+fn atts_s(v: &[AttributeX]) -> String {
+    v.iter()
+        .map(|a| {
+            format!(
+                " {}={:?}{}",
+                name_s(&a.name),
+                text(a.value.clone()),
+                if a.specified { "" } else { "(d)" }
+            )
+        })
+        .collect()
+}
+
+/// The model element of the document `s`, as events: `<name attributes | namespace attributes
+/// | in-scope prefixes>`, text in quotes, `/` for an end tag.
+fn model(s: &str) -> String {
+    let evs = doc_tree_events(&cps(s), 8, 8).unwrap_or_else(|| panic!("no tree for {s:?}"));
+    let mut out = Vec::new();
+    for e in ns_events(&evs) {
+        out.push(match e {
+            MEventX::Start(n, a, d, b) => {
+                let scope: Vec<String> = b
+                    .into_iter()
+                    .map(|(p, u)| format!("{}={}", p.map(text).unwrap_or_default(), text(u)))
+                    .collect();
+                format!(
+                    "<{}{} |{} | {}>",
+                    name_s(&n),
+                    atts_s(&a),
+                    atts_s(&d),
+                    scope.join(",")
+                )
+            }
+            MEventX::End => "/".into(),
+            MEventX::Text(t) => format!("{:?}", text(t)),
+            MEventX::Comment(c) => format!("<!--{}-->", text(c)),
+            MEventX::Pi(t, d) => format!("<?{} {}?>", text(t), text(d)),
+        });
+    }
+    out.join(" ")
+}
+
+#[test]
+fn namespace_processing() {
+    let xml = "xml=http://www.w3.org/XML/1998/namespace";
+    let xmlns = "http://www.w3.org/2000/xmlns/";
+    let cases: Vec<(&str, String)> = vec![
+        ("<a/>", format!("<a | | {xml}> /")),
+        (
+            "<p:a xmlns:p='u' p:x='1' y='2'/>",
+            format!("<{{u}}p:a {{u}}p:x=\"1\" y=\"2\" | {{{xmlns}}}xmlns:p=\"u\" | {xml},p=u> /"),
+        ),
+        // The default namespace applies to element names, not attribute names.
+        (
+            "<a xmlns='u' x='1'><b xmlns=''/></a>",
+            format!(
+                "<{{u}}a x=\"1\" | {{{xmlns}}}xmlns=\"u\" | {xml},=u> <b | {{{xmlns}}}xmlns=\"\" | {xml}> / /"
+            ),
+        ),
+        // A redeclared prefix is in scope once, with its last binding.
+        (
+            "<a xmlns:p='u'><p:b xmlns:p='v'/></a>",
+            format!(
+                "<a | {{{xmlns}}}xmlns:p=\"u\" | {xml},p=u> <{{v}}p:b | {{{xmlns}}}xmlns:p=\"v\" | {xml},p=v> / /"
+            ),
+        ),
+        // A defaulted declaration declares, and is not specified.
+        (
+            "<!DOCTYPE p:a [<!ATTLIST p:a xmlns:p CDATA 'u'>]><p:a/>",
+            format!("<{{u}}p:a | {{{xmlns}}}xmlns:p=\"u\"(d) | {xml},p=u> /"),
+        ),
+        // xml:lang is in the xml namespace without a declaration.
+        (
+            "<a xml:lang='en'/>",
+            format!("<a {{http://www.w3.org/XML/1998/namespace}}xml:lang=\"en\" | | {xml}> /"),
+        ),
+        // Text, comments and PIs; the element from an entity is in the scope of its parent.
+        (
+            "<!DOCTYPE a [<!ENTITY e '<p:b/>'>]><a xmlns:p='u'>t<!--c--><?pi d?>&e;</a>",
+            format!(
+                "<a | {{{xmlns}}}xmlns:p=\"u\" | {xml},p=u> \"t\" <!--c--> <?pi d?> <{{u}}p:b | | {xml},p=u> / /"
+            ),
+        ),
+    ];
+    for (s, want) in &cases {
+        assert_eq!(model(s), *want, "{s:?}");
     }
 }
