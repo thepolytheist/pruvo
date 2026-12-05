@@ -13,13 +13,17 @@ use crate::interp::attrs::{attx, attxs};
 use crate::interp::build::EventX;
 #[cfg(verus_only)]
 use crate::interp::build::{ev_view, evs};
+use crate::interp::chars::is_char;
 #[cfg(verus_only)]
 use crate::interp::content::{Event, ser_children, ser_node};
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
+use crate::interp::ends::{ends_alt, ends_cat, ends_lit, ends_minus, ends_star_class, matches};
 use crate::interp::entities::{copy_slice, seq_eq};
 use crate::interp::grammar::has_prefix;
 #[cfg(verus_only)]
 use crate::interp::grammar::{contains, lemma_cat_lit_left, lemma_contains};
-use crate::interp::names::is_name;
+use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
@@ -101,15 +105,132 @@ pub fn first_colon(s: &[u32]) -> (r: usize)
     i
 }
 
+/// The language `Char* ':' Char*`, which [4] `NCName` excludes.
+pub open spec fn has_colon() -> Lang {
+    cat(star(class(any_char())), cat(lit(str(":")), star(class(any_char()))))
+}
+
+/// Ends of `Char*`.
+fn ends_any_star(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, star(class(any_char())), r@),
+{
+    ends_star_class(s, k, &is_char, Ghost(any_char()))
+}
+
+/// Ends of `':'`.
+fn ends_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, lit(str(":")), r@),
+{
+    let t: [u32; 1] = [0x3A];
+    proof {
+        reveal_strlit(":");
+        assert(t@ =~= str(":"));
+    }
+    ends_lit(s, k, t.as_slice())
+}
+
+/// Ends of `':' Char*`.
+fn ends_colon_tail(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str(":")), star(class(any_char()))), r@),
+{
+    ends_cat(s, k, &ends_colon, &ends_any_star, Ghost(lit(str(":"))), Ghost(star(class(any_char()))))
+}
+
+/// Ends of `Char* ':' Char*`.
+fn ends_has_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, has_colon(), r@),
+{
+    ends_cat(s, k, &ends_any_star, &ends_colon_tail, Ghost(star(class(any_char()))), Ghost(cat(lit(str(":")), star(class(any_char())))))
+}
+
+/// Ends of [4] `NCName`.
+pub fn ends_nc_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_nc_name(), r@),
+{
+    ends_minus(s, k, &ends_name, &ends_has_colon, Ghost(p_name_grammar()), Ghost(has_colon()))
+}
+
+/// Ends of [10] `Prefix`.
+pub fn ends_prefix(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_prefix(), r@),
+{
+    ends_nc_name(s, k)
+}
+
+/// Ends of [11] `LocalPart`.
+pub fn ends_local_part(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_local_part(), r@),
+{
+    ends_nc_name(s, k)
+}
+
+/// Ends of [9] `UnprefixedName`.
+pub fn ends_unprefixed_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_unprefixed_name(), r@),
+{
+    ends_local_part(s, k)
+}
+
+/// Ends of `':' LocalPart`.
+fn ends_colon_local(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, cat(lit(str(":")), ns_p_local_part()), r@),
+{
+    ends_cat(s, k, &ends_colon, &ends_local_part, Ghost(lit(str(":"))), Ghost(ns_p_local_part()))
+}
+
+/// Ends of [8] `PrefixedName`.
+pub fn ends_prefixed_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_prefixed_name(), r@),
+{
+    ends_cat(s, k, &ends_prefix, &ends_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())))
+}
+
+/// Ends of [7] `QName`.
+pub fn ends_qname(s: &[u32], k: usize) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+    ensures
+        is_ends(s@, k as int, ns_p_qname(), r@),
+{
+    ends_alt(s, k, &ends_prefixed_name, &ends_unprefixed_name, Ghost(ns_p_prefixed_name()), Ghost(ns_p_unprefixed_name()))
+}
+
 /// Executable check for production [4] `NCName`.
 pub fn is_nc_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_nc_name()(s@),
 {
-    proof {
-        lemma_nc_name(s@);
-    }
-    is_name(s) && first_colon(s) == s.len()
+    matches(s, &ends_nc_name, Ghost(ns_p_nc_name()))
 }
 
 /// Executable check for production [10] `Prefix`.
@@ -117,7 +238,7 @@ pub fn is_prefix(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_prefix()(s@),
 {
-    is_nc_name(s)
+    matches(s, &ends_prefix, Ghost(ns_p_prefix()))
 }
 
 /// Executable check for production [11] `LocalPart`.
@@ -125,7 +246,7 @@ pub fn is_local_part(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_local_part()(s@),
 {
-    is_nc_name(s)
+    matches(s, &ends_local_part, Ghost(ns_p_local_part()))
 }
 
 /// Executable check for production [9] `UnprefixedName`.
@@ -133,7 +254,7 @@ pub fn is_unprefixed_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_unprefixed_name()(s@),
 {
-    is_local_part(s)
+    matches(s, &ends_unprefixed_name, Ghost(ns_p_unprefixed_name()))
 }
 
 /// [8] `PrefixedName` is `qname_parts` with a prefix.
@@ -317,17 +438,7 @@ pub fn is_qname(q: &[u32]) -> (r: bool)
     ensures
         r == ns_p_qname()(q@),
 {
-    proof {
-        lemma_qname(q@);
-    }
-    let r = qname_parts_of(q);
-    proof {
-        if r is Some {
-            let t = r->Some_0;
-            assert(qname_parts(q@, parts_view(t).0, parts_view(t).1));
-        }
-    }
-    r.is_some()
+    matches(q, &ends_qname, Ghost(ns_p_qname()))
 }
 
 /// Executable check for production [8] `PrefixedName`.
@@ -335,21 +446,7 @@ pub fn is_prefixed_name(q: &[u32]) -> (r: bool)
     ensures
         r == ns_p_prefixed_name()(q@),
 {
-    proof {
-        lemma_prefixed_name(q@);
-    }
-    let r = qname_parts_of(q);
-    proof {
-        if r is Some {
-            let t = r->Some_0;
-            assert(qname_parts(q@, parts_view(t).0, parts_view(t).1));
-            if exists|p: Seq<u32>, l: Seq<u32>| #[trigger] qname_parts(q@, Some(p), l) {
-                let (p, l) = choose|p: Seq<u32>, l: Seq<u32>| #[trigger] qname_parts(q@, Some(p), l);
-                lemma_qname_parts_unique(q@, Some(p), l, parts_view(t).0, parts_view(t).1);
-            }
-        }
-    }
-    matches!(r, Some((Some(_), _)))
+    matches(q, &ends_prefixed_name, Ghost(ns_p_prefixed_name()))
 }
 
 /// Executable check for production [3] `DefaultAttName`.
@@ -474,12 +571,117 @@ pub proof fn lemma_ev_children(c: ElemCheck, env: Seq<Binding>, marks: Seq<nat>,
     }
 }
 
+// --- elem_all, quantified ----------------------------------------------------------------------
+
+/// The element reached from `e` by the path `p` of child indices, if every step lands on an
+/// element.
+pub open spec fn elem_at(e: RawElement, p: Seq<nat>) -> Option<RawElement>
+    decreases p.len(),
+{
+    if p.len() == 0 {
+        Some(e)
+    } else if p[0] < e.children.len() && e.children[p[0] as int] is Element {
+        elem_at(e.children[p[0] as int]->Element_0, p.drop_first())
+    } else {
+        None
+    }
+}
+
+/// The bindings in scope at the element reached from `e` by `p`, its own declarations included,
+/// when `env` is in scope at `e` before its declarations: `env`, then the declarations of each
+/// element on the way down.
+pub open spec fn env_at(env: Seq<Binding>, e: RawElement, p: Seq<nat>) -> Seq<Binding>
+    decreases p.len(),
+{
+    let env2 = env + decls_of(e.attributes);
+    if p.len() != 0 && p[0] < e.children.len() && e.children[p[0] as int] is Element {
+        env_at(env2, e.children[p[0] as int]->Element_0, p.drop_first())
+    } else {
+        env2
+    }
+}
+
+/// `children_all` holds of the first `k` children exactly when each element among them passes
+/// `elem_all`.
+pub proof fn lemma_children_all_iff(c: ElemCheck, env: Seq<Binding>, e: RawElement, k: nat)
+    requires
+        k <= e.children.len(),
+    ensures
+        children_all(c, env, e, k) <==> forall|j: int|
+            0 <= j < k && #[trigger] e.children[j] is Element ==> elem_all(c, env, e.children[j]->Element_0),
+    decreases k,
+{
+    if k > 0 {
+        lemma_children_all_iff(c, env, e, (k - 1) as nat);
+    }
+}
+
+/// `elem_all`, stated without recursion: `c` holds at every element `d` in the tree of `e`, with
+/// the bindings in scope at `d` (`env_at`), and `d`'s own name and attributes.
+pub proof fn lemma_elem_all_iff(c: ElemCheck, env: Seq<Binding>, e: RawElement)
+    ensures
+        elem_all(c, env, e) <==> forall|p: Seq<nat>|
+            #[trigger] elem_at(e, p) is Some ==> c(env_at(env, e, p), elem_at(e, p)->Some_0.name, elem_at(e, p)->Some_0.attributes),
+    decreases e,
+{
+    let env2 = env + decls_of(e.attributes);
+    let n = e.children.len();
+    lemma_children_all_iff(c, env2, e, n);
+    let e0 = Seq::<nat>::empty();
+    assert(elem_at(e, e0) == Some(e));
+    assert(env_at(env, e, e0) == env2);
+    assert forall|j: int| 0 <= j < n && #[trigger] e.children[j] is Element implies (elem_all(c, env2, e.children[j]->Element_0)
+        <==> forall|q: Seq<nat>| #[trigger] elem_at(e.children[j]->Element_0, q) is Some ==> c(
+            env_at(env2, e.children[j]->Element_0, q),
+            elem_at(e.children[j]->Element_0, q)->Some_0.name,
+            elem_at(e.children[j]->Element_0, q)->Some_0.attributes,
+        )) by {
+        let d = e.children[j]->Element_0;
+        assert(e.children[j] == RawNode::Element(d));
+        lemma_elem_all_iff(c, env2, d);
+    }
+    let all_p = forall|p: Seq<nat>|
+        #[trigger] elem_at(e, p) is Some ==> c(env_at(env, e, p), elem_at(e, p)->Some_0.name, elem_at(e, p)->Some_0.attributes);
+    if elem_all(c, env, e) {
+        assert forall|p: Seq<nat>| #[trigger] elem_at(e, p) is Some implies c(
+            env_at(env, e, p),
+            elem_at(e, p)->Some_0.name,
+            elem_at(e, p)->Some_0.attributes,
+        ) by {
+            if p.len() > 0 {
+                let j = p[0] as int;
+                let d = e.children[j]->Element_0;
+                let q = p.drop_first();
+                assert(elem_at(e, p) == elem_at(d, q));
+                assert(env_at(env, e, p) == env_at(env2, d, q));
+                assert(elem_at(d, q) is Some);
+            }
+        }
+    }
+    if all_p {
+        assert(c(env2, e.name, e.attributes));
+        assert forall|j: int| 0 <= j < n && #[trigger] e.children[j] is Element implies elem_all(c, env2, e.children[j]->Element_0) by {
+            let d = e.children[j]->Element_0;
+            assert forall|q: Seq<nat>| #[trigger] elem_at(d, q) is Some implies c(
+                env_at(env2, d, q),
+                elem_at(d, q)->Some_0.name,
+                elem_at(d, q)->Some_0.attributes,
+            ) by {
+                let p = seq![j as nat] + q;
+                assert(p.drop_first() =~= q);
+                assert(elem_at(e, p) == elem_at(d, q));
+                assert(env_at(env, e, p) == env_at(env2, d, q));
+            }
+        }
+    }
+}
+
 // --- Executable bindings --------------------------------------------------------------------------
 
 /// An executable binding.
 pub type BX = (Option<Vec<u32>>, Vec<u32>);
 
-/// An executable expanded name: namespace name, if any, and local name.
+/// The executable parts of a qualified name: its prefix, if any, and its local part.
 pub type XN = (Option<Vec<u32>>, Vec<u32>);
 
 /// An optional string's view.
@@ -580,23 +782,14 @@ pub fn ns_decl_x(a: &[u32]) -> (r: Option<Option<Vec<u32>>>)
             None => ns_decl(a@) is None,
         },
 {
-    let t: [u32; 6] = [0x78, 0x6D, 0x6C, 0x6E, 0x73, 0x3A];
-    proof {
-        reveal_strlit("xmlns");
-        reveal_strlit("xmlns:");
-        assert(t@ =~= str("xmlns:"));
-        assert(t@.subrange(0, 5) =~= str("xmlns"));
-        if a@.len() == 5 {
-            assert(a@.subrange(0, 5) =~= a@);
-        }
-        if a@ == str("xmlns") {
-            assert(a@.subrange(0, 5) =~= t@.subrange(0, 5));
-        }
-    }
-    if a.len() == 5 && has_prefix(a, slice_subrange(t.as_slice(), 0, 5)) {
+    if is_default_att_name(a) {
         return Some(None);
     }
-    if a.len() >= 6 && has_prefix(a, t.as_slice()) {
+    if is_prefixed_att_name(a) {
+        proof {
+            reveal_strlit("xmlns:");
+            lemma_cat_lit_left(str("xmlns:"), ns_p_nc_name(), a@);
+        }
         return Some(Some(copy_slice(slice_subrange(a, 6, a.len()))));
     }
     None
@@ -749,16 +942,27 @@ fn prefix_declared_x(env: &[BX], q: &[u32]) -> (r: bool)
     }
 }
 
-/// The expanded name an `att_expanded` result stands for.
-pub open spec fn xv(x: XN) -> (Option<Seq<u32>>, Seq<u32>) {
-    (ov(x.0), x.1@)
+/// An executable expanded name: the index of the binding whose value is the namespace name, if
+/// any, and the local name. The index keeps the namespace name in the bindings, not copied.
+pub type XI = (Option<usize>, Vec<u32>);
+
+/// The expanded name an `XI` stands for, with the bindings `env`.
+pub open spec fn xv(env: Seq<BX>, x: XI) -> (Option<Seq<u32>>, Seq<u32>) {
+    (
+        match x.0 {
+            Some(i) => Some(env[i as int].1@),
+            None => None,
+        },
+        x.1@,
+    )
 }
 
 /// Executable `att_expanded`: the expanded name of an attribute named `q`, if it has one.
-fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XN>)
+fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XI>)
     ensures
+        r matches Some(x) ==> (x.0 matches Some(i) ==> i < env@.len()),
         match r {
-            Some(x) => forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(envv(env@), q@, y) <==> y == xv(x),
+            Some(x) => forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(envv(env@), q@, y) <==> y == xv(env@, x),
             None => forall|y: (Option<Seq<u32>>, Seq<u32>)| !#[trigger] att_expanded(envv(env@), q@, y),
         },
 {
@@ -775,10 +979,10 @@ fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XN>)
             None
         },
         Some((None, l)) => {
-            let x: XN = (None, l);
+            let x: XI = (None, l);
             proof {
                 assert(qname_parts(q@, None, x.1@));
-                assert forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(ev, q@, y) <==> y == xv(x) by {
+                assert forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(ev, q@, y) <==> y == xv(env@, x) by {
                     if att_expanded(ev, q@, y) {
                         let (p2, l2) = choose|p2: Option<Seq<u32>>, l2: Seq<u32>|
                             #[trigger] qname_parts(q@, p2, l2) && match p2 {
@@ -787,7 +991,7 @@ fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XN>)
                             };
                         lemma_qname_parts_unique(q@, p2, l2, None, x.1@);
                     }
-                    if y == xv(x) {
+                    if y == xv(env@, x) {
                         assert(qname_parts(q@, None, x.1@));
                     }
                 }
@@ -815,9 +1019,9 @@ fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XN>)
                     None
                 },
                 Some(i) => {
-                    let x: XN = (Some(copy_slice(env[i].1.as_slice())), l);
+                    let x: XI = (Some(i), l);
                     proof {
-                        assert forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(ev, q@, y) <==> y == xv(x) by {
+                        assert forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(ev, q@, y) <==> y == xv(env@, x) by {
                             if att_expanded(ev, q@, y) {
                                 let (p2, l2) = choose|p2: Option<Seq<u32>>, l2: Seq<u32>|
                                     #[trigger] qname_parts(q@, p2, l2) && match p2 {
@@ -826,7 +1030,7 @@ fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XN>)
                                     };
                                 lemma_qname_parts_unique(q@, p2, l2, Some(p@), l@);
                             }
-                            if y == xv(x) {
+                            if y == xv(env@, x) {
                                 assert(qname_parts(q@, Some(p@), x.1@));
                             }
                         }
@@ -839,12 +1043,15 @@ fn att_expanded_x(env: &[BX], q: &[u32]) -> (r: Option<XN>)
 }
 
 /// Two expanded names are equal.
-fn xeq(a: &XN, b: &XN) -> (r: bool)
+fn xeq(env: &[BX], a: &XI, b: &XI) -> (r: bool)
+    requires
+        a.0 matches Some(i) ==> i < env@.len(),
+        b.0 matches Some(i) ==> i < env@.len(),
     ensures
-        r == (xv(*a) == xv(*b)),
+        r == (xv(env@, *a) == xv(env@, *b)),
 {
     let ns = match (&a.0, &b.0) {
-        (Some(p), Some(q)) => seq_eq(p.as_slice(), q.as_slice()),
+        (Some(i), Some(j)) => seq_eq(env[*i].1.as_slice(), env[*j].1.as_slice()),
         (None, None) => true,
         _ => false,
     };
@@ -852,9 +1059,11 @@ fn xeq(a: &XN, b: &XN) -> (r: bool)
 }
 
 /// The expanded name of attribute `a` for Attributes Unique: none for a namespace declaration.
-pub open spec fn ex_ok(env: Seq<Binding>, a: RawAttribute, o: Option<XN>) -> bool {
+pub open spec fn ex_ok(envx: Seq<BX>, a: RawAttribute, o: Option<XI>) -> bool {
+    let env = envv(envx);
     match o {
-        Some(x) => ns_decl(a.name) is None && forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(env, a.name, y) <==> y == xv(x),
+        Some(x) => ns_decl(a.name) is None && (x.0 matches Some(i) ==> i < envx.len())
+            && forall|y: (Option<Seq<u32>>, Seq<u32>)| #[trigger] att_expanded(env, a.name, y) <==> y == xv(envx, x),
         None => ns_decl(a.name) is Some || forall|y: (Option<Seq<u32>>, Seq<u32>)| !#[trigger] att_expanded(env, a.name, y),
     }
 }
@@ -866,7 +1075,7 @@ fn attributes_unique_x(env: &[BX], atts: &[AttX]) -> (r: bool)
 {
     let ghost ev = envv(env@);
     let ghost av = attxs(atts@);
-    let mut ex: Vec<Option<XN>> = Vec::new();
+    let mut ex: Vec<Option<XI>> = Vec::new();
     let mut i: usize = 0;
     while i < atts.len()
         invariant
@@ -874,7 +1083,7 @@ fn attributes_unique_x(env: &[BX], atts: &[AttX]) -> (r: bool)
             av == attxs(atts@),
             i <= atts@.len(),
             ex@.len() == i,
-            forall|k: int| 0 <= k < i ==> ex_ok(ev, av[k], #[trigger] ex@[k]),
+            forall|k: int| 0 <= k < i ==> ex_ok(env@, av[k], #[trigger] ex@[k]),
         decreases atts@.len() - i,
     {
         let o = match ns_decl_x(atts[i].0.as_slice()) {
@@ -894,7 +1103,7 @@ fn attributes_unique_x(env: &[BX], atts: &[AttX]) -> (r: bool)
             av == attxs(atts@),
             ex@.len() == av.len(),
             j <= ex@.len(),
-            forall|k: int| 0 <= k < ex@.len() ==> ex_ok(ev, av[k], #[trigger] ex@[k]),
+            forall|k: int| 0 <= k < ex@.len() ==> ex_ok(env@, av[k], #[trigger] ex@[k]),
             forall|a: int, b: int, x: (Option<Seq<u32>>, Seq<u32>)|
                 0 <= a < b < j && ns_decl(av[a].name) is None && ns_decl(av[b].name) is None && #[trigger] att_expanded(ev, av[a].name, x)
                     ==> !#[trigger] att_expanded(ev, av[b].name, x),
@@ -907,7 +1116,7 @@ fn attributes_unique_x(env: &[BX], atts: &[AttX]) -> (r: bool)
                 av == attxs(atts@),
                 ex@.len() == av.len(),
                 k <= j < ex@.len(),
-                forall|m: int| 0 <= m < ex@.len() ==> ex_ok(ev, av[m], #[trigger] ex@[m]),
+                forall|m: int| 0 <= m < ex@.len() ==> ex_ok(env@, av[m], #[trigger] ex@[m]),
                 forall|a: int, b: int, x: (Option<Seq<u32>>, Seq<u32>)|
                     0 <= a < b < j && ns_decl(av[a].name) is None && ns_decl(av[b].name) is None && #[trigger] att_expanded(ev, av[a].name, x)
                         ==> !#[trigger] att_expanded(ev, av[b].name, x),
@@ -917,22 +1126,22 @@ fn attributes_unique_x(env: &[BX], atts: &[AttX]) -> (r: bool)
             decreases j - k,
         {
             let clash = match (&ex[k], &ex[j]) {
-                (Some(a), Some(b)) => xeq(a, b),
+                (Some(a), Some(b)) => xeq(env, a, b),
                 _ => false,
             };
             if clash {
                 proof {
-                    let x = xv(ex@[k as int]->Some_0);
-                    assert(ex_ok(ev, av[k as int], ex@[k as int]));
-                    assert(ex_ok(ev, av[j as int], ex@[j as int]));
+                    let x = xv(env@, ex@[k as int]->Some_0);
+                    assert(ex_ok(env@, av[k as int], ex@[k as int]));
+                    assert(ex_ok(env@, av[j as int], ex@[j as int]));
                     assert(att_expanded(ev, av[k as int].name, x));
                     assert(att_expanded(ev, av[j as int].name, x));
                 }
                 return false;
             }
             proof {
-                assert(ex_ok(ev, av[k as int], ex@[k as int]));
-                assert(ex_ok(ev, av[j as int], ex@[j as int]));
+                assert(ex_ok(env@, av[k as int], ex@[k as int]));
+                assert(ex_ok(env@, av[j as int], ex@[j as int]));
             }
             k += 1;
         }

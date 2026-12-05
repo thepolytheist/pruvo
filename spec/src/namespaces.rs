@@ -112,12 +112,12 @@ pub open spec fn xmlns_ns() -> Seq<u32> {
 pub type Binding = (Option<Seq<u32>>, Seq<u32>);
 
 /// The prefix that an attribute named `a` declares (NS §3): `Some(None)` for [3]
-/// `DefaultAttName` (`xmlns`), `Some(Some(p))` for [2] `PrefixedAttName` (`xmlns:p`), and `None`
-/// for an attribute that is not a namespace declaration.
+/// `DefaultAttName` (`xmlns`), `Some(Some(p))` for [2] `PrefixedAttName` (`xmlns:p`, with `p` an
+/// `NCName`), and `None` for an attribute that is not a namespace declaration.
 pub open spec fn ns_decl(a: Seq<u32>) -> Option<Option<Seq<u32>>> {
-    if a == str("xmlns") {
+    if ns_p_default_att_name()(a) {
         Some(None)
-    } else if a.len() >= 6 && a.subrange(0, 6) == str("xmlns:") {
+    } else if ns_p_prefixed_att_name()(a) {
         Some(Some(a.subrange(6, a.len() as int)))
     } else {
         None
@@ -142,14 +142,19 @@ pub open spec fn decls_of(atts: Seq<RawAttribute>) -> Seq<Binding>
 
 /// The value bound to the prefix `p` (`None` for the default namespace) in the bindings `env`:
 /// the last binding of `p` wins, as an element's declarations override its ancestors' (NS
-/// §6.1, §6.2). `None` when `p` is not bound.
+/// §6.1, §6.2). `None` when `p` is not bound, and when the default namespace's last binding is
+/// `xmlns=""`, which means there is no default namespace (§6.2).
 pub open spec fn lookup(env: Seq<Binding>, p: Option<Seq<u32>>) -> Option<Seq<u32>>
     decreases env.len(),
 {
     if env.len() == 0 {
         None
     } else if env.last().0 == p {
-        Some(env.last().1)
+        if p is None && env.last().1.len() == 0 {
+            None
+        } else {
+            Some(env.last().1)
+        }
     } else {
         lookup(env.drop_last(), p)
     }

@@ -28,7 +28,7 @@ fn nc_names() {
     for s in ["a", "_x", "a-b.c", "xml", "xmlns", "é", "a\u{300}"] {
         assert!(is_nc_name(&cps(s)), "{s:?}");
     }
-    for s in ["", ":", "a:b", ":a", "a:", "1a", "-a", "a b"] {
+    for s in ["", ":", "a:b", ":a", "a:", "1a", "-a", "a b", "a\u{1}"] {
         assert!(!is_nc_name(&cps(s)), "{s:?}");
     }
 }
@@ -165,6 +165,8 @@ fn namespace_constraints() {
             "<!DOCTYPE a [<!ATTLIST a q:x CDATA '2'>]><a xmlns:p='u' xmlns:q='u' p:x='1'/>".into(),
             UNIQ,
         ),
+        // `xmlns:1` is not a [2] `PrefixedAttName`, so it declares nothing (#80 review).
+        ("<a xmlns:1=''/>".into(), None),
         // The first constraint in order is the one reported.
         ("<a xmlns:xml='u' p:x='1'/>".into(), RES),
         ("<a p:x='1' xmlns:q=''/>".into(), DECL),
