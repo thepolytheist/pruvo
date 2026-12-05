@@ -693,7 +693,7 @@ pub open spec fn tail_start() -> Lang {
 }
 
 /// A comment starts with `<!-`.
-proof fn lemma_comment_lt(t: Seq<u32>)
+pub(crate) proof fn lemma_comment_lt(t: Seq<u32>)
     requires
         p_comment()(t),
     ensures
@@ -707,7 +707,7 @@ proof fn lemma_comment_lt(t: Seq<u32>)
 }
 
 /// A PI starts with `<?`.
-proof fn lemma_pi_lt(t: Seq<u32>) -> (m1: int)
+pub(crate) proof fn lemma_pi_lt(t: Seq<u32>) -> (m1: int)
     requires
         p_pi()(t),
     ensures

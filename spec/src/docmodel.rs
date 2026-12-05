@@ -7,7 +7,7 @@ use crate::comment::p_comment;
 #[cfg(verus_only)]
 use crate::common::p_s;
 #[cfg(verus_only)]
-use crate::encoding::p_enc_name_grammar;
+use crate::encoding::p_encoding_decl;
 #[cfg(verus_only)]
 use crate::entities::{doctypedecl_with, empty_when_empty};
 #[cfg(verus_only)]
@@ -21,7 +21,7 @@ use crate::namespaces::ns_root;
 #[cfg(verus_only)]
 use crate::normalize::le_norm;
 #[cfg(verus_only)]
-use crate::prolog::{p_eq, p_version_num_grammar};
+use crate::prolog::{p_sd_decl, p_version_info};
 #[cfg(verus_only)]
 use crate::traced::*;
 #[cfg(verus_only)]
@@ -32,51 +32,44 @@ verus! {
 
 // --- The XML declaration's values (§2.8, §2.9, §4.3.3) ----------------------------------------------
 
-/// A quote: `'` or `"`.
-pub open spec fn is_quote(q: Seq<u32>) -> bool {
-    q == str("'") || q == str("\"")
-}
-
-/// `a` is `S name Eq` followed by `v` between matching quotes: the shape of [24] `VersionInfo`,
-/// [80] `EncodingDecl` and [32] `SDDecl` with the keyword `name` and the value `v`.
-pub open spec fn kv(a: Seq<u32>, name: Seq<u32>, v: Seq<u32>) -> bool {
-    exists|sp: Seq<u32>, eq: Seq<u32>, q: Seq<u32>|
-        #![trigger p_s()(sp), p_eq()(eq), is_quote(q)]
-        p_s()(sp) && p_eq()(eq) && is_quote(q) && a == sp + name + eq + q + v + q
-}
-
-/// [24] `VersionInfo` with the [26] `VersionNum` `v`, XML 1.0 (Fifth Edition) §2.8.
-pub open spec fn version_info_of(a: Seq<u32>, v: Seq<u32>) -> bool {
-    p_version_num_grammar()(v) && kv(a, str("version"), v)
-}
-
-/// An optional [80] `EncodingDecl` with the [81] `EncName` `n`, XML 1.0 (Fifth Edition) §4.3.3:
-/// empty for `None`.
-pub open spec fn encoding_decl_of(b: Seq<u32>, n: Option<Seq<u32>>) -> bool {
-    match n {
-        None => b.len() == 0,
-        Some(n) => p_enc_name_grammar()(n) && kv(b, str("encoding"), n),
+/// The index of the first quote (`'` or `"`) in `a`, or `a.len()` when there is none.
+pub open spec fn first_quote(a: Seq<u32>) -> int
+    decreases a.len(),
+{
+    if a.len() == 0 {
+        0
+    } else if a[0] == 0x27 || a[0] == 0x22 {
+        0
+    } else {
+        1 + first_quote(a.drop_first())
     }
 }
 
-/// An optional [32] `SDDecl` with the value `sd`, XML 1.0 (Fifth Edition) §2.9: empty for `None`,
-/// `'yes'` for `Some(true)` and `'no'` for `Some(false)`.
-pub open spec fn sd_decl_of(c: Seq<u32>, sd: Option<bool>) -> bool {
-    match sd {
-        None => c.len() == 0,
-        Some(true) => kv(c, str("standalone"), str("yes")),
-        Some(false) => kv(c, str("standalone"), str("no")),
-    }
+/// The value of a [24] `VersionInfo`, [80] `EncodingDecl` or [32] `SDDecl` `a`: the text between
+/// its quotes, which end it (`S 'name' Eq ("'" value "'" | '"' value '"')`).
+pub open spec fn quoted_value(a: Seq<u32>) -> Seq<u32> {
+    a.subrange(first_quote(a) + 1, a.len() - 1)
 }
 
-/// The [23] `XMLDecl` `s` has the values `d` (Infoset §2.1 [version], [standalone], and the
-/// declared encoding): `'<?xml' VersionInfo EncodingDecl? SDDecl? S? '?>'`, XML 1.0 (Fifth
-/// Edition) §2.8.
+/// The [23] `XMLDecl` `s` has the values `d` (Infoset §2.1 [version] and [standalone], and the
+/// declared encoding), XML 1.0 (Fifth Edition) §2.8:
+/// `XMLDecl ::= '<?xml' VersionInfo EncodingDecl? SDDecl? S? '?>'`. The version is the
+/// [26] `VersionNum` of the `VersionInfo`; the encoding, the [81] `EncName` of the `EncodingDecl`,
+/// if any (§4.3.3); the standalone value, `true` for `'yes'` in the `SDDecl`, if any (§2.9).
 pub open spec fn xml_decl_of(s: Seq<u32>, d: XmlDeclaration) -> bool {
     exists|a: Seq<u32>, b: Seq<u32>, c: Seq<u32>, e: Seq<u32>|
-        #![trigger version_info_of(a, d.version), encoding_decl_of(b, d.encoding), sd_decl_of(c, d.standalone), opt(p_s())(e)]
-        s == str("<?xml") + a + b + c + e + str("?>") && version_info_of(a, d.version) && encoding_decl_of(b, d.encoding)
-            && sd_decl_of(c, d.standalone) && opt(p_s())(e)
+        #![trigger p_version_info()(a), opt(p_encoding_decl())(b), opt(p_sd_decl())(c), opt(p_s())(e)]
+        s == str("<?xml") + a + b + c + e + str("?>") && p_version_info()(a) && opt(p_encoding_decl())(b) && opt(
+            p_sd_decl(),
+        )(c) && opt(p_s())(e) && d.version == quoted_value(a) && d.encoding == (if b.len() == 0 {
+            None
+        } else {
+            Some(quoted_value(b))
+        }) && d.standalone == (if c.len() == 0 {
+            None
+        } else {
+            Some(quoted_value(c) == str("yes"))
+        })
 }
 
 // --- Comments and processing instructions (§2.8, production [27]) ----------------------------------

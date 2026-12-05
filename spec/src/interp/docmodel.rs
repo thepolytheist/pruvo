@@ -1,0 +1,826 @@
+//! Checkers for the document model (`crate::docmodel`): the values of an XML declaration, and the
+//! comments and processing instructions of a run of [27] `Misc`.
+
+#[cfg(verus_only)]
+use crate::comment::p_comment;
+#[cfg(verus_only)]
+use crate::common::{p_s, space};
+#[cfg(verus_only)]
+use crate::docmodel::*;
+#[cfg(verus_only)]
+use crate::encoding::p_encoding_decl;
+#[cfg(verus_only)]
+use crate::expansion::nothing;
+use crate::grammar::Lang;
+#[cfg(verus_only)]
+use crate::grammar::*;
+use crate::interp::comment::ends_comment;
+use crate::interp::common::is_space;
+use crate::interp::entities::copy_slice;
+use crate::interp::entities::seq_eq;
+#[cfg(verus_only)]
+use crate::interp::grammar::lemma_plus_class;
+#[cfg(verus_only)]
+use crate::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right};
+#[cfg(verus_only)]
+use crate::interp::namespaces::ov;
+use crate::interp::pi::ends_pi;
+#[cfg(verus_only)]
+use crate::interp::prolog_layout::*;
+#[cfg(verus_only)]
+use crate::interp::split::{lemma_comment_lt, lemma_pi_lt};
+#[cfg(verus_only)]
+use crate::interp::traced::*;
+#[cfg(verus_only)]
+use crate::interp::tree::lemma_pi_parts_unique;
+use crate::interp::tree::pi_parts_of;
+#[cfg(verus_only)]
+use crate::interp::unique::*;
+#[cfg(verus_only)]
+use crate::interp::xml_decl::{
+    decl_end, decl_tail_enc, decl_tail_sd, lemma_decl_end_first, lemma_decl_tail_sd_first,
+    lemma_parts_shape,
+};
+use crate::interp::xml_decl::{first_nonspace_exec, second_quote};
+#[cfg(verus_only)]
+use crate::model::{Misc, XmlDeclaration};
+#[cfg(verus_only)]
+use crate::pi::p_pi;
+#[cfg(verus_only)]
+use crate::prolog::{p_sd_decl, p_version_info, p_xml_decl};
+#[cfg(verus_only)]
+use crate::traced::*;
+#[cfg(verus_only)]
+use crate::tree::{RawNode, comment_leaf, pi_leaf, pi_parts};
+use vstd::prelude::*;
+use vstd::slice::slice_subrange;
+
+verus! {
+
+// --- The pieces of a Misc run -------------------------------------------------------------------
+
+/// A piece of `misc_t` is a comment, a PI or white space, with its trace.
+proof fn lemma_misc_piece(x: Seq<u32>, o: Seq<RawNode>)
+    requires
+        misc_t()(x, o),
+    ensures
+        (p_comment()(x) && o == comment_leaf()(x)) || pi_leaf()(x, o) || (p_s()(x) && o == Seq::<RawNode>::empty()),
+{
+}
+
+/// A piece that starts with a character other than white space is not white space.
+proof fn lemma_not_s(x: Seq<u32>)
+    requires
+        x.len() > 0,
+        !space()(x[0]),
+    ensures
+        !p_s()(x),
+{
+    lemma_plus_class(space(), x);
+}
+
+/// A white space character: `t_scanned` moves past it with the same trace. Every piece of
+/// `misc_t` that starts there is white space and emits nothing.
+proof fn lemma_misc_space(u: Seq<u32>, i: int, out: Seq<RawNode>)
+    requires
+        t_scanned(misc_t(), u, i, out),
+        0 <= i < u.len(),
+        space()(u[i]),
+    ensures
+        t_scanned(misc_t(), u, i + 1, out),
+{
+    let a = misc_t();
+    let e = Seq::<RawNode>::empty();
+    let one = u.subrange(i, i + 1);
+    lemma_plus_class(space(), one);
+    assert(one[0] == u[i]);
+    assert(p_s()(one));
+    assert(t_lang(p_s(), nothing::<RawNode>())(one, e));
+    assert(a(one, e));
+    lemma_t_star_append(a, u.subrange(0, i), out, one, e);
+    assert(u.subrange(0, i) + one =~= u.subrange(0, i + 1));
+    assert(out + e =~= out);
+    assert forall|r: Seq<RawNode>| #[trigger] in_t_star(a, u, r) implies out.len() <= r.len() && r.subrange(0, out.len() as int)
+        == out && in_t_star(a, u.subrange(i + 1, u.len() as int), r.subrange(out.len() as int, r.len() as int)) by {
+        let rest = r.subrange(out.len() as int, r.len() as int);
+        let (k, o) = lemma_t_star_first(a, u, i, rest);
+        let x = u.subrange(i, k);
+        assert(x[0] == u[i]);
+        lemma_misc_piece(x, o);
+        if p_comment()(x) {
+            lemma_comment_lt(x);
+        }
+        if p_pi()(x) {
+            lemma_pi_lt(x);
+        }
+        assert(p_s()(x) && o == e);
+        let tail = rest.subrange(o.len() as int, rest.len() as int);
+        assert(tail =~= rest);
+        if k > i + 1 {
+            let y = u.subrange(i + 1, k);
+            lemma_plus_class(space(), x);
+            lemma_plus_class(space(), y);
+            assert forall|q: int| 0 <= q < y.len() implies space()(#[trigger] y[q]) by {
+                assert(y[q] == x[q + 1]);
+            }
+            assert(a(y, e));
+            let w = u.subrange(i + 1, u.len() as int);
+            assert(w.subrange(0, k - i - 1) =~= y);
+            assert(w.subrange(k - i - 1, w.len() as int) =~= u.subrange(k, u.len() as int));
+            assert(rest.subrange(0, 0) =~= e);
+            assert(rest.subrange(0, rest.len() as int) =~= rest);
+            assert(in_t_star(a, w, rest));
+        }
+    }
+}
+
+/// A comment ends at `k` from `i`: the only piece of `misc_t` there is that comment.
+proof fn lemma_misc_comment(u: Seq<u32>, i: int, k: int)
+    requires
+        0 <= i < k <= u.len(),
+        p_comment()(u.subrange(i, k)),
+    ensures
+        misc_t()(u.subrange(i, k), comment_leaf()(u.subrange(i, k))),
+        t_first_is(misc_t(), u, i, k, comment_leaf()(u.subrange(i, k))),
+{
+    let a = misc_t();
+    let x = u.subrange(i, k);
+    lemma_comment_lt(x);
+    lemma_comment_det(anything());
+    reveal(det2);
+    assert forall|kk: int, oo: Seq<RawNode>| i < kk <= u.len() && #[trigger] a(u.subrange(i, kk), oo) implies kk == k && oo
+        == comment_leaf()(x) by {
+        let y = u.subrange(i, kk);
+        lemma_misc_piece(y, oo);
+        assert(y[0] == x[0] && y[0] == u[i]);
+        lemma_not_s(y);
+        if p_pi()(y) {
+            lemma_pi_lt(y);
+            assert(y[1] == x[1]);
+        }
+        assert(p_comment()(y));
+        assert(anything()(u.subrange(k, k)));
+        assert(anything()(u.subrange(kk, kk)));
+        assert(starts(anything(), u, k));
+        assert(starts(anything(), u, kk));
+    }
+}
+
+/// A PI with parts `t`, `c` ends at `k` from `i`: the only piece of `misc_t` there is that PI.
+proof fn lemma_misc_pi(u: Seq<u32>, i: int, k: int, t: Seq<u32>, c: Seq<u32>)
+    requires
+        0 <= i < k <= u.len(),
+        p_pi()(u.subrange(i, k)),
+        pi_parts(u.subrange(i, k), t, c),
+    ensures
+        misc_t()(u.subrange(i, k), seq![RawNode::Pi(t, c)]),
+        t_first_is(misc_t(), u, i, k, seq![RawNode::Pi(t, c)]),
+{
+    let a = misc_t();
+    let x = u.subrange(i, k);
+    lemma_pi_lt(x);
+    lemma_pi_det(anything());
+    reveal(det2);
+    assert(pi_leaf()(x, seq![RawNode::Pi(t, c)]));
+    assert forall|kk: int, oo: Seq<RawNode>| i < kk <= u.len() && #[trigger] a(u.subrange(i, kk), oo) implies kk == k && oo
+        == seq![RawNode::Pi(t, c)] by {
+        let y = u.subrange(i, kk);
+        lemma_misc_piece(y, oo);
+        assert(y[0] == x[0] && y[0] == u[i]);
+        lemma_not_s(y);
+        if p_comment()(y) {
+            lemma_comment_lt(y);
+            assert(y[1] == x[1]);
+        }
+        assert(pi_leaf()(y, oo));
+        assert(anything()(u.subrange(k, k)));
+        assert(anything()(u.subrange(kk, kk)));
+        assert(starts(anything(), u, k));
+        assert(starts(anything(), u, kk));
+        assert(kk == k);
+        let (t2, c2) = choose|t2: Seq<u32>, c2: Seq<u32>| #[trigger] pi_parts(y, t2, c2) && oo == seq![RawNode::Pi(t2, c2)];
+        lemma_pi_parts_unique(x, t, c, t2, c2);
+    }
+}
+
+// --- The reader -----------------------------------------------------------------------------------
+
+/// An executable `Misc`: a comment's content, or a PI's target and content.
+pub enum MiscX {
+    Comment(Vec<u32>),
+    Pi(Vec<u32>, Vec<u32>),
+}
+
+/// The `Misc` a `MiscX` stands for.
+pub open spec fn misc_xv(m: MiscX) -> Misc {
+    match m {
+        MiscX::Comment(c) => Misc::Comment(c@),
+        MiscX::Pi(t, c) => Misc::ProcessingInstruction { target: t@, data: c@ },
+    }
+}
+
+/// The `Misc`s `MiscX`s stand for.
+pub open spec fn miscs_xv(v: Seq<MiscX>) -> Seq<Misc> {
+    v.map_values(|m: MiscX| misc_xv(m))
+}
+
+/// The first end after `i` that `e` marks, if any.
+fn first_end(e: &[bool], i: usize) -> (r: Option<usize>)
+    requires
+        i < e@.len(),
+    ensures
+        match r {
+            Some(k) => i < k < e@.len() && e@[k as int] && forall|j: int| i < j < k ==> !#[trigger] e@[j],
+            None => forall|j: int| i < j < e@.len() ==> !#[trigger] e@[j],
+        },
+{
+    let last = e.len() - 1;
+    let mut k = i;
+    while k < last
+        invariant
+            i <= k <= last,
+            last == e@.len() - 1,
+            forall|j: int| i < j <= k ==> !#[trigger] e@[j],
+        decreases last - k,
+    {
+        k += 1;
+        if e[k] {
+            return Some(k);
+        }
+    }
+    None
+}
+
+/// Executable: the comments and PIs of the run of [27] `Misc` `u`, from its one trace
+/// (`t_star(misc_t())`); `None` when `u` has no trace.
+pub fn misc_run(u: &[u32]) -> (res: Option<Vec<MiscX>>)
+    ensures
+        match res {
+            Some(v) => exists|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u@, r) && miscs_xv(v@) == miscs_of(r),
+            None => forall|r: Seq<RawNode>| !#[trigger] in_t_star(misc_t(), u@, r),
+        },
+        res is Some ==> forall|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), u@, r) ==> miscs_xv(res->Some_0@) == miscs_of(r),
+{
+    let ghost a = misc_t();
+    let ghost mut out: Seq<RawNode> = Seq::empty();
+    let mut v: Vec<MiscX> = Vec::new();
+    let mut i: usize = 0;
+    proof {
+        lemma_t_scan_start(a, u@);
+        assert(miscs_xv(v@) =~= miscs_of(out));
+    }
+    while i < u.len()
+        invariant
+            a == misc_t(),
+            i <= u@.len(),
+            t_scanned(a, u@, i as int, out),
+            miscs_xv(v@) == miscs_of(out),
+        decreases u@.len() - i,
+    {
+        if is_space(u[i]) {
+            proof {
+                lemma_misc_space(u@, i as int, out);
+            }
+            i += 1;
+            continue;
+        }
+        let ce = ends_comment(u, i);
+        if let Some(k) = first_end(ce.as_slice(), i) {
+            proof {
+                let x = u@.subrange(i as int, k as int);
+                reveal_strlit("<!--");
+                reveal_strlit("-->");
+                crate::interp::grammar::lemma_delimited(str("<!--"), star(crate::comment::comment_piece()), str("-->"), x);
+            }
+            let c = copy_slice(slice_subrange(u, i + 4, k - 3));
+            proof {
+                let x = u@.subrange(i as int, k as int);
+                lemma_misc_comment(u@, i as int, k as int);
+                lemma_t_scan_step(a, u@, i as int, k as int, out, comment_leaf()(x));
+                assert(c@ =~= x.subrange(4, x.len() - 3));
+            }
+            let ghost v0 = v@;
+            v.push(MiscX::Comment(c));
+            proof {
+                let x = u@.subrange(i as int, k as int);
+                let o0 = out;
+                out = o0 + comment_leaf()(x);
+                assert(miscs_xv(v@) =~= miscs_xv(v0).push(misc_xv(v@.last())));
+                assert(miscs_of(out) =~= miscs_of(o0).push(misc_of(RawNode::Comment(x.subrange(4, x.len() - 3)))));
+            }
+            i = k;
+            continue;
+        }
+        let pe = ends_pi(u, i);
+        match first_end(pe.as_slice(), i) {
+            Some(k) => {
+                let piece = slice_subrange(u, i, k);
+                match pi_parts_of(piece) {
+                    Some((t, c)) => {
+                        proof {
+                            let x = u@.subrange(i as int, k as int);
+                            assert(piece@ =~= x);
+                            lemma_misc_pi(u@, i as int, k as int, t@, c@);
+                            lemma_t_scan_step(a, u@, i as int, k as int, out, seq![RawNode::Pi(t@, c@)]);
+                        }
+                        let ghost v0 = v@;
+                        let ghost o0 = out;
+                        let ghost tv = t@;
+                        let ghost cv = c@;
+                        v.push(MiscX::Pi(t, c));
+                        proof {
+                            out = o0 + seq![RawNode::Pi(tv, cv)];
+                            assert(miscs_xv(v@) =~= miscs_xv(v0).push(Misc::ProcessingInstruction { target: tv, data: cv }));
+                            assert(miscs_of(out) =~= miscs_of(o0).push(Misc::ProcessingInstruction { target: tv, data: cv }));
+                        }
+                        i = k;
+                        continue;
+                    },
+                    None => {
+                        proof {
+                            let x = u@.subrange(i as int, k as int);
+                            assert(piece@ =~= x);
+                            lemma_pi_det(anything());
+                            reveal(det2);
+                            assert forall|kk: int, oo: Seq<RawNode>| i < kk <= u@.len() implies !#[trigger] a(u@.subrange(i as int, kk), oo) by {
+                                let y = u@.subrange(i as int, kk);
+                                if a(y, oo) {
+                                    lemma_misc_piece(y, oo);
+                                    assert(y[0] == u@[i as int]);
+                                    lemma_not_s(y);
+                                    assert(!ce@[kk]);
+                                    assert(!p_comment()(y));
+                                    assert(pi_leaf()(y, oo));
+                                    assert(anything()(u@.subrange(k as int, k as int)));
+                                    assert(anything()(u@.subrange(kk, kk)));
+                                    assert(starts(anything(), u@, k as int));
+                                    assert(starts(anything(), u@, kk));
+                                    assert(kk == k);
+                                    let (t2, c2) = choose|t2: Seq<u32>, c2: Seq<u32>| #[trigger] pi_parts(y, t2, c2) && oo == seq![RawNode::Pi(t2, c2)];
+                                }
+                            }
+                            lemma_t_scan_stuck(a, u@, i as int, out);
+                        }
+                        return None;
+                    },
+                }
+            },
+            None => {
+                proof {
+                    assert forall|kk: int, oo: Seq<RawNode>| i < kk <= u@.len() implies !#[trigger] a(u@.subrange(i as int, kk), oo) by {
+                        let y = u@.subrange(i as int, kk);
+                        if a(y, oo) {
+                            lemma_misc_piece(y, oo);
+                            assert(y[0] == u@[i as int]);
+                            lemma_not_s(y);
+                            assert(!pe@[kk]);
+                            assert(!ce@[kk]);
+                        }
+                    }
+                    lemma_t_scan_stuck(a, u@, i as int, out);
+                }
+                return None;
+            },
+        }
+    }
+    proof {
+        lemma_t_scan_done(a, u@, out);
+    }
+    Some(v)
+}
+
+// --- The XML declaration's values -----------------------------------------------------------------
+
+/// `first_quote` is the index of the first quote.
+proof fn lemma_first_quote(a: Seq<u32>, f: int)
+    requires
+        0 <= f <= a.len(),
+        forall|j: int| 0 <= j < f ==> !is_quote(#[trigger] a[j]),
+        f == a.len() || is_quote(a[f]),
+    ensures
+        first_quote(a) == f,
+    decreases f,
+{
+    if f > 0 {
+        let t = a.drop_first();
+        assert forall|j: int| 0 <= j < f - 1 implies !is_quote(#[trigger] t[j]) by {
+            assert(t[j] == a[j + 1]);
+        }
+        if f < a.len() {
+            assert(t[f - 1] == a[f]);
+        }
+        assert(!is_quote(a[0]));
+        lemma_first_quote(t, f - 1);
+    }
+}
+
+/// Executable `quoted_value`.
+fn quoted_value_x(a: &[u32]) -> (r: Vec<u32>)
+    requires
+        a@.len() >= 1,
+        exists|j: int| 0 <= j < a@.len() - 1 && is_quote(#[trigger] a@[j]),
+    ensures
+        r@ == quoted_value(a@),
+{
+    let mut f: usize = 0;
+    while f < a.len() && !(a[f] == 0x27 || a[f] == 0x22)
+        invariant
+            f <= a@.len(),
+            forall|j: int| 0 <= j < f ==> !is_quote(#[trigger] a@[j]),
+        decreases a@.len() - f,
+    {
+        f += 1;
+    }
+    proof {
+        lemma_first_quote(a@, f as int);
+        let j = choose|j: int| 0 <= j < a@.len() - 1 && is_quote(#[trigger] a@[j]);
+        assert(f <= j);
+    }
+    copy_slice(slice_subrange(a, f + 1, a.len() - 1))
+}
+
+/// A string with the quote shape has a quote before its last character.
+proof fn lemma_shape_has_quote(z: Seq<u32>)
+    requires
+        quote_shape(z),
+    ensures
+        exists|j: int| 0 <= j < z.len() - 1 && is_quote(#[trigger] z[j]),
+{
+    let w = z.drop_last();
+    assert(z == w.push(z.last()));
+    assert(qcount(w) == 1) by {
+        assert(z.drop_last() == w);
+    }
+    if forall|j: int| 0 <= j < z.len() - 1 ==> !is_quote(#[trigger] z[j]) {
+        assert forall|j: int| 0 <= j < w.len() implies !is_quote(#[trigger] w[j]) by {
+            assert(w[j] == z[j]);
+        }
+        lemma_qcount_zero(w);
+    }
+}
+
+/// No quote: no count.
+proof fn lemma_qcount_zero(w: Seq<u32>)
+    requires
+        forall|j: int| 0 <= j < w.len() ==> !is_quote(#[trigger] w[j]),
+    ensures
+        qcount(w) == 0,
+    decreases w.len(),
+{
+    if w.len() > 0 {
+        let v = w.drop_last();
+        assert forall|j: int| 0 <= j < v.len() implies !is_quote(#[trigger] v[j]) by {
+            assert(v[j] == w[j]);
+        }
+        lemma_qcount_zero(v);
+    }
+}
+
+/// Where an optional part `A` with the quote shape, starting (after white space) with `ch`, ends
+/// in `A? B`, when no `B` string starts with `ch`: the only split of `y`.
+fn opt_part_end(y: &[u32], ch: u32, Ghost(a): Ghost<Lang>, Ghost(b): Ghost<Lang>) -> (k: usize)
+    requires
+        forall|z: Seq<u32>| #[trigger] a(z) ==> quote_shape(z) && fns_char_is(z, ch),
+        forall|z: Seq<u32>| #[trigger] b(z) ==> !fns_char_is(z, ch),
+    ensures
+        k <= y@.len(),
+        forall|i: int| 0 <= i <= y@.len() && #[trigger] opt(a)(y@.subrange(0, i)) && b(y@.subrange(i, y@.len() as int)) ==> i == k,
+{
+    let f = first_nonspace_exec(y);
+    if !(f < y.len() && y[f] == ch) {
+        proof {
+            assert forall|i: int| 0 <= i <= y@.len() && #[trigger] opt(a)(y@.subrange(0, i)) && b(y@.subrange(i, y@.len() as int)) implies i == 0 by {
+                if i > 0 {
+                    lemma_fns_prefix(y@, i, ch);
+                }
+            }
+        }
+        return 0;
+    }
+    match second_quote(y) {
+        Some(q) => {
+            proof {
+                assert forall|i: int| 0 <= i <= y@.len() && #[trigger] opt(a)(y@.subrange(0, i)) && b(y@.subrange(i, y@.len() as int)) implies i == q + 1 by {
+                    if i > 0 {
+                        lemma_quote_shape_unique(y@, i, q + 1);
+                    } else {
+                        assert(y@.subrange(0, y@.len() as int) =~= y@);
+                    }
+                }
+            }
+            q + 1
+        },
+        None => {
+            proof {
+                assert forall|i: int| 0 <= i <= y@.len() && #[trigger] opt(a)(y@.subrange(0, i)) && b(y@.subrange(i, y@.len() as int)) implies i == 0 by {
+                    if i > 0 {
+                        lemma_qcount_prefix(y@, i);
+                    } else {
+                        assert(y@.subrange(0, y@.len() as int) =~= y@);
+                    }
+                }
+            }
+            0
+        },
+    }
+}
+
+/// Executable XML declaration values.
+pub struct XmlDeclX {
+    pub version: Vec<u32>,
+    pub encoding: Option<Vec<u32>>,
+    pub standalone: Option<bool>,
+}
+
+/// The values an `XmlDeclX` stands for.
+pub open spec fn decl_v(d: XmlDeclX) -> XmlDeclaration {
+    XmlDeclaration { version: d.version@, encoding: ov(d.encoding), standalone: d.standalone }
+}
+
+/// The values of the XML declaration `s` whose `VersionInfo`, `EncodingDecl` and `SDDecl` take
+/// `ka`, `kb` and `kc` characters after `<?xml`.
+pub open spec fn decl_values_at(s: Seq<u32>, ka: int, kb: int, kc: int) -> XmlDeclaration {
+    let rest = s.subrange(5, s.len() as int);
+    XmlDeclaration {
+        version: quoted_value(rest.subrange(0, ka)),
+        encoding: if kb == 0 {
+            None
+        } else {
+            Some(quoted_value(rest.subrange(ka, ka + kb)))
+        },
+        standalone: if kc == 0 {
+            None
+        } else {
+            Some(quoted_value(rest.subrange(ka + kb, ka + kb + kc)) == str("yes"))
+        },
+    }
+}
+
+/// What the reader knows of the positions in `s`: the version ends at the second quote, and each
+/// optional part is the only split of what follows (`opt_part_end`).
+pub open spec fn decl_positions(s: Seq<u32>, ka: int, kb: int, kc: int) -> bool {
+    let rest = s.subrange(5, s.len() as int);
+    let r1 = rest.subrange(ka, rest.len() as int);
+    let r2 = r1.subrange(kb, r1.len() as int);
+    &&& s.len() >= 5 && s.subrange(0, 5) == str("<?xml")
+    &&& 0 < ka <= rest.len() && quote_shape(rest.subrange(0, ka))
+    &&& 0 <= kb <= r1.len() && 0 <= kc <= r2.len()
+    &&& forall|i: int|
+        0 <= i <= r1.len() && #[trigger] opt(p_encoding_decl())(r1.subrange(0, i)) && decl_tail_sd()(r1.subrange(i, r1.len() as int)) ==> i
+            == kb
+    &&& forall|i: int| 0 <= i <= r2.len() && #[trigger] opt(p_sd_decl())(r2.subrange(0, i)) && decl_end()(r2.subrange(i, r2.len() as int)) ==> i == kc
+}
+
+/// Every reading of the XML declaration has the parts the reader found, so the same values.
+#[verifier::spinoff_prover]
+proof fn lemma_decl_unique(s: Seq<u32>, ka: int, kb: int, kc: int, d: XmlDeclaration)
+    requires
+        decl_positions(s, ka, kb, kc),
+        xml_decl_of(s, d),
+    ensures
+        d == decl_values_at(s, ka, kb, kc),
+{
+    hide(p_version_info);
+    hide(p_encoding_decl);
+    hide(p_sd_decl);
+    reveal_strlit("<?xml");
+    reveal_strlit("?>");
+    lemma_parts_shape();
+    let rest = s.subrange(5, s.len() as int);
+    let r1 = rest.subrange(ka, rest.len() as int);
+    let r2 = r1.subrange(kb, r1.len() as int);
+    let (a2, b2, c2, e2) = choose|a2: Seq<u32>, b2: Seq<u32>, c2: Seq<u32>, e2: Seq<u32>|
+        #![trigger p_version_info()(a2), opt(p_encoding_decl())(b2), opt(p_sd_decl())(c2), opt(p_s())(e2)]
+        s == str("<?xml") + a2 + b2 + c2 + e2 + str("?>") && p_version_info()(a2) && opt(p_encoding_decl())(b2) && opt(p_sd_decl())(c2)
+            && opt(p_s())(e2) && d.version == quoted_value(a2) && d.encoding == (if b2.len() == 0 {
+            None
+        } else {
+            Some(quoted_value(b2))
+        }) && d.standalone == (if c2.len() == 0 {
+            None
+        } else {
+            Some(quoted_value(c2) == str("yes"))
+        });
+    let t4 = e2 + str("?>");
+    let t3 = c2 + t4;
+    let t2 = b2 + t3;
+    assert(s =~= str("<?xml") + (a2 + t2));
+    assert(rest =~= a2 + t2);
+    assert(rest.subrange(0, a2.len() as int) =~= a2);
+    lemma_quote_shape_unique(rest, a2.len() as int, ka);
+    assert(r1 =~= t2);
+    assert(t4.subrange(0, e2.len() as int) =~= e2);
+    assert(t4.subrange(e2.len() as int, t4.len() as int) =~= str("?>"));
+    assert(decl_end()(t4));
+    assert(t3.subrange(0, c2.len() as int) =~= c2);
+    assert(t3.subrange(c2.len() as int, t3.len() as int) =~= t4);
+    assert(decl_tail_sd()(t3));
+    assert(r1.subrange(0, b2.len() as int) =~= b2);
+    assert(r1.subrange(b2.len() as int, r1.len() as int) =~= t3);
+    assert(b2.len() == kb);
+    assert(r2 =~= t3);
+    assert(r2.subrange(0, c2.len() as int) =~= c2);
+    assert(r2.subrange(c2.len() as int, r2.len() as int) =~= t4);
+    assert(c2.len() == kc);
+    assert(rest.subrange(0, ka) =~= a2);
+    assert(rest.subrange(ka, ka + kb) =~= b2);
+    assert(rest.subrange(ka + kb, ka + kb + kc) =~= c2);
+}
+
+/// The reader's parts are a reading of the XML declaration.
+#[verifier::spinoff_prover]
+proof fn lemma_decl_exists(s: Seq<u32>, ka: int, kb: int, kc: int)
+    requires
+        decl_positions(s, ka, kb, kc),
+        p_version_info()(s.subrange(5, 5 + ka)),
+        opt(p_encoding_decl())(s.subrange(5 + ka, 5 + ka + kb)),
+        opt(p_sd_decl())(s.subrange(5 + ka + kb, 5 + ka + kb + kc)),
+        decl_end()(s.subrange(5 + ka + kb + kc, s.len() as int)),
+    ensures
+        xml_decl_of(s, decl_values_at(s, ka, kb, kc)),
+{
+    hide(p_version_info);
+    hide(p_encoding_decl);
+    hide(p_sd_decl);
+    reveal_strlit("<?xml");
+    reveal_strlit("?>");
+    let rest = s.subrange(5, s.len() as int);
+    let a = s.subrange(5, 5 + ka);
+    let b = s.subrange(5 + ka, 5 + ka + kb);
+    let c = s.subrange(5 + ka + kb, 5 + ka + kb + kc);
+    let r3 = s.subrange(5 + ka + kb + kc, s.len() as int);
+    lemma_cat_lit_right(opt(p_s()), str("?>"), r3);
+    let e = r3.subrange(0, r3.len() - 2);
+    assert(r3.subrange(r3.len() - 2, r3.len() as int) == str("?>"));
+    assert(s =~= str("<?xml") + a + b + c + e + str("?>"));
+    assert(rest.subrange(0, ka) =~= a);
+    assert(rest.subrange(ka, ka + kb) =~= b);
+    assert(rest.subrange(ka + kb, ka + kb + kc) =~= c);
+    let d = decl_values_at(s, ka, kb, kc);
+    assert(p_version_info()(a) && opt(p_encoding_decl())(b) && opt(p_sd_decl())(c) && opt(p_s())(e));
+}
+
+/// The reader's positions are the parts of the XML declaration `s`: from what the reader found
+/// (the version's quote shape, and the only splits of what follows), its parts are a reading of
+/// `s`, and every reading has them.
+#[verifier::spinoff_prover]
+proof fn lemma_decl_reader(s: Seq<u32>, ka: int, kb: int, kc: int)
+    requires
+        p_xml_decl()(s),
+        decl_positions(s, ka, kb, kc),
+    ensures
+        xml_decl_of(s, decl_values_at(s, ka, kb, kc)),
+        forall|d: XmlDeclaration| #[trigger] xml_decl_of(s, d) ==> d == decl_values_at(s, ka, kb, kc),
+        exists|j: int| 0 <= j < ka - 1 && is_quote(#[trigger] s[5 + j]),
+        kb > 0 ==> exists|j: int| 0 <= j < kb - 1 && is_quote(#[trigger] s[5 + ka + j]),
+        kc > 0 ==> exists|j: int| 0 <= j < kc - 1 && is_quote(#[trigger] s[5 + ka + kb + j]),
+{
+    hide(xml_decl_of);
+    hide(p_version_info);
+    hide(p_encoding_decl);
+    hide(p_sd_decl);
+    reveal_strlit("<?xml");
+    lemma_cat_lit_left(str("<?xml"), cat(p_version_info(), decl_tail_enc()), s);
+    lemma_parts_shape();
+    let rest = s.subrange(5, s.len() as int);
+    let r1 = rest.subrange(ka, rest.len() as int);
+    let r2 = r1.subrange(kb, r1.len() as int);
+    lemma_cat_quoted_prefix(p_version_info(), decl_tail_enc(), rest, ka - 1);
+    let i1 = choose|i: int| 0 <= i <= r1.len() && opt(p_encoding_decl())(r1.subrange(0, i)) && decl_tail_sd()(r1.subrange(i, r1.len() as int));
+    assert(r1.subrange(kb, r1.len() as int) == r2);
+    let i2 = choose|i: int| 0 <= i <= r2.len() && opt(p_sd_decl())(r2.subrange(0, i)) && decl_end()(r2.subrange(i, r2.len() as int));
+    assert(s.subrange(5, 5 + ka) =~= rest.subrange(0, ka));
+    assert(s.subrange(5 + ka, 5 + ka + kb) =~= r1.subrange(0, kb));
+    assert(s.subrange(5 + ka + kb, 5 + ka + kb + kc) =~= r2.subrange(0, kc));
+    assert(s.subrange(5 + ka + kb + kc, s.len() as int) =~= r2.subrange(kc, r2.len() as int));
+    lemma_decl_exists(s, ka, kb, kc);
+    assert forall|d: XmlDeclaration| #[trigger] xml_decl_of(s, d) implies d == decl_values_at(s, ka, kb, kc) by {
+        lemma_decl_unique(s, ka, kb, kc, d);
+    }
+    let a = rest.subrange(0, ka);
+    lemma_shape_has_quote(a);
+    let j = choose|j: int| 0 <= j < a.len() - 1 && is_quote(#[trigger] a[j]);
+    assert(a[j] == s[5 + j]);
+    if kb > 0 {
+        let b = r1.subrange(0, kb);
+        lemma_shape_has_quote(b);
+        let j = choose|j: int| 0 <= j < b.len() - 1 && is_quote(#[trigger] b[j]);
+        assert(b[j] == s[5 + ka + j]);
+    }
+    if kc > 0 {
+        let c = r2.subrange(0, kc);
+        lemma_shape_has_quote(c);
+        let j = choose|j: int| 0 <= j < c.len() - 1 && is_quote(#[trigger] c[j]);
+        assert(c[j] == s[5 + ka + kb + j]);
+    }
+}
+
+/// The first characters after white space of what follows each optional part.
+proof fn lemma_tail_firsts()
+    ensures
+        forall|z: Seq<u32>| #[trigger] decl_tail_sd()(z) ==> !fns_char_is(z, 0x65),
+        forall|z: Seq<u32>| #[trigger] decl_end()(z) ==> !fns_char_is(z, 0x73),
+        forall|z: Seq<u32>| #[trigger] p_encoding_decl()(z) ==> quote_shape(z) && fns_char_is(z, 0x65),
+        forall|z: Seq<u32>| #[trigger] p_sd_decl()(z) ==> quote_shape(z) && fns_char_is(z, 0x73),
+        forall|z: Seq<u32>| #[trigger] p_version_info()(z) ==> quote_shape(z),
+{
+    lemma_parts_shape();
+    assert forall|z: Seq<u32>| #[trigger] decl_tail_sd()(z) implies !fns_char_is(z, 0x65) by {
+        lemma_decl_tail_sd_first(z);
+    }
+    assert forall|z: Seq<u32>| #[trigger] decl_end()(z) implies !fns_char_is(z, 0x73) by {
+        lemma_decl_end_first(z, 0x73);
+    }
+}
+
+/// Executable: the values of the [23] `XMLDecl` `s` (`xml_decl_of`), the only ones.
+#[verifier::spinoff_prover]
+pub fn xml_decl_values(s: &[u32]) -> (r: XmlDeclX)
+    requires
+        p_xml_decl()(s@),
+    ensures
+        xml_decl_of(s@, decl_v(r)),
+        forall|d: XmlDeclaration| #[trigger] xml_decl_of(s@, d) ==> d == decl_v(r),
+{
+    hide(xml_decl_of);
+    hide(p_version_info);
+    hide(p_encoding_decl);
+    hide(p_sd_decl);
+    hide(decl_positions);
+    hide(decl_values_at);
+    proof {
+        reveal_strlit("<?xml");
+        lemma_cat_lit_left(str("<?xml"), cat(p_version_info(), decl_tail_enc()), s@);
+        lemma_tail_firsts();
+    }
+    let rest = slice_subrange(s, 5, s.len());
+    let ka = match second_quote(rest) {
+        Some(q) => q + 1,
+        None => {
+            proof {
+                lemma_cat_quoted_none(p_version_info(), decl_tail_enc(), rest@);
+            }
+            return XmlDeclX { version: Vec::new(), encoding: None, standalone: None };
+        },
+    };
+    let r1 = slice_subrange(rest, ka, rest.len());
+    let kb = opt_part_end(r1, 0x65, Ghost(p_encoding_decl()), Ghost(decl_tail_sd()));
+    let r2 = slice_subrange(r1, kb, r1.len());
+    let kc = opt_part_end(r2, 0x73, Ghost(p_sd_decl()), Ghost(decl_end()));
+    proof {
+        reveal(decl_positions);
+        assert(rest@ == s@.subrange(5, s@.len() as int));
+        assert(r1@ == rest@.subrange(ka as int, rest@.len() as int));
+        assert(r2@ == r1@.subrange(kb as int, r1@.len() as int));
+        assert(s@.subrange(0, 5) =~= str("<?xml"));
+        assert(decl_positions(s@, ka as int, kb as int, kc as int));
+        lemma_decl_reader(s@, ka as int, kb as int, kc as int);
+    }
+    let av = slice_subrange(s, 5, 5 + ka);
+    proof {
+        let j = choose|j: int| 0 <= j < ka - 1 && is_quote(#[trigger] s@[5 + j]);
+        assert(av@[j] == s@[5 + j]);
+    }
+    let version = quoted_value_x(av);
+    let encoding = if kb == 0 {
+        None
+    } else {
+        let bv = slice_subrange(s, 5 + ka, 5 + ka + kb);
+        proof {
+            let j = choose|j: int| 0 <= j < kb - 1 && is_quote(#[trigger] s@[5 + ka + j]);
+            assert(bv@[j] == s@[5 + ka + j]);
+        }
+        Some(quoted_value_x(bv))
+    };
+    let standalone = if kc == 0 {
+        None
+    } else {
+        let cv = slice_subrange(s, 5 + ka + kb, 5 + ka + kb + kc);
+        proof {
+            let j = choose|j: int| 0 <= j < kc - 1 && is_quote(#[trigger] s@[5 + ka + kb + j]);
+            assert(cv@[j] == s@[5 + ka + kb + j]);
+        }
+        let v = quoted_value_x(cv);
+        let yes: [u32; 3] = [0x79, 0x65, 0x73];
+        proof {
+            reveal_strlit("yes");
+            assert(yes@ =~= str("yes"));
+        }
+        Some(seq_eq(v.as_slice(), yes.as_slice()))
+    };
+    let r = XmlDeclX { version, encoding, standalone };
+    proof {
+        reveal(decl_values_at);
+        let rr = s@.subrange(5, s@.len() as int);
+        assert(rr.subrange(0, ka as int) =~= av@);
+        if kb > 0 {
+            assert(rr.subrange(ka as int, ka + kb) =~= s@.subrange(5 + ka, 5 + ka + kb));
+        }
+        if kc > 0 {
+            assert(rr.subrange(ka + kb, ka + kb + kc) =~= s@.subrange(5 + ka + kb, 5 + ka + kb + kc));
+        }
+        assert(decl_v(r) == decl_values_at(s@, ka as int, kb as int, kc as int));
+    }
+    r
+}
+} // verus!
