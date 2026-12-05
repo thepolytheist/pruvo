@@ -2426,7 +2426,7 @@ fn ends_opt_xml_decl_not_standalone(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_opt(s, k, &m, Ghost(minus(p_xml_decl(), xml_decl_standalone())))
 }
 
-fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
+pub(crate) fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
@@ -4167,6 +4167,41 @@ proof fn lemma_wfc_kind(kind: u8, s: Seq<u32>)
             assert(cat(prolog_with(x), cat(element_att_in(not_bound(dtd_text(s, x), entity_value_lt())), star(p_misc())))(s));
         }
     }
+}
+
+/// Ends of `doctypedecl_with(x)`; `lx` says whether `x` is in [28b] `intSubset`.
+pub(crate) fn ends_doctypedecl_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        lx == p_int_subset()(x@),
+    ensures
+        is_ends(s@, k as int, doctypedecl_with(x@), r@),
+{
+    let spx = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        requires
+            k <= s@.len(),
+            lx == p_int_subset()(x@),
+        ensures
+            is_ends(s@, k as int, subset_part(x@, p_int_subset()), r@),
+        { ends_subset_part(s, k, x, lx, Ghost(p_int_subset())) };
+    ends_cat7(
+        s,
+        k,
+        &ends_kw_doctype,
+        &ends_s,
+        &ends_name,
+        &ends_s_external_id,
+        &ends_opt_s,
+        &spx,
+        &ends_gt,
+        Ghost(lit(str("<!DOCTYPE"))),
+        Ghost(p_s()),
+        Ghost(p_name_grammar()),
+        Ghost(opt(cat(p_s(), p_external_id()))),
+        Ghost(opt(p_s())),
+        Ghost(subset_part(x@, p_int_subset())),
+        Ghost(lit(str(">"))),
+    )
 }
 
 /// Ends of `prolog_with(x)`; `lx` says whether `x` is in [28b] `intSubset`.

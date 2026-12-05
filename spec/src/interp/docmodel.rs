@@ -12,6 +12,8 @@ use crate::docmodel::*;
 #[cfg(verus_only)]
 use crate::encoding::p_encoding_decl;
 #[cfg(verus_only)]
+use crate::entities::{doctypedecl_with, prolog_with};
+#[cfg(verus_only)]
 use crate::expansion::nothing;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
@@ -20,12 +22,17 @@ use crate::interp::comment::ends_comment;
 use crate::interp::common::is_space;
 #[cfg(verus_only)]
 use crate::interp::content::{lemma_tl_star_at, tl};
+use crate::interp::dtd::is_int_subset;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 use crate::interp::entities::copy_slice;
 use crate::interp::entities::seq_eq;
+use crate::interp::entities::{ends_doctypedecl_with, ends_star_misc};
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right};
+use crate::interp::names::is_name_start_char;
 #[cfg(verus_only)]
 use crate::interp::namespaces::ov;
 use crate::interp::pi::ends_pi;
@@ -33,6 +40,11 @@ use crate::interp::pi::ends_pi;
 use crate::interp::prolog_layout::*;
 #[cfg(verus_only)]
 use crate::interp::split::{lemma_comment_lt, lemma_pi_lt};
+#[cfg(verus_only)]
+use crate::interp::split::{
+    lemma_prolog_decl_at, lemma_prolog_doctype_at, lemma_prolog_misc_at, lemma_prolog_parts,
+    prolog_parts, tail_start,
+};
 #[cfg(verus_only)]
 use crate::interp::traced::*;
 #[cfg(verus_only)]
@@ -45,9 +57,11 @@ use crate::interp::xml_decl::{
     decl_end, decl_tail_enc, decl_tail_sd, lemma_decl_end_first, lemma_decl_tail_sd_first,
     lemma_parts_shape,
 };
-use crate::interp::xml_decl::{first_nonspace_exec, second_quote};
+use crate::interp::xml_decl::{ends_xml_decl, first_nonspace_exec, second_quote};
 #[cfg(verus_only)]
 use crate::model::{Misc, XmlDeclaration};
+#[cfg(verus_only)]
+use crate::names::name_start_char;
 #[cfg(verus_only)]
 use crate::pi::{p_pi, p_pi_target, pi_content};
 #[cfg(verus_only)]
@@ -983,6 +997,113 @@ pub fn misc_run_of(u: &[u32]) -> (v: Vec<MiscX>)
             Vec::new()
         },
     }
+}
+
+// --- The prolog's parts ---------------------------------------------------------------------------
+
+/// Whether `tail_start` starts at `b` in `t`: the document type declaration or the document
+/// element.
+fn tail_at(t: &[u32], b: usize) -> (r: bool)
+    requires
+        b <= t@.len(),
+    ensures
+        r ==> starts(tail_start(), t@, b as int),
+        r == (b + 1 < t@.len() && t@[b as int] == 0x3C && ((b + 2 < t@.len() && t@[b + 1] == 0x21 && t@[b + 2] == 0x44)
+            || name_start_char()(t@[b + 1]))),
+{
+    let r = b + 1 < t.len() && t[b] == 0x3C && ((b + 2 < t.len() && t[b + 1] == 0x21 && t[b + 2] == 0x44) || is_name_start_char(t[b + 1]));
+    proof {
+        if r {
+            let e = if b + 3 <= t@.len() { b + 3 } else { b + 2 };
+            let u = t@.subrange(b as int, e as int);
+            assert(u[0] == t@[b as int] && u[1] == t@[b + 1]);
+            if e == b + 3 {
+                assert(u[2] == t@[b + 2]);
+            }
+            assert(tail_start()(u));
+            crate::interp::unique::lemma_starts(tail_start(), t@, b as int, e as int);
+        }
+    }
+    r
+}
+
+/// Executable: the parts of the prolog before the document element at `i` (`prolog_parts`), with
+/// the internal subset `x`: the end of the XML declaration, and the start and end of the document
+/// type declaration. There are no others (`split::lemma_prolog_parts_unique`).
+#[allow(unused_variables)]
+pub fn prolog_positions(t: &[u32], x: &[u32], i: usize) -> (p: (usize, usize, usize))
+    requires
+        i + 1 < t@.len(),
+        t@[i as int] == 0x3C && name_start_char()(t@[i + 1]),
+        prolog_with(x@)(t@.subrange(0, i as int)),
+    ensures
+        prolog_parts(x@, t@, i as int, (p.0 as int, p.1 as int, p.2 as int)),
+{
+    let ghost q = lemma_prolog_parts(x@, t@, i as int);
+    // The XML declaration.
+    let xt = ends_xml_decl(t, 0);
+    let a = match first_end(xt.as_slice(), 0) {
+        Some(k) => {
+            proof {
+                lemma_prolog_decl_at(x@, t@, i as int, q, k as int);
+            }
+            k
+        },
+        None => {
+            proof {
+                if q.0 > 0 {
+                    assert(xt@[q.0]);
+                }
+            }
+            0
+        },
+    };
+    // `Misc*`, up to the document type declaration or the document element.
+    let m = ends_star_misc(t, a);
+    proof {
+        lemma_prolog_doctype_at(x@, t@, i as int, q);
+        assert(m@[q.1]);
+    }
+    let mut b = a;
+    while !(m[b] && tail_at(t, b))
+        invariant
+            a as int == q.0,
+            q.0 <= b <= q.1,
+            q.1 <= i,
+            i + 1 < t@.len(),
+            m@.len() == t@.len() + 1,
+            m@[q.1],
+            is_ends(t@, a as int, star(p_misc()), m@),
+            q.1 + 1 < t@.len() && t@[q.1] == 0x3C && ((q.1 + 2 < t@.len() && t@[q.1 + 1] == 0x21 && t@[q.1 + 2] == 0x44) || name_start_char()(t@[q.1 + 1])),
+        decreases q.1 - b,
+    {
+        b += 1;
+    }
+    proof {
+        lemma_prolog_misc_at(x@, t@, i as int, q, b as int);
+    }
+    // The document type declaration, if any.
+    let c = if t[b + 1] == 0x21 {
+        let lx = is_int_subset(x);
+        let d = ends_doctypedecl_with(t, b, x, lx);
+        proof {
+            lemma_prolog_doctype_at(x@, t@, i as int, q);
+            assert(q.2 > q.1);
+            assert(d@[q.2]);
+        }
+        match first_end(d.as_slice(), b) {
+            Some(k) => k,
+            None => {
+                proof {
+                    assert(!d@[q.2]);
+                }
+                b
+            },
+        }
+    } else {
+        b
+    };
+    (a, b, c)
 }
 
 } // verus!

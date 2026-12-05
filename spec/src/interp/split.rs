@@ -868,7 +868,7 @@ pub open spec fn prolog_parts(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, in
     }
 }
 
-proof fn lemma_prolog_parts(x: Seq<u32>, s: Seq<u32>, i: int) -> (p: (int, int, int))
+pub(crate) proof fn lemma_prolog_parts(x: Seq<u32>, s: Seq<u32>, i: int) -> (p: (int, int, int))
     requires
         0 <= i <= s.len(),
         prolog_with(x)(s.subrange(0, i)),
@@ -988,6 +988,124 @@ pub proof fn lemma_prolog_unique(s: Seq<u32>, x1: Seq<u32>, i1: int, x2: Seq<u32
     } else if p1.2 > b || p2.2 > b {
         let (xd, pd) = if p1.2 > b { (x1, p1) } else { (x2, p2) };
         let pp = lemma_dt_parts(xd, s, b, pd.2);
+    }
+}
+
+/// The prolog before the document element at `i`, with the internal subset `x`, has one set of
+/// parts (`prolog_parts`): the end of the XML declaration, the start of the document type
+/// declaration and its end.
+pub(crate) proof fn lemma_prolog_parts_unique(x: Seq<u32>, s: Seq<u32>, i: int, p1: (int, int, int), p2: (int, int, int))
+    requires
+        0 <= i,
+        i + 1 < s.len(),
+        prolog_parts(x, s, i, p1),
+        prolog_parts(x, s, i, p2),
+        s[i] == 0x3C && name_start_char()(s[i + 1]),
+    ensures
+        p1 == p2,
+{
+    if p1.0 > 0 && p2.0 > 0 {
+        lemma_xml_decl_det(anything());
+        lemma_starts(anything(), s, p1.0, p1.0);
+        lemma_starts(anything(), s, p2.0, p2.0);
+        lemma_det2(p_xml_decl(), p_xml_decl(), anything(), s, 0, p1.0, p2.0);
+    } else if p1.0 > 0 {
+        lemma_xml_decl_start(s.subrange(0, p1.0));
+        assert(s.subrange(0, p1.0)[5] == s[5]);
+        assert(s.subrange(0, p1.0)[0] == s[0] && s.subrange(0, p1.0)[1] == s[1] && s.subrange(0, p1.0)[2] == s[2]);
+        assert(s.subrange(0, p1.0)[3] == s[3] && s.subrange(0, p1.0)[4] == s[4]);
+        lemma_no_xml_decl(x, s, i, p2);
+    } else if p2.0 > 0 {
+        lemma_xml_decl_start(s.subrange(0, p2.0));
+        assert(s.subrange(0, p2.0)[5] == s[5]);
+        assert(s.subrange(0, p2.0)[0] == s[0] && s.subrange(0, p2.0)[1] == s[1] && s.subrange(0, p2.0)[2] == s[2]);
+        assert(s.subrange(0, p2.0)[3] == s[3] && s.subrange(0, p2.0)[4] == s[4]);
+        lemma_no_xml_decl(x, s, i, p1);
+    }
+    lemma_misc_star_det();
+    lemma_tail_starts(x, s, i, p1);
+    lemma_tail_starts(x, s, i, p2);
+    lemma_det2(star(p_misc()), star(p_misc()), tail_start(), s, p1.0, p1.1, p2.1);
+    let b = p1.1;
+    if p1.2 > b && p2.2 > b {
+        lemma_doctype_unique(s, b, p1.2, p2.2, x, x);
+    } else if p1.2 > b || p2.2 > b {
+        let pd = if p1.2 > b { p1 } else { p2 };
+        let pp = lemma_dt_parts(x, s, b, pd.2);
+    }
+}
+
+/// The XML declaration of the prolog before the document element at `i` ends at `k`, if one ends
+/// there.
+pub(crate) proof fn lemma_prolog_decl_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int), k: int)
+    requires
+        0 <= i,
+        i + 1 < s.len(),
+        prolog_parts(x, s, i, p),
+        s[i] == 0x3C && name_start_char()(s[i + 1]),
+        0 < k <= s.len(),
+        p_xml_decl()(s.subrange(0, k)),
+    ensures
+        p.0 == k,
+{
+    lemma_xml_decl_start(s.subrange(0, k));
+    if p.0 > 0 {
+        lemma_xml_decl_det(anything());
+        lemma_starts(anything(), s, p.0, p.0);
+        lemma_starts(anything(), s, k, k);
+        lemma_det2(p_xml_decl(), p_xml_decl(), anything(), s, 0, p.0, k);
+    } else {
+        assert(s.subrange(0, k)[5] == s[5]);
+        assert(s.subrange(0, k)[0] == s[0] && s.subrange(0, k)[1] == s[1] && s.subrange(0, k)[2] == s[2]);
+        assert(s.subrange(0, k)[3] == s[3] && s.subrange(0, k)[4] == s[4]);
+        lemma_no_xml_decl(x, s, i, p);
+    }
+}
+
+/// The `Misc*` after the XML declaration of the prolog before the document element at `i` ends at
+/// `b`, if it reaches `b` and `tail_start` follows.
+pub(crate) proof fn lemma_prolog_misc_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int), b: int)
+    requires
+        0 <= i,
+        i + 1 < s.len(),
+        prolog_parts(x, s, i, p),
+        s[i] == 0x3C && name_start_char()(s[i + 1]),
+        p.0 <= b <= s.len(),
+        star(p_misc())(s.subrange(p.0, b)),
+        starts(tail_start(), s, b),
+    ensures
+        p.1 == b,
+{
+    lemma_misc_star_det();
+    lemma_tail_starts(x, s, i, p);
+    lemma_det2(star(p_misc()), star(p_misc()), tail_start(), s, p.0, p.1, b);
+}
+
+/// The document type declaration of the prolog before the document element at `i`, if any, starts
+/// with `<!` and ends at `c`, if one ends there.
+pub(crate) proof fn lemma_prolog_doctype_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int))
+    requires
+        0 <= i,
+        i + 1 < s.len(),
+        prolog_parts(x, s, i, p),
+        s[i] == 0x3C && name_start_char()(s[i + 1]),
+    ensures
+        p.2 > p.1 ==> p.1 + 1 < s.len() && s[p.1 + 1] == 0x21,
+        p.2 == p.1 ==> p.1 == i && x.len() == 0,
+        p.1 + 1 < s.len() && s[p.1] == 0x3C && ((p.1 + 2 < s.len() && s[p.1 + 1] == 0x21 && s[p.1 + 2] == 0x44) || name_start_char()(
+            s[p.1 + 1],
+        )),
+        forall|c: int| p.1 < c <= s.len() && #[trigger] doctypedecl_with(x)(s.subrange(p.1, c)) ==> p.2 == c,
+{
+    if p.2 > p.1 {
+        let pp = lemma_dt_parts(x, s, p.1, p.2);
+    }
+    assert forall|c: int| p.1 < c <= s.len() && #[trigger] doctypedecl_with(x)(s.subrange(p.1, c)) implies p.2 == c by {
+        if p.2 > p.1 {
+            lemma_doctype_unique(s, p.1, p.2, c, x, x);
+        } else {
+            let pp = lemma_dt_parts(x, s, p.1, c);
+        }
     }
 }
 
