@@ -20,7 +20,10 @@
   and of attribute values (`spec/src/interp/treefuel.rs`). Ledger 0029 (#87) amends point 1: every
   rule reads `le_norm(s)`. Ledger 0030 (#88): the tree and attribute values read only legal
   character references. PR 4b.4c, part 2: the builder finds every tree (`lemma_doc_tree_complete`,
-  `doc_tree_full`)
+  `doc_tree_full`). PR 4c, part 1 (#90): the tree and the start tags of its document element name
+  the same elements, so `tree_measures` is read from the tree's names
+  (`spec/src/interp/treetags.rs`). PR 4c, part 2: its checker, `tree_limits`
+  (`spec/src/interp/treelimits.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

@@ -363,3 +363,59 @@ fn doc_tree_full_cases() {
         assert_eq!(full(s), None, "{s:?}");
     }
 }
+
+/// The smallest `max_size` at which the tree of `s` stays within the size limit
+/// (`interp::treelimits::tree_limits_of`), the other limits generous.
+fn min_size(s: &str) -> u64 {
+    use pruvo_spec::expansion::Budget;
+    use pruvo_spec::interp::treelimits::tree_limits_of;
+    let d = cps(s);
+    (0..10_000u64)
+        .find(|&n| {
+            let b = Budget {
+                max_depth: 64,
+                max_count: 100_000,
+                max_size: n,
+            };
+            match tree_limits_of(&d, b) {
+                Some(r) => !r.2,
+                None => panic!("no tree for {s}"),
+            }
+        })
+        .expect("within 10,000")
+}
+
+#[test]
+fn tree_limits_cases() {
+    use pruvo_spec::expansion::Budget;
+    use pruvo_spec::interp::treelimits::tree_limits_of;
+    let big = Budget {
+        max_depth: 64,
+        max_count: 100_000,
+        max_size: 1_000_000,
+    };
+    // No tree, no verdict.
+    assert_eq!(tree_limits_of(&cps("<a>"), big), None);
+    assert_eq!(
+        tree_limits_of(&cps("<a/>"), big),
+        Some((false, false, false))
+    );
+    let dtd = "<!DOCTYPE a [<!ENTITY e 'xxxxxxxxxx'><!ATTLIST a x CDATA '&e;'>]>";
+    // A default applied costs; one the tag specifies does not.
+    let applied = min_size(&format!("{dtd}<a/>"));
+    let specified = min_size(&format!("{dtd}<a x='y'/>"));
+    assert!(applied > specified, "{applied} vs {specified}");
+    // Each element that receives the default costs it again.
+    let two = min_size(&format!("{dtd}<a><a x='y'/><a/></a>"));
+    let one = min_size(&format!("{dtd}<a><a x='y'/><a x='y'/></a>"));
+    assert!(two > one, "{two} vs {one}");
+    // Elements read through a reference in content count too.
+    let dtd2 = |r: &str| {
+        format!(
+            "<!DOCTYPE a [<!ENTITY e 'xxxxxxxxxx'><!ATTLIST a x CDATA '&e;'><!ENTITY t '{r}'>]>"
+        )
+    };
+    let through_a = min_size(&format!("{}<a x='y'>&t;</a>", dtd2("<a/>")));
+    let through_b = min_size(&format!("{}<a x='y'>&t;</a>", dtd2("<b/>")));
+    assert!(through_a > through_b, "{through_a} vs {through_b}");
+}

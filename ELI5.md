@@ -23,7 +23,8 @@ Data flows one way: XML text goes into the checkers, and the answer comes out as
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
 limit". That answer is not complete yet. The whole-document result (`spec_document_result`) is
 specified, with the namespace rules in it, but the checkers still answer rule by rule: the one
-for the whole document waits for the checkers of the tree's budget and of unread references. So a
+for the whole document waits for the checker of unread references (the tree's budget has one,
+`interp/treelimits.rs`). So a
 document with, for example, an undeclared prefix can still be reported as well-formed today.
 
 ## What's inside

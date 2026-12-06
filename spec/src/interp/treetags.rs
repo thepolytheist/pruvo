@@ -657,31 +657,7 @@ pub proof fn lemma_attrs_names(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Se
         tag_names_t()(tag, tag_nm(tag)),
         tag_nm(tag) == seq![n] + spec_names(ats),
 {
-    let (ps, ks, pos) = choose|ps: Seq<Seq<u32>>, ks: Seq<int>, pos: Seq<int>|
-        #![trigger tag_parts_t()(tag, ps), ks.len(), pos.len()]
-        {
-            let m = ((ps.len() - 1) / 2) as int;
-            let specified = Seq::new(m as nat, |i: int| ps[1 + 2 * i]);
-            &&& tag_parts_t()(tag, ps)
-            &&& ps.len() >= 1
-            &&& ps[0] == n
-            &&& m <= ats.len()
-            &&& forall|i: int| 0 <= i < m ==> specified_att(ctx, n, ps[1 + 2 * i], ps[2 + 2 * i], #[trigger] ats[i])
-            &&& ks.len() == ats.len() - m && pos.len() == ats.len() - m
-            &&& forall|i: int| 0 <= i < ks.len() ==> !specified.contains(#[trigger] ats[m + i].name)
-            &&& forall|i: int| 0 <= i < ks.len() ==> #[trigger] defaulted_att(ctx, n, ats[m + i].name, ks[i], ats[m + i]) && default_at(
-                ctx,
-                n,
-                ats[m + i].name,
-                ks[i],
-                pos[i],
-            )
-            &&& forall|a: Seq<u32>|
-                has_default(ctx.sa, ctx.x0, n, a) && !specified.contains(a) ==> exists|i: int|
-                    0 <= i < ks.len() && #[trigger] ats[m + i].name == a
-            &&& forall|i: int, j: int|
-                0 <= i < j < ks.len() ==> #[trigger] ks[i] < #[trigger] ks[j] || (ks[i] == ks[j] && pos[i] < pos[j])
-        };
+    let (ps, ks, pos) = crate::interp::attrs::lemma_ta_witness(ctx, tag, n, ats);
     let m = ((ps.len() - 1) / 2) as int;
     lemma_tag_nm(tag, ps);
     crate::interp::treemeasure::lemma_names_specified(ps);
