@@ -463,3 +463,24 @@ fn tree_guard_cases() {
     };
     assert_eq!(tree_guard(&s, b).map(|r| r.2), Some(false));
 }
+
+#[test]
+fn unread_a_cases() {
+    use pruvo_spec::interp::unread::unread_a_of;
+    let f = |s: &str| unread_a_of(&cps(s));
+    // References with no replacement text, read by the document element.
+    assert_eq!(f("<a>&u;</a>"), Some(true));
+    assert_eq!(f("<a x='&u;'/>"), Some(true));
+    assert_eq!(
+        f("<!DOCTYPE a [<!ENTITY e SYSTEM 'f'>]><a>&e;</a>"),
+        Some(true)
+    );
+    assert_eq!(f("<!DOCTYPE a [<!ENTITY e '&u;'>]><a>&e;</a>"), Some(true));
+    // Predefined, internal, or none.
+    assert_eq!(f("<a>&amp;&lt;</a>"), Some(false));
+    assert_eq!(f("<!DOCTYPE a [<!ENTITY e 'x'>]><a>&e;</a>"), Some(false));
+    assert_eq!(f("<a/>"), Some(false));
+    // An unread entity that the document element does not reach.
+    assert_eq!(f("<!DOCTYPE a [<!ENTITY e '&u;'>]><a/>"), Some(false));
+    assert_eq!(f("<a>"), None);
+}

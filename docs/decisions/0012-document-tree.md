@@ -25,7 +25,8 @@
   (`spec/src/interp/treetags.rs`). PR 4c, part 2: its checker, `tree_limits`
   (`spec/src/interp/treelimits.rs`). PR 4c, part 3: `tree_guard`, the same limits decided
   from the start tags before the tree is built (`spec/src/interp/tagread.rs`), so the defaults
-  are charged before they are copied
+  are charged before they are copied. The checker of `OUT-OF-SCOPE-UNREAD-ENTITY`, part (A):
+  references the document element reads (`spec/src/interp/unread.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

@@ -800,9 +800,16 @@ proof fn lemma_guard_p(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, ts: Se
 /// (`outcome::tree_exceeds`), decided from the start tags of its document element
 /// (`tagread::element_tags`) before any tree is built: the defaults its elements receive are
 /// charged from their names, never copied. A flag set is a limit the tree exceeds; when the
-/// document has a tree, the flags are exactly `tree_exceeds`. `None` when the budgeted reading of
-/// the internal subset fails, or the start tags cannot be read; a caller then builds the tree and
-/// uses `tree_limits`.
+/// document has a tree, the flags are exactly `tree_exceeds`. `None` in two cases, which call for
+/// different steps:
+///
+/// - the budgeted reading of the internal subset fails: an earlier rule of
+///   `outcome::spec_document_result` decides the document, so build no tree (its reading of the
+///   DTD has no budget, and `tree_limits` requires that reading to succeed);
+/// - the start tags cannot be read: build the tree (`treefuel::doc_tree_full`) and use
+///   `tree_limits`.
+///
+/// A caller tells them apart by checking the budgeted reading first, as `tree_limits_of` does.
 #[verifier::spinoff_prover]
 pub fn tree_guard(s: &[u32], b: Budget) -> (r: Option<(bool, bool, bool)>)
     ensures

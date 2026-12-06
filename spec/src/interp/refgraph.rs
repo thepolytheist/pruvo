@@ -897,7 +897,7 @@ pub open spec fn from_roots(x: Seq<u32>, roots: Seq<RefT>, a: bool, n: Seq<u32>)
 }
 
 /// The marks of a search from the roots are the references `from_roots` reaches.
-proof fn lemma_reach(x: Seq<u32>, nv: Seq<RefT>, g: Seq<Vec<usize>>, roots: Seq<RefT>, starts: Seq<usize>, mk: Seq<bool>)
+pub(crate) proof fn lemma_reach(x: Seq<u32>, nv: Seq<RefT>, g: Seq<Vec<usize>>, roots: Seq<RefT>, starts: Seq<usize>, mk: Seq<bool>)
     requires
         graph_of(x, nv, g),
         starts.len() == roots.len(),
