@@ -79,12 +79,16 @@ Besides one checker module per spec module, a few files hold shared machinery:
   depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
   some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is
   a separate matter (`tagfuel.rs`).
-- `tagfuel.rs`: how much fuel those start tags need. As `treefuel.rs` does for the tree: the names
-  whose references read start tags stop growing within as many steps as there are names with a
-  replacement text, so a reading at any fuel is also a reading at that bound (`lemma_tags_at_bound`).
+- `tagfuel.rs`: how much fuel those start tags need. As `treefuel.rs` does for the tree, the names
+  whose references read start tags stop growing. A name with no replacement text reads none from
+  fuel 1 on, and after that each step adds a name that has one. So a reading at any fuel is also a
+  reading at `all.len() + 1`, and at any fuel above, when `all` lists every name with a replacement
+  text (`lemma_tags_at_bound`, `lemma_tags_at_fuel`).
 - `tagread.rs`: reads the start tags of an element, following references in content, without
-  building attribute values. Only one direction is proven: what it returns is a reading of the
-  start tags (`defaults::tag_element_t`).
+  building attribute values. Both directions are proven: what it returns is a reading of the start
+  tags (`defaults::tag_element_t`), and it returns one whenever one exists at its fuel.
+  `element_tags_full` runs it at `treefuel::covering_len`, a fuel past the bound, so it returns
+  nothing exactly when there is no reading at any fuel.
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,

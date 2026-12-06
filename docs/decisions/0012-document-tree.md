@@ -29,7 +29,8 @@
   references the document element reads (`spec/src/interp/unread.rs`). Part (B), step 1: two
   readings of the start tags of an element, at any fuels, are equal (`spec/src/interp/tagsuniq.rs`);
   step 2: a reading at any fuel is a reading at a fuel bound computed from the DTD
-  (`spec/src/interp/tagfuel.rs`)
+  (`spec/src/interp/tagfuel.rs`); step 3: the start-tags reader finds the reading whenever there
+  is one (`element_tags_full`, `spec/src/interp/tagread.rs`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

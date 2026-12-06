@@ -841,6 +841,7 @@ pub proof fn lemma_doc_tree_complete(s: Seq<u32>, e: RawElement, x0: Seq<u32>, i
 pub fn covering_len(x: &[u32]) -> (r: usize)
     ensures
         exists|al: Seq<Seq<u32>>| covers_x(x@, al) && al.len() == r,
+        exists|rl: Seq<Seq<u32>>| crate::interp::tagfuel::rt_covered(x@, rl) && rl.len() + 1 <= r,
 {
     let (mut names, _rts) = internal_entities_of(x);
     let ghost n0 = names@.len();
@@ -893,6 +894,12 @@ pub fn covering_len(x: &[u32]) -> (r: usize)
         assert(covers_x(x@, al));
         assert(al.len() == names@.len());
         assert(covers_x(x@, al) && al.len() == names@.len());
+        let rl = old_names.map_values(|v: Vec<u32>| v@);
+        assert forall|n: Seq<u32>, r: Seq<u32>| #[trigger] rt_of(x@, n, r) implies rl.contains(n) by {
+            let k = choose|k: int| 0 <= k < old_names.len() && old_names[k]@ == n && _rts@[k]@ == r;
+            assert(rl[k] == n);
+        }
+        assert(crate::interp::tagfuel::rt_covered(x@, rl) && rl.len() + 1 <= names@.len());
     }
     names.len()
 }
