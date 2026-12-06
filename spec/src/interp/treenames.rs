@@ -26,7 +26,7 @@ use crate::interp::attrs::defaults_for;
 #[cfg(verus_only)]
 use crate::interp::content::{Event, ser_node};
 use crate::interp::entities::seq_eq;
-use crate::interp::namespaces::is_qname;
+use crate::interp::namespaces::is_qname_by_parts;
 #[cfg(verus_only)]
 use crate::interp::namespaces::{ev_all, lemma_ev_all_cat};
 #[cfg(verus_only)]
@@ -758,7 +758,7 @@ pub fn tag_qnames_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
             forall|q: int| 0 <= q < k ==> ns_p_qname()(#[trigger] nm[q]),
         decreases names@.len() - k,
     {
-        if !is_qname(names[k].as_slice()) {
+        if !is_qname_by_parts(names[k].as_slice()) {
             proof {
                 assert(nm[k as int] == names@[k as int]@);
             }
@@ -792,7 +792,7 @@ pub fn tag_qnames_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
         decreases defs@.len() - d,
     {
         let a = defs[d].0.as_slice();
-        if !names_has(names, a) && !is_qname(a) {
+        if !names_has(names, a) && !is_qname_by_parts(a) {
             proof {
                 assert(default_at(ctx, n@, defs@[d as int].0@, defs@[d as int].1 as int, defs@[d as int].2 as int));
                 assert(crate::defaults::att_default_of(sa, x0@, n@, a@, defs@[d as int].1 as int, defs@[d as int].3@));
