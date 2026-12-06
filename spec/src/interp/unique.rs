@@ -1971,7 +1971,7 @@ pub open spec fn char_at(l: Lang, idx: int, p: spec_fn(u32) -> bool) -> bool {
 }
 
 /// How each kind of [29] `markupdecl` starts.
-proof fn lemma_markupdecl_prefixes()
+pub(crate) proof fn lemma_markupdecl_prefixes()
     ensures
         char_at(p_markupdecl(), 0, |x: u32| x == 0x3C),
         char_at(p_element_decl(), 1, |x: u32| x == 0x21),
@@ -2245,42 +2245,30 @@ proof fn lemma_skip_spaces(x: Seq<u32>, b: Seq<int>, k: int, j: int) -> (k2: int
     }
 }
 
-/// The walk of `lemma_aligned`: from a common position `i` of the atoms and the declarations
-/// up to `p`.
-proof fn lemma_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int, e: int)
+/// The walk from a common position `i` of the atoms and of whole declarations and white space up
+/// to `p`: `p` is a boundary of the atoms, or inside an atom of white space.
+pub(crate) proof fn lemma_walk_to(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int) -> (k2: int)
     requires
         atoms_ok(x, b),
         0 <= k < b.len(),
-        b[k] <= i <= p <= e <= x.len(),
+        b[k] <= i <= p <= x.len(),
         b[k] == i || (k + 1 < b.len() && i < b[k + 1] && space_atom(x, b[k], b[k + 1])),
         in_star(alt(p_markupdecl(), p_s()), x.subrange(i, p)),
-        p_markupdecl()(x.subrange(p, e)),
     ensures
-        exists|k2: int| 0 <= k2 && k2 + 1 < b.len() && b[k2] == p && #[trigger] b[k2 + 1] == e,
+        0 <= k2 < b.len(),
+        b[k2] <= p,
+        b[k2] == p || (k2 + 1 < b.len() && p < b[k2 + 1] && space_atom(x, b[k2], b[k2 + 1])),
     decreases p - i,
 {
     hide(p_markupdecl);
     hide(p_s);
     lemma_atom(x, b, k);
     lemma_atom_bounds(x, b, k);
-    lemma_markupdecl_lt(x.subrange(p, e));
-    assert(x.subrange(p, e)[0] == x[p]);
-    lemma_markupdecl_det(anything());
-    lemma_runs();
     if i == p {
-        if b[k] < i {
-            assert(space()(x[p]));
-        } else {
-            assert(k + 1 < b.len());
-            lemma_atom_bounds(x, b, k + 1);
-            if !p_markupdecl()(x.subrange(b[k], b[k + 1])) {
-                assert(space()(x[b[k]]));
-            }
-            assert(anything()(x.subrange(e, e)));
-            assert(anything()(x.subrange(b[k + 1], b[k + 1])));
-            lemma_det2(p_markupdecl(), p_markupdecl(), anything(), x, p, e, b[k + 1]);
-        }
+        k
     } else {
+        lemma_markupdecl_det(anything());
+        lemma_runs();
         let u = x.subrange(i, p);
         let m = choose|m: int| 1 <= m <= u.len() && #[trigger] alt(p_markupdecl(), p_s())(u.subrange(0, m)) && in_star(
             alt(p_markupdecl(), p_s()),
@@ -2302,7 +2290,7 @@ proof fn lemma_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int, e: int)
             assert(anything()(x.subrange(i + m, i + m)));
             assert(anything()(x.subrange(b[k + 1], b[k + 1])));
             lemma_det2(p_markupdecl(), p_markupdecl(), anything(), x, i, i + m, b[k + 1]);
-            lemma_walk(x, b, k + 1, i + m, p, e);
+            lemma_walk_to(x, b, k + 1, i + m, p)
         } else {
             let j = i + m;
             assert forall|q: int| b[k] <= q < j implies space()(#[trigger] x[q]) by {
@@ -2311,7 +2299,7 @@ proof fn lemma_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int, e: int)
                 }
             }
             let k2 = lemma_skip_spaces(x, b, k, j);
-            lemma_walk(x, b, k2, j, p, e);
+            lemma_walk_to(x, b, k2, j, p)
         }
     }
 }
@@ -2327,8 +2315,28 @@ pub proof fn lemma_aligned(x: Seq<u32>, b: Seq<int>, p: int, e: int)
     ensures
         exists|k: int| 0 <= k && k + 1 < b.len() && b[k] == p && #[trigger] b[k + 1] == e,
 {
+    hide(p_markupdecl);
+    hide(p_s);
     lemma_atom(x, b, 0);
-    lemma_walk(x, b, 0, 0, p, e);
+    let k = lemma_walk_to(x, b, 0, 0, p);
+    lemma_atom(x, b, k);
+    lemma_atom_bounds(x, b, k);
+    lemma_markupdecl_lt(x.subrange(p, e));
+    assert(x.subrange(p, e)[0] == x[p]);
+    lemma_markupdecl_det(anything());
+    lemma_runs();
+    if b[k] < p {
+        assert(space()(x[p]));
+    } else {
+        assert(k + 1 < b.len());
+        lemma_atom_bounds(x, b, k + 1);
+        if !p_markupdecl()(x.subrange(b[k], b[k + 1])) {
+            assert(space()(x[b[k]]));
+        }
+        assert(anything()(x.subrange(e, e)));
+        assert(anything()(x.subrange(b[k + 1], b[k + 1])));
+        lemma_det2(p_markupdecl(), p_markupdecl(), anything(), x, p, e, b[k + 1]);
+    }
 }
 
 } // verus!

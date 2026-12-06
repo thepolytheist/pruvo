@@ -332,6 +332,7 @@ proof fn lemma_pieces_same(
 
 /// A text has at most one trace of `item_s(i1)` and `item_s(i2)` between them, when `i1` and
 /// `i2` agree.
+#[verifier::spinoff_prover]
 proof fn lemma_items_unique(
     i1: spec_fn(Seq<u32>, Seq<u32>) -> bool,
     i2: spec_fn(Seq<u32>, Seq<u32>) -> bool,

@@ -92,6 +92,35 @@ Besides one checker module per spec module, a few files hold shared machinery:
   default they receive is normalized and its references are read (`lemma_tree_no_unread_b`).
   Together, `lemma_tree_not_out_of_scope`. This is the first step of building no over-budget tree
   in `document_result`.
+- `normexists.rs`, `attrsexist.rs`, `dfltlegal.rs`, `dfltnorm.rs`, `tagsexist.rs`, `ctrace.rs`,
+  `tagsok.rs`, `treeexists.rs`: the other direction. A document that passes the XML 1.0 rules and
+  does not break `OUT-OF-SCOPE-UNREAD-ENTITY` has a tree (`treeexists::lemma_tree_exists`). In
+  order:
+  - `normexists.rs`: an attribute value normalizes when every reference it reaches is read. A
+    reference read in an attribute value that reaches no unread one has a normalized text
+    (`lemma_reached_att_norm`), by induction on the depth of its expansion (`t4a.rs`).
+  - `attrsexist.rs`: a start tag has its attribute list when its values and its unspecified
+    defaults normalize (`lemma_tag_attributes_exist`). The defaults are listed by walking the
+    declarations in order, and each declaration from its start.
+  - `dfltlegal.rs`: a default value's references are among its declaration's
+    (`lemma_default_refs_in`), and its character references are legal. Every declaration the
+    reading of the DTD records is written whole into the DTD as read, after whole declarations
+    and white space (`lemma_roots_in_text`), so it is one piece of the reading that WFC Legal
+    Character checks (`lemma_root_legal`, with `unique.rs`'s alignment).
+  - `dfltnorm.rs`: so a default value whose references reach no unread one normalizes
+    (`lemma_default_has_norm`).
+  - `tagsexist.rs`: the document element has a reading of its start tags
+    (`lemma_doc_tags_exist`), from T4a's expansion.
+  - `ctrace.rs`: a trace of content that keeps start tags, character references and entity
+    references as items (`c_element`). It is built from the start-tag reading, and checked
+    against the reference traces.
+  - `tagsok.rs`: each tag's values' references are among the tag's (`lemma_tag_values`), so its
+    specified values normalize (`lemma_spec_ok`); its defaults normalize because part (B) of
+    `OUT-OF-SCOPE-UNREAD-ENTITY` does not hold (`lemma_defaults_ok`).
+  - `treeexists.rs`: a `c_element` trace whose tags have attributes, whose character references
+    are legal and whose references read nodes gives a tree trace (`lemma_c_tree_at`). Every
+    reference the document element reaches in content reads nodes (`lemma_nodes_exist`, by
+    induction on the depth of references), so the document has a tree.
 - `tagsuniq.rs`: two readings of the start tags of an element, through references followed to any
   depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
   some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is
@@ -117,7 +146,8 @@ Besides one checker module per spec module, a few files hold shared machinery:
   `docmodel.rs`). `document_result` checks the whole outcome: each rule in order by its own
   checker, among them unread references (`unread.rs`) and the tree's budget, from the start tags
   (`treelimits.rs`, `tree_guard`). An accepted document carries its `model::Document`, or none
-  when it has no tree: that every document passing the rules has one is not proven yet.
+  when it has no tree: every document passing the rules has one (`treeexists.rs`), but the
+  checker does not use that yet.
 
 ## The contract every checker states
 

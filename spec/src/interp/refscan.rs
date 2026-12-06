@@ -42,10 +42,10 @@ use crate::element::{
 };
 #[cfg(verus_only)]
 use crate::expansion::{
-    att_def_t, att_text_char, att_text_t, att_value_t, attlist_default_refs, attribute_t,
-    char_leaf, content_t, content_t_with, default_decl_t, element_char_refs, element_refs,
-    element_t, element_t_at, element_t_with, empty_elem_tag_t, entity_ref_quiet, name_leaf,
-    nothing, ref_name, reference_t, rt_char_refs, rt_refs, stag_t,
+    att_def_t, att_text_char, att_text_t, att_value_t, attlist_decl_t, attlist_default_refs,
+    attribute_t, char_leaf, content_t, content_t_with, default_decl_t, element_char_refs,
+    element_refs, element_t, element_t_at, element_t_with, empty_elem_tag_t, entity_ref_quiet,
+    name_leaf, nothing, ref_name, reference_t, rt_char_refs, rt_refs, stag_t,
 };
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -2001,11 +2001,11 @@ pub open spec fn tag_plain(c: u32) -> bool {
     c != 0x22 && c != 0x27 && c != 0x3E
 }
 
-proof fn lemma_scan_tag_plain(s: Seq<u32>)
+pub(crate) proof fn lemma_scan_tag_plain(cr: bool, s: Seq<u32>)
     requires
         forall|i: int| 0 <= i < s.len() ==> tag_plain(#[trigger] s[i]),
     ensures
-        scan(false, Sc::Tag, s) == (Sc::Tag, Seq::<RefT>::empty()),
+        scan(cr, Sc::Tag, s) == (Sc::Tag, Seq::<RefT>::empty()),
     decreases s.len(),
 {
     if s.len() > 0 {
@@ -2013,8 +2013,8 @@ proof fn lemma_scan_tag_plain(s: Seq<u32>)
         assert forall|i: int| 0 <= i < rest.len() implies tag_plain(#[trigger] rest[i]) by {
             assert(rest[i] == s[i + 1]);
         }
-        lemma_scan_tag_plain(rest);
-        lemma_scan_cons(false, Sc::Tag, s[0], rest);
+        lemma_scan_tag_plain(cr, rest);
+        lemma_scan_cons(cr, Sc::Tag, s[0], rest);
         assert(seq![s[0]] + rest =~= s);
         assert(tag_plain(s[0]));
         assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
@@ -2022,34 +2022,34 @@ proof fn lemma_scan_tag_plain(s: Seq<u32>)
 }
 
 /// A literal without a quote or `>` leaves a tag as it is.
-proof fn lemma_lcons_tag_lit(t: Seq<u32>)
+pub(crate) proof fn lemma_lcons_tag_lit(cr: bool, t: Seq<u32>)
     requires
         forall|i: int| 0 <= i < t.len() ==> tag_plain(#[trigger] t[i]),
     ensures
-        lcons(false, lit(t), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(t), Sc::Tag, Sc::Tag),
 {
-    lemma_scan_tag_plain(t);
+    lemma_scan_tag_plain(cr, t);
 }
 
 /// The keywords and punctuation of [52]-[60] leave a tag as they are.
-proof fn lemma_lcons_attlist_lits()
+pub(crate) proof fn lemma_lcons_attlist_lits(cr: bool)
     ensures
-        lcons(false, lit(str("<!ATTLIST")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("#REQUIRED")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("#IMPLIED")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("#FIXED")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("CDATA")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("ID")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("IDREF")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("IDREFS")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("ENTITY")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("ENTITIES")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("NMTOKEN")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("NMTOKENS")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("NOTATION")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("(")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str(")")), Sc::Tag, Sc::Tag),
-        lcons(false, lit(str("|")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("<!ATTLIST")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("#REQUIRED")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("#IMPLIED")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("#FIXED")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("CDATA")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("ID")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("IDREF")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("IDREFS")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("ENTITY")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("ENTITIES")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("NMTOKEN")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("NMTOKENS")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("NOTATION")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("(")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str(")")), Sc::Tag, Sc::Tag),
+        lcons(cr, lit(str("|")), Sc::Tag, Sc::Tag),
 {
     reveal_strlit("<!ATTLIST");
     reveal_strlit("#REQUIRED");
@@ -2067,55 +2067,55 @@ proof fn lemma_lcons_attlist_lits()
     reveal_strlit("(");
     reveal_strlit(")");
     reveal_strlit("|");
-    lemma_lcons_tag_lit(str("<!ATTLIST"));
-    lemma_lcons_tag_lit(str("#REQUIRED"));
-    lemma_lcons_tag_lit(str("#IMPLIED"));
-    lemma_lcons_tag_lit(str("#FIXED"));
-    lemma_lcons_tag_lit(str("CDATA"));
-    lemma_lcons_tag_lit(str("ID"));
-    lemma_lcons_tag_lit(str("IDREF"));
-    lemma_lcons_tag_lit(str("IDREFS"));
-    lemma_lcons_tag_lit(str("ENTITY"));
-    lemma_lcons_tag_lit(str("ENTITIES"));
-    lemma_lcons_tag_lit(str("NMTOKEN"));
-    lemma_lcons_tag_lit(str("NMTOKENS"));
-    lemma_lcons_tag_lit(str("NOTATION"));
-    lemma_lcons_tag_lit(str("("));
-    lemma_lcons_tag_lit(str(")"));
-    lemma_lcons_tag_lit(str("|"));
+    lemma_lcons_tag_lit(cr, str("<!ATTLIST"));
+    lemma_lcons_tag_lit(cr, str("#REQUIRED"));
+    lemma_lcons_tag_lit(cr, str("#IMPLIED"));
+    lemma_lcons_tag_lit(cr, str("#FIXED"));
+    lemma_lcons_tag_lit(cr, str("CDATA"));
+    lemma_lcons_tag_lit(cr, str("ID"));
+    lemma_lcons_tag_lit(cr, str("IDREF"));
+    lemma_lcons_tag_lit(cr, str("IDREFS"));
+    lemma_lcons_tag_lit(cr, str("ENTITY"));
+    lemma_lcons_tag_lit(cr, str("ENTITIES"));
+    lemma_lcons_tag_lit(cr, str("NMTOKEN"));
+    lemma_lcons_tag_lit(cr, str("NMTOKENS"));
+    lemma_lcons_tag_lit(cr, str("NOTATION"));
+    lemma_lcons_tag_lit(cr, str("("));
+    lemma_lcons_tag_lit(cr, str(")"));
+    lemma_lcons_tag_lit(cr, str("|"));
 }
 
 /// [54] `AttType` leaves a tag as it is.
-proof fn lemma_lcons_att_type()
+pub(crate) proof fn lemma_lcons_att_type(cr: bool)
     ensures
-        lcons(false, p_att_type(), Sc::Tag, Sc::Tag),
+        lcons(cr, p_att_type(), Sc::Tag, Sc::Tag),
 {
     let t = Sc::Tag;
-    lemma_lcons_attlist_lits();
-    lemma_lcons_names(false);
-    lemma_lcons_s(false);
-    assert(name_inert(false, Sc::Tag));
-    lemma_lcons_class(false, name_char(), t, t);
-    lemma_lcons_plus(false, class(name_char()), t);
+    lemma_lcons_attlist_lits(cr);
+    lemma_lcons_names(cr);
+    lemma_lcons_s(cr);
+    assert(name_inert(cr, Sc::Tag));
+    lemma_lcons_class(cr, name_char(), t, t);
+    lemma_lcons_plus(cr, class(name_char()), t);
     let os = opt(p_s());
     let bar = lit(str("|"));
     // [56]
-    lemma_lcons_alt(false, lit(str("NMTOKEN")), lit(str("NMTOKENS")), t, t);
-    lemma_lcons_alt(false, lit(str("ENTITIES")), alt(lit(str("NMTOKEN")), lit(str("NMTOKENS"))), t, t);
-    lemma_lcons_alt(false, lit(str("ENTITY")), alt(lit(str("ENTITIES")), alt(lit(str("NMTOKEN")), lit(str("NMTOKENS")))), t, t);
-    lemma_lcons_alt(false,
+    lemma_lcons_alt(cr, lit(str("NMTOKEN")), lit(str("NMTOKENS")), t, t);
+    lemma_lcons_alt(cr, lit(str("ENTITIES")), alt(lit(str("NMTOKEN")), lit(str("NMTOKENS"))), t, t);
+    lemma_lcons_alt(cr, lit(str("ENTITY")), alt(lit(str("ENTITIES")), alt(lit(str("NMTOKEN")), lit(str("NMTOKENS")))), t, t);
+    lemma_lcons_alt(cr,
         lit(str("IDREFS")),
         alt(lit(str("ENTITY")), alt(lit(str("ENTITIES")), alt(lit(str("NMTOKEN")), lit(str("NMTOKENS"))))),
         t,
         t,
     );
-    lemma_lcons_alt(false,
+    lemma_lcons_alt(cr,
         lit(str("IDREF")),
         alt(lit(str("IDREFS")), alt(lit(str("ENTITY")), alt(lit(str("ENTITIES")), alt(lit(str("NMTOKEN")), lit(str("NMTOKENS")))))),
         t,
         t,
     );
-    lemma_lcons_alt(false,
+    lemma_lcons_alt(cr,
         lit(str("ID")),
         alt(
             lit(str("IDREF")),
@@ -2124,98 +2124,118 @@ proof fn lemma_lcons_att_type()
         t,
         t,
     );
-    assert(lcons(false, p_tokenized_type(), t, t));
+    assert(lcons(cr, p_tokenized_type(), t, t));
     // [58]
-    lemma_lcons_cat(false, os, p_name_grammar(), t, t, t);
-    lemma_lcons_cat(false, bar, cat(os, p_name_grammar()), t, t, t);
-    lemma_lcons_cat(false, os, cat(bar, cat(os, p_name_grammar())), t, t, t);
-    lemma_lcons_star(false, notation_type_more(), t);
-    lemma_lcons_cat(false, os, lit(str(")")), t, t, t);
-    lemma_lcons_cat(false, star(notation_type_more()), cat(os, lit(str(")"))), t, t, t);
-    lemma_lcons_cat(false, p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")")))), t, t, t);
-    lemma_lcons_cat(false, os, cat(p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")"))))), t, t, t);
-    lemma_lcons_cat(false, lit(str("(")), cat(os, cat(p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")")))))), t, t, t);
-    lemma_lcons_cat(false,
+    lemma_lcons_cat(cr, os, p_name_grammar(), t, t, t);
+    lemma_lcons_cat(cr, bar, cat(os, p_name_grammar()), t, t, t);
+    lemma_lcons_cat(cr, os, cat(bar, cat(os, p_name_grammar())), t, t, t);
+    lemma_lcons_star(cr, notation_type_more(), t);
+    lemma_lcons_cat(cr, os, lit(str(")")), t, t, t);
+    lemma_lcons_cat(cr, star(notation_type_more()), cat(os, lit(str(")"))), t, t, t);
+    lemma_lcons_cat(cr, p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")")))), t, t, t);
+    lemma_lcons_cat(cr, os, cat(p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")"))))), t, t, t);
+    lemma_lcons_cat(cr, lit(str("(")), cat(os, cat(p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")")))))), t, t, t);
+    lemma_lcons_cat(cr,
         p_s(),
         cat(lit(str("(")), cat(os, cat(p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")"))))))),
         t,
         t,
         t,
     );
-    lemma_lcons_cat(false,
+    lemma_lcons_cat(cr,
         lit(str("NOTATION")),
         cat(p_s(), cat(lit(str("(")), cat(os, cat(p_name_grammar(), cat(star(notation_type_more()), cat(os, lit(str(")")))))))),
         t,
         t,
         t,
     );
-    assert(lcons(false, p_notation_type(), t, t));
+    assert(lcons(cr, p_notation_type(), t, t));
     // [59]
-    lemma_lcons_cat(false, os, p_nmtoken(), t, t, t);
-    lemma_lcons_cat(false, bar, cat(os, p_nmtoken()), t, t, t);
-    lemma_lcons_cat(false, os, cat(bar, cat(os, p_nmtoken())), t, t, t);
-    lemma_lcons_star(false, enumeration_more(), t);
-    lemma_lcons_cat(false, star(enumeration_more()), cat(os, lit(str(")"))), t, t, t);
-    lemma_lcons_cat(false, p_nmtoken(), cat(star(enumeration_more()), cat(os, lit(str(")")))), t, t, t);
-    lemma_lcons_cat(false, os, cat(p_nmtoken(), cat(star(enumeration_more()), cat(os, lit(str(")"))))), t, t, t);
-    lemma_lcons_cat(false, lit(str("(")), cat(os, cat(p_nmtoken(), cat(star(enumeration_more()), cat(os, lit(str(")")))))), t, t, t);
-    assert(lcons(false, p_enumeration(), t, t));
-    lemma_lcons_alt(false, p_notation_type(), p_enumeration(), t, t);
-    lemma_lcons_alt(false, p_tokenized_type(), p_enumerated_type(), t, t);
-    lemma_lcons_alt(false, p_string_type(), alt(p_tokenized_type(), p_enumerated_type()), t, t);
+    lemma_lcons_cat(cr, os, p_nmtoken(), t, t, t);
+    lemma_lcons_cat(cr, bar, cat(os, p_nmtoken()), t, t, t);
+    lemma_lcons_cat(cr, os, cat(bar, cat(os, p_nmtoken())), t, t, t);
+    lemma_lcons_star(cr, enumeration_more(), t);
+    lemma_lcons_cat(cr, star(enumeration_more()), cat(os, lit(str(")"))), t, t, t);
+    lemma_lcons_cat(cr, p_nmtoken(), cat(star(enumeration_more()), cat(os, lit(str(")")))), t, t, t);
+    lemma_lcons_cat(cr, os, cat(p_nmtoken(), cat(star(enumeration_more()), cat(os, lit(str(")"))))), t, t, t);
+    lemma_lcons_cat(cr, lit(str("(")), cat(os, cat(p_nmtoken(), cat(star(enumeration_more()), cat(os, lit(str(")")))))), t, t, t);
+    assert(lcons(cr, p_enumeration(), t, t));
+    lemma_lcons_alt(cr, p_notation_type(), p_enumeration(), t, t);
+    lemma_lcons_alt(cr, p_tokenized_type(), p_enumerated_type(), t, t);
+    lemma_lcons_alt(cr, p_string_type(), alt(p_tokenized_type(), p_enumerated_type()), t, t);
+}
+
+/// [53] `AttDef` leaves a tag as it is, emitting the references of its default value.
+pub(crate) proof fn lemma_tcons_att_def(cr: bool)
+    ensures
+        tcons(cr, att_def_t(np(), cleaf(cr), eleaf(cr, true)), Sc::Tag, Sc::Tag),
+{
+    let t = Sc::Tag;
+    let ea = eleaf(cr, true);
+    lemma_leaves();
+    lemma_lcons_attlist_lits(cr);
+    lemma_lcons_att_type(cr);
+    lemma_lcons_names(cr);
+    lemma_lcons_s(cr);
+    lemma_lcons_tag_lits(cr);
+    lemma_tcons_att_value(cr);
+    lemma_tcons_lang(cr, lit(str("#REQUIRED")), t, t);
+    lemma_tcons_lang(cr, lit(str("#IMPLIED")), t, t);
+    lemma_tcons_lang(cr, lit(str("#FIXED")), t, t);
+    lemma_tcons_lang(cr, p_s(), t, t);
+    lemma_tcons_lang(cr, p_name_grammar(), t, t);
+    lemma_tcons_lang(cr, p_att_type(), t, t);
+    lemma_tcons_lang(cr, lit(str("<!ATTLIST")), t, t);
+    lemma_tcons_lang(cr, lit(str(">")), t, Sc::Content);
+    let fixed = t_cat(t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()));
+    lemma_tcons_cat(cr, t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()), t, t, t);
+    lemma_tcons_opt(cr, fixed, t);
+    lemma_tcons_cat(cr, t_opt(fixed), att_value_t(np(), cleaf(cr), ea), t, t, t);
+    lemma_tcons_alt(cr, t_lang(lit(str("#IMPLIED")), np()), t_cat(t_opt(fixed), att_value_t(np(), cleaf(cr), ea)), t, t);
+    lemma_tcons_alt(cr,
+        t_lang(lit(str("#REQUIRED")), np()),
+        t_alt(t_lang(lit(str("#IMPLIED")), np()), t_cat(t_opt(fixed), att_value_t(np(), cleaf(cr), ea))),
+        t,
+        t,
+    );
+    let dd = default_decl_t(np(), cleaf(cr), ea);
+    assert(tcons(cr, dd, t, t));
+    let s_ = t_lang(p_s(), np());
+    lemma_tcons_cat(cr, s_, dd, t, t, t);
+    lemma_tcons_cat(cr, t_lang(p_att_type(), np()), t_cat(s_, dd), t, t, t);
+    lemma_tcons_cat(cr, s_, t_cat(t_lang(p_att_type(), np()), t_cat(s_, dd)), t, t, t);
+    lemma_tcons_cat(cr, t_lang(p_name_grammar(), np()), t_cat(s_, t_cat(t_lang(p_att_type(), np()), t_cat(s_, dd))), t, t, t);
+    lemma_tcons_cat(cr, s_, t_cat(t_lang(p_name_grammar(), np()), t_cat(s_, t_cat(t_lang(p_att_type(), np()), t_cat(s_, dd)))), t, t, t);
 }
 
 /// [52] `AttlistDecl` takes the machine from a tag to content, emitting the references of its
 /// default values.
-proof fn lemma_tcons_attlist()
+pub(crate) proof fn lemma_tcons_attlist(cr: bool)
     ensures
-        tcons(false, attlist_default_refs(), Sc::Tag, Sc::Content),
+        tcons(cr, attlist_decl_t(np(), cleaf(cr), eleaf(cr, true)), Sc::Tag, Sc::Content),
 {
     let t = Sc::Tag;
-    let ea = name_leaf(true);
-    lemma_lcons_attlist_lits();
-    lemma_lcons_att_type();
-    lemma_lcons_names(false);
-    lemma_lcons_s(false);
-    lemma_lcons_tag_lits(false);
-    lemma_tcons_att_value(false);
-    lemma_tcons_lang(false, lit(str("#REQUIRED")), t, t);
-    lemma_tcons_lang(false, lit(str("#IMPLIED")), t, t);
-    lemma_tcons_lang(false, lit(str("#FIXED")), t, t);
-    lemma_tcons_lang(false, p_s(), t, t);
-    lemma_tcons_lang(false, p_name_grammar(), t, t);
-    lemma_tcons_lang(false, p_att_type(), t, t);
-    lemma_tcons_lang(false, lit(str("<!ATTLIST")), t, t);
-    lemma_tcons_lang(false, lit(str(">")), t, Sc::Content);
-    let fixed = t_cat(t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()));
-    lemma_tcons_cat(false, t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()), t, t, t);
-    lemma_tcons_opt(false, fixed, t);
-    lemma_tcons_cat(false, t_opt(fixed), att_value_t(np(), np(), ea), t, t, t);
-    lemma_tcons_alt(false, t_lang(lit(str("#IMPLIED")), np()), t_cat(t_opt(fixed), att_value_t(np(), np(), ea)), t, t);
-    lemma_tcons_alt(false,
-        t_lang(lit(str("#REQUIRED")), np()),
-        t_alt(t_lang(lit(str("#IMPLIED")), np()), t_cat(t_opt(fixed), att_value_t(np(), np(), ea))),
-        t,
-        t,
-    );
-    let dd = default_decl_t(np(), np(), ea);
-    assert(tcons(false, dd, t, t));
+    let ea = eleaf(cr, true);
+    lemma_leaves();
+    lemma_lcons_attlist_lits(cr);
+    lemma_lcons_names(cr);
+    lemma_lcons_s(cr);
+    lemma_lcons_tag_lits(cr);
+    lemma_tcons_lang(cr, p_s(), t, t);
+    lemma_tcons_lang(cr, p_name_grammar(), t, t);
+    lemma_tcons_lang(cr, lit(str("<!ATTLIST")), t, t);
+    lemma_tcons_lang(cr, lit(str(">")), t, Sc::Content);
     let s_ = t_lang(p_s(), np());
-    lemma_tcons_cat(false, s_, dd, t, t, t);
-    lemma_tcons_cat(false, t_lang(p_att_type(), np()), t_cat(s_, dd), t, t, t);
-    lemma_tcons_cat(false, s_, t_cat(t_lang(p_att_type(), np()), t_cat(s_, dd)), t, t, t);
-    lemma_tcons_cat(false, t_lang(p_name_grammar(), np()), t_cat(s_, t_cat(t_lang(p_att_type(), np()), t_cat(s_, dd))), t, t, t);
-    lemma_tcons_cat(false, s_, t_cat(t_lang(p_name_grammar(), np()), t_cat(s_, t_cat(t_lang(p_att_type(), np()), t_cat(s_, dd)))), t, t, t);
-    let ad = att_def_t(np(), np(), ea);
-    assert(tcons(false, ad, t, t));
-    lemma_tcons_star(false, ad, t);
-    lemma_tcons_opt(false, s_, t);
+    lemma_tcons_att_def(cr);
+    let ad = att_def_t(np(), cleaf(cr), ea);
+    lemma_tcons_star(cr, ad, t);
+    lemma_tcons_opt(cr, s_, t);
     let gt = t_lang(lit(str(">")), np());
-    lemma_tcons_cat(false, t_opt(s_), gt, t, t, Sc::Content);
-    lemma_tcons_cat(false, t_star(ad), t_cat(t_opt(s_), gt), t, t, Sc::Content);
-    lemma_tcons_cat(false, t_lang(p_name_grammar(), np()), t_cat(t_star(ad), t_cat(t_opt(s_), gt)), t, t, Sc::Content);
-    lemma_tcons_cat(false, s_, t_cat(t_lang(p_name_grammar(), np()), t_cat(t_star(ad), t_cat(t_opt(s_), gt))), t, t, Sc::Content);
-    lemma_tcons_cat(false,
+    lemma_tcons_cat(cr, t_opt(s_), gt, t, t, Sc::Content);
+    lemma_tcons_cat(cr, t_star(ad), t_cat(t_opt(s_), gt), t, t, Sc::Content);
+    lemma_tcons_cat(cr, t_lang(p_name_grammar(), np()), t_cat(t_star(ad), t_cat(t_opt(s_), gt)), t, t, Sc::Content);
+    lemma_tcons_cat(cr, s_, t_cat(t_lang(p_name_grammar(), np()), t_cat(t_star(ad), t_cat(t_opt(s_), gt))), t, t, Sc::Content);
+    lemma_tcons_cat(cr,
         t_lang(lit(str("<!ATTLIST")), np()),
         t_cat(s_, t_cat(t_lang(p_name_grammar(), np()), t_cat(t_star(ad), t_cat(t_opt(s_), gt)))),
         t,
@@ -2224,14 +2244,15 @@ proof fn lemma_tcons_attlist()
     );
 }
 
-/// The traced [52] has a trace exactly for the strings of [52].
-proof fn lemma_tagree_attlist()
+/// The traced [53] has a trace exactly for the strings of [53].
+pub(crate) proof fn lemma_tagree_att_def(cr: bool)
     ensures
-        tagree(attlist_default_refs(), p_attlist_decl()),
+        tagree(att_def_t(np(), cleaf(cr), eleaf(cr, true)), p_att_def()),
 {
-    let ea = name_leaf(true);
-    lemma_tagree_tags(false);
-    assert(tagree(att_value_t(np(), np(), ea), p_att_value()));
+    let ea = eleaf(cr, true);
+    lemma_leaves();
+    lemma_tagree_tags(cr);
+    assert(tagree(att_value_t(np(), cleaf(cr), ea), p_att_value()));
     lemma_tagree_lang(lit(str("#REQUIRED")), np());
     lemma_tagree_lang(lit(str("#IMPLIED")), np());
     lemma_tagree_lang(lit(str("#FIXED")), np());
@@ -2244,20 +2265,20 @@ proof fn lemma_tagree_attlist()
     let fixed = t_cat(t_lang(lit(str("#FIXED")), np()), s_);
     lemma_tagree_cat(t_lang(lit(str("#FIXED")), np()), s_, lit(str("#FIXED")), p_s());
     lemma_tagree_opt(fixed, cat(lit(str("#FIXED")), p_s()));
-    lemma_tagree_cat(t_opt(fixed), att_value_t(np(), np(), ea), opt(cat(lit(str("#FIXED")), p_s())), p_att_value());
+    lemma_tagree_cat(t_opt(fixed), att_value_t(np(), cleaf(cr), ea), opt(cat(lit(str("#FIXED")), p_s())), p_att_value());
     lemma_tagree_alt(
         t_lang(lit(str("#IMPLIED")), np()),
-        t_cat(t_opt(fixed), att_value_t(np(), np(), ea)),
+        t_cat(t_opt(fixed), att_value_t(np(), cleaf(cr), ea)),
         lit(str("#IMPLIED")),
         cat(opt(cat(lit(str("#FIXED")), p_s())), p_att_value()),
     );
     lemma_tagree_alt(
         t_lang(lit(str("#REQUIRED")), np()),
-        t_alt(t_lang(lit(str("#IMPLIED")), np()), t_cat(t_opt(fixed), att_value_t(np(), np(), ea))),
+        t_alt(t_lang(lit(str("#IMPLIED")), np()), t_cat(t_opt(fixed), att_value_t(np(), cleaf(cr), ea))),
         lit(str("#REQUIRED")),
         alt(lit(str("#IMPLIED")), cat(opt(cat(lit(str("#FIXED")), p_s())), p_att_value())),
     );
-    let dd = default_decl_t(np(), np(), ea);
+    let dd = default_decl_t(np(), cleaf(cr), ea);
     assert(tagree(dd, p_default_decl()));
     lemma_tagree_cat(s_, dd, p_s(), p_default_decl());
     lemma_tagree_cat(t_lang(p_att_type(), np()), t_cat(s_, dd), p_att_type(), cat(p_s(), p_default_decl()));
@@ -2274,8 +2295,22 @@ proof fn lemma_tagree_attlist()
         p_s(),
         cat(p_name_grammar(), cat(p_s(), cat(p_att_type(), cat(p_s(), p_default_decl())))),
     );
-    let ad = att_def_t(np(), np(), ea);
-    assert(tagree(ad, p_att_def()));
+}
+
+/// The traced [52] has a trace exactly for the strings of [52].
+pub(crate) proof fn lemma_tagree_attlist(cr: bool)
+    ensures
+        tagree(attlist_decl_t(np(), cleaf(cr), eleaf(cr, true)), p_attlist_decl()),
+{
+    let ea = eleaf(cr, true);
+    lemma_leaves();
+    lemma_tagree_lang(lit(str("<!ATTLIST")), np());
+    lemma_tagree_lang(lit(str(">")), np());
+    lemma_tagree_lang(p_s(), np());
+    lemma_tagree_lang(p_name_grammar(), np());
+    let s_ = t_lang(p_s(), np());
+    lemma_tagree_att_def(cr);
+    let ad = att_def_t(np(), cleaf(cr), ea);
     lemma_tagree_star(ad, p_att_def());
     lemma_tagree_opt(s_, p_s());
     let gt = t_lang(lit(str(">")), np());
@@ -2307,8 +2342,11 @@ pub proof fn lemma_attlist_default_refs_scan()
     ensures
         forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] attlist_default_refs()(s, ns) <==> (p_attlist_decl()(s) && ns == scan(false, Sc::Tag, s).1),
 {
-    lemma_tcons_attlist();
-    lemma_tagree_attlist();
+    lemma_tcons_attlist(false);
+    lemma_tagree_attlist(false);
+    assert(cleaf(false) == np());
+    assert(eleaf(false, true) == name_leaf(true));
+    assert(attlist_decl_t(np(), cleaf(false), eleaf(false, true)) == attlist_default_refs());
     assert forall|s: Seq<u32>, ns: Seq<RefT>| #[trigger] attlist_default_refs()(s, ns) <==> (p_attlist_decl()(s) && ns == scan(false, Sc::Tag, s).1) by {
         if p_attlist_decl()(s) && ns == scan(false, Sc::Tag, s).1 {
             let o = choose|o: Seq<RefT>| #[trigger] attlist_default_refs()(s, o);
