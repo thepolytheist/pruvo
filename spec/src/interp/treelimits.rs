@@ -598,37 +598,68 @@ pub fn tree_limits(
     r
 }
 
+/// The document `s` has a tree, and the budgeted reading of the internal subset at its split
+/// succeeds: when `tree_limits_of` gives flags.
+pub open spec fn tree_checkable(s: Seq<u32>, b: Budget) -> bool {
+    let t = le_norm(s);
+    &&& exists|e: RawElement| #[trigger] doc_tree(s, e)
+    &&& forall|x0: Seq<u32>, i: int, j: int|
+        #[trigger] doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) ==> dtd_read_b(doc_standalone(t), budget_lim(b), x0) is Ok
+}
+
 /// Executable: whether the measures of the tree of the document `s` exceed each limit of the
-/// budget `b` (`outcome::tree_exceeds`, on `le_norm(s)`). `None` when `s` has no tree or the
-/// budgeted reading of its internal subset fails; then an earlier rule of
-/// `outcome::spec_document_result` decides the outcome.
+/// budget `b` (`outcome::tree_exceeds`, on `le_norm(s)`). `None` exactly when `s` has no tree or
+/// the budgeted reading of its internal subset fails (`tree_checkable`); then an earlier rule of
+/// `outcome::spec_document_result` decides the outcome. The budgeted reading runs first, so the
+/// tree builder's unbudgeted reading of the DTD runs only on a DTD within the budget.
 pub fn tree_limits_of(s: &[u32], b: Budget) -> (r: Option<(bool, bool, bool)>)
     ensures
+        r.is_some() <==> tree_checkable(s@, b),
         r.is_some() ==> tree_lims(le_norm(s@), b, r.unwrap()),
 {
+    let t = le_norm_of(s);
+    let (x0, i, j) = match document_split(t.as_slice()) {
+        Some(p) => p,
+        None => {
+            proof {
+                assert forall|e: RawElement| !#[trigger] doc_tree(s@, e) by {
+                    if doc_tree(s@, e) {
+                        lemma_doc_tree_split(s@, e);
+                    }
+                }
+            }
+            return None;
+        },
+    };
+    let sa = is_doc_standalone(t.as_slice());
+    let lim = (b.max_depth, b.max_count, b.max_size);
+    proof {
+        assert(crate::interp::params::mv(lim) == budget_lim(b));
+    }
+    match dtd_read_bx(sa, lim, x0.as_slice()) {
+        ReadBX::Ok(_, _, _) => {},
+        _ => {
+            proof {
+                assert(doc_split_raw(t@, x0@, i as int, j as int) && p_element()(t@.subrange(i as int, j as int)));
+            }
+            return None;
+        },
+    }
     let events = match doc_tree_full(s) {
         Some(ev) => ev,
         None => {
             return None;
         },
     };
-    let t = le_norm_of(s);
-    let (x0, i, j) = match document_split(t.as_slice()) {
-        Some(p) => p,
-        None => {
-            return None;
-        },
-    };
-    let sa = is_doc_standalone(t.as_slice());
-    let lim = (b.max_depth, b.max_count, b.max_size);
-    match dtd_read_bx(sa, lim, x0.as_slice()) {
-        ReadBX::Ok(_, _, _) => {},
-        _ => {
-            return None;
-        },
-    }
     proof {
-        assert(crate::interp::params::mv(lim) == budget_lim(b));
+        assert forall|x1: Seq<u32>, i1: int, j1: int|
+            #[trigger] doc_split_raw(t@, x1, i1, j1) && p_element()(t@.subrange(i1, j1)) implies dtd_read_b(
+            doc_standalone(t@),
+            budget_lim(b),
+            x1,
+        ) is Ok by {
+            crate::interp::split::lemma_doc_split_unique(t@, x0@, i as int, j as int, x1, i1, j1);
+        }
     }
     Some(tree_limits(Ghost(s@), t.as_slice(), x0.as_slice(), i, j, sa, events.as_slice(), b))
 }

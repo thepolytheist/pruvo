@@ -1872,4 +1872,28 @@ pub proof fn lemma_tree_measures_names(s: Seq<u32>, e: RawElement, x0: Seq<u32>,
     }
 }
 
+/// The tree of a document is read at its one split.
+pub proof fn lemma_doc_tree_split(s: Seq<u32>, e: RawElement)
+    requires
+        doc_tree(s, e),
+    ensures
+        exists|x0: Seq<u32>, i: int, j: int|
+            #[trigger] crate::expansion::doc_split_raw(crate::normalize::le_norm(s), x0, i, j) && p_element()(
+                crate::normalize::le_norm(s).subrange(i, j),
+            ),
+{
+    let t = crate::normalize::le_norm(s);
+    let (x0, i, j, f) = choose|x0: Seq<u32>, i: int, j: int, f: nat|
+        #![trigger crate::expansion::doc_split_raw(t, x0, i, j), nodes_at(tree_ctx(t, x0), f)]
+        crate::expansion::doc_split_raw(t, x0, i, j) && tree_element_t(tree_ctx(t, x0), ref_nodes(nodes_at(tree_ctx(t, x0), f)))(
+            t.subrange(i, j),
+            seq![RawNode::Element(e)],
+        );
+    let ctx = tree_ctx(t, x0);
+    let ec = ref_nodes(nodes_at(ctx, f));
+    let d = choose|d: nat| #[trigger] tree_element_at(ctx, ec, d)(t.subrange(i, j), seq![RawNode::Element(e)]);
+    assert(tl(ec, p_entity_ref()));
+    lemma_tl_tree_at(ctx, ec, d);
+}
+
 } // verus!
