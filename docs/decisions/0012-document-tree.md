@@ -31,7 +31,9 @@
   step 2: a reading at any fuel is a reading at a fuel bound computed from the DTD
   (`spec/src/interp/tagfuel.rs`); step 3: the start-tags reader finds the reading whenever there
   is one (`element_tags_full`, `spec/src/interp/tagread.rs`); step 4: its checker, and the checker of the whole rule
-  (`unread_b_x`, `out_of_scope_unread_x`, `spec/src/interp/unread.rs`)
+  (`unread_b_x`, `out_of_scope_unread_x`, `spec/src/interp/unread.rs`). `tree_guard` then decides the tree's
+  limits exactly from the start tags, with or without a tree (`element_tags_full`), so the
+  end-to-end checker needs no tree for that rule
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

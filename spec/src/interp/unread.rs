@@ -465,7 +465,7 @@ proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u
 }
 
 /// Executable: the names of a start tag (`tag_names_t`), if it has them.
-fn tag_names_one(tag: &[u32]) -> (r: Option<Vec<Vec<u32>>>)
+pub(crate) fn tag_names_one(tag: &[u32]) -> (r: Option<Vec<Vec<u32>>>)
     ensures
         r.is_some() ==> tag_names_t()(tag@, vv(r.unwrap()@)) && r.unwrap()@.len() >= 1,
         r.is_none() ==> forall|ns: Seq<Seq<u32>>| !#[trigger] tag_names_t()(tag@, ns),
@@ -511,7 +511,7 @@ fn tag_names_one(tag: &[u32]) -> (r: Option<Vec<Vec<u32>>>)
 }
 
 /// A reading of the start tags of `w` is a reading of an [39] `element`.
-proof fn lemma_tags_element(x: Seq<u32>, f: nat, w: Seq<u32>, ts: Seq<Seq<u32>>)
+pub(crate) proof fn lemma_tags_element(x: Seq<u32>, f: nat, w: Seq<u32>, ts: Seq<Seq<u32>>)
     requires
         tag_element_t(ref_tags(tags_at(x, f)))(w, ts),
     ensures
