@@ -7894,6 +7894,7 @@ pub open spec fn x_exceeds(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget) -> boo
 }
 
 /// A non-empty internal subset with a split over a limit is at a candidate position.
+#[verifier::spinoff_prover]
 proof fn lemma_x_exceeds_position(l: Limit, s: Seq<u32>, x: Seq<u32>, b: Budget)
     requires
         x.len() > 0,
