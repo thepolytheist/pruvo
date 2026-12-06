@@ -21,12 +21,10 @@ The project is built in layers, and today only the first one has real code:
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
-limit". That answer is not complete yet. The whole-document result (`spec_document_result`) is
-specified, with the namespace rules in it, but the checkers still answer rule by rule. Each rule
-in it has a checker for the whole rule, among them unread references (`interp/unread.rs`), the
-tree's budget (`interp/treelimits.rs`) and the namespace name rules (`interp/outcome.rs`); the
-checker that puts all of them together is not written yet. So a
-document with, for example, an undeclared prefix can still be reported as well-formed today.
+limit". The whole-document result (`spec_document_result`) is specified, with the namespace
+rules in it, and `interp/outcome.rs` checks it end to end (`document_result`): every rule in
+order, by its own checker. The W3C suite harness (`oracle/`) still runs only the XML 1.0 rules,
+so there a document with, for example, an undeclared prefix is still reported as well-formed.
 
 ## What's inside
 

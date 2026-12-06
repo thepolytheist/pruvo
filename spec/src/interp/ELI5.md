@@ -103,8 +103,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
   one tree, and the checker of the two namespace name rules on a whole document (`ns_names_x`):
   the DTD side at the one split (`nsnames.rs`), the tree side on the one tree (`namespaces.rs`,
-  `docmodel.rs`). The outcome's own checker is not written yet; each of its rules has one, among
-  them unread references (`unread.rs`) and the tree's budget (`treelimits.rs`).
+  `docmodel.rs`). `document_result` checks the whole outcome: each rule in order by its own
+  checker, among them unread references (`unread.rs`) and the tree's budget, from the start tags
+  (`treelimits.rs`, `tree_guard`). An accepted document carries its `model::Document`, or none
+  when it has no tree: that every document passing the rules has one is not proven yet.
 
 ## The contract every checker states
 

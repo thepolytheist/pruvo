@@ -1349,7 +1349,7 @@ proof fn lemma_prolog_x(u: Seq<u32>) -> (x: Seq<u32>)
 }
 
 /// A [1] `document` splits into a prolog with an internal subset, its element and `Misc*`.
-proof fn lemma_doc_split_exists(s: Seq<u32>) -> (r: (Seq<u32>, int, int))
+pub(crate) proof fn lemma_doc_split_exists(s: Seq<u32>) -> (r: (Seq<u32>, int, int))
     requires
         p_document()(s),
     ensures
