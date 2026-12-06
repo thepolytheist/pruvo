@@ -402,6 +402,60 @@ pub open spec fn unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> bool {
         ) && unread_ref(dtd_roots(sa, x0)[kd].0, n)
 }
 
+/// A witness of `unread_b`: the fuel and reading of the start tags, the tag, its names, the
+/// default it receives, and the reference that default reaches that is unread.
+pub(crate) proof fn lemma_unread_b_witness(t: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> (r: (
+    nat,
+    Seq<Seq<u32>>,
+    int,
+    Seq<Seq<u32>>,
+    Seq<u32>,
+    int,
+    Seq<u32>,
+    Seq<(bool, Seq<u32>)>,
+    int,
+    bool,
+    Seq<u32>,
+))
+    requires
+        unread_b(t, x0, i, j),
+    ensures
+        ({
+            let (f, ts, q, names, att, kd, v, vs, kv, a, n) = r;
+            let sa = doc_standalone(t);
+            let y = dtd_roots(sa, x0)[kd].0;
+            &&& tag_element_t(ref_tags(tags_at(dtd_text(t, x0), f)))(t.subrange(i, j), ts)
+            &&& 0 <= q < ts.len()
+            &&& crate::defaults::tag_names_t()(ts[q], names)
+            &&& names.len() >= 1
+            &&& !names.subrange(1, names.len() as int).contains(att)
+            &&& att_default_of(sa, x0, names[0], att, kd, v)
+            &&& att_value_t(nothing(), nothing(), name_leaf(true))(v, vs)
+            &&& 0 <= kv < vs.len()
+            &&& reaches(y, vs[kv].0, vs[kv].1, a, n)
+            &&& unread_ref(y, n)
+        }),
+{
+    hide(att_default_of);
+    hide(dtd_roots);
+    hide(reaches);
+    hide(unread_ref);
+    let x = dtd_text(t, x0);
+    let sa = doc_standalone(t);
+    let w = t.subrange(i, j);
+    choose|f: nat, ts: Seq<Seq<u32>>, q: int, names: Seq<Seq<u32>>, att: Seq<u32>, kd: int, v: Seq<u32>, vs: Seq<(bool, Seq<u32>)>, kv: int, a: bool, n: Seq<u32>|
+        #![trigger tag_element_t(ref_tags(tags_at(x, f)))(w, ts), crate::defaults::tag_names_t()(ts[q], names), att_default_of(sa, x0, names[0], att, kd, v), att_value_t(nothing(), nothing(), name_leaf(true))(v, vs), vs[kv], reaches(dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n)]
+        tag_element_t(ref_tags(tags_at(x, f)))(w, ts) && 0 <= q < ts.len() && crate::defaults::tag_names_t()(ts[q], names)
+            && names.len() >= 1 && !names.subrange(1, names.len() as int).contains(att) && att_default_of(sa, x0, names[0], att, kd, v)
+            && att_value_t(nothing(), nothing(), name_leaf(true))(v, vs) && 0 <= kv < vs.len() && reaches(
+            dtd_roots(sa, x0)[kd].0,
+            vs[kv].0,
+            vs[kv].1,
+            a,
+            n,
+        ) && unread_ref(dtd_roots(sa, x0)[kd].0, n)
+}
+
 /// With the one reading `ts` of the start tags, `unread_b` asks whether one of them has names
 /// `tag_bad` holds of.
 proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>)
@@ -419,29 +473,7 @@ proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u
     let sa = doc_standalone(t);
     let w = t.subrange(i, j);
     if unread_b(t, x0, i, j) {
-        let (f, ts1, q, names, att, kd, v, vs, kv, a, n) = choose|
-            f: nat,
-            ts1: Seq<Seq<u32>>,
-            q: int,
-            names: Seq<Seq<u32>>,
-            att: Seq<u32>,
-            kd: int,
-            v: Seq<u32>,
-            vs: Seq<(bool, Seq<u32>)>,
-            kv: int,
-            a: bool,
-            n: Seq<u32>,
-        |
-            #![trigger tag_element_t(ref_tags(tags_at(x, f)))(w, ts1), crate::defaults::tag_names_t()(ts1[q], names), att_default_of(sa, x0, names[0], att, kd, v), att_value_t(nothing(), nothing(), name_leaf(true))(v, vs), vs[kv], reaches(dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n)]
-            tag_element_t(ref_tags(tags_at(x, f)))(w, ts1) && 0 <= q < ts1.len() && crate::defaults::tag_names_t()(ts1[q], names) && names.len()
-                >= 1 && !names.subrange(1, names.len() as int).contains(att) && att_default_of(sa, x0, names[0], att, kd, v) && att_value_t(
-                nothing(),
-                nothing(),
-                name_leaf(true),
-            )(v, vs) && 0 <= kv < vs.len() && reaches(dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n) && unread_ref(
-                dtd_roots(sa, x0)[kd].0,
-                n,
-            );
+        let (f, ts1, q, names, att, kd, v, vs, kv, a, n) = lemma_unread_b_witness(t, x0, i, j);
         assert(ts1 == ts);
         assert(bad_default(dtd_roots(sa, x0)[kd].0, v));
         assert(tag_bad(sa, x0, names));
@@ -620,17 +652,7 @@ pub(crate) proof fn lemma_b_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
     let x = dtd_text(t, x0);
     let sa = doc_standalone(t);
     let w = t.subrange(i, j);
-    let (f, ts, _q, _names, _att, _kd, _v, _vs, _kv, _a, _n) = choose|f: nat, ts: Seq<Seq<u32>>, q: int, names: Seq<Seq<u32>>, att: Seq<u32>, kd: int, v: Seq<u32>, vs: Seq<(bool, Seq<u32>)>, kv: int, a: bool, n: Seq<u32>|
-        #![trigger tag_element_t(ref_tags(tags_at(x, f)))(w, ts), crate::defaults::tag_names_t()(ts[q], names), att_default_of(sa, x0, names[0], att, kd, v), att_value_t(nothing(), nothing(), name_leaf(true))(v, vs), vs[kv], reaches(dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n)]
-        tag_element_t(ref_tags(tags_at(x, f)))(w, ts) && 0 <= q < ts.len() && crate::defaults::tag_names_t()(ts[q], names)
-            && names.len() >= 1 && !names.subrange(1, names.len() as int).contains(att) && att_default_of(sa, x0, names[0], att, kd, v)
-            && att_value_t(nothing(), nothing(), name_leaf(true))(v, vs) && 0 <= kv < vs.len() && reaches(
-            dtd_roots(sa, x0)[kd].0,
-            vs[kv].0,
-            vs[kv].1,
-            a,
-            n,
-        ) && unread_ref(dtd_roots(sa, x0)[kd].0, n);
+    let (f, ts, _q, _names, _att, _kd, _v, _vs, _kv, _a, _n) = lemma_unread_b_witness(t, x0, i, j);
     lemma_tags_element(x, f, w, ts);
 }
 

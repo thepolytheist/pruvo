@@ -849,7 +849,7 @@ proof fn lemma_ref_path_snoc(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<
 }
 
 /// A reference in the replacement text of a reachable reference is reachable, by an edge.
-proof fn lemma_reach_child(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>, r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>, k: int)
+pub(crate) proof fn lemma_reach_child(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>, r: Seq<u32>, ns: Seq<(bool, Seq<u32>)>, k: int)
     requires
         reachable(s, x, a, n),
         rt_of(x, n, r),

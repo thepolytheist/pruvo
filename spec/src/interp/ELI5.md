@@ -92,6 +92,15 @@ Besides one checker module per spec module, a few files hold shared machinery:
   default they receive is normalized and its references are read (`lemma_tree_no_unread_b`).
   Together, `lemma_tree_not_out_of_scope`. This is the first step of building no over-budget tree
   in `document_result`.
+- `normexists.rs`: the other direction, step 1: in a document that passes the XML 1.0 rules, an
+  attribute value has a normalized value when every reference it reaches is read. A reference
+  read in an attribute value that reaches no unread one has a normalized text
+  (`lemma_reached_att_norm`), by induction on the depth of its expansion (`t4a.rs`). A string is
+  read with a trace that holds both its entity and its character references (`att_text_rc`),
+  built from its trace of entity references and checked against its trace of character
+  references, then a simulation turns it into a normalized text (`lemma_text_norm`,
+  `lemma_value_norm`). Later steps show that every start tag has its attributes and that the
+  content has a tree.
 - `tagsuniq.rs`: two readings of the start tags of an element, through references followed to any
   depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
   some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is

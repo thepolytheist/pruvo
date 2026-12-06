@@ -629,7 +629,7 @@ proof fn lemma_tdom_can_norm(x: Seq<u32>, f: nat)
 }
 
 /// More fuel, more texts.
-proof fn lemma_norm_mono(x: Seq<u32>, f1: nat, f2: nat)
+pub(crate) proof fn lemma_norm_mono(x: Seq<u32>, f1: nat, f2: nat)
     requires
         f1 <= f2,
     ensures

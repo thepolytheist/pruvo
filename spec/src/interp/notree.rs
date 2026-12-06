@@ -20,8 +20,6 @@ use crate::chardata::p_char_data;
 #[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
-use crate::common::{att_value_char_dquote, att_value_char_squote};
-#[cfg(verus_only)]
 use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
 use crate::defaults::tag_names_t;
@@ -218,90 +216,6 @@ pub proof fn lemma_good_a_rt(x: Seq<u32>, n: Seq<u32>, r: Seq<u32>, ns: Seq<RefT
 
 // --- Attribute values -------------------------------------------------------------------------------
 
-/// The relation of a simulation that keeps the trace.
-pub open spec fn same() -> Rel<RefT, RefT> {
-    |s: Seq<u32>, o: Seq<RefT>, o2: Seq<RefT>| o2 == o
-}
-
-/// Any trace of references.
-pub open spec fn gr() -> spec_fn(Seq<RefT>) -> bool {
-    |o: Seq<RefT>| true
-}
-
-proof fn lemma_same_ok()
-    ensures
-        rel_ok(same(), gr()),
-{
-    reveal(rel_ok);
-}
-
-/// The characters of a quoted value are characters of attribute text: a trace of the value's
-/// inside is one of attribute text, with the same references.
-proof fn lemma_sim_quoted(qc: spec_fn(u32) -> bool)
-    requires
-        forall|c: u32| #[trigger] qc(c) ==> att_text_char()(c),
-    ensures
-        sim(
-            t_star(t_alt(t_lang(class(qc), nothing::<RefT>()), reference_t(nothing::<RefT>(), name_leaf(true)))),
-            att_text_t(nothing::<RefT>(), nothing::<RefT>(), name_leaf(true)),
-            same(),
-            gr(),
-        ),
-{
-    let r = same();
-    let g = gr();
-    let a = t_lang(class(qc), nothing::<RefT>());
-    let b = t_lang(class(att_text_char()), nothing::<RefT>());
-    let rf = reference_t(nothing::<RefT>(), name_leaf(true));
-    lemma_same_ok();
-    assert(sim(a, b, r, g)) by {
-        assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] a(s, o) && g(o) implies exists|o2: Seq<RefT>| #[trigger] b(s, o2) && r(s, o, o2) by {
-            assert(qc(s[0]));
-            assert(b(s, o));
-        }
-    }
-    assert(sim(rf, rf, r, g)) by {
-        assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] rf(s, o) && g(o) implies exists|o2: Seq<RefT>| #[trigger] rf(s, o2) && r(s, o, o2) by {
-            assert(rf(s, o) && r(s, o, o));
-        }
-    }
-    lemma_sim_alt(a, rf, b, rf, r, g);
-    lemma_sim_star(t_alt(a, rf), t_alt(b, rf), r, g);
-}
-
-/// One quoting of a value: its references are those of its inside, read as attribute text.
-proof fn lemma_quoted_refs(q: Seq<u32>, qc: spec_fn(u32) -> bool, v: Seq<u32>, ns: Seq<RefT>)
-    requires
-        q.len() == 1,
-        forall|c: u32| #[trigger] qc(c) ==> att_text_char()(c),
-        t_cat(
-            t_lang(lit(q), nothing::<RefT>()),
-            t_cat(t_star(t_alt(t_lang(class(qc), nothing::<RefT>()), reference_t(nothing::<RefT>(), name_leaf(true)))), t_lang(lit(q), nothing::<RefT>())),
-        )(v, ns),
-    ensures
-        v.len() >= 2,
-        rt_refs(true, v.subrange(1, v.len() - 1), ns),
-{
-    let qs = t_lang(lit(q), nothing::<RefT>());
-    let body = t_star(t_alt(t_lang(class(qc), nothing::<RefT>()), reference_t(nothing::<RefT>(), name_leaf(true))));
-    assert(v.subrange(0, v.len() as int) =~= v);
-    let (m1, q1) = crate::interp::tags::lemma_t_mid(qs, t_cat(body, qs), v, 0, v.len() as int, ns);
-    let rest = ns.subrange(q1, ns.len() as int);
-    let (m2, q2) = crate::interp::tags::lemma_t_mid(body, qs, v, m1, v.len() as int, rest);
-    assert(lit(q)(v.subrange(0, m1)));
-    assert(lit(q)(v.subrange(m2, v.len() as int)));
-    assert(m1 == 1);
-    assert(m2 == v.len() - 1);
-    assert(ns.subrange(0, q1) =~= Seq::<RefT>::empty());
-    assert(rest.subrange(q2, rest.len() as int) =~= Seq::<RefT>::empty());
-    let mid = rest.subrange(0, q2);
-    assert(ns =~= ns.subrange(0, q1) + rest);
-    assert(rest =~= mid + rest.subrange(q2, rest.len() as int));
-    assert(ns =~= mid);
-    lemma_sim_quoted(qc);
-    let ns2 = choose|ns2: Seq<RefT>| #[trigger] att_text_t(nothing::<RefT>(), nothing::<RefT>(), name_leaf(true))(v.subrange(1, v.len() - 1), ns2) && same()(v.subrange(1, v.len() - 1), mid, ns2);
-}
-
 /// **The references of a normalized attribute value are read**: every reference in an
 /// [10] `AttValue` with a normalized value over `x` is read over `x`.
 pub proof fn lemma_att_value_good(x: Seq<u32>, v: Seq<u32>, u: Seq<u32>, ns: Seq<RefT>)
@@ -311,18 +225,7 @@ pub proof fn lemma_att_value_good(x: Seq<u32>, v: Seq<u32>, u: Seq<u32>, ns: Seq
     ensures
         att_good(x, ns),
 {
-    reveal_strlit("\"");
-    reveal_strlit("'");
-    let rf = reference_t(nothing::<RefT>(), name_leaf(true));
-    let dq = t_cat(
-        t_lang(lit(str("\"")), nothing::<RefT>()),
-        t_cat(t_star(t_alt(t_lang(class(att_value_char_dquote()), nothing::<RefT>()), rf)), t_lang(lit(str("\"")), nothing::<RefT>())),
-    );
-    if dq(v, ns) {
-        lemma_quoted_refs(str("\""), att_value_char_dquote(), v, ns);
-    } else {
-        lemma_quoted_refs(str("'"), att_value_char_squote(), v, ns);
-    }
+    crate::interp::normexists::lemma_value_inside(nothing::<RefT>(), name_leaf(true), v, ns);
     let inner = v.subrange(1, v.len() - 1);
     let f = choose|f: nat| #![trigger norm_at(x, f)] t_star(att_item(norm_at(x, f)))(inner, u);
     lemma_att_text_good(x, f, inner, u, ns);
@@ -1495,29 +1398,7 @@ proof fn lemma_no_unread_b_at(ctx: TreeCtx, f: nat, t: Seq<u32>, x0: Seq<u32>, i
     let sa = crate::params::doc_standalone(t);
     let w = t.subrange(i, j);
     if crate::interp::unread::unread_b(t, x0, i, j) {
-        let (f2, ts2, q, names, att, kd, v, vs, kv, a, n) = choose|
-            f2: nat,
-            ts2: Seq<Seq<u32>>,
-            q: int,
-            names: Seq<Seq<u32>>,
-            att: Seq<u32>,
-            kd: int,
-            v: Seq<u32>,
-            vs: Seq<(bool, Seq<u32>)>,
-            kv: int,
-            a: bool,
-            n: Seq<u32>,
-        |
-            #![trigger tag_element_t(ref_tags(tags_at(x, f2)))(w, ts2), tag_names_t()(ts2[q], names), att_default_of(sa, x0, names[0], att, kd, v), att_value_t(nothing(), nothing(), name_leaf(true))(v, vs), vs[kv], reaches(crate::params::dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n)]
-            tag_element_t(ref_tags(tags_at(x, f2)))(w, ts2) && 0 <= q < ts2.len() && tag_names_t()(ts2[q], names) && names.len() >= 1
-                && !names.subrange(1, names.len() as int).contains(att) && att_default_of(sa, x0, names[0], att, kd, v) && att_value_t(
-                nothing(),
-                nothing(),
-                name_leaf(true),
-            )(v, vs) && 0 <= kv < vs.len() && reaches(crate::params::dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n) && unread_ref(
-                crate::params::dtd_roots(sa, x0)[kd].0,
-                n,
-            );
+        let (f2, ts2, q, names, att, kd, v, vs, kv, a, n) = crate::interp::unread::lemma_unread_b_witness(t, x0, i, j);
         let ts = lemma_tree_tags_attr(ctx, f, w, o);
         crate::interp::tagsuniq::lemma_tags_unique(x, f2, f, w, ts2, ts);
         let tag = ts[q];
