@@ -450,3 +450,34 @@ fn reference_names_alone() {
         assert_eq!(ref_ncnames(x, e), *want, "{x:?} {e:?}");
     }
 }
+
+#[test]
+fn whole_name_rules() {
+    use pruvo_spec::interp::outcome::ns_names_x;
+    let f = |s: &str| ns_names_x(&cps(s));
+    assert_eq!(f("<a/>"), (true, true));
+    assert_eq!(f("<p:a xmlns:p='u'/>"), (true, true));
+    // NS-P-7-QNAME: an element or attribute name, in the tree or in the DTD.
+    assert_eq!(f("<a:b:c/>"), (false, true));
+    assert_eq!(f("<a x:y:z='v'/>"), (false, true));
+    assert_eq!(
+        f("<!DOCTYPE a [<!ATTLIST a x:y:z CDATA #IMPLIED>]><a/>"),
+        (false, true)
+    );
+    // NS-P-4-NCNAME: entity names, and PI targets in the tree and around it.
+    assert_eq!(f("<!DOCTYPE a [<!ENTITY a:b 'x'>]><a/>"), (true, false));
+    assert_eq!(f("<a><?p:q?></a>"), (true, false));
+    assert_eq!(f("<?p:q?><a/>"), (true, false));
+    assert_eq!(f("<a/><?p:q?>"), (true, false));
+    // A tree read through a reference: its names count too.
+    assert_eq!(
+        f("<!DOCTYPE a [<!ENTITY e '<b:c:d/>'>]><a>&e;</a>"),
+        (false, true)
+    );
+    // No tree: only the DTD side applies; no split: neither.
+    assert_eq!(
+        f("<!DOCTYPE a [<!ENTITY a:b 'x'>]><a>&u;</a>"),
+        (true, false)
+    );
+    assert_eq!(f("<a>"), (true, true));
+}
