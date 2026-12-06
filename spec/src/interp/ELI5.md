@@ -52,8 +52,9 @@ Besides one checker module per spec module, a few files hold shared machinery:
   grows, and each step depends only on the step before, so they stop growing after at most as many
   steps as there are names. At that fuel every tree, and every attribute value, is read, and since the
   tree reads only legal character references, as the builder does (ledger 0030), the builder finds it
-  (`lemma_doc_tree_complete`). `doc_tree_full` computes those fuels from the document and builds its
-  tree: it returns nothing exactly when the document has no tree.
+  (`lemma_doc_tree_complete`). `tree_fuels` computes those fuels from the document, and
+  `doc_tree_full` builds its tree with them: it returns nothing exactly when the document has no
+  tree.
 - `treetags.rs`: the tree and the start tags name the same elements. The budget counts the
   defaults applied to each start tag of the document element (`defaults::tree_measures`), which
   the tree does not keep. This file proves that any reading of those start tags, at any fuel,
@@ -100,9 +101,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
   so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
 
 - `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
-  one tree. Its checker is not written yet. Unread references (`unread.rs`) and the tree's budget
-  (`treelimits.rs`) have checkers for the whole rule; the two namespace name rules have checkers
-  for their parts (`nsnames.rs`, `namespaces.rs`), still to be combined.
+  one tree, and the checker of the two namespace name rules on a whole document (`ns_names_x`):
+  the DTD side at the one split (`nsnames.rs`), the tree side on the one tree (`namespaces.rs`,
+  `docmodel.rs`). The outcome's own checker is not written yet; each of its rules has one, among
+  them unread references (`unread.rs`) and the tree's budget (`treelimits.rs`).
 
 ## The contract every checker states
 

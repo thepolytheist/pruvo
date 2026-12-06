@@ -35,7 +35,6 @@ use crate::interp::normalize::norm_ctx_of;
 use crate::interp::params::{ReadBX, dtd_read_bx};
 use crate::interp::split::document_split;
 use crate::interp::tagread::element_tags_full;
-use crate::interp::tags::tag_parts_of;
 #[cfg(verus_only)]
 use crate::interp::tags::vv;
 use crate::interp::treefuel::doc_tree_full;
@@ -708,45 +707,18 @@ pub fn tag_names_x(tags: &[Vec<u32>]) -> (r: Option<Vec<Vec<Vec<u32>>>>)
             forall|q: int| 0 <= q < k ==> (#[trigger] out@[q])@.len() >= 1,
         decreases tags@.len() - k,
     {
-        let parts = match tag_parts_of(tags[k].as_slice()) {
-            Some(p) => p,
+        let nm = match crate::interp::unread::tag_names_one(tags[k].as_slice()) {
+            Some(v) => v,
             None => {
                 proof {
-                    assert forall|ns: Seq<Seq<u32>>| !#[trigger] tag_names_t()(tags@[k as int]@, ns) by {
-                        if tag_names_t()(tags@[k as int]@, ns) {
-                            let ps = crate::interp::treemeasure::lemma_tag_parts_of_names(tags@[k as int]@, ns);
-                        }
-                    }
                     assert(unnamed(tags@[k as int]@));
                 }
                 return None;
             },
         };
-        let ghost ps = vv(parts@);
         proof {
             assert(ts[k as int] == tags@[k as int]@);
-            assert(tag_parts_t()(ts[k as int], ps));
-            lemma_tag_nm(ts[k as int], ps);
-        }
-        let mut nm: Vec<Vec<u32>> = Vec::new();
-        nm.push(slice_to_vec(parts[0].as_slice()));
-        let half = parts.len() / 2 + 1;
-        let mut q: usize = 1;
-        while q < half
-            invariant
-                ps == vv(parts@),
-                ps.len() % 2 == 1,
-                half == (parts@.len() + 1) / 2,
-                1 <= q <= half,
-                nm@.len() == q,
-                forall|z: int| 0 <= z < q ==> #[trigger] nm@[z]@ == crate::interp::treemeasure::names_of(ps)[z],
-            decreases half - q,
-        {
-            nm.push(slice_to_vec(parts[2 * q - 1].as_slice()));
-            q += 1;
-        }
-        proof {
-            assert(vv(nm@) =~= crate::interp::treemeasure::names_of(ps));
+            lemma_tag_names_unique(ts[k as int], tag_nm(ts[k as int]), vv(nm@));
         }
         out.push(nm);
         k += 1;
@@ -1024,9 +996,9 @@ fn guard_flags(
 /// (`outcome::tree_exceeds`), decided from the start tags of its document element
 /// (`tagread::element_tags_full`) before any tree is built: the defaults its elements receive are
 /// charged from their names, never copied. The flags are exactly `tree_exceeds`, whether or not
-/// the document has a tree: the start tags have one reading at every fuel
-/// (`tagsuniq::lemma_tags_unique`), and the reader finds it whenever there is one. With no reading,
-/// the tree has no measures and exceeds nothing. `None` exactly when `tags_checkable` fails:
+/// the document has a tree: the start tags have at most one reading, the same at every fuel that
+/// has one (`tagsuniq::lemma_tags_unique`), and `tagread::element_tags_full` finds it when some
+/// fuel has one. With no reading at any fuel, the tree has no measures and exceeds nothing. `None` exactly when `tags_checkable` fails:
 ///
 /// - `le_norm(s)` has no split whose middle is an element (`interp::split::document_split`): it
 ///   has no tree (`treetags::lemma_doc_tree_split`), and [1] `document` decides the outcome;

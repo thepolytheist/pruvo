@@ -5,8 +5,9 @@
   (`namespaces.rs`, `interp/namespaces.rs`). The name rules of point 2 are specified, with their
   checkers: the names in the tree and the PI targets outside the document element
   (`namespaces.rs`), and the names in the DTD, as written and as read, and of the references in
-  the document element (`nsnames.rs`, `interp/nsnames.rs`). Their place in the document's verdict
-  follows
+  the document element (`nsnames.rs`, `interp/nsnames.rs`). Each rule on a whole document, as
+  `outcome::ns_qnames` and `ns_ncnames` state it, is checked by `interp::outcome::ns_names_x`.
+  Their place in the document's verdict follows
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 2 and 3 (plan §4): the productions and constraints of Namespaces
   in XML 1.0 (Third Edition), in scope for v1 (plan §2); ledger 0027

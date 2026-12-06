@@ -984,20 +984,18 @@ fn att_fuel(sa: bool, x0: &[u32], f: usize) -> (fa: usize)
     }
 }
 
-/// Executable: the raw tree of the document `s`, as the events of its document element, if it has
-/// one (`tree::doc_tree`); `None` exactly when it has none. The builder (`doctree::doc_tree_parts`)
-/// runs with the reference fuel of the names that can read nodes over the DTD as read, and the
-/// attribute fuel of the largest set of declarations an attribute value is read over
-/// (`lemma_doc_tree_complete`).
+/// Executable: fuel bounds `(f, fa)` at which the tree builder reads every tree of the document `s`
+/// (`doctree::doc_tree_l`): the reference fuel of the names that can read nodes over the DTD as
+/// read, and the attribute fuel of the largest set of declarations an attribute value is read over
+/// (`lemma_doc_tree_complete`). `None` when `le_norm(s)` has no split, so no tree.
 #[verifier::spinoff_prover]
-pub fn doc_tree_full(s: &[u32]) -> (r: Option<Vec<EventX>>)
+pub fn tree_fuels(s: &[u32]) -> (r: Option<(usize, usize)>)
     ensures
-        r.is_some() ==> exists|e: RawElement| #[trigger] doc_tree(s@, e) && evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
-        r.is_some() ==> forall|e: RawElement| #[trigger] doc_tree(s@, e) ==> evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
+        r.is_some() ==> forall|e: RawElement| #[trigger] doc_tree(s@, e) ==> doc_tree_l(s@, r.unwrap().0 as nat, r.unwrap().1 as nat, e),
         r.is_none() ==> forall|e: RawElement| !#[trigger] doc_tree(s@, e),
 {
     let t = le_norm_of(s);
-    let (x0, _i, _j) = match document_split(t.as_slice()) {
+    let (x0, _i0, _j0) = match document_split(t.as_slice()) {
         Some(p) => p,
         None => {
             proof {
@@ -1041,20 +1039,28 @@ pub fn doc_tree_full(s: &[u32]) -> (r: Option<Vec<EventX>>)
             }
         }
     }
-    let r = doc_tree_parts(s, f, fa);
-    match r {
+    proof {
+        assert forall|e: RawElement| #[trigger] doc_tree(s@, e) implies doc_tree_l(s@, f as nat, fa as nat, e) by {
+            let al = choose|al: Seq<Seq<u32>>| covers_x(x@, al) && al.len() == f;
+            lemma_doc_tree_complete(s@, e, x0@, _i0 as int, _j0 as int, al, f as nat, fa as nat);
+        }
+    }
+    Some((f, fa))
+}
+
+/// Executable: the raw tree of the document `s`, as the events of its document element, if it has
+/// one (`tree::doc_tree`); `None` exactly when it has none. The builder (`doctree::doc_tree_parts`)
+/// runs at the fuel bounds of `tree_fuels`.
+pub fn doc_tree_full(s: &[u32]) -> (r: Option<Vec<EventX>>)
+    ensures
+        r.is_some() ==> exists|e: RawElement| #[trigger] doc_tree(s@, e) && evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
+        r.is_some() ==> forall|e: RawElement| #[trigger] doc_tree(s@, e) ==> evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
+        r.is_none() ==> forall|e: RawElement| !#[trigger] doc_tree(s@, e),
+{
+    let (f, fa) = tree_fuels(s)?;
+    match doc_tree_parts(s, f, fa) {
         Some(parts) => Some(parts.4),
-        None => {
-            proof {
-                assert forall|e: RawElement| !#[trigger] doc_tree(s@, e) by {
-                    if doc_tree(s@, e) {
-                        let al = choose|al: Seq<Seq<u32>>| covers_x(x@, al) && al.len() == f;
-                        lemma_doc_tree_complete(s@, e, x0@, _i as int, _j as int, al, f as nat, fa as nat);
-                    }
-                }
-            }
-            None
-        },
+        None => None,
     }
 }
 

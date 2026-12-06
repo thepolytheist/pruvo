@@ -34,7 +34,7 @@ namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
 (`spec/src/docmodel.rs`), and the outcome of a whole document, `spec_document_result`
-(`spec/src/outcome.rs`; `OUT-OF-SCOPE-UNREAD-ENTITY`, the expansion rules and the tree's budget have whole-rule checkers; the two namespace name rules have component checkers that still have to be combined, and so does the end-to-end checker). See
+(`spec/src/outcome.rs`; each of its rules has a whole-rule checker; the end-to-end checker that combines them is next). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout
