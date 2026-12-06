@@ -4,8 +4,11 @@
 //! attribute values, so the defaults an element receives can be charged to the budget before the
 //! tree is built (`interp::treelimits::tree_guard`).
 //!
-//! Only soundness is proven: what it returns is a trace. The guard falls back to the tree when it
-//! returns nothing.
+//! Both directions are proven. What it returns is a trace, and at fuel `f` it returns one whenever
+//! there is a trace at `f` (`element_tags`). `element_tags_full` reads at a fuel computed from the
+//! DTD: when it returns nothing there is no trace at any fuel, and when it returns a list, every
+//! trace at any fuel is that list. The guard still falls back to the tree when the reader returns
+//! nothing.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
