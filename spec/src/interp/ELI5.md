@@ -86,9 +86,12 @@ Besides one checker module per spec module, a few files hold shared machinery:
   content through its replacement text (`good_c`) and each one in an attribute value through its
   normalized text (`good_a`); a simulation turns the tree's trace into a trace of the element's
   references in which every one is read, and the references of a string have one trace
-  (`refscan.rs`), so it is that one. Part (A), the references the document element reaches, is
-  proven (`lemma_tree_no_unread_a`); part (B), the defaults, comes next. This is the first step of
-  building no over-budget tree in `document_result`.
+  (`refscan.rs`), so it is that one. Part (A), the references the document element reaches:
+  `lemma_tree_no_unread_a`. Part (B), the defaults: a second simulation gives the element's start
+  tags with the tree's attributes, those start tags are the only ones (`tagsuniq.rs`), so every
+  default they receive is normalized and its references are read (`lemma_tree_no_unread_b`).
+  Together, `lemma_tree_not_out_of_scope`. This is the first step of building no over-budget tree
+  in `document_result`.
 - `tagsuniq.rs`: two readings of the start tags of an element, through references followed to any
   depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
   some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is
