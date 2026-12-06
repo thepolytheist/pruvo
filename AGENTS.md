@@ -34,7 +34,7 @@ namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
 (`spec/src/docmodel.rs`), and the outcome of a whole document, `spec_document_result`
-(`spec/src/outcome.rs`; its checker waits for the checker of `OUT-OF-SCOPE-UNREAD-ENTITY`). See
+(`spec/src/outcome.rs`; the checkers of its rules exist, and its own end-to-end checker is next). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout
