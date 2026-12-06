@@ -81,6 +81,14 @@ Besides one checker module per spec module, a few files hold shared machinery:
   an element receive a default, for an attribute its tag does not specify, whose value reads such a
   reference over the declarations read before its `AttlistDecl`? It reads the elements from their
   start tags (`tagread.rs`), so it builds no tree (`unread_b_x`).
+- `notree.rs`: a document that breaks `OUT-OF-SCOPE-UNREAD-ENTITY` has no tree, shown the other
+  way round: in a document with a tree, every reference is read. A tree reads each reference in
+  content through its replacement text (`good_c`) and each one in an attribute value through its
+  normalized text (`good_a`); a simulation turns the tree's trace into a trace of the element's
+  references in which every one is read, and the references of a string have one trace
+  (`refscan.rs`), so it is that one. Part (A), the references the document element reaches, is
+  proven (`lemma_tree_no_unread_a`); part (B), the defaults, comes next. This is the first step of
+  building no over-budget tree in `document_result`.
 - `tagsuniq.rs`: two readings of the start tags of an element, through references followed to any
   depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
   some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is
