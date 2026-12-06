@@ -90,7 +90,7 @@ proof fn lemma_pre_defs(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, p: int)
 
 /// The witnesses of `default_at`: the value `v`, the type `t` and the end `e` of the binding
 /// definition at `p`.
-proof fn lemma_default_at_parts(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int) -> (res: (Seq<u32>, Seq<u32>, int))
+pub(crate) proof fn lemma_default_at_parts(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int) -> (res: (Seq<u32>, Seq<u32>, int))
     requires
         default_at(ctx, n, a, k, p),
     ensures
@@ -154,7 +154,7 @@ proof fn lemma_name_scan(d: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: 
 
 /// A default value from the `k`th declaration, with its binding definition found at `[p, e)`,
 /// gives `default_at` there.
-proof fn lemma_default_at_intro(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int, e: int, v: Seq<u32>)
+pub(crate) proof fn lemma_default_at_intro(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int, e: int, v: Seq<u32>)
     requires
         att_default_of(ctx.sa, ctx.x0, n, a, k, v),
         0 <= p <= e <= dtd_roots(ctx.sa, ctx.x0)[k].3.len(),
@@ -173,7 +173,7 @@ proof fn lemma_default_at_intro(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, 
 }
 
 /// A default at `p` is the name scanned there, and both lookups find it.
-proof fn lemma_found_at(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int, s: int, nm: int) -> (res: (Seq<u32>, int))
+pub(crate) proof fn lemma_found_at(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int, s: int, nm: int) -> (res: (Seq<u32>, int))
     requires
         default_at(ctx, n, a, k, p),
         0 <= k < dtd_roots(ctx.sa, ctx.x0).len(),

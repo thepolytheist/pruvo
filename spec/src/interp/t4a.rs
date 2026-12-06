@@ -830,7 +830,7 @@ proof fn lemma_good_from_refs(x: Seq<u32>, a: bool, n: Seq<u32>, r: Seq<u32>, ns
 // --- Existence: reachable references ---------------------------------------------------------
 
 /// A path followed by an edge.
-proof fn lemma_ref_path_snoc(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, c: bool, o: Seq<u32>, k: nat)
+pub(crate) proof fn lemma_ref_path_snoc(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, c: bool, o: Seq<u32>, k: nat)
     requires
         ref_path(x, a, n, b, m, k),
         ref_edge(x, b, m, c, o),

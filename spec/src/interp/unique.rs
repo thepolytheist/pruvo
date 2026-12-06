@@ -1971,7 +1971,7 @@ pub open spec fn char_at(l: Lang, idx: int, p: spec_fn(u32) -> bool) -> bool {
 }
 
 /// How each kind of [29] `markupdecl` starts.
-proof fn lemma_markupdecl_prefixes()
+pub(crate) proof fn lemma_markupdecl_prefixes()
     ensures
         char_at(p_markupdecl(), 0, |x: u32| x == 0x3C),
         char_at(p_element_decl(), 1, |x: u32| x == 0x21),
@@ -2210,7 +2210,7 @@ pub proof fn lemma_markupdecl_lt(t: Seq<u32>)
 }
 
 /// From atom `k`, skip the atoms inside white space that ends at `j`.
-proof fn lemma_skip_spaces(x: Seq<u32>, b: Seq<int>, k: int, j: int) -> (k2: int)
+pub(crate) proof fn lemma_skip_spaces(x: Seq<u32>, b: Seq<int>, k: int, j: int) -> (k2: int)
     requires
         atoms_ok(x, b),
         0 <= k < b.len(),

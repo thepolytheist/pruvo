@@ -379,7 +379,7 @@ pub proof fn lemma_sim_tag(x: Seq<u32>)
 }
 
 /// A name is not an attribute value: it starts with a name character, a value with a quote.
-proof fn lemma_name_not_value(n: Seq<u32>)
+pub(crate) proof fn lemma_name_not_value(n: Seq<u32>)
     requires
         p_name_grammar()(n),
     ensures
