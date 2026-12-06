@@ -906,7 +906,7 @@ pub proof fn lemma_tag_dm(sa: bool, x0: Seq<u32>, tag: Seq<u32>, ps: Seq<Seq<u32
 }
 
 /// The summary of the one measure `(0, 0, 0)`.
-proof fn lemma_zero_summ(p: spec_fn((nat, nat, nat)) -> bool, c: (nat, nat, nat))
+pub(crate) proof fn lemma_zero_summ(p: spec_fn((nat, nat, nat)) -> bool, c: (nat, nat, nat))
     requires
         forall|m: (nat, nat, nat)| #[trigger] p(m) <==> m == (0nat, 0nat, 0nat),
         c.0 > 0 && c.1 > 0 && c.2 > 0,
@@ -1137,10 +1137,6 @@ pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
         summ_ok(|m: (nat, nat, nat)| tag_default_measure(sa, x0@, tag@, m), sv(r), caps_of(b)),
         le_c(sv(r), caps_of(b)),
 {
-    hide(crate::params::dtd_read);
-    hide(crate::params::dtd_roots);
-    hide(att_default_of);
-    hide(default_at);
     hide(has_default);
     hide(att_default_measure);
     hide(tag_default_measure);
@@ -1164,6 +1160,38 @@ pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
     let ghost ps = vv(parts@);
     proof {
         lemma_tag_names(tag@, ps);
+    }
+    let (acc, Ghost(l)) = parts_summary(sa, x0, parts.as_slice(), b);
+    proof {
+        let pp = pa(sa, x0@, ps[0]);
+        lemma_tag_dm(sa, x0@, tag@, ps, l);
+        assert forall|m: (nat, nat, nat)| #[trigger] fold_upto(pp, l, l.len() as int)(m) <==> tp(m) by {}
+        crate::interp::measure::lemma_summ_ext(fold_upto(pp, l, l.len() as int), tp, sv(acc), cc);
+    }
+    acc
+}
+
+/// Executable: the summary of the measures of the defaults applied to an element of type
+/// `parts[0]` that specifies the attributes `specified_names(parts)`, capped by `b`: the fold over
+/// the list `l` of the attributes it receives a default for (`l_ok`).
+#[verifier::spinoff_prover]
+pub fn parts_summary(sa: bool, x0: &[u32], parts: &[Vec<u32>], b: Budget) -> (r: (Sx, Ghost<Seq<Seq<u32>>>))
+    requires
+        parts@.len() >= 1,
+    ensures
+        summ_ok(fold_upto(pa(sa, x0@, vv(parts@)[0]), r.1@, r.1@.len() as int), sv(r.0), caps_of(b)),
+        le_c(sv(r.0), caps_of(b)),
+        l_ok(sa, x0@, vv(parts@), r.1@),
+{
+    hide(crate::params::dtd_read);
+    hide(crate::params::dtd_roots);
+    hide(att_default_of);
+    hide(default_at);
+    hide(has_default);
+    hide(att_default_measure);
+    let ghost ctx = TreeCtx { sa, x0: x0@, x: Seq::empty() };
+    let ghost ps = vv(parts@);
+    proof {
         assert(parts@.len() == ps.len());
         assert(parts@[0]@ == ps[0]);
     }
@@ -1203,7 +1231,7 @@ pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
             assert(default_at(ctx, n@, defs@[i].0@, defs@[i].1 as int, defs@[i].2 as int));
         }
     }
-    let (acc, Ghost(l)) = fold_defaults(Ghost(sa), Ghost(x0@), parts.as_slice(), defs.as_slice(), o.as_slice(), roots.as_slice(), b, Ghost(ctx), Ghost(ps));
+    let (acc, Ghost(l)) = fold_defaults(Ghost(sa), Ghost(x0@), parts, defs.as_slice(), o.as_slice(), roots.as_slice(), b, Ghost(ctx), Ghost(ps));
     proof {
         assert forall|x: Seq<u32>| #[trigger] l.contains(x) <==> (has_default(sa, x0@, ps[0], x) && !sp.contains(x)) by {
             if l.contains(x) {
@@ -1220,11 +1248,8 @@ pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
             }
         }
         assert(l_ok(sa, x0@, ps, l));
-        lemma_tag_dm(sa, x0@, tag@, ps, l);
-        assert forall|m: (nat, nat, nat)| #[trigger] fold_upto(pp, l, l.len() as int)(m) <==> tp(m) by {}
-        crate::interp::measure::lemma_summ_ext(fold_upto(pp, l, l.len() as int), tp, sv(acc), cc);
     }
-    acc
+    (acc, Ghost(l))
 }
 
 // --- Start tags -----------------------------------------------------------------------------------

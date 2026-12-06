@@ -58,16 +58,23 @@ Besides one checker module per spec module, a few files hold shared machinery:
   defaults applied to each start tag of the document element (`defaults::tree_measures`), which
   the tree does not keep. This file proves that any reading of those start tags, at any fuel,
   names the same elements, with the same specified attributes, in the same order, as the tree
-  does, and that one such reading exists (`lemma_tree_tags`). So the tree's measures can be read
-  from the tree's names (`lemma_tree_measures_names`).
+  does, and that one such reading exists (`lemma_tree_tags`). So the tree's measures are the
+  document's own measures (`doc_measures`) combined with the measures of the defaults its
+  elements receive, and those depend only on the tree's names, read over the DTD and the
+  `standalone` flag (`lemma_tree_measures_names`). The same `<r/>` costs more when the DTD gives
+  `r` a default.
+- `treelimits.rs`: the budget over the tree, checked. It reads the names from the tree builder's
+  events, sums the defaults of each element as `treemeasure.rs` does for start tags, adds the
+  document's measures (`entities::doc_summary`), and says which limits the total exceeds
+  (`tree_limits`, which matches `outcome::tree_exceeds`).
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,
   so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
 
 - `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
-  one tree. Its checker is not written yet: it needs the checkers of the tree's budget and of unread
-  references.
+  one tree. Its checker is not written yet: it needs the checker of unread references (the tree's
+  budget is checked by `treelimits.rs`).
 
 ## The contract every checker states
 

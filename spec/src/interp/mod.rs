@@ -52,6 +52,7 @@ pub mod traced;
 pub mod tree;
 pub mod treefuel;
 pub mod treel;
+pub mod treelimits;
 pub mod treemeasure;
 pub mod treetags;
 pub mod unique;

@@ -8163,6 +8163,188 @@ fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r:
     acc
 }
 
+/// The measures of a document (`doc_measures`) are those of its one split, when its budgeted
+/// reading succeeds: `doc_part` with the references `ns` of its document element.
+#[verifier::spinoff_prover]
+proof fn lemma_doc_part_iff(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, b: Budget, m: (nat, nat, nat))
+    requires
+        doc_split_raw(s, x, i, j),
+        p_element()(s.subrange(i, j)),
+        forall|ns2: Seq<RefT>| #[trigger] element_refs()(s.subrange(i, j), ns2) <==> ns2 == ns,
+        dtd_read_b(doc_standalone(s), budget_lim(b), x) is Ok,
+    ensures
+        doc_measures(s, m) <==> doc_part(s, x, ns, ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x)))(m),
+{
+    hide(dflt_measures);
+    let sa = doc_standalone(s);
+    let lb = budget_lim(b);
+    let u = ok_m(dtd_read_b(sa, lb, x));
+    if doc_measures(s, m) {
+        let (x1, i1, j1, ns1, f, md, mdf, me) = choose|
+            x0: Seq<u32>,
+            i: int,
+            j: int,
+            ns: Seq<RefT>,
+            f: nat,
+            md: (nat, nat, nat),
+            mdf: (nat, nat, nat),
+            me: (nat, nat, nat),
+        |
+            #![trigger doc_split_raw(s, x0, i, j), measures_of(measure_at(dtd_text(s, x0), f), ns, me), dtd_measure(s, x0, md), dflt_measures(s, x0, mdf)]
+            doc_split_raw(s, x0, i, j) && dtd_measure(s, x0, md) && dflt_measures(s, x0, mdf) && element_refs()(s.subrange(i, j), ns)
+                && measures_of(measure_at(dtd_text(s, x0), f), ns, me) && m == combine_doc(combine_doc(md, mdf), me);
+        lemma_element_refs_iff(s.subrange(i1, j1));
+        crate::interp::split::lemma_doc_split_unique(s, x, i, j, x1, i1, j1);
+        assert(ns1 == ns);
+        let lim1 = choose|lim: (nat, nat, nat)|
+            match #[trigger] dtd_read_b(sa, lim, x) {
+                ReadB::Ok(_, _, u) => u == md,
+                _ => false,
+            };
+        lemma_dtd_read_b_same(sa, lim1, lb, x);
+        assert(u == md);
+        lemma_combine_doc(md, mdf);
+        lemma_combine_doc(combine_doc(md, mdf), me);
+        let m1 = combine2(u, mdf);
+        assert(point_m(u)(u));
+        assert(dflt_p(s, x)(mdf));
+        assert(comb(point_m(u), dflt_p(s, x))(m1));
+        assert(msr(dtd_text(s, x), ns)(me));
+    }
+    if doc_part(s, x, ns, u)(m) {
+        let (m1, me) = choose|m1: (nat, nat, nat), me: (nat, nat, nat)|
+            #[trigger] comb(point_m(u), dflt_p(s, x))(m1) && #[trigger] msr(dtd_text(s, x), ns)(me) && m == combine2(m1, me);
+        let (u2, mdf) = choose|u2: (nat, nat, nat), mdf: (nat, nat, nat)|
+            #[trigger] point_m(u)(u2) && #[trigger] dflt_p(s, x)(mdf) && m1 == combine2(u2, mdf);
+        let f = choose|f: nat| #[trigger] measures_of(measure_at(dtd_text(s, x), f), ns, me);
+        assert(element_refs()(s.subrange(i, j), ns));
+        assert(dtd_measure(s, x, u));
+        assert(dflt_measures(s, x, mdf));
+        lemma_combine_doc(u, mdf);
+        lemma_combine_doc(combine_doc(u, mdf), me);
+        assert(doc_measures(s, combine_doc(combine_doc(u, mdf), me)));
+    }
+}
+
+/// `lemma_doc_part_iff` for every measure.
+proof fn lemma_doc_part_all(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, b: Budget)
+    requires
+        doc_split_raw(s, x, i, j),
+        p_element()(s.subrange(i, j)),
+        forall|ns2: Seq<RefT>| #[trigger] element_refs()(s.subrange(i, j), ns2) <==> ns2 == ns,
+        dtd_read_b(doc_standalone(s), budget_lim(b), x) is Ok,
+    ensures
+        forall|m: (nat, nat, nat)| #[trigger] doc_part(s, x, ns, ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x)))(m) <==> doc_measures(s, m),
+{
+    assert forall|m: (nat, nat, nat)| #[trigger] doc_part(s, x, ns, ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x)))(m) <==> doc_measures(s, m) by {
+        lemma_doc_part_iff(s, x, i, j, ns, b, m);
+    }
+}
+
+/// Executable: the summary of the measures of reading the internal subset `x` with the budget and
+/// of the default values (`comb(point_m(..), dflt_p(..))`), when the budgeted reading succeeds.
+#[verifier::spinoff_prover]
+fn head_summary(Ghost(s): Ghost<Seq<u32>>, x: &[u32], sa: bool, b: Budget) -> (r: Sx)
+    requires
+        sa == doc_standalone(s),
+        dtd_read_b(doc_standalone(s), budget_lim(b), x@) is Ok,
+    ensures
+        summ_ok(comb(point_m(ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x@))), dflt_p(s, x@)), sv(r), caps_of(b)),
+        le_c(sv(r), caps_of(b)),
+{
+    hide(dflt_measures);
+    let lim = (b.max_depth, b.max_count, b.max_size);
+    let rd = dtd_read_bx(sa, lim, x);
+    proof {
+        assert(mv(lim) == budget_lim(b));
+        lemma_dtd_read_b_within(sa, mv(lim), x@);
+    }
+    let u = match rd {
+        ReadBX::Ok(_, _, u) => u,
+        _ => {
+            proof {
+                assert(false);
+            }
+            (0, 0, 0)
+        },
+    };
+    let ghost ug = ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x@));
+    let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
+    let ghost cc = caps_of(b);
+    let su: Sx = Some((u.0 as u128, u.1 as u128, u.2 as u128));
+    proof {
+        assert(cv(c) == cc);
+        assert(ug == mv(u));
+        assert(sv(su) == Some(ug));
+        lemma_point_summ(ug, cc);
+    }
+    let ghost rts = dtd_roots(sa, x@);
+    let (rr, roots, _own) = dtd_roots_x(sa, x);
+    let sd: Sx = match rr {
+        ReadX::Ok(o, _) => dflt_summary(o.as_slice(), Ghost(_own@), roots.as_slice(), Ghost(rts), b),
+        _ => {
+            proof {
+                assert(rts.len() == 0);
+                lemma_dflt_zero(rts);
+                lemma_point_summ((0nat, 0nat, 0nat), cc);
+                lemma_summ_same(point_m((0nat, 0nat, 0nat)), dflt_upto(rts, 0), Some((0nat, 0nat, 0nat)), cc);
+            }
+            Some((0, 0, 0))
+        },
+    };
+    let sud = join_sx(su, sd, c);
+    proof {
+        let pd = dflt_p(s, x@);
+        reveal(dflt_measures);
+        assert(same_m(dflt_upto(rts, rts.len() as int), pd));
+        lemma_summ_same(dflt_upto(rts, rts.len() as int), pd, sv(sd), cc);
+        lemma_comb_summ(point_m(ug), pd, sv(su), sv(sd), cc);
+    }
+    sud
+}
+
+/// Executable: the summary of the measures of the document `s` (`doc_measures`), capped by `b`,
+/// given its one split (`x`, `s[i..j]`) and that its budgeted reading succeeds.
+#[verifier::spinoff_prover]
+pub fn doc_summary(s: &[u32], x: &[u32], i: usize, j: usize, sa: bool, b: Budget) -> (r: Sx)
+    requires
+        i <= j <= s@.len(),
+        sa == doc_standalone(s@),
+        doc_split_raw(s@, x@, i as int, j as int),
+        p_element()(s@.subrange(i as int, j as int)),
+        dtd_read_b(doc_standalone(s@), budget_lim(b), x@) is Ok,
+    ensures
+        summ_ok(|m: (nat, nat, nat)| doc_measures(s@, m), sv(r), caps_of(b)),
+        le_c(sv(r), caps_of(b)),
+{
+    hide(dflt_measures);
+    hide(doc_part);
+    hide(doc_measures);
+    hide(dtd_text);
+    let ghost ug = ok_m(dtd_read_b(doc_standalone(s@), budget_lim(b), x@));
+    let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
+    let ghost cc = caps_of(b);
+    proof {
+        assert(cv(c) == cc);
+    }
+    let sud = head_summary(Ghost(s@), x, sa, b);
+    let d = dtd_text_of(sa, x, Ghost(s@));
+    let (names, rtx) = internal_entities_of(&d);
+    let t = tables_of(Ghost(d@), names, rtx);
+    let roots_e = element_refs_known(slice_subrange(s, i, j));
+    let se = split_summary(Ghost(d@), &t, roots_e.as_slice(), b);
+    let tot = join_sx(sud, se, c);
+    proof {
+        let ns = refs_view(roots_e@);
+        reveal(doc_part);
+        lemma_comb_summ(comb(point_m(ug), dflt_p(s@, x@)), msr(d@, ns), sv(sud), sv(se), cc);
+        assert(doc_part(s@, x@, ns, ug) == comb(comb(point_m(ug), dflt_p(s@, x@)), msr(d@, ns)));
+        lemma_doc_part_all(s@, x@, i as int, j as int, ns, b);
+        crate::interp::measure::lemma_summ_ext(doc_part(s@, x@, ns, ug), |m: (nat, nat, nat)| doc_measures(s@, m), sv(tot), cc);
+    }
+    tot
+}
+
 /// The flags of a summary, per limit.
 proof fn lemma_lim_of(fl: (bool, bool, bool), o: Option<(nat, nat, nat)>, b: Budget, l: Limit)
     requires

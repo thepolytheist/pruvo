@@ -657,31 +657,7 @@ pub proof fn lemma_attrs_names(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Se
         tag_names_t()(tag, tag_nm(tag)),
         tag_nm(tag) == seq![n] + spec_names(ats),
 {
-    let (ps, ks, pos) = choose|ps: Seq<Seq<u32>>, ks: Seq<int>, pos: Seq<int>|
-        #![trigger tag_parts_t()(tag, ps), ks.len(), pos.len()]
-        {
-            let m = ((ps.len() - 1) / 2) as int;
-            let specified = Seq::new(m as nat, |i: int| ps[1 + 2 * i]);
-            &&& tag_parts_t()(tag, ps)
-            &&& ps.len() >= 1
-            &&& ps[0] == n
-            &&& m <= ats.len()
-            &&& forall|i: int| 0 <= i < m ==> specified_att(ctx, n, ps[1 + 2 * i], ps[2 + 2 * i], #[trigger] ats[i])
-            &&& ks.len() == ats.len() - m && pos.len() == ats.len() - m
-            &&& forall|i: int| 0 <= i < ks.len() ==> !specified.contains(#[trigger] ats[m + i].name)
-            &&& forall|i: int| 0 <= i < ks.len() ==> #[trigger] defaulted_att(ctx, n, ats[m + i].name, ks[i], ats[m + i]) && default_at(
-                ctx,
-                n,
-                ats[m + i].name,
-                ks[i],
-                pos[i],
-            )
-            &&& forall|a: Seq<u32>|
-                has_default(ctx.sa, ctx.x0, n, a) && !specified.contains(a) ==> exists|i: int|
-                    0 <= i < ks.len() && #[trigger] ats[m + i].name == a
-            &&& forall|i: int, j: int|
-                0 <= i < j < ks.len() ==> #[trigger] ks[i] < #[trigger] ks[j] || (ks[i] == ks[j] && pos[i] < pos[j])
-        };
+    let (ps, ks, pos) = crate::interp::attrs::lemma_ta_witness(ctx, tag, n, ats);
     let m = ((ps.len() - 1) / 2) as int;
     lemma_tag_nm(tag, ps);
     crate::interp::treemeasure::lemma_names_specified(ps);
@@ -1894,6 +1870,30 @@ pub proof fn lemma_tree_measures_names(s: Seq<u32>, e: RawElement, x0: Seq<u32>,
         assert(tags_measure(sa, x0, ts, mt));
         assert(tree_measures(t, m));
     }
+}
+
+/// The tree of a document is read at its one split.
+pub proof fn lemma_doc_tree_split(s: Seq<u32>, e: RawElement)
+    requires
+        doc_tree(s, e),
+    ensures
+        exists|x0: Seq<u32>, i: int, j: int|
+            #[trigger] crate::expansion::doc_split_raw(crate::normalize::le_norm(s), x0, i, j) && p_element()(
+                crate::normalize::le_norm(s).subrange(i, j),
+            ),
+{
+    let t = crate::normalize::le_norm(s);
+    let (x0, i, j, f) = choose|x0: Seq<u32>, i: int, j: int, f: nat|
+        #![trigger crate::expansion::doc_split_raw(t, x0, i, j), nodes_at(tree_ctx(t, x0), f)]
+        crate::expansion::doc_split_raw(t, x0, i, j) && tree_element_t(tree_ctx(t, x0), ref_nodes(nodes_at(tree_ctx(t, x0), f)))(
+            t.subrange(i, j),
+            seq![RawNode::Element(e)],
+        );
+    let ctx = tree_ctx(t, x0);
+    let ec = ref_nodes(nodes_at(ctx, f));
+    let d = choose|d: nat| #[trigger] tree_element_at(ctx, ec, d)(t.subrange(i, j), seq![RawNode::Element(e)]);
+    assert(tl(ec, p_entity_ref()));
+    lemma_tl_tree_at(ctx, ec, d);
 }
 
 } // verus!
