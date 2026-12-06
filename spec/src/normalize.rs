@@ -14,7 +14,9 @@ use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use crate::expansion::{att_text_t, char_of_ref, predefined_char, ref_name, rt_of};
+use crate::expansion::{
+    att_text_char, char_of_ref, legal_char_ref, predefined_char, ref_name, rt_of,
+};
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
@@ -24,7 +26,7 @@ use crate::params::dtd_roots;
 #[cfg(verus_only)]
 use crate::references::p_entity_ref;
 #[cfg(verus_only)]
-use crate::traced::Traced;
+use crate::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -73,6 +75,16 @@ pub open spec fn norm_leaf(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced
     |s: Seq<u32>, o: Seq<u32>| p_entity_ref()(s) && inner(ref_name(s), o)
 }
 
+/// One piece of the text of an attribute value, or of a replacement text read in one, as §3.3.3
+/// reads it: a character (production [10]'s characters between the quotes, `att_text_char`), as
+/// `att_char` appends it; a [68] `EntityRef`, as its normalized replacement text (`inner`); or a
+/// [66] `CharRef` to a legal character, as that character (`char_of_ref`). A `CharRef` to any
+/// other character stands for no character (§4.1, WFC Legal Character), so a text holding one has
+/// no normalized value (ledger 0030, as ledger 0010 for replacement texts).
+pub open spec fn att_item(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced<u32> {
+    t_alt(t_lang(class(att_text_char()), att_char()), t_alt(norm_leaf(inner), t_lang(legal_char_ref(), char_of_ref())))
+}
+
 /// One level of §3.3.3, step 3, for an entity reference: the text `t` a reference to `n`
 /// appends, given the texts `inner` of the references in replacement texts. An internal entity
 /// appends its replacement text, normalized in turn ("recursively apply step 3"); a predefined
@@ -82,7 +94,7 @@ pub open spec fn norm_leaf(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced
 pub open spec fn norm_with(x: Seq<u32>, inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> spec_fn(Seq<u32>, Seq<u32>) -> bool {
     |n: Seq<u32>, t: Seq<u32>|
         if exists|r: Seq<u32>| rt_of(x, n, r) {
-            exists|r: Seq<u32>| rt_of(x, n, r) && att_text_t(att_char(), char_of_ref(), norm_leaf(inner))(r, t)
+            exists|r: Seq<u32>| rt_of(x, n, r) && t_star(att_item(inner))(r, t)
         } else {
             predefined_entity(n) && !ge_declared_in(x, n) && t == seq![predefined_char(n)]
         }
@@ -99,17 +111,15 @@ pub open spec fn norm_at(x: Seq<u32>, f: nat) -> spec_fn(Seq<u32>, Seq<u32>) -> 
     }
 }
 
-/// §3.3.3, steps 1 to 4: the [10] `AttValue` `v`, read with the declarations `x`, gives `o`. Each
-/// character between the quotes is appended as `att_char` appends it, each [66] `CharRef` as its
-/// character (`char_of_ref`), each [68] `EntityRef` as its normalized replacement text
-/// (`norm_with`), at some depth. Between its quotes `v` is in the grammar of `att_text_t`, which
-/// allows what [10] does there.
+/// §3.3.3, steps 1 to 4: the [10] `AttValue` `v`, read with the declarations `x`, gives `o`: the
+/// pieces between the quotes (`att_item`), each [68] `EntityRef` as its normalized replacement text
+/// (`norm_with`), at some depth.
 pub open spec fn att_value_norm(x: Seq<u32>, v: Seq<u32>, o: Seq<u32>) -> bool {
     &&& p_att_value()(v)
     &&& v.len() >= 2
     &&& exists|f: nat|
         #![trigger norm_at(x, f)]
-        att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, f)))(v.subrange(1, v.len() - 1), o)
+        t_star(att_item(norm_at(x, f)))(v.subrange(1, v.len() - 1), o)
 }
 
 /// The rest of `o` with spaces trimmed and collapsed, after `started` (a non-space has been

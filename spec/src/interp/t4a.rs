@@ -1021,6 +1021,7 @@ proof fn lemma_chain_step(s: Seq<u32>, x: Seq<u32>, p: Seq<(bool, Seq<u32>)>, c:
 }
 
 /// A reachable reference that does not expand starts a chain of any length.
+#[verifier::spinoff_prover]
 proof fn lemma_chain(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>, k: nat) -> (p: Seq<(bool, Seq<u32>)>)
     requires
         p_doc_ok(s),
@@ -1031,6 +1032,8 @@ proof fn lemma_chain(s: Seq<u32>, x: Seq<u32>, a: bool, n: Seq<u32>, k: nat) -> 
         chain_ok(s, x, p),
     decreases k,
 {
+    hide(p_doc_ok);
+    hide(reachable);
     if k == 0 {
         let p = seq![(a, n)];
         assert(p[0] == (a, n));
