@@ -255,23 +255,18 @@ pub fn ns_names_x(s: &[u32]) -> (r: (bool, bool))
 
 // --- The whole outcome -------------------------------------------------------------------------
 
-/// The executable outcome of a document: as `model::Outcome`, with the document as `DocumentX`
-/// when the document has a `model::Document`.
+/// The executable outcome of a document: as `model::Outcome`, with the document as `DocumentX`.
 pub enum OutcomeX {
-    Accepted(Option<DocumentX>),
+    Accepted(DocumentX),
     NotWellFormed(Rule),
     ResourceLimit(Limit),
 }
 
 /// `r` is the outcome `o` of the document `s`. An accepted document carries its
-/// `model::Document`; `None` only when `s` has none, where `outcome::document_of` names no
-/// particular document.
+/// `model::Document`.
 pub open spec fn outcome_ok(s: Seq<u32>, r: OutcomeX, o: Outcome) -> bool {
     match r {
-        OutcomeX::Accepted(d) => o is Accepted && match d {
-            Some(dx) => doc_ok(dx, o->Accepted_0),
-            None => forall|dd: crate::model::Document| !#[trigger] doc_model(s, dd),
-        },
+        OutcomeX::Accepted(dx) => o is Accepted && doc_ok(dx, o->Accepted_0),
         OutcomeX::NotWellFormed(rule) => o == Outcome::NotWellFormed(rule),
         OutcomeX::ResourceLimit(l) => o == Outcome::ResourceLimit(l),
     }
@@ -361,37 +356,36 @@ fn subset_x(t: &[u32]) -> (r: Vec<u32>)
 /// namespace constraints over the one tree, then the document.
 #[verifier::spinoff_prover]
 fn tree_steps(s: &[u32]) -> (r: OutcomeX)
+    requires
+        exists|e: RawElement| #[trigger] doc_tree(s@, e),
     ensures
         match r {
             OutcomeX::NotWellFormed(rule) => nsc_rule_of(s@) == Some(rule),
-            OutcomeX::Accepted(d) => nsc_rule_of(s@) is None && match d {
-                Some(dx) => forall|dd: crate::model::Document| #[trigger] doc_model(s@, dd) ==> doc_ok(dx, dd),
-                None => forall|dd: crate::model::Document| !#[trigger] doc_model(s@, dd),
-            } && (d is Some ==> exists|dd: crate::model::Document| #[trigger] doc_model(s@, dd)),
+            OutcomeX::Accepted(dx) => nsc_rule_of(s@) is None && (exists|dd: crate::model::Document| #[trigger] doc_model(s@, dd))
+                && forall|dd: crate::model::Document| #[trigger] doc_model(s@, dd) ==> doc_ok(dx, dd),
             OutcomeX::ResourceLimit(_) => false,
         },
 {
+    let ghost e = choose|e: RawElement| #[trigger] doc_tree(s@, e);
     let (f, fa) = match tree_fuels(s) {
         Some(p) => p,
         None => {
             proof {
-                lemma_no_model(s@);
+                assert(!doc_tree(s@, e));
             }
-            return OutcomeX::Accepted(None);
+            return OutcomeX::ResourceLimit(Limit::EntityExpansionDepth);
         },
     };
+    proof {
+        assert(doc_tree_l(s@, f as nat, fa as nat, e));
+    }
     let ev = match doc_tree_parts(s, f, fa) {
         Some(p) => p.4,
         None => {
             proof {
-                assert forall|e: RawElement| !#[trigger] doc_tree(s@, e) by {
-                    if doc_tree(s@, e) {
-                        assert(doc_tree_l(s@, f as nat, fa as nat, e));
-                    }
-                }
-                lemma_no_model(s@);
+                assert(!doc_tree_l(s@, f as nat, fa as nat, e));
             }
-            return OutcomeX::Accepted(None);
+            return OutcomeX::ResourceLimit(Limit::EntityExpansionDepth);
         },
     };
     let ghost e = choose|e: RawElement| #[trigger] doc_tree(s@, e) && evs(ev@) == ser_node(RawNode::Element(e));
@@ -402,12 +396,12 @@ fn tree_steps(s: &[u32]) -> (r: OutcomeX)
         return OutcomeX::NotWellFormed(rule);
     }
     match document_model(s, f, fa) {
-        Some(dx) => OutcomeX::Accepted(Some(dx)),
+        Some(dx) => OutcomeX::Accepted(dx),
         None => {
             proof {
                 assert(doc_tree_l(s@, f as nat, fa as nat, e));
             }
-            OutcomeX::Accepted(None)
+            OutcomeX::ResourceLimit(Limit::EntityExpansionDepth)
         },
     }
 }
@@ -465,6 +459,10 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
         return OutcomeX::NotWellFormed(Rule::OutOfScopeUnreadEntity);
     }
     proof {
+        crate::interp::t4a::lemma_within_not_exceeds(le_norm(s@), b);
+        crate::interp::treeexists::lemma_tree_exists(s@);
+    }
+    proof {
         lemma_checkable(s@, b);
     }
     let lims = match tree_guard(s, b) {
@@ -473,7 +471,7 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
             proof {
                 assert(false);
             }
-            return OutcomeX::Accepted(None);
+            return OutcomeX::ResourceLimit(Limit::EntityExpansionDepth);
         },
     };
     if lims.0 {

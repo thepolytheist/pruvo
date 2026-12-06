@@ -11,8 +11,7 @@ fn cps(s: &str) -> Vec<u32> {
 
 fn outcome(s: &str, b: Budget) -> String {
     match document_result(&cps(s), b) {
-        OutcomeX::Accepted(Some(_)) => "accepted".to_string(),
-        OutcomeX::Accepted(None) => "accepted, no document".to_string(),
+        OutcomeX::Accepted(_) => "accepted".to_string(),
         OutcomeX::NotWellFormed(r) => r.id().to_string(),
         OutcomeX::ResourceLimit(Limit::EntityExpansionDepth) => "limit: depth".to_string(),
         OutcomeX::ResourceLimit(Limit::EntityExpansionCount) => "limit: count".to_string(),

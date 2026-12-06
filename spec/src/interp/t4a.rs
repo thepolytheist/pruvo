@@ -55,7 +55,7 @@ verus! {
 
 /// The outcome is within budget only when every reading of the DTD succeeds and no limit is
 /// exceeded.
-proof fn lemma_within_not_exceeds(s: Seq<u32>, b: Budget)
+pub(crate) proof fn lemma_within_not_exceeds(s: Seq<u32>, b: Budget)
     requires
         spec_expansion_result(s, b) == ExpansionResult::WithinBudget,
     ensures
