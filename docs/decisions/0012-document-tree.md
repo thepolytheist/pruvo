@@ -36,7 +36,9 @@
   end-to-end checker needs no tree for that rule. The end-to-end checker of `spec_document_result`,
   `interp::outcome::document_result`, each rule by its own checker; an accepted document carries
   its `model::Document`, or none when it has no tree (that a document passing every rule has one
-  is not yet proven)
+  is not yet proven). Toward building no tree over the budget: a document with a tree reads every
+  reference its document element reaches (`spec/src/interp/notree.rs`, part (A) of
+  `OUT-OF-SCOPE-UNREAD-ENTITY` implies no tree)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

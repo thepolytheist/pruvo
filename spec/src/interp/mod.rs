@@ -35,6 +35,7 @@ pub mod names;
 pub mod namespaces;
 pub mod normalize;
 pub mod notation;
+pub mod notree;
 pub mod nsnames;
 pub mod outcome;
 pub mod params;

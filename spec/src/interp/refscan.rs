@@ -1250,7 +1250,7 @@ pub proof fn lemma_tcons_att_value(cr: bool)
 }
 
 /// The attribute list of a tag, `(S Attribute)* S?`, leaves the tag as it is.
-proof fn lemma_tcons_attributes(cr: bool)
+pub proof fn lemma_tcons_attributes(cr: bool)
     ensures
         tcons(cr, t_star(t_cat(t_lang(p_s(), np()), attribute_t(np(), cleaf(cr), eleaf(cr, true)))), Sc::Tag, Sc::Tag),
         tcons(cr, t_opt(t_lang(p_s(), np())), Sc::Tag, Sc::Tag),

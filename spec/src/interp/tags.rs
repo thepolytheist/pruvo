@@ -154,7 +154,7 @@ proof fn lemma_eq_chars(x: Seq<u32>, a: int, b: int) -> (e: int)
 }
 
 /// An [10] `AttValue` starts with a quote.
-proof fn lemma_av_start(x: Seq<u32>, a: int, b: int)
+pub(crate) proof fn lemma_av_start(x: Seq<u32>, a: int, b: int)
     requires
         0 <= a <= b <= x.len(),
         p_att_value()(x.subrange(a, b)),
