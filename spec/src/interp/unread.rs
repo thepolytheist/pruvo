@@ -585,7 +585,7 @@ pub fn unread_b_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
 // --- The whole rule ---------------------------------------------------------------------------------
 
 /// The rule is part (A) or part (B) at some split.
-proof fn lemma_oosu_def(s: Seq<u32>)
+pub(crate) proof fn lemma_oosu_def(s: Seq<u32>)
     ensures
         out_of_scope_unread(s) <==> exists|x0: Seq<u32>, i: int, j: int|
             #[trigger] doc_split_raw(le_norm(s), x0, i, j) && (unread_a(le_norm(s), x0, i, j) || unread_b(le_norm(s), x0, i, j)),
@@ -593,7 +593,7 @@ proof fn lemma_oosu_def(s: Seq<u32>)
 }
 
 /// Part (A) holds only of an element.
-proof fn lemma_a_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
+pub(crate) proof fn lemma_a_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
     requires
         unread_a(t, x0, i, j),
     ensures
@@ -607,7 +607,7 @@ proof fn lemma_a_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
 }
 
 /// Part (B) holds only of an element.
-proof fn lemma_b_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
+pub(crate) proof fn lemma_b_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
     requires
         unread_b(t, x0, i, j),
     ensures

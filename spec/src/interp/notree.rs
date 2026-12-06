@@ -1,13 +1,17 @@
 //! A document that breaks `OUT-OF-SCOPE-UNREAD-ENTITY` has no tree (decision 0012, point 5): a
 //! tree reads every reference it holds, and reading one needs its replacement text. Shown in the
-//! contrapositive: in a document with a tree, every reference its document element and its
-//! defaults reach can be read.
+//! contrapositive, in two parts: in a document with a tree, every reference its document element
+//! reaches can be read (part (A), `lemma_tree_no_unread_a`), and so can every reference that a
+//! default one of its elements receives reaches (part (B), `lemma_tree_no_unread_b`); together,
+//! `lemma_tree_not_out_of_scope`.
 //!
-//! This part: a name read in attribute values (`good_a`) has a replacement text, and the
-//! references in that text, and in a normalized attribute value, are read in turn. A trace of the
-//! normalized text gives a trace of its references in which every one is read (a simulation,
-//! `interp::simtrace`); the references of a string have one trace (`refscan::lemma_refs_scan`),
-//! so it is that one.
+//! A name read in attribute values (`good_a`) has a replacement text, and the references in that
+//! text, and in a normalized attribute value, are read in turn; so for content (`good_c`). A trace
+//! of the tree, or of a normalized text, gives a trace of its references in which every one is read
+//! (a simulation, `interp::simtrace`); the references of a string have one trace
+//! (`refscan::lemma_refs_scan`), so it is that one. For part (B), a second simulation gives the
+//! start tags of the document element with the tree's attributes (`tags_attr`); those start tags
+//! are the only ones (`tagsuniq::lemma_tags_unique`), so every default they receive is normalized.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;
@@ -20,7 +24,12 @@ use crate::common::{att_value_char_dquote, att_value_char_squote};
 #[cfg(verus_only)]
 use crate::common::{p_att_value, p_s};
 #[cfg(verus_only)]
-use crate::defaults::has_default;
+use crate::defaults::tag_names_t;
+#[cfg(verus_only)]
+use crate::defaults::{
+    att_default_of, has_default, ref_tags, tag_content_t, tag_element_t, tag_element_t_at,
+    tag_element_t_with, tags_at, tags_with, whole,
+};
 #[cfg(verus_only)]
 use crate::element::p_element;
 #[cfg(verus_only)]
@@ -47,6 +56,8 @@ use crate::interp::refscan::{
 use crate::interp::simtrace::{Rel, lemma_sim_alt, lemma_sim_lang, lemma_sim_star, rel_ok, sim};
 #[cfg(verus_only)]
 use crate::interp::simtrace::{lemma_sim_cat, lemma_sim_opt};
+#[cfg(verus_only)]
+use crate::interp::treetags::tag_nm;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -745,31 +756,7 @@ proof fn lemma_attrs_gv(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawAt
         tag_parts_t()(tag, ps),
         gv(ctx.x)(ps),
 {
-    let (ps, ks, pos) = choose|ps: Seq<Seq<u32>>, ks: Seq<int>, pos: Seq<int>|
-        #![trigger tag_parts_t()(tag, ps), ks.len(), pos.len()]
-        {
-            let m = ((ps.len() - 1) / 2) as int;
-            let specified = Seq::new(m as nat, |i: int| ps[1 + 2 * i]);
-            &&& tag_parts_t()(tag, ps)
-            &&& ps.len() >= 1
-            &&& ps[0] == n
-            &&& m <= ats.len()
-            &&& forall|i: int| 0 <= i < m ==> specified_att(ctx, n, ps[1 + 2 * i], ps[2 + 2 * i], #[trigger] ats[i])
-            &&& ks.len() == ats.len() - m && pos.len() == ats.len() - m
-            &&& forall|i: int| 0 <= i < ks.len() ==> !specified.contains(#[trigger] ats[m + i].name)
-            &&& forall|i: int| 0 <= i < ks.len() ==> #[trigger] defaulted_att(ctx, n, ats[m + i].name, ks[i], ats[m + i]) && default_at(
-                ctx,
-                n,
-                ats[m + i].name,
-                ks[i],
-                pos[i],
-            )
-            &&& forall|a: Seq<u32>|
-                has_default(ctx.sa, ctx.x0, n, a) && !specified.contains(a) ==> exists|i: int|
-                    0 <= i < ks.len() && #[trigger] ats[m + i].name == a
-            &&& forall|i: int, j: int|
-                0 <= i < j < ks.len() ==> #[trigger] ks[i] < #[trigger] ks[j] || (ks[i] == ks[j] && pos[i] < pos[j])
-        };
+    let (ps, _ks, _pos) = crate::interp::attrs::lemma_ta_witness(ctx, tag, n, ats);
     let m = ((ps.len() - 1) / 2) as int;
     assert forall|i: int| 0 <= i < (ps.len() - 1) / 2 implies #[trigger] has_norm(ctx.x, ps[2 + 2 * i]) by {
         assert(specified_att(ctx, n, ps[1 + 2 * i], ps[2 + 2 * i], ats[i]));
@@ -1131,6 +1118,477 @@ pub proof fn lemma_tree_no_unread_a(s: Seq<u32>, e: RawElement, x0: Seq<u32>, i:
     let _ = crate::interp::doctree::lemma_tree_is_element(ctx, f, t.subrange(i1, j1), seq![RawNode::Element(e)]);
     crate::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
     lemma_no_unread_a_at(ctx, f, t, x0, i, j, seq![RawNode::Element(e)]);
+}
+
+// --- Part (B): the defaults -------------------------------------------------------------------------
+
+/// The start tag `tag` has the attributes of an element of the tree (`tree::tag_attributes`).
+pub open spec fn has_attrs(ctx: TreeCtx, tag: Seq<u32>) -> bool {
+    exists|n: Seq<u32>, ats: Seq<RawAttribute>| #[trigger] tag_attributes(ctx, tag, n, ats)
+}
+
+/// Every start tag in `ts` has the attributes of an element of the tree.
+pub open spec fn tags_attr(ctx: TreeCtx, ts: Seq<Seq<u32>>) -> bool {
+    forall|q: int| 0 <= q < ts.len() ==> has_attrs(ctx, #[trigger] ts[q])
+}
+
+/// The relation of the start-tags simulation.
+pub open spec fn ta(ctx: TreeCtx) -> Rel<RawNode, Seq<u32>> {
+    |s: Seq<u32>, o: Seq<RawNode>, ts: Seq<Seq<u32>>| tags_attr(ctx, ts)
+}
+
+proof fn lemma_ta_ok(ctx: TreeCtx)
+    ensures
+        rel_ok(ta(ctx), gn()),
+{
+    reveal(rel_ok);
+    assert(tags_attr(ctx, Seq::<Seq<u32>>::empty()));
+    assert forall|s1: Seq<u32>, o1: Seq<RawNode>, p1: Seq<Seq<u32>>, s2: Seq<u32>, o2: Seq<RawNode>, p2: Seq<Seq<u32>>|
+        #![trigger ta(ctx)(s1 + s2, o1 + o2, p1 + p2)]
+        ta(ctx)(s1, o1, p1) && ta(ctx)(s2, o2, p2) implies ta(ctx)(s1 + s2, o1 + o2, p1 + p2) by {
+        assert forall|q: int| 0 <= q < (p1 + p2).len() implies has_attrs(ctx, #[trigger] (p1 + p2)[q]) by {
+            if q < p1.len() {
+                assert((p1 + p2)[q] == p1[q]);
+            } else {
+                assert((p1 + p2)[q] == p2[q - p1.len()]);
+            }
+        }
+    }
+}
+
+/// A leaf that holds no start tag.
+proof fn lemma_sim_quiet_t(ctx: TreeCtx, a: Traced<RawNode>, l: Lang)
+    requires
+        forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] a(s, o) ==> l(s),
+    ensures
+        sim(a, t_lang(l, nothing::<Seq<u32>>()), ta(ctx), gn()),
+{
+    assert forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] a(s, o) && gn()(o) implies exists|o2: Seq<Seq<u32>>|
+        #[trigger] t_lang(l, nothing::<Seq<u32>>())(s, o2) && ta(ctx)(s, o, o2) by {
+        assert(t_lang(l, nothing::<Seq<u32>>())(s, Seq::<Seq<u32>>::empty()));
+        assert(tags_attr(ctx, Seq::<Seq<u32>>::empty()));
+    }
+}
+
+/// Each node list `in1` gives a name, `in2` gives it start tags with the tree's attributes.
+pub open spec fn tsim(ctx: TreeCtx, in1: spec_fn(Seq<u32>, Seq<RawNode>) -> bool, in2: spec_fn(Seq<u32>, Seq<Seq<u32>>) -> bool) -> bool {
+    forall|n: Seq<u32>, ns: Seq<RawNode>| #[trigger] in1(n, ns) ==> exists|ts: Seq<Seq<u32>>| #[trigger] in2(n, ts) && tags_attr(ctx, ts)
+}
+
+/// A [68] `EntityRef` in content.
+proof fn lemma_sim_ref_t(ctx: TreeCtx, in1: spec_fn(Seq<u32>, Seq<RawNode>) -> bool, in2: spec_fn(Seq<u32>, Seq<Seq<u32>>) -> bool)
+    requires
+        tsim(ctx, in1, in2),
+    ensures
+        sim(ref_nodes(in1), ref_tags(in2), ta(ctx), gn()),
+{
+    assert forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] ref_nodes(in1)(s, o) && gn()(o) implies exists|o2: Seq<Seq<u32>>|
+        #[trigger] ref_tags(in2)(s, o2) && ta(ctx)(s, o, o2) by {
+        let ts = choose|ts: Seq<Seq<u32>>| #[trigger] in2(ref_name(s), ts) && tags_attr(ctx, ts);
+        assert(ref_tags(in2)(s, ts));
+    }
+}
+
+/// [43] `content`, as start tags.
+proof fn lemma_sim_content_t(ctx: TreeCtx, ec1: Traced<RawNode>, ec2: Traced<Seq<u32>>, el1: Traced<RawNode>, el2: Traced<Seq<u32>>)
+    requires
+        sim(ec1, ec2, ta(ctx), gn()),
+        sim(el1, el2, ta(ctx), gn()),
+    ensures
+        sim(tree_content_with(ec1, el1), content_t_with(nothing(), nothing(), ec2, el2), ta(ctx), gn()),
+{
+    let (r, g) = (ta(ctx), gn());
+    let nq = nothing::<Seq<u32>>();
+    let crt = t_lang(legal_char_ref(), crate::tree::char_leaf());
+    let cdt = t_lang(p_cd_sect(), cdata_leaf());
+    let cmt = t_lang(p_comment(), comment_leaf());
+    let crt2 = t_lang(p_char_ref(), nq);
+    let cdt2 = t_lang(p_cd_sect(), nq);
+    let pit2 = t_lang(p_pi(), nq);
+    let cmt2 = t_lang(p_comment(), nq);
+    let cd = t_lang(p_char_data(), text_leaf());
+    let cd2 = t_lang(p_char_data(), nq);
+    lemma_ta_ok(ctx);
+    lemma_sim_quiet_t(ctx, crt, p_char_ref());
+    lemma_sim_quiet_t(ctx, cdt, p_cd_sect());
+    lemma_sim_quiet_t(ctx, pi_leaf(), p_pi());
+    lemma_sim_quiet_t(ctx, cmt, p_comment());
+    lemma_sim_quiet_t(ctx, cd, p_char_data());
+    lemma_sim_opt(cd, cd2, r, g);
+    lemma_sim_alt(ec1, crt, ec2, crt2, r, g);
+    lemma_sim_alt(pi_leaf(), cmt, pit2, cmt2, r, g);
+    lemma_sim_alt(cdt, t_alt(pi_leaf(), cmt), cdt2, t_alt(pit2, cmt2), r, g);
+    lemma_sim_alt(t_alt(ec1, crt), t_alt(cdt, t_alt(pi_leaf(), cmt)), t_alt(ec2, crt2), t_alt(cdt2, t_alt(pit2, cmt2)), r, g);
+    let it1 = t_alt(el1, t_alt(t_alt(ec1, crt), t_alt(cdt, t_alt(pi_leaf(), cmt))));
+    let it2 = t_alt(el2, t_alt(t_alt(ec2, crt2), t_alt(cdt2, t_alt(pit2, cmt2))));
+    lemma_sim_alt(el1, t_alt(t_alt(ec1, crt), t_alt(cdt, t_alt(pi_leaf(), cmt))), el2, t_alt(t_alt(ec2, crt2), t_alt(cdt2, t_alt(pit2, cmt2))), r, g);
+    lemma_sim_cat(it1, t_opt(cd), it2, t_opt(cd2), r, g);
+    lemma_sim_star(t_cat(it1, t_opt(cd)), t_cat(it2, t_opt(cd2)), r, g);
+    lemma_sim_cat(t_opt(cd), t_star(t_cat(it1, t_opt(cd))), t_opt(cd2), t_star(t_cat(it2, t_opt(cd2))), r, g);
+    assert(reference_t(nq, ec2) == t_alt(ec2, crt2));
+    assert(content_t_with(nq, nq, ec2, el2) == t_cat(t_opt(cd2), t_star(t_cat(it2, t_opt(cd2)))));
+}
+
+/// The tag of an element node has the tree's attributes.
+proof fn lemma_node_has_attrs(ctx: TreeCtx, tag: Seq<u32>, inner: Seq<RawNode>, x: RawNode)
+    requires
+        element_node(ctx, tag, inner, x),
+    ensures
+        has_attrs(ctx, tag),
+{
+    let e = choose|e: RawElement| #![trigger tag_attributes(ctx, tag, e.name, e.attributes)] x == RawNode::Element(e) && tag_attributes(ctx, tag, e.name, e.attributes) && e.children == merge_text(inner);
+    assert(tag_attributes(ctx, tag, e.name, e.attributes));
+}
+
+/// One instance of `lemma_sim_stag_t`.
+#[verifier::spinoff_prover]
+proof fn lemma_sim_stag_t_at(ctx: TreeCtx, cn: Traced<RawNode>, cg: Traced<Seq<u32>>, s: Seq<u32>, o: Seq<RawNode>)
+    requires
+        sim(cn, cg, ta(ctx), gn()),
+        t_wrap(
+            t_cat(t_lang(p_stag(), nothing::<RawNode>()), cn),
+            |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+                exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x),
+        )(s, o),
+    ensures
+        exists|o2: Seq<Seq<u32>>| #[trigger] t_cat(t_lang(p_stag(), whole()), cg)(s, o2) && ta(ctx)(s, o, o2),
+{
+    hide(tag_attributes);
+    hide(element_node);
+    let w2 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+        exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x);
+    let st = t_lang(p_stag(), nothing::<RawNode>());
+    let st2 = t_lang(p_stag(), whole());
+    let inner2 = t_cat(st, cn);
+    let tg2 = t_cat(st2, cg);
+    let len = s.len() as int;
+    let (inn, x) = choose|inn: Seq<RawNode>, x: RawNode| #[trigger] inner2(s, inn) && #[trigger] w2(s, inn, x) && o == seq![x];
+    assert(s.subrange(0, len) =~= s);
+    let (m, q) = crate::interp::tags::lemma_t_mid(st, cn, s, 0, len, inn);
+    assert(inn.subrange(0, q) == nothing::<RawNode>()(s.subrange(0, m)));
+    assert(inn.subrange(0, q).len() == 0);
+    assert(inn =~= inn.subrange(q, inn.len() as int));
+    assert(cn(s.subrange(m, len), inn));
+    let rest = choose|o2: Seq<Seq<u32>>| #[trigger] cg(s.subrange(m, len), o2) && ta(ctx)(s.subrange(m, len), inn, o2);
+    let tag = s.subrange(0, m);
+    let a = choose|a: int| 0 <= a <= s.len() && #[trigger] p_stag()(s.subrange(0, a)) && element_node(ctx, s.subrange(0, a), inn, x);
+    crate::interp::content::lemma_tags_det(crate::interp::unique::anything());
+    crate::interp::unique::lemma_starts(crate::interp::unique::anything(), s, a, a);
+    crate::interp::unique::lemma_starts(crate::interp::unique::anything(), s, m, m);
+    crate::interp::unique::lemma_det2(p_stag(), p_stag(), crate::interp::unique::anything(), s, 0, a, m);
+    lemma_node_has_attrs(ctx, tag, inn, x);
+    let o2 = seq![tag] + rest;
+    assert(o2.subrange(0, 1) =~= whole()(tag));
+    assert(o2.subrange(1, o2.len() as int) =~= rest);
+    assert(st2(s.subrange(0, m), o2.subrange(0, 1)));
+    assert(tg2(s, o2));
+    assert forall|q2: int| 0 <= q2 < o2.len() implies has_attrs(ctx, #[trigger] o2[q2]) by {
+        if q2 > 0 {
+            assert(o2[q2] == rest[q2 - 1]);
+        }
+    }
+}
+
+/// The start tag, content and end tag of one element node, as start tags.
+proof fn lemma_sim_stag_t(ctx: TreeCtx, cn: Traced<RawNode>, cg: Traced<Seq<u32>>)
+    requires
+        sim(cn, cg, ta(ctx), gn()),
+    ensures
+        sim(
+            t_wrap(
+                t_cat(t_lang(p_stag(), nothing::<RawNode>()), cn),
+                |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+                    exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x),
+            ),
+            t_cat(t_lang(p_stag(), whole()), cg),
+            ta(ctx),
+            gn(),
+        ),
+{
+    let w2 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+        exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x);
+    let inner2 = t_cat(t_lang(p_stag(), nothing::<RawNode>()), cn);
+    let tg2 = t_cat(t_lang(p_stag(), whole()), cg);
+    assert forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] t_wrap(inner2, w2)(s, o) && gn()(o) implies exists|o2: Seq<Seq<u32>>|
+        #[trigger] tg2(s, o2) && ta(ctx)(s, o, o2) by {
+        lemma_sim_stag_t_at(ctx, cn, cg, s, o);
+    }
+}
+
+/// [39] at one level, as start tags.
+#[verifier::spinoff_prover]
+proof fn lemma_sim_element_with_t(ctx: TreeCtx, ec1: Traced<RawNode>, ec2: Traced<Seq<u32>>, el1: Traced<RawNode>, el2: Traced<Seq<u32>>)
+    requires
+        sim(ec1, ec2, ta(ctx), gn()),
+        sim(el1, el2, ta(ctx), gn()),
+    ensures
+        sim(tree_element_with(ctx, ec1, el1), tag_element_t_with(ec2, el2), ta(ctx), gn()),
+{
+    let nq = nothing::<Seq<u32>>();
+    let w1 = |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode| element_node(ctx, s, inner, x);
+    let a1 = t_lang(p_empty_elem_tag(), nothing::<RawNode>());
+    let b1 = t_lang(p_empty_elem_tag(), whole());
+    let et = t_lang(p_etag(), nothing::<RawNode>());
+    let et2 = t_lang(p_etag(), nq);
+    let ct = tree_content_with(ec1, el1);
+    let ct2 = content_t_with(nothing(), nothing(), ec2, el2);
+    lemma_ta_ok(ctx);
+    lemma_sim_content_t(ctx, ec1, ec2, el1, el2);
+    lemma_sim_quiet_t(ctx, et, p_etag());
+    lemma_sim_cat(ct, et, ct2, et2, ta(ctx), gn());
+    lemma_sim_stag_t(ctx, t_cat(ct, et), t_cat(ct2, et2));
+    assert forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] t_wrap(a1, w1)(s, o) && gn()(o) implies exists|o2: Seq<Seq<u32>>|
+        #[trigger] b1(s, o2) && ta(ctx)(s, o, o2) by {
+        let (inn, x) = choose|inn: Seq<RawNode>, x: RawNode| #[trigger] a1(s, inn) && #[trigger] w1(s, inn, x) && o == seq![x];
+        lemma_node_has_attrs(ctx, s, inn, x);
+        assert(b1(s, seq![s]));
+        assert(tags_attr(ctx, seq![s]));
+    }
+    lemma_sim_alt(
+        t_wrap(a1, w1),
+        t_wrap(
+            t_cat(t_lang(p_stag(), nothing::<RawNode>()), t_cat(ct, et)),
+            |s: Seq<u32>, inner: Seq<RawNode>, x: RawNode|
+                exists|i: int| 0 <= i <= s.len() && #[trigger] p_stag()(s.subrange(0, i)) && element_node(ctx, s.subrange(0, i), inner, x),
+        ),
+        b1,
+        t_cat(t_lang(p_stag(), whole()), t_cat(ct2, et2)),
+        ta(ctx),
+        gn(),
+    );
+}
+
+/// [39], nested at most `d` deep, as start tags.
+proof fn lemma_sim_element_at_t(ctx: TreeCtx, ec1: Traced<RawNode>, ec2: Traced<Seq<u32>>, d: nat)
+    requires
+        sim(ec1, ec2, ta(ctx), gn()),
+    ensures
+        sim(tree_element_at(ctx, ec1, d), tag_element_t_at(ec2, d), ta(ctx), gn()),
+    decreases d,
+{
+    if d > 0 {
+        lemma_sim_element_at_t(ctx, ec1, ec2, (d - 1) as nat);
+        lemma_sim_element_with_t(ctx, ec1, ec2, tree_element_at(ctx, ec1, (d - 1) as nat), tag_element_t_at(ec2, (d - 1) as nat));
+        assert(tree_element_at(ctx, ec1, d) == tree_element_with(ctx, ec1, tree_element_at(ctx, ec1, (d - 1) as nat)));
+        assert(tag_element_t_at(ec2, d) == tag_element_t_with(ec2, tag_element_t_at(ec2, (d - 1) as nat)));
+    }
+}
+
+/// The nodes a reference reads give start tags with the tree's attributes, at the same fuel.
+proof fn lemma_tsim_refs(ctx: TreeCtx, f: nat)
+    ensures
+        tsim(ctx, nodes_at(ctx, f), tags_at(ctx.x, f)),
+    decreases f,
+{
+    if f > 0 {
+        let in1 = nodes_at(ctx, (f - 1) as nat);
+        let in2 = tags_at(ctx.x, (f - 1) as nat);
+        let ec1 = ref_nodes(in1);
+        let ec2 = ref_tags(in2);
+        lemma_tsim_refs(ctx, (f - 1) as nat);
+        lemma_sim_ref_t(ctx, in1, in2);
+        assert(nodes_at(ctx, f) == nodes_with(ctx, in1));
+        assert(tags_at(ctx.x, f) == tags_with(ctx.x, in2));
+        assert forall|n: Seq<u32>, ns: Seq<RawNode>| #[trigger] nodes_at(ctx, f)(n, ns) implies exists|ts: Seq<Seq<u32>>|
+            #[trigger] tags_at(ctx.x, f)(n, ts) && tags_attr(ctx, ts) by {
+            if exists|r: Seq<u32>| rt_of(ctx.x, n, r) {
+                let r = choose|r: Seq<u32>| rt_of(ctx.x, n, r) && tree_content_t(ctx, ec1)(r, ns);
+                let d = choose|d: nat| #[trigger] tree_content_with(ec1, tree_element_at(ctx, ec1, d))(r, ns);
+                lemma_sim_element_at_t(ctx, ec1, ec2, d);
+                lemma_sim_content_t(ctx, ec1, ec2, tree_element_at(ctx, ec1, d), tag_element_t_at(ec2, d));
+                let ts = choose|ts: Seq<Seq<u32>>|
+                    #[trigger] content_t_with(nothing(), nothing(), ec2, tag_element_t_at(ec2, d))(r, ts) && ta(ctx)(r, ns, ts);
+                assert(tag_content_t(ec2)(r, ts));
+                assert(tags_with(ctx.x, in2)(n, ts));
+            } else {
+                let e: Seq<Seq<u32>> = Seq::empty();
+                assert(tags_with(ctx.x, in2)(n, e));
+                assert(tags_attr(ctx, e));
+            }
+        }
+    }
+}
+
+/// **The start tags of an element of the tree have the tree's attributes.**
+pub proof fn lemma_tree_tags_attr(ctx: TreeCtx, f: nat, w: Seq<u32>, o: Seq<RawNode>) -> (ts: Seq<Seq<u32>>)
+    requires
+        tree_element_t(ctx, ref_nodes(nodes_at(ctx, f)))(w, o),
+    ensures
+        tag_element_t(ref_tags(tags_at(ctx.x, f)))(w, ts),
+        tags_attr(ctx, ts),
+{
+    let ec1 = ref_nodes(nodes_at(ctx, f));
+    let ec2 = ref_tags(tags_at(ctx.x, f));
+    let d = choose|d: nat| #[trigger] tree_element_at(ctx, ec1, d)(w, o);
+    lemma_tsim_refs(ctx, f);
+    lemma_sim_ref_t(ctx, nodes_at(ctx, f), tags_at(ctx.x, f));
+    lemma_sim_element_at_t(ctx, ec1, ec2, d);
+    let ts = choose|ts: Seq<Seq<u32>>| #[trigger] tag_element_t_at(ec2, d)(w, ts) && ta(ctx)(w, o, ts);
+    assert(tag_element_t(ec2)(w, ts));
+    ts
+}
+
+/// A default an element of the tree receives, for an attribute its tag does not specify, is
+/// normalized over the declarations read before its `AttlistDecl`.
+#[verifier::spinoff_prover]
+proof fn lemma_default_norm(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawAttribute>, att: Seq<u32>, kd: int, v: Seq<u32>)
+    requires
+        tag_attributes(ctx, tag, n, ats),
+        !tag_nm(tag).subrange(1, tag_nm(tag).len() as int).contains(att),
+        att_default_of(ctx.sa, ctx.x0, n, att, kd, v),
+    ensures
+        has_norm(crate::params::dtd_roots(ctx.sa, ctx.x0)[kd].0, v),
+{
+    hide(att_default_of);
+    hide(crate::params::dtd_roots);
+    hide(tag_attributes);
+    let (ps, ks, pos) = crate::interp::attrs::lemma_ta_witness(ctx, tag, n, ats);
+    let m = ((ps.len() - 1) / 2) as int;
+    let specified = Seq::new(m as nat, |i: int| ps[1 + 2 * i]);
+    crate::interp::treetags::lemma_tag_nm(tag, ps);
+    let nm = tag_nm(tag);
+    assert(nm == crate::interp::treemeasure::names_of(ps));
+    assert(nm.subrange(1, nm.len() as int) =~= specified);
+    assert(has_default(ctx.sa, ctx.x0, n, att)) by {
+        reveal(has_default);
+    }
+    let i = choose|i: int| 0 <= i < ks.len() && #[trigger] ats[m + i].name == att;
+    assert(defaulted_att(ctx, n, ats[m + i].name, ks[i], ats[m + i]));
+    let (v2, t2) = choose|v2: Seq<u32>, t2: Seq<u32>|
+        #![trigger att_default_of(ctx.sa, ctx.x0, n, att, ks[i], v2), att_type_of(ctx.sa, ctx.x0, n, att, t2)]
+        att_default_of(ctx.sa, ctx.x0, n, att, ks[i], v2) && att_type_of(ctx.sa, ctx.x0, n, att, t2) && att_norm(
+            crate::params::dtd_roots(ctx.sa, ctx.x0)[ks[i]].0,
+            t2,
+            v2,
+            ats[m + i].value,
+        );
+    crate::interp::attrs::lemma_default_of_unique(ctx.sa, ctx.x0, n, att, kd, v, ks[i], v2);
+    let u = choose|u: Seq<u32>| #[trigger] att_value_norm(crate::params::dtd_roots(ctx.sa, ctx.x0)[kd].0, v, u) && ats[m + i].value == if t2
+        == str("CDATA") {
+        u
+    } else {
+        att_collapse(u)
+    };
+}
+
+/// Part (B) at a tree's split: no default an element receives reaches an unread reference.
+#[verifier::spinoff_prover]
+proof fn lemma_no_unread_b_at(ctx: TreeCtx, f: nat, t: Seq<u32>, x0: Seq<u32>, i: int, j: int, o: Seq<RawNode>)
+    requires
+        ctx == tree_ctx(t, x0),
+        0 <= i <= j <= t.len(),
+        tree_element_t(ctx, ref_nodes(nodes_at(ctx, f)))(t.subrange(i, j), o),
+    ensures
+        !crate::interp::unread::unread_b(t, x0, i, j),
+{
+    hide(tree_element_t);
+    hide(tag_element_t);
+    hide(tag_attributes);
+    hide(att_default_of);
+    hide(crate::params::dtd_roots);
+    hide(reaches);
+    hide(unread_ref);
+    hide(att_value_t);
+    hide(tag_names_t);
+    hide(good_a);
+    let x = crate::params::dtd_text(t, x0);
+    let sa = crate::params::doc_standalone(t);
+    let w = t.subrange(i, j);
+    if crate::interp::unread::unread_b(t, x0, i, j) {
+        let (f2, ts2, q, names, att, kd, v, vs, kv, a, n) = choose|
+            f2: nat,
+            ts2: Seq<Seq<u32>>,
+            q: int,
+            names: Seq<Seq<u32>>,
+            att: Seq<u32>,
+            kd: int,
+            v: Seq<u32>,
+            vs: Seq<(bool, Seq<u32>)>,
+            kv: int,
+            a: bool,
+            n: Seq<u32>,
+        |
+            #![trigger tag_element_t(ref_tags(tags_at(x, f2)))(w, ts2), tag_names_t()(ts2[q], names), att_default_of(sa, x0, names[0], att, kd, v), att_value_t(nothing(), nothing(), name_leaf(true))(v, vs), vs[kv], reaches(crate::params::dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n)]
+            tag_element_t(ref_tags(tags_at(x, f2)))(w, ts2) && 0 <= q < ts2.len() && tag_names_t()(ts2[q], names) && names.len() >= 1
+                && !names.subrange(1, names.len() as int).contains(att) && att_default_of(sa, x0, names[0], att, kd, v) && att_value_t(
+                nothing(),
+                nothing(),
+                name_leaf(true),
+            )(v, vs) && 0 <= kv < vs.len() && reaches(crate::params::dtd_roots(sa, x0)[kd].0, vs[kv].0, vs[kv].1, a, n) && unread_ref(
+                crate::params::dtd_roots(sa, x0)[kd].0,
+                n,
+            );
+        let ts = lemma_tree_tags_attr(ctx, f, w, o);
+        crate::interp::tagsuniq::lemma_tags_unique(x, f2, f, w, ts2, ts);
+        let tag = ts[q];
+        assert(has_attrs(ctx, tag));
+        let (n0, ats) = choose|n0: Seq<u32>, ats: Seq<RawAttribute>| #[trigger] tag_attributes(ctx, tag, n0, ats);
+        crate::interp::treetags::lemma_attrs_names(ctx, tag, n0, ats);
+        crate::interp::treetags::lemma_tag_names_unique(tag, names, tag_nm(tag));
+        assert(names[0] == n0);
+        lemma_default_norm(ctx, tag, n0, ats, att, kd, v);
+        let y = crate::params::dtd_roots(sa, x0)[kd].0;
+        let u = choose|u: Seq<u32>| att_value_norm(y, v, u);
+        lemma_att_value_good(y, v, u, vs);
+        assert(vs[kv].0 && good_a(y, vs[kv].1));
+        let ctx2 = TreeCtx { sa, x0, x: y };
+        assert(good(ctx2, vs[kv].0, vs[kv].1));
+        lemma_reach_good(ctx2, vs[kv].0, vs[kv].1, a, n);
+    }
+}
+
+/// **Part (B): a document with a tree has no default reaching an unread reference.**
+#[verifier::spinoff_prover]
+pub proof fn lemma_tree_no_unread_b(s: Seq<u32>, e: RawElement, x0: Seq<u32>, i: int, j: int)
+    requires
+        doc_tree(s, e),
+        crate::expansion::doc_split_raw(crate::normalize::le_norm(s), x0, i, j),
+        p_element()(crate::normalize::le_norm(s).subrange(i, j)),
+    ensures
+        !crate::interp::unread::unread_b(crate::normalize::le_norm(s), x0, i, j),
+{
+    hide(p_element);
+    hide(crate::interp::unread::unread_b);
+    let t = crate::normalize::le_norm(s);
+    let (x1, i1, j1, f) = choose|x1: Seq<u32>, i1: int, j1: int, f: nat|
+        #![trigger crate::expansion::doc_split_raw(t, x1, i1, j1), nodes_at(tree_ctx(t, x1), f)]
+        crate::expansion::doc_split_raw(t, x1, i1, j1) && tree_element_t(tree_ctx(t, x1), ref_nodes(nodes_at(tree_ctx(t, x1), f)))(
+            t.subrange(i1, j1),
+            seq![RawNode::Element(e)],
+        );
+    let ctx = tree_ctx(t, x1);
+    let _ = crate::interp::doctree::lemma_tree_is_element(ctx, f, t.subrange(i1, j1), seq![RawNode::Element(e)]);
+    crate::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
+    lemma_no_unread_b_at(ctx, f, t, x0, i, j, seq![RawNode::Element(e)]);
+}
+
+/// **A document with a tree does not break `OUT-OF-SCOPE-UNREAD-ENTITY`**: so a document that
+/// breaks it has no tree (decision 0012, point 5).
+pub proof fn lemma_tree_not_out_of_scope(s: Seq<u32>, e: RawElement)
+    requires
+        doc_tree(s, e),
+    ensures
+        !out_of_scope_unread(s),
+{
+    hide(crate::interp::unread::unread_a);
+    hide(crate::interp::unread::unread_b);
+    hide(out_of_scope_unread);
+    hide(p_element);
+    hide(doc_tree);
+    let t = crate::normalize::le_norm(s);
+    crate::interp::unread::lemma_oosu_def(s);
+    if out_of_scope_unread(s) {
+        let (x1, i1, j1) = choose|x1: Seq<u32>, i1: int, j1: int|
+            #[trigger] crate::expansion::doc_split_raw(t, x1, i1, j1) && (crate::interp::unread::unread_a(t, x1, i1, j1)
+                || crate::interp::unread::unread_b(t, x1, i1, j1));
+        if crate::interp::unread::unread_a(t, x1, i1, j1) {
+            crate::interp::unread::lemma_a_element(t, x1, i1, j1);
+        } else {
+            crate::interp::unread::lemma_b_element(t, x1, i1, j1);
+        }
+        lemma_tree_no_unread_a(s, e, x1, i1, j1);
+        lemma_tree_no_unread_b(s, e, x1, i1, j1);
+    }
 }
 
 } // verus!
