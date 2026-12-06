@@ -63,7 +63,8 @@ verus! {
 
 // --- The values of a tag ----------------------------------------------------------------------------
 
-/// The references of a start tag with flag `cr`, traced in the shape of `tree::tag_parts_t`.
+/// The references of a [40] `STag` or [44] `EmptyElemTag` (XML 1.0 (Fifth Edition) §3.1), with
+/// flag `cr`, traced in the shape of `tree::tag_parts_t`.
 pub open spec fn tag_rc_t(cr: bool) -> Traced<RefT> {
     t_cat(
         t_lang(lit(str("<")), np()),
@@ -266,13 +267,7 @@ proof fn lemma_value_has_norm(x: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>, cs: Seq<R
         let i = choose|i: int| 0 <= i < cs.len() && cs[i] == cv[k];
         assert(wfc_legal_character(cs[i].1));
     }
-    let o = crate::interp::normexists::lemma_value_norm(x, str("CDATA"), v, vs, cv);
-    let u = choose|u: Seq<u32>| #[trigger] att_value_norm(x, v, u) && o == if str("CDATA") == str("CDATA") {
-        u
-    } else {
-        crate::normalize::att_collapse(u)
-    };
-    assert(att_value_norm(x, v, u));
+    crate::interp::normexists::lemma_value_text(x, v, vs, cv);
 }
 
 /// **A tag's specified values normalize** when its references are among good ones and its

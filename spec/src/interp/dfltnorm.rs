@@ -213,13 +213,7 @@ pub proof fn lemma_default_has_norm(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, n
     assert(att_value_t(nothing::<RefT>(), nothing::<RefT>(), name_leaf(true))(v, vs));
     lemma_default_refs_good(t, x0, i, j, n, a, k, v, vs);
     let cs = lemma_default_cs(t, x0, i, j, n, a, k, v);
-    let o = crate::interp::normexists::lemma_value_norm(y, crate::grammar::str("CDATA"), v, vs, cs);
-    let u = choose|u: Seq<u32>| #[trigger] crate::normalize::att_value_norm(y, v, u) && o == if crate::grammar::str("CDATA") == crate::grammar::str("CDATA") {
-        u
-    } else {
-        crate::normalize::att_collapse(u)
-    };
-    assert(crate::normalize::att_value_norm(y, v, u));
+    crate::interp::normexists::lemma_value_text(y, v, vs, cs);
 }
 
 } // verus!

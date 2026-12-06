@@ -583,17 +583,17 @@ pub proof fn lemma_value_inside(c: spec_fn(Seq<u32>) -> Seq<RefT>, ea: Traced<Re
     }
 }
 
-/// **An attribute value normalizes when its references are read**: an [10] `AttValue` whose
-/// entity references all have normalized texts over `x` and whose character references are all
-/// legal has a normalized value, for any declared type.
-pub proof fn lemma_value_norm(x: Seq<u32>, ty: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>, cs: Seq<RefT>) -> (o: Seq<u32>)
+/// **An attribute value has a normalized text when its references are read**: an [10]
+/// `AttValue` whose entity references all have normalized texts over `x` and whose character
+/// references are all legal has a text by §3.3.3, steps 1 to 4 (`att_value_norm`).
+pub proof fn lemma_value_text(x: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>, cs: Seq<RefT>) -> (u: Seq<u32>)
     requires
         att_value_t(nothing::<RefT>(), nothing::<RefT>(), name_leaf(true))(v, ns),
         forall|k: int| 0 <= k < ns.len() ==> good_a(x, (#[trigger] ns[k]).1),
         att_value_t(nothing::<RefT>(), char_leaf(), entity_ref_quiet())(v, cs),
         forall|k: int| 0 <= k < cs.len() ==> wfc_legal_character((#[trigger] cs[k]).1),
     ensures
-        att_norm(x, ty, v, o),
+        att_value_norm(x, v, u),
 {
     lemma_value_inside(nothing::<RefT>(), name_leaf(true), v, ns);
     lemma_value_inside(char_leaf(), entity_ref_quiet(), v, cs);
@@ -606,6 +606,22 @@ pub proof fn lemma_value_norm(x: Seq<u32>, ty: Seq<u32>, v: Seq<u32>, ns: Seq<Re
     assert(np() == nothing::<RefT>());
     assert(p_att_value()(v));
     assert(att_value_norm(x, v, u));
+    u
+}
+
+/// **An attribute value normalizes when its references are read**: an [10] `AttValue` whose
+/// entity references all have normalized texts over `x` and whose character references are all
+/// legal has a normalized value, for any declared type.
+pub proof fn lemma_value_norm(x: Seq<u32>, ty: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>, cs: Seq<RefT>) -> (o: Seq<u32>)
+    requires
+        att_value_t(nothing::<RefT>(), nothing::<RefT>(), name_leaf(true))(v, ns),
+        forall|k: int| 0 <= k < ns.len() ==> good_a(x, (#[trigger] ns[k]).1),
+        att_value_t(nothing::<RefT>(), char_leaf(), entity_ref_quiet())(v, cs),
+        forall|k: int| 0 <= k < cs.len() ==> wfc_legal_character((#[trigger] cs[k]).1),
+    ensures
+        att_norm(x, ty, v, o),
+{
+    let u = lemma_value_text(x, v, ns, cs);
     let o = if ty == str("CDATA") {
         u
     } else {

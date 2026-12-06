@@ -683,65 +683,6 @@ proof fn lemma_bounds_low(x: Seq<u32>, b: Seq<int>, k: int)
     }
 }
 
-/// The walk of `unique::lemma_aligned`, stopped at `p`: after whole declarations and white
-/// space, `p` is a boundary of the atoms or inside white space.
-proof fn lemma_walk_to(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int) -> (k2: int)
-    requires
-        atoms_ok(x, b),
-        0 <= k < b.len(),
-        b[k] <= i <= p <= x.len(),
-        b[k] == i || (k + 1 < b.len() && i < b[k + 1] && space_atom(x, b[k], b[k + 1])),
-        in_star(alt(p_markupdecl(), p_s()), x.subrange(i, p)),
-    ensures
-        0 <= k2 < b.len(),
-        b[k2] <= p,
-        b[k2] == p || (k2 + 1 < b.len() && p < b[k2 + 1] && space_atom(x, b[k2], b[k2 + 1])),
-    decreases p - i,
-{
-    hide(p_markupdecl);
-    hide(p_s);
-    crate::interp::unique::lemma_atom(x, b, k);
-    crate::interp::unique::lemma_atom_bounds(x, b, k);
-    if i == p {
-        k
-    } else {
-        crate::interp::unique::lemma_markupdecl_det(anything());
-        crate::interp::unique::lemma_runs();
-        let u = x.subrange(i, p);
-        let m = choose|m: int| 1 <= m <= u.len() && #[trigger] alt(p_markupdecl(), p_s())(u.subrange(0, m)) && in_star(
-            alt(p_markupdecl(), p_s()),
-            u.subrange(m, u.len() as int),
-        );
-        assert(u.subrange(0, m) =~= x.subrange(i, i + m));
-        assert(u.subrange(m, u.len() as int) =~= x.subrange(i + m, p));
-        if p_markupdecl()(x.subrange(i, i + m)) {
-            crate::interp::unique::lemma_markupdecl_lt(x.subrange(i, i + m));
-            assert(x.subrange(i, i + m)[0] == x[i]);
-            if b[k] < i {
-                assert(space()(x[i]));
-            }
-            assert(k + 1 < b.len());
-            crate::interp::unique::lemma_atom_bounds(x, b, k + 1);
-            if !p_markupdecl()(x.subrange(b[k], b[k + 1])) {
-                assert(space()(x[b[k]]));
-            }
-            assert(anything()(x.subrange(i + m, i + m)));
-            assert(anything()(x.subrange(b[k + 1], b[k + 1])));
-            crate::interp::unique::lemma_det2(p_markupdecl(), p_markupdecl(), anything(), x, i, i + m, b[k + 1]);
-            lemma_walk_to(x, b, k + 1, i + m, p)
-        } else {
-            let j = i + m;
-            assert forall|q: int| b[k] <= q < j implies space()(#[trigger] x[q]) by {
-                if q >= i {
-                    assert(x.subrange(i, j)[q - i] == x[q]);
-                }
-            }
-            let k2 = crate::interp::unique::lemma_skip_spaces(x, b, k, j);
-            lemma_walk_to(x, b, k2, j, p)
-        }
-    }
-}
-
 /// After whole declarations and white space, the next character of `x` is `<` or white space.
 proof fn lemma_next_char(x: Seq<u32>, b: Seq<int>, p: int)
     requires
@@ -753,7 +694,7 @@ proof fn lemma_next_char(x: Seq<u32>, b: Seq<int>, p: int)
 {
     hide(p_markupdecl);
     crate::interp::unique::lemma_atom(x, b, 0);
-    let k2 = lemma_walk_to(x, b, 0, 0, p);
+    let k2 = crate::interp::unique::lemma_walk_to(x, b, 0, 0, p);
     if b[k2] == p {
         if k2 + 1 >= b.len() {
             assert(b[b.len() - 1] == x.len());

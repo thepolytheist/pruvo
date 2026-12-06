@@ -29,11 +29,7 @@ use crate::expansion::{
     nothing, reachable,
 };
 #[cfg(verus_only)]
-use crate::interp::attrs::{
-    key_lt, lemma_default_at_intro, lemma_default_at_parts, lemma_found_at,
-};
-#[cfg(verus_only)]
-use crate::interp::defaults::lemma_default_positions;
+use crate::interp::attrs::{key_lt, lemma_default_at_parts, lemma_found_at};
 #[cfg(verus_only)]
 use crate::interp::dfltlegal::{
     lemma_default_chars_legal, lemma_default_refs_in, lemma_root_legal,
@@ -410,12 +406,14 @@ proof fn lemma_ats_complete(ctx: TreeCtx, ps: Seq<Seq<u32>>, l: Seq<(Seq<u32>, i
     ensures
         exists|i: int| 0 <= i < l.len() && #[trigger] tag_ats(ctx, ps, l)[((ps.len() - 1) / 2) as int + i].name == a,
 {
+    hide(default_at);
+    hide(dtd_roots);
+    hide(att_default_of);
     let n = ps[0];
     let m = ((ps.len() - 1) / 2) as int;
     let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] att_default_of(ctx.sa, ctx.x0, n, a, k, v);
-    let d = dtd_roots(ctx.sa, ctx.x0)[k].3;
-    let (p, e, _t) = lemma_default_positions(d, n, a, v);
-    lemma_default_at_intro(ctx, n, a, k, p, e, v);
+    lemma_default_k(ctx, n, a, k, v);
+    let p = crate::interp::attrs::lemma_has_default_at(ctx, n, a, k, v);
     assert(dflt_ok(ctx, n, tag_specified(ps), a, k, p));
     let i = choose|i: int| 0 <= i < l.len() && l[i] == (a, k, p);
     assert(tag_ats(ctx, ps, l)[m + i].name == a);

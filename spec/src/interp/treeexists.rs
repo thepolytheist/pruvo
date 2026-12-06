@@ -16,8 +16,6 @@ use crate::chardata::p_char_data;
 #[cfg(verus_only)]
 use crate::comment::p_comment;
 #[cfg(verus_only)]
-use crate::common::p_s;
-#[cfg(verus_only)]
 use crate::defaults::{ref_tags, tag_content_t, tag_element_t, tags_at, tags_with};
 #[cfg(verus_only)]
 use crate::element::p_element;
@@ -58,7 +56,7 @@ use crate::normalize::le_norm;
 #[cfg(verus_only)]
 use crate::params::dtd_text;
 #[cfg(verus_only)]
-use crate::pi::{p_pi, p_pi_target, pi_content};
+use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::references::{p_char_ref, wfc_legal_character};
 #[cfg(verus_only)]
@@ -68,102 +66,6 @@ use crate::tree::*;
 use vstd::prelude::*;
 
 verus! {
-
-// --- Processing instructions -----------------------------------------------------------------------
-
-/// The rest of a `PI`'s content is `PI` content.
-proof fn lemma_pi_content_suffix(y: Seq<u32>, k: int)
-    requires
-        pi_content()(y),
-        0 <= k <= y.len(),
-    ensures
-        pi_content()(y.subrange(k, y.len() as int)),
-{
-    let ch = class(crate::cdata::any_char());
-    let c = y.subrange(k, y.len() as int);
-    crate::interp::grammar::lemma_star_class(crate::cdata::any_char(), y);
-    crate::interp::grammar::lemma_star_class(crate::cdata::any_char(), c);
-    assert forall|i: int| 0 <= i < c.len() implies crate::cdata::any_char()(#[trigger] c[i]) by {
-        assert(c[i] == y[k + i]);
-    }
-    let bad = cat(star(ch), cat(lit(str("?>")), star(ch)));
-    if bad(c) {
-        assert(c.subrange(0, c.len() as int) =~= c);
-        let m = crate::interp::entities::lemma_mid(star(ch), cat(lit(str("?>")), star(ch)), c, 0, c.len() as int);
-        let a = c.subrange(0, m);
-        crate::interp::grammar::lemma_star_class(crate::cdata::any_char(), a);
-        let za = y.subrange(0, k + m);
-        crate::interp::grammar::lemma_star_class(crate::cdata::any_char(), za);
-        assert forall|i: int| 0 <= i < za.len() implies crate::cdata::any_char()(#[trigger] za[i]) by {
-            assert(za[i] == y[i]);
-        }
-        assert(c.subrange(m, c.len() as int) =~= y.subrange(k + m, y.len() as int));
-        crate::interp::entities::lemma_cat_in(star(ch), cat(lit(str("?>")), star(ch)), y, 0, k + m, y.len() as int);
-        assert(y.subrange(0, y.len() as int) =~= y);
-    }
-}
-
-/// **A `PI` has its target and content** (`tree::pi_parts`).
-pub proof fn lemma_pi_parts_exist(s: Seq<u32>) -> (r: (Seq<u32>, Seq<u32>))
-    requires
-        p_pi()(s),
-    ensures
-        pi_parts(s, r.0, r.1),
-{
-    reveal_strlit("<?");
-    reveal_strlit("?>");
-    let len = s.len() as int;
-    let body = cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>")));
-    assert(s.subrange(0, len) =~= s);
-    let a = crate::interp::entities::lemma_mid(lit(str("<?")), body, s, 0, len);
-    assert(s.subrange(0, a) == str("<?"));
-    assert(str("<?").len() == 2);
-    assert(a == 2);
-    let e = crate::interp::entities::lemma_mid(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>")), s, a, len);
-    assert(s.subrange(e, len) == str("?>"));
-    assert(str("?>").len() == 2);
-    assert(e == len - 2);
-    let i = crate::interp::entities::lemma_mid(p_pi_target(), opt(cat(p_s(), pi_content())), s, a, e);
-    let t = s.subrange(2, i);
-    if i == e {
-        let c = s.subrange(i, len - 2);
-        assert(pi_parts(s, t, c));
-        (t, c)
-    } else {
-        let m = crate::interp::entities::lemma_mid(p_s(), pi_content(), s, i, e);
-        crate::interp::grammar::lemma_plus_class(crate::common::space(), s.subrange(i, m));
-        let y = s.subrange(m, e);
-        let k = lemma_skip_space(s, m, e);
-        assert(y.subrange(k - m, y.len() as int) =~= s.subrange(k, e));
-        lemma_pi_content_suffix(y, k - m);
-        let c = s.subrange(k, len - 2);
-        assert forall|q: int| 0 <= q < s.subrange(i, k).len() implies crate::common::space()(#[trigger] s.subrange(i, k)[q]) by {
-            if i + q < m {
-                assert(s.subrange(i, m)[q] == s[i + q]);
-            }
-        }
-        crate::interp::grammar::lemma_plus_class(crate::common::space(), s.subrange(i, k));
-        assert(pi_parts(s, t, c));
-        (t, c)
-    }
-}
-
-/// The first position from `p` before `e` that is not white space.
-proof fn lemma_skip_space(s: Seq<u32>, p: int, e: int) -> (k: int)
-    requires
-        0 <= p <= e <= s.len(),
-    ensures
-        p <= k <= e,
-        forall|q: int| p <= q < k ==> crate::common::space()(#[trigger] s[q]),
-        k == e || !crate::common::space()(s[k]),
-    decreases e - p,
-{
-    if p == e || !crate::common::space()(s[p]) {
-        p
-    } else {
-        lemma_skip_space(s, p + 1, e)
-    }
-}
 
 // --- From `c_element` to the tree -------------------------------------------------------------------
 
@@ -243,7 +145,8 @@ proof fn lemma_ct_leaves(ctx: TreeCtx, f: nat)
     assert(sim(t_lang(p_pi(), nothing::<CItem>()), pi_leaf(), r, g)) by {
         assert forall|s: Seq<u32>, o: Seq<CItem>| #[trigger] t_lang(p_pi(), nothing::<CItem>())(s, o) && g(o) implies exists|o2: Seq<RawNode>|
             #[trigger] pi_leaf()(s, o2) && r(s, o, o2) by {
-            let (t, c) = lemma_pi_parts_exist(s);
+            crate::interp::docmodel::lemma_pi_has_parts(s);
+            let (t, c) = choose|t: Seq<u32>, c: Seq<u32>| #[trigger] pi_parts(s, t, c);
             assert(pi_leaf()(s, seq![RawNode::Pi(t, c)]));
         }
     }
