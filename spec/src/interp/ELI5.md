@@ -70,6 +70,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   before any tree is built: it reads the names from the start tags alone (`tagread.rs`), so a
   long default repeated on many elements is charged, never copied. A limit it reports is one the
   tree exceeds; when the document has a tree, its answer is exactly the tree's.
+- `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY`, part (A) so far: does the document
+  element read, directly or through replacement texts, a reference with no replacement text (an
+  external entity, or an undeclared name that is not predefined)? It searches the reference graph
+  of `refgraph.rs` from the element's references (`unread_a_x`). Part (B), references in the
+  default values applied to elements, comes next.
 - `tagread.rs`: reads the start tags of an element, following references in content, without
   building attribute values. Only one direction is proven: what it returns is a reading of the
   start tags (`defaults::tag_element_t`).
