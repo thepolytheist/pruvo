@@ -49,6 +49,7 @@ pub mod split;
 pub mod t4a;
 pub mod tagread;
 pub mod tags;
+pub mod tagsuniq;
 pub mod traced;
 pub mod tree;
 pub mod treefuel;

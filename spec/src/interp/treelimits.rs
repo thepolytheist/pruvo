@@ -800,9 +800,12 @@ proof fn lemma_guard_p(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, ts: Se
 /// (`outcome::tree_exceeds`), decided from the start tags of its document element
 /// (`tagread::element_tags`) before any tree is built: the defaults its elements receive are
 /// charged from their names, never copied. A flag set is a limit the tree exceeds; when the
-/// document has a tree, the flags are exactly `tree_exceeds`. `None` in two cases, which call for
+/// document has a tree, the flags are exactly `tree_exceeds`. `None` in three cases, which call for
 /// different steps:
 ///
+/// - `le_norm(s)` has no split (`interp::split::document_split`): it has no tree
+///   (`treetags::lemma_doc_tree_split`) and no internal subset to read, and [1] `document` decides
+///   the outcome, so build nothing;
 /// - the budgeted reading of the internal subset fails: an earlier rule of
 ///   `outcome::spec_document_result` decides the document, so build no tree (its reading of the
 ///   DTD has no budget, and `tree_limits` requires that reading to succeed);

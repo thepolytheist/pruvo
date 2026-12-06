@@ -131,9 +131,12 @@ pub fn unread_a_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
 }
 
 /// Executable: part (A) of `OUT-OF-SCOPE-UNREAD-ENTITY` for the document `s`, at the split of
-/// `le_norm(s)`; `None` when it has none.
+/// `le_norm(s)` (there is at most one, `split::lemma_doc_split_unique`); `None` exactly when it has
+/// none.
 pub fn unread_a_of(s: &[u32]) -> (r: Option<bool>)
     ensures
+        r.is_none() <==> forall|x0: Seq<u32>, i: int, j: int|
+            #[trigger] doc_split_raw(le_norm(s@), x0, i, j) ==> !p_element()(le_norm(s@).subrange(i, j)),
         r.is_some() ==> exists|x0: Seq<u32>, i: int, j: int|
             #[trigger] doc_split_raw(le_norm(s@), x0, i, j) && p_element()(le_norm(s@).subrange(i, j)) && r.unwrap() == unread_a(
                 le_norm(s@),
