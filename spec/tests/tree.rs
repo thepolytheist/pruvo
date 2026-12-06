@@ -462,6 +462,19 @@ fn tree_guard_cases() {
         max_size: 1_000_000,
     };
     assert_eq!(tree_guard(&s, b).map(|r| r.2), Some(false));
+    // No tree, but start tags: the guard still decides the limits; the check over the tree cannot.
+    let s = cps(&format!(
+        "<!DOCTYPE r [<!ATTLIST a x CDATA '{long}'>]><r>&u;{many}</r>"
+    ));
+    let b = Budget {
+        max_depth: 64,
+        max_count: 100_000,
+        max_size: 10_000,
+    };
+    assert_eq!(tree_limits_of(&s, b), None);
+    assert_eq!(tree_guard(&s, b).map(|r| r.2), Some(true));
+    // No split: nothing to decide.
+    assert_eq!(tree_guard(&cps("<a>"), b), None);
 }
 
 #[test]
@@ -505,6 +518,13 @@ fn out_of_scope_unread_cases() {
     ));
     assert!(f(
         "<!DOCTYPE a [<!ATTLIST a x CDATA '&e;'><!ENTITY e 'v'>]><a/>"
+    ));
+    // The DTD as read: declarations included by parameter-entity references count where read.
+    assert!(!f(
+        "<!DOCTYPE a [<!ENTITY % p \"<!ENTITY e 'v'>\">%p;<!ATTLIST a x CDATA '&e;'>]><a/>"
+    ));
+    assert!(f(
+        "<!DOCTYPE a [<!ENTITY % p \"<!ENTITY e 'v'>\"><!ATTLIST a x CDATA '&e;'>%p;]><a/>"
     ));
     // Through a replacement text.
     assert!(f(

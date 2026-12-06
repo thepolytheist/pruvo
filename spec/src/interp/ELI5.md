@@ -68,11 +68,14 @@ Besides one checker module per spec module, a few files hold shared machinery:
   document's measures (`entities::doc_summary`), and says which limits the total exceeds
   (`tree_limits`, which matches `outcome::tree_exceeds`). `tree_guard` decides the same limits
   before any tree is built: it reads the names from the start tags alone (`tagread.rs`), so a
-  long default repeated on many elements is charged, never copied. A limit it reports is one the
-  tree exceeds; when the document has a tree, its answer is exactly the tree's.
+  long default repeated on many elements is charged, never copied. Its answer is exactly
+  `tree_exceeds`, even for a document with no tree: the start tags have one reading, and the
+  reader finds it (`element_tags_full`).
 - `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
   does the document element read, directly or through replacement texts, a reference with no
-  replacement text (an external entity, or an undeclared name that is not predefined)? It searches
+  replacement text (an external entity, an undeclared name that is not predefined, or a declared
+  internal entity whose value has no replacement text, such as one with an illegal character
+  reference)? It searches
   the reference graph of `refgraph.rs` from the element's references (`unread_a_x`). Part (B): does
   an element receive a default, for an attribute its tag does not specify, whose value reads such a
   reference over the declarations read before its `AttlistDecl`? It reads the elements from their
@@ -97,8 +100,9 @@ Besides one checker module per spec module, a few files hold shared machinery:
   so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
 
 - `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
-  one tree. Its checker is not written yet. The rules it puts together each have one, among them
-  unread references (`unread.rs`) and the tree's budget (`treelimits.rs`).
+  one tree. Its checker is not written yet. Unread references (`unread.rs`) and the tree's budget
+  (`treelimits.rs`) have checkers for the whole rule; the two namespace name rules have checkers
+  for their parts (`nsnames.rs`, `namespaces.rs`), still to be combined.
 
 ## The contract every checker states
 

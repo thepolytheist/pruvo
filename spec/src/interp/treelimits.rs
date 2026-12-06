@@ -8,6 +8,8 @@ use crate::defaults::{
     att_default_measure, has_default, ref_tags, tag_element_t, tag_names_t, tags_at, tree_measures,
 };
 #[cfg(verus_only)]
+use crate::defaults::{tag_default_measure, tags_measure};
+#[cfg(verus_only)]
 use crate::element::p_element;
 use crate::expansion::Budget;
 #[cfg(verus_only)]
@@ -32,11 +34,11 @@ use crate::interp::normalize::le_norm_of;
 use crate::interp::normalize::norm_ctx_of;
 use crate::interp::params::{ReadBX, dtd_read_bx};
 use crate::interp::split::document_split;
-use crate::interp::tagread::element_tags;
+use crate::interp::tagread::element_tags_full;
 use crate::interp::tags::tag_parts_of;
 #[cfg(verus_only)]
 use crate::interp::tags::vv;
-use crate::interp::treefuel::{covering_len, doc_tree_full};
+use crate::interp::treefuel::doc_tree_full;
 #[cfg(verus_only)]
 use crate::interp::treemeasure::lemma_reorder;
 use crate::interp::treemeasure::parts_summary;
@@ -682,11 +684,17 @@ pub open spec fn flag_of(r: (bool, bool, bool), l: Limit) -> bool {
     }
 }
 
+/// The start tag `tag` has no names (`defaults::tag_names_t`).
+pub open spec fn unnamed(tag: Seq<u32>) -> bool {
+    forall|ns: Seq<Seq<u32>>| !#[trigger] tag_names_t()(tag, ns)
+}
+
 /// Executable: the names of the start tags `tags` (`treetags::tn`), if each has parts.
 pub fn tag_names_x(tags: &[Vec<u32>]) -> (r: Option<Vec<Vec<Vec<u32>>>>)
     ensures
         r.is_some() ==> vvv(r.unwrap()@) == tn(vv(tags@)) && named(vv(tags@)),
         r.is_some() ==> forall|q: int| 0 <= q < r.unwrap()@.len() ==> (#[trigger] r.unwrap()@[q])@.len() >= 1,
+        r.is_none() ==> exists|q: int| 0 <= q < tags@.len() && #[trigger] unnamed(tags@[q]@),
 {
     let ghost ts = vv(tags@);
     let mut out: Vec<Vec<Vec<u32>>> = Vec::new();
@@ -703,6 +711,14 @@ pub fn tag_names_x(tags: &[Vec<u32>]) -> (r: Option<Vec<Vec<Vec<u32>>>>)
         let parts = match tag_parts_of(tags[k].as_slice()) {
             Some(p) => p,
             None => {
+                proof {
+                    assert forall|ns: Seq<Seq<u32>>| !#[trigger] tag_names_t()(tags@[k as int]@, ns) by {
+                        if tag_names_t()(tags@[k as int]@, ns) {
+                            let ps = crate::interp::treemeasure::lemma_tag_parts_of_names(tags@[k as int]@, ns);
+                        }
+                    }
+                    assert(unnamed(tags@[k as int]@));
+                }
                 return None;
             },
         };
@@ -796,70 +812,167 @@ proof fn lemma_guard_p(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, ts: Se
     }
 }
 
-/// Executable: the limits of the budget `b` that the tree of the document `s` exceeds
-/// (`outcome::tree_exceeds`), decided from the start tags of its document element
-/// (`tagread::element_tags`) before any tree is built: the defaults its elements receive are
-/// charged from their names, never copied. A flag set is a limit the tree exceeds; when the
-/// document has a tree, the flags are exactly `tree_exceeds`. `None` in three cases, which call for
-/// different steps:
-///
-/// - `le_norm(s)` has no split (`interp::split::document_split`): it has no tree
-///   (`treetags::lemma_doc_tree_split`) and no internal subset to read, and [1] `document` decides
-///   the outcome, so build nothing;
-/// - the budgeted reading of the internal subset fails: an earlier rule of
-///   `outcome::spec_document_result` decides the document, so build no tree (its reading of the
-///   DTD has no budget, and `tree_limits` requires that reading to succeed);
-/// - the start tags cannot be read: build the tree (`treefuel::doc_tree_full`) and use
-///   `tree_limits`.
-///
-/// A caller tells them apart by checking the budgeted reading first, as `tree_limits_of` does.
-#[verifier::spinoff_prover]
-pub fn tree_guard(s: &[u32], b: Budget) -> (r: Option<(bool, bool, bool)>)
+/// The document `s` has a split whose middle is an element, and the budgeted reading of its
+/// internal subset there succeeds: when `tree_guard` gives flags.
+pub open spec fn tags_checkable(s: Seq<u32>, b: Budget) -> bool {
+    let t = le_norm(s);
+    &&& exists|x0: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j))
+    &&& forall|x0: Seq<u32>, i: int, j: int|
+        #[trigger] doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) ==> dtd_read_b(doc_standalone(t), budget_lim(b), x0) is Ok
+}
+
+/// The start tags of the document element of `le_norm(s)`, at its split `x0`, `i`, `j`, have the
+/// one reading `ts` at every fuel that has one.
+pub open spec fn tags_one(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>) -> bool {
+    forall|f: nat, ts2: Seq<Seq<u32>>|
+        #[trigger] tag_element_t(ref_tags(tags_at(crate::params::dtd_text(le_norm(s), x0), f)))(le_norm(s).subrange(i, j), ts2) ==> ts2 == ts
+}
+
+/// A measure of the tree reads the start tags of the document's one split.
+proof fn lemma_tree_measures_at(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, m: (nat, nat, nat)) -> (res: (
+    nat,
+    Seq<Seq<u32>>,
+    (nat, nat, nat),
+    (nat, nat, nat),
+))
+    requires
+        doc_split_raw(le_norm(s), x0, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        tree_measures(le_norm(s), m),
     ensures
-        r.is_some() ==> forall|l: Limit| #[trigger] flag_of(r.unwrap(), l) ==> tree_exceeds(le_norm(s@), b, l),
-        r.is_some() && (exists|e: RawElement| #[trigger] doc_tree(s@, e)) ==> tree_lims(le_norm(s@), b, r.unwrap()),
+        tag_element_t(ref_tags(tags_at(crate::params::dtd_text(le_norm(s), x0), res.0)))(le_norm(s).subrange(i, j), res.1),
+        doc_measures(le_norm(s), res.2),
+        tags_measure(doc_standalone(le_norm(s)), x0, res.1, res.3),
+        m == combine_doc(res.2, res.3),
+{
+    hide(doc_measures);
+    hide(tags_measure);
+    let t = le_norm(s);
+    let (x1, i1, j1, f, ts, md, mt) = choose|x1: Seq<u32>, i1: int, j1: int, f: nat, ts: Seq<Seq<u32>>, md: (nat, nat, nat), mt: (nat, nat, nat)|
+        #![trigger doc_split_raw(t, x1, i1, j1), tags_at(crate::params::dtd_text(t, x1), f), tags_measure(doc_standalone(t), x1, ts, mt), doc_measures(t, md)]
+        doc_split_raw(t, x1, i1, j1) && doc_measures(t, md) && tag_element_t(ref_tags(tags_at(crate::params::dtd_text(t, x1), f)))(
+            t.subrange(i1, j1),
+            ts,
+        ) && tags_measure(doc_standalone(t), x1, ts, mt) && m == combine_doc(md, mt);
+    crate::interp::unread::lemma_tags_element(crate::params::dtd_text(t, x1), f, t.subrange(i1, j1), ts);
+    crate::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
+    (f, ts, md, mt)
+}
+
+/// With the one reading `ts` of the start tags, the guard's measures are exactly the tree's.
+#[verifier::spinoff_prover]
+proof fn lemma_guard_exact(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, ts: Seq<Seq<u32>>, m: (nat, nat, nat))
+    requires
+        doc_split_raw(le_norm(s), x0, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        tag_element_t(ref_tags(tags_at(crate::params::dtd_text(le_norm(s), x0), f)))(le_norm(s).subrange(i, j), ts),
+        tags_one(s, x0, i, j, ts),
+        named(ts),
+    ensures
+        guard_p(le_norm(s), doc_standalone(le_norm(s)), x0, ts)(m) <==> tree_measures(le_norm(s), m),
+{
+    hide(doc_measures);
+    hide(names_measure);
+    hide(tags_measure);
+    let t = le_norm(s);
+    let sa = doc_standalone(t);
+    lemma_guard_p(s, x0, i, j, f, ts, m);
+    if tree_measures(t, m) {
+        let (f1, ts1, md, mt) = lemma_tree_measures_at(s, x0, i, j, m);
+        assert(ts1 == ts);
+        lemma_tags_names_measure(sa, x0, ts, mt);
+        assert(combine_doc(md, mt) == combine2(md, mt));
+        let pd = |m: (nat, nat, nat)| doc_measures(t, m);
+        let pn = |m: (nat, nat, nat)| names_measure(sa, x0, tn(ts), m);
+        assert(pd(md) && pn(mt));
+        assert(guard_p(t, sa, x0, ts) == comb(pd, pn));
+    }
+}
+
+/// With no reading of the start tags, or one with a tag that has no names, the tree has no
+/// measures.
+proof fn lemma_no_measures(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>, m: (nat, nat, nat))
+    requires
+        doc_split_raw(le_norm(s), x0, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        tags_one(s, x0, i, j, ts),
+        (forall|f: nat| !#[trigger] tag_element_t(ref_tags(tags_at(crate::params::dtd_text(le_norm(s), x0), f)))(le_norm(s).subrange(i, j), ts))
+            || exists|q: int| 0 <= q < ts.len() && #[trigger] unnamed(ts[q]),
+    ensures
+        !tree_measures(le_norm(s), m),
+{
+    hide(doc_measures);
+    hide(tag_default_measure);
+    if tree_measures(le_norm(s), m) {
+        let (f1, ts1, md, mt) = lemma_tree_measures_at(s, x0, i, j, m);
+        assert(ts1 == ts);
+        assert(tag_element_t(ref_tags(tags_at(crate::params::dtd_text(le_norm(s), x0), f1)))(le_norm(s).subrange(i, j), ts));
+        let q = choose|q: int| 0 <= q < ts.len() && #[trigger] unnamed(ts[q]);
+        let ms = choose|ms: Seq<(nat, nat, nat)>|
+            #![trigger crate::expansion::combine_measures(ms)]
+            ms.len() == ts.len() && (forall|k: int| 0 <= k < ts.len() ==> tag_default_measure(doc_standalone(le_norm(s)), x0, ts[k], #[trigger] ms[k]))
+                && mt == crate::expansion::combine_measures(ms);
+        assert(tag_default_measure(doc_standalone(le_norm(s)), x0, ts[q], ms[q]));
+        reveal(tag_default_measure);
+    }
+}
+
+/// The tree has no measures, so it exceeds no limit.
+proof fn lemma_no_limits(t: Seq<u32>, b: Budget)
+    requires
+        forall|m: (nat, nat, nat)| !#[trigger] tree_measures(t, m),
+    ensures
+        tree_lims(t, b, (false, false, false)),
+{
+    assert forall|l: Limit| !#[trigger] tree_exceeds(t, b, l) by {
+        if tree_exceeds(t, b, l) {
+            let m = choose|m: (nat, nat, nat)| #[trigger] tree_measures(t, m) && over(l, m, b);
+        }
+    }
+}
+
+/// Executable: the flags of `tree_guard`, from the names `nss` of the one reading `tsv` of the
+/// start tags.
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+fn guard_flags(
+    Ghost(s): Ghost<Seq<u32>>,
+    t: &[u32],
+    x0: &[u32],
+    i: usize,
+    j: usize,
+    sa: bool,
+    Ghost(tsv): Ghost<Seq<Seq<u32>>>,
+    Ghost(f): Ghost<nat>,
+    nss: &[Vec<Vec<u32>>],
+    b: Budget,
+) -> (r: (bool, bool, bool))
+    requires
+        t@ == le_norm(s),
+        i <= j <= t@.len(),
+        sa == doc_standalone(t@),
+        doc_split_raw(t@, x0@, i as int, j as int),
+        p_element()(t@.subrange(i as int, j as int)),
+        tag_element_t(ref_tags(tags_at(crate::params::dtd_text(t@, x0@), f)))(t@.subrange(i as int, j as int), tsv),
+        tags_one(s, x0@, i as int, j as int, tsv),
+        named(tsv),
+        dtd_read_b(sa, budget_lim(b), x0@) is Ok,
+        vvv(nss@) == tn(tsv),
+        forall|q: int| 0 <= q < nss@.len() ==> (#[trigger] nss@[q])@.len() >= 1,
+    ensures
+        tree_lims(t@, b, r),
 {
     hide(doc_measures);
     hide(names_measure);
     hide(tree_measures);
-    let t = le_norm_of(s);
-    let (x0, i, j) = match document_split(t.as_slice()) {
-        Some(p) => p,
-        None => {
-            return None;
-        },
-    };
-    let sa = is_doc_standalone(t.as_slice());
-    let lim = (b.max_depth, b.max_count, b.max_size);
-    proof {
-        assert(crate::interp::params::mv(lim) == budget_lim(b));
-    }
-    match dtd_read_bx(sa, lim, x0.as_slice()) {
-        ReadBX::Ok(_, _, _) => {},
-        _ => {
-            return None;
-        },
-    }
-    let x = dtd_text_of(sa, x0.as_slice(), Ghost(t@));
-    let c = norm_ctx_of(x.as_slice());
-    let f = covering_len(x.as_slice());
-    let w = slice_subrange(t.as_slice(), i, j);
-    let ts = match element_tags(&c, Ghost(x@), w, f) {
-        Some(v) => v,
-        None => {
-            return None;
-        },
-    };
-    let nss = match tag_names_x(ts.as_slice()) {
-        Some(v) => v,
-        None => {
-            return None;
-        },
-    };
+    hide(tags_one);
+    hide(tag_element_t);
+    hide(named);
+    hide(tags_at);
     let ghost cc = caps_of(b);
     let c3: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
-    let sd = doc_summary(t.as_slice(), x0.as_slice(), i, j, sa, b);
-    let sn = names_list_summary(sa, x0.as_slice(), nss.as_slice(), b);
+    let sd = doc_summary(t, x0, i, j, sa, b);
+    let sn = names_list_summary(sa, x0, nss, b);
     proof {
         assert(cv(c3) == cc);
     }
@@ -870,16 +983,12 @@ pub fn tree_guard(s: &[u32], b: Budget) -> (r: Option<(bool, bool, bool)>)
     };
     proof {
         let tt = t@;
-        let tsv = vv(ts@);
         let gp = guard_p(tt, sa, x0@, tsv);
         let pd = |m: (nat, nat, nat)| doc_measures(tt, m);
         let pn = |m: (nat, nat, nat)| names_measure(sa, x0@, tn(tsv), m);
         lemma_summ_ext(|m: (nat, nat, nat)| names_measure(sa, x0@, vvv(nss@), m), pn, sv(sn), cc);
         lemma_comb_summ(pd, pn, sv(sd), sv(sn), cc);
         assert(gp == comb(pd, pn));
-        assert forall|m: (nat, nat, nat)| #![auto] gp(m) ==> tree_measures(tt, m) by {
-            lemma_guard_p(s@, x0@, i as int, j as int, f as nat, tsv, m);
-        }
         assert(limit_comp(Limit::EntityExpansionDepth) == 0);
         assert(limit_comp(Limit::EntityExpansionCount) == 1);
         assert(limit_comp(Limit::EntityExpansionSize) == 2);
@@ -894,27 +1003,117 @@ pub fn tree_guard(s: &[u32], b: Budget) -> (r: Option<(bool, bool, bool)>)
                 assert(comp(cc, 2) - 1 == b.max_size as nat);
             },
         }
-        assert forall|l: Limit| #[trigger] flag_of(r, l) implies tree_exceeds(tt, b, l) by {
-            lemma_summ_over(gp, sv(tot), b, l);
-            let m = choose|m: (nat, nat, nat)| #[trigger] gp(m) && over(l, m, b);
-            assert(tree_measures(tt, m));
+        assert forall|m: (nat, nat, nat)| #[trigger] gp(m) <==> #[trigger] tree_p(tt)(m) by {
+            lemma_guard_exact(s, x0@, i as int, j as int, f, tsv, m);
         }
-        if exists|e: RawElement| #[trigger] doc_tree(s@, e) {
-            assert forall|m: (nat, nat, nat)| #[trigger] gp(m) <==> #[trigger] tree_p(tt)(m) by {
-                lemma_guard_p(s@, x0@, i as int, j as int, f as nat, tsv, m);
-            }
-            lemma_summ_ext(gp, tree_p(tt), sv(tot), cc);
-            lemma_summ_over(tree_p(tt), sv(tot), b, Limit::EntityExpansionDepth);
-            lemma_summ_over(tree_p(tt), sv(tot), b, Limit::EntityExpansionCount);
-            lemma_summ_over(tree_p(tt), sv(tot), b, Limit::EntityExpansionSize);
-            assert forall|l: Limit| #![auto] tree_exceeds(tt, b, l) <==> exists|m: (nat, nat, nat)| #[trigger] tree_p(tt)(m) && over(l, m, b) by {
-                if tree_exceeds(tt, b, l) {
-                    let m = choose|m: (nat, nat, nat)| #[trigger] tree_measures(tt, m) && over(l, m, b);
-                    assert(tree_p(tt)(m));
-                }
+        lemma_summ_ext(gp, tree_p(tt), sv(tot), cc);
+        lemma_summ_over(tree_p(tt), sv(tot), b, Limit::EntityExpansionDepth);
+        lemma_summ_over(tree_p(tt), sv(tot), b, Limit::EntityExpansionCount);
+        lemma_summ_over(tree_p(tt), sv(tot), b, Limit::EntityExpansionSize);
+        assert forall|l: Limit| #![auto] tree_exceeds(tt, b, l) <==> exists|m: (nat, nat, nat)| #[trigger] tree_p(tt)(m) && over(l, m, b) by {
+            if tree_exceeds(tt, b, l) {
+                let m = choose|m: (nat, nat, nat)| #[trigger] tree_measures(tt, m) && over(l, m, b);
+                assert(tree_p(tt)(m));
             }
         }
     }
+    r
+}
+
+/// Executable: the limits of the budget `b` that the tree of the document `s` exceeds
+/// (`outcome::tree_exceeds`), decided from the start tags of its document element
+/// (`tagread::element_tags_full`) before any tree is built: the defaults its elements receive are
+/// charged from their names, never copied. The flags are exactly `tree_exceeds`, whether or not
+/// the document has a tree: the start tags have one reading at every fuel
+/// (`tagsuniq::lemma_tags_unique`), and the reader finds it whenever there is one. With no reading,
+/// the tree has no measures and exceeds nothing. `None` exactly when `tags_checkable` fails:
+///
+/// - `le_norm(s)` has no split whose middle is an element (`interp::split::document_split`): it
+///   has no tree (`treetags::lemma_doc_tree_split`), and [1] `document` decides the outcome;
+/// - the budgeted reading of its internal subset fails: an earlier rule of
+///   `outcome::spec_document_result` decides the document.
+#[verifier::spinoff_prover]
+pub fn tree_guard(s: &[u32], b: Budget) -> (r: Option<(bool, bool, bool)>)
+    ensures
+        r.is_none() <==> !tags_checkable(s@, b),
+        r.is_some() ==> tree_lims(le_norm(s@), b, r.unwrap()),
+{
+    hide(tree_measures);
+    hide(p_element);
+    hide(tag_element_t);
+    hide(tags_at);
+    hide(dtd_read_b);
+    let t = le_norm_of(s);
+    let (x0, i, j) = match document_split(t.as_slice()) {
+        Some(p) => p,
+        None => {
+            return None;
+        },
+    };
+    let sa = is_doc_standalone(t.as_slice());
+    let lim = (b.max_depth, b.max_count, b.max_size);
+    proof {
+        assert(crate::interp::params::mv(lim) == budget_lim(b));
+        assert(doc_split_raw(t@, x0@, i as int, j as int) && p_element()(t@.subrange(i as int, j as int)));
+    }
+    match dtd_read_bx(sa, lim, x0.as_slice()) {
+        ReadBX::Ok(_, _, _) => {},
+        _ => {
+            return None;
+        },
+    }
+    proof {
+        assert forall|x1: Seq<u32>, i1: int, j1: int|
+            #[trigger] doc_split_raw(t@, x1, i1, j1) && p_element()(t@.subrange(i1, j1)) implies dtd_read_b(
+            doc_standalone(t@),
+            budget_lim(b),
+            x1,
+        ) is Ok by {
+            crate::interp::split::lemma_doc_split_unique(t@, x0@, i as int, j as int, x1, i1, j1);
+        }
+    }
+    let x = dtd_text_of(sa, x0.as_slice(), Ghost(t@));
+    let c = norm_ctx_of(x.as_slice());
+    let w = slice_subrange(t.as_slice(), i, j);
+    let ts = match element_tags_full(&c, x.as_slice(), w) {
+        Some(v) => v,
+        None => {
+            proof {
+                let e = Seq::<Seq<u32>>::empty();
+                assert forall|m: (nat, nat, nat)| !#[trigger] tree_measures(t@, m) by {
+                    lemma_no_measures(s@, x0@, i as int, j as int, e, m);
+                }
+                lemma_no_limits(t@, b);
+            }
+            return Some((false, false, false));
+        },
+    };
+    let ghost tsv = vv(ts@);
+    let ghost f = choose|f: nat| #[trigger] tag_element_t(ref_tags(tags_at(x@, f)))(w@, tsv);
+    proof {
+        assert(tags_one(s@, x0@, i as int, j as int, tsv));
+    }
+    let nss = match tag_names_x(ts.as_slice()) {
+        Some(v) => v,
+        None => {
+            proof {
+                let q = choose|q: int| 0 <= q < ts@.len() && #[trigger] unnamed(ts@[q]@);
+                assert(tsv[q] == ts@[q]@);
+                assert(unnamed(tsv[q]));
+                assert forall|m: (nat, nat, nat)| !#[trigger] tree_measures(t@, m) by {
+                    lemma_no_measures(s@, x0@, i as int, j as int, tsv, m);
+                }
+                lemma_no_limits(t@, b);
+            }
+            return Some((false, false, false));
+        },
+    };
+    proof {
+        assert(named(tsv)) by {
+            assert(tsv == vv(ts@));
+        }
+    }
+    let r = guard_flags(Ghost(s@), t.as_slice(), x0.as_slice(), i, j, sa, Ghost(tsv), Ghost(f), nss.as_slice(), b);
     Some(r)
 }
 
