@@ -21,9 +21,9 @@ use crate::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use crate::expansion::doc_split_raw;
+use crate::expansion::char_of_ref;
 #[cfg(verus_only)]
-use crate::expansion::{att_text_t, char_of_ref};
+use crate::expansion::doc_split_raw;
 #[cfg(verus_only)]
 use crate::expansion::{nothing, ref_name, reference_t, rt_of};
 #[cfg(verus_only)]
@@ -41,7 +41,7 @@ use crate::interp::traced::t_sub;
 #[cfg(verus_only)]
 use crate::normalize::le_norm;
 #[cfg(verus_only)]
-use crate::normalize::{att_char, att_value_norm, norm_at, norm_leaf, norm_with};
+use crate::normalize::{att_char, att_item, att_value_norm, norm_at, norm_leaf, norm_with};
 #[cfg(verus_only)]
 use crate::references::p_char_ref;
 #[cfg(verus_only)]
@@ -246,14 +246,14 @@ proof fn lemma_with_ec_dsub(ctx: TreeCtx, ec1: Traced<RawNode>, ec2: Traced<RawN
         t_dsub(tree_element_with(ctx, ec1, el1), tree_element_with(ctx, ec2, el2)),
 {
     let cd = t_opt(t_lang(p_char_data(), text_leaf()));
-    let cr = t_lang(p_char_ref(), char_leaf());
+    let cr = crate::interp::treel::char_leaf_l();
     lemma_t_dsub_refl(cr);
     lemma_t_dsub_alt(ec1, cr, ec2, cr);
     let leaves = t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf())));
     lemma_t_dsub_refl(leaves);
-    lemma_t_dsub_alt(reference_t(char_leaf(), ec1), leaves, reference_t(char_leaf(), ec2), leaves);
-    let r1 = t_alt(reference_t(char_leaf(), ec1), leaves);
-    let r2 = t_alt(reference_t(char_leaf(), ec2), leaves);
+    lemma_t_dsub_alt(t_alt(ec1, cr), leaves, t_alt(ec2, cr), leaves);
+    let r1 = t_alt(t_alt(ec1, cr), leaves);
+    let r2 = t_alt(t_alt(ec2, cr), leaves);
     lemma_t_dsub_alt(el1, r1, el2, r2);
     lemma_t_dsub_refl(cd);
     lemma_t_dsub_cat(t_alt(el1, r1), cd, t_alt(el2, r2), cd);
@@ -547,8 +547,8 @@ proof fn lemma_att_text_dsub(x: Seq<u32>, f1: nat, f2: nat)
         tsub(x, f1, f2),
     ensures
         t_dsub(
-            att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, f1))),
-            att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, f2))),
+            t_star(att_item(norm_at(x, f1))),
+            t_star(att_item(norm_at(x, f2))),
         ),
 {
     let e1 = norm_leaf(norm_at(x, f1));
@@ -561,12 +561,12 @@ proof fn lemma_att_text_dsub(x: Seq<u32>, f1: nat, f2: nat)
         assert(e2(s, o2));
     }
     let ch = t_lang(class(crate::expansion::att_text_char()), att_char());
-    let cr = t_lang(p_char_ref(), char_of_ref());
+    let cr = t_lang(crate::expansion::legal_char_ref(), char_of_ref());
     lemma_t_dsub_refl(ch);
     lemma_t_dsub_refl(cr);
     lemma_t_dsub_alt(e1, cr, e2, cr);
-    lemma_t_dsub_alt(ch, reference_t(char_of_ref(), e1), ch, reference_t(char_of_ref(), e2));
-    lemma_t_dsub_star(t_alt(ch, reference_t(char_of_ref(), e1)), t_alt(ch, reference_t(char_of_ref(), e2)));
+    lemma_t_dsub_alt(ch, t_alt(e1, cr), ch, t_alt(e2, cr));
+    lemma_t_dsub_star(att_item(norm_at(x, f1)), att_item(norm_at(x, f2)));
 }
 
 /// One more level keeps the inclusion.
@@ -577,8 +577,8 @@ proof fn lemma_tdom_step(x: Seq<u32>, g1: nat, g2: nat)
         tsub(x, g1 + 1, g2 + 1),
 {
     lemma_att_text_dsub(x, g1, g2);
-    let a1 = att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, g1)));
-    let a2 = att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, g2)));
+    let a1 = t_star(att_item(norm_at(x, g1)));
+    let a2 = t_star(att_item(norm_at(x, g2)));
     assert(norm_at(x, g1 + 1) == norm_with(x, norm_at(x, g1)));
     assert(norm_at(x, g2 + 1) == norm_with(x, norm_at(x, g2)));
     assert forall|n: Seq<u32>| #[trigger] in_tdom(x, g1 + 1, n) implies in_tdom(x, g2 + 1, n) by {
@@ -621,15 +621,12 @@ proof fn lemma_norm_mono(x: Seq<u32>, f1: nat, f2: nat)
         assert(norm_at(x, f2) == norm_with(x, i2));
         assert(t_sub(norm_leaf(i1), norm_leaf(i2)));
         let ch = t_lang(class(crate::expansion::att_text_char()), att_char());
-        let cr = t_lang(p_char_ref(), char_of_ref());
+        let cr = t_lang(crate::expansion::legal_char_ref(), char_of_ref());
         assert(t_sub(ch, ch));
         assert(t_sub(cr, cr));
         crate::interp::traced::lemma_t_sub_alt(norm_leaf(i1), cr, norm_leaf(i2), cr);
-        crate::interp::traced::lemma_t_sub_alt(ch, reference_t(char_of_ref(), norm_leaf(i1)), ch, reference_t(char_of_ref(), norm_leaf(i2)));
-        crate::interp::traced::lemma_t_sub_star(
-            t_alt(ch, reference_t(char_of_ref(), norm_leaf(i1))),
-            t_alt(ch, reference_t(char_of_ref(), norm_leaf(i2))),
-        );
+        crate::interp::traced::lemma_t_sub_alt(ch, t_alt(norm_leaf(i1), cr), ch, t_alt(norm_leaf(i2), cr));
+        crate::interp::traced::lemma_t_sub_star(att_item(i1), att_item(i2));
     }
 }
 
@@ -725,14 +722,14 @@ pub proof fn lemma_att_value_at_bound(x: Seq<u32>, all: Seq<Seq<u32>>, v: Seq<u3
         covers_x(x, all),
         att_value_norm(x, v, o),
     ensures
-        att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, all.len())))(v.subrange(1, v.len() - 1), o),
+        t_star(att_item(norm_at(x, all.len())))(v.subrange(1, v.len() - 1), o),
 {
     let u = v.subrange(1, v.len() - 1);
-    let f = choose|f: nat| #![trigger norm_at(x, f)] att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, f)))(u, o);
+    let f = choose|f: nat| #![trigger norm_at(x, f)] t_star(att_item(norm_at(x, f)))(u, o);
     let l = all.len();
     lemma_tdom_bound(x, all, f);
     lemma_att_text_dsub(x, f, l);
-    let a2 = att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, l)));
+    let a2 = t_star(att_item(norm_at(x, l)));
     let o2 = choose|o2: Seq<u32>| #[trigger] a2(u, o2);
     assert(att_value_norm(x, v, o2));
     lemma_att_value_norm_unique(x, v, o, o2);

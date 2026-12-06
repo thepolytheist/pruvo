@@ -39,7 +39,7 @@ verus! {
 
 /// The part of an item of [43] `content` other than an element.
 pub open spec fn rest_item(ec: Traced<RawNode>) -> Traced<RawNode> {
-    t_alt(reference_t(char_leaf(), ec), t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf()))))
+    t_alt(t_alt(ec, crate::interp::treel::char_leaf_l()), t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf()))))
 }
 
 /// An item of [43] `content` with the inner `element` `el`, and `CharData?` after it.

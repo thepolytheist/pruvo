@@ -1,6 +1,7 @@
 //! The tree grammar as the builder reads it (decision 0012, PR 4b.3b): `tree::tree_element_with`
 //! and `tree::tree_content_with` with attribute values normalized within a fuel bound `fa`
-//! (`attrs::tag_attributes_l`) and only legal character references (WFC Legal Character, §4.1).
+//! (`attrs::tag_attributes_l`). It reads only legal character references, as the tree grammar does
+//! (`char_leaf_l`; ledger 0030).
 //!
 //! The builder (`interp::build`) decides exactly these traces. Each of them is a trace of the
 //! tree grammar (`lemma_element_l_sub`, `lemma_nodes_l_sub`), so it is the one tree
@@ -17,7 +18,7 @@ use crate::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use crate::expansion::{nothing, predefined_char, reference_t, rt_of};
+use crate::expansion::{legal_char_ref, nothing, predefined_char, reference_t, rt_of};
 #[cfg(verus_only)]
 use crate::interp::attrs::{lemma_ta_body_l_sub, ta_body_l, tag_attributes_l};
 #[cfg(verus_only)]
@@ -27,7 +28,7 @@ use crate::interp::traced::*;
 #[cfg(verus_only)]
 use crate::interp::tree::{rest_item, tree_item};
 #[cfg(verus_only)]
-use crate::references::{p_char_ref, wfc_legal_character};
+use crate::references::p_char_ref;
 #[cfg(verus_only)]
 use crate::traced::*;
 #[cfg(verus_only)]
@@ -47,7 +48,7 @@ pub open spec fn element_node_l(ctx: TreeCtx, fa: nat, s: Seq<u32>, inner: Seq<R
 
 /// A [66] `CharRef` to a legal character as a text node.
 pub open spec fn char_leaf_l() -> Traced<RawNode> {
-    |s: Seq<u32>, o: Seq<RawNode>| p_char_ref()(s) && wfc_legal_character(s) && o == char_leaf()(s)
+    t_lang(legal_char_ref(), char_leaf())
 }
 
 /// The items of [43], with only legal character references.
@@ -299,13 +300,13 @@ proof fn lemma_with_l_sub(ctx: TreeCtx, fa: nat, ec1: Traced<RawNode>, ec2: Trac
         t_sub(element_with_l(ctx, fa, ec1, el1), tree_element_with(ctx, ec2, el2)),
 {
     let cd = t_opt(t_lang(p_char_data(), text_leaf()));
-    let cr = t_lang(p_char_ref(), char_leaf());
-    assert(t_sub(char_leaf_l(), cr));
-    lemma_t_sub_alt(ec1, char_leaf_l(), ec2, cr);
+    let cr = char_leaf_l();
+    assert(t_sub(cr, cr));
+    lemma_t_sub_alt(ec1, cr, ec2, cr);
     let leaves = t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf())));
     assert(t_sub(leaves, leaves));
-    lemma_t_sub_alt(t_alt(ec1, char_leaf_l()), leaves, reference_t(char_leaf(), ec2), leaves);
-    lemma_t_sub_alt(el1, t_alt(t_alt(ec1, char_leaf_l()), leaves), el2, t_alt(reference_t(char_leaf(), ec2), leaves));
+    lemma_t_sub_alt(t_alt(ec1, char_leaf_l()), leaves, t_alt(ec2, char_leaf_l()), leaves);
+    lemma_t_sub_alt(el1, t_alt(t_alt(ec1, char_leaf_l()), leaves), el2, t_alt(t_alt(ec2, char_leaf_l()), leaves));
     assert(t_sub(cd, cd));
     lemma_t_sub_cat(item_l(ec1, el1), cd, t_alt(el2, rest_item(ec2)), cd);
     lemma_t_sub_star(tree_item_l(ec1, el1), tree_item(ec2, el2));

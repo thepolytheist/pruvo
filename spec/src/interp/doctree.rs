@@ -55,14 +55,14 @@ proof fn lemma_with_ec_sub(ctx: TreeCtx, ec1: Traced<RawNode>, ec2: Traced<RawNo
         t_sub(tree_element_with(ctx, ec1, el1), tree_element_with(ctx, ec2, el2)),
 {
     let cd = t_opt(t_lang(p_char_data(), text_leaf()));
-    let cr = t_lang(p_char_ref(), char_leaf());
+    let cr = crate::interp::treel::char_leaf_l();
     assert(t_sub(cr, cr));
     lemma_t_sub_alt(ec1, cr, ec2, cr);
     let leaves = t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf())));
     assert(t_sub(leaves, leaves));
-    lemma_t_sub_alt(reference_t(char_leaf(), ec1), leaves, reference_t(char_leaf(), ec2), leaves);
-    let r1 = t_alt(reference_t(char_leaf(), ec1), leaves);
-    let r2 = t_alt(reference_t(char_leaf(), ec2), leaves);
+    lemma_t_sub_alt(t_alt(ec1, cr), leaves, t_alt(ec2, cr), leaves);
+    let r1 = t_alt(t_alt(ec1, cr), leaves);
+    let r2 = t_alt(t_alt(ec2, cr), leaves);
     lemma_t_sub_alt(el1, r1, el2, r2);
     assert(t_sub(cd, cd));
     lemma_t_sub_cat(t_alt(el1, r1), cd, t_alt(el2, r2), cd);

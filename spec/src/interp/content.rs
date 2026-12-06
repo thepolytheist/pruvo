@@ -1224,7 +1224,7 @@ pub open spec fn item_t(ec: Traced<RawNode>, el: Traced<RawNode>) -> Traced<RawN
     t_alt(
         el,
         t_alt(
-            reference_t(char_leaf(), ec),
+            t_alt(ec, crate::interp::treel::char_leaf_l()),
             t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf()))),
         ),
     )
@@ -1354,7 +1354,7 @@ pub proof fn lemma_tu_item(ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang, f:
         tu(item_t(ec, el), f),
         tl(item_t(ec, el), item_with(e)),
 {
-    let crt = t_lang(p_char_ref(), char_leaf());
+    let crt = crate::interp::treel::char_leaf_l();
     let cdt = t_lang(p_cd_sect(), cdata_leaf());
     let cmt = t_lang(p_comment(), comment_leaf());
     lemma_reference_det(f);
@@ -1363,7 +1363,8 @@ pub proof fn lemma_tu_item(ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang, f:
     lemma_cd_sect_det(f);
     lemma_pi_det(f);
     lemma_comment_det(f);
-    lemma_tl_lang(p_char_ref(), char_leaf());
+    lemma_tl_lang(crate::expansion::legal_char_ref(), char_leaf());
+    assert(tl(crt, p_char_ref()));
     lemma_tl_lang(p_cd_sect(), cdata_leaf());
     lemma_tl_lang(p_comment(), comment_leaf());
     lemma_pi_leaf();
@@ -1378,7 +1379,7 @@ pub proof fn lemma_tu_item(ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang, f:
     lemma_tu_alt(pi_leaf(), cmt, p_pi(), p_comment(), f);
     lemma_tu_alt(cdt, t_alt(pi_leaf(), cmt), p_cd_sect(), alt(p_pi(), p_comment()), f);
     lemma_tu_alt(
-        reference_t(char_leaf(), ec),
+        t_alt(ec, crt),
         t_alt(cdt, t_alt(pi_leaf(), cmt)),
         p_reference(),
         alt(p_cd_sect(), alt(p_pi(), p_comment())),
@@ -1386,7 +1387,7 @@ pub proof fn lemma_tu_item(ec: Traced<RawNode>, el: Traced<RawNode>, e: Lang, f:
     );
     lemma_tu_alt(
         el,
-        t_alt(reference_t(char_leaf(), ec), t_alt(cdt, t_alt(pi_leaf(), cmt))),
+        t_alt(t_alt(ec, crt), t_alt(cdt, t_alt(pi_leaf(), cmt))),
         e,
         alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))),
         f,

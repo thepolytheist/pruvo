@@ -1224,7 +1224,7 @@ fn char_ref_item(Ghost(ctx): Ghost<TreeCtx>, Ghost(fa): Ghost<nat>, s: &[u32], i
             proof {
                 assert(char_ref_value(t@) as u32 == ch);
                 assert(char_leaf()(t@) == o);
-                assert(t_lang(p_char_ref(), char_leaf())(t@, o));
+                assert(char_leaf_l()(t@, o));
                 assert(t_alt(ec, char_leaf_l())(t@, o));
                 assert(item_l(ec, elf(ctx, fa, f, (k - i) as nat))(t@, o));
                 lemma_mt_one(o[0]);
@@ -1809,6 +1809,7 @@ proof fn lemma_has_full(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi:
 
 /// Executable: the events of the element node of `s[lo..hi]`, elements nested at most `hi - lo`
 /// deep, references read through references nested at most `f` deep.
+#[verifier::spinoff_prover]
 pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Vec<bool>>, lo: usize, hi: usize, f: usize) -> (r: Option<
     Vec<EventX>,
 >)

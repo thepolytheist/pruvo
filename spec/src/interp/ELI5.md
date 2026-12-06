@@ -50,9 +50,9 @@ Besides one checker module per spec module, a few files hold shared machinery:
   returns nothing even when the document has a tree.
 - `treefuel.rs`: how much fuel is enough. The names whose references can be read grow as the fuel
   grows, and each step depends only on the step before, so they stop growing after at most as many
-  steps as there are names. At that fuel every tree, and every attribute value, is read. What is
-  still missing before the builder provably finds every tree: that the tree's character references
-  are legal, from the spec's check of them on the line-end-normalized document (ledger 0029).
+  steps as there are names. At that fuel every tree, and every attribute value, is read. The tree reads only
+  legal character references, as the builder does (ledger 0030), so what is still missing before the
+  builder provably finds every tree is putting these bounds together in the builder's grammar.
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,

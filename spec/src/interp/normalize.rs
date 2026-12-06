@@ -6,10 +6,10 @@
 //!
 //! The value `att_norm` relates an attribute to is unique (`lemma_att_norm_unique`): each piece of
 //! a value ends at one place, and an entity has one replacement text
-//! (`entities::lemma_rt_of_unique`). The scanner finds it when every character reference read is
-//! legal (WFC Legal Character, §4.1): for an illegal one, `char_of_ref` gives an unspecified
-//! character, which no program can compute. It reads with `item_l`, the pieces of `att_text_t`
-//! with only legal character references, a sub-grammar of it (`lemma_items_sub`).
+//! (`entities::lemma_rt_of_unique`). Values are read with `normalize::att_item`, whose `CharRef`
+//! is a legal one only (ledger 0030), so the scanner computes them exactly. It reads with
+//! `item_l`, which is `att_item`; `item_s` is the same with any `CharRef`, a grammar every trace of
+//! `item_l` is also one of (`lemma_items_sub`), used for uniqueness.
 
 #[cfg(verus_only)]
 use crate::attlist::{p_att_def, p_att_type, p_default_decl};
@@ -221,16 +221,30 @@ pub open spec fn item_s(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced<u3
     t_alt(t_lang(class(att_text_char()), att_char()), reference_t(char_of_ref(), norm_leaf(inner)))
 }
 
-/// The pieces of `item_s` with only legal character references (`legal_char_ref`).
+/// The pieces of `item_s` with only legal character references (`legal_char_ref`): the spec's
+/// `normalize::att_item` (ledger 0030).
 pub open spec fn item_l(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced<u32> {
-    t_alt(t_lang(class(att_text_char()), att_char()), t_alt(norm_leaf(inner), t_lang(legal_char_ref(), char_of_ref())))
+    att_item(inner)
 }
 
-/// `att_text_t` with the emitters of `att_value_norm` is a star of `item_s`.
-proof fn lemma_att_text_is(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, o: Seq<u32>)
+/// A star of `item_l(il)` is one of `item_l(is)` when `il` is within `is`.
+proof fn lemma_items_mono(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool)
+    requires
+        forall|n: Seq<u32>, w: Seq<u32>| #[trigger] il(n, w) ==> is(n, w),
     ensures
-        att_text_t(att_char(), char_of_ref(), norm_leaf(inner))(u, o) == in_t_star(item_s(inner), u, o),
+        forall|u: Seq<u32>, o: Seq<u32>| #[trigger] in_t_star(item_l(il), u, o) ==> in_t_star(item_l(is), u, o),
 {
+    let ch = t_lang(class(att_text_char()), att_char());
+    let cr = t_lang(legal_char_ref(), char_of_ref());
+    assert(t_sub(norm_leaf(il), norm_leaf(is)));
+    assert(t_sub(ch, ch));
+    assert(t_sub(cr, cr));
+    lemma_t_sub_alt(norm_leaf(il), cr, norm_leaf(is), cr);
+    lemma_t_sub_alt(ch, t_alt(norm_leaf(il), cr), ch, t_alt(norm_leaf(is), cr));
+    lemma_t_sub_star(item_l(il), item_l(is));
+    assert forall|u: Seq<u32>, o: Seq<u32>| #[trigger] in_t_star(item_l(il), u, o) implies in_t_star(item_l(is), u, o) by {
+        assert(t_star(item_l(il))(u, o));
+    }
 }
 
 /// What a piece of `item_s` can be: a character other than `&`, appended as `att_char` appends
@@ -377,11 +391,11 @@ proof fn lemma_norm_with_agree(x: Seq<u32>, i1: spec_fn(Seq<u32>, Seq<u32>) -> b
 {
     assert forall|n: Seq<u32>, t1: Seq<u32>, t2: Seq<u32>| #[trigger] norm_with(x, i1)(n, t1) && #[trigger] norm_with(x, i2)(n, t2) implies t1 == t2 by {
         if exists|r: Seq<u32>| rt_of(x, n, r) {
-            let r1 = choose|r: Seq<u32>| rt_of(x, n, r) && att_text_t(att_char(), char_of_ref(), norm_leaf(i1))(r, t1);
-            let r2 = choose|r: Seq<u32>| rt_of(x, n, r) && att_text_t(att_char(), char_of_ref(), norm_leaf(i2))(r, t2);
+            let r1 = choose|r: Seq<u32>| rt_of(x, n, r) && t_star(att_item(i1))(r, t1);
+            let r2 = choose|r: Seq<u32>| rt_of(x, n, r) && t_star(att_item(i2))(r, t2);
             lemma_rt_of_unique(x, n, r1, r2);
-            lemma_att_text_is(i1, r1, t1);
-            lemma_att_text_is(i2, r1, t2);
+            lemma_items_sub(i1, i1, r1, t1);
+            lemma_items_sub(i2, i2, r1, t2);
             lemma_items_unique(i1, i2, r1, t1, t2);
         }
     }
@@ -418,11 +432,11 @@ pub proof fn lemma_att_value_norm_unique(x: Seq<u32>, v: Seq<u32>, o1: Seq<u32>,
         o1 == o2,
 {
     let u = v.subrange(1, v.len() - 1);
-    let f = choose|f: nat| #![trigger norm_at(x, f)] att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, f)))(u, o1);
-    let g = choose|g: nat| #![trigger norm_at(x, g)] att_text_t(att_char(), char_of_ref(), norm_leaf(norm_at(x, g)))(u, o2);
+    let f = choose|f: nat| #![trigger norm_at(x, f)] t_star(att_item(norm_at(x, f)))(u, o1);
+    let g = choose|g: nat| #![trigger norm_at(x, g)] t_star(att_item(norm_at(x, g)))(u, o2);
     lemma_norm_agree(x, f, g);
-    lemma_att_text_is(norm_at(x, f), u, o1);
-    lemma_att_text_is(norm_at(x, g), u, o2);
+    lemma_items_sub(norm_at(x, f), norm_at(x, f), u, o1);
+    lemma_items_sub(norm_at(x, g), norm_at(x, g), u, o2);
     lemma_items_unique(norm_at(x, f), norm_at(x, g), u, o1, o2);
 }
 
@@ -484,8 +498,8 @@ pub proof fn lemma_nl_sub(x: Seq<u32>, f: nat)
         assert forall|n: Seq<u32>, t: Seq<u32>| #[trigger] nl_at(x, f)(n, t) implies norm_at(x, f)(n, t) by {
             if exists|r: Seq<u32>| rt_of(x, n, r) {
                 let r = choose|r: Seq<u32>| rt_of(x, n, r) && in_t_star(item_l(nl_at(x, f1)), r, t);
-                lemma_items_sub(nl_at(x, f1), norm_at(x, f1), r, t);
-                lemma_att_text_is(norm_at(x, f1), r, t);
+                lemma_items_mono(nl_at(x, f1), norm_at(x, f1));
+                assert(in_t_star(item_l(norm_at(x, f1)), r, t));
             }
         }
     }
@@ -526,8 +540,8 @@ pub proof fn lemma_att_value_norm_l_sub(x: Seq<u32>, f: nat, v: Seq<u32>, u: Seq
 {
     let inside = v.subrange(1, v.len() - 1);
     lemma_nl_sub(x, f);
-    lemma_items_sub(nl_at(x, f), norm_at(x, f), inside, u);
-    lemma_att_text_is(norm_at(x, f), inside, u);
+    lemma_items_mono(nl_at(x, f), norm_at(x, f));
+    assert(in_t_star(item_l(norm_at(x, f)), inside, u));
 }
 
 /// A value of `att_norm_l` is one of `att_norm`.
@@ -1033,8 +1047,8 @@ pub fn att_norm_of(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, ty: &[u32], v: &[u32]
         assert(cdata@ =~= str("CDATA"));
         assert(inside@ =~= v@.subrange(1, v@.len() - 1));
         lemma_nl_sub(x, f as nat);
-        lemma_items_sub(nl_at(x, f as nat), norm_at(x, f as nat), inside@, u@);
-        lemma_att_text_is(norm_at(x, f as nat), inside@, u@);
+        lemma_items_mono(nl_at(x, f as nat), norm_at(x, f as nat));
+        assert(in_t_star(item_l(norm_at(x, f as nat)), inside@, u@));
         assert(att_value_norm(x, v@, u@));
         assert(att_value_norm_l(x, f as nat, v@, u@));
     }

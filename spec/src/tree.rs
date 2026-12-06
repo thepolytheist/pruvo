@@ -28,8 +28,8 @@ use crate::element::{p_empty_elem_tag, p_etag, p_stag};
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
 use crate::expansion::{
-    att_value_t, doc_split_raw, element_refs, name_leaf, nothing, predefined_char, ref_name,
-    ref_path, reference_t, rt_of,
+    att_value_t, doc_split_raw, element_refs, legal_char_ref, name_leaf, nothing, predefined_char,
+    ref_name, ref_path, reference_t, rt_of,
 };
 #[cfg(verus_only)]
 use crate::grammar::*;
@@ -261,7 +261,10 @@ pub open spec fn element_node(ctx: TreeCtx, tag: Seq<u32>, inner: Seq<RawNode>, 
 // --- The tree grammar ------------------------------------------------------------------------------
 
 /// Production [43] `content`, XML 1.0 (Fifth Edition) §3.1, traced to nodes, with `ec` for a
-/// reference to an entity and the inner `element` as a parameter.
+/// reference to an entity and the inner `element` as a parameter. A [66] `CharRef` is read only
+/// when it refers to a legal character (§4.1, WFC Legal Character; `expansion::legal_char_ref`):
+/// any other stands for no character, so a content holding one has no trace (ledger 0030, as
+/// ledger 0010 for replacement texts).
 pub open spec fn tree_content_with(ec: Traced<RawNode>, element: Traced<RawNode>) -> Traced<RawNode> {
     t_cat(
         t_opt(t_lang(p_char_data(), text_leaf())),
@@ -270,7 +273,7 @@ pub open spec fn tree_content_with(ec: Traced<RawNode>, element: Traced<RawNode>
                 t_alt(
                     element,
                     t_alt(
-                        reference_t(char_leaf(), ec),
+                        t_alt(ec, t_lang(legal_char_ref(), char_leaf())),
                         t_alt(t_lang(p_cd_sect(), cdata_leaf()), t_alt(pi_leaf(), t_lang(p_comment(), comment_leaf()))),
                     ),
                 ),
