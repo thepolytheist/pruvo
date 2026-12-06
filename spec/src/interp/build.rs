@@ -375,7 +375,7 @@ pub proof fn lemma_ser_element(e: RawElement)
 // --- Finding where a part ends --------------------------------------------------------------------
 
 /// Executable: the first end in `(i, hi]` that `e` marks, if any.
-fn first_end(e: &[bool], i: usize, hi: usize) -> (r: Option<usize>)
+pub(crate) fn first_end(e: &[bool], i: usize, hi: usize) -> (r: Option<usize>)
     requires
         i <= hi < e@.len(),
     ensures
@@ -401,7 +401,7 @@ fn first_end(e: &[bool], i: usize, hi: usize) -> (r: Option<usize>)
 }
 
 /// Executable: the end of the run of characters other than `<` and `&` from `i`, before `hi`.
-fn text_run(s: &[u32], i: usize, hi: usize) -> (j: usize)
+pub(crate) fn text_run(s: &[u32], i: usize, hi: usize) -> (j: usize)
     requires
         i <= hi <= s@.len(),
     ensures

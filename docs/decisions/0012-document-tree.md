@@ -23,7 +23,9 @@
   `doc_tree_full`). PR 4c, part 1 (#90): the tree and the start tags of its document element name
   the same elements, so `tree_measures` is read from the tree's names
   (`spec/src/interp/treetags.rs`). PR 4c, part 2: its checker, `tree_limits`
-  (`spec/src/interp/treelimits.rs`)
+  (`spec/src/interp/treelimits.rs`). PR 4c, part 3: `tree_guard`, the same limits decided
+  from the start tags before the tree is built (`spec/src/interp/tagread.rs`), so the defaults
+  are charged before they are copied
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

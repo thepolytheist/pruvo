@@ -631,7 +631,7 @@ proof fn lemma_sub_sim(a: Traced<Seq<u32>>, b: Traced<Seq<u32>>)
 }
 
 /// `tag_element_t_with` is monotone in its inner `element`.
-proof fn lemma_tag_with_mono(ec: Traced<Seq<u32>>, el1: Traced<Seq<u32>>, el2: Traced<Seq<u32>>)
+pub(crate) proof fn lemma_tag_with_mono(ec: Traced<Seq<u32>>, el1: Traced<Seq<u32>>, el2: Traced<Seq<u32>>)
     requires
         sub_t(el1, el2),
     ensures
@@ -665,7 +665,7 @@ proof fn lemma_tag_with_mono(ec: Traced<Seq<u32>>, el1: Traced<Seq<u32>>, el2: T
 }
 
 /// Deeper nesting keeps every element.
-proof fn lemma_tag_at_mono(ec: Traced<Seq<u32>>, d1: nat, d2: nat)
+pub(crate) proof fn lemma_tag_at_mono(ec: Traced<Seq<u32>>, d1: nat, d2: nat)
     requires
         d1 <= d2,
     ensures
