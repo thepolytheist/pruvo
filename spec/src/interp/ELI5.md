@@ -70,11 +70,13 @@ Besides one checker module per spec module, a few files hold shared machinery:
   before any tree is built: it reads the names from the start tags alone (`tagread.rs`), so a
   long default repeated on many elements is charged, never copied. A limit it reports is one the
   tree exceeds; when the document has a tree, its answer is exactly the tree's.
-- `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY`, part (A) so far: does the document
-  element read, directly or through replacement texts, a reference with no replacement text (an
-  external entity, or an undeclared name that is not predefined)? It searches the reference graph
-  of `refgraph.rs` from the element's references (`unread_a_x`). Part (B), references in the
-  default values applied to elements, comes next.
+- `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
+  does the document element read, directly or through replacement texts, a reference with no
+  replacement text (an external entity, or an undeclared name that is not predefined)? It searches
+  the reference graph of `refgraph.rs` from the element's references (`unread_a_x`). Part (B): does
+  an element receive a default, for an attribute its tag does not specify, whose value reads such a
+  reference over the declarations read before its `AttlistDecl`? It reads the elements from their
+  start tags (`tagread.rs`), so it builds no tree (`unread_b_x`).
 - `tagsuniq.rs`: two readings of the start tags of an element, through references followed to any
   depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
   some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is
@@ -95,8 +97,8 @@ Besides one checker module per spec module, a few files hold shared machinery:
   so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
 
 - `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
-  one tree. Its checker is not written yet: it needs the checker of unread references (the tree's
-  budget is checked by `treelimits.rs`).
+  one tree. Its checker is not written yet. The rules it puts together each have one, among them
+  unread references (`unread.rs`) and the tree's budget (`treelimits.rs`).
 
 ## The contract every checker states
 

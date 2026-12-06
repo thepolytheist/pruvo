@@ -22,9 +22,9 @@ The project is built in layers, and today only the first one has real code:
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
 limit". That answer is not complete yet. The whole-document result (`spec_document_result`) is
-specified, with the namespace rules in it, but the checkers still answer rule by rule: the one
-for the whole document waits for the checker of unread references (the tree's budget has one,
-`interp/treelimits.rs`). So a
+specified, with the namespace rules in it, but the checkers still answer rule by rule: each rule
+in it has a checker now, among them unread references (`interp/unread.rs`) and the tree's budget
+(`interp/treelimits.rs`), and the checker that puts them together is not written yet. So a
 document with, for example, an undeclared prefix can still be reported as well-formed today.
 
 ## What's inside
@@ -55,5 +55,5 @@ document with, for example, an undeclared prefix can still be reported as well-f
   breaks a DTD's validity rules but is well-formed is accepted. Some features are out of
   scope: external entities and XML 1.1, for example. For those, the plan is a defined
   rejection with a named rule rather than a guess. The rule for a reference the tree
-  cannot read, such as one to an external entity, is already specified
+  cannot read, such as one to an external entity, is already specified and checked
   (`OUT-OF-SCOPE-UNREAD-ENTITY`).

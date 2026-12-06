@@ -7,8 +7,8 @@
 //! Both directions are proven. What it returns is a trace, and at fuel `f` it returns one whenever
 //! there is a trace at `f` (`element_tags`). `element_tags_full` reads at a fuel computed from the
 //! DTD: when it returns nothing there is no trace at any fuel, and when it returns a list, every
-//! trace at any fuel is that list. The guard still falls back to the tree when the reader returns
-//! nothing.
+//! trace at any fuel is that list. When the reader returns nothing, `tree_guard` returns `None`,
+//! and the caller builds the tree and checks it with `tree_limits`.
 
 #[cfg(verus_only)]
 use crate::cdata::p_cd_sect;

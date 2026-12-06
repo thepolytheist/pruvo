@@ -484,3 +484,40 @@ fn unread_a_cases() {
     assert_eq!(f("<!DOCTYPE a [<!ENTITY e '&u;'>]><a/>"), Some(false));
     assert_eq!(f("<a>"), None);
 }
+
+#[test]
+fn out_of_scope_unread_cases() {
+    use pruvo_spec::interp::unread::out_of_scope_unread_x;
+    let f = |s: &str| out_of_scope_unread_x(&cps(s));
+    // Part (A): the document element reads it.
+    assert!(f("<a>&u;</a>"));
+    assert!(!f("<a>&amp;</a>"));
+    // Part (B): a default value an element receives reads it.
+    assert!(f("<!DOCTYPE a [<!ATTLIST a x CDATA '&u;'>]><a/>"));
+    assert!(f("<!DOCTYPE a [<!ATTLIST b x CDATA '&u;'>]><a><b/></a>"));
+    assert!(!f("<!DOCTYPE a [<!ATTLIST b x CDATA '&u;'>]><a><c/></a>"));
+    // An attribute the tag specifies receives no default.
+    assert!(!f("<!DOCTYPE a [<!ATTLIST a x CDATA '&u;'>]><a x='v'/>"));
+    assert!(f("<!DOCTYPE a [<!ATTLIST a x CDATA '&u;'>]><a y='v'/>"));
+    // Bound over the declarations read before the AttlistDecl.
+    assert!(!f(
+        "<!DOCTYPE a [<!ENTITY e 'v'><!ATTLIST a x CDATA '&e;'>]><a/>"
+    ));
+    assert!(f(
+        "<!DOCTYPE a [<!ATTLIST a x CDATA '&e;'><!ENTITY e 'v'>]><a/>"
+    ));
+    // Through a replacement text.
+    assert!(f(
+        "<!DOCTYPE a [<!ENTITY e '&u;'><!ATTLIST a x CDATA '&e;'>]><a/>"
+    ));
+    // An element read through a reference receives defaults too.
+    assert!(f(
+        "<!DOCTYPE a [<!ENTITY e '<b/>'><!ATTLIST b x CDATA '&u;'>]><a>&e;</a>"
+    ));
+    // The first declaration of an attribute binds.
+    assert!(!f(
+        "<!DOCTYPE a [<!ATTLIST a x CDATA 'v'><!ATTLIST a x CDATA '&u;'>]><a/>"
+    ));
+    // No document element: no reference is read.
+    assert!(!f("<a>"));
+}
