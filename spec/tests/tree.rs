@@ -419,3 +419,47 @@ fn tree_limits_cases() {
     let through_b = min_size(&format!("{}<a x='y'>&t;</a>", dtd2("<b/>")));
     assert!(through_a > through_b, "{through_a} vs {through_b}");
 }
+
+#[test]
+fn tree_guard_cases() {
+    use pruvo_spec::expansion::Budget;
+    use pruvo_spec::interp::treelimits::{tree_guard, tree_limits_of};
+    let dtd = "<!DOCTYPE a [<!ENTITY e 'xxxxxxxxxx'><!ATTLIST a x CDATA '&e;'><!ENTITY t '<a/>'>]>";
+    let docs = [
+        "<a/>".to_string(),
+        format!("{dtd}<a/>"),
+        format!("{dtd}<a x='y'/>"),
+        format!("{dtd}<a><a x='y'/><a/></a>"),
+        format!("{dtd}<a x='y'>&t;&t;</a>"),
+    ];
+    // Where the document has a tree, the guard agrees with the check over the tree.
+    for d in &docs {
+        let s = cps(d);
+        for n in [0u64, 20, 80, 1_000_000] {
+            let b = Budget {
+                max_depth: 64,
+                max_count: 100_000,
+                max_size: n,
+            };
+            assert_eq!(tree_guard(&s, b), tree_limits_of(&s, b), "{d} at {n}");
+        }
+    }
+    // A long literal default applied to many elements: the guard decides from names alone.
+    let long = "y".repeat(1000);
+    let many = "<a/>".repeat(20);
+    let s = cps(&format!(
+        "<!DOCTYPE r [<!ATTLIST a x CDATA '{long}'>]><r>{many}</r>"
+    ));
+    let b = Budget {
+        max_depth: 64,
+        max_count: 100_000,
+        max_size: 10_000,
+    };
+    assert_eq!(tree_guard(&s, b).map(|r| r.2), Some(true));
+    let b = Budget {
+        max_depth: 64,
+        max_count: 100_000,
+        max_size: 1_000_000,
+    };
+    assert_eq!(tree_guard(&s, b).map(|r| r.2), Some(false));
+}

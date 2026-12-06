@@ -66,7 +66,13 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `treelimits.rs`: the budget over the tree, checked. It reads the names from the tree builder's
   events, sums the defaults of each element as `treemeasure.rs` does for start tags, adds the
   document's measures (`entities::doc_summary`), and says which limits the total exceeds
-  (`tree_limits`, which matches `outcome::tree_exceeds`).
+  (`tree_limits`, which matches `outcome::tree_exceeds`). `tree_guard` decides the same limits
+  before any tree is built: it reads the names from the start tags alone (`tagread.rs`), so a
+  long default repeated on many elements is charged, never copied. A limit it reports is one the
+  tree exceeds; when the document has a tree, its answer is exactly the tree's.
+- `tagread.rs`: reads the start tags of an element, following references in content, without
+  building attribute values. Only one direction is proven: what it returns is a reading of the
+  start tags (`defaults::tag_element_t`).
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,
