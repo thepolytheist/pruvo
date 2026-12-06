@@ -66,6 +66,7 @@ pub mod treefuel;
 pub mod treel;
 pub mod treelimits;
 pub mod treemeasure;
+pub mod treenames;
 pub mod treetags;
 pub mod unique;
 pub mod unread;

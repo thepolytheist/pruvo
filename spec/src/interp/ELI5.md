@@ -72,6 +72,12 @@ Besides one checker module per spec module, a few files hold shared machinery:
   long default repeated on many elements is charged, never copied. Its answer is exactly
   `tree_exceeds`, even for a document with no tree: the start tags have one reading, and the
   reader finds it (`element_tags_full`).
+- `treenames.rs`: rule `NS-P-7-QNAME` over the tree, from the start tags alone. Every element
+  of a tree has the attributes of some start tag (`lemma_tree_ta`), so the tree's element and
+  attribute names are `QName`s exactly when, for every start tag in the reading, its names and the
+  names of the defaults of its type it does not specify are (`tag_qnames`,
+  `lemma_tree_qnames_tags`). `tree_qnames_x` checks that one tag at a time, without building the
+  tree; `document_result` does not use it yet.
 - `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
   does the document element read, directly or through replacement texts, a reference with no
   replacement text (an external entity, an undeclared name that is not predefined, or a declared

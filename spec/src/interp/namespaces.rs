@@ -2158,7 +2158,7 @@ pub open spec fn pi_ev() -> spec_fn(Event) -> bool {
 }
 
 /// `ev_all` of a concatenation.
-proof fn lemma_ev_all_cat(p: spec_fn(Event) -> bool, a: Seq<Event>, b: Seq<Event>)
+pub(crate) proof fn lemma_ev_all_cat(p: spec_fn(Event) -> bool, a: Seq<Event>, b: Seq<Event>)
     ensures
         ev_all(p, a + b) == (ev_all(p, a) && ev_all(p, b)),
 {
