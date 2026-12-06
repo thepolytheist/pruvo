@@ -145,9 +145,8 @@ Besides one checker module per spec module, a few files hold shared machinery:
   the DTD side at the one split (`nsnames.rs`), the tree side on the one tree (`namespaces.rs`,
   `docmodel.rs`). `document_result` checks the whole outcome: each rule in order by its own
   checker, among them unread references (`unread.rs`) and the tree's budget, from the start tags
-  (`treelimits.rs`, `tree_guard`). An accepted document carries its `model::Document`, or none
-  when it has no tree: every document passing the rules has one (`treeexists.rs`), but the
-  checker does not use that yet.
+  (`treelimits.rs`, `tree_guard`). An accepted document carries its `model::Document`: a
+  document that passes the rules has a tree (`treeexists.rs`), so the builder always finds it.
 
 ## The contract every checker states
 

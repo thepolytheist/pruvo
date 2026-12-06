@@ -35,8 +35,7 @@
   limits exactly from the start tags, with or without a tree (`element_tags_full`), so the
   end-to-end checker needs no tree for that rule. The end-to-end checker of `spec_document_result`,
   `interp::outcome::document_result`, each rule by its own checker; an accepted document carries
-  its `model::Document`, or none when it has no tree (that a document passing every rule has one
-  is proven below, but the checker does not use it yet). Toward building no tree over the budget: a document with a tree reads every
+  its `model::Document` (a document passing every rule has a tree, proven below). Toward building no tree over the budget: a document with a tree reads every
   reference its document element reaches, and every reference its defaults reach, so it does not
   break `OUT-OF-SCOPE-UNREAD-ENTITY` (`lemma_tree_not_out_of_scope`, `spec/src/interp/notree.rs`).
   The existence half of point 8: a document that passes the XML 1.0 rules and does not break
@@ -44,8 +43,8 @@
   Its attribute values normalize (`spec/src/interp/normexists.rs`), every start tag has its
   attribute list (`spec/src/interp/attrsexist.rs`, with the default values' legality and
   references from `spec/src/interp/dfltlegal.rs` and `dfltnorm.rs`), and the content has a tree
-  trace (`spec/src/interp/ctrace.rs`, `tagsexist.rs`, `tagsok.rs`). `document_result` does not use
-  it yet: it still returns `Accepted(None)` where the tree is not found.
+  trace (`spec/src/interp/ctrace.rs`, `tagsexist.rs`, `tagsok.rs`). `document_result` uses it:
+  an accepted document always carries its `model::Document`.
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
