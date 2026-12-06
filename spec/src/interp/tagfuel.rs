@@ -1,6 +1,6 @@
 //! How much fuel the start tags of an element need (decision 0012, point 5): a reading of them at
-//! some fuel exists at the fuel `all.len() + 1`, when `all` lists every name with a replacement
-//! text (`lemma_tags_at_bound`). The argument is `interp::treefuel`'s for the tree: the names whose
+//! some fuel exists at the fuel `all.len() + 1`, and at any fuel above, when `all` lists every name
+//! with a replacement text (`lemma_tags_at_bound`, `lemma_tags_at_fuel`). The argument is `interp::treefuel`'s for the tree: the names whose
 //! references read start tags grow with the fuel, each step depends only on the one before, so they
 //! stop growing within as many steps as there are such names. A name with no replacement text
 //! reads none at any fuel of 1 or more (`defaults::tags_with`), so the count starts at fuel 1.
@@ -19,8 +19,7 @@ use crate::element::{p_empty_elem_tag, p_etag, p_stag};
 use crate::expansion::{content_t_with, nothing, ref_name, reference_t, rt_of};
 #[cfg(verus_only)]
 use crate::interp::treefuel::{
-    can_norm, covers_x, lemma_t_dsub_alt, lemma_t_dsub_cat, lemma_t_dsub_refl, lemma_t_dsub_star,
-    t_dsub,
+    lemma_t_dsub_alt, lemma_t_dsub_cat, lemma_t_dsub_refl, lemma_t_dsub_star, t_dsub,
 };
 #[cfg(verus_only)]
 use crate::pi::p_pi;
@@ -219,6 +218,11 @@ proof fn lemma_gdom_stable(x: Seq<u32>, g: nat, h: nat)
     }
 }
 
+/// `all` lists every name with a replacement text over `x` (implied by `treefuel::covers_x`).
+pub open spec fn rt_covered(x: Seq<u32>, all: Seq<Seq<u32>>) -> bool {
+    forall|n: Seq<u32>, r: Seq<u32>| #[trigger] rt_of(x, n, r) ==> all.contains(n)
+}
+
 /// The names of `all` that read start tags at `f`.
 pub open spec fn gset(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat) -> Set<Seq<u32>> {
     all.to_set().filter(|n: Seq<u32>| in_gdom(x, f, n))
@@ -227,7 +231,7 @@ pub open spec fn gset(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat) -> Set<Seq<u32>> 
 /// From fuel 1: either a step added no name, or the steps found names.
 proof fn lemma_gdom_grows(x: Seq<u32>, all: Seq<Seq<u32>>, g: nat)
     requires
-        covers_x(x, all),
+        rt_covered(x, all),
         g >= 1,
     ensures
         (exists|k: nat| 1 <= k < g && #[trigger] gsub(x, k + 1, k)) || gset(x, all, g).len() + 1 >= g,
@@ -244,7 +248,8 @@ proof fn lemma_gdom_grows(x: Seq<u32>, all: Seq<Seq<u32>>, g: nat)
             if !exists|r: Seq<u32>| rt_of(x, e, r) {
                 lemma_gdom_unread(x, gm, e);
             }
-            assert(can_norm(x, e));
+            let r = choose|r: Seq<u32>| rt_of(x, e, r);
+            assert(all.contains(e));
             assert(gset(x, all, g).contains(e));
             assert(gset(x, all, gm).subset_of(gset(x, all, g).remove(e)));
             vstd::set_lib::lemma_len_subset(gset(x, all, gm), gset(x, all, g).remove(e));
@@ -253,10 +258,10 @@ proof fn lemma_gdom_grows(x: Seq<u32>, all: Seq<Seq<u32>>, g: nat)
 }
 
 /// **The fuel bound for start tags**: every name that reads start tags at some fuel reads some at
-/// `all.len() + 1`, when `all` lists every name with a replacement text (`treefuel::covers_x`).
+/// `all.len() + 1`, when `all` lists every name with a replacement text (`rt_covered`).
 pub proof fn lemma_gdom_bound(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat)
     requires
-        covers_x(x, all),
+        rt_covered(x, all),
     ensures
         gsub(x, f, all.len() + 1),
 {
@@ -282,7 +287,7 @@ pub proof fn lemma_gdom_bound(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat)
 /// any fuel is the reading there (`tagsuniq::lemma_tags_unique`).
 pub proof fn lemma_tags_at_bound(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat, w: Seq<u32>, ts: Seq<Seq<u32>>)
     requires
-        covers_x(x, all),
+        rt_covered(x, all),
         tag_element_t(ref_tags(tags_at(x, f)))(w, ts),
     ensures
         tag_element_t(ref_tags(tags_at(x, all.len() + 1)))(w, ts),
@@ -297,6 +302,28 @@ pub proof fn lemma_tags_at_bound(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat, w: Seq
     let ts2 = choose|ts2: Seq<Seq<u32>>| #[trigger] tag_element_t_at(ec2, d)(w, ts2);
     assert(tag_element_t(ec2)(w, ts2));
     crate::interp::tagsuniq::lemma_tags_unique(x, f, l1, w, ts, ts2);
+}
+
+/// The same at any fuel from the bound on.
+pub proof fn lemma_tags_at_fuel(x: Seq<u32>, all: Seq<Seq<u32>>, f: nat, g: nat, w: Seq<u32>, ts: Seq<Seq<u32>>)
+    requires
+        rt_covered(x, all),
+        all.len() + 1 <= g,
+        tag_element_t(ref_tags(tags_at(x, f)))(w, ts),
+    ensures
+        tag_element_t(ref_tags(tags_at(x, g)))(w, ts),
+{
+    let l1 = all.len() + 1;
+    lemma_tags_at_bound(x, all, f, w, ts);
+    lemma_gdom_mono(x, l1, g);
+    lemma_gref_dsub(x, l1, g);
+    let ec1 = ref_tags(tags_at(x, l1));
+    let ec2 = ref_tags(tags_at(x, g));
+    let d = choose|d: nat| #[trigger] tag_element_t_at(ec1, d)(w, ts);
+    lemma_tag_ec_dsub(ec1, ec2, d);
+    let ts2 = choose|ts2: Seq<Seq<u32>>| #[trigger] tag_element_t_at(ec2, d)(w, ts2);
+    assert(tag_element_t(ec2)(w, ts2));
+    crate::interp::tagsuniq::lemma_tags_unique(x, l1, g, w, ts, ts2);
 }
 
 } // verus!

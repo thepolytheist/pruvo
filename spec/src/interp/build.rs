@@ -605,7 +605,7 @@ proof fn lemma_content_start(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int
 }
 
 /// The empty string is [14] `CharData`.
-proof fn lemma_char_data_empty()
+pub(crate) proof fn lemma_char_data_empty()
     ensures
         p_char_data()(Seq::<u32>::empty()),
 {
@@ -689,7 +689,7 @@ proof fn lemma_name_no_lt(nm: Seq<u32>)
 
 /// The characters of an end tag after its `<` are not `<`.
 #[verifier::spinoff_prover]
-proof fn lemma_etag_lt(t: Seq<u32>)
+pub(crate) proof fn lemma_etag_lt(t: Seq<u32>)
     requires
         p_etag()(t),
     ensures
@@ -1449,7 +1449,7 @@ proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: 
 }
 
 /// A [67] `Reference` at `s[i..k2]` ends at the first `;` after `i`.
-proof fn lemma_ref_semi(s: Seq<u32>, i: int, k2: int)
+pub(crate) proof fn lemma_ref_semi(s: Seq<u32>, i: int, k2: int)
     requires
         0 <= i < k2 <= s.len(),
         p_char_ref()(s.subrange(i, k2)) || p_entity_ref()(s.subrange(i, k2)),
