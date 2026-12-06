@@ -44,7 +44,9 @@
   attribute list (`spec/src/interp/attrsexist.rs`, with the default values' legality and
   references from `spec/src/interp/dfltlegal.rs` and `dfltnorm.rs`), and the content has a tree
   trace (`spec/src/interp/ctrace.rs`, `tagsexist.rs`, `tagsok.rs`). `document_result` uses it:
-  an accepted document always carries its `model::Document`.
+  an accepted document always carries its `model::Document`. Toward a names-only pass: rule
+  `NS-P-7-QNAME` over the tree is decided by the start tags and the defaults of their types
+  (`lemma_tree_qnames_tags`, checked by `tree_qnames_x`, `spec/src/interp/treenames.rs`).
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints

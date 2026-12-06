@@ -527,7 +527,7 @@ pub proof fn lemma_nn_leaf(x: RawNode)
 }
 
 /// The events of an element's first `k` children.
-proof fn lemma_ser_children(e: RawElement, k: nat)
+pub(crate) proof fn lemma_ser_children(e: RawElement, k: nat)
     requires
         k <= e.children.len(),
     ensures
