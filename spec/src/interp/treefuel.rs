@@ -29,19 +29,43 @@ use crate::expansion::{nothing, ref_name, reference_t, rt_of};
 #[cfg(verus_only)]
 use crate::grammar::class;
 #[cfg(verus_only)]
+use crate::grammar::str;
+use crate::interp::build::EventX;
+#[cfg(verus_only)]
+use crate::interp::build::elf;
+#[cfg(verus_only)]
+use crate::interp::build::evs;
+#[cfg(verus_only)]
+use crate::interp::content::ser_node;
+#[cfg(verus_only)]
+use crate::interp::doctree::doc_tree_l;
+use crate::interp::doctree::doc_tree_parts;
+#[cfg(verus_only)]
 use crate::interp::doctree::{
     lemma_nodes_mono, lemma_tree_is_element, lemma_tree_node, lemma_tree_one,
 };
+use crate::interp::entities::{dtd_text_of, internal_entities_of, is_doc_standalone};
+#[cfg(verus_only)]
+use crate::interp::normalize::att_value_norm_l;
+use crate::interp::normalize::le_norm_of;
 #[cfg(verus_only)]
 use crate::interp::normalize::lemma_att_value_norm_unique;
+#[cfg(verus_only)]
+use crate::interp::params::roots_ok;
+use crate::interp::params::{ReadX, dtd_roots_x};
+use crate::interp::split::document_split;
 #[cfg(verus_only)]
 use crate::interp::split::lemma_doc_split_unique;
 #[cfg(verus_only)]
 use crate::interp::traced::t_sub;
 #[cfg(verus_only)]
+use crate::interp::treel::{att_x, ecl, fa_ok, lemma_element_sup, lemma_nodes_sup};
+#[cfg(verus_only)]
 use crate::normalize::le_norm;
 #[cfg(verus_only)]
 use crate::normalize::{att_char, att_item, att_value_norm, norm_at, norm_leaf, norm_with};
+#[cfg(verus_only)]
+use crate::params::dtd_roots;
 #[cfg(verus_only)]
 use crate::references::p_char_ref;
 #[cfg(verus_only)]
@@ -49,6 +73,7 @@ use crate::traced::*;
 #[cfg(verus_only)]
 use crate::tree::*;
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -733,6 +758,297 @@ pub proof fn lemma_att_value_at_bound(x: Seq<u32>, all: Seq<Seq<u32>>, v: Seq<u3
     let o2 = choose|o2: Seq<u32>| #[trigger] a2(u, o2);
     assert(att_value_norm(x, v, o2));
     lemma_att_value_norm_unique(x, v, o, o2);
+}
+
+// --- The builder finds the tree (decision 0012, PR 4b.4c) -----------------------------------------------
+
+/// Every attribute value read over `x` at some fuel is read by the builder's scanner at `fa`, when a
+/// list of at most `fa` names covers `x`.
+proof fn lemma_att_value_builder(x: Seq<u32>, all: Seq<Seq<u32>>, fa: nat, v: Seq<u32>, u: Seq<u32>)
+    requires
+        covers_x(x, all),
+        all.len() <= fa,
+        att_value_norm(x, v, u),
+    ensures
+        att_value_norm_l(x, fa, v, u),
+{
+    let inside = v.subrange(1, v.len() - 1);
+    lemma_att_value_at_bound(x, all, v, u);
+    lemma_norm_mono(x, all.len(), fa);
+    crate::interp::normalize::lemma_items_mono(norm_at(x, all.len()), norm_at(x, fa));
+    assert(in_t_star(crate::interp::normalize::item_l(norm_at(x, all.len())), inside, u));
+    assert(in_t_star(crate::interp::normalize::item_l(norm_at(x, fa)), inside, u));
+    crate::interp::normalize::lemma_norm_nl(x, fa);
+    crate::interp::normalize::lemma_items_mono(norm_at(x, fa), crate::interp::normalize::nl_at(x, fa));
+}
+
+/// The attribute values of the tree are the builder's at `fa`, when every set of declarations the
+/// tree reads them over is covered by a list of at most `fa` names.
+pub proof fn lemma_fa_ok(ctx: TreeCtx, fa: nat)
+    requires
+        forall|x: Seq<u32>| #[trigger] att_x(ctx, x) ==> exists|all: Seq<Seq<u32>>| covers_x(x, all) && all.len() <= fa,
+    ensures
+        fa_ok(ctx, fa),
+{
+    assert forall|x: Seq<u32>, v: Seq<u32>, u: Seq<u32>| #[trigger] att_value_norm(x, v, u) && att_x(ctx, x) implies att_value_norm_l(
+        x,
+        fa,
+        v,
+        u,
+    ) by {
+        let all = choose|all: Seq<Seq<u32>>| covers_x(x, all) && all.len() <= fa;
+        lemma_att_value_builder(x, all, fa, v, u);
+    }
+}
+
+/// **The builder grammar holds the document's tree** (decision 0012, PR 4b.4c): a document's raw
+/// tree is `doc_tree_l` at the reference fuel `f` and the attribute fuel `fa`, when a list of at
+/// most `f` names covers the names that can read nodes, and every set of declarations attribute
+/// values are read over is covered by at most `fa` names.
+pub proof fn lemma_doc_tree_complete(s: Seq<u32>, e: RawElement, x0: Seq<u32>, i: int, j: int, all: Seq<Seq<u32>>, f: nat, fa: nat)
+    requires
+        doc_tree(s, e),
+        doc_split_raw(le_norm(s), x0, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        covers(tree_ctx(le_norm(s), x0), all),
+        all.len() <= f,
+        forall|x: Seq<u32>| #[trigger] att_x(tree_ctx(le_norm(s), x0), x) ==> exists|al: Seq<Seq<u32>>| covers_x(x, al) && al.len() <= fa,
+    ensures
+        doc_tree_l(s, f, fa, e),
+{
+    let t = le_norm(s);
+    let ctx = tree_ctx(t, x0);
+    let w = t.subrange(i, j);
+    let o = seq![RawNode::Element(e)];
+    lemma_tree_at_bound(s, e, x0, i, j, all);
+    let l = all.len();
+    let d = choose|d: nat| #[trigger] tree_element_at(ctx, ref_nodes(nodes_at(ctx, l)), d)(w, o);
+    lemma_nodes_mono(ctx, l, f);
+    crate::interp::doctree::lemma_ec_sub(ctx, ref_nodes(nodes_at(ctx, l)), ref_nodes(nodes_at(ctx, f)), d);
+    assert(tree_element_at(ctx, ref_nodes(nodes_at(ctx, f)), d)(w, o));
+    lemma_fa_ok(ctx, fa);
+    lemma_nodes_sup(ctx, fa, f);
+    lemma_element_sup(ctx, fa, ref_nodes(nodes_at(ctx, f)), ecl(ctx, fa, f), d);
+    assert(elf(ctx, fa, f, d)(w, o));
+    assert(doc_split_raw(t, x0, i, j));
+}
+
+// --- The executable fuel bounds and the complete builder ---------------------------------------------
+
+/// Executable: the number of names in a list that covers every name that can have a text over `x`
+/// (`covers_x`): those with a replacement text (`entities::internal_entities_of`), and the five
+/// predefined ones.
+pub fn covering_len(x: &[u32]) -> (r: usize)
+    ensures
+        exists|al: Seq<Seq<u32>>| covers_x(x@, al) && al.len() == r,
+{
+    let (mut names, _rts) = internal_entities_of(x);
+    let ghost n0 = names@.len();
+    let amp: Vec<u32> = vec![0x61, 0x6D, 0x70];
+    let lt: Vec<u32> = vec![0x6C, 0x74];
+    let gt: Vec<u32> = vec![0x67, 0x74];
+    let apos: Vec<u32> = vec![0x61, 0x70, 0x6F, 0x73];
+    let quot: Vec<u32> = vec![0x71, 0x75, 0x6F, 0x74];
+    proof {
+        reveal_strlit("amp");
+        reveal_strlit("lt");
+        reveal_strlit("gt");
+        reveal_strlit("apos");
+        reveal_strlit("quot");
+        assert(amp@ =~= str("amp"));
+        assert(lt@ =~= str("lt"));
+        assert(gt@ =~= str("gt"));
+        assert(apos@ =~= str("apos"));
+        assert(quot@ =~= str("quot"));
+    }
+    let ghost old_names = names@;
+    names.push(amp);
+    names.push(lt);
+    names.push(gt);
+    names.push(apos);
+    names.push(quot);
+    let ghost al = names@.map_values(|v: Vec<u32>| v@);
+    proof {
+        assert forall|n: Seq<u32>| #[trigger] can_norm(x@, n) implies al.contains(n) by {
+            if exists|r: Seq<u32>| rt_of(x@, n, r) {
+                let r = choose|r: Seq<u32>| rt_of(x@, n, r);
+                let k = choose|k: int| 0 <= k < old_names.len() && old_names[k]@ == n && _rts@[k]@ == r;
+                assert(names@[k] == old_names[k]);
+                assert(al[k] == n);
+            } else {
+                assert(predefined_entity(n));
+                if n == str("amp") {
+                    assert(al[n0 as int] == n);
+                } else if n == str("lt") {
+                    assert(al[n0 as int + 1] == n);
+                } else if n == str("gt") {
+                    assert(al[n0 as int + 2] == n);
+                } else if n == str("apos") {
+                    assert(al[n0 as int + 3] == n);
+                } else {
+                    assert(al[n0 as int + 4] == n);
+                }
+            }
+        }
+        assert(covers_x(x@, al));
+        assert(al.len() == names@.len());
+        assert(covers_x(x@, al) && al.len() == names@.len());
+    }
+    names.len()
+}
+
+/// A list of at most `n` names covers the names that can have a text over `x`.
+pub open spec fn cov_le(x: Seq<u32>, n: nat) -> bool {
+    exists|al: Seq<Seq<u32>>| covers_x(x, al) && al.len() <= n
+}
+
+proof fn lemma_cov_le_mono(x: Seq<u32>, a: nat, b: nat)
+    requires
+        cov_le(x, a),
+        a <= b,
+    ensures
+        cov_le(x, b),
+{
+    let al = choose|al: Seq<Seq<u32>>| covers_x(x, al) && al.len() <= a;
+    assert(covers_x(x, al) && al.len() <= b);
+}
+
+/// Executable: the larger of two numbers.
+fn max_usize(a: usize, b: usize) -> (r: usize)
+    ensures
+        a <= r,
+        b <= r,
+{
+    if a < b {
+        b
+    } else {
+        a
+    }
+}
+
+/// Executable: an attribute fuel of at least `f` that covers, for every default root of the internal
+/// subset `x0`, the names that can have a text over its declarations.
+fn att_fuel(sa: bool, x0: &[u32], f: usize) -> (fa: usize)
+    ensures
+        f <= fa,
+        forall|k: int| 0 <= k < dtd_roots(sa, x0@).len() ==> cov_le(#[trigger] dtd_roots(sa, x0@)[k].0, fa as nat),
+{
+    hide(crate::params::dtd_read);
+    hide(dtd_roots);
+    let mut fa = f;
+    let (rx, roots, _w) = dtd_roots_x(sa, x0);
+    let ghost rs = dtd_roots(sa, x0@);
+    match rx {
+        ReadX::Ok(o, _) => {
+            let mut k: usize = 0;
+            while k < roots.len()
+                invariant
+                    k <= roots@.len(),
+                    roots_ok(roots@, rs, o@, _w@),
+                    rs == dtd_roots(sa, x0@),
+                    f <= fa,
+                    forall|k2: int| 0 <= k2 < k ==> cov_le(#[trigger] rs[k2].0, fa as nat),
+                decreases roots@.len() - k,
+            {
+                let p = roots[k].0;
+                let pre = slice_subrange(o.as_slice(), 0, p);
+                proof {
+                    assert(rs[k as int].0 == o@.subrange(0, p as int));
+                }
+                let c = covering_len(pre);
+                let fa2 = max_usize(fa, c);
+                proof {
+                    assert(cov_le(pre@, c as nat));
+                    lemma_cov_le_mono(pre@, c as nat, fa2 as nat);
+                    assert forall|k2: int| 0 <= k2 < k + 1 implies cov_le(#[trigger] rs[k2].0, fa2 as nat) by {
+                        if k2 < k {
+                            lemma_cov_le_mono(rs[k2].0, fa as nat, fa2 as nat);
+                        } else {
+                            assert(rs[k2].0 == pre@);
+                        }
+                    }
+                }
+                fa = fa2;
+                k += 1;
+            }
+            fa
+        },
+        _ => fa,
+    }
+}
+
+/// Executable: the raw tree of the document `s`, as the events of its document element, if it has
+/// one (`tree::doc_tree`); `None` exactly when it has none. The builder (`doctree::doc_tree_parts`)
+/// runs with the reference fuel of the names that can read nodes over the DTD as read, and the
+/// attribute fuel of the largest set of declarations an attribute value is read over
+/// (`lemma_doc_tree_complete`).
+#[verifier::spinoff_prover]
+pub fn doc_tree_full(s: &[u32]) -> (r: Option<Vec<EventX>>)
+    ensures
+        r.is_some() ==> exists|e: RawElement| #[trigger] doc_tree(s@, e) && evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
+        r.is_some() ==> forall|e: RawElement| #[trigger] doc_tree(s@, e) ==> evs(r.unwrap()@) == ser_node(RawNode::Element(e)),
+        r.is_none() ==> forall|e: RawElement| !#[trigger] doc_tree(s@, e),
+{
+    let t = le_norm_of(s);
+    let (x0, _i, _j) = match document_split(t.as_slice()) {
+        Some(p) => p,
+        None => {
+            proof {
+                assert forall|e: RawElement| !#[trigger] doc_tree(s@, e) by {
+                    if doc_tree(s@, e) {
+                        let (x1, i1, j1, f1) = choose|x1: Seq<u32>, i1: int, j1: int, f1: nat|
+                            #![trigger doc_split_raw(t@, x1, i1, j1), nodes_at(tree_ctx(t@, x1), f1)]
+                            doc_split_raw(t@, x1, i1, j1) && tree_element_t(tree_ctx(t@, x1), ref_nodes(nodes_at(tree_ctx(t@, x1), f1)))(
+                                t@.subrange(i1, j1),
+                                seq![RawNode::Element(e)],
+                            );
+                        lemma_tree_is_element(tree_ctx(t@, x1), f1, t@.subrange(i1, j1), seq![RawNode::Element(e)]);
+                    }
+                }
+            }
+            return None;
+        },
+    };
+    let sa = is_doc_standalone(t.as_slice());
+    let x = dtd_text_of(sa, x0.as_slice(), Ghost(t@));
+    let ghost ctx = tree_ctx(t@, x0@);
+    let f = covering_len(x.as_slice());
+    let fa = att_fuel(sa, x0.as_slice(), f);
+    let ghost rs = dtd_roots(sa, x0@);
+    proof {
+        assert(ctx == TreeCtx { sa, x0: x0@, x: x@ });
+    }
+    proof {
+        let al = choose|al: Seq<Seq<u32>>| covers_x(x@, al) && al.len() == f;
+        assert(covers(ctx, al)) by {
+            assert forall|n: Seq<u32>| #[trigger] can_read(ctx, n) implies al.contains(n) by {
+                assert(can_norm(x@, n));
+            }
+        }
+        assert forall|x2: Seq<u32>| #[trigger] att_x(ctx, x2) implies exists|al2: Seq<Seq<u32>>| covers_x(x2, al2) && al2.len() <= fa by {
+            if x2 == ctx.x {
+                assert(covers_x(x2, al) && al.len() <= fa);
+            } else {
+                let k2 = choose|k2: int| 0 <= k2 < rs.len() && #[trigger] rs[k2].0 == x2;
+                assert(cov_le(rs[k2].0, fa as nat));
+            }
+        }
+    }
+    let r = doc_tree_parts(s, f, fa);
+    match r {
+        Some(parts) => Some(parts.4),
+        None => {
+            proof {
+                assert forall|e: RawElement| !#[trigger] doc_tree(s@, e) by {
+                    if doc_tree(s@, e) {
+                        let al = choose|al: Seq<Seq<u32>>| covers_x(x@, al) && al.len() == f;
+                        lemma_doc_tree_complete(s@, e, x0@, _i as int, _j as int, al, f as nat, fa as nat);
+                    }
+                }
+            }
+            None
+        },
+    }
 }
 
 } // verus!

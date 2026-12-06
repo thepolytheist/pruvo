@@ -329,3 +329,37 @@ fn element_events_cases() {
     // Element Type Match is a separate constraint: the tree grammar reads a mismatched end tag.
     assert_eq!(events("", "<a></b>").as_deref(), Some("<a> /"));
 }
+
+/// A chain of `n` entities, each referring to the next, the last holding `<b/>`.
+fn chain(n: usize) -> String {
+    let mut decls = String::new();
+    for k in 0..n {
+        if k + 1 < n {
+            decls.push_str(&format!("<!ENTITY e{k} '&e{};'>", k + 1));
+        } else {
+            decls.push_str(&format!("<!ENTITY e{k} '<b/>'>"));
+        }
+    }
+    format!("<!DOCTYPE a [{decls}]><a>&e0;</a>")
+}
+
+#[test]
+fn doc_tree_full_cases() {
+    let full = |s: &str| pruvo_spec::interp::treefuel::doc_tree_full(&cps(s)).map(render);
+    // References nested 20 deep: fuel 8 finds no tree, the computed fuel does.
+    let deep = chain(20);
+    assert_eq!(doc_events(&deep, 8), None);
+    assert_eq!(full(&deep).as_deref(), Some("<a> <b> / /"));
+    // The same as the fixed fuel where that suffices.
+    for s in [
+        "<a/>",
+        "<!DOCTYPE a [<!ENTITY e 'x'>]><a>&e;&lt;</a>",
+        "<!DOCTYPE a [<!ATTLIST a x CDATA 'v'>]><a/>",
+    ] {
+        assert_eq!(full(s), doc_events(s, 8), "{s:?}");
+    }
+    // No tree: an undeclared entity, an illegal character reference (ledger 0030), not a document.
+    for s in ["<a>&e;</a>", "<a>&#x100000000;</a>", "<a x='&#0;'/>", "<a>"] {
+        assert_eq!(full(s), None, "{s:?}");
+    }
+}

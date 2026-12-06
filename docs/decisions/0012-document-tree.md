@@ -16,8 +16,11 @@
   `model::Element`s, with its checker over the tree's events. PR 5.3b: the document as a
   `model::Document` (`spec/src/docmodel.rs`), with its checker. PR 5.4: `spec_document_result`
   (`spec/src/outcome.rs`), with lemmas that its choices are the document's one split and one
-  tree (`spec/src/interp/outcome.rs`); its checker waits for 4b.4c and 4c. PR 4b.4c, part 1: the fuel bounds of the tree's references
-  and of attribute values (`spec/src/interp/treefuel.rs`)
+  tree (`spec/src/interp/outcome.rs`); its checker waits for 4b.4c and 4c. PR 4b.4c, part 1 (#86): the fuel bounds of the tree's references
+  and of attribute values (`spec/src/interp/treefuel.rs`). Ledger 0029 (#87) amends point 1: every
+  rule reads `le_norm(s)`. Ledger 0030 (#88): the tree and attribute values read only legal
+  character references. PR 4b.4c, part 2: the builder finds every tree (`lemma_doc_tree_complete`,
+  `doc_tree_full`)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
@@ -71,9 +74,13 @@ Where they differ:
 ## Decision (proposed)
 
 **1. Line ends first (§2.11).** `le_norm(s)` maps each CR LF pair, and each CR not followed by
-LF, to LF. The tree is built from `le_norm(s)`. The verdict rules keep reading `s` as it is,
+LF, to LF. The tree is built from `le_norm(s)`. *Amended by ledger 0029:* every verdict rule reads
+`le_norm(s)` too, as §2.11 describes ("as if it normalized all line breaks ... before parsing").
+The text below records the original choice, to keep the rules on `s` with a lemma that the two
+agree; that lemma turned out to need the origin of every CR through the DTD reading and expansion,
+and is not needed now. The verdict rules originally kept reading `s` as it is,
 which is safe for the well-formedness rules because the grammar treats CR and LF alike: both are
-`Char` and both are `S`. A lemma will show that `s` and `le_norm(s)` get the same verdict from
+`Char` and both are `S`. A lemma would have shown that `s` and `le_norm(s)` get the same verdict from
 every rule except the expansion budget.
 
 The budget is the exception. A literal CR LF in an entity value counts as two characters in the

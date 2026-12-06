@@ -228,7 +228,7 @@ pub open spec fn item_l(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced<u3
 }
 
 /// A star of `item_l(il)` is one of `item_l(is)` when `il` is within `is`.
-proof fn lemma_items_mono(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool)
+pub(crate) proof fn lemma_items_mono(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool)
     requires
         forall|n: Seq<u32>, w: Seq<u32>| #[trigger] il(n, w) ==> is(n, w),
     ensures
@@ -500,6 +500,28 @@ pub proof fn lemma_nl_sub(x: Seq<u32>, f: nat)
                 let r = choose|r: Seq<u32>| rt_of(x, n, r) && in_t_star(item_l(nl_at(x, f1)), r, t);
                 lemma_items_mono(nl_at(x, f1), norm_at(x, f1));
                 assert(in_t_star(item_l(norm_at(x, f1)), r, t));
+            }
+        }
+    }
+}
+
+/// `norm_at` is within `nl_at`: since ledger 0030 the two read the same pieces.
+pub proof fn lemma_norm_nl(x: Seq<u32>, f: nat)
+    ensures
+        forall|n: Seq<u32>, t: Seq<u32>| #[trigger] norm_at(x, f)(n, t) ==> nl_at(x, f)(n, t),
+    decreases f,
+{
+    if f > 0 {
+        let f1 = (f - 1) as nat;
+        lemma_norm_nl(x, f1);
+        assert(nl_at(x, f) == nl_with(x, nl_at(x, f1)));
+        assert(norm_at(x, f) == norm_with(x, norm_at(x, f1)));
+        lemma_items_mono(norm_at(x, f1), nl_at(x, f1));
+        assert forall|n: Seq<u32>, t: Seq<u32>| #[trigger] norm_at(x, f)(n, t) implies nl_at(x, f)(n, t) by {
+            if exists|r: Seq<u32>| rt_of(x, n, r) {
+                let r = choose|r: Seq<u32>| rt_of(x, n, r) && t_star(att_item(norm_at(x, f1)))(r, t);
+                assert(in_t_star(item_l(norm_at(x, f1)), r, t));
+                assert(in_t_star(item_l(nl_at(x, f1)), r, t));
             }
         }
     }

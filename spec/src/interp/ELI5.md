@@ -50,16 +50,18 @@ Besides one checker module per spec module, a few files hold shared machinery:
   returns nothing even when the document has a tree.
 - `treefuel.rs`: how much fuel is enough. The names whose references can be read grow as the fuel
   grows, and each step depends only on the step before, so they stop growing after at most as many
-  steps as there are names. At that fuel every tree, and every attribute value, is read. The tree reads only
-  legal character references, as the builder does (ledger 0030), so what is still missing before the
-  builder provably finds every tree is putting these bounds together in the builder's grammar.
+  steps as there are names. At that fuel every tree, and every attribute value, is read, and since the
+  tree reads only legal character references, as the builder does (ledger 0030), the builder finds it
+  (`lemma_doc_tree_complete`). `doc_tree_full` computes those fuels from the document and builds its
+  tree: it returns nothing exactly when the document has no tree.
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,
   so as in `element_decl.rs` they are matched with a table built one nesting level at a time.
 
 - `outcome.rs`: proofs that the whole-document outcome's choices are the document's one split and
-  one tree. Its checker is not written yet: it needs the tree builder to find every tree.
+  one tree. Its checker is not written yet: it needs the checkers of the tree's budget and of unread
+  references.
 
 ## The contract every checker states
 
