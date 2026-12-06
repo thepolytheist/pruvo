@@ -47,6 +47,7 @@ pub mod refscan;
 pub mod simtrace;
 pub mod split;
 pub mod t4a;
+pub mod tagfuel;
 pub mod tagread;
 pub mod tags;
 pub mod tagsuniq;

@@ -75,9 +75,13 @@ Besides one checker module per spec module, a few files hold shared machinery:
   external entity, or an undeclared name that is not predefined)? It searches the reference graph
   of `refgraph.rs` from the element's references (`unread_a_x`). Part (B), references in the
   default values applied to elements, comes next.
-- `tagsuniq.rs`: the start tags of an element have one reading. Two readings of them, through
-  references followed to any depths, are equal (`lemma_tags_unique`). Part (B) of
-  `OUT-OF-SCOPE-UNREAD-ENTITY` asks about every reading; this makes that one reading.
+- `tagsuniq.rs`: two readings of the start tags of an element, through references followed to any
+  depths, are equal (`lemma_tags_unique`). Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY` asks whether
+  some reading, at some fuel, qualifies; any two that exist give the same list. That one exists is
+  a separate matter (`tagfuel.rs`).
+- `tagfuel.rs`: how much fuel those start tags need. As `treefuel.rs` does for the tree: the names
+  whose references read start tags stop growing within as many steps as there are names with a
+  replacement text, so a reading at any fuel is also a reading at that bound (`lemma_tags_at_bound`).
 - `tagread.rs`: reads the start tags of an element, following references in content, without
   building attribute values. Only one direction is proven: what it returns is a reading of the
   start tags (`defaults::tag_element_t`).
