@@ -34,7 +34,7 @@ namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
 (`spec/src/docmodel.rs`), and the outcome of a whole document, `spec_document_result`
-(`spec/src/outcome.rs`; each of its rules has a whole-rule checker; the end-to-end checker that combines them is next). See
+(`spec/src/outcome.rs`, checked end to end by `interp::outcome::document_result`). See
 [docs/traceability.md](docs/traceability.md).
 
 ## Layout

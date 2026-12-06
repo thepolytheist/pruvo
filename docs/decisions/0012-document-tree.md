@@ -33,7 +33,10 @@
   is one (`element_tags_full`, `spec/src/interp/tagread.rs`); step 4: its checker, and the checker of the whole rule
   (`unread_b_x`, `out_of_scope_unread_x`, `spec/src/interp/unread.rs`). `tree_guard` then decides the tree's
   limits exactly from the start tags, with or without a tree (`element_tags_full`), so the
-  end-to-end checker needs no tree for that rule
+  end-to-end checker needs no tree for that rule. The end-to-end checker of `spec_document_result`,
+  `interp::outcome::document_result`, each rule by its own checker; an accepted document carries
+  its `model::Document`, or none when it has no tree (that a document passing every rule has one
+  is not yet proven)
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
