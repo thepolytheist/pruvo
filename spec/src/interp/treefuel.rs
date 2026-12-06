@@ -318,7 +318,7 @@ pub open spec fn nsub(ctx: TreeCtx, f1: nat, f2: nat) -> bool {
 /// The names that can read nodes at all: those with a replacement text, and the predefined ones the
 /// DTD does not declare (`tree::nodes_with`).
 pub open spec fn can_read(ctx: TreeCtx, n: Seq<u32>) -> bool {
-    (exists|r: Seq<u32>| rt_of(ctx.x, n, r)) || (predefined_entity(n) && !ge_declared_in(ctx.x, n))
+    can_norm(ctx.x, n)
 }
 
 /// References whose names read nodes keep their strings.
