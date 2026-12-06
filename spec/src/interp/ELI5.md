@@ -54,6 +54,12 @@ Besides one checker module per spec module, a few files hold shared machinery:
   tree reads only legal character references, as the builder does (ledger 0030), the builder finds it
   (`lemma_doc_tree_complete`). `doc_tree_full` computes those fuels from the document and builds its
   tree: it returns nothing exactly when the document has no tree.
+- `treetags.rs`: the tree and the start tags name the same elements. The budget counts the
+  defaults applied to each start tag of the document element (`defaults::tree_measures`), which
+  the tree does not keep. This file proves that any reading of those start tags, at any fuel,
+  names the same elements, with the same specified attributes, in the same order, as the tree
+  does, and that one such reading exists (`lemma_tree_tags`). So the tree's measures can be read
+  from the tree's names (`lemma_tree_measures_names`).
 
 - `nsnames.rs`: the checkers for the DTD's names. One flag picks the mode: qualified names for
   element and attribute names, or names without a colon for all the others. Content models nest,

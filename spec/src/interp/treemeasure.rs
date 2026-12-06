@@ -810,7 +810,7 @@ pub open spec fn pa(sa: bool, x0: Seq<u32>, n: Seq<u32>) -> spec_fn(Seq<u32>) ->
 }
 
 /// The names of a tag after its element type are the attributes it specifies.
-proof fn lemma_names_specified(ps: Seq<Seq<u32>>)
+pub(crate) proof fn lemma_names_specified(ps: Seq<Seq<u32>>)
     requires
         ps.len() % 2 == 1,
     ensures

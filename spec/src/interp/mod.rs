@@ -53,5 +53,6 @@ pub mod tree;
 pub mod treefuel;
 pub mod treel;
 pub mod treemeasure;
+pub mod treetags;
 pub mod unique;
 pub mod xml_decl;

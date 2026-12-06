@@ -581,7 +581,7 @@ pub open spec fn lt_amp_c() -> spec_fn(u32) -> bool {
 }
 
 /// `excl` of a concatenation from its first part.
-proof fn lemma_excl_cat_left(a: Lang, b: Lang, h: Lang)
+pub(crate) proof fn lemma_excl_cat_left(a: Lang, b: Lang, h: Lang)
     requires
         excl(a, h),
     ensures
@@ -678,7 +678,7 @@ pub proof fn lemma_content_det(e: Lang, h: Lang)
 }
 
 /// Strings of a concatenation whose first part starts with `</` start with `</`.
-proof fn lemma_lt_slash_cat(a: Lang, b: Lang)
+pub(crate) proof fn lemma_lt_slash_cat(a: Lang, b: Lang)
     requires
         lt_slash(a),
     ensures
@@ -834,7 +834,7 @@ proof fn lemma_element_with_like(e: Lang)
 }
 
 /// [42] `ETag` strings start with `</`.
-proof fn lemma_etag_lt_slash()
+pub(crate) proof fn lemma_etag_lt_slash()
     ensures
         lt_slash(p_etag()),
 {
@@ -904,8 +904,8 @@ pub open spec fn tu(a: Traced<RawNode>, f: Lang) -> bool {
 }
 
 /// The strings of `a` are in `l`.
-pub open spec fn tl(a: Traced<RawNode>, l: Lang) -> bool {
-    forall|s: Seq<u32>, o: Seq<RawNode>| #[trigger] a(s, o) ==> l(s)
+pub open spec fn tl<A>(a: Traced<A>, l: Lang) -> bool {
+    forall|s: Seq<u32>, o: Seq<A>| #[trigger] a(s, o) ==> l(s)
 }
 
 /// Any two traces of `a` of one string have the same `merge_text`.
@@ -1043,7 +1043,7 @@ pub proof fn lemma_tu_opt(a: Traced<RawNode>, la: Lang, f: Lang)
 }
 
 /// The strings of `t_star(a)` are in `star(la)`.
-pub(crate) proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, o: Seq<RawNode>)
+pub(crate) proof fn lemma_tl_star_at<A>(a: Traced<A>, la: Lang, s: Seq<u32>, o: Seq<A>)
     requires
         tl(a, la),
         in_t_star(a, s, o),
@@ -1064,7 +1064,7 @@ pub(crate) proof fn lemma_tl_star_at(a: Traced<RawNode>, la: Lang, s: Seq<u32>, 
 }
 
 /// The first piece of a `t_star` match of `s[i..j]`.
-pub proof fn lemma_star_piece(a: Traced<RawNode>, s: Seq<u32>, i: int, j: int, o: Seq<RawNode>) -> (res: (int, Seq<RawNode>))
+pub proof fn lemma_star_piece<A>(a: Traced<A>, s: Seq<u32>, i: int, j: int, o: Seq<A>) -> (res: (int, Seq<A>))
     requires
         0 <= i < j <= s.len(),
         in_t_star(a, s.subrange(i, j), o),
@@ -1231,7 +1231,7 @@ pub open spec fn item_t(ec: Traced<RawNode>, el: Traced<RawNode>) -> Traced<RawN
 }
 
 /// The items cannot start at one place.
-proof fn lemma_items_excl(e: Lang)
+pub(crate) proof fn lemma_items_excl(e: Lang)
     requires
         elem_like(e),
     ensures
@@ -1328,7 +1328,7 @@ pub proof fn lemma_refs_excl()
 }
 
 /// A PI's node is its parts.
-proof fn lemma_pi_leaf()
+pub(crate) proof fn lemma_pi_leaf()
     ensures
         tl(pi_leaf(), p_pi()),
         tfun(pi_leaf()),
