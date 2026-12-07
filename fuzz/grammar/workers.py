@@ -40,7 +40,7 @@ class Worker:
 
     def __init__(self, tool, timeout):
         self.tool, self.timeout = tool, timeout
-        self.proc, self.buf, self.name = None, b"", None
+        self.proc, self.buf, self.name, self.late = None, b"", None, False
 
     def _start(self):
         if self.tool == "spec":
@@ -97,7 +97,7 @@ class Worker:
             # when the time is up, so a slow tool does not turn the others' answers into timeouts.
             left = max(0.0, deadline - time.monotonic())
             if not select.select([fd], [], [], left)[0]:
-                self.stop()
+                self.late = True  # the panel stops it once every answer has been read
                 return ("timeout", "")
             chunk = os.read(fd, 1 << 16)
             if not chunk:
@@ -127,7 +127,15 @@ class Panel:
         for w in self.workers:
             w.send(doc)
         deadline = time.monotonic() + self.timeout
-        return [w.receive(deadline) for w in self.workers]
+        for w in self.workers:
+            w.late = False
+        # Every answer is read before any late worker is stopped, so the time a cleanup takes
+        # never lets another worker's answer in after the deadline.
+        results = [w.receive(deadline) for w in self.workers]
+        for w in self.workers:
+            if w.late:
+                w.stop()
+        return results
 
     def close(self):
         """Stops every worker, even when stopping one of them fails."""
