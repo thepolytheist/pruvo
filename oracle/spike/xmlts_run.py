@@ -38,8 +38,9 @@ expected output, once, before the rest is compared exactly. An output file that 
 unreadable, not UTF-8 or outside the suite is reported as a fixture error for its test; the
 report still prints.
 
-Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `spec/src/rules.rs` with the
-number of tests in scope whose verdict names it.
+Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `pruvo_spec::rules::Rule`
+(from the compiled crate, `oracle/examples/rule_ids.rs`) with the number of tests in scope whose
+verdict names it.
 
 Pruvo's verdict is `oracle/examples/suite_check.rs`.
 Usage: python3 oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
@@ -90,7 +91,6 @@ KNOWN_OUTPUT = {
 # come first, never inside a PI's data.
 # Each PI ends at its first `?>`, so a run of PIs splits one way only (no backtracking).
 SECOND_FORM = re.compile(r"\A((?:<\?(?:(?!\?>).)*\?>)*)<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
-RULES = ROOT / "spec" / "src" / "rules.rs"
 
 
 class OutsideSuite(Exception):
@@ -98,10 +98,17 @@ class OutsideSuite(Exception):
 
 
 def rule_ids():
-    """Every rule ID string in `Rule::id()` (spec/src/rules.rs)."""
-    text = RULES.read_text(encoding="utf-8")
-    body = text[text.index("pub fn id(self)"):]
-    return re.findall(r'"([A-Z0-9][A-Z0-9-]*)"', body[:body.index("\n    }\n")])
+    """Every rule ID of `pruvo_spec::rules::Rule`, from the compiled crate
+    (`oracle/examples/rule_ids.rs`), or None if that fails: the coverage report is then
+    skipped, and the rest of the report still prints."""
+    try:
+        out = subprocess.run(
+            ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "rule_ids"],
+            cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"rule coverage skipped: {e}", file=sys.stderr)
+        return None
+    return out
 
 
 def expected_output(t, base):
@@ -314,10 +321,11 @@ def main():
         for tid, v, p, desc in (wrong[key] if listing else wrong[key][:15]):
             print(f"  {tid:28} {v:28} {p}  {desc[:100]}")
     ids = rule_ids()
-    seen = collections.Counter(v for v in verdicts if v in ids)
-    print(f"\nrule IDs named by a rejection: {len(seen)} of {len(ids)}")
-    for rid in ids:
-        print(f"  {rid:44} {seen[rid]}")
+    if ids:
+        seen = collections.Counter(v for v in verdicts if v in ids)
+        print(f"\nrule IDs named by a rejection: {len(seen)} of {len(ids)}")
+        for rid in ids:
+            print(f"  {rid:44} {seen[rid]}")
     print("\noutputs compared (accepted valid and invalid tests with an output file):")
     for key in sorted(outputs):
         print(f"  {key[0]:12} {key[1]:15} {outputs[key]}")

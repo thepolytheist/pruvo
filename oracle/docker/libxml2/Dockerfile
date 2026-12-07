@@ -14,10 +14,15 @@ RUN curl -fsSLo libxml2.tar.xz \
     && tar xf libxml2.tar.xz --strip-components=1 \
     && ./configure --prefix=/opt/libxml2 --without-python --without-zlib --without-lzma \
     && make -j"$(nproc)" && make install
+# The differential-fuzzing contract (canon.c): one document per line in, ok/reject per line out.
+COPY canon.c /src/canon.c
+RUN cc -O2 -Wall -Werror -o /opt/libxml2/bin/pruvo-canon /src/canon.c \
+        -I/opt/libxml2/include/libxml2 -L/opt/libxml2/lib -lxml2
 
 FROM ${BASE_IMAGE}
 COPY --from=build /opt/libxml2 /opt/libxml2
 ENV PATH=/opt/libxml2/bin:$PATH LD_LIBRARY_PATH=/opt/libxml2/lib
 # Run with: docker run --rm --network none -i pruvo-oracle-libxml2 xmllint --noent --nonet -
+#       or: docker run --rm --network none -i pruvo-oracle-libxml2 pruvo-canon   (see canon.c)
 ENTRYPOINT []
 CMD ["xmllint", "--version"]

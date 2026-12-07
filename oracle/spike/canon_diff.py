@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Differential run of the spec against libxml2, expat and Xerces-C, by verdict and canonical form
+(plan §5.2, step 1; decision 0013).
+
+Each reference parser runs its `pruvo-canon` program (`oracle/docker/<lib>/canon.c` or
+`canon.cpp`) in its pinned image, with no network. All share one contract: one document per line
+in, as hexadecimal bytes; one line out, `ok<TAB><canonical form as hexadecimal UTF-8>` or
+`reject<TAB><message>`. The spec is `oracle/examples/suite_check.rs` (`document_result`, then
+`canonical_x`), given the document decoded as `xmlts_run.py` decodes it.
+
+For each document the four results are compared. They agree when all reject, or all accept with
+the same canonical form. Otherwise the document is a disagreement, grouped by its pattern: which
+tools rejected, and which accepted forms are equal. Reasons for rejecting are not compared (the
+spec names a rule ID, the others a message).
+
+Documents: the W3C suite's tests in scope (`xmlts_run.py`'s rules) by default, or the files and
+directories given on the command line.
+Usage: python3 oracle/spike/canon_diff.py [--list] [PATH ...]
+"""
+import collections, pathlib, subprocess, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import xmlts_run as xr  # noqa: E402
+
+ROOT = xr.ROOT
+LIBS = ["libxml2", "expat", "xerces-c"]
+
+
+def run_ref(lib, docs):
+    """`lib`'s results for `docs` (bytes): ("ok", form) or ("reject", message) each."""
+    out = subprocess.run(
+        ["docker", "run", "--rm", "--network", "none", "-i", f"pruvo-oracle-{lib}", "pruvo-canon"],
+        input="".join(d.hex() + "\n" for d in docs), check=True, capture_output=True,
+        text=True).stdout.splitlines()
+    assert len(out) == len(docs), f"{lib}: {len(out)} answers for {len(docs)} documents"
+    res = []
+    for line in out:
+        v, _, x = line.partition("\t")
+        res.append(("ok", bytes.fromhex(x).decode("utf-8")) if v == "ok" else ("reject", x))
+    return res
+
+
+def run_spec(docs):
+    """The spec's results for `docs` (bytes), through `suite_check`."""
+    texts = [xr.decode(d) for d in docs]
+    todo = [k for k, t in enumerate(texts) if isinstance(t, str)]
+    out = subprocess.run(
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
+        cwd=ROOT, input="".join(xr.hexes(texts[k]) + "\t-\n" for k in todo), check=True,
+        capture_output=True, text=True).stdout.splitlines()
+    assert len(out) == len(todo)
+    res = [("reject", "ENCODING" if t is None else "OUT-OF-SCOPE-ENCODING") for t in texts]
+    for k, line in zip(todo, out):
+        v, _, form = line.partition("\t")
+        res[k] = ("ok", "".join(chr(int(h, 16)) for h in form.split())) if v == "ok" else ("reject", v)
+    return res
+
+
+def pattern(results):
+    """The shape of a disagreement: `R` for a rejection, and a letter per distinct accepted form."""
+    forms, shape = {}, []
+    for v, x in results:
+        if v == "reject":
+            shape.append("R")
+        else:
+            shape.append(forms.setdefault(x, "ABCD"[len(forms)]))
+    return " ".join(shape)
+
+
+def corpus(paths):
+    """(name, bytes) for each document: the given files, or the W3C suite's tests in scope."""
+    if paths:
+        for p in paths:
+            p = pathlib.Path(p)
+            for f in sorted(p.rglob("*") if p.is_dir() else [p]):
+                if f.is_file():
+                    yield str(f), f.read_bytes()
+        return
+    for t, base in xr.catalogs():
+        if xr.out_of_scope(t):
+            continue
+        yield t.get("ID"), xr.inside(base / t.get("URI")).read_bytes()
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--list"]
+    listing = "--list" in sys.argv
+    names, docs = zip(*corpus(args))
+    results = [run_spec(docs)] + [run_ref(lib, docs) for lib in LIBS]
+    groups = collections.defaultdict(list)
+    agree = 0
+    for k, name in enumerate(names):
+        row = [r[k] for r in results]
+        if all(v == "reject" for v, _ in row) or len({(v, x) for v, x in row}) == 1:
+            agree += 1
+        else:
+            groups[pattern(row)].append((name, row))
+    print(f"documents: {len(names)}  agree: {agree}  disagree: {len(names) - agree}")
+    print("pattern: spec libxml2 expat xerces-c (R = reject; equal letters = equal forms)")
+    for pat, rows in sorted(groups.items(), key=lambda g: -len(g[1])):
+        print(f"\n{pat}: {len(rows)}")
+        for name, row in (rows if listing else rows[:5]):
+            print(f"  {name}")
+            for tool, (v, x) in zip(["spec"] + LIBS, row):
+                shown = x if v == "reject" else repr(x[:100])
+                print(f"    {tool:9} {v:6} {shown}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
