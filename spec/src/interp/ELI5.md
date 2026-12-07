@@ -87,6 +87,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   (`element_pis`), and `tree_pis_x`, which checks `NS-P-4-NCNAME` over the tree from it without
   building the tree. It reads at the fuel that covers the tree (`treefuel::covering_len`), so it
   finds the PIs of every document that has a tree. `document_result` uses it (`outcome.rs`).
+- `typematch.rs`: Element Type Match in the replacement texts read in content
+  (`entities_element_type_match_x`, ledger 0042). It walks the reference graph from the
+  document element's references, as `unread.rs` does, and checks that each replacement text read
+  in content is content whose elements end with their own names (`element.rs`,
+  `is_content_type_match`). `document_result` uses it right after the expansion.
 - `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
   does the document element read, directly or through replacement texts, a reference with no
   replacement text (an external entity, an undeclared name that is not predefined, or a declared

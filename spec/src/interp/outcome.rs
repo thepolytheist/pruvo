@@ -44,6 +44,7 @@ use crate::interp::treefuel::tree_fuels;
 use crate::interp::treelimits::tree_guard;
 #[cfg(verus_only)]
 use crate::interp::treelimits::{tags_checkable, tree_lims};
+use crate::interp::typematch::entities_element_type_match_x;
 use crate::interp::unread::out_of_scope_unread_x;
 use crate::model::Limit;
 #[cfg(verus_only)]
@@ -582,6 +583,9 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
             return OutcomeX::ResourceLimit(l);
         },
         ExpansionResult::WithinBudget => {},
+    }
+    if !entities_element_type_match_x(s) {
+        return OutcomeX::NotWellFormed(Rule::WfcElementTypeMatch);
     }
     let (nq, nn, oos) = name_rules_x(s, Ghost(b));
     if !nq {

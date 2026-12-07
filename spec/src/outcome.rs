@@ -38,7 +38,7 @@ use crate::prolog::{p_misc, p_prolog};
 #[cfg(verus_only)]
 use crate::rules::Rule;
 #[cfg(verus_only)]
-use crate::tree::{RawElement, doc_tree, out_of_scope_unread};
+use crate::tree::{RawElement, doc_tree, entities_element_type_match, out_of_scope_unread};
 use vstd::prelude::*;
 
 verus! {
@@ -120,7 +120,8 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
 ///    `Misc*` (as `interp::document::is_document_type_match` and `is_document_unique_att_spec`
 ///    check them); Entity Declared, Parsed Entity, No External Entity References and No < in
 ///    Attribute Values on the document element; then the expansion of the document's entities
-///    with the budget (`expansion::spec_expansion_result`);
+///    with the budget (`expansion::spec_expansion_result`); then WFC Element Type Match in the
+///    replacement texts read in content (`tree::entities_element_type_match`, ledger 0042);
 /// 2. Namespaces in XML 1.0 (Third Edition) §7: `NS-P-7-QNAME` (`ns_qnames`), then
 ///    `NS-P-4-NCNAME` (`ns_ncnames`), decision 0011, point 4;
 /// 3. `OUT-OF-SCOPE-UNREAD-ENTITY` (`tree::out_of_scope_unread`, decision 0012, point 5);
@@ -153,6 +154,8 @@ pub open spec fn spec_document_result(s: Seq<u32>, b: Budget) -> Outcome {
         Outcome::NotWellFormed(spec_expansion_result(t, b)->NotWellFormed_0)
     } else if spec_expansion_result(t, b) is ResourceLimit {
         Outcome::ResourceLimit(spec_expansion_result(t, b)->ResourceLimit_0)
+    } else if !entities_element_type_match(s) {
+        Outcome::NotWellFormed(Rule::WfcElementTypeMatch)
     } else if !ns_qnames(s) {
         Outcome::NotWellFormed(Rule::NsP7QName)
     } else if !ns_ncnames(s) {

@@ -71,6 +71,7 @@ pub mod treemeasure;
 pub mod treenames;
 pub mod treepis;
 pub mod treetags;
+pub mod typematch;
 pub mod unique;
 pub mod unread;
 pub mod xml_decl;

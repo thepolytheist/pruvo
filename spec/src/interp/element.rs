@@ -1347,6 +1347,28 @@ pub fn is_element_type_match(s: &[u32]) -> (r: bool)
     t[0][s.len()]
 }
 
+/// Executable check for [43] `content` whose elements satisfy WFC Element Type Match at every
+/// depth (`content_with(wfc_element_type_match())`): a replacement text read in content, for
+/// `tree::entities_element_type_match` (ledger 0042).
+pub fn is_content_type_match(s: &[u32]) -> (r: bool)
+    ensures
+        r == content_with(wfc_element_type_match())(s@),
+{
+    let t = element_match_table(s);
+    let el = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            t@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, wfc_element_type_match(), #[trigger] t@[k]@),
+        ensures
+            is_ends(_s2@, k2 as int, wfc_element_type_match(), r@),
+        { copy_ends_of(&t[k2]) };
+    let e = ends_content_with(s, 0, &el, Ghost(wfc_element_type_match()), &ends_items, &ends_char_data);
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    e[s.len()]
+}
+
 /// Executable check of an element: [39], then WFC Element Type Match.
 pub fn check_element(s: &[u32]) -> (r: WfResult)
     ensures

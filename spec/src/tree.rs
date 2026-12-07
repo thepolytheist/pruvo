@@ -23,7 +23,9 @@ use crate::defaults::{
     att_def_valued, att_default_of, has_default, ref_tags, tag_element_t, tags_at,
 };
 #[cfg(verus_only)]
-use crate::element::{p_empty_elem_tag, p_etag, p_stag};
+use crate::element::{
+    content_with, p_element, p_empty_elem_tag, p_etag, p_stag, wfc_element_type_match,
+};
 #[cfg(verus_only)]
 use crate::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
@@ -400,6 +402,25 @@ pub open spec fn out_of_scope_unread(s: Seq<u32>) -> bool {
                     n,
                 ) && unread_ref(dtd_roots(sa, x0)[kd].0, n)
         })
+}
+
+// --- Element Type Match in replacement texts -------------------------------------------------------
+
+/// WFC: Element Type Match, XML 1.0 (Fifth Edition) §3, in the replacement texts read in content
+/// (§4.3.2: a parsed entity referenced in content is well-formed content; ledger 0042): at the
+/// split of `le_norm(s)`, every replacement text that the document element reads in content,
+/// directly or through other replacement texts, over the DTD as read, is [43] `content` whose
+/// elements, at every depth, have an end tag with the start tag's `Name`
+/// (`content_with(wfc_element_type_match())`). The document element as written is checked by
+/// `wfc_element_type_match` itself; P-43-CONTENT checks [43] alone on replacement texts.
+pub open spec fn entities_element_type_match(s: Seq<u32>) -> bool {
+    let t = le_norm(s);
+    forall|x0: Seq<u32>, i: int, j: int, ns: Seq<(bool, Seq<u32>)>, k: int, n: Seq<u32>, r: Seq<u32>|
+        #![trigger doc_split_raw(t, x0, i, j), element_refs()(t.subrange(i, j), ns), ns[k], reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n), rt_of(dtd_text(t, x0), n, r)]
+        doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) && element_refs()(t.subrange(i, j), ns) && 0 <= k < ns.len()
+            && reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n) && rt_of(dtd_text(t, x0), n, r) ==> content_with(
+            wfc_element_type_match(),
+        )(r)
 }
 
 } // verus!
