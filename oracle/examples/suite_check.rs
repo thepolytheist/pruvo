@@ -1,7 +1,9 @@
 //! Reads one document per line on stdin, as hexadecimal code points separated by spaces, then a
 //! tab and its internal subset in the same form (or `-` if it has none), and prints the verified
 //! checker's verdict: `ok`, the rule ID of the first constraint the document breaks, or `limit`
-//! when it is over the expansion budget (`DEFAULT_BUDGET`, decisions 0006 and 0008).
+//! when it is over the expansion budget (`DEFAULT_BUDGET`, decisions 0006 and 0008). After `ok`
+//! come a tab and the document's canonical form (`interp::canonical::canonical_x`, decision 0013)
+//! as hexadecimal code points separated by spaces, one line per document.
 //!
 //! The verdict is `interp::outcome::document_result`, the checker of the whole spec,
 //! `outcome::spec_document_result`: every XML 1.0 rule in `pe_check.rs`'s order, the expansion
@@ -12,6 +14,7 @@
 //! `oracle/spike/xmlts_run.py`.
 
 use pruvo_spec::expansion::DEFAULT_BUDGET;
+use pruvo_spec::interp::canonical::canonical_x;
 use pruvo_spec::interp::outcome::{OutcomeX, document_result};
 use std::io::BufRead;
 
@@ -23,7 +26,10 @@ fn code_points(s: &str) -> Vec<u32> {
 
 fn verdict(s: &[u32]) -> String {
     match document_result(s, DEFAULT_BUDGET) {
-        OutcomeX::Accepted(_) => "ok".to_string(),
+        OutcomeX::Accepted(d) => {
+            let form: Vec<String> = canonical_x(&d).iter().map(|c| format!("{c:x}")).collect();
+            format!("ok\t{}", form.join(" "))
+        }
         OutcomeX::NotWellFormed(r) => r.id().to_string(),
         OutcomeX::ResourceLimit(_) => "limit".to_string(),
     }

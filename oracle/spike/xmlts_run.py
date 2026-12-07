@@ -27,6 +27,16 @@ a plain scan (not verified): after `<!DOCTYPE`, the text between `[` and the `]`
 skipping comments, PIs and the literals of markup declarations. When the scan finds none, the
 document has no internal subset to check, or [1] rejects it anyway.
 
+Output (decision 0013, point 6): for an accepted `valid` or `invalid` test with an output file
+(`OUTPUT`), the spec's canonical form, which `suite_check.rs` prints after the verdict, must equal
+the output file, decoded as UTF-8. Output files in James Clark's second form start with a
+document type declaration listing the notations, which the model does not have (decision 0013,
+point 4): it is removed wherever it occurs (`<!DOCTYPE` through `]>` and the LF after it), and
+those tests are counted apart. Tests whose output cannot match for a reason a ledger entry
+records are listed in `KNOWN_OUTPUT` with that difference: the text it removes from the
+expected output, once, before the rest is compared exactly. An output file that is missing,
+unreadable or not UTF-8 is reported as a fixture error for its test; the report still prints.
+
 Pruvo's verdict is `oracle/examples/suite_check.rs`.
 Usage: python3 oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
 """
@@ -64,6 +74,26 @@ def tests(node, base):
             yield from tests(child, base / b if b else base)
         elif child.tag == "TEST":
             yield child, base
+
+
+# Output files the canonical form cannot match, each with the ledger entry that says why.
+KNOWN_OUTPUT = {
+    # A PI in the internal subset: Clark's form writes it, the model has none (Infoset §2.1).
+    "ibm-valid-P29-ibm29v01.xml": ("ledger/0033.md", '<?sound "This is a PI" ?>'),
+}
+
+SECOND_FORM = re.compile(r"<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
+
+
+def expected_output(t, base):
+    """The test's output file as text, the second form's document type declaration removed, and
+    whether it had one; or None when the test has no output file."""
+    out = t.get("OUTPUT")
+    if not out:
+        return None
+    text = inside(base / out).read_bytes().decode("utf-8")
+    first = SECOND_FORM.sub("", text)
+    return first, first != text
 
 
 def out_of_scope(t):
@@ -187,9 +217,9 @@ def main():
         if doc == "other":
             oos["other encodings"] += 1
             continue
-        rows.append((t, path, doc))
+        rows.append((t, path, doc, base))
     lines = []
-    for _, _, doc in rows:
+    for _, _, doc, _ in rows:
         if doc is None:
             lines.append("-\t-")
         else:
@@ -199,14 +229,19 @@ def main():
     out = subprocess.run(
         ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
         cwd=ROOT, input="\n".join(lines[k] for k in todo) + "\n", check=True, capture_output=True,
-        text=True).stdout.split()
+        text=True).stdout.splitlines()
     assert len(out) == len(todo)
     verdicts = ["ENCODING"] * len(rows)
-    for k, v in zip(todo, out):
-        verdicts[k] = v
+    forms = [None] * len(rows)
+    for k, line in zip(todo, out):
+        verdicts[k], _, form = line.partition("\t")
+        if verdicts[k] == "ok":
+            forms[k] = "".join(chr(int(h, 16)) for h in form.split())
     tally = collections.Counter()
     wrong = collections.defaultdict(list)
-    for (t, path, _), v in zip(rows, verdicts):
+    outputs = collections.Counter()
+    wrong_out = []
+    for (t, path, _, base), v, form in zip(rows, verdicts, forms):
         kind = t.get("TYPE")
         ns = t.get("RECOMMENDATION", "XML1.0").startswith("NS")
         group = "namespaces" if ns else "xml"
@@ -217,6 +252,34 @@ def main():
         want = kind != "not-wf"
         ok = accepted == want
         tally[(group, kind, "agree" if ok else "disagree")] += 1
+        exp = None
+        if kind in ("valid", "invalid") and form is not None:
+            try:
+                exp = expected_output(t, base)
+            except (OSError, UnicodeDecodeError) as e:
+                outputs[("fixture", "error")] += 1
+                wrong_out.append((t.get("ID"), f"output file unreadable: {e}", path.relative_to(SUITE.resolve())))
+        if exp is not None:
+            text, second = exp
+            how = "second form" if second else "first form"
+            tid = t.get("ID")
+            known = KNOWN_OUTPUT.get(tid)
+            if known is not None:
+                ledger, diff = known
+                how += f", less {ledger}"
+                if diff in text:
+                    text = text.replace(diff, "", 1)
+                else:
+                    text = None
+            if text is None:
+                outputs[(how, "disagree")] += 1
+                wrong_out.append((tid, f"the difference of {ledger} is no longer in the output file", path.relative_to(SUITE.resolve())))
+            elif form == text:
+                outputs[(how, "agree")] += 1
+            else:
+                outputs[(how, "disagree")] += 1
+                at = next((k for k, (a, b) in enumerate(zip(form, text)) if a != b), min(len(form), len(text)))
+                wrong_out.append((tid, f"at {at}: {form[max(0, at - 20):at + 20]!r} vs {text[max(0, at - 20):at + 20]!r}", path.relative_to(SUITE.resolve())))
         if not ok:
             wrong[(group, kind)].append((t.get("ID"), v, path.relative_to(SUITE.resolve()), " ".join((t.text or "").split())))
     print(f"tests compared: {len(rows)}  out of scope: {sum(oos.values())} {dict(oos)}")
@@ -228,6 +291,13 @@ def main():
         print("  verdicts: " + ", ".join(f"{r} {n}" for r, n in by_rule.most_common()))
         for tid, v, p, desc in (wrong[key] if listing else wrong[key][:15]):
             print(f"  {tid:28} {v:28} {p}  {desc[:100]}")
+    print("\noutputs compared (accepted valid and invalid tests with an output file):")
+    for key in sorted(outputs):
+        print(f"  {key[0]:12} {key[1]:15} {outputs[key]}")
+    if wrong_out:
+        print(f"\noutput disagreements: {len(wrong_out)}")
+        for tid, what, p in (wrong_out if listing else wrong_out[:15]):
+            print(f"  {tid:28} {p}  {what}")
     return 0
 
 

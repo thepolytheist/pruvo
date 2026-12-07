@@ -463,64 +463,83 @@ fn push_all(out: &mut Vec<u32>, s: &[u32])
     assert(s@.subrange(0, s@.len() as int) =~= s@);
 }
 
-/// Executable: `escape_char(c)`.
-fn escape_char_x(c: u32) -> (r: Vec<u32>)
+/// Executable: `escape_char(c)` appended to `out`, with no temporary vector.
+fn escape_char_x(out: &mut Vec<u32>, c: u32)
     ensures
-        r@ == escape_char(c),
+        final(out)@ == old(out)@ + escape_char(c),
 {
+    let ghost o0 = out@;
     if c == 0x26 {
-        let r = vec![0x26, 0x61, 0x6D, 0x70, 0x3B];
+        out.push(0x26);
+        out.push(0x61);
+        out.push(0x6D);
+        out.push(0x70);
+        out.push(0x3B);
         proof {
             reveal_strlit("&amp;");
-            assert(r@ =~= str("&amp;"));
+            assert(out@ =~= o0 + str("&amp;"));
         }
-        r
     } else if c == 0x3C {
-        let r = vec![0x26, 0x6C, 0x74, 0x3B];
+        out.push(0x26);
+        out.push(0x6C);
+        out.push(0x74);
+        out.push(0x3B);
         proof {
             reveal_strlit("&lt;");
-            assert(r@ =~= str("&lt;"));
+            assert(out@ =~= o0 + str("&lt;"));
         }
-        r
     } else if c == 0x3E {
-        let r = vec![0x26, 0x67, 0x74, 0x3B];
+        out.push(0x26);
+        out.push(0x67);
+        out.push(0x74);
+        out.push(0x3B);
         proof {
             reveal_strlit("&gt;");
-            assert(r@ =~= str("&gt;"));
+            assert(out@ =~= o0 + str("&gt;"));
         }
-        r
     } else if c == 0x22 {
-        let r = vec![0x26, 0x71, 0x75, 0x6F, 0x74, 0x3B];
+        out.push(0x26);
+        out.push(0x71);
+        out.push(0x75);
+        out.push(0x6F);
+        out.push(0x74);
+        out.push(0x3B);
         proof {
             reveal_strlit("&quot;");
-            assert(r@ =~= str("&quot;"));
+            assert(out@ =~= o0 + str("&quot;"));
         }
-        r
     } else if c == 0x09 {
-        let r = vec![0x26, 0x23, 0x39, 0x3B];
+        out.push(0x26);
+        out.push(0x23);
+        out.push(0x39);
+        out.push(0x3B);
         proof {
             reveal_strlit("&#9;");
-            assert(r@ =~= str("&#9;"));
+            assert(out@ =~= o0 + str("&#9;"));
         }
-        r
     } else if c == 0x0A {
-        let r = vec![0x26, 0x23, 0x31, 0x30, 0x3B];
+        out.push(0x26);
+        out.push(0x23);
+        out.push(0x31);
+        out.push(0x30);
+        out.push(0x3B);
         proof {
             reveal_strlit("&#10;");
-            assert(r@ =~= str("&#10;"));
+            assert(out@ =~= o0 + str("&#10;"));
         }
-        r
     } else if c == 0x0D {
-        let r = vec![0x26, 0x23, 0x31, 0x33, 0x3B];
+        out.push(0x26);
+        out.push(0x23);
+        out.push(0x31);
+        out.push(0x33);
+        out.push(0x3B);
         proof {
             reveal_strlit("&#13;");
-            assert(r@ =~= str("&#13;"));
+            assert(out@ =~= o0 + str("&#13;"));
         }
-        r
     } else {
-        let r = vec![c];
-        assert(r@ =~= seq![c]);
-        r
+        out.push(c);
+        assert(out@ =~= o0 + seq![c]);
     }
 }
 
@@ -538,8 +557,7 @@ fn escape_x(out: &mut Vec<u32>, s: &[u32])
             out@ == base + escape(s@.subrange(0, i as int)),
         decreases s@.len() - i,
     {
-        let e = escape_char_x(s[i]);
-        push_all(out, e.as_slice());
+        escape_char_x(out, s[i]);
         proof {
             lemma_escape_push(s@, i as int);
         }

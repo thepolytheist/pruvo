@@ -1,7 +1,11 @@
 # 0013: The canonical form
 
-- **Status:** Accepted (#113). Points 1, 2 and 5 are implemented: `spec/src/canonical.rs`,
-  `spec/src/interp/canonical.rs`. Point 6 is the next PR.
+- **Status:** Accepted (#113). Implemented: points 1, 2 and 5 in `spec/src/canonical.rs` and
+  `spec/src/interp/canonical.rs` (#114); point 6 in `oracle/examples/suite_check.rs` and
+  `oracle/spike/xmlts_run.py`, with the results in `docs/conformance.md`. One difference from
+  Clark's form is in the ledger: PIs in the internal subset (0033). A CR from an entity, which the
+  spec keeps as Clark's form does, is written as LF by expat in PI data (0034) and by libxml2 in
+  text and PI data (0035).
 - **Date:** 2026-12-07
 - **Plan step:** Phase 1, step 7 (plan §4): the canonical output form, "compatible with the
   canonical form used by the W3C suite's output tests", so that trees from all implementations
@@ -87,6 +91,11 @@ document type declaration (`<!DOCTYPE`, through the `]>` and the LF after it) wh
 in `ibm-valid-P29-ibm29v01.xml` it follows a PI. The conformance report lists those 13 as
 compared that way. Adding notations to the model is left for a later
 decision, if Phase 2 needs it.
+
+Clark's form also writes the PIs inside the internal subset, in the first form as well: the
+model, after Infoset §2.1, has none. `ibm-valid-P29-ibm29v01.xml` is the one such test with an output
+file; the harness lists that one PI as a known difference ([ledger 0033](../../ledger/0033.md)),
+removes it from the expected output, and compares the rest of the output exactly.
 
 **5. The checker.** `interp/canonical.rs` writes a `DocumentX` out (`canonical_x`), with
 `ensures forall|d| doc_ok(x, d) ==> r@ == canonical(d)`: the form of every model document that
