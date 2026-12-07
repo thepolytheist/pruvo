@@ -55,7 +55,8 @@ so a disagreement can come from it rather than from the spec.
 
 - Against the reference parsers, the comparison is accept/reject only. Against the W3C
   suite's output files, accepted documents are also compared in the canonical form (decision
-  0013); the differences are in ledger entries 0033 and 0034.
+  0013). The one known output-file difference is ledger 0033. Ledger entries 0034 and 0035 are
+  not output-file differences: they record how expat and libxml2 handle a CR from an entity.
 - Each parser runs with chosen flags (for example `xmlwf -p`, so that expat reads parameter
   entities). Some disagreements are only defaults. The ledger classifies those as `CONFIG`.
 - Some W3C tests are skipped on purpose and reported separately: XML 1.1, other editions,

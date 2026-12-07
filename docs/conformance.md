@@ -66,15 +66,18 @@ equal the output file. 262 tests in scope have one; 261 are accepted and compare
 | Output file | Agree | Disagree |
 |---|---|---|
 | first form | 248 | 0 |
-| second form, its `<!DOCTYPE` removed (decision 0013, point 4) | 12 | 1 ([ledger 0033](../ledger/0033.md)) |
+| second form, its `<!DOCTYPE` removed (decision 0013, point 4) | 12 | 0 |
+| second form, less the known difference of [ledger 0033](../ledger/0033.md) | 1 | 0 |
 
 - **[0033](../ledger/0033.md), 1 test:** `ibm-valid-P29-ibm29v01.xml` has a PI in its internal
   subset. Clark's form writes it; the model, after Infoset §2.1, has no PIs from the DTD. The runner
-  lists the test in `KNOWN_OUTPUT`.
+  lists that one PI in `KNOWN_OUTPUT`, removes it from the expected output, and compares the rest
+  exactly: the rest agrees.
 
-[Ledger 0034](../ledger/0034.md) records a difference no suite test shows: a CR from `&#13;` in an
-entity's replacement text is written as LF in PI data by expat (and in text too by libxml2). The
-spec keeps the CR, as the suite's `valid-sa-068` does for text.
+Ledger entries [0034](../ledger/0034.md) and [0035](../ledger/0035.md) are not suite differences:
+they record that a CR from `&#13;` in an entity's replacement text is written as LF by expat in PI
+data, and by libxml2 in text and PI data. The spec keeps the CR, as the suite's `valid-sa-068`
+does for text.
 
 The namespace `not-wf` tests of [ledger 0027](../ledger/0027.md) now all agree. Every test in scope
 that should be accepted and is rejected is in ledger 0031 or 0032.

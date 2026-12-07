@@ -33,7 +33,9 @@ the output file, decoded as UTF-8. Output files in James Clark's second form sta
 document type declaration listing the notations, which the model does not have (decision 0013,
 point 4): it is removed wherever it occurs (`<!DOCTYPE` through `]>` and the LF after it), and
 those tests are counted apart. Tests whose output cannot match for a reason a ledger entry
-records are listed in `KNOWN_OUTPUT`.
+records are listed in `KNOWN_OUTPUT` with that difference: the text it removes from the
+expected output, once, before the rest is compared exactly. An output file that is missing,
+unreadable or not UTF-8 is reported as a fixture error for its test; the report still prints.
 
 Pruvo's verdict is `oracle/examples/suite_check.rs`.
 Usage: python3 oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
@@ -77,7 +79,7 @@ def tests(node, base):
 # Output files the canonical form cannot match, each with the ledger entry that says why.
 KNOWN_OUTPUT = {
     # A PI in the internal subset: Clark's form writes it, the model has none (Infoset §2.1).
-    "ibm-valid-P29-ibm29v01.xml": "ledger/0033.md",
+    "ibm-valid-P29-ibm29v01.xml": ("ledger/0033.md", '<?sound "This is a PI" ?>'),
 }
 
 SECOND_FORM = re.compile(r"<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
@@ -250,15 +252,28 @@ def main():
         want = kind != "not-wf"
         ok = accepted == want
         tally[(group, kind, "agree" if ok else "disagree")] += 1
-        exp = expected_output(t, base) if kind in ("valid", "invalid") and form is not None else None
+        exp = None
+        if kind in ("valid", "invalid") and form is not None:
+            try:
+                exp = expected_output(t, base)
+            except (OSError, UnicodeDecodeError) as e:
+                outputs[("fixture", "error")] += 1
+                wrong_out.append((t.get("ID"), f"output file unreadable: {e}", path.relative_to(SUITE.resolve())))
         if exp is not None:
             text, second = exp
             how = "second form" if second else "first form"
             tid = t.get("ID")
-            if tid in KNOWN_OUTPUT:
-                outputs[(how, "known (ledger)")] += 1
-                if form == text:
-                    wrong_out.append((tid, "matches but is listed in KNOWN_OUTPUT", path.relative_to(SUITE.resolve())))
+            known = KNOWN_OUTPUT.get(tid)
+            if known is not None:
+                ledger, diff = known
+                how += f", less {ledger}"
+                if diff in text:
+                    text = text.replace(diff, "", 1)
+                else:
+                    text = None
+            if text is None:
+                outputs[(how, "disagree")] += 1
+                wrong_out.append((tid, f"the difference of {ledger} is no longer in the output file", path.relative_to(SUITE.resolve())))
             elif form == text:
                 outputs[(how, "agree")] += 1
             else:
