@@ -48,8 +48,9 @@ so there a document with, for example, an undeclared prefix is still reported as
   (see [`AGENTS.md`](AGENTS.md) for the commands). Code can compile and still be unproven.
 - Proof-only items (`spec fn`, `proof fn`) disappear from normal builds. That is why so many
   imports carry `#[cfg(verus_only)]`.
-- The spec is done for the v1 scope, but there is no parser yet: `parser/` is empty until
-  Phase 3. The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
+- The spec is done for the v1 scope except for encodings: it starts from characters, so an
+  encoding declaration that contradicts the bytes is not caught yet (ledger 0026). There is no
+  parser yet either: `parser/` is empty until Phase 3. The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
   stands; `docs/traceability.md` lists what is specified.
 - Pruvo only checks well-formedness; it does not validate against a DTD. A document that
   breaks a DTD's validity rules but is well-formed is accepted. Some features are out of

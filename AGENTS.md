@@ -10,7 +10,9 @@ Pruvo is an executable formal specification of XML 1.0 (Fifth Edition) + Namespa
 full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything external are in
 [PINS.md](PINS.md).
 
-Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, and Phase 2 has started:
+Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, except that the spec starts
+from characters and has no encoding layer yet: an encoding declaration is not checked against the
+bytes ([ledger 0026](ledger/0026.md), open). Phase 2 has started:
 the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every difference in the
 ledger ([docs/conformance.md](docs/conformance.md)). Next: differential fuzzing (plan §5.2).
 Phase 0's outreach steps 0.5 and 0.6 are open. Proof stack: Verus ([decision

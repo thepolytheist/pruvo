@@ -88,7 +88,8 @@ KNOWN_OUTPUT = {
 
 # The second form's document type declaration: at the start of the output, or after the PIs that
 # come first, never inside a PI's data.
-SECOND_FORM = re.compile(r"\A((?:<\?.*?\?>)*)<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
+# Each PI ends at its first `?>`, so a run of PIs splits one way only (no backtracking).
+SECOND_FORM = re.compile(r"\A((?:<\?(?:(?!\?>).)*\?>)*)<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
 RULES = ROOT / "spec" / "src" / "rules.rs"
 
 
