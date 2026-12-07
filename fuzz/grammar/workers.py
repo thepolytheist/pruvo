@@ -9,7 +9,7 @@ limit; a worker that misses it is killed and restarted, and the document's resul
 A result is one of ("ok", canonical form), ("reject", reason), ("limit", "limit") for the
 spec's expansion budget, or ("timeout", "") and ("crash", message).
 """
-import os, pathlib, select, subprocess, sys, time
+import itertools, os, pathlib, select, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "oracle" / "spike"))
@@ -19,20 +19,26 @@ LIBS = ["libxml2", "expat", "xerces-c"]
 TOOLS = ["spec"] + LIBS
 
 
+_names = itertools.count()
+
+
 class Worker:
-    """One tool as a child process, with a line protocol and a per-answer deadline."""
+    """One tool as a child process, with a line protocol and a per-answer deadline. A reference
+    parser runs in a named container, so that stopping the worker removes the container too: a
+    parser busy on a document does not stop when its `docker run` client is killed."""
 
     def __init__(self, tool, timeout):
         self.tool, self.timeout = tool, timeout
-        self.proc, self.buf = None, b""
+        self.proc, self.buf, self.name = None, b"", None
 
     def _start(self):
         if self.tool == "spec":
             exe = ROOT / "target" / "release" / "examples" / "suite_check"
             cmd = [str(exe)]
         else:
-            cmd = ["docker", "run", "--rm", "--network", "none", "-i", f"pruvo-oracle-{self.tool}",
-                   "pruvo-canon"]
+            self.name = f"pruvo-fuzz-{self.tool}-{os.getpid()}-{next(_names)}"
+            cmd = ["docker", "run", "--rm", "--name", self.name, "--network", "none", "-i",
+                   f"pruvo-oracle-{self.tool}", "pruvo-canon"]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, cwd=ROOT)
         self.buf = b""
@@ -42,6 +48,10 @@ class Worker:
             self.proc.kill()
             self.proc.wait()
             self.proc = None
+        if self.name:
+            subprocess.run(["docker", "rm", "-f", self.name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            self.name = None
 
     def send(self, doc):
         """Sends the document (bytes) without waiting for the answer."""
@@ -69,8 +79,10 @@ class Worker:
             return self.pending
         fd = self.proc.stdout.fileno()
         while b"\n" not in self.buf:
-            left = deadline - time.monotonic()
-            if left <= 0 or not select.select([fd], [], [], left)[0]:
+            # The deadline is shared by the four tools: an answer already waiting is read even
+            # when the time is up, so a slow tool does not turn the others' answers into timeouts.
+            left = max(0.0, deadline - time.monotonic())
+            if not select.select([fd], [], [], left)[0]:
                 self.stop()
                 return ("timeout", "")
             chunk = os.read(fd, 1 << 16)

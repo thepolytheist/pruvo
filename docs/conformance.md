@@ -113,7 +113,7 @@ which agree four ways. The 61 others minimize into 38 clusters, each traced to o
 | [0043](../ledger/0043.md) | CONFIG | 7 | libxml2: a namespace name that is not a URI reference |
 | [0044](../ledger/0044.md) | CONFIG | 6 | libxml2: an undeclared parameter-entity reference, with substitution on |
 | [0046](../ledger/0046.md) | STD-AMBIGUITY | 2 | Entity Declared before the first parameter-entity reference |
-| [0047](../ledger/0047.md) | STD-AMBIGUITY | 3 | Legal Character after an unread parameter entity (expat) |
+| [0047](../ledger/0047.md) | IMPL-BUG:expat | 3 | Legal Character after an unread parameter entity (as [0023](../ledger/0023.md)) |
 | [0048](../ledger/0048.md) | IMPL-BUG:xerces-c | 2 | attribute-list declarations after an unread parameter entity |
 | [0032](../ledger/0032.md) | OUT-OF-SCOPE | 9 | an undeclared entity that is only a validity error |
 | [0037](../ledger/0037.md) | IMPL-BUG:xerces-c | 4 | `xmlns` as an element prefix |

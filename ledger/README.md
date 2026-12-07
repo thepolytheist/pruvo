@@ -64,5 +64,5 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0044](0044.md) | With entity substitution or attribute defaults on, libxml2 reports an undeclared parameter-entity reference as an error | CONFIG |
 | [0045](0045.md) | libxml2 checks `xml:id` values, from a Recommendation outside v1's scope | CONFIG |
 | [0046](0046.md) | Entity Declared before the first parameter-entity reference: expat and Xerces-C check defaults at their declaration, the spec applies §4.1 to the whole document | STD-AMBIGUITY |
-| [0047](0047.md) | Legal Character in an entity declaration after an unread parameter entity: expat does not check it | STD-AMBIGUITY |
+| [0047](0047.md) | Legal Character in an entity declaration after an unread parameter entity: expat does not check it (as ledger 0023) | IMPL-BUG:expat |
 | [0048](0048.md) | Xerces-C processes attribute-list declarations after an unread parameter-entity reference | IMPL-BUG:xerces-c |
