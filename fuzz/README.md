@@ -14,7 +14,8 @@ Differential fuzzing (plan §5.2): documents the spec and the three reference pa
 - `run.py` generates, compares, and for each disagreement minimizes the document (whole markup
   units, then characters) while keeping its pattern and the spec's verdict, clusters it, and
   writes one candidate ledger entry per cluster under the output directory (`fuzz/out/` by
-  default, not committed). A person triages candidates into `ledger/`; nothing is filed there
+  default, not committed). Each run replaces that directory whole, once its results are complete,
+  so it never mixes candidates from two runs. A person triages candidates into `ledger/`; nothing is filed there
   automatically.
 
 ```bash

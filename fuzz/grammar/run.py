@@ -17,7 +17,7 @@ Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p
 --example suite_check`.
 Usage: python3 fuzz/grammar/run.py [--seed N] [--count N] [--timeout S] [--out DIR]
 """
-import argparse, collections, json, pathlib, re, sys, time
+import argparse, collections, json, pathlib, re, shutil, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gen  # noqa: E402
@@ -150,8 +150,12 @@ def main():
     ap.add_argument("--timeout", type=float, default=10.0)
     ap.add_argument("--out", default="fuzz/out")
     a = ap.parse_args()
+    # The output directory holds one run's results and nothing else: they are written to a
+    # staging directory beside it, which replaces it only once complete.
     out = pathlib.Path(a.out)
-    (out / "candidates").mkdir(parents=True, exist_ok=True)
+    stage = out.with_name(out.name + ".partial")
+    shutil.rmtree(stage, ignore_errors=True)
+    (stage / "candidates").mkdir(parents=True)
     panel = Panel(a.timeout)
     tally = collections.Counter()
     clusters = collections.defaultdict(list)
@@ -179,13 +183,15 @@ def main():
             clusters[(sig[0], sig[1], skeleton(small))].append((small, small_results, f"{a.seed}:{i}"))
     finally:
         panel.close()
-    with open(out / "findings.jsonl", "w") as f:
+    with open(stage / "findings.jsonl", "w") as f:
         for k, (key, rows) in enumerate(sorted(clusters.items(), key=lambda kv: -len(kv[1]))):
             cid = f"{a.seed}-{k:03d}"
-            (out / "candidates" / f"{cid}.md").write_text(candidate(cid, rows))
+            (stage / "candidates" / f"{cid}.md").write_text(candidate(cid, rows))
             f.write(json.dumps({"id": cid, "pattern": key[0], "spec": key[1],
                                 "skeleton": key[2], "count": len(rows),
                                 "example": min(rows, key=lambda r: len(r[0]))[0].hex()}) + "\n")
+    shutil.rmtree(out, ignore_errors=True)
+    stage.rename(out)
     print(f"seed {a.seed}: {a.count} documents in {time.monotonic() - started:.0f} s")
     for k, v in tally.most_common():
         print(f"  {k:24} {v}")
