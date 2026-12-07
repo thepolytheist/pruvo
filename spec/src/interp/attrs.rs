@@ -1339,11 +1339,12 @@ pub(crate) proof fn lemma_default_at_bound(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32
 
 /// Executable: the defaulted attributes of an element of type `parts[0]` whose tag has the parts
 /// `parts`, their values normalized within the fuel bound `f`; `None` when one has no such value.
-fn defaulted_of(sa: bool, x0: &[u32], parts: &[Vec<u32>], f: usize, Ghost(ctx): Ghost<TreeCtx>) -> (res: Option<Vec<AttX>>)
+fn defaulted_of(sa: bool, x0: &[u32], o: &[u32], roots: &[RootX], parts: &[Vec<u32>], f: usize, Ghost(ctx): Ghost<TreeCtx>) -> (res: Option<Vec<AttX>>)
     requires
         ctx.sa == sa,
         ctx.x0 == x0@,
         parts@.len() >= 1,
+        roots_full(sa, x0@, o@, roots@),
     ensures
         ({
             let ps = vv(parts@);
@@ -1365,24 +1366,14 @@ fn defaulted_of(sa: bool, x0: &[u32], parts: &[Vec<u32>], f: usize, Ghost(ctx): 
     proof {
         assert(n@ == ps[0]);
     }
-    let defs = defaults_for(sa, x0, n, Ghost(ctx));
-    let (rx, roots, _w) = dtd_roots_x(sa, x0);
+    proof {
+        assert(roots_match(sa, x0@, roots@));
+    }
+    let defs = defaults_for_roots(sa, x0, n, roots, Ghost(ctx));
     let ghost rs = dtd_roots(sa, x0@);
-    let o: Vec<u32> = match rx {
-        ReadX::Ok(o, _) => o,
-        _ => Vec::new(),
-    };
     proof {
         assert(roots@.len() == rs.len());
-        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {
-            match rx {
-                ReadX::Ok(o2, _) => {
-                    assert(o2 == o);
-                    assert(roots@[i].0 <= o2@.len());
-                },
-                _ => {},
-            }
-        }
+        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {}
         assert forall|q: int| 0 <= q < defs@.len() implies #[trigger] defs@[q].1 < rs.len() by {
             lemma_default_at_bound(ctx, n@, defs@[q].0@, defs@[q].1 as int, defs@[q].2 as int);
         }
@@ -1455,7 +1446,7 @@ fn defaulted_of(sa: bool, x0: &[u32], parts: &[Vec<u32>], f: usize, Ghost(ctx): 
             assert(defs@[q as int].1 < rs.len());
             assert(roots@[k as int].0 <= o@.len());
         }
-        let pre = slice_subrange(o.as_slice(), 0, roots[k].0);
+        let pre = slice_subrange(o, 0, roots[k].0);
         let v = defs[q].3.as_slice();
         proof {
             assert(pre@ == rs[k as int].0);
@@ -1765,14 +1756,27 @@ proof fn lemma_ta_found(ctx: TreeCtx, f: nat, tag: Seq<u32>, ps: Seq<Seq<u32>>, 
 /// Executable: the element type and the attributes of the element whose start tag is `tag`
 /// (`tree::tag_attributes`), with values normalized within the fuel bound `f`: the only ones.
 ///
-/// The fuel bound `f` limits only the depth of the expansion, and the DTD is read without a
-/// budget: call it only on a document whose expansion is within budget (`spec_expansion_result`),
-/// as the tree does (decision 0012, point 7). It does not check the budget itself.
-pub fn tag_attributes_of(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize, Ghost(ctx): Ghost<TreeCtx>) -> (res: Option<(Vec<u32>, Vec<AttX>)>)
+/// `o` and `roots` are the DTD as read and its roots (`dtd_roots_full`), read once by the caller
+/// for every start tag. The fuel bound `f` limits only the depth of the expansion, and the DTD is
+/// read without a budget: call it only on a document whose expansion is within budget
+/// (`spec_expansion_result`), as the tree does (decision 0012, point 7). It does not check the
+/// budget itself.
+#[allow(clippy::too_many_arguments)]
+pub fn tag_attributes_of(
+    sa: bool,
+    x0: &[u32],
+    o: &[u32],
+    roots: &[RootX],
+    x: &[u32],
+    tag: &[u32],
+    f: usize,
+    Ghost(ctx): Ghost<TreeCtx>,
+) -> (res: Option<(Vec<u32>, Vec<AttX>)>)
     requires
         ctx.sa == sa,
         ctx.x0 == x0@,
         ctx.x == x@,
+        roots_full(sa, x0@, o@, roots@),
     ensures
         forall|n: Seq<u32>, ats: Seq<RawAttribute>|
             #[trigger] tag_attributes_l(ctx, f as nat, tag@, n, ats) <==> (res.is_some() && n == res.unwrap().0@ && ats == attxs(
@@ -1824,7 +1828,7 @@ pub fn tag_attributes_of(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize,
             return None;
         },
     };
-    let ds = match defaulted_of(sa, x0, &parts, f, Ghost(ctx)) {
+    let ds = match defaulted_of(sa, x0, o, roots, &parts, f, Ghost(ctx)) {
         Some(v) => v,
         None => {
             proof {
@@ -1872,7 +1876,8 @@ pub fn tag_attributes_in(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize)
         res.is_some() ==> tag_attributes(TreeCtx { sa, x0: x0@, x: x@ }, tag@, res.unwrap().0@, attxs(res.unwrap().1@)),
 {
     let ghost ctx = TreeCtx { sa, x0: x0@, x: x@ };
-    tag_attributes_of(sa, x0, x, tag, f, Ghost(ctx))
+    let (o, roots) = dtd_roots_full(sa, x0);
+    tag_attributes_of(sa, x0, o.as_slice(), roots.as_slice(), x, tag, f, Ghost(ctx))
 }
 
 } // verus!

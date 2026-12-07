@@ -20,8 +20,10 @@ use crate::interp::attrs::AttX;
 #[cfg(verus_only)]
 use crate::interp::attrs::attxs;
 #[cfg(verus_only)]
+use crate::interp::attrs::roots_full;
+#[cfg(verus_only)]
 use crate::interp::attrs::tag_attributes_l;
-use crate::interp::attrs::tag_attributes_of;
+use crate::interp::attrs::{dtd_roots_full, tag_attributes_of};
 use crate::interp::cdata::ends_cd_sect;
 use crate::interp::chardata::is_char_data;
 use crate::interp::comment::ends_comment;
@@ -38,6 +40,7 @@ use crate::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use crate::interp::normalize::ctx_ok;
 use crate::interp::normalize::{EntityX, NormCtx, entity_of, norm_ctx_of};
+use crate::interp::params::RootX;
 use crate::interp::pi::ends_pi;
 use crate::interp::references::{is_char_ref, is_entity_ref, legal_char_of_ref};
 #[cfg(verus_only)]
@@ -856,6 +859,8 @@ pub struct TreeX {
     pub x: Vec<u32>,
     pub c: NormCtx,
     pub fa: usize,
+    pub o: Vec<u32>,
+    pub roots: Vec<RootX>,
 }
 
 /// `b` stands for the context `ctx`.
@@ -864,6 +869,7 @@ pub open spec fn treex_ok(b: TreeX, ctx: TreeCtx) -> bool {
     &&& ctx.x0 == b.x0@
     &&& ctx.x == b.x@
     &&& ctx_ok(b.x@, b.c)
+    &&& roots_full(b.sa, b.x0@, b.o@, b.roots@)
 }
 
 /// References read through references nested at most `f` deep.
@@ -1824,6 +1830,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
     decreases f, hi - lo, 0usize,
 {
     hide(element_at_l);
+    hide(roots_full);
     hide(nodes_at_l);
     hide(content_l);
     let ghost fa = b.fa as nat;
@@ -1831,7 +1838,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
     let ee = ends_empty_elem_tag(s, lo);
     if ee[hi] {
         let tag = slice_subrange(s, lo, hi);
-        match tag_attributes_of(b.sa, b.x0.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
+        match tag_attributes_of(b.sa, b.x0.as_slice(), b.o.as_slice(), b.roots.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
             Some((n, ats)) => {
                 let ghost e = RawElement { name: n@, attributes: attxs(ats@), children: Seq::empty() };
                 proof {
@@ -1940,7 +1947,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
             },
         };
         let tag = slice_subrange(s, lo, m);
-        match tag_attributes_of(b.sa, b.x0.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
+        match tag_attributes_of(b.sa, b.x0.as_slice(), b.o.as_slice(), b.roots.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
             Some((n, ats)) => {
                 let ghost o = choose|o: Seq<RawNode>|
                     #[trigger] content_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (e - m) as nat))(s@.subrange(m as int, e as int), o)
@@ -2005,7 +2012,8 @@ pub fn element_events(sa: bool, x0: &[u32], x: &[u32], s: &[u32], f: usize, fa: 
         return None;
     }
     let ghost ctx = TreeCtx { sa, x0: x0@, x: x@ };
-    let b = TreeX { sa, x0: copy_slice(x0), x: copy_slice(x), c: norm_ctx_of(x), fa };
+    let (o, roots) = dtd_roots_full(sa, x0);
+    let b = TreeX { sa, x0: copy_slice(x0), x: copy_slice(x), c: norm_ctx_of(x), fa, o, roots };
     let tab = element_table(s);
     let r = build_element(&b, Ghost(ctx), s, &tab, 0, s.len(), f);
     proof {
