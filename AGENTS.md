@@ -14,7 +14,8 @@ Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, except
 from characters and has no encoding layer yet: an encoding declaration is not checked against the
 bytes ([ledger 0026](ledger/0026.md), open). Phase 2 has started:
 the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every difference in the
-ledger ([docs/conformance.md](docs/conformance.md)). Next: differential fuzzing (plan §5.2).
+ledger ([docs/conformance.md](docs/conformance.md)), and differential fuzzing (plan §5.2) has its
+reference-parser contract and a grammar-based generator (`fuzz/grammar/`).
 Phase 0's outreach steps 0.5 and 0.6 are open. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -53,7 +54,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
-| `fuzz/` | Differential fuzzing (Phase 2) | n/a |
+| `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes | n/a |
 | `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
 
@@ -73,6 +74,8 @@ cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps
 cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI runs)
 scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into oracle/xmlts/
 python3 oracle/spike/xmlts_run.py       # W3C suite verdicts (docs/conformance.md); --list for all
+python3 fuzz/grammar/run.py --seed 7    # differential fuzzing: needs the oracle images and
+                                        # cargo build --release -p pruvo-oracle --example suite_check
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
 ```

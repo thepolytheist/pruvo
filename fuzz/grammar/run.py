@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Differential fuzzing of the spec against libxml2, expat and Xerces-C (plan §5.2, steps 2–4).
+
+Generates documents (`gen.py`, from a seed), gives each to the four tools (`workers.py`), and
+for every disagreement:
+
+1. minimizes the document (delta debugging over characters) while the disagreement keeps its
+   pattern: which tools reject, which accepted forms are equal (`workers.pattern`);
+2. clusters it by (pattern, the spec's verdict, the minimized document's markup skeleton);
+3. writes each cluster as a candidate ledger entry, in the shape of `ledger/TEMPLATE.md`, under
+   the output directory, for a person to triage. Nothing is filed in `ledger/` automatically.
+
+A document over the spec's expansion budget (`L`) is counted apart: the spec gives no verdict,
+so it is not a disagreement. A timeout or crash is reported, not minimized.
+
+Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p pruvo-oracle
+--example suite_check`.
+Usage: python3 fuzz/grammar/run.py [--seed N] [--count N] [--timeout S] [--out DIR]
+"""
+import argparse, collections, json, pathlib, re, shutil, sys, tempfile, time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gen  # noqa: E402
+from workers import Panel, TOOLS, agree, pattern  # noqa: E402
+
+MAX_ASKS = 600  # per minimization
+
+
+# Markup units the first pass tries to remove whole, largest first: an element with its
+# content, a declaration, a comment, a PI, CDATA, an attribute, a reference, a run of spaces.
+UNITS = [
+    re.compile(r"<([^\s/>!?]+)[^<>]*>[^<]*</\1>", re.S),
+    re.compile(r"<!(ENTITY|ATTLIST|ELEMENT|NOTATION)\b[^>]*>", re.S),
+    re.compile(r"<!--.*?-->", re.S),
+    re.compile(r"<\?.*?\?>", re.S),
+    re.compile(r"<!\[CDATA\[.*?\]\]>", re.S),
+    re.compile(r"<[^\s/>!?]+[^<>]*/>", re.S),
+    re.compile(r"\s+[^\s=<>]+\s*=\s*(\"[^\"]*\"|'[^']*')", re.S),
+    re.compile(r"[&%][^;&%<\s]+;"),
+    re.compile(r"\s+"),
+]
+
+
+def signature(results):
+    """What a minimized document must keep: the disagreement pattern and the spec's verdict
+    (its rule ID when it rejects), so the small document shows the same thing."""
+    v, x = results[0]
+    return pattern(results), (x if v == "reject" else v)
+
+
+def minimize(panel, doc, target):
+    """A smaller document with the same `signature`: whole markup units first (`UNITS`, until
+    none can go), then ddmin over characters."""
+    s = doc.decode("utf-8", "surrogatepass")
+    asks = 0
+
+    def same(t):
+        nonlocal asks
+        asks += 1
+        r = panel.ask(t.encode("utf-8", "surrogatepass"))
+        return not agree(r) and signature(r) == target
+
+    changed = True
+    while changed and asks < MAX_ASKS:
+        changed = False
+        for unit in UNITS:
+            for m in reversed(list(unit.finditer(s))):
+                t = s[:m.start()] + s[m.end():]
+                if t and asks < MAX_ASKS and same(t):
+                    s, changed = t, True
+                    break
+            if changed:
+                break
+    n = 2
+    while len(s) >= 2 and asks < MAX_ASKS:
+        chunk = max(1, len(s) // n)
+        reduced = False
+        for i in range(0, len(s), chunk):
+            t = s[:i] + s[i + chunk:]
+            if t and same(t):
+                s, n, reduced = t, max(n - 1, 2), True
+                break
+            if asks >= MAX_ASKS:
+                break
+        if not reduced:
+            if chunk == 1:
+                break
+            n = min(len(s), n * 2)
+    return s.encode("utf-8", "surrogatepass")
+
+
+def skeleton(doc):
+    """The markup shape of a document, for clustering: tags, declarations and references by
+    kind, text and names dropped."""
+    s = doc.decode("utf-8", "replace")
+    s = re.sub(r"<!--.*?-->", "<!---->", s, flags=re.S)
+    s = re.sub(r"<!\[CDATA\[.*?\]\]>", "<![CDATA[]]>", s, flags=re.S)
+    s = re.sub(r"<\?(\S+).*?\?>", lambda m: "<?" + ("xml" if m.group(1) == "xml" else "pi") + "?>", s, flags=re.S)
+    s = re.sub(r"<!(ENTITY|ATTLIST|ELEMENT|NOTATION|DOCTYPE)[^>\[]*", r"<!\1", s)
+    s = re.sub(r"&#x?[0-9a-fA-F]+;", "&#;", s)
+    s = re.sub(r"&[^;&<\s]+;", "&e;", s)
+    s = re.sub(r"%[^;%<\s]+;", "%p;", s)
+    s = re.sub(r"<(/?)[^\s/>!?]+", r"<\1n", s)
+    s = re.sub(r"\s+[^\s=<>]+\s*=\s*(\"[^\"]*\"|'[^']*')", " a", s)
+    return re.sub(r">[^<]+<", "><", s)[:200]
+
+
+def candidate(cid, rows):
+    """A candidate ledger entry for one cluster, from its smallest example."""
+    doc, results, seed_index = min(rows, key=lambda r: len(r[0]))
+    text = doc.decode("utf-8", "surrogatepass")
+    table = "\n".join(f"| {t} | {v}{': ' + repr(x)[:200] if x else ''} |"
+                      for t, (v, x) in zip(TOOLS, results))
+    return f"""# Candidate {cid}: {pattern(results)} (spec {results[0][0]} {results[0][1] if results[0][0] != 'ok' else ''})
+
+- **Classification:** untriaged (SPEC-BUG, IMPL-BUG:<lib>, STD-AMBIGUITY, SUITE-BUG, CONFIG or OUT-OF-SCOPE)
+- **Found by:** `fuzz/grammar/run.py`, {len(rows)} document(s) in this cluster; first at {seed_index}
+- **Reviewer:** pending
+
+## Minimized input
+
+Hex (UTF-8):
+
+```text
+{' '.join(f'{b:02x}' for b in doc)}
+```
+
+Escaped:
+
+```text
+{repr(text)[1:-1]}
+```
+
+## Results
+
+| Tool | Result |
+|---|---|
+{table}
+
+## Rationale
+
+To be written at triage, with the W3C citation, or the existing ledger entry this repeats.
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--count", type=int, default=1000)
+    ap.add_argument("--timeout", type=float, default=10.0)
+    ap.add_argument("--out", default="fuzz/out")
+    a = ap.parse_args()
+    # The output directory holds one run's results and nothing else: they are written to a
+    # staging directory of this run's own beside it, which replaces it only once complete.
+    # Resolving the path first makes a symlinked output directory work.
+    out = pathlib.Path(a.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stage = pathlib.Path(tempfile.mkdtemp(prefix=out.name + ".partial-", dir=out.parent))
+    stage.chmod(0o755)  # mkdtemp makes it private; the published directory is not
+    (stage / "candidates").mkdir()
+    panel = Panel(a.timeout)
+    tally = collections.Counter()
+    clusters = collections.defaultdict(list)
+    started = time.monotonic()
+    try:
+        for i, doc in enumerate(gen.documents(a.seed, a.count)):
+            results = panel.ask(doc)
+            if agree(results):
+                tally["agree"] += 1
+                continue
+            pat = pattern(results)
+            if "L" in pat.split():
+                tally["over the spec's budget"] += 1
+                continue
+            if any(v in ("timeout", "crash") for v, _ in results):
+                tally["timeout or crash"] += 1
+                clusters[("TC", pat, "")].append((doc, results, f"{a.seed}:{i}"))
+                continue
+            tally["disagree"] += 1
+            sig = signature(results)
+            small = minimize(panel, doc, sig)
+            small_results = panel.ask(small)
+            if signature(small_results) != sig:  # a flaky tool: keep the original document
+                small, small_results = doc, results
+            clusters[(sig[0], sig[1], skeleton(small))].append((small, small_results, f"{a.seed}:{i}"))
+    finally:
+        panel.close()
+    with open(stage / "findings.jsonl", "w") as f:
+        for k, (key, rows) in enumerate(sorted(clusters.items(), key=lambda kv: -len(kv[1]))):
+            cid = f"{a.seed}-{k:03d}"
+            (stage / "candidates" / f"{cid}.md").write_text(candidate(cid, rows))
+            f.write(json.dumps({"id": cid, "pattern": key[0], "spec": key[1],
+                                "skeleton": key[2], "count": len(rows),
+                                "example": min(rows, key=lambda r: len(r[0]))[0].hex()}) + "\n")
+    if out.exists():
+        shutil.rmtree(out)
+    stage.rename(out)
+    print(f"seed {a.seed}: {a.count} documents in {time.monotonic() - started:.0f} s")
+    for k, v in tally.most_common():
+        print(f"  {k:24} {v}")
+    print(f"clusters: {len(clusters)} (candidates in {out / 'candidates'})")
+    for k, (key, rows) in enumerate(sorted(clusters.items(), key=lambda kv: -len(kv[1]))[:40]):
+        small = min(rows, key=lambda r: len(r[0]))[0]
+        print(f"  {a.seed}-{k:03d} {key[0]:9} spec={key[1]:28} n={len(rows):4} "
+              f"{small.decode('utf-8', 'replace')[:90]!r}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

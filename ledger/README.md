@@ -59,3 +59,10 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0039](0039.md) | libxml2 keeps a CR LF in an entity value as two line ends, so an attribute value gets two spaces (`valid-sa-108`) | IMPL-BUG:libxml2 |
 | [0040](0040.md) | libxml2's tree drops a declaration of the `xml` prefix (`rmt-ns10-028`, `hst-bh-005`) | IMPL-BUG:libxml2 |
 | [0041](0041.md) | libxml2 reports a repeated ID value as an error without validating; the harness counts it as a rejection | CONFIG |
+| [0042](0042.md) | Element Type Match is not checked in an entity's replacement text: `<c></d>` from an entity is accepted as `<c></c>` | SPEC-BUG |
+| [0043](0043.md) | libxml2 reports a namespace name that is not a URI reference as an error | CONFIG |
+| [0044](0044.md) | With entity substitution or attribute defaults on, libxml2 reports an undeclared parameter-entity reference as an error | CONFIG |
+| [0045](0045.md) | libxml2 checks `xml:id` values, from a Recommendation outside v1's scope | CONFIG |
+| [0046](0046.md) | Entity Declared before the first parameter-entity reference: expat and Xerces-C check defaults at their declaration, the spec applies §4.1 to the whole document | STD-AMBIGUITY |
+| [0047](0047.md) | Legal Character in an entity declaration after an unread parameter entity: expat does not check it (as ledger 0023) | IMPL-BUG:expat |
+| [0048](0048.md) | Xerces-C processes attribute-list declarations after an unread parameter-entity reference | IMPL-BUG:xerces-c |
