@@ -122,7 +122,10 @@ which agree four ways. The 61 others minimize into 38 clusters, each traced to o
 
 An earlier run of the same seed also found [0045](../ledger/0045.md) (CONFIG: libxml2 checks
 `xml:id`). No timeouts or crashes, and no document over the spec's expansion budget. The one
-`SPEC-BUG` is the first the fuzzer has found; its fix is a spec change in its own PR.
+`SPEC-BUG` is the first the fuzzer has found. Its fix, a spec change in its own PR, is
+[thepolytheist/pruvo#119](https://github.com/thepolytheist/pruvo/pull/119). The same seed after the fix:
+1,940 documents agree and the 60 others minimize into 37 clusters. The 0042 cluster is gone and
+the others are unchanged. The W3C suite run is unchanged by the fix.
 
 ## Rule coverage (2026-12-07)
 
