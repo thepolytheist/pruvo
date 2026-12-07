@@ -602,7 +602,7 @@ pub open spec fn sub_t(a: Traced<Seq<u32>>, b: Traced<Seq<u32>>) -> bool {
     forall|s: Seq<u32>, o: Seq<Seq<u32>>| #[trigger] a(s, o) ==> b(s, o)
 }
 
-proof fn lemma_eqr_ok()
+pub(crate) proof fn lemma_eqr_ok()
     ensures
         rel_ok(eqr(), g_all()),
         emit_ok(nothing(), nothing(), nothing(), nothing(), eqr()),
@@ -611,7 +611,7 @@ proof fn lemma_eqr_ok()
 }
 
 /// `sub_t` as a simulation with equal traces.
-proof fn lemma_sub_sim(a: Traced<Seq<u32>>, b: Traced<Seq<u32>>)
+pub(crate) proof fn lemma_sub_sim(a: Traced<Seq<u32>>, b: Traced<Seq<u32>>)
     ensures
         sub_t(a, b) ==> sim(a, b, eqr(), g_all()),
         sim(a, b, eqr(), g_all()) ==> sub_t(a, b),
