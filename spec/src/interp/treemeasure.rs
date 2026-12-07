@@ -24,12 +24,14 @@ use crate::expansion::{att_value_t, measure_at, measures_of, name_leaf, nothing}
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::attrs::specified_names;
-use crate::interp::attrs::{defaults_for, is_specified};
+use crate::interp::attrs::{defaults_for_roots, dtd_roots_full, is_specified};
 #[cfg(verus_only)]
 use crate::interp::attrs::{
     key_lt, lemma_default_at_bound, lemma_default_at_unique, lemma_default_of_unique,
     lemma_has_default_at,
 };
+#[cfg(verus_only)]
+use crate::interp::attrs::{roots_full, roots_match};
 #[cfg(verus_only)]
 use crate::interp::defaults::{lemma_tdm_intro, lemma_tdm_witness, tdm_body};
 use crate::interp::entities::internal_entities_of;
@@ -39,7 +41,7 @@ use crate::interp::measure::{Sx, split_summary};
 use crate::interp::measure::{caps_of, cl, comb, combine2, comp, cv, le_c, msr, summ_ok, sv};
 #[cfg(verus_only)]
 use crate::interp::measure::{caps_ok, join_o, lemma_comb_summ};
-use crate::interp::params::{ReadX, dtd_roots_x};
+use crate::interp::params::RootX;
 use crate::interp::refgraph::tables_of;
 use crate::interp::refscan::att_value_refs_of;
 #[cfg(verus_only)]
@@ -1128,11 +1130,13 @@ fn fold_defaults(
 /// Executable: the summary of the measures of the defaults applied to the element whose start tag
 /// is `tag` (`tag_default_measure`), capped by `b`.
 ///
-/// `b` caps the summary's values, not the work: the DTD is read without a budget (`defaults_for`,
-/// `dtd_roots_x`). Call it only on a document whose expansion is within budget
+/// `b` caps the summary's values, not the work: the DTD is read without a budget, once, by the
+/// caller (`attrs::dtd_roots_full`). Call it only on a document whose expansion is within budget
 /// (`spec_expansion_result`), as `attrs::tag_attributes_in` requires.
 #[verifier::spinoff_prover]
-pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
+pub fn tag_summary(sa: bool, x0: &[u32], o: &[u32], roots: &[RootX], tag: &[u32], b: Budget) -> (r: Sx)
+    requires
+        roots_full(sa, x0@, o@, roots@),
     ensures
         summ_ok(|m: (nat, nat, nat)| tag_default_measure(sa, x0@, tag@, m), sv(r), caps_of(b)),
         le_c(sv(r), caps_of(b)),
@@ -1161,7 +1165,7 @@ pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
     proof {
         lemma_tag_names(tag@, ps);
     }
-    let (acc, Ghost(l)) = parts_summary(sa, x0, parts.as_slice(), b);
+    let (acc, Ghost(l)) = parts_summary(sa, x0, o, roots, parts.as_slice(), b);
     proof {
         let pp = pa(sa, x0@, ps[0]);
         lemma_tag_dm(sa, x0@, tag@, ps, l);
@@ -1175,9 +1179,10 @@ pub fn tag_summary(sa: bool, x0: &[u32], tag: &[u32], b: Budget) -> (r: Sx)
 /// `parts[0]` that specifies the attributes `specified_names(parts)`, capped by `b`: the fold over
 /// the list `l` of the attributes it receives a default for (`l_ok`).
 #[verifier::spinoff_prover]
-pub fn parts_summary(sa: bool, x0: &[u32], parts: &[Vec<u32>], b: Budget) -> (r: (Sx, Ghost<Seq<Seq<u32>>>))
+pub fn parts_summary(sa: bool, x0: &[u32], o: &[u32], roots: &[RootX], parts: &[Vec<u32>], b: Budget) -> (r: (Sx, Ghost<Seq<Seq<u32>>>))
     requires
         parts@.len() >= 1,
+        roots_full(sa, x0@, o@, roots@),
     ensures
         summ_ok(fold_upto(pa(sa, x0@, vv(parts@)[0]), r.1@, r.1@.len() as int), sv(r.0), caps_of(b)),
         le_c(sv(r.0), caps_of(b)),
@@ -1198,24 +1203,14 @@ pub fn parts_summary(sa: bool, x0: &[u32], parts: &[Vec<u32>], b: Budget) -> (r:
     let n = parts[0].as_slice();
     let ghost pp = pa(sa, x0@, ps[0]);
     let ghost sp = specified_names(ps);
-    let defs = defaults_for(sa, x0, n, Ghost(ctx));
-    let (rx, roots, _w) = dtd_roots_x(sa, x0);
+    proof {
+        assert(roots_match(sa, x0@, roots@));
+    }
+    let defs = defaults_for_roots(sa, x0, n, roots, Ghost(ctx));
     let ghost rs = crate::params::dtd_roots(sa, x0@);
-    let o: Vec<u32> = match rx {
-        ReadX::Ok(o, _) => o,
-        _ => Vec::new(),
-    };
     proof {
         assert(roots@.len() == rs.len());
-        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {
-            match rx {
-                ReadX::Ok(o2, _) => {
-                    assert(o2 == o);
-                    assert(roots@[i].0 <= o2@.len());
-                },
-                _ => {},
-            }
-        }
+        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {}
         assert forall|q: int| 0 <= q < defs@.len() implies #[trigger] defs@[q].1 < rs.len() by {
             lemma_default_at_bound(ctx, n@, defs@[q].0@, defs@[q].1 as int, defs@[q].2 as int);
         }
@@ -1231,7 +1226,7 @@ pub fn parts_summary(sa: bool, x0: &[u32], parts: &[Vec<u32>], b: Budget) -> (r:
             assert(default_at(ctx, n@, defs@[i].0@, defs@[i].1 as int, defs@[i].2 as int));
         }
     }
-    let (acc, Ghost(l)) = fold_defaults(Ghost(sa), Ghost(x0@), parts, defs.as_slice(), o.as_slice(), roots.as_slice(), b, Ghost(ctx), Ghost(ps));
+    let (acc, Ghost(l)) = fold_defaults(Ghost(sa), Ghost(x0@), parts, defs.as_slice(), o, roots, b, Ghost(ctx), Ghost(ps));
     proof {
         assert forall|x: Seq<u32>| #[trigger] l.contains(x) <==> (has_default(sa, x0@, ps[0], x) && !sp.contains(x)) by {
             if l.contains(x) {
@@ -1304,11 +1299,13 @@ pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: S
         lemma_fold_zero(pp, ts);
         lemma_zero_summ(fold_upto(pp, ts, 0), cc);
     }
+    let (o, roots) = dtd_roots_full(sa, x0);
     let mut i: usize = 0;
     while i < tags.len() && acc.is_some()
         invariant
             ts == vv(tags@),
             pp == tp(sa, x0@),
+            roots_full(sa, x0@, o@, roots@),
             i <= tags@.len(),
             cv(c) == cc,
             cc == caps_of(b),
@@ -1317,7 +1314,7 @@ pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: S
             le_c(sv(acc), cc),
         decreases tags@.len() - i,
     {
-        let sk = tag_summary(sa, x0, tags[i].as_slice(), b);
+        let sk = tag_summary(sa, x0, o.as_slice(), roots.as_slice(), tags[i].as_slice(), b);
         let ghost a0 = acc;
         acc = join_sx(acc, sk, c);
         proof {

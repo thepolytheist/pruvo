@@ -275,9 +275,10 @@ proof fn lemma_ndm_fold(sa: bool, x0: Seq<u32>, ns: Seq<Seq<u32>>, l: Seq<Seq<u3
 
 /// Executable: the summary of the measures of the defaults applied to an element whose names are
 /// `names` (`treetags::names_dm`), capped by `b`.
-pub fn names_summary(sa: bool, x0: &[u32], names: &[Vec<u32>], b: Budget) -> (r: Sx)
+pub fn names_summary(sa: bool, x0: &[u32], o: &[u32], roots: &[crate::interp::params::RootX], names: &[Vec<u32>], b: Budget) -> (r: Sx)
     requires
         names@.len() >= 1,
+        crate::interp::attrs::roots_full(sa, x0@, o@, roots@),
     ensures
         summ_ok(|m: (nat, nat, nat)| names_dm(sa, x0@, vv(names@), m), sv(r), caps_of(b)),
         le_c(sv(r), caps_of(b)),
@@ -316,7 +317,7 @@ pub fn names_summary(sa: bool, x0: &[u32], names: &[Vec<u32>], b: Budget) -> (r:
         assert(vv(parts@) =~= parts_of_names(ns));
         lemma_parts_of_names(ns);
     }
-    let (acc, Ghost(l)) = parts_summary(sa, x0, parts.as_slice(), b);
+    let (acc, Ghost(l)) = parts_summary(sa, x0, o, roots, parts.as_slice(), b);
     proof {
         let pp = pa(sa, x0@, ns[0]);
         assert forall|m: (nat, nat, nat)| #[trigger] fold_upto(pp, l, l.len() as int)(m) <==> names_dm(sa, x0@, ns, m) by {
@@ -423,10 +424,12 @@ pub fn names_list_summary(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>], b: Budget
         lemma_nm_zero(sa, x0@, ns);
         crate::interp::treemeasure::lemma_zero_summ(nm_upto(sa, x0@, ns, 0), cc);
     }
+    let (o, roots) = crate::interp::attrs::dtd_roots_full(sa, x0);
     let mut i: usize = 0;
     while i < nss.len()
         invariant
             ns == vvv(nss@),
+            crate::interp::attrs::roots_full(sa, x0@, o@, roots@),
             forall|q: int| 0 <= q < nss@.len() ==> (#[trigger] nss@[q])@.len() >= 1,
             i <= nss@.len(),
             cv(c) == cc,
@@ -436,7 +439,7 @@ pub fn names_list_summary(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>], b: Budget
             le_c(sv(acc), cc),
         decreases nss@.len() - i,
     {
-        let sk = names_summary(sa, x0, nss[i].as_slice(), b);
+        let sk = names_summary(sa, x0, o.as_slice(), roots.as_slice(), nss[i].as_slice(), b);
         let ghost a0 = acc;
         acc = join_sx(acc, sk, c);
         proof {

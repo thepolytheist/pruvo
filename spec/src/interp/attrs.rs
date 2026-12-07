@@ -37,9 +37,9 @@ use crate::interp::normalize::{lemma_att_norm_unique, lemma_attlist_binds_unique
 #[cfg(verus_only)]
 use crate::interp::normalize::{lemma_pos_unique, lemma_typed_is_def, pre_l, tail_l};
 use crate::interp::params::ReadX;
-use crate::interp::params::dtd_roots_x;
 #[cfg(verus_only)]
 use crate::interp::params::roots_ok;
+use crate::interp::params::{RootX, dtd_roots_x};
 use crate::interp::tags::tag_parts_of;
 #[cfg(verus_only)]
 use crate::interp::tags::vv;
@@ -372,9 +372,89 @@ pub open spec fn key_lt(k: int, p: int, k2: int, p2: int) -> bool {
     k < k2 || (k == k2 && p < p2)
 }
 
+/// The roots `roots` of the DTD as read from `x0` (`params::dtd_roots`), with their declarations.
+pub open spec fn roots_match(sa: bool, x0: Seq<u32>, roots: Seq<RootX>) -> bool {
+    &&& roots.len() == dtd_roots(sa, x0).len()
+    &&& forall|i: int| 0 <= i < roots.len() ==> #[trigger] dtd_roots(sa, x0)[i].3 == roots[i].3@
+}
+
+/// Executable: the roots of the DTD as read from `x0`, read once for every element type whose
+/// defaults are looked up (`defaults_for_roots`).
+pub fn dtd_roots_of(sa: bool, x0: &[u32]) -> (roots: Vec<RootX>)
+    ensures
+        roots_match(sa, x0@, roots@),
+{
+    hide(dtd_roots);
+    hide(crate::params::dtd_read);
+    let (_rx, roots, _o) = dtd_roots_x(sa, x0);
+    let ghost rs = dtd_roots(sa, x0@);
+    assert(roots@.len() == rs.len() && forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@) by {
+        match _rx {
+            ReadX::Ok(o, _) => {
+                assert forall|i: int| 0 <= i < rs.len() implies #[trigger] rs[i].3 == roots@[i].3@ by {
+                    assert(roots@[i].0 <= o@.len());
+                }
+            },
+            _ => {},
+        }
+    }
+    roots
+}
+
+/// The roots `roots` of the DTD as read from `x0`, with the prefix of the DTD as read `o` that
+/// each root's position stands for (`params::dtd_roots`).
+pub open spec fn roots_full(sa: bool, x0: Seq<u32>, o: Seq<u32>, roots: Seq<RootX>) -> bool {
+    &&& roots_match(sa, x0, roots)
+    &&& forall|i: int|
+        0 <= i < roots.len() ==> #[trigger] roots[i].0 <= o.len() && dtd_roots(sa, x0)[i].0 == o.subrange(0, roots[i].0 as int)
+}
+
+/// Executable: the DTD as read from `x0` and its roots (`roots_full`), read once for every element
+/// type whose defaults are looked up or measured.
+pub fn dtd_roots_full(sa: bool, x0: &[u32]) -> (r: (Vec<u32>, Vec<RootX>))
+    ensures
+        roots_full(sa, x0@, r.0@, r.1@),
+{
+    hide(dtd_roots);
+    hide(crate::params::dtd_read);
+    let (rx, roots, _w) = dtd_roots_x(sa, x0);
+    let ghost rs = dtd_roots(sa, x0@);
+    let o: Vec<u32> = match rx {
+        ReadX::Ok(o, _) => o,
+        _ => Vec::new(),
+    };
+    proof {
+        assert(roots@.len() == rs.len());
+        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int)
+            && rs[i].3 == roots@[i].3@ by {
+            match rx {
+                ReadX::Ok(o2, _) => {
+                    assert(o2 == o);
+                    assert(roots@[i].0 <= o2@.len());
+                },
+                _ => {},
+            }
+        }
+        assert forall|i: int| 0 <= i < roots@.len() implies #[trigger] dtd_roots(sa, x0@)[i].3 == roots@[i].3@ by {
+            assert(roots@[i].0 <= o@.len());
+            assert(rs[i].3 == roots@[i].3@);
+        }
+        assert(roots_match(sa, x0@, roots@));
+        assert forall|i: int| 0 <= i < roots@.len() implies #[trigger] roots@[i].0 <= o@.len() && dtd_roots(sa, x0@)[i].0 == o@.subrange(
+            0,
+            roots@[i].0 as int,
+        ) by {
+            assert(roots@[i].0 <= o@.len());
+            assert(rs[i].0 == o@.subrange(0, roots@[i].0 as int));
+        }
+    }
+    (o, roots)
+}
+
 /// Executable: the defaults of the element type `n` in the DTD as read from `x0`, one for each
 /// attribute that has one, ordered by where their binding definitions are read (decision 0012,
-/// point 3): `(name, k, p, value)`, with `default_at(ctx, n, name, k, p)`.
+/// point 3): `(name, k, p, value)`, with `default_at(ctx, n, name, k, p)`. It reads the DTD; to
+/// look up many element types, read its roots once (`dtd_roots_of`) and use `defaults_for_roots`.
 pub fn defaults_for(sa: bool, x0: &[u32], n: &[u32], Ghost(ctx): Ghost<TreeCtx>) -> (out: Vec<DefX>)
     requires
         ctx.sa == sa,
@@ -395,22 +475,38 @@ pub fn defaults_for(sa: bool, x0: &[u32], n: &[u32], Ghost(ctx): Ghost<TreeCtx>)
         forall|i: int, j: int|
             0 <= i < j < out@.len() ==> key_lt(out@[i].1 as int, out@[i].2 as int, out@[j].1 as int, out@[j].2 as int),
 {
+    let roots = dtd_roots_of(sa, x0);
+    defaults_for_roots(sa, x0, n, roots.as_slice(), Ghost(ctx))
+}
+
+/// Executable: `defaults_for`, with the roots of the DTD as read already read (`dtd_roots_of`).
+pub fn defaults_for_roots(sa: bool, x0: &[u32], n: &[u32], roots: &[RootX], Ghost(ctx): Ghost<TreeCtx>) -> (out: Vec<DefX>)
+    requires
+        ctx.sa == sa,
+        ctx.x0 == x0@,
+        roots_match(sa, x0@, roots@),
+    ensures
+        forall|i: int|
+            0 <= i < out@.len() ==> #[trigger] default_at(ctx, n@, out@[i].0@, out@[i].1 as int, out@[i].2 as int) && att_default_of(
+                sa,
+                x0@,
+                n@,
+                out@[i].0@,
+                out@[i].1 as int,
+                out@[i].3@,
+            ),
+        forall|a: Seq<u32>, k: int, p: int|
+            #[trigger] default_at(ctx, n@, a, k, p) ==> exists|i: int|
+                0 <= i < out@.len() && out@[i].0@ == a && out@[i].1 == k && out@[i].2 == p,
+        forall|i: int, j: int|
+            0 <= i < j < out@.len() ==> key_lt(out@[i].1 as int, out@[i].2 as int, out@[j].1 as int, out@[j].2 as int),
+{
     hide(dtd_roots);
     hide(att_default_of);
     hide(default_at);
     hide(crate::params::dtd_read);
-    let (_rx, roots, _o) = dtd_roots_x(sa, x0);
     let ghost rs = dtd_roots(sa, x0@);
-    assert(roots@.len() == rs.len() && forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@) by {
-        match _rx {
-            ReadX::Ok(o, _) => {
-                assert forall|i: int| 0 <= i < rs.len() implies #[trigger] rs[i].3 == roots@[i].3@ by {
-                    assert(roots@[i].0 <= o@.len());
-                }
-            },
-            _ => {},
-        }
-    }
+    assert(roots@.len() == rs.len() && forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@);
     proof {
         assert forall|a: Seq<u32>, k: int, p: int| #[trigger] default_at(ctx, n@, a, k, p) implies 0 <= k < rs.len() by {
             reveal(default_at);
