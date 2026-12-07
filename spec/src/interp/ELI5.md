@@ -78,6 +78,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   names of the defaults of its type it does not specify are (`tag_qnames`,
   `lemma_tree_qnames_tags`). `tree_qnames_x` checks that one tag at a time, without building the
   tree; `document_result` does not use it yet.
+- `treepis.rs`: the same for rule `NS-P-4-NCNAME` (PI targets). It reads the document element's
+  content as its PIs, with each reference read in place, as `defaults::tag_element_t` reads the
+  start tags (`pi_element_t`, `pis_at`; a proof device in `interp/`, not a spec definition). Any
+  such reading agrees with the tree on whether every PI target is an `NCName`, and the tree has
+  one (`lemma_tree_pis`). No checker reads it yet.
 - `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
   does the document element read, directly or through replacement texts, a reference with no
   replacement text (an external entity, an undeclared name that is not predefined, or a declared

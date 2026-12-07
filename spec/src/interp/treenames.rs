@@ -609,7 +609,7 @@ proof fn lemma_events_qnames(ctx: TreeCtx, evs: Seq<Event>)
 }
 
 /// The split and fuel of the document's tree, whose middle is an element.
-proof fn lemma_tree_split(s: Seq<u32>, e: RawElement) -> (r: (Seq<u32>, int, int, nat))
+pub(crate) proof fn lemma_tree_split(s: Seq<u32>, e: RawElement) -> (r: (Seq<u32>, int, int, nat))
     requires
         doc_tree(s, e),
     ensures
