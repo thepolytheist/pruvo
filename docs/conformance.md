@@ -79,5 +79,35 @@ they record that a CR from `&#13;` in an entity's replacement text is written as
 data, and by libxml2 in text and PI data. The spec keeps the CR, as the suite's `valid-sa-068`
 does for text.
 
+## Rule coverage (2026-12-07)
+
+Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
+ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names it: 19 of 23.
+
+| Rule ID | Tests | Rule ID | Tests |
+|---|---|---|---|
+| `P-1-DOCUMENT` | 839 | `WFC-NO-RECURSION` | 6 |
+| `WFC-LEGAL-CHARACTER` | 15 | `WFC-PES-IN-INTERNAL-SUBSET` | 5 |
+| `WFC-ENTITY-DECLARED` | 10 | `WFC-UNIQUE-ATT-SPEC` | 5 |
+| `P-43-CONTENT` | 10 | `NSC-ATTRIBUTES-UNIQUE` | 5 |
+| `NS-P-7-QNAME` | 10 | `NS-P-4-NCNAME` | 5 |
+| `NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES` | 8 | `WFC-PARSED-ENTITY` | 4 |
+| `WFC-NO-EXTERNAL-ENTITY-REFERENCES` | 3 | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` | 3 |
+| `WFC-ELEMENT-TYPE-MATCH` | 2 | `NSC-PREFIX-DECLARED` | 2 |
+| `P-10-ATTVALUE` | 1 | `NSC-NO-PREFIX-UNDECLARING` | 1 |
+| `OUT-OF-SCOPE-UNREAD-ENTITY` | 1 | | |
+
+Not named by any test in scope:
+
+- **`P-39-ELEMENT`, `P-66-CHARREF`, `P-28B-INTSUBSET`:** the rule IDs of component checkers (an
+  element, a character reference, an internal subset). The whole-document outcome checks [1]
+  first, so a document that breaks one of these productions is rejected as `P-1-DOCUMENT`; they
+  are exercised by `spec/tests` through their own checkers.
+- **`WFC-PE-BETWEEN-DECLARATIONS`:** a whole-document verdict (`spec_expansion_result`): an
+  internal parameter entity referenced between declarations whose replacement text is not whole
+  declarations. No test in scope breaks it first. `spec/tests/expansion.rs` and
+  `spec/tests/params.rs` exercise it; the differential fuzzer (plan §5.2) is to reach it against
+  the reference parsers.
+
 The namespace `not-wf` tests of [ledger 0027](../ledger/0027.md) now all agree. Every test in scope
 that should be accepted and is rejected is in ledger 0031 or 0032.

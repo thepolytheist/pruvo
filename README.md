@@ -6,11 +6,16 @@
 
 **A formally specified, machine-checked XML parser in Rust, and a repeatable method for building trustworthy specifications.**
 
-> **Status:** Phase 1 (the executable spec) has started. The proof stack is Verus
-> ([decision 0001](docs/decisions/0001-proof-stack.md)) and the data model is defined
-> ([decision 0002](docs/decisions/0002-data-model.md)). Only `Char`, `Name` and one
-> well-formedness constraint are specified so far. Nothing here is usable yet.
-> The full plan is in [docs/plan.md](docs/plan.md).
+> **Status:** Phase 1 (the executable spec) is done for the v1 scope: XML 1.0 and Namespaces
+> well-formedness, entity expansion with a resource budget, normalization, the document model
+> and its canonical form, each with a checker proven equal to it in
+> [Verus](docs/decisions/0001-proof-stack.md). One gap is open: the spec starts from characters,
+> so it does not yet check an encoding declaration against the bytes
+> ([ledger 0026](ledger/0026.md)). Phase 2 has started: on the W3C conformance
+> suite, every in-scope verdict and canonical output agrees or is explained in the
+> [ledger](ledger/README.md) ([docs/conformance.md](docs/conformance.md)). The verified parser
+> (Phase 3) does not exist yet, so nothing here is a usable parser. The full plan is in
+> [docs/plan.md](docs/plan.md).
 
 ## Why
 
