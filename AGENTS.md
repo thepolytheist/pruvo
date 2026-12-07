@@ -27,7 +27,8 @@ Phase 0's outreach steps 0.5 and 0.6 are open. Proof stack: Verus ([decision
 `P-43-CONTENT`, `P-10-ATTVALUE`, the expansion budget and the T4a statement ([decision
 0006](docs/decisions/0006-entity-expansion.md); `spec_expansion_result` is checked, T4a is
 proven; Entity Declared, Parsed Entity and No External Entity References also apply to
-indirect references there, [ledger 0013](ledger/0013.md)). The references in attribute-list
+indirect references there, [ledger 0013](ledger/0013.md), and Element Type Match to the
+replacement texts read in content, [ledger 0042](ledger/0042.md)). The references in attribute-list
 default values are roots of these constraints, bound where declared, and their expansions count
 in the budget ([decision 0009](docs/decisions/0009-default-values.md), ledgers
 [0021](ledger/0021.md) and [0022](ledger/0022.md)). Line-end and attribute-value normalization, with declared types (`le_norm`, `att_norm`, `att_type_of`,
