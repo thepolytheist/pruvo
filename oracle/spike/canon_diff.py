@@ -101,8 +101,14 @@ def main():
         print(f"\n{pat}: {len(rows)}")
         for name, row in (rows if listing else rows[:5]):
             print(f"  {name}")
+            forms = [x for v, x in row if v == "ok"]
+            # Where the accepted forms first differ, so long forms show what matters.
+            at = 0
+            if len(set(forms)) > 1:
+                at = min(next((k for k, (a, b) in enumerate(zip(f, forms[0])) if a != b),
+                              min(len(f), len(forms[0]))) for f in forms)
             for tool, (v, x) in zip(["spec"] + LIBS, row):
-                shown = x if v == "reject" else repr(x[:100])
+                shown = x if v == "reject" else f"at {at}: " + repr(x[max(0, at - 30):at + 50])
                 print(f"    {tool:9} {v:6} {shown}")
     return 0
 

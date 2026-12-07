@@ -53,3 +53,9 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0033](0033.md) | Clark's canonical form writes the internal subset's PIs; the model, after the Infoset, has none (`ibm-valid-P29-ibm29v01.xml`) | OUT-OF-SCOPE |
 | [0034](0034.md) | A CR from `&#13;` in an entity's replacement text stays a CR; expat writes it as LF in PI data | IMPL-BUG:expat |
 | [0035](0035.md) | A CR from `&#13;` in an entity's replacement text stays a CR; libxml2 writes it as LF, in text and PI data | IMPL-BUG:libxml2 |
+| [0036](0036.md) | Xerces-C accepts an XML declaration whose `VersionNum` is malformed (`not-wf-sa-102`, `o-p26fail1`, `o-p26fail2`) | IMPL-BUG:xerces-c |
+| [0037](0037.md) | Xerces-C misses two namespace constraints: `xmlns` as an element prefix, and namespace names equal only after normalization | IMPL-BUG:xerces-c |
+| [0038](0038.md) | Xerces-C normalizes tokenized attribute values differently: enumerated values untrimmed, a tab from `&#9;` made a space | IMPL-BUG:xerces-c |
+| [0039](0039.md) | libxml2 keeps a CR LF in an entity value as two line ends, so an attribute value gets two spaces (`valid-sa-108`) | IMPL-BUG:libxml2 |
+| [0040](0040.md) | libxml2's tree drops a declaration of the `xml` prefix (`rmt-ns10-028`, `hst-bh-005`) | IMPL-BUG:libxml2 |
+| [0041](0041.md) | libxml2 reports a repeated ID value as an error without validating; the harness counts it as a rejection | CONFIG |
