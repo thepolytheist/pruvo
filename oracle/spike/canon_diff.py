@@ -52,7 +52,12 @@ def run_spec(docs):
     res = [("reject", "ENCODING") for _ in texts]
     for k, line in zip(todo, out):
         v, _, form = line.partition("\t")
-        res[k] = ("ok", "".join(chr(int(h, 16)) for h in form.split())) if v == "ok" else ("reject", v)
+        if v == "ok":
+            res[k] = ("ok", "".join(chr(int(h, 16)) for h in form.split()))
+        elif v == "limit":
+            res[k] = ("limit", v)  # over the expansion budget: no verdict, never an agreement
+        else:
+            res[k] = ("reject", v)
     return res
 
 
@@ -60,7 +65,9 @@ def pattern(results):
     """The shape of a disagreement: `R` for a rejection, and a letter per distinct accepted form."""
     forms, shape = {}, []
     for v, x in results:
-        if v == "reject":
+        if v == "limit":
+            shape.append("L")
+        elif v == "reject":
             shape.append("R")
         else:
             shape.append(forms.setdefault(x, "ABCD"[len(forms)]))
@@ -75,8 +82,13 @@ def corpus(paths):
         if paths:
             for p in paths:
                 p = pathlib.Path(p)
-                for f in sorted(p.rglob("*") if p.is_dir() else [p]):
-                    if f.is_file():
+                if not p.is_dir():
+                    yield str(p), p.read_bytes()  # a file named on the command line
+                    continue
+                root = p.resolve()
+                for f in sorted(p.rglob("*")):
+                    # Inside the directory given: a symbolic link out of it is skipped.
+                    if f.is_file() and root in f.resolve().parents:
                         yield str(f), f.read_bytes()
             return
         for t, base in xr.catalogs():
@@ -90,7 +102,11 @@ def corpus(paths):
 def main():
     args = [a for a in sys.argv[1:] if a != "--list"]
     listing = "--list" in sys.argv
-    names, docs = zip(*corpus(args))
+    found = list(corpus(args))
+    if not found:
+        print("documents: 0 (none in scope: no file, or every one in an encoding out of scope)")
+        return 0
+    names, docs = zip(*found)
     results = [run_spec(docs)] + [run_ref(lib, docs) for lib in LIBS]
     groups = collections.defaultdict(list)
     agree = 0
@@ -101,7 +117,7 @@ def main():
         else:
             groups[pattern(row)].append((name, row))
     print(f"documents: {len(names)}  agree: {agree}  disagree: {len(names) - agree}")
-    print("pattern: spec libxml2 expat xerces-c (R = reject; equal letters = equal forms)")
+    print("pattern: spec libxml2 expat xerces-c (R = reject; L = over the spec's expansion budget; equal letters = equal forms)")
     for pat, rows in sorted(groups.items(), key=lambda g: -len(g[1])):
         print(f"\n{pat}: {len(rows)}")
         for name, row in (rows if listing else rows[:5]):
