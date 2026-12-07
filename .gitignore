@@ -6,3 +6,5 @@
 # W3C XML Conformance Test Suite fetched by scripts/fetch-xmlts.sh
 /oracle/xmlts/
 __pycache__/
+# Differential fuzzing output (fuzz/grammar/run.py)
+/fuzz/out/
