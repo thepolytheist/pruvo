@@ -82,7 +82,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   content as its PIs, with each reference read in place, as `defaults::tag_element_t` reads the
   start tags (`pi_element_t`, `pis_at`; a proof device in `interp/`, not a spec definition). Any
   such reading agrees with the tree on whether every PI target is an `NCName`, and the tree has
-  one (`lemma_tree_pis`). No checker reads it yet.
+  one (`lemma_tree_pis`).
+- `pitread.rs`: the reader of that PI reading, `tagread.rs` with PIs as the items
+  (`element_pis`), and `tree_pis_x`, which checks `NS-P-4-NCNAME` over the tree from it without
+  building the tree. It reads at the fuel that covers the tree (`treefuel::covering_len`), so it
+  finds the PIs of every document that has a tree. `document_result` does not use it yet.
 - `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
   does the document element read, directly or through replacement texts, a reference with no
   replacement text (an external entity, an undeclared name that is not predefined, or a declared

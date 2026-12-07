@@ -45,6 +45,7 @@ pub mod nsnames;
 pub mod outcome;
 pub mod params;
 pub mod pi;
+pub mod pitread;
 pub mod prolog;
 pub mod prolog_layout;
 pub mod references;

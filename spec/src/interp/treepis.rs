@@ -154,9 +154,14 @@ pub open spec fn pt(s: Seq<u32>) -> Seq<u32> {
     choose|t: Seq<u32>| #[trigger] has_target(s, t)
 }
 
+/// The [16] `PI` `p` has a target, and it is a [4] `NCName`.
+pub open spec fn pi_ok(p: Seq<u32>) -> bool {
+    has_target(p, pt(p)) && ns_p_nc_name()(pt(p))
+}
+
 /// The target of every PI among `ps` is a [4] `NCName`.
 pub open spec fn pis_ok(ps: Seq<Seq<u32>>) -> bool {
-    forall|q: int| 0 <= q < ps.len() ==> ns_p_nc_name()(#[trigger] pt(ps[q]))
+    forall|q: int| 0 <= q < ps.len() ==> pi_ok(#[trigger] ps[q])
 }
 
 /// The target of every PI among the nodes `o` and their descendants is a [4] `NCName`.
@@ -262,15 +267,15 @@ pub proof fn lemma_pis_ok_app(a: Seq<Seq<u32>>, b: Seq<Seq<u32>>)
         pis_ok(a + b) == (pis_ok(a) && pis_ok(b)),
 {
     if pis_ok(a + b) {
-        assert forall|q: int| 0 <= q < a.len() implies ns_p_nc_name()(#[trigger] pt(a[q])) by {
+        assert forall|q: int| 0 <= q < a.len() implies pi_ok(#[trigger] a[q]) by {
             assert((a + b)[q] == a[q]);
         }
-        assert forall|q: int| 0 <= q < b.len() implies ns_p_nc_name()(#[trigger] pt(b[q])) by {
+        assert forall|q: int| 0 <= q < b.len() implies pi_ok(#[trigger] b[q]) by {
             assert((a + b)[q + a.len()] == b[q]);
         }
     }
     if pis_ok(a) && pis_ok(b) {
-        assert forall|q: int| 0 <= q < (a + b).len() implies ns_p_nc_name()(#[trigger] pt((a + b)[q])) by {
+        assert forall|q: int| 0 <= q < (a + b).len() implies pi_ok(#[trigger] (a + b)[q]) by {
             if q < a.len() {
                 assert((a + b)[q] == a[q]);
             } else {
@@ -311,6 +316,7 @@ proof fn lemma_pi_node_rel(s: Seq<u32>, o1: Seq<RawNode>)
     crate::interp::tree::lemma_pi_parts_unique(s, t, c, t2, c2);
     lemma_pv_pi(t, c);
     assert(seq![s][0] == s);
+    assert(pi_ok(s) == ns_p_nc_name()(t));
 }
 
 /// The element node `x` of a start tag and the content nodes `inn` holds the PIs of `inn`.
@@ -1182,9 +1188,14 @@ pub proof fn lemma_psim_refs(ctx: TreeCtx, f: nat)
 
 // --- The document element ---------------------------------------------------------------------------------
 
-/// `ps` is a reading of the PIs of the document element `t[i..j]` of the document `t` at its split
-/// `x0`, `i`, `j`, through references nested at most `f` deep. Opaque: unfolding the split loops the
-/// solver; reveal it where its parts are needed.
+/// `ps` is a reading of the PIs of the document element `t[i..j]` (XML 1.0 (Fifth Edition) §3,
+/// production [39]) of the document `t` at its split `x0`, `i`, `j` (§2.8, production [22], the
+/// split of `expansion::doc_split_raw`), through references nested at most `f` deep. Opaque:
+/// unfolding the split loops the solver; reveal it where its parts are needed.
+///
+/// A reading is not evidence of a tree: it reads any [66] `CharRef` by its syntax, while the tree
+/// takes only references to legal characters (ledger 0030), so `<r>&#0;</r>` has a reading and no
+/// tree. `lemma_tree_pis` relates the two only for a document that has a tree.
 #[verifier::opaque]
 pub open spec fn pis_read(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, ps: Seq<Seq<u32>>) -> bool {
     &&& crate::expansion::doc_split_raw(t, x0, i, j)
@@ -1281,7 +1292,7 @@ proof fn lemma_tree_pv(e: RawElement)
 }
 
 /// A trace of [39] as nodes gives one as PIs, at the same fuel, that agrees.
-proof fn lemma_pis_exist(ctx: TreeCtx, f: nat, w: Seq<u32>, o1: Seq<RawNode>) -> (ps: Seq<Seq<u32>>)
+pub(crate) proof fn lemma_pis_exist(ctx: TreeCtx, f: nat, w: Seq<u32>, o1: Seq<RawNode>) -> (ps: Seq<Seq<u32>>)
     requires
         tree_element_t(ctx, ref_nodes(nodes_at(ctx, f)))(w, o1),
     ensures
