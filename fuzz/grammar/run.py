@@ -26,8 +26,31 @@ from workers import Panel, TOOLS, agree, pattern  # noqa: E402
 MAX_ASKS = 600  # per minimization
 
 
+# Markup units the first pass tries to remove whole, largest first: an element with its
+# content, a declaration, a comment, a PI, CDATA, an attribute, a reference, a run of spaces.
+UNITS = [
+    re.compile(r"<([^\s/>!?]+)[^<>]*>[^<]*</\1>", re.S),
+    re.compile(r"<!(ENTITY|ATTLIST|ELEMENT|NOTATION)\b[^>]*>", re.S),
+    re.compile(r"<!--.*?-->", re.S),
+    re.compile(r"<\?.*?\?>", re.S),
+    re.compile(r"<!\[CDATA\[.*?\]\]>", re.S),
+    re.compile(r"<[^\s/>!?]+[^<>]*/>", re.S),
+    re.compile(r"\s+[^\s=<>]+\s*=\s*(\"[^\"]*\"|'[^']*')", re.S),
+    re.compile(r"[&%][^;&%<\s]+;"),
+    re.compile(r"\s+"),
+]
+
+
+def signature(results):
+    """What a minimized document must keep: the disagreement pattern and the spec's verdict
+    (its rule ID when it rejects), so the small document shows the same thing."""
+    v, x = results[0]
+    return pattern(results), (x if v == "reject" else v)
+
+
 def minimize(panel, doc, target):
-    """A smaller document with the same disagreement pattern: ddmin over characters."""
+    """A smaller document with the same `signature`: whole markup units first (`UNITS`, until
+    none can go), then ddmin over characters."""
     s = doc.decode("utf-8", "surrogatepass")
     asks = 0
 
@@ -35,8 +58,19 @@ def minimize(panel, doc, target):
         nonlocal asks
         asks += 1
         r = panel.ask(t.encode("utf-8", "surrogatepass"))
-        return not agree(r) and pattern(r) == target
+        return not agree(r) and signature(r) == target
 
+    changed = True
+    while changed and asks < MAX_ASKS:
+        changed = False
+        for unit in UNITS:
+            for m in reversed(list(unit.finditer(s))):
+                t = s[:m.start()] + s[m.end():]
+                if t and asks < MAX_ASKS and same(t):
+                    s, changed = t, True
+                    break
+            if changed:
+                break
     n = 2
     while len(s) >= 2 and asks < MAX_ASKS:
         chunk = max(1, len(s) // n)
@@ -137,10 +171,12 @@ def main():
                 clusters[("TC", pat, "")].append((doc, results, f"{a.seed}:{i}"))
                 continue
             tally["disagree"] += 1
-            small = minimize(panel, doc, pat)
+            sig = signature(results)
+            small = minimize(panel, doc, sig)
             small_results = panel.ask(small)
-            spec = results[0][1] if results[0][0] == "reject" else results[0][0]
-            clusters[(pat, spec, skeleton(small))].append((small, small_results, f"{a.seed}:{i}"))
+            if signature(small_results) != sig:  # a flaky tool: keep the original document
+                small, small_results = doc, results
+            clusters[(sig[0], sig[1], skeleton(small))].append((small, small_results, f"{a.seed}:{i}"))
     finally:
         panel.close()
     with open(out / "findings.jsonl", "w") as f:
