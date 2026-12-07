@@ -74,13 +74,26 @@ spec_bytes_result(x: Seq<u8>, b: Budget) -> Outcome
 over characters (T4a and the others); a statement over bytes, when the parser needs one, is a
 separate decision.
 
-**2. Detection by byte order mark only.** `EF BB BF` is UTF-8, `FE FF` UTF-16 big-endian,
-`FF FE` UTF-16 little-endian. The mark is dropped; it is not a character of the document.
-Without a mark the document is UTF-8: §4.3.3 requires an entity with no encoding declaration
-to be UTF-8 or UTF-16, and UTF-16 to begin with the mark. Appendix F's other signatures (UTF-16 without a mark, UCS-4,
-EBCDIC) are not recognized: such bytes are read as UTF-8, and their `00` bytes or EBCDIC
-letters fail later, as `WFC-LEGAL-CHARACTER` or `P-1-DOCUMENT`. That is a defined rejection,
-though not a specific one; see the points to check in review.
+**2. Detection: the byte order mark, then appendix F's signatures of `<?`.** By the first bytes:
+
+| First bytes | Detected | Mark dropped |
+|---|---|---|
+| `EF BB BF` | UTF-8 | yes |
+| `FE FF` | UTF-16, big-endian | yes |
+| `FF FE` | UTF-16, little-endian | yes |
+| `00 3C 00 3F` | UTF-16BE, no mark | (none) |
+| `3C 00 3F 00` | UTF-16LE, no mark | (none) |
+| `00 00 00 3C`, `3C 00 00 00`, `00 00 3C 00`, `00 3C 00 00` (UCS-4), `4C 6F A7 94` (EBCDIC) | an encoding v1 does not read | (none) |
+| anything else | UTF-8 | (none) |
+
+A mark is not a character of the document (§4.3.3), so it is dropped. Without a mark and without
+one of these signatures the document is UTF-8: §4.3.3 requires an entity with no encoding
+declaration to be UTF-8 or UTF-16, and UTF-16 to begin with the mark. The signatures of
+appendix F (non-normative) are what "declaration detection" in the plan's v1 scope reads: a
+document in UTF-16BE or UTF-16LE without a mark is in scope, but only with a declaration that
+names it (point 5). UCS-4 and EBCDIC are recognized only to be rejected by name, with
+`OUT-OF-SCOPE-ENCODING`, rather than read as UTF-8 and rejected for their `00` bytes or, for
+EBCDIC, its byte `A7`.
 
 **3. Decoding as Unicode defines it.** `utf8_decode` reads the well-formed UTF-8 byte sequences
 of Unicode §3.9, Table 3-7 (RFC 3629): no overlong forms, no encoded surrogates
@@ -99,7 +112,12 @@ nothing here; the document grammar rejects it as it does now.
 
 **5. Agreement.** Names are compared with ASCII case folded. With `D` the declared name:
 
-- no declaration: no constraint;
+- UCS-4 or EBCDIC detected (point 2): an encoding v1 does not read (fatal error 4), whatever the
+  declaration;
+- UTF-16BE or UTF-16LE detected without a mark: `D` must be `UTF-16BE` or `UTF-16LE`
+  respectively; no declaration, or any other name, is a mismatch (fatal error 3: these bytes
+  are not UTF-16, which needs the mark, nor UTF-8);
+- otherwise, no declaration: no constraint;
 - `D` is `UTF-8`: the detected encoding must be UTF-8;
 - `D` is `UTF-16`: the detected encoding must be UTF-16, that is, the document starts with a
   UTF-16 mark;
@@ -111,7 +129,7 @@ nothing here; the document grammar rejects it as it does now.
 
 | Rule ID | §4.3.3 fatal error | When |
 |---|---|---|
-| `OUT-OF-SCOPE-ENCODING` | 4 | point 5, last case |
+| `OUT-OF-SCOPE-ENCODING` | 4 | point 5: UCS-4 or EBCDIC, or another name without a mark |
 | `ENC-DECLARATION-MISMATCH` | 3 | point 5, the mismatches |
 | `ENC-ILLEGAL-BYTE-SEQUENCE` | 1 and 2 | the bytes after the mark do not decode |
 
@@ -153,9 +171,12 @@ agreements with the suite, and 0026 can be closed. libxml2's and expat's verdict
 
 - **Keep decoding in the harness.** Then the rejections above have no rule ID, and the trusted
   artifact does not say which bytes are a document. The plan puts encodings in v1's scope.
-- **Autodetect as appendix F describes** (UTF-16 without a mark, UCS-4, EBCDIC). Appendix F is
-  non-normative, §4.3.3 requires the mark for UTF-16, and v1 reads neither UCS-4 nor EBCDIC. Point 2
-  reads such bytes as UTF-8 and rejects them.
+- **Byte order marks only, everything else as UTF-8.** Simpler, but a document in UTF-16BE
+  without a mark, with a declaration that names it, is legal XML (the mark is required of
+  `UTF-16`, not of `UTF-16BE`), all three parsers read it, and the plan's scope says
+  "declaration detection". Read as UTF-8 it fails on its `00` bytes, with a rule that does not
+  name the cause.
+- **Read UCS-4 too.** v1's scope is UTF-8 and UTF-16.
 - **Accept the names of encodings that are subsets of UTF-8** (`US-ASCII`) when the bytes are
   ASCII. All three parsers do. It widens v1's scope past the plan; it can be added later as a
   new item without changing these.
@@ -168,9 +189,14 @@ agreements with the suite, and 0026 can be closed. libxml2's and expat's verdict
   it. The proposal calls it a mismatch: under RFC 2781 those names mean no mark, so `FE FF`
   would be the character U+FEFF before `<?xml`, which [22] does not allow. The alternative is to
   accept the name that matches the mark's byte order.
-- **Appendix F signatures** (point 2). Reading them as UTF-8 rejects them through the grammar.
-  The alternative is to recognize the signatures and reject them as `OUT-OF-SCOPE-ENCODING` (UCS-4,
-  EBCDIC) or `ENC-ILLEGAL-BYTE-SEQUENCE` (UTF-16 without a mark), which names the real cause.
+- **UTF-16 without a mark** (points 2 and 5). In scope only with a declaration that names
+  `UTF-16BE` or `UTF-16LE` to match the signature, as all three parsers read it. Without a
+  declaration, expat reads it and libxml2 and Xerces-C reject it; the proposal calls it a
+  mismatch. The alternative is to leave mark-less UTF-16 out of v1 and reject it as
+  `OUT-OF-SCOPE-ENCODING`.
+- **UCS-4 and EBCDIC signatures** (point 2), recognized only to be rejected as
+  `OUT-OF-SCOPE-ENCODING`. Without them, UCS-4 would fail on its `00` bytes through the grammar,
+  and EBCDIC as `ENC-ILLEGAL-BYTE-SEQUENCE` (its byte `A7` is a stray UTF-8 continuation byte).
 - **The rule ID names** (point 6), in particular `ENC-` as a new prefix for §4.3.3's fatal errors.
 - **`OUT-OF-SCOPE-ENCODING` as `NotWellFormed`** (point 6), as for `OUT-OF-SCOPE-UNREAD-ENTITY`.
 
