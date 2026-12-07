@@ -20,8 +20,19 @@ docker build -t pruvo-oracle-xerces-c oracle/docker/xerces-c
 docker run --rm --network none -v "$PWD:/w:ro" pruvo-oracle-xerces-c SAX2Count /w/doc.xml
 ```
 
-Each exits 0 on a well-formed document and non-zero otherwise. The common CLI contract
-(input bytes in, `accept + canonical tree` or `reject` out) is Phase 2 work.
+Each exits 0 on a well-formed document and non-zero otherwise.
+
+Each image also has `pruvo-canon` (`docker/<name>/canon.c`, or `canon.cpp` for Xerces-C), the
+common contract for differential runs (plan §5.2): one document per line on stdin, as
+hexadecimal bytes, and one line per document on stdout, `ok<TAB><canonical form as hexadecimal
+UTF-8>` or `reject<TAB><message>`. The canonical form is decision 0013's, without the PIs of the
+DTD (ledger 0033). `spike/canon_diff.py` runs the spec and the three parsers on the same
+documents and groups their disagreements:
+
+```bash
+printf '<a/>' | od -An -tx1 | tr -d ' \n' | docker run --rm --network none -i pruvo-oracle-expat pruvo-canon
+python3 oracle/spike/canon_diff.py          # the W3C suite's tests in scope; or give files
+```
 
 ## W3C XML Conformance Test Suite
 

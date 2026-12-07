@@ -15,10 +15,15 @@ RUN curl -fsSLo xerces-c.tar.xz \
     && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/xerces-c \
         -Dnetwork=OFF -Dtranscoder=iconv \
     && cmake --build build -j"$(nproc)" && cmake --install build
+# The differential-fuzzing contract (canon.cpp): one document per line in, ok/reject per line out.
+COPY canon.cpp /src/canon.cpp
+RUN c++ -O2 -Wall -Werror -std=c++17 -o /opt/xerces-c/bin/pruvo-canon /src/canon.cpp \
+        -I/opt/xerces-c/include -L/opt/xerces-c/lib -lxerces-c
 
 FROM ${BASE_IMAGE}
 COPY --from=build /opt/xerces-c /opt/xerces-c
 ENV PATH=/opt/xerces-c/bin:$PATH LD_LIBRARY_PATH=/opt/xerces-c/lib
 # Run with: docker run --rm --network none -v "$PWD:/w:ro" pruvo-oracle-xerces-c SAX2Count /w/doc.xml
+#       or: docker run --rm --network none -i pruvo-oracle-xerces-c pruvo-canon   (see canon.cpp)
 ENTRYPOINT []
 CMD ["SAX2Count", "-?"]

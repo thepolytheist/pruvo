@@ -16,15 +16,21 @@ This folder is where Pruvo's answers get compared against the outside world: the
 ## What's inside
 
 - `docker/`: one Dockerfile each for libxml2, expat and Xerces-C, built from pinned,
-  checksum-checked sources and always run with networking off. CI
-  (`.github/workflows/oracle.yml`) builds them and checks that each accepts a good document
-  and rejects a bad one.
+  checksum-checked sources and always run with networking off. Each image also builds a small
+  program, `pruvo-canon` (`canon.c`, or `canon.cpp` for Xerces-C), that reads documents and
+  answers "rejected" or "accepted, and here is its canonical form", so all three parsers
+  answer in the same shape as the spec. CI (`.github/workflows/oracle.yml`) builds them and
+  checks that each accepts a good document, rejects a bad one, and that `pruvo-canon` answers
+  as it should.
 - `examples/`: small Rust programs. Most read documents on stdin and print Pruvo's verdict by
   calling the verified checkers. For example, `suite_check.rs` runs the full sequence of
-  document checks used for the W3C suite. A few do other jobs: `billion_laughs.rs` measures
+  document checks used for the W3C suite, and prints the canonical form of an accepted
+  document. `rule_ids.rs` prints every rule ID, from the compiled spec. A few do other jobs: `billion_laughs.rs` measures
   entity-expansion attacks against the budget, and the `*_classes.rs` programs print which
   code points the checkers accept in a given position, for the spikes to compare.
-- `spike/`: Python scripts that drive comparisons. `xmlts_run.py` runs the W3C suite. The
+- `spike/`: Python scripts that drive comparisons. `xmlts_run.py` runs the W3C suite.
+  `canon_diff.py` gives the same documents to the spec and the three `pruvo-canon` programs
+  and groups the cases where their verdicts or canonical forms differ. The
   `*_diff.py` scripts each focus on one area (parameter entities, attribute values,
   PIs, ...): they generate documents, ask Pruvo and the Docker parsers, and print the
   disagreements.
@@ -46,6 +52,9 @@ points, which `xmlts_run.py` compares with the test's output file (decision 0013
 containers (`xmllint` for libxml2, `xmlwf` for expat, `SAX2Count` for Xerces-C). The answer
 is "rejected" when the exit status is non-zero or the output contains an `error` diagnostic,
 and "accepted" otherwise. Ledger entries 0001 and 0002 explain why diagnostics count.
+`canon_diff.py` instead talks to each image's `pruvo-canon`: hexadecimal bytes in, one line per
+document out, `ok` with the canonical form or `reject` with a message. There too an error
+diagnostic rejects and a warning does not.
 
 **Translation done outside the proofs:** the scripts decode bytes to code points, drop the
 byte-order mark, and find the internal subset with a plain scan. That code is not verified,
@@ -53,9 +62,9 @@ so a disagreement can come from it rather than from the spec.
 
 ## Gotchas
 
-- Against the reference parsers, the comparison is accept/reject only. Against the W3C
-  suite's output files, accepted documents are also compared in the canonical form (decision
-  0013). The one known output-file difference is ledger 0033. Ledger entries 0034 and 0035 are
+- The `*_diff.py` spikes compare accept/reject only. `canon_diff.py` also compares the
+  canonical forms of accepted documents, and so does the W3C suite run against its output
+  files (decision 0013). The one known output-file difference is ledger 0033. Ledger entries 0034 and 0035 are
   not output-file differences: they record how expat and libxml2 handle a CR from an entity.
 - Each parser runs with chosen flags (for example `xmlwf -p`, so that expat reads parameter
   entities). Some disagreements are only defaults. The ledger classifies those as `CONFIG`.

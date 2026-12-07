@@ -14,10 +14,15 @@ RUN curl -fsSLo expat.tar.xz \
     && tar xf expat.tar.xz --strip-components=1 \
     && ./configure --prefix=/opt/expat --without-docbook \
     && make -j"$(nproc)" && make install
+# The differential-fuzzing contract (canon.c): one document per line in, ok/reject per line out.
+COPY canon.c /src/canon.c
+RUN cc -O2 -Wall -Werror -o /opt/expat/bin/pruvo-canon /src/canon.c \
+        -I/opt/expat/include -L/opt/expat/lib -lexpat
 
 FROM ${BASE_IMAGE}
 COPY --from=build /opt/expat /opt/expat
 ENV PATH=/opt/expat/bin:$PATH LD_LIBRARY_PATH=/opt/expat/lib
 # Run with: docker run --rm --network none -i pruvo-oracle-expat xmlwf
+#       or: docker run --rm --network none -i pruvo-oracle-expat pruvo-canon   (see canon.c)
 ENTRYPOINT []
 CMD ["xmlwf", "-v"]

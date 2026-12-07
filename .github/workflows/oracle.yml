@@ -1,7 +1,8 @@
 name: Reference implementations
 
 # Builds the pinned libxml2, expat and Xerces-C images and checks each one accepts a
-# well-formed document and rejects a malformed one, with networking disabled.
+# well-formed document and rejects a malformed one, with networking disabled; and that each
+# image's `pruvo-canon` keeps the differential contract (oracle/spike/canon_diff.py).
 on:
   push:
     paths: ["oracle/docker/**", "PINS.md", ".github/workflows/oracle.yml"]
@@ -41,3 +42,12 @@ jobs:
             echo "expected ${{ matrix.impl }} to reject a mismatched end tag" >&2
             exit 1
           fi
+      - name: pruvo-canon writes the canonical form, or rejects
+        run: |
+          # <a x="1"><b/></a> and <a><b></a>, as hexadecimal bytes, one per line.
+          out=$(printf '%s\n%s\n' 3c6120783d2231223e3c622f3e3c2f613e 3c613e3c623e3c2f613e \
+            | docker run --rm --network none -i "$IMAGE" pruvo-canon)
+          echo "$out"
+          # <a x="1"><b></b></a>, then a rejection.
+          test "$(echo "$out" | sed -n 1p)" = "$(printf 'ok\t3c6120783d2231223e3c623e3c2f623e3c2f613e')"
+          echo "$out" | sed -n 2p | grep -q '^reject'$'\t'
