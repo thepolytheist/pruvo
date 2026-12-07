@@ -17,7 +17,7 @@ Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p
 --example suite_check`.
 Usage: python3 fuzz/grammar/run.py [--seed N] [--count N] [--timeout S] [--out DIR]
 """
-import argparse, collections, json, pathlib, re, shutil, sys, time
+import argparse, collections, json, pathlib, re, shutil, sys, tempfile, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gen  # noqa: E402
@@ -151,11 +151,13 @@ def main():
     ap.add_argument("--out", default="fuzz/out")
     a = ap.parse_args()
     # The output directory holds one run's results and nothing else: they are written to a
-    # staging directory beside it, which replaces it only once complete.
-    out = pathlib.Path(a.out)
-    stage = out.with_name(out.name + ".partial")
-    shutil.rmtree(stage, ignore_errors=True)
-    (stage / "candidates").mkdir(parents=True)
+    # staging directory of this run's own beside it, which replaces it only once complete.
+    # Resolving the path first makes a symlinked output directory work.
+    out = pathlib.Path(a.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stage = pathlib.Path(tempfile.mkdtemp(prefix=out.name + ".partial-", dir=out.parent))
+    stage.chmod(0o755)  # mkdtemp makes it private; the published directory is not
+    (stage / "candidates").mkdir()
     panel = Panel(a.timeout)
     tally = collections.Counter()
     clusters = collections.defaultdict(list)
@@ -190,7 +192,8 @@ def main():
             f.write(json.dumps({"id": cid, "pattern": key[0], "spec": key[1],
                                 "skeleton": key[2], "count": len(rows),
                                 "example": min(rows, key=lambda r: len(r[0]))[0].hex()}) + "\n")
-    shutil.rmtree(out, ignore_errors=True)
+    if out.exists():
+        shutil.rmtree(out)
     stage.rename(out)
     print(f"seed {a.seed}: {a.count} documents in {time.monotonic() - started:.0f} s")
     for k, v in tally.most_common():
