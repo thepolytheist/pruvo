@@ -83,8 +83,8 @@ does for text.
 
 `oracle/spike/canon_diff.py` gives each in-scope test's document to the spec and to libxml2,
 expat and Xerces-C through their `pruvo-canon` programs (plan §5.2, step 1), and compares
-verdicts and, where all accept, canonical forms. Of 1,736 documents, 1,719 agree four ways. The
-17 others:
+verdicts and, where all accept, canonical forms. Of 1,727 documents (the tests in scope, as
+above), 1,711 agree four ways. The 16 others:
 
 | Pattern (spec, libxml2, expat, Xerces-C) | Tests | Why |
 |---|---|---|
@@ -92,7 +92,7 @@ verdicts and, where all accept, canonical forms. Of 1,736 documents, 1,719 agree
 | libxml2's form differs | 4 | a CR from an entity becomes LF ([0035](../ledger/0035.md), `valid-sa-068`); CR LF in an entity value counted twice ([0039](../ledger/0039.md)); `xmlns:xml` dropped ([0040](../ledger/0040.md), 2) |
 | Xerces-C's form differs | 2 | tokenized attribute values normalized differently ([0038](../ledger/0038.md)) |
 | libxml2 alone rejects | 2 | a repeated ID reported as an error without validating ([0041](../ledger/0041.md)); `uri01`, an `error` test |
-| spec and libxml2 reject, expat and Xerces-C accept | 2 | `rmt-e3e-13` ([0032](../ledger/0032.md)); `rmt-ns10-006`, an `error` test |
+| spec and libxml2 reject, expat and Xerces-C accept | 1 | `rmt-e3e-13` ([0032](../ledger/0032.md)) |
 | spec and Xerces-C accept, libxml2 and expat reject | 1 | `rmt-e2e-61`: the encoding declaration is not checked against the bytes ([0026](../ledger/0026.md)) |
 | spec and libxml2 accept, expat and Xerces-C reject | 1 | `hst-lhs-008`, likewise ([0026](../ledger/0026.md)) |
 
