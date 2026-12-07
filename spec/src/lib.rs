@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod attlist;
+pub mod canonical;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;

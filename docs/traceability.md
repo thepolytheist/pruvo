@@ -137,6 +137,7 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §2.8, §2.9, §4.3.3; Infoset §2.1 | The values of [23] `XMLDecl`: [26] `VersionNum`, [81] `EncName`, [32] `SDDecl` | `docmodel::xml_decl_of` (`quoted_value`) | n/a | `interp::docmodel::xml_decl_values` (the only values: `lemma_decl_reader`) | `spec/tests/docmodel.rs` |
 | XML 1.0 5e §2.8 [22], [27]; Infoset §2.1 | The comments and PIs of the prolog and after the document element | `docmodel::misc_t`, `miscs_of`, `prolog_model` | n/a | `interp::docmodel::misc_run_of` (one trace: `misc_run`), `prolog_positions` | `spec/tests/docmodel.rs` |
 | XML 1.0 5e §2.1 [1]; Infoset §2.1 | The document as a `model::Document` (decision 0012, point 6) | `docmodel::doc_model` | n/a | `interp::docmodel::document_model` (sound and unique: `lemma_doc_reader`) | `spec/tests/docmodel.rs` |
+| Decision 0013; Infoset §2.2–§2.4, §2.6, §2.7 | The canonical form of an accepted document (James Clark's first form, the W3C suite's output files) | `canonical::canonical` (`node_out`, `escape`, `sort_atts`; ordered and a permutation: `interp::canonical::lemma_sort_atts`) | n/a | `interp::canonical::canonical_x` (over the root's events: `walk`, `lemma_walk_node`) | `spec/tests/canonical.rs` |
 
 ## Data model
 

@@ -1,6 +1,7 @@
 # 0013: The canonical form
 
-- **Status:** Proposed: the design is for review.
+- **Status:** Accepted (#113). Points 1, 2 and 5 are implemented: `spec/src/canonical.rs`,
+  `spec/src/interp/canonical.rs`. Point 6 is the next PR.
 - **Date:** 2026-12-07
 - **Plan step:** Phase 1, step 7 (plan §4): the canonical output form, "compatible with the
   canonical form used by the W3C suite's output tests", so that trees from all implementations
@@ -16,9 +17,9 @@ form in which the spec's tree and the reference parsers' trees can be compared a
 
 **The W3C suite's output files** are in James Clark's canonical XML, the form of his `xmltest`
 tests and of expat's `xmlwf -d`. Of the in-scope tests (`oracle/spike/xmlts_run.py`'s scope),
-262 have an output file (`OUTPUT`). 250 are in the *first* form; 12 are in the *second* form,
+262 have an output file (`OUTPUT`). 249 are in the *first* form; 13 are in the *second* form,
 which adds a `<!DOCTYPE` with the document's notations (`valid-sa-069`, `-076`, `-090`, `-091`,
-`sa02`, `ibm-valid-P56-ibm56v08.xml`, `-P57-ibm57v01.xml`, `-P58-ibm58v01.xml`,
+`sa02`, `ibm-valid-P29-ibm29v01.xml`, `-P56-ibm56v08.xml`, `-P57-ibm57v01.xml`, `-P58-ibm58v01.xml`,
 `-P58-ibm58v02.xml`, `-P82-ibm82v01.xml`, `ibm-invalid-P58-ibm58i01.xml`, `-ibm58i02.xml`). None
 of the 262 is a namespace test. Ten contain non-ASCII characters, written as UTF-8.
 
@@ -80,10 +81,11 @@ escapes above. Because a CR can reach the tree only through `&#13;`, it is writt
 `&#13;`.
 
 **4. The second form is not specified.** The model has no notations (decision 0002 left
-Infoset §2.10 out: they matter only to validity). For the 12 tests whose output is in the second
+Infoset §2.10 out: they matter only to validity). For the 13 tests whose output is in the second
 form, the harness compares the spec's first form with the output file after removing its
-document type declaration (`<!DOCTYPE`, through the `]>` and the LF after it). The conformance
-report lists those 12 as compared that way. Adding notations to the model is left for a later
+document type declaration (`<!DOCTYPE`, through the `]>` and the LF after it) wherever it occurs:
+in `ibm-valid-P29-ibm29v01.xml` it follows a PI. The conformance report lists those 13 as
+compared that way. Adding notations to the model is left for a later
 decision, if Phase 2 needs it.
 
 **5. The checker.** `interp/canonical.rs` writes a `DocumentX` out (`canonical_x`), with
@@ -109,7 +111,7 @@ No rule ID is added: the canonical form says nothing about whether a document is
 - **Compare trees, not bytes**, by parsing each output file. That puts a second, unverified XML
   parser in the harness, and plan §4 step 7 asks for a byte-for-byte comparison.
 - **Specify the second form too.** It needs notations in the model and the document type
-  declaration's name, for 12 tests and no well-formedness rule. Point 4 compares those tests on
+  declaration's name, for 13 tests and no well-formedness rule. Point 4 compares those tests on
   the rest of their output instead.
 - **Sort in UTF-16 order**, as a Java implementation of Clark's form would. It differs from code
   point order only for names with characters above U+FFFF, and expat, the reference this form

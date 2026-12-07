@@ -9,6 +9,7 @@ pub mod attlist;
 pub mod attrs;
 pub mod attrsexist;
 pub mod build;
+pub mod canonical;
 pub mod cdata;
 pub mod chardata;
 pub mod chars;

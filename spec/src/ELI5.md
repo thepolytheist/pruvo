@@ -38,6 +38,9 @@ numbered production, such as `p_element` for production [39]:
   XML declaration's values, the comments and processing instructions around the root element,
   and the root element), `model.rs` (the final result types), and `outcome.rs` (`spec_document_result`: every rule in
   order, then the document, the spec's answer for a whole document).
+- **Output:** `canonical.rs` (`canonical`: an accepted document written out in James Clark's
+  canonical form, the form of the W3C suite's output files, so that trees from different parsers
+  can be compared as text; decision 0013).
 - `interp/`: the checkers and proofs.
 
 ## `grammar.rs` and `traced.rs`

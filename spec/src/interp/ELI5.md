@@ -165,6 +165,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   `treenames.rs`, `pitread.rs` and `docmodel::doc_miscs`). An accepted document carries its
   `model::Document`: a document that passes the rules has a tree (`treeexists.rs`), so the builder
   always finds it.
+- `canonical.rs`: writes an accepted document out in the canonical form (`canonical_x`, equal to
+  `canonical` for the `model::Document` the document's events stand for). It walks the root
+  element's events with a stack of open element names (`walk`; `lemma_walk_node` shows this
+  writes what `node_out` writes), and sorts each start tag's attributes with the spec's own
+  insertion sort. `lemma_sort_atts` shows that sort orders the attributes and keeps them all.
 
 ## The contract every checker states
 
