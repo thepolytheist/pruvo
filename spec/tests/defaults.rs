@@ -88,7 +88,9 @@ fn defaults() {
 
 /// The capped summary of the defaults' charges for one start tag, as `(depth, count, size)`.
 fn tag_charge(x: &str, tag: &str, b: pruvo_spec::expansion::Budget) -> Option<(u128, u128, u128)> {
-    pruvo_spec::interp::treemeasure::tag_summary(false, &cps(x), &cps(tag), b)
+    let x0 = cps(x);
+    let (o, roots) = pruvo_spec::interp::attrs::dtd_roots_full(false, &x0);
+    pruvo_spec::interp::treemeasure::tag_summary(false, &x0, &o, &roots, &cps(tag), b)
 }
 
 #[test]

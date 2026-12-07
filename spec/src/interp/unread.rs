@@ -18,16 +18,19 @@ use crate::expansion::doc_split_raw;
 use crate::expansion::element_refs;
 #[cfg(verus_only)]
 use crate::expansion::{att_value_t, name_leaf, nothing, ref_path};
-use crate::interp::attrs::defaults_for;
+use crate::interp::attrs::{defaults_for_roots, dtd_roots_full};
 #[cfg(verus_only)]
 use crate::interp::attrs::{lemma_default_at_bound, lemma_default_of_unique, lemma_has_default_at};
+#[cfg(verus_only)]
+use crate::interp::attrs::{roots_full, roots_match};
 use crate::interp::entities::in_names;
 use crate::interp::entities::{dtd_text_of, internal_entities_of, is_doc_standalone};
 #[cfg(verus_only)]
 use crate::interp::normalize::ctx_ok;
 use crate::interp::normalize::le_norm_of;
 use crate::interp::normalize::{EntityX, entity_of, norm_ctx_of};
-use crate::interp::params::{ReadX, dtd_roots_x};
+use crate::interp::params::RootX;
+
 use crate::interp::refgraph::{build_graph, reach_idx, tables_of};
 #[cfg(verus_only)]
 use crate::interp::refgraph::{from_roots, lemma_reach};
@@ -284,9 +287,10 @@ pub open spec fn tag_bad(sa: bool, x0: Seq<u32>, names: Seq<Seq<u32>>) -> bool {
 }
 
 /// Executable: `tag_bad(sa, x0, names)`.
-fn tag_bad_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
+fn tag_bad_x(sa: bool, x0: &[u32], o: &[u32], roots: &[RootX], names: &[Vec<u32>]) -> (r: bool)
     requires
         names@.len() >= 1,
+        roots_full(sa, x0@, o@, roots@),
     ensures
         r == tag_bad(sa, x0@, vv(names@)),
 {
@@ -300,24 +304,14 @@ fn tag_bad_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
     proof {
         assert(n@ == ns[0]);
     }
-    let defs = defaults_for(sa, x0, n, Ghost(ctx));
-    let (rx, roots, _w) = dtd_roots_x(sa, x0);
+    proof {
+        assert(roots_match(sa, x0@, roots@));
+    }
+    let defs = defaults_for_roots(sa, x0, n, roots, Ghost(ctx));
     let ghost rs = dtd_roots(sa, x0@);
-    let o: Vec<u32> = match rx {
-        ReadX::Ok(o, _) => o,
-        _ => Vec::new(),
-    };
     proof {
         assert(roots@.len() == rs.len());
-        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {
-            match rx {
-                ReadX::Ok(o2, _) => {
-                    assert(o2 == o);
-                    assert(roots@[i].0 <= o2@.len());
-                },
-                _ => {},
-            }
-        }
+        assert forall|i: int| 0 <= i < rs.len() implies #[trigger] roots@[i].0 <= o@.len() && rs[i].0 == o@.subrange(0, roots@[i].0 as int) by {}
         assert forall|q: int| 0 <= q < defs@.len() implies #[trigger] defs@[q].1 < rs.len() by {
             lemma_default_at_bound(ctx, n@, defs@[q].0@, defs@[q].1 as int, defs@[q].2 as int);
         }
@@ -357,7 +351,7 @@ fn tag_bad_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
     {
         if !in_names(rest, defs[q].0.as_slice()) {
             let k = defs[q].1;
-            let y = slice_subrange(o.as_slice(), 0, roots[k].0);
+            let y = slice_subrange(o, 0, roots[k].0);
             if bad_default_x(y, defs[q].3.as_slice()) {
                 proof {
                     let i = q as int;
@@ -586,11 +580,13 @@ pub fn unread_b_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
     proof {
         lemma_unread_b(t@, x0@, i as int, j as int, tsv);
     }
+    let (o, roots) = dtd_roots_full(sa, x0);
     let mut q: usize = 0;
     while q < ts.len()
         invariant
             q <= ts@.len(),
             tsv == vv(ts@),
+            roots_full(sa, x0@, o@, roots@),
             unread_b(t@, x0@, i as int, j as int) <==> exists|q2: int, names: Seq<Seq<u32>>|
                 0 <= q2 < tsv.len() && #[trigger] tag_names_t()(tsv[q2], names) && tag_bad(sa, x0@, names),
             forall|q2: int, names: Seq<Seq<u32>>| 0 <= q2 < q && #[trigger] tag_names_t()(tsv[q2], names) ==> !tag_bad(sa, x0@, names),
@@ -600,7 +596,7 @@ pub fn unread_b_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
             assert(tsv[q as int] == ts@[q as int]@);
         }
         if let Some(names) = tag_names_one(ts[q].as_slice()) {
-            if tag_bad_x(sa, x0, names.as_slice()) {
+            if tag_bad_x(sa, x0, o.as_slice(), roots.as_slice(), names.as_slice()) {
                 return true;
             }
             proof {

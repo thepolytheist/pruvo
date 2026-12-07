@@ -22,7 +22,7 @@ use crate::element::{p_empty_elem_tag, p_etag, p_stag};
 use crate::expansion::{legal_char_ref, nothing, rt_of};
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::attrs::defaults_for;
+use crate::interp::attrs::{defaults_for_roots, dtd_roots_of};
 #[cfg(verus_only)]
 use crate::interp::content::{Event, ser_node};
 use crate::interp::entities::seq_eq;
@@ -556,6 +556,7 @@ proof fn lemma_shape_qnames(sa: bool, x0: Seq<u32>, n: Seq<u32>, ats: Seq<RawAtt
 
 /// Over events whose start events have the attributes of tags, `qn_ev` holds of all of them exactly
 /// when `tag_qnames` holds of the names of each start event.
+#[verifier::spinoff_prover]
 proof fn lemma_events_qnames(ctx: TreeCtx, evs: Seq<Event>)
     requires
         ev_all(ta_ev(ctx), evs),
@@ -739,7 +740,10 @@ fn names_has(names: &[Vec<u32>], a: &[u32]) -> (r: bool)
 
 /// Executable: `tag_qnames` of the names of one tag: its names, and the names of the defaults of
 /// its type that it does not specify, are [7] `QName`s.
-pub fn tag_qnames_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
+#[verifier::spinoff_prover]
+pub fn tag_qnames_x(sa: bool, x0: &[u32], roots: &[crate::interp::params::RootX], names: &[Vec<u32>]) -> (r: bool)
+    requires
+        crate::interp::attrs::roots_match(sa, x0@, roots@),
     ensures
         r == tag_qnames(sa, x0@, vv(names@)),
 {
@@ -755,6 +759,7 @@ pub fn tag_qnames_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
         invariant
             k <= names@.len(),
             nm == vv(names@),
+            crate::interp::attrs::roots_match(sa, x0@, roots@),
             forall|q: int| 0 <= q < k ==> ns_p_qname()(#[trigger] nm[q]),
         decreases names@.len() - k,
     {
@@ -774,7 +779,15 @@ pub fn tag_qnames_x(sa: bool, x0: &[u32], names: &[Vec<u32>]) -> (r: bool)
     proof {
         assert(n@ == nm[0]);
     }
-    let defs = defaults_for(sa, x0, n, Ghost(ctx));
+    proof {
+        assert(crate::interp::attrs::roots_match(sa, x0@, roots@));
+    }
+    let defs = defaults_for_roots(sa, x0, n, roots, Ghost(ctx));
+    proof {
+        assert(forall|q: int|
+            0 <= q < defs@.len() ==> #[trigger] default_at(ctx, n@, defs@[q].0@, defs@[q].1 as int, defs@[q].2 as int)
+                && crate::defaults::att_default_of(sa, x0@, n@, defs@[q].0@, defs@[q].1 as int, defs@[q].3@));
+    }
     let ghost sp = nm.subrange(1, nm.len() as int);
     let mut d: usize = 0;
     while d < defs.len()
@@ -821,15 +834,17 @@ pub fn tags_qnames_x(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>]) -> (r: bool)
 {
     hide(tag_qnames);
     let ghost w = vvv(nss@);
+    let roots = dtd_roots_of(sa, x0);
     let mut k: usize = 0;
     while k < nss.len()
         invariant
             k <= nss@.len(),
             w == vvv(nss@),
+            crate::interp::attrs::roots_match(sa, x0@, roots@),
             forall|q: int| 0 <= q < k ==> tag_qnames(sa, x0@, #[trigger] w[q]),
         decreases nss@.len() - k,
     {
-        if !tag_qnames_x(sa, x0, nss[k].as_slice()) {
+        if !tag_qnames_x(sa, x0, roots.as_slice(), nss[k].as_slice()) {
             proof {
                 assert(w[k as int] == vv(nss@[k as int]@));
             }
