@@ -13,9 +13,10 @@ python3 oracle/spike/xmlts_run.py          # add --list to print every disagreem
 
 The runner, `oracle/spike/xmlts_run.py`, reads `oracle/xmlts/xmlconf.xml` and the catalogs it
 includes. Its docstring gives the rules for scope, decoding and the internal subset. Pruvo's
-verdict is `oracle/examples/suite_check.rs`: [1] document, the internal subset ([28b], WFC PEs
-in Internal Subset), Element Type Match, Unique Att Spec, the step-2 entity rules, then
-`check_expansion` with `DEFAULT_BUDGET`.
+verdict is `oracle/examples/suite_check.rs`: the checker of the whole spec,
+`interp::outcome::document_result` with `DEFAULT_BUDGET` (`outcome::spec_document_result`: the
+XML 1.0 rules, the expansion budget, the namespace name rules, `OUT-OF-SCOPE-UNREAD-ENTITY`, the
+budget over the tree and the namespace constraints).
 
 For a non-validating processor (plan §5.1 step 2):
 
@@ -23,7 +24,7 @@ For a non-validating processor (plan §5.1 step 2):
 - `valid` and `invalid` must be accepted, since validity is out of scope;
 - `error` may go either way, and the verdict is only recorded.
 
-## Results (2026-12-03, after decision 0010)
+## Results (2026-12-07, through `document_result`)
 
 2,585 tests. 1,727 compared; 858 out of scope and not compared:
 
@@ -37,9 +38,9 @@ For a non-validating processor (plan §5.1 step 2):
 | Catalogs | Type | Agree | Disagree |
 |---|---|---|---|
 | XML 1.0 | not-wf | 916 | 3 ([ledger 0026](../ledger/0026.md)) |
-| XML 1.0 | valid | 594 | 0 |
-| XML 1.0 | invalid | 158 | 0 |
-| Namespaces 1.0 | not-wf | 1 | 23 ([ledger 0027](../ledger/0027.md)) |
+| XML 1.0 | valid | 588 | 6 ([ledger 0031](../ledger/0031.md)) |
+| XML 1.0 | invalid | 155 | 3 (2: [ledger 0031](../ledger/0031.md); 1: [ledger 0032](../ledger/0032.md)) |
+| Namespaces 1.0 | not-wf | 24 | 0 |
 | Namespaces 1.0 | valid | 7 | 0 |
 | Namespaces 1.0 | invalid | 17 | 0 |
 
@@ -49,6 +50,11 @@ Every disagreement is in the ledger:
 
 - **[0026](../ledger/0026.md), 3 tests:** the encoding declaration does not match the encoding
   of the bytes (§4.3.3). The spec starts from characters, so it has no encoding layer yet.
-- **[0027](../ledger/0027.md), 23 tests:** Namespaces in XML 1.0 is not specified yet.
+- **[0031](../ledger/0031.md), 8 tests:** names with a colon that XML 1.0 allows break the
+  namespace rules. Pruvo is namespace-aware by design (plan §2), as libxml2 is by default.
+- **[0032](../ledger/0032.md), 1 test:** an undeclared entity that is only a validity error has
+  no replacement text, so it is rejected as out of scope (`OUT-OF-SCOPE-UNREAD-ENTITY`, decision
+  0012).
 
-No test in scope is rejected that should be accepted.
+The namespace `not-wf` tests of [ledger 0027](../ledger/0027.md) now all agree. Every test in scope
+that should be accepted and is rejected is in ledger 0031 or 0032.

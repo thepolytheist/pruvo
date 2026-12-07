@@ -44,7 +44,9 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0024](0024.md) | With `standalone='yes'`, an undeclared reference in a default value read from a parameter entity: the spec and expat accept, libxml2 rejects | STD-AMBIGUITY |
 | [0025](0025.md) | WFC Legal Character is not checked on the character references read as references (decision 0010) | SPEC-BUG |
 | [0026](0026.md) | The encoding declaration is not checked against the encoding of the bytes (§4.3.3; W3C suite `rmt-e2e-61`, `hst-lhs-007`, `hst-lhs-008`) | SPEC-BUG |
-| [0027](0027.md) | Namespaces in XML 1.0 is not specified, so the spec accepts the 23 namespace not-wf tests of the W3C suite | SPEC-BUG |
+| [0027](0027.md) | Namespaces in XML 1.0 is not specified, so the spec accepts the 23 namespace not-wf tests of the W3C suite (resolved: decision 0011, `document_result`) | SPEC-BUG |
 | [0028](0028.md) | `tag_default_measure` cannot be used: its inner quantifier's only trigger is inside a nested `exists` | SPEC-BUG |
 | [0029](0029.md) | The verdict reads the document before line-end normalization (§2.11); now every rule reads `le_norm(s)` | SPEC-BUG |
 | [0030](0030.md) | The tree and attribute-value normalization relate an illegal character reference to an unspecified character (as ledger 0010) | SPEC-BUG |
+| [0031](0031.md) | Names with a colon that XML 1.0 allows break the namespace rules: the spec rejects eight XML-catalog tests of the W3C suite | CONFIG |
+| [0032](0032.md) | An undeclared entity that is only a validity error is not read: the spec rejects `rmt-e3e-13` as out of scope | OUT-OF-SCOPE |
