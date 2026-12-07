@@ -9,7 +9,7 @@ limit; a worker that misses it is killed and restarted, and the document's resul
 A result is one of ("ok", canonical form), ("reject", reason), ("limit", "limit") for the
 spec's expansion budget, or ("timeout", "") and ("crash", message).
 """
-import itertools, os, pathlib, select, subprocess, sys, time
+import os, pathlib, select, subprocess, sys, time, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "oracle" / "spike"))
@@ -19,13 +19,11 @@ LIBS = ["libxml2", "expat", "xerces-c"]
 TOOLS = ["spec"] + LIBS
 
 
-_names = itertools.count()
-
-
 class Worker:
     """One tool as a child process, with a line protocol and a per-answer deadline. A reference
     parser runs in a named container, so that stopping the worker removes the container too: a
-    parser busy on a document does not stop when its `docker run` client is killed."""
+    parser busy on a document does not stop when its `docker run` client is killed. The name holds
+    a random UUID, so a removal never reaches another campaign's container on the same daemon."""
 
     def __init__(self, tool, timeout):
         self.tool, self.timeout = tool, timeout
@@ -36,7 +34,7 @@ class Worker:
             exe = ROOT / "target" / "release" / "examples" / "suite_check"
             cmd = [str(exe)]
         else:
-            self.name = f"pruvo-fuzz-{self.tool}-{os.getpid()}-{next(_names)}"
+            self.name = f"pruvo-fuzz-{self.tool}-{uuid.uuid4().hex}"
             cmd = ["docker", "run", "--rm", "--name", self.name, "--network", "none", "-i",
                    f"pruvo-oracle-{self.tool}", "pruvo-canon"]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -45,13 +43,19 @@ class Worker:
 
     def stop(self):
         if self.proc:
-            self.proc.kill()
-            self.proc.wait()
-            self.proc = None
+            proc, self.proc = self.proc, None
+            proc.kill()
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                print(f"warning: {self.tool} client did not exit", file=sys.stderr)
         if self.name:
-            subprocess.run(["docker", "rm", "-f", self.name], stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
-            self.name = None
+            name, self.name = self.name, None
+            try:
+                subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=30)
+            except (OSError, subprocess.TimeoutExpired):
+                print(f"warning: could not remove container {name}", file=sys.stderr)
 
     def send(self, doc):
         """Sends the document (bytes) without waiting for the answer."""
@@ -116,8 +120,12 @@ class Panel:
         return [w.receive(deadline) for w in self.workers]
 
     def close(self):
+        """Stops every worker, even when stopping one of them fails."""
         for w in self.workers:
-            w.stop()
+            try:
+                w.stop()
+            except Exception as e:  # noqa: BLE001  (the others must still stop)
+                print(f"warning: stopping {w.tool}: {e}", file=sys.stderr)
 
 
 def agree(results):
