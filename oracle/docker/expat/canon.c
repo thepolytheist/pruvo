@@ -178,6 +178,7 @@ static void run(const unsigned char *doc, size_t n) {
     XML_SetNamespaceDeclHandler(p, ns_start, NULL);
     XML_SetDoctypeDeclHandler(p, dtd_start, dtd_end);
     if (XML_Parse(p, (const char *)doc, (int)n, 1) == XML_STATUS_ERROR) {
+        /* expat's messages are fixed ASCII strings, one line each. */
         printf("reject\t%s\n", XML_ErrorString(XML_GetErrorCode(p)));
     } else {
         fputs("ok\t", stdout);

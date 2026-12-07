@@ -9,7 +9,7 @@ in, as hexadecimal bytes; one line out, `ok<TAB><canonical form as hexadecimal U
 `canonical_x`), given the document decoded as `xmlts_run.py` decodes it.
 
 For each document the four results are compared. They agree when all reject, or all accept with
-the same canonical form. Otherwise the document is a disagreement, grouped by its pattern: which
+the same canonical form. Responses are split on LF only. Otherwise the document is a disagreement, grouped by its pattern: which
 tools rejected, and which accepted forms are equal. Reasons for rejecting are not compared (the
 spec names a rule ID, the others a message).
 
@@ -31,7 +31,7 @@ def run_ref(lib, docs):
     out = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "-i", f"pruvo-oracle-{lib}", "pruvo-canon"],
         input="".join(d.hex() + "\n" for d in docs), check=True, capture_output=True,
-        text=True).stdout.splitlines()
+        text=True).stdout.split("\n")[:-1]
     assert len(out) == len(docs), f"{lib}: {len(out)} answers for {len(docs)} documents"
     res = []
     for line in out:
@@ -47,9 +47,9 @@ def run_spec(docs):
     out = subprocess.run(
         ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
         cwd=ROOT, input="".join(xr.hexes(texts[k]) + "\t-\n" for k in todo), check=True,
-        capture_output=True, text=True).stdout.splitlines()
+        capture_output=True, text=True).stdout.split("\n")[:-1]
     assert len(out) == len(todo)
-    res = [("reject", "ENCODING" if t is None else "OUT-OF-SCOPE-ENCODING") for t in texts]
+    res = [("reject", "ENCODING") for _ in texts]
     for k, line in zip(todo, out):
         v, _, form = line.partition("\t")
         res[k] = ("ok", "".join(chr(int(h, 16)) for h in form.split())) if v == "ok" else ("reject", v)
@@ -68,18 +68,23 @@ def pattern(results):
 
 
 def corpus(paths):
-    """(name, bytes) for each document: the given files, or the W3C suite's tests in scope."""
-    if paths:
-        for p in paths:
-            p = pathlib.Path(p)
-            for f in sorted(p.rglob("*") if p.is_dir() else [p]):
-                if f.is_file():
-                    yield str(f), f.read_bytes()
-        return
-    for t, base in xr.catalogs():
-        if xr.out_of_scope(t):
-            continue
-        yield t.get("ID"), xr.inside(base / t.get("URI")).read_bytes()
+    """(name, bytes) for each document: the given files, or the W3C suite's tests in scope. A
+    document in an encoding out of scope (other than UTF-8 and UTF-16) is left out, as
+    `xmlts_run.py` leaves it out."""
+    def docs():
+        if paths:
+            for p in paths:
+                p = pathlib.Path(p)
+                for f in sorted(p.rglob("*") if p.is_dir() else [p]):
+                    if f.is_file():
+                        yield str(f), f.read_bytes()
+            return
+        for t, base in xr.catalogs():
+            if not xr.out_of_scope(t):
+                yield t.get("ID"), xr.inside(base / t.get("URI")).read_bytes()
+    for name, data in docs():
+        if xr.decode(data) != "other":
+            yield name, data
 
 
 def main():

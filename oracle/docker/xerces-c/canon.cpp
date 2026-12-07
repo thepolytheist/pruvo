@@ -100,9 +100,10 @@ class Canon : public DefaultHandler {
   private:
     void note(const SAXParseException &e) {
         if (first_error.empty()) {
-            first_error = utf8(e.getMessage());
-            for (char &c : first_error)
-                if (c == '\n' || c == '\t') c = ' ';
+            // Printable ASCII only, so a message is one line of the response whatever it
+            // quotes (a CR, U+2028).
+            for (unsigned char c : utf8(e.getMessage()))
+                first_error += (c >= 0x20 && c < 0x7f) ? static_cast<char>(c) : (c >= 0x80 ? '?' : ' ');
             if (first_error.empty()) first_error = "error";
         }
     }

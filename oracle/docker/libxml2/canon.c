@@ -9,7 +9,8 @@
  *
  * Configuration (the oracle's usual one, as `xmllint --noent --nonet`): entities substituted
  * (XML_PARSE_NOENT), defaulted attributes added (XML_PARSE_DTDATTR), CDATA merged as text
- * (XML_PARSE_NOCDATA), no network, no external DTD loaded. A diagnostic at level error or
+ * (XML_PARSE_NOCDATA), no network (XML_PARSE_NONET), and no external DTD or entity loaded
+ * from anywhere (XML_PARSE_NO_XXE): without it, NOENT and DTDATTR read local files. A diagnostic at level error or
  * fatal rejects; a warning does not (ledgers 0001 and 0002). Not verified; part of the oracle. */
 #include <libxml/parser.h>
 #include <libxml/tree.h>
@@ -137,9 +138,15 @@ static char first_error[512];
 static void on_error(void *u, const xmlError *e) {
     (void)u;
     if (e->level >= XML_ERR_ERROR && !first_error[0]) {
-        snprintf(first_error, sizeof first_error, "%s", e->message ? e->message : "error");
-        for (char *c = first_error; *c; c++)
-            if (*c == '\n' || *c == '\t') *c = ' ';
+        /* Printable ASCII only, so a message is one line of the response whatever it quotes
+         * (a CR, U+2028), and truncation cannot cut a UTF-8 sequence. */
+        const char *m = e->message ? e->message : "error";
+        size_t i = 0;
+        for (; m[i] && i + 1 < sizeof first_error; i++) {
+            unsigned char c = (unsigned char)m[i];
+            first_error[i] = (c >= 0x20 && c < 0x7f) ? (char)c : (c >= 0x80 ? '?' : ' ');
+        }
+        first_error[i] = 0;
     }
 }
 
@@ -156,7 +163,7 @@ static void run(const char *doc, int n) {
     xmlCtxtSetErrorHandler(ctxt, on_error, NULL);
     xmlDocPtr d = xmlCtxtReadMemory(ctxt, doc, n, NULL, NULL,
                                     XML_PARSE_NOENT | XML_PARSE_DTDATTR | XML_PARSE_NOCDATA |
-                                        XML_PARSE_NONET);
+                                        XML_PARSE_NONET | XML_PARSE_NO_XXE);
     if (!d || first_error[0]) {
         printf("reject\t%s\n", first_error[0] ? first_error : "no document");
     } else {
