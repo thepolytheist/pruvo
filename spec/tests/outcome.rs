@@ -89,3 +89,27 @@ fn limits() {
     let e = format!("<!DOCTYPE r [<!ENTITY e '{long}'>]><r>&e;&e;</r>");
     assert_eq!(outcome(&e, small), "limit: size");
 }
+
+#[test]
+fn element_type_match_in_replacement_texts() {
+    // Ledger 0042: an element read from an entity in content must end with its own name.
+    assert_eq!(
+        f("<!DOCTYPE b [<!ENTITY e '<c></d>'>]><b>&e;</b>"),
+        "WFC-ELEMENT-TYPE-MATCH"
+    );
+    assert_eq!(
+        f("<!DOCTYPE b [<!ENTITY e '<c><d></c></d>'>]><b>&e;</b>"),
+        "WFC-ELEMENT-TYPE-MATCH"
+    );
+    // Through another entity's replacement text.
+    assert_eq!(
+        f("<!DOCTYPE b [<!ENTITY f '<c></d>'><!ENTITY e 'x&f;'>]><b>&e;</b>"),
+        "WFC-ELEMENT-TYPE-MATCH"
+    );
+    // Matching elements, at any depth, are accepted; an entity never referenced is not read.
+    assert_eq!(
+        f("<!DOCTYPE b [<!ENTITY e '<c><d></d></c>'>]><b>&e;</b>"),
+        "accepted"
+    );
+    assert_eq!(f("<!DOCTYPE b [<!ENTITY e '<c></d>'>]><b/>"), "accepted");
+}
