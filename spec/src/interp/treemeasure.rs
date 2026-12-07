@@ -1299,13 +1299,14 @@ pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: S
         lemma_fold_zero(pp, ts);
         lemma_zero_summ(fold_upto(pp, ts, 0), cc);
     }
-    let (o, roots) = dtd_roots_full(sa, x0);
-    let mut i: usize = 0;
+    let mut have = false;
+    let mut o: Vec<u32> = Vec::new();
+    let mut roots: Vec<crate::interp::params::RootX> = Vec::new();    let mut i: usize = 0;
     while i < tags.len() && acc.is_some()
         invariant
             ts == vv(tags@),
             pp == tp(sa, x0@),
-            roots_full(sa, x0@, o@, roots@),
+            have ==> roots_full(sa, x0@, o@, roots@),
             i <= tags@.len(),
             cv(c) == cc,
             cc == caps_of(b),
@@ -1314,6 +1315,12 @@ pub fn tags_summary(sa: bool, x0: &[u32], tags: &[Vec<u32>], b: Budget) -> (r: S
             le_c(sv(acc), cc),
         decreases tags@.len() - i,
     {
+        if !have {
+            let (o2, r2) = dtd_roots_full(sa, x0);
+            o = o2;
+            roots = r2;
+            have = true;
+        }
         let sk = tag_summary(sa, x0, o.as_slice(), roots.as_slice(), tags[i].as_slice(), b);
         let ghost a0 = acc;
         acc = join_sx(acc, sk, c);

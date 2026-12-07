@@ -424,12 +424,13 @@ pub fn names_list_summary(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>], b: Budget
         lemma_nm_zero(sa, x0@, ns);
         crate::interp::treemeasure::lemma_zero_summ(nm_upto(sa, x0@, ns, 0), cc);
     }
-    let (o, roots) = crate::interp::attrs::dtd_roots_full(sa, x0);
-    let mut i: usize = 0;
+    let mut have = false;
+    let mut o: Vec<u32> = Vec::new();
+    let mut roots: Vec<crate::interp::params::RootX> = Vec::new();    let mut i: usize = 0;
     while i < nss.len()
         invariant
             ns == vvv(nss@),
-            crate::interp::attrs::roots_full(sa, x0@, o@, roots@),
+            have ==> crate::interp::attrs::roots_full(sa, x0@, o@, roots@),
             forall|q: int| 0 <= q < nss@.len() ==> (#[trigger] nss@[q])@.len() >= 1,
             i <= nss@.len(),
             cv(c) == cc,
@@ -439,6 +440,12 @@ pub fn names_list_summary(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>], b: Budget
             le_c(sv(acc), cc),
         decreases nss@.len() - i,
     {
+        if !have {
+            let (o2, r2) = crate::interp::attrs::dtd_roots_full(sa, x0);
+            o = o2;
+            roots = r2;
+            have = true;
+        }
         let sk = names_summary(sa, x0, o.as_slice(), roots.as_slice(), nss[i].as_slice(), b);
         let ghost a0 = acc;
         acc = join_sx(acc, sk, c);
