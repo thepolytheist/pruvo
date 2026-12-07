@@ -19,6 +19,19 @@ LIBS = ["libxml2", "expat", "xerces-c"]
 TOOLS = ["spec"] + LIBS
 
 
+LEFT = set()  # containers whose removal failed; Panel.close tries them again
+
+
+def remove_container(name):
+    """Removes the named container; True when it is gone (removed, or never there)."""
+    try:
+        r = subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.PIPE, timeout=30, text=True)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0 or "No such container" in r.stderr
+
+
 class Worker:
     """One tool as a child process, with a line protocol and a per-answer deadline. A reference
     parser runs in a named container, so that stopping the worker removes the container too: a
@@ -51,11 +64,8 @@ class Worker:
                 print(f"warning: {self.tool} client did not exit", file=sys.stderr)
         if self.name:
             name, self.name = self.name, None
-            try:
-                subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, timeout=30)
-            except (OSError, subprocess.TimeoutExpired):
-                print(f"warning: could not remove container {name}", file=sys.stderr)
+            if not remove_container(name):
+                LEFT.add(name)
 
     def send(self, doc):
         """Sends the document (bytes) without waiting for the answer."""
@@ -126,6 +136,11 @@ class Panel:
                 w.stop()
             except Exception as e:  # noqa: BLE001  (the others must still stop)
                 print(f"warning: stopping {w.tool}: {e}", file=sys.stderr)
+        for name in sorted(LEFT):
+            if remove_container(name):
+                LEFT.discard(name)
+            else:
+                print(f"warning: could not remove container {name}", file=sys.stderr)
 
 
 def agree(results):
