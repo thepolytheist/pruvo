@@ -1,8 +1,8 @@
-# W3C conformance suite: verdicts
+# W3C conformance suite: verdicts and outputs
 
 The W3C XML Conformance Test Suite (`xmlts20130923`, pinned in `PINS.md`) run through the
-verified checkers, verdicts only (plan §5.1). Canonical output is not compared yet: it needs the
-output tree (plan §4, steps 6 and 7).
+verified checkers (plan §5.1): verdicts, and for accepted `valid` and `invalid` tests with an
+output file, the canonical form (decision 0013).
 
 Run it with:
 
@@ -55,6 +55,26 @@ Every disagreement is in the ledger:
 - **[0032](../ledger/0032.md), 1 test:** an undeclared entity that is only a validity error has
   no replacement text, so it is rejected as out of scope (`OUT-OF-SCOPE-UNREAD-ENTITY`, decision
   0012).
+
+## Outputs (2026-12-07)
+
+For an accepted `valid` or `invalid` test with an output file (`OUTPUT`), the spec's canonical
+form (`canonical::canonical`, written by `interp::canonical::canonical_x`; decision 0013) must
+equal the output file. 262 tests in scope have one; 261 are accepted and compared. The other,
+`valid-sa-012`, is rejected (ledger 0031).
+
+| Output file | Agree | Disagree |
+|---|---|---|
+| first form | 248 | 0 |
+| second form, its `<!DOCTYPE` removed (decision 0013, point 4) | 12 | 1 ([ledger 0033](../ledger/0033.md)) |
+
+- **[0033](../ledger/0033.md), 1 test:** `ibm-valid-P29-ibm29v01.xml` has a PI in its internal
+  subset. Clark's form writes it; the model, after Infoset §2.1, has no PIs from the DTD. The runner
+  lists the test in `KNOWN_OUTPUT`.
+
+[Ledger 0034](../ledger/0034.md) records a difference no suite test shows: a CR from `&#13;` in an
+entity's replacement text is written as LF in PI data by expat (and in text too by libxml2). The
+spec keeps the CR, as the suite's `valid-sa-068` does for text.
 
 The namespace `not-wf` tests of [ledger 0027](../ledger/0027.md) now all agree. Every test in scope
 that should be accepted and is rejected is in ledger 0031 or 0032.

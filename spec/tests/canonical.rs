@@ -107,3 +107,26 @@ fn w3c_suite_sample() {
         "<doc a=\"x y\"></doc>"
     );
 }
+
+#[test]
+fn ledger_cases() {
+    // Ledger 0033: a PI in the internal subset is not in the model (Infoset §2.1), so not written.
+    assert_eq!(canon("<!DOCTYPE a [<?p d?>]><a/>"), "<a></a>");
+    // Ledger 0034: a CR from `&#13;` in an entity value stays a CR, in text as `&#13;` (as the
+    // suite's valid-sa-068 has it) and in PI data as itself.
+    assert_eq!(
+        canon("<!DOCTYPE a [<!ENTITY e '<b>x&#13;y</b>'>]><a>&e;</a>"),
+        "<a><b>x&#13;y</b></a>"
+    );
+    assert_eq!(
+        canon("<!DOCTYPE a [<!ENTITY e '<?pi x&#13;y?>'>]><a>&e;</a>"),
+        "<a><?pi x\ry?></a>"
+    );
+    // xmltest/valid/sa/068.xml.
+    assert_eq!(
+        canon(
+            "<!DOCTYPE doc [\r\n<!ELEMENT doc (#PCDATA)>\r\n<!ENTITY e \"&#13;\">\r\n]>\r\n<doc>&e;</doc>\r\n"
+        ),
+        "<doc>&#13;</doc>"
+    );
+}

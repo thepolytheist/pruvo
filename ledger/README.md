@@ -50,3 +50,5 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0030](0030.md) | The tree and attribute-value normalization relate an illegal character reference to an unspecified character (as ledger 0010) | SPEC-BUG |
 | [0031](0031.md) | Names with a colon that XML 1.0 allows break the namespace rules: the spec rejects eight XML-catalog tests of the W3C suite | CONFIG |
 | [0032](0032.md) | An undeclared entity that is only a validity error is not read: the spec rejects `rmt-e3e-13` as out of scope | OUT-OF-SCOPE |
+| [0033](0033.md) | Clark's canonical form writes the internal subset's PIs; the model, after the Infoset, has none (`ibm-valid-P29-ibm29v01.xml`) | CONFIG |
+| [0034](0034.md) | A CR from `&#13;` in an entity's replacement text stays a CR; expat writes LF in PI data, libxml2 in text and PI data | IMPL-BUG:expat, IMPL-BUG:libxml2 |

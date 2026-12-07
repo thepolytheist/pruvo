@@ -39,6 +39,8 @@ instance, `suite_check` takes hexadecimal code points, so tabs, newlines and cha
 outside the BMP survive intact. `pe_check` takes the text itself, with tabs and newlines written as `\t` and `\n`. Both then take a tab and the
 internal subset, or `-` if there is none. The example replies with `ok`, the ID of the first
 rule broken, or `limit` when the document is over the expansion budget (`DEFAULT_BUDGET`).
+`suite_check` follows `ok` with a tab and the document's canonical form as hexadecimal code
+points, which `xmlts_run.py` compares with the test's output file (decision 0013).
 
 **Python scripts → reference parsers:** documents go into `docker run --network none`
 containers (`xmllint` for libxml2, `xmlwf` for expat, `SAX2Count` for Xerces-C). The answer
@@ -51,8 +53,9 @@ so a disagreement can come from it rather than from the spec.
 
 ## Gotchas
 
-- The comparison is accept/reject only. Comparing the documents' trees with the other
-  parsers' output needs the document tree, which is still in progress.
+- Against the reference parsers, the comparison is accept/reject only. Against the W3C
+  suite's output files, accepted documents are also compared in the canonical form (decision
+  0013); the differences are in ledger entries 0033 and 0034.
 - Each parser runs with chosen flags (for example `xmlwf -p`, so that expat reads parameter
   entities). Some disagreements are only defaults. The ledger classifies those as `CONFIG`.
 - Some W3C tests are skipped on purpose and reported separately: XML 1.1, other editions,

@@ -75,7 +75,10 @@ def tests(node, base):
 
 
 # Output files the canonical form cannot match, each with the ledger entry that says why.
-KNOWN_OUTPUT = {}
+KNOWN_OUTPUT = {
+    # A PI in the internal subset: Clark's form writes it, the model has none (Infoset §2.1).
+    "ibm-valid-P29-ibm29v01.xml": "ledger/0033.md",
+}
 
 SECOND_FORM = re.compile(r"<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
 
