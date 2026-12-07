@@ -827,6 +827,35 @@ pub fn tag_qnames_x(sa: bool, x0: &[u32], roots: &[crate::interp::params::RootX]
     true
 }
 
+/// Executable: the names of one tag are at least one, and each is a [7] `QName` (the first two
+/// parts of `tag_qnames`, which need no defaults).
+fn names_qnames_x(names: &[Vec<u32>]) -> (r: bool)
+    ensures
+        r == (names@.len() >= 1 && forall|i: int| 0 <= i < names@.len() ==> ns_p_qname()(#[trigger] vv(names@)[i])),
+{
+    let ghost nm = vv(names@);
+    if names.is_empty() {
+        return false;
+    }
+    let mut k: usize = 0;
+    while k < names.len()
+        invariant
+            k <= names@.len(),
+            nm == vv(names@),
+            forall|q: int| 0 <= q < k ==> ns_p_qname()(#[trigger] nm[q]),
+        decreases names@.len() - k,
+    {
+        proof {
+            assert(nm[k as int] == names@[k as int]@);
+        }
+        if !is_qname_by_parts(names[k].as_slice()) {
+            return false;
+        }
+        k += 1;
+    }
+    true
+}
+
 /// Executable: every tag, with names `nss[q]`, satisfies `tag_qnames`.
 pub fn tags_qnames_x(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>]) -> (r: bool)
     ensures
@@ -834,16 +863,29 @@ pub fn tags_qnames_x(sa: bool, x0: &[u32], nss: &[Vec<Vec<u32>>]) -> (r: bool)
 {
     hide(tag_qnames);
     let ghost w = vvv(nss@);
-    let roots = dtd_roots_of(sa, x0);
+    let mut have = false;
+    let mut roots: Vec<crate::interp::params::RootX> = Vec::new();
     let mut k: usize = 0;
     while k < nss.len()
         invariant
             k <= nss@.len(),
             w == vvv(nss@),
-            crate::interp::attrs::roots_match(sa, x0@, roots@),
+            have ==> crate::interp::attrs::roots_match(sa, x0@, roots@),
             forall|q: int| 0 <= q < k ==> tag_qnames(sa, x0@, #[trigger] w[q]),
         decreases nss@.len() - k,
     {
+        // A tag whose own names fail needs no defaults, and so no read of the DTD.
+        if !names_qnames_x(nss[k].as_slice()) {
+            proof {
+                assert(w[k as int] == vv(nss@[k as int]@));
+                reveal(tag_qnames);
+            }
+            return false;
+        }
+        if !have {
+            roots = dtd_roots_of(sa, x0);
+            have = true;
+        }
         if !tag_qnames_x(sa, x0, roots.as_slice(), nss[k].as_slice()) {
             proof {
                 assert(w[k as int] == vv(nss@[k as int]@));

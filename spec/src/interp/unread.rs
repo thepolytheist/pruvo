@@ -580,13 +580,14 @@ pub fn unread_b_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
     proof {
         lemma_unread_b(t@, x0@, i as int, j as int, tsv);
     }
-    let (o, roots) = dtd_roots_full(sa, x0);
-    let mut q: usize = 0;
+    let mut have = false;
+    let mut o: Vec<u32> = Vec::new();
+    let mut roots: Vec<crate::interp::params::RootX> = Vec::new();    let mut q: usize = 0;
     while q < ts.len()
         invariant
             q <= ts@.len(),
             tsv == vv(ts@),
-            roots_full(sa, x0@, o@, roots@),
+            have ==> roots_full(sa, x0@, o@, roots@),
             unread_b(t@, x0@, i as int, j as int) <==> exists|q2: int, names: Seq<Seq<u32>>|
                 0 <= q2 < tsv.len() && #[trigger] tag_names_t()(tsv[q2], names) && tag_bad(sa, x0@, names),
             forall|q2: int, names: Seq<Seq<u32>>| 0 <= q2 < q && #[trigger] tag_names_t()(tsv[q2], names) ==> !tag_bad(sa, x0@, names),
@@ -596,7 +597,13 @@ pub fn unread_b_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
             assert(tsv[q as int] == ts@[q as int]@);
         }
         if let Some(names) = tag_names_one(ts[q].as_slice()) {
-            if tag_bad_x(sa, x0, o.as_slice(), roots.as_slice(), names.as_slice()) {
+            if !have {
+            let (o2, r2) = dtd_roots_full(sa, x0);
+            o = o2;
+            roots = r2;
+            have = true;
+        }
+        if tag_bad_x(sa, x0, o.as_slice(), roots.as_slice(), names.as_slice()) {
                 return true;
             }
             proof {
