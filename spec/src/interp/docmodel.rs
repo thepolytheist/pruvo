@@ -1635,6 +1635,143 @@ pub fn document_model(s: &[u32], f: usize, fa: usize) -> (r: Option<DocumentX>)
     Some(r)
 }
 
+// --- The comments and PIs around the document element, without the tree --------------------------
+
+/// The comments and PIs before (`v1 + v2`) and after (`va`) the document element, read from the
+/// prolog's parts and the trailing `Misc*`, are those of every `model::Document` of `s`.
+#[verifier::spinoff_prover]
+proof fn lemma_misc_reader(
+    s: Seq<u32>,
+    x: Seq<u32>,
+    i: int,
+    j: int,
+    a: int,
+    b: int,
+    c: int,
+    decl: Option<XmlDeclX>,
+    v1: Seq<MiscX>,
+    v2: Seq<MiscX>,
+    va: Seq<MiscX>,
+)
+    requires
+        doc_split_raw(le_norm(s), x, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        i + 1 < le_norm(s).len() && le_norm(s)[i] == 0x3C && name_start_char()(le_norm(s)[i + 1]),
+        prolog_parts(x, le_norm(s), i, (a, b, c)),
+        a == 0 <==> decl is None,
+        a > 0 ==> decl_ok(le_norm(s).subrange(0, a), decl->Some_0),
+        misc_ok(le_norm(s).subrange(a, b), v1),
+        c > b ==> misc_ok(le_norm(s).subrange(c, i), v2),
+        c == b ==> v2.len() == 0,
+        misc_ok(le_norm(s).subrange(j, le_norm(s).len() as int), va),
+    ensures
+        forall|d: Document| #[trigger] doc_model(s, d) ==> d.misc_before_root == miscs_xv(v1 + v2) && d.misc_after_root == miscs_xv(va),
+        (exists|e: RawElement| #[trigger] doc_tree(s, e)) ==> exists|d: Document| #[trigger] doc_model(s, d),
+{
+    hide(doc_model);
+    hide(doc_tree);
+    hide(xml_decl_of);
+    reveal(misc_ok);
+    reveal(decl_ok);
+    let t = le_norm(s);
+    let r1 = choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), t.subrange(a, b), r) && miscs_xv(v1) == miscs_of(r);
+    let r2 = if c > b {
+        choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), t.subrange(c, i), r) && miscs_xv(v2) == miscs_of(r)
+    } else {
+        Seq::<RawNode>::empty()
+    };
+    let ra = choose|r: Seq<RawNode>| #[trigger] in_t_star(misc_t(), t.subrange(j, t.len() as int), r) && miscs_xv(va) == miscs_of(r);
+    let xd = decl_ov(decl);
+    if c == b {
+        assert(miscs_xv(v2) =~= miscs_of(r2));
+    }
+    assert(miscs_xv(v1 + v2) =~= miscs_xv(v1) + miscs_xv(v2));
+    assert(miscs_of(r1 + r2) =~= miscs_of(r1) + miscs_of(r2));
+    assert(doc_found(s, x, i, j, a, b, c, xd, r1, r2, ra));
+    if exists|e: RawElement| #[trigger] doc_tree(s, e) {
+        let e = choose|e: RawElement| #[trigger] doc_tree(s, e);
+        lemma_doc_exists(s, x, i, j, a, b, c, xd, r1, r2, ra, e);
+    }
+    assert forall|d: Document| #[trigger] doc_model(s, d) implies d.misc_before_root == miscs_xv(v1 + v2) && d.misc_after_root == miscs_xv(va) by {
+        if a > 0 {
+            assert forall|d2: XmlDeclaration| #[trigger] xml_decl_of(t.subrange(0, a), d2) implies Some(d2) == xd by {}
+        } else {
+            assert forall|d2: XmlDeclaration| #[trigger] xml_decl_of(t.subrange(0, a), d2) implies Some(d2) == xd by {
+                reveal(xml_decl_of);
+                reveal_strlit("<?xml");
+                let (a2, b2, c2, e2) = choose|a2: Seq<u32>, b2: Seq<u32>, c2: Seq<u32>, e2: Seq<u32>|
+                    #![trigger p_version_info()(a2), opt(p_encoding_decl())(b2), opt(p_sd_decl())(c2), opt(p_s())(e2)]
+                    t.subrange(0, a) == str("<?xml") + a2 + b2 + c2 + e2 + str("?>") && p_version_info()(a2) && opt(p_encoding_decl())(b2)
+                        && opt(p_sd_decl())(c2) && opt(p_s())(e2) && d2.version == quoted_value(a2) && d2.encoding == (if b2.len() == 0 {
+                        None
+                    } else {
+                        Some(quoted_value(b2))
+                    }) && d2.standalone == (if c2.len() == 0 {
+                        None
+                    } else {
+                        Some(quoted_value(c2) == str("yes"))
+                    });
+            }
+        }
+        let e2 = lemma_doc_unique(s, x, i, j, a, b, c, xd, r1, r2, ra, d);
+    }
+}
+
+/// Executable: the comments and PIs before and after the document element of `s`, as every
+/// `model::Document` of `s` has them (`doc_model`), read without the tree. `t` is `le_norm(s)` and
+/// `x0`, `i`, `j` its one split.
+#[verifier::spinoff_prover]
+pub fn doc_miscs(Ghost(s): Ghost<Seq<u32>>, t: &[u32], x0: &[u32], i: usize, j: usize) -> (r: (Vec<MiscX>, Vec<MiscX>))
+    requires
+        t@ == le_norm(s),
+        doc_split_raw(t@, x0@, i as int, j as int),
+        p_element()(t@.subrange(i as int, j as int)),
+    ensures
+        forall|d: Document| #[trigger] doc_model(s, d) ==> d.misc_before_root == miscs_xv(r.0@) && d.misc_after_root == miscs_xv(r.1@),
+        (exists|e: RawElement| #[trigger] doc_tree(s, e)) ==> exists|d: Document| #[trigger] doc_model(s, d),
+{
+    hide(doc_model);
+    hide(doc_tree);
+    hide(xml_decl_of);
+    hide(prolog_parts);
+    hide(doc_split_raw);
+    hide(crate::params::dtd_read);
+    proof {
+        reveal(split_at_element);
+        reveal(doc_split_raw);
+        assert(0 <= i <= j <= t@.len());
+        assert(prolog_with(x0@)(t@.subrange(0, i as int)));
+        assert(star(p_misc())(t@.subrange(j as int, t@.len() as int)));
+        lemma_elem_start(t@, i as int, j as int);
+    }
+    let (a, b, c) = prolog_positions(t, x0, i);
+    proof {
+        lemma_parts_facts(x0@, t@, i as int, a as int, b as int, c as int);
+    }
+    let _decl = if a > 0 {
+        Some(decl_ok_of(slice_subrange(t, 0, a)))
+    } else {
+        None
+    };
+    let m1 = misc_ok_of(slice_subrange(t, a, b));
+    let mut m2: Vec<MiscX> = if c > b {
+        misc_ok_of(slice_subrange(t, c, i))
+    } else {
+        Vec::new()
+    };
+    let after = misc_ok_of(slice_subrange(t, j, t.len()));
+    let ghost v1 = m1@;
+    let ghost v2 = m2@;
+    let mut before = m1;
+    before.append(&mut m2);
+    proof {
+        lemma_misc_reader(s, x0@, i as int, j as int, a as int, b as int, c as int, _decl, v1, v2, after@);
+        assert(before@ == v1 + v2);
+    }
+    (before, after)
+}
+
+
 /// Executable: the target of every PI among the comments and PIs `ms` is an `NCName`
 /// (`namespaces::misc_pi_targets`).
 #[allow(clippy::collapsible_if)]
