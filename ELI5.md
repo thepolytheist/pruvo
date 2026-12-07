@@ -40,7 +40,10 @@ so there a document with, for example, an undeclared prefix is still reported as
 - `src/lib.rs`: the `pruvo` crate, which only re-exports the spec for now.
 - `tests/pins.rs`: fails if a pinned version or checksum differs from [`PINS.md`](PINS.md).
 - `scripts/`: installers for the pinned Verus and W3C test suite, and the agent-readiness check.
-- `parser/`, `ffi/`, `fuzz/`: placeholders for later phases.
+- `fuzz/`: differential fuzzing. A generator writes random documents from the XML grammar, the
+  spec and the three reference parsers each answer, and every disagreement is shrunk and
+  written up for a person to triage into the ledger ([`fuzz/README.md`](fuzz/README.md)).
+- `parser/`, `ffi/`: placeholders for later phases.
 
 ## Gotchas
 

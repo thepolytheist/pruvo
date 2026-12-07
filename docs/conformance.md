@@ -102,6 +102,28 @@ spec, with two exceptions already in the ledger: the encoding layer the spec doe
 (0026) and an unread entity the spec rejects as out of scope (0032). `error` tests allow either
 verdict and have no ledger entry.
 
+## Differential fuzzing (2026-12-07)
+
+`fuzz/grammar/run.py --seed 7 --count 2000` (plan §5.2): 2,000 generated documents, 1,939 of
+which agree four ways. The 61 others minimize into 38 clusters, each traced to one entry:
+
+| Entry | Class | Clusters | What |
+|---|---|---|---|
+| [0042](../ledger/0042.md) | SPEC-BUG | 1 | Element Type Match not checked in an entity's replacement text |
+| [0043](../ledger/0043.md) | CONFIG | 7 | libxml2: a namespace name that is not a URI reference |
+| [0044](../ledger/0044.md) | CONFIG | 6 | libxml2: an undeclared parameter-entity reference, with substitution on |
+| [0046](../ledger/0046.md) | STD-AMBIGUITY | 2 | Entity Declared before the first parameter-entity reference |
+| [0047](../ledger/0047.md) | STD-AMBIGUITY | 3 | Legal Character after an unread parameter entity (expat) |
+| [0048](../ledger/0048.md) | IMPL-BUG:xerces-c | 2 | attribute-list declarations after an unread parameter entity |
+| [0032](../ledger/0032.md) | OUT-OF-SCOPE | 9 | an undeclared entity that is only a validity error |
+| [0037](../ledger/0037.md) | IMPL-BUG:xerces-c | 4 | `xmlns` as an element prefix |
+| [0036](../ledger/0036.md) | IMPL-BUG:xerces-c | 2 | a malformed `VersionNum` |
+| [0040](../ledger/0040.md) | IMPL-BUG:libxml2 | 2 | `xmlns:xml` dropped from the tree |
+
+An earlier run of the same seed also found [0045](../ledger/0045.md) (CONFIG: libxml2 checks
+`xml:id`). No timeouts or crashes, and no document over the spec's expansion budget. The one
+`SPEC-BUG` is the first the fuzzer has found; its fix is a spec change in its own PR.
+
 ## Rule coverage (2026-12-07)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
