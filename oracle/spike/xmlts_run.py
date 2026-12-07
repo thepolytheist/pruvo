@@ -35,7 +35,11 @@ point 4): it is removed wherever it occurs (`<!DOCTYPE` through `]>` and the LF 
 those tests are counted apart. Tests whose output cannot match for a reason a ledger entry
 records are listed in `KNOWN_OUTPUT` with that difference: the text it removes from the
 expected output, once, before the rest is compared exactly. An output file that is missing,
-unreadable or not UTF-8 is reported as a fixture error for its test; the report still prints.
+unreadable, not UTF-8 or outside the suite is reported as a fixture error for its test; the
+report still prints.
+
+Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `spec/src/rules.rs` with the
+number of tests in scope whose verdict names it.
 
 Pruvo's verdict is `oracle/examples/suite_check.rs`.
 Usage: python3 oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
@@ -82,7 +86,21 @@ KNOWN_OUTPUT = {
     "ibm-valid-P29-ibm29v01.xml": ("ledger/0033.md", '<?sound "This is a PI" ?>'),
 }
 
-SECOND_FORM = re.compile(r"<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
+# The second form's document type declaration: at the start of the output, or after the PIs that
+# come first, never inside a PI's data.
+SECOND_FORM = re.compile(r"\A((?:<\?.*?\?>)*)<!DOCTYPE[^\[>]*\[.*?\]>\n", re.S)
+RULES = ROOT / "spec" / "src" / "rules.rs"
+
+
+class OutsideSuite(Exception):
+    """An output file path that resolves outside the suite."""
+
+
+def rule_ids():
+    """Every rule ID string in `Rule::id()` (spec/src/rules.rs)."""
+    text = RULES.read_text(encoding="utf-8")
+    body = text[text.index("pub fn id(self)"):]
+    return re.findall(r'"([A-Z0-9][A-Z0-9-]*)"', body[:body.index("\n    }\n")])
 
 
 def expected_output(t, base):
@@ -91,8 +109,11 @@ def expected_output(t, base):
     out = t.get("OUTPUT")
     if not out:
         return None
-    text = inside(base / out).read_bytes().decode("utf-8")
-    first = SECOND_FORM.sub("", text)
+    path = (base / out).resolve()
+    if SUITE.resolve() not in path.parents:
+        raise OutsideSuite(f"{out} is outside {SUITE}")
+    text = path.read_bytes().decode("utf-8")
+    first = SECOND_FORM.sub(r"\1", text, count=1)
     return first, first != text
 
 
@@ -256,7 +277,7 @@ def main():
         if kind in ("valid", "invalid") and form is not None:
             try:
                 exp = expected_output(t, base)
-            except (OSError, UnicodeDecodeError) as e:
+            except (OSError, UnicodeDecodeError, OutsideSuite) as e:
                 outputs[("fixture", "error")] += 1
                 wrong_out.append((t.get("ID"), f"output file unreadable: {e}", path.relative_to(SUITE.resolve())))
         if exp is not None:
@@ -291,6 +312,11 @@ def main():
         print("  verdicts: " + ", ".join(f"{r} {n}" for r, n in by_rule.most_common()))
         for tid, v, p, desc in (wrong[key] if listing else wrong[key][:15]):
             print(f"  {tid:28} {v:28} {p}  {desc[:100]}")
+    ids = rule_ids()
+    seen = collections.Counter(v for v in verdicts if v in ids)
+    print(f"\nrule IDs named by a rejection: {len(seen)} of {len(ids)}")
+    for rid in ids:
+        print(f"  {rid:44} {seen[rid]}")
     print("\noutputs compared (accepted valid and invalid tests with an output file):")
     for key in sorted(outputs):
         print(f"  {key[0]:12} {key[1]:15} {outputs[key]}")

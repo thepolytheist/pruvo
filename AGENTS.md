@@ -10,8 +10,11 @@ Pruvo is an executable formal specification of XML 1.0 (Fifth Edition) + Namespa
 full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything external are in
 [PINS.md](PINS.md).
 
-Status: Phase 0 (steps 0.1 to 0.4 done; outreach steps 0.5 and 0.6 open). Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md)).
-Phase 1 has started. Specified so far: the data model (`spec/src/model.rs`, [decision
+Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, and Phase 2 has started:
+the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every difference in the
+ledger ([docs/conformance.md](docs/conformance.md)). Next: differential fuzzing (plan §5.2).
+Phase 0's outreach steps 0.5 and 0.6 are open. Proof stack: Verus ([decision
+0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
 [32], [39]–[60], [66]–[76], [80]–[83], `WFC-LEGAL-CHARACTER`,
 `WFC-PES-IN-INTERNAL-SUBSET`, `WFC-ELEMENT-TYPE-MATCH`, `WFC-UNIQUE-ATT-SPEC`,
@@ -34,8 +37,9 @@ namespace processing of its
 elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
 (`spec/src/docmodel.rs`), and the outcome of a whole document, `spec_document_result`
-(`spec/src/outcome.rs`, checked end to end by `interp::outcome::document_result`). See
-[docs/traceability.md](docs/traceability.md).
+(`spec/src/outcome.rs`, checked end to end by `interp::outcome::document_result`), and its
+canonical form (`spec/src/canonical.rs`, [decision 0013](docs/decisions/0013-canonical-form.md)).
+See [docs/traceability.md](docs/traceability.md).
 
 ## Layout
 
