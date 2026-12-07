@@ -77,7 +77,7 @@ Besides one checker module per spec module, a few files hold shared machinery:
   attribute names are `QName`s exactly when, for every start tag in the reading, its names and the
   names of the defaults of its type it does not specify are (`tag_qnames`,
   `lemma_tree_qnames_tags`). `tree_qnames_x` checks that one tag at a time, without building the
-  tree; `document_result` does not use it yet.
+  tree; `document_result` uses it (`outcome.rs`).
 - `treepis.rs`: the same for rule `NS-P-4-NCNAME` (PI targets). It reads the document element's
   content as its PIs, with each reference read in place, as `defaults::tag_element_t` reads the
   start tags (`pi_element_t`, `pis_at`; a proof device in `interp/`, not a spec definition). Any
@@ -86,7 +86,7 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `pitread.rs`: the reader of that PI reading, `tagread.rs` with PIs as the items
   (`element_pis`), and `tree_pis_x`, which checks `NS-P-4-NCNAME` over the tree from it without
   building the tree. It reads at the fuel that covers the tree (`treefuel::covering_len`), so it
-  finds the PIs of every document that has a tree. `document_result` does not use it yet.
+  finds the PIs of every document that has a tree. `document_result` uses it (`outcome.rs`).
 - `unread.rs`: the checker of `OUT-OF-SCOPE-UNREAD-ENTITY` (`out_of_scope_unread_x`). Part (A):
   does the document element read, directly or through replacement texts, a reference with no
   replacement text (an external entity, an undeclared name that is not predefined, or a declared
@@ -160,8 +160,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   the DTD side at the one split (`nsnames.rs`), the tree side on the one tree (`namespaces.rs`,
   `docmodel.rs`). `document_result` checks the whole outcome: each rule in order by its own
   checker, among them unread references (`unread.rs`) and the tree's budget, from the start tags
-  (`treelimits.rs`, `tree_guard`). An accepted document carries its `model::Document`: a
-  document that passes the rules has a tree (`treeexists.rs`), so the builder always finds it.
+  (`treelimits.rs`, `tree_guard`). It builds no tree before the budget over the tree passes: the
+  name rules come from the start tags, the content's PIs and the prolog (`name_rules_x`, with
+  `treenames.rs`, `pitread.rs` and `docmodel::doc_miscs`). An accepted document carries its
+  `model::Document`: a document that passes the rules has a tree (`treeexists.rs`), so the builder
+  always finds it.
 
 ## The contract every checker states
 

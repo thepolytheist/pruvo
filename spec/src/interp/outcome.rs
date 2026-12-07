@@ -253,6 +253,141 @@ pub fn ns_names_x(s: &[u32]) -> (r: (bool, bool))
     (dq && tq, dn && tn)
 }
 
+/// Executable: `tree_sides(s)` for a document that has a tree, without building it (the
+/// names-only pass of decision 0012, point 7): the element and attribute names from the start tags
+/// and the defaults of their types (`treenames::tree_qnames_x`), the PI targets from the content
+/// (`pitread::tree_pis_x`), and those around the document element from the prolog and the trailing
+/// `Misc*` (`docmodel::doc_miscs`). Like `tree_guard`, it is for a document within the expansion
+/// budget.
+#[verifier::spinoff_prover]
+fn tree_sides_names_x(s: &[u32]) -> (r: (bool, bool))
+    requires
+        exists|e: RawElement| #[trigger] doc_tree(s@, e),
+    ensures
+        r == tree_sides(s@),
+{
+    hide(doc_tree);
+    hide(doc_model);
+    hide(tree_qnames);
+    hide(tree_pi_targets);
+    hide(crate::defaults::tag_element_t);
+    hide(crate::params::dtd_read);
+    hide(dtd_text);
+    hide(doc_split_raw);
+    hide(p_element);
+    hide(crate::defaults::tags_at);
+    let ghost e = choose|e: RawElement| #[trigger] doc_tree(s@, e);
+    let t = le_norm_of(s);
+    let ghost sp = crate::interp::treenames::lemma_tree_split(s@, e);
+    let (x0, i, j) = match document_split(t.as_slice()) {
+        Some(p) => p,
+        None => {
+            proof {
+                assert(doc_split_raw(t@, sp.0, sp.1, sp.2));
+            }
+            return (true, true);
+        },
+    };
+    proof {
+        lemma_doc_split_unique(t@, x0@, i as int, j as int, sp.0, sp.1, sp.2);
+    }
+    let sa = is_doc_standalone(t.as_slice());
+    let x = dtd_text_of(sa, x0.as_slice(), Ghost(t@));
+    let c = crate::interp::normalize::norm_ctx_of(x.as_slice());
+    proof {
+        assert(i <= j <= t@.len()) by {
+            reveal(doc_split_raw);
+        }
+    }
+    let w = vstd::slice::slice_subrange(t.as_slice(), i, j);
+    let ghost hyp = crate::interp::treetags::lemma_tree_tags(s@, e);
+    let ts = match crate::interp::tagread::element_tags_full(&c, x.as_slice(), w) {
+        Some(v) => v,
+        None => {
+            proof {
+                let (x1, i1, j1, f1, ts1) = choose|x1: Seq<u32>, i1: int, j1: int, f1: nat, ts1: Seq<Seq<u32>>|
+                    #![trigger doc_split_raw(t@, x1, i1, j1), crate::defaults::tags_at(dtd_text(t@, x1), f1), ts1.len()]
+                    doc_split_raw(t@, x1, i1, j1) && crate::defaults::tag_element_t(crate::defaults::ref_tags(crate::defaults::tags_at(dtd_text(t@, x1), f1)))(
+                        t@.subrange(i1, j1),
+                        ts1,
+                    ) && crate::interp::treetags::nrel()(seq![RawNode::Element(e)], ts1);
+                let ec = crate::defaults::ref_tags(crate::defaults::tags_at(dtd_text(t@, x1), f1));
+                reveal(crate::defaults::tag_element_t);
+                let d1 = choose|d: nat| #[trigger] crate::defaults::tag_element_t_at(ec, d)(t@.subrange(i1, j1), ts1);
+                crate::interp::treetags::lemma_tl_tag_at(ec, d1);
+                lemma_doc_split_unique(t@, x0@, i as int, j as int, x1, i1, j1);
+            }
+            return (true, true);
+        },
+    };
+    let ghost tsv = crate::interp::tags::vv(ts@);
+    let ghost f = choose|f: nat| #[trigger] crate::defaults::tag_element_t(crate::defaults::ref_tags(crate::defaults::tags_at(x@, f)))(w@, tsv);
+    proof {
+        assert(crate::interp::treetags::nrel()(seq![RawNode::Element(e)], tsv));
+    }
+    let nss = match crate::interp::treelimits::tag_names_x(ts.as_slice()) {
+        Some(v) => v,
+        None => {
+            proof {
+                let q = choose|q: int| 0 <= q < ts@.len() && #[trigger] crate::interp::treelimits::unnamed(ts@[q]@);
+                assert(tsv[q] == ts@[q]@);
+            }
+            return (true, true);
+        },
+    };
+    let q = crate::interp::treenames::tree_qnames_x(Ghost(s@), x0.as_slice(), Ghost(i as int), Ghost(j as int), sa, Ghost(tsv), Ghost(f), nss.as_slice());
+    let p = match crate::interp::pitread::tree_pis_x(Ghost(s@), t.as_slice(), x0.as_slice(), i, j, sa) {
+        Some(b) => b,
+        None => {
+            return (true, true);
+        },
+    };
+    let (mb, ma) = crate::interp::docmodel::doc_miscs(Ghost(s@), t.as_slice(), x0.as_slice(), i, j);
+    let m = misc_pi_targets_x(mb.as_slice()) && misc_pi_targets_x(ma.as_slice());
+    proof {
+        let d = choose|d: crate::model::Document| #[trigger] doc_model(s@, d);
+        assert(tree_sides(s@).0 == q);
+        assert(tree_sides(s@).1 == (p && m));
+    }
+    (q, p && m)
+}
+
+/// Executable: rules `NS-P-7-QNAME` and `NS-P-4-NCNAME` (`outcome::ns_qnames`, `ns_ncnames`) and
+/// `OUT-OF-SCOPE-UNREAD-ENTITY` on a document within the expansion budget, without building the
+/// tree: the DTD side at the one split, and the tree side from the start tags, the content's PIs and
+/// the prolog (`tree_sides_names_x`). A document that breaks `OUT-OF-SCOPE-UNREAD-ENTITY` has no
+/// tree, so its tree side holds; any other has one (`treeexists::lemma_tree_exists`).
+#[verifier::spinoff_prover]
+fn name_rules_x(s: &[u32], Ghost(b): Ghost<Budget>) -> (r: (bool, bool, bool))
+    requires
+        spec_expansion_result(le_norm(s@), b) is WithinBudget,
+    ensures
+        r.0 == ns_qnames(s@),
+        r.1 == ns_ncnames(s@),
+        r.2 == crate::tree::out_of_scope_unread(s@),
+{
+    let (dq, dn) = dtd_sides_x(s);
+    let oos = out_of_scope_unread_x(s);
+    let (tq, tn) = if oos {
+        proof {
+            assert forall|e: RawElement| !#[trigger] doc_tree(s@, e) by {
+                if doc_tree(s@, e) {
+                    crate::interp::notree::lemma_tree_not_out_of_scope(s@, e);
+                }
+            }
+            lemma_no_model(s@);
+        }
+        (true, true)
+    } else {
+        proof {
+            crate::interp::t4a::lemma_within_not_exceeds(le_norm(s@), b);
+            crate::interp::treeexists::lemma_tree_exists(s@);
+        }
+        tree_sides_names_x(s)
+    };
+    (dq && tq, dn && tn, oos)
+}
+
 // --- The whole outcome -------------------------------------------------------------------------
 
 /// The executable outcome of a document: as `model::Outcome`, with the document as `DocumentX`.
@@ -448,21 +583,19 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
         },
         ExpansionResult::WithinBudget => {},
     }
-    let (q, n) = ns_names_x(s);
-    if !q {
+    let (nq, nn, oos) = name_rules_x(s, Ghost(b));
+    if !nq {
         return OutcomeX::NotWellFormed(Rule::NsP7QName);
     }
-    if !n {
+    if !nn {
         return OutcomeX::NotWellFormed(Rule::NsP4NcName);
     }
-    if out_of_scope_unread_x(s) {
+    if oos {
         return OutcomeX::NotWellFormed(Rule::OutOfScopeUnreadEntity);
     }
     proof {
         crate::interp::t4a::lemma_within_not_exceeds(le_norm(s@), b);
         crate::interp::treeexists::lemma_tree_exists(s@);
-    }
-    proof {
         lemma_checkable(s@, b);
     }
     let lims = match tree_guard(s, b) {

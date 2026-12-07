@@ -189,9 +189,9 @@ proof fn lemma_lift_p(x: Seq<u32>, f: nat, d1: nat, d2: nat)
     }
 }
 
-// --- Completeness: what a reading of the start tags says about the string -------------------------
+// --- Completeness: what a reading of the PIs says about the string ------------------------------
 
-/// The content `s[lo..hi]` has a reading as start tags, at some depth.
+/// The content `s[lo..hi]` has a reading as PIs, at some depth.
 pub open spec fn cnp_has(x: Seq<u32>, f: nat, s: Seq<u32>, lo: int, hi: int) -> bool {
     exists|d: nat, o: Seq<Seq<u32>>| #[trigger] cnp(x, f, d)(s.subrange(lo, hi), o)
 }
@@ -201,12 +201,12 @@ pub open spec fn star_p_has(x: Seq<u32>, f: nat, s: Seq<u32>, i: int, hi: int) -
     exists|d: nat, t: Seq<Seq<u32>>| #[trigger] in_t_star(pi_item(ecp(x, f), elp(x, f, d)), s.subrange(i, hi), t)
 }
 
-/// An item of the start-tags grammar at `s[i..k2]`, before `hi`.
+/// An item of the PI grammar at `s[i..k2]`, before `hi`.
 pub open spec fn item_p_hyp(x: Seq<u32>, f: nat, s: Seq<u32>, i: int, hi: int, k2: int, d: nat, o: Seq<Seq<u32>>) -> bool {
     i < k2 <= hi && itp(x, f, d)(s.subrange(i, k2), o)
 }
 
-/// The elements and items of the start-tags grammar have the languages of [39] and of the items of
+/// The elements and items of the PI grammar have the languages of [39] and of the items of
 /// [43].
 proof fn lemma_p_langs(x: Seq<u32>, f: nat, d: nat)
     ensures
@@ -402,8 +402,8 @@ proof fn lemma_p_element_cases(x: Seq<u32>, f: nat, d: nat, s: Seq<u32>, lo: int
     }
 }
 
-/// Executable: the start tags a reference to `n` reads, through references nested at most `f`
-/// deep (`defaults::pis_at`).
+/// Executable: the PIs a reference to `n` reads, through references nested at most `f` deep
+/// (`treepis::pis_at`).
 pub fn pis_ref(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, n: &[u32], f: usize) -> (r: Option<Vec<Vec<u32>>>)
     requires
         ctx_ok(x, *c),
@@ -512,7 +512,7 @@ proof fn lemma_pis_content_step(x: Seq<u32>, f: nat, s: Seq<u32>, dd: nat, j0: i
     assert(s.subrange(j0, i) + piece =~= s.subrange(j0, j));
 }
 
-/// Executable: the start tags of the content `s[lo..hi]`, elements nested at most `hi - lo` deep,
+/// Executable: the PIs of the content `s[lo..hi]`, elements nested at most `hi - lo` deep,
 /// references read through references nested at most `f` deep.
 pub fn pis_content(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec<bool>>, lo: usize, hi: usize, f: usize) -> (r: Option<
     Vec<Vec<u32>>,
@@ -700,7 +700,7 @@ fn leaf_item(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, Ghost(l): Ghost<La
     }
 }
 
-/// Executable: the end of the item of [43] that starts at `i`, before `hi`, and its start tags.
+/// Executable: the end of the item of [43] that starts at `i`, before `hi`, and its PIs.
 pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec<bool>>, i: usize, hi: usize, f: usize) -> (r: Option<
     (usize, Vec<Vec<u32>>),
 >)
@@ -891,7 +891,7 @@ pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec
     }
 }
 
-/// A start tag, content and an end tag: the start tag, then the content's start tags.
+/// A start tag, content and an end tag: the start tag has no PIs; the content supplies them.
 #[verifier::spinoff_prover]
 proof fn lemma_full_pis(x: Seq<u32>, f: nat, s: Seq<u32>, lo: int, m: int, e: int, hi: int, o: Seq<Seq<u32>>)
     requires
@@ -948,7 +948,7 @@ proof fn lemma_p_has_full(x: Seq<u32>, f: nat, s: Seq<u32>, lo: int, hi: int) ->
         lo < m <= e < hi && p_stag()(s.subrange(lo, m)) && p_etag()(s.subrange(e, hi)) && cnp_has(x, f, s, m, e)
 }
 
-/// Executable: the start tags of the element `s[lo..hi]`, elements nested at most `hi - lo` deep,
+/// Executable: the PIs of the element `s[lo..hi]`, elements nested at most `hi - lo` deep,
 /// references read through references nested at most `f` deep.
 #[verifier::spinoff_prover]
 pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec<bool>>, lo: usize, hi: usize, f: usize) -> (r: Option<
@@ -1061,7 +1061,7 @@ pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<
     Some(vc)
 }
 
-/// Executable: the start tags of the [39] `element` `s`, references read over `x` (`c`) through
+/// Executable: the PIs of the [39] `element` `s`, references read over `x` (`c`) through
 /// references nested at most `f` deep.
 pub fn element_pis(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], f: usize) -> (r: Option<Vec<Vec<u32>>>)
     requires
@@ -1156,6 +1156,10 @@ pub fn pis_ok_x(ps: &[Vec<u32>]) -> (r: bool)
 /// the content, without building the tree. `t` is `le_norm(s)` and `x0`, `i`, `j` its one split.
 /// When the document has a tree, it returns whether the tree's PI targets are all `NCName`s; `None`
 /// only when there is no tree.
+///
+/// Call it only on a document within the expansion budget (`spec_expansion_result` passes):
+/// `covering_len` bounds how deep references nest, not how much is read, so it is the budget that
+/// bounds the work.
 #[verifier::spinoff_prover]
 pub fn tree_pis_x(Ghost(s): Ghost<Seq<u32>>, t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: Option<bool>)
     requires
