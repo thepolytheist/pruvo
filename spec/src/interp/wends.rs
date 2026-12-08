@@ -14,7 +14,10 @@ use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::ends::{
     cat_split, class_fn, ends_fn_at, is_ends, lemma_cat_at, lemma_star_append, lemma_star_last,
+    starts_with, whole_fn,
 };
+#[cfg(verus_only)]
+use crate::interp::grammar::{avoids, free_of, lemma_plus_class, lemma_star_class};
 use vstd::prelude::*;
 
 verus! {
@@ -95,6 +98,17 @@ impl Ends {
         } else {
             false
         }
+    }
+
+    /// A copy.
+    pub fn copy(&self) -> (r: Ends)
+        ensures
+            r.n == self.n,
+            r.lo == self.lo,
+            r.bits@ == self.bits@,
+            r@ == self@,
+    {
+        Ends { n: self.n, lo: self.lo, bits: vstd::slice::slice_to_vec(self.bits.as_slice()) }
     }
 
     /// The dense vector.
@@ -455,6 +469,480 @@ pub fn w_cat<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
     r
 }
 
+/// Completeness of `w_star` once its scan has passed the window: every match of `A*` from `i`
+/// is in `r`, by induction on its end, through its last piece.
+proof fn lemma_star_complete(a: Lang, s: Seq<u32>, i: int, k: int, r: Seq<bool>, j: int)
+    requires
+        0 <= i <= j <= s.len(),
+        r.len() == s.len() + 1,
+        r[i],
+        forall|q: int| 0 <= q <= s.len() && #[trigger] r[q] ==> q < k,
+        forall|q: int| i <= q < k && in_star(a, s.subrange(i, q)) ==> #[trigger] r[q],
+        forall|m: int, q: int| i <= m < k && r[m] && m < q <= s.len() && #[trigger] a(s.subrange(m, q)) ==> r[q],
+        in_star(a, s.subrange(i, j)),
+    ensures
+        r[j],
+    decreases j,
+{
+    if j > i {
+        let x = s.subrange(i, j);
+        let m0 = lemma_star_last(a, x);
+        let m = i + m0;
+        assert(x.subrange(0, m0) =~= s.subrange(i, m));
+        assert(x.subrange(m0, x.len() as int) =~= s.subrange(m, j));
+        lemma_star_complete(a, s, i, k, r, m);
+        assert(a(s.subrange(m, j)));
+    }
+}
+
+/// Ends of `star(a)`: the scan stops at the end of the window, which grows with each end found.
+pub fn w_star<FA: Fn(&[u32], usize) -> Ends>(s: &[u32], i: usize, fa: &FA, Ghost(a): Ghost<Lang>) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(fa, s, a),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, star(a), r@),
+{
+    let mut r = Ends::single(s.len(), i);
+    assert(in_star(a, s@.subrange(i as int, i as int)));
+    let mut k: usize = i;
+    while k < r.hi()
+        invariant
+            wends_fn_at(fa, s, a),
+            i <= k <= s@.len() + 1,
+            s@.len() < usize::MAX,
+            r.wf(),
+            r.n == s@.len(),
+            r@[i as int],
+            forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] ==> i <= j && in_star(a, s@.subrange(i as int, j)),
+            forall|j: int| i <= j < k && in_star(a, s@.subrange(i as int, j)) ==> #[trigger] r@[j],
+            forall|m: int, j: int| i <= m < k && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) ==> r@[j],
+        decreases s@.len() + 1 - k,
+    {
+        proof {
+            if k > i && in_star(a, s@.subrange(i as int, k as int)) {
+                let x = s@.subrange(i as int, k as int);
+                let m0 = lemma_star_last(a, x);
+                let m = i + m0;
+                assert(x.subrange(0, m0) =~= s@.subrange(i as int, m));
+                assert(x.subrange(m0, x.len() as int) =~= s@.subrange(m, k as int));
+                assert(r@[m]);
+                assert(a(s@.subrange(m, k as int)));
+            }
+        }
+        if r.get(k) {
+            let ra = fa(s, k);
+            let ghost r0 = r@;
+            r = union(&r, &ra);
+            proof {
+                assert forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] implies i <= j && in_star(a, s@.subrange(i as int, j)) by {
+                    if !r0[j] {
+                        assert(ra@[j]);
+                        if j > k {
+                            let x = s@.subrange(i as int, k as int);
+                            let y = s@.subrange(k as int, j);
+                            lemma_star_append(a, x, y);
+                            assert(x + y =~= s@.subrange(i as int, j));
+                        }
+                    }
+                }
+                assert forall|m: int, j: int| i <= m < k + 1 && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) implies r@[j] by {
+                    if m == k {
+                        assert(ra@[j]);
+                    } else {
+                        assert(r0[m]);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert forall|m: int, j: int| i <= m < k + 1 && r@[m] && m < j <= s@.len() && #[trigger] a(s@.subrange(m, j)) implies r@[j] by {
+                    if m == k {
+                        assert(!r@[k as int]);
+                    }
+                }
+            }
+        }
+        k += 1;
+    }
+    proof {
+        assert forall|q: int| 0 <= q <= s@.len() && #[trigger] r@[q] implies q < k by {}
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (i <= j && star(a)(s@.subrange(i as int, j)))) by {
+            if i <= j && in_star(a, s@.subrange(i as int, j)) {
+                lemma_star_complete(a, s@, i as int, k as int, r@, j);
+            }
+        }
+    }
+    r
+}
+
+/// Ends of `plus(a)`, that is `cat(a, star(a))`.
+pub fn w_plus<FA: Fn(&[u32], usize) -> Ends>(s: &[u32], i: usize, fa: &FA, Ghost(a): Ghost<Lang>) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(fa, s, a),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, plus(a), r@),
+{
+    let ga: Ghost<Lang> = Ghost(a);
+    let fs = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fa, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, star(ga@), r@),
+        { w_star(s, k, fa, ga) };
+    w_cat(s, i, fa, &fs, Ghost(a), Ghost(star(a)))
+}
+
+// --- n-ary concatenation ------------------------------------------------------------------
+
+/// Ends of `cat(l1, cat(l2, l3))`.
+pub fn w_cat3<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, l3)), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, g3@), r@),
+        { w_cat(s, k, f2, f3, g2, g3) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, l3)))
+}
+
+/// Ends of `cat(l1, cat(l2, cat(l3, l4)))`.
+pub fn w_cat4<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends, F4: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    f4: &F4,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+    Ghost(l4): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+        wends_fn_at(f4, s, l4),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, l4))), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let g4: Ghost<Lang> = Ghost(l4);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+            wends_fn_at(f4, s, g4@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, cat(g3@, g4@)), r@),
+        { w_cat3(s, k, f2, f3, f4, g2, g3, g4) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, l4))))
+}
+
+/// Ends of `cat(l1, cat(l2, cat(l3, cat(l4, l5))))`.
+pub fn w_cat5<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends, F4: Fn(&[u32], usize) -> Ends, F5: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    f4: &F4,
+    f5: &F5,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+    Ghost(l4): Ghost<Lang>,
+    Ghost(l5): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+        wends_fn_at(f4, s, l4),
+        wends_fn_at(f5, s, l5),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, l5)))), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let g4: Ghost<Lang> = Ghost(l4);
+    let g5: Ghost<Lang> = Ghost(l5);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+            wends_fn_at(f4, s, g4@),
+            wends_fn_at(f5, s, g5@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, g5@))), r@),
+        { w_cat4(s, k, f2, f3, f4, f5, g2, g3, g4, g5) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, cat(l4, l5)))))
+}
+
+/// Ends of `cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, l6)))))`.
+pub fn w_cat6<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends, F4: Fn(&[u32], usize) -> Ends, F5: Fn(&[u32], usize) -> Ends, F6: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    f4: &F4,
+    f5: &F5,
+    f6: &F6,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+    Ghost(l4): Ghost<Lang>,
+    Ghost(l5): Ghost<Lang>,
+    Ghost(l6): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+        wends_fn_at(f4, s, l4),
+        wends_fn_at(f5, s, l5),
+        wends_fn_at(f6, s, l6),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, l6))))), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let g4: Ghost<Lang> = Ghost(l4);
+    let g5: Ghost<Lang> = Ghost(l5);
+    let g6: Ghost<Lang> = Ghost(l6);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+            wends_fn_at(f4, s, g4@),
+            wends_fn_at(f5, s, g5@),
+            wends_fn_at(f6, s, g6@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, g6@)))), r@),
+        { w_cat5(s, k, f2, f3, f4, f5, f6, g2, g3, g4, g5, g6) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, cat(l4, cat(l5, l6))))))
+}
+
+/// Ends of `cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, l7))))))`.
+pub fn w_cat7<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends, F4: Fn(&[u32], usize) -> Ends, F5: Fn(&[u32], usize) -> Ends, F6: Fn(&[u32], usize) -> Ends, F7: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    f4: &F4,
+    f5: &F5,
+    f6: &F6,
+    f7: &F7,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+    Ghost(l4): Ghost<Lang>,
+    Ghost(l5): Ghost<Lang>,
+    Ghost(l6): Ghost<Lang>,
+    Ghost(l7): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+        wends_fn_at(f4, s, l4),
+        wends_fn_at(f5, s, l5),
+        wends_fn_at(f6, s, l6),
+        wends_fn_at(f7, s, l7),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, l7)))))), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let g4: Ghost<Lang> = Ghost(l4);
+    let g5: Ghost<Lang> = Ghost(l5);
+    let g6: Ghost<Lang> = Ghost(l6);
+    let g7: Ghost<Lang> = Ghost(l7);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+            wends_fn_at(f4, s, g4@),
+            wends_fn_at(f5, s, g5@),
+            wends_fn_at(f6, s, g6@),
+            wends_fn_at(f7, s, g7@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, cat(g6@, g7@))))), r@),
+        { w_cat6(s, k, f2, f3, f4, f5, f6, f7, g2, g3, g4, g5, g6, g7) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, l7)))))))
+}
+
+/// Ends of `cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, l8)))))))`.
+pub fn w_cat8<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends, F4: Fn(&[u32], usize) -> Ends, F5: Fn(&[u32], usize) -> Ends, F6: Fn(&[u32], usize) -> Ends, F7: Fn(&[u32], usize) -> Ends, F8: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    f4: &F4,
+    f5: &F5,
+    f6: &F6,
+    f7: &F7,
+    f8: &F8,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+    Ghost(l4): Ghost<Lang>,
+    Ghost(l5): Ghost<Lang>,
+    Ghost(l6): Ghost<Lang>,
+    Ghost(l7): Ghost<Lang>,
+    Ghost(l8): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+        wends_fn_at(f4, s, l4),
+        wends_fn_at(f5, s, l5),
+        wends_fn_at(f6, s, l6),
+        wends_fn_at(f7, s, l7),
+        wends_fn_at(f8, s, l8),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, l8))))))), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let g4: Ghost<Lang> = Ghost(l4);
+    let g5: Ghost<Lang> = Ghost(l5);
+    let g6: Ghost<Lang> = Ghost(l6);
+    let g7: Ghost<Lang> = Ghost(l7);
+    let g8: Ghost<Lang> = Ghost(l8);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+            wends_fn_at(f4, s, g4@),
+            wends_fn_at(f5, s, g5@),
+            wends_fn_at(f6, s, g6@),
+            wends_fn_at(f7, s, g7@),
+            wends_fn_at(f8, s, g8@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, cat(g6@, cat(g7@, g8@)))))), r@),
+        { w_cat7(s, k, f2, f3, f4, f5, f6, f7, f8, g2, g3, g4, g5, g6, g7, g8) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, l8))))))))
+}
+
+/// Ends of `cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, cat(l8, l9))))))))`.
+pub fn w_cat9<F1: Fn(&[u32], usize) -> Ends, F2: Fn(&[u32], usize) -> Ends, F3: Fn(&[u32], usize) -> Ends, F4: Fn(&[u32], usize) -> Ends, F5: Fn(&[u32], usize) -> Ends, F6: Fn(&[u32], usize) -> Ends, F7: Fn(&[u32], usize) -> Ends, F8: Fn(&[u32], usize) -> Ends, F9: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    f1: &F1,
+    f2: &F2,
+    f3: &F3,
+    f4: &F4,
+    f5: &F5,
+    f6: &F6,
+    f7: &F7,
+    f8: &F8,
+    f9: &F9,
+    Ghost(l1): Ghost<Lang>,
+    Ghost(l2): Ghost<Lang>,
+    Ghost(l3): Ghost<Lang>,
+    Ghost(l4): Ghost<Lang>,
+    Ghost(l5): Ghost<Lang>,
+    Ghost(l6): Ghost<Lang>,
+    Ghost(l7): Ghost<Lang>,
+    Ghost(l8): Ghost<Lang>,
+    Ghost(l9): Ghost<Lang>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(f1, s, l1),
+        wends_fn_at(f2, s, l2),
+        wends_fn_at(f3, s, l3),
+        wends_fn_at(f4, s, l4),
+        wends_fn_at(f5, s, l5),
+        wends_fn_at(f6, s, l6),
+        wends_fn_at(f7, s, l7),
+        wends_fn_at(f8, s, l8),
+        wends_fn_at(f9, s, l9),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(l1, cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, cat(l8, l9)))))))), r@),
+{
+    let g2: Ghost<Lang> = Ghost(l2);
+    let g3: Ghost<Lang> = Ghost(l3);
+    let g4: Ghost<Lang> = Ghost(l4);
+    let g5: Ghost<Lang> = Ghost(l5);
+    let g6: Ghost<Lang> = Ghost(l6);
+    let g7: Ghost<Lang> = Ghost(l7);
+    let g8: Ghost<Lang> = Ghost(l8);
+    let g9: Ghost<Lang> = Ghost(l9);
+    let rest = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f2, s, g2@),
+            wends_fn_at(f3, s, g3@),
+            wends_fn_at(f4, s, g4@),
+            wends_fn_at(f5, s, g5@),
+            wends_fn_at(f6, s, g6@),
+            wends_fn_at(f7, s, g7@),
+            wends_fn_at(f8, s, g8@),
+            wends_fn_at(f9, s, g9@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(g2@, cat(g3@, cat(g4@, cat(g5@, cat(g6@, cat(g7@, cat(g8@, g9@))))))), r@),
+        { w_cat8(s, k, f2, f3, f4, f5, f6, f7, f8, f9, g2, g3, g4, g5, g6, g7, g8, g9) };
+    w_cat(s, i, f1, &rest, Ghost(l1), Ghost(cat(l2, cat(l3, cat(l4, cat(l5, cat(l6, cat(l7, cat(l8, l9)))))))))
+}
+
 /// Whether the whole of `s` matches `l`, given a windowed ends function for `l`.
 pub fn w_matches<F: Fn(&[u32], usize) -> Ends>(s: &[u32], f: &F, Ghost(l): Ghost<Lang>) -> (r: bool)
     requires
@@ -466,6 +954,310 @@ pub fn w_matches<F: Fn(&[u32], usize) -> Ends>(s: &[u32], f: &F, Ghost(l): Ghost
     let e = f(s, 0);
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e.get(s.len())
+}
+
+// --- Linear leaves and tables ----------------------------------------------------------------
+
+/// Ends of `star(class(p))`: the run of `p` characters from `i`, all of whose prefixes match.
+pub fn w_star_class<C: Fn(u32) -> bool>(s: &[u32], i: usize, c: &C, Ghost(p): Ghost<spec_fn(u32) -> bool>) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        class_fn(c, p),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, star(class(p)), r@),
+{
+    let mut j: usize = i;
+    while j < s.len() && c(s[j])
+        invariant
+            i <= j <= s@.len(),
+            class_fn(c, p),
+            forall|q: int| i <= q < j ==> p(#[trigger] s@[q]),
+        decreases s@.len() - j,
+    {
+        j += 1;
+    }
+    let r = Ends { n: s.len(), lo: i, bits: vec![true; j - i + 1] };
+    assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && star(class(p))(s@.subrange(i as int, m)))) by {
+        if i <= m {
+            let x = s@.subrange(i as int, m);
+            lemma_star_class(p, x);
+            if m <= j {
+                assert forall|q: int| 0 <= q < x.len() implies p(#[trigger] x[q]) by {
+                    assert(x[q] == s@[i + q]);
+                }
+            } else {
+                assert(x[j - i] == s@[j as int]);
+            }
+        }
+    }
+    r
+}
+
+/// Ends of `plus(class(p))`: as `w_star_class`, without the empty match.
+pub fn w_plus_class<C: Fn(u32) -> bool>(s: &[u32], i: usize, c: &C, Ghost(p): Ghost<spec_fn(u32) -> bool>) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        class_fn(c, p),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, plus(class(p)), r@),
+{
+    let mut j: usize = i;
+    while j < s.len() && c(s[j])
+        invariant
+            i <= j <= s@.len(),
+            class_fn(c, p),
+            forall|q: int| i <= q < j ==> p(#[trigger] s@[q]),
+        decreases s@.len() - j,
+    {
+        j += 1;
+    }
+    let r = if j > i { Ends { n: s.len(), lo: i + 1, bits: vec![true; j - i] } } else { Ends::empty(s.len()) };
+    assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && plus(class(p))(s@.subrange(i as int, m)))) by {
+        if i <= m {
+            let x = s@.subrange(i as int, m);
+            lemma_star_class(p, x);
+            lemma_plus_class(p, x);
+            if m <= j {
+                assert forall|q: int| 0 <= q < x.len() implies p(#[trigger] x[q]) by {
+                    assert(x[q] == s@[i + q]);
+                }
+            } else {
+                assert(x[j - i] == s@[j as int]);
+            }
+        }
+    }
+    r
+}
+
+/// Ends of a language decided by a whole-string checker `f`.
+pub fn w_whole<F: Fn(&[u32]) -> bool>(s: &[u32], i: usize, f: &F, Ghost(l): Ghost<Lang>) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        whole_fn(f, l),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, l, r@),
+{
+    let mut bits: Vec<bool> = vec![false; s.len() - i + 1];
+    let mut q: usize = 0;
+    while q < bits.len()
+        invariant
+            i <= s@.len() < usize::MAX,
+            bits@.len() == s@.len() - i + 1,
+            q <= bits@.len(),
+            whole_fn(f, l),
+            forall|m: int| 0 <= m < q ==> (#[trigger] bits@[m] <==> l(s@.subrange(i as int, i + m))),
+        decreases bits@.len() - q,
+    {
+        let x = vstd::slice::slice_subrange(s, i, i + q);
+        let b = f(x);
+        bits.set(q, b);
+        q += 1;
+    }
+    Ends { n: s.len(), lo: i, bits }
+}
+
+/// Ends of a language decided by a whole-string checker `f`, tried only where the input has
+/// the character every string of the language starts with.
+pub fn w_whole_from<F: Fn(&[u32]) -> bool>(s: &[u32], i: usize, f: &F, Ghost(l): Ghost<Lang>, c: u32) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        whole_fn(f, l),
+        starts_with(l, c),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, l, r@),
+{
+    if i < s.len() && s[i] == c {
+        w_whole(s, i, f, Ghost(l))
+    } else {
+        let r = Ends::empty(s.len());
+        assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && l(s@.subrange(i as int, m)))) by {
+            if i <= m && l(s@.subrange(i as int, m)) {
+                assert(s@.subrange(i as int, m)[0] == s@[i as int]);
+            }
+        }
+        r
+    }
+}
+
+/// Ends of `cat(a, opt(class(p)))`, from `a`'s ends in one pass over their window.
+pub fn w_cat_opt_class<FA: Fn(&[u32], usize) -> Ends, C: Fn(u32) -> bool>(
+    s: &[u32],
+    i: usize,
+    fa: &FA,
+    Ghost(a): Ghost<Lang>,
+    c: &C,
+    Ghost(p): Ghost<spec_fn(u32) -> bool>,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(fa, s, a),
+        class_fn(c, p),
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(a, opt(class(p))), r@),
+{
+    let ra = fa(s, i);
+    if ra.bits.is_empty() {
+        let r = Ends::empty(s.len());
+        assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && cat(a, opt(class(p)))(s@.subrange(i as int, m)))) by {
+            if i <= m {
+                let x = s@.subrange(i as int, m);
+                if cat(a, opt(class(p)))(x) {
+                    let q = choose|q: int| 0 <= q <= x.len() && a(x.subrange(0, q)) && opt(class(p))(x.subrange(q, x.len() as int));
+                    assert(x.subrange(0, q) =~= s@.subrange(i as int, i + q));
+                    assert(ra@[i + q]);
+                }
+            }
+        }
+        return r;
+    }
+    let lo = ra.lo;
+    let hi = if ra.hi() <= s.len() { ra.hi() + 1 } else { ra.hi() };
+    let mut bits: Vec<bool> = vec![false; hi - lo];
+    let mut q: usize = 0;
+    while q < hi - lo
+        invariant
+            ra.wf(),
+            ra.n == s@.len(),
+            lo == ra.lo,
+            lo < hi <= s@.len() + 1,
+            bits@.len() == hi - lo,
+            q <= hi - lo,
+            class_fn(c, p),
+            forall|m: int| 0 <= m < q ==> #[trigger] bits@[m] == (ra@[lo + m] || (lo + m >= 1 && ra@[lo + m - 1] && p(s@[lo + m - 1]))),
+        decreases hi - lo - q,
+    {
+        let j = lo + q;
+        let v = ra.get(j) || (j >= 1 && ra.get(j - 1) && c(s[j - 1]));
+        bits.set(q, v);
+        q += 1;
+    }
+    let r = Ends { n: s.len(), lo, bits };
+    assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (i <= m && cat(a, opt(class(p)))(s@.subrange(i as int, m)))) by {
+        let d = ra@[m] || (m >= 1 && ra@[m - 1] && p(s@[m - 1]));
+        assert(r@[m] == d) by {
+            if !(lo <= m < hi) {
+                if m >= 1 && ra@[m - 1] {
+                    assert(lo <= m - 1 < ra.lo + ra.bits@.len());
+                }
+            }
+        }
+        if i <= m {
+            let x = s@.subrange(i as int, m);
+            if cat(a, opt(class(p)))(x) {
+                let q = choose|q: int| 0 <= q <= x.len() && a(x.subrange(0, q)) && opt(class(p))(x.subrange(q, x.len() as int));
+                assert(x.subrange(0, q) =~= s@.subrange(i as int, i + q));
+                if q < x.len() {
+                    assert(q == x.len() - 1);
+                    assert(x.subrange(q, x.len() as int)[0] == s@[m - 1]);
+                } else {
+                    assert(x.subrange(0, q) =~= x);
+                }
+            }
+            if ra@[m] {
+                assert(x.subrange(0, x.len() as int) =~= x);
+                assert(x.subrange(x.len() as int, x.len() as int).len() == 0);
+            } else if m >= 1 && ra@[m - 1] && p(s@[m - 1]) {
+                let q = x.len() - 1;
+                assert(i <= m - 1);
+                assert(x.subrange(0, q) =~= s@.subrange(i as int, m - 1));
+                assert(x.subrange(q, x.len() as int) =~= seq![s@[m - 1]]);
+                assert(class(p)(x.subrange(q, x.len() as int)));
+            }
+        }
+    }
+    r
+}
+
+/// Ends of `A B` when no string in `A` contains `c` and every string in `B` starts with `c`:
+/// `B` is matched from the first `c` from `i` alone (`interp::ends::ends_cat_sep`).
+pub fn w_cat_sep<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    i: usize,
+    fa: &FA,
+    fb: &FB,
+    Ghost(a): Ghost<Lang>,
+    Ghost(b): Ghost<Lang>,
+    c: u32,
+) -> (r: Ends)
+    requires
+        i <= s@.len() < usize::MAX,
+        wends_fn_at(fa, s, a),
+        wends_fn_at(fb, s, b),
+        avoids(a, c),
+        forall|x: Seq<u32>| #[trigger] b(x) ==> x.len() > 0 && x[0] == c,
+    ensures
+        r.wf(),
+        is_ends(s@, i as int, cat(a, b), r@),
+{
+    let e = crate::interp::ends::next_sep(s, i, c);
+    let r = if e == s.len() {
+        Ends::empty(s.len())
+    } else {
+        let ra = fa(s, i);
+        if ra.get(e) {
+            fb(s, e)
+        } else {
+            Ends::empty(s.len())
+        }
+    };
+    proof {
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (i <= j && cat(a, b)(s@.subrange(i as int, j)))) by {
+            if i <= j {
+                let x = s@.subrange(i as int, j);
+                if cat(a, b)(x) {
+                    let q = choose|q: int| 0 <= q <= x.len() && a(x.subrange(0, q)) && b(x.subrange(q, x.len() as int));
+                    let y = x.subrange(q, x.len() as int);
+                    assert(y[0] == s@[i + q]);
+                    assert(free_of(x.subrange(0, q), c));
+                    assert forall|m: int| i <= m < i + q implies s@[m] != c by {
+                        assert(x.subrange(0, q)[m - i] == s@[m]);
+                    }
+                    assert(i + q == e);
+                    assert(x.subrange(0, q) =~= s@.subrange(i as int, e as int));
+                    assert(y =~= s@.subrange(e as int, j));
+                }
+                if e < s@.len() && r@[j] {
+                    assert(e <= j);
+                    let q = e - i;
+                    assert(x.subrange(0, q) =~= s@.subrange(i as int, e as int));
+                    assert(x.subrange(q, x.len() as int) =~= s@.subrange(e as int, j));
+                }
+            }
+        }
+    }
+    r
+}
+
+/// The ends of `l` from every start position in `s`, computed once (the windowed `table_of`).
+pub fn w_table_of<F: Fn(&[u32], usize) -> Ends>(s: &[u32], f: &F, Ghost(l): Ghost<Lang>) -> (t: Vec<Ends>)
+    requires
+        s@.len() < usize::MAX,
+        wends_fn_at(f, s, l),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, l, t@[k]@),
+{
+    let mut t: Vec<Ends> = Vec::new();
+    let mut k: usize = 0;
+    while k <= s.len()
+        invariant
+            s@.len() < usize::MAX,
+            wends_fn_at(f, s, l),
+            k <= s@.len() + 1,
+            t@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, l, t@[k2]@),
+        decreases s@.len() + 1 - k,
+    {
+        let r = f(s, k);
+        t.push(r);
+        k += 1;
+    }
+    t
 }
 
 // --- Adapters between dense and windowed ends ----------------------------------------------
