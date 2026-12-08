@@ -252,6 +252,10 @@ they contain are rejected). Of the 39 W3C documents that took over a second, 30 
 2 seconds (most under half a second). The other nine take 2 to 184 seconds, the 7,755-byte
 `ibm05v04.xml` (errata-4e) the longest. Their remaining cost is the attribute-list declarations, matched
 over the whole DTD for each element tag (`attrs::tag_attributes_of`, `params::roots_text_x`).
+A later change reads the DTD once per document for those lookups (`att_type_of_roots`,
+`att_default_of_roots`, the tree's `NormCtx`) and matches `PrefixedName` in one pass, splitting
+only at the first `:` (`ends_cat_sep`): the 11 seeds over a second take 1 to 24 seconds, and
+`ibm05v04.xml` 24.
 
 ## Verus findings
 

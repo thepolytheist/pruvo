@@ -44,7 +44,7 @@ use crate::interp::names::is_name;
 use crate::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
 use crate::interp::params::ReadX;
-use crate::interp::params::dtd_roots_x;
+use crate::interp::params::{RootX, dtd_roots_x};
 use crate::interp::references::{is_entity_ref, legal_char_of_ref};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_reference_shape, ref_shape};
@@ -1822,9 +1822,7 @@ pub fn att_type_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
         forall|t: Seq<u32>| #[trigger] att_type_of(sa, x@, n@, a@, t) <==> t == r@,
 {
     hide(dtd_roots);
-    hide(attlist_binds);
     hide(crate::params::dtd_read);
-    hide(att_type_of);
     let (_rx, roots, _o) = dtd_roots_x(sa, x);
     let ghost rs = dtd_roots(sa, x@);
     assert(roots@.len() == rs.len() && forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@) by {
@@ -1837,11 +1835,28 @@ pub fn att_type_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
             _ => {},
         }
     }
+    att_type_of_roots(Ghost(sa), Ghost(x@), roots.as_slice(), n, a)
+}
+
+/// Executable: `att_type_in` with the roots of the DTD as read, `roots`, read once by the caller
+/// for every lookup.
+pub fn att_type_of_roots(Ghost(sa): Ghost<bool>, Ghost(x): Ghost<Seq<u32>>, roots: &[RootX], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
+    requires
+        roots@.len() == dtd_roots(sa, x).len(),
+        forall|i: int| 0 <= i < roots@.len() ==> #[trigger] dtd_roots(sa, x)[i].3 == roots@[i].3@,
+    ensures
+        forall|t: Seq<u32>| #[trigger] att_type_of(sa, x, n@, a@, t) <==> t == r@,
+{
+    hide(dtd_roots);
+    hide(attlist_binds);
+    hide(crate::params::dtd_read);
+    hide(att_type_of);
+    let ghost rs = dtd_roots(sa, x);
     let mut k: usize = 0;
     while k < roots.len()
         invariant
             k <= roots@.len(),
-            rs == dtd_roots(sa, x@),
+            rs == dtd_roots(sa, x),
             roots@.len() == rs.len(),
             forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@,
             forall|k2: int| 0 <= k2 < k ==> !#[trigger] attlist_declares(rs[k2].3, n@, a@),
@@ -1853,7 +1868,7 @@ pub fn att_type_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
         }
         if let Some(t) = res {
             proof {
-                lemma_type_first(sa, x@, n@, a@, k as int, t@);
+                lemma_type_first(sa, x, n@, a@, k as int, t@);
             }
             return t;
         }
@@ -1866,7 +1881,7 @@ pub fn att_type_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (r: Vec<u32>)
     proof {
         reveal_strlit("CDATA");
         assert(cdata@ =~= str("CDATA"));
-        lemma_type_none(sa, x@, n@, a@);
+        lemma_type_none(sa, x, n@, a@);
     }
     cdata
 }

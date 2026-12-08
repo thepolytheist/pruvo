@@ -74,8 +74,10 @@ bytes <file>` reproduces it.
 
 The checker is slow on some documents. Its content-particle tables ([48]) are now built window
 by window between `>`s (decision 0004, follow-up on windows), which brought `ibm54v01.xml`
-(1,857 bytes) from 388 s under libFuzzer to under 4 s. What remains slow is the attribute-list
-declarations, matched over the whole DTD for each element tag: `ibm05v04.xml` (7,755 bytes) takes
-about three minutes. `seed.py --limit` keeps such seeds out of the corpus,
+(1,857 bytes) from 388 s under libFuzzer to under 4 s. The attribute lookups of the tree now read
+the DTD once per document rather than once per attribute, and `PrefixedName` is matched in one
+pass, which brought `ibm05v04.xml` (7,755 bytes) from three minutes to 24 s. What remains is the
+matcher's quadratic cost on long runs of name characters, such as a long processing instruction:
+11 seeds take 1 to 24 s. `seed.py --limit` keeps such seeds out of the corpus,
 and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of the first
 campaign are in [docs/conformance.md](../docs/conformance.md).
