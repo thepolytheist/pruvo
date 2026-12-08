@@ -14,6 +14,7 @@ use crate::interp::names::{is_name_char, is_x20};
 use crate::interp::references::{is_pe_reference, is_reference};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
+use crate::interp::wends::{Ends, dense_of_fn, w_opt, w_plus_class, w_whole};
 #[cfg(verus_only)]
 use crate::names::{name_char, x20};
 #[cfg(verus_only)]
@@ -474,7 +475,18 @@ pub fn ends_s(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_s(), r@),
 {
-    ends_plus_class(s, k, &is_space, Ghost(space()))
+    dense_of_fn(s, k, &w_s, Ghost(p_s()))
+}
+
+/// Windowed ends of [3] `S`.
+pub fn w_s(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_s(), r@),
+{
+    w_plus_class(s, k, &is_space, Ghost(space()))
 }
 
 /// Ends of [11] `SystemLiteral`.
@@ -514,7 +526,18 @@ pub fn ends_opt_s(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, opt(p_s()), r@),
 {
-    ends_opt(s, k, &ends_s, Ghost(p_s()))
+    dense_of_fn(s, k, &w_opt_s, Ghost(opt(p_s())))
+}
+
+/// Windowed ends of `S?`.
+pub fn w_opt_s(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, opt(p_s()), r@),
+{
+    w_opt(s, k, &w_s, Ghost(p_s()))
 }
 
 /// Ends of [7] `Nmtoken`.
@@ -524,7 +547,18 @@ pub fn ends_nmtoken(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_nmtoken(), r@),
 {
-    ends_whole(s, k, &is_nmtoken, Ghost(p_nmtoken()))
+    dense_of_fn(s, k, &w_nmtoken, Ghost(p_nmtoken()))
+}
+
+/// Windowed ends of [7] `Nmtoken`, in one scan.
+pub fn w_nmtoken(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_nmtoken(), r@),
+{
+    w_plus_class(s, k, &is_name_char, Ghost(name_char()))
 }
 
 /// Ends of [10] `AttValue`.
@@ -534,7 +568,43 @@ pub fn ends_att_value(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_att_value(), r@),
 {
-    ends_whole(s, k, &is_att_value, Ghost(p_att_value()))
+    dense_of_fn(s, k, &w_att_value, Ghost(p_att_value()))
+}
+
+/// Windowed ends of [10] `AttValue`: every value starts with a quote, so elsewhere there are
+/// none.
+pub fn w_att_value(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_att_value(), r@),
+{
+    if k < s.len() && (s[k] == 0x22 || s[k] == 0x27) {
+        w_whole(s, k, &is_att_value, Ghost(p_att_value()))
+    } else {
+        let r = Ends::empty(s.len());
+        proof {
+            reveal_strlit("\"");
+            reveal_strlit("'");
+            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && p_att_value()(s@.subrange(k as int, j)))) by {
+                if k <= j && p_att_value()(s@.subrange(k as int, j)) {
+                    let t = s@.subrange(k as int, j);
+                    if cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), p_reference())), lit(str("\""))))(t) {
+                        let m = choose|m: int| 0 <= m <= t.len() && lit(str("\""))(t.subrange(0, m)) && cat(star(alt(class(att_value_char_dquote()), p_reference())), lit(str("\"")))(t.subrange(m, t.len() as int));
+                        assert(t.subrange(0, m).len() == 1);
+                        assert(t.subrange(0, m)[0] == t[0]);
+                    } else {
+                        let m = choose|m: int| 0 <= m <= t.len() && lit(str("'"))(t.subrange(0, m)) && cat(star(alt(class(att_value_char_squote()), p_reference())), lit(str("'")))(t.subrange(m, t.len() as int));
+                        assert(t.subrange(0, m).len() == 1);
+                        assert(t.subrange(0, m)[0] == t[0]);
+                    }
+                    assert(t[0] == s@[k as int]);
+                }
+            }
+        }
+        r
+    }
 }
 
 /// Ends of `class(x20())`.
