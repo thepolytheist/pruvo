@@ -10,6 +10,8 @@ use crate::docmodel::doc_model;
 use crate::document::p_document;
 #[cfg(verus_only)]
 use crate::element::p_element;
+#[cfg(verus_only)]
+use crate::encoding::bytes_chars;
 use crate::expansion::{Budget, ExpansionResult};
 #[cfg(verus_only)]
 use crate::expansion::{budget_lim, doc_split_raw, dtd_fails, dtd_limit, spec_expansion_result};
@@ -28,6 +30,7 @@ use crate::interp::doctree::doc_tree_parts;
 use crate::interp::doctree::lemma_doc_tree_unique;
 use crate::interp::document::{is_document, is_document_type_match, is_document_unique_att_spec};
 use crate::interp::dtd::check_int_subset;
+use crate::interp::encoding::bytes_chars_x;
 use crate::interp::entities::{
     check_expansion, is_entity_declared, is_no_external_entity_references,
     is_no_lt_in_attribute_values, is_parsed_entity,
@@ -621,6 +624,25 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
         return OutcomeX::ResourceLimit(Limit::EntityExpansionSize);
     }
     tree_steps(s)
+}
+
+/// Executable `outcome::spec_bytes_result`: the encoding layer, then `document_result` on the
+/// characters (decision 0014, point 8).
+pub fn bytes_result(x: &[u8], b: Budget) -> (r: OutcomeX)
+    ensures
+        outcome_ok(
+            match bytes_chars(x@) {
+                Ok(s) => s,
+                Err(_) => Seq::empty(),
+            },
+            r,
+            spec_bytes_result(x@, b),
+        ),
+{
+    match bytes_chars_x(x) {
+        Err(rule) => OutcomeX::NotWellFormed(rule),
+        Ok(s) => document_result(s.as_slice(), b),
+    }
 }
 
 } // verus!

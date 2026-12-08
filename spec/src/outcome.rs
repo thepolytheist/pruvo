@@ -17,6 +17,8 @@ use crate::dtd::spec_int_subset_result;
 #[cfg(verus_only)]
 use crate::element::{p_element, wfc_element_type_match, wfc_unique_att_spec};
 #[cfg(verus_only)]
+use crate::encoding::bytes_chars;
+#[cfg(verus_only)]
 use crate::entities::{
     wfc_entity_declared, wfc_no_external_entity_references, wfc_no_lt_in_attribute_values,
     wfc_parsed_entity,
@@ -172,6 +174,16 @@ pub open spec fn spec_document_result(s: Seq<u32>, b: Budget) -> Outcome {
         Outcome::NotWellFormed(nsc_rule_of(s)->Some_0)
     } else {
         Outcome::Accepted(document_of(s))
+    }
+}
+
+/// The outcome of a document given as bytes, XML 1.0 (Fifth Edition) §4.3.3 (decision 0014,
+/// point 1): the rule of the encoding layer it breaks (`encoding::bytes_chars`), else the
+/// outcome of its characters (`spec_document_result`).
+pub open spec fn spec_bytes_result(x: Seq<u8>, b: Budget) -> Outcome {
+    match bytes_chars(x) {
+        Err(rule) => Outcome::NotWellFormed(rule),
+        Ok(s) => spec_document_result(s, b),
     }
 }
 

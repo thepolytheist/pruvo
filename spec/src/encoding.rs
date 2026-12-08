@@ -9,7 +9,9 @@ use crate::common::p_s;
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
-use crate::prolog::p_eq;
+use crate::prolog::{p_eq, p_sd_decl, p_version_info};
+#[cfg(verus_only)]
+use crate::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -266,6 +268,134 @@ pub open spec fn utf16_decode(x: Seq<u8>, be: bool) -> (Seq<u32>, bool)
             },
             None => (Seq::empty(), false),
         }
+    }
+}
+
+// --- The declared encoding (decision 0014, point 4) --------------------------------------------
+
+/// `n` is the text of `e` between its first quote and its last character. In a match of [80]
+/// `EncodingDecl`, `S 'encoding' Eq ('"' EncName '"' | "'" EncName "'")`, that is the
+/// `EncName`, since `S`, `'encoding'` and `Eq` contain no quote.
+pub open spec fn quoted_text(e: Seq<u32>, n: Seq<u32>) -> bool {
+    exists|i: int|
+        0 <= i < e.len() - 1 && (e[i] == 0x22 || e[i] == 0x27) && (forall|j: int|
+            0 <= j < i ==> e[j] != 0x22 && e[j] != 0x27) && n == e.subrange(i + 1, e.len() - 1)
+}
+
+/// The XML declaration at the start of `c` declares the encoding name `n`, XML 1.0 (Fifth
+/// Edition) §2.8 and §4.3.3 (decision 0014, point 4): `c[0..k]` matches [23] `XMLDecl`,
+/// `'<?xml' VersionInfo EncodingDecl? SDDecl? S? '?>'`, with its `VersionInfo` at `[5, a)`, an
+/// `EncodingDecl` at `[a, b)` whose `EncName` is `n`, and the rest at `[b, k)`.
+pub open spec fn declares_encoding(c: Seq<u32>, n: Seq<u32>) -> bool {
+    exists|a: int, b: int, k: int|
+        #![trigger p_version_info()(c.subrange(5, a)), p_encoding_decl()(c.subrange(a, b)), c.subrange(b, k)]
+        5 <= a <= b <= k <= c.len() && c.subrange(0, 5) == str("<?xml") && p_version_info()(
+            c.subrange(5, a),
+        ) && p_encoding_decl()(c.subrange(a, b)) && quoted_text(c.subrange(a, b), n) && cat(
+            opt(p_sd_decl()),
+            cat(opt(p_s()), lit(str("?>"))),
+        )(c.subrange(b, k))
+}
+
+// --- Agreement (decision 0014, points 5 to 7) --------------------------------------------------
+
+/// `c` with the ASCII lower-case letters made upper-case.
+pub open spec fn ascii_upper(c: u32) -> u32 {
+    if 0x61 <= c && c <= 0x7A {
+        (c - 0x20) as u32
+    } else {
+        c
+    }
+}
+
+/// The encoding name `n` is `t`, ASCII letters compared without case (§4.3.3: processors
+/// "SHOULD match character encoding names in a case-insensitive way"); `t` is upper-case.
+pub open spec fn name_is(n: Seq<u32>, t: Seq<u32>) -> bool {
+    n.len() == t.len() && forall|i: int| 0 <= i < n.len() ==> ascii_upper(#[trigger] n[i]) == t[i]
+}
+
+/// Whether the declared name `n` agrees with what detection found (`d`, and `mark` if there was
+/// a byte order mark): `None` if it does, else the rule it breaks (decision 0014, point 5).
+pub open spec fn name_verdict(d: Detected, mark: bool, n: Seq<u32>) -> Option<Rule> {
+    let u8n = name_is(n, str("UTF-8"));
+    let u16n = name_is(n, str("UTF-16"));
+    let ben = name_is(n, str("UTF-16BE"));
+    let len = name_is(n, str("UTF-16LE"));
+    if d == Detected::Utf16BeNoMark {
+        if ben {
+            None
+        } else if u8n || u16n || len {
+            Some(Rule::EncDeclarationMismatch)
+        } else {
+            Some(Rule::OutOfScopeEncoding)
+        }
+    } else if d == Detected::Utf16LeNoMark {
+        if len {
+            None
+        } else if u8n || u16n || ben {
+            Some(Rule::EncDeclarationMismatch)
+        } else {
+            Some(Rule::OutOfScopeEncoding)
+        }
+    } else if u8n {
+        if d == Detected::Utf8 {
+            None
+        } else {
+            Some(Rule::EncDeclarationMismatch)
+        }
+    } else if u16n {
+        if d == Detected::Utf16Be || d == Detected::Utf16Le {
+            None
+        } else {
+            Some(Rule::EncDeclarationMismatch)
+        }
+    } else if ben || len || mark {
+        Some(Rule::EncDeclarationMismatch)
+    } else {
+        Some(Rule::OutOfScopeEncoding)
+    }
+}
+
+/// The bytes after the mark decoded in the detected encoding (decision 0014, point 3).
+pub open spec fn decode_as(d: Detected, x: Seq<u8>) -> (Seq<u32>, bool) {
+    if d == Detected::Utf8 {
+        utf8_decode(x)
+    } else if d == Detected::Utf16Be || d == Detected::Utf16BeNoMark {
+        utf16_decode(x, true)
+    } else if d == Detected::Utf16Le || d == Detected::Utf16LeNoMark {
+        utf16_decode(x, false)
+    } else {
+        (Seq::empty(), false)
+    }
+}
+
+/// The characters of a document given as bytes, or the rule of §4.3.3 it breaks (decision
+/// 0014, points 1 to 7), in this order: an encoding v1 does not read (`OUT-OF-SCOPE-ENCODING`),
+/// then a declaration that disagrees with the detected encoding, or no declaration where a
+/// mark-less UTF-16 document needs one (`ENC-DECLARATION-MISMATCH`), then bytes that do not
+/// decode (`ENC-ILLEGAL-BYTE-SEQUENCE`). The declaration is read from the characters decoded
+/// before the first illegal byte sequence.
+pub open spec fn bytes_chars(x: Seq<u8>) -> Result<Seq<u32>, Rule> {
+    let d = detect(x).0;
+    let m = detect(x).1;
+    let s = decode_as(d, x.subrange(m, x.len() as int)).0;
+    let ok = decode_as(d, x.subrange(m, x.len() as int)).1;
+    let no_mark_utf16 = d == Detected::Utf16BeNoMark || d == Detected::Utf16LeNoMark;
+    if d == Detected::Unread {
+        Err(Rule::OutOfScopeEncoding)
+    } else if exists|n: Seq<u32>|
+        #![trigger declares_encoding(s, n)]
+        declares_encoding(s, n) && name_verdict(d, m > 0, n) == Some(Rule::OutOfScopeEncoding) {
+        Err(Rule::OutOfScopeEncoding)
+    } else if (exists|n: Seq<u32>|
+        #![trigger declares_encoding(s, n)]
+        declares_encoding(s, n) && name_verdict(d, m > 0, n) == Some(Rule::EncDeclarationMismatch))
+        || (no_mark_utf16 && !exists|n: Seq<u32>| #[trigger] declares_encoding(s, n)) {
+        Err(Rule::EncDeclarationMismatch)
+    } else if !ok {
+        Err(Rule::EncIllegalByteSequence)
+    } else {
+        Ok(s)
     }
 }
 

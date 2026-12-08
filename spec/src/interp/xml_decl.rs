@@ -490,7 +490,7 @@ fn is_decl_end(y: &[u32]) -> (r: bool)
 }
 
 /// Executable check of `SDDecl? S? '?>'`.
-fn is_decl_tail_sd(y: &[u32]) -> (r: bool)
+pub(crate) fn is_decl_tail_sd(y: &[u32]) -> (r: bool)
     ensures
         r == decl_tail_sd()(y@),
 {
