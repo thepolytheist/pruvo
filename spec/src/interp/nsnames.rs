@@ -56,6 +56,10 @@ use crate::interp::entity_decl::{
 };
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_delimited;
+#[cfg(verus_only)]
+use crate::interp::grammar::{
+    avoids, free_of, lemma_avoids_alt, lemma_avoids_cat, lemma_avoids_lit,
+};
 use crate::interp::grammar::{has_prefix, has_suffix};
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
@@ -430,8 +434,9 @@ fn cp_table_step_n(s: &[u32], m: bool, prev: &[Vec<bool>], Ghost(d): Ghost<nat>)
 }
 
 /// For every start position in `s`, the ends of `cp_n(qm(m))`: the table at depth
-/// `lparens(s) + 1`, built one depth at a time.
-pub fn cp_table_full_n(s: &[u32], m: bool) -> (t: Vec<Vec<bool>>)
+/// `lparens(s) + 1`, built one depth at a time. `cp_table_full_n` uses it on each window
+/// between `>`s.
+fn cp_table_whole_n(s: &[u32], m: bool) -> (t: Vec<Vec<bool>>)
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_n(qm(m)), #[trigger] t@[k]@),
@@ -481,6 +486,102 @@ pub fn cp_table_full_n(s: &[u32], m: bool) -> (t: Vec<Vec<bool>>)
                     assert(cp_n(q)(s@.subrange(k, j)) == cp_at_n(q, (c + 1) as nat)(s@.subrange(k, j)));
                 }
             }
+        }
+    }
+    t
+}
+
+/// `QName` and `Name`, the names `qm(m)`, avoid `>`.
+proof fn lemma_qm_avoids_gt(m: bool)
+    ensures
+        avoids(qm(m), 0x3E),
+{
+    lemma_name_avoids_gt();
+    if m {
+        reveal_strlit(":");
+        lemma_avoids_lit(str(":"), 0x3E);
+        let nc = ns_p_nc_name();
+        lemma_avoids_cat(lit(str(":")), nc, 0x3E);
+        lemma_avoids_cat(nc, cat(lit(str(":")), nc), 0x3E);
+        lemma_avoids_alt(cat(nc, cat(lit(str(":")), nc)), nc, 0x3E);
+    }
+}
+
+/// No content particle of depth `d` with the names `q` contains `>`, when no name does.
+proof fn lemma_cp_at_n_avoids_gt(q: Lang, d: nat)
+    requires
+        avoids(q, 0x3E),
+    ensures
+        avoids(cp_at_n(q, d), 0x3E),
+    decreases d,
+{
+    if d > 0 {
+        let a = cp_at_n(q, (d - 1) as nat);
+        lemma_cp_at_n_avoids_gt(q, (d - 1) as nat);
+        lemma_cp_shape_avoids_gt(q, a);
+        assert(cp_at_n(q, d) == cp_with_n(q, a));
+    }
+}
+
+/// No content particle with the names `qm(m)` contains `>`.
+proof fn lemma_cp_n_avoids_gt(m: bool)
+    ensures
+        avoids(cp_n(qm(m)), 0x3E),
+{
+    lemma_qm_avoids_gt(m);
+    assert forall|x: Seq<u32>| #[trigger] cp_n(qm(m))(x) implies free_of(x, 0x3E) by {
+        let d = choose|d: nat| #[trigger] cp_at_n(qm(m), d)(x);
+        lemma_cp_at_n_avoids_gt(qm(m), d);
+    }
+}
+
+/// For every start position in `s`, the ends of `cp_n(qm(m))`. As `cp_table_full`, window by
+/// window between `>`s, since no content particle contains one (`lemma_cp_n_avoids_gt`).
+pub fn cp_table_full_n(s: &[u32], m: bool) -> (t: Vec<Vec<bool>>)
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_n(qm(m)), #[trigger] t@[k]@),
+{
+    proof {
+        lemma_cp_n_avoids_gt(m);
+    }
+    let mut t: Vec<Vec<bool>> = Vec::new();
+    let mut a: usize = 0;
+    let mut done = false;
+    while !done
+        invariant
+            avoids(cp_n(qm(m)), 0x3E),
+            a <= s@.len(),
+            done ==> t@.len() == s@.len() + 1,
+            !done ==> t@.len() == a,
+            forall|k: int| 0 <= k < t@.len() ==> is_ends(s@, k, cp_n(qm(m)), #[trigger] t@[k]@),
+        decreases s@.len() + 1 - t@.len(),
+    {
+        let b = next_sep(s, a, 0x3E);
+        let w = vstd::slice::slice_subrange(s, a, b);
+        let tw = cp_table_whole_n(w, m);
+        let mut i: usize = 0;
+        while i < tw.len()
+            invariant
+                avoids(cp_n(qm(m)), 0x3E),
+                a <= b <= s@.len(),
+                b == s@.len() || s@[b as int] == 0x3E,
+                w@ == s@.subrange(a as int, b as int),
+                tw@.len() == w@.len() + 1,
+                i <= tw@.len(),
+                forall|k2: int| 0 <= k2 <= w@.len() ==> is_ends(w@, k2, cp_n(qm(m)), #[trigger] tw@[k2]@),
+                t@.len() == a + i,
+                forall|k2: int| 0 <= k2 < t@.len() ==> is_ends(s@, k2, cp_n(qm(m)), #[trigger] t@[k2]@),
+            decreases tw@.len() - i,
+        {
+            let row = embed_row(s, a, &tw[i], Ghost(b), Ghost((a + i) as usize), Ghost(cp_n(qm(m))), Ghost(0x3E));
+            t.push(row);
+            i += 1;
+        }
+        if b == s.len() {
+            done = true;
+        } else {
+            a = b + 1;
         }
     }
     t

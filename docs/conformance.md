@@ -158,11 +158,13 @@ into 23 clusters, each traced to one entry:
 | [0041](../ledger/0041.md) | CONFIG | 1 | libxml2: a repeated ID value |
 | [0044](../ledger/0044.md) | CONFIG | 1 | libxml2: an undeclared parameter-entity reference |
 
-No `SPEC-BUG`. The 39 seeds set aside are a performance finding, not a disagreement: the checker
-builds its table of content particles ([48]) over the whole input, to a depth of one more than
-the number of `(` in it, so its time grows roughly with the cube of the size of an internal subset full of element
-declarations. Seven W3C documents (`ibm54v01.xml`, 1,857 bytes, among them) take over 20 s in the
-release build; one took 388 s under libFuzzer. The verdicts are unaffected.
+No `SPEC-BUG`. The 39 seeds set aside were a performance finding, not a disagreement: the
+checker built its table of content particles ([48]) over the whole input, to a depth of one more
+than the number of `(` in it, so `ibm54v01.xml` (1,857 bytes) took 388 s under libFuzzer. The
+tables are now built window by window between `>`s (decision 0004, follow-up on windows), and
+11 seeds take over a second. Their remaining cost is the attribute-list declarations, matched over
+the whole DTD for each element tag; `ibm05v04.xml` (7,755 bytes) takes about three minutes. The
+verdicts are unaffected: the W3C suite run gives the same results.
 
 ## Rule coverage (2026-12-08)
 

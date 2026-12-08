@@ -18,7 +18,7 @@ use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
 #[cfg(verus_only)]
-use crate::interp::grammar::{lemma_plus_class, lemma_star_class};
+use crate::interp::grammar::{avoids, free_of, lemma_plus_class, lemma_star_class};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -151,18 +151,7 @@ pub fn no_ends(s: &[u32]) -> (r: Vec<bool>)
         r@.len() == s@.len() + 1,
         forall|j: int| 0 <= j < r@.len() ==> !#[trigger] r@[j],
 {
-    let mut r: Vec<bool> = Vec::new();
-    let mut j: usize = 0;
-    while j < s.len()
-        invariant
-            j <= s@.len(),
-            r@.len() == j,
-            forall|k: int| 0 <= k < j ==> !#[trigger] r@[k],
-        decreases s@.len() - j,
-    {
-        r.push(false);
-        j += 1;
-    }
+    let mut r: Vec<bool> = vec![false; s.len()];
     r.push(false);
     r
 }
@@ -946,23 +935,89 @@ pub fn table_of<F: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], f: &F, Ghost(l): G
     t
 }
 
+// --- Tables by windows ----------------------------------------------------------------------
+
+/// The first position at or after `a` that holds `sep`, or the end of `s`.
+pub fn next_sep(s: &[u32], a: usize, sep: u32) -> (b: usize)
+    requires
+        a <= s@.len(),
+    ensures
+        a <= b <= s@.len(),
+        b == s@.len() || s@[b as int] == sep,
+        forall|j: int| a <= j < b ==> s@[j] != sep,
+{
+    let mut b = a;
+    while b < s.len() && s[b] != sep
+        invariant
+            a <= b <= s@.len(),
+            forall|j: int| a <= j < b ==> s@[j] != sep,
+        decreases s@.len() - b,
+    {
+        b += 1;
+    }
+    b
+}
+
+/// The ends of `l` from `k` in `s`, from its ends from `k - a` in the window `s[a..b]`. No
+/// string in `l` contains `sep`, and the window stops at a `sep` or at the end of `s`, so no
+/// end lies past the window.
+pub fn embed_row(
+    s: &[u32],
+    a: usize,
+    w: &[bool],
+    Ghost(b): Ghost<usize>,
+    Ghost(k): Ghost<usize>,
+    Ghost(l): Ghost<Lang>,
+    Ghost(sep): Ghost<u32>,
+) -> (r: Vec<bool>)
+    requires
+        a <= k <= b <= s@.len(),
+        b == s@.len() || s@[b as int] == sep,
+        avoids(l, sep),
+        is_ends(s@.subrange(a as int, b as int), (k - a) as int, l, w@),
+    ensures
+        is_ends(s@, k as int, l, r@),
+{
+    let ghost win = s@.subrange(a as int, b as int);
+    let mut r = no_ends(s);
+    let mut i: usize = 0;
+    while i < w.len()
+        invariant
+            a <= k <= b <= s@.len(),
+            w@.len() == b - a + 1,
+            i <= w@.len(),
+            r@.len() == s@.len() + 1,
+            forall|j: int| 0 <= j < r@.len() ==> (#[trigger] r@[j] == if a <= j < a + i { w@[j - a] } else { false }),
+        decreases w@.len() - i,
+    {
+        r.set(a + i, w[i]);
+        i += 1;
+    }
+    proof {
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && l(s@.subrange(k as int, j)))) by {
+            if a <= j <= b {
+                assert(w@[j - a] <==> ((k - a) <= j - a && l(win.subrange(k - a, j - a))));
+                if k <= j {
+                    assert(win.subrange(k - a, j - a) =~= s@.subrange(k as int, j));
+                }
+            } else if j > b && k <= j {
+                let x = s@.subrange(k as int, j);
+                if l(x) {
+                    assert(free_of(x, sep));
+                    assert(x[b - k] == s@[b as int]);
+                }
+            }
+        }
+    }
+    r
+}
+
 /// A copy of an ends vector.
 pub fn copy_ends_of(v: &[bool]) -> (r: Vec<bool>)
     ensures
         r@ == v@,
 {
-    let mut r: Vec<bool> = Vec::new();
-    let mut i: usize = 0;
-    while i < v.len()
-        invariant
-            i <= v@.len(),
-            r@ =~= v@.subrange(0, i as int),
-        decreases v@.len() - i,
-    {
-        r.push(v[i]);
-        i += 1;
-    }
-    r
+    vstd::slice::slice_to_vec(v)
 }
 
 // --- Linear leaves --------------------------------------------------------------------------

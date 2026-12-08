@@ -227,6 +227,32 @@ Only `spec/src/interp/` changes; every checker contract is the same.
   with one token deleted or duplicated, and hand-written `Mixed`, `EMPTY` and `ANY`
   variants. **0 disagreements.**
 
+## Follow-up: content-particle tables by windows
+
+Mutation fuzzing (plan §5.2) found W3C documents the checker took minutes on: `ibm54v01.xml`,
+1,857 bytes, took 388 s. The content-particle table was built over the whole input, to depth
+`lparens(s) + 1`, by each of the many checkers that match element declarations, so an
+internal subset of `n` declarations cost about `n` depths over the square of the input.
+
+- **Windows.** No content particle contains `>` (`lemma_cp_avoids_gt`, from the generic
+  `avoids` lemmas in `interp/grammar.rs`), so no match from a position runs past the next
+  `>`. `cp_table_full` builds the table of each window between `>`s at that window's own depth
+  (`cp_table_whole`) and copies its rows into place (`embed_row`). The namespace table
+  `cp_table_full_n` does the same (`lemma_cp_n_avoids_gt`). The matcher then runs over each window
+  alone, at a depth of one more than the window's own `(`s: its cost (at worst cubic per depth,
+  since a concatenation can merge a row for every end of its first part) is in the window's
+  length, not the input's. The table keeps a full row per position, so filling it in is still
+  quadratic in the input, in time and memory, but sets each entry once.
+- **Bulk vectors.** `no_ends` and the copies of ends vectors are built with `vec![false; n]`
+  and `slice_to_vec`, not one push at a time.
+
+The contracts of every checker are unchanged; the proofs are mutation-checked (a row copied as
+all `false`, windows split at `,`, and `QName` or `cp_at(d)` claimed to avoid a character
+they contain are rejected). Of the 39 W3C documents that took over a second, 30 now take under
+2 seconds (most under half a second). The other nine take 2 to 184 seconds, the 7,755-byte
+`ibm05v04.xml` (errata-4e) the longest. Their remaining cost is the attribute-list declarations, matched
+over the whole DTD for each element tag (`attrs::tag_attributes_of`, `params::roots_text_x`).
+
 ## Verus findings
 
 - **Loops forget closure contracts** too: a closure's `requires` and `ensures` known where

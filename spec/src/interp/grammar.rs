@@ -394,4 +394,123 @@ pub proof fn lemma_quoted(q: u32, c: spec_fn(u32) -> bool, s: Seq<u32>)
     }
 }
 
+// --- Languages that never contain a character --------------------------------------------
+
+/// No character of `s` is `c`.
+pub open spec fn free_of(s: Seq<u32>, c: u32) -> bool {
+    forall|i: int| 0 <= i < s.len() ==> s[i] != c
+}
+
+/// No string in `l` contains the character `c`.
+pub open spec fn avoids(l: Lang, c: u32) -> bool {
+    forall|s: Seq<u32>| #[trigger] l(s) ==> free_of(s, c)
+}
+
+/// A literal avoids every character it does not contain.
+pub proof fn lemma_avoids_lit(t: Seq<u32>, c: u32)
+    requires
+        free_of(t, c),
+    ensures
+        avoids(lit(t), c),
+{
+}
+
+/// A class avoids every character outside it.
+pub proof fn lemma_avoids_class(p: spec_fn(u32) -> bool, c: u32)
+    requires
+        !p(c),
+    ensures
+        avoids(class(p), c),
+{
+}
+
+/// `A B` avoids what both `A` and `B` avoid.
+pub proof fn lemma_avoids_cat(a: Lang, b: Lang, c: u32)
+    requires
+        avoids(a, c),
+        avoids(b, c),
+    ensures
+        avoids(cat(a, b), c),
+{
+    assert forall|s: Seq<u32>| #[trigger] cat(a, b)(s) implies free_of(s, c) by {
+        let i = choose|i: int| 0 <= i <= s.len() && a(s.subrange(0, i)) && b(s.subrange(i, s.len() as int));
+        assert(free_of(s.subrange(0, i), c));
+        assert(free_of(s.subrange(i, s.len() as int), c));
+        assert forall|j: int| 0 <= j < s.len() implies s[j] != c by {
+            if j < i {
+                assert(s.subrange(0, i)[j] == s[j]);
+            } else {
+                assert(s.subrange(i, s.len() as int)[j - i] == s[j]);
+            }
+        }
+    }
+}
+
+/// `A | B` avoids what both `A` and `B` avoid.
+pub proof fn lemma_avoids_alt(a: Lang, b: Lang, c: u32)
+    requires
+        avoids(a, c),
+        avoids(b, c),
+    ensures
+        avoids(alt(a, b), c),
+{
+}
+
+/// `A?` avoids what `A` avoids.
+pub proof fn lemma_avoids_opt(a: Lang, c: u32)
+    requires
+        avoids(a, c),
+    ensures
+        avoids(opt(a), c),
+{
+}
+
+/// Every string in `A*` avoids what `A` avoids.
+proof fn lemma_in_star_free(a: Lang, c: u32, s: Seq<u32>)
+    requires
+        avoids(a, c),
+        in_star(a, s),
+    ensures
+        free_of(s, c),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let i = choose|i: int|
+            1 <= i <= s.len() && #[trigger] a(s.subrange(0, i)) && in_star(a, s.subrange(i, s.len() as int));
+        let rest = s.subrange(i, s.len() as int);
+        lemma_in_star_free(a, c, rest);
+        assert(free_of(s.subrange(0, i), c));
+        assert forall|j: int| 0 <= j < s.len() implies s[j] != c by {
+            if j < i {
+                assert(s.subrange(0, i)[j] == s[j]);
+            } else {
+                assert(rest[j - i] == s[j]);
+            }
+        }
+    }
+}
+
+/// `A*` avoids what `A` avoids.
+pub proof fn lemma_avoids_star(a: Lang, c: u32)
+    requires
+        avoids(a, c),
+    ensures
+        avoids(star(a), c),
+{
+    assert forall|s: Seq<u32>| #[trigger] star(a)(s) implies free_of(s, c) by {
+        lemma_in_star_free(a, c, s);
+    }
+}
+
+/// `A+` avoids what `A` avoids.
+pub proof fn lemma_avoids_plus(a: Lang, c: u32)
+    requires
+        avoids(a, c),
+    ensures
+        avoids(plus(a), c),
+{
+    lemma_avoids_star(a, c);
+    lemma_avoids_cat(a, star(a), c);
+}
+
 } // verus!

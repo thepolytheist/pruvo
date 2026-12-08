@@ -5,10 +5,13 @@
 //! in the input, the ends of `cp_at(d)`, computed for `d = 1, 2, ...` from the table one
 //! level down. Depth `lparens(s) + 1` decides [48] for every part of the input `s`
 //! (`lemma_cp_in_input`), and the productions that contain `cp` use that table as their
-//! `cp` operand.
+//! `cp` operand. No content particle contains `>` (`lemma_cp_avoids_gt`), so
+//! `cp_table_full` builds the table window by window between `>`s, each at its own depth.
 
 #[cfg(verus_only)]
 use crate::common::p_s;
+#[cfg(verus_only)]
+use crate::common::space;
 #[cfg(verus_only)]
 use crate::element_decl::*;
 use crate::grammar::Lang;
@@ -16,9 +19,14 @@ use crate::grammar::Lang;
 use crate::grammar::*;
 use crate::interp::common::{ends_opt_s, ends_s};
 use crate::interp::ends::*;
+#[cfg(verus_only)]
+use crate::interp::grammar::{
+    avoids, free_of, lemma_avoids_alt, lemma_avoids_cat, lemma_avoids_class, lemma_avoids_lit,
+    lemma_avoids_opt, lemma_avoids_plus, lemma_avoids_star,
+};
 use crate::interp::names::ends_name;
 #[cfg(verus_only)]
-use crate::names::p_name_grammar;
+use crate::names::{name_char, name_start_char, p_name_grammar};
 use vstd::prelude::*;
 
 verus! {
@@ -427,6 +435,127 @@ pub proof fn lemma_cp_in_input(s: Seq<u32>, d: nat)
     }
 }
 
+// --- No content particle contains `>` ----------------------------------------------------
+
+/// `S?` and the one-character literals of [48]-[50] avoid `>`.
+proof fn lemma_cp_parts_avoid_gt()
+    ensures
+        avoids(opt(p_s()), 0x3E),
+        avoids(lit(str("(")), 0x3E),
+        avoids(lit(str(")")), 0x3E),
+        avoids(lit(str("|")), 0x3E),
+        avoids(lit(str(",")), 0x3E),
+        avoids(quantifier(), 0x3E),
+        avoids(opt(quantifier()), 0x3E),
+        avoids(p_name_grammar(), 0x3E),
+{
+    reveal_strlit("(");
+    reveal_strlit(")");
+    reveal_strlit("|");
+    reveal_strlit(",");
+    reveal_strlit("?");
+    reveal_strlit("*");
+    reveal_strlit("+");
+    lemma_avoids_class(space(), 0x3E);
+    lemma_avoids_plus(class(space()), 0x3E);
+    lemma_avoids_opt(p_s(), 0x3E);
+    lemma_avoids_lit(str("("), 0x3E);
+    lemma_avoids_lit(str(")"), 0x3E);
+    lemma_avoids_lit(str("|"), 0x3E);
+    lemma_avoids_lit(str(","), 0x3E);
+    lemma_avoids_lit(str("?"), 0x3E);
+    lemma_avoids_lit(str("*"), 0x3E);
+    lemma_avoids_lit(str("+"), 0x3E);
+    lemma_avoids_alt(lit(str("*")), lit(str("+")), 0x3E);
+    lemma_avoids_alt(lit(str("?")), alt(lit(str("*")), lit(str("+"))), 0x3E);
+    lemma_avoids_opt(quantifier(), 0x3E);
+    lemma_avoids_class(name_start_char(), 0x3E);
+    lemma_avoids_class(name_char(), 0x3E);
+    lemma_avoids_star(class(name_char()), 0x3E);
+    lemma_avoids_cat(class(name_start_char()), star(class(name_char())), 0x3E);
+}
+
+/// `choice_with(a)` and `seq_with(a)` avoid `>` when `a` does.
+proof fn lemma_group_avoids_gt(a: Lang)
+    requires
+        avoids(a, 0x3E),
+    ensures
+        avoids(choice_with(a), 0x3E),
+        avoids(seq_with(a), 0x3E),
+{
+    lemma_cp_parts_avoid_gt();
+    let os = opt(p_s());
+    let close = cat(os, lit(str(")")));
+    lemma_avoids_cat(os, lit(str(")")), 0x3E);
+    // ( S? '|' S? cp )+ and ( S? ',' S? cp )*
+    lemma_avoids_cat(os, a, 0x3E);
+    lemma_avoids_cat(lit(str("|")), cat(os, a), 0x3E);
+    lemma_avoids_cat(os, cat(lit(str("|")), cat(os, a)), 0x3E);
+    lemma_avoids_plus(cat(os, cat(lit(str("|")), cat(os, a))), 0x3E);
+    lemma_avoids_cat(lit(str(",")), cat(os, a), 0x3E);
+    lemma_avoids_cat(os, cat(lit(str(",")), cat(os, a)), 0x3E);
+    lemma_avoids_star(cat(os, cat(lit(str(",")), cat(os, a))), 0x3E);
+    let more_c = plus(cat(os, cat(lit(str("|")), cat(os, a))));
+    let more_s = star(cat(os, cat(lit(str(",")), cat(os, a))));
+    lemma_avoids_cat(more_c, close, 0x3E);
+    lemma_avoids_cat(a, cat(more_c, close), 0x3E);
+    lemma_avoids_cat(os, cat(a, cat(more_c, close)), 0x3E);
+    lemma_avoids_cat(lit(str("(")), cat(os, cat(a, cat(more_c, close))), 0x3E);
+    lemma_avoids_cat(more_s, close, 0x3E);
+    lemma_avoids_cat(a, cat(more_s, close), 0x3E);
+    lemma_avoids_cat(os, cat(a, cat(more_s, close)), 0x3E);
+    lemma_avoids_cat(lit(str("(")), cat(os, cat(a, cat(more_s, close))), 0x3E);
+}
+
+/// [48] with the names `q` and the inner `cp` `a` avoids `>` when `q` and `a` do.
+pub proof fn lemma_cp_shape_avoids_gt(q: Lang, a: Lang)
+    requires
+        avoids(q, 0x3E),
+        avoids(a, 0x3E),
+    ensures
+        avoids(cat(alt(q, alt(choice_with(a), seq_with(a))), opt(quantifier())), 0x3E),
+{
+    lemma_group_avoids_gt(a);
+    lemma_cp_parts_avoid_gt();
+    lemma_avoids_alt(choice_with(a), seq_with(a), 0x3E);
+    lemma_avoids_alt(q, alt(choice_with(a), seq_with(a)), 0x3E);
+    lemma_avoids_cat(alt(q, alt(choice_with(a), seq_with(a))), opt(quantifier()), 0x3E);
+}
+
+/// `Name` avoids `>`.
+pub proof fn lemma_name_avoids_gt()
+    ensures
+        avoids(p_name_grammar(), 0x3E),
+{
+    lemma_cp_parts_avoid_gt();
+}
+
+/// No content particle of depth `d` contains `>`.
+pub proof fn lemma_cp_at_avoids_gt(d: nat)
+    ensures
+        avoids(cp_at(d), 0x3E),
+    decreases d,
+{
+    if d > 0 {
+        let a = cp_at((d - 1) as nat);
+        lemma_cp_at_avoids_gt((d - 1) as nat);
+        lemma_name_avoids_gt();
+        lemma_cp_shape_avoids_gt(p_name_grammar(), a);
+        assert(cp_at(d) == cp_with(a));
+    }
+}
+
+/// No content particle [48] contains `>`.
+pub proof fn lemma_cp_free_of_gt(x: Seq<u32>)
+    requires
+        p_cp()(x),
+    ensures
+        free_of(x, 0x3E),
+{
+    let d = choose|d: nat| #[trigger] cp_at(d)(x);
+    lemma_cp_at_avoids_gt(d);
+}
+
 // --- Executable -----------------------------------------------------------------------------
 
 /// Executable: the number of `(` in `s`.
@@ -462,18 +591,7 @@ pub fn copy_ends(v: &[bool]) -> (r: Vec<bool>)
     ensures
         r@ == v@,
 {
-    let mut r: Vec<bool> = Vec::new();
-    let mut i: usize = 0;
-    while i < v.len()
-        invariant
-            i <= v@.len(),
-            r@ =~= v@.subrange(0, i as int),
-        decreases v@.len() - i,
-    {
-        r.push(v[i]);
-        i += 1;
-    }
-    r
+    vstd::slice::slice_to_vec(v)
 }
 
 /// Ends of [49] with the inner `cp` decided by `f`.
@@ -800,8 +918,8 @@ pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
 }
 
 /// The table of [48] matches for every start position in `s`, at a depth that decides
-/// [48] for every part of `s`.
-pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
+/// [48] for every part of `s`. `cp_table_full` uses it on each window between `>`s.
+fn cp_table_whole(s: &[u32]) -> (t: Vec<Vec<bool>>)
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
@@ -823,6 +941,72 @@ pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
                     assert(p_cp()(s@.subrange(k, j)) == cp_at((c + 1) as nat)(s@.subrange(k, j)));
                 }
             }
+        }
+    }
+    t
+}
+
+/// No content particle [48] contains `>`.
+pub proof fn lemma_cp_avoids_gt()
+    ensures
+        avoids(p_cp(), 0x3E),
+{
+    assert forall|x: Seq<u32>| #[trigger] p_cp()(x) implies free_of(x, 0x3E) by {
+        lemma_cp_free_of_gt(x);
+    }
+}
+
+/// The table of [48] matches for every start position in `s`. No content particle contains
+/// `>` (`lemma_cp_avoids_gt`), so the table is built window by window, each window running
+/// up to the next `>`. The matcher runs over each window alone, at the depth of its own `(`s,
+/// so its cost is in the windows' lengths rather than in `s` at the depth of all of them. The
+/// table itself still has a row of `s.len() + 1` entries per position, so filling it in
+/// (`embed_row`) takes time and memory quadratic in `s`, but only to set each entry once.
+pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+{
+    proof {
+        lemma_cp_avoids_gt();
+    }
+    let mut t: Vec<Vec<bool>> = Vec::new();
+    let mut a: usize = 0;
+    let mut done = false;
+    while !done
+        invariant
+            avoids(p_cp(), 0x3E),
+            a <= s@.len(),
+            done ==> t@.len() == s@.len() + 1,
+            !done ==> t@.len() == a,
+            forall|k: int| 0 <= k < t@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+        decreases s@.len() + 1 - t@.len(),
+    {
+        let b = next_sep(s, a, 0x3E);
+        let w = vstd::slice::slice_subrange(s, a, b);
+        let tw = cp_table_whole(w);
+        let mut i: usize = 0;
+        while i < tw.len()
+            invariant
+                avoids(p_cp(), 0x3E),
+                a <= b <= s@.len(),
+                b == s@.len() || s@[b as int] == 0x3E,
+                w@ == s@.subrange(a as int, b as int),
+                tw@.len() == w@.len() + 1,
+                i <= tw@.len(),
+                forall|k2: int| 0 <= k2 <= w@.len() ==> is_ends(w@, k2, p_cp(), #[trigger] tw@[k2]@),
+                t@.len() == a + i,
+                forall|k2: int| 0 <= k2 < t@.len() ==> is_ends(s@, k2, p_cp(), #[trigger] t@[k2]@),
+            decreases tw@.len() - i,
+        {
+            let row = embed_row(s, a, &tw[i], Ghost(b), Ghost((a + i) as usize), Ghost(p_cp()), Ghost(0x3E));
+            t.push(row);
+            i += 1;
+        }
+        if b == s.len() {
+            done = true;
+        } else {
+            a = b + 1;
         }
     }
     t
