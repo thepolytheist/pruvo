@@ -238,10 +238,11 @@ internal subset of `n` declarations cost about `n` depths over the square of the
   `avoids` lemmas in `interp/grammar.rs`), so no match from a position runs past the next
   `>`. `cp_table_full` builds the table of each window between `>`s at that window's own depth
   (`cp_table_whole`) and copies its rows into place (`embed_row`). The namespace table
-  `cp_table_full_n` does the same (`lemma_cp_n_avoids_gt`). Matching then costs the sum of the
-  windows' squares, each at a depth of one more than its own `(`s. The table keeps a full row
-  per position, so filling it in is still quadratic in the input, in time and memory, but sets
-  each entry once instead of running the matcher over it at every depth.
+  `cp_table_full_n` does the same (`lemma_cp_n_avoids_gt`). The matcher then runs over each window
+  alone, at a depth of one more than the window's own `(`s: its cost (at worst cubic per depth,
+  since a concatenation can merge a row for every end of its first part) is in the window's
+  length, not the input's. The table keeps a full row per position, so filling it in is still
+  quadratic in the input, in time and memory, but sets each entry once.
 - **Bulk vectors.** `no_ends` and the copies of ends vectors are built with `vec![false; n]`
   and `slice_to_vec`, not one push at a time.
 

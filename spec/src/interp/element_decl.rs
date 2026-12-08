@@ -958,8 +958,8 @@ pub proof fn lemma_cp_avoids_gt()
 
 /// The table of [48] matches for every start position in `s`. No content particle contains
 /// `>` (`lemma_cp_avoids_gt`), so the table is built window by window, each window running
-/// up to the next `>`. Matching costs the sum of the squares of the windows' lengths, each at
-/// the depth of its own `(`s, rather than the square of `s` at the depth of all of them. The
+/// up to the next `>`. The matcher runs over each window alone, at the depth of its own `(`s,
+/// so its cost is in the windows' lengths rather than in `s` at the depth of all of them. The
 /// table itself still has a row of `s.len() + 1` entries per position, so filling it in
 /// (`embed_row`) takes time and memory quadratic in `s`, but only to set each entry once.
 pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
