@@ -191,10 +191,43 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
     if x.bits.is_empty() {
         return;
     }
-    if r.bits.is_empty() || x.lo < r.lo {
+    if r.bits.is_empty() {
         let u = union(r, x);
         *r = u;
         return;
+    }
+    // Entries of `x` left of `r`'s window: only a `true` among them needs a rebuild.
+    let ghost r_init = r@;
+    let mut q0: usize = 0;
+    if x.lo < r.lo {
+        while q0 < x.bits.len() && x.lo + q0 < r.lo
+            invariant
+                x.wf(),
+                r.wf(),
+                r.n == x.n,
+                r@ == r_init,
+                r_init == old(r)@,
+                x.lo < r.lo,
+                q0 <= x.bits@.len(),
+                x.lo + q0 <= r.lo,
+                forall|m: int| 0 <= m < q0 ==> !#[trigger] x.bits@[m],
+            decreases x.bits@.len() - q0,
+        {
+            if x.bits[q0] {
+                let u = union(r, x);
+                *r = u;
+                return;
+            }
+            q0 += 1;
+        }
+        if q0 == x.bits.len() {
+            assert forall|j: int| 0 <= j <= x.n implies #[trigger] r@[j] == (old(r)@[j] || x@[j]) by {
+                if x.lo <= j < x.lo + x.bits@.len() {
+                    assert(!x.bits@[j - x.lo]);
+                }
+            }
+            return;
+        }
     }
     let ghost r0 = r@;
     let xh = x.hi();
@@ -203,7 +236,9 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
             r.wf(),
             r.n == x.n,
             x.wf(),
-            x.lo >= r.lo,
+            x.lo + q0 >= r.lo,
+            q0 < x.bits@.len(),
+            q0 == 0 || x.lo + q0 == r.lo,
             xh == x.lo + x.bits@.len(),
             xh <= x.n + 1,
             r@ == r0,
@@ -221,13 +256,22 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
             }
         }
     }
-    let mut q: usize = 0;
+    proof {
+        assert forall|j: int| 0 <= j <= x.n implies #[trigger] r@[j] == (r0[j] || (x.lo <= j < x.lo + q0 && x.bits@[j - x.lo])) by {
+            if x.lo <= j < x.lo + q0 {
+                assert(!x.bits@[j - x.lo]);
+            }
+        }
+    }
+    let mut q: usize = q0;
     while q < x.bits.len()
         invariant
             r.wf(),
             r.n == x.n,
             x.wf(),
-            x.lo >= r.lo,
+            x.lo + q0 >= r.lo,
+            q0 <= q,
+            forall|m: int| 0 <= m < q0 ==> !#[trigger] x.bits@[m],
             x.lo + x.bits@.len() <= r.lo + r.bits@.len(),
             q <= x.bits@.len(),
             forall|j: int| 0 <= j <= x.n ==> #[trigger] r@[j] == (r0[j] || (x.lo <= j < x.lo + q && x.bits@[j - x.lo])),
