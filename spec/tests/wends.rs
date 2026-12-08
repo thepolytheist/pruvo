@@ -8,8 +8,8 @@ use pruvo_spec::interp::ends::{
     ends_minus, ends_opt, ends_plus, ends_plus_class, ends_star, ends_star_class,
 };
 use pruvo_spec::interp::wends::{
-    Ends, from_dense, w_alt, w_cat, w_cat_opt_class, w_cat_sep, w_cat3, w_class, w_lit, w_minus,
-    w_opt, w_plus, w_plus_class, w_star, w_star_class,
+    Ends, from_dense, merge_into, w_alt, w_cat, w_cat_opt_class, w_cat_sep, w_cat3, w_class, w_lit,
+    w_minus, w_opt, w_plus, w_plus_class, w_star, w_star_class,
 };
 use vstd::prelude::Ghost;
 
@@ -291,4 +291,27 @@ fn dense_round_trip() {
         let first = v.iter().position(|&b| b).unwrap();
         assert_eq!(e.lo, first, "the window starts at the first end");
     }
+}
+
+/// Ends merged right to left, as `w_cat` gets them when the second part's ends move left: the
+/// result is right, and the window is widened only logarithmically often (each widening at least
+/// doubles it), not once per merge.
+#[test]
+fn merge_into_leftward_is_amortized() {
+    let n = 4096;
+    let mut r = Ends::empty(n);
+    let mut widenings = 0;
+    let mut lo = usize::MAX;
+    for j in (0..n).rev().step_by(3) {
+        merge_into(&mut r, &Ends::single(n, j));
+        if r.lo != lo {
+            widenings += 1;
+            lo = r.lo;
+        }
+    }
+    let dense = r.to_dense();
+    for (j, &b) in dense.iter().enumerate() {
+        assert_eq!(b, j < n && (n - 1 - j) % 3 == 0, "end {j}");
+    }
+    assert!(widenings <= 16, "{widenings} widenings");
 }

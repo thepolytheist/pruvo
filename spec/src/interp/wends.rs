@@ -176,8 +176,61 @@ pub fn from_dense(v: &[bool]) -> (r: Ends)
     r
 }
 
+/// The same ends in a window that starts further left, at `lo`: `r.lo - lo` `false` entries,
+/// then `e.bits`.
+pub fn widen_left(e: &Ends, lo: usize) -> (r: Ends)
+    requires
+        e.wf(),
+        lo <= e.lo,
+    ensures
+        r.wf(),
+        r.n == e.n,
+        r.lo == lo,
+        r.bits@.len() == e.lo - lo + e.bits@.len(),
+        r@ == e@,
+{
+    let pad = e.lo - lo;
+    let mut bits: Vec<bool> = Vec::with_capacity(pad + e.bits.len());
+    let mut i: usize = 0;
+    while i < pad
+        invariant
+            i <= pad,
+            bits@.len() == i,
+            forall|q: int| 0 <= q < i ==> !#[trigger] bits@[q],
+        decreases pad - i,
+    {
+        bits.push(false);
+        i += 1;
+    }
+    let mut k: usize = 0;
+    while k < e.bits.len()
+        invariant
+            e.wf(),
+            pad == e.lo - lo,
+            k <= e.bits@.len(),
+            bits@.len() == pad + k,
+            forall|q: int| 0 <= q < pad ==> !#[trigger] bits@[q],
+            forall|q: int| 0 <= q < k ==> #[trigger] bits@[pad + q] == e.bits@[q],
+        decreases e.bits@.len() - k,
+    {
+        let b = e.bits[k];
+        bits.push(b);
+        k += 1;
+    }
+    let r = Ends { n: e.n, lo, bits };
+    assert(r@ =~= e@) by {
+        assert forall|j: int| 0 <= j < r@.len() implies r@[j] == e@[j] by {
+            if e.lo <= j < e.lo + e.bits@.len() {
+                assert(r.bits@[pad + (j - e.lo)] == e.bits@[j - e.lo]);
+            }
+        }
+    }
+    r
+}
+
 /// `r := r | x`, in place: only `x`'s window is visited. The window of `r` grows to the right by
-/// pushing, and is rebuilt only when `x` has an end left of it.
+/// pushing. When `x` has a true end left of it, the window is first widened to the left by at
+/// least its own width, so the widenings over a run of merges cost linear time in total.
 pub fn merge_into(r: &mut Ends, x: &Ends)
     requires
         old(r).wf(),
@@ -200,7 +253,7 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
     let ghost r_init = r@;
     let mut q0: usize = 0;
     if x.lo < r.lo {
-        while q0 < x.bits.len() && x.lo + q0 < r.lo
+        while q0 < x.bits.len() && x.lo + q0 < r.lo && !x.bits[q0]
             invariant
                 x.wf(),
                 r.wf(),
@@ -213,11 +266,6 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
                 forall|m: int| 0 <= m < q0 ==> !#[trigger] x.bits@[m],
             decreases x.bits@.len() - q0,
         {
-            if x.bits[q0] {
-                let u = union(r, x);
-                *r = u;
-                return;
-            }
             q0 += 1;
         }
         if q0 == x.bits.len() {
@@ -227,6 +275,18 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
                 }
             }
             return;
+        }
+        if x.lo + q0 < r.lo {
+            // A true end left of the window: widen it to cover that end and at least double.
+            let w = r.bits.len();
+            let d = r.lo.saturating_sub(w);
+            let nlo = if x.lo + q0 < d {
+                x.lo + q0
+            } else {
+                d
+            };
+            let u = widen_left(r, nlo);
+            *r = u;
         }
     }
     let ghost r0 = r@;
@@ -238,7 +298,7 @@ pub fn merge_into(r: &mut Ends, x: &Ends)
             x.wf(),
             x.lo + q0 >= r.lo,
             q0 < x.bits@.len(),
-            q0 == 0 || x.lo + q0 == r.lo,
+            forall|m: int| 0 <= m < q0 ==> !#[trigger] x.bits@[m],
             xh == x.lo + x.bits@.len(),
             xh <= x.n + 1,
             r@ == r0,
