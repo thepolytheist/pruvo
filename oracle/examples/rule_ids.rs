@@ -33,6 +33,9 @@ fn index(r: Rule) -> usize {
         Rule::NscAttributesUnique => 20,
         Rule::NsP7QName => 21,
         Rule::NsP4NcName => 22,
+        Rule::OutOfScopeEncoding => 23,
+        Rule::EncDeclarationMismatch => 24,
+        Rule::EncIllegalByteSequence => 25,
     }
 }
 
@@ -62,6 +65,9 @@ fn rule(i: usize) -> Option<Rule> {
         20 => Rule::NscAttributesUnique,
         21 => Rule::NsP7QName,
         22 => Rule::NsP4NcName,
+        23 => Rule::OutOfScopeEncoding,
+        24 => Rule::EncDeclarationMismatch,
+        25 => Rule::EncIllegalByteSequence,
         _ => return None,
     })
 }

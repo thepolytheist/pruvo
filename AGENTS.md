@@ -10,9 +10,10 @@ Pruvo is an executable formal specification of XML 1.0 (Fifth Edition) + Namespa
 full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything external are in
 [PINS.md](PINS.md).
 
-Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, except that the spec starts
-from characters and has no encoding layer yet: an encoding declaration is not checked against the
-bytes ([ledger 0026](ledger/0026.md), open). Phase 2 has started:
+Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, now with the encoding layer
+from bytes to characters ([decision 0014](docs/decisions/0014-encoding-layer.md),
+`spec_bytes_result`). The W3C suite run still decodes documents itself until it reads bytes;
+[ledger 0026](ledger/0026.md) closes then. Phase 2 has started:
 the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every difference in the
 ledger ([docs/conformance.md](docs/conformance.md)), and differential fuzzing (plan §5.2) has its
 reference-parser contract and a grammar-based generator (`fuzz/grammar/`).
@@ -42,7 +43,9 @@ elements into `model::Element`s (`spec/src/namespaces.rs`,
 [decision 0011](docs/decisions/0011-namespaces.md)), and the document as a `model::Document`
 (`spec/src/docmodel.rs`), and the outcome of a whole document, `spec_document_result`
 (`spec/src/outcome.rs`, checked end to end by `interp::outcome::document_result`), and its
-canonical form (`spec/src/canonical.rs`, [decision 0013](docs/decisions/0013-canonical-form.md)).
+canonical form (`spec/src/canonical.rs`, [decision 0013](docs/decisions/0013-canonical-form.md)), and
+the encoding layer: detection, UTF-8 and UTF-16 decoding, and the encoding declaration's agreement
+with the bytes (`spec/src/encoding.rs`, `outcome::spec_bytes_result`, decision 0014).
 See [docs/traceability.md](docs/traceability.md).
 
 ## Layout

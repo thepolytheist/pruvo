@@ -67,6 +67,20 @@ pub enum Rule {
     /// NS-P-4-NCNAME: the other names XML 1.0 requires for well-formedness match [4] `NCName`,
     /// Namespaces in XML 1.0 (Third Edition) §7 (decision 0011, point 2).
     NsP4NcName,
+    /// The document's encoding is one v1 does not read: UCS-4 or EBCDIC by its first bytes, or
+    /// a declared name other than UTF-8, UTF-16, UTF-16BE and UTF-16LE without a byte order mark
+    /// (a declared UTF-16BE or UTF-16LE that the bytes contradict is `EncDeclarationMismatch`).
+    /// XML 1.0 (Fifth Edition) §4.3.3 makes an encoding the processor cannot process a fatal
+    /// error; outside v1 (decision 0014, point 6).
+    OutOfScopeEncoding,
+    /// The encoding declaration names an encoding other than the one the first bytes determine,
+    /// or is missing where they require one: a fatal error of XML 1.0 (Fifth Edition) §4.3.3
+    /// (decision 0014, points 5 and 6).
+    EncDeclarationMismatch,
+    /// The bytes (after the byte order mark, if there is one) are not legal in the detected
+    /// encoding: a fatal error of XML 1.0 (Fifth Edition) §4.3.3 (decision 0014, points 3 and
+    /// 6).
+    EncIllegalByteSequence,
 }
 
 /// Outcome of a well-formedness check.
@@ -108,6 +122,9 @@ impl Rule {
             Rule::NscAttributesUnique => "NSC-ATTRIBUTES-UNIQUE",
             Rule::NsP7QName => "NS-P-7-QNAME",
             Rule::NsP4NcName => "NS-P-4-NCNAME",
+            Rule::OutOfScopeEncoding => "OUT-OF-SCOPE-ENCODING",
+            Rule::EncDeclarationMismatch => "ENC-DECLARATION-MISMATCH",
+            Rule::EncIllegalByteSequence => "ENC-ILLEGAL-BYTE-SEQUENCE",
         }
     }
 }

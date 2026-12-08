@@ -1,9 +1,15 @@
 //! Tests for the encoding layer's detection and decoding (decision 0014, points 2 and 3): the
 //! byte order marks and appendix F's signatures, and UTF-8 and UTF-16 decoding, compared with
-//! Rust's standard library, which decodes as Unicode §3.9 defines.
+//! Rust's standard library, which decodes as Unicode §3.9 defines; and the declared encoding,
+//! its agreement with the detected encoding, and the outcome of a document given as bytes
+//! (points 1 and 4 to 8).
 
 use pruvo_spec::encoding::Detected;
-use pruvo_spec::interp::encoding::{detect_x, utf8_decode_x, utf16_decode_x};
+use pruvo_spec::expansion::DEFAULT_BUDGET;
+use pruvo_spec::interp::encoding::{
+    bytes_chars_x, declared_name_x, detect_x, utf8_decode_x, utf16_decode_x,
+};
+use pruvo_spec::interp::outcome::{OutcomeX, bytes_result};
 
 #[test]
 fn detection() {
@@ -165,4 +171,202 @@ fn decoders_match_std() {
             "utf16le({x:02X?})"
         );
     }
+}
+
+fn cps(s: &str) -> Vec<u32> {
+    s.chars().map(u32::from).collect()
+}
+
+fn declared(s: &str) -> Option<String> {
+    let c = cps(s);
+    declared_name_x(&c).map(|(i, j)| {
+        c[i..j]
+            .iter()
+            .map(|&u| char::from_u32(u).unwrap())
+            .collect()
+    })
+}
+
+#[test]
+fn declared_encoding() {
+    let cases: &[(&str, Option<&str>)] = &[
+        ("<x/>", None),
+        ("<?xml version='1.0'?><x/>", None),
+        ("<?xml version='1.0' encoding='UTF-8'?><x/>", Some("UTF-8")),
+        (
+            "<?xml version=\"1.0\" encoding=\"utf-16\" standalone='yes' ?>",
+            Some("utf-16"),
+        ),
+        (
+            "<?xml  version = '1.0'  encoding = 'a.b_c-9' ?>",
+            Some("a.b_c-9"),
+        ),
+        (
+            "<?xml version='1.0' encoding='encoding'?>",
+            Some("encoding"),
+        ),
+        // Not a match of [23]: no declaration.
+        ("<?xml encoding='UTF-16'?><x/>", None),
+        ("<?xml version='1.0' encoding='_UTF-8'?><x/>", None),
+        (
+            "<?xml version='1.0' encoding='UTF-16' standalone='maybe'?>",
+            None,
+        ),
+        ("<?xml version='1.0' encoding='UTF-16'", None),
+        ("<?xml version='1.0' encoding='UTF-16'?", None),
+        (
+            "<?xml version='1.0' standalone='yes' encoding='UTF-16'?>",
+            None,
+        ),
+        ("<?xml version='1.0'encoding='UTF-16'?>", None),
+    ];
+    for (s, want) in cases {
+        assert_eq!(declared(s).as_deref(), *want, "declared({s:?})");
+    }
+}
+
+fn verdict(x: &[u8]) -> String {
+    match bytes_chars_x(x) {
+        Ok(c) => format!(
+            "ok {}",
+            c.iter()
+                .map(|&u| char::from_u32(u).unwrap())
+                .collect::<String>()
+        ),
+        Err(r) => r.id().to_string(),
+    }
+}
+
+fn be(s: &str) -> Vec<u8> {
+    s.encode_utf16().flat_map(|u| u.to_be_bytes()).collect()
+}
+
+fn le(s: &str) -> Vec<u8> {
+    s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()
+}
+
+fn cat(a: &[u8], b: &[u8]) -> Vec<u8> {
+    [a, b].concat()
+}
+
+/// Decision 0014, points 5 to 7: agreement and the order of the three rules.
+#[test]
+fn agreement() {
+    let d = |n: &str| format!("<?xml version='1.0' encoding='{n}'?><x/>");
+    let cases: Vec<(Vec<u8>, &str)> = vec![
+        (b"<x/>".to_vec(), "ok <x/>"),
+        (d("UTF-8").into_bytes(), "ok"),
+        (d("utf-8").into_bytes(), "ok"),
+        (cat(b"\xEF\xBB\xBF", d("UTF-8").as_bytes()), "ok"),
+        (cat(b"\xFE\xFF", &be(&d("UTF-16"))), "ok"),
+        (cat(b"\xFF\xFE", &le(&d("Utf-16"))), "ok"),
+        (cat(b"\xFE\xFF", &be("<x/>")), "ok <x/>"),
+        (be(&d("UTF-16BE")), "ok"),
+        (le(&d("utf-16le")), "ok"),
+        // Mismatches.
+        (d("UTF-16").into_bytes(), "ENC-DECLARATION-MISMATCH"),
+        (d("UTF-16BE").into_bytes(), "ENC-DECLARATION-MISMATCH"),
+        (
+            cat(b"\xEF\xBB\xBF", d("ISO-8859-1").as_bytes()),
+            "ENC-DECLARATION-MISMATCH",
+        ),
+        (
+            cat(b"\xFE\xFF", &be(&d("UTF-8"))),
+            "ENC-DECLARATION-MISMATCH",
+        ),
+        (
+            cat(b"\xFE\xFF", &be(&d("UTF-16BE"))),
+            "ENC-DECLARATION-MISMATCH",
+        ),
+        (
+            cat(b"\xFE\xFF", &be(&d("UTF-16LE"))),
+            "ENC-DECLARATION-MISMATCH",
+        ),
+        (be(&d("UTF-16")), "ENC-DECLARATION-MISMATCH"),
+        (be(&d("UTF-16LE")), "ENC-DECLARATION-MISMATCH"),
+        (be("<?pi?><x/>"), "ENC-DECLARATION-MISMATCH"),
+        // Encodings v1 does not read.
+        (d("ISO-8859-1").into_bytes(), "OUT-OF-SCOPE-ENCODING"),
+        (d("US-ASCII").into_bytes(), "OUT-OF-SCOPE-ENCODING"),
+        (d("UTF8").into_bytes(), "OUT-OF-SCOPE-ENCODING"),
+        (be(&d("ISO-10646-UCS-2")), "OUT-OF-SCOPE-ENCODING"),
+        (
+            b"\x00\x00\x00<\x00\x00\x00x".to_vec(),
+            "OUT-OF-SCOPE-ENCODING",
+        ),
+        (
+            b"\xFF\xFE\x00\x00<\x00\x00\x00".to_vec(),
+            "OUT-OF-SCOPE-ENCODING",
+        ),
+        (b"\x4C\x6F\xA7\x94".to_vec(), "OUT-OF-SCOPE-ENCODING"),
+        // Illegal bytes, after the declaration is checked.
+        (b"<x>\xC0\xAF</x>".to_vec(), "ENC-ILLEGAL-BYTE-SEQUENCE"),
+        (
+            cat(d("UTF-8").as_bytes(), b"\xFF"),
+            "ENC-ILLEGAL-BYTE-SEQUENCE",
+        ),
+        (
+            cat(d("UTF-16").as_bytes(), b"\xFF"),
+            "ENC-DECLARATION-MISMATCH",
+        ),
+        (
+            cat(d("ISO-8859-1").as_bytes(), b"\xE9"),
+            "OUT-OF-SCOPE-ENCODING",
+        ),
+        (
+            cat(b"\xFE\xFF", &cat(&be("<x/>"), b"\x00")),
+            "ENC-ILLEGAL-BYTE-SEQUENCE",
+        ),
+        (cat(b"\xFE\xFF", b"\xDC\x00"), "ENC-ILLEGAL-BYTE-SEQUENCE"),
+        // A malformed declaration declares nothing: the grammar rejects it later.
+        (
+            b"<?xml encoding='ASCII' ?><x/>".to_vec(),
+            "ok <?xml encoding='ASCII' ?><x/>",
+        ),
+    ];
+    for (x, want) in &cases {
+        let got = verdict(x);
+        if *want == "ok" {
+            assert!(got.starts_with("ok "), "bytes {x:02X?}: {got}");
+        } else {
+            assert_eq!(got, *want, "bytes {x:02X?}");
+        }
+    }
+}
+
+fn outcome(x: &[u8]) -> String {
+    match bytes_result(x, DEFAULT_BUDGET) {
+        OutcomeX::Accepted(_) => "accepted".to_string(),
+        OutcomeX::NotWellFormed(r) => r.id().to_string(),
+        OutcomeX::ResourceLimit(_) => "limit".to_string(),
+    }
+}
+
+/// The three W3C suite documents of ledger 0026, and the end-to-end outcome of bytes.
+#[test]
+fn ledger_0026_and_outcomes() {
+    // rmt-e2e-61: UTF-8 bytes, declared UTF-16, no mark.
+    let e61 = b"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<root/>\n";
+    assert_eq!(outcome(e61), "ENC-DECLARATION-MISMATCH");
+    // hst-lhs-007: a UTF-8 mark, declared ISO-8859-1.
+    let lhs7 = b"\xEF\xBB\xBF<?xml version='1.0' encoding='iso-8859-1'?><x/>\n";
+    assert_eq!(outcome(lhs7), "ENC-DECLARATION-MISMATCH");
+    // hst-lhs-008: a UTF-16BE mark, declared UTF-8.
+    let lhs8 = cat(
+        b"\xFE\xFF",
+        &be("<?xml version='1.0' encoding='utf-8'?><x/>"),
+    );
+    assert_eq!(outcome(&lhs8), "ENC-DECLARATION-MISMATCH");
+    // Through to the document's own rules.
+    assert_eq!(outcome(b"<x/>"), "accepted");
+    assert_eq!(
+        outcome(&cat(b"\xFF\xFE", &le("<x>\u{10000}</x>"))),
+        "accepted"
+    );
+    assert_eq!(outcome(b"<?xml encoding='ASCII' ?><x/>"), "P-1-DOCUMENT");
+    assert_eq!(
+        outcome(b"<doc>\xED\xA0\x80</doc>"),
+        "ENC-ILLEGAL-BYTE-SEQUENCE"
+    );
+    assert_eq!(outcome(b"\x00<doc/>"), "P-1-DOCUMENT");
 }
