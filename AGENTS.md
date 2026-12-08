@@ -12,8 +12,7 @@ full plan is in [docs/plan.md](docs/plan.md). Pinned versions of everything exte
 
 Status: Phase 1 (the executable spec, plan §4) is done for the v1 scope, now with the encoding layer
 from bytes to characters ([decision 0014](docs/decisions/0014-encoding-layer.md),
-`spec_bytes_result`). The W3C suite run still decodes documents itself until it reads bytes;
-[ledger 0026](ledger/0026.md) closes then. Phase 2 has started:
+`spec_bytes_result`), which closed [ledger 0026](ledger/0026.md). Phase 2 has started:
 the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every difference in the
 ledger ([docs/conformance.md](docs/conformance.md)), and differential fuzzing (plan §5.2) has its
 reference-parser contract and a grammar-based generator (`fuzz/grammar/`).

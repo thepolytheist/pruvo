@@ -12,8 +12,6 @@ spec's expansion budget, or ("timeout", "") and ("crash", message).
 import os, pathlib, select, subprocess, sys, time, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "oracle" / "spike"))
-import xmlts_run as xr  # noqa: E402  (decoding, as the W3C run decodes)
 
 LIBS = ["libxml2", "expat", "xerces-c"]
 TOOLS = ["spec"] + LIBS
@@ -71,14 +69,7 @@ class Worker:
         """Sends the document (bytes) without waiting for the answer."""
         if not self.proc:
             self._start()
-        if self.tool == "spec":
-            text = xr.decode(doc)
-            if not isinstance(text, str):
-                self.pending = ("reject", "ENCODING")
-                return
-            line = xr.hexes(text) + "\t-\n"
-        else:
-            line = doc.hex() + "\n"
+        line = doc.hex() + "\n"
         self.pending = None
         try:
             self.proc.stdin.write(line.encode())

@@ -1,31 +1,36 @@
-//! Reads one document per line on stdin, as hexadecimal code points separated by spaces, then a
-//! tab and its internal subset in the same form (or `-` if it has none), and prints the verified
-//! checker's verdict: `ok`, the rule ID of the first constraint the document breaks, or `limit`
-//! when it is over the expansion budget (`DEFAULT_BUDGET`, decisions 0006 and 0008). After `ok`
-//! come a tab and the document's canonical form (`interp::canonical::canonical_x`, decision 0013)
-//! as hexadecimal code points separated by spaces, one line per document.
+//! Reads one document per line on stdin, as hexadecimal bytes (two digits each, no separators),
+//! and prints the verified checker's verdict: `ok`, the rule ID of the first constraint the
+//! document breaks, or `limit` when it is over the expansion budget (`DEFAULT_BUDGET`, decisions
+//! 0006 and 0008). After `ok` come a tab and the document's canonical form
+//! (`interp::canonical::canonical_x`, decision 0013) as hexadecimal code points separated by
+//! spaces, one line per document.
 //!
-//! The verdict is `interp::outcome::document_result`, the checker of the whole spec,
-//! `outcome::spec_document_result`: every XML 1.0 rule in `pe_check.rs`'s order, the expansion
-//! budget, the namespace name rules, `OUT-OF-SCOPE-UNREAD-ENTITY`, the budget over the tree and the
-//! namespace constraints (decision 0012, point 7). It finds the internal subset itself, so the
-//! subset column is read but not used. The input is code points so that any document (tabs,
-//! newlines, backslashes, characters outside the BMP) passes through unchanged. Used by
-//! `oracle/spike/xmlts_run.py`.
+//! The verdict is `interp::outcome::bytes_result`, the checker of the whole spec from bytes,
+//! `outcome::spec_bytes_result` (decision 0014): the encoding layer (detection, decoding, the
+//! encoding declaration's agreement), then every XML 1.0 rule in `pe_check.rs`'s order, the
+//! expansion budget, the namespace name rules, `OUT-OF-SCOPE-UNREAD-ENTITY`, the budget over the
+//! tree and the namespace constraints (decision 0012, point 7). The input is the document's bytes
+//! as they are, so the spec, not the harness, decides what they encode. Used by
+//! `oracle/spike/xmlts_run.py`, `oracle/spike/canon_diff.py` and `fuzz/grammar/workers.py`.
 
 use pruvo_spec::expansion::DEFAULT_BUDGET;
 use pruvo_spec::interp::canonical::canonical_x;
-use pruvo_spec::interp::outcome::{OutcomeX, document_result};
+use pruvo_spec::interp::outcome::{OutcomeX, bytes_result};
 use std::io::BufRead;
 
-fn code_points(s: &str) -> Vec<u32> {
-    s.split_ascii_whitespace()
-        .map(|h| u32::from_str_radix(h, 16).expect("hexadecimal code point"))
+fn bytes(s: &str) -> Vec<u8> {
+    assert!(
+        s.len().is_multiple_of(2),
+        "an even number of hexadecimal digits"
+    );
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).expect("hexadecimal byte"))
         .collect()
 }
 
-fn verdict(s: &[u32]) -> String {
-    match document_result(s, DEFAULT_BUDGET) {
+fn verdict(x: &[u8]) -> String {
+    match bytes_result(x, DEFAULT_BUDGET) {
         OutcomeX::Accepted(d) => {
             let form: Vec<String> = canonical_x(&d).iter().map(|c| format!("{c:x}")).collect();
             format!("ok\t{}", form.join(" "))
@@ -37,8 +42,7 @@ fn verdict(s: &[u32]) -> String {
 
 fn main() {
     for line in std::io::stdin().lock().lines() {
-        let line = line.expect("utf-8 input");
-        let (doc, _subset) = line.split_once('\t').expect("document<TAB>subset");
-        println!("{}", verdict(&code_points(doc)));
+        let line = line.expect("ASCII input");
+        println!("{}", verdict(&bytes(line.trim_end())));
     }
 }

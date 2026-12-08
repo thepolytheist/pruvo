@@ -43,7 +43,7 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0023](0023.md) | expat does not check the well-formedness of declarations after an unread parameter-entity reference: `&#0;`, `<` or a bare `&` in a default value there | IMPL-BUG:expat |
 | [0024](0024.md) | With `standalone='yes'`, an undeclared reference in a default value read from a parameter entity: the spec and expat accept, libxml2 rejects | STD-AMBIGUITY |
 | [0025](0025.md) | WFC Legal Character is not checked on the character references read as references (decision 0010) | SPEC-BUG |
-| [0026](0026.md) | The encoding declaration is not checked against the encoding of the bytes (§4.3.3; W3C suite `rmt-e2e-61`, `hst-lhs-007`, `hst-lhs-008`) | SPEC-BUG |
+| [0026](0026.md) | The encoding declaration is not checked against the encoding of the bytes (§4.3.3; W3C suite `rmt-e2e-61`, `hst-lhs-007`, `hst-lhs-008`); fixed by decision 0014 | SPEC-BUG |
 | [0027](0027.md) | Namespaces in XML 1.0 is not specified, so the spec accepts the 23 namespace not-wf tests of the W3C suite (resolved: decision 0011, `document_result`) | SPEC-BUG |
 | [0028](0028.md) | `tag_default_measure` cannot be used: its inner quantifier's only trigger is inside a nested `exists` | SPEC-BUG |
 | [0029](0029.md) | The verdict reads the document before line-end normalization (§2.11); now every rule reads `le_norm(s)` | SPEC-BUG |
@@ -66,3 +66,6 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0046](0046.md) | Entity Declared before the first parameter-entity reference: expat and Xerces-C check defaults at their declaration, the spec applies §4.1 to the whole document | STD-AMBIGUITY |
 | [0047](0047.md) | Legal Character in an entity declaration after an unread parameter entity: expat does not check it (as ledger 0023) | IMPL-BUG:expat |
 | [0048](0048.md) | Xerces-C processes attribute-list declarations after an unread parameter-entity reference | IMPL-BUG:xerces-c |
+| [0049](0049.md) | Xerces-C accepts a document whose encoding declaration contradicts its bytes | IMPL-BUG:xerces-c |
+| [0050](0050.md) | libxml2 only warns when the encoding declaration contradicts a byte order mark | IMPL-BUG:libxml2 |
+| [0051](0051.md) | expat accepts a UTF-8 byte order mark with another encoding declared | IMPL-BUG:expat |

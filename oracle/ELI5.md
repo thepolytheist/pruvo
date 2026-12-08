@@ -41,9 +41,9 @@ This folder is where Pruvo's answers get compared against the outside world: the
 **Python scripts → Pruvo:** a script starts an example with
 `cargo run --release -p pruvo-oracle --example <name>` and sends one document per line. The
 input format differs by example, and each example's top-of-file comment states it. For
-instance, `suite_check` takes hexadecimal code points, so tabs, newlines and characters
-outside the BMP survive intact. `pe_check` takes the text itself, with tabs and newlines written as `\t` and `\n`. Both then take a tab and the
-internal subset, or `-` if there is none. The example replies with `ok`, the ID of the first
+instance, `suite_check` takes the document's bytes in hexadecimal, so the spec's own encoding
+layer (decision 0014) decides what they encode. `pe_check` takes the text itself, with tabs and
+newlines written as `\t` and `\n`, then a tab and the internal subset, or `-` if there is none. The example replies with `ok`, the ID of the first
 rule broken, or `limit` when the document is over the expansion budget (`DEFAULT_BUDGET`).
 `suite_check` follows `ok` with a tab and the document's canonical form as hexadecimal code
 points, which `xmlts_run.py` compares with the test's output file (decision 0013).
@@ -56,9 +56,10 @@ and "accepted" otherwise. Ledger entries 0001 and 0002 explain why diagnostics c
 document out, `ok` with the canonical form or `reject` with a message. There too an error
 diagnostic rejects and a warning does not.
 
-**Translation done outside the proofs:** the scripts decode bytes to code points, drop the
-byte-order mark, and find the internal subset with a plain scan. That code is not verified,
-so a disagreement can come from it rather than from the spec.
+**Translation done outside the proofs:** `xmlts_run.py`, `canon_diff.py` and the fuzzer send
+the documents' bytes as they are, and the spec decodes them. The other spikes write their own
+documents as text and give the examples characters; that code is not verified, so a
+disagreement there can come from it rather than from the spec.
 
 ## Gotchas
 
@@ -69,4 +70,5 @@ so a disagreement can come from it rather than from the spec.
 - Each parser runs with chosen flags (for example `xmlwf -p`, so that expat reads parameter
   entities). Some disagreements are only defaults. The ledger classifies those as `CONFIG`.
 - Some W3C tests are skipped on purpose and reported separately: XML 1.1, other editions,
-  external entities, other encodings. The rules are in `spike/xmlts_run.py`'s header.
+  external entities. The rules are in `spike/xmlts_run.py`'s header. A document in an encoding v1
+  does not read is not skipped: the spec rejects it as `OUT-OF-SCOPE-ENCODING`.
