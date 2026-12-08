@@ -5,7 +5,8 @@
 //! in the input, the ends of `cp_at(d)`, computed for `d = 1, 2, ...` from the table one
 //! level down. Depth `lparens(s) + 1` decides [48] for every part of the input `s`
 //! (`lemma_cp_in_input`), and the productions that contain `cp` use that table as their
-//! `cp` operand.
+//! `cp` operand. No content particle contains `>` (`lemma_cp_avoids_gt`), so
+//! `cp_table_full` builds the table window by window between `>`s, each at its own depth.
 
 #[cfg(verus_only)]
 use crate::common::p_s;
