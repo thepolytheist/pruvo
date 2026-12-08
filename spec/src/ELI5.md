@@ -31,8 +31,9 @@ numbered production, such as `p_element` for production [39]:
   rule IDs. Every rejection names exactly one rule ID.
 - **Input:** `encoding.rs` turns a document's bytes into characters (decision 0014): which
   encoding the first bytes name (a byte order mark, or the start of `<?` in UTF-16 without one),
-  UTF-8 and UTF-16 decoding, the encoding the XML declaration names, and the three rules when
-  they disagree or the encoding is one v1 does not read (`bytes_chars`). It also holds the
+  UTF-8 and UTF-16 decoding, the encoding the XML declaration names, and the three rules of
+  `bytes_chars`: an encoding v1 does not read, a declaration that disagrees with the bytes, and
+  bytes that do not decode in the detected encoding. It also holds the
   encoding declaration's grammar. `outcome.rs` starts from bytes with `spec_bytes_result`.
 - **Syntax:** `document.rs`, `prolog.rs`, `dtd.rs`, `element.rs`, and the files for each kind of
   declaration and markup (`attlist.rs`, `entity_decl.rs`, `comment.rs`, `pi.rs`, `cdata.rs`, ...).
@@ -71,6 +72,7 @@ the things its pieces emit. Pruvo uses traces whenever it needs more than yes or
   the result (`dtd_text`, `dtd_roots`), not in the raw text.
 - **Change discipline.** An existing definition changes only with a ledger entry explaining
   why, never to make a proof pass. The full rules are in [`AGENTS.md`](../../AGENTS.md).
-- **The whole-document result isn't finished.** `model::Outcome` describes it (a tree, a
-  broken rule, or a resource limit), but the tree is still being built (decision 0012). Until
-  then the top-level verdicts are per-area, such as `spec_expansion_result`.
+- **Two entry points.** `outcome::spec_bytes_result` is the result for a document given as
+  bytes; `outcome::spec_document_result` is the same for characters already decoded. Both give
+  a `model::Outcome`: the document, the first broken rule, or a resource limit. Their checkers are
+  `interp::outcome::bytes_result` and `document_result`.
