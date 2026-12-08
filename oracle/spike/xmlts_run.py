@@ -8,24 +8,16 @@ For each TEST of `oracle/xmlts/xmlconf.xml` and the catalogs it includes:
   - XML 1.1 (`RECOMMENDATION` XML1.1 or NS1.1, or `VERSION` without 1.0);
   - tests for other editions only (`EDITION` without 5);
   - tests that need external entities (`ENTITIES` other than `none`): a processor that does
-    not read them may give either verdict;
-  - documents in an encoding other than UTF-8 and UTF-16.
+    not read them may give either verdict.
 - Namespaces in XML 1.0 is not specified yet. Tests from the namespace catalogs
   (`RECOMMENDATION` NS1.0 or NS1.0-errata1e) are compared, but reported apart.
 - Expected verdicts for a non-validating processor: `not-wf` must be rejected; `valid` and
   `invalid` must be accepted (validity is out of scope); `error` may go either way and is only
   recorded.
 
-The document is decoded here, not by verified code: a UTF-8 or UTF-16 byte order mark, else
-UTF-8. A byte sequence that does not decode is a fatal error (§4.3.3), so a rejection
-(`ENCODING`). The byte order mark is dropped (§4.3.3, appendix F). Line ends are not normalized
-(§2.11): normalization is not specified yet (plan §4 step 5), and the grammar takes CR as a
-`Char` and as white space.
-
-The internal subset, which `check_int_subset` checks for WFC PEs in Internal Subset, is found by
-a plain scan (not verified): after `<!DOCTYPE`, the text between `[` and the `]` that closes it,
-skipping comments, PIs and the literals of markup declarations. When the scan finds none, the
-document has no internal subset to check, or [1] rejects it anyway.
+Each document goes to the spec as its bytes: the spec's encoding layer (decision 0014) detects
+and decodes them, checks the encoding declaration, and rejects an encoding v1 does not read with
+`OUT-OF-SCOPE-ENCODING`, so the harness decodes nothing itself.
 
 Output (decision 0013, point 6): for an accepted `valid` or `invalid` test with an output file
 (`OUTPUT`), the spec's canonical form, which `suite_check.rs` prints after the verdict, must equal
@@ -138,101 +130,6 @@ def out_of_scope(t):
     return None
 
 
-def decode(data):
-    """The document's characters, or None for a fatal encoding error, or 'other' for an
-    encoding out of scope."""
-    if data.startswith(b"\xef\xbb\xbf"):
-        data, enc = data[3:], "utf-8"
-    elif data.startswith(b"\xfe\xff"):
-        data, enc = data[2:], "utf-16-be"
-    elif data.startswith(b"\xff\xfe"):
-        data, enc = data[2:], "utf-16-le"
-    elif data.startswith(b"\x00<\x00?"):
-        enc = "utf-16-be"
-    elif data.startswith(b"<\x00?\x00"):
-        enc = "utf-16-le"
-    else:
-        enc = "utf-8"
-        m = re.match(rb"<\?xml[^>]*encoding\s*=\s*[\"']([A-Za-z0-9._-]+)[\"']", data)
-        if m and m.group(1).decode().lower() not in ("utf-8", "utf8", "utf-16", "utf16"):
-            return "other"
-    try:
-        return data.decode(enc, errors="strict")
-    except UnicodeDecodeError:
-        return None
-
-
-def internal_subset(doc):
-    """The internal subset of the document, by a plain scan, or None. The `<!DOCTYPE` must
-    come after the XML declaration and the prolog's white space, comments and PIs, not inside
-    one of them."""
-    i, n = 0, len(doc)
-    while True:
-        while i < n and doc[i] in " \t\r\n":
-            i += 1
-        if doc.startswith("<!--", i):
-            j = doc.find("-->", i + 4)
-            if j < 0:
-                return None
-            i = j + 3
-        elif doc.startswith("<?", i):
-            j = doc.find("?>", i + 2)
-            if j < 0:
-                return None
-            i = j + 2
-        else:
-            break
-    if not doc.startswith("<!DOCTYPE", i):
-        return None
-    i += len("<!DOCTYPE")
-    quote = None
-    while i < n:  # the name and the external ID, up to `[` or `>`
-        c = doc[i]
-        if quote:
-            if c == quote:
-                quote = None
-        elif c in "\"'":
-            quote = c
-        elif c == ">":
-            return None
-        elif c == "[":
-            break
-        i += 1
-    else:
-        return None
-    start = i = i + 1
-    while i < n:
-        if doc.startswith("<!--", i):
-            j = doc.find("-->", i + 4)
-            i = n if j < 0 else j + 3
-        elif doc.startswith("<?", i):
-            j = doc.find("?>", i + 2)
-            i = n if j < 0 else j + 2
-        elif doc.startswith("<!", i):
-            i += 2
-            quote = None
-            while i < n:
-                c = doc[i]
-                if quote:
-                    if c == quote:
-                        quote = None
-                elif c in "\"'":
-                    quote = c
-                elif c == ">":
-                    break
-                i += 1
-            i += 1
-        elif doc[i] == "]":
-            return doc[start:i]
-        else:
-            i += 1
-    return None
-
-
-def hexes(s):
-    return " ".join(f"{ord(c):x}" for c in s)
-
-
 def main():
     listing = "--list" in sys.argv
     rows, oos = [], collections.Counter()
@@ -242,27 +139,15 @@ def main():
             oos[reason] += 1
             continue
         path = inside(base / t.get("URI"))
-        doc = decode(path.read_bytes())
-        if doc == "other":
-            oos["other encodings"] += 1
-            continue
-        rows.append((t, path, doc, base))
-    lines = []
-    for _, _, doc, _ in rows:
-        if doc is None:
-            lines.append("-\t-")
-        else:
-            sub = internal_subset(doc)
-            lines.append(hexes(doc) + "\t" + ("-" if sub is None else hexes(sub)))
-    todo = [k for k, l in enumerate(lines) if l != "-\t-"]
+        rows.append((t, path, path.read_bytes(), base))
     out = subprocess.run(
         ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
-        cwd=ROOT, input="\n".join(lines[k] for k in todo) + "\n", check=True, capture_output=True,
-        text=True).stdout.splitlines()
-    assert len(out) == len(todo)
-    verdicts = ["ENCODING"] * len(rows)
+        cwd=ROOT, input="".join(data.hex() + "\n" for _, _, data, _ in rows), check=True,
+        capture_output=True, text=True).stdout.splitlines()
+    assert len(out) == len(rows)
+    verdicts = [None] * len(rows)
     forms = [None] * len(rows)
-    for k, line in zip(todo, out):
+    for k, line in enumerate(out):
         verdicts[k], _, form = line.partition("\t")
         if verdicts[k] == "ok":
             forms[k] = "".join(chr(int(h, 16)) for h in form.split())

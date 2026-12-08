@@ -11,8 +11,8 @@
 > and its canonical form, each with a checker proven equal to it in
 > [Verus](docs/decisions/0001-proof-stack.md). The spec reads a document from its bytes:
 > detection, UTF-8 and UTF-16 decoding, and the encoding declaration's agreement with the bytes
-> ([decision 0014](docs/decisions/0014-encoding-layer.md)); the conformance run moves to bytes
-> next, which closes [ledger 0026](ledger/0026.md). Phase 2 has started: on the W3C conformance
+> ([decision 0014](docs/decisions/0014-encoding-layer.md)); the conformance run passes it bytes, and
+> [ledger 0026](ledger/0026.md) is closed. Phase 2 has started: on the W3C conformance
 > suite, every in-scope verdict and canonical output agrees or is explained in the
 > [ledger](ledger/README.md) ([docs/conformance.md](docs/conformance.md)). The verified parser
 > (Phase 3) does not exist yet, so nothing here is a usable parser. The full plan is in

@@ -12,11 +12,11 @@ python3 oracle/spike/xmlts_run.py          # add --list to print every disagreem
 ```
 
 The runner, `oracle/spike/xmlts_run.py`, reads `oracle/xmlts/xmlconf.xml` and the catalogs it
-includes. Its docstring gives the rules for scope, decoding and the internal subset. Pruvo's
-verdict is `oracle/examples/suite_check.rs`: the checker of the whole spec,
-`interp::outcome::document_result` with `DEFAULT_BUDGET` (`outcome::spec_document_result`: the
-XML 1.0 rules, the expansion budget, the namespace name rules, `OUT-OF-SCOPE-UNREAD-ENTITY`, the
-budget over the tree and the namespace constraints).
+includes. Its docstring gives the rules for scope. Each document goes to the spec as its bytes.
+Pruvo's verdict is `oracle/examples/suite_check.rs`: the checker of the whole spec from bytes,
+`interp::outcome::bytes_result` with `DEFAULT_BUDGET` (`outcome::spec_bytes_result`: the encoding
+layer of decision 0014, then the XML 1.0 rules, the expansion budget, the namespace name rules,
+`OUT-OF-SCOPE-UNREAD-ENTITY`, the budget over the tree and the namespace constraints).
 
 For a non-validating processor (plan §5.1 step 2):
 
@@ -24,32 +24,37 @@ For a non-validating processor (plan §5.1 step 2):
 - `valid` and `invalid` must be accepted, since validity is out of scope;
 - `error` may go either way, and the verdict is only recorded.
 
-## Results (2026-12-07, through `document_result`)
+## Results (2026-12-08, through `bytes_result`)
 
-2,585 tests. 1,727 compared; 858 out of scope and not compared:
+2,585 tests. 1,736 compared; 849 out of scope and not compared:
 
 | Out of scope | Tests | Why |
 |---|---|---|
 | other editions | 310 | `EDITION` does not include 5: the test's verdict changed in the Fifth Edition |
 | XML 1.1 | 274 | `RECOMMENDATION` XML1.1 or NS1.1, or `VERSION` without 1.0 |
 | external entities | 265 | `ENTITIES` is not `none`: a processor that does not read them may give either verdict |
-| other encodings | 9 | an encoding declaration other than UTF-8 or UTF-16 |
 
 | Catalogs | Type | Agree | Disagree |
 |---|---|---|---|
-| XML 1.0 | not-wf | 916 | 3 ([ledger 0026](../ledger/0026.md)) |
+| XML 1.0 | not-wf | 927 | 0 |
 | XML 1.0 | valid | 588 | 6 ([ledger 0031](../ledger/0031.md)) |
 | XML 1.0 | invalid | 155 | 3 (2: [ledger 0031](../ledger/0031.md); 1: [ledger 0032](../ledger/0032.md)) |
 | Namespaces 1.0 | not-wf | 24 | 0 |
 | Namespaces 1.0 | valid | 7 | 0 |
 | Namespaces 1.0 | invalid | 17 | 0 |
 
-`error` tests: 7 accepted, 1 rejected (recorded, not compared).
+`error` tests: 7 accepted, 2 rejected (recorded, not compared). The second rejection is
+`rmt-ns10-006`, in ISO-8859-1, which v1 does not read (`OUT-OF-SCOPE-ENCODING`).
+
+Before the encoding layer (decision 0014), the runner decoded documents itself and set aside 9
+in other encodings. Those 9 are now run: 8 not-wf tests with malformed declarations, rejected by
+the grammar, and `rmt-ns10-006`. The 3 not-wf tests of [ledger 0026](../ledger/0026.md), whose
+encoding declarations contradict their bytes, are now rejected as `ENC-DECLARATION-MISMATCH`, and
+15 not-wf tests with bytes that do not decode, which the runner used to reject itself, are
+rejected as `ENC-ILLEGAL-BYTE-SEQUENCE`.
 
 Every disagreement is in the ledger:
 
-- **[0026](../ledger/0026.md), 3 tests:** the encoding declaration does not match the encoding
-  of the bytes (§4.3.3). The spec starts from characters, so it has no encoding layer yet.
 - **[0031](../ledger/0031.md), 8 tests:** names with a colon that XML 1.0 allows break the
   namespace rules. Pruvo is namespace-aware by design (plan §2), as libxml2 is by default.
 - **[0032](../ledger/0032.md), 1 test:** an undeclared entity that is only a validity error has
@@ -79,28 +84,27 @@ they record that a CR from `&#13;` in an entity's replacement text is written as
 data, and by libxml2 in text and PI data. The spec keeps the CR, as the suite's `valid-sa-068`
 does for text.
 
-## Against the reference parsers (2026-12-07)
+## Against the reference parsers (2026-12-08)
 
-`oracle/spike/canon_diff.py` gives each in-scope test's document to the spec and to libxml2,
+`oracle/spike/canon_diff.py` gives each in-scope test's bytes to the spec and to libxml2,
 expat and Xerces-C through their `pruvo-canon` programs (plan §5.2, step 1), and compares
-verdicts and, where all accept, canonical forms. Of 1,727 documents (the tests in scope, as
-above), 1,711 agree four ways. The 16 others:
+verdicts and, where all accept, canonical forms. Of 1,736 documents (the tests in scope, as
+above), 1,718 agree four ways. The 18 others:
 
 | Pattern (spec, libxml2, expat, Xerces-C) | Tests | Why |
 |---|---|---|
-| reject, reject, reject, accept | 5 | Xerces-C accepts a malformed `VersionNum` ([0036](../ledger/0036.md), 3) and misses two namespace constraints ([0037](../ledger/0037.md), 2) |
+| reject, reject, reject, accept | 6 | Xerces-C accepts a malformed `VersionNum` ([0036](../ledger/0036.md), 3), misses two namespace constraints ([0037](../ledger/0037.md), 2), and accepts `rmt-e2e-61`, UTF-8 bytes declared UTF-16 ([0049](../ledger/0049.md)) |
 | libxml2's form differs | 4 | a CR from an entity becomes LF ([0035](../ledger/0035.md), `valid-sa-068`); CR LF in an entity value counted twice ([0039](../ledger/0039.md)); `xmlns:xml` dropped ([0040](../ledger/0040.md), 2) |
 | Xerces-C's form differs | 2 | tokenized attribute values normalized differently ([0038](../ledger/0038.md)) |
 | libxml2 alone rejects | 2 | a repeated ID reported as an error without validating ([0041](../ledger/0041.md)); `uri01`, an `error` test |
-| spec and libxml2 reject, expat and Xerces-C accept | 1 | `rmt-e3e-13` ([0032](../ledger/0032.md)) |
-| spec and Xerces-C accept, libxml2 and expat reject | 1 | `rmt-e2e-61`: the encoding declaration is not checked against the bytes ([0026](../ledger/0026.md)) |
-| spec and libxml2 accept, expat and Xerces-C reject | 1 | `hst-lhs-008`, likewise ([0026](../ledger/0026.md)) |
+| spec and libxml2 reject, expat and Xerces-C accept | 2 | `rmt-e3e-13` ([0032](../ledger/0032.md)); `rmt-ns10-006`, an `error` test in ISO-8859-1 |
+| spec alone rejects | 1 | `hst-lhs-007`: a UTF-8 byte order mark with `iso-8859-1` declared, a fatal error of §4.3.3 that libxml2 only warns about ([0050](../ledger/0050.md)) and expat and Xerces-C accept ([0051](../ledger/0051.md), [0049](../ledger/0049.md)) |
+| libxml2 alone accepts | 1 | `hst-lhs-008`: a UTF-16BE byte order mark with `utf-8` declared, a warning for libxml2 ([0050](../ledger/0050.md)) |
 
-In no case does the spec disagree with all three parsers. Where the spec disagrees with a
-reference parser, the W3C text and, where there is one, the suite's expectation agree with the
-spec, with two exceptions already in the ledger: the encoding layer the spec does not yet have
-(0026) and an unread entity the spec rejects as out of scope (0032). `error` tests allow either
-verdict and have no ledger entry.
+The spec disagrees with all three parsers on one test, `hst-lhs-007`, which the suite expects to be
+rejected, as the spec does. Where the spec disagrees with a reference parser, the W3C text and,
+where there is one, the suite's expectation agree with the spec, with one exception already in the
+ledger: an unread entity the spec rejects as out of scope (0032). `error` tests allow either verdict and have no ledger entry.
 
 ## Differential fuzzing (2026-12-07)
 
@@ -127,15 +131,16 @@ An earlier run of the same seed also found [0045](../ledger/0045.md) (CONFIG: li
 1,940 documents agree and the 60 others minimize into 37 clusters. The 0042 cluster is gone and
 the others are unchanged. The W3C suite run is unchanged by the fix.
 
-## Rule coverage (2026-12-07)
+## Rule coverage (2026-12-08)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
-ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names it: 19 of 23.
+ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names it: 22 of 26.
 
 | Rule ID | Tests | Rule ID | Tests |
 |---|---|---|---|
-| `P-1-DOCUMENT` | 839 | `WFC-NO-RECURSION` | 6 |
+| `P-1-DOCUMENT` | 847 | `WFC-NO-RECURSION` | 6 |
 | `WFC-LEGAL-CHARACTER` | 15 | `WFC-PES-IN-INTERNAL-SUBSET` | 5 |
+| `ENC-ILLEGAL-BYTE-SEQUENCE` | 15 | `ENC-DECLARATION-MISMATCH` | 3 |
 | `WFC-ENTITY-DECLARED` | 10 | `WFC-UNIQUE-ATT-SPEC` | 5 |
 | `P-43-CONTENT` | 10 | `NSC-ATTRIBUTES-UNIQUE` | 5 |
 | `NS-P-7-QNAME` | 10 | `NS-P-4-NCNAME` | 5 |
@@ -143,7 +148,7 @@ ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names 
 | `WFC-NO-EXTERNAL-ENTITY-REFERENCES` | 3 | `WFC-NO-LT-IN-ATTRIBUTE-VALUES` | 3 |
 | `WFC-ELEMENT-TYPE-MATCH` | 2 | `NSC-PREFIX-DECLARED` | 2 |
 | `P-10-ATTVALUE` | 1 | `NSC-NO-PREFIX-UNDECLARING` | 1 |
-| `OUT-OF-SCOPE-UNREAD-ENTITY` | 1 | | |
+| `OUT-OF-SCOPE-UNREAD-ENTITY` | 1 | `OUT-OF-SCOPE-ENCODING` | 1 |
 
 Not named by any test in scope:
 

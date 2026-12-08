@@ -6,7 +6,7 @@ Each reference parser runs its `pruvo-canon` program (`oracle/docker/<lib>/canon
 `canon.cpp`) in its pinned image, with no network. All share one contract: one document per line
 in, as hexadecimal bytes; one line out, `ok<TAB><canonical form as hexadecimal UTF-8>` or
 `reject<TAB><message>`. The spec is `oracle/examples/suite_check.rs` (`document_result`, then
-`canonical_x`), given the document decoded as `xmlts_run.py` decodes it.
+`canonical_x`), given the document's bytes as they are (`bytes_result`, decision 0014).
 
 For each document the four results are compared. They agree when all reject, or all accept with
 the same canonical form. Responses are split on LF only. Otherwise the document is a disagreement, grouped by its pattern: which
@@ -42,15 +42,13 @@ def run_ref(lib, docs):
 
 def run_spec(docs):
     """The spec's results for `docs` (bytes), through `suite_check`."""
-    texts = [xr.decode(d) for d in docs]
-    todo = [k for k, t in enumerate(texts) if isinstance(t, str)]
     out = subprocess.run(
         ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
-        cwd=ROOT, input="".join(xr.hexes(texts[k]) + "\t-\n" for k in todo), check=True,
+        cwd=ROOT, input="".join(d.hex() + "\n" for d in docs), check=True,
         capture_output=True, text=True).stdout.split("\n")[:-1]
-    assert len(out) == len(todo)
-    res = [("reject", "ENCODING") for _ in texts]
-    for k, line in zip(todo, out):
+    assert len(out) == len(docs)
+    res = [None] * len(docs)
+    for k, line in enumerate(out):
         v, _, form = line.partition("\t")
         if v == "ok":
             res[k] = ("ok", "".join(chr(int(h, 16)) for h in form.split()))
@@ -94,9 +92,7 @@ def corpus(paths):
         for t, base in xr.catalogs():
             if not xr.out_of_scope(t):
                 yield t.get("ID"), xr.inside(base / t.get("URI")).read_bytes()
-    for name, data in docs():
-        if xr.decode(data) != "other":
-            yield name, data
+    yield from docs()
 
 
 def main():
@@ -104,7 +100,7 @@ def main():
     listing = "--list" in sys.argv
     found = list(corpus(args))
     if not found:
-        print("documents: 0 (none in scope: no file, or every one in an encoding out of scope)")
+        print("documents: 0 (none in scope)")
         return 0
     names, docs = zip(*found)
     results = [run_spec(docs)] + [run_ref(lib, docs) for lib in LIBS]

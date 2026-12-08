@@ -52,8 +52,8 @@ so there a document with, for example, an undeclared prefix is still reported as
 - Proof-only items (`spec fn`, `proof fn`) disappear from normal builds. That is why so many
   imports carry `#[cfg(verus_only)]`.
 - The spec is done for the v1 scope. It reads a document from its bytes, and an encoding
-  declaration that contradicts them is rejected (decision 0014). The conformance run still decodes
-  in Python until it moves to bytes, which closes [ledger 0026](ledger/0026.md). There is no
+  declaration that contradicts them is rejected (decision 0014). The conformance run gives it the bytes
+  as they are, which closed [ledger 0026](ledger/0026.md). There is no
   parser yet either: `parser/` is empty until Phase 3. The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
   stands; `docs/traceability.md` lists what is specified.
 - Pruvo only checks well-formedness; it does not validate against a DTD. A document that

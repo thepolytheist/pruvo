@@ -1,8 +1,9 @@
 # 0014: The encoding layer
 
-- **Status:** Accepted (#121); being implemented. PR 2 comes in two parts: 2a (#122), detection
-  and decoding (points 2 and 3), in `spec/src/encoding.rs` and `spec/src/interp/encoding.rs`; 2b,
-  the declared encoding, agreement, the rule IDs and `spec_bytes_result` (points 1 and 4 to 8).
+- **Status:** Accepted (#121). Implemented: 2a (#122), detection and decoding (points 2 and 3),
+  in `spec/src/encoding.rs` and `spec/src/interp/encoding.rs`; 2b (#123), the declared encoding,
+  agreement, the rule IDs and `spec_bytes_result` (points 1 and 4 to 8); PR 3, the harness reading
+  bytes (point 9), with the results in `docs/conformance.md`. Ledger 0026 is closed.
 - **Date:** 2026-12-07
 - **Plan step:** Phase 1 (plan §4), v1 scope (plan §2): "Encodings: UTF-8 and UTF-16 (with BOM /
   declaration detection). Others rejected with a defined error." Closes [ledger 0026](../../ledger/0026.md).
