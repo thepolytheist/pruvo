@@ -63,7 +63,7 @@ python3 fuzz/grammar/run.py --corpus fuzz/mutation/corpus/bytes --out fuzz/out-m
 The target is built without a sanitizer (`-s none`): `pruvo-spec` forbids `unsafe`, so
 AddressSanitizer finds nothing the Rust checks miss, and it slows each run several times. Fork
 mode (`-fork=3`) runs three workers and keeps going after a timeout or crash, which a plain run
-would stop at. `--limit` sets aside the seeds the checker is slow on (39 of 1,723 at 1 s, as of
+would stop at. `--limit` sets aside the seeds the checker is slow on (11 of 1,723 at 1 s, as of
 2026-12-08), because libFuzzer also stops loading seeds at the first one over its `-timeout`; see
 *Known limits* below.
 
@@ -72,9 +72,10 @@ bytes <file>` reproduces it.
 
 ### Known limits
 
-The checker is slow on some documents. It builds its table of content particles (production
-[48]) over the whole input, to a depth of one more than the number of `(` in it, so an internal
-subset full of element declarations costs roughly the cube of its size: `ibm54v01.xml`
-(1,857 bytes) took 388 s under libFuzzer. `seed.py --limit` keeps such seeds out of the corpus,
+The checker is slow on some documents. Its content-particle tables ([48]) are now built window
+by window between `>`s (decision 0004, follow-up on windows), which brought `ibm54v01.xml`
+(1,857 bytes) from 388 s under libFuzzer to under 4 s. What remains slow is the attribute-list
+declarations, matched over the whole DTD for each element tag: `ibm05v04.xml` (7,755 bytes) takes
+about three minutes. `seed.py --limit` keeps such seeds out of the corpus,
 and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of the first
 campaign are in [docs/conformance.md](../docs/conformance.md).
