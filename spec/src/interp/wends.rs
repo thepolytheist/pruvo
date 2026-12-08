@@ -1269,113 +1269,64 @@ pub fn w_whole<F: Fn(&[u32]) -> bool>(s: &[u32], i: usize, f: &F, Ghost(l): Ghos
         r.wf(),
         is_ends(s@, i as int, l, r@),
 {
-    // The accepted ends, in increasing order: no window is allocated until one is found.
-    let mut pos: Vec<usize> = Vec::new();
+    // The window grows as the prefixes are tried: nothing is stored before the first accepted
+    // end, one entry per position after it, and the `false` entries after the last accepted end
+    // are cut off at the end. At most one `bool` per position, as in the dense form.
+    let mut lo: usize = i;
+    let mut bits: Vec<bool> = Vec::new();
+    let mut keep: usize = 0;
     let mut j: usize = i;
     while j <= s.len()
         invariant
             i <= j <= s@.len() + 1,
             s@.len() < usize::MAX,
             whole_fn(f, l),
-            forall|m: int, q: int| 0 <= m < q < pos@.len() ==> pos@[m] < pos@[q],
-            forall|m: int| 0 <= m < pos@.len() ==> i <= #[trigger] pos@[m] < j,
-            forall|q: int| i <= q < j ==> (l(s@.subrange(i as int, q)) <==> exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q),
+            i <= lo <= j,
+            lo + bits@.len() == j,
+            forall|q: int| i <= q < lo ==> !l(#[trigger] s@.subrange(i as int, q)),
+            forall|q: int| lo <= q < j ==> (#[trigger] bits@[q - lo] <==> l(s@.subrange(i as int, q))),
+            keep <= bits@.len(),
+            forall|q: int| keep <= q < bits@.len() ==> !#[trigger] bits@[q],
         decreases s@.len() + 1 - j,
     {
         let x = vstd::slice::slice_subrange(s, i, j);
+        let ghost b0 = bits@;
         if f(x) {
-            let ghost p0 = pos@;
-            pos.push(j);
-            proof {
-                assert(l(s@.subrange(i as int, j as int)));
-                assert forall|m: int| 0 <= m < p0.len() implies pos@[m] == #[trigger] p0[m] by {}
-                assert forall|q: int| i <= q < j + 1 implies (l(s@.subrange(i as int, q)) <==> exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q) by {
-                    if q == j {
-                        assert(pos@[pos@.len() - 1] == j);
-                    } else {
-                        if l(s@.subrange(i as int, q)) {
-                            let m = choose|m: int| 0 <= m < p0.len() && #[trigger] p0[m] == q;
-                            assert(pos@[m] == q);
-                        }
-                        if exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q {
-                            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q;
-                            assert(m < pos@.len() - 1);
-                            assert(p0[m] == q);
-                        }
-                    }
-                }
-            }
+            bits.push(true);
+            keep = bits.len();
+        } else if bits.is_empty() {
+            lo = j + 1;
         } else {
-            proof {
-                assert forall|q: int| i <= q < j + 1 implies (l(s@.subrange(i as int, q)) <==> exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q) by {
-                    if q == j {
-                        assert(!l(s@.subrange(i as int, q)));
-                        if exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q {
-                            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q;
-                            assert(pos@[m] < j);
-                        }
-                    }
+            bits.push(false);
+        }
+        proof {
+            assert forall|q: int| lo <= q < j + 1 implies (#[trigger] bits@[q - lo] <==> l(s@.subrange(i as int, q))) by {
+                if q < j {
+                    assert(bits@[q - lo] == b0[q - lo]);
                 }
             }
         }
         j += 1;
     }
-    if pos.is_empty() {
+    if keep == 0 {
         let r = Ends::empty(s.len());
-        assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (i <= q && l(s@.subrange(i as int, q)))) by {}
+        assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (i <= q && l(s@.subrange(i as int, q)))) by {
+            if lo <= q {
+                assert(!bits@[q - lo]);
+            }
+        }
         return r;
     }
-    let lo = pos[0];
-    let hi = pos[pos.len() - 1] + 1;
-    proof {
-        assert forall|m: int| 0 <= m < pos@.len() implies lo <= #[trigger] pos@[m] < hi by {
-            if m > 0 {
-                assert(pos@[0] < pos@[m]);
-            }
-            if m < pos@.len() - 1 {
-                assert(pos@[m] < pos@[pos@.len() - 1]);
-            }
-        }
-    }
-    let mut bits: Vec<bool> = vec![false; hi - lo];
-    let mut t: usize = 0;
-    while t < pos.len()
-        invariant
-            lo == pos@[0],
-            hi == pos@[pos@.len() - 1] + 1,
-            hi <= s@.len() + 1,
-            bits@.len() == hi - lo,
-            t <= pos@.len(),
-            forall|m: int| 0 <= m < pos@.len() ==> lo <= #[trigger] pos@[m] < hi,
-            forall|q: int| 0 <= q < bits@.len() ==> (#[trigger] bits@[q] <==> exists|m: int| 0 <= m < t && #[trigger] pos@[m] == lo + q),
-        decreases pos@.len() - t,
-    {
-        let ghost b0 = bits@;
-        bits.set(pos[t] - lo, true);
-        proof {
-            assert forall|q: int| 0 <= q < bits@.len() implies (#[trigger] bits@[q] <==> exists|m: int| 0 <= m < t + 1 && #[trigger] pos@[m] == lo + q) by {
-                if q == pos@[t as int] - lo {
-                    assert(pos@[t as int] == lo + q);
-                } else {
-                    assert(bits@[q] == b0[q]);
-                    if exists|m: int| 0 <= m < t + 1 && #[trigger] pos@[m] == lo + q {
-                        let m = choose|m: int| 0 <= m < t + 1 && #[trigger] pos@[m] == lo + q;
-                        assert(m != t);
-                    }
-                }
-            }
-        }
-        t += 1;
-    }
+    let ghost b1 = bits@;
+    bits.truncate(keep);
     let r = Ends { n: s.len(), lo, bits };
     assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (i <= q && l(s@.subrange(i as int, q)))) by {
-        if exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q {
-            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q;
-            assert(lo <= q < hi);
-            assert(r.bits@[q - lo]);
-        }
-        if r@[q] {
-            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == lo + (q - lo);
+        if lo <= q {
+            if q < lo + keep {
+                assert(r.bits@[q - lo] == b1[q - lo]);
+            } else {
+                assert(!b1[q - lo]);
+            }
         }
     }
     r
