@@ -74,4 +74,5 @@ pub mod treetags;
 pub mod typematch;
 pub mod unique;
 pub mod unread;
+pub mod wends;
 pub mod xml_decl;
