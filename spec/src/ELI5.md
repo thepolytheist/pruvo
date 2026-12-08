@@ -29,6 +29,10 @@ numbered production, such as `p_element` for production [39]:
   declarations again, with their names as parameters, so the same grammar can require qualified
   names in one place and names without a colon in another), and `rules.rs`, the stable list of
   rule IDs. Every rejection names exactly one rule ID.
+- **Input:** `encoding.rs` turns a document's bytes into characters, as far as it goes so far
+  (decision 0014): which encoding the first bytes name (a byte order mark, or the start of `<?`
+  in UTF-16 without one), and UTF-8 and UTF-16 decoding. It also holds the encoding declaration's
+  grammar.
 - **Syntax:** `document.rs`, `prolog.rs`, `dtd.rs`, `element.rs`, and the files for each kind of
   declaration and markup (`attlist.rs`, `entity_decl.rs`, `comment.rs`, `pi.rs`, `cdata.rs`, ...).
 - **Meaning:** `entities.rs` (rules about entity references), `params.rs` (how the DTD inside
