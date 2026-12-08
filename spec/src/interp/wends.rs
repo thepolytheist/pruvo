@@ -11,6 +11,7 @@
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
+use crate::interp::ends::no_ends;
 #[cfg(verus_only)]
 use crate::interp::ends::{
     cat_split, class_fn, ends_fn_at, is_ends, lemma_cat_at, lemma_star_append, lemma_star_last,
@@ -1555,6 +1556,44 @@ pub fn dense_of_w<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghos
 {
     let e = f(s, k);
     e.to_dense()
+}
+
+/// The dense ends of a windowed ends function, for a caller that cannot show the input is
+/// shorter than `usize::MAX`: the dense vector is allocated first, and its length, a `usize`,
+/// bounds the input. Then the window is copied in. This is how a migrated module keeps its
+/// dense entry points for callers not yet migrated.
+pub fn dense_of_fn<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        s@.len() < usize::MAX ==> wends_fn_at(f, s, l),
+    ensures
+        is_ends(s@, k as int, l, r@),
+{
+    let mut r = no_ends(s);
+    let _len = r.len();
+    assert(_len == s@.len() + 1);
+    let e = f(s, k);
+    let mut q: usize = 0;
+    while q < e.bits.len()
+        invariant
+            e.wf(),
+            r@.len() == s@.len() + 1,
+            q <= e.bits@.len(),
+            is_ends(s@, k as int, l, e@),
+            forall|j: int| 0 <= j <= s@.len() ==> (#[trigger] r@[j] <==> (e.lo <= j < e.lo + q && e.bits@[j - e.lo])),
+        decreases e.bits@.len() - q,
+    {
+        if e.bits[q] {
+            r.set(e.lo + q, true);
+        }
+        q += 1;
+    }
+    proof {
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && l(s@.subrange(k as int, j)))) by {
+            assert(e@[j] == win_at(e.lo, e.bits@, j));
+        }
+    }
+    r
 }
 
 } // verus!

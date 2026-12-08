@@ -5,6 +5,7 @@ use crate::grammar::*;
 use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
+use crate::interp::wends::{Ends, dense_of_fn, w_cat, w_class, w_star_class};
 #[cfg(verus_only)]
 use crate::names::*;
 use vstd::prelude::*;
@@ -104,27 +105,40 @@ pub fn ends_name(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_name_grammar(), r@),
 {
-    ends_cat(s, k, &ends_name_start, &ends_name_rest, Ghost(class(name_start_char())), Ghost(star(class(name_char()))))
+    dense_of_fn(s, k, &w_name, Ghost(p_name_grammar()))
 }
 
-/// Ends of `NameStartChar`.
-fn ends_name_start(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [5] `Name`: a start character, then one scan of name characters.
+pub fn w_name(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
+        is_ends(s@, k as int, p_name_grammar(), r@),
+{
+    w_cat(s, k, &w_name_start, &w_name_rest, Ghost(class(name_start_char())), Ghost(star(class(name_char()))))
+}
+
+/// Windowed ends of `NameStartChar`.
+fn w_name_start(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
         is_ends(s@, k as int, class(name_start_char()), r@),
 {
-    ends_class(s, k, &is_name_start_char, Ghost(name_start_char()))
+    w_class(s, k, &is_name_start_char, Ghost(name_start_char()))
 }
 
-/// Ends of `(NameChar)*`, in one scan.
-fn ends_name_rest(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `(NameChar)*`, in one scan.
+fn w_name_rest(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, star(class(name_char())), r@),
 {
-    ends_star_class(s, k, &is_name_char, Ghost(name_char()))
+    w_star_class(s, k, &is_name_char, Ghost(name_char()))
 }
 
 /// Executable check for `#x20`.

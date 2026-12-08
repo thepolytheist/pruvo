@@ -22,8 +22,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
   functions, and the proofs come for free.
 - `wends.rs`: the same matcher with a smaller answer format (decision 0015). Instead of one
   yes/no for every position in the input, it keeps only the stretch where matches end, so an
-  answer with no matches takes no room. No checker uses it yet; they are to move to it one
-  module at a time.
+  answer with no matches takes no room. Checkers are moving to it one module at a time: so
+  far `attlist.rs` and the `S`, `Name`, `Nmtoken` and `AttValue` pieces of `common.rs` and
+  `names.rs`. Each keeps its old entry points as thin wrappers (`dense_of_fn`) for the
+  checkers that have not moved yet.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
   and depth-layered rules.
 - `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how
