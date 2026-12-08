@@ -69,3 +69,12 @@ would stop at. `--limit` sets aside the seeds the checker is slow on (39 of 1,72
 
 A crash or timeout is written to `mutation/artifacts/bytes/`; `cargo fuzz run --fuzz-dir .
 bytes <file>` reproduces it.
+
+### Known limits
+
+The checker is slow on some documents. It builds its table of content particles (production
+[48]) over the whole input, to a depth of one more than the number of `(` in it, so an internal
+subset full of element declarations costs roughly the cube of its size: `ibm54v01.xml`
+(1,857 bytes) took 388 s under libFuzzer. `seed.py --limit` keeps such seeds out of the corpus,
+and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of the first
+campaign are in [docs/conformance.md](../docs/conformance.md).

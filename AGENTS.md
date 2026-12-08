@@ -80,7 +80,7 @@ scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into o
 python3 oracle/spike/xmlts_run.py       # W3C suite verdicts (docs/conformance.md); --list for all
 python3 fuzz/grammar/run.py --seed 7    # differential fuzzing: needs the oracle images and
                                         # cargo build --release -p pruvo-oracle --example suite_check
-python3 fuzz/mutation/seed.py           # mutation fuzzing: seed, then see fuzz/README.md
+python3 fuzz/mutation/seed.py --limit 1 # mutation fuzzing: seed, then see fuzz/README.md
                                         # (cargo fuzz run --fuzz-dir fuzz/mutation ...)
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c

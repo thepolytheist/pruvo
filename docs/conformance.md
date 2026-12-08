@@ -131,6 +131,39 @@ An earlier run of the same seed also found [0045](../ledger/0045.md) (CONFIG: li
 1,940 documents agree and the 60 others minimize into 37 clusters. The 0042 cluster is gone and
 the others are unchanged. The W3C suite run is unchanged by the fix.
 
+## Mutation fuzzing (2026-12-08)
+
+`fuzz/mutation` (plan §5.2): libFuzzer over `bytes_result`, seeded with the W3C suite's 1,723
+distinct in-scope documents, of which `seed.py --limit 1` keeps the 1,684 the checker decides in
+under a second. One hour in fork mode, three workers: 397,000 runs, no crash, no timeout at 10 s,
+no out-of-memory, and coverage from 113,152 to 115,440 points. The corpus grew to 6,379 inputs.
+Replayed through `fuzz/grammar/run.py --corpus`, 6,345 agree four ways; the 34 others minimize
+into 23 clusters, each traced to one entry:
+
+| Entry | Class | Clusters | What |
+|---|---|---|---|
+| [0052](../ledger/0052.md) | IMPL-BUG:xerces-c | 3 | a NUL byte after the document element ends the input |
+| [0053](../ledger/0053.md) | IMPL-BUG:libxml2 | 1 | UTF-16 without a mark, declared as another encoding |
+| [0054](../ledger/0054.md) | CONFIG | 1 | libxml2: a fragment identifier in a system identifier |
+| [0055](../ledger/0055.md) | OUT-OF-SCOPE | 1 | a declared `iso-8859-1`, which expat and Xerces-C read |
+| [0043](../ledger/0043.md) | CONFIG | 3 | libxml2: a namespace name that is not a URI reference |
+| [0040](../ledger/0040.md) | IMPL-BUG:libxml2 | 2 | `xmlns:xml` dropped from the tree |
+| [0036](../ledger/0036.md) | IMPL-BUG:xerces-c | 2 | a malformed `VersionNum` |
+| [0037](../ledger/0037.md) | IMPL-BUG:xerces-c | 2 | `xmlns` as an element prefix; namespace names equal after normalization |
+| [0049](../ledger/0049.md), [0050](../ledger/0050.md), [0051](../ledger/0051.md) | IMPL-BUG | 2 | an encoding declaration that contradicts the bytes |
+| [0032](../ledger/0032.md) | OUT-OF-SCOPE | 1 | an undeclared entity that is only a validity error |
+| [0035](../ledger/0035.md) | IMPL-BUG:libxml2 | 1 | a CR from a character reference written as LF |
+| [0038](../ledger/0038.md) | IMPL-BUG:xerces-c | 1 | a tab from `&#9;` in a tokenized value |
+| [0039](../ledger/0039.md) | IMPL-BUG:libxml2 | 1 | a CR LF in an entity value as two spaces |
+| [0041](../ledger/0041.md) | CONFIG | 1 | libxml2: a repeated ID value |
+| [0044](../ledger/0044.md) | CONFIG | 1 | libxml2: an undeclared parameter-entity reference |
+
+No `SPEC-BUG`. The 39 seeds set aside are a performance finding, not a disagreement: the checker
+builds its table of content particles ([48]) over the whole input, to a depth of one more than
+the number of `(` in it, so its time grows roughly with the cube of the size of an internal subset full of element
+declarations. Seven W3C documents (`ibm54v01.xml`, 1,857 bytes, among them) take over 20 s in the
+release build; one took 388 s under libFuzzer. The verdicts are unaffected.
+
 ## Rule coverage (2026-12-08)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
