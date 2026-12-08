@@ -20,6 +20,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `ends.rs`: a generic matcher. For each grammar combinator it computes every place a match
   can end. A checker for a production is then just the production rewritten with these
   functions, and the proofs come for free.
+- `wends.rs`: the same matcher with a smaller answer format (decision 0015). Instead of one
+  yes/no for every position in the input, it keeps only the stretch where matches end, so an
+  answer with no matches takes no room. No checker uses it yet; they are to move to it one
+  module at a time.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
   and depth-layered rules.
 - `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how
