@@ -58,6 +58,8 @@ def main():
             dest.mkdir(parents=True, exist_ok=True)
             set_aside += 1
         (dest / name).write_bytes(data)
+        if dest == slow:
+            (out / name).unlink(missing_ok=True)  # a copy from an earlier run without --limit
     print(f"{len(docs)} distinct documents: {len(docs) - set_aside} in {out}"
           + (f", {set_aside} slower than {a.limit} s in {slow}" if a.limit is not None else ""))
     return 0

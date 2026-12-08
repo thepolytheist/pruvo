@@ -156,7 +156,11 @@ def main():
     ap.add_argument("--out", default="fuzz/out")
     a = ap.parse_args()
     if a.corpus:
-        files = sorted(p for p in pathlib.Path(a.corpus).iterdir() if p.is_file())
+        corpus, dest = pathlib.Path(a.corpus).resolve(), pathlib.Path(a.out).resolve()
+        if dest == corpus or dest in corpus.parents:
+            sys.exit(f"--out {a.out} holds the corpus, and the results replace it: choose another")
+        # Regular files only, not links: a link could send a file from elsewhere to the panel.
+        files = sorted(p for p in corpus.iterdir() if p.is_file() and not p.is_symlink())
         source = ((p.name, p.read_bytes()) for p in files)
         label, total = "corpus", len(files)
     else:
