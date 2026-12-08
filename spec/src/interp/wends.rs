@@ -176,6 +176,131 @@ pub fn from_dense(v: &[bool]) -> (r: Ends)
     r
 }
 
+/// `r := r | x`, in place: only `x`'s window is visited. The window of `r` grows to the right by
+/// pushing, and is rebuilt only when `x` has an end left of it.
+pub fn merge_into(r: &mut Ends, x: &Ends)
+    requires
+        old(r).wf(),
+        x.wf(),
+        old(r).n == x.n,
+    ensures
+        final(r).wf(),
+        final(r).n == x.n,
+        forall|j: int| 0 <= j <= x.n ==> #[trigger] final(r)@[j] == (old(r)@[j] || x@[j]),
+{
+    if x.bits.is_empty() {
+        return;
+    }
+    if r.bits.is_empty() || x.lo < r.lo {
+        let u = union(r, x);
+        *r = u;
+        return;
+    }
+    let ghost r0 = r@;
+    let xh = x.hi();
+    while r.lo + r.bits.len() < xh
+        invariant
+            r.wf(),
+            r.n == x.n,
+            x.wf(),
+            x.lo >= r.lo,
+            xh == x.lo + x.bits@.len(),
+            xh <= x.n + 1,
+            r@ == r0,
+        decreases xh - (r.lo + r.bits@.len()),
+    {
+        let ghost b0 = r.bits@;
+        r.bits.push(false);
+        proof {
+            assert(r@ =~= r0) by {
+                assert forall|j: int| 0 <= j < r@.len() implies r@[j] == r0[j] by {
+                    if r.lo <= j < r.lo + b0.len() {
+                        assert(r.bits@[j - r.lo] == b0[j - r.lo]);
+                    }
+                }
+            }
+        }
+    }
+    let mut q: usize = 0;
+    while q < x.bits.len()
+        invariant
+            r.wf(),
+            r.n == x.n,
+            x.wf(),
+            x.lo >= r.lo,
+            x.lo + x.bits@.len() <= r.lo + r.bits@.len(),
+            q <= x.bits@.len(),
+            forall|j: int| 0 <= j <= x.n ==> #[trigger] r@[j] == (r0[j] || (x.lo <= j < x.lo + q && x.bits@[j - x.lo])),
+        decreases x.bits@.len() - q,
+    {
+        let ghost v0 = r@;
+        let ghost b0 = r.bits@;
+        if x.bits[q] {
+            let idx = x.lo + q - r.lo;
+            r.bits.set(idx, true);
+            proof {
+                assert forall|j: int| 0 <= j <= x.n implies #[trigger] r@[j] == (v0[j] || j == x.lo + q) by {
+                    if r.lo <= j < r.lo + r.bits@.len() && j != x.lo + q {
+                        assert(r.bits@[j - r.lo] == b0[j - r.lo]);
+                    }
+                }
+            }
+        }
+        proof {
+            assert forall|j: int| 0 <= j <= x.n implies #[trigger] r@[j] == (r0[j] || (x.lo <= j < x.lo + q + 1 && x.bits@[j - x.lo])) by {
+                if j == x.lo + q {
+                    assert(x.bits@[j - x.lo] == x.bits@[q as int]);
+                }
+            }
+        }
+        q += 1;
+    }
+    proof {
+        assert forall|j: int| 0 <= j <= x.n implies #[trigger] r@[j] == (r0[j] || x@[j]) by {}
+    }
+}
+
+/// The same ends in the smallest window: from the first `true` to the last, empty if none.
+pub fn trim(e: Ends) -> (r: Ends)
+    requires
+        e.wf(),
+    ensures
+        r.wf(),
+        r.n == e.n,
+        r@ == e@,
+{
+    let mut a: usize = 0;
+    while a < e.bits.len() && !e.bits[a]
+        invariant
+            a <= e.bits@.len(),
+            forall|q: int| 0 <= q < a ==> !#[trigger] e.bits@[q],
+        decreases e.bits@.len() - a,
+    {
+        a += 1;
+    }
+    if a == e.bits.len() {
+        let r = Ends::empty(e.n);
+        assert(r@ =~= e@);
+        return r;
+    }
+    let mut b: usize = e.bits.len();
+    while b > a + 1 && !e.bits[b - 1]
+        invariant
+            a < b <= e.bits@.len(),
+            forall|q: int| b <= q < e.bits@.len() ==> !#[trigger] e.bits@[q],
+        decreases b,
+    {
+        b -= 1;
+    }
+    if a == 0 && b == e.bits.len() {
+        return e;
+    }
+    let bits = vstd::slice::slice_to_vec(vstd::slice::slice_subrange(e.bits.as_slice(), a, b));
+    let r = Ends { n: e.n, lo: e.lo + a, bits };
+    assert(r@ =~= e@);
+    r
+}
+
 /// The union of two ends of the same input: `r[j] == a[j] || b[j]`, in the window that covers
 /// both.
 pub fn union(a: &Ends, b: &Ends) -> (r: Ends)
@@ -375,9 +500,9 @@ pub fn w_minus<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
         bits.set(q, x);
         q += 1;
     }
-    let r = Ends { n: ra.n, lo: ra.lo, bits };
-    assert forall|j: int| 0 <= j <= s@.len() implies #[trigger] r@[j] == (ra@[j] && !rb@[j]) by {}
-    r
+    let r0 = Ends { n: ra.n, lo: ra.lo, bits };
+    assert forall|j: int| 0 <= j <= s@.len() implies #[trigger] r0@[j] == (ra@[j] && !rb@[j]) by {}
+    trim(r0)
 }
 
 /// Ends of `cat(a, b)`: `b` from each end of `a`, only within `a`'s window.
@@ -426,7 +551,7 @@ pub fn w_cat<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
         if ra.bits[q] {
             let rb = fb(s, k);
             let ghost r0 = r@;
-            r = union(&r, &rb);
+            merge_into(&mut r, &rb);
             assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> exists|m: int|
                 m < k + 1 && #[trigger] cat_split(a, b, s@, i as int, m, j)) by {
                 if r@[j] && !r0[j] {
@@ -534,7 +659,7 @@ pub fn w_star<FA: Fn(&[u32], usize) -> Ends>(s: &[u32], i: usize, fa: &FA, Ghost
         if r.get(k) {
             let ra = fa(s, k);
             let ghost r0 = r@;
-            r = union(&r, &ra);
+            merge_into(&mut r, &ra);
             proof {
                 assert forall|j: int| 0 <= j <= s@.len() && #[trigger] r@[j] implies i <= j && in_star(a, s@.subrange(i as int, j)) by {
                     if !r0[j] {
@@ -1040,23 +1165,116 @@ pub fn w_whole<F: Fn(&[u32]) -> bool>(s: &[u32], i: usize, f: &F, Ghost(l): Ghos
         r.wf(),
         is_ends(s@, i as int, l, r@),
 {
-    let mut bits: Vec<bool> = vec![false; s.len() - i + 1];
-    let mut q: usize = 0;
-    while q < bits.len()
+    // The accepted ends, in increasing order: no window is allocated until one is found.
+    let mut pos: Vec<usize> = Vec::new();
+    let mut j: usize = i;
+    while j <= s.len()
         invariant
-            i <= s@.len() < usize::MAX,
-            bits@.len() == s@.len() - i + 1,
-            q <= bits@.len(),
+            i <= j <= s@.len() + 1,
+            s@.len() < usize::MAX,
             whole_fn(f, l),
-            forall|m: int| 0 <= m < q ==> (#[trigger] bits@[m] <==> l(s@.subrange(i as int, i + m))),
-        decreases bits@.len() - q,
+            forall|m: int, q: int| 0 <= m < q < pos@.len() ==> pos@[m] < pos@[q],
+            forall|m: int| 0 <= m < pos@.len() ==> i <= #[trigger] pos@[m] < j,
+            forall|q: int| i <= q < j ==> (l(s@.subrange(i as int, q)) <==> exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q),
+        decreases s@.len() + 1 - j,
     {
-        let x = vstd::slice::slice_subrange(s, i, i + q);
-        let b = f(x);
-        bits.set(q, b);
-        q += 1;
+        let x = vstd::slice::slice_subrange(s, i, j);
+        if f(x) {
+            let ghost p0 = pos@;
+            pos.push(j);
+            proof {
+                assert(l(s@.subrange(i as int, j as int)));
+                assert forall|m: int| 0 <= m < p0.len() implies pos@[m] == #[trigger] p0[m] by {}
+                assert forall|q: int| i <= q < j + 1 implies (l(s@.subrange(i as int, q)) <==> exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q) by {
+                    if q == j {
+                        assert(pos@[pos@.len() - 1] == j);
+                    } else {
+                        if l(s@.subrange(i as int, q)) {
+                            let m = choose|m: int| 0 <= m < p0.len() && #[trigger] p0[m] == q;
+                            assert(pos@[m] == q);
+                        }
+                        if exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q {
+                            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q;
+                            assert(m < pos@.len() - 1);
+                            assert(p0[m] == q);
+                        }
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert forall|q: int| i <= q < j + 1 implies (l(s@.subrange(i as int, q)) <==> exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q) by {
+                    if q == j {
+                        assert(!l(s@.subrange(i as int, q)));
+                        if exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q {
+                            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q;
+                            assert(pos@[m] < j);
+                        }
+                    }
+                }
+            }
+        }
+        j += 1;
     }
-    Ends { n: s.len(), lo: i, bits }
+    if pos.is_empty() {
+        let r = Ends::empty(s.len());
+        assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (i <= q && l(s@.subrange(i as int, q)))) by {}
+        return r;
+    }
+    let lo = pos[0];
+    let hi = pos[pos.len() - 1] + 1;
+    proof {
+        assert forall|m: int| 0 <= m < pos@.len() implies lo <= #[trigger] pos@[m] < hi by {
+            if m > 0 {
+                assert(pos@[0] < pos@[m]);
+            }
+            if m < pos@.len() - 1 {
+                assert(pos@[m] < pos@[pos@.len() - 1]);
+            }
+        }
+    }
+    let mut bits: Vec<bool> = vec![false; hi - lo];
+    let mut t: usize = 0;
+    while t < pos.len()
+        invariant
+            lo == pos@[0],
+            hi == pos@[pos@.len() - 1] + 1,
+            hi <= s@.len() + 1,
+            bits@.len() == hi - lo,
+            t <= pos@.len(),
+            forall|m: int| 0 <= m < pos@.len() ==> lo <= #[trigger] pos@[m] < hi,
+            forall|q: int| 0 <= q < bits@.len() ==> (#[trigger] bits@[q] <==> exists|m: int| 0 <= m < t && #[trigger] pos@[m] == lo + q),
+        decreases pos@.len() - t,
+    {
+        let ghost b0 = bits@;
+        bits.set(pos[t] - lo, true);
+        proof {
+            assert forall|q: int| 0 <= q < bits@.len() implies (#[trigger] bits@[q] <==> exists|m: int| 0 <= m < t + 1 && #[trigger] pos@[m] == lo + q) by {
+                if q == pos@[t as int] - lo {
+                    assert(pos@[t as int] == lo + q);
+                } else {
+                    assert(bits@[q] == b0[q]);
+                    if exists|m: int| 0 <= m < t + 1 && #[trigger] pos@[m] == lo + q {
+                        let m = choose|m: int| 0 <= m < t + 1 && #[trigger] pos@[m] == lo + q;
+                        assert(m != t);
+                    }
+                }
+            }
+        }
+        t += 1;
+    }
+    let r = Ends { n: s.len(), lo, bits };
+    assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (i <= q && l(s@.subrange(i as int, q)))) by {
+        if exists|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q {
+            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == q;
+            assert(lo <= q < hi);
+            assert(r.bits@[q - lo]);
+        }
+        if r@[q] {
+            let m = choose|m: int| 0 <= m < pos@.len() && #[trigger] pos@[m] == lo + (q - lo);
+        }
+    }
+    r
 }
 
 /// Ends of a language decided by a whole-string checker `f`, tried only where the input has
