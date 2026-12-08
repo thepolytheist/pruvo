@@ -7,12 +7,12 @@ use crate::comment::*;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
 use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{has_prefix, has_suffix};
+use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -161,11 +161,22 @@ pub fn ends_comment(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_comment(), r@),
 {
+    dense_of_fn(s, k, &w_comment, Ghost(p_comment()))
+}
+
+/// Windowed ends of [15] `Comment`.
+pub fn w_comment(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_comment(), r@),
+{
     proof {
         reveal_strlit("<!--");
         lemma_starts_with_lit(str("<!--"), cat(star(comment_piece()), lit(str("-->"))));
     }
-    ends_whole_from(s, k, &is_comment, Ghost(p_comment()), 0x3C)
+    w_whole_from(s, k, &is_comment, Ghost(p_comment()), 0x3C)
 }
 
 } // verus!

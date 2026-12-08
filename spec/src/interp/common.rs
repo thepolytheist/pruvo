@@ -4,6 +4,7 @@
 use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::common::*;
+use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
@@ -496,7 +497,21 @@ pub fn ends_system_literal(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_system_literal(), r@),
 {
-    ends_whole(s, k, &is_system_literal, Ghost(p_system_literal()))
+    dense_of_fn(s, k, &w_system_literal, Ghost(p_system_literal()))
+}
+
+/// Windowed ends of `p_system_literal()`: every string starts with a quote.
+pub fn w_system_literal(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_system_literal(), r@),
+{
+    proof {
+        lemma_starts_quoted(cat(star(class(not_dquote())), lit(str("\""))), cat(star(class(not_squote())), lit(str("'"))));
+    }
+    w_quoted(s, k, &is_system_literal, Ghost(p_system_literal()))
 }
 
 /// Ends of [12] `PubidLiteral`.
@@ -506,7 +521,21 @@ pub fn ends_pubid_literal(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_pubid_literal(), r@),
 {
-    ends_whole(s, k, &is_pubid_literal, Ghost(p_pubid_literal()))
+    dense_of_fn(s, k, &w_pubid_literal, Ghost(p_pubid_literal()))
+}
+
+/// Windowed ends of `p_pubid_literal()`: every string starts with a quote.
+pub fn w_pubid_literal(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_pubid_literal(), r@),
+{
+    proof {
+        lemma_starts_quoted(cat(star(p_pubid_char()), lit(str("\""))), cat(star(minus(p_pubid_char(), lit(str("'")))), lit(str("'"))));
+    }
+    w_quoted(s, k, &is_pubid_literal, Ghost(p_pubid_literal()))
 }
 
 /// Ends of [9] `EntityValue`.
@@ -516,7 +545,21 @@ pub fn ends_entity_value(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_entity_value(), r@),
 {
-    ends_whole(s, k, &is_entity_value, Ghost(p_entity_value()))
+    dense_of_fn(s, k, &w_entity_value, Ghost(p_entity_value()))
+}
+
+/// Windowed ends of `p_entity_value()`: every string starts with a quote.
+pub fn w_entity_value(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_entity_value(), r@),
+{
+    proof {
+        lemma_starts_quoted(cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))));
+    }
+    w_quoted(s, k, &is_entity_value, Ghost(p_entity_value()))
 }
 
 /// Ends of `S?`.
@@ -571,8 +614,51 @@ pub fn ends_att_value(s: &[u32], k: usize) -> (r: Vec<bool>)
     dense_of_fn(s, k, &w_att_value, Ghost(p_att_value()))
 }
 
-/// Windowed ends of [10] `AttValue`: every value starts with a quote, so elsewhere there are
-/// none.
+/// Every string of `'"' a | "'" b` starts with a quote.
+pub proof fn lemma_starts_quoted(a: Lang, b: Lang)
+    ensures
+        forall|x: Seq<u32>| #[trigger] alt(cat(lit(str("\"")), a), cat(lit(str("'")), b))(x) ==> x.len() > 0 && (x[0] == 0x22 || x[0] == 0x27),
+{
+    reveal_strlit("\"");
+    reveal_strlit("'");
+    assert forall|x: Seq<u32>| #[trigger] alt(cat(lit(str("\"")), a), cat(lit(str("'")), b))(x) implies x.len() > 0 && (x[0] == 0x22 || x[0] == 0x27) by {
+        if cat(lit(str("\"")), a)(x) {
+            let m = choose|m: int| 0 <= m <= x.len() && lit(str("\""))(x.subrange(0, m)) && a(x.subrange(m, x.len() as int));
+            assert(x.subrange(0, m).len() == 1);
+            assert(x.subrange(0, m)[0] == x[0]);
+        } else {
+            let m = choose|m: int| 0 <= m <= x.len() && lit(str("'"))(x.subrange(0, m)) && b(x.subrange(m, x.len() as int));
+            assert(x.subrange(0, m).len() == 1);
+            assert(x.subrange(0, m)[0] == x[0]);
+        }
+    }
+}
+
+/// Windowed ends of a language whose strings all start with a quote, decided by `f`: prefixes
+/// are tried only from a quote, and elsewhere there are none.
+pub fn w_quoted<F: Fn(&[u32]) -> bool>(s: &[u32], k: usize, f: &F, Ghost(l): Ghost<Lang>) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+        whole_fn(f, l),
+        forall|x: Seq<u32>| #[trigger] l(x) ==> x.len() > 0 && (x[0] == 0x22 || x[0] == 0x27),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, l, r@),
+{
+    if k < s.len() && (s[k] == 0x22 || s[k] == 0x27) {
+        w_whole(s, k, f, Ghost(l))
+    } else {
+        let r = Ends::empty(s.len());
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && l(s@.subrange(k as int, j)))) by {
+            if k <= j && l(s@.subrange(k as int, j)) {
+                assert(s@.subrange(k as int, j)[0] == s@[k as int]);
+            }
+        }
+        r
+    }
+}
+
+/// Windowed ends of [10] `AttValue`: every value starts with a quote.
 pub fn w_att_value(s: &[u32], k: usize) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -580,31 +666,13 @@ pub fn w_att_value(s: &[u32], k: usize) -> (r: Ends)
         r.wf(),
         is_ends(s@, k as int, p_att_value(), r@),
 {
-    if k < s.len() && (s[k] == 0x22 || s[k] == 0x27) {
-        w_whole(s, k, &is_att_value, Ghost(p_att_value()))
-    } else {
-        let r = Ends::empty(s.len());
-        proof {
-            reveal_strlit("\"");
-            reveal_strlit("'");
-            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && p_att_value()(s@.subrange(k as int, j)))) by {
-                if k <= j && p_att_value()(s@.subrange(k as int, j)) {
-                    let t = s@.subrange(k as int, j);
-                    if cat(lit(str("\"")), cat(star(alt(class(att_value_char_dquote()), p_reference())), lit(str("\""))))(t) {
-                        let m = choose|m: int| 0 <= m <= t.len() && lit(str("\""))(t.subrange(0, m)) && cat(star(alt(class(att_value_char_dquote()), p_reference())), lit(str("\"")))(t.subrange(m, t.len() as int));
-                        assert(t.subrange(0, m).len() == 1);
-                        assert(t.subrange(0, m)[0] == t[0]);
-                    } else {
-                        let m = choose|m: int| 0 <= m <= t.len() && lit(str("'"))(t.subrange(0, m)) && cat(star(alt(class(att_value_char_squote()), p_reference())), lit(str("'")))(t.subrange(m, t.len() as int));
-                        assert(t.subrange(0, m).len() == 1);
-                        assert(t.subrange(0, m)[0] == t[0]);
-                    }
-                    assert(t[0] == s@[k as int]);
-                }
-            }
-        }
-        r
+    proof {
+        lemma_starts_quoted(
+            cat(star(alt(class(att_value_char_dquote()), p_reference())), lit(str("\""))),
+            cat(star(alt(class(att_value_char_squote()), p_reference())), lit(str("'"))),
+        );
     }
+    w_quoted(s, k, &is_att_value, Ghost(p_att_value()))
 }
 
 /// Ends of `class(x20())`.

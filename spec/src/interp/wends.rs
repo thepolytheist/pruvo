@@ -1596,4 +1596,49 @@ pub fn dense_of_fn<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Gho
     r
 }
 
+/// The windowed ends of `l` from `k` in `s`, from its windowed ends from `k - a` in the window
+/// `s[a..b]` (the windowed `embed_row`). No string in `l` contains `sep`, and the window stops
+/// at a `sep` or at the end of `s`, so no end lies past the window: the window's entries keep
+/// their bits and move right by `a`.
+pub fn embed_w(
+    s: &[u32],
+    a: usize,
+    e: &Ends,
+    Ghost(b): Ghost<usize>,
+    Ghost(k): Ghost<usize>,
+    Ghost(l): Ghost<Lang>,
+    Ghost(sep): Ghost<u32>,
+) -> (r: Ends)
+    requires
+        a <= k <= b <= s@.len() < usize::MAX,
+        b == s@.len() || s@[b as int] == sep,
+        avoids(l, sep),
+        e.wf(),
+        is_ends(s@.subrange(a as int, b as int), (k - a) as int, l, e@),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, l, r@),
+{
+    let ghost win = s@.subrange(a as int, b as int);
+    let r = Ends { n: s.len(), lo: a + e.lo, bits: vstd::slice::slice_to_vec(e.bits.as_slice()) };
+    proof {
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && l(s@.subrange(k as int, j)))) by {
+            if a <= j <= b {
+                assert(r@[j] == e@[j - a]);
+                assert(e@[j - a] <==> ((k - a) <= j - a && l(win.subrange(k - a, j - a))));
+                if k <= j {
+                    assert(win.subrange(k - a, j - a) =~= s@.subrange(k as int, j));
+                }
+            } else if j > b && k <= j {
+                let x = s@.subrange(k as int, j);
+                if l(x) {
+                    assert(free_of(x, sep));
+                    assert(x[b - k] == s@[b as int]);
+                }
+            }
+        }
+    }
+    r
+}
+
 } // verus!

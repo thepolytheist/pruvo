@@ -23,11 +23,15 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `wends.rs`: the same matcher with a smaller answer format (decision 0015). Instead of one
   yes/no for every position in the input, it keeps only the stretch where matches end, so an
   answer with no matches takes no room. Checkers are moving to it one module at a time: so far
-  `attlist.rs`, the `S`, `Name`, `Nmtoken` and `AttValue` pieces of `common.rs` and
-  `names.rs`, `NCName` and `QName` in `namespaces.rs`, and the content-particle tables of
-  `element_decl.rs` and `nsnames.rs`, which are built windowed and widened row by row. Each
-  keeps its old entry points as thin wrappers (`dense_of_fn`) for the checkers that have not
-  moved yet.
+  `attlist.rs`, `pi.rs`, `comment.rs`, `references.rs`, `entity_decl.rs`, `notation.rs`, the
+  leaves of `common.rs`, `names.rs` and `namespaces.rs` (`S`, `Name`, `Nmtoken`, `NCName`,
+  `QName`, the quoted literals), the declarations of `element_decl.rs` and `dtd.rs`, and the
+  item reading of `params.rs`. The content-particle tables are built windowed (`cp_wtable` in
+  `element_decl.rs`, one window at a time in `nsnames.rs`), and `cp_table_full` and
+  `cp_table_full_n` widen their rows for the checkers that still read dense rows. A migrated
+  function keeps its old dense entry point as a thin wrapper (`dense_of_fn`), and the generic
+  `dtd` and `element_decl` checkers keep their dense forms beside the windowed ones, until
+  their callers have moved.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
   and depth-layered rules.
 - `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how

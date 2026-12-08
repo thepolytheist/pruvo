@@ -5,7 +5,6 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
 use crate::interp::ends::{is_ends, lemma_starts_with_lit, starts_with};
 #[cfg(verus_only)]
@@ -13,6 +12,7 @@ use crate::interp::grammar::*;
 use crate::interp::names::is_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -609,11 +609,22 @@ pub fn ends_pe_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_pe_reference(), r@),
 {
+    dense_of_fn(s, k, &w_pe_reference, Ghost(p_pe_reference()))
+}
+
+/// Windowed ends of [69] `PEReference`.
+pub fn w_pe_reference(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_pe_reference(), r@),
+{
     proof {
         reveal_strlit("%");
         lemma_starts_with_lit(str("%"), cat(p_name_grammar(), lit(str(";"))));
     }
-    ends_whole_from(s, k, &is_pe_reference, Ghost(p_pe_reference()), 0x25)
+    w_whole_from(s, k, &is_pe_reference, Ghost(p_pe_reference()), 0x25)
 }
 
 /// Ends of [67] `Reference`.
@@ -621,6 +632,17 @@ pub fn ends_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
+        is_ends(s@, k as int, p_reference(), r@),
+{
+    dense_of_fn(s, k, &w_reference, Ghost(p_reference()))
+}
+
+/// Windowed ends of [67] `Reference`.
+pub fn w_reference(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
         is_ends(s@, k as int, p_reference(), r@),
 {
     proof {
@@ -632,7 +654,7 @@ pub fn ends_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
         lemma_starts_with_lit(str("&#x"), cat(plus(class(hex_digit())), lit(str(";"))));
         assert(starts_with(p_reference(), 0x26u32));
     }
-    ends_whole_from(s, k, &is_reference, Ghost(p_reference()), 0x26)
+    w_whole_from(s, k, &is_reference, Ghost(p_reference()), 0x26)
 }
 
 } // verus!

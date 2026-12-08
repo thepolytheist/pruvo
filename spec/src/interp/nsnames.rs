@@ -71,9 +71,9 @@ use crate::interp::notation::{ends_kw_notation, ends_public_id};
 use crate::interp::pi::is_pi_content;
 #[cfg(verus_only)]
 use crate::interp::pi::{lemma_name_has_no_space, lemma_s_then_content, lemma_xml_any_case};
+use crate::interp::wends::Ends;
 #[cfg(verus_only)]
 use crate::interp::wends::wends_fn_at;
-use crate::interp::wends::{Ends, w_alt, w_cat_opt_class};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -374,7 +374,8 @@ fn w_qm(s: &[u32], k: usize, m: bool) -> (r: Ends)
     }
 }
 
-/// Windowed ends of `cp_with_n(qm(m), a)` with the inner `cp` decided by `f`.
+/// Windowed ends of `cp_with_n(qm(m), a)` with the inner `cp` decided by `f`: the shape of
+/// [48] (`w_cp_shape`) with the names `qm(m)`.
 fn w_cp_with_n<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, m: bool, f: &F, Ghost(a): Ghost<Lang>) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -383,7 +384,6 @@ fn w_cp_with_n<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, m: bool, f: &F
         r.wf(),
         is_ends(s@, k as int, cp_with_n(qm(m), a), r@),
 {
-    let ga: Ghost<Lang> = Ghost(a);
     let q = |s: &[u32], k: usize| -> (r: Ends)
         requires
             k <= s@.len() < usize::MAX,
@@ -391,42 +391,7 @@ fn w_cp_with_n<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, m: bool, f: &F
             r.wf(),
             is_ends(s@, k as int, qm(m), r@),
         { w_qm(s, k, m) };
-    let ch = |s: &[u32], k: usize| -> (r: Ends)
-        requires
-            k <= s@.len() < usize::MAX,
-            wends_fn_at(f, s, ga@),
-        ensures
-            r.wf(),
-            is_ends(s@, k as int, choice_with(ga@), r@),
-        { w_choice_with(s, k, f, ga) };
-    let sq = |s: &[u32], k: usize| -> (r: Ends)
-        requires
-            k <= s@.len() < usize::MAX,
-            wends_fn_at(f, s, ga@),
-        ensures
-            r.wf(),
-            is_ends(s@, k as int, seq_with(ga@), r@),
-        { w_seq_with(s, k, f, ga) };
-    let group = |s: &[u32], k: usize| -> (r: Ends)
-        requires
-            k <= s@.len() < usize::MAX,
-            wends_fn_at(f, s, ga@),
-        ensures
-            r.wf(),
-            is_ends(s@, k as int, alt(choice_with(ga@), seq_with(ga@)), r@),
-        { w_alt(s, k, &ch, &sq, Ghost(choice_with(ga@)), Ghost(seq_with(ga@))) };
-    let head = |s: &[u32], k: usize| -> (r: Ends)
-        requires
-            k <= s@.len() < usize::MAX,
-            wends_fn_at(f, s, ga@),
-        ensures
-            r.wf(),
-            is_ends(s@, k as int, alt(qm(m), alt(choice_with(ga@), seq_with(ga@))), r@),
-        { w_alt(s, k, &q, &group, Ghost(qm(m)), Ghost(alt(choice_with(ga@), seq_with(ga@)))) };
-    proof {
-        lemma_quantifier_class();
-    }
-    w_cat_opt_class(s, k, &head, Ghost(alt(qm(m), alt(choice_with(a), seq_with(a)))), &is_quantifier_char, Ghost(quantifier_char()))
+    w_cp_shape(s, k, &q, Ghost(qm(m)), f, Ghost(a))
 }
 
 /// For every start position in `s`, the windowed ends of `cp_at_n(qm(m), d + 1)`, from the

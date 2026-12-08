@@ -10,7 +10,6 @@ use crate::common::{p_s, space};
 use crate::grammar::*;
 use crate::interp::chars::is_char;
 use crate::interp::common::is_space;
-use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
 use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
@@ -19,6 +18,7 @@ use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
 use crate::interp::names::is_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
 #[cfg(verus_only)]
 use crate::names::{p_name, p_name_grammar};
 #[cfg(verus_only)]
@@ -296,11 +296,22 @@ pub fn ends_pi(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_pi(), r@),
 {
+    dense_of_fn(s, k, &w_pi, Ghost(p_pi()))
+}
+
+/// Windowed ends of [16] `PI`.
+pub fn w_pi(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_pi(), r@),
+{
     proof {
         reveal_strlit("<?");
         lemma_starts_with_lit(str("<?"), cat(cat(p_pi_target(), opt(cat(p_s(), pi_content()))), lit(str("?>"))));
     }
-    ends_whole_from(s, k, &is_pi, Ghost(p_pi()), 0x3C)
+    w_whole_from(s, k, &is_pi, Ghost(p_pi()), 0x3C)
 }
 
 } // verus!

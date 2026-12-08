@@ -33,12 +33,14 @@ use crate::expansion::replacement_text;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::attlist::{ends_attlist_decl, is_attlist_decl};
+use crate::interp::common::w_s;
 use crate::interp::common::{ends_opt_s, ends_s};
+use crate::interp::dtd::ends_entity_value_without_pe;
 use crate::interp::dtd::is_pes_in_internal_subset;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
-use crate::interp::dtd::{ends_entity_value_without_pe, ends_markupdecl_gen};
-use crate::interp::element_decl::{copy_ends, cp_table_full};
+use crate::interp::dtd::{w_entity_value_without_pe, w_markupdecl_gen};
+use crate::interp::element_decl::{copy_ends, cp_table_full, cp_wtable};
 use crate::interp::ends::*;
 use crate::interp::entities::{copy_slice, seq_eq};
 use crate::interp::entities::{ends_markupdecl_c, find_char, space_run};
@@ -53,7 +55,9 @@ use crate::interp::grammar::lemma_delimited;
 use crate::interp::grammar::{lemma_cat_lit_left, lemma_plus_class};
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
-use crate::interp::references::{ends_pe_reference, is_pe_reference};
+use crate::interp::references::is_pe_reference;
+use crate::interp::references::w_pe_reference;
+use crate::interp::wends::*;
 use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
@@ -700,36 +704,39 @@ proof fn lemma_star_from(a: Lang, t: Seq<u32>, j: int)
     }
 }
 
-/// Ends of `item()`, with the content particles decided by `fcp`.
-fn ends_item<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+/// Windowed ends of `item()`, with the content particles decided by `fcp`.
+fn w_item<FC: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, fcp: &FC) -> (r: Ends)
     requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, p_cp()),
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(fcp, s, p_cp()),
     ensures
+        r.wf(),
         is_ends(s@, k as int, item(), r@),
 {
     proof {
         lemma_dtd_gen();
     }
-    let md = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let md = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
-            ends_fn_at(fcp, s2, p_cp()),
+            k2 <= s2@.len() < usize::MAX,
+            wends_fn_at(fcp, s2, p_cp()),
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, markupdecl_without_pe(), r@),
         {
             proof {
                 lemma_dtd_gen();
             }
-            ends_markupdecl_gen(s2, k2, fcp, Ghost(p_cp()), &ends_entity_value_without_pe, Ghost(crate::dtd::entity_value_without_pe()))
+            w_markupdecl_gen(s2, k2, fcp, Ghost(p_cp()), &w_entity_value_without_pe, Ghost(crate::dtd::entity_value_without_pe()))
         };
-    let sep = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let sep = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
+            k2 <= s2@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, alt(p_s(), p_pe_reference()), r@),
-        { ends_alt(s2, k2, &ends_s, &ends_pe_reference, Ghost(p_s()), Ghost(p_pe_reference())) };
-    ends_alt(s, k, &md, &sep, Ghost(markupdecl_without_pe()), Ghost(alt(p_s(), p_pe_reference())))
+        { w_alt(s2, k2, &w_s, &w_pe_reference, Ghost(p_s()), Ghost(p_pe_reference())) };
+    w_alt(s, k, &md, &sep, Ghost(markupdecl_without_pe()), Ghost(alt(p_s(), p_pe_reference())))
 }
 
 /// The suffixes of `t` that are `wfc_pes_in_internal_subset`.
@@ -740,9 +747,10 @@ pub open spec fn suf_ok(t: Seq<u32>, suf: Seq<bool>) -> bool {
 
 /// Executable: which suffixes of `t` are `wfc_pes_in_internal_subset`, from the end: a suffix is
 /// one when an item from its start ends where another one starts.
-pub fn suf_table<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC) -> (suf: Vec<bool>)
+pub fn suf_table<FC: Fn(&[u32], usize) -> Ends>(t: &[u32], fcp: &FC) -> (suf: Vec<bool>)
     requires
-        ends_fn_at(fcp, t, p_cp()),
+        t@.len() < usize::MAX,
+        wends_fn_at(fcp, t, p_cp()),
     ensures
         suf_ok(t@, suf@),
 {
@@ -755,7 +763,8 @@ pub fn suf_table<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC) -> (su
     let mut j = len;
     while j > 0
         invariant
-            ends_fn_at(fcp, t, p_cp()),
+            t@.len() < usize::MAX,
+            wends_fn_at(fcp, t, p_cp()),
             len == t@.len(),
             j <= len,
             suf@.len() == len + 1,
@@ -763,26 +772,44 @@ pub fn suf_table<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC) -> (su
         decreases j,
     {
         j -= 1;
-        let e = ends_item(t, j, fcp);
-        let _el = e.len();
-        let mut k = j + 1;
+        let e = w_item(t, j, fcp);
+        // Only the window of `e` can hold an end: scan it, past `j`.
+        let hi = e.hi();
+        let mut k = if e.lo > j + 1 {
+            e.lo
+        } else {
+            j + 1
+        };
         let mut found = false;
-        while k <= len && !found
+        while k < hi && !found
             invariant
-                _el == len + 1,
+                e.wf(),
+                e.n == len,
+                hi == e.lo + e.bits@.len(),
+                hi <= len + 1,
                 j < len,
                 len == t@.len(),
-                j + 1 <= k <= len + 1,
+                j + 1 <= k,
+                k >= e.lo,
                 suf@.len() == len + 1,
                 e@.len() == len + 1,
                 found ==> exists|q: int| j < q <= len && #[trigger] e@[q] && suf@[q],
                 !found ==> forall|q: int| j < q < k ==> !(#[trigger] e@[q] && suf@[q]),
-            decreases len + 1 - k + (if found { 0int } else { 1int }),
+            decreases hi - k + (if found { 0int } else { 1int }),
         {
-            if e[k] && suf[k] {
+            if e.get(k) && suf[k] {
                 found = true;
             } else {
                 k += 1;
+            }
+        }
+        proof {
+            if !found {
+                assert forall|q: int| j < q <= len implies !(#[trigger] e@[q] && suf@[q]) by {
+                    if q >= k {
+                        assert(!win_at(e.lo, e.bits@, q));
+                    }
+                }
             }
         }
         proof {
@@ -826,9 +853,10 @@ proof fn lemma_first_item_is(u: Seq<u32>, i: int)
 
 /// Executable: the length of the first item of the rest of `t` from `k` (`first_item`), if it
 /// has a split at all (`item_split`).
-pub fn first_item_at<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC, suf: &[bool], k: usize) -> (r: Option<usize>)
+pub fn first_item_at<FC: Fn(&[u32], usize) -> Ends>(t: &[u32], fcp: &FC, suf: &[bool], k: usize) -> (r: Option<usize>)
     requires
-        ends_fn_at(fcp, t, p_cp()),
+        t@.len() < usize::MAX,
+        wends_fn_at(fcp, t, p_cp()),
         suf_ok(t@, suf@),
         k <= t@.len(),
     ensures
@@ -845,20 +873,33 @@ pub fn first_item_at<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC, su
     if k == len {
         return None;
     }
-    let e = ends_item(t, k, fcp);
+    let e = w_item(t, k, fcp);
     proof {
         assert forall|i: int| 1 <= i <= u.len() implies #[trigger] item_split(u, i) == (e@[k + i] && suf@[k + i]) by {
             assert(u.subrange(0, i) =~= t@.subrange(k as int, k + i));
             assert(u.subrange(i, u.len() as int) =~= t@.subrange(k + i, len as int));
         }
     }
-    let _el = e.len();
-    let mut q = k + 1;
-    while q <= len
+    // Only the window of `e` can hold an end: scan it, past `k`.
+    let hi = e.hi();
+    let mut q = if e.lo > k + 1 {
+        e.lo
+    } else {
+        k + 1
+    };
+    proof {
+        assert forall|i: int| 1 <= i < q - k implies !#[trigger] item_split(u, i) by {
+            assert(!win_at(e.lo, e.bits@, k + i));
+        }
+    }
+    while q < hi
         invariant
-            _el == len + 1,
+            e.wf(),
+            e.n == len,
+            hi == e.lo + e.bits@.len(),
+            hi <= len + 1,
             len == t@.len(),
-            k < q <= len + 1,
+            k < q,
             u == t@.subrange(k as int, len as int),
             e@.len() == len + 1,
             suf@.len() == len + 1,
@@ -866,7 +907,7 @@ pub fn first_item_at<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC, su
             forall|i: int| 1 <= i < q - k ==> !#[trigger] item_split(u, i),
         decreases len + 1 - q,
     {
-        if e[q] && suf[q] {
+        if e.get(q) && suf[q] {
             let i = q - k;
             proof {
                 assert(item_split(u, i as int));
@@ -875,6 +916,13 @@ pub fn first_item_at<FC: Fn(&[u32], usize) -> Vec<bool>>(t: &[u32], fcp: &FC, su
             return Some(i);
         }
         q += 1;
+    }
+    proof {
+        assert forall|i: int| #[trigger] item_split(u, i) implies false by {
+            if 1 <= i <= u.len() && i >= q - k {
+                assert(!win_at(e.lo, e.bits@, k + i));
+            }
+        }
     }
     None
 }
@@ -887,16 +935,17 @@ pub fn first_item_of(t: &[u32]) -> (r: Option<usize>)
             None => forall|i: int| !#[trigger] item_split(t@, i),
         },
 {
-    let tc = cp_table_full(t);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let tc = cp_wtable(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == t@,
             k2 <= _s2@.len(),
             tc@.len() == t@.len() + 1,
-            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+            forall|k: int| 0 <= k <= t@.len() ==> (#[trigger] tc@[k]).wf() && is_ends(t@, k, p_cp(), tc@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&tc[k2]) };
+        { tc[k2].copy() };
     let suf = suf_table(t, &cp);
     let r = first_item_at(t, &cp, &suf, 0);
     assert(t@.subrange(0, t@.len() as int) =~= t@);
@@ -1210,16 +1259,17 @@ fn read_text_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &
     if t.is_empty() || !is_pes_in_internal_subset(t) {
         return ReadX::Ok(Vec::new(), cut);
     }
-    let tc = cp_table_full(t);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let tc = cp_wtable(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == t@,
             k2 <= _s2@.len(),
             tc@.len() == t@.len() + 1,
-            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+            forall|k: int| 0 <= k <= t@.len() ==> (#[trigger] tc@[k]).wf() && is_ends(t@, k, p_cp(), tc@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&tc[k2]) };
+        { tc[k2].copy() };
     let suf = suf_table(t, &cp);
     let len = t.len();
     let ghost st = sv(stack@);
@@ -1237,7 +1287,8 @@ fn read_text_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &
         invariant
             len == t@.len(),
             k <= len,
-            ends_fn_at(&cp, t, p_cp()),
+            t@.len() < usize::MAX,
+            wends_fn_at(&cp, t, p_cp()),
             suf_ok(t@, suf@),
             suf@[k as int],
             stack@ == old(stack)@,
@@ -1730,16 +1781,17 @@ fn roots_text_x(
     if t.is_empty() || !is_pes_in_internal_subset(t) {
         return (ReadX::Ok(Vec::new(), cut), Vec::new(), copy_slice(own));
     }
-    let tc = cp_table_full(t);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let tc = cp_wtable(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == t@,
             k2 <= _s2@.len(),
             tc@.len() == t@.len() + 1,
-            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+            forall|k: int| 0 <= k <= t@.len() ==> (#[trigger] tc@[k]).wf() && is_ends(t@, k, p_cp(), tc@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&tc[k2]) };
+        { tc[k2].copy() };
     let suf = suf_table(t, &cp);
     let len = t.len();
     let ghost st = sv(stack@);
@@ -1761,7 +1813,8 @@ fn roots_text_x(
         invariant
             len == t@.len(),
             k <= len,
-            ends_fn_at(&cp, t, p_cp()),
+            t@.len() < usize::MAX,
+            wends_fn_at(&cp, t, p_cp()),
             suf_ok(t@, suf@),
             suf@[k as int],
             stack@ == old(stack)@,
@@ -2357,16 +2410,17 @@ fn read_text_bx(
     if t.is_empty() || !is_pes_in_internal_subset(t) {
         return ReadBX::Ok(Vec::new(), cut, u);
     }
-    let tc = cp_table_full(t);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let tc = cp_wtable(t);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == t@,
             k2 <= _s2@.len(),
             tc@.len() == t@.len() + 1,
-            forall|k: int| 0 <= k <= t@.len() ==> is_ends(t@, k, p_cp(), #[trigger] tc@[k]@),
+            forall|k: int| 0 <= k <= t@.len() ==> (#[trigger] tc@[k]).wf() && is_ends(t@, k, p_cp(), tc@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&tc[k2]) };
+        { tc[k2].copy() };
     let suf = suf_table(t, &cp);
     let len = t.len();
     let ghost st = sv(stack@);
@@ -2386,7 +2440,8 @@ fn read_text_bx(
         invariant
             len == t@.len(),
             k <= len,
-            ends_fn_at(&cp, t, p_cp()),
+            t@.len() < usize::MAX,
+            wends_fn_at(&cp, t, p_cp()),
             suf_ok(t@, suf@),
             suf@[k as int],
             stack@ == old(stack)@,
