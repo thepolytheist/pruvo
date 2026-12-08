@@ -162,9 +162,11 @@ No `SPEC-BUG`. The 39 seeds set aside were a performance finding, not a disagree
 checker built its table of content particles ([48]) over the whole input, to a depth of one more
 than the number of `(` in it, so `ibm54v01.xml` (1,857 bytes) took 388 s under libFuzzer. The
 tables are now built window by window between `>`s (decision 0004, follow-up on windows), and
-11 seeds take over a second. Their remaining cost is the attribute-list declarations, matched over
-the whole DTD for each element tag; `ibm05v04.xml` (7,755 bytes) takes about three minutes. The
-verdicts are unaffected: the W3C suite run gives the same results.
+11 seeds take over a second. The tree's attribute lookups now read the DTD once per document
+rather than once per attribute, and `PrefixedName` is matched in one pass (`ends_cat_sep`), so
+those 11 take 1 to 24 s; `ibm05v04.xml` (7,755 bytes), which took three minutes, takes the 24.
+What remains is the matcher's quadratic cost on long runs of name characters. The verdicts are
+unaffected: the W3C suite run gives the same results, in half the time.
 
 ## Rule coverage (2026-12-08)
 
