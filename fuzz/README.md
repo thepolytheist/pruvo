@@ -26,7 +26,55 @@ python3 fuzz/grammar/run.py --seed 7 --count 2000           # results in fuzz/ou
 
 The results of each campaign are in `docs/conformance.md`.
 
-## Mutation-based (not started)
+## Mutation-based (`mutation/`)
 
-cargo-fuzz (libFuzzer) seeded with the W3C suite. cargo-fuzz needs a nightly toolchain, so it
-will be its own crate outside the workspace.
+libFuzzer (cargo-fuzz) seeded with the W3C suite, in two stages:
+
+1. **Coverage-guided fuzzing of the spec alone.** The target `bytes`
+   (`mutation/fuzz_targets/bytes.rs`) runs the spec's whole-document checker from bytes,
+   `interp::outcome::bytes_result`, and the canonical form of an accepted document. The checkers
+   are proven equal to the spec and free of panics and overflow, so a crash is a fault outside
+   the proofs (the stack, memory, the trusted toolchain), and a timeout is a document the
+   checker is too slow on. libFuzzer keeps every input that reaches new code: that corpus is the
+   output.
+2. **Differential replay of the corpus.** `grammar/run.py --corpus DIR` gives each corpus file
+   to the spec and the three reference parsers, with the same minimizing, clustering and
+   candidate ledger entries as the grammar-based run.
+
+The crate is outside the workspace, with its own pinned nightly toolchain
+(`mutation/rust-toolchain.toml`, recorded in `PINS.md`), because cargo-fuzz needs nightly.
+`mutation/seed.py` writes the W3C suite's in-scope documents into the corpus;
+`mutation/xml.dict` gives libFuzzer XML's markup and keywords. The corpus, crash artifacts and
+build are not committed.
+
+```bash
+cargo install cargo-fuzz --version 0.13.2 --locked
+scripts/fetch-xmlts.sh
+cargo build --release -p pruvo-oracle --example suite_check
+python3 fuzz/mutation/seed.py --limit 1        # corpus/bytes; seeds slower than 1 s to corpus/slow
+cd fuzz/mutation
+cargo fuzz run --fuzz-dir . -s none -O bytes corpus/bytes -- -dict=xml.dict -max_len=2048 \
+    -timeout=10 -rss_limit_mb=4096 -max_total_time=3600 -fork=3 -ignore_timeouts=1 \
+    -ignore_crashes=1 -ignore_ooms=1
+cd ../..
+python3 fuzz/grammar/run.py --corpus fuzz/mutation/corpus/bytes --out fuzz/out-mutation
+```
+
+The target is built without a sanitizer (`-s none`): `pruvo-spec` forbids `unsafe`, so
+AddressSanitizer finds nothing the Rust checks miss, and it slows each run several times. Fork
+mode (`-fork=3`) runs three workers and keeps going after a timeout or crash, which a plain run
+would stop at. `--limit` sets aside the seeds the checker is slow on (39 of 1,723 at 1 s, as of
+2026-12-08), because libFuzzer also stops loading seeds at the first one over its `-timeout`; see
+*Known limits* below.
+
+A crash or timeout is written to `mutation/artifacts/bytes/`; `cargo fuzz run --fuzz-dir .
+bytes <file>` reproduces it.
+
+### Known limits
+
+The checker is slow on some documents. It builds its table of content particles (production
+[48]) over the whole input, to a depth of one more than the number of `(` in it, so an internal
+subset full of element declarations costs roughly the cube of its size: `ibm54v01.xml`
+(1,857 bytes) took 388 s under libFuzzer. `seed.py --limit` keeps such seeds out of the corpus,
+and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of the first
+campaign are in [docs/conformance.md](../docs/conformance.md).

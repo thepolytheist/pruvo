@@ -69,3 +69,7 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0049](0049.md) | Xerces-C accepts a document whose encoding declaration contradicts its bytes | IMPL-BUG:xerces-c |
 | [0050](0050.md) | libxml2 only warns when the encoding declaration contradicts a byte order mark | IMPL-BUG:libxml2 |
 | [0051](0051.md) | expat accepts a UTF-8 byte order mark with another encoding declared | IMPL-BUG:expat |
+| [0052](0052.md) | Xerces-C stops at a NUL byte after the document element and accepts the document | IMPL-BUG:xerces-c |
+| [0053](0053.md) | libxml2 accepts UTF-16 without a byte order mark when the declaration names another encoding | IMPL-BUG:libxml2 |
+| [0054](0054.md) | libxml2 reports a fragment identifier in a system identifier as an error; the harness counts it as a rejection | CONFIG |
+| [0055](0055.md) | The spec rejects a declared `iso-8859-1` as out of scope; expat and Xerces-C read it | OUT-OF-SCOPE |

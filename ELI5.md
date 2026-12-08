@@ -42,7 +42,10 @@ so there a document with, for example, an undeclared prefix is still reported as
 - `scripts/`: installers for the pinned Verus and W3C test suite, and the agent-readiness check.
 - `fuzz/`: differential fuzzing. A generator writes random documents from the XML grammar, the
   spec and the three reference parsers each answer, and every disagreement is shrunk and
-  written up for a person to triage into the ledger ([`fuzz/README.md`](fuzz/README.md)).
+  written up for a person to triage into the ledger ([`fuzz/README.md`](fuzz/README.md)). A
+  second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
+  in the spec's checker (and any that crash it or take too long); those inputs then go through
+  the same comparison.
 - `parser/`, `ffi/`: placeholders for later phases.
 
 ## Gotchas

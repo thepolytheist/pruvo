@@ -1,0 +1,26 @@
+# Mutation-based fuzzing of the spec (plan §5.2): a libFuzzer target over `bytes_result`.
+# Outside the workspace (the empty `[workspace]` below), with its own nightly toolchain.
+[package]
+name = "pruvo-fuzz-mutation"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.10"
+pruvo-spec = { path = "../../spec" }
+
+[[bin]]
+name = "bytes"
+path = "fuzz_targets/bytes.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1
+
+[workspace]

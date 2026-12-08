@@ -46,6 +46,16 @@ checks the hash.
 Verus is installed into `.verus/` (not committed) by `scripts/install-verus.sh`, which checks
 the hash.
 
+The mutation fuzzer (`fuzz/mutation/`, plan §5.2) is its own crate outside the workspace, because
+cargo-fuzz needs a nightly toolchain. It does not build the spec for verification, only for
+fuzzing:
+
+| Item | Version | Where |
+|---|---|---|
+| Rust nightly | `nightly-2026-11-20` (rustc 1.102.0-nightly 6905905bb) | `fuzz/mutation/rust-toolchain.toml` |
+| cargo-fuzz | `0.13.2` | `cargo install cargo-fuzz --version 0.13.2 --locked` |
+| libfuzzer-sys | `0.4.10` | `fuzz/mutation/Cargo.toml`, locked in `fuzz/mutation/Cargo.lock` |
+
 ## Reference implementations
 
 Built from source in `oracle/docker/<name>/Dockerfile`, configured for non-validating

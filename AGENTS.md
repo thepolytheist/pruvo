@@ -15,7 +15,8 @@ from bytes to characters ([decision 0014](docs/decisions/0014-encoding-layer.md)
 `spec_bytes_result`), which closed [ledger 0026](ledger/0026.md). Phase 2 has started:
 the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every difference in the
 ledger ([docs/conformance.md](docs/conformance.md)), and differential fuzzing (plan §5.2) has its
-reference-parser contract and a grammar-based generator (`fuzz/grammar/`).
+reference-parser contract, a grammar-based generator (`fuzz/grammar/`) and coverage-guided
+mutation fuzzing of the spec seeded with the W3C suite (`fuzz/mutation/`).
 Phase 0's outreach steps 0.5 and 0.6 are open. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -57,7 +58,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
-| `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes | n/a |
+| `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly | n/a |
 | `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
 
@@ -79,6 +80,8 @@ scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into o
 python3 oracle/spike/xmlts_run.py       # W3C suite verdicts (docs/conformance.md); --list for all
 python3 fuzz/grammar/run.py --seed 7    # differential fuzzing: needs the oracle images and
                                         # cargo build --release -p pruvo-oracle --example suite_check
+python3 fuzz/mutation/seed.py --limit 1 # mutation fuzzing: seed, then see fuzz/README.md
+                                        # (cargo fuzz run --fuzz-dir fuzz/mutation ...)
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
 ```

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Differential fuzzing of the spec against libxml2, expat and Xerces-C (plan §5.2, steps 2–4).
 
-Generates documents (`gen.py`, from a seed), gives each to the four tools (`workers.py`), and
-for every disagreement:
+Generates documents (`gen.py`, from a seed), or reads them from a directory (`--corpus`: the
+corpus of the mutation fuzzer, `fuzz/mutation/`, or any set of files), gives each to the four
+tools (`workers.py`), and for every disagreement:
 
 1. minimizes the document (delta debugging over characters) while the disagreement keeps its
    pattern: which tools reject, which accepted forms are equal (`workers.pattern`);
@@ -15,7 +16,10 @@ so it is not a disagreement. A timeout or crash is reported, not minimized.
 
 Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p pruvo-oracle
 --example suite_check`.
-Usage: python3 fuzz/grammar/run.py [--seed N] [--count N] [--timeout S] [--out DIR]
+Usage: python3 fuzz/grammar/run.py [--seed N] [--count N] [--corpus DIR] [--timeout S] [--out DIR]
+
+Documents are bytes, which need not be UTF-8 (a mutated corpus is not): minimizing works on them
+decoded with `surrogateescape`, which gives the same bytes back.
 """
 import argparse, collections, json, pathlib, re, shutil, sys, tempfile, time
 
@@ -51,13 +55,13 @@ def signature(results):
 def minimize(panel, doc, target):
     """A smaller document with the same `signature`: whole markup units first (`UNITS`, until
     none can go), then ddmin over characters."""
-    s = doc.decode("utf-8", "surrogatepass")
+    s = doc.decode("utf-8", "surrogateescape")
     asks = 0
 
     def same(t):
         nonlocal asks
         asks += 1
-        r = panel.ask(t.encode("utf-8", "surrogatepass"))
+        r = panel.ask(t.encode("utf-8", "surrogateescape"))
         return not agree(r) and signature(r) == target
 
     changed = True
@@ -86,7 +90,7 @@ def minimize(panel, doc, target):
             if chunk == 1:
                 break
             n = min(len(s), n * 2)
-    return s.encode("utf-8", "surrogatepass")
+    return s.encode("utf-8", "surrogateescape")
 
 
 def skeleton(doc):
@@ -108,7 +112,7 @@ def skeleton(doc):
 def candidate(cid, rows):
     """A candidate ledger entry for one cluster, from its smallest example."""
     doc, results, seed_index = min(rows, key=lambda r: len(r[0]))
-    text = doc.decode("utf-8", "surrogatepass")
+    text = doc.decode("utf-8", "backslashreplace")
     table = "\n".join(f"| {t} | {v}{': ' + repr(x)[:200] if x else ''} |"
                       for t, (v, x) in zip(TOOLS, results))
     return f"""# Candidate {cid}: {pattern(results)} (spec {results[0][0]} {results[0][1] if results[0][0] != 'ok' else ''})
@@ -119,7 +123,7 @@ def candidate(cid, rows):
 
 ## Minimized input
 
-Hex (UTF-8):
+Hex:
 
 ```text
 {' '.join(f'{b:02x}' for b in doc)}
@@ -148,8 +152,20 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--count", type=int, default=1000)
     ap.add_argument("--timeout", type=float, default=10.0)
+    ap.add_argument("--corpus", help="a directory of documents to replay instead of generating")
     ap.add_argument("--out", default="fuzz/out")
     a = ap.parse_args()
+    if a.corpus:
+        corpus, dest = pathlib.Path(a.corpus).resolve(), pathlib.Path(a.out).resolve()
+        if dest == corpus or dest in corpus.parents:
+            sys.exit(f"--out {a.out} holds the corpus, and the results replace it: choose another")
+        # Regular files only, not links: a link could send a file from elsewhere to the panel.
+        files = sorted(p for p in corpus.iterdir() if p.is_file() and not p.is_symlink())
+        source = ((p.name, p.read_bytes()) for p in files)
+        label, total = "corpus", len(files)
+    else:
+        source = ((f"{a.seed}:{i}", d) for i, d in enumerate(gen.documents(a.seed, a.count)))
+        label, total = f"seed {a.seed}", a.count
     # The output directory holds one run's results and nothing else: they are written to a
     # staging directory of this run's own beside it, which replaces it only once complete.
     # Resolving the path first makes a symlinked output directory work.
@@ -163,7 +179,7 @@ def main():
     clusters = collections.defaultdict(list)
     started = time.monotonic()
     try:
-        for i, doc in enumerate(gen.documents(a.seed, a.count)):
+        for where, doc in source:
             results = panel.ask(doc)
             if agree(results):
                 tally["agree"] += 1
@@ -174,7 +190,7 @@ def main():
                 continue
             if any(v in ("timeout", "crash") for v, _ in results):
                 tally["timeout or crash"] += 1
-                clusters[("TC", pat, "")].append((doc, results, f"{a.seed}:{i}"))
+                clusters[("TC", pat, "")].append((doc, results, where))
                 continue
             tally["disagree"] += 1
             sig = signature(results)
@@ -182,12 +198,12 @@ def main():
             small_results = panel.ask(small)
             if signature(small_results) != sig:  # a flaky tool: keep the original document
                 small, small_results = doc, results
-            clusters[(sig[0], sig[1], skeleton(small))].append((small, small_results, f"{a.seed}:{i}"))
+            clusters[(sig[0], sig[1], skeleton(small))].append((small, small_results, where))
     finally:
         panel.close()
     with open(stage / "findings.jsonl", "w") as f:
         for k, (key, rows) in enumerate(sorted(clusters.items(), key=lambda kv: -len(kv[1]))):
-            cid = f"{a.seed}-{k:03d}"
+            cid = f"{'c' if a.corpus else a.seed}-{k:03d}"
             (stage / "candidates" / f"{cid}.md").write_text(candidate(cid, rows))
             f.write(json.dumps({"id": cid, "pattern": key[0], "spec": key[1],
                                 "skeleton": key[2], "count": len(rows),
@@ -195,13 +211,13 @@ def main():
     if out.exists():
         shutil.rmtree(out)
     stage.rename(out)
-    print(f"seed {a.seed}: {a.count} documents in {time.monotonic() - started:.0f} s")
+    print(f"{label}: {total} documents in {time.monotonic() - started:.0f} s")
     for k, v in tally.most_common():
         print(f"  {k:24} {v}")
     print(f"clusters: {len(clusters)} (candidates in {out / 'candidates'})")
     for k, (key, rows) in enumerate(sorted(clusters.items(), key=lambda kv: -len(kv[1]))[:40]):
         small = min(rows, key=lambda r: len(r[0]))[0]
-        print(f"  {a.seed}-{k:03d} {key[0]:9} spec={key[1]:28} n={len(rows):4} "
+        print(f"  {'c' if a.corpus else a.seed}-{k:03d} {key[0]:9} spec={key[1]:28} n={len(rows):4} "
               f"{small.decode('utf-8', 'replace')[:90]!r}")
     return 0
 
