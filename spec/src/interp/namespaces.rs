@@ -13,20 +13,19 @@ use crate::interp::attrs::{attx, attxs};
 use crate::interp::build::EventX;
 #[cfg(verus_only)]
 use crate::interp::build::{ev_view, evs};
-use crate::interp::chars::is_char;
+
 #[cfg(verus_only)]
 use crate::interp::content::{Event, ser_children, ser_node};
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
-use crate::interp::ends::{
-    ends_alt, ends_cat, ends_cat_sep, ends_lit, ends_minus, matches, no_ends,
-};
+use crate::interp::ends::{ends_alt, ends_cat, ends_cat_sep, ends_lit, matches};
 use crate::interp::entities::{copy_slice, seq_eq};
 #[cfg(verus_only)]
 use crate::interp::grammar::{contains, free_of, lemma_cat_lit_left, lemma_contains};
-use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::names::{is_name_char, is_name_start_char};
+use crate::interp::wends::{Ends, dense_of_fn, w_alt, w_cat, w_cat_sep, w_lit};
 use crate::model::{Attribute, Misc, Name, NamespaceBinding};
 #[cfg(verus_only)]
 use crate::model::{Element, Node};
@@ -134,81 +133,6 @@ pub open spec fn colon_in(s: Seq<u32>, a: int, b: int) -> bool {
     exists|t: int| a <= t < b && #[trigger] s[t] == 0x3A
 }
 
-/// Ends of `Char* ':' Char*`, in one scan: the ends after a colon, up to the first character
-/// that is not a `Char`. (Transcribed with `ends_cat`, it would be quadratic in the length.)
-fn ends_has_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, has_colon(), r@),
-{
-    let mut r = no_ends(s);
-    let mut j: usize = k;
-    let mut seen = false;
-    while j < s.len() && is_char(s[j])
-        invariant
-            k <= j <= s@.len(),
-            r@.len() == s@.len() + 1,
-            forall|t: int| k <= t < j ==> p_char(#[trigger] s@[t]),
-            seen == colon_in(s@, k as int, j as int),
-            forall|q: int| 0 <= q <= s@.len() ==> (#[trigger] r@[q] <==> (k < q <= j && colon_in(s@, k as int, q))),
-        decreases s@.len() - j,
-    {
-        if s[j] == 0x3A {
-            seen = true;
-        }
-        proof {
-            if seen {
-                assert(colon_in(s@, k as int, j as int + 1)) by {
-                    if s@[j as int] != 0x3A {
-                        let t = choose|t: int| k <= t < j && #[trigger] s@[t] == 0x3A;
-                    }
-                }
-            } else {
-                assert(!colon_in(s@, k as int, j as int + 1)) by {
-                    if colon_in(s@, k as int, j as int + 1) {
-                        let t = choose|t: int| k <= t < j + 1 && #[trigger] s@[t] == 0x3A;
-                        assert(colon_in(s@, k as int, j as int));
-                    }
-                }
-            }
-        }
-        j += 1;
-        if seen {
-            r.set(j, true);
-        }
-    }
-    proof {
-        reveal_strlit(":");
-        let c = str(":");
-        assert(c =~= seq![0x3Au32]);
-        assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (k <= q && has_colon()(s@.subrange(k as int, q)))) by {
-            if k <= q {
-                let x = s@.subrange(k as int, q);
-                lemma_contains(any_char(), c, x);
-                assert(contains(x, c) <==> colon_in(s@, k as int, q)) by {
-                    if contains(x, c) {
-                        let m = choose|m: int| 0 <= m && m + c.len() <= x.len() && #[trigger] x.subrange(m, m + c.len()) == c;
-                        assert(x.subrange(m, m + 1)[0] == s@[k + m]);
-                    }
-                    if colon_in(s@, k as int, q) {
-                        let t = choose|t: int| k <= t < q && #[trigger] s@[t] == 0x3A;
-                        assert(x.subrange(t - k, t - k + 1) =~= c);
-                    }
-                }
-                if q > j {
-                    assert(!any_char()(x[j - k]));
-                } else {
-                    assert forall|i: int| 0 <= i < x.len() implies any_char()(#[trigger] x[i]) by {
-                        assert(x[i] == s@[k + i]);
-                    }
-                }
-            }
-        }
-    }
-    r
-}
-
 /// Ends of [4] `NCName`.
 pub fn ends_nc_name(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -216,7 +140,78 @@ pub fn ends_nc_name(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, ns_p_nc_name(), r@),
 {
-    ends_minus(s, k, &ends_name, &ends_has_colon, Ghost(p_name_grammar()), Ghost(has_colon()))
+    dense_of_fn(s, k, &w_nc_name, Ghost(ns_p_nc_name()))
+}
+
+/// Windowed ends of [4] `NCName`: a `Name` with no colon (`lemma_nc_name`), so one scan of
+/// name characters other than `:`.
+pub fn w_nc_name(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, ns_p_nc_name(), r@),
+{
+    let n = s.len();
+    if k < n && s[k] != 0x3A && is_name_start_char(s[k]) {
+        let mut j: usize = k + 1;
+        while j < n && s[j] != 0x3A && is_name_char(s[j])
+            invariant
+                k < j <= n,
+                n == s@.len(),
+                s@[k as int] != 0x3A,
+                forall|t: int| k < t < j ==> #[trigger] s@[t] != 0x3A,
+                forall|t: int| k < t < j ==> #[trigger] p_name_char(s@[t]),
+            decreases n - j,
+        {
+            j += 1;
+        }
+        let r = Ends { n, lo: k + 1, bits: vec![true; j - k] };
+        proof {
+            assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (k <= q && ns_p_nc_name()(s@.subrange(k as int, q)))) by {
+                if k <= q {
+                    let x = s@.subrange(k as int, q);
+                    lemma_nc_name(x);
+                    if k < q <= j {
+                        assert forall|i: int| 1 <= i < x.len() implies #[trigger] p_name_char(x[i]) by {
+                            assert(x[i] == s@[k + i]);
+                        }
+                        assert forall|i: int| 0 <= i < x.len() implies #[trigger] x[i] != 0x3A by {
+                            assert(x[i] == s@[k + i]);
+                        }
+                        assert(r.bits@[q - (k + 1)]);
+                    } else if q > j {
+                        assert(x[j - k] == s@[j as int]);
+                        if j < n {
+                            if s@[j as int] == 0x3A {
+                                assert(!no_colon(x));
+                            } else {
+                                assert(!p_name_char(x[j - k]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        r
+    } else {
+        let r = Ends::empty(n);
+        proof {
+            assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (k <= q && ns_p_nc_name()(s@.subrange(k as int, q)))) by {
+                if k <= q {
+                    let x = s@.subrange(k as int, q);
+                    lemma_nc_name(x);
+                    if x.len() > 0 {
+                        assert(x[0] == s@[k as int]);
+                        if s@[k as int] == 0x3A {
+                            assert(!no_colon(x));
+                        }
+                    }
+                }
+            }
+        }
+        r
+    }
 }
 
 /// Ends of [10] `Prefix`.
@@ -227,6 +222,66 @@ pub fn ends_prefix(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, ns_p_prefix(), r@),
 {
     ends_nc_name(s, k)
+}
+
+/// Windowed ends of `':'`.
+fn w_colon(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str(":")), r@),
+{
+    let t: [u32; 1] = [0x3A];
+    proof {
+        reveal_strlit(":");
+        assert(t@ =~= str(":"));
+    }
+    w_lit(s, k, t.as_slice())
+}
+
+/// Windowed ends of `':' LocalPart`.
+fn w_colon_local(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(lit(str(":")), ns_p_local_part()), r@),
+{
+    w_cat(s, k, &w_colon, &w_nc_name, Ghost(lit(str(":"))), Ghost(ns_p_local_part()))
+}
+
+/// Windowed ends of [7] `QName`.
+pub fn w_qname(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, ns_p_qname(), r@),
+{
+    proof {
+        reveal_strlit(":");
+        assert forall|x: Seq<u32>| #[trigger] ns_p_prefix()(x) implies free_of(x, 0x3A) by {
+            lemma_nc_name(x);
+        }
+        assert forall|x: Seq<u32>| #[trigger] cat(lit(str(":")), ns_p_local_part())(x) implies x.len() > 0 && x[0] == 0x3A by {
+            let i = choose|i: int| 0 <= i <= x.len() && lit(str(":"))(x.subrange(0, i)) && ns_p_local_part()(x.subrange(i, x.len() as int));
+            assert(x.subrange(0, i) == str(":"));
+            assert(str(":").len() == 1 && str(":")[0] == 0x3A);
+            assert(i == 1);
+            assert(x.subrange(0, i)[0] == x[0]);
+        }
+    }
+    let pre = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, ns_p_prefixed_name(), r@),
+        {
+            w_cat_sep(s, k, &w_nc_name, &w_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())), 0x3A)
+        };
+    w_alt(s, k, &pre, &w_nc_name, Ghost(ns_p_prefixed_name()), Ghost(ns_p_unprefixed_name()))
 }
 
 /// Ends of [11] `LocalPart`.
@@ -289,7 +344,7 @@ pub fn ends_qname(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, ns_p_qname(), r@),
 {
-    ends_alt(s, k, &ends_prefixed_name, &ends_unprefixed_name, Ghost(ns_p_prefixed_name()), Ghost(ns_p_unprefixed_name()))
+    dense_of_fn(s, k, &w_qname, Ghost(ns_p_qname()))
 }
 
 /// Executable check for production [4] `NCName`.

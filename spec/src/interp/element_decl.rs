@@ -17,14 +17,17 @@ use crate::element_decl::*;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::common::{ends_opt_s, ends_s};
+use crate::interp::common::{ends_opt_s, ends_s, w_opt_s};
 use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::{
     avoids, free_of, lemma_avoids_alt, lemma_avoids_cat, lemma_avoids_class, lemma_avoids_lit,
     lemma_avoids_opt, lemma_avoids_plus, lemma_avoids_star,
 };
-use crate::interp::names::ends_name;
+use crate::interp::names::{ends_name, w_name};
+#[cfg(verus_only)]
+use crate::interp::wends::wends_fn_at;
+use crate::interp::wends::{Ends, w_alt, w_cat_opt_class, w_cat4, w_cat6, w_lit, w_plus, w_star};
 #[cfg(verus_only)]
 use crate::names::{name_char, name_start_char, p_name_grammar};
 use vstd::prelude::*;
@@ -545,6 +548,363 @@ pub proof fn lemma_cp_at_avoids_gt(d: nat)
     }
 }
 
+// --- Windowed content particles (decision 0015) ---------------------------------------------
+
+/// Windowed ends of `'('`.
+fn w_lit_x28(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str("(")), r@),
+{
+    let t: &[u32] = &[0x28];
+    proof {
+        reveal_strlit("(");
+        assert(t@ =~= str("("));
+    }
+    w_lit(s, k, t)
+}
+
+/// Windowed ends of `')'`.
+fn w_lit_x29(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str(")")), r@),
+{
+    let t: &[u32] = &[0x29];
+    proof {
+        reveal_strlit(")");
+        assert(t@ =~= str(")"));
+    }
+    w_lit(s, k, t)
+}
+
+/// Windowed ends of `'|'`.
+fn w_lit_x7c(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str("|")), r@),
+{
+    let t: &[u32] = &[0x7C];
+    proof {
+        reveal_strlit("|");
+        assert(t@ =~= str("|"));
+    }
+    w_lit(s, k, t)
+}
+
+/// Windowed ends of `','`.
+fn w_lit_x2c(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str(",")), r@),
+{
+    let t: &[u32] = &[0x2C];
+    proof {
+        reveal_strlit(",");
+        assert(t@ =~= str(","));
+    }
+    w_lit(s, k, t)
+}
+
+/// Windowed ends of [49] with the inner `cp` decided by `f`.
+pub(crate) fn w_choice_with<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghost(a): Ghost<Lang>) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(f, s, a),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, choice_with(a), r@),
+{
+    let ga: Ghost<Lang> = Ghost(a);
+    let more = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), ga@))), r@),
+        {
+            w_cat4(
+                s,
+                k,
+                &w_opt_s,
+                &w_lit_x7c,
+                &w_opt_s,
+                f,
+                Ghost(opt(p_s())),
+                Ghost(lit(str("|"))),
+                Ghost(opt(p_s())),
+                ga,
+            )
+        };
+    let gm: Ghost<Lang> = Ghost(cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), a))));
+    let more_plus = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, plus(gm@), r@),
+        { w_plus(s, k, &more, gm) };
+    w_cat6(
+        s,
+        k,
+        &w_lit_x28,
+        &w_opt_s,
+        f,
+        &more_plus,
+        &w_opt_s,
+        &w_lit_x29,
+        Ghost(lit(str("("))),
+        Ghost(opt(p_s())),
+        Ghost(a),
+        Ghost(plus(cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), a))))),
+        Ghost(opt(p_s())),
+        Ghost(lit(str(")"))),
+    )
+}
+
+/// Windowed ends of [50] with the inner `cp` decided by `f`.
+pub(crate) fn w_seq_with<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghost(a): Ghost<Lang>) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(f, s, a),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, seq_with(a), r@),
+{
+    let ga: Ghost<Lang> = Ghost(a);
+    let more = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), ga@))), r@),
+        {
+            w_cat4(
+                s,
+                k,
+                &w_opt_s,
+                &w_lit_x2c,
+                &w_opt_s,
+                f,
+                Ghost(opt(p_s())),
+                Ghost(lit(str(","))),
+                Ghost(opt(p_s())),
+                ga,
+            )
+        };
+    let gm: Ghost<Lang> = Ghost(cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), a))));
+    let more_star = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, star(gm@), r@),
+        { w_star(s, k, &more, gm) };
+    w_cat6(
+        s,
+        k,
+        &w_lit_x28,
+        &w_opt_s,
+        f,
+        &more_star,
+        &w_opt_s,
+        &w_lit_x29,
+        Ghost(lit(str("("))),
+        Ghost(opt(p_s())),
+        Ghost(a),
+        Ghost(star(cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), a))))),
+        Ghost(opt(p_s())),
+        Ghost(lit(str(")"))),
+    )
+}
+
+/// Windowed ends of [48] with the inner `cp` decided by `f`.
+fn w_cp_with<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghost(a): Ghost<Lang>) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(f, s, a),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cp_with(a), r@),
+{
+    let ga: Ghost<Lang> = Ghost(a);
+    let ch = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, choice_with(ga@), r@),
+        { w_choice_with(s, k, f, ga) };
+    let sq = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, seq_with(ga@), r@),
+        { w_seq_with(s, k, f, ga) };
+    let group = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, alt(choice_with(ga@), seq_with(ga@)), r@),
+        { w_alt(s, k, &ch, &sq, Ghost(choice_with(ga@)), Ghost(seq_with(ga@))) };
+    let head = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(f, s, ga@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, alt(p_name_grammar(), alt(choice_with(ga@), seq_with(ga@))), r@),
+        {
+            w_alt(
+                s,
+                k,
+                &w_name,
+                &group,
+                Ghost(p_name_grammar()),
+                Ghost(alt(choice_with(ga@), seq_with(ga@))),
+            )
+        };
+    proof {
+        lemma_quantifier_class();
+    }
+    w_cat_opt_class(
+        s,
+        k,
+        &head,
+        Ghost(alt(p_name_grammar(), alt(choice_with(a), seq_with(a)))),
+        &is_quantifier_char,
+        Ghost(quantifier_char()),
+    )
+}
+
+/// For every start position in `s`, the windowed ends of `cp_at(d + 1)`, from the table for
+/// `cp_at(d)`.
+fn w_cp_table_step(s: &[u32], prev: &[Ends], Ghost(d): Ghost<nat>) -> (t: Vec<Ends>)
+    requires
+        s@.len() < usize::MAX,
+        prev@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] prev@[k]).wf() && is_ends(s@, k, cp_at(d), prev@[k]@),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, cp_at(d + 1), t@[k]@),
+{
+    let _gd: Ghost<nat> = Ghost(d);
+    let look = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len(),
+            prev@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] prev@[k]).wf() && is_ends(s@, k, cp_at(_gd@), prev@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, cp_at(_gd@), r@),
+        { prev[k2].copy() };
+    assert(cp_at(d + 1) == cp_with(cp_at(d)));
+    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] look.requires((s, k2)) by {}
+    assert forall|k2: usize, r: Ends|
+        k2 <= s@.len() && #[trigger] look.ensures((s, k2), r) implies r.wf() && is_ends(
+            s@,
+            k2 as int,
+            cp_at(_gd@),
+            r@,
+        ) by {}
+    let mut t: Vec<Ends> = Vec::new();
+    let mut k: usize = 0;
+    while k < prev.len()
+        invariant
+            s@.len() < usize::MAX,
+            wends_fn_at(&look, s, cp_at(_gd@)),
+            k <= prev@.len(),
+            t@.len() == k,
+            _gd@ == d,
+            cp_at(d + 1) == cp_with(cp_at(_gd@)),
+            prev@.len() == s@.len() + 1,
+            forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, cp_at(d + 1), t@[k2]@),
+        decreases prev@.len() - k,
+    {
+        let e = w_cp_with(s, k, &look, Ghost(cp_at(_gd@)));
+        t.push(e);
+        k += 1;
+    }
+    t
+}
+
+/// The windowed table of [48] matches for every start position in `s`, at a depth that
+/// decides [48] for every part of `s` (`lemma_cp_in_input`). Built one depth at a time in a
+/// loop, so stack use does not grow with the depth. `cp_table_full` uses it on each window
+/// between `>`s.
+fn cp_table_whole(s: &[u32]) -> (t: Vec<Ends>)
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
+{
+    let z = no_ends(s);
+    let _zl = z.len();
+    let c = count_lparens(s);
+    proof {
+        lemma_lparens_len(s@);
+    }
+    let d = c + 1;
+    let mut t: Vec<Ends> = Vec::new();
+    let mut k: usize = 0;
+    while k < z.len()
+        invariant
+            z@.len() == s@.len() + 1,
+            s@.len() < usize::MAX,
+            k <= z@.len(),
+            t@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, cp_at(0), t@[k2]@),
+        decreases z@.len() - k,
+    {
+        let e = Ends::empty(s.len());
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] e@[j] <==> (k <= j && cp_at(0)(s@.subrange(k as int, j)))) by {}
+        t.push(e);
+        k += 1;
+    }
+    let mut i: usize = 0;
+    while i < d
+        invariant
+            i <= d,
+            s@.len() < usize::MAX,
+            t@.len() == s@.len() + 1,
+            forall|k2: int| 0 <= k2 <= s@.len() ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, cp_at(i as nat), t@[k2]@),
+        decreases d - i,
+    {
+        t = w_cp_table_step(s, &t, Ghost(i as nat));
+        i += 1;
+    }
+    proof {
+        lemma_cp_in_input(s@, d as nat);
+        assert forall|k: int| 0 <= k <= s@.len() implies (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@) by {
+            assert(is_ends(s@, k, cp_at(d as nat), t@[k]@));
+            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] t@[k]@[j] <==> (k <= j
+                && p_cp()(s@.subrange(k, j)))) by {
+                if k <= j {
+                    assert(p_cp()(s@.subrange(k, j)) == cp_at(d as nat)(s@.subrange(k, j)));
+                }
+            }
+        }
+    }
+    t
+}
+
 /// No content particle [48] contains `>`.
 pub proof fn lemma_cp_free_of_gt(x: Seq<u32>)
     requires
@@ -745,56 +1105,6 @@ pub(crate) fn ends_group_with<F: Fn(&[u32], usize) -> Vec<bool>>(
     ends_alt(s, k, &ch, &sq, Ghost(choice_with(a)), Ghost(seq_with(a)))
 }
 
-/// Ends of [48] with the inner `cp` decided by `f`.
-pub fn ends_cp_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, cp_with(a), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let group = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, alt(choice_with(ga@), seq_with(ga@)), r@),
-        { ends_group_with(s, k, f, ga) };
-    let head = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, alt(p_name_grammar(), alt(choice_with(ga@), seq_with(ga@))), r@),
-        {
-            ends_alt(
-                s,
-                k,
-                &ends_name,
-                &group,
-                Ghost(p_name_grammar()),
-                Ghost(alt(choice_with(ga@), seq_with(ga@))),
-            )
-        };
-    proof {
-        lemma_quantifier_class();
-    }
-    ends_cat_opt_class(
-        s,
-        k,
-        &head,
-        Ghost(alt(p_name_grammar(), alt(choice_with(a), seq_with(a)))),
-        &is_quantifier_char,
-        Ghost(quantifier_char()),
-    )
-}
-
 /// The characters of `('?' | '*' | '+')`.
 pub open spec fn quantifier_char() -> spec_fn(u32) -> bool {
     |c: u32| c == 0x3F || c == 0x2A || c == 0x2B
@@ -830,120 +1140,6 @@ pub(crate) proof fn lemma_quantifier_class()
         }
     }
     assert(quantifier() =~= class(quantifier_char()));
-}
-
-/// For every start position in `s`, the ends of `cp_at(d + 1)`, from the table for
-/// `cp_at(d)`.
-fn cp_table_step(s: &[u32], prev: &[Vec<bool>], Ghost(d): Ghost<nat>) -> (t: Vec<Vec<bool>>)
-    requires
-        prev@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d), #[trigger] prev@[k]@),
-    ensures
-        t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d + 1), #[trigger] t@[k]@),
-{
-    let _gd: Ghost<nat> = Ghost(d);
-    let look = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
-        requires
-            _s2@ == s@,
-            k2 <= _s2@.len(),
-            prev@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(_gd@), #[trigger] prev@[k]@),
-        ensures
-            is_ends(_s2@, k2 as int, cp_at(_gd@), r@),
-        { copy_ends(&prev[k2]) };
-    assert(cp_at(d + 1) == cp_with(cp_at(d)));
-    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] look.requires((s, k2)) by {}
-    assert forall|k2: usize, r: Vec<bool>|
-        k2 <= s@.len() && #[trigger] look.ensures((s, k2), r) implies is_ends(
-            s@,
-            k2 as int,
-            cp_at(_gd@),
-            r@,
-        ) by {}
-    let mut t: Vec<Vec<bool>> = Vec::new();
-    let mut k: usize = 0;
-    while k < prev.len()
-        invariant
-            ends_fn_at(&look, s, cp_at(_gd@)),
-            k <= prev@.len(),
-            t@.len() == k,
-            _gd@ == d,
-            cp_at(d + 1) == cp_with(cp_at(_gd@)),
-            prev@.len() == s@.len() + 1,
-            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, cp_at(d + 1), #[trigger] t@[k2]@),
-        decreases prev@.len() - k,
-    {
-        let e = ends_cp_with(s, k, &look, Ghost(cp_at(_gd@)));
-        t.push(e);
-        k += 1;
-    }
-    t
-}
-
-/// For every start position in `s`, the ends of `cp_at(d)`. Built one depth at a time in a
-/// loop, so stack use does not grow with `d`.
-pub fn cp_table(s: &[u32], d: usize) -> (t: Vec<Vec<bool>>)
-    ensures
-        t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, cp_at(d as nat), #[trigger] t@[k]@),
-{
-    let e = no_ends(s);
-    let mut t: Vec<Vec<bool>> = Vec::new();
-    let mut k: usize = 0;
-    while k < e.len()
-        invariant
-            e@.len() == s@.len() + 1,
-            k <= e@.len(),
-            t@.len() == k,
-            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, cp_at(0), #[trigger] t@[k2]@),
-        decreases e@.len() - k,
-    {
-        let r = no_ends(s);
-        t.push(r);
-        k += 1;
-    }
-    let mut i: usize = 0;
-    while i < d
-        invariant
-            i <= d,
-            t@.len() == s@.len() + 1,
-            forall|k2: int| 0 <= k2 <= s@.len() ==> is_ends(s@, k2, cp_at(i as nat), #[trigger] t@[k2]@),
-        decreases d - i,
-    {
-        t = cp_table_step(s, &t, Ghost(i as nat));
-        i += 1;
-    }
-    t
-}
-
-/// The table of [48] matches for every start position in `s`, at a depth that decides
-/// [48] for every part of `s`. `cp_table_full` uses it on each window between `>`s.
-fn cp_table_whole(s: &[u32]) -> (t: Vec<Vec<bool>>)
-    ensures
-        t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
-{
-    let z = no_ends(s);
-    let _zl = z.len();
-    let c = count_lparens(s);
-    proof {
-        lemma_lparens_len(s@);
-    }
-    let t = cp_table(s, c + 1);
-    proof {
-        lemma_cp_in_input(s@, (c + 1) as nat);
-        assert forall|k: int| 0 <= k <= s@.len() implies is_ends(s@, k, p_cp(), #[trigger] t@[k]@) by {
-            assert(is_ends(s@, k, cp_at((c + 1) as nat), t@[k]@));
-            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] t@[k]@[j] <==> (k <= j
-                && p_cp()(s@.subrange(k, j)))) by {
-                if k <= j {
-                    assert(p_cp()(s@.subrange(k, j)) == cp_at((c + 1) as nat)(s@.subrange(k, j)));
-                }
-            }
-        }
-    }
-    t
 }
 
 /// No content particle [48] contains `>`.
@@ -994,12 +1190,13 @@ pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
                 w@ == s@.subrange(a as int, b as int),
                 tw@.len() == w@.len() + 1,
                 i <= tw@.len(),
-                forall|k2: int| 0 <= k2 <= w@.len() ==> is_ends(w@, k2, p_cp(), #[trigger] tw@[k2]@),
+                forall|k2: int| 0 <= k2 <= w@.len() ==> (#[trigger] tw@[k2]).wf() && is_ends(w@, k2, p_cp(), tw@[k2]@),
                 t@.len() == a + i,
                 forall|k2: int| 0 <= k2 < t@.len() ==> is_ends(s@, k2, p_cp(), #[trigger] t@[k2]@),
             decreases tw@.len() - i,
         {
-            let row = embed_row(s, a, &tw[i], Ghost(b), Ghost((a + i) as usize), Ghost(p_cp()), Ghost(0x3E));
+            let dw = tw[i].to_dense();
+            let row = embed_row(s, a, &dw, Ghost(b), Ghost((a + i) as usize), Ghost(p_cp()), Ghost(0x3E));
             t.push(row);
             i += 1;
         }
