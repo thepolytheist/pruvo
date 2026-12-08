@@ -32,7 +32,7 @@ use crate::interp::normalize::{
 };
 #[cfg(verus_only)]
 use crate::interp::params::ReadX;
-use crate::interp::params::dtd_roots_x;
+use crate::interp::params::{RootX, dtd_roots_x};
 #[cfg(verus_only)]
 use crate::interp::simtrace::*;
 #[cfg(verus_only)]
@@ -531,10 +531,7 @@ pub fn att_default_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (res: Option
             #[trigger] att_default_of(sa, x@, n@, a@, k, v) <==> (res.is_some() && res.unwrap().0 as int == k && v == res.unwrap().1@),
 {
     hide(dtd_roots);
-    hide(attlist_binds);
-    hide(attlist_default);
     hide(crate::params::dtd_read);
-    hide(att_default_of);
     let (_rx, roots, _o) = dtd_roots_x(sa, x);
     let ghost rs = dtd_roots(sa, x@);
     assert(roots@.len() == rs.len() && forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@) by {
@@ -547,11 +544,30 @@ pub fn att_default_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (res: Option
             _ => {},
         }
     }
+    att_default_of_roots(Ghost(sa), Ghost(x@), roots.as_slice(), n, a)
+}
+
+/// Executable: `att_default_in` with the roots of the DTD as read, `roots`, read once by the
+/// caller for every lookup.
+pub fn att_default_of_roots(Ghost(sa): Ghost<bool>, Ghost(x): Ghost<Seq<u32>>, roots: &[RootX], n: &[u32], a: &[u32]) -> (res: Option<(usize, Vec<u32>)>)
+    requires
+        roots@.len() == dtd_roots(sa, x).len(),
+        forall|i: int| 0 <= i < roots@.len() ==> #[trigger] dtd_roots(sa, x)[i].3 == roots@[i].3@,
+    ensures
+        forall|k: int, v: Seq<u32>|
+            #[trigger] att_default_of(sa, x, n@, a@, k, v) <==> (res.is_some() && res.unwrap().0 as int == k && v == res.unwrap().1@),
+{
+    hide(dtd_roots);
+    hide(attlist_binds);
+    hide(attlist_default);
+    hide(crate::params::dtd_read);
+    hide(att_default_of);
+    let ghost rs = dtd_roots(sa, x);
     let mut k: usize = 0;
     while k < roots.len()
         invariant
             k <= roots@.len(),
-            rs == dtd_roots(sa, x@),
+            rs == dtd_roots(sa, x),
             roots@.len() == rs.len(),
             forall|i: int| 0 <= i < rs.len() ==> #[trigger] rs[i].3 == roots@[i].3@,
             forall|k2: int| 0 <= k2 < k ==> !#[trigger] attlist_declares(rs[k2].3, n@, a@),
@@ -572,7 +588,7 @@ pub fn att_default_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (res: Option
                 } else {
                     None
                 };
-                lemma_default_first(sa, x@, n@, a@, k as int, gov);
+                lemma_default_first(sa, x, n@, a@, k as int, gov);
             }
             if let Some(v) = ov {
                 return Some((k, v));
@@ -585,7 +601,7 @@ pub fn att_default_in(sa: bool, x: &[u32], n: &[u32], a: &[u32]) -> (res: Option
         k += 1;
     }
     proof {
-        lemma_default_none(sa, x@, n@, a@);
+        lemma_default_none(sa, x, n@, a@);
     }
     None
 }

@@ -15,7 +15,7 @@ use crate::expansion::nothing;
 use crate::grammar::*;
 use crate::interp::attlist::ends_att_def;
 use crate::interp::common::{ends_s, is_space};
-use crate::interp::defaults::att_default_in;
+use crate::interp::defaults::att_default_of_roots;
 #[cfg(verus_only)]
 use crate::interp::defaults::{
     lemma_default_declares, lemma_default_positions, lemma_valued_parts, lemma_valued_typed,
@@ -29,7 +29,9 @@ use crate::interp::entities::{lemma_cat_in, lemma_mid};
 use crate::interp::fuel::{lemma_sub_star, sub};
 use crate::interp::names::is_name_char;
 use crate::interp::normalize::binding_def_of;
-use crate::interp::normalize::{att_norm_in, att_type_in};
+#[cfg(verus_only)]
+use crate::interp::normalize::ctx_ok;
+use crate::interp::normalize::{NormCtx, att_norm_in, att_norm_of, att_type_of_roots, norm_ctx_of};
 #[cfg(verus_only)]
 use crate::interp::normalize::{att_norm_l, lemma_att_norm_l_sub};
 #[cfg(verus_only)]
@@ -229,10 +231,12 @@ pub type DefX = (Vec<u32>, usize, usize, Vec<u32>);
 // Verus does not take `let` chains, so the tests nest.
 #[allow(clippy::collapsible_if)]
 #[verifier::spinoff_prover]
-fn decl_defaults(sa: bool, x0: &[u32], n: &[u32], k: usize, d: &[u32], Ghost(ctx): Ghost<TreeCtx>) -> (out: Vec<DefX>)
+#[allow(unused_variables)] // `sa` and `x0` are used by the contract only
+fn decl_defaults(sa: bool, x0: &[u32], roots: &[RootX], n: &[u32], k: usize, d: &[u32], Ghost(ctx): Ghost<TreeCtx>) -> (out: Vec<DefX>)
     requires
         ctx.sa == sa,
         ctx.x0 == x0@,
+        roots_match(sa, x0@, roots@),
         k < dtd_roots(sa, x0@).len(),
         d@ == dtd_roots(sa, x0@)[k as int].3,
     ensures
@@ -283,6 +287,7 @@ fn decl_defaults(sa: bool, x0: &[u32], n: &[u32], k: usize, d: &[u32], Ghost(ctx
         invariant
             ctx.sa == sa,
             ctx.x0 == x0@,
+            roots_match(sa, x0@, roots@),
             k < dtd_roots(sa, x0@).len(),
             d@ == dtd_roots(sa, x0@)[k as int].3,
             len == d@.len(),
@@ -334,7 +339,7 @@ fn decl_defaults(sa: bool, x0: &[u32], n: &[u32], k: usize, d: &[u32], Ghost(ctx
             let ghost mut pushed = false;
             if nm > s {
                 let a = crate::interp::entities::copy_slice(slice_subrange(d, s, nm));
-                if let Some((k2, v)) = att_default_in(sa, x0, n, &a) {
+                if let Some((k2, v)) = att_default_of_roots(Ghost(sa), Ghost(x0@), roots, n, &a) {
                     if k2 == k {
                         if let Some((p2, _e2)) = binding_def_of(d, n, &a) {
                             if p2 == p {
@@ -539,7 +544,7 @@ pub fn defaults_for_roots(sa: bool, x0: &[u32], n: &[u32], roots: &[RootX], Ghos
         proof {
             assert(rs[k as int].3 == roots@[k as int].3@);
         }
-        let ds = decl_defaults(sa, x0, n, k, &roots[k].3, Ghost(ctx));
+        let ds = decl_defaults(sa, x0, roots, n, k, &roots[k].3, Ghost(ctx));
         let ghost o0 = out@;
         proof {
             assert forall|i: int| 0 <= i < o0.len() implies #[trigger] default_at(ctx, n@, o0[i].0@, o0[i].1 as int, o0[i].2 as int)
@@ -1212,11 +1217,23 @@ pub open spec fn no_specified(ctx: TreeCtx, f: nat, ps: Seq<Seq<u32>>, i: int) -
 
 /// Executable: the specified attributes of a tag with parts `parts`, their values normalized
 /// within the fuel bound `f`; `None` when one has no such value.
-fn specified_of(sa: bool, x0: &[u32], x: &[u32], parts: &[Vec<u32>], f: usize, Ghost(ctx): Ghost<TreeCtx>) -> (res: Option<Vec<AttX>>)
+#[allow(clippy::too_many_arguments, unused_variables)] // `sa`, `x0`, `x`: the contract's
+fn specified_of(
+    sa: bool,
+    x0: &[u32],
+    roots: &[RootX],
+    x: &[u32],
+    c: &NormCtx,
+    parts: &[Vec<u32>],
+    f: usize,
+    Ghost(ctx): Ghost<TreeCtx>,
+) -> (res: Option<Vec<AttX>>)
     requires
         ctx.sa == sa,
         ctx.x0 == x0@,
         ctx.x == x@,
+        roots_match(sa, x0@, roots@),
+        ctx_ok(x@, *c),
         parts@.len() >= 1,
     ensures
         ({
@@ -1243,6 +1260,8 @@ fn specified_of(sa: bool, x0: &[u32], x: &[u32], parts: &[Vec<u32>], f: usize, G
             ctx.sa == sa,
             ctx.x0 == x0@,
             ctx.x == x@,
+            roots_match(sa, x0@, roots@),
+            ctx_ok(x@, *c),
             ps == vv(parts@),
             ps.len() == parts@.len(),
             l == parts@.len(),
@@ -1266,8 +1285,8 @@ fn specified_of(sa: bool, x0: &[u32], x: &[u32], parts: &[Vec<u32>], f: usize, G
             assert(a@ == ps[1 + 2 * i]);
             assert(v@ == ps[2 + 2 * i]);
         }
-        let t = att_type_in(sa, x0, n, a);
-        match att_norm_in(x, t.as_slice(), v, f) {
+        let t = att_type_of_roots(Ghost(sa), Ghost(x0@), roots, n, a);
+        match att_norm_of(c, Ghost(x@), t.as_slice(), v, f) {
             Some(o) => {
                 let ghost o0 = out@;
                 let at = (copy_slice(a), o, true);
@@ -1390,6 +1409,7 @@ fn defaulted_of(sa: bool, x0: &[u32], o: &[u32], roots: &[RootX], parts: &[Vec<u
             parts@.len() >= 1,
             sp == specified_names(ps),
             n@ == ps[0],
+            roots_match(sa, x0@, roots@),
             rs == dtd_roots(sa, x0@),
             roots@.len() == rs.len(),
             q <= defs@.len(),
@@ -1441,7 +1461,7 @@ fn defaulted_of(sa: bool, x0: &[u32], o: &[u32], roots: &[RootX], parts: &[Vec<u
             q += 1;
             continue;
         }
-        let t = att_type_in(sa, x0, n, a);
+        let t = att_type_of_roots(Ghost(sa), Ghost(x0@), roots, n, a);
         proof {
             assert(defs@[q as int].1 < rs.len());
             assert(roots@[k as int].0 <= o@.len());
@@ -1768,6 +1788,7 @@ pub fn tag_attributes_of(
     o: &[u32],
     roots: &[RootX],
     x: &[u32],
+    c: &NormCtx,
     tag: &[u32],
     f: usize,
     Ghost(ctx): Ghost<TreeCtx>,
@@ -1777,6 +1798,7 @@ pub fn tag_attributes_of(
         ctx.x0 == x0@,
         ctx.x == x@,
         roots_full(sa, x0@, o@, roots@),
+        ctx_ok(x@, *c),
     ensures
         forall|n: Seq<u32>, ats: Seq<RawAttribute>|
             #[trigger] tag_attributes_l(ctx, f as nat, tag@, n, ats) <==> (res.is_some() && n == res.unwrap().0@ && ats == attxs(
@@ -1816,7 +1838,7 @@ pub fn tag_attributes_of(
     proof {
         lemma_parts_nonempty(tag@, ps);
     }
-    let sv = match specified_of(sa, x0, x, &parts, f, Ghost(ctx)) {
+    let sv = match specified_of(sa, x0, roots, x, c, &parts, f, Ghost(ctx)) {
         Some(v) => v,
         None => {
             proof {
@@ -1877,7 +1899,8 @@ pub fn tag_attributes_in(sa: bool, x0: &[u32], x: &[u32], tag: &[u32], f: usize)
 {
     let ghost ctx = TreeCtx { sa, x0: x0@, x: x@ };
     let (o, roots) = dtd_roots_full(sa, x0);
-    tag_attributes_of(sa, x0, o.as_slice(), roots.as_slice(), x, tag, f, Ghost(ctx))
+    let c = norm_ctx_of(x);
+    tag_attributes_of(sa, x0, o.as_slice(), roots.as_slice(), x, &c, tag, f, Ghost(ctx))
 }
 
 } // verus!

@@ -1838,7 +1838,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
     let ee = ends_empty_elem_tag(s, lo);
     if ee[hi] {
         let tag = slice_subrange(s, lo, hi);
-        match tag_attributes_of(b.sa, b.x0.as_slice(), b.o.as_slice(), b.roots.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
+        match tag_attributes_of(b.sa, b.x0.as_slice(), b.o.as_slice(), b.roots.as_slice(), b.x.as_slice(), &b.c, tag, b.fa, Ghost(ctx)) {
             Some((n, ats)) => {
                 let ghost e = RawElement { name: n@, attributes: attxs(ats@), children: Seq::empty() };
                 proof {
@@ -1947,7 +1947,7 @@ pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec
             },
         };
         let tag = slice_subrange(s, lo, m);
-        match tag_attributes_of(b.sa, b.x0.as_slice(), b.o.as_slice(), b.roots.as_slice(), b.x.as_slice(), tag, b.fa, Ghost(ctx)) {
+        match tag_attributes_of(b.sa, b.x0.as_slice(), b.o.as_slice(), b.roots.as_slice(), b.x.as_slice(), &b.c, tag, b.fa, Ghost(ctx)) {
             Some((n, ats)) => {
                 let ghost o = choose|o: Seq<RawNode>|
                     #[trigger] content_l(ecf(ctx, b.fa as nat, f as nat), elf(ctx, b.fa as nat, f as nat, (e - m) as nat))(s@.subrange(m as int, e as int), o)
