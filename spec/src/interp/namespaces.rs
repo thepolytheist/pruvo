@@ -18,10 +18,12 @@ use crate::interp::chars::is_char;
 use crate::interp::content::{Event, ser_children, ser_node};
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
-use crate::interp::ends::{ends_alt, ends_cat, ends_lit, ends_minus, matches, no_ends};
+use crate::interp::ends::{
+    ends_alt, ends_cat, ends_cat_sep, ends_lit, ends_minus, matches, no_ends,
+};
 use crate::interp::entities::{copy_slice, seq_eq};
 #[cfg(verus_only)]
-use crate::interp::grammar::{contains, lemma_cat_lit_left, lemma_contains};
+use crate::interp::grammar::{contains, free_of, lemma_cat_lit_left, lemma_contains};
 use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
@@ -264,7 +266,20 @@ pub fn ends_prefixed_name(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, ns_p_prefixed_name(), r@),
 {
-    ends_cat(s, k, &ends_prefix, &ends_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())))
+    proof {
+        reveal_strlit(":");
+        assert forall|x: Seq<u32>| #[trigger] ns_p_prefix()(x) implies free_of(x, 0x3A) by {
+            lemma_nc_name(x);
+        }
+        assert forall|x: Seq<u32>| #[trigger] cat(lit(str(":")), ns_p_local_part())(x) implies x.len() > 0 && x[0] == 0x3A by {
+            let i = choose|i: int| 0 <= i <= x.len() && lit(str(":"))(x.subrange(0, i)) && ns_p_local_part()(x.subrange(i, x.len() as int));
+            assert(x.subrange(0, i) == str(":"));
+            assert(str(":").len() == 1 && str(":")[0] == 0x3A);
+            assert(i == 1);
+            assert(x.subrange(0, i)[0] == x[0]);
+        }
+    }
+    ends_cat_sep(s, k, &ends_prefix, &ends_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())), 0x3A)
 }
 
 /// Ends of [7] `QName`.

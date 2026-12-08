@@ -958,6 +958,66 @@ pub fn next_sep(s: &[u32], a: usize, sep: u32) -> (b: usize)
     b
 }
 
+/// Ends of `A B` when no string in `A` contains `c` and every string in `B` starts with `c`: the
+/// only split is at the first `c` from `k`, so `B` is matched from there alone. (`ends_cat`
+/// matches `B` from every end of `A`.)
+pub fn ends_cat_sep<FA: Fn(&[u32], usize) -> Vec<bool>, FB: Fn(&[u32], usize) -> Vec<bool>>(
+    s: &[u32],
+    k: usize,
+    fa: &FA,
+    fb: &FB,
+    Ghost(a): Ghost<Lang>,
+    Ghost(b): Ghost<Lang>,
+    c: u32,
+) -> (r: Vec<bool>)
+    requires
+        k <= s@.len(),
+        ends_fn_at(fa, s, a),
+        ends_fn_at(fb, s, b),
+        avoids(a, c),
+        forall|x: Seq<u32>| #[trigger] b(x) ==> x.len() > 0 && x[0] == c,
+    ensures
+        is_ends(s@, k as int, cat(a, b), r@),
+{
+    let e = next_sep(s, k, c);
+    let r = if e == s.len() {
+        no_ends(s)
+    } else {
+        let ra = fa(s, k);
+        if ra[e] {
+            fb(s, e)
+        } else {
+            no_ends(s)
+        }
+    };
+    proof {
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && cat(a, b)(s@.subrange(k as int, j)))) by {
+            if k <= j {
+                let x = s@.subrange(k as int, j);
+                if cat(a, b)(x) {
+                    let i = choose|i: int| 0 <= i <= x.len() && a(x.subrange(0, i)) && b(x.subrange(i, x.len() as int));
+                    let y = x.subrange(i, x.len() as int);
+                    assert(y[0] == s@[k + i]);
+                    assert(free_of(x.subrange(0, i), c));
+                    assert forall|q: int| k <= q < k + i implies s@[q] != c by {
+                        assert(x.subrange(0, i)[q - k] == s@[q]);
+                    }
+                    assert(k + i == e);
+                    assert(x.subrange(0, i) =~= s@.subrange(k as int, e as int));
+                    assert(y =~= s@.subrange(e as int, j));
+                }
+                if e < s@.len() && r@[j] {
+                    assert(e <= j);
+                    let i = e - k;
+                    assert(x.subrange(0, i) =~= s@.subrange(k as int, e as int));
+                    assert(x.subrange(i, x.len() as int) =~= s@.subrange(e as int, j));
+                }
+            }
+        }
+    }
+    r
+}
+
 /// The ends of `l` from `k` in `s`, from its ends from `k - a` in the window `s[a..b]`. No
 /// string in `l` contains `sep`, and the window stops at a `sep` or at the end of `s`, so no
 /// end lies past the window.
