@@ -28,7 +28,7 @@ use crate::expansion::doc_split_raw;
 use crate::grammar::*;
 use crate::interp::document::document_ends;
 use crate::interp::element::element_table;
-use crate::interp::element_decl::cp_table_full;
+use crate::interp::element_decl::cp_wtable;
 #[cfg(verus_only)]
 use crate::interp::ends::{ends_fn_at, is_ends};
 #[cfg(verus_only)]
@@ -1265,16 +1265,17 @@ pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, u
         }
         return Some((0, 0, i, j));
     }
-    let tcp = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let tcp = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: crate::interp::wends::Ends)
         requires
             _s2@ == s@,
             k2 <= _s2@.len(),
             tcp@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, crate::element_decl::p_cp(), #[trigger] tcp@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tcp@[k]).wf() && is_ends(s@, k, crate::element_decl::p_cp(), tcp@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, crate::element_decl::p_cp(), r@),
-        { crate::interp::ends::copy_ends_of(&tcp[k2]) };
+        { tcp[k2].copy() };
     // Every split has a non-empty internal subset, between `[` and `]`.
     proof {
         assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s@, x, i, j) && p_element()(s@.subrange(i, j)) implies x.len() > 0 by {
@@ -1290,7 +1291,8 @@ pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, u
             p_document()(s@),
             tel@.len() == s@.len() + 1,
             forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
-            ends_fn_at(&cp, s, crate::element_decl::p_cp()),
+            s@.len() < usize::MAX,
+            crate::interp::wends::wends_fn_at(&cp, s, crate::element_decl::p_cp()),
             i <= s@.len(),
             forall|x: Seq<u32>, i2: int, j: int| #[trigger] doc_split_raw(s@, x, i2, j) && p_element()(s@.subrange(i2, j)) ==> x.len() > 0,
             forall|x: Seq<u32>, i2: int, j: int, a: int|
