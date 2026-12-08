@@ -1,4 +1,8 @@
 //! XML 1.0 (Fifth Edition) §4.3.3 Character Encoding in Entities.
+//!
+//! Productions [80] and [81], and the layer from bytes to characters (decision 0014): detection
+//! by byte order mark and appendix F's signatures, and decoding UTF-8 and UTF-16 as Unicode
+//! defines them.
 
 #[cfg(verus_only)]
 use crate::common::p_s;
@@ -63,6 +67,206 @@ pub open spec fn p_encoding_decl() -> Lang {
             ),
         ),
     )
+}
+
+// --- Detection (decision 0014, point 2) --------------------------------------------------------
+
+/// What the first bytes of a document say about its encoding (decision 0014, point 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Detected {
+    /// UTF-8, with or without its byte order mark.
+    Utf8,
+    /// UTF-16, big-endian, with its byte order mark `FE FF`.
+    Utf16Be,
+    /// UTF-16, little-endian, with its byte order mark `FF FE`.
+    Utf16Le,
+    /// UTF-16BE without a mark: the bytes start with `<?` in UTF-16BE (`00 3C 00 3F`).
+    Utf16BeNoMark,
+    /// UTF-16LE without a mark: the bytes start with `<?` in UTF-16LE (`3C 00 3F 00`).
+    Utf16LeNoMark,
+    /// UCS-4 or EBCDIC, by appendix F's marks and signatures: an encoding v1 does not read.
+    Unread,
+}
+
+/// `x` starts with the bytes `p`.
+pub open spec fn starts_with(x: Seq<u8>, p: Seq<u8>) -> bool {
+    p.len() <= x.len() && x.subrange(0, p.len() as int) == p
+}
+
+/// The four-byte UCS-4 byte order marks of appendix F, in the four byte orders.
+pub open spec fn ucs4_mark(x: Seq<u8>) -> bool {
+    starts_with(x, seq![0x00u8, 0x00, 0xFE, 0xFF]) || starts_with(x, seq![0xFFu8, 0xFE, 0x00, 0x00])
+        || starts_with(x, seq![0x00u8, 0x00, 0xFF, 0xFE]) || starts_with(
+        x,
+        seq![0xFEu8, 0xFF, 0x00, 0x00],
+    )
+}
+
+/// Appendix F's signatures of `<` in UCS-4, in the four byte orders, and of `<?xm` in EBCDIC.
+pub open spec fn unread_signature(x: Seq<u8>) -> bool {
+    starts_with(x, seq![0x00u8, 0x00, 0x00, 0x3C]) || starts_with(x, seq![0x3Cu8, 0x00, 0x00, 0x00])
+        || starts_with(x, seq![0x00u8, 0x00, 0x3C, 0x00]) || starts_with(
+        x,
+        seq![0x00u8, 0x3C, 0x00, 0x00],
+    ) || starts_with(x, seq![0x4Cu8, 0x6F, 0xA7, 0x94])
+}
+
+/// The encoding the first bytes of `x` determine, and the length of its byte order mark, XML 1.0
+/// (Fifth Edition) §4.3.3 and appendix F (decision 0014, point 2). The cases are tried in
+/// order: the UCS-4 marks before the UTF-16 marks that begin two of them. Without a mark or a
+/// signature, the document is UTF-8.
+pub open spec fn detect(x: Seq<u8>) -> (Detected, int) {
+    if ucs4_mark(x) {
+        (Detected::Unread, 0)
+    } else if starts_with(x, seq![0xEFu8, 0xBB, 0xBF]) {
+        (Detected::Utf8, 3)
+    } else if starts_with(x, seq![0xFEu8, 0xFF]) {
+        (Detected::Utf16Be, 2)
+    } else if starts_with(x, seq![0xFFu8, 0xFE]) {
+        (Detected::Utf16Le, 2)
+    } else if starts_with(x, seq![0x00u8, 0x3C, 0x00, 0x3F]) {
+        (Detected::Utf16BeNoMark, 0)
+    } else if starts_with(x, seq![0x3Cu8, 0x00, 0x3F, 0x00]) {
+        (Detected::Utf16LeNoMark, 0)
+    } else if unread_signature(x) {
+        (Detected::Unread, 0)
+    } else {
+        (Detected::Utf8, 0)
+    }
+}
+
+// --- UTF-8 (decision 0014, point 3) ------------------------------------------------------------
+
+/// A UTF-8 continuation byte in `lo..=hi`.
+pub open spec fn byte_in(b: u8, lo: u8, hi: u8) -> bool {
+    lo <= b && b <= hi
+}
+
+/// The scalar value that the well-formed UTF-8 sequence at the start of `x` encodes, and its
+/// length, or `None` if `x` does not start with one: The Unicode Standard, §3.9, Table 3-7
+/// (Well-Formed UTF-8 Byte Sequences), as RFC 3629 §4 also writes it. So no overlong form, no
+/// surrogate (`ED A0..BF`), nothing above U+10FFFF, and no sequence cut short.
+pub open spec fn utf8_first(x: Seq<u8>) -> Option<(u32, int)> {
+    if x.len() == 0 {
+        None
+    } else if x[0] <= 0x7F {
+        Some((x[0] as u32, 1))
+    } else if x.len() >= 2 && byte_in(x[0], 0xC2, 0xDF) && byte_in(x[1], 0x80, 0xBF) {
+        Some(((((x[0] as int) - 0xC0) * 64 + ((x[1] as int) - 0x80)) as u32, 2))
+    } else if x.len() >= 3 && ((x[0] == 0xE0 && byte_in(x[1], 0xA0, 0xBF)) || (byte_in(
+        x[0],
+        0xE1,
+        0xEC,
+    ) && byte_in(x[1], 0x80, 0xBF)) || (x[0] == 0xED && byte_in(x[1], 0x80, 0x9F)) || (byte_in(
+        x[0],
+        0xEE,
+        0xEF,
+    ) && byte_in(x[1], 0x80, 0xBF))) && byte_in(x[2], 0x80, 0xBF) {
+        Some(
+            (
+                (((x[0] as int) - 0xE0) * 4096 + ((x[1] as int) - 0x80) * 64 + ((x[2] as int)
+                    - 0x80)) as u32,
+                3,
+            ),
+        )
+    } else if x.len() >= 4 && ((x[0] == 0xF0 && byte_in(x[1], 0x90, 0xBF)) || (byte_in(
+        x[0],
+        0xF1,
+        0xF3,
+    ) && byte_in(x[1], 0x80, 0xBF)) || (x[0] == 0xF4 && byte_in(x[1], 0x80, 0x8F))) && byte_in(
+        x[2],
+        0x80,
+        0xBF,
+    ) && byte_in(x[3], 0x80, 0xBF) {
+        Some(
+            (
+                (((x[0] as int) - 0xF0) * 262144 + ((x[1] as int) - 0x80) * 4096 + ((x[2] as int)
+                    - 0x80) * 64 + ((x[3] as int) - 0x80)) as u32,
+                4,
+            ),
+        )
+    } else {
+        None
+    }
+}
+
+/// `x` decoded as UTF-8 (decision 0014, point 3): the scalar values of the well-formed
+/// sequences before the first ill-formed one, and whether all of `x` is well-formed.
+pub open spec fn utf8_decode(x: Seq<u8>) -> (Seq<u32>, bool)
+    decreases x.len(),
+{
+    if x.len() == 0 {
+        (Seq::empty(), true)
+    } else {
+        match utf8_first(x) {
+            Some((c, n)) => if 1 <= n <= x.len() {
+                let r = utf8_decode(x.subrange(n, x.len() as int));
+                (seq![c] + r.0, r.1)
+            } else {
+                (Seq::empty(), false)
+            },
+            None => (Seq::empty(), false),
+        }
+    }
+}
+
+// --- UTF-16 (decision 0014, point 3) -----------------------------------------------------------
+
+/// The UTF-16 code unit at byte `i` of `x`, big-endian if `be`, else little-endian.
+pub open spec fn utf16_unit(x: Seq<u8>, i: int, be: bool) -> int {
+    if be {
+        (x[i] as int) * 256 + (x[i + 1] as int)
+    } else {
+        (x[i + 1] as int) * 256 + (x[i] as int)
+    }
+}
+
+/// The scalar value that the well-formed UTF-16 code unit sequence at the start of `x` encodes,
+/// and its length in bytes, or `None`: The Unicode Standard, §3.9, D91 (UTF-16 encoding form),
+/// RFC 2781 §2.2. A high surrogate must be followed by a low surrogate; a low surrogate alone,
+/// and a lone byte at the end, are ill-formed.
+pub open spec fn utf16_first(x: Seq<u8>, be: bool) -> Option<(u32, int)> {
+    if x.len() < 2 {
+        None
+    } else {
+        let u = utf16_unit(x, 0, be);
+        if 0xD800 <= u && u <= 0xDBFF {
+            if x.len() >= 4 && 0xDC00 <= utf16_unit(x, 2, be) && utf16_unit(x, 2, be) <= 0xDFFF {
+                Some(
+                    (
+                        (0x10000 + (u - 0xD800) * 1024 + (utf16_unit(x, 2, be) - 0xDC00)) as u32,
+                        4,
+                    ),
+                )
+            } else {
+                None
+            }
+        } else if 0xDC00 <= u && u <= 0xDFFF {
+            None
+        } else {
+            Some((u as u32, 2))
+        }
+    }
+}
+
+/// `x` decoded as UTF-16 in the byte order `be` (decision 0014, point 3): the scalar values
+/// before the first ill-formed code unit sequence, and whether all of `x` is well-formed.
+pub open spec fn utf16_decode(x: Seq<u8>, be: bool) -> (Seq<u32>, bool)
+    decreases x.len(),
+{
+    if x.len() == 0 {
+        (Seq::empty(), true)
+    } else {
+        match utf16_first(x, be) {
+            Some((c, n)) => if 1 <= n <= x.len() {
+                let r = utf16_decode(x.subrange(n, x.len() as int), be);
+                (seq![c] + r.0, r.1)
+            } else {
+                (Seq::empty(), false)
+            },
+            None => (Seq::empty(), false),
+        }
+    }
 }
 
 } // verus!

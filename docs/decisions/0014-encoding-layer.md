@@ -1,6 +1,8 @@
 # 0014: The encoding layer
 
-- **Status:** Proposed
+- **Status:** Accepted (#121); being implemented. PR 2 comes in two parts: 2a, detection and
+  decoding (points 2 and 3), in `spec/src/encoding.rs` and `spec/src/interp/encoding.rs`; 2b, the
+  declared encoding, agreement, the rule IDs and `spec_bytes_result` (points 1 and 4 to 8).
 - **Date:** 2026-12-07
 - **Plan step:** Phase 1 (plan §4), v1 scope (plan §2): "Encodings: UTF-8 and UTF-16 (with BOM /
   declaration detection). Others rejected with a defined error." Closes [ledger 0026](../../ledger/0026.md).
@@ -215,7 +217,7 @@ agreements with the suite, and 0026 can be closed. libxml2's and expat's verdict
 
 1. This record.
 2. The definitions of points 1 to 7 and the three rule IDs, with the checker of point 8 and its
-   proofs: new items only. With `spec/tests` cases for each rule and the table above's probes, and
+   proofs: new items only. In two parts: 2a, points 2 and 3; 2b, points 1 and 4 to 8. With `spec/tests` cases for each rule and the table above's probes, and
    `docs/traceability.md` rows.
 3. The harness (point 9): `suite_check`, `xmlts_run.py`, `canon_diff.py` and the fuzzer read
    bytes; `docs/conformance.md` and ledger 0026 updated with the new run.

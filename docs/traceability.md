@@ -98,6 +98,9 @@ this file in the same PR as any spec change.
 | XML 1.0 5e §4.2.2 | [76] `NDataDecl` | `entity_decl::p_ndata_decl` | n/a | `interp::entity_decl::is_ndata_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.3.3 | [80] `EncodingDecl` | `encoding::p_encoding_decl` | n/a | `interp::xml_decl::is_encoding_decl` | `spec/tests/xml_decl.rs` |
 | XML 1.0 5e §4.3.3 | [81] `EncName` | `encoding::p_enc_name`; combinator form `p_enc_name_grammar` (proven equal) | n/a | `interp::encoding::is_enc_name` | `spec/tests/prolog.rs` |
+| XML 1.0 5e §4.3.3, appendix F | Detection: byte order marks and the signatures of `<?`, UCS-4 and EBCDIC (decision 0014, point 2) | `encoding::detect` | n/a (rule IDs with decision 0014, PR 2b) | `interp::encoding::detect_x` | `spec/tests/encoding.rs` |
+| XML 1.0 5e §4.3.3; Unicode §3.9, Table 3-7 | UTF-8 decoding (decision 0014, point 3) | `encoding::utf8_first`, `utf8_decode` | n/a (rule IDs with decision 0014, PR 2b) | `interp::encoding::utf8_decode_x` | `spec/tests/encoding.rs` (against the Rust standard library) |
+| XML 1.0 5e §4.3.3; Unicode §3.9, D91 | UTF-16 decoding (decision 0014, point 3) | `encoding::utf16_unit`, `utf16_first`, `utf16_decode` | n/a (rule IDs with decision 0014, PR 2b) | `interp::encoding::utf16_decode_x` | `spec/tests/encoding.rs` (against the Rust standard library) |
 | XML 1.0 5e §4.7 | [82] `NotationDecl` | `notation::p_notation_decl` | n/a | `interp::notation::is_notation_decl` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §4.7 | [83] `PublicID` | `notation::p_public_id` | n/a | `interp::notation::is_public_id` | `spec/tests/decls.rs`; `oracle/spike/decl_diff.py` |
 | XML 1.0 5e §3 | [39] `element` | `element::p_element` (by nesting depth, decision 0004; fixpoint proven: `lemma_element_fixpoint`) | n/a | `interp::element::is_element` | `spec/tests/element_full.rs`; `oracle/spike/content_diff.py` |
