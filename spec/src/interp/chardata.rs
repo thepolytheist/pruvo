@@ -9,10 +9,10 @@ use crate::grammar::*;
 use crate::interp::chars::is_char;
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
-use crate::interp::ends::no_ends;
 use crate::interp::grammar::contains_exec;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
+use crate::interp::wends::{Ends, dense_of_fn};
 use vstd::prelude::*;
 
 verus! {
@@ -119,11 +119,23 @@ fn char_data_step(s: &[u32], k: usize, j: usize) -> (r: bool)
     !(j - k >= 2 && s[j - 2] == 0x5D && s[j - 1] == 0x5D && c == 0x3E)
 }
 
-/// Ends of [14] `CharData`, in one forward scan from `k`.
+/// Ends of [14] `CharData` (the windowed scan, widened).
 pub fn ends_char_data(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
         k <= s@.len(),
     ensures
+        is_ends(s@, k as int, p_char_data(), r@),
+{
+    dense_of_fn(s, k, &w_char_data, Ghost(p_char_data()))
+}
+
+/// Windowed ends of [14] `CharData`, in one forward scan from `k`: the window from `k` to
+/// where the scan stops, all of it ends.
+pub fn w_char_data(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
         is_ends(s@, k as int, p_char_data(), r@),
 {
     let ghost t = str("]]>");
@@ -132,17 +144,13 @@ pub fn ends_char_data(s: &[u32], k: usize) -> (r: Vec<bool>)
         assert(t.len() == 3 && t[0] == 0x5Du32 && t[1] == 0x5Du32 && t[2] == 0x3Eu32);
         assert(!contains(s@.subrange(k as int, k as int), t));
     }
-    let mut r = no_ends(s);
-    r[k] = true;
     let mut j: usize = k;
     while j < s.len() && char_data_step(s, k, j)
         invariant
             k <= j <= s@.len(),
-            r@.len() == s@.len() + 1,
             t == str("]]>"),
             t.len() == 3 && t[0] == 0x5Du32 && t[1] == 0x5Du32 && t[2] == 0x3Eu32,
             cd_ok(s@, k as int, j as int),
-            forall|m: int| 0 <= m <= s@.len() ==> (#[trigger] r@[m] <==> k <= m <= j),
         decreases s@.len() - j,
     {
         proof {
@@ -158,10 +166,15 @@ pub fn ends_char_data(s: &[u32], k: usize) -> (r: Vec<bool>)
                 }
             }
         }
-        r[j + 1] = true;
         j += 1;
     }
+    let r = Ends { n: s.len(), lo: k, bits: vec![true; j - k + 1] };
     proof {
+        assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> k <= m <= j) by {
+            if k <= m <= j {
+                assert(r.bits@[m - k]);
+            }
+        }
         assert forall|m: int| 0 <= m <= s@.len() implies (#[trigger] r@[m] <==> (k <= m
             && p_char_data()(s@.subrange(k as int, m)))) by {
             if k <= m {

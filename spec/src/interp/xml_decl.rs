@@ -2,6 +2,8 @@
 //! from §2.9, and [80] from §4.3.3. The layout lemmas they rely on are in [`crate::interp::prolog_layout`].
 
 #[cfg(verus_only)]
+use crate::comment::p_comment;
+#[cfg(verus_only)]
 use crate::common::{p_s, space};
 #[cfg(verus_only)]
 use crate::encoding::{p_enc_name, p_enc_name_grammar, p_encoding_decl};
@@ -9,22 +11,27 @@ use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::comment::is_comment;
+use crate::interp::comment::w_comment;
 use crate::interp::common::{is_s, is_space};
+use crate::interp::common::{w_opt_s, w_s};
 use crate::interp::encoding::is_enc_name;
 #[cfg(verus_only)]
 use crate::interp::encoding::lemma_enc_name_grammar;
-use crate::interp::ends::ends_whole;
 #[cfg(verus_only)]
-use crate::interp::ends::is_ends;
+use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 use crate::interp::grammar::has_prefix;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::pi::is_pi;
+use crate::interp::pi::w_pi;
 use crate::interp::prolog::is_version_num;
 #[cfg(verus_only)]
 use crate::interp::prolog::lemma_version_num_grammar;
 #[cfg(verus_only)]
 use crate::interp::prolog_layout::*;
+use crate::interp::wends::{Ends, dense_of_fn, w_alt, w_cat3, w_lit, w_whole_from};
+#[cfg(verus_only)]
+use crate::pi::p_pi;
 #[cfg(verus_only)]
 use crate::prolog::*;
 use vstd::prelude::*;
@@ -608,7 +615,25 @@ pub fn ends_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_xml_decl(), r@),
 {
-    ends_whole(s, k, &is_xml_decl, Ghost(p_xml_decl()))
+    dense_of_fn(s, k, &w_xml_decl, Ghost(p_xml_decl()))
+}
+
+/// Windowed ends of [23] `XMLDecl`: prefixes are tried only from a `<`.
+pub fn w_xml_decl(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_xml_decl(), r@),
+{
+    proof {
+        reveal_strlit("<?xml");
+        lemma_starts_with_lit(
+            str("<?xml"),
+            cat(p_version_info(), cat(opt(p_encoding_decl()), cat(opt(p_sd_decl()), cat(opt(p_s()), lit(str("?>")))))),
+        );
+    }
+    w_whole_from(s, k, &is_xml_decl, Ghost(p_xml_decl()), 0x3C)
 }
 
 /// Ends of [27] `Misc`.
@@ -618,7 +643,25 @@ pub fn ends_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_misc(), r@),
 {
-    ends_whole(s, k, &is_misc, Ghost(p_misc()))
+    dense_of_fn(s, k, &w_misc, Ghost(p_misc()))
+}
+
+/// Windowed ends of [27] `Misc`, transcribed: `Comment | PI | S`.
+pub fn w_misc(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_misc(), r@),
+{
+    let pi_or_s = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, alt(p_pi(), p_s()), r@),
+        { w_alt(s, k, &w_pi, &w_s, Ghost(p_pi()), Ghost(p_s())) };
+    w_alt(s, k, &w_comment, &pi_or_s, Ghost(p_comment()), Ghost(alt(p_pi(), p_s())))
 }
 
 /// Ends of [25] `Eq`.
@@ -628,7 +671,34 @@ pub fn ends_eq(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_eq(), r@),
 {
-    ends_whole(s, k, &is_eq, Ghost(p_eq()))
+    dense_of_fn(s, k, &w_eq, Ghost(p_eq()))
+}
+
+/// Windowed ends of `'='`.
+fn w_lit_eq(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str("=")), r@),
+{
+    let t: &[u32] = &[0x3D];
+    proof {
+        reveal_strlit("=");
+        assert(t@ =~= str("="));
+    }
+    w_lit(s, k, t)
+}
+
+/// Windowed ends of [25] `Eq`, transcribed: `S? '=' S?`.
+pub fn w_eq(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_eq(), r@),
+{
+    w_cat3(s, k, &w_opt_s, &w_lit_eq, &w_opt_s, Ghost(opt(p_s())), Ghost(lit(str("="))), Ghost(opt(p_s())))
 }
 
 } // verus!

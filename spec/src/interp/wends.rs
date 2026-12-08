@@ -1641,4 +1641,62 @@ pub fn embed_w(
     r
 }
 
+/// Whether two ends of the same input are equal, comparing only the union of their windows
+/// (outside both windows both are `false`).
+pub fn same_ends(a: &Ends, b: &Ends) -> (r: bool)
+    requires
+        a.wf(),
+        b.wf(),
+        a.n == b.n,
+    ensures
+        r == (a@ == b@),
+{
+    if a.bits.is_empty() && b.bits.is_empty() {
+        assert(a@ =~= b@);
+        return true;
+    }
+    // The lower of the two windows' starts, ignoring an empty window.
+    let lo = if a.bits.is_empty() || (!b.bits.is_empty() && b.lo <= a.lo) {
+        b.lo
+    } else {
+        a.lo
+    };
+    let ah = a.hi();
+    let bh = b.hi();
+    let hi = if ah > bh {
+        ah
+    } else {
+        bh
+    };
+    let mut j: usize = lo;
+    while j < hi
+        invariant
+            a.wf(),
+            b.wf(),
+            a.n == b.n,
+            ah == a.lo + a.bits@.len(),
+            bh == b.lo + b.bits@.len(),
+            hi == (if ah > bh { ah } else { bh }),
+            hi <= a.n + 1,
+            lo <= j,
+            forall|q: int| lo <= q < j ==> #[trigger] a@[q] == b@[q],
+        decreases hi - j,
+    {
+        if a.get(j) != b.get(j) {
+            return false;
+        }
+        j += 1;
+    }
+    proof {
+        assert forall|q: int| 0 <= q < a@.len() implies #[trigger] a@[q] == b@[q] by {
+            if q < lo || q >= hi {
+                assert(!win_at(a.lo, a.bits@, q));
+                assert(!win_at(b.lo, b.bits@, q));
+            }
+        }
+        assert(a@ =~= b@);
+    }
+    true
+}
+
 } // verus!

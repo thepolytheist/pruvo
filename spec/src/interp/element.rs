@@ -22,8 +22,14 @@ use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::cdata::ends_cd_sect;
+use crate::interp::cdata::w_cd_sect;
 use crate::interp::chardata::ends_char_data;
+use crate::interp::chardata::w_char_data;
 use crate::interp::comment::ends_comment;
+use crate::interp::comment::w_comment;
+use crate::interp::common::w_att_value;
+use crate::interp::common::w_opt_s;
+use crate::interp::common::w_s;
 use crate::interp::common::{ends_att_value, ends_opt_s, ends_s};
 #[cfg(verus_only)]
 use crate::interp::depth::*;
@@ -32,10 +38,15 @@ use crate::interp::ends::*;
 use crate::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::names::w_name;
 use crate::interp::names::{ends_name, is_name, is_name_char};
 use crate::interp::pi::ends_pi;
+use crate::interp::pi::w_pi;
 use crate::interp::references::ends_reference;
+use crate::interp::references::w_reference;
+use crate::interp::wends::*;
 use crate::interp::xml_decl::ends_eq;
+use crate::interp::xml_decl::w_eq;
 #[cfg(verus_only)]
 use crate::names::p_name_char;
 #[cfg(verus_only)]
@@ -64,6 +75,17 @@ fn ends_attribute_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_eq, &ends_att_value, Ghost(p_eq()), Ghost(p_att_value()))
 }
 
+/// Windowed: Ends of `cat(p_eq(), p_att_value())`.
+fn w_attribute_part_2(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(p_eq(), p_att_value()), r@),
+{
+    w_cat(s, k, &w_eq, &w_att_value, Ghost(p_eq()), Ghost(p_att_value()))
+}
+
 /// Ends of `cat(p_name_grammar(), cat(p_eq(), p_att_value()))`.
 fn ends_attribute_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -74,6 +96,17 @@ fn ends_attribute_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_name, &ends_attribute_part_2, Ghost(p_name_grammar()), Ghost(cat(p_eq(), p_att_value())))
 }
 
+/// Windowed: Ends of `cat(p_name_grammar(), cat(p_eq(), p_att_value()))`.
+fn w_attribute_part_1(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(p_name_grammar(), cat(p_eq(), p_att_value())), r@),
+{
+    w_cat(s, k, &w_name, &w_attribute_part_2, Ghost(p_name_grammar()), Ghost(cat(p_eq(), p_att_value())))
+}
+
 /// Ends of [41] `Attribute`.
 pub fn ends_attribute(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -82,6 +115,17 @@ pub fn ends_attribute(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, p_attribute(), r@),
 {
     ends_attribute_part_1(s, k)
+}
+
+/// Windowed: Ends of [41] `Attribute`.
+pub fn w_attribute(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_attribute(), r@),
+{
+    w_attribute_part_1(s, k)
 }
 
 /// Executable check for production [41] `Attribute`.
@@ -102,6 +146,17 @@ fn ends_atts_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_s, &ends_attribute, Ghost(p_s()), Ghost(p_attribute()))
 }
 
+/// Windowed: Ends of `cat(p_s(), p_attribute())`.
+fn w_atts_1(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(p_s(), p_attribute()), r@),
+{
+    w_cat(s, k, &w_s, &w_attribute, Ghost(p_s()), Ghost(p_attribute()))
+}
+
 /// Ends of `(S Attribute)*`.
 fn ends_atts(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -110,6 +165,17 @@ fn ends_atts(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, star(cat(p_s(), p_attribute())), r@),
 {
     ends_star(s, k, &ends_atts_1, Ghost(cat(p_s(), p_attribute())))
+}
+
+/// Windowed: Ends of `(S Attribute)*`.
+fn w_atts(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, star(cat(p_s(), p_attribute())), r@),
+{
+    w_star(s, k, &w_atts_1, Ghost(cat(p_s(), p_attribute())))
 }
 
 /// Ends of `'<'`.
@@ -127,6 +193,22 @@ fn ends_lit_x3c(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t)
 }
 
+/// Windowed: Ends of `'<'`.
+fn w_lit_x3c(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str("<")), r@),
+{
+    let t: &[u32] = &[0x3C];
+    proof {
+        reveal_strlit("<");
+        assert(t@ =~= str("<"));
+    }
+    w_lit(s, k, t)
+}
+
 /// Ends of `'>'`.
 fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -142,6 +224,22 @@ fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t)
 }
 
+/// Windowed: Ends of `'>'`.
+fn w_lit_x3e(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str(">")), r@),
+{
+    let t: &[u32] = &[0x3E];
+    proof {
+        reveal_strlit(">");
+        assert(t@ =~= str(">"));
+    }
+    w_lit(s, k, t)
+}
+
 /// Ends of `cat(opt(p_s()), lit(str(">")))`.
 fn ends_stag_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -150,6 +248,17 @@ fn ends_stag_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, cat(opt(p_s()), lit(str(">"))), r@),
 {
     ends_cat(s, k, &ends_opt_s, &ends_lit_x3e, Ghost(opt(p_s())), Ghost(lit(str(">"))))
+}
+
+/// Windowed: Ends of `cat(opt(p_s()), lit(str(">")))`.
+fn w_stag_part_4(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(opt(p_s()), lit(str(">"))), r@),
+{
+    w_cat(s, k, &w_opt_s, &w_lit_x3e, Ghost(opt(p_s())), Ghost(lit(str(">"))))
 }
 
 /// Ends of `cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))`.
@@ -162,6 +271,17 @@ fn ends_stag_part_3(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_atts, &ends_stag_part_4, Ghost(star(cat(p_s(), p_attribute()))), Ghost(cat(opt(p_s()), lit(str(">")))))
 }
 
+/// Windowed: Ends of `cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))`.
+fn w_stag_part_3(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">")))), r@),
+{
+    w_cat(s, k, &w_atts, &w_stag_part_4, Ghost(star(cat(p_s(), p_attribute()))), Ghost(cat(opt(p_s()), lit(str(">")))))
+}
+
 /// Ends of `cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">")))))`.
 fn ends_stag_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -170,6 +290,17 @@ fn ends_stag_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))), r@),
 {
     ends_cat(s, k, &ends_name, &ends_stag_part_3, Ghost(p_name_grammar()), Ghost(cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))))
+}
+
+/// Windowed: Ends of `cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">")))))`.
+fn w_stag_part_2(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))), r@),
+{
+    w_cat(s, k, &w_name, &w_stag_part_3, Ghost(p_name_grammar()), Ghost(cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))))
 }
 
 /// Ends of `cat(lit(str("<")), cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))))`.
@@ -182,6 +313,17 @@ fn ends_stag_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_lit_x3c, &ends_stag_part_2, Ghost(lit(str("<"))), Ghost(cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">")))))))
 }
 
+/// Windowed: Ends of `cat(lit(str("<")), cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">"))))))`.
+fn w_stag_part_1(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(lit(str("<")), cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">")))))), r@),
+{
+    w_cat(s, k, &w_lit_x3c, &w_stag_part_2, Ghost(lit(str("<"))), Ghost(cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str(">")))))))
+}
+
 /// Ends of [40] `STag`.
 pub fn ends_stag(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -190,6 +332,17 @@ pub fn ends_stag(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, p_stag(), r@),
 {
     ends_stag_part_1(s, k)
+}
+
+/// Windowed: Ends of [40] `STag`.
+pub fn w_stag(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_stag(), r@),
+{
+    w_stag_part_1(s, k)
 }
 
 /// Executable check for production [40] `STag`.
@@ -215,6 +368,22 @@ fn ends_lit_x3c_x2f(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t)
 }
 
+/// Windowed: Ends of `'</'`.
+fn w_lit_x3c_x2f(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str("</")), r@),
+{
+    let t: &[u32] = &[0x3C, 0x2F];
+    proof {
+        reveal_strlit("</");
+        assert(t@ =~= str("</"));
+    }
+    w_lit(s, k, t)
+}
+
 /// Ends of `cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))))`.
 fn ends_etag_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -223,6 +392,17 @@ fn ends_etag_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, cat(p_name_grammar(), cat(opt(p_s()), lit(str(">")))), r@),
 {
     ends_cat(s, k, &ends_name, &ends_stag_part_4, Ghost(p_name_grammar()), Ghost(cat(opt(p_s()), lit(str(">")))))
+}
+
+/// Windowed: Ends of `cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))))`.
+fn w_etag_part_2(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(p_name_grammar(), cat(opt(p_s()), lit(str(">")))), r@),
+{
+    w_cat(s, k, &w_name, &w_stag_part_4, Ghost(p_name_grammar()), Ghost(cat(opt(p_s()), lit(str(">")))))
 }
 
 /// Ends of `cat(lit(str("</")), cat(p_name_grammar(), cat(opt(p_s()), lit(str(">")))))`.
@@ -235,6 +415,17 @@ fn ends_etag_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_lit_x3c_x2f, &ends_etag_part_2, Ghost(lit(str("</"))), Ghost(cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))))))
 }
 
+/// Windowed: Ends of `cat(lit(str("</")), cat(p_name_grammar(), cat(opt(p_s()), lit(str(">")))))`.
+fn w_etag_part_1(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(lit(str("</")), cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))))), r@),
+{
+    w_cat(s, k, &w_lit_x3c_x2f, &w_etag_part_2, Ghost(lit(str("</"))), Ghost(cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))))))
+}
+
 /// Ends of [42] `ETag`.
 pub fn ends_etag(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -243,6 +434,17 @@ pub fn ends_etag(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, p_etag(), r@),
 {
     ends_etag_part_1(s, k)
+}
+
+/// Windowed: Ends of [42] `ETag`.
+pub fn w_etag(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_etag(), r@),
+{
+    w_etag_part_1(s, k)
 }
 
 /// Executable check for production [42] `ETag`.
@@ -268,6 +470,22 @@ fn ends_lit_x2f_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_lit(s, k, t)
 }
 
+/// Windowed: Ends of `'/>'`.
+fn w_lit_x2f_x3e(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, lit(str("/>")), r@),
+{
+    let t: &[u32] = &[0x2F, 0x3E];
+    proof {
+        reveal_strlit("/>");
+        assert(t@ =~= str("/>"));
+    }
+    w_lit(s, k, t)
+}
+
 /// Ends of `cat(opt(p_s()), lit(str("/>")))`.
 fn ends_empty_elem_tag_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -276,6 +494,17 @@ fn ends_empty_elem_tag_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, cat(opt(p_s()), lit(str("/>"))), r@),
 {
     ends_cat(s, k, &ends_opt_s, &ends_lit_x2f_x3e, Ghost(opt(p_s())), Ghost(lit(str("/>"))))
+}
+
+/// Windowed: Ends of `cat(opt(p_s()), lit(str("/>")))`.
+fn w_empty_elem_tag_part_4(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(opt(p_s()), lit(str("/>"))), r@),
+{
+    w_cat(s, k, &w_opt_s, &w_lit_x2f_x3e, Ghost(opt(p_s())), Ghost(lit(str("/>"))))
 }
 
 /// Ends of `cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))`.
@@ -288,6 +517,17 @@ fn ends_empty_elem_tag_part_3(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_atts, &ends_empty_elem_tag_part_4, Ghost(star(cat(p_s(), p_attribute()))), Ghost(cat(opt(p_s()), lit(str("/>")))))
 }
 
+/// Windowed: Ends of `cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))`.
+fn w_empty_elem_tag_part_3(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>")))), r@),
+{
+    w_cat(s, k, &w_atts, &w_empty_elem_tag_part_4, Ghost(star(cat(p_s(), p_attribute()))), Ghost(cat(opt(p_s()), lit(str("/>")))))
+}
+
 /// Ends of `cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>")))))`.
 fn ends_empty_elem_tag_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -296,6 +536,17 @@ fn ends_empty_elem_tag_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))), r@),
 {
     ends_cat(s, k, &ends_name, &ends_empty_elem_tag_part_3, Ghost(p_name_grammar()), Ghost(cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))))
+}
+
+/// Windowed: Ends of `cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>")))))`.
+fn w_empty_elem_tag_part_2(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))), r@),
+{
+    w_cat(s, k, &w_name, &w_empty_elem_tag_part_3, Ghost(p_name_grammar()), Ghost(cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))))
 }
 
 /// Ends of `cat(lit(str("<")), cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))))`.
@@ -308,6 +559,17 @@ fn ends_empty_elem_tag_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_cat(s, k, &ends_lit_x3c, &ends_empty_elem_tag_part_2, Ghost(lit(str("<"))), Ghost(cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>")))))))
 }
 
+/// Windowed: Ends of `cat(lit(str("<")), cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>"))))))`.
+fn w_empty_elem_tag_part_1(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, cat(lit(str("<")), cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>")))))), r@),
+{
+    w_cat(s, k, &w_lit_x3c, &w_empty_elem_tag_part_2, Ghost(lit(str("<"))), Ghost(cat(p_name_grammar(), cat(star(cat(p_s(), p_attribute())), cat(opt(p_s()), lit(str("/>")))))))
+}
+
 /// Ends of [44] `EmptyElemTag`.
 pub fn ends_empty_elem_tag(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -316,6 +578,17 @@ pub fn ends_empty_elem_tag(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, p_empty_elem_tag(), r@),
 {
     ends_empty_elem_tag_part_1(s, k)
+}
+
+/// Windowed: Ends of [44] `EmptyElemTag`.
+pub fn w_empty_elem_tag(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_empty_elem_tag(), r@),
+{
+    w_empty_elem_tag_part_1(s, k)
 }
 
 /// Executable check for production [44] `EmptyElemTag`.
@@ -336,6 +609,17 @@ fn ends_items_2(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_alt(s, k, &ends_pi, &ends_comment, Ghost(p_pi()), Ghost(p_comment()))
 }
 
+/// Windowed: Ends of `alt(p_pi(), p_comment())`.
+fn w_items_2(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, alt(p_pi(), p_comment()), r@),
+{
+    w_alt(s, k, &w_pi, &w_comment, Ghost(p_pi()), Ghost(p_comment()))
+}
+
 /// Ends of `alt(p_cd_sect(), alt(p_pi(), p_comment()))`.
 fn ends_items_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -346,6 +630,17 @@ fn ends_items_1(s: &[u32], k: usize) -> (r: Vec<bool>)
     ends_alt(s, k, &ends_cd_sect, &ends_items_2, Ghost(p_cd_sect()), Ghost(alt(p_pi(), p_comment())))
 }
 
+/// Windowed: Ends of `alt(p_cd_sect(), alt(p_pi(), p_comment()))`.
+fn w_items_1(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, alt(p_cd_sect(), alt(p_pi(), p_comment())), r@),
+{
+    w_alt(s, k, &w_cd_sect, &w_items_2, Ghost(p_cd_sect()), Ghost(alt(p_pi(), p_comment())))
+}
+
 /// Ends of `Reference | CDSect | PI | Comment`.
 pub fn ends_items(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -354,6 +649,17 @@ pub fn ends_items(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))), r@),
 {
     ends_alt(s, k, &ends_reference, &ends_items_1, Ghost(p_reference()), Ghost(alt(p_cd_sect(), alt(p_pi(), p_comment()))))
+}
+
+/// Windowed: Ends of `Reference | CDSect | PI | Comment`.
+pub fn w_items(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, alt(p_reference(), alt(p_cd_sect(), alt(p_pi(), p_comment()))), r@),
+{
+    w_alt(s, k, &w_reference, &w_items_1, Ghost(p_reference()), Ghost(alt(p_cd_sect(), alt(p_pi(), p_comment()))))
 }
 
 // --- Productions [39] to [44] -----------------------------------------------------------------
@@ -566,7 +872,7 @@ pub fn element_table(s: &[u32]) -> (t: Vec<Vec<bool>>)
         lemma_stag_marker();
         lemma_element_fix();
     }
-    tags_table(s, &ends_stag, Ghost(p_stag()), &ends_empty_elem_tag, Ghost(p_empty_elem_tag()))
+    w_tags_table(s, &w_stag, Ghost(p_stag()), &w_empty_elem_tag, Ghost(p_empty_elem_tag()))
 }
 
 /// Executable check for production [39] `element`.
@@ -1400,6 +1706,469 @@ pub open spec fn tags_fn(st: Lang, em: Lang) -> spec_fn(Lang) -> Lang {
     tags_items_fn(st, em, content_items())
 }
 
+/// Ends of `content_items_with(it, e)`, with `e` decided by `fe`, `it` by `fitems` and
+/// `CharData` by `fcd`.
+pub fn w_content_items_with<
+    FE: Fn(&[u32], usize) -> Ends,
+    FI: Fn(&[u32], usize) -> Ends,
+    FC: Fn(&[u32], usize) -> Ends,
+>(
+    s: &[u32],
+    k: usize,
+    fe: &FE,
+    Ghost(e): Ghost<Lang>,
+    fitems: &FI,
+    Ghost(it): Ghost<Lang>,
+    fcd: &FC,
+) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(fe, s, e),
+        wends_fn_at(fitems, s, it),
+        wends_fn_at(fcd, s, p_char_data()),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, content_items_with(it, e), r@),
+{
+    let ge: Ghost<Lang> = Ghost(e);
+    let git: Ghost<Lang> = Ghost(it);
+    let item = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fe, s, ge@),
+            wends_fn_at(fitems, s, git@),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, alt(ge@, git@), r@),
+        { w_alt(s, k, fe, fitems, ge, git) };
+    let ocd = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fcd, s, p_char_data()),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, opt(p_char_data()), r@),
+        { w_opt(s, k, fcd, Ghost(p_char_data())) };
+    let piece = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fe, s, ge@),
+            wends_fn_at(fitems, s, git@),
+            wends_fn_at(fcd, s, p_char_data()),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(alt(ge@, git@), opt(p_char_data())), r@),
+        { w_cat(s, k, &item, &ocd, Ghost(alt(ge@, git@)), Ghost(opt(p_char_data()))) };
+    let pieces = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fe, s, ge@),
+            wends_fn_at(fitems, s, git@),
+            wends_fn_at(fcd, s, p_char_data()),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, star(cat(alt(ge@, git@), opt(p_char_data()))), r@),
+        { w_star(s, k, &piece, Ghost(cat(alt(ge@, git@), opt(p_char_data())))) };
+    w_cat(
+        s,
+        k,
+        &ocd,
+        &pieces,
+        Ghost(opt(p_char_data())),
+        Ghost(star(cat(alt(e, git@), opt(p_char_data())))),
+    )
+}
+
+/// Ends of [39] with other tags, with the inner `element` decided by `fe`.
+#[allow(clippy::too_many_arguments)]
+fn w_tags_items_with<
+    FE: Fn(&[u32], usize) -> Ends,
+    FS: Fn(&[u32], usize) -> Ends,
+    FT: Fn(&[u32], usize) -> Ends,
+    FM: Fn(&[u32], usize) -> Ends,
+    FI: Fn(&[u32], usize) -> Ends,
+    FC: Fn(&[u32], usize) -> Ends,
+>(
+    s: &[u32],
+    k: usize,
+    fe: &FE,
+    Ghost(e): Ghost<Lang>,
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fetag: &FT,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+    fitems: &FI,
+    Ghost(it): Ghost<Lang>,
+    fcd: &FC,
+) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(fe, s, e),
+        wends_fn_at(fstag, s, st),
+        wends_fn_at(fetag, s, p_etag()),
+        wends_fn_at(fempty, s, em),
+        wends_fn_at(fitems, s, it),
+        wends_fn_at(fcd, s, p_char_data()),
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, tags_items_fn(st, em, it)(e), r@),
+{
+    let ge: Ghost<Lang> = Ghost(e);
+    let git: Ghost<Lang> = Ghost(it);
+    let gst: Ghost<Lang> = Ghost(st);
+    let content = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fe, s, ge@),
+            wends_fn_at(fitems, s, git@),
+            wends_fn_at(fcd, s, p_char_data()),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, content_items_with(git@, ge@), r@),
+        { w_content_items_with(s, k, fe, ge, fitems, git, fcd) };
+    let full = |s: &[u32], k: usize| -> (r: Ends)
+        requires
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fe, s, ge@),
+            wends_fn_at(fitems, s, git@),
+            wends_fn_at(fcd, s, p_char_data()),
+            wends_fn_at(fstag, s, gst@),
+            wends_fn_at(fetag, s, p_etag()),
+        ensures
+            r.wf(),
+            is_ends(s@, k as int, cat(gst@, cat(content_items_with(git@, ge@), p_etag())), r@),
+        { w_cat3(s, k, fstag, &content, fetag, gst, Ghost(content_items_with(git@, ge@)), Ghost(p_etag())) };
+    w_alt(s, k, fempty, &full, Ghost(em), Ghost(cat(st, cat(content_items_with(it, e), p_etag()))))
+}
+
+/// For every start position, the ends of depth `d + 1` of [39] with other tags, from the
+/// table for depth `d`.
+#[allow(clippy::too_many_arguments)]
+fn w_tags_items_table_step<
+    FS: Fn(&[u32], usize) -> Ends,
+    FT: Fn(&[u32], usize) -> Ends,
+    FM: Fn(&[u32], usize) -> Ends,
+    FI: Fn(&[u32], usize) -> Ends,
+    FC: Fn(&[u32], usize) -> Ends,
+>(
+    s: &[u32],
+    prev: &[Ends],
+    Ghost(d): Ghost<nat>,
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fetag: &FT,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+    fitems: &FI,
+    Ghost(it): Ghost<Lang>,
+    fcd: &FC,
+) -> (t: Vec<Ends>)
+    requires
+        s@.len() < usize::MAX,
+        prev@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] prev@[k]).wf() && is_ends(s@, k, iter_at(tags_items_fn(st, em, it), d), prev@[k]@),
+        wends_fn_at(fstag, s, st),
+        wends_fn_at(fetag, s, p_etag()),
+        wends_fn_at(fempty, s, em),
+        wends_fn_at(fitems, s, it),
+        wends_fn_at(fcd, s, p_char_data()),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, iter_at(tags_items_fn(st, em, it), d + 1), t@[k]@),
+{
+    let _gl: Ghost<Lang> = Ghost(iter_at(tags_items_fn(st, em, it), d));
+    let look = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len() < usize::MAX,
+            prev@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] prev@[k]).wf() && is_ends(s@, k, _gl@, prev@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, _gl@, r@),
+        { prev[k2].copy() };
+    assert(iter_at(tags_items_fn(st, em, it), d + 1) == tags_items_fn(st, em, it)(iter_at(tags_items_fn(st, em, it), d)));
+    assert forall|k2: usize| k2 <= s@.len() implies #[trigger] look.requires((s, k2)) by {}
+    assert forall|k2: usize, r: Ends| k2 <= s@.len() && #[trigger] look.ensures((s, k2), r) implies r.wf() && is_ends(s@, k2 as int, _gl@, r@) by {}
+    let mut t: Vec<Ends> = Vec::new();
+    let mut k: usize = 0;
+    while k < prev.len()
+        invariant
+            s@.len() < usize::MAX,
+            wends_fn_at(&look, s, _gl@),
+            k <= prev@.len(),
+            t@.len() == k,
+            _gl@ == iter_at(tags_items_fn(st, em, it), d),
+            iter_at(tags_items_fn(st, em, it), d + 1) == tags_items_fn(st, em, it)(_gl@),
+            prev@.len() == s@.len() + 1,
+            wends_fn_at(fstag, s, st),
+            wends_fn_at(fetag, s, p_etag()),
+            wends_fn_at(fempty, s, em),
+            wends_fn_at(fitems, s, it),
+            wends_fn_at(fcd, s, p_char_data()),
+            forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), d + 1), t@[k2]@),
+        decreases prev@.len() - k,
+    {
+        let e = w_tags_items_with(s, k, &look, Ghost(_gl@), fstag, Ghost(st), fetag, fempty, Ghost(em), fitems, Ghost(it), fcd);
+        t.push(e);
+        k += 1;
+    }
+    t
+}
+
+/// Executable: two windowed tables are equal entry by entry (`same_ends` on each row).
+fn w_tables_equal(a: &[Ends], b: &[Ends]) -> (r: bool)
+    requires
+        a@.len() == b@.len(),
+        forall|k: int| 0 <= k < a@.len() ==> (#[trigger] a@[k]).wf(),
+        forall|k: int| 0 <= k < b@.len() ==> (#[trigger] b@[k]).wf(),
+        forall|k: int| 0 <= k < a@.len() ==> (#[trigger] a@[k]).n == b@[k].n,
+    ensures
+        r == (forall|k: int| 0 <= k < a@.len() ==> #[trigger] a@[k]@ == b@[k]@),
+{
+    let mut k: usize = 0;
+    while k < a.len()
+        invariant
+            a@.len() == b@.len(),
+            forall|k2: int| 0 <= k2 < a@.len() ==> (#[trigger] a@[k2]).wf(),
+            forall|k2: int| 0 <= k2 < b@.len() ==> (#[trigger] b@[k2]).wf(),
+            forall|k2: int| 0 <= k2 < a@.len() ==> (#[trigger] a@[k2]).n == b@[k2].n,
+            k <= a@.len(),
+            forall|k2: int| 0 <= k2 < k ==> #[trigger] a@[k2]@ == b@[k2]@,
+        decreases a@.len() - k,
+    {
+        if !same_ends(&a[k], &b[k]) {
+            return false;
+        }
+        k += 1;
+    }
+    true
+}
+
+/// `lemma_tags_items_stable` for windowed tables.
+proof fn lemma_tags_items_stable_w(st: Lang, em: Lang, it: Lang, s: Seq<u32>, t: Seq<Ends>, next: Seq<Ends>, d: nat, e: nat)
+    requires
+        d <= e,
+        t.len() == s.len() + 1,
+        next.len() == s.len() + 1,
+        forall|k: int| 0 <= k <= s.len() ==> #[trigger] t[k]@ == next[k]@,
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_items_fn(st, em, it), d), #[trigger] t[k]@),
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_items_fn(st, em, it), d + 1), #[trigger] next[k]@),
+    ensures
+        forall|k: int| 0 <= k <= s.len() ==> is_ends(s, k, iter_at(tags_items_fn(st, em, it), e), #[trigger] t[k]@),
+{
+    let f = tags_items_fn(st, em, it);
+    assert forall|i: int, j: int| 0 <= i <= j <= s.len() implies iter_at(f, d)(s.subrange(i, j)) == iter_at(f, d + 1)(#[trigger] s.subrange(i, j)) by {
+        assert(is_ends(s, i, iter_at(f, d), t[i]@));
+        assert(is_ends(s, i, iter_at(f, d + 1), next[i]@));
+        assert(t[i]@[j] == next[i]@[j]);
+    }
+    assert(agree_in(s, iter_at(f, d), iter_at(f, d + 1)));
+    lemma_tags_items_local(st, em, it);
+    lemma_iter_stable(f, s, d, e);
+    assert forall|k: int| 0 <= k <= s.len() implies is_ends(s, k, iter_at(f, e), #[trigger] t[k]@) by {
+        assert(is_ends(s, k, iter_at(f, d), t[k]@));
+        assert forall|j: int| 0 <= j <= s.len() implies (#[trigger] t[k]@[j] <==> (k <= j && iter_at(f, e)(s.subrange(k, j)))) by {
+            if k <= j {
+                assert(iter_at(f, d)(s.subrange(k, j)) == iter_at(f, e)(s.subrange(k, j)));
+            }
+        }
+    }
+}
+
+/// The windowed [39] depth table (decision 0015): `tags_items_table` with windowed tag and item
+/// operands, its lookup tables and depth iteration over windows, its rows widened at the end.
+pub fn w_tags_items_table<
+    FS: Fn(&[u32], usize) -> Ends,
+    FM: Fn(&[u32], usize) -> Ends,
+    FI: Fn(&[u32], usize) -> Ends,
+>(
+    s: &[u32],
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+    fitems: &FI,
+    Ghost(it): Ghost<Lang>,
+) -> (t: Vec<Vec<bool>>)
+    requires
+        has_marker(0x3C, st),
+        wends_fn_at(fstag, s, st),
+        wends_fn_at(fempty, s, em),
+        wends_fn_at(fitems, s, it),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, fix(tags_items_fn(st, em, it)), #[trigger] t@[k]@),
+{
+    let z0 = no_ends(s);
+    let _z0l = z0.len();
+    let tstag = w_table_of(s, fstag, Ghost(st));
+    let tetag = w_table_of(s, &w_etag, Ghost(p_etag()));
+    let tempty = w_table_of(s, fempty, Ghost(em));
+    let titems = w_table_of(s, fitems, Ghost(it));
+    let _gitems: Ghost<Lang> = Ghost(it);
+    let tcd = w_table_of(s, &w_char_data, Ghost(p_char_data()));
+    let _gstag: Ghost<Lang> = Ghost(st);
+    let lstag = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len() < usize::MAX,
+            tstag@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tstag@[k]).wf() && is_ends(s@, k, _gstag@, tstag@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, _gstag@, r@),
+        { tstag[k2].copy() };
+    let letag = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len() < usize::MAX,
+            tetag@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tetag@[k]).wf() && is_ends(s@, k, p_etag(), tetag@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, p_etag(), r@),
+        { tetag[k2].copy() };
+    let _gempty: Ghost<Lang> = Ghost(em);
+    let lempty = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len() < usize::MAX,
+            tempty@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tempty@[k]).wf() && is_ends(s@, k, _gempty@, tempty@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, _gempty@, r@),
+        { tempty[k2].copy() };
+    let litems = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len() < usize::MAX,
+            titems@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] titems@[k]).wf() && is_ends(s@, k, _gitems@, titems@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, _gitems@, r@),
+        { titems[k2].copy() };
+    let lcd = |_s2: &[u32], k2: usize| -> (r: Ends)
+        requires
+            _s2@ == s@,
+            k2 <= _s2@.len() < usize::MAX,
+            tcd@.len() == s@.len() + 1,
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tcd@[k]).wf() && is_ends(s@, k, p_char_data(), tcd@[k]@),
+        ensures
+            r.wf(),
+            is_ends(_s2@, k2 as int, p_char_data(), r@),
+        { tcd[k2].copy() };
+    let z = no_ends(s);
+    let _zl = z.len();
+    let c = count_char(s, 0x3C);
+    proof {
+        lemma_count_len(0x3C, s@);
+    }
+    let mut t: Vec<Ends> = Vec::new();
+    let mut k: usize = 0;
+    while k < z.len()
+        invariant
+            z@.len() == s@.len() + 1,
+            s@.len() < usize::MAX,
+            k <= z@.len(),
+            t@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), 0), t@[k2]@),
+        decreases z@.len() - k,
+    {
+        let r = Ends::empty(s.len());
+        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && iter_at(tags_items_fn(st, em, it), 0)(s@.subrange(k as int, j)))) by {}
+        t.push(r);
+        k += 1;
+    }
+    let mut i: usize = 0;
+    let mut stable = false;
+    while i < c + 1 && !stable
+        invariant
+            i <= c + 1,
+            c + 1 <= usize::MAX,
+            t@.len() == s@.len() + 1,
+            s@.len() < usize::MAX,
+            _gstag@ == st,
+            _gempty@ == em,
+            _gitems@ == it,
+            forall|k2: int| 0 <= k2 <= s@.len() ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), i as nat), t@[k2]@),
+            stable ==> forall|k2: int| 0 <= k2 <= s@.len() ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), (c + 1) as nat), t@[k2]@),
+            wends_fn_at(&lstag, s, st),
+            wends_fn_at(&letag, s, p_etag()),
+            wends_fn_at(&lempty, s, em),
+            wends_fn_at(&litems, s, it),
+            wends_fn_at(&lcd, s, p_char_data()),
+        decreases c + 1 - i, if stable { 0int } else { 1int },
+    {
+        let next = w_tags_items_table_step(s, &t, Ghost(i as nat), &lstag, Ghost(st), &letag, &lempty, Ghost(em), &litems, Ghost(it), &lcd);
+        if w_tables_equal(&next, &t) {
+            proof {
+                lemma_tags_items_stable_w(st, em, it, s@, t@, next@, i as nat, (c + 1) as nat);
+            }
+            stable = true;
+        } else {
+            t = next;
+            i += 1;
+        }
+    }
+    proof {
+        lemma_tags_items_nests(st, em, it);
+        lemma_fix_in_input(0x3C, tags_items_fn(st, em, it), s@, (c + 1) as nat);
+        if !stable {
+            assert(i == c + 1);
+        }
+    }
+    let mut out: Vec<Vec<bool>> = Vec::new();
+    let mut k: usize = 0;
+    while k < t.len()
+        invariant
+            t@.len() == s@.len() + 1,
+            forall|k2: int| 0 <= k2 <= s@.len() ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, iter_at(tags_items_fn(st, em, it), (c + 1) as nat), t@[k2]@),
+            forall|i2: int, j2: int| 0 <= i2 <= j2 <= s@.len() ==> fix(tags_items_fn(st, em, it))(#[trigger] s@.subrange(i2, j2)) == iter_at(tags_items_fn(st, em, it), (c + 1) as nat)(s@.subrange(i2, j2)),
+            k <= t@.len(),
+            out@.len() == k,
+            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, fix(tags_items_fn(st, em, it)), #[trigger] out@[k2]@),
+        decreases t@.len() - k,
+    {
+        let row = t[k].to_dense();
+        proof {
+            assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] row@[j] <==> (k <= j && fix(tags_items_fn(st, em, it))(s@.subrange(k as int, j)))) by {
+                if k <= j {
+                    assert(fix(tags_items_fn(st, em, it))(s@.subrange(k as int, j)) == iter_at(tags_items_fn(st, em, it), (c + 1) as nat)(s@.subrange(k as int, j)));
+                }
+            }
+        }
+        out.push(row);
+        k += 1;
+    }
+    out
+}
+
+/// The windowed `tags_table`: [39] with the tag languages `st` and `em` decided by `fstag`
+/// and `fempty`, to any depth, its rows widened at the end.
+pub fn w_tags_table<FS: Fn(&[u32], usize) -> Ends, FM: Fn(&[u32], usize) -> Ends>(
+    s: &[u32],
+    fstag: &FS,
+    Ghost(st): Ghost<Lang>,
+    fempty: &FM,
+    Ghost(em): Ghost<Lang>,
+) -> (t: Vec<Vec<bool>>)
+    requires
+        has_marker(0x3C, st),
+        s@.len() < usize::MAX ==> wends_fn_at(fstag, s, st),
+        s@.len() < usize::MAX ==> wends_fn_at(fempty, s, em),
+    ensures
+        t@.len() == s@.len() + 1,
+        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, fix(tags_fn(st, em)), #[trigger] t@[k]@),
+{
+    let z = no_ends(s);
+    let _zl = z.len();
+    w_tags_items_table(s, fstag, Ghost(st), fempty, Ghost(em), &w_items, Ghost(content_items()))
+}
+
 /// [39] with other tags nests in `<` when every start-tag contains a `<`.
 pub proof fn lemma_tags_items_nests(st: Lang, em: Lang, it: Lang)
     requires
@@ -2087,50 +2856,56 @@ fn ends_repeating(t: &[u32]) -> (r: Vec<bool>)
     acc
 }
 
-/// Ends of the attribute lists with unique names, [40] and [44] under WFC: Unique Att Spec.
-fn ends_attributes_unique(s: &[u32], a: usize) -> (r: Vec<bool>)
+/// Windowed ends of the attribute lists with unique names: the ends of `(S Attribute)*` in
+/// their window, less those that repeat a `Name`.
+fn w_attributes_unique(s: &[u32], a: usize) -> (r: Ends)
     requires
-        a <= s@.len(),
+        a <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, a as int, attributes_unique(), r@),
 {
-    let al = ends_atts(s, a);
-    let mut jmax = a;
-    let mut j = a;
-    while j < s.len()
-        invariant
-            a <= jmax <= j <= s@.len(),
-            al@.len() == s@.len() + 1,
-            forall|q: int| jmax < q <= j ==> !#[trigger] al@[q],
-        decreases s@.len() - j,
-    {
-        j += 1;
-        if al[j] {
-            jmax = j;
-        }
-    }
+    let al = w_atts(s, a);
+    let ah = al.hi();
+    // Past the window there are no ends; the window may also end before `a`.
+    let jmax = if ah > a + 1 {
+        ah - 1
+    } else {
+        a
+    };
     let t = slice_subrange(s, a, jmax);
     let rep = ends_repeating(t);
-    let mut r: Vec<bool> = Vec::new();
-    let mut i: usize = 0;
-    while i < al.len()
+    let mut bits: Vec<bool> = Vec::new();
+    let mut q: usize = al.lo;
+    while q < ah
         invariant
-            al@.len() == s@.len() + 1,
+            al.wf(),
+            al.n == s@.len(),
+            ah == al.lo + al.bits@.len(),
+            ah <= s@.len() + 1,
+            a <= jmax,
+            jmax + 1 >= ah,
             rep@.len() == t@.len() + 1,
             t@.len() == jmax - a,
-            a <= jmax <= s@.len(),
-            i <= al@.len(),
-            r@.len() == i,
-            forall|q: int| 0 <= q < i ==> #[trigger] r@[q] == (al@[q] && !(a <= q <= jmax && rep@[q - a])),
-        decreases al@.len() - i,
+            al.lo <= q <= ah,
+            bits@.len() == q - al.lo,
+            forall|m: int| al.lo <= m < q ==> #[trigger] bits@[m - al.lo] == (al@[m] && !(a <= m <= jmax && rep@[m - a])),
+        decreases ah - q,
     {
-        let v = al[i] && !(a <= i && i <= jmax && rep[i - a]);
-        r.push(v);
-        i += 1;
+        let v = al.get(q) && !(a <= q && q <= jmax && rep[q - a]);
+        bits.push(v);
+        q += 1;
     }
+    let r = Ends { n: s.len(), lo: al.lo, bits };
     proof {
         assert forall|q: int| 0 <= q <= s@.len() implies (#[trigger] r@[q] <==> (a <= q && attributes_unique()(s@.subrange(a as int, q)))) by {
+            if al.lo <= q < ah {
+                assert(r.bits@[q - al.lo] == (al@[q] && !(a <= q <= jmax && rep@[q - a])));
+            } else {
+                assert(!win_at(al.lo, al.bits@, q));
+            }
             if al@[q] {
+                assert(q <= jmax);
                 assert(t@.subrange(0, q - a) =~= s@.subrange(a as int, q));
             }
         }
@@ -2138,21 +2913,22 @@ fn ends_attributes_unique(s: &[u32], a: usize) -> (r: Vec<bool>)
     r
 }
 
-/// Ends of [40] with unique attribute names.
-fn ends_stag_unique(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [40] with unique attribute names.
+fn w_stag_unique(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, stag_unique(), r@),
 {
-    ends_cat5(
+    w_cat5(
         s,
         k,
-        &ends_lit_x3c,
-        &ends_name,
-        &ends_attributes_unique,
-        &ends_opt_s,
-        &ends_lit_x3e,
+        &w_lit_x3c,
+        &w_name,
+        &w_attributes_unique,
+        &w_opt_s,
+        &w_lit_x3e,
         Ghost(lit(str("<"))),
         Ghost(p_name_grammar()),
         Ghost(attributes_unique()),
@@ -2161,21 +2937,22 @@ fn ends_stag_unique(s: &[u32], k: usize) -> (r: Vec<bool>)
     )
 }
 
-/// Ends of [44] with unique attribute names.
-fn ends_empty_elem_tag_unique(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [44] with unique attribute names.
+fn w_empty_elem_tag_unique(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, empty_elem_tag_unique(), r@),
 {
-    ends_cat5(
+    w_cat5(
         s,
         k,
-        &ends_lit_x3c,
-        &ends_name,
-        &ends_attributes_unique,
-        &ends_opt_s,
-        &ends_lit_x2f_x3e,
+        &w_lit_x3c,
+        &w_name,
+        &w_attributes_unique,
+        &w_opt_s,
+        &w_lit_x2f_x3e,
         Ghost(lit(str("<"))),
         Ghost(p_name_grammar()),
         Ghost(attributes_unique()),
@@ -2247,7 +3024,7 @@ pub fn unique_att_spec_table(s: &[u32]) -> (t: Vec<Vec<bool>>)
         lemma_stag_unique_marker();
         lemma_unique_fix();
     }
-    tags_table(s, &ends_stag_unique, Ghost(stag_unique()), &ends_empty_elem_tag_unique, Ghost(empty_elem_tag_unique()))
+    w_tags_table(s, &w_stag_unique, Ghost(stag_unique()), &w_empty_elem_tag_unique, Ghost(empty_elem_tag_unique()))
 }
 
 /// Executable check for the language of WFC: Unique Att Spec.
