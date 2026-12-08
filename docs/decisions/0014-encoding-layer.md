@@ -118,8 +118,10 @@ nothing here; the document grammar rejects it as it does now.
 - UCS-4 or EBCDIC detected (point 2): an encoding v1 does not read (fatal error 4), whatever the
   declaration;
 - UTF-16BE or UTF-16LE detected without a mark: `D` must be `UTF-16BE` or `UTF-16LE`
-  respectively; no declaration, or any other name, is a mismatch (fatal error 3: these bytes
-  are not UTF-16, which needs the mark, nor UTF-8);
+  respectively. No declaration, or a name v1 reads (`UTF-8`, `UTF-16`, the other byte order),
+  is a mismatch (fatal error 3: these bytes are not UTF-16, which needs the mark, nor UTF-8).
+  Any other name, such as `ISO-10646-UCS-2`, whose documents begin with the same bytes, is an
+  encoding v1 does not read (fatal error 4);
 - otherwise, no declaration: no constraint;
 - `D` is `UTF-8`: the detected encoding must be UTF-8;
 - `D` is `UTF-16`: the detected encoding must be UTF-16, that is, the document starts with a
