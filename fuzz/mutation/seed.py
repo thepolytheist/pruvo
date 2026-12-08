@@ -43,6 +43,8 @@ def main():
     if a.limit is not None and not CHECKER.exists():
         sys.exit(f"{CHECKER} is missing: cargo build --release -p pruvo-oracle --example suite_check")
     out, slow = pathlib.Path(a.out), pathlib.Path(a.slow)
+    if a.limit is not None and out.resolve() == slow.resolve():
+        sys.exit(f"--slow {a.slow} is the corpus directory: choose another")
     out.mkdir(parents=True, exist_ok=True)
     docs = {}
     for t, base in xr.catalogs():
@@ -52,13 +54,13 @@ def main():
         docs[hashlib.sha256(data).hexdigest()] = data
     set_aside = 0
     for name, data in sorted(docs.items()):
-        dest = out
-        if a.limit is not None and too_slow(data, a.limit):
-            dest = slow
+        is_slow = a.limit is not None and too_slow(data, a.limit)
+        dest = slow if is_slow else out
+        if is_slow:
             dest.mkdir(parents=True, exist_ok=True)
             set_aside += 1
         (dest / name).write_bytes(data)
-        if dest == slow:
+        if is_slow:
             (out / name).unlink(missing_ok=True)  # a copy from an earlier run without --limit
     print(f"{len(docs)} distinct documents: {len(docs) - set_aside} in {out}"
           + (f", {set_aside} slower than {a.limit} s in {slow}" if a.limit is not None else ""))
