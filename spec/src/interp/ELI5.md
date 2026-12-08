@@ -25,13 +25,15 @@ Besides one checker module per spec module, a few files hold shared machinery:
   answer with no matches takes no room. Checkers are moving to it one module at a time: so far
   `attlist.rs`, `pi.rs`, `comment.rs`, `references.rs`, `entity_decl.rs`, `notation.rs`, the
   leaves of `common.rs`, `names.rs` and `namespaces.rs` (`S`, `Name`, `Nmtoken`, `NCName`,
-  `QName`, the quoted literals), the declarations of `element_decl.rs` and `dtd.rs`, and the
-  item reading of `params.rs`. The content-particle tables are built windowed (`cp_wtable` in
+  `QName`, the quoted literals), the declarations of `element_decl.rs` and `dtd.rs`, the item
+  reading of `params.rs`, and the element tables of `element.rs` (`w_tags_items_table`, used
+  by `element_table` and `unique_att_spec_table`), with their leaves in `chardata.rs`,
+  `cdata.rs` and `xml_decl.rs`. The content-particle tables are built windowed (`cp_wtable` in
   `element_decl.rs`, one window at a time in `nsnames.rs`), and `cp_table_full` and
   `cp_table_full_n` widen their rows for the checkers that still read dense rows. A migrated
   function keeps its old dense entry point as a thin wrapper (`dense_of_fn`), and the generic
-  `dtd` and `element_decl` checkers keep their dense forms beside the windowed ones, until
-  their callers have moved.
+  `dtd`, `element_decl` and `element` checkers keep their dense forms beside the windowed
+  ones, until their callers have moved.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
   and depth-layered rules.
 - `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how

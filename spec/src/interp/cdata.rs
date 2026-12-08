@@ -7,12 +7,12 @@ use crate::chars::p_char;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-use crate::interp::ends::ends_whole_from;
 #[cfg(verus_only)]
 use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
+use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -113,11 +113,22 @@ pub fn ends_cd_sect(s: &[u32], k: usize) -> (r: Vec<bool>)
     ensures
         is_ends(s@, k as int, p_cd_sect(), r@),
 {
+    dense_of_fn(s, k, &w_cd_sect, Ghost(p_cd_sect()))
+}
+
+/// Windowed ends of [18] `CDSect`: prefixes are tried only from a `<`.
+pub fn w_cd_sect(s: &[u32], k: usize) -> (r: Ends)
+    requires
+        k <= s@.len() < usize::MAX,
+    ensures
+        r.wf(),
+        is_ends(s@, k as int, p_cd_sect(), r@),
+{
     proof {
         reveal_strlit("<![CDATA[");
         lemma_starts_with_lit(str("<![CDATA["), cat(p_cdata(), p_cd_end()));
     }
-    ends_whole_from(s, k, &is_cd_sect, Ghost(p_cd_sect()), 0x3C)
+    w_whole_from(s, k, &is_cd_sect, Ghost(p_cd_sect()), 0x3C)
 }
 
 } // verus!
