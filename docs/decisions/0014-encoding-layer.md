@@ -78,6 +78,7 @@ separate decision.
 
 | First bytes | Detected | Mark dropped |
 |---|---|---|
+| `00 00 FE FF`, `FF FE 00 00`, `00 00 FF FE`, `FE FF 00 00` (UCS-4 marks) | an encoding v1 does not read | (none) |
 | `EF BB BF` | UTF-8 | yes |
 | `FE FF` | UTF-16, big-endian | yes |
 | `FF FE` | UTF-16, little-endian | yes |
@@ -86,7 +87,9 @@ separate decision.
 | `00 00 00 3C`, `3C 00 00 00`, `00 00 3C 00`, `00 3C 00 00` (UCS-4), `4C 6F A7 94` (EBCDIC) | an encoding v1 does not read | (none) |
 | anything else | UTF-8 | (none) |
 
-A mark is not a character of the document (§4.3.3), so it is dropped. Without a mark and without
+The rows are tried in order, so the four-byte UCS-4 marks come before the two-byte UTF-16 marks
+that begin two of them (`FF FE 00 00` as UTF-16LE would be a mark and then U+0000, which no
+document may contain). A mark is not a character of the document (§4.3.3), so it is dropped. Without a mark and without
 one of these signatures the document is UTF-8: §4.3.3 requires an entity with no encoding
 declaration to be UTF-8 or UTF-16, and UTF-16 to begin with the mark. The signatures of
 appendix F (non-normative) are what "declaration detection" in the plan's v1 scope reads: a
@@ -121,6 +124,9 @@ nothing here; the document grammar rejects it as it does now.
 - `D` is `UTF-8`: the detected encoding must be UTF-8;
 - `D` is `UTF-16`: the detected encoding must be UTF-16, that is, the document starts with a
   UTF-16 mark;
+- `D` is `UTF-16BE` or `UTF-16LE`, and the detection of point 2 did not find that encoding
+  without a mark: a mismatch (fatal error 3), since v1 reads these names but the bytes are in
+  another encoding;
 - any other `D`, with a byte order mark: the mark determined the encoding and `D` names another,
   a mismatch (fatal error 3);
 - any other `D`, without a mark: an encoding v1 does not read (fatal error 4).
@@ -190,9 +196,12 @@ agreements with the suite, and 0026 can be closed. libxml2's and expat's verdict
   would be the character U+FEFF before `<?xml`, which [22] does not allow. The alternative is to
   accept the name that matches the mark's byte order.
 - **UTF-16 without a mark** (points 2 and 5). In scope only with a declaration that names
-  `UTF-16BE` or `UTF-16LE` to match the signature, as all three parsers read it. Without a
-  declaration, expat reads it and libxml2 and Xerces-C reject it; the proposal calls it a
-  mismatch. The alternative is to leave mark-less UTF-16 out of v1 and reject it as
+  `UTF-16BE` or `UTF-16LE` to match the signature, as all three parsers read it. A mark-less
+  UTF-16 document is detected only when it starts with `<?`: with a PI first and no
+  declaration, the proposal calls it a mismatch. One that starts with an element, such as
+  `<x/>` (`00 3C 00 78`, the table's row without a declaration: expat reads it, libxml2 and
+  Xerces-C reject it), matches no signature and is read as UTF-8, so the grammar rejects it on
+  its `00` bytes. The alternative is to leave mark-less UTF-16 out of v1 and reject it as
   `OUT-OF-SCOPE-ENCODING`.
 - **UCS-4 and EBCDIC signatures** (point 2), recognized only to be rejected as
   `OUT-OF-SCOPE-ENCODING`. Without them, UCS-4 would fail on its `00` bytes through the grammar,
