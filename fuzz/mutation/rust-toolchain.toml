@@ -1,0 +1,5 @@
+# cargo-fuzz (libFuzzer with sanitizer coverage) needs a nightly toolchain, so this crate is
+# outside the workspace and has its own. The date is pinned in PINS.md.
+[toolchain]
+channel = "nightly-2026-11-20"
+profile = "minimal"

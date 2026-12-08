@@ -1,0 +1,9 @@
+/target/
+/corpus/
+/artifacts/
+/coverage/
+/slow-unit-*
+/timeout-*
+/crash-*
+/oom-*
+/leak-*

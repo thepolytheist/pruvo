@@ -178,3 +178,30 @@ fn hash_scanner_finds_only_full_length_hashes() {
     );
     assert_eq!(hashes(&text), vec!["a".repeat(40), "b".repeat(64)]);
 }
+
+/// The mutation fuzzer (`fuzz/mutation/`, outside the workspace) pins its own nightly toolchain
+/// and libfuzzer-sys; both must be in PINS.md.
+#[test]
+fn fuzz_toolchain_and_libfuzzer_are_pinned() {
+    let pins = pins();
+    let toolchain = read("fuzz/mutation/rust-toolchain.toml");
+    let channel = toolchain
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("channel = "))
+        .expect("fuzz/mutation/rust-toolchain.toml has a channel")
+        .trim_matches('"');
+    assert!(
+        pins.contains(&format!("| Rust nightly | `{channel}`")),
+        "fuzz toolchain {channel} not in PINS.md"
+    );
+    let manifest = read("fuzz/mutation/Cargo.toml");
+    let libfuzzer = manifest
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("libfuzzer-sys = \"="))
+        .expect("libfuzzer-sys pinned with = in fuzz/mutation/Cargo.toml")
+        .trim_end_matches('"');
+    assert!(
+        pins.contains(&format!("| libfuzzer-sys | `{libfuzzer}` |")),
+        "libfuzzer-sys {libfuzzer} not in PINS.md"
+    );
+}
