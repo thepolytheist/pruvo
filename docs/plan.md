@@ -171,7 +171,7 @@ Verus, the Rust compiler, the spec itself (mitigated by the ledger), the FFI shi
 
 1. Write the **method guide**: spec drafting → traceability → oracle harness → differential fuzzing → triage → proof → refinement. Include the agent prompts/workflows, review rules, and ledger schema.
 2. Extract the reusable tooling: catalog-driven conformance harness, multi-implementation differential runner, ledger tooling, canonicalizer interface.
-3. **Apply it to a second, smaller format** (candidates: JSON per RFC 8259, TOML 1.0, or a well-defined subset of URI parsing per RFC 3986). Measure how long the full pipeline takes the second time. A big drop in effort is the evidence that this is a discipline, not a one-off.
+3. **Apply it to a second, smaller format** (candidates: JSON per RFC 8259, TOML 1.0, or a well-defined subset of URI parsing per RFC 3986). Measure how long the full pipeline takes the second time. A big drop in effort is the evidence that this is a discipline, not a one-off. The order of formats after XML, and the refactoring the larger ones need, are in [decision 0016](decisions/0016-format-roadmap.md).
 
 ---
 
