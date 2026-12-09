@@ -93,14 +93,20 @@ These are the changes the later formats need. Each says when it has to happen; t
    them per position and indentation (`n`), bounded by the input, with the cost designed for it.
    This extends the depth tables of decision 0004 and the windows of 0015; its own decision.
 4. **Generic outcomes**, *at the split*: `Rule` and the verdict type become per format. XML,
-   JSON, TOML and YAML accept or reject with a rule ID. HTML always produces a tree with a list
-   of parse errors, so its T7 ("error agreement") is "the same errors", and out-of-scope features
-   cannot be rejected; scope is cut by input class instead (for example, no `<template>`, no
-   foreign content, at first).
+   JSON, TOML and YAML accept, reject with a rule ID, or stop at a resource limit (XML's
+   `ResourceLimit(Limit)`, decisions 0006 and 0008). A limit is not a rejection: it says nothing
+   about whether the input is well-formed, so the verdict type and the oracle contract keep it
+   apart, and a reference parser's own limits are recorded as limits. HTML always produces a
+   tree with a list of parse errors, so its T7 ("error agreement") is "the same errors", and
+   out-of-scope features cannot be rejected; scope is cut by input class instead (for example,
+   no `<template>`, no foreign content, at first).
 5. **Generic oracle contract**, *at the split*: `input bytes → canonical output + errors`, with
-   a canonical form per format: XML's (decision 0013), RFC 8785 (JCS) for JSON, the
-   yaml-test-suite event stream for YAML, toml-test's JSON form for TOML, the html5lib tree dump
-   for HTML. The Docker images and the runner take the format as a parameter.
+   a canonical form per format: XML's (decision 0013), RFC 8785 (JCS) for JSON inputs that are
+   I-JSON (duplicate names and lone surrogates are not; JSON's scope decision either rejects
+   them with a rule ID or extends the canonical form to keep duplicates in input order and write
+   lone surrogates as `\uXXXX`), the yaml-test-suite event stream for YAML, toml-test's JSON
+   form for TOML, the html5lib tree dump for HTML. The Docker images and the runner take the
+   format as a parameter.
 6. **Input layer**, *at the split*: decision 0014's detection and decoding become a
    format-neutral stage with per-format policy: XML's declaration agreement, YAML's UTF-8/16/32
    detection, JSON's UTF-8 only, HTML's input stream preprocessing (newline normalization, NUL
