@@ -141,7 +141,7 @@ Each ledger entry gets exactly one classification:
 T5 + T6 together are the headline: *for every input, not just tested ones, the parser's output equals the spec's.*
 
 ### 6.3 Proof engineering workflow
-1. Write theorem statements first, review with the advisor, freeze them.
+1. Write theorem statements first, review with the advisor, freeze them. The statements are in [decision 0017](decisions/0017-phase3-theorems.md) and `parser/src/theorems.rs`.
 2. Agents generate invariants, lemmas, and proof bodies; CI is the judge. A proof counts only if Verus accepts it.
 3. Track **proof health** in CI: verification time per module, resource-limit settings, flaky/brittle proofs. Budget: full verification under a fixed wall-clock limit so contributors can run it.
 4. Keep a **proof-to-spec diff check**: any PR that touches `spec/` fails unless it links a ledger entry.

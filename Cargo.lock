@@ -61,6 +61,7 @@ dependencies = [
 name = "pruvo-parser"
 version = "0.0.0"
 dependencies = [
+ "pruvo-spec",
  "vstd",
 ]
 
