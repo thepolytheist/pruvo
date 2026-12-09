@@ -57,7 +57,7 @@ result `r: OutcomeX`. `chars_of(x)` is the decoded text, or empty when the bytes
 | T2 | No panics | Likewise |
 | T3 | Termination | Likewise |
 | T4a | Expansion stays within the budget | `expansion::t4a_statement()`, proven |
-| T4b | Work is bounded | `t4b_work(x, b, steps)`: `steps <= work_bound(|x|, b)` |
+| T4b | Work is bounded | `t4b_work(x, b, steps)`: `steps <= work_bound(x.len(), b, out_size(spec_bytes_result(x, b)))` |
 | T5 | Soundness | `t5_sound`: `r is Accepted ==> outcome_ok(chars_of(x), r, spec_bytes_result(x, b))` |
 | T6 | Completeness | `t6_complete`: `spec_bytes_result(x, b) is Accepted ==> outcome_ok(...)` |
 | T7 | Error agreement | `t7_exact`: `outcome_ok(...)` in every case |
@@ -86,14 +86,27 @@ the parser's work by a ghost step counter. A step is one loop iteration or one r
 allocating or growing a buffer by `k` elements costs `k` steps, so the bound on work also bounds
 the memory the parser allocates. The counter's honesty is not proven: that every loop ticks is a
 review rule for `parser/`, checked by reading the code. This is an acknowledged gap in the
-evidence for T4b, listed in the trusted base below. T4c, the size of the accepted tree, is a fact
-about the spec alone (the tree has at most `|chars| + b.max_size` characters plus the attribute
-defaults the tree measures already count); it will be stated and proven in `spec/` as a lemma
-next to T4a, and needs no parser statement because T5 makes the parser's tree the spec's.
+evidence for T4b, listed in the trusted base below. T4c, the size of the output, is a fact
+about the spec alone, since T5 makes the parser's tree the spec's, so it needs no parser
+statement. What it can say is limited (next paragraph): the raw tree (`doc_tree`, before
+namespace processing) has at most `chars.len() + b.max_size` characters plus the attribute
+defaults the tree measures already count, but the namespace-processed document does not. T4c
+will be stated and proven in `spec/` as a lemma next to T4a, about the raw tree and about
+`doc_size` in terms of the raw tree's size and depth.
 
-**The work bound** is `WORK_C · N · (lg N + 1)` with `N = |x| + b.max_size + 1`. `b.max_size`
+**The work bound** is `WORK_C · N · (lg N + 1)` with `N = x.len() + b.max_size + out + 1`, where
+`out` is `out_size` of the spec's outcome: `doc_size` of the accepted document, or 0. `b.max_size`
 enters because expansion and copied defaults can produce that many characters from a short input
-(decisions 0006, 0008, 0009, 0012). The `lg N` factor leaves room for sorted lookups (attribute
+(decisions 0006, 0008, 0009, 0012). `out` enters because the output can be larger than both:
+`OutcomeX` gives every start tag its own copy of its namespace name and of the namespace bindings
+in scope, as the data model does (decision 0002, Infoset [in-scope namespaces]), and no entity or
+default is involved. A root that declares a default namespace with a URI of `k` characters, with
+`k` empty children `<c/>`, is about `5k` bytes of input and more than `2k²` characters of output
+(each child's namespace name and its binding in scope). A bound in the
+input and the budget alone would then contradict T6, since returning `ResourceLimit` there is
+not the spec's outcome (found in review of the first draft). `doc_size` counts every string the
+output owns and one per item, so it is, up to a constant, what any `OutcomeX` that `doc_ok`
+accepts must allocate. The `lg N` factor leaves room for sorted lookups (attribute
 uniqueness, entity and attribute-list tables) without hashing, whose worst case is not linear.
 `WORK_C` is set to 64 in the draft and is fixed by the first T4b proof; it is part of the frozen
 statement once that proof lands, by amendment of this record.
@@ -127,6 +140,10 @@ allocation failure (allocation size is bounded by T4b, availability is not); the
 - **Class-level T7 as the target.** Kept as the fallback, not the target: the exact form is
   already achieved by the spec's checker, so it is known to be possible, and downgrading later is
   cheap while upgrading later would mean restructuring a proven parser.
+- **A bound in the input and the budget alone**, as in the first draft. Unsatisfiable together
+  with T6 while the output owns its copies (above). It becomes possible only with a shared
+  representation of in-scope namespaces in `OutcomeX` and a view relation for it; that is open
+  question 4, and choosing it would amend the frozen signature by a decision record.
 - **Quadratic work bound** (`N²`). Easier to meet, and still rules out exponential blowup, but it
   admits a parser that takes minutes on a 10 MB document. `N log N` is what a production parser
   achieves; if the first proofs show it is unreachable for some part of the spec, the record is
@@ -141,7 +158,12 @@ allocation failure (allocation size is bounded by T4b, availability is not); the
 - CI gains the crate checks for T1 to T3 when `parser/` gets its first exec function.
 - T4c is a new spec lemma, to add in its own PR.
 - Open questions for review:
-  1. Is `N log N` the right shape for T4b, and is `b.max_size` the right second term?
+  1. Is `N log N` the right shape for T4b, and are `b.max_size` and the output's size the right
+     extra terms?
   2. Should memory be bounded separately from work (for a streaming parser, by something like
      the depth and the largest token rather than the input), or is "memory ≤ work" enough for v1?
   3. Exact T7 versus class T7, given the cost to a streaming design.
+  4. The output can be quadratic in the input (T4b above), which T4b allows and the budget does
+     not limit. Should v1 accept that, give `OutcomeX` a shared representation of namespace
+     scopes so that the output is linear, or add a limit on the output's size to the spec? The
+     last is a spec change, with a ledger entry and its own decision.

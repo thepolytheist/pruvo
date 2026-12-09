@@ -17,9 +17,15 @@ use pruvo_spec::encoding::bytes_chars;
 #[cfg(verus_only)]
 use pruvo_spec::expansion::Budget;
 #[cfg(verus_only)]
+use pruvo_spec::interp::namespaces::{MEvent, ser_mnode};
+#[cfg(verus_only)]
 use pruvo_spec::interp::outcome::OutcomeX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::outcome::outcome_ok;
+#[cfg(verus_only)]
+use pruvo_spec::model::{
+    Attribute, Document, Misc, Name, NamespaceBinding, Node, Outcome, XmlDeclaration,
+};
 #[cfg(verus_only)]
 use pruvo_spec::outcome::spec_bytes_result;
 use vstd::prelude::*;
@@ -75,25 +81,130 @@ pub open spec fn lg(n: nat) -> nat
     }
 }
 
+/// The length of an optional string, 0 for none.
+pub open spec fn opt_len(o: Option<Seq<u32>>) -> nat {
+    match o {
+        Some(c) => c.len(),
+        None => 0,
+    }
+}
+
+/// The size of a name: one, plus the characters of its namespace name, local part and prefix.
+pub open spec fn name_size(n: Name) -> nat {
+    1 + opt_len(n.namespace) + n.local.len() + opt_len(n.prefix)
+}
+
+/// The size of a list of attributes: per attribute, its name's size and its value's length.
+pub open spec fn atts_size(s: Seq<Attribute>) -> nat
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        name_size(s[0].name) + s[0].value.len() + atts_size(s.drop_first())
+    }
+}
+
+/// The size of a list of namespace bindings: per binding, one plus its prefix and namespace name.
+pub open spec fn nbs_size(s: Seq<NamespaceBinding>) -> nat
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        1 + opt_len(s[0].prefix) + s[0].namespace.len() + nbs_size(s.drop_first())
+    }
+}
+
+/// The size of a comment or processing instruction: one plus its characters.
+pub open spec fn misc_size(m: Misc) -> nat {
+    match m {
+        Misc::Comment(c) => 1 + c.len(),
+        Misc::ProcessingInstruction { target, data } => 1 + target.len() + data.len(),
+    }
+}
+
+/// The size of a list of comments and processing instructions.
+pub open spec fn miscs_size(s: Seq<Misc>) -> nat
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        misc_size(s[0]) + miscs_size(s.drop_first())
+    }
+}
+
+/// The size of one event of the document element (`interp::namespaces::MEvent`, what `doc_ok`
+/// compares): a start tag carries its name, its attributes, its namespace attributes and the
+/// namespace bindings in scope, each as its own copy.
+pub open spec fn mev_size(e: MEvent) -> nat {
+    match e {
+        MEvent::Start(n, a, d, b) => 1 + name_size(n) + atts_size(a) + atts_size(d) + nbs_size(b),
+        MEvent::End => 1,
+        MEvent::Text(t) => 1 + t.len(),
+        MEvent::Misc(m) => misc_size(m),
+    }
+}
+
+/// The size of a list of events.
+pub open spec fn mevs_size(s: Seq<MEvent>) -> nat
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        mev_size(s[0]) + mevs_size(s.drop_first())
+    }
+}
+
+/// The size of an XML declaration.
+pub open spec fn decl_size(d: Option<XmlDeclaration>) -> nat {
+    match d {
+        Some(x) => 1 + x.version.len() + opt_len(x.encoding),
+        None => 0,
+    }
+}
+
+/// The size of a document as `OutcomeX` holds it: every string it owns, and one per item. It is
+/// a lower bound, up to a constant, on the memory any representation that `doc_ok` accepts must
+/// allocate. It can grow quadratically in the input: every element owns a copy of its namespace
+/// name and of the namespace bindings in scope (decision 0017, T4b).
+pub open spec fn doc_size(d: Document) -> nat {
+    decl_size(d.xml_declaration) + miscs_size(d.misc_before_root) + mevs_size(
+        ser_mnode(Node::Element(d.root)),
+    ) + miscs_size(d.misc_after_root)
+}
+
+/// The size of the output the spec's outcome requires: the document's size on acceptance, and 0
+/// for a rejection or a limit.
+pub open spec fn out_size(o: Outcome) -> nat {
+    match o {
+        Outcome::Accepted(d) => doc_size(d),
+        _ => 0,
+    }
+}
+
 /// The constant of the work bound: fixed with the first proof of T4b, then part of the frozen
 /// statement.
 pub const WORK_C: u64 = 64;
 
-/// The work the parser may spend on `n` input bytes under the budget `b`:
-/// `WORK_C · N · (lg N + 1)` with `N = n + b.max_size + 1`. The budget's size counts because
-/// expansion and copied attribute defaults may produce up to `b.max_size` characters
-/// (T4a, decisions 0006, 0008, 0009 and 0012).
-pub open spec fn work_bound(n: nat, b: Budget) -> nat {
-    let big_n = n + b.max_size as nat + 1;
+/// The work the parser may spend on `n` input bytes under the budget `b`, when the output the
+/// spec requires has size `out`: `WORK_C · N · (lg N + 1)` with `N = n + b.max_size + out + 1`.
+/// The budget's size counts because expansion and copied attribute defaults may produce up to
+/// `b.max_size` characters (T4a, decisions 0006, 0008, 0009 and 0012); the output's size counts
+/// because no parser can build its output in less (decision 0017).
+pub open spec fn work_bound(n: nat, b: Budget, out: nat) -> nat {
+    let big_n = n + b.max_size as nat + out + 1;
     WORK_C as nat * big_n * (lg(big_n) + 1)
 }
 
-/// **T4b, bounded work.** The parser's ghost step count is within `work_bound`. Decision 0017
-/// fixes what a step is: every loop iteration and every recursive call counts one, and an
-/// allocation of `k` elements counts `k`, so the same bound also bounds the memory the parser
-/// allocates.
+/// **T4b, bounded work.** The parser's ghost step count is within `work_bound`, for the output
+/// the spec's outcome requires. Decision 0017 fixes what a step is: every loop iteration and
+/// every recursive call counts one, and an allocation of `k` elements counts `k`, so the same
+/// bound also bounds the memory the parser allocates.
 pub open spec fn t4b_work(x: Seq<u8>, b: Budget, steps: nat) -> bool {
-    steps <= work_bound(x.len(), b)
+    steps <= work_bound(x.len(), b, out_size(spec_bytes_result(x, b)))
 }
 
 /// Everything the parser's entry point promises: T5, T6, T7 (exact) and T4b. Its frozen form
