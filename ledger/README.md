@@ -73,3 +73,8 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0053](0053.md) | libxml2 accepts UTF-16 without a byte order mark when the declaration names another encoding | IMPL-BUG:libxml2 |
 | [0054](0054.md) | libxml2 reports a fragment identifier in a system identifier as an error; the harness counts it as a rejection | CONFIG |
 | [0055](0055.md) | The spec rejects a declared `iso-8859-1` as out of scope; expat and Xerces-C read it | OUT-OF-SCOPE |
+| [0056](0056.md) | libxml2 does not check the names in the DTD against `QName` | IMPL-BUG:libxml2 |
+| [0057](0057.md) | Xerces-C checks the document type name against `QName` but not the names in declarations | IMPL-BUG:xerces-c |
+| [0058](0058.md) | expat checks the colons of the names in the DTD, not that they are `QName`s | IMPL-BUG:expat |
+| [0059](0059.md) | libxml2 checks the names of entities and notations it declares, not the names that refer to them | IMPL-BUG:libxml2 |
+| [0060](0060.md) | Xerces-C checks the names of entities and notations it declares, not the names that refer to them | IMPL-BUG:xerces-c |

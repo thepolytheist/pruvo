@@ -7,4 +7,4 @@
 /oracle/xmlts/
 __pycache__/
 # Differential fuzzing output (fuzz/grammar/run.py)
-/fuzz/out/
+/fuzz/out*/

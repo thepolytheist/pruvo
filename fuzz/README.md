@@ -79,5 +79,11 @@ the DTD once per document rather than once per attribute, and `PrefixedName` is 
 pass, which brought `ibm05v04.xml` (7,755 bytes) from three minutes to 24 s. What remains is the
 matcher's quadratic cost on long runs of name characters, such as a long processing instruction:
 11 seeds take 1 to 24 s. `seed.py --limit` keeps such seeds out of the corpus,
-and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of the first
+and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of each
 campaign are in [docs/conformance.md](../docs/conformance.md).
+
+A campaign does not survive a restart of the machine it runs on: libFuzzer and its workers stop
+with it, and nothing restarts them. The corpus survives, because libFuzzer writes each new input
+to it as it is found, so a campaign is best run in chunks (`-max_total_time`) that each resume from
+the corpus, and a stopped chunk loses only its own time. Count CPU time from the chunks that ran,
+not from the ones that were started.

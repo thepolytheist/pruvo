@@ -151,11 +151,12 @@ into 23 clusters, each traced to one entry:
 | [0036](../ledger/0036.md) | IMPL-BUG:xerces-c | 2 | a malformed `VersionNum` |
 | [0037](../ledger/0037.md) | IMPL-BUG:xerces-c | 2 | `xmlns` as an element prefix; namespace names equal after normalization |
 | [0049](../ledger/0049.md), [0050](../ledger/0050.md), [0051](../ledger/0051.md) | IMPL-BUG | 2 | an encoding declaration that contradicts the bytes |
-| [0032](../ledger/0032.md) | OUT-OF-SCOPE | 1 | an undeclared entity that is only a validity error |
+| [0032](../ledger/0032.md) | OUT-OF-SCOPE | 2 | an undeclared entity that is only a validity error, in content or in a default value read from a parameter entity |
 | [0035](../ledger/0035.md) | IMPL-BUG:libxml2 | 1 | a CR from a character reference written as LF |
-| [0038](../ledger/0038.md) | IMPL-BUG:xerces-c | 1 | a tab from `&#9;` in a tokenized value |
+| [0038](../ledger/0038.md) | IMPL-BUG:xerces-c | 2 | a tab from `&#9;` in a tokenized value; an enumerated value not normalized |
 | [0039](../ledger/0039.md) | IMPL-BUG:libxml2 | 1 | a CR LF in an entity value as two spaces |
 | [0041](../ledger/0041.md) | CONFIG | 1 | libxml2: a repeated ID value |
+| [0054](../ledger/0054.md) | CONFIG | 1 | libxml2: a fragment identifier in a system identifier |
 | [0044](../ledger/0044.md) | CONFIG | 1 | libxml2: an undeclared parameter-entity reference |
 
 No `SPEC-BUG`. The 39 seeds set aside were a performance finding, not a disagreement: the
@@ -168,10 +169,55 @@ those 11 take 1 to 24 s; `ibm05v04.xml` (7,755 bytes), which took three minutes,
 What remains is the matcher's quadratic cost on long runs of name characters. The verdicts are
 unaffected: the W3C suite run gives the same results, in half the time.
 
+## Mutation fuzzing, second campaign (2026-12-09)
+
+The same target and settings as the first campaign, resumed from its corpus, in chunks: a 6-hour
+run that a restart of the container stopped after about five minutes, then four runs of about
+6,920 s each that ran to their end (`fuzz/README.md`, *Known limits*). The four: 1,737,000 runs in
+fork mode with three workers, about 23 CPU-hours, no crash, no timeout at 10 s, no
+out-of-memory. The corpus grew from 6,379 to 16,324 inputs. Replayed through
+`fuzz/grammar/run.py --corpus`, 15,710 agree four ways; the 614 others minimize into 42 clusters.
+32 repeat entries already in the ledger:
+
+| Entry | Class | Clusters | What |
+|---|---|---|---|
+| [0044](../ledger/0044.md) | CONFIG | 5 | libxml2: an undeclared parameter-entity reference |
+| [0043](../ledger/0043.md) | CONFIG | 5 | libxml2: a namespace name that is not a URI reference |
+| [0052](../ledger/0052.md) | IMPL-BUG:xerces-c | 3 | a NUL byte after the document element ends the input |
+| [0036](../ledger/0036.md) | IMPL-BUG:xerces-c | 2 | a malformed `VersionNum` |
+| [0037](../ledger/0037.md) | IMPL-BUG:xerces-c | 2 | `xmlns` as an element prefix; namespace names equal after normalization |
+| [0040](../ledger/0040.md) | IMPL-BUG:libxml2 | 2 | `xmlns:xml` dropped from the tree |
+| [0049](../ledger/0049.md), [0050](../ledger/0050.md), [0051](../ledger/0051.md), [0053](../ledger/0053.md) | IMPL-BUG | 3 | an encoding declaration that contradicts the bytes |
+| [0023](../ledger/0023.md) | IMPL-BUG:expat | 1 | PEs in Internal Subset after an unread parameter entity |
+| [0032](../ledger/0032.md) | OUT-OF-SCOPE | 2 | an undeclared entity that is only a validity error, in content or in a default value read from a parameter entity |
+| [0035](../ledger/0035.md) | IMPL-BUG:libxml2 | 1 | a CR from a character reference written as LF |
+| [0038](../ledger/0038.md) | IMPL-BUG:xerces-c | 2 | a tab from `&#9;` in a tokenized value; an enumerated value not normalized |
+| [0039](../ledger/0039.md) | IMPL-BUG:libxml2 | 1 | a CR LF in an entity value as two spaces |
+| [0041](../ledger/0041.md) | CONFIG | 1 | libxml2: a repeated ID value |
+| [0054](../ledger/0054.md) | CONFIG | 1 | libxml2: a fragment identifier in a system identifier |
+| [0055](../ledger/0055.md) | OUT-OF-SCOPE | 1 | a declared `iso-8859-1`, which expat and Xerces-C read |
+
+The other 10 clusters are new. Nine are one finding seen by three parsers: names in the DTD that
+are `Name`s but not `QName`s, which Namespaces in XML's productions [16] to [21] reject (decision
+0011). The tenth is its counterpart for `NCName`: a colon in a name that refers to an entity or a
+notation (§7), here `&:;` in an entity value:
+
+| Entry | Class | Clusters | What |
+|---|---|---|---|
+| [0056](../ledger/0056.md) | IMPL-BUG:libxml2 | 8 | no `QName` check on the element and attribute names in the DTD |
+| [0057](../ledger/0057.md) | IMPL-BUG:xerces-c | 6 | the document type name checked, the names in declarations not |
+| [0058](../ledger/0058.md) | IMPL-BUG:expat | 1 | the colons counted, not the `QName` form (`_:2`) |
+| [0059](../ledger/0059.md) | IMPL-BUG:libxml2 | 1 | no `NCName` check on references, `NDATA` and `NotationType` names |
+| [0060](../ledger/0060.md) | IMPL-BUG:xerces-c | 1 | the same as 0059 |
+
+The clusters overlap: `<!ATTLIST c _:2 …>` is accepted by all three. No `SPEC-BUG`.
+
 ## Rule coverage (2026-12-08)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
-ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names it: 22 of 26.
+ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names it: 22 of 26. With
+the mutation fuzzer's corpus, every rule ID a whole-document verdict can name has been met against
+the reference parsers (23 of 26; the other three are named only by component checkers, below).
 
 | Rule ID | Tests | Rule ID | Tests |
 |---|---|---|---|
@@ -196,8 +242,10 @@ Not named by any test in scope:
 - **`WFC-PE-BETWEEN-DECLARATIONS`:** a whole-document verdict (`spec_expansion_result`): an
   internal parameter entity referenced between declarations whose replacement text is not whole
   declarations. No test in scope breaks it first. `spec/tests/expansion.rs` and
-  `spec/tests/params.rs` exercise it; the differential fuzzer (plan §5.2) is to reach it against
-  the reference parsers.
+  `spec/tests/params.rs` exercise it, and the mutation fuzzer reached it against the reference
+  parsers in its second campaign (2026-12-09): inputs in its corpus, mutated from `xmltest/valid/sa`
+  and IBM tests with a parameter entity whose text is a broken `<!ATTLIST` or `<!ENTITY`, are
+  rejected with it, and all three reference parsers reject them too.
 
 The namespace `not-wf` tests of [ledger 0027](../ledger/0027.md) now all agree. Every test in scope
 that should be accepted and is rejected is in ledger 0031 or 0032.
