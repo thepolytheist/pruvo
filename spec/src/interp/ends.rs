@@ -132,21 +132,11 @@ pub proof fn lemma_star_last(a: Lang, x: Seq<u32>) -> (m: int)
 
 verus! {
 
-// --- n-ary concatenation ------------------------------------------------------------------
+
+// --- Languages with a known first character -------------------------------------------------
 //
-// `cat(a1, cat(a2, ... cat(an-1, an)))`, the shape every production with several parts in a
-// row is written in. Each is `ends_cat` with the previous one as its right operand.
-
-// --- Tables ---------------------------------------------------------------------------------
-
-// --- Tables by windows ----------------------------------------------------------------------
-
-// --- Linear leaves --------------------------------------------------------------------------
-//
-// `ends_star` and `ends_whole` are general but cost at least quadratic time per start. The
-// leaves below are linear: `[c]*` and `[c]+` are closed under prefixes, so one forward scan
-// finds every end, and a whole-string checker for a language whose strings all start with a
-// known character need not be tried at a start where that character is absent.
+// A whole-string checker for a language whose strings all start with a known character need not
+// be tried at a start where that character is absent (`w_whole_from`).
 
 /// Every string in `l` starts with `c`.
 pub open spec fn starts_with(l: Lang, c: u32) -> bool {

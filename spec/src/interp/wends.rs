@@ -3,7 +3,7 @@
 //! An `Ends` is an ends result (`interp::ends::is_ends`), stored as a window: entry `j` is
 //! `bits[j - lo]` for `lo <= j < lo + bits.len()` and `false` everywhere else. Its view is the
 //! dense `Seq<bool>` of length `n + 1` that `is_ends` speaks of, so a checker states
-//! `is_ends(s@, k, l, r@)`. A result with no ends has an empty window, and each combinator here
+//! `is_ends(s@, k, l, r@)`. A result with no ends can be an empty window, and each combinator here
 //! touches only the windows of its operands. This is the only matcher: the dense one that the
 //! checkers used before was removed (decision 0015, step 3).
 

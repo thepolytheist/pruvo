@@ -21,11 +21,12 @@ Besides one checker module per spec module, a few files hold shared machinery:
   can end. A checker for a production is then just the production rewritten with these
   functions, and the proofs come for free. Its answers are windows (decision 0015): instead of
   one yes/no for every position in the input, it keeps only the stretch where matches end, so
-  an answer with no matches takes no room. Every checker uses it: the leaves, the
-  declarations, the element tables of `element.rs` (`w_tags_items_table`, whose rows
-  `element_table`, `element_match_table`, `unique_att_spec_table` and `entities.rs`'s
-  `element_in_table` hand on as windows to `document.rs`, `split.rs`, the entity layer and the
-  tree readers in `build.rs`, `tagread.rs` and `pitread.rs`), and the content-particle tables
+  an answer with no matches can take no room. Every checker uses it: the leaves, the
+  declarations, the element tables of `element.rs` (the generic `w_tags_items_table`, whose
+  rows `element_table`, `unique_att_spec_table` and `entities.rs`'s `element_in_table` hand
+  on, and `element_match_table`, built by its own loop for Element Type Match; their windows
+  go to `document.rs`, `split.rs`, the entity layer and the tree readers in `build.rs`,
+  `tagread.rs` and `pitread.rs`), and the content-particle tables
   (`cp_wtable` in `element_decl.rs`, `cp_wtable_n` in `nsnames.rs`, one window between `>`s at
   a time). An entry point whose callers cannot bound the input's length first calls
   `len_below_max`.

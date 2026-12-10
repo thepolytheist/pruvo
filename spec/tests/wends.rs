@@ -1,5 +1,6 @@
-//! The windowed matcher of decision 0015 (`interp::wends`) against a brute-force reference:
-//! every combinator, from every start position, on every string of up to seven characters over a
+//! The windowed matcher of decision 0015 (`interp::wends`) against a brute-force reference: each
+//! case in `cases()` (literals, classes, `cat`, `cat3`, `alt`, `opt`, `minus`, `star`, `plus` and
+//! the linear forms), from every start position, on every string of up to seven characters over a
 //! small alphabet. The reference decides membership by trying every split of a substring, so it
 //! shares no code with the matcher. The proofs say the matcher is right; this checks the
 //! executable builds and the conversions.
