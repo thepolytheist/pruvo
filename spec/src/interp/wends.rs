@@ -6,8 +6,8 @@
 //! `is_ends(s@, k, l, r@)`. Windows are not trimmed: `lo` can come before the first end, and a
 //! window whose entries are all `false` means no ends just as an empty one does, so test a result
 //! with `get`, not with `bits.is_empty()`. Each combinator here touches only the windows of its
-//! operands, and a result with no ends is often an empty window. This is the only matcher: the dense one that the
-//! checkers used before was removed (decision 0015, step 3).
+//! operands, and a result with no ends is often an empty window. This is the only matcher: the
+//! dense one that the checkers used before was removed (decision 0015, step 3).
 
 #![allow(clippy::too_many_arguments)]
 
