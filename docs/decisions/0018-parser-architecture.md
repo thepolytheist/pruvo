@@ -61,13 +61,40 @@ in `params::dtd_text`, the internal subset as read with its parameter entities i
 parameter entities, each including the previous one twice, reads as `2^k` declarations. The
 spec still reports these rules before any limit, so neither materializing that reading nor using
 the budgeted one (which may stop at a limit first) is an option. Bind computes only what the WFCs
-use, the *binding* of each name (its first declaration in the reading, §4.2) and whether the
-reading fails. It reads each parameter entity's replacement text once, at its first inclusion,
-and never expands it again. A later inclusion of the same entity can bind nothing new, since
-every declaration it contains already occurred, earlier, in the first inclusion. That is a
-lemma about the spec's reading, which decision 0008 considered and deferred ("read each
-inclusion once"); this design needs it, as a proof in `interp/`, with no spec change. The
-budgeted reading (`dtd_read_b`) comes later, for expansion, where the budget bounds its cost.
+use: the *binding* of each name (its first declaration in the reading, §4.2) and whether the
+reading fails, without expanding any text twice for nothing.
+
+Reading each parameter entity once is not enough. Which parameter entities are declared grows
+as the subset is read, and a reference to one not yet declared reads as nothing (§4.4.3, §5.1).
+So a second inclusion of the same entity can read differently from the first. In
+
+```xml
+<?xml version="1.0" standalone="yes"?>
+<!DOCTYPE r [ <!ENTITY % p "&#37;q;"> %p; <!ENTITY % q "<!ENTITY e SYSTEM 'x'>"> %p;
+              <!ENTITY e "safe"> ]>
+<r a="&e;"/>
+```
+
+the first `%p;` reads `%q;` as nothing, and the second reads it as the external declaration of
+`e`. That makes it the first binding of `e`, so the spec reports No External Entity References
+(found in review). What does stay true is narrower. Re-reading text whose parameter-entity
+references all resolve as they did before binds nothing new, since every declaration it contains
+already occurred earlier in the reading.
+
+So Bind reads the subset in order and keeps, for each parameter-entity reference *occurrence*
+(a position in the subset or in some replacement text), whether it has been expanded with its
+entity declared. On an inclusion it expands only the occurrences that were unresolved before
+and are resolved now, recursively and in reading order. It skips everything already read with
+the same resolution. Each occurrence is expanded with its entity declared at most once, so the
+work is linear in the subset plus the replacement texts, with the name tables' `lg N`. The
+first declaration of each name is found at the same point of the reading as in `dtd_text`. The
+reading's failures (recursion, a reference that is not between declarations) are detected on
+the same walk. Two things need proofs about the spec's reading, in `interp/` with no spec change:
+that this incremental reading gives `dtd_text`'s bindings and outcome, and that a re-read with
+the same resolutions binds nothing new. This is more than the "read each inclusion once" that
+decision 0008 considered and deferred. If the proof shows the walk needs more than `N log N`
+in some case, this record is amended before step 5 ships. The budgeted reading (`dtd_read_b`)
+comes later, for expansion, where the budget bounds its cost.
 
 The stages after Recognize run in exactly the order of `spec_document_result`, and each returns
 at its first failure. The budget enters in two places, expansion and the tree's limits, and
@@ -143,9 +170,10 @@ the proof work, and they are where the uniqueness results of `split.rs`, `build.
 These stages follow the spec's definitions and the checkers' algorithms, with the matcher-based
 parts replaced by skeleton lookups:
 
-- **Binding (before Check A):** each parameter entity's replacement text is read once, with a
-  table of the first declaration of each name, so the cost is linear in the internal subset and
-  the replacement texts, however often entities are included (section 1).
+- **Binding (before Check A):** the incremental reading of section 1. A reference occurrence
+  is expanded again only when it now resolves where it did not before, with a table of the
+  first declaration of each name. The cost is then linear in the internal subset and the
+  replacement texts, however often entities are included.
 - **Reading the DTD (for expansion):** parameter entities are expanded within the budget, as
   `params::dtd_read_b` defines it. The reading is iterative with an explicit fuel bounded by the budget, as
   `interp/fuel.rs` proves possible.
@@ -197,7 +225,7 @@ decision 0015:
 3. **The recognizer and the skeleton**, proven to decide rule [1]. This is the largest step, and
    the one most likely to need new lemmas in `interp/unique.rs`.
 4. The checks of the internal subset and of the element (Element Type Match, Unique Att Spec).
-5. Bind, with the read-once lemma for `dtd_text`; the entity WFCs; the budgeted DTD as read,
+5. Bind, with the incremental-reading lemmas for `dtd_text`; the entity WFCs; the budgeted DTD as read,
    expansion and the budget.
 6. The tree, namespace processing, the tree's limits and the namespace constraints.
 7. `parse`: the cascade, the conversion to `OutcomeX`, the total cost and `WORK_C` (the one-time
@@ -235,8 +263,8 @@ stage's proof is finished.
   `skeleton.rs`, `check.rs`, `dtd.rs`, `expand.rs`, `tree.rs`, `convert.rs`) next to
   `theorems.rs`, and `lib.rs` exposes `parse` when step 7 lands.
 - New lemmas go to `spec/src/interp/` (mostly `unique.rs`) when they are about the spec's
-  grammar. The largest known one is not about the grammar: the bindings of `dtd_text` are those
-  of the reading that includes each parameter entity once (section 1), which step 5 needs. They change no definition, so they need no ledger entry, but they are reviewed like any
+  grammar. The largest known one is not about the grammar: the incremental reading of section 1 gives
+  `dtd_text`'s bindings and outcome, which step 5 needs. They change no definition, so they need no ledger entry, but they are reviewed like any
   proof.
 - The T1 to T3 checks of decision 0017 enter CI with step 1. The allowlist of trusted items stays
   empty.
