@@ -33,7 +33,7 @@ use crate::interp::element_decl::cp_wtable;
 use crate::interp::ends::{ends_fn_at, is_ends};
 #[cfg(verus_only)]
 use crate::interp::entities::{dsplit, lemma_cat_in, lemma_dsplit, lemma_mid};
-use crate::interp::entities::{ends_int_subset_c, splits_with};
+use crate::interp::entities::{splits_with, w_int_subset_c};
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
@@ -1302,7 +1302,7 @@ pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, u
     {
         if s[i] == 0x5B {
             let a = i + 1;
-            let e1 = ends_int_subset_c(s, a, &cp);
+            let e1 = w_int_subset_c(s, a, &cp);
             let mut bb: usize = a;
             while bb < s.len()
                 invariant
@@ -1320,7 +1320,7 @@ pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, u
                             >= bb),
                 decreases s@.len() - bb,
             {
-                if bb > a && e1[bb] && s[bb] == 0x5D {
+                if bb > a && e1.get(bb) && s[bb] == 0x5D {
                     let x = slice_subrange(s, a, bb);
                     let ps = splits_with(s, tel, x);
                     if !ps.is_empty() {
