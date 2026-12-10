@@ -86,9 +86,12 @@ A campaign does not survive a restart of the machine it runs on: libFuzzer and i
 with it, and nothing restarts them. The corpus survives, so a campaign is best run in chunks
 (`-max_total_time`) that each resume from the corpus. In fork mode (`-fork=N`) each worker job
 fuzzes into a temporary corpus, and the parent merges a job's new inputs into the corpus when
-the job ends. The job directories are under `/tmp/libFuzzerTemp.FuzzWithFork<pid>.dir/C<job>/`,
-and a clean exit removes them. After a restart, if `/tmp` survived, merge what they hold before
-the next chunk:
+the job ends. A job runs for at most 300 s. When `-max_total_time` is reached, the parent merges
+the job that ended last, stops the others without merging them, and removes its temporary
+directory, so even a clean end of a chunk loses what the other `N - 1` jobs found in their last
+few minutes; with chunks of about two hours this is a few percent of the work. The job
+directories are under `/tmp/libFuzzerTemp.FuzzWithFork<pid>.dir/C<job>/`. After a restart, if
+`/tmp` survived, merge what they hold before the next chunk:
 
 ```bash
 cargo fuzz run --fuzz-dir fuzz/mutation -s none -O bytes fuzz/mutation/corpus/bytes \
@@ -96,5 +99,7 @@ cargo fuzz run --fuzz-dir fuzz/mutation -s none -O bytes fuzz/mutation/corpus/by
 ```
 
 `-merge=1` keeps only inputs that add coverage. If `/tmp` did not survive, the restart loses what
-the running jobs had found; nothing merged before is lost. Count CPU time from the time the chunks
-ran, as their logs show it, not from the time they were started for.
+the running jobs had found; nothing merged before is lost. A chunk's log shows elapsed time
+(`time:` in its last lines). With `-fork=N`, its CPU time is about `N` times that, as
+[docs/conformance.md](../docs/conformance.md) counts it. Count only the time the chunks ran, not
+the time they were started for.
