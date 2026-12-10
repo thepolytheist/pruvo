@@ -47,7 +47,7 @@ Each stage is a separate module of `parser/src/` with its own contract and cost 
 | Decode | bytes → `Result<Vec<u32>, Rule>` | `encoding::bytes_chars` (decision 0014) |
 | Normalize | characters → line ends normalized | `normalize::le_norm` |
 | Recognize | text → a *skeleton* or `None` | `document::p_document` (both directions) |
-| Bind | skeleton → the bindings of the DTD as read, without the budget, or the reading's failure | the declarations bound in `params::dtd_text` (below) |
+| Bind | skeleton → the bindings of the DTD as read, without the budget (none when the reading fails) | the declarations bound in `params::dtd_text` (below) |
 | Check A | skeleton + bindings → the first failing rule, if any | the subset's rules, Element Type Match, Unique Att Spec, the four entity WFCs |
 | Read the DTD, expand | skeleton + budget → the DTD as read, then a rule, a limit or measures | `params::dtd_read_b` (decision 0008), `expansion::spec_expansion_result` |
 | Check B | skeleton + DTD as read → the first failing rule, if any | `entities_element_type_match`, `ns_qnames`, `ns_ncnames`, `out_of_scope_unread` |
@@ -97,18 +97,30 @@ algorithm is known; an `N log N` one is not yet.
 - **The polynomial algorithm.** A parameter entity, once declared, stays declared (§4.2: the
   first declaration binds). So the set of declared parameter entities only grows during the
   reading, and it changes at most `m` times, `m` being the number of parameter-entity
-  declarations in the subset and the replacement texts. Every reference resolves the same way
-  as long as that set does not change. So re-including an entity in the same state as an earlier
-  reading of it binds nothing new, declares nothing new, and fails or succeeds the same way.
-  Bind caches, for each entity, the state in which it was last read, and reads it again only in
-  a new state. Each entity is then read at most once per state, which gives at most
-  `(m + 1) · S` steps, `S` being the size of the subset plus the replacement texts. Both examples
+  declarations in the subset and the replacement texts. The reading's *state* is that set
+  together with the §5.1 cutoff flag (`cut` in `params::read_item`), which also only goes one
+  way, so the state changes at most `m + 1` times. Inside an entity, every reference resolves
+  the same way as long as the state does not change. So re-including an entity in the same
+  state as an earlier *successful* reading of it binds nothing new, declares nothing new, and
+  succeeds again with the same cutoff flag. Bind caches, for each entity, the state of its last
+  successful reading, and reads it again only in a new state. A failed reading is never reused:
+  the first failure ends the whole reading. Two checks depend on more than the state, and Bind
+  makes them on every reference, before it looks in the cache. One is Entity Declared for a
+  reference at the top level of a standalone document (`pe_binds(own, …)`): the entity must be
+  declared in the internal subset itself, not in a replacement text, so in
+  `<!ENTITY % q '<!ENTITY &#37; p "<!--x-->"> &#37;p;'> %q;%p;` the nested `%p;` reads but the
+  top-level one fails (found in review). The other is No Recursion against the entities being
+  read (the stack). A cached success needs no recursion check beneath it: a reference beneath
+  `p` to an entity on the stack would mean that entity reaches `p` and `p` reaches it, and
+  references only gain resolutions as the state grows, so `p`'s own reading would have met the
+  cycle and failed. Each entity is then read at most once per state, which gives at most
+  `(m + 2) · S` steps, `S` being the size of the subset plus the replacement texts. Both examples
   above are handled: the second `%p;` comes in a new state, so it is read again, along with
   `q` beneath it.
 - **First, try for `N log N`.** In step 5, look for a reading that re-reads only what depends on
   the newly declared names (as the examples show, through any depth of references that resolved
   before), with a proven `N log N` total.
-- **If that fails, amend T4b (chosen fallback).** A decision record adds the term `(m + 1) · S`
+- **If that fails, amend T4b (chosen fallback).** A decision record adds the term `(m + 2) · S`
   to `work_bound` (decision 0017) for the internal subset's parameter-entity structure, with the
   caching proof above. The rest of the bound stays `N log N`. The cost is that a hostile
   internal subset, with many parameter entities and forward references, can force quadratic
@@ -127,7 +139,11 @@ The budgeted reading (`dtd_read_b`) comes later, for expansion, where the budget
 cost.
 
 The stages after Recognize run in exactly the order of `spec_document_result`, and each returns
-at its first failure. The budget enters in two places, expansion and the tree's limits, and
+at its first failure. Bind is the exception: it reports nothing. A reading that fails gives
+`dtd_text` no declarations, and Check A runs with no bindings, as the spec does; the failure
+itself is reported only by the budgeted reading, in `spec_expansion_result` (`dtd_fails`). So in
+`<!DOCTYPE r [<!ENTITY % p '&#37;p;'>%p;]><r></s>`, Element Type Match comes first, and No
+Recursion is never reported (found in review). The budget enters in two places, expansion and the tree's limits, and
 results depend on it (the same document can be accepted under one budget and stop at a limit
 under another), so the checks that come after expansion in the spec's order (Check B, the
 tree's limits, the namespace constraints) run only after it: a document that exceeds the
@@ -201,7 +217,7 @@ These stages follow the spec's definitions and the checkers' algorithms, with th
 parts replaced by skeleton lookups:
 
 - **Binding (before Check A):** the reading of section 1: an `N log N` algorithm if one is
-  found, otherwise the cached reading with its `(m + 1) · S` bound and the T4b amendment.
+  found, otherwise the cached reading with its `(m + 2) · S` bound and the T4b amendment.
 - **Reading the DTD (for expansion):** parameter entities are expanded within the budget, as
   `params::dtd_read_b` defines it. The reading is iterative with an explicit fuel bounded by the budget, as
   `interp/fuel.rs` proves possible.
@@ -308,5 +324,5 @@ stage's proof is finished.
      form live in `spec/src/interp/` with a cost parameter instead? That would change `interp/`
      exec code, which is allowed, but it couples the oracle to the parser.
   4. **Bind's bound** (section 1): an `N log N` reading of the unbudgeted DTD is open. The
-     fallback is settled (amend T4b with `(m + 1) · S`), and so is the last resort (a spec
+     fallback is settled (amend T4b with `(m + 2) · S`), and so is the last resort (a spec
      change).
