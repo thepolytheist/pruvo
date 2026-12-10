@@ -1,0 +1,217 @@
+# 0018: The verified parser's architecture and proof strategy
+
+- **Status:** Proposed
+- **Date:** 2026-12-10
+- **Plan step:** Phase 3 (plan §6.1 and §6.3): how the parser is built and proven, before any
+  parser code. Decision 0017 fixed what is proven (the `parse` contract); this record fixes how.
+
+## Context
+
+Decision 0017 froze the entry point,
+`parse(x: &[u8], b: Budget) -> (OutcomeX, Ghost<nat>)` with `ensures parse_contract(...)`: the
+outcome is exactly the spec's (`outcome_ok` against `spec_bytes_result`, T5 to T7), with the same
+rule on a rejection, and the ghost step count is within `work_bound` (T4b, about
+`N log N` in the input, the budget and the output's size).
+
+Three facts about the spec shape the parser:
+
+1. **The spec's outcome is a fixed sequence of whole-document checks.** `spec_bytes_result`
+   decodes (`bytes_chars`), then `spec_document_result` normalizes line ends and checks, in
+   order: the grammar ([1]), the internal subset's rules, Element Type Match, Unique Att Spec,
+   the four entity WFCs, expansion and its budget, Element Type Match in replacement texts, the
+   two namespace name rules, unread entities, the tree's three limits, the namespace constraints,
+   and only then builds the document. Exact T7 means the parser reports the *first* rule in this
+   order that the document breaks, even when a later rule fails earlier in the input.
+2. **The spec's checkers already follow this order, but have no cost bound.**
+   `interp::outcome::bytes_result` is proven equal to the spec and is the template for the
+   cascade. Its pieces are not written for speed. They recognize productions with the generic
+   matcher of decisions 0003 and 0015, which is polynomial, and nothing states or proves their
+   cost. After decision 0015, the W3C suite takes about 15 s and the slowest fuzzing seed
+   (6 KB) about 2 s. That is fine for an oracle, and far from `N log N`.
+3. **The proof tools for a fast recognizer exist.** `interp/unique.rs` has a determinism
+   calculus over the grammar combinators: `det(l, f)` says that a match of `l` followed by
+   something in `f` can end in only one place, with rules for `cat`, `alt`, `opt`, `star`, runs
+   and literals. `interp/split.rs`, `build.rs` and `doctree.rs` use it to prove that a
+   document's parts, events and tree are unique. These are proof functions, which a parser can
+   call at no runtime cost.
+
+## Decision
+
+### 1. Stages
+
+The parser works on the whole input in memory (`parse` receives `&[u8]`; nothing is streamed).
+Each stage is a separate module of `parser/src/` with its own contract and cost bound:
+
+| Stage | Input → output | Proven against |
+|---|---|---|
+| Decode | bytes → `Result<Vec<u32>, Rule>` | `encoding::bytes_chars` (decision 0014) |
+| Normalize | characters → line ends normalized | `normalize::le_norm` |
+| Recognize | text → a *skeleton* or `None` | `document::p_document` (both directions) |
+| Check | skeleton → the first failing rule, if any | each predicate of `spec_document_result`, in its order |
+| Read the DTD | skeleton → the DTD as read, within the budget | `params::dtd_read_b` (decision 0008) |
+| Expand and measure | skeleton + DTD → measures or a limit | `expansion::spec_expansion_result`, `tree_exceeds` |
+| Build | skeleton + DTD → raw tree → document | `tree::doc_tree`, `outcome::document_of` |
+| Convert | document → `OutcomeX` | `interp::outcome::outcome_ok`, `interp::docmodel::doc_ok` |
+
+The **skeleton** is the recognizer's output, built in one pass over the text. It records the
+spans of the XML declaration, the prolog's Misc items, the internal subset's declarations and
+parameter-entity references, and the document element as a flat list of events. The events are
+start tag (name and attribute spans), end tag, character data, reference, CDATA section,
+comment and PI, each with its span. Every later stage reads the skeleton instead of
+re-recognizing the text. That is what makes a cascade of a dozen whole-document checks cost a
+dozen linear passes rather than a dozen parses.
+
+The text is kept as `Vec<u32>`, the representation the spec's sequences use, so the
+correspondence between the parser's indices and the spec's `Seq<u32>` positions is the identity.
+A compact byte representation is a later optimization behind the same contracts.
+
+### 2. Recognition: a deterministic recognizer proven with `det`
+
+The recognizer is a hand-written recursive-descent recognizer, with one function per production
+or group of productions. Each function's contract has the shape the matcher's leaves use,
+specialized to determinism:
+
+```text
+fn rec_p(t: &[u32], i: usize, ...) -> (r: Option<usize>)
+    ensures
+        r == Some(j) ==> p(t@.subrange(i, j)),                 // sound
+        (exists|j| p(t@.subrange(i, j)) && starts(f, t@, j))   // complete, relative to
+            ==> r is Some,                                      //   the follower f
+        det(p, f),                                              // and the end is unique
+```
+
+`det(p, f)` comes from `interp/unique.rs`, with lemmas added there as needed (new proof functions
+in `interp/` change no spec definition). Together, the three clauses say that the recognizer
+finds the one end a document can have, and finds none when there is none. The top-level function
+proves `r is Some <==> p_document()(t)`, which decides rule [1] exactly. A production that is
+not deterministic for its followers is handled at the place in the grammar where its follower
+resolves it, as `split.rs` already does for the prolog, internal subset and document element.
+
+Recursion over elements is by depth (decision 0004). The recognizer keeps an explicit stack of
+open tags in a loop, with the depth as its measure, instead of recursing in exec code. Its
+fixpoint lemma, that the events nest, is proven once against `element_at`.
+
+### 3. Checking: the spec's order, over the skeleton
+
+The checks run in the order of `spec_document_result`, and the first that fails is returned. Each
+check is a linear (or `N log N`) pass over the skeleton, proven equal to its spec predicate *given
+that all earlier checks passed*, which is exactly what the cascade allows it to assume. For
+example:
+
+- **Element Type Match:** a stack of start-tag names over the events.
+- **Unique Att Spec:** per start tag, sort its attribute names and compare neighbours
+  (`a log a` for `a` attributes).
+- **Entity WFCs:** look up each reference's name in a table of the declarations, sorted once by
+  name.
+
+A predicate that the spec states over the text (for example `wfc_entity_declared()(t)`) is
+connected to the skeleton by a lemma: the skeleton determines the text's unique derivation, so a
+predicate over the derivation equals a predicate over the events. These lemmas are the bulk of
+the proof work, and they are where the uniqueness results of `split.rs`, `build.rs` and
+`doctree.rs` are reused.
+
+### 4. Entities, the budget and the tree
+
+These stages follow the spec's definitions and the checkers' algorithms, with the matcher-based
+parts replaced by skeleton lookups:
+
+- **Reading the DTD:** parameter entities are expanded within the budget, as `params::dtd_read_b`
+  defines it. The reading is iterative with an explicit fuel bounded by the budget, as
+  `interp/fuel.rs` proves possible.
+- **Expansion and measures:** the reference graph over the declarations
+  (`interp/refgraph.rs`). Each entity's measures are computed once and combined bottom-up, never
+  by expanding, so billion-laughs inputs cost their size, not their expansion (T4a, already
+  proven).
+- **Tree:** built from the events, with attribute values normalized and defaults applied
+  (decision 0012). Namespace processing uses a scope stack.
+- **Conversion:** writes `OutcomeX` at a cost linear in `out`, which T4b allows.
+
+### 5. Cost: compositional ghost bounds
+
+T4b's step counter is threaded *compositionally*. Every exec function returns a ghost cost
+`c: nat` with its result, or has a ghost out-parameter, and ensures a bound in terms of the sizes
+it reads, such as `c <= K · (j - i)` for a scan. A caller adds its callees' costs to its own
+loop iterations, and `parse` proves the sum is within `work_bound`. Per-function bounds can be
+checked locally, keep the final `N log N` argument a sum of known terms, and make a loop that
+forgets to count visible in its own function's proof.
+
+The honesty rule of decision 0017 becomes concrete. Every loop body and recursive call in
+`parser/` adds at least one step, every allocation or growth of `k` elements adds `k`, and a
+function calls only functions whose cost it adds.
+
+### 6. What is reused from `spec/`, and what is not
+
+- **Reused freely:** every `spec fn` and `proof fn` of `pruvo-spec`, including the `interp/`
+  lemmas (determinism, uniqueness, fixpoints, fuel, T4a). They cost nothing at runtime and are
+  already verified.
+- **Not called:** `interp/` exec functions that loop, since they report no cost and their cost is
+  not bounded. The parser may adapt their code (copy it into `parser/`, add costs, replace
+  matcher calls with skeleton lookups). Proofs can usually be carried over because the contracts
+  are the same.
+- **Called:** `interp/` exec functions with no loop and no allocation (character classes such as
+  `is_name_char`), with a cost of one step each.
+
+### 7. Order of work
+
+Each step is one or more PRs, each verified, mutation-checked and measured, like the steps of
+decision 0015:
+
+1. **CI for T1 to T3** (decision 0017's crate checks) and the cost convention, with the decoder,
+   proven equal to `bytes_chars` with a linear cost. The decoder is self-contained, and the
+   matching spec is small (decision 0014).
+2. Line-end normalization.
+3. **The recognizer and the skeleton**, proven to decide rule [1]. This is the largest step, and
+   the one most likely to need new lemmas in `interp/unique.rs`.
+4. The checks of the internal subset and of the element (Element Type Match, Unique Att Spec).
+5. The entity WFCs, the DTD as read, expansion and the budget.
+6. The tree, namespace processing, the tree's limits and the namespace constraints.
+7. `parse`: the cascade, the conversion to `OutcomeX`, the total cost and `WORK_C` (the one-time
+   amendment of decision 0017), and differential fuzzing of the parser against the spec's checker
+   (plan §6.3, step 5).
+
+Each step until the last is also tested against the corresponding piece of `interp/` on the W3C
+suite and the mutation corpus, so a gap between a stage and its spec shows up before the
+stage's proof is finished.
+
+## Alternatives considered
+
+- **Use the spec's checkers as the parser.** They are already proven equal to the spec, but
+  their cost is not bounded, and making the matcher `N log N` in general is a research problem.
+  Rejected for the parser. They remain the oracle.
+- **A streaming parser** (one pass, constant memory beyond the depth). Exact T7 makes it
+  impossible without buffering: a rule that comes earlier in the spec's order can fail later in
+  the input. The input is in memory anyway (`&[u8]`), so streaming buys nothing for the
+  contract. It is possible later behind the same `parse`, as a decision record for Phase 4 if the
+  FFI needs it.
+- **A parser generator or combinator library with proofs** (Vest-style). This makes recognition
+  easier, but the WFCs, the DTD and expansion are most of the work and are not grammar. A
+  hand-written recognizer keeps one proof style across the stages, and reuses `unique.rs`, which
+  was built for the same combinators.
+- **A global ghost step counter** (`&mut Ghost<nat>`) instead of per-function costs. Simpler to
+  thread, but every bound would then be a statement about a running total, and a loop that forgets
+  to tick shows up only in the final sum. Rejected in favour of local bounds.
+- **Bytes instead of `u32` characters inside the parser.** It needs less memory, but every
+  index would need a mapping to the spec's character positions. Deferred: the contracts allow it
+  later.
+
+## Consequences
+
+- `parser/src/` gains a module per stage (`decode.rs`, `normalize.rs`, `recognize.rs`,
+  `skeleton.rs`, `check.rs`, `dtd.rs`, `expand.rs`, `tree.rs`, `convert.rs`) next to
+  `theorems.rs`, and `lib.rs` exposes `parse` when step 7 lands.
+- New lemmas go to `spec/src/interp/` (mostly `unique.rs`) when they are about the spec's
+  grammar. They change no definition, so they need no ledger entry, but they are reviewed like any
+  proof.
+- The T1 to T3 checks of decision 0017 enter CI with step 1. The allowlist of trusted items stays
+  empty.
+- `interp/` stays the oracle. Once `parse` exists, differential fuzzing compares the two, and any
+  disagreement is a bug in the trusted base (plan §6.3, step 5).
+- Open questions for review:
+  1. **Skeleton granularity:** is one flat event list for the document element enough, or should
+     the internal subset have its own structured form (a list of declarations with their parsed
+     fields) from the start? The draft records spans and parses declarations on demand.
+  2. **Compositional costs:** do per-function ghost costs read well enough in practice, or does
+     the threading clutter the code? Step 1 will show it on the decoder.
+  3. **Adapting `interp/` code:** copying and adapting duplicates proven code. Should a shared
+     form live in `spec/src/interp/` with a cost parameter instead? That would change `interp/`
+     exec code, which is allowed, but it couples the oracle to the parser.
