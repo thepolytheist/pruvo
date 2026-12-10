@@ -6,9 +6,7 @@ use crate::grammar::*;
 use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
-use crate::interp::wends::{
-    Ends, dense_of_fn, len_below_max, w_cat, w_class, w_matches, w_star, w_star_class,
-};
+use crate::interp::wends::{Ends, len_below_max, w_cat, w_class, w_matches, w_star, w_star_class};
 #[cfg(verus_only)]
 use crate::names::*;
 use vstd::prelude::*;
@@ -99,16 +97,6 @@ pub fn is_name_grammar(s: &[u32]) -> (r: bool)
         lemma_name_grammar(s@);
     }
     is_name(s)
-}
-
-/// Ends of [5] `Name`, in its combinator form.
-pub fn ends_name(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_name_grammar(), r@),
-{
-    dense_of_fn(s, k, &w_name, Ghost(p_name_grammar()))
 }
 
 /// Windowed ends of [5] `Name`: a start character, then one scan of name characters.

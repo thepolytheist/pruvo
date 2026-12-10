@@ -12,7 +12,7 @@ use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
-use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
+use crate::interp::wends::{Ends, w_whole_from};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -104,16 +104,6 @@ pub fn is_cd_sect(s: &[u32]) -> (r: bool)
         return false;
     }
     is_cdata(slice_subrange(s, 9, s.len() - 3))
-}
-
-/// Ends of [18] `CDSect`.
-pub fn ends_cd_sect(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_cd_sect(), r@),
-{
-    dense_of_fn(s, k, &w_cd_sect, Ghost(p_cd_sect()))
 }
 
 /// Windowed ends of [18] `CDSect`: prefixes are tried only from a `<`.

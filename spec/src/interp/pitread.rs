@@ -28,9 +28,9 @@ use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::build::table_ok;
 use crate::interp::build::{first_end, text_run};
-use crate::interp::cdata::ends_cd_sect;
+use crate::interp::cdata::w_cd_sect;
 use crate::interp::chardata::is_char_data;
-use crate::interp::comment::ends_comment;
+use crate::interp::comment::w_comment;
 #[cfg(verus_only)]
 use crate::interp::content::{
     elem_like, item_with, lemma_element_at_det, lemma_empty_vs_stag, lemma_item_starts,
@@ -38,12 +38,12 @@ use crate::interp::content::{
 };
 #[cfg(verus_only)]
 use crate::interp::defaults::{eqr, lemma_eqr_ok, lemma_sub_sim, sub_t};
-use crate::interp::element::{element_table, ends_empty_elem_tag, ends_etag, ends_stag};
+use crate::interp::element::{element_table, w_empty_elem_tag, w_etag, w_stag};
 use crate::interp::entities::copy_slice;
 #[cfg(verus_only)]
 use crate::interp::normalize::ctx_ok;
 use crate::interp::normalize::{EntityX, NormCtx, entity_of};
-use crate::interp::pi::ends_pi;
+use crate::interp::pi::w_pi;
 use crate::interp::references::{is_char_ref, is_entity_ref};
 #[cfg(verus_only)]
 use crate::interp::simtrace::*;
@@ -59,6 +59,7 @@ use crate::interp::traced::lemma_t_star_append;
 use crate::interp::treepis::*;
 #[cfg(verus_only)]
 use crate::interp::unique::anything;
+use crate::interp::wends::Ends;
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -514,7 +515,7 @@ proof fn lemma_pis_content_step(x: Seq<u32>, f: nat, s: Seq<u32>, dd: nat, j0: i
 
 /// Executable: the PIs of the content `s[lo..hi]`, elements nested at most `hi - lo` deep,
 /// references read through references nested at most `f` deep.
-pub fn pis_content(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec<bool>>, lo: usize, hi: usize, f: usize) -> (r: Option<
+pub fn pis_content(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Ends>, lo: usize, hi: usize, f: usize) -> (r: Option<
     Vec<Vec<u32>>,
 >)
     requires
@@ -631,9 +632,10 @@ proof fn lemma_pi_item(x: Seq<u32>, f: nat, t: Seq<u32>)
 
 /// Executable: the [16] `PI` that ends first after `i`, before `hi` (`e` marks the ends of `PI`s),
 /// as one item.
-fn pi_leaf(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, s: &[u32], e: &[bool], i: usize, hi: usize) -> (r: Option<(usize, Vec<Vec<u32>>)>)
+fn pi_leaf(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, s: &[u32], e: &Ends, i: usize, hi: usize) -> (r: Option<(usize, Vec<Vec<u32>>)>)
     requires
         i < hi <= s@.len(),
+        e.wf(),
         crate::interp::ends::is_ends(s@, i as int, p_pi(), e@),
         crate::interp::unique::det(p_pi(), anything()),
     ensures
@@ -666,9 +668,10 @@ fn pi_leaf(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, s: &[u32], e: &[bool
 }
 
 /// Executable: a leaf item of the language `e` marks the ends of, from `i`, before `hi`.
-fn leaf_item(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, Ghost(l): Ghost<Lang>, Ghost(s): Ghost<Seq<u32>>, e: &[bool], i: usize, hi: usize) -> (r: Option<(usize, Vec<Vec<u32>>)>)
+fn leaf_item(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, Ghost(l): Ghost<Lang>, Ghost(s): Ghost<Seq<u32>>, e: &Ends, i: usize, hi: usize) -> (r: Option<(usize, Vec<Vec<u32>>)>)
     requires
         i < hi <= s.len(),
+        e.wf(),
         crate::interp::ends::is_ends(s, i as int, l, e@),
         forall|t: Seq<u32>| #[trigger] l(t) ==> p_cd_sect()(t) || p_comment()(t),
         crate::interp::unique::det(l, anything()),
@@ -701,7 +704,7 @@ fn leaf_item(Ghost(x): Ghost<Seq<u32>>, Ghost(f): Ghost<nat>, Ghost(l): Ghost<La
 }
 
 /// Executable: the end of the item of [43] that starts at `i`, before `hi`, and its PIs.
-pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec<bool>>, i: usize, hi: usize, f: usize) -> (r: Option<
+pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Ends>, i: usize, hi: usize, f: usize) -> (r: Option<
     (usize, Vec<Vec<u32>>),
 >)
     requires
@@ -719,6 +722,7 @@ pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec
 {
     hide(pi_element_at);
     hide(pis_at);
+    let _tl = tab.len();
     let ghost fg = f as nat;
     let c0 = s[i];
     if c0 == 0x26 {
@@ -798,7 +802,7 @@ pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec
     } else if c0 == 0x3C && i + 1 < hi {
         let c1 = s[i + 1];
         if c1 == 0x21 && i + 2 < hi && s[i + 2] == 0x2D {
-            let e = ends_comment(s, i);
+            let e = w_comment(s, i);
             proof {
                 crate::interp::unique::lemma_comment_det(anything());
             }
@@ -814,7 +818,7 @@ pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec
             }
             rc
         } else if c1 == 0x21 {
-            let e = ends_cd_sect(s, i);
+            let e = w_cd_sect(s, i);
             proof {
                 crate::interp::content::lemma_cd_sect_det(anything());
             }
@@ -827,7 +831,7 @@ pub fn pis_item(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec
             }
             rc
         } else if c1 == 0x3F {
-            let e = ends_pi(s, i);
+            let e = w_pi(s, i);
             proof {
                 crate::interp::unique::lemma_pi_det(anything());
             }
@@ -951,7 +955,7 @@ proof fn lemma_p_has_full(x: Seq<u32>, f: nat, s: Seq<u32>, lo: int, hi: int) ->
 /// Executable: the PIs of the element `s[lo..hi]`, elements nested at most `hi - lo` deep,
 /// references read through references nested at most `f` deep.
 #[verifier::spinoff_prover]
-pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Vec<bool>>, lo: usize, hi: usize, f: usize) -> (r: Option<
+pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<Ends>, lo: usize, hi: usize, f: usize) -> (r: Option<
     Vec<Vec<u32>>,
 >)
     requires
@@ -966,8 +970,9 @@ pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<
     hide(pis_at);
     let ghost fg = f as nat;
     let ghost w = exists|d: nat, o: Seq<Seq<u32>>| #[trigger] elp(x, fg, d)(s@.subrange(lo as int, hi as int), o);
-    let ee = ends_empty_elem_tag(s, lo);
-    if ee[hi] {
+    let _tl = tab.len();
+    let ee = w_empty_elem_tag(s, lo);
+    if ee.get(hi) {
         let v: Vec<Vec<u32>> = Vec::new();
         proof {
             let w = s@.subrange(lo as int, hi as int);
@@ -978,7 +983,7 @@ pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<
         }
         return Some(v);
     }
-    let st = ends_stag(s, lo);
+    let st = w_stag(s, lo);
     proof {
         lemma_tags_det(anything());
     }
@@ -1034,8 +1039,8 @@ pub fn pis_element(c: &NormCtx, Ghost(x): Ghost<Seq<u32>>, s: &[u32], tab: &Vec<
     if s[e] != 0x3C {
         return None;
     }
-    let et = ends_etag(s, e);
-    if !et[hi] {
+    let et = w_etag(s, e);
+    if !et.get(hi) {
         proof {
             if w {
                 let me = lemma_p_has_full(x, fg, s@, lo as int, hi as int);

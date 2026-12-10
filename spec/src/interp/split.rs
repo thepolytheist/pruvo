@@ -30,7 +30,7 @@ use crate::interp::document::document_ends;
 use crate::interp::element::element_table;
 use crate::interp::element_decl::cp_wtable;
 #[cfg(verus_only)]
-use crate::interp::ends::{ends_fn_at, is_ends};
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::entities::{dsplit, lemma_cat_in, lemma_dsplit, lemma_mid};
 use crate::interp::entities::{splits_with, w_int_subset_c};
@@ -38,6 +38,7 @@ use crate::interp::entities::{splits_with, w_int_subset_c};
 use crate::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
 use crate::interp::unique::*;
+use crate::interp::wends::Ends;
 #[cfg(verus_only)]
 use crate::names::*;
 #[cfg(verus_only)]
@@ -1238,11 +1239,11 @@ pub proof fn lemma_doc_split_unique(s: Seq<u32>, x1: Seq<u32>, i1: int, j1: int,
 /// promised: the range need not be that of the document type declaration's brackets (a comment
 /// before it can hold the same text). Callers use `document_split`.
 #[verifier::spinoff_prover]
-pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, usize, usize, usize)>)
+pub(crate) fn doc_split_of(s: &[u32], tel: &[Ends]) -> (r: Option<(usize, usize, usize, usize)>)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         r.is_some() ==> r.unwrap().0 <= r.unwrap().1 <= s@.len() && doc_split_raw(
             s@,
@@ -1290,7 +1291,7 @@ pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, u
         invariant
             p_document()(s@),
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
             s@.len() < usize::MAX,
             crate::interp::wends::wends_fn_at(&cp, s, crate::element_decl::p_cp()),
             i <= s@.len(),
@@ -1308,7 +1309,7 @@ pub(crate) fn doc_split_of(s: &[u32], tel: &[Vec<bool>]) -> (r: Option<(usize, u
                 invariant
                     p_document()(s@),
                     tel@.len() == s@.len() + 1,
-                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
                     a == i + 1,
                     i < s@.len(),
                     a <= bb <= s@.len(),

@@ -32,22 +32,22 @@ use crate::entity_decl::{p_external_id, p_pe_def};
 use crate::expansion::replacement_text;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::attlist::{ends_attlist_decl, is_attlist_decl};
+use crate::interp::attlist::{is_attlist_decl, w_attlist_decl};
+use crate::interp::common::w_opt_s;
 use crate::interp::common::w_s;
-use crate::interp::common::{ends_opt_s, ends_s};
-use crate::interp::dtd::ends_entity_value_without_pe;
 use crate::interp::dtd::is_pes_in_internal_subset;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::dtd::{w_entity_value_without_pe, w_markupdecl_gen};
 use crate::interp::element_decl::cp_wtable;
+#[cfg(verus_only)]
 use crate::interp::ends::*;
 use crate::interp::entities::{copy_slice, seq_eq};
 use crate::interp::entities::{find_char, space_run, w_markupdecl_c};
 #[cfg(verus_only)]
 use crate::interp::entities::{lemma_cat_in, lemma_ev_shape, lemma_mid};
-use crate::interp::entity_decl::ends_entity_decl_with;
-use crate::interp::entity_decl::{ends_kw_entity, ends_kw_gt, ends_kw_percent, ends_pe_def};
+use crate::interp::entity_decl::w_entity_decl_with;
+use crate::interp::entity_decl::{w_kw_entity, w_kw_gt, w_kw_percent, w_pe_def};
 use crate::interp::expansion::replacement_text_of;
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_delimited;
@@ -96,8 +96,10 @@ fn w_decl_or_s<FC: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, fcp: &FC) -> 
 }
 
 /// Executable: where whole declarations of `pre` can end, `star(markupdecl | S)` from 0.
-fn decls_table(pre: &[u32]) -> (r: Vec<bool>)
+fn decls_table(pre: &[u32]) -> (r: Ends)
     ensures
+        pre@.len() < usize::MAX,
+        r.wf(),
         is_ends(pre@, 0, star(alt(p_markupdecl(), p_s())), r@),
 {
     let t = cp_wtable(pre);
@@ -119,44 +121,47 @@ fn decls_table(pre: &[u32]) -> (r: Vec<bool>)
             r.wf(),
             is_ends(s2@, k2 as int, alt(p_markupdecl(), p_s()), r@),
         { w_decl_or_s(s2, k2, &cp) };
-    w_star(pre, 0, &item, Ghost(alt(p_markupdecl(), p_s()))).to_dense()
+    w_star(pre, 0, &item, Ghost(alt(p_markupdecl(), p_s())))
 }
 
 /// Ends of `PEDef` restricted to `PEDef` (`pe_def_and(p_pe_def())`).
-fn ends_pe_def_and(s: &[u32], k: usize) -> (r: Vec<bool>)
+fn w_pe_def_and(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, pe_def_and(p_pe_def()), r@),
 {
-    ends_pe_def(s, k)
+    w_pe_def(s, k)
 }
 
 /// Ends of a [72] `PEDecl` named `n` (`pe_decl_def(n, p_pe_def())`), from `k`.
-fn ends_pe_decl_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
+fn w_pe_decl_named(s: &[u32], k: usize, n: &[u32]) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, pe_decl_def(n@, p_pe_def()), r@),
 {
-    let ln = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let ln = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
+            k2 <= s2@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, lit(n@), r@),
-        { ends_lit(s2, k2, n) };
-    ends_cat9(
+        { w_lit(s2, k2, n) };
+    w_cat9(
         s,
         k,
-        &ends_kw_entity,
-        &ends_s,
-        &ends_kw_percent,
-        &ends_s,
+        &w_kw_entity,
+        &w_s,
+        &w_kw_percent,
+        &w_s,
         &ln,
-        &ends_s,
-        &ends_pe_def_and,
-        &ends_opt_s,
-        &ends_kw_gt,
+        &w_s,
+        &w_pe_def_and,
+        &w_opt_s,
+        &w_kw_gt,
         Ghost(lit(str("<!ENTITY"))),
         Ghost(p_s()),
         Ghost(lit(str("%"))),
@@ -169,22 +174,35 @@ fn ends_pe_decl_named(s: &[u32], k: usize, n: &[u32]) -> (r: Vec<bool>)
     )
 }
 
-/// Executable: whether some entry of `e` holds.
-fn any_end(e: &[bool]) -> (r: bool)
+/// Executable: whether some entry of `e` holds. Only its window is visited.
+fn any_end(e: &Ends) -> (r: bool)
+    requires
+        e.wf(),
     ensures
         r == exists|j: int| 0 <= j < e@.len() && #[trigger] e@[j],
 {
-    let mut j: usize = 0;
-    while j < e.len()
+    let mut q: usize = 0;
+    while q < e.bits.len()
         invariant
-            j <= e@.len(),
-            forall|q: int| 0 <= q < j ==> !#[trigger] e@[q],
-        decreases e@.len() - j,
+            e.wf(),
+            q <= e.bits@.len(),
+            forall|p: int| 0 <= p < q ==> !#[trigger] e.bits@[p],
+        decreases e.bits@.len() - q,
     {
-        if e[j] {
+        if e.bits[q] {
+            proof {
+                assert(e@[e.lo + q]);
+            }
             return true;
         }
-        j += 1;
+        q += 1;
+    }
+    proof {
+        assert forall|j: int| 0 <= j < e@.len() implies !#[trigger] e@[j] by {
+            if e.lo <= j < e.lo + e.bits@.len() {
+                assert(!e.bits@[j - e.lo]);
+            }
+        }
     }
     false
 }
@@ -578,6 +596,7 @@ pub fn pe_lookup(pre: &[u32], n: &[u32]) -> (res: (bool, Option<Vec<u32>>))
     while !found && i <= pre.len()
         invariant
             p_name_grammar()(n@),
+            pre@.len() < usize::MAX,
             is_ends(pre@, 0, star(alt(p_markupdecl(), p_s())), tl@),
             i <= pre@.len() + 1,
             found ==> i <= pre@.len() && pe_decl_at(pre@, n@, i as int, p_pe_def()),
@@ -586,10 +605,10 @@ pub fn pe_lookup(pre: &[u32], n: &[u32]) -> (res: (bool, Option<Vec<u32>>))
     {
         // Only where whole declarations end can a binding declaration start: skip the
         // matcher elsewhere.
-        if !tl[i] {
+        if !tl.get(i) {
             i += 1;
         } else {
-            let e = ends_pe_decl_named(pre, i, n);
+            let e = w_pe_decl_named(pre, i, n);
             proof {
                 lemma_decl_at_ends(pre@, n@, i as int, tl@, e@);
             }
@@ -759,7 +778,7 @@ pub fn suf_table<FC: Fn(&[u32], usize) -> Ends>(t: &[u32], fcp: &FC) -> (suf: Ve
         suf_ok(t@, suf@),
 {
     let len = t.len();
-    let mut suf = no_ends(t);
+    let mut suf: Vec<bool> = vec![false; len + 1];
     suf.set(len, true);
     proof {
         lemma_item_star(t@.subrange(len as int, len as int));
@@ -1020,19 +1039,22 @@ fn is_entity_or_attlist_decl(s: &[u32]) -> (r: bool)
     ensures
         r == entity_or_attlist_decl()(s@),
 {
-    let ed = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let ed = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
+            k2 <= s2@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, entity_decl_with(entity_value_without_pe()), r@),
-        { ends_entity_decl_with(s2, k2, &ends_entity_value_without_pe, Ghost(entity_value_without_pe())) };
-    let f = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        { w_entity_decl_with(s2, k2, &w_entity_value_without_pe, Ghost(entity_value_without_pe())) };
+    let f = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
+            k2 <= s2@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, entity_or_attlist_decl(), r@),
-        { ends_alt(s2, k2, &ed, &ends_attlist_decl, Ghost(entity_decl_with(entity_value_without_pe())), Ghost(p_attlist_decl())) };
-    matches(s, &f, Ghost(entity_or_attlist_decl()))
+        { w_alt(s2, k2, &ed, &w_attlist_decl, Ghost(entity_decl_with(entity_value_without_pe())), Ghost(p_attlist_decl())) };
+    len_below_max(s);
+    w_matches(s, &f, Ghost(entity_or_attlist_decl()))
 }
 
 /// Executable: whether `n` is on the stack.

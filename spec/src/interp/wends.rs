@@ -1443,6 +1443,27 @@ pub fn w_cat_opt_class<FA: Fn(&[u32], usize) -> Ends, C: Fn(u32) -> bool>(
     r
 }
 
+/// The first position at or after `a` that holds `sep`, or the end of `s`.
+pub fn next_sep(s: &[u32], a: usize, sep: u32) -> (b: usize)
+    requires
+        a <= s@.len(),
+    ensures
+        a <= b <= s@.len(),
+        b == s@.len() || s@[b as int] == sep,
+        forall|j: int| a <= j < b ==> s@[j] != sep,
+{
+    let mut b = a;
+    while b < s.len() && s[b] != sep
+        invariant
+            a <= b <= s@.len(),
+            forall|j: int| a <= j < b ==> s@[j] != sep,
+        decreases s@.len() - b,
+    {
+        b += 1;
+    }
+    b
+}
+
 /// Ends of `A B` when no string in `A` contains `c` and every string in `B` starts with `c`:
 /// `B` is matched from the first `c` from `i` alone (`interp::ends::ends_cat_sep`).
 pub fn w_cat_sep<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
@@ -1464,7 +1485,7 @@ pub fn w_cat_sep<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
         r.wf(),
         is_ends(s@, i as int, cat(a, b), r@),
 {
-    let e = crate::interp::ends::next_sep(s, i, c);
+    let e = next_sep(s, i, c);
     let r = if e == s.len() {
         Ends::empty(s.len())
     } else {

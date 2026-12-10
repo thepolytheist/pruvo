@@ -12,7 +12,7 @@ use crate::interp::ends::{is_ends, lemma_starts_with_lit};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::grammar::{has_prefix, has_suffix};
-use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
+use crate::interp::wends::{Ends, w_whole_from};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -152,16 +152,6 @@ pub fn is_comment(s: &[u32]) -> (r: bool)
         lemma_comment_body(body@);
     }
     is_comment_body(body)
-}
-
-/// Ends of [15] `Comment`.
-pub fn ends_comment(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_comment(), r@),
-{
-    dense_of_fn(s, k, &w_comment, Ghost(p_comment()))
 }
 
 /// Windowed ends of [15] `Comment`.

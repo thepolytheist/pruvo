@@ -22,26 +22,15 @@ Besides one checker module per spec module, a few files hold shared machinery:
   functions, and the proofs come for free.
 - `wends.rs`: the same matcher with a smaller answer format (decision 0015). Instead of one
   yes/no for every position in the input, it keeps only the stretch where matches end, so an
-  answer with no matches takes no room. Checkers are moving to it one module at a time: so far
-  `attlist.rs`, `pi.rs`, `comment.rs`, `references.rs`, `entity_decl.rs`, `notation.rs`, the
-  leaves of `common.rs`, `names.rs` and `namespaces.rs` (`S`, `Name`, `Nmtoken`, `NCName`,
-  `QName`, the quoted literals), the declarations of `element_decl.rs` and `dtd.rs`, the item
-  reading of `params.rs`, and the element tables of `element.rs` (`w_tags_items_table`, used
-  by `element_table` and `unique_att_spec_table`), with their leaves in `chardata.rs`,
-  `cdata.rs` and `xml_decl.rs`, the entity layer of `entities.rs` (its element tables, the
-  tables of an internal subset, the prolog and entity-value checks), the productions of
-  `nsnames.rs` (only `dtd_ncnames_x` still reads `element_in_table`'s dense rows, which
-  `element.rs` widens), all of `namespaces.rs` and `names.rs` (`Names` too), the prolog
-  reading of `docmodel.rs`, the legal-character checks of `expansion.rs`, the declaration
-  lookups of `normalize.rs`, `defaults.rs` and `attrs.rs` (`find_cat_split` over a window),
-  the start-tag reading of `tags.rs`, `refscan.rs`, `Nmtokens` in `common.rs`, and
-  `prolog.rs` and `document.rs` (whose element rows still come dense from `element.rs`). The
-  content-particle tables are built windowed (`cp_wtable` in `element_decl.rs`, `cp_wtable_n`
-  in `nsnames.rs`, one window at a time), and `cp_table_full` widens its rows for the checkers
-  that still read dense rows. An entry point whose callers cannot bound the input's length
-  first calls `len_below_max`. A migrated function keeps its old dense entry point as a thin wrapper (`dense_of_fn`), and the generic
-  `dtd`, `element_decl` and `element` checkers keep their dense forms beside the windowed
-  ones, until their callers have moved.
+  answer with no matches takes no room. Every checker now uses it: the leaves, the
+  declarations, the element tables of `element.rs` (`w_tags_items_table`, whose rows
+  `element_table`, `element_match_table`, `unique_att_spec_table` and `entities.rs`'s
+  `element_in_table` hand on as windows to `document.rs`, `split.rs`, the entity layer and the
+  tree readers in `build.rs`, `tagread.rs` and `pitread.rs`), and the content-particle tables
+  (`cp_wtable` in `element_decl.rs`, `cp_wtable_n` in `nsnames.rs`, one window between `>`s at
+  a time). An entry point whose callers cannot bound the input's length first calls
+  `len_below_max`. The dense form in `ends.rs` has no callers left outside these two files and
+  is next to go.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
   and depth-layered rules.
 - `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how

@@ -17,8 +17,7 @@ use crate::interp::references::{is_pe_reference, is_reference};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
 use crate::interp::wends::{
-    Ends, dense_of_fn, len_below_max, w_cat, w_class, w_matches, w_opt, w_plus_class, w_star,
-    w_whole,
+    Ends, len_below_max, w_cat, w_class, w_matches, w_opt, w_plus_class, w_star, w_whole,
 };
 #[cfg(verus_only)]
 use crate::names::{name_char, x20};
@@ -473,16 +472,6 @@ pub fn is_att_value(s: &[u32]) -> (r: bool)
 
 // --- Ends functions for the generic matcher (`interp::ends`) ------------------------------
 
-/// Ends of [3] `S`.
-pub fn ends_s(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_s(), r@),
-{
-    dense_of_fn(s, k, &w_s, Ghost(p_s()))
-}
-
 /// Windowed ends of [3] `S`.
 pub fn w_s(s: &[u32], k: usize) -> (r: Ends)
     requires
@@ -522,16 +511,6 @@ pub fn w_pubid_literal(s: &[u32], k: usize) -> (r: Ends)
     w_quoted(s, k, &is_pubid_literal, Ghost(p_pubid_literal()))
 }
 
-/// Ends of [9] `EntityValue`.
-pub fn ends_entity_value(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_entity_value(), r@),
-{
-    dense_of_fn(s, k, &w_entity_value, Ghost(p_entity_value()))
-}
-
 /// Windowed ends of `p_entity_value()`: every string starts with a quote.
 pub fn w_entity_value(s: &[u32], k: usize) -> (r: Ends)
     requires
@@ -544,16 +523,6 @@ pub fn w_entity_value(s: &[u32], k: usize) -> (r: Ends)
         lemma_starts_quoted(cat(star(alt(class(entity_value_char_dquote()), alt(p_pe_reference(), p_reference()))), lit(str("\""))), cat(star(alt(class(entity_value_char_squote()), alt(p_pe_reference(), p_reference()))), lit(str("'"))));
     }
     w_quoted(s, k, &is_entity_value, Ghost(p_entity_value()))
-}
-
-/// Ends of `S?`.
-pub fn ends_opt_s(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, opt(p_s()), r@),
-{
-    dense_of_fn(s, k, &w_opt_s, Ghost(opt(p_s())))
 }
 
 /// Windowed ends of `S?`.
@@ -576,16 +545,6 @@ pub fn w_nmtoken(s: &[u32], k: usize) -> (r: Ends)
         is_ends(s@, k as int, p_nmtoken(), r@),
 {
     w_plus_class(s, k, &is_name_char, Ghost(name_char()))
-}
-
-/// Ends of [10] `AttValue`.
-pub fn ends_att_value(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_att_value(), r@),
-{
-    dense_of_fn(s, k, &w_att_value, Ghost(p_att_value()))
 }
 
 /// Every string of `'"' a | "'" b` starts with a quote.

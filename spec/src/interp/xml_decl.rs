@@ -29,7 +29,7 @@ use crate::interp::prolog::is_version_num;
 use crate::interp::prolog::lemma_version_num_grammar;
 #[cfg(verus_only)]
 use crate::interp::prolog_layout::*;
-use crate::interp::wends::{Ends, dense_of_fn, w_alt, w_cat3, w_lit, w_whole_from};
+use crate::interp::wends::{Ends, w_alt, w_cat3, w_lit, w_whole_from};
 #[cfg(verus_only)]
 use crate::pi::p_pi;
 #[cfg(verus_only)]
@@ -642,16 +642,6 @@ pub fn w_misc(s: &[u32], k: usize) -> (r: Ends)
             is_ends(s@, k as int, alt(p_pi(), p_s()), r@),
         { w_alt(s, k, &w_pi, &w_s, Ghost(p_pi()), Ghost(p_s())) };
     w_alt(s, k, &w_comment, &pi_or_s, Ghost(p_comment()), Ghost(alt(p_pi(), p_s())))
-}
-
-/// Ends of [25] `Eq`.
-pub fn ends_eq(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_eq(), r@),
-{
-    dense_of_fn(s, k, &w_eq, Ghost(p_eq()))
 }
 
 /// Windowed ends of `'='`.

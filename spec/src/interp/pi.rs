@@ -18,7 +18,7 @@ use crate::interp::grammar::{contains_exec, has_prefix, has_suffix};
 use crate::interp::names::is_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
-use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
+use crate::interp::wends::{Ends, w_whole_from};
 #[cfg(verus_only)]
 use crate::names::{p_name, p_name_grammar};
 #[cfg(verus_only)]
@@ -287,16 +287,6 @@ pub fn is_pi(s: &[u32]) -> (r: bool)
         return false;
     }
     k == m.len() || is_pi_content(slice_subrange(m, k + 1, m.len()))
-}
-
-/// Ends of [16] `PI`.
-pub fn ends_pi(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_pi(), r@),
-{
-    dense_of_fn(s, k, &w_pi, Ghost(p_pi()))
 }
 
 /// Windowed ends of [16] `PI`.

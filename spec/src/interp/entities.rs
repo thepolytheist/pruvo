@@ -83,6 +83,7 @@ use crate::interp::element::{
 };
 use crate::interp::element::{element_table, w_tags_items_table, w_tags_table};
 use crate::interp::element_decl::cp_wtable;
+#[cfg(verus_only)]
 use crate::interp::ends::*;
 use crate::interp::entity_decl::{w_entity_def, w_external_id, w_ndata_decl};
 use crate::interp::expansion::{is_int_subset_legal_chars, replacement_text_of};
@@ -854,12 +855,12 @@ pub proof fn lemma_element_in_fixpoint(ok: spec_fn(Seq<u32>) -> bool, t: Seq<u32
 }
 
 /// For every start position, the ends of `element_in(ok)`, with `ok` given by `names`.
-pub fn element_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Vec<bool>>)
+pub fn element_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Ends>)
     requires
         whole_fn(okf, ok),
     ensures
         t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, element_in(ok), #[trigger] t@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, element_in(ok), t@[k]@),
 {
     let gok: Ghost<spec_fn(Seq<u32>) -> bool> = Ghost(ok);
     let st = |s: &[u32], k: usize| -> (r: Ends)
@@ -890,8 +891,6 @@ pub fn element_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Gh
         lemma_stag_in_marker(ok);
         lemma_element_in_fix(ok);
     }
-    let z = no_ends(s);
-    let _zl = z.len();
     w_tags_items_table(s, &st, Ghost(stag_in(ok)), &em, Ghost(empty_elem_tag_in(ok)), &it, Ghost(items_in(ok)))
 }
 
@@ -1688,7 +1687,8 @@ fn star_lists(s: &[u32], la: &[Vec<usize>], lb: &[Vec<usize>], sel: &[bool], Gho
     ensures
         is_ends(s@, 0, star(a), r@),
 {
-    let mut r = no_ends(s);
+    let mut r: Vec<bool> = vec![false; s.len()];
+    r.push(false);
     r.set(0, true);
     assert(in_star(a, s@.subrange(0, 0)));
     let mut k: usize = 0;
@@ -1767,7 +1767,7 @@ fn w_star_lists<FA: Fn(&[u32], usize) -> Ends>(s: &[u32], fa: &FA, Ghost(a): Gho
         res.1@.len() == s@.len() + 1,
         forall|j: int| 0 <= j <= s@.len() && res.0@[j] ==> lists_ends(s@, j, a, #[trigger] res.1@[j]@),
 {
-    let mut r = no_ends(s);
+    let mut r: Vec<bool> = vec![false; s.len() + 1];
     let mut ls: Vec<Vec<usize>> = Vec::new();
     r.set(0, true);
     assert(in_star(a, s@.subrange(0, 0)));
@@ -2081,7 +2081,8 @@ fn subset_tab<FC: Fn(&[u32], usize) -> Ends>(x: &[u32], fcp: &FC) -> (t: SubsetT
     }
     let len = x.len();
     // Backward: whether the rest from each position `tl` reaches is an `intSubset`.
-    let mut suf = no_ends(x);
+    let mut suf: Vec<bool> = vec![false; len];
+    suf.push(false);
     suf.set(len, true);
     proof {
         assert(x@.subrange(len as int, len as int) =~= Seq::<u32>::empty());
@@ -3113,11 +3114,11 @@ fn declares_with(s: &[u32], x: &[u32]) -> (r: bool)
             _s2@ == s@,
             k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, element_in(declared_names(x@)), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, element_in(declared_names(x@)), t@[k]@),
         ensures
             r.wf(),
             is_ends(_s2@, k2 as int, element_in(declared_names(x@)), r@),
-        { from_dense(t[k2].as_slice()) };
+        { t[k2].copy() };
     let e = w_cat3(
         s,
         0,
@@ -3422,11 +3423,11 @@ fn is_exempt(s: &[u32]) -> (r: bool)
             _s2@ == s@,
             k2 <= _s2@.len() < usize::MAX,
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
         ensures
             r.wf(),
             is_ends(_s2@, k2 as int, p_element(), r@),
-        { from_dense(tel[k2].as_slice()) };
+        { tel[k2].copy() };
     let pe = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
@@ -3671,12 +3672,12 @@ pub proof fn lemma_element_att_in_fixpoint(ok: spec_fn(Seq<u32>) -> bool, t: Seq
 }
 
 /// For every start position, the ends of `element_att_in(ok)`, with `ok` decided by `okf`.
-pub fn element_att_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Vec<bool>>)
+pub fn element_att_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>) -> (t: Vec<Ends>)
     requires
         whole_fn(okf, ok),
     ensures
         t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, element_att_in(ok), #[trigger] t@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, element_att_in(ok), t@[k]@),
 {
     let gok: Ghost<spec_fn(Seq<u32>) -> bool> = Ghost(ok);
     let st = |s: &[u32], k: usize| -> (r: Ends)
@@ -4585,10 +4586,16 @@ fn doc_ok_with(s: &[u32], x: &[u32], kind: u8, sa: bool) -> (r: bool)
         assert forall|n: &[u32], b: bool| #[trigger] okf.ensures((n,), b) implies b == ok(n@) by {}
     }
     let t = if kind == 0 {
-        element_in_table(s, &okf, Ghost(ok))
+        let t0 = element_in_table(s, &okf, Ghost(ok));
+        assert(kind_elem(kind, d@) == element_in(ok));
+        t0
     } else {
-        element_att_in_table(s, &okf, Ghost(ok))
+        let t1 = element_att_in_table(s, &okf, Ghost(ok));
+        assert(kind_elem(kind, d@) == element_att_in(ok));
+        t1
     };
+    assert(t@.len() == s@.len() + 1);
+    assert(forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, kind_elem(kind, d@), t@[k]@));
     let pw = |s: &[u32], k: usize| -> (r: Ends)
         requires
             k <= s@.len() < usize::MAX,
@@ -4602,11 +4609,11 @@ fn doc_ok_with(s: &[u32], x: &[u32], kind: u8, sa: bool) -> (r: bool)
             _s2@ == s@,
             k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, kind_elem(kind, d@), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, kind_elem(kind, d@), t@[k]@),
         ensures
             r.wf(),
             is_ends(_s2@, k2 as int, kind_elem(kind, d@), r@),
-        { from_dense(t[k2].as_slice()) };
+        { t[k2].copy() };
     let e = w_cat3(s, 0, &pw, &el, &w_star_misc, Ghost(prolog_with(x@)), Ghost(kind_elem(kind, d@)), Ghost(star(p_misc())));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
     e.get(s.len())
@@ -6102,9 +6109,10 @@ pub proof fn lemma_dsplit(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
 }
 
 /// The splits with the prolog ending at `i`, added to `ps`.
-fn splits_at(s: &[u32], row: &[bool], Ghost(x): Ghost<Seq<u32>>, i: usize, ps: &mut Vec<(usize, usize)>, Ghost(pw): Ghost<Seq<bool>>)
+fn splits_at(s: &[u32], row: &Ends, Ghost(x): Ghost<Seq<u32>>, i: usize, ps: &mut Vec<(usize, usize)>, Ghost(pw): Ghost<Seq<bool>>)
     requires
         p_document()(s@),
+        row.wf(),
         is_ends(s@, i as int, p_element(), row@),
         is_ends(s@, 0, prolog_with(x), pw),
         i <= s@.len(),
@@ -6117,30 +6125,41 @@ fn splits_at(s: &[u32], row: &[bool], Ghost(x): Ghost<Seq<u32>>, i: usize, ps: &
         forall|j2: int| #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) ==> exists|q: int| 0 <= q < final(ps)@.len() && final(ps)@[q] == (i, j2 as usize),
 {
     let ghost ps0 = ps@;
-    let _rl = row.len();
-    let mut j: usize = i;
+    let hi = row.hi();
+    // Only the window of `row` can hold ends.
+    let mut j: usize = if row.lo > i {
+        row.lo
+    } else {
+        i
+    };
     proof {
         assert forall|j2: int| #[trigger] dsplit(s@, x, i as int, j2) implies i <= j2 <= s@.len() by {
             lemma_dsplit(s@, x, i as int, j2);
         }
+        assert forall|j2: int| i <= j2 < j && #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) implies exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i, j2 as usize) by {
+            assert(row@[j2]);
+        }
     }
-    while j < row.len()
+    while j < hi
         invariant
             p_document()(s@),
+            row.wf(),
+            hi == row.lo + row.bits@.len(),
             is_ends(s@, i as int, p_element(), row@),
             is_ends(s@, 0, prolog_with(x), pw),
             pw[i as int],
             s@.len() < usize::MAX,
-            i <= j <= row@.len(),
+            i <= j,
+            j <= hi || hi <= i,
             row@.len() == s@.len() + 1,
             ps@.len() >= ps0.len(),
             forall|q: int| 0 <= q < ps0.len() ==> #[trigger] ps@[q] == ps0[q],
             forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
             forall|j2: int| i <= j2 < j && #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i, j2 as usize),
-        decreases row@.len() - j,
+        decreases hi - j,
     {
         let ghost psj = ps@;
-        if row[j] {
+        if row.get(j) {
             let em = w_star_misc(s, j);
             proof {
                 lemma_dsplit(s@, x, i as int, j as int);
@@ -6173,6 +6192,11 @@ fn splits_at(s: &[u32], row: &[bool], Ghost(x): Ghost<Seq<u32>>, i: usize, ps: &
             }
         }
         j += 1;
+    }
+    proof {
+        assert forall|j2: int| #[trigger] dsplit(s@, x, i as int, j2) && p_element()(s@.subrange(i as int, j2)) implies exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i, j2 as usize) by {
+            assert(row@[j2]);
+        }
     }
 }
 
@@ -6295,11 +6319,11 @@ fn element_legal(e: &[u32]) -> (r: bool)
 
 /// Executable: every split `(i, j)` of the document `s` with internal subset `x` whose middle is a
 /// [39] `element`.
-pub(crate) fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(usize, usize)>)
+pub(crate) fn splits_with(s: &[u32], tel: &[Ends], x: &[u32]) -> (ps: Vec<(usize, usize)>)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
         forall|i: int, j: int| #[trigger] dsplit(s@, x@, i, j) && p_element()(s@.subrange(i, j)) ==> exists|q: int| 0 <= q < ps@.len() && ps@[q] == (i as usize, j as usize),
@@ -6314,7 +6338,7 @@ pub(crate) fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(
             p_document()(s@),
             s@.len() < usize::MAX,
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
             is_ends(s@, 0, prolog_with(x@), pw@),
             i <= pw@.len(),
             forall|q: int| 0 <= q < ps@.len() ==> dsplit(s@, x@, #[trigger] ps@[q].0 as int, ps@[q].1 as int) && p_element()(s@.subrange(ps@[q].0 as int, ps@[q].1 as int)),
@@ -6323,7 +6347,7 @@ pub(crate) fn splits_with(s: &[u32], tel: &[Vec<bool>], x: &[u32]) -> (ps: Vec<(
     {
         let ghost ps0 = ps@;
         if pw.get(i) {
-            splits_at(s, tel[i].as_slice(), Ghost(x@), i, &mut ps, Ghost(pw@));
+            splits_at(s, &tel[i], Ghost(x@), i, &mut ps, Ghost(pw@));
         }
         proof {
             lemma_splits_cover(s@, x@, ps0, ps@, i as int, pw@);
@@ -6749,13 +6773,13 @@ fn dflt_first_broken(s: &[u32], x: &[u32], sa: bool, ps: &[(usize, usize)], pd: 
 /// Executable: the first constraint from `lo` (0 to 10) that some split of `s` with the
 /// internal subset `x` breaks, or 11: 0 to 7 at the references (`x_first_broken_refs`), 8 to 10
 /// for the reading of `x` (`dtd_rule`).
-fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8) -> (r: u8)
+fn x_first_broken(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, lo: u8) -> (r: u8)
     requires
         lo <= 11,
         sa == doc_standalone(s@),
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         lo <= r <= 11,
         forall|w: int| lo <= w < r ==> #[trigger] x_ok(w, s@, x@),
@@ -6809,13 +6833,13 @@ fn x_first_broken(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8) -> 
 
 /// Executable: the first constraint from `lo` (0 to 7) that some split of `s` with the
 /// internal subset `x` breaks, or 8.
-fn x_first_broken_refs(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, lo: u8) -> (r: u8)
+fn x_first_broken_refs(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, lo: u8) -> (r: u8)
     requires
         lo <= 8,
         sa == doc_standalone(s@),
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         lo <= r <= 8,
         forall|w: int| lo <= w < r ==> #[trigger] x_ok(w, s@, x@),
@@ -7032,8 +7056,7 @@ pub(crate) fn is_doc_standalone(s: &[u32]) -> (r: bool)
         s@.len() < usize::MAX,
         r == doc_standalone(s@),
 {
-    let z = no_ends(s);
-    let _zl = z.len();
+    len_below_max(s);
     let e = w_xml_decl_standalone(s, 0);
     let mut q: usize = 0;
     let mut found = false;
@@ -7203,12 +7226,12 @@ pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
 }
 
 /// `expansion_first_broken` for a document, with its element table `tel`.
-fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
+fn first_broken_with(s: &[u32], tel: &[Ends], lo: u8) -> (r: u8)
     requires
         lo <= 11,
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         lo <= r <= 11,
         forall|w: int| lo <= w < r ==> #[trigger] constraint(w)(s@),
@@ -7244,7 +7267,7 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
             p_document()(s@),
             sa == doc_standalone(s@),
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
             i <= s@.len(),
             s@.len() < usize::MAX,
             wends_fn_at(&cp, s, p_cp()),
@@ -7269,7 +7292,7 @@ fn first_broken_with(s: &[u32], tel: &[Vec<bool>], lo: u8) -> (r: u8)
                     p_document()(s@),
                     sa == doc_standalone(s@),
                     tel@.len() == s@.len() + 1,
-                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
                     a == i + 1,
                     i < s@.len(),
                     a <= b <= s@.len(),
@@ -7569,12 +7592,12 @@ proof fn lemma_split_position(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
 }
 
 /// Executable: the first reading event of the splits of `s` with the internal subset `x`, or 6.
-fn x_events(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r: u8)
+fn x_events(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: u8)
     requires
         p_document()(s@),
         sa == doc_standalone(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         r <= 6,
         forall|k: int| 0 <= k < r ==> !#[trigger] x_event(s@, b, x@, k),
@@ -7629,11 +7652,11 @@ fn x_events(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r:
 /// Executable: the first reading event of the document `s` with the budget `b`
 /// (`doc_event`, 0 to 5), or 6 when the reading of every internal subset succeeds.
 #[verifier::spinoff_prover]
-fn dtd_events(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: u8)
+fn dtd_events(s: &[u32], tel: &[Ends], b: Budget) -> (r: u8)
     requires
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         r <= 6,
         forall|k: int| 0 <= k < r ==> !#[trigger] doc_event(s@, b, k),
@@ -7676,7 +7699,7 @@ fn dtd_events(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: u8)
             p_document()(s@),
             sa == doc_standalone(s@),
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
             i <= s@.len(),
             s@.len() < usize::MAX,
             wends_fn_at(&cp, s, p_cp()),
@@ -7706,7 +7729,7 @@ fn dtd_events(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: u8)
                     p_document()(s@),
                     sa == doc_standalone(s@),
                     tel@.len() == s@.len() + 1,
-                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
                     a == i + 1,
                     i < s@.len(),
                     a <= bb <= s@.len(),
@@ -8280,12 +8303,12 @@ fn flags_of(o: Sx, b: Budget) -> (r: (bool, bool, bool))
 /// Executable: the limits of `b` that some split of `s` with the internal subset `x` exceeds,
 /// with the measures of reading `x` (decision 0008) and of its default values (decision 0009)
 /// counted.
-fn x_limits(s: &[u32], tel: &[Vec<bool>], x: &[u32], sa: bool, b: Budget) -> (r: (bool, bool, bool))
+fn x_limits(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: (bool, bool, bool))
     requires
         p_document()(s@),
         sa == doc_standalone(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         lim3(s@, x@, b, r),
 {
@@ -8672,12 +8695,12 @@ fn or3(a: (bool, bool, bool), r: (bool, bool, bool)) -> (o: (bool, bool, bool))
 
 /// Executable: the limits of the budget `b` that the document `s` exceeds, `(depth, count,
 /// size)` (`exceeds`).
-fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool, bool))
+fn expansion_limits(s: &[u32], tel: &[Ends], b: Budget) -> (r: (bool, bool, bool))
     requires
         all_ok(s@, b),
         p_document()(s@),
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
         r.0 == exceeds(s@, b, Limit::EntityExpansionDepth),
         r.1 == exceeds(s@, b, Limit::EntityExpansionCount),
@@ -8712,7 +8735,7 @@ fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool,
             p_document()(s@),
             sa == doc_standalone(s@),
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
             i <= s@.len(),
             s@.len() < usize::MAX,
             wends_fn_at(&cp, s, p_cp()),
@@ -8736,7 +8759,7 @@ fn expansion_limits(s: &[u32], tel: &[Vec<bool>], b: Budget) -> (r: (bool, bool,
                     p_document()(s@),
                     sa == doc_standalone(s@),
                     tel@.len() == s@.len() + 1,
-                    forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_element(), #[trigger] tel@[k]@),
+                    forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
                     a == i + 1,
                     i < s@.len(),
                     a <= bb <= s@.len(),

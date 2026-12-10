@@ -8,6 +8,7 @@ use crate::entity_decl::p_external_id;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::common::{w_opt_s, w_pubid_literal, w_s};
+#[cfg(verus_only)]
 use crate::interp::ends::*;
 use crate::interp::entity_decl::{w_external_id, w_kw_gt, w_kw_public};
 use crate::interp::names::w_name;
@@ -52,7 +53,8 @@ pub fn is_public_id(s: &[u32]) -> (r: bool)
     ensures
         r == p_public_id()(s@),
 {
-    matches(s, &ends_public_id, Ghost(p_public_id()))
+    len_below_max(s);
+    w_matches(s, &w_public_id, Ghost(p_public_id()))
 }
 
 /// Ends of `ExternalID | PublicID`.
@@ -82,27 +84,8 @@ pub fn is_notation_decl(s: &[u32]) -> (r: bool)
     ensures
         r == p_notation_decl()(s@),
 {
-    matches(s, &ends_notation_decl, Ghost(p_notation_decl()))
-}
-
-/// Dense ends of `p_public_id()`, for callers not yet migrated (decision 0015).
-pub fn ends_public_id(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_public_id(), r@),
-{
-    dense_of_fn(s, k, &w_public_id, Ghost(p_public_id()))
-}
-
-/// Dense ends of `p_notation_decl()`, for callers not yet migrated (decision 0015).
-pub fn ends_notation_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_notation_decl(), r@),
-{
-    dense_of_fn(s, k, &w_notation_decl, Ghost(p_notation_decl()))
+    len_below_max(s);
+    w_matches(s, &w_notation_decl, Ghost(p_notation_decl()))
 }
 
 } // verus!

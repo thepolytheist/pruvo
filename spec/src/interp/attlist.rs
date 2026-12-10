@@ -9,6 +9,7 @@ use crate::common::{p_att_value, p_nmtoken, p_s};
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::common::{w_att_value, w_nmtoken, w_opt_s, w_s};
+#[cfg(verus_only)]
 use crate::interp::ends::*;
 use crate::interp::names::w_name;
 use crate::interp::wends::*;
@@ -50,7 +51,8 @@ pub fn is_string_type(s: &[u32]) -> (r: bool)
     ensures
         r == p_string_type()(s@),
 {
-    matches(s, &ends_string_type, Ghost(p_string_type()))
+    len_below_max(s);
+    w_matches(s, &w_string_type, Ghost(p_string_type()))
 }
 
 /// Ends of `'ID'`.
@@ -247,7 +249,8 @@ pub fn is_tokenized_type(s: &[u32]) -> (r: bool)
     ensures
         r == p_tokenized_type()(s@),
 {
-    matches(s, &ends_tokenized_type, Ghost(p_tokenized_type()))
+    len_below_max(s);
+    w_matches(s, &w_tokenized_type, Ghost(p_tokenized_type()))
 }
 
 /// Ends of `'|'`.
@@ -462,7 +465,8 @@ pub fn is_notation_type(s: &[u32]) -> (r: bool)
     ensures
         r == p_notation_type()(s@),
 {
-    matches(s, &ends_notation_type, Ghost(p_notation_type()))
+    len_below_max(s);
+    w_matches(s, &w_notation_type, Ghost(p_notation_type()))
 }
 
 /// Ends of `cat(opt(p_s()), p_nmtoken())`.
@@ -580,7 +584,8 @@ pub fn is_enumeration(s: &[u32]) -> (r: bool)
     ensures
         r == p_enumeration()(s@),
 {
-    matches(s, &ends_enumeration, Ghost(p_enumeration()))
+    len_below_max(s);
+    w_matches(s, &w_enumeration, Ghost(p_enumeration()))
 }
 
 /// Ends of `alt(p_notation_type(), p_enumeration())`.
@@ -610,7 +615,8 @@ pub fn is_enumerated_type(s: &[u32]) -> (r: bool)
     ensures
         r == p_enumerated_type()(s@),
 {
-    matches(s, &ends_enumerated_type, Ghost(p_enumerated_type()))
+    len_below_max(s);
+    w_matches(s, &w_enumerated_type, Ghost(p_enumerated_type()))
 }
 
 /// Ends of `alt(p_tokenized_type(), p_enumerated_type())`.
@@ -651,7 +657,8 @@ pub fn is_att_type(s: &[u32]) -> (r: bool)
     ensures
         r == p_att_type()(s@),
 {
-    matches(s, &ends_att_type, Ghost(p_att_type()))
+    len_below_max(s);
+    w_matches(s, &w_att_type, Ghost(p_att_type()))
 }
 
 /// Ends of `'#REQUIRED'`.
@@ -773,7 +780,8 @@ pub fn is_default_decl(s: &[u32]) -> (r: bool)
     ensures
         r == p_default_decl()(s@),
 {
-    matches(s, &ends_default_decl, Ghost(p_default_decl()))
+    len_below_max(s);
+    w_matches(s, &w_default_decl, Ghost(p_default_decl()))
 }
 
 /// Ends of `cat(p_s(), p_default_decl())`.
@@ -847,7 +855,8 @@ pub fn is_att_def(s: &[u32]) -> (r: bool)
     ensures
         r == p_att_def()(s@),
 {
-    matches(s, &ends_att_def, Ghost(p_att_def()))
+    len_below_max(s);
+    w_matches(s, &w_att_def, Ghost(p_att_def()))
 }
 
 /// Ends of `'<!ATTLIST'`.
@@ -964,97 +973,8 @@ pub fn is_attlist_decl(s: &[u32]) -> (r: bool)
     ensures
         r == p_attlist_decl()(s@),
 {
-    matches(s, &ends_attlist_decl, Ghost(p_attlist_decl()))
-}
-
-/// Dense ends of `p_string_type()`, for callers not yet migrated (decision 0015).
-pub fn ends_string_type(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_string_type(), r@),
-{
-    dense_of_fn(s, k, &w_string_type, Ghost(p_string_type()))
-}
-
-/// Dense ends of `p_tokenized_type()`, for callers not yet migrated (decision 0015).
-pub fn ends_tokenized_type(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_tokenized_type(), r@),
-{
-    dense_of_fn(s, k, &w_tokenized_type, Ghost(p_tokenized_type()))
-}
-
-/// Dense ends of `p_notation_type()`, for callers not yet migrated (decision 0015).
-pub fn ends_notation_type(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_notation_type(), r@),
-{
-    dense_of_fn(s, k, &w_notation_type, Ghost(p_notation_type()))
-}
-
-/// Dense ends of `p_enumeration()`, for callers not yet migrated (decision 0015).
-pub fn ends_enumeration(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_enumeration(), r@),
-{
-    dense_of_fn(s, k, &w_enumeration, Ghost(p_enumeration()))
-}
-
-/// Dense ends of `p_enumerated_type()`, for callers not yet migrated (decision 0015).
-pub fn ends_enumerated_type(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_enumerated_type(), r@),
-{
-    dense_of_fn(s, k, &w_enumerated_type, Ghost(p_enumerated_type()))
-}
-
-/// Dense ends of `p_att_type()`, for callers not yet migrated (decision 0015).
-pub fn ends_att_type(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_att_type(), r@),
-{
-    dense_of_fn(s, k, &w_att_type, Ghost(p_att_type()))
-}
-
-/// Dense ends of `p_default_decl()`, for callers not yet migrated (decision 0015).
-pub fn ends_default_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_default_decl(), r@),
-{
-    dense_of_fn(s, k, &w_default_decl, Ghost(p_default_decl()))
-}
-
-/// Dense ends of `p_att_def()`, for callers not yet migrated (decision 0015).
-pub fn ends_att_def(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_att_def(), r@),
-{
-    dense_of_fn(s, k, &w_att_def, Ghost(p_att_def()))
-}
-
-/// Dense ends of `p_attlist_decl()`, for callers not yet migrated (decision 0015).
-pub fn ends_attlist_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_attlist_decl(), r@),
-{
-    dense_of_fn(s, k, &w_attlist_decl, Ghost(p_attlist_decl()))
+    len_below_max(s);
+    w_matches(s, &w_attlist_decl, Ghost(p_attlist_decl()))
 }
 
 } // verus!

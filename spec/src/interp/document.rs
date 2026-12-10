@@ -24,7 +24,7 @@ use crate::interp::entities::w_star_misc;
 #[cfg(verus_only)]
 use crate::interp::prolog::prolog_gen;
 use crate::interp::prolog::w_prolog_gen;
-use crate::interp::wends::{Ends, from_dense, w_cat3};
+use crate::interp::wends::{Ends, w_cat3};
 #[cfg(verus_only)]
 use crate::prolog::{p_misc, p_prolog};
 use vstd::prelude::*;
@@ -33,10 +33,10 @@ verus! {
 
 /// Ends of `prolog root Misc*` from position 0, with the root element's table `tel` for the
 /// language `root`.
-pub fn document_ends(s: &[u32], tel: &[Vec<bool>], Ghost(root): Ghost<Lang>) -> (r: bool)
+pub fn document_ends(s: &[u32], tel: &[Ends], Ghost(root): Ghost<Lang>) -> (r: bool)
     requires
         tel@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, root, #[trigger] tel@[k]@),
+        forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, root, tel@[k]@),
     ensures
         r == cat(p_prolog(), cat(root, star(p_misc())))(s@),
 {
@@ -57,11 +57,11 @@ pub fn document_ends(s: &[u32], tel: &[Vec<bool>], Ghost(root): Ghost<Lang>) -> 
             _s2@ == s@,
             k2 <= _s2@.len(),
             tel@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, _gr@, #[trigger] tel@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, _gr@, tel@[k]@),
         ensures
             r.wf(),
             is_ends(_s2@, k2 as int, _gr@, r@),
-        { from_dense(tel[k2].as_slice()) };
+        { tel[k2].copy() };
     let prolog = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
