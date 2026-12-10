@@ -1,9 +1,9 @@
 //! The theorem statements of Phase 3 (plan §6.2; decision 0017), written before any proof.
 //!
 //! Each statement is a `spec fn` over the parser's result, so that the parser's entry point can
-//! promise all of them in one `ensures` (`parse_contract`). Nothing here is proven: these are the
-//! statements under review. Once decision 0017 is accepted they are frozen, and changing one
-//! needs a decision record (AGENTS.md, rules for proofs and code).
+//! promise all of them in one `ensures` (`parse_contract`). Nothing here is proven yet. Decision
+//! 0017 is accepted, so these statements are frozen: changing one needs a decision record
+//! (AGENTS.md, rules for proofs and code).
 //!
 //! T1 (memory safety), T2 (no panics) and T3 (termination) are properties of the crate rather than
 //! of a result, and are stated in decision 0017 with how they are checked. T8 (the spec says the
@@ -64,7 +64,7 @@ pub open spec fn t7_classes(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {
 }
 
 /// **T7, exact.** The parser's outcome is the spec's: the same document, the same rule, the same
-/// limit. With T5 and T6 this is the whole outcome; decision 0017 proposes it as the v1 target,
+/// limit. With T5 and T6 this is the whole outcome; decision 0017 sets it as the v1 target,
 /// with `t7_classes` as the fallback that a decision record would have to choose.
 pub open spec fn t7_exact(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {
     outcome_ok(chars_of(x), r, spec_bytes_result(x, b))

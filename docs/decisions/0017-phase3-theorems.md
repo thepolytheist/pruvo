@@ -1,8 +1,8 @@
 # 0017: The Phase 3 theorem statements
 
-- **Status:** Proposed. On acceptance the statements in `parser/src/theorems.rs` and the entry
-  point's signature below are frozen: changing one needs a new decision record (AGENTS.md, rules
-  for proofs and code).
+- **Status:** Accepted (#135; accepted 2026-12-10). The statements in `parser/src/theorems.rs`
+  and the entry point's signature below are frozen: changing one needs a new decision record
+  (AGENTS.md, rules for proofs and code).
 - **Date:** 2026-12-09
 - **Plan step:** Phase 3, step 1 of plan §6.3: write the theorem statements first, review them
   (with the advisor, Phase 0 step 0.5), freeze them, then prove them.
