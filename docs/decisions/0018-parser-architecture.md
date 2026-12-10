@@ -47,11 +47,19 @@ Each stage is a separate module of `parser/src/` with its own contract and cost 
 | Decode | bytes → `Result<Vec<u32>, Rule>` | `encoding::bytes_chars` (decision 0014) |
 | Normalize | characters → line ends normalized | `normalize::le_norm` |
 | Recognize | text → a *skeleton* or `None` | `document::p_document` (both directions) |
-| Check | skeleton → the first failing rule, if any | each predicate of `spec_document_result`, in its order |
-| Read the DTD | skeleton → the DTD as read, within the budget | `params::dtd_read_b` (decision 0008) |
-| Expand and measure | skeleton + DTD → measures or a limit | `expansion::spec_expansion_result`, `tree_exceeds` |
-| Build | skeleton + DTD → raw tree → document | `tree::doc_tree`, `outcome::document_of` |
+| Check A | skeleton → the first failing rule, if any | the subset's rules, Element Type Match, Unique Att Spec, the four entity WFCs |
+| Read the DTD, expand | skeleton + budget → the DTD as read, then a rule, a limit or measures | `params::dtd_read_b` (decision 0008), `expansion::spec_expansion_result` |
+| Check B | skeleton + DTD as read → the first failing rule, if any | `entities_element_type_match`, `ns_qnames`, `ns_ncnames`, `out_of_scope_unread` |
+| Tree limits | skeleton + DTD + budget → a limit, if any | `tree_exceeds`, for depth, count and size in that order |
+| Namespaces, build | skeleton + DTD → the first namespace constraint broken, or raw tree → document | `nsc_rule_of`, `tree::doc_tree`, `outcome::document_of` |
 | Convert | document → `OutcomeX` | `interp::outcome::outcome_ok`, `interp::docmodel::doc_ok` |
+
+The stages after Recognize run in exactly the order of `spec_document_result`, and each returns
+at its first failure. The budget enters in two places, expansion and the tree's limits, and
+results depend on it (the same document can be accepted under one budget and stop at a limit
+under another), so the checks that come after expansion in the spec's order (Check B, the
+tree's limits, the namespace constraints) run only after it: a document that exceeds the
+expansion budget and also breaks a namespace name rule stops at the limit, as in the spec.
 
 The **skeleton** is the recognizer's output, built in one pass over the text. It records the
 spans of the XML declaration, the prolog's Misc items, the internal subset's declarations and
@@ -74,12 +82,15 @@ specialized to determinism:
 ```text
 fn rec_p(t: &[u32], i: usize, ...) -> (r: Option<usize>)
     ensures
-        r == Some(j) ==> p(t@.subrange(i, j)),                 // sound
+        r == Some(j) ==> p(t@.subrange(i, j))                  // sound, and the end is one
+                         && starts(f, t@, j),                  //   the follower can continue
         (exists|j| p(t@.subrange(i, j)) && starts(f, t@, j))   // complete, relative to
             ==> r is Some,                                      //   the follower f
         det(p, f),                                              // and the end is unique
 ```
 
+Requiring `starts(f, t@, j)` of the returned end matters: for `opt("a")` followed by `"b"` on
+`"ab"`, the end 0 matches `p` but cannot be continued, and the only end a caller can use is 1.
 `det(p, f)` comes from `interp/unique.rs`, with lemmas added there as needed (new proof functions
 in `interp/` change no spec definition). Together, the three clauses say that the recognizer
 finds the one end a document can have, and finds none when there is none. The top-level function
@@ -93,8 +104,10 @@ fixpoint lemma, that the events nest, is proven once against `element_at`.
 
 ### 3. Checking: the spec's order, over the skeleton
 
-The checks run in the order of `spec_document_result`, and the first that fails is returned. Each
-check is a linear (or `N log N`) pass over the skeleton, proven equal to its spec predicate *given
+The checks run in the order of `spec_document_result`, split around the two stages that take the
+budget (section 1): Check A, then the DTD as read and expansion, then Check B, then the tree's
+limits, then the namespace constraints. Within and across the groups, the first failure is
+returned. Each check is a linear (or `N log N`) pass over the skeleton, proven equal to its spec predicate *given
 that all earlier checks passed*, which is exactly what the cascade allows it to assume. For
 example:
 
@@ -137,7 +150,8 @@ forgets to count visible in its own function's proof.
 
 The honesty rule of decision 0017 becomes concrete. Every loop body and recursive call in
 `parser/` adds at least one step, every allocation or growth of `k` elements adds `k`, and a
-function calls only functions whose cost it adds.
+function adds the cost of everything it calls: the returned cost of a `parser/` function, or one
+step for a constant-cost leaf (section 6), never one step for a call whose callees loop.
 
 ### 6. What is reused from `spec/`, and what is not
 
@@ -148,8 +162,10 @@ function calls only functions whose cost it adds.
   not bounded. The parser may adapt their code (copy it into `parser/`, add costs, replace
   matcher calls with skeleton lookups). Proofs can usually be carried over because the contracts
   are the same.
-- **Called:** `interp/` exec functions with no loop and no allocation (character classes such as
-  `is_name_char`), with a cost of one step each.
+- **Called:** `interp/` exec functions whose whole call graph has no loop, no recursion and no
+  allocation (character classes such as `is_name_char`), with a cost of one step each. A
+  function without a loop of its own that calls one that loops (for example
+  `interp::comment::is_comment`, which calls the scan `is_comment_body`) is not in this class.
 
 ### 7. Order of work
 
