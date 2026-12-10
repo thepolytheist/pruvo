@@ -40,10 +40,10 @@ use crate::interp::dtd::is_pes_in_internal_subset;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::dtd::{w_entity_value_without_pe, w_markupdecl_gen};
-use crate::interp::element_decl::{copy_ends, cp_table_full, cp_wtable};
+use crate::interp::element_decl::cp_wtable;
 use crate::interp::ends::*;
 use crate::interp::entities::{copy_slice, seq_eq};
-use crate::interp::entities::{ends_markupdecl_c, find_char, space_run};
+use crate::interp::entities::{find_char, space_run, w_markupdecl_c};
 #[cfg(verus_only)]
 use crate::interp::entities::{lemma_cat_in, lemma_ev_shape, lemma_mid};
 use crate::interp::entity_decl::ends_entity_decl_with;
@@ -75,22 +75,24 @@ verus! {
 
 // --- Ends -------------------------------------------------------------------------------------
 
-/// Ends of `markupdecl | S`, with the content particles decided by `fcp`.
-fn ends_decl_or_s<FC: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, fcp: &FC) -> (r: Vec<bool>)
+/// Windowed ends of `markupdecl | S`, with the content particles decided by `fcp`.
+fn w_decl_or_s<FC: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, fcp: &FC) -> (r: Ends)
     requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, p_cp()),
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(fcp, s, p_cp()),
     ensures
+        r.wf(),
         is_ends(s@, k as int, alt(p_markupdecl(), p_s()), r@),
 {
-    let md = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let md = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
-            ends_fn_at(fcp, s2, p_cp()),
+            k2 <= s2@.len() < usize::MAX,
+            wends_fn_at(fcp, s2, p_cp()),
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, p_markupdecl(), r@),
-        { ends_markupdecl_c(s2, k2, fcp) };
-    ends_alt(s, k, &md, &ends_s, Ghost(p_markupdecl()), Ghost(p_s()))
+        { w_markupdecl_c(s2, k2, fcp) };
+    w_alt(s, k, &md, &w_s, Ghost(p_markupdecl()), Ghost(p_s()))
 }
 
 /// Executable: where whole declarations of `pre` can end, `star(markupdecl | S)` from 0.
@@ -98,24 +100,26 @@ fn decls_table(pre: &[u32]) -> (r: Vec<bool>)
     ensures
         is_ends(pre@, 0, star(alt(p_markupdecl(), p_s())), r@),
 {
-    let t = cp_table_full(pre);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(pre);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == pre@,
             k2 <= _s2@.len(),
             t@.len() == pre@.len() + 1,
-            forall|k: int| 0 <= k <= pre@.len() ==> is_ends(pre@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= pre@.len() ==> (#[trigger] t@[k]).wf() && is_ends(pre@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
-    let item = |s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        { t[k2].copy() };
+    let item = |s2: &[u32], k2: usize| -> (r: Ends)
         requires
-            k2 <= s2@.len(),
-            ends_fn_at(&cp, s2, p_cp()),
+            k2 <= s2@.len() < usize::MAX,
+            wends_fn_at(&cp, s2, p_cp()),
         ensures
+            r.wf(),
             is_ends(s2@, k2 as int, alt(p_markupdecl(), p_s()), r@),
-        { ends_decl_or_s(s2, k2, &cp) };
-    ends_star(pre, 0, &item, Ghost(alt(p_markupdecl(), p_s())))
+        { w_decl_or_s(s2, k2, &cp) };
+    w_star(pre, 0, &item, Ghost(alt(p_markupdecl(), p_s()))).to_dense()
 }
 
 /// Ends of `PEDef` restricted to `PEDef` (`pe_def_and(p_pe_def())`).

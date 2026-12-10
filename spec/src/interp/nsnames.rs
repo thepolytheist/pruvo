@@ -47,9 +47,9 @@ use crate::interp::element_decl::*;
 use crate::interp::ends::*;
 use crate::interp::entities::{dtd_text_of, is_doc_standalone};
 use crate::interp::entities::{
-    element_in_table, ends_att_value_in, ends_empty_when_empty, ends_gt, ends_kw_doctype,
-    ends_opt_xml_decl, ends_reference_in, ends_s_external_id, ends_semi, ends_star_misc,
-    ends_subset_part,
+    element_in_table, ends_empty_when_empty, ends_gt, ends_kw_doctype, ends_opt_xml_decl,
+    ends_s_external_id, ends_semi, ends_star_misc, ends_subset_part, w_att_value_in,
+    w_reference_in,
 };
 use crate::interp::entity_decl::{
     ends_external_id, ends_kw_entity, ends_kw_ndata, ends_kw_percent,
@@ -71,9 +71,9 @@ use crate::interp::notation::{ends_kw_notation, ends_public_id};
 use crate::interp::pi::is_pi_content;
 #[cfg(verus_only)]
 use crate::interp::pi::{lemma_name_has_no_space, lemma_s_then_content, lemma_xml_any_case};
-use crate::interp::wends::Ends;
 #[cfg(verus_only)]
 use crate::interp::wends::wends_fn_at;
+use crate::interp::wends::{Ends, dense_of_fn};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -893,7 +893,16 @@ fn ends_default_decl_n(s: &[u32], k: usize, m: bool) -> (r: Vec<bool>)
             k <= s@.len(),
         ensures
             is_ends(s@, k as int, att_value_in(names_of(ncm(m))), r@),
-        { ends_att_value_in(s, k, &ok, Ghost(names_of(ncm(m)))) };
+        {
+            let w = |s: &[u32], k: usize| -> (r: Ends)
+                requires
+                    k <= s@.len() < usize::MAX,
+                ensures
+                    r.wf(),
+                    is_ends(s@, k as int, att_value_in(names_of(ncm(m))), r@),
+                { w_att_value_in(s, k, &ok, Ghost(names_of(ncm(m)))) };
+            dense_of_fn(s, k, &w, Ghost(att_value_in(names_of(ncm(m)))))
+        };
     let fixed = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
             k <= s@.len(),
@@ -1047,7 +1056,14 @@ fn ends_entity_value_n(s: &[u32], k: usize, m: bool) -> (r: Vec<bool>)
                 ensures
                     r == names_of(ncm(m))(n@),
                 { is_ncm(n, m) };
-            ends_reference_in(s, k, &ok, Ghost(names_of(ncm(m))))
+            let w = |s: &[u32], k: usize| -> (r: Ends)
+                requires
+                    k <= s@.len() < usize::MAX,
+                ensures
+                    r.wf(),
+                    is_ends(s@, k as int, reference_in(names_of(ncm(m))), r@),
+                { w_reference_in(s, k, &ok, Ghost(names_of(ncm(m)))) };
+            dense_of_fn(s, k, &w, Ghost(reference_in(names_of(ncm(m)))))
         };
     let dq = |s: &[u32], k: usize| -> (r: Vec<bool>)
         requires
