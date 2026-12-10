@@ -814,11 +814,12 @@ fn w_cp_table_step(s: &[u32], prev: &[Ends], Ghost(d): Ghost<nat>) -> (t: Vec<En
 /// loop, so stack use does not grow with the depth. `cp_wtable` uses it on each window
 /// between `>`s.
 fn cp_table_whole(s: &[u32]) -> (t: Vec<Ends>)
+    requires
+        s@.len() < usize::MAX,
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
 {
-    len_below_max(s);
     let c = count_lparens(s);
     proof {
         lemma_lparens_len(s@);
@@ -1640,9 +1641,6 @@ pub fn w_element_decl_with<F: Fn(&[u32], usize) -> Ends>(
 }
 
 // --- Checkers -------------------------------------------------------------------------------
-
-
-// --- Dense entry points for callers not yet migrated (decision 0015) ---------------------
 
 /// Executable check for production [48] `cp`.
 pub fn is_cp(s: &[u32]) -> (r: bool)
