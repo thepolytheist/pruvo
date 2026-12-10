@@ -29,13 +29,14 @@ Besides one checker module per spec module, a few files hold shared machinery:
   reading of `params.rs`, and the element tables of `element.rs` (`w_tags_items_table`, used
   by `element_table` and `unique_att_spec_table`), with their leaves in `chardata.rs`,
   `cdata.rs` and `xml_decl.rs`, the entity layer of `entities.rs` (its element tables, the
-  tables of an internal subset, the prolog and entity-value checks), all of `nsnames.rs`,
-  `namespaces.rs` and `names.rs` (`Names` too), and the prolog reading of `docmodel.rs`. The
+  tables of an internal subset, the prolog and entity-value checks), the productions of
+  `nsnames.rs` (only `dtd_ncnames_x` still reads `element_in_table`'s dense rows, which
+  `element.rs` widens), all of `namespaces.rs` and `names.rs` (`Names` too), and the prolog
+  reading of `docmodel.rs`. The
   content-particle tables are built windowed (`cp_wtable` in `element_decl.rs`, `cp_wtable_n`
   in `nsnames.rs`, one window at a time), and `cp_table_full` widens its rows for the checkers
   that still read dense rows. An entry point whose callers cannot bound the input's length
-  first calls `len_below_max`. A migrated
-  function keeps its old dense entry point as a thin wrapper (`dense_of_fn`), and the generic
+  first calls `len_below_max`. A migrated function keeps its old dense entry point as a thin wrapper (`dense_of_fn`), and the generic
   `dtd`, `element_decl` and `element` checkers keep their dense forms beside the windowed
   ones, until their callers have moved.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
