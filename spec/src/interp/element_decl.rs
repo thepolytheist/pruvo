@@ -6,7 +6,7 @@
 //! level down. Depth `lparens(s) + 1` decides [48] for every part of the input `s`
 //! (`lemma_cp_in_input`), and the productions that contain `cp` use that table as their
 //! `cp` operand. No content particle contains `>` (`lemma_cp_avoids_gt`), so
-//! `cp_table_full` builds the table window by window between `>`s, each at its own depth.
+//! `cp_wtable` builds the table window by window between `>`s, each at its own depth.
 
 #[cfg(verus_only)]
 use crate::common::p_s;
@@ -17,14 +17,15 @@ use crate::element_decl::*;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::common::{ends_opt_s, ends_s, w_opt_s, w_s};
+use crate::interp::common::{w_opt_s, w_s};
+#[cfg(verus_only)]
 use crate::interp::ends::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::{
     avoids, free_of, lemma_avoids_alt, lemma_avoids_cat, lemma_avoids_class, lemma_avoids_lit,
     lemma_avoids_opt, lemma_avoids_plus, lemma_avoids_star,
 };
-use crate::interp::names::{ends_name, w_name};
+use crate::interp::names::w_name;
 use crate::interp::wends::*;
 #[cfg(verus_only)]
 use crate::names::{name_char, name_start_char, p_name_grammar};
@@ -810,15 +811,14 @@ fn w_cp_table_step(s: &[u32], prev: &[Ends], Ghost(d): Ghost<nat>) -> (t: Vec<En
 
 /// The windowed table of [48] matches for every start position in `s`, at a depth that
 /// decides [48] for every part of `s` (`lemma_cp_in_input`). Built one depth at a time in a
-/// loop, so stack use does not grow with the depth. `cp_table_full` uses it on each window
+/// loop, so stack use does not grow with the depth. `cp_wtable` uses it on each window
 /// between `>`s.
 fn cp_table_whole(s: &[u32]) -> (t: Vec<Ends>)
     ensures
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
 {
-    let z = no_ends(s);
-    let _zl = z.len();
+    len_below_max(s);
     let c = count_lparens(s);
     proof {
         lemma_lparens_len(s@);
@@ -826,14 +826,13 @@ fn cp_table_whole(s: &[u32]) -> (t: Vec<Ends>)
     let d = c + 1;
     let mut t: Vec<Ends> = Vec::new();
     let mut k: usize = 0;
-    while k < z.len()
+    while k <= s.len()
         invariant
-            z@.len() == s@.len() + 1,
             s@.len() < usize::MAX,
-            k <= z@.len(),
+            k <= s@.len() + 1,
             t@.len() == k,
             forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, cp_at(0), t@[k2]@),
-        decreases z@.len() - k,
+        decreases s@.len() + 1 - k,
     {
         let e = Ends::empty(s.len());
         assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] e@[j] <==> (k <= j && cp_at(0)(s@.subrange(k as int, j)))) by {}
@@ -908,165 +907,6 @@ pub fn count_lparens(s: &[u32]) -> (r: usize)
     c
 }
 
-/// A copy of an ends vector.
-pub fn copy_ends(v: &[bool]) -> (r: Vec<bool>)
-    ensures
-        r@ == v@,
-{
-    vstd::slice::slice_to_vec(v)
-}
-
-/// Ends of [49] with the inner `cp` decided by `f`.
-pub fn ends_choice_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, choice_with(a), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let more = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), ga@))), r@),
-        {
-            ends_cat4(
-                s,
-                k,
-                &ends_opt_s,
-                &ends_lit_x7c,
-                &ends_opt_s,
-                f,
-                Ghost(opt(p_s())),
-                Ghost(lit(str("|"))),
-                Ghost(opt(p_s())),
-                ga,
-            )
-        };
-    let gm: Ghost<Lang> = Ghost(cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), a))));
-    let more_plus = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, plus(gm@), r@),
-        { ends_plus(s, k, &more, gm) };
-    ends_cat6(
-        s,
-        k,
-        &ends_lit_x28,
-        &ends_opt_s,
-        f,
-        &more_plus,
-        &ends_opt_s,
-        &ends_lit_x29,
-        Ghost(lit(str("("))),
-        Ghost(opt(p_s())),
-        Ghost(a),
-        Ghost(plus(cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), a))))),
-        Ghost(opt(p_s())),
-        Ghost(lit(str(")"))),
-    )
-}
-
-/// Ends of [50] with the inner `cp` decided by `f`.
-pub fn ends_seq_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, seq_with(a), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let more = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), ga@))), r@),
-        {
-            ends_cat4(
-                s,
-                k,
-                &ends_opt_s,
-                &ends_lit_x2c,
-                &ends_opt_s,
-                f,
-                Ghost(opt(p_s())),
-                Ghost(lit(str(","))),
-                Ghost(opt(p_s())),
-                ga,
-            )
-        };
-    let gm: Ghost<Lang> = Ghost(cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), a))));
-    let more_star = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, star(gm@), r@),
-        { ends_star(s, k, &more, gm) };
-    ends_cat6(
-        s,
-        k,
-        &ends_lit_x28,
-        &ends_opt_s,
-        f,
-        &more_star,
-        &ends_opt_s,
-        &ends_lit_x29,
-        Ghost(lit(str("("))),
-        Ghost(opt(p_s())),
-        Ghost(a),
-        Ghost(star(cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), a))))),
-        Ghost(opt(p_s())),
-        Ghost(lit(str(")"))),
-    )
-}
-
-/// Ends of `choice | seq` with the inner `cp` decided by `f`.
-pub(crate) fn ends_group_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, alt(choice_with(a), seq_with(a)), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let ch = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, choice_with(ga@), r@),
-        { ends_choice_with(s, k, f, ga) };
-    let sq = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, seq_with(ga@), r@),
-        { ends_seq_with(s, k, f, ga) };
-    ends_alt(s, k, &ch, &sq, Ghost(choice_with(a)), Ghost(seq_with(a)))
-}
-
 /// The characters of `('?' | '*' | '+')`.
 pub open spec fn quantifier_char() -> spec_fn(u32) -> bool {
     |c: u32| c == 0x3F || c == 0x2A || c == 0x2B
@@ -1127,8 +967,7 @@ pub fn cp_wtable(s: &[u32]) -> (t: Vec<Ends>)
     proof {
         lemma_cp_avoids_gt();
     }
-    let z = no_ends(s);
-    let _zl = z.len();
+    len_below_max(s);
     let mut t: Vec<Ends> = Vec::new();
     let mut a: usize = 0;
     let mut done = false;
@@ -1169,32 +1008,6 @@ pub fn cp_wtable(s: &[u32]) -> (t: Vec<Ends>)
         } else {
             a = b + 1;
         }
-    }
-    t
-}
-
-/// The dense table of [48] matches for every start position in `s`, for callers not yet
-/// migrated (decision 0015): `cp_wtable`, each row widened to `s.len() + 1` entries.
-pub fn cp_table_full(s: &[u32]) -> (t: Vec<Vec<bool>>)
-    ensures
-        t@.len() == s@.len() + 1,
-        forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
-{
-    let tw = cp_wtable(s);
-    let mut t: Vec<Vec<bool>> = Vec::new();
-    let mut k: usize = 0;
-    while k < tw.len()
-        invariant
-            tw@.len() == s@.len() + 1,
-            forall|k2: int| 0 <= k2 <= s@.len() ==> (#[trigger] tw@[k2]).wf() && is_ends(s@, k2, p_cp(), tw@[k2]@),
-            k <= tw@.len(),
-            t@.len() == k,
-            forall|k2: int| 0 <= k2 < k ==> is_ends(s@, k2, p_cp(), #[trigger] t@[k2]@),
-        decreases tw@.len() - k,
-    {
-        let row = tw[k].to_dense();
-        t.push(row);
-        k += 1;
     }
     t
 }
@@ -1634,7 +1447,8 @@ pub fn is_mixed(s: &[u32]) -> (r: bool)
     ensures
         r == p_mixed()(s@),
 {
-    matches(s, &ends_mixed, Ghost(p_mixed()))
+    len_below_max(s);
+    w_matches(s, &w_mixed, Ghost(p_mixed()))
 }
 
 // --- Productions that contain `cp` ----------------------------------------------------------
@@ -1830,267 +1644,14 @@ pub fn w_element_decl_with<F: Fn(&[u32], usize) -> Ends>(
 
 // --- Dense entry points for callers not yet migrated (decision 0015) ---------------------
 
-/// Dense ends of `','`, for the dense `ends_seq_with`.
-fn ends_lit_x2c(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(",")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x2c, Ghost(lit(str(","))))
-}
-
-/// Dense ends of `lit(str("("))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x28(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("(")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x28, Ghost(lit(str("("))))
-}
-
-/// Dense ends of `lit(str(")"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x29(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(")")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x29, Ghost(lit(str(")"))))
-}
-
-/// Dense ends of `lit(str("|"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x7c(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("|")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x7c, Ghost(lit(str("|"))))
-}
-
-/// Dense ends of `lit(str("EMPTY"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_empty(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("EMPTY")), r@),
-{
-    dense_of_fn(s, k, &w_lit_empty, Ghost(lit(str("EMPTY"))))
-}
-
-/// Dense ends of `lit(str("ANY"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_any(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("ANY")), r@),
-{
-    dense_of_fn(s, k, &w_lit_any, Ghost(lit(str("ANY"))))
-}
-
-/// Dense ends of `lit(str("<!ELEMENT"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_element(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("<!ELEMENT")), r@),
-{
-    dense_of_fn(s, k, &w_lit_element, Ghost(lit(str("<!ELEMENT"))))
-}
-
-/// Dense ends of `lit(str(">"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(">")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x3e, Ghost(lit(str(">"))))
-}
-
-/// Dense ends of `opt(quantifier())`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_opt_quantifier(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, opt(quantifier()), r@),
-{
-    dense_of_fn(s, k, &w_opt_quantifier, Ghost(opt(quantifier())))
-}
-
-/// Dense ends of `p_mixed()`, for callers not yet migrated (decision 0015).
-pub fn ends_mixed(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_mixed(), r@),
-{
-    dense_of_fn(s, k, &w_mixed, Ghost(p_mixed()))
-}
-
-/// Ends of [47] with the inner `cp` decided by `f`.
-pub(crate) fn ends_children_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, cat(alt(choice_with(a), seq_with(a)), opt(quantifier())), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let group = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, alt(choice_with(ga@), seq_with(ga@)), r@),
-        { ends_group_with(s, k, f, ga) };
-    ends_cat(
-        s,
-        k,
-        &group,
-        &ends_opt_quantifier,
-        Ghost(alt(choice_with(a), seq_with(a))),
-        Ghost(opt(quantifier())),
-    )
-}
-
-/// Ends of [46] with the inner `cp` decided by `f`.
-fn ends_content_spec_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, content_spec_with(a), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let children = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, cat(alt(choice_with(ga@), seq_with(ga@)), opt(quantifier())), r@),
-        { ends_children_with(s, k, f, ga) };
-    let mixed_or_children = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(
-                s@,
-                k as int,
-                alt(p_mixed(), cat(alt(choice_with(ga@), seq_with(ga@)), opt(quantifier()))),
-                r@,
-            ),
-        {
-            ends_alt(
-                s,
-                k,
-                &ends_mixed,
-                &children,
-                Ghost(p_mixed()),
-                Ghost(cat(alt(choice_with(ga@), seq_with(ga@)), opt(quantifier()))),
-            )
-        };
-    let any_or = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(
-                s@,
-                k as int,
-                alt(
-                    lit(str("ANY")),
-                    alt(p_mixed(), cat(alt(choice_with(ga@), seq_with(ga@)), opt(quantifier()))),
-                ),
-                r@,
-            ),
-        {
-            ends_alt(
-                s,
-                k,
-                &ends_lit_any,
-                &mixed_or_children,
-                Ghost(lit(str("ANY"))),
-                Ghost(alt(p_mixed(), cat(alt(choice_with(ga@), seq_with(ga@)), opt(quantifier())))),
-            )
-        };
-    ends_alt(
-        s,
-        k,
-        &ends_lit_empty,
-        &any_or,
-        Ghost(lit(str("EMPTY"))),
-        Ghost(
-            alt(
-                lit(str("ANY")),
-                alt(p_mixed(), cat(alt(choice_with(a), seq_with(a)), opt(quantifier()))),
-            ),
-        ),
-    )
-}
-
-/// Ends of [45] with the inner `cp` decided by `f`.
-pub fn ends_element_decl_with<F: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    f: &F,
-    Ghost(a): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(f, s, a),
-    ensures
-        is_ends(s@, k as int, element_decl_with(a), r@),
-{
-    let ga: Ghost<Lang> = Ghost(a);
-    let spec = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(f, s, ga@),
-        ensures
-            is_ends(s@, k as int, content_spec_with(ga@), r@),
-        { ends_content_spec_with(s, k, f, ga) };
-    ends_cat7(
-        s,
-        k,
-        &ends_lit_element,
-        &ends_s,
-        &ends_name,
-        &ends_s,
-        &spec,
-        &ends_opt_s,
-        &ends_lit_x3e,
-        Ghost(lit(str("<!ELEMENT"))),
-        Ghost(p_s()),
-        Ghost(p_name_grammar()),
-        Ghost(p_s()),
-        Ghost(content_spec_with(a)),
-        Ghost(opt(p_s())),
-        Ghost(lit(str(">"))),
-    )
-}
-
 /// Executable check for production [48] `cp`.
 pub fn is_cp(s: &[u32]) -> (r: bool)
     ensures
         r == p_cp()(s@),
 {
-    let t = cp_table_full(s);
+    let t = cp_wtable(s);
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    t[0][s.len()]
+    t[0].get(s.len())
 }
 
 /// Executable check for production [49] `choice`.
@@ -2098,19 +1659,20 @@ pub fn is_choice(s: &[u32]) -> (r: bool)
     ensures
         r == p_choice()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
-    let e = ends_choice_with(s, 0, &cp, Ghost(p_cp()));
+        { t[k2].copy() };
+    let e = w_choice_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [50] `seq`.
@@ -2118,19 +1680,20 @@ pub fn is_seq(s: &[u32]) -> (r: bool)
     ensures
         r == p_seq()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
-    let e = ends_seq_with(s, 0, &cp, Ghost(p_cp()));
+        { t[k2].copy() };
+    let e = w_seq_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [47] `children`.
@@ -2138,19 +1701,20 @@ pub fn is_children(s: &[u32]) -> (r: bool)
     ensures
         r == p_children()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
-    let e = ends_children_with(s, 0, &cp, Ghost(p_cp()));
+        { t[k2].copy() };
+    let e = w_children_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [46] `contentspec`.
@@ -2158,19 +1722,20 @@ pub fn is_content_spec(s: &[u32]) -> (r: bool)
     ensures
         r == p_content_spec()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
-    let e = ends_content_spec_with(s, 0, &cp, Ghost(p_cp()));
+        { t[k2].copy() };
+    let e = w_content_spec_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [45] `elementdecl`.
@@ -2178,19 +1743,20 @@ pub fn is_element_decl(s: &[u32]) -> (r: bool)
     ensures
         r == p_element_decl()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
-    let e = ends_element_decl_with(s, 0, &cp, Ghost(p_cp()));
+        { t[k2].copy() };
+    let e = w_element_decl_with(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// With [48] for `cp`, the parameterized forms are the productions.

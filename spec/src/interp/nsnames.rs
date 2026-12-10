@@ -46,7 +46,6 @@ use crate::interp::dtd::{is_ev_char_dquote, is_ev_char_squote, w_lit_x22, w_lit_
 use crate::interp::element_decl::*;
 #[cfg(verus_only)]
 use crate::interp::ends::{is_ends, lemma_starts_with_lit};
-use crate::interp::ends::{next_sep, no_ends};
 use crate::interp::entities::{dtd_text_of, is_doc_standalone};
 use crate::interp::entities::{
     element_in_table, w_att_value_in, w_empty_when_empty, w_gt, w_kw_doctype, w_opt_xml_decl,
@@ -75,6 +74,7 @@ use crate::interp::wends::{
     Ends, embed_w, w_alt, w_cat, w_cat3, w_cat4, w_cat5, w_cat6, w_cat7, w_cat8, w_cat9, w_class,
     w_opt, w_star, w_whole_from,
 };
+use crate::interp::wends::{len_below_max, next_sep};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -441,19 +441,17 @@ fn cp_table_whole_n(s: &[u32], m: bool) -> (t: Vec<Ends>)
     proof {
         lemma_lparens_len(s@);
     }
-    let e = no_ends(s);
-    let _el = e.len();
+    len_below_max(s);
     let c1 = c + 1;
     let mut t: Vec<Ends> = Vec::new();
     let mut k: usize = 0;
-    while k < e.len()
+    while k <= s.len()
         invariant
-            e@.len() == s@.len() + 1,
             s@.len() < usize::MAX,
-            k <= e@.len(),
+            k <= s@.len() + 1,
             t@.len() == k,
             forall|k2: int| 0 <= k2 < k ==> (#[trigger] t@[k2]).wf() && is_ends(s@, k2, cp_at_n(qm(m), 0), t@[k2]@),
-        decreases e@.len() - k,
+        decreases s@.len() + 1 - k,
     {
         let r = Ends::empty(s.len());
         assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && cp_at_n(qm(m), 0)(s@.subrange(k as int, j)))) by {}
@@ -546,8 +544,7 @@ pub fn cp_wtable_n(s: &[u32], m: bool) -> (t: Vec<Ends>)
     proof {
         lemma_cp_n_avoids_gt(m);
     }
-    let z = no_ends(s);
-    let _zl = z.len();
+    len_below_max(s);
     let mut t: Vec<Ends> = Vec::new();
     let mut a: usize = 0;
     let mut done = false;
@@ -1742,8 +1739,7 @@ pub fn dtd_qnames_x(t: &[u32], x: &[u32], d: &[u32], i: usize) -> (r: bool)
 {
     let lx = is_int_subset(x);
     let p = slice_subrange(t, 0, i);
-    let z = no_ends(p);
-    let _zl = z.len();
+    len_below_max(p);
     let e = w_prolog_with_n(p, 0, x, lx, true);
     proof {
         assert(p@.subrange(0, p@.len() as int) =~= p@);
@@ -1771,7 +1767,7 @@ pub fn dtd_ncnames_x(t: &[u32], x: &[u32], d: &[u32], i: usize, j: usize) -> (r:
     proof {
         assert(el@.subrange(0, el@.len() as int) =~= el@);
     }
-    tb[0][el.len()]
+    tb[0].get(el.len())
 }
 
 /// The two rules on the part of the document `s` that is not its tree (`dtd_qnames`,

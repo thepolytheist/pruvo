@@ -19,6 +19,7 @@ use crate::grammar::Lang;
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::grammar::{avoids, free_of, lemma_plus_class, lemma_star_class};
+use crate::interp::wends::next_sep;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -936,27 +937,6 @@ pub fn table_of<F: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], f: &F, Ghost(l): G
 }
 
 // --- Tables by windows ----------------------------------------------------------------------
-
-/// The first position at or after `a` that holds `sep`, or the end of `s`.
-pub fn next_sep(s: &[u32], a: usize, sep: u32) -> (b: usize)
-    requires
-        a <= s@.len(),
-    ensures
-        a <= b <= s@.len(),
-        b == s@.len() || s@[b as int] == sep,
-        forall|j: int| a <= j < b ==> s@[j] != sep,
-{
-    let mut b = a;
-    while b < s.len() && s[b] != sep
-        invariant
-            a <= b <= s@.len(),
-            forall|j: int| a <= j < b ==> s@[j] != sep,
-        decreases s@.len() - b,
-    {
-        b += 1;
-    }
-    b
-}
 
 /// Ends of `A B` when no string in `A` contains `c` and every string in `B` starts with `c`: the
 /// only split is at the first `c` from `k`, so `B` is matched from there alone. (`ends_cat`

@@ -12,7 +12,7 @@ use crate::interp::grammar::*;
 use crate::interp::names::is_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
-use crate::interp::wends::{Ends, dense_of_fn, w_whole_from};
+use crate::interp::wends::{Ends, w_whole_from};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -615,16 +615,6 @@ pub fn w_pe_reference(s: &[u32], k: usize) -> (r: Ends)
         lemma_starts_with_lit(str("%"), cat(p_name_grammar(), lit(str(";"))));
     }
     w_whole_from(s, k, &is_pe_reference, Ghost(p_pe_reference()), 0x25)
-}
-
-/// Ends of [67] `Reference`.
-pub fn ends_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_reference(), r@),
-{
-    dense_of_fn(s, k, &w_reference, Ghost(p_reference()))
 }
 
 /// Windowed ends of [67] `Reference`.

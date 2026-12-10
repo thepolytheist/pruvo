@@ -12,7 +12,7 @@ use crate::interp::ends::is_ends;
 use crate::interp::grammar::contains_exec;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
-use crate::interp::wends::{Ends, dense_of_fn};
+use crate::interp::wends::Ends;
 use vstd::prelude::*;
 
 verus! {
@@ -117,16 +117,6 @@ fn char_data_step(s: &[u32], k: usize, j: usize) -> (r: bool)
         return false;
     }
     !(j - k >= 2 && s[j - 2] == 0x5D && s[j - 1] == 0x5D && c == 0x3E)
-}
-
-/// Ends of [14] `CharData` (the windowed scan, widened).
-pub fn ends_char_data(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_char_data(), r@),
-{
-    dense_of_fn(s, k, &w_char_data, Ghost(p_char_data()))
 }
 
 /// Windowed ends of [14] `CharData`, in one forward scan from `k`: the window from `k` to

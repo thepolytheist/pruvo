@@ -22,25 +22,22 @@ use crate::entity_decl::*;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::attlist::ends_attlist_decl;
 use crate::interp::attlist::w_attlist_decl;
 use crate::interp::chars::is_char;
 use crate::interp::comment::w_comment;
 use crate::interp::common::w_entity_value;
 use crate::interp::common::w_opt_s;
 use crate::interp::common::w_s;
-use crate::interp::common::{ends_entity_value, ends_opt_s, ends_s};
+use crate::interp::element_decl::cp_wtable;
 use crate::interp::element_decl::w_element_decl_with;
-use crate::interp::element_decl::{copy_ends, cp_table_full, ends_element_decl_with};
 #[cfg(verus_only)]
 use crate::interp::element_decl::{element_decl_with, lemma_element_decl_with};
+#[cfg(verus_only)]
 use crate::interp::ends::*;
-use crate::interp::entity_decl::ends_entity_decl_with;
 #[cfg(verus_only)]
 use crate::interp::entity_decl::lemma_entity_decl_with;
 use crate::interp::entity_decl::w_entity_decl_with;
 use crate::interp::entity_decl::w_external_id;
-use crate::interp::names::ends_name;
 use crate::interp::names::w_name;
 use crate::interp::notation::w_notation_decl;
 use crate::interp::pi::w_pi;
@@ -333,7 +330,8 @@ pub fn is_decl_sep(s: &[u32]) -> (r: bool)
     ensures
         r == p_decl_sep()(s@),
 {
-    matches(s, &ends_decl_sep, Ghost(p_decl_sep()))
+    len_below_max(s);
+    w_matches(s, &w_decl_sep, Ghost(p_decl_sep()))
 }
 
 /// Ends of `cat(p_s(), p_external_id())`.
@@ -700,308 +698,6 @@ pub fn w_doctypedecl_gen<FC: Fn(&[u32], usize) -> Ends>(
 
 // --- Dense entry points for callers not yet migrated (decision 0015) ---------------------
 
-/// Dense ends of `entity_value_without_pe()`, for callers not yet migrated (decision 0015).
-pub fn ends_entity_value_without_pe(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, entity_value_without_pe(), r@),
-{
-    dense_of_fn(s, k, &w_entity_value_without_pe, Ghost(entity_value_without_pe()))
-}
-
-/// Dense ends of `p_decl_sep()`, for callers not yet migrated (decision 0015).
-pub fn ends_decl_sep(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_decl_sep(), r@),
-{
-    dense_of_fn(s, k, &w_decl_sep, Ghost(p_decl_sep()))
-}
-
-/// Dense ends of `lit(str("<!DOCTYPE"))`, for the dense generics kept for callers not yet migrated.
-fn ends_lit_doctype(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("<!DOCTYPE")), r@),
-{
-    dense_of_fn(s, k, &w_lit_doctype, Ghost(lit(str("<!DOCTYPE"))))
-}
-
-/// Dense ends of `lit(str(">"))`, for the dense generics kept for callers not yet migrated.
-fn ends_lit_x3e(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(">")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x3e, Ghost(lit(str(">"))))
-}
-
-/// Dense ends of `lit(str("["))`, for the dense generics kept for callers not yet migrated.
-fn ends_lit_x5b(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("[")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x5b, Ghost(lit(str("["))))
-}
-
-/// Dense ends of `lit(str("]"))`, for the dense generics kept for callers not yet migrated.
-fn ends_lit_x5d(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("]")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x5d, Ghost(lit(str("]"))))
-}
-
-/// Dense ends of `alt(p_notation_decl(), alt(p_pi(), p_comment()))`, for the dense generics kept for callers not yet migrated.
-fn ends_notation_pi_comment(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, alt(p_notation_decl(), alt(p_pi(), p_comment())), r@),
-{
-    dense_of_fn(s, k, &w_notation_pi_comment, Ghost(alt(p_notation_decl(), alt(p_pi(), p_comment()))))
-}
-
-/// Dense ends of `opt(cat(p_s(), p_external_id()))`, for the dense generics kept for callers not yet migrated.
-fn ends_opt_s_external_id(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, opt(cat(p_s(), p_external_id())), r@),
-{
-    dense_of_fn(s, k, &w_opt_s_external_id, Ghost(opt(cat(p_s(), p_external_id()))))
-}
-
-/// Ends of `markupdecl_gen_a(cp, ev, al)`.
-#[allow(clippy::too_many_arguments)]
-pub fn ends_markupdecl_gen_a<
-    FC: Fn(&[u32], usize) -> Vec<bool>,
-    FE: Fn(&[u32], usize) -> Vec<bool>,
-    FA: Fn(&[u32], usize) -> Vec<bool>,
->(
-    s: &[u32],
-    k: usize,
-    fcp: &FC,
-    Ghost(cp): Ghost<Lang>,
-    fev: &FE,
-    Ghost(ev): Ghost<Lang>,
-    fal: &FA,
-    Ghost(al): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, cp),
-        ends_fn_at(fev, s, ev),
-        ends_fn_at(fal, s, al),
-    ensures
-        is_ends(s@, k as int, markupdecl_gen_a(cp, ev, al), r@),
-{
-    let gcp: Ghost<Lang> = Ghost(cp);
-    let gev: Ghost<Lang> = Ghost(ev);
-    let gal: Ghost<Lang> = Ghost(al);
-    let el = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-        ensures
-            is_ends(s@, k as int, element_decl_with(gcp@), r@),
-        { ends_element_decl_with(s, k, fcp, gcp) };
-    let ent = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fev, s, gev@),
-        ensures
-            is_ends(s@, k as int, entity_decl_with(gev@), r@),
-        { ends_entity_decl_with(s, k, fev, gev) };
-    let ent_or = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fev, s, gev@),
-        ensures
-            is_ends(s@, k as int, alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment()))), r@),
-        { ends_alt(s, k, &ent, &ends_notation_pi_comment, Ghost(entity_decl_with(gev@)), Ghost(alt(p_notation_decl(), alt(p_pi(), p_comment())))) };
-    let att_or = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fev, s, gev@),
-            ends_fn_at(fal, s, gal@),
-        ensures
-            is_ends(s@, k as int, alt(gal@, alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment())))), r@),
-        { ends_alt(s, k, fal, &ent_or, gal, Ghost(alt(entity_decl_with(gev@), alt(p_notation_decl(), alt(p_pi(), p_comment()))))) };
-    ends_alt(
-        s,
-        k,
-        &el,
-        &att_or,
-        Ghost(element_decl_with(cp)),
-        Ghost(alt(al, alt(entity_decl_with(ev), alt(p_notation_decl(), alt(p_pi(), p_comment()))))),
-    )
-}
-
-/// Ends of `int_subset_gen_a(cp, ev, al)`.
-#[allow(clippy::too_many_arguments)]
-pub fn ends_int_subset_gen_a<
-    FC: Fn(&[u32], usize) -> Vec<bool>,
-    FE: Fn(&[u32], usize) -> Vec<bool>,
-    FA: Fn(&[u32], usize) -> Vec<bool>,
->(
-    s: &[u32],
-    k: usize,
-    fcp: &FC,
-    Ghost(cp): Ghost<Lang>,
-    fev: &FE,
-    Ghost(ev): Ghost<Lang>,
-    fal: &FA,
-    Ghost(al): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, cp),
-        ends_fn_at(fev, s, ev),
-        ends_fn_at(fal, s, al),
-    ensures
-        is_ends(s@, k as int, int_subset_gen_a(cp, ev, al), r@),
-{
-    let gcp: Ghost<Lang> = Ghost(cp);
-    let gev: Ghost<Lang> = Ghost(ev);
-    let gal: Ghost<Lang> = Ghost(al);
-    let md = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-            ends_fn_at(fev, s, gev@),
-            ends_fn_at(fal, s, gal@),
-        ensures
-            is_ends(s@, k as int, markupdecl_gen_a(gcp@, gev@, gal@), r@),
-        { ends_markupdecl_gen_a(s, k, fcp, gcp, fev, gev, fal, gal) };
-    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-            ends_fn_at(fev, s, gev@),
-            ends_fn_at(fal, s, gal@),
-        ensures
-            is_ends(s@, k as int, alt(markupdecl_gen_a(gcp@, gev@, gal@), p_decl_sep()), r@),
-        { ends_alt(s, k, &md, &ends_decl_sep, Ghost(markupdecl_gen_a(gcp@, gev@, gal@)), Ghost(p_decl_sep())) };
-    ends_star(s, k, &item, Ghost(alt(markupdecl_gen_a(cp, ev, al), p_decl_sep())))
-}
-
-/// Ends of `markupdecl_gen(cp, ev)`.
-pub fn ends_markupdecl_gen<FC: Fn(&[u32], usize) -> Vec<bool>, FE: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    fcp: &FC,
-    Ghost(cp): Ghost<Lang>,
-    fev: &FE,
-    Ghost(ev): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, cp),
-        ends_fn_at(fev, s, ev),
-    ensures
-        is_ends(s@, k as int, markupdecl_gen(cp, ev), r@),
-{
-    assert(markupdecl_gen(cp, ev) == markupdecl_gen_a(cp, ev, p_attlist_decl()));
-    ends_markupdecl_gen_a(s, k, fcp, Ghost(cp), fev, Ghost(ev), &ends_attlist_decl, Ghost(p_attlist_decl()))
-}
-
-/// Ends of `int_subset_gen(cp, ev)`.
-pub fn ends_int_subset_gen<FC: Fn(&[u32], usize) -> Vec<bool>, FE: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    fcp: &FC,
-    Ghost(cp): Ghost<Lang>,
-    fev: &FE,
-    Ghost(ev): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, cp),
-        ends_fn_at(fev, s, ev),
-    ensures
-        is_ends(s@, k as int, int_subset_gen(cp, ev), r@),
-{
-    assert(int_subset_gen(cp, ev) == int_subset_gen_a(cp, ev, p_attlist_decl()));
-    ends_int_subset_gen_a(s, k, fcp, Ghost(cp), fev, Ghost(ev), &ends_attlist_decl, Ghost(p_attlist_decl()))
-}
-
-/// Ends of `doctypedecl_gen(cp)`.
-pub fn ends_doctypedecl_gen<FC: Fn(&[u32], usize) -> Vec<bool>>(
-    s: &[u32],
-    k: usize,
-    fcp: &FC,
-    Ghost(cp): Ghost<Lang>,
-) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, cp),
-    ensures
-        is_ends(s@, k as int, doctypedecl_gen(cp), r@),
-{
-    let gcp: Ghost<Lang> = Ghost(cp);
-    let isub = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-        ensures
-            is_ends(s@, k as int, int_subset_gen(gcp@, p_entity_value()), r@),
-        { ends_int_subset_gen(s, k, fcp, gcp, &ends_entity_value, Ghost(p_entity_value())) };
-    let bracket = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-        ensures
-            is_ends(s@, k as int, cat(lit(str("[")), cat(int_subset_gen(gcp@, p_entity_value()), cat(lit(str("]")), opt(p_s())))), r@),
-        {
-            ends_cat4(
-                s,
-                k,
-                &ends_lit_x5b,
-                &isub,
-                &ends_lit_x5d,
-                &ends_opt_s,
-                Ghost(lit(str("["))),
-                Ghost(int_subset_gen(gcp@, p_entity_value())),
-                Ghost(lit(str("]"))),
-                Ghost(opt(p_s())),
-            )
-         };
-    let opt_bracket = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
-        ensures
-            is_ends(s@, k as int, opt(cat(lit(str("[")), cat(int_subset_gen(gcp@, p_entity_value()), cat(lit(str("]")), opt(p_s()))))), r@),
-        { ends_opt(s, k, &bracket, Ghost(cat(lit(str("[")), cat(int_subset_gen(gcp@, p_entity_value()), cat(lit(str("]")), opt(p_s())))))) };
-    ends_cat7(
-        s,
-        k,
-        &ends_lit_doctype,
-        &ends_s,
-        &ends_name,
-        &ends_opt_s_external_id,
-        &ends_opt_s,
-        &opt_bracket,
-        &ends_lit_x3e,
-        Ghost(lit(str("<!DOCTYPE"))),
-        Ghost(p_s()),
-        Ghost(p_name_grammar()),
-        Ghost(opt(cat(p_s(), p_external_id()))),
-        Ghost(opt(p_s())),
-        Ghost(opt(cat(lit(str("[")), cat(int_subset_gen(cp, p_entity_value()), cat(lit(str("]")), opt(p_s())))))),
-        Ghost(lit(str(">"))),
-    )
-}
-
 // --- Checkers -------------------------------------------------------------------------------
 
 /// Executable check for production [29] `markupdecl`.
@@ -1009,22 +705,23 @@ pub fn is_markupdecl(s: &[u32]) -> (r: bool)
     ensures
         r == p_markupdecl()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
+        { t[k2].copy() };
     proof {
         lemma_dtd_gen();
     }
-    let e = ends_markupdecl_gen(s, 0, &cp, Ghost(p_cp()), &ends_entity_value, Ghost(p_entity_value()));
+    let e = w_markupdecl_gen(s, 0, &cp, Ghost(p_cp()), &w_entity_value, Ghost(p_entity_value()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [28b] `intSubset`.
@@ -1032,22 +729,23 @@ pub fn is_int_subset(s: &[u32]) -> (r: bool)
     ensures
         r == p_int_subset()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
+        { t[k2].copy() };
     proof {
         lemma_dtd_gen();
     }
-    let e = ends_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &ends_entity_value, Ghost(p_entity_value()));
+    let e = w_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &w_entity_value, Ghost(p_entity_value()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for the language of WFC PEs in Internal Subset.
@@ -1055,22 +753,23 @@ pub fn is_pes_in_internal_subset(s: &[u32]) -> (r: bool)
     ensures
         r == wfc_pes_in_internal_subset()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
+        { t[k2].copy() };
     proof {
         lemma_dtd_gen();
     }
-    let e = ends_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &ends_entity_value_without_pe, Ghost(entity_value_without_pe()));
+    let e = w_int_subset_gen(s, 0, &cp, Ghost(p_cp()), &w_entity_value_without_pe, Ghost(entity_value_without_pe()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [28] `doctypedecl`.
@@ -1078,22 +777,23 @@ pub fn is_doctypedecl(s: &[u32]) -> (r: bool)
     ensures
         r == p_doctypedecl()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
+        { t[k2].copy() };
     proof {
         lemma_dtd_gen();
     }
-    let e = ends_doctypedecl_gen(s, 0, &cp, Ghost(p_cp()));
+    let e = w_doctypedecl_gen(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check of an internal subset: [28b], then WFC PEs in Internal Subset.
