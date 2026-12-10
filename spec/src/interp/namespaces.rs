@@ -18,14 +18,13 @@ use crate::interp::build::{ev_view, evs};
 use crate::interp::content::{Event, ser_children, ser_node};
 #[cfg(verus_only)]
 use crate::interp::ends::is_ends;
-use crate::interp::ends::{ends_alt, ends_cat, ends_cat_sep, ends_lit, matches};
 use crate::interp::entities::{copy_slice, seq_eq};
 #[cfg(verus_only)]
 use crate::interp::grammar::{contains, free_of, lemma_cat_lit_left, lemma_contains};
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::names::{is_name_char, is_name_start_char};
-use crate::interp::wends::{Ends, dense_of_fn, w_alt, w_cat, w_cat_sep, w_lit};
+use crate::interp::wends::{Ends, len_below_max, w_alt, w_cat, w_cat_sep, w_lit, w_matches};
 use crate::model::{Attribute, Misc, Name, NamespaceBinding};
 #[cfg(verus_only)]
 use crate::model::{Element, Node};
@@ -113,34 +112,9 @@ pub open spec fn has_colon() -> Lang {
     cat(star(class(any_char())), cat(lit(str(":")), star(class(any_char()))))
 }
 
-/// Ends of `':'`.
-fn ends_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(":")), r@),
-{
-    let t: [u32; 1] = [0x3A];
-    proof {
-        reveal_strlit(":");
-        assert(t@ =~= str(":"));
-    }
-    ends_lit(s, k, t.as_slice())
-}
-
 /// `s[a..b]` has a colon.
 pub open spec fn colon_in(s: Seq<u32>, a: int, b: int) -> bool {
     exists|t: int| a <= t < b && #[trigger] s[t] == 0x3A
-}
-
-/// Ends of [4] `NCName`.
-pub fn ends_nc_name(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, ns_p_nc_name(), r@),
-{
-    dense_of_fn(s, k, &w_nc_name, Ghost(ns_p_nc_name()))
 }
 
 /// Windowed ends of [4] `NCName`: a `Name` with no colon (`lemma_nc_name`), so one scan of
@@ -214,14 +188,15 @@ pub fn w_nc_name(s: &[u32], k: usize) -> (r: Ends)
     }
 }
 
-/// Ends of [10] `Prefix`.
-pub fn ends_prefix(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [10] `Prefix`.
+pub fn w_prefix(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_prefix(), r@),
 {
-    ends_nc_name(s, k)
+    w_nc_name(s, k)
 }
 
 /// Windowed ends of `':'`.
@@ -248,7 +223,7 @@ fn w_colon_local(s: &[u32], k: usize) -> (r: Ends)
         r.wf(),
         is_ends(s@, k as int, cat(lit(str(":")), ns_p_local_part()), r@),
 {
-    w_cat(s, k, &w_colon, &w_nc_name, Ghost(lit(str(":"))), Ghost(ns_p_local_part()))
+    w_cat(s, k, &w_colon, &w_local_part, Ghost(lit(str(":"))), Ghost(ns_p_local_part()))
 }
 
 /// Windowed ends of [7] `QName`.
@@ -259,66 +234,38 @@ pub fn w_qname(s: &[u32], k: usize) -> (r: Ends)
         r.wf(),
         is_ends(s@, k as int, ns_p_qname(), r@),
 {
-    proof {
-        reveal_strlit(":");
-        assert forall|x: Seq<u32>| #[trigger] ns_p_prefix()(x) implies free_of(x, 0x3A) by {
-            lemma_nc_name(x);
-        }
-        assert forall|x: Seq<u32>| #[trigger] cat(lit(str(":")), ns_p_local_part())(x) implies x.len() > 0 && x[0] == 0x3A by {
-            let i = choose|i: int| 0 <= i <= x.len() && lit(str(":"))(x.subrange(0, i)) && ns_p_local_part()(x.subrange(i, x.len() as int));
-            assert(x.subrange(0, i) == str(":"));
-            assert(str(":").len() == 1 && str(":")[0] == 0x3A);
-            assert(i == 1);
-            assert(x.subrange(0, i)[0] == x[0]);
-        }
-    }
-    let pre = |s: &[u32], k: usize| -> (r: Ends)
-        requires
-            k <= s@.len() < usize::MAX,
-        ensures
-            r.wf(),
-            is_ends(s@, k as int, ns_p_prefixed_name(), r@),
-        {
-            w_cat_sep(s, k, &w_nc_name, &w_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())), 0x3A)
-        };
-    w_alt(s, k, &pre, &w_nc_name, Ghost(ns_p_prefixed_name()), Ghost(ns_p_unprefixed_name()))
+    w_alt(s, k, &w_prefixed_name, &w_unprefixed_name, Ghost(ns_p_prefixed_name()), Ghost(ns_p_unprefixed_name()))
 }
 
-/// Ends of [11] `LocalPart`.
-pub fn ends_local_part(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [11] `LocalPart`.
+pub fn w_local_part(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_local_part(), r@),
 {
-    ends_nc_name(s, k)
+    w_nc_name(s, k)
 }
 
-/// Ends of [9] `UnprefixedName`.
-pub fn ends_unprefixed_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [9] `UnprefixedName`.
+pub fn w_unprefixed_name(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_unprefixed_name(), r@),
 {
-    ends_local_part(s, k)
+    w_local_part(s, k)
 }
 
-/// Ends of `':' LocalPart`.
-fn ends_colon_local(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [8] `PrefixedName`: the `Prefix` has no colon, so the `':' LocalPart` is
+/// matched from the first colon alone (`w_cat_sep`).
+pub fn w_prefixed_name(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
-        is_ends(s@, k as int, cat(lit(str(":")), ns_p_local_part()), r@),
-{
-    ends_cat(s, k, &ends_colon, &ends_local_part, Ghost(lit(str(":"))), Ghost(ns_p_local_part()))
-}
-
-/// Ends of [8] `PrefixedName`.
-pub fn ends_prefixed_name(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_prefixed_name(), r@),
 {
     proof {
@@ -334,17 +281,7 @@ pub fn ends_prefixed_name(s: &[u32], k: usize) -> (r: Vec<bool>)
             assert(x.subrange(0, i)[0] == x[0]);
         }
     }
-    ends_cat_sep(s, k, &ends_prefix, &ends_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())), 0x3A)
-}
-
-/// Ends of [7] `QName`.
-pub fn ends_qname(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, ns_p_qname(), r@),
-{
-    dense_of_fn(s, k, &w_qname, Ghost(ns_p_qname()))
+    w_cat_sep(s, k, &w_prefix, &w_colon_local, Ghost(ns_p_prefix()), Ghost(cat(lit(str(":")), ns_p_local_part())), 0x3A)
 }
 
 /// Executable check for production [4] `NCName`.
@@ -352,7 +289,8 @@ pub fn is_nc_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_nc_name()(s@),
 {
-    matches(s, &ends_nc_name, Ghost(ns_p_nc_name()))
+    len_below_max(s);
+    w_matches(s, &w_nc_name, Ghost(ns_p_nc_name()))
 }
 
 /// Executable check for production [10] `Prefix`.
@@ -360,7 +298,8 @@ pub fn is_prefix(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_prefix()(s@),
 {
-    matches(s, &ends_prefix, Ghost(ns_p_prefix()))
+    len_below_max(s);
+    w_matches(s, &w_prefix, Ghost(ns_p_prefix()))
 }
 
 /// Executable check for production [11] `LocalPart`.
@@ -368,7 +307,8 @@ pub fn is_local_part(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_local_part()(s@),
 {
-    matches(s, &ends_local_part, Ghost(ns_p_local_part()))
+    len_below_max(s);
+    w_matches(s, &w_local_part, Ghost(ns_p_local_part()))
 }
 
 /// Executable check for production [9] `UnprefixedName`.
@@ -376,7 +316,8 @@ pub fn is_unprefixed_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_unprefixed_name()(s@),
 {
-    matches(s, &ends_unprefixed_name, Ghost(ns_p_unprefixed_name()))
+    len_below_max(s);
+    w_matches(s, &w_unprefixed_name, Ghost(ns_p_unprefixed_name()))
 }
 
 /// [8] `PrefixedName` is `qname_parts` with a prefix.
@@ -560,7 +501,8 @@ pub fn is_qname(q: &[u32]) -> (r: bool)
     ensures
         r == ns_p_qname()(q@),
 {
-    matches(q, &ends_qname, Ghost(ns_p_qname()))
+    len_below_max(q);
+    w_matches(q, &w_qname, Ghost(ns_p_qname()))
 }
 
 /// Executable check for production [7] `QName`, through its parts (`qname_parts_of`): linear in
@@ -587,14 +529,16 @@ pub fn is_prefixed_name(q: &[u32]) -> (r: bool)
     ensures
         r == ns_p_prefixed_name()(q@),
 {
-    matches(q, &ends_prefixed_name, Ghost(ns_p_prefixed_name()))
+    len_below_max(q);
+    w_matches(q, &w_prefixed_name, Ghost(ns_p_prefixed_name()))
 }
 
-/// Ends of [3] `DefaultAttName`.
-pub fn ends_default_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [3] `DefaultAttName`.
+pub fn w_default_att_name(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_default_att_name(), r@),
 {
     let t: [u32; 5] = [0x78, 0x6D, 0x6C, 0x6E, 0x73];
@@ -602,14 +546,15 @@ pub fn ends_default_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
         reveal_strlit("xmlns");
         assert(t@ =~= str("xmlns"));
     }
-    ends_lit(s, k, t.as_slice())
+    w_lit(s, k, t.as_slice())
 }
 
-/// Ends of `'xmlns:'`.
-fn ends_xmlns_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `'xmlns:'`.
+fn w_xmlns_colon(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, lit(str("xmlns:")), r@),
 {
     let t: [u32; 6] = [0x78, 0x6D, 0x6C, 0x6E, 0x73, 0x3A];
@@ -617,27 +562,29 @@ fn ends_xmlns_colon(s: &[u32], k: usize) -> (r: Vec<bool>)
         reveal_strlit("xmlns:");
         assert(t@ =~= str("xmlns:"));
     }
-    ends_lit(s, k, t.as_slice())
+    w_lit(s, k, t.as_slice())
 }
 
-/// Ends of [2] `PrefixedAttName`.
-pub fn ends_prefixed_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [2] `PrefixedAttName`.
+pub fn w_prefixed_att_name(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_prefixed_att_name(), r@),
 {
-    ends_cat(s, k, &ends_xmlns_colon, &ends_nc_name, Ghost(lit(str("xmlns:"))), Ghost(ns_p_nc_name()))
+    w_cat(s, k, &w_xmlns_colon, &w_nc_name, Ghost(lit(str("xmlns:"))), Ghost(ns_p_nc_name()))
 }
 
-/// Ends of [1] `NSAttName`.
-pub fn ends_ns_att_name(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [1] `NSAttName`.
+pub fn w_ns_att_name(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, ns_p_ns_att_name(), r@),
 {
-    ends_alt(s, k, &ends_prefixed_att_name, &ends_default_att_name, Ghost(ns_p_prefixed_att_name()), Ghost(ns_p_default_att_name()))
+    w_alt(s, k, &w_prefixed_att_name, &w_default_att_name, Ghost(ns_p_prefixed_att_name()), Ghost(ns_p_default_att_name()))
 }
 
 /// Executable check for production [3] `DefaultAttName`.
@@ -645,7 +592,8 @@ pub fn is_default_att_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_default_att_name()(s@),
 {
-    matches(s, &ends_default_att_name, Ghost(ns_p_default_att_name()))
+    len_below_max(s);
+    w_matches(s, &w_default_att_name, Ghost(ns_p_default_att_name()))
 }
 
 /// Executable check for production [2] `PrefixedAttName`.
@@ -653,7 +601,8 @@ pub fn is_prefixed_att_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_prefixed_att_name()(s@),
 {
-    matches(s, &ends_prefixed_att_name, Ghost(ns_p_prefixed_att_name()))
+    len_below_max(s);
+    w_matches(s, &w_prefixed_att_name, Ghost(ns_p_prefixed_att_name()))
 }
 
 /// Executable check for production [1] `NSAttName`.
@@ -661,7 +610,8 @@ pub fn is_ns_att_name(s: &[u32]) -> (r: bool)
     ensures
         r == ns_p_ns_att_name()(s@),
 {
-    matches(s, &ends_ns_att_name, Ghost(ns_p_ns_att_name()))
+    len_below_max(s);
+    w_matches(s, &w_ns_att_name, Ghost(ns_p_ns_att_name()))
 }
 
 

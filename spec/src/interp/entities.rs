@@ -61,10 +61,10 @@ use crate::grammar::*;
 use crate::interp::cdata::w_cd_sect;
 use crate::interp::chars::is_char;
 use crate::interp::comment::w_comment;
+use crate::interp::common::is_space;
 use crate::interp::common::w_entity_value;
 use crate::interp::common::w_opt_s;
 use crate::interp::common::w_s;
-use crate::interp::common::{ends_opt_s, ends_s, is_space};
 #[cfg(verus_only)]
 use crate::interp::depth::*;
 use crate::interp::document::{document_ends, is_document};
@@ -84,7 +84,6 @@ use crate::interp::element::{
 use crate::interp::element::{element_table, w_tags_items_table, w_tags_table};
 use crate::interp::element_decl::cp_wtable;
 use crate::interp::ends::*;
-use crate::interp::entity_decl::ends_external_id;
 use crate::interp::entity_decl::{w_entity_def, w_external_id, w_ndata_decl};
 use crate::interp::expansion::{is_int_subset_legal_chars, replacement_text_of};
 #[cfg(verus_only)]
@@ -97,7 +96,6 @@ use crate::interp::measure::{
 };
 #[cfg(verus_only)]
 use crate::interp::measure::{caps_ok, combine2};
-use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
 use crate::interp::names::w_name;
@@ -128,7 +126,7 @@ use crate::interp::wends::*;
 use crate::interp::xml_decl::w_eq;
 use crate::interp::xml_decl::w_misc;
 use crate::interp::xml_decl::w_xml_decl;
-use crate::interp::xml_decl::{ends_misc, ends_xml_decl, is_encoding_decl, is_version_info};
+use crate::interp::xml_decl::{is_encoding_decl, is_version_info};
 use crate::model::Limit;
 #[cfg(verus_only)]
 use crate::names::{p_name_char, p_name_grammar, p_name_start_char};
@@ -299,20 +297,6 @@ fn w_amp(s: &[u32], k: usize) -> (r: Ends)
     w_lit(s, k, t)
 }
 
-pub(crate) fn ends_semi(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(";")), r@),
-{
-    let t: &[u32] = &[0x3B];
-    proof {
-        reveal_strlit(";");
-        assert(t@ =~= str(";"));
-    }
-    ends_lit(s, k, t)
-}
-
 pub(crate) fn w_semi(s: &[u32], k: usize) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -371,20 +355,6 @@ fn w_lt(s: &[u32], k: usize) -> (r: Ends)
         assert(t@ =~= str("<"));
     }
     w_lit(s, k, t)
-}
-
-pub(crate) fn ends_gt(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(">")), r@),
-{
-    let t: &[u32] = &[0x3E];
-    proof {
-        reveal_strlit(">");
-        assert(t@ =~= str(">"));
-    }
-    ends_lit(s, k, t)
 }
 
 pub(crate) fn w_gt(s: &[u32], k: usize) -> (r: Ends)
@@ -2403,20 +2373,6 @@ pub fn declared_names_of(x: &[u32]) -> (names: Vec<Vec<u32>>)
 
 // --- Where the constraint applies: checkers --------------------------------------------------
 
-pub(crate) fn ends_kw_doctype(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("<!DOCTYPE")), r@),
-{
-    let t: &[u32] = &[0x3C, 0x21, 0x44, 0x4F, 0x43, 0x54, 0x59, 0x50, 0x45];
-    proof {
-        reveal_strlit("<!DOCTYPE");
-        assert(t@ =~= str("<!DOCTYPE"));
-    }
-    ends_lit(s, k, t)
-}
-
 pub(crate) fn w_kw_doctype(s: &[u32], k: usize) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -2432,20 +2388,6 @@ pub(crate) fn w_kw_doctype(s: &[u32], k: usize) -> (r: Ends)
     w_lit(s, k, t)
 }
 
-fn ends_lsq(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("[")), r@),
-{
-    let t: &[u32] = &[0x5B];
-    proof {
-        reveal_strlit("[");
-        assert(t@ =~= str("["));
-    }
-    ends_lit(s, k, t)
-}
-
 fn w_lsq(s: &[u32], k: usize) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -2459,20 +2401,6 @@ fn w_lsq(s: &[u32], k: usize) -> (r: Ends)
         assert(t@ =~= str("["));
     }
     w_lit(s, k, t)
-}
-
-fn ends_rsq(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("]")), r@),
-{
-    let t: &[u32] = &[0x5D];
-    proof {
-        reveal_strlit("]");
-        assert(t@ =~= str("]"));
-    }
-    ends_lit(s, k, t)
 }
 
 fn w_rsq(s: &[u32], k: usize) -> (r: Ends)
@@ -2659,15 +2587,6 @@ fn w_xml_decl_standalone(s: &[u32], k: usize) -> (r: Ends)
     )
 }
 
-pub(crate) fn ends_opt_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, opt(p_xml_decl()), r@),
-{
-    ends_opt(s, k, &ends_xml_decl, Ghost(p_xml_decl()))
-}
-
 pub(crate) fn w_opt_xml_decl(s: &[u32], k: usize) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -2695,15 +2614,6 @@ fn w_opt_xml_decl_not_standalone(s: &[u32], k: usize) -> (r: Ends)
     w_opt(s, k, &m, Ghost(minus(p_xml_decl(), xml_decl_standalone())))
 }
 
-pub(crate) fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, star(p_misc()), r@),
-{
-    ends_star(s, k, &ends_misc, Ghost(p_misc()))
-}
-
 pub(crate) fn w_star_misc(s: &[u32], k: usize) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -2712,21 +2622,6 @@ pub(crate) fn w_star_misc(s: &[u32], k: usize) -> (r: Ends)
         is_ends(s@, k as int, star(p_misc()), r@),
 {
     w_star(s, k, &w_misc, Ghost(p_misc()))
-}
-
-pub(crate) fn ends_s_external_id(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, opt(cat(p_s(), p_external_id())), r@),
-{
-    let c = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-        ensures
-            is_ends(s@, k as int, cat(p_s(), p_external_id()), r@),
-        { ends_cat(s, k, &ends_s, &ends_external_id, Ghost(p_s()), Ghost(p_external_id())) };
-    ends_opt(s, k, &c, Ghost(cat(p_s(), p_external_id())))
 }
 
 pub(crate) fn w_s_external_id(s: &[u32], k: usize) -> (r: Ends)
@@ -2917,26 +2812,6 @@ fn w_prolog_exempt_c<FC: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, fcp: &F
 
 // --- With the internal subset `x` ------------------------------------------------------------
 
-pub(crate) fn ends_empty_when_empty(s: &[u32], k: usize, x: &[u32]) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, empty_when_empty(x@), r@),
-{
-    let mut r = no_ends(s);
-    if x.is_empty() {
-        r.set(k, true);
-    }
-    proof {
-        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && empty_when_empty(x@)(s@.subrange(k as int, j)))) by {
-            if k <= j {
-                assert(s@.subrange(k as int, j).len() == j - k);
-            }
-        }
-    }
-    r
-}
-
 pub(crate) fn w_empty_when_empty(s: &[u32], k: usize, x: &[u32]) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -2959,20 +2834,6 @@ pub(crate) fn w_empty_when_empty(s: &[u32], k: usize, x: &[u32]) -> (r: Ends)
     r
 }
 
-fn ends_exactly(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        lx == l(x@),
-    ensures
-        is_ends(s@, k as int, exactly(x@, l), r@),
-{
-    if lx {
-        ends_lit(s, k, x)
-    } else {
-        no_ends(s)
-    }
-}
-
 fn w_exactly(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) -> (r: Ends)
     requires
         k <= s@.len() < usize::MAX,
@@ -2986,37 +2847,6 @@ fn w_exactly(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) ->
     } else {
         Ends::empty(s.len())
     }
-}
-
-pub(crate) fn ends_subset_part(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        lx == l(x@),
-    ensures
-        is_ends(s@, k as int, subset_part(x@, l), r@),
-{
-    let gl: Ghost<Lang> = Ghost(l);
-    let ew = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-        ensures
-            is_ends(s@, k as int, empty_when_empty(x@), r@),
-        { ends_empty_when_empty(s, k, x) };
-    let ex = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            lx == gl@(x@),
-        ensures
-            is_ends(s@, k as int, exactly(x@, gl@), r@),
-        { ends_exactly(s, k, x, lx, gl) };
-    let br = |s: &[u32], k: usize| -> (r: Vec<bool>)
-        requires
-            k <= s@.len(),
-            lx == gl@(x@),
-        ensures
-            is_ends(s@, k as int, cat(lit(str("[")), cat(exactly(x@, gl@), cat(lit(str("]")), opt(p_s())))), r@),
-        { ends_cat4(s, k, &ends_lsq, &ex, &ends_rsq, &ends_opt_s, Ghost(lit(str("["))), Ghost(exactly(x@, gl@)), Ghost(lit(str("]"))), Ghost(opt(p_s()))) };
-    ends_alt(s, k, &ew, &br, Ghost(empty_when_empty(x@)), Ghost(cat(lit(str("[")), cat(exactly(x@, l), cat(lit(str("]")), opt(p_s()))))))
 }
 
 pub(crate) fn w_subset_part(s: &[u32], k: usize, x: &[u32], lx: bool, Ghost(l): Ghost<Lang>) -> (r: Ends)
@@ -4604,31 +4434,33 @@ proof fn lemma_wfc_kind(kind: u8, s: Seq<u32>)
     }
 }
 
-/// Ends of `doctypedecl_with(x)`; `lx` says whether `x` is in [28b] `intSubset`.
-pub(crate) fn ends_doctypedecl_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Vec<bool>)
+/// Windowed ends of `doctypedecl_with(x)`; `lx` says whether `x` is in [28b] `intSubset`.
+pub(crate) fn w_doctypedecl_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
         lx == p_int_subset()(x@),
     ensures
+        r.wf(),
         is_ends(s@, k as int, doctypedecl_with(x@), r@),
 {
-    let spx = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let spx = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
             lx == p_int_subset()(x@),
         ensures
+            r.wf(),
             is_ends(s@, k as int, subset_part(x@, p_int_subset()), r@),
-        { ends_subset_part(s, k, x, lx, Ghost(p_int_subset())) };
-    ends_cat7(
+        { w_subset_part(s, k, x, lx, Ghost(p_int_subset())) };
+    w_cat7(
         s,
         k,
-        &ends_kw_doctype,
-        &ends_s,
-        &ends_name,
-        &ends_s_external_id,
-        &ends_opt_s,
+        &w_kw_doctype,
+        &w_s,
+        &w_name,
+        &w_s_external_id,
+        &w_opt_s,
         &spx,
-        &ends_gt,
+        &w_gt,
         Ghost(lit(str("<!DOCTYPE"))),
         Ghost(p_s()),
         Ghost(p_name_grammar()),
@@ -4655,14 +4487,6 @@ fn w_prolog_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Ends)
             r.wf(),
             is_ends(s@, k as int, empty_when_empty(x@), r@),
         { w_empty_when_empty(s, k, x) };
-    let spx = |s: &[u32], k: usize| -> (r: Ends)
-        requires
-            k <= s@.len() < usize::MAX,
-            lx == p_int_subset()(x@),
-        ensures
-            r.wf(),
-            is_ends(s@, k as int, subset_part(x@, p_int_subset()), r@),
-        { w_subset_part(s, k, x, lx, Ghost(p_int_subset())) };
     let dw = |s: &[u32], k: usize| -> (r: Ends)
         requires
             k <= s@.len() < usize::MAX,
@@ -4670,26 +4494,7 @@ fn w_prolog_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Ends)
         ensures
             r.wf(),
             is_ends(s@, k as int, doctypedecl_with(x@), r@),
-        {
-            w_cat7(
-                s,
-                k,
-                &w_kw_doctype,
-                &w_s,
-                &w_name,
-                &w_s_external_id,
-                &w_opt_s,
-                &spx,
-                &w_gt,
-                Ghost(lit(str("<!DOCTYPE"))),
-                Ghost(p_s()),
-                Ghost(p_name_grammar()),
-                Ghost(opt(cat(p_s(), p_external_id()))),
-                Ghost(opt(p_s())),
-                Ghost(subset_part(x@, p_int_subset())),
-                Ghost(lit(str(">"))),
-            )
-        };
+        { w_doctypedecl_with(s, k, x, lx) };
     let dwm = |s: &[u32], k: usize| -> (r: Ends)
         requires
             k <= s@.len() < usize::MAX,
@@ -6387,9 +6192,12 @@ proof fn lemma_splits_cover(s: Seq<u32>, x: Seq<u32>, ps0: Seq<(usize, usize)>, 
         if i2 < i {
             let q = choose|q: int| 0 <= q < ps0.len() && ps0[q] == (i2 as usize, j as usize);
             assert(ps[q] == ps0[q]);
-        } else if !pw[i2] {
+        } else {
+            assert(i2 == i);
             lemma_dsplit(s, x, i2, j);
-            assert(pw[i2]);
+            assert(0 <= i2 <= s.len());
+            assert(pw[i2] <==> (0 <= i2 && prolog_with(x)(s.subrange(0, i2))));
+            assert(pw[i]);
         }
     }
 }

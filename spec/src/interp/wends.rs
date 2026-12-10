@@ -1530,6 +1530,18 @@ pub fn w_table_of<F: Fn(&[u32], usize) -> Ends>(s: &[u32], f: &F, Ghost(l): Ghos
     t
 }
 
+/// The input is shorter than `usize::MAX`, as the windowed combinators require: a vector of
+/// `s.len() + 1` entries is allocated, and its length, a `usize`, bounds the input. For entry
+/// points whose callers cannot show the bound themselves.
+pub fn len_below_max(s: &[u32])
+    ensures
+        s@.len() < usize::MAX,
+{
+    let mut v: Vec<bool> = vec![false; s.len()];
+    v.push(false);
+    let _l = v.len();
+}
+
 // --- Adapters between dense and windowed ends ----------------------------------------------
 
 /// The windowed ends of a dense ends function: for a migrated checker calling one that is not.

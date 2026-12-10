@@ -27,7 +27,7 @@ use crate::grammar::Lang;
 use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::build::evs;
-use crate::interp::comment::ends_comment;
+use crate::interp::comment::w_comment;
 use crate::interp::common::is_space;
 #[cfg(verus_only)]
 use crate::interp::content::ser_node;
@@ -41,7 +41,7 @@ use crate::interp::dtd::is_int_subset;
 use crate::interp::ends::is_ends;
 use crate::interp::entities::copy_slice;
 use crate::interp::entities::seq_eq;
-use crate::interp::entities::{ends_doctypedecl_with, ends_star_misc};
+use crate::interp::entities::{w_doctypedecl_with, w_star_misc};
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
@@ -52,7 +52,7 @@ use crate::interp::namespaces::ov;
 use crate::interp::namespaces::{MEventX, is_nc_name, ns_events};
 #[cfg(verus_only)]
 use crate::interp::namespaces::{mevs, ser_mnode};
-use crate::interp::pi::ends_pi;
+use crate::interp::pi::w_pi;
 #[cfg(verus_only)]
 use crate::interp::prolog_layout::*;
 #[cfg(verus_only)]
@@ -72,11 +72,14 @@ use crate::interp::tree::pi_parts_of;
 #[cfg(verus_only)]
 use crate::interp::unique::*;
 #[cfg(verus_only)]
+use crate::interp::wends::win_at;
+use crate::interp::wends::{Ends, len_below_max};
+#[cfg(verus_only)]
 use crate::interp::xml_decl::{
     decl_end, decl_tail_enc, decl_tail_sd, lemma_decl_end_first, lemma_decl_tail_sd_first,
     lemma_parts_shape,
 };
-use crate::interp::xml_decl::{ends_xml_decl, first_nonspace_exec, second_quote};
+use crate::interp::xml_decl::{first_nonspace_exec, second_quote, w_xml_decl};
 #[cfg(verus_only)]
 use crate::model::{Document, Node};
 #[cfg(verus_only)]
@@ -273,9 +276,10 @@ pub open spec fn miscs_xv(v: Seq<MiscX>) -> Seq<Misc> {
     v.map_values(|m: MiscX| misc_xv(m))
 }
 
-/// The first end after `i` that `e` marks, if any.
-fn first_end(e: &[bool], i: usize) -> (r: Option<usize>)
+/// The first end after `i` that `e` marks, if any: only `e`'s window is visited.
+fn first_end(e: &Ends, i: usize) -> (r: Option<usize>)
     requires
+        e.wf(),
         i < e@.len(),
     ensures
         match r {
@@ -283,18 +287,33 @@ fn first_end(e: &[bool], i: usize) -> (r: Option<usize>)
             None => forall|j: int| i < j < e@.len() ==> !#[trigger] e@[j],
         },
 {
-    let last = e.len() - 1;
-    let mut k = i;
-    while k < last
+    let h = e.hi();
+    let mut k = if e.lo > i {
+        e.lo
+    } else {
+        i + 1
+    };
+    proof {
+        assert forall|j: int| i < j < k implies !#[trigger] e@[j] by {
+            assert(e@[j] == win_at(e.lo, e.bits@, j));
+        }
+    }
+    while k < h
         invariant
-            i <= k <= last,
-            last == e@.len() - 1,
-            forall|j: int| i < j <= k ==> !#[trigger] e@[j],
-        decreases last - k,
+            e.wf(),
+            h == e.lo + e.bits@.len(),
+            i < k,
+            forall|j: int| i < j < k ==> !#[trigger] e@[j],
+        decreases h - k,
     {
-        k += 1;
-        if e[k] {
+        if e.get(k) {
             return Some(k);
+        }
+        k += 1;
+    }
+    proof {
+        assert forall|j: int| i < j < e@.len() implies !#[trigger] e@[j] by {
+            assert(e@[j] == win_at(e.lo, e.bits@, j));
         }
     }
     None
@@ -314,6 +333,7 @@ pub fn misc_run(u: &[u32]) -> (res: Option<Vec<MiscX>>)
     let ghost mut out: Seq<RawNode> = Seq::empty();
     let mut v: Vec<MiscX> = Vec::new();
     let mut i: usize = 0;
+    len_below_max(u);
     proof {
         lemma_t_scan_start(a, u@);
         assert(miscs_xv(v@) =~= miscs_of(out));
@@ -321,6 +341,7 @@ pub fn misc_run(u: &[u32]) -> (res: Option<Vec<MiscX>>)
     while i < u.len()
         invariant
             a == misc_t(),
+            u@.len() < usize::MAX,
             i <= u@.len(),
             t_scanned(a, u@, i as int, out),
             miscs_xv(v@) == miscs_of(out),
@@ -333,8 +354,8 @@ pub fn misc_run(u: &[u32]) -> (res: Option<Vec<MiscX>>)
             i += 1;
             continue;
         }
-        let ce = ends_comment(u, i);
-        if let Some(k) = first_end(ce.as_slice(), i) {
+        let ce = w_comment(u, i);
+        if let Some(k) = first_end(&ce, i) {
             proof {
                 let x = u@.subrange(i as int, k as int);
                 reveal_strlit("<!--");
@@ -360,8 +381,8 @@ pub fn misc_run(u: &[u32]) -> (res: Option<Vec<MiscX>>)
             i = k;
             continue;
         }
-        let pe = ends_pi(u, i);
-        match first_end(pe.as_slice(), i) {
+        let pe = w_pi(u, i);
+        match first_end(&pe, i) {
             Some(k) => {
                 let piece = slice_subrange(u, i, k);
                 match pi_parts_of(piece) {
@@ -1069,9 +1090,10 @@ pub fn prolog_positions(t: &[u32], x: &[u32], i: usize) -> (p: (usize, usize, us
         prolog_parts(x@, t@, i as int, (p.0 as int, p.1 as int, p.2 as int)),
 {
     let ghost q = lemma_prolog_parts(x@, t@, i as int);
+    len_below_max(t);
     // The XML declaration.
-    let xt = ends_xml_decl(t, 0);
-    let a = match first_end(xt.as_slice(), 0) {
+    let xt = w_xml_decl(t, 0);
+    let a = match first_end(&xt, 0) {
         Some(k) => {
             proof {
                 lemma_prolog_decl_at(x@, t@, i as int, q, k as int);
@@ -1088,13 +1110,13 @@ pub fn prolog_positions(t: &[u32], x: &[u32], i: usize) -> (p: (usize, usize, us
         },
     };
     // `Misc*`, up to the document type declaration or the document element.
-    let m = ends_star_misc(t, a);
+    let m = w_star_misc(t, a);
     proof {
         lemma_prolog_doctype_at(x@, t@, i as int, q);
         assert(m@[q.1]);
     }
     let mut b = a;
-    while !(m[b] && tail_at(t, b))
+    while !(m.get(b) && tail_at(t, b))
         invariant
             a as int == q.0,
             q.0 <= b <= q.1,
@@ -1114,13 +1136,13 @@ pub fn prolog_positions(t: &[u32], x: &[u32], i: usize) -> (p: (usize, usize, us
     // The document type declaration, if any.
     let c = if t[b + 1] == 0x21 {
         let lx = is_int_subset(x);
-        let d = ends_doctypedecl_with(t, b, x, lx);
+        let d = w_doctypedecl_with(t, b, x, lx);
         proof {
             lemma_prolog_doctype_at(x@, t@, i as int, q);
             assert(q.2 > q.1);
             assert(d@[q.2]);
         }
-        match first_end(d.as_slice(), b) {
+        match first_end(&d, b) {
             Some(k) => k,
             None => {
                 proof {
