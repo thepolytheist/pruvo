@@ -102,11 +102,16 @@ These are the changes the later formats need. Each says when it has to happen; t
    no `<template>`, no foreign content, at first).
 5. **Generic oracle contract**, *at the split*: `input bytes → canonical output + errors`, with
    a canonical form per format: XML's (decision 0013), RFC 8785 (JCS) for JSON inputs that are
-   I-JSON (duplicate names and lone surrogates are not; JSON's scope decision either rejects
-   them with a rule ID or extends the canonical form to keep duplicates in input order and write
-   lone surrogates as `\uXXXX`), the yaml-test-suite event stream for YAML, toml-test's JSON
+   I-JSON and whose numbers are all exactly representable as IEEE 754 binary64 (JCS writes every
+   number as the binary64 value it rounds to, so `1e400`, which I-JSON discourages but allows, has
+   no canonical form, and an integer beyond 2^53 that binary64 cannot hold, such as 2^53 + 1,
+   would be compared after rounding, hiding real differences between parsers), the yaml-test-suite event stream for YAML, toml-test's JSON
    form for TOML, the html5lib tree dump for HTML. The Docker images and the runner take the
-   format as a parameter.
+   format as a parameter. JSON's scope decision settles the inputs JCS cannot take: duplicate
+   names and lone surrogates (not I-JSON) are rejected with a rule ID or kept by an extended
+   canonical form (duplicates in input order, lone surrogates as `\uXXXX`); numbers that are not
+   exactly binary64 are rejected with a rule ID or written in a lossless canonical form
+   (normalized decimal text) instead of JCS's.
 6. **Input layer**, *at the split*: decision 0014's detection and decoding become a
    format-neutral stage with per-format policy: XML's declaration agreement, YAML's UTF-8/16/32
    detection, JSON's UTF-8 only, HTML's input stream preprocessing (newline normalization, NUL

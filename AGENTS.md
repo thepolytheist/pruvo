@@ -17,7 +17,7 @@ the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every di
 ledger ([docs/conformance.md](docs/conformance.md)), and differential fuzzing (plan §5.2) has its
 reference-parser contract, a grammar-based generator (`fuzz/grammar/`) and coverage-guided
 mutation fuzzing of the spec seeded with the W3C suite (`fuzz/mutation/`).
-Phase 0's outreach steps 0.5 and 0.6 are open. Proof stack: Verus ([decision
+Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
 [32], [39]–[60], [66]–[76], [80]–[83], `WFC-LEGAL-CHARACTER`,
