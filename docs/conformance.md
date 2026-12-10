@@ -168,7 +168,7 @@ those 11 take 1 to 24 s; `ibm05v04.xml` (7,755 bytes), which took three minutes,
 What remains is the matcher's quadratic cost on long runs of name characters. The verdicts are
 unaffected: the W3C suite run gives the same results, in half the time.
 
-## Mutation fuzzing, second campaign (2026-12-09)
+## Mutation fuzzing, second campaign (2026-12-09 to 2026-12-10)
 
 The same target and settings as the first campaign, resumed from its corpus, in chunks: a 6-hour
 run that a restart of the container stopped after about five minutes, then four runs of about
@@ -210,6 +210,23 @@ notation (§7), here `&:;` in an entity value:
 | [0060](../ledger/0060.md) | IMPL-BUG:xerces-c | 1 | the same as 0059 |
 
 The clusters overlap: `<!ATTLIST c _:2 …>` is accepted by all three. No `SPEC-BUG`.
+
+The campaign then ran eight more chunks the same way, to 2026-12-10. A container restart stopped
+one after 4,261 s. The inputs left in the job directories of the two stopped runs, 2,324, were
+merged afterwards with `-merge=1` (`fuzz/README.md`); 8 added coverage. In all, the second
+campaign ran 80,794 s: 2,490,833 runs, about 67 CPU-hours; with the first campaign's 3, about 70
+CPU-hours, or 2.9 CPU-days. No crash, no timeout at 10 s, no out-of-memory. The corpus ends at
+18,689 inputs. In the final replay 17,719 agree four ways; the 970 others minimize into 47
+clusters. 44 repeat clusters of earlier replays of this campaign: the 42 above, and two first seen
+at 17,484 inputs, `<!DOCTYPE :[…]>` (ledger 0056) and `NOTATION (:)` (ledgers 0059 and 0060).
+The other three repeat ledger entries too:
+
+| Entry | Clusters | What |
+|---|---|---|
+| [0056](../ledger/0056.md), [0057](../ledger/0057.md), [0058](../ledger/0058.md) | 1 | `<!ELEMENT l:. ANY>`: a name in an element declaration that is not a `QName`, accepted by all three |
+| [0060](../ledger/0060.md) | 2 | `%:;`: a parameter-entity reference whose name is not an `NCName`, accepted by Xerces-C; the entry now lists this position too |
+
+No `SPEC-BUG`, and no untriaged entry.
 
 ## Rule coverage (2026-12-08)
 
