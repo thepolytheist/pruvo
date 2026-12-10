@@ -16,8 +16,10 @@ The project is built in layers, and today only the first one has real code:
 - **The oracle** ([`oracle/`](oracle/ELI5.md)) runs those checkers against the official W3C
   test suite and against three widely used parsers (libxml2, expat, Xerces-C). Every
   disagreement is written up in [`ledger/`](ledger/README.md) and given a cause.
-- **Later layers**, still empty shells: `parser/` will hold a fast parser proven to agree
-  with the spec, and `ffi/` a C interface that looks like libxml2's.
+- **Later layers**: `parser/` will hold a fast parser proven to agree with the spec; so far it
+  holds only the statements of what will be proven about it (`parser/src/theorems.rs`,
+  [decision 0017](docs/decisions/0017-phase3-theorems.md)). `ffi/` will hold a C interface that
+  looks like libxml2's.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
@@ -46,7 +48,7 @@ so there a document with, for example, an undeclared prefix is still reported as
   second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison.
-- `parser/`, `ffi/`: placeholders for later phases.
+- `parser/`: the theorem statements for Phase 3, no parser code yet. `ffi/`: a placeholder.
 
 ## Gotchas
 
@@ -57,7 +59,7 @@ so there a document with, for example, an undeclared prefix is still reported as
 - The spec is done for the v1 scope. It reads a document from its bytes, and an encoding
   declaration that contradicts them is rejected (decision 0014). The conformance run gives it the bytes
   as they are, which closed [ledger 0026](ledger/0026.md). There is no
-  parser yet either: `parser/` is empty until Phase 3. The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
+  parser yet either: `parser/` has only its theorem statements until Phase 3's code lands. The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
   stands; `docs/traceability.md` lists what is specified.
 - Pruvo only checks well-formedness; it does not validate against a DTD. A document that
   breaks a DTD's validity rules but is well-formed is accepted. Some features are out of
