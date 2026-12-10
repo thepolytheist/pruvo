@@ -81,20 +81,33 @@ the first `%p;` reads `%q;` as nothing, and the second reads it as the external 
 references all resolve as they did before binds nothing new, since every declaration it contains
 already occurred earlier in the reading.
 
-So Bind reads the subset in order and keeps, for each parameter-entity reference *occurrence*
-(a position in the subset or in some replacement text), whether it has been expanded with its
-entity declared. On an inclusion it expands only the occurrences that were unresolved before
-and are resolved now, recursively and in reading order. It skips everything already read with
-the same resolution. Each occurrence is expanded with its entity declared at most once, so the
-work is linear in the subset plus the replacement texts, with the name tables' `lg N`. The
-first declaration of each name is found at the same point of the reading as in `dtd_text`. The
-reading's failures (recursion, a reference that is not between declarations) are detected on
-the same walk. Two things need proofs about the spec's reading, in `interp/` with no spec change:
-that this incremental reading gives `dtd_text`'s bindings and outcome, and that a re-read with
-the same resolutions binds nothing new. This is more than the "read each inclusion once" that
-decision 0008 considered and deferred. If the proof shows the walk needs more than `N log N`
-in some case, this record is amended before step 5 ships. The budgeted reading (`dtd_read_b`)
-comes later, for expansion, where the budget bounds its cost.
+Nesting makes it harder. If `%p;` contains `%q;`, which was declared before the first `%p;`,
+and `q` contains `%s;`, which was declared only between the two inclusions, then the second
+`%p;` reaches a new binding through a reference, `%q;`, that resolved the same way both times
+(also found in review). So Bind cannot skip a reference because it resolved before: it must
+know whether anything *beneath* it resolves differently now. And it cannot simply re-walk
+whatever still has an unresolved reference beneath it either. A reference that never resolves
+would then be walked again at every inclusion above it, and the inclusions of a doubling chain
+are exponentially many.
+
+**This is an open problem of this design, to settle before step 5.** The requirement is exact:
+Bind computes the bindings and the outcome of `dtd_text` within the T4b bound. The direction
+is incremental reading. Each parameter entity keeps the set of entity names, not yet declared,
+that its expansion depends on. A later inclusion re-reads it only where one of those names has
+since been declared, in reading order, so that the first declaration of each name falls where
+it falls in `dtd_text`. What is open is a representation of those sets, and of their changes,
+whose total cost is provably within `N log N`, together with the proof that the incremental
+reading gives `dtd_text`'s bindings and outcome (in `interp/`, no spec change). If no such
+algorithm is found, the options are, in order:
+
+1. a decision record amending T4b (decision 0017) with a term for the internal subset's
+   parameter-entity structure, stating why;
+2. a spec change, with a ledger entry and its own decision, that changes how undeclared
+   parameter-entity references inside replacement texts read. This is the only source of
+   readings that differ between inclusions.
+
+The budgeted reading (`dtd_read_b`) comes later, for expansion, where the budget bounds its
+cost.
 
 The stages after Recognize run in exactly the order of `spec_document_result`, and each returns
 at its first failure. The budget enters in two places, expansion and the tree's limits, and
@@ -170,10 +183,8 @@ the proof work, and they are where the uniqueness results of `split.rs`, `build.
 These stages follow the spec's definitions and the checkers' algorithms, with the matcher-based
 parts replaced by skeleton lookups:
 
-- **Binding (before Check A):** the incremental reading of section 1. A reference occurrence
-  is expanded again only when it now resolves where it did not before, with a table of the
-  first declaration of each name. The cost is then linear in the internal subset and the
-  replacement texts, however often entities are included.
+- **Binding (before Check A):** the incremental reading of section 1, whose algorithm and cost
+  bound are open (section 1).
 - **Reading the DTD (for expansion):** parameter entities are expanded within the budget, as
   `params::dtd_read_b` defines it. The reading is iterative with an explicit fuel bounded by the budget, as
   `interp/fuel.rs` proves possible.
@@ -225,7 +236,7 @@ decision 0015:
 3. **The recognizer and the skeleton**, proven to decide rule [1]. This is the largest step, and
    the one most likely to need new lemmas in `interp/unique.rs`.
 4. The checks of the internal subset and of the element (Element Type Match, Unique Att Spec).
-5. Bind, with the incremental-reading lemmas for `dtd_text`; the entity WFCs; the budgeted DTD as read,
+5. Bind, once its algorithm and bound are settled (section 1); the entity WFCs; the budgeted DTD as read,
    expansion and the budget.
 6. The tree, namespace processing, the tree's limits and the namespace constraints.
 7. `parse`: the cascade, the conversion to `OutcomeX`, the total cost and `WORK_C` (the one-time
@@ -263,8 +274,8 @@ stage's proof is finished.
   `skeleton.rs`, `check.rs`, `dtd.rs`, `expand.rs`, `tree.rs`, `convert.rs`) next to
   `theorems.rs`, and `lib.rs` exposes `parse` when step 7 lands.
 - New lemmas go to `spec/src/interp/` (mostly `unique.rs`) when they are about the spec's
-  grammar. The largest known one is not about the grammar: the incremental reading of section 1 gives
-  `dtd_text`'s bindings and outcome, which step 5 needs. They change no definition, so they need no ledger entry, but they are reviewed like any
+  grammar. The largest known one is not about the grammar: that Bind's incremental reading gives
+  `dtd_text`'s bindings and outcome, which step 5 needs (section 1, open). They change no definition, so they need no ledger entry, but they are reviewed like any
   proof.
 - The T1 to T3 checks of decision 0017 enter CI with step 1. The allowlist of trusted items stays
   empty.
@@ -279,3 +290,5 @@ stage's proof is finished.
   3. **Adapting `interp/` code:** copying and adapting duplicates proven code. Should a shared
      form live in `spec/src/interp/` with a cost parameter instead? That would change `interp/`
      exec code, which is allowed, but it couples the oracle to the parser.
+  4. **Bind's algorithm** (section 1): an incremental reading of the unbudgeted DTD within
+     `N log N`, or one of the two fallbacks listed there.
