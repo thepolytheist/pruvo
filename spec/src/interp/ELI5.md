@@ -20,8 +20,10 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `wends.rs`: a generic matcher. For each grammar combinator it computes every place a match
   can end. A checker for a production is then just the production rewritten with these
   functions, and the proofs come for free. Its answers are windows (decision 0015): instead of
-  one yes/no for every position in the input, it keeps only the stretch where matches end, so
-  an answer with no matches can take no room. Every checker uses it: the leaves, the
+  one yes/no for every position in the input, it keeps a stretch that holds every place a
+  match ends, often no wider, so an answer with no matches can take no room. The stretch is not
+  always trimmed: it can start before the first match, and a stretch of only "no"s also means
+  no match. Every checker uses it: the leaves, the
   declarations, the element tables of `element.rs` (the generic `w_tags_items_table`, whose
   rows `element_table`, `unique_att_spec_table` and `entities.rs`'s `element_in_table` hand
   on, and `element_match_table`, built by its own loop for Element Type Match; their windows
