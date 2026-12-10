@@ -90,21 +90,38 @@ whatever still has an unresolved reference beneath it either. A reference that n
 would then be walked again at every inclusion above it, and the inclusions of a doubling chain
 are exponentially many.
 
-**This is an open problem of this design, to settle before step 5.** The requirement is exact:
-Bind computes the bindings and the outcome of `dtd_text` within the T4b bound. The direction
-is incremental reading. Each parameter entity keeps the set of entity names, not yet declared,
-that its expansion depends on. A later inclusion re-reads it only where one of those names has
-since been declared, in reading order, so that the first declaration of each name falls where
-it falls in `dtd_text`. What is open is a representation of those sets, and of their changes,
-whose total cost is provably within `N log N`, together with the proof that the incremental
-reading gives `dtd_text`'s bindings and outcome (in `interp/`, no spec change). If no such
-algorithm is found, the options are, in order:
+**What is open, and the plan for it (by the user, 2026-12-10).** The requirement is exact:
+Bind computes the bindings and the outcome of `dtd_text` within the T4b bound. A polynomial
+algorithm is known; an `N log N` one is not yet.
 
-1. a decision record amending T4b (decision 0017) with a term for the internal subset's
-   parameter-entity structure, stating why;
-2. a spec change, with a ledger entry and its own decision, that changes how undeclared
-   parameter-entity references inside replacement texts read. This is the only source of
-   readings that differ between inclusions.
+- **The polynomial algorithm.** A parameter entity, once declared, stays declared (§4.2: the
+  first declaration binds). So the set of declared parameter entities only grows during the
+  reading, and it changes at most `m` times, `m` being the number of parameter-entity
+  declarations in the subset and the replacement texts. Every reference resolves the same way
+  as long as that set does not change. So re-including an entity in the same state as an earlier
+  reading of it binds nothing new, declares nothing new, and fails or succeeds the same way.
+  Bind caches, for each entity, the state in which it was last read, and reads it again only in
+  a new state. Each entity is then read at most once per state, which gives at most
+  `(m + 1) · S` steps, `S` being the size of the subset plus the replacement texts. Both examples
+  above are handled: the second `%p;` comes in a new state, so it is read again, along with
+  `q` beneath it.
+- **First, try for `N log N`.** In step 5, look for a reading that re-reads only what depends on
+  the newly declared names (as the examples show, through any depth of references that resolved
+  before), with a proven `N log N` total.
+- **If that fails, amend T4b (chosen fallback).** A decision record adds the term `(m + 1) · S`
+  to `work_bound` (decision 0017) for the internal subset's parameter-entity structure, with the
+  caching proof above. The rest of the bound stays `N log N`. The cost is that a hostile
+  internal subset, with many parameter entities and forward references, can force quadratic
+  work, and exact T7 means the budget cannot cut Bind short. Real DTDs do not have that shape.
+  The parser's documentation will state the term.
+- **A spec change only as the last resort.** Making undeclared parameter-entity references
+  inside replacement texts a defined rejection would make Bind linear. But the spec would then
+  reject documents that XML 1.0 and the reference parsers accept, and change proven code for
+  what is only a cost problem. The user's rule is no spec changes except for bugs. This option
+  stays recorded only in case even the polynomial bound fails to prove out.
+
+In every case, Bind needs a proof in `interp/`, with no spec change, that its reading gives
+`dtd_text`'s bindings and outcome.
 
 The budgeted reading (`dtd_read_b`) comes later, for expansion, where the budget bounds its
 cost.
@@ -183,8 +200,8 @@ the proof work, and they are where the uniqueness results of `split.rs`, `build.
 These stages follow the spec's definitions and the checkers' algorithms, with the matcher-based
 parts replaced by skeleton lookups:
 
-- **Binding (before Check A):** the incremental reading of section 1, whose algorithm and cost
-  bound are open (section 1).
+- **Binding (before Check A):** the reading of section 1: an `N log N` algorithm if one is
+  found, otherwise the cached reading with its `(m + 1) · S` bound and the T4b amendment.
 - **Reading the DTD (for expansion):** parameter entities are expanded within the budget, as
   `params::dtd_read_b` defines it. The reading is iterative with an explicit fuel bounded by the budget, as
   `interp/fuel.rs` proves possible.
@@ -236,7 +253,7 @@ decision 0015:
 3. **The recognizer and the skeleton**, proven to decide rule [1]. This is the largest step, and
    the one most likely to need new lemmas in `interp/unique.rs`.
 4. The checks of the internal subset and of the element (Element Type Match, Unique Att Spec).
-5. Bind, once its algorithm and bound are settled (section 1); the entity WFCs; the budgeted DTD as read,
+5. Bind (section 1: try `N log N`, else the cached reading and the T4b amendment); the entity WFCs; the budgeted DTD as read,
    expansion and the budget.
 6. The tree, namespace processing, the tree's limits and the namespace constraints.
 7. `parse`: the cascade, the conversion to `OutcomeX`, the total cost and `WORK_C` (the one-time
@@ -290,5 +307,6 @@ stage's proof is finished.
   3. **Adapting `interp/` code:** copying and adapting duplicates proven code. Should a shared
      form live in `spec/src/interp/` with a cost parameter instead? That would change `interp/`
      exec code, which is allowed, but it couples the oracle to the parser.
-  4. **Bind's algorithm** (section 1): an incremental reading of the unbudgeted DTD within
-     `N log N`, or one of the two fallbacks listed there.
+  4. **Bind's bound** (section 1): an `N log N` reading of the unbudgeted DTD is open. The
+     fallback is settled (amend T4b with `(m + 1) · S`), and so is the last resort (a spec
+     change).
