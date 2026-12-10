@@ -141,9 +141,11 @@ cost.
 The stages after Recognize run in exactly the order of `spec_document_result`, and each returns
 at its first failure. Bind is the exception: it reports nothing. A reading that fails gives
 `dtd_text` no declarations, and Check A runs with no bindings, as the spec does; the failure
-itself is reported only by the budgeted reading, in `spec_expansion_result` (`dtd_fails`). So in
+itself is reported only by the budgeted reading, in `spec_expansion_result` (`dtd_fails`), and
+only if the budgeted reading meets it before a limit: a limit reached first hides it (the `late`
+document in `spec/tests/expansion.rs` reports the count limit under a budget of count 2). So in
 `<!DOCTYPE r [<!ENTITY % p '&#37;p;'>%p;]><r></s>`, Element Type Match comes first, and No
-Recursion is never reported (found in review). The budget enters in two places, expansion and the tree's limits, and
+Recursion is never reported (both found in review). The budget enters in two places, expansion and the tree's limits, and
 results depend on it (the same document can be accepted under one budget and stop at a limit
 under another), so the checks that come after expansion in the spec's order (Check B, the
 tree's limits, the namespace constraints) run only after it: a document that exceeds the
