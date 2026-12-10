@@ -83,7 +83,9 @@ and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The result
 campaign are in [docs/conformance.md](../docs/conformance.md).
 
 A campaign does not survive a restart of the machine it runs on: libFuzzer and its workers stop
-with it, and nothing restarts them. The corpus survives, because libFuzzer writes each new input
-to it as it is found, so a campaign is best run in chunks (`-max_total_time`) that each resume from
-the corpus, and a stopped chunk loses only its own time. Count CPU time from the chunks that ran,
-not from the ones that were started.
+with it, and nothing restarts them. The corpus survives, so a campaign is best run in chunks
+(`-max_total_time`) that each resume from the corpus. In fork mode (`-fork=N`) each worker job
+fuzzes into a temporary corpus, and the parent merges a job's new inputs into the corpus when
+the job ends; a restart loses what the jobs then running had found, a few minutes of work, and
+nothing merged before. Count CPU time from the time the chunks ran, as their logs show it, not
+from the time they were started for.
