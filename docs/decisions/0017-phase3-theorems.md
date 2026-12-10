@@ -88,11 +88,13 @@ the memory the parser allocates. The counter's honesty is not proven: that every
 review rule for `parser/`, checked by reading the code. This is an acknowledged gap in the
 evidence for T4b, listed in the trusted base below. T4c, the size of the output, is a fact
 about the spec alone, since T5 makes the parser's tree the spec's, so it needs no parser
-statement. What it can say is limited (next paragraph): the raw tree (`doc_tree`, before
-namespace processing) has at most `chars.len() + b.max_size` characters plus the attribute
-defaults the tree measures already count, but the namespace-processed document does not. T4c
-will be stated and proven in `spec/` as a lemma next to T4a, about the raw tree and about
-`doc_size` in terms of the raw tree's size and depth.
+statement. What it can say is limited (next paragraph): neither the raw tree (`doc_tree`, before
+namespace processing) nor the namespace-processed document is linear in the input in general.
+The budget counts the characters of default values but not the names of defaulted attributes,
+which are copied onto every element of the declared type. T4c will be stated and proven in
+`spec/` as a lemma next to T4a; its bounds on the raw tree and on `doc_size` are left to that
+lemma. `doc_size` depends on more than the raw tree's size and depth: it also counts the comments
+and processing instructions outside the document element, which the raw tree does not hold.
 
 **The work bound** is `WORK_C · N · (lg N + 1)` with `N = x.len() + b.max_size + out + 1`, where
 `out` is `out_size` of the spec's outcome: `doc_size` of the accepted document, or 0. `b.max_size`

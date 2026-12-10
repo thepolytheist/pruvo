@@ -79,5 +79,27 @@ the DTD once per document rather than once per attribute, and `PrefixedName` is 
 pass, which brought `ibm05v04.xml` (7,755 bytes) from three minutes to 24 s. What remains is the
 matcher's quadratic cost on long runs of name characters, such as a long processing instruction:
 11 seeds take 1 to 24 s. `seed.py --limit` keeps such seeds out of the corpus,
-and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of the first
+and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of each
 campaign are in [docs/conformance.md](../docs/conformance.md).
+
+A campaign does not survive a restart of the machine it runs on: libFuzzer and its workers stop
+with it, and nothing restarts them. The corpus survives, so a campaign is best run in chunks
+(`-max_total_time`) that each resume from the corpus. In fork mode (`-fork=N`) each worker job
+fuzzes into a temporary corpus, and the parent merges a job's new inputs into the corpus when
+the job ends. A job runs for at most 300 s. When `-max_total_time` is reached, the parent merges
+the job that ended last, stops the others without merging them, and removes its temporary
+directory, so even a clean end of a chunk loses what the other `N - 1` jobs found in their last
+few minutes; with chunks of about two hours this is a few percent of the work. The job
+directories are under `/tmp/libFuzzerTemp.FuzzWithFork<pid>.dir/C<job>/`. After a restart, if
+`/tmp` survived, merge what they hold before the next chunk:
+
+```bash
+cargo fuzz run --fuzz-dir fuzz/mutation -s none -O bytes fuzz/mutation/corpus/bytes \
+  <dir holding the C*/ files> -- -merge=1 -timeout=10
+```
+
+`-merge=1` keeps only inputs that add coverage. If `/tmp` did not survive, the restart loses what
+the running jobs had found; nothing merged before is lost. A chunk's log shows elapsed time
+(`time:` in its last lines). With `-fork=N`, its CPU time is about `N` times that, as
+[docs/conformance.md](../docs/conformance.md) counts it. Count only the time the chunks ran, not
+the time they were started for.
