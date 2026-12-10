@@ -86,6 +86,15 @@ A campaign does not survive a restart of the machine it runs on: libFuzzer and i
 with it, and nothing restarts them. The corpus survives, so a campaign is best run in chunks
 (`-max_total_time`) that each resume from the corpus. In fork mode (`-fork=N`) each worker job
 fuzzes into a temporary corpus, and the parent merges a job's new inputs into the corpus when
-the job ends; a restart loses what the jobs then running had found, a few minutes of work, and
-nothing merged before. Count CPU time from the time the chunks ran, as their logs show it, not
-from the time they were started for.
+the job ends. The job directories are under `/tmp/libFuzzerTemp.FuzzWithFork<pid>.dir/C<job>/`,
+and a clean exit removes them. After a restart, if `/tmp` survived, merge what they hold before
+the next chunk:
+
+```bash
+cargo fuzz run --fuzz-dir fuzz/mutation -s none -O bytes fuzz/mutation/corpus/bytes \
+  <dir holding the C*/ files> -- -merge=1 -timeout=10
+```
+
+`-merge=1` keeps only inputs that add coverage. If `/tmp` did not survive, the restart loses what
+the running jobs had found; nothing merged before is lost. Count CPU time from the time the chunks
+ran, as their logs show it, not from the time they were started for.
