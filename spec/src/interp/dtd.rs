@@ -700,26 +700,6 @@ pub fn w_doctypedecl_gen<FC: Fn(&[u32], usize) -> Ends>(
 
 // --- Dense entry points for callers not yet migrated (decision 0015) ---------------------
 
-/// Dense ends of `lit(str("\""))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x22(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("\"")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x22, Ghost(lit(str("\""))))
-}
-
-/// Dense ends of `lit(str("'"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x27(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("'")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x27, Ghost(lit(str("'"))))
-}
-
 /// Dense ends of `entity_value_without_pe()`, for callers not yet migrated (decision 0015).
 pub fn ends_entity_value_without_pe(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires

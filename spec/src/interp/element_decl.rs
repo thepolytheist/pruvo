@@ -1920,26 +1920,6 @@ pub(crate) fn ends_opt_quantifier(s: &[u32], k: usize) -> (r: Vec<bool>)
     dense_of_fn(s, k, &w_opt_quantifier, Ghost(opt(quantifier())))
 }
 
-/// Dense ends of `lit(str("#PCDATA"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_pcdata(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("#PCDATA")), r@),
-{
-    dense_of_fn(s, k, &w_lit_pcdata, Ghost(lit(str("#PCDATA"))))
-}
-
-/// Dense ends of `lit(str(")*"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_x29_x2a(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str(")*")), r@),
-{
-    dense_of_fn(s, k, &w_lit_x29_x2a, Ghost(lit(str(")*"))))
-}
-
 /// Dense ends of `p_mixed()`, for callers not yet migrated (decision 0015).
 pub fn ends_mixed(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires

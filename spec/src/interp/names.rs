@@ -2,10 +2,13 @@
 
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::ends::*;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
-use crate::interp::wends::{Ends, dense_of_fn, w_cat, w_class, w_star_class};
+use crate::interp::wends::{
+    Ends, dense_of_fn, len_below_max, w_cat, w_class, w_matches, w_star, w_star_class,
+};
 #[cfg(verus_only)]
 use crate::names::*;
 use vstd::prelude::*;
@@ -149,54 +152,59 @@ pub fn is_x20(c: u32) -> (r: bool)
     c == 0x20
 }
 
-/// Ends of `class(x20())`.
-fn ends_names_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `class(x20())`.
+fn w_names_part_4(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, class(x20()), r@),
 {
-    ends_class(s, k, &is_x20, Ghost(x20()))
+    w_class(s, k, &is_x20, Ghost(x20()))
 }
 
-/// Ends of `cat(class(x20()), p_name_grammar())`.
-fn ends_names_part_3(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `cat(class(x20()), p_name_grammar())`.
+fn w_names_part_3(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, cat(class(x20()), p_name_grammar()), r@),
 {
-    ends_cat(s, k, &ends_names_part_4, &ends_name, Ghost(class(x20())), Ghost(p_name_grammar()))
+    w_cat(s, k, &w_names_part_4, &w_name, Ghost(class(x20())), Ghost(p_name_grammar()))
 }
 
-/// Ends of `star(cat(class(x20()), p_name_grammar()))`.
-fn ends_names_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `star(cat(class(x20()), p_name_grammar()))`.
+fn w_names_part_2(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, star(cat(class(x20()), p_name_grammar())), r@),
 {
-    ends_star(s, k, &ends_names_part_3, Ghost(cat(class(x20()), p_name_grammar())))
+    w_star(s, k, &w_names_part_3, Ghost(cat(class(x20()), p_name_grammar())))
 }
 
-/// Ends of `cat(p_name_grammar(), star(cat(class(x20()), p_name_grammar())))`.
-fn ends_names_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `cat(p_name_grammar(), star(cat(class(x20()), p_name_grammar())))`.
+fn w_names_part_1(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, cat(p_name_grammar(), star(cat(class(x20()), p_name_grammar()))), r@),
 {
-    ends_cat(s, k, &ends_name, &ends_names_part_2, Ghost(p_name_grammar()), Ghost(star(cat(class(x20()), p_name_grammar()))))
+    w_cat(s, k, &w_name, &w_names_part_2, Ghost(p_name_grammar()), Ghost(star(cat(class(x20()), p_name_grammar()))))
 }
 
-/// Ends of [6] `Names`.
-pub fn ends_names(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [6] `Names`.
+pub fn w_names(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, p_names(), r@),
 {
-    ends_names_part_1(s, k)
+    w_names_part_1(s, k)
 }
 
 /// Executable check for production [6] `Names`.
@@ -204,7 +212,8 @@ pub fn is_names(s: &[u32]) -> (r: bool)
     ensures
         r == p_names()(s@),
 {
-    matches(s, &ends_names, Ghost(p_names()))
+    len_below_max(s);
+    w_matches(s, &w_names, Ghost(p_names()))
 }
 
 } // verus!

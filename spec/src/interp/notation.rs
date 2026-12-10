@@ -85,16 +85,6 @@ pub fn is_notation_decl(s: &[u32]) -> (r: bool)
     matches(s, &ends_notation_decl, Ghost(p_notation_decl()))
 }
 
-/// Dense ends of `lit(str("<!NOTATION"))`, for callers not yet migrated (decision 0015).
-pub fn ends_kw_notation(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("<!NOTATION")), r@),
-{
-    dense_of_fn(s, k, &w_kw_notation, Ghost(lit(str("<!NOTATION"))))
-}
-
 /// Dense ends of `p_public_id()`, for callers not yet migrated (decision 0015).
 pub fn ends_public_id(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires

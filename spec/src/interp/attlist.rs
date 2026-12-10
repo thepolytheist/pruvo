@@ -987,16 +987,6 @@ pub fn ends_tokenized_type(s: &[u32], k: usize) -> (r: Vec<bool>)
     dense_of_fn(s, k, &w_tokenized_type, Ghost(p_tokenized_type()))
 }
 
-/// Dense ends of `lit(str("NOTATION"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_notation(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("NOTATION")), r@),
-{
-    dense_of_fn(s, k, &w_lit_notation, Ghost(lit(str("NOTATION"))))
-}
-
 /// Dense ends of `p_notation_type()`, for callers not yet migrated (decision 0015).
 pub fn ends_notation_type(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -1037,36 +1027,6 @@ pub fn ends_att_type(s: &[u32], k: usize) -> (r: Vec<bool>)
     dense_of_fn(s, k, &w_att_type, Ghost(p_att_type()))
 }
 
-/// Dense ends of `lit(str("#REQUIRED"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_required(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("#REQUIRED")), r@),
-{
-    dense_of_fn(s, k, &w_lit_required, Ghost(lit(str("#REQUIRED"))))
-}
-
-/// Dense ends of `lit(str("#IMPLIED"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_implied(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("#IMPLIED")), r@),
-{
-    dense_of_fn(s, k, &w_lit_implied, Ghost(lit(str("#IMPLIED"))))
-}
-
-/// Dense ends of `lit(str("#FIXED"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_fixed(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("#FIXED")), r@),
-{
-    dense_of_fn(s, k, &w_lit_fixed, Ghost(lit(str("#FIXED"))))
-}
-
 /// Dense ends of `p_default_decl()`, for callers not yet migrated (decision 0015).
 pub fn ends_default_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
@@ -1085,16 +1045,6 @@ pub fn ends_att_def(s: &[u32], k: usize) -> (r: Vec<bool>)
         is_ends(s@, k as int, p_att_def(), r@),
 {
     dense_of_fn(s, k, &w_att_def, Ghost(p_att_def()))
-}
-
-/// Dense ends of `lit(str("<!ATTLIST"))`, for callers not yet migrated (decision 0015).
-pub(crate) fn ends_lit_attlist(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("<!ATTLIST")), r@),
-{
-    dense_of_fn(s, k, &w_lit_attlist, Ghost(lit(str("<!ATTLIST"))))
 }
 
 /// Dense ends of `p_attlist_decl()`, for callers not yet migrated (decision 0015).

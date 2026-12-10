@@ -419,16 +419,6 @@ pub fn ends_kw_public(s: &[u32], k: usize) -> (r: Vec<bool>)
     dense_of_fn(s, k, &w_kw_public, Ghost(lit(str("PUBLIC"))))
 }
 
-/// Dense ends of `lit(str("NDATA"))`, for callers not yet migrated (decision 0015).
-pub fn ends_kw_ndata(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, lit(str("NDATA")), r@),
-{
-    dense_of_fn(s, k, &w_kw_ndata, Ghost(lit(str("NDATA"))))
-}
-
 /// Dense ends of `lit(str("<!ENTITY"))`, for callers not yet migrated (decision 0015).
 pub fn ends_kw_entity(s: &[u32], k: usize) -> (r: Vec<bool>)
     requires
