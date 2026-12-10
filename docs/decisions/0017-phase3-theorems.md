@@ -2,7 +2,9 @@
 
 - **Status:** Accepted (#135; accepted 2026-12-10). The statements in `parser/src/theorems.rs`
   and the entry point's signature below are frozen: changing one needs a new decision record
-  (AGENTS.md, rules for proofs and code).
+  (AGENTS.md, rules for proofs and code). One exception: the value of `WORK_C` in T4b is set
+  once, by the PR with the first T4b proof, as an amendment of this record (see T4b below);
+  from then on it is frozen like the rest.
 - **Date:** 2026-12-09
 - **Plan step:** Phase 3, step 1 of plan §6.3: write the theorem statements first, review them
   (with the advisor, Phase 0 step 0.5), freeze them, then prove them.
@@ -110,8 +112,9 @@ not the spec's outcome (found in review of the first draft). `doc_size` counts e
 output owns and one per item, so it is, up to a constant, what any `OutcomeX` that `doc_ok`
 accepts must allocate. The `lg N` factor leaves room for sorted lookups (attribute
 uniqueness, entity and attribute-list tables) without hashing, whose worst case is not linear.
-`WORK_C` is set to 64 in the draft and is fixed by the first T4b proof; it is part of the frozen
-statement once that proof lands, by amendment of this record.
+`WORK_C` is 64 for now. The PR with the first T4b proof sets its value once, by amending this
+record (the exception in the status line); the form of the bound does not change, and the value
+is frozen from then on.
 
 **T7 is exact.** The parser returns the spec's rule, not just a rejection. The spec's rule is
 the first violated rule in the fixed order of `spec_document_result` (and of `bytes_chars` for
