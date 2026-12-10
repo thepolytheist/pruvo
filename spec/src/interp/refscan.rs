@@ -54,10 +54,12 @@ use crate::interp::chars::is_char;
 #[cfg(verus_only)]
 use crate::interp::depth::*;
 use crate::interp::element::{is_content, is_element};
-use crate::interp::ends::*;
-use crate::interp::references::ends_reference;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
+use crate::interp::references::w_reference;
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_reference_shape, ref_shape};
+use crate::interp::wends::{Ends, len_below_max, w_alt, w_class, w_star};
 #[cfg(verus_only)]
 use crate::names::{name_char, name_start_char, p_name_char, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
@@ -2694,23 +2696,26 @@ fn is_att_text(s: &[u32]) -> (r: bool)
     ensures
         r == att_text()(s@),
 {
-    let cl = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    len_below_max(s);
+    let cl = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, class(att_text_char()), r@),
-        { ends_class(s, k, &is_att_text_char, Ghost(att_text_char())) };
-    let item = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_class(s, k, &is_att_text_char, Ghost(att_text_char())) };
+    let item = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, alt(class(att_text_char()), p_reference()), r@),
-        { ends_alt(s, k, &cl, &ends_reference, Ghost(class(att_text_char())), Ghost(p_reference())) };
-    let e = ends_star(s, 0, &item, Ghost(alt(class(att_text_char()), p_reference())));
+        { w_alt(s, k, &cl, &w_reference, Ghost(class(att_text_char())), Ghost(p_reference())) };
+    let e = w_star(s, 0, &item, Ghost(alt(class(att_text_char()), p_reference())));
     proof {
         assert(s@.subrange(0, s@.len() as int) =~= s@);
     }
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable: the references of the element `s`, if it is an [39] `element` (`element_refs`).

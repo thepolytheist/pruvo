@@ -602,16 +602,6 @@ pub proof fn lemma_pe_reference_shape(x: Seq<u32>)
     lemma_named_ref_shape(x, 0x25);
 }
 
-/// Ends of [69] `PEReference`.
-pub fn ends_pe_reference(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_pe_reference(), r@),
-{
-    dense_of_fn(s, k, &w_pe_reference, Ghost(p_pe_reference()))
-}
-
 /// Windowed ends of [69] `PEReference`.
 pub fn w_pe_reference(s: &[u32], k: usize) -> (r: Ends)
     requires

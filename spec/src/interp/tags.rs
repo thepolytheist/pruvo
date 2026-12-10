@@ -8,15 +8,16 @@ use crate::expansion::nothing;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::common::{ends_att_value, ends_s};
-use crate::interp::ends::*;
+use crate::interp::common::{w_att_value, w_opt_s, w_s};
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::entities::{lemma_cat_in, lemma_mid};
 #[cfg(verus_only)]
 use crate::interp::grammar::lemma_plus_class;
-use crate::interp::names::ends_name;
 #[cfg(verus_only)]
 use crate::interp::names::lemma_name_grammar;
+use crate::interp::names::w_name;
 use crate::interp::normalize::find_cat_split;
 #[cfg(verus_only)]
 use crate::interp::traced::lemma_t_star_append;
@@ -24,7 +25,10 @@ use crate::interp::traced::lemma_t_star_append;
 use crate::interp::traced::lemma_t_star_first;
 #[cfg(verus_only)]
 use crate::interp::unique::{anything, det, lemma_det2, lemma_literals_det, lemma_starts, quote_c};
-use crate::interp::xml_decl::ends_eq;
+#[cfg(verus_only)]
+use crate::interp::wends::wends_fn_at;
+use crate::interp::wends::{Ends, len_below_max, w_alt, w_cat, w_lit, w_star};
+use crate::interp::xml_decl::w_eq;
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -632,6 +636,7 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
     hide(p_att_value);
     hide(p_eq);
     let len = tag.len();
+    len_below_max(tag);
     let ghost x = tag@;
     proof {
         reveal_strlit("<");
@@ -646,63 +651,72 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
         assert(gt@ =~= str(">"));
         assert(sgt@ =~= str("/>"));
     }
-    let f_end = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let f_end = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, end_l(), r@),
         {
-            let f_gt = |s2: &[u32], k2: usize| -> (r2: Vec<bool>)
+            let f_gt = |s2: &[u32], k2: usize| -> (r2: Ends)
                 requires
-                    k2 <= s2@.len(),
+                    k2 <= s2@.len() < usize::MAX,
                 ensures
+                    r2.wf(),
                     is_ends(s2@, k2 as int, lit(str(">")), r2@),
-                { ends_lit(s2, k2, gt) };
-            let f_sgt = |s2: &[u32], k2: usize| -> (r2: Vec<bool>)
+                { w_lit(s2, k2, gt) };
+            let f_sgt = |s2: &[u32], k2: usize| -> (r2: Ends)
                 requires
-                    k2 <= s2@.len(),
+                    k2 <= s2@.len() < usize::MAX,
                 ensures
+                    r2.wf(),
                     is_ends(s2@, k2 as int, lit(str("/>")), r2@),
-                { ends_lit(s2, k2, sgt) };
-            let f_alt = |s2: &[u32], k2: usize| -> (r2: Vec<bool>)
+                { w_lit(s2, k2, sgt) };
+            let f_alt = |s2: &[u32], k2: usize| -> (r2: Ends)
                 requires
-                    k2 <= s2@.len(),
+                    k2 <= s2@.len() < usize::MAX,
                 ensures
+                    r2.wf(),
                     is_ends(s2@, k2 as int, alt(lit(str(">")), lit(str("/>"))), r2@),
-                { ends_alt(s2, k2, &f_gt, &f_sgt, Ghost(lit(str(">"))), Ghost(lit(str("/>")))) };
-            ends_cat(s, k, &crate::interp::common::ends_opt_s, &f_alt, Ghost(opt(p_s())), Ghost(alt(lit(str(">")), lit(str("/>")))))
+                { w_alt(s2, k2, &f_gt, &f_sgt, Ghost(lit(str(">"))), Ghost(lit(str("/>")))) };
+            w_cat(s, k, &w_opt_s, &f_alt, Ghost(opt(p_s())), Ghost(alt(lit(str(">")), lit(str("/>")))))
         };
-    let f_av = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let f_av = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(p_eq(), p_att_value()), r@),
-        { ends_cat(s, k, &ends_eq, &ends_att_value, Ghost(p_eq()), Ghost(p_att_value())) };
-    let f_nav = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_cat(s, k, &w_eq, &w_att_value, Ghost(p_eq()), Ghost(p_att_value())) };
+    let f_nav = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(p_name_grammar(), cat(p_eq(), p_att_value())), r@),
-        { ends_cat(s, k, &ends_name, &f_av, Ghost(p_name_grammar()), Ghost(cat(p_eq(), p_att_value()))) };
-    let f_piece = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_cat(s, k, &w_name, &f_av, Ghost(p_name_grammar()), Ghost(cat(p_eq(), p_att_value()))) };
+    let f_piece = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, piece_l(), r@),
-        { ends_cat(s, k, &ends_s, &f_nav, Ghost(p_s()), Ghost(cat(p_name_grammar(), cat(p_eq(), p_att_value())))) };
-    let f_rest = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_cat(s, k, &w_s, &f_nav, Ghost(p_s()), Ghost(cat(p_name_grammar(), cat(p_eq(), p_att_value())))) };
+    let f_rest = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, rest_l(), r@),
         {
-            let f_sp = |s2: &[u32], k2: usize| -> (r2: Vec<bool>)
+            let f_sp = |s2: &[u32], k2: usize| -> (r2: Ends)
                 requires
-                    k2 <= s2@.len(),
+                    k2 <= s2@.len() < usize::MAX,
                 ensures
+                    r2.wf(),
                     is_ends(s2@, k2 as int, star(piece_l()), r2@),
-                { ends_star(s2, k2, &f_piece, Ghost(piece_l())) };
-            ends_cat(s, k, &f_sp, &f_end, Ghost(star(piece_l())), Ghost(end_l()))
+                { w_star(s2, k2, &f_piece, Ghost(piece_l())) };
+            w_cat(s, k, &f_sp, &f_end, Ghost(star(piece_l())), Ghost(end_l()))
         };
     // No trace unless `<`, a name and the rest match.
     proof {
@@ -724,7 +738,7 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
     if len == 0 || tag[0] != 0x3C {
         return None;
     }
-    let n = match find_cat_split(tag, 1, len, &ends_name, &f_rest, Ghost(p_name_grammar()), Ghost(rest_l())) {
+    let n = match find_cat_split(tag, 1, len, &w_name, &f_rest, Ghost(p_name_grammar()), Ghost(rest_l())) {
         Some(n) => n,
         None => {
             return None;
@@ -743,17 +757,18 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
         invariant
             x == tag@,
             len == tag@.len(),
+            len < usize::MAX,
             1 <= n <= q <= len,
             rest_l()(x.subrange(q as int, len as int)),
             in_t_star(att_piece(), x.subrange(n as int, q as int), acc),
             vv(out@) == seq![x.subrange(1, n as int)] + acc,
             p_name_grammar()(x.subrange(1, n as int)),
             forall|k: usize| k <= tag@.len() ==> #[trigger] f_end.requires((tag, k)),
-            forall|k: usize, r: Vec<bool>| k <= tag@.len() && #[trigger] f_end.ensures((tag, k), r) ==> is_ends(tag@, k as int, end_l(), r@),
-            ends_fn_at(&f_piece, tag, piece_l()),
-            ends_fn_at(&f_rest, tag, rest_l()),
-            ends_fn_at(&f_nav, tag, cat(p_name_grammar(), cat(p_eq(), p_att_value()))),
-            ends_fn_at(&f_av, tag, cat(p_eq(), p_att_value())),
+            forall|k: usize, r: Ends| k <= tag@.len() && #[trigger] f_end.ensures((tag, k), r) ==> is_ends(tag@, k as int, end_l(), r@),
+            wends_fn_at(&f_piece, tag, piece_l()),
+            wends_fn_at(&f_rest, tag, rest_l()),
+            wends_fn_at(&f_nav, tag, cat(p_name_grammar(), cat(p_eq(), p_att_value()))),
+            wends_fn_at(&f_av, tag, cat(p_eq(), p_att_value())),
         ensures
             1 <= n <= q <= len,
             in_t_star(att_piece(), x.subrange(n as int, q as int), acc),
@@ -762,7 +777,7 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
         decreases len - q,
     {
         let te = f_end(tag, q);
-        if te[len] {
+        if te.get(len) {
             proof {
                 assert(end_l()(x.subrange(q as int, len as int)));
             }
@@ -780,7 +795,7 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
                 return None;
             },
         };
-        let s = match find_cat_split(tag, q, k, &ends_s, &f_nav, Ghost(p_s()), Ghost(cat(p_name_grammar(), cat(p_eq(), p_att_value())))) {
+        let s = match find_cat_split(tag, q, k, &w_s, &f_nav, Ghost(p_s()), Ghost(cat(p_name_grammar(), cat(p_eq(), p_att_value())))) {
             Some(v) => v,
             None => {
                 proof {
@@ -789,7 +804,7 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
                 return None;
             },
         };
-        let nm = match find_cat_split(tag, s, k, &ends_name, &f_av, Ghost(p_name_grammar()), Ghost(cat(p_eq(), p_att_value()))) {
+        let nm = match find_cat_split(tag, s, k, &w_name, &f_av, Ghost(p_name_grammar()), Ghost(cat(p_eq(), p_att_value()))) {
             Some(v) => v,
             None => {
                 proof {
@@ -798,7 +813,7 @@ pub fn tag_parts_of(tag: &[u32]) -> (res: Option<Vec<Vec<u32>>>)
                 return None;
             },
         };
-        let m = match find_cat_split(tag, nm, k, &ends_eq, &ends_att_value, Ghost(p_eq()), Ghost(p_att_value())) {
+        let m = match find_cat_split(tag, nm, k, &w_eq, &w_att_value, Ghost(p_eq()), Ghost(p_att_value())) {
             Some(v) => v,
             None => {
                 proof {

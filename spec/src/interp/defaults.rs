@@ -19,9 +19,10 @@ use crate::expansion::{content_t_with, nothing};
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::attlist::ends_att_type;
-use crate::interp::common::{ends_att_value, ends_s};
-use crate::interp::ends::*;
+use crate::interp::attlist::w_att_type;
+use crate::interp::common::{w_att_value, w_s};
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 #[cfg(verus_only)]
 use crate::interp::entities::{lemma_cat_in, lemma_mid};
 use crate::interp::normalize::{attlist_binds_of, binding_def_of, find_cat_split};
@@ -42,6 +43,7 @@ use crate::interp::unique::{
     att_c, firsts, lemma_att_type_det, lemma_det2, lemma_firsts_basic, lemma_firsts_cat,
     lemma_literals_det, lemma_starts, quote_c,
 };
+use crate::interp::wends::{Ends, len_below_max, w_cat, w_lit, w_opt};
 #[cfg(verus_only)]
 use crate::names::p_name_grammar;
 #[cfg(verus_only)]
@@ -318,78 +320,88 @@ pub fn attlist_default_of(d: &[u32], n: &[u32], a: &[u32]) -> (res: Option<Vec<u
             return None;
         },
     };
-    let f_a = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    len_below_max(d);
+    let f_a = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, lit(a@), r@),
-        { ends_lit(s, k, a) };
+        { w_lit(s, k, a) };
     let fixed: &[u32] = &[0x23, 0x46, 0x49, 0x58, 0x45, 0x44];
     proof {
         reveal_strlit("#FIXED");
         assert(fixed@ =~= str("#FIXED"));
     }
-    let f_fx = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let f_fx = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, fx_l(), r@),
         {
-            let f_kw = |s2: &[u32], k2: usize| -> (r2: Vec<bool>)
+            let f_kw = |s2: &[u32], k2: usize| -> (r2: Ends)
                 requires
-                    k2 <= s2@.len(),
+                    k2 <= s2@.len() < usize::MAX,
                 ensures
+                    r2.wf(),
                     is_ends(s2@, k2 as int, lit(str("#FIXED")), r2@),
-                { ends_lit(s2, k2, fixed) };
-            ends_cat(s, k, &f_kw, &ends_s, Ghost(lit(str("#FIXED"))), Ghost(p_s()))
+                { w_lit(s2, k2, fixed) };
+            w_cat(s, k, &f_kw, &w_s, Ghost(lit(str("#FIXED"))), Ghost(p_s()))
         };
-    let f_ofx = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let f_ofx = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, opt(fx_l()), r@),
-        { ends_opt(s, k, &f_fx, Ghost(fx_l())) };
+        { w_opt(s, k, &f_fx, Ghost(fx_l())) };
     let ghost l5 = cat(opt(fx_l()), p_att_value());
-    let f_r5 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let f_r5 = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(opt(fx_l()), p_att_value()), r@),
-        { ends_cat(s, k, &f_ofx, &ends_att_value, Ghost(opt(fx_l())), Ghost(p_att_value())) };
-    let f_r4 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_cat(s, k, &f_ofx, &w_att_value, Ghost(opt(fx_l())), Ghost(p_att_value())) };
+    let f_r4 = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(p_s(), cat(opt(fx_l()), p_att_value())), r@),
-        { ends_cat(s, k, &ends_s, &f_r5, Ghost(p_s()), Ghost(cat(opt(fx_l()), p_att_value()))) };
-    let f_r3 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_cat(s, k, &w_s, &f_r5, Ghost(p_s()), Ghost(cat(opt(fx_l()), p_att_value()))) };
+    let f_r3 = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value()))), r@),
-        { ends_cat(s, k, &ends_att_type, &f_r4, Ghost(p_att_type()), Ghost(cat(p_s(), cat(opt(fx_l()), p_att_value())))) };
-    let f_r2 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+        { w_cat(s, k, &w_att_type, &f_r4, Ghost(p_att_type()), Ghost(cat(p_s(), cat(opt(fx_l()), p_att_value())))) };
+    let f_r2 = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(p_s(), cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value())))), r@),
         {
-            ends_cat(
+            w_cat(
                 s,
                 k,
-                &ends_s,
+                &w_s,
                 &f_r3,
                 Ghost(p_s()),
                 Ghost(cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value())))),
             )
         };
-    let f_r1 = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let f_r1 = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
+            k <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(lit(a@), cat(p_s(), cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value()))))), r@),
         {
-            ends_cat(
+            w_cat(
                 s,
                 k,
                 &f_a,
@@ -400,7 +412,7 @@ pub fn attlist_default_of(d: &[u32], n: &[u32], a: &[u32]) -> (res: Option<Vec<u
         };
     let ghost l1 = cat(lit(a@), cat(p_s(), cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value())))));
     // Is the binding definition a valued one?
-    let q1 = match find_cat_split(d, p, e, &ends_s, &f_r1, Ghost(p_s()), Ghost(l1)) {
+    let q1 = match find_cat_split(d, p, e, &w_s, &f_r1, Ghost(p_s()), Ghost(l1)) {
         Some(q) => q,
         None => {
             proof {
@@ -431,25 +443,25 @@ pub fn attlist_default_of(d: &[u32], n: &[u32], a: &[u32]) -> (res: Option<Vec<u
             return None;
         },
     };
-    let q3 = match find_cat_split(d, q2, e, &ends_s, &f_r3, Ghost(p_s()), Ghost(cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value()))))) {
+    let q3 = match find_cat_split(d, q2, e, &w_s, &f_r3, Ghost(p_s()), Ghost(cat(p_att_type(), cat(p_s(), cat(opt(fx_l()), p_att_value()))))) {
         Some(q) => q,
         None => {
             return None;
         },
     };
-    let r = match find_cat_split(d, q3, e, &ends_att_type, &f_r4, Ghost(p_att_type()), Ghost(cat(p_s(), cat(opt(fx_l()), p_att_value())))) {
+    let r = match find_cat_split(d, q3, e, &w_att_type, &f_r4, Ghost(p_att_type()), Ghost(cat(p_s(), cat(opt(fx_l()), p_att_value())))) {
         Some(q) => q,
         None => {
             return None;
         },
     };
-    let q5 = match find_cat_split(d, r, e, &ends_s, &f_r5, Ghost(p_s()), Ghost(cat(opt(fx_l()), p_att_value()))) {
+    let q5 = match find_cat_split(d, r, e, &w_s, &f_r5, Ghost(p_s()), Ghost(cat(opt(fx_l()), p_att_value()))) {
         Some(q) => q,
         None => {
             return None;
         },
     };
-    let q6 = match find_cat_split(d, q5, e, &f_ofx, &ends_att_value, Ghost(opt(fx_l())), Ghost(p_att_value())) {
+    let q6 = match find_cat_split(d, q5, e, &f_ofx, &w_att_value, Ghost(opt(fx_l())), Ghost(p_att_value())) {
         Some(q) => q,
         None => {
             return None;

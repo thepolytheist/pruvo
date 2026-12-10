@@ -8,14 +8,18 @@ use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
 use crate::interp::chars::is_char;
-use crate::interp::ends::*;
+#[cfg(verus_only)]
+use crate::interp::ends::{is_ends, whole_fn};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
 use crate::interp::names::{is_name_char, is_x20};
 use crate::interp::references::{is_pe_reference, is_reference};
 #[cfg(verus_only)]
 use crate::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
-use crate::interp::wends::{Ends, dense_of_fn, w_opt, w_plus_class, w_whole};
+use crate::interp::wends::{
+    Ends, dense_of_fn, len_below_max, w_cat, w_class, w_matches, w_opt, w_plus_class, w_star,
+    w_whole,
+};
 #[cfg(verus_only)]
 use crate::names::{name_char, x20};
 #[cfg(verus_only)]
@@ -490,16 +494,6 @@ pub fn w_s(s: &[u32], k: usize) -> (r: Ends)
     w_plus_class(s, k, &is_space, Ghost(space()))
 }
 
-/// Ends of [11] `SystemLiteral`.
-pub fn ends_system_literal(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_system_literal(), r@),
-{
-    dense_of_fn(s, k, &w_system_literal, Ghost(p_system_literal()))
-}
-
 /// Windowed ends of `p_system_literal()`: every string starts with a quote.
 pub fn w_system_literal(s: &[u32], k: usize) -> (r: Ends)
     requires
@@ -512,16 +506,6 @@ pub fn w_system_literal(s: &[u32], k: usize) -> (r: Ends)
         lemma_starts_quoted(cat(star(class(not_dquote())), lit(str("\""))), cat(star(class(not_squote())), lit(str("'"))));
     }
     w_quoted(s, k, &is_system_literal, Ghost(p_system_literal()))
-}
-
-/// Ends of [12] `PubidLiteral`.
-pub fn ends_pubid_literal(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_pubid_literal(), r@),
-{
-    dense_of_fn(s, k, &w_pubid_literal, Ghost(p_pubid_literal()))
 }
 
 /// Windowed ends of `p_pubid_literal()`: every string starts with a quote.
@@ -581,16 +565,6 @@ pub fn w_opt_s(s: &[u32], k: usize) -> (r: Ends)
         is_ends(s@, k as int, opt(p_s()), r@),
 {
     w_opt(s, k, &w_s, Ghost(p_s()))
-}
-
-/// Ends of [7] `Nmtoken`.
-pub fn ends_nmtoken(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_nmtoken(), r@),
-{
-    dense_of_fn(s, k, &w_nmtoken, Ghost(p_nmtoken()))
 }
 
 /// Windowed ends of [7] `Nmtoken`, in one scan.
@@ -675,54 +649,59 @@ pub fn w_att_value(s: &[u32], k: usize) -> (r: Ends)
     w_quoted(s, k, &is_att_value, Ghost(p_att_value()))
 }
 
-/// Ends of `class(x20())`.
-fn ends_nmtokens_part_4(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `class(x20())`.
+fn w_nmtokens_part_4(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, class(x20()), r@),
 {
-    ends_class(s, k, &is_x20, Ghost(x20()))
+    w_class(s, k, &is_x20, Ghost(x20()))
 }
 
-/// Ends of `cat(class(x20()), p_nmtoken())`.
-fn ends_nmtokens_part_3(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `cat(class(x20()), p_nmtoken())`.
+fn w_nmtokens_part_3(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, cat(class(x20()), p_nmtoken()), r@),
 {
-    ends_cat(s, k, &ends_nmtokens_part_4, &ends_nmtoken, Ghost(class(x20())), Ghost(p_nmtoken()))
+    w_cat(s, k, &w_nmtokens_part_4, &w_nmtoken, Ghost(class(x20())), Ghost(p_nmtoken()))
 }
 
-/// Ends of `star(cat(class(x20()), p_nmtoken()))`.
-fn ends_nmtokens_part_2(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `star(cat(class(x20()), p_nmtoken()))`.
+fn w_nmtokens_part_2(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, star(cat(class(x20()), p_nmtoken())), r@),
 {
-    ends_star(s, k, &ends_nmtokens_part_3, Ghost(cat(class(x20()), p_nmtoken())))
+    w_star(s, k, &w_nmtokens_part_3, Ghost(cat(class(x20()), p_nmtoken())))
 }
 
-/// Ends of `cat(p_nmtoken(), star(cat(class(x20()), p_nmtoken())))`.
-fn ends_nmtokens_part_1(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of `cat(p_nmtoken(), star(cat(class(x20()), p_nmtoken())))`.
+fn w_nmtokens_part_1(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, cat(p_nmtoken(), star(cat(class(x20()), p_nmtoken()))), r@),
 {
-    ends_cat(s, k, &ends_nmtoken, &ends_nmtokens_part_2, Ghost(p_nmtoken()), Ghost(star(cat(class(x20()), p_nmtoken()))))
+    w_cat(s, k, &w_nmtoken, &w_nmtokens_part_2, Ghost(p_nmtoken()), Ghost(star(cat(class(x20()), p_nmtoken()))))
 }
 
-/// Ends of [8] `Nmtokens`.
-pub fn ends_nmtokens(s: &[u32], k: usize) -> (r: Vec<bool>)
+/// Windowed ends of [8] `Nmtokens`.
+pub fn w_nmtokens(s: &[u32], k: usize) -> (r: Ends)
     requires
-        k <= s@.len(),
+        k <= s@.len() < usize::MAX,
     ensures
+        r.wf(),
         is_ends(s@, k as int, p_nmtokens(), r@),
 {
-    ends_nmtokens_part_1(s, k)
+    w_nmtokens_part_1(s, k)
 }
 
 /// Executable check for production [8] `Nmtokens`.
@@ -730,7 +709,8 @@ pub fn is_nmtokens(s: &[u32]) -> (r: bool)
     ensures
         r == p_nmtokens()(s@),
 {
-    matches(s, &ends_nmtokens, Ghost(p_nmtokens()))
+    len_below_max(s);
+    w_matches(s, &w_nmtokens, Ghost(p_nmtokens()))
 }
 
 } // verus!

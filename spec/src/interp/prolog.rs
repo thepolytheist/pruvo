@@ -5,14 +5,18 @@ use crate::element_decl::p_cp;
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::dtd::ends_doctypedecl_gen;
+use crate::interp::dtd::w_doctypedecl_gen;
 #[cfg(verus_only)]
 use crate::interp::dtd::{doctypedecl_gen, lemma_dtd_gen};
-use crate::interp::element_decl::{copy_ends, cp_table_full};
-use crate::interp::ends::*;
+use crate::interp::element_decl::cp_wtable;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
+use crate::interp::entities::{w_opt_xml_decl, w_star_misc};
 #[cfg(verus_only)]
 use crate::interp::grammar::*;
-use crate::interp::xml_decl::{ends_misc, ends_xml_decl};
+#[cfg(verus_only)]
+use crate::interp::wends::wends_fn_at;
+use crate::interp::wends::{Ends, w_cat, w_cat3, w_opt};
 use crate::prolog::{DIGIT_0, DIGIT_9, DOT, ONE};
 #[cfg(verus_only)]
 use crate::prolog::{digit, p_misc, p_prolog, p_version_num, p_version_num_grammar, p_xml_decl};
@@ -75,68 +79,52 @@ pub open spec fn prolog_gen(cp: Lang) -> Lang {
     cat(opt(p_xml_decl()), cat(star(p_misc()), opt(cat(doctypedecl_gen(cp), star(p_misc())))))
 }
 
-/// Ends of `XMLDecl?`.
-fn ends_opt_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, opt(p_xml_decl()), r@),
-{
-    ends_opt(s, k, &ends_xml_decl, Ghost(p_xml_decl()))
-}
-
-/// Ends of `Misc*`.
-fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, star(p_misc()), r@),
-{
-    ends_star(s, k, &ends_misc, Ghost(p_misc()))
-}
-
-/// Ends of `prolog_gen(cp)`.
-pub fn ends_prolog_gen<FC: Fn(&[u32], usize) -> Vec<bool>>(
+/// Windowed ends of `prolog_gen(cp)`.
+pub fn w_prolog_gen<FC: Fn(&[u32], usize) -> Ends>(
     s: &[u32],
     k: usize,
     fcp: &FC,
     Ghost(cp): Ghost<Lang>,
-) -> (r: Vec<bool>)
+) -> (r: Ends)
     requires
-        k <= s@.len(),
-        ends_fn_at(fcp, s, cp),
+        k <= s@.len() < usize::MAX,
+        wends_fn_at(fcp, s, cp),
     ensures
+        r.wf(),
         is_ends(s@, k as int, prolog_gen(cp), r@),
 {
     let gcp: Ghost<Lang> = Ghost(cp);
-    let dt = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let dt = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fcp, s, gcp@),
         ensures
+            r.wf(),
             is_ends(s@, k as int, cat(doctypedecl_gen(gcp@), star(p_misc())), r@),
         {
-            let d = |s: &[u32], k: usize| -> (r: Vec<bool>)
+            let d = |s: &[u32], k: usize| -> (r: Ends)
                 requires
-                    k <= s@.len(),
-                    ends_fn_at(fcp, s, gcp@),
+                    k <= s@.len() < usize::MAX,
+                    wends_fn_at(fcp, s, gcp@),
                 ensures
+                    r.wf(),
                     is_ends(s@, k as int, doctypedecl_gen(gcp@), r@),
-                { ends_doctypedecl_gen(s, k, fcp, gcp) };
-            ends_cat(s, k, &d, &ends_star_misc, Ghost(doctypedecl_gen(gcp@)), Ghost(star(p_misc())))
+                { w_doctypedecl_gen(s, k, fcp, gcp) };
+            w_cat(s, k, &d, &w_star_misc, Ghost(doctypedecl_gen(gcp@)), Ghost(star(p_misc())))
         };
-    let opt_dt = |s: &[u32], k: usize| -> (r: Vec<bool>)
+    let opt_dt = |s: &[u32], k: usize| -> (r: Ends)
         requires
-            k <= s@.len(),
-            ends_fn_at(fcp, s, gcp@),
+            k <= s@.len() < usize::MAX,
+            wends_fn_at(fcp, s, gcp@),
         ensures
+            r.wf(),
             is_ends(s@, k as int, opt(cat(doctypedecl_gen(gcp@), star(p_misc()))), r@),
-        { ends_opt(s, k, &dt, Ghost(cat(doctypedecl_gen(gcp@), star(p_misc())))) };
-    ends_cat3(
+        { w_opt(s, k, &dt, Ghost(cat(doctypedecl_gen(gcp@), star(p_misc())))) };
+    w_cat3(
         s,
         k,
-        &ends_opt_xml_decl,
-        &ends_star_misc,
+        &w_opt_xml_decl,
+        &w_star_misc,
         &opt_dt,
         Ghost(opt(p_xml_decl())),
         Ghost(star(p_misc())),
@@ -149,22 +137,23 @@ pub fn is_prolog(s: &[u32]) -> (r: bool)
     ensures
         r == p_prolog()(s@),
 {
-    let t = cp_table_full(s);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let t = cp_wtable(s);
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
             k2 <= _s2@.len(),
             t@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] t@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, p_cp(), t@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends(&t[k2]) };
+        { t[k2].copy() };
     proof {
         lemma_dtd_gen();
     }
-    let e = ends_prolog_gen(s, 0, &cp, Ghost(p_cp()));
+    let e = w_prolog_gen(s, 0, &cp, Ghost(p_cp()));
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 } // verus!
