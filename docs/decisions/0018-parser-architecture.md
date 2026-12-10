@@ -47,12 +47,27 @@ Each stage is a separate module of `parser/src/` with its own contract and cost 
 | Decode | bytes → `Result<Vec<u32>, Rule>` | `encoding::bytes_chars` (decision 0014) |
 | Normalize | characters → line ends normalized | `normalize::le_norm` |
 | Recognize | text → a *skeleton* or `None` | `document::p_document` (both directions) |
-| Check A | skeleton → the first failing rule, if any | the subset's rules, Element Type Match, Unique Att Spec, the four entity WFCs |
+| Bind | skeleton → the bindings of the DTD as read, without the budget, or the reading's failure | the declarations bound in `params::dtd_text` (below) |
+| Check A | skeleton + bindings → the first failing rule, if any | the subset's rules, Element Type Match, Unique Att Spec, the four entity WFCs |
 | Read the DTD, expand | skeleton + budget → the DTD as read, then a rule, a limit or measures | `params::dtd_read_b` (decision 0008), `expansion::spec_expansion_result` |
 | Check B | skeleton + DTD as read → the first failing rule, if any | `entities_element_type_match`, `ns_qnames`, `ns_ncnames`, `out_of_scope_unread` |
 | Tree limits | skeleton + DTD + budget → a limit, if any | `tree_exceeds`, for depth, count and size in that order |
 | Namespaces, build | skeleton + DTD → the first namespace constraint broken, or raw tree → document | `nsc_rule_of`, `tree::doc_tree`, `outcome::document_of` |
 | Convert | document → `OutcomeX` | `interp::outcome::outcome_ok`, `interp::docmodel::doc_ok` |
+
+**The DTD is read twice, in two different senses.** The four entity WFCs of Check A look names up
+in `params::dtd_text`, the internal subset as read with its parameter entities included and
+*without* the budget. That reading can be exponentially long: decision 0008's chain of `k`
+parameter entities, each including the previous one twice, reads as `2^k` declarations. The
+spec still reports these rules before any limit, so neither materializing that reading nor using
+the budgeted one (which may stop at a limit first) is an option. Bind computes only what the WFCs
+use, the *binding* of each name (its first declaration in the reading, §4.2) and whether the
+reading fails. It reads each parameter entity's replacement text once, at its first inclusion,
+and never expands it again. A later inclusion of the same entity can bind nothing new, since
+every declaration it contains already occurred, earlier, in the first inclusion. That is a
+lemma about the spec's reading, which decision 0008 considered and deferred ("read each
+inclusion once"); this design needs it, as a proof in `interp/`, with no spec change. The
+budgeted reading (`dtd_read_b`) comes later, for expansion, where the budget bounds its cost.
 
 The stages after Recognize run in exactly the order of `spec_document_result`, and each returns
 at its first failure. The budget enters in two places, expansion and the tree's limits, and
@@ -128,8 +143,11 @@ the proof work, and they are where the uniqueness results of `split.rs`, `build.
 These stages follow the spec's definitions and the checkers' algorithms, with the matcher-based
 parts replaced by skeleton lookups:
 
-- **Reading the DTD:** parameter entities are expanded within the budget, as `params::dtd_read_b`
-  defines it. The reading is iterative with an explicit fuel bounded by the budget, as
+- **Binding (before Check A):** each parameter entity's replacement text is read once, with a
+  table of the first declaration of each name, so the cost is linear in the internal subset and
+  the replacement texts, however often entities are included (section 1).
+- **Reading the DTD (for expansion):** parameter entities are expanded within the budget, as
+  `params::dtd_read_b` defines it. The reading is iterative with an explicit fuel bounded by the budget, as
   `interp/fuel.rs` proves possible.
 - **Expansion and measures:** the reference graph over the declarations
   (`interp/refgraph.rs`). Each entity's measures are computed once and combined bottom-up, never
@@ -179,7 +197,8 @@ decision 0015:
 3. **The recognizer and the skeleton**, proven to decide rule [1]. This is the largest step, and
    the one most likely to need new lemmas in `interp/unique.rs`.
 4. The checks of the internal subset and of the element (Element Type Match, Unique Att Spec).
-5. The entity WFCs, the DTD as read, expansion and the budget.
+5. Bind, with the read-once lemma for `dtd_text`; the entity WFCs; the budgeted DTD as read,
+   expansion and the budget.
 6. The tree, namespace processing, the tree's limits and the namespace constraints.
 7. `parse`: the cascade, the conversion to `OutcomeX`, the total cost and `WORK_C` (the one-time
    amendment of decision 0017), and differential fuzzing of the parser against the spec's checker
@@ -216,7 +235,8 @@ stage's proof is finished.
   `skeleton.rs`, `check.rs`, `dtd.rs`, `expand.rs`, `tree.rs`, `convert.rs`) next to
   `theorems.rs`, and `lib.rs` exposes `parse` when step 7 lands.
 - New lemmas go to `spec/src/interp/` (mostly `unique.rs`) when they are about the spec's
-  grammar. They change no definition, so they need no ledger entry, but they are reviewed like any
+  grammar. The largest known one is not about the grammar: the bindings of `dtd_text` are those
+  of the reading that includes each parameter entity once (section 1), which step 5 needs. They change no definition, so they need no ledger entry, but they are reviewed like any
   proof.
 - The T1 to T3 checks of decision 0017 enter CI with step 1. The allowlist of trusted items stays
   empty.
