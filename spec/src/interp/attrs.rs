@@ -13,15 +13,16 @@ use crate::defaults::*;
 use crate::expansion::nothing;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::attlist::ends_att_def;
-use crate::interp::common::{ends_s, is_space};
+use crate::interp::attlist::w_att_def;
+use crate::interp::common::{is_space, w_s};
 use crate::interp::defaults::att_default_of_roots;
 #[cfg(verus_only)]
 use crate::interp::defaults::{
     lemma_default_declares, lemma_default_positions, lemma_valued_parts, lemma_valued_typed,
     lemma_valued_unique,
 };
-use crate::interp::ends::*;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
 use crate::interp::entities::{copy_slice, seq_eq};
 #[cfg(verus_only)]
 use crate::interp::entities::{lemma_cat_in, lemma_mid};
@@ -47,6 +48,7 @@ use crate::interp::tags::tag_parts_of;
 use crate::interp::tags::vv;
 #[cfg(verus_only)]
 use crate::interp::tags::{lemma_run_max, lemma_tag_parts_unique};
+use crate::interp::wends::{Ends, len_below_max, w_cat4, w_lit, w_star};
 #[cfg(verus_only)]
 use crate::names::{p_name_char, p_name_grammar};
 #[cfg(verus_only)]
@@ -255,25 +257,29 @@ fn decl_defaults(sa: bool, x0: &[u32], roots: &[RootX], n: &[u32], k: usize, d: 
         reveal_strlit("<!ATTLIST");
         assert(kw@ =~= str("<!ATTLIST"));
     }
-    let f_kw = |s: &[u32], q: usize| -> (r: Vec<bool>)
+    len_below_max(d);
+    let f_kw = |s: &[u32], q: usize| -> (r: Ends)
         requires
-            q <= s@.len(),
+            q <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, q as int, lit(str("<!ATTLIST")), r@),
-        { ends_lit(s, q, kw) };
-    let f_n = |s: &[u32], q: usize| -> (r: Vec<bool>)
+        { w_lit(s, q, kw) };
+    let f_n = |s: &[u32], q: usize| -> (r: Ends)
         requires
-            q <= s@.len(),
+            q <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, q as int, lit(n@), r@),
-        { ends_lit(s, q, n) };
-    let f_sd = |s: &[u32], q: usize| -> (r: Vec<bool>)
+        { w_lit(s, q, n) };
+    let f_sd = |s: &[u32], q: usize| -> (r: Ends)
         requires
-            q <= s@.len(),
+            q <= s@.len() < usize::MAX,
         ensures
+            r.wf(),
             is_ends(s@, q as int, star(p_att_def()), r@),
-        { ends_star(s, q, &ends_att_def, Ghost(p_att_def())) };
-    let tab = ends_cat4(d, 0, &f_kw, &ends_s, &f_n, &f_sd, Ghost(lit(str("<!ATTLIST"))), Ghost(p_s()), Ghost(lit(n@)), Ghost(star(p_att_def())));
+        { w_star(s, q, &w_att_def, Ghost(p_att_def())) };
+    let tab = w_cat4(d, 0, &f_kw, &w_s, &f_n, &f_sd, Ghost(lit(str("<!ATTLIST"))), Ghost(p_s()), Ghost(lit(n@)), Ghost(star(p_att_def())));
     let len = d.len();
     let mut out: Vec<DefX> = Vec::new();
     let mut p: usize = 0;
@@ -291,6 +297,7 @@ fn decl_defaults(sa: bool, x0: &[u32], roots: &[RootX], n: &[u32], k: usize, d: 
             k < dtd_roots(sa, x0@).len(),
             d@ == dtd_roots(sa, x0@)[k as int].3,
             len == d@.len(),
+            len < usize::MAX,
             p <= len + 1,
             is_ends(d@, 0, defs_prefix(n@), tab@),
             forall|i: int|
@@ -305,7 +312,7 @@ fn decl_defaults(sa: bool, x0: &[u32], roots: &[RootX], n: &[u32], k: usize, d: 
         decreases len + 1 - p,
     {
         let ghost o0 = out@;
-        if !tab[p] {
+        if !tab.get(p) {
             proof {
                 assert forall|a: Seq<u32>| !#[trigger] default_at(ctx, n@, a, k as int, p as int) by {
                     if default_at(ctx, n@, a, k as int, p as int) {

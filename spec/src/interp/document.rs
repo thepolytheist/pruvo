@@ -17,27 +17,19 @@ use crate::grammar::*;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
 use crate::interp::element::{element_match_table, element_table, unique_att_spec_table};
-use crate::interp::element_decl::cp_table_full;
-use crate::interp::ends::*;
-use crate::interp::prolog::ends_prolog_gen;
+use crate::interp::element_decl::cp_wtable;
+#[cfg(verus_only)]
+use crate::interp::ends::is_ends;
+use crate::interp::entities::w_star_misc;
 #[cfg(verus_only)]
 use crate::interp::prolog::prolog_gen;
-use crate::interp::xml_decl::ends_misc;
+use crate::interp::prolog::w_prolog_gen;
+use crate::interp::wends::{Ends, from_dense, w_cat3};
 #[cfg(verus_only)]
 use crate::prolog::{p_misc, p_prolog};
 use vstd::prelude::*;
 
 verus! {
-
-/// Ends of `Misc*`.
-fn ends_star_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, star(p_misc()), r@),
-{
-    ends_star(s, k, &ends_misc, Ghost(p_misc()))
-}
 
 /// Ends of `prolog root Misc*` from position 0, with the root element's table `tel` for the
 /// language `root`.
@@ -48,51 +40,54 @@ pub fn document_ends(s: &[u32], tel: &[Vec<bool>], Ghost(root): Ghost<Lang>) -> 
     ensures
         r == cat(p_prolog(), cat(root, star(p_misc())))(s@),
 {
-    let tcp = cp_table_full(s);
+    let tcp = cp_wtable(s);
     let _gr: Ghost<Lang> = Ghost(root);
-    let cp = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+    let cp = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
             k2 <= _s2@.len(),
             tcp@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] tcp@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tcp@[k]).wf() && is_ends(s@, k, p_cp(), tcp@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, p_cp(), r@),
-        { copy_ends_of(&tcp[k2]) };
-    let el = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        { tcp[k2].copy() };
+    let el = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
             k2 <= _s2@.len(),
             tel@.len() == s@.len() + 1,
             forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, _gr@, #[trigger] tel@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, _gr@, r@),
-        { copy_ends_of(&tel[k2]) };
-    let prolog = |_s2: &[u32], k2: usize| -> (r: Vec<bool>)
+        { from_dense(tel[k2].as_slice()) };
+    let prolog = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires
             _s2@ == s@,
-            k2 <= _s2@.len(),
+            k2 <= _s2@.len() < usize::MAX,
             tcp@.len() == s@.len() + 1,
-            forall|k: int| 0 <= k <= s@.len() ==> is_ends(s@, k, p_cp(), #[trigger] tcp@[k]@),
+            forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tcp@[k]).wf() && is_ends(s@, k, p_cp(), tcp@[k]@),
         ensures
+            r.wf(),
             is_ends(_s2@, k2 as int, prolog_gen(p_cp()), r@),
-        { ends_prolog_gen(_s2, k2, &cp, Ghost(p_cp())) };
+        { w_prolog_gen(_s2, k2, &cp, Ghost(p_cp())) };
     proof {
         lemma_dtd_gen();
         assert(prolog_gen(p_cp()) == p_prolog());
     }
-    let e = ends_cat3(
+    let e = w_cat3(
         s,
         0,
         &prolog,
         &el,
-        &ends_star_misc,
+        &w_star_misc,
         Ghost(prolog_gen(p_cp())),
         Ghost(root),
         Ghost(star(p_misc())),
     );
     assert(s@.subrange(0, s@.len() as int) =~= s@);
-    e[s.len()]
+    e.get(s.len())
 }
 
 /// Executable check for production [1] `document`.

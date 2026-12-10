@@ -608,16 +608,6 @@ pub fn is_misc(s: &[u32]) -> (r: bool)
     is_comment(s) || is_pi(s) || is_s(s)
 }
 
-/// Ends of [23] `XMLDecl`.
-pub fn ends_xml_decl(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_xml_decl(), r@),
-{
-    dense_of_fn(s, k, &w_xml_decl, Ghost(p_xml_decl()))
-}
-
 /// Windowed ends of [23] `XMLDecl`: prefixes are tried only from a `<`.
 pub fn w_xml_decl(s: &[u32], k: usize) -> (r: Ends)
     requires
@@ -634,16 +624,6 @@ pub fn w_xml_decl(s: &[u32], k: usize) -> (r: Ends)
         );
     }
     w_whole_from(s, k, &is_xml_decl, Ghost(p_xml_decl()), 0x3C)
-}
-
-/// Ends of [27] `Misc`.
-pub fn ends_misc(s: &[u32], k: usize) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-    ensures
-        is_ends(s@, k as int, p_misc(), r@),
-{
-    dense_of_fn(s, k, &w_misc, Ghost(p_misc()))
 }
 
 /// Windowed ends of [27] `Misc`, transcribed: `Comment | PI | S`.

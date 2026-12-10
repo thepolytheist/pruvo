@@ -31,8 +31,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
   `cdata.rs` and `xml_decl.rs`, the entity layer of `entities.rs` (its element tables, the
   tables of an internal subset, the prolog and entity-value checks), the productions of
   `nsnames.rs` (only `dtd_ncnames_x` still reads `element_in_table`'s dense rows, which
-  `element.rs` widens), all of `namespaces.rs` and `names.rs` (`Names` too), and the prolog
-  reading of `docmodel.rs`. The
+  `element.rs` widens), all of `namespaces.rs` and `names.rs` (`Names` too), the prolog
+  reading of `docmodel.rs`, the legal-character checks of `expansion.rs`, the declaration
+  lookups of `normalize.rs`, `defaults.rs` and `attrs.rs` (`find_cat_split` over a window),
+  the start-tag reading of `tags.rs`, `refscan.rs`, `Nmtokens` in `common.rs`, and
+  `prolog.rs` and `document.rs` (whose element rows still come dense from `element.rs`). The
   content-particle tables are built windowed (`cp_wtable` in `element_decl.rs`, `cp_wtable_n`
   in `nsnames.rs`, one window at a time), and `cp_table_full` widens its rows for the checkers
   that still read dense rows. An entry point whose callers cannot bound the input's length
