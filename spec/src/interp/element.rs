@@ -1179,6 +1179,7 @@ proof fn lemma_element_match_stable(s: Seq<u32>, t: Seq<Ends>, next: Seq<Ends>, 
 /// For every start position, the ends of the constraint's language.
 pub fn element_match_table(s: &[u32]) -> (t: Vec<Ends>)
     ensures
+        s@.len() < usize::MAX,
         t@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] t@[k]).wf() && is_ends(s@, k, wfc_element_type_match(), t@[k]@),
 {
@@ -1293,7 +1294,6 @@ pub fn is_content_type_match(s: &[u32]) -> (r: bool)
     ensures
         r == content_with(wfc_element_type_match())(s@),
 {
-    len_below_max(s);
     let t = element_match_table(s);
     let el = |_s2: &[u32], k2: usize| -> (r: Ends)
         requires

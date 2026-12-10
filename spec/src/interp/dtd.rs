@@ -695,9 +695,6 @@ pub fn w_doctypedecl_gen<FC: Fn(&[u32], usize) -> Ends>(
     )
 }
 
-
-// --- Dense entry points for callers not yet migrated (decision 0015) ---------------------
-
 // --- Checkers -------------------------------------------------------------------------------
 
 /// Executable check for production [29] `markupdecl`.

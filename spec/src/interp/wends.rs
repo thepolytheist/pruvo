@@ -1,21 +1,21 @@
 //! Ends with a bounded window (decision 0015).
 //!
-//! An `Ends` is the ends vector of `interp::ends` (`is_ends`), stored as a window: entry `j` is
+//! An `Ends` is an ends result (`interp::ends::is_ends`), stored as a window: entry `j` is
 //! `bits[j - lo]` for `lo <= j < lo + bits.len()` and `false` everywhere else. Its view is the
-//! same dense `Seq<bool>` of length `n + 1`, so a checker over `Ends` states the same
-//! `is_ends(s@, k, l, r@)` as one over `Vec<bool>`. What changes is the cost: a result with no
-//! ends has an empty window, and each combinator here touches only the windows of its operands.
+//! dense `Seq<bool>` of length `n + 1` that `is_ends` speaks of, so a checker states
+//! `is_ends(s@, k, l, r@)`. A result with no ends has an empty window, and each combinator here
+//! touches only the windows of its operands. This is the only matcher: the dense one that the
+//! checkers used before was removed (decision 0015, step 3).
 
 #![allow(clippy::too_many_arguments)]
 
 use crate::grammar::Lang;
 #[cfg(verus_only)]
 use crate::grammar::*;
-use crate::interp::ends::no_ends;
 #[cfg(verus_only)]
 use crate::interp::ends::{
-    cat_split, class_fn, ends_fn_at, is_ends, lemma_cat_at, lemma_star_append, lemma_star_last,
-    starts_with, whole_fn,
+    cat_split, class_fn, is_ends, lemma_cat_at, lemma_star_append, lemma_star_last, starts_with,
+    whole_fn,
 };
 #[cfg(verus_only)]
 use crate::interp::grammar::{avoids, free_of, lemma_plus_class, lemma_star_class};
@@ -460,8 +460,7 @@ pub fn union(a: &Ends, b: &Ends) -> (r: Ends)
 
 // --- Combinators over windows ---------------------------------------------------------------
 
-/// `f` computes well-formed windowed ends of `l` from any start position in `s` (the windowed
-/// `ends_fn_at`).
+/// `f` computes well-formed windowed ends of `l` from any start position in `s`.
 #[verifier::prophetic]
 pub open spec fn wends_fn_at<F: Fn(&[u32], usize) -> Ends>(f: &F, s: &[u32], l: Lang) -> bool {
     &&& forall|k: usize| k <= s@.len() ==> #[trigger] f.requires((s, k))
@@ -1272,7 +1271,7 @@ pub fn w_whole<F: Fn(&[u32]) -> bool>(s: &[u32], i: usize, f: &F, Ghost(l): Ghos
 {
     // The window grows as the prefixes are tried: nothing is stored before the first accepted
     // end, and the `false` entries for rejected prefixes are written only when a later prefix is
-    // accepted. At most one `bool` per position, as in the dense form, and none after the last
+    // accepted. At most one `bool` per position, as in the view, and none after the last
     // accepted end.
     let mut lo: usize = i;
     let mut bits: Vec<bool> = Vec::new();
@@ -1465,7 +1464,7 @@ pub fn next_sep(s: &[u32], a: usize, sep: u32) -> (b: usize)
 }
 
 /// Ends of `A B` when no string in `A` contains `c` and every string in `B` starts with `c`:
-/// `B` is matched from the first `c` from `i` alone (`interp::ends::ends_cat_sep`).
+/// `B` is matched from the first `c` from `i` alone.
 pub fn w_cat_sep<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
     s: &[u32],
     i: usize,
@@ -1524,7 +1523,7 @@ pub fn w_cat_sep<FA: Fn(&[u32], usize) -> Ends, FB: Fn(&[u32], usize) -> Ends>(
     r
 }
 
-/// The ends of `l` from every start position in `s`, computed once (the windowed `table_of`).
+/// The ends of `l` from every start position in `s`, computed once.
 pub fn w_table_of<F: Fn(&[u32], usize) -> Ends>(s: &[u32], f: &F, Ghost(l): Ghost<Lang>) -> (t: Vec<Ends>)
     requires
         s@.len() < usize::MAX,
@@ -1565,72 +1564,8 @@ pub fn len_below_max(s: &[u32])
 
 // --- Adapters between dense and windowed ends ----------------------------------------------
 
-/// The windowed ends of a dense ends function: for a migrated checker calling one that is not.
-pub fn w_of_dense<F: Fn(&[u32], usize) -> Vec<bool>>(s: &[u32], k: usize, f: &F, Ghost(l): Ghost<Lang>) -> (r: Ends)
-    requires
-        k <= s@.len() < usize::MAX,
-        ends_fn_at(f, s, l),
-    ensures
-        r.wf(),
-        is_ends(s@, k as int, l, r@),
-{
-    let v = f(s, k);
-    from_dense(v.as_slice())
-}
-
-/// The dense ends of a windowed ends function: for a checker not yet migrated calling one that
-/// is.
-pub fn dense_of_w<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
-    requires
-        k <= s@.len() < usize::MAX,
-        wends_fn_at(f, s, l),
-    ensures
-        is_ends(s@, k as int, l, r@),
-{
-    let e = f(s, k);
-    e.to_dense()
-}
-
-/// The dense ends of a windowed ends function, for a caller that cannot show the input is
-/// shorter than `usize::MAX`: the dense vector is allocated first, and its length, a `usize`,
-/// bounds the input. Then the window is copied in. This is how a migrated module keeps its
-/// dense entry points for callers not yet migrated.
-pub fn dense_of_fn<F: Fn(&[u32], usize) -> Ends>(s: &[u32], k: usize, f: &F, Ghost(l): Ghost<Lang>) -> (r: Vec<bool>)
-    requires
-        k <= s@.len(),
-        s@.len() < usize::MAX ==> wends_fn_at(f, s, l),
-    ensures
-        is_ends(s@, k as int, l, r@),
-{
-    let mut r = no_ends(s);
-    let _len = r.len();
-    assert(_len == s@.len() + 1);
-    let e = f(s, k);
-    let mut q: usize = 0;
-    while q < e.bits.len()
-        invariant
-            e.wf(),
-            r@.len() == s@.len() + 1,
-            q <= e.bits@.len(),
-            is_ends(s@, k as int, l, e@),
-            forall|j: int| 0 <= j <= s@.len() ==> (#[trigger] r@[j] <==> (e.lo <= j < e.lo + q && e.bits@[j - e.lo])),
-        decreases e.bits@.len() - q,
-    {
-        if e.bits[q] {
-            r.set(e.lo + q, true);
-        }
-        q += 1;
-    }
-    proof {
-        assert forall|j: int| 0 <= j <= s@.len() implies (#[trigger] r@[j] <==> (k <= j && l(s@.subrange(k as int, j)))) by {
-            assert(e@[j] == win_at(e.lo, e.bits@, j));
-        }
-    }
-    r
-}
-
 /// The windowed ends of `l` from `k` in `s`, from its windowed ends from `k - a` in the window
-/// `s[a..b]` (the windowed `embed_row`). No string in `l` contains `sep`, and the window stops
+/// `s[a..b]`. No string in `l` contains `sep`, and the window stops
 /// at a `sep` or at the end of `s`, so no end lies past the window: the window's entries keep
 /// their bits and move right by `a`.
 pub fn embed_w(

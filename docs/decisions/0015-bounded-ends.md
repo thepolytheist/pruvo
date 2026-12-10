@@ -1,6 +1,6 @@
 # 0015: Ends with a bounded window
 
-- **Status:** Accepted (#128). Step 1 (`interp/wends.rs`): #129. Step 2, first part (`attlist` and the shared leaves): #130. Second part (the content-particle tables, `NCName` and `QName`): #131. Third part (the declaration leaves, the `element_decl` and `dtd` generics, and `params`): #132. Fourth part (the element tables of `element.rs`): #133. Step 3, first part (`entities.rs`): #137. Second part (`nsnames`, `namespaces`, `names`, `docmodel`): #138. Third part (`expansion`, `normalize`, `defaults`, `attrs`, `tags`, `refscan`, `common`, `prolog`, `document`): #139. Fourth part (the DTD modules and the element tables): #140.
+- **Status:** Accepted (#128). Step 1 (`interp/wends.rs`): #129. Step 2, first part (`attlist` and the shared leaves): #130. Second part (the content-particle tables, `NCName` and `QName`): #131. Third part (the declaration leaves, the `element_decl` and `dtd` generics, and `params`): #132. Fourth part (the element tables of `element.rs`): #133. Step 3, first part (`entities.rs`): #137. Second part (`nsnames`, `namespaces`, `names`, `docmodel`): #138. Third part (`expansion`, `normalize`, `defaults`, `attrs`, `tags`, `refscan`, `common`, `prolog`, `document`): #139. Fourth part (the DTD modules and the element tables): #140. The dense matcher is removed: #141.
 - **Date:** 2026-12-08
 - **Plan step:** Phase 2 (plan §5.2): mutation fuzzing needs a checker fast enough to run the
   W3C suite's documents as seeds. Follows decisions 0003 (the generic matcher) and 0004 (its

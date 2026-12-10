@@ -17,20 +17,22 @@ These are the runnable versions of the spec: functions that take real text and a
 
 Besides one checker module per spec module, a few files hold shared machinery:
 
-- `ends.rs`: a generic matcher. For each grammar combinator it computes every place a match
+- `wends.rs`: a generic matcher. For each grammar combinator it computes every place a match
   can end. A checker for a production is then just the production rewritten with these
-  functions, and the proofs come for free.
-- `wends.rs`: the same matcher with a smaller answer format (decision 0015). Instead of one
-  yes/no for every position in the input, it keeps only the stretch where matches end, so an
-  answer with no matches takes no room. Every checker now uses it: the leaves, the
+  functions, and the proofs come for free. Its answers are windows (decision 0015): instead of
+  one yes/no for every position in the input, it keeps only the stretch where matches end, so
+  an answer with no matches takes no room. Every checker uses it: the leaves, the
   declarations, the element tables of `element.rs` (`w_tags_items_table`, whose rows
   `element_table`, `element_match_table`, `unique_att_spec_table` and `entities.rs`'s
   `element_in_table` hand on as windows to `document.rs`, `split.rs`, the entity layer and the
   tree readers in `build.rs`, `tagread.rs` and `pitread.rs`), and the content-particle tables
   (`cp_wtable` in `element_decl.rs`, `cp_wtable_n` in `nsnames.rs`, one window between `>`s at
   a time). An entry point whose callers cannot bound the input's length first calls
-  `len_below_max`. The dense form in `ends.rs` has no callers left outside these two files and
-  is next to go.
+  `len_below_max`.
+- `ends.rs`: what an answer means (`is_ends`: the matches from one start position, as one
+  yes/no per position) and the lemmas about concatenation and repetition that the matcher's
+  proofs use. The older matcher that answered with a full yes/no list was removed once nothing
+  used it.
 - `grammar.rs`, `traced.rs`, `depth.rs`: general lemmas about the combinators, traced grammars
   and depth-layered rules.
 - `unique.rs`: proofs that a piece of grammar can end in only one place (`det`). This is how
