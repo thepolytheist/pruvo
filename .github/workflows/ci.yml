@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -16,8 +17,50 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Which jobs a pull request needs, from the files it changes against its base. Pushes to main
+  # and manual runs need every job. A job this one skips shows as skipped, which satisfies a
+  # required check; if this job itself fails, the jobs below run anyway (their `if:`).
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+      verus: ${{ steps.diff.outputs.verus }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "verus=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          printf '%s\n' "$files"
+          # Format, lint and test: anything but documentation. PINS.md is checked by tests/pins.rs.
+          if grep -qvE '^(docs/|ledger/)|\.md$|^LICENSE$' <<< "$files" \
+            || grep -qx 'PINS.md' <<< "$files"; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+          # Verus verifies the whole workspace: any Rust source of its crates, the manifests, the
+          # toolchain, the Verus installer and this workflow. fuzz/ is outside the workspace.
+          if grep -qE '^(spec|parser|ffi|oracle|src|tests)/.*\.rs$|^Cargo\.(toml|lock)$|^(spec|parser|ffi|oracle)/Cargo\.toml$|^rust-toolchain\.toml$|^scripts/install-verus\.sh$|^\.github/workflows/ci\.yml$' <<< "$files"; then
+            echo "verus=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "verus=false" >> "$GITHUB_OUTPUT"
+          fi
+
   lint:
     name: Format and lint
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +71,8 @@ jobs:
 
   test:
     name: Test
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,6 +82,8 @@ jobs:
 
   verify:
     name: Verify (Verus)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.verus == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
