@@ -9,8 +9,8 @@
 //! Theorems T1 to T7 in the plan's verification matrix are proven here against
 //! `pruvo-spec`. Their statements are in [`theorems`] (decision 0017). Implemented so far: the
 //! decode stage (detection and decoders in [`decode`], the encoding declaration and the whole
-//! stage in [`decl`]), the normalize stage ([`normalize`]), and the first leaf recognizers of the
-//! recognize stage ([`lex`]).
+//! stage in [`decl`]), the normalize stage ([`normalize`]), and the leaf and tag recognizers of the
+//! recognize stage ([`lex`], [`tags`]).
 
 #![forbid(unsafe_code)]
 
@@ -26,4 +26,5 @@ pub mod decl;
 pub mod decode;
 pub mod lex;
 pub mod normalize;
+pub mod tags;
 pub mod theorems;
