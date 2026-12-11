@@ -1,0 +1,710 @@
+//! The document type declaration for the recognize stage (decision 0018, step 3c-4): [29]
+//! `markupdecl`, [28b] `intSubset` with [28a] `DeclSep`, and [28] `doctypedecl`, each read from
+//! a position with the one-end contract of `lex`.
+
+#[cfg(verus_only)]
+use crate::attlist::lemma_attlist_open;
+use crate::attlist::rec_attlist_decl;
+#[cfg(verus_only)]
+use crate::decls::{
+    close_gt_l, lemma_close_gt_at, lemma_entity_words, lemma_ext_starts, lemma_name_starts,
+    lemma_name_then, lemma_notation_open, lemma_s_class, lemma_s_span, lemma_s_then,
+    lemma_starts_not_name, ws_to,
+};
+use crate::decls::{rec_close_gt, rec_entity_decl, rec_external_id, rec_notation_decl};
+#[cfg(verus_only)]
+use crate::elemdecl::lemma_decl_words;
+use crate::elemdecl::rec_element_decl;
+#[cfg(verus_only)]
+use crate::element::starts_outside;
+#[cfg(verus_only)]
+use crate::lex::{cost_ok, one_end};
+use crate::lex::{has_at, rec_comment, rec_name, rec_pe_reference, rec_pi, run_end};
+#[cfg(verus_only)]
+use crate::seq::*;
+#[cfg(verus_only)]
+use pruvo_spec::attlist::p_attlist_decl;
+#[cfg(verus_only)]
+use pruvo_spec::comment::p_comment;
+#[cfg(verus_only)]
+use pruvo_spec::common::{p_s, space};
+#[cfg(verus_only)]
+use pruvo_spec::dtd::*;
+#[cfg(verus_only)]
+use pruvo_spec::element_decl::p_element_decl;
+#[cfg(verus_only)]
+use pruvo_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
+#[cfg(verus_only)]
+use pruvo_spec::grammar::*;
+use pruvo_spec::interp::common::is_space;
+#[cfg(verus_only)]
+use pruvo_spec::interp::entities::lemma_mid;
+#[cfg(verus_only)]
+use pruvo_spec::interp::grammar::lemma_plus_class;
+#[cfg(verus_only)]
+use pruvo_spec::names::*;
+#[cfg(verus_only)]
+use pruvo_spec::notation::p_notation_decl;
+#[cfg(verus_only)]
+use pruvo_spec::pi::p_pi;
+#[cfg(verus_only)]
+use pruvo_spec::references::p_pe_reference;
+use vstd::prelude::*;
+
+verus! {
+
+// --- markupdecl ([29]) ----------------------------------------------------------------------------
+
+/// The heads of [16] `PI` and [15] `Comment`, as sequences.
+pub proof fn lemma_pi_comment_words()
+    ensures
+        str("<?") == seq![0x3Cu32, 0x3F],
+        str("<!--") == seq![0x3Cu32, 0x21, 0x2D, 0x2D],
+        str("%") == seq![0x25u32],
+        str("]") == seq![0x5Du32],
+        str("[") == seq![0x5Bu32],
+{
+    reveal_strlit("<?");
+    reveal_strlit("<!--");
+    reveal_strlit("%");
+    reveal_strlit("]");
+    reveal_strlit("[");
+    assert(str("<?") =~= seq![0x3Cu32, 0x3F]);
+    assert(str("<!--") =~= seq![0x3Cu32, 0x21, 0x2D, 0x2D]);
+    assert(str("%") =~= seq![0x25u32]);
+    assert(str("]") =~= seq![0x5Du32]);
+    assert(str("[") =~= seq![0x5Bu32]);
+}
+
+/// Each declaration starts with its own literal; its first characters tell it from the others.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
+pub proof fn lemma_md_heads(t: Seq<u32>, k: int, e: int)
+    requires
+        0 <= k <= e <= t.len(),
+    ensures
+        p_element_decl()(t.subrange(k, e)) ==> k + 3 < t.len() && t[k] == 0x3C && t[k + 1] == 0x21 && t[k + 2] == 0x45
+            && t[k + 3] == 0x4C,
+        p_entity_decl()(t.subrange(k, e)) ==> k + 3 < t.len() && t[k] == 0x3C && t[k + 1] == 0x21 && t[k + 2] == 0x45
+            && t[k + 3] == 0x4E,
+        p_attlist_decl()(t.subrange(k, e)) ==> k + 2 < t.len() && t[k] == 0x3C && t[k + 1] == 0x21 && t[k + 2]
+            == 0x41,
+        p_notation_decl()(t.subrange(k, e)) ==> k + 2 < t.len() && t[k] == 0x3C && t[k + 1] == 0x21 && t[k + 2]
+            == 0x4E,
+        p_comment()(t.subrange(k, e)) ==> k + 2 < t.len() && t[k] == 0x3C && t[k + 1] == 0x21 && t[k + 2] == 0x2D,
+        p_pi()(t.subrange(k, e)) ==> k + 1 < t.len() && t[k] == 0x3C && t[k + 1] == 0x3F,
+{
+    lemma_decl_words();
+    lemma_entity_words();
+    lemma_attlist_open();
+    lemma_notation_open();
+    lemma_pi_comment_words();
+    let y = t.subrange(k, e);
+    if p_element_decl()(y) {
+        let b = choose|b: Lang| p_element_decl() == cat(lit(str("<!ELEMENT")), b);
+        lemma_lit_char(str("<!ELEMENT"), b, t, k, e, 0);
+        lemma_lit_char(str("<!ELEMENT"), b, t, k, e, 1);
+        lemma_lit_char(str("<!ELEMENT"), b, t, k, e, 2);
+        lemma_lit_char(str("<!ELEMENT"), b, t, k, e, 3);
+    }
+    if p_ge_decl()(y) {
+        let b = choose|b: Lang| p_ge_decl() == cat(lit(str("<!ENTITY")), b);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 0);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 1);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 2);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 3);
+    }
+    if p_pe_decl()(y) {
+        let b = choose|b: Lang| p_pe_decl() == cat(lit(str("<!ENTITY")), b);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 0);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 1);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 2);
+        lemma_lit_char(str("<!ENTITY"), b, t, k, e, 3);
+    }
+    if p_attlist_decl()(y) {
+        let b = choose|b: Lang| p_attlist_decl() == cat(lit(str("<!ATTLIST")), b);
+        lemma_lit_char(str("<!ATTLIST"), b, t, k, e, 0);
+        lemma_lit_char(str("<!ATTLIST"), b, t, k, e, 1);
+        lemma_lit_char(str("<!ATTLIST"), b, t, k, e, 2);
+    }
+    if p_notation_decl()(y) {
+        let b = choose|b: Lang| p_notation_decl() == cat(lit(str("<!NOTATION")), b);
+        lemma_lit_char(str("<!NOTATION"), b, t, k, e, 0);
+        lemma_lit_char(str("<!NOTATION"), b, t, k, e, 1);
+        lemma_lit_char(str("<!NOTATION"), b, t, k, e, 2);
+    }
+    if p_comment()(y) {
+        let b = choose|b: Lang| p_comment() == cat(lit(str("<!--")), b);
+        lemma_lit_char(str("<!--"), b, t, k, e, 0);
+        lemma_lit_char(str("<!--"), b, t, k, e, 1);
+        lemma_lit_char(str("<!--"), b, t, k, e, 2);
+    }
+    if p_pi()(y) {
+        let b = choose|b: Lang| p_pi() == cat(lit(str("<?")), b);
+        lemma_lit_char(str("<?"), b, t, k, e, 0);
+        lemma_lit_char(str("<?"), b, t, k, e, 1);
+    }
+}
+
+/// Production [29] `markupdecl` from `k`: `<?` starts a PI; `<!` then `E` `L`, `E` `N`, `A`, `N`
+/// or `-` starts an element, entity, attribute-list or notation declaration, or a comment.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
+pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        k <= t@.len(),
+    ensures
+        one_end(p_markupdecl(), t@, k as int, r.0),
+        cost_ok(r.0, r.1@, t@, k as int, 175, 210),
+{
+    proof {
+        assert forall|e: int| k <= e <= t@.len() implies #[trigger] p_markupdecl()(t@.subrange(k as int, e)) == (
+        p_element_decl()(t@.subrange(k as int, e)) || p_attlist_decl()(t@.subrange(k as int, e)) || p_entity_decl()(
+            t@.subrange(k as int, e),
+        ) || p_notation_decl()(t@.subrange(k as int, e)) || p_pi()(t@.subrange(k as int, e)) || p_comment()(
+            t@.subrange(k as int, e),
+        )) by {
+            lemma_md_heads(t@, k as int, e);
+        }
+    }
+    let n = t.len();
+    if k >= n || n - k <= 2 || t[k] != 0x3C {
+        proof {
+            assert forall|e: int| k <= e <= t@.len() implies !#[trigger] p_markupdecl()(t@.subrange(k as int, e)) by {
+                lemma_md_heads(t@, k as int, e);
+            }
+        }
+        return (None, Ghost(1));
+    }
+    let c1 = t[k + 1];
+    let c2 = t[k + 2];
+    let c3 = if k + 3 < n {
+        t[k + 3]
+    } else {
+        0
+    };
+    // Which of the six can start here; at most one.
+    let (r, Ghost(c)) = if c1 == 0x3F {
+        rec_pi(t, k)
+    } else if c1 != 0x21 {
+        (None, Ghost(0nat))
+    } else if c2 == 0x45 && k + 3 < n && c3 == 0x4C {
+        rec_element_decl(t, k)
+    } else if c2 == 0x45 {
+        rec_entity_decl(t, k)
+    } else if c2 == 0x41 {
+        rec_attlist_decl(t, k)
+    } else if c2 == 0x4E {
+        rec_notation_decl(t, k)
+    } else if c2 == 0x2D {
+        rec_comment(t, k)
+    } else {
+        (None, Ghost(0nat))
+    };
+    proof {
+        let ghost l = if c1 == 0x3F {
+            p_pi()
+        } else if c1 != 0x21 {
+            |w: Seq<u32>| false
+        } else if c2 == 0x45 && k + 3 < n && c3 == 0x4C {
+            p_element_decl()
+        } else if c2 == 0x45 {
+            p_entity_decl()
+        } else if c2 == 0x41 {
+            p_attlist_decl()
+        } else if c2 == 0x4E {
+            p_notation_decl()
+        } else if c2 == 0x2D {
+            p_comment()
+        } else {
+            |w: Seq<u32>| false
+        };
+        assert(one_end(l, t@, k as int, r));
+        assert forall|e: int| k <= e <= t@.len() implies #[trigger] p_markupdecl()(t@.subrange(k as int, e)) == (k <= e
+            && l(t@.subrange(k as int, e))) by {
+            lemma_md_heads(t@, k as int, e);
+        }
+        lemma_one_end_from(p_markupdecl(), l, t@, k as int, k as int, r);
+    }
+    (r, Ghost(c + 1))
+}
+
+// --- intSubset ([28b]) and its close --------------------------------------------------------------
+
+/// One piece of [28b]: `markupdecl | DeclSep`.
+pub open spec fn piece() -> Lang {
+    alt(p_markupdecl(), p_decl_sep())
+}
+
+/// `']' S? '>'`, what follows the internal subset.
+pub open spec fn sub_close() -> Lang {
+    cat(lit(str("]")), close_gt_l())
+}
+
+/// `intSubset ']' S? '>'`.
+pub open spec fn subset_close() -> Lang {
+    star_then(piece(), sub_close())
+}
+
+/// Where a piece starts: `<` for a declaration, `%` for a reference, white space for `S`, which
+/// then is all white space.
+pub proof fn lemma_piece_at(t: Seq<u32>, j: int, x: int)
+    requires
+        0 <= j <= x <= t.len(),
+        piece()(t.subrange(j, x)),
+    ensures
+        j < x,
+        t[j] == 0x3C ==> p_markupdecl()(t.subrange(j, x)),
+        t[j] == 0x25 ==> p_pe_reference()(t.subrange(j, x)),
+        space()(t[j]) ==> forall|q: int| j <= q < x ==> space()(#[trigger] t[q]),
+        t[j] == 0x3C || t[j] == 0x25 || space()(t[j]),
+{
+    lemma_md_heads(t, j, x);
+    lemma_pi_comment_words();
+    let y = t.subrange(j, x);
+    if p_pe_reference()(y) {
+        lemma_lit_char(str("%"), cat(p_name_grammar(), lit(str(";"))), t, j, x, 0);
+    }
+    if p_s()(y) {
+        lemma_plus_class(space(), y);
+        assert forall|q: int| j <= q < x implies space()(#[trigger] t[q]) by {
+            assert(y[q - j] == t[q]);
+        }
+        assert(y[0] == t[j]);
+    }
+}
+
+/// `intSubset ']' S? '>'` from `k`. Each round: white space is one piece of `S`; `%` a reference;
+/// `<` a declaration; `]` closes.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        k <= t@.len(),
+    ensures
+        one_end(subset_close(), t@, k as int, r.0),
+        cost_ok(r.0, r.1@, t@, k as int, 400, 10),
+{
+    let mut j = k;
+    let ghost mut cost: nat = 0;
+    proof {
+        lemma_star_start(piece(), sub_close(), t@, k as int);
+    }
+    loop
+        invariant
+            k <= j <= t@.len(),
+            star_inv(piece(), sub_close(), t@, k as int, j as int),
+            cost <= 400 * (j - k),
+        decreases t@.len() - j,
+    {
+        proof {
+            lemma_pi_comment_words();
+            lemma_lit_starts(str("]"), close_gt_l(), space());
+            assert forall|x: int| j <= x <= t@.len() implies (#[trigger] sub_close()(t@.subrange(j as int, x))) ==> j
+                < t@.len() && t@[j as int] == 0x5D by {
+                if sub_close()(t@.subrange(j as int, x)) {
+                    lemma_lit_char(str("]"), close_gt_l(), t@, j as int, x, 0);
+                }
+            }
+        }
+        if j < t.len() && is_space(t[j]) {
+            let (a, Ghost(ca)) = run_end(t, j, &is_space, Ghost(space()));
+            proof {
+                lemma_s_span(t@, j as int, a as int);
+                assert(piece()(t@.subrange(j as int, a as int)));
+                assert forall|r: int, x: int| j <= r < a && r <= x <= t@.len() && #[trigger] piece()(
+                    t@.subrange(r, x),
+                ) implies x <= a by {
+                    lemma_piece_at(t@, r, x);
+                    if x > a {
+                        assert(space()(t@[a as int]));
+                    }
+                }
+                lemma_star_advance_run(piece(), sub_close(), space(), t@, k as int, j as int, a as int);
+                cost = cost + ca + 1;
+            }
+            j = a;
+        } else if j < t.len() && t[j] == 0x5D {
+            let (rf, Ghost(cf)) = rec_close_gt(t, j + 1);
+            proof {
+                assert forall|x: int| j <= x <= t@.len() implies #[trigger] sub_close()(t@.subrange(j as int, x)) == (j
+                    + 1 <= x && close_gt_l()(t@.subrange(j + 1, x))) by {
+                    lemma_cat_lit(str("]"), close_gt_l(), t@, j as int, x);
+                    if j + 1 <= x {
+                        assert(t@.subrange(j as int, j + 1) =~= seq![0x5Du32]);
+                    }
+                }
+                lemma_one_end_from(sub_close(), close_gt_l(), t@, j as int, j + 1, rf);
+                assert forall|x: int| j <= x <= t@.len() implies !#[trigger] piece()(t@.subrange(j as int, x)) by {
+                    if piece()(t@.subrange(j as int, x)) {
+                        lemma_piece_at(t@, j as int, x);
+                    }
+                }
+                lemma_star_close(piece(), sub_close(), t@, k as int, j as int, rf);
+            }
+            return (rf, Ghost(cost + cf + 1));
+        } else if j < t.len() && (t[j] == 0x25 || t[j] == 0x3C) {
+            let (rp, Ghost(cp)) = if t[j] == 0x25 {
+                rec_pe_reference(t, j)
+            } else {
+                rec_markupdecl(t, j)
+            };
+            proof {
+                assert forall|x: int| j <= x <= t@.len() implies #[trigger] piece()(t@.subrange(j as int, x)) == (if t@[j
+                    as int] == 0x25 {
+                    p_pe_reference()(t@.subrange(j as int, x))
+                } else {
+                    p_markupdecl()(t@.subrange(j as int, x))
+                }) by {
+                    if piece()(t@.subrange(j as int, x)) {
+                        lemma_piece_at(t@, j as int, x);
+                    }
+                    if t@[j as int] == 0x3C && p_pe_reference()(t@.subrange(j as int, x)) {
+                        lemma_lit_char(str("%"), cat(p_name_grammar(), lit(str(";"))), t@, j as int, x, 0);
+                    }
+                    if t@[j as int] == 0x25 && p_markupdecl()(t@.subrange(j as int, x)) {
+                        lemma_md_heads(t@, j as int, x);
+                    }
+                }
+            }
+            match rp {
+                Some(p) => {
+                    proof {
+                        assert(piece()(t@.subrange(j as int, p as int)));
+                        lemma_piece_at(t@, j as int, p as int);
+                        lemma_star_advance(piece(), sub_close(), t@, k as int, j as int, p as int);
+                        cost = cost + cp + 1;
+                    }
+                    j = p;
+                },
+                None => {
+                    proof {
+                        lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
+                    }
+                    return (None, Ghost(cost + cp + 1));
+                },
+            }
+        } else {
+            proof {
+                assert forall|x: int| j <= x <= t@.len() implies !#[trigger] piece()(t@.subrange(j as int, x)) by {
+                    if piece()(t@.subrange(j as int, x)) {
+                        lemma_piece_at(t@, j as int, x);
+                    }
+                }
+                lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
+            }
+            return (None, Ghost(cost + 1));
+        }
+    }
+}
+
+// --- doctypedecl ([28]) ---------------------------------------------------------------------------
+
+/// `'[' intSubset ']' S?`.
+pub open spec fn sub() -> Lang {
+    cat(lit(str("[")), cat(p_int_subset(), cat(lit(str("]")), opt(p_s()))))
+}
+
+/// `S? ('[' intSubset ']' S?)? '>'`: after the name and the external identifier, if any.
+pub open spec fn tail2() -> Lang {
+    cat(opt(p_s()), cat(opt(sub()), lit(str(">"))))
+}
+
+/// `(S ExternalID)? S? ('[' intSubset ']' S?)? '>'`: after the name.
+pub open spec fn tail1() -> Lang {
+    cat(opt(cat(p_s(), p_external_id())), tail2())
+}
+
+/// `<!DOCTYPE`, as a sequence.
+pub proof fn lemma_doctype_open()
+    ensures
+        str("<!DOCTYPE") == seq![0x3Cu32, 0x21, 0x44, 0x4F, 0x43, 0x54, 0x59, 0x50, 0x45],
+        str(">") == seq![0x3Eu32],
+{
+    reveal_strlit("<!DOCTYPE");
+    reveal_strlit(">");
+    assert(str("<!DOCTYPE") =~= seq![0x3Cu32, 0x21, 0x44, 0x4F, 0x43, 0x54, 0x59, 0x50, 0x45]);
+    assert(str(">") =~= seq![0x3Eu32]);
+}
+
+/// The forms of the tails: `(']' ...)? '>'` is `>` or `[` and the subset with its close; the
+/// external identifier is there or not.
+pub proof fn lemma_tail_forms()
+    ensures
+        cat(opt(sub()), lit(str(">"))) == alt(lit(str(">")), cat(lit(str("[")), subset_close())),
+        tail1() == alt(tail2(), cat(p_s(), cat(p_external_id(), tail2()))),
+        p_doctypedecl() == cat(lit(str("<!DOCTYPE")), cat(p_s(), cat(p_name_grammar(), tail1()))),
+{
+    let gt = lit(str(">"));
+    let is = p_int_subset();
+    lemma_cat_opt_eq(sub(), gt);
+    lemma_assoc(lit(str("[")), cat(is, cat(lit(str("]")), opt(p_s()))), gt);
+    lemma_assoc(is, cat(lit(str("]")), opt(p_s())), gt);
+    lemma_assoc(lit(str("]")), opt(p_s()), gt);
+    assert(is == star(piece()));
+    lemma_cat_opt_eq(cat(p_s(), p_external_id()), tail2());
+    lemma_assoc(p_s(), p_external_id(), tail2());
+}
+
+/// The tails start with white space, `[` or `>`.
+pub proof fn lemma_tail_starts(c: spec_fn(u32) -> bool)
+    requires
+        forall|x: u32| #[trigger] space()(x) ==> !c(x),
+        !c(0x5B),
+        !c(0x3E),
+    ensures
+        starts_outside(cat(opt(sub()), lit(str(">"))), c),
+        starts_outside(tail2(), c),
+        starts_outside(tail1(), c),
+{
+    lemma_tail_forms();
+    lemma_doctype_open();
+    lemma_pi_comment_words();
+    lemma_lit_starts(str("["), subset_close(), c);
+    assert forall|w: Seq<u32>| #[trigger] lit(str(">"))(w) implies w.len() >= 1 && !c(w[0]) by {
+    }
+    let x = cat(opt(sub()), lit(str(">")));
+    assert forall|w: Seq<u32>| #[trigger] p_s()(w) implies w.len() >= 1 && !c(w[0]) by {
+        lemma_plus_class(space(), w);
+    }
+    lemma_cat_opt_eq(p_s(), x);
+    lemma_starts_cat(p_s(), x, c);
+    lemma_starts_cat(p_s(), cat(p_external_id(), tail2()), c);
+}
+
+/// `S? ('[' intSubset ']' S?)? '>'` from `x`, with the white space ending at `b`: it needs `>` or
+/// `[` at `b`, and ends after it.
+pub proof fn lemma_tail2_at(t: Seq<u32>, x: int, b: int, e: int)
+    requires
+        ws_to(t, x, b),
+        x <= e <= t.len(),
+        tail2()(t.subrange(x, e)),
+    ensures
+        b < e,
+        t[b] == 0x3E || t[b] == 0x5B,
+{
+    let after = cat(opt(sub()), lit(str(">")));
+    lemma_tail_forms();
+    lemma_doctype_open();
+    lemma_pi_comment_words();
+    lemma_s_class();
+    lemma_lit_starts(str("["), subset_close(), space());
+    assert forall|w: Seq<u32>| #[trigger] after(w) implies w.len() >= 1 && !space()(w[0]) by {
+    }
+    lemma_cat_run(opt(p_s()), after, space(), t, x, b, e);
+    if after(t.subrange(b, e)) {
+        assert(t.subrange(b, e)[0] == t[b]);
+        if cat(lit(str("[")), subset_close())(t.subrange(b, e)) {
+            lemma_lit_char(str("["), subset_close(), t, b, e, 0);
+        }
+    }
+}
+
+/// `S? ('[' intSubset ']' S?)? '>'` from `x`.
+#[verifier::spinoff_prover]
+pub fn rec_tail2(t: &[u32], x: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        x <= t@.len(),
+    ensures
+        one_end(tail2(), t@, x as int, r.0),
+        cost_ok(r.0, r.1@, t@, x as int, 400, 20),
+{
+    let ghost after = cat(opt(sub()), lit(str(">")));
+    proof {
+        lemma_tail_forms();
+        lemma_doctype_open();
+        lemma_pi_comment_words();
+        lemma_s_class();
+        lemma_lit_starts(str("["), subset_close(), space());
+        assert forall|w: Seq<u32>| #[trigger] after(w) implies w.len() >= 1 && !space()(w[0]) by {
+        }
+    }
+    let (b, Ghost(c0)) = run_end(t, x, &is_space, Ghost(space()));
+    proof {
+        assert forall|e: int| x <= e <= t@.len() implies #[trigger] tail2()(t@.subrange(x as int, e)) == (b <= e && after(
+            t@.subrange(b as int, e),
+        )) by {
+            lemma_cat_run(opt(p_s()), after, space(), t@, x as int, b as int, e);
+            lemma_s_span(t@, x as int, b as int);
+        }
+        assert forall|e: int| b <= e <= t@.len() implies #[trigger] after(t@.subrange(b as int, e)) == ((b < t@.len()
+            && t@[b as int] == 0x3E && e == b + 1) || (b < t@.len() && t@[b as int] == 0x5B && b + 1 <= e
+            && subset_close()(t@.subrange(b + 1, e)))) by {
+            lemma_cat_lit(str("["), subset_close(), t@, b as int, e);
+            if b + 1 <= e {
+                assert(t@.subrange(b as int, b + 1)[0] == t@[b as int]);
+                if t@[b as int] == 0x5B {
+                    assert(t@.subrange(b as int, b + 1) =~= seq![0x5Bu32]);
+                }
+            }
+            if e == b + 1 && b < t@.len() {
+                assert(t@.subrange(b as int, e)[0] == t@[b as int]);
+                if t@[b as int] == 0x3E {
+                    assert(t@.subrange(b as int, e) =~= seq![0x3Eu32]);
+                }
+            }
+            if lit(str(">"))(t@.subrange(b as int, e)) {
+                assert(t@.subrange(b as int, e)[0] == t@[b as int]);
+            }
+        }
+    }
+    if b < t.len() && t[b] == 0x3E {
+        proof {
+            assert forall|e: int| x <= e <= t@.len() implies #[trigger] tail2()(t@.subrange(x as int, e)) == (e == b + 1) by {
+                if b <= e {
+                    assert(after(t@.subrange(b as int, e)) == after(t@.subrange(b as int, e)));
+                }
+            }
+            assert(tail2()(t@.subrange(x as int, b + 1)));
+        }
+        return (Some(b + 1), Ghost(c0 + 1));
+    }
+    if !(b < t.len() && t[b] == 0x5B) {
+        return (None, Ghost(c0 + 1));
+    }
+    let (rs, Ghost(c1)) = rec_subset_close(t, b + 1);
+    proof {
+        lemma_one_end_from(tail2(), subset_close(), t@, x as int, b + 1, rs);
+    }
+    (rs, Ghost(c0 + c1 + 1))
+}
+
+/// `(S ExternalID)? S? ('[' intSubset ']' S?)? '>'` from `n`: after the white space, `S` or `P`
+/// starts the external identifier; anything else is the rest.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
+pub fn rec_tail1(t: &[u32], n: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        n <= t@.len(),
+    ensures
+        one_end(tail1(), t@, n as int, r.0),
+        cost_ok(r.0, r.1@, t@, n as int, 405, 50),
+{
+    let ghost ext = cat(p_external_id(), tail2());
+    let ghost with = cat(p_s(), ext);
+    proof {
+        lemma_tail_forms();
+        lemma_ext_starts();
+        assert forall|w: Seq<u32>| #[trigger] p_external_id()(w) implies w.len() >= 1 && !space()(w[0]) by {
+        }
+        lemma_starts_cat(p_external_id(), tail2(), space());
+    }
+    let (a, Ghost(c0)) = run_end(t, n, &is_space, Ghost(space()));
+    proof {
+        assert forall|e: int| n <= e <= t@.len() implies #[trigger] with(t@.subrange(n as int, e)) == (a > n && a <= e
+            && ext(t@.subrange(a as int, e))) by {
+            lemma_s_then(ext, t@, n as int, a as int, e);
+        }
+    }
+    if a > n && a < t.len() && (t[a] == 0x53 || t[a] == 0x50) {
+        let (rx, Ghost(c1)) = rec_external_id(t, a);
+        let (r2, Ghost(c2)) = match rx {
+            Some(je) => rec_tail2(t, je),
+            None => (None, Ghost(0nat)),
+        };
+        proof {
+            lemma_cat_ends(p_external_id(), tail2(), t@, a as int, rx, r2);
+            lemma_one_end_from(with, ext, t@, n as int, a as int, r2);
+            // Without the identifier, `S? '>'` or `S? '['` would need `>` or `[` at `a`.
+            assert forall|e: int| n <= e <= t@.len() implies !#[trigger] tail2()(t@.subrange(n as int, e)) by {
+                if tail2()(t@.subrange(n as int, e)) {
+                    lemma_tail2_at(t@, n as int, a as int, e);
+                }
+            }
+            lemma_alt_ends(tail2(), with, t@, n as int, None, r2);
+        }
+        return (r2, Ghost(c0 + c1 + c2 + 1));
+    }
+    let (r2, Ghost(c1)) = rec_tail2(t, n);
+    proof {
+        if let Some(f) = r2 {
+            lemma_tail2_at(t@, n as int, a as int, f as int);
+        }
+        assert forall|e: int| n <= e <= t@.len() implies !#[trigger] with(t@.subrange(n as int, e)) by {
+            if a > n && a <= e && ext(t@.subrange(a as int, e)) {
+                let q = lemma_mid(p_external_id(), tail2(), t@, a as int, e);
+                assert(t@.subrange(a as int, q)[0] == t@[a as int]);
+            }
+        }
+        lemma_alt_ends(tail2(), with, t@, n as int, r2, None);
+    }
+    (r2, Ghost(c0 + c1 + 1))
+}
+
+/// Production [28] `doctypedecl` from `i`: `'<!DOCTYPE' S Name (S ExternalID)? S? ('['
+/// intSubset ']' S?)? '>'`.
+#[verifier::spinoff_prover]
+pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        one_end(p_doctypedecl(), t@, i as int, r.0),
+        cost_ok(r.0, r.1@, t@, i as int, 405, 70),
+{
+    let open: [u32; 9] = [0x3C, 0x21, 0x44, 0x4F, 0x43, 0x54, 0x59, 0x50, 0x45];
+    let ghost named = cat(p_name_grammar(), tail1());
+    proof {
+        lemma_doctype_open();
+        lemma_tail_forms();
+        assert(open@ =~= str("<!DOCTYPE"));
+        lemma_name_starts();
+        lemma_starts_cat(p_name_grammar(), tail1(), space());
+        lemma_starts_not_name();
+        crate::decls::lemma_name_class();
+        lemma_tail_starts(name_char());
+    }
+    let (h, Ghost(c0)) = has_at(t, i, open.as_slice());
+    if !h {
+        proof {
+            assert forall|e: int| i <= e <= t@.len() implies !#[trigger] p_doctypedecl()(t@.subrange(i as int, e)) by {
+                lemma_cat_lit(str("<!DOCTYPE"), cat(p_s(), named), t@, i as int, e);
+            }
+        }
+        return (None, Ghost(c0));
+    }
+    let _n = t.len();
+    proof {
+        assert(i + 9 <= _n);
+    }
+    let k0 = i + 9;
+    let (a, Ghost(c1)) = run_end(t, k0, &is_space, Ghost(space()));
+    proof {
+        assert forall|e: int| i <= e <= t@.len() implies #[trigger] p_doctypedecl()(t@.subrange(i as int, e)) == (a > k0
+            && a <= e && named(t@.subrange(a as int, e))) by {
+            lemma_cat_lit(str("<!DOCTYPE"), cat(p_s(), named), t@, i as int, e);
+            if k0 <= e {
+                lemma_s_then(named, t@, k0 as int, a as int, e);
+            }
+        }
+    }
+    if a == k0 {
+        return (None, Ghost(c0 + c1 + 1));
+    }
+    let (nm, Ghost(c2)) = rec_name(t, a);
+    let n = match nm {
+        Some(n) => n,
+        None => {
+            proof {
+                assert forall|e: int| i <= e <= t@.len() implies !#[trigger] p_doctypedecl()(t@.subrange(i as int, e)) by {
+                    if a <= e && named(t@.subrange(a as int, e)) {
+                        let z = lemma_mid(p_name_grammar(), tail1(), t@, a as int, e);
+                    }
+                }
+            }
+            return (None, Ghost(c0 + c1 + c2 + 1));
+        },
+    };
+    let (r, Ghost(c3)) = rec_tail1(t, n);
+    proof {
+        assert forall|e: int| i <= e <= t@.len() implies #[trigger] p_doctypedecl()(t@.subrange(i as int, e)) == (n <= e
+            && tail1()(t@.subrange(n as int, e))) by {
+            if a <= e {
+                lemma_name_then(tail1(), t@, a as int, n as int, e);
+            }
+        }
+        lemma_one_end_from(p_doctypedecl(), tail1(), t@, i as int, n as int, r);
+    }
+    (r, Ghost(c0 + c1 + c2 + c3 + 1))
+}
+
+} // verus!
