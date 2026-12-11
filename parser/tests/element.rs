@@ -123,3 +123,9 @@ fn w3c_suite() {
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");
     eprintln!("element recognizer agreed with the checker on {seen} suite files");
 }
+
+/// A match is not a verdict: [39] does not compare names, and the text after it is not read.
+#[test]
+fn match_is_not_a_verdict() {
+    assert_eq!(rec_element(&u("<a></b>tail"), 0).0, Some(7));
+}

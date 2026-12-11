@@ -1,0 +1,144 @@
+//! The parser's element-declaration recognizer agrees with the spec's checker
+//! (`is_element_decl` of `pruvo_spec::interp::element_decl`) on hand-picked and generated texts
+//! and on the W3C suite's documents up to 2 KiB that decode (decision 0018, section 7). A match of
+//! [45] starts with `<!E` and ends with `>`, so the checker is asked from each `<` (each `<!E` in the
+//! suite) about every end just after a `>`; elsewhere both say no by their first character.
+
+mod common;
+
+use pruvo_parser::elemdecl::rec_element_decl;
+use pruvo_spec::interp::element_decl::is_element_decl;
+
+fn agree_at(t: &[u32], k: usize) {
+    let ends: Vec<usize> = (k..t.len())
+        .filter(|&x| t[x] == 0x3E && is_element_decl(&t[k..x + 1]))
+        .map(|x| x + 1)
+        .collect();
+    assert!(
+        ends.len() <= 1,
+        "elementdecl: ends {ends:?} at {k} in {t:02X?}"
+    );
+    assert_eq!(
+        rec_element_decl(t, k).0,
+        ends.first().copied(),
+        "elementdecl at {k} in {t:02X?}"
+    );
+}
+
+/// Every position that could start a declaration (a `<`), and the start of the text.
+fn agree(t: &[u32]) {
+    for k in 0..=t.len() {
+        if k == 0 || (k < t.len() && t[k] == 0x3C) {
+            agree_at(t, k);
+        }
+    }
+}
+
+fn u(s: &str) -> Vec<u32> {
+    s.chars().map(|c| c as u32).collect()
+}
+
+#[test]
+fn hand_picked() {
+    for s in [
+        "",
+        "<!ELEMENT a EMPTY>",
+        "<!ELEMENT a ANY >",
+        "<!ELEMENT a EMPTYX>",
+        "<!ELEMENT a (#PCDATA)>",
+        "<!ELEMENT a (#PCDATA)*>",
+        "<!ELEMENT a ( #PCDATA ) >",
+        "<!ELEMENT a (#PCDATA|b|c)*>",
+        "<!ELEMENT a (#PCDATA | b | c )* >",
+        "<!ELEMENT a (#PCDATA|b)>",
+        "<!ELEMENT a (#PCDATA|b)+>",
+        "<!ELEMENT a (#PCDATA)?>",
+        "<!ELEMENT a (b)>",
+        "<!ELEMENT a (b)*>",
+        "<!ELEMENT a (b?)>",
+        "<!ELEMENT a (b,c)>",
+        "<!ELEMENT a (b|c)>",
+        "<!ELEMENT a (b|c,d)>",
+        "<!ELEMENT a (b,c|d)>",
+        "<!ELEMENT a ((b|c),d*)+>",
+        "<!ELEMENT a ( ( b | c ) , d * ) + >",
+        "<!ELEMENT a ((b|c) ,(d,(e|f)?)*)>",
+        "<!ELEMENT a (((b)))>",
+        "<!ELEMENT a ((b)>",
+        "<!ELEMENT a (b))>",
+        "<!ELEMENT a ()>",
+        "<!ELEMENT a (b|)>",
+        "<!ELEMENT a (,b)>",
+        "<!ELEMENT a (b) *>",
+        "<!ELEMENT a b>",
+        "<!ELEMENT a(b)>",
+        "<!ELEMENT a (#PCDATA|(b))*>",
+        "<!ELEMENT a (b|#PCDATA)>",
+        "<!ELEMENT a (1)>",
+        "<!ELEMENT a (b",
+    ] {
+        agree(&u(s));
+    }
+}
+
+/// A small deterministic generator (xorshift), so the test needs no dependency.
+fn next(state: &mut u64) -> u64 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    *state
+}
+
+#[test]
+fn generated() {
+    let pieces: &[&str] = &[
+        "<!ELEMENT a ",
+        "(",
+        ")",
+        "|",
+        ",",
+        " ",
+        "b",
+        "c1",
+        "?",
+        "*",
+        "+",
+        "#PCDATA",
+        ">",
+        "EMPTY",
+        "ANY",
+        "(#PCDATA",
+    ];
+    let mut state = 0x2545_F491_4F6C_DD1Du64;
+    for _ in 0..3_000 {
+        let n = (next(&mut state) % 12) as usize;
+        let mut t = u("<!ELEMENT a ");
+        for _ in 0..n {
+            t.extend(u(pieces[(next(&mut state) >> 8) as usize % pieces.len()]));
+        }
+        agree(&t);
+    }
+}
+
+/// Every `<!E` of the W3C suite's `.xml` documents up to 2 KiB that `decl::decode` accepts, once the
+/// suite has been fetched; see `common::suite_files`. Larger files and files that fail to decode
+/// are skipped.
+#[test]
+fn w3c_suite() {
+    let Some(files) = common::suite_files(&["xml"], 2048) else {
+        return;
+    };
+    let mut seen = 0;
+    for (_, x) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+            for k in 0..t.len() {
+                if t[k..].starts_with(&[0x3C, 0x21, 0x45]) {
+                    agree_at(&t, k);
+                }
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "no decodable suite files under oracle/xmlts");
+    eprintln!("element-declaration recognizer agreed with the checker on {seen} suite files");
+}

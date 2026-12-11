@@ -296,7 +296,7 @@ proof fn lemma_tag_forms()
 
 /// `S? cl` from `k`, where `a` is the first non-white-space position from `k`: it ends exactly
 /// when `cl` is at `a`.
-proof fn lemma_close_at(cl: Seq<u32>, t: Seq<u32>, k: int, a: int, e: int)
+pub proof fn lemma_close_at(cl: Seq<u32>, t: Seq<u32>, k: int, a: int, e: int)
     requires
         closer(cl),
         0 <= k <= a <= t.len(),
@@ -408,6 +408,8 @@ proof fn lemma_tail_build(cl: Seq<u32>, t: Seq<u32>, m: int, k: int, e: int)
 }
 
 /// A tag from `i` (`'<' Name tail`), with the name run ending at `m`, is the tail from `m`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 proof fn lemma_tag_at(cl: Seq<u32>, t: Seq<u32>, i: int, m: int, e: int)
     requires
         closer(cl),
