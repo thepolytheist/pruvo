@@ -1,7 +1,9 @@
 //! The parser's tag recognizers agree with the spec's checkers (`w_attribute`, `w_stag`,
 //! `w_empty_elem_tag` and `w_etag` of `pruvo_spec::interp::element`) at every position of
-//! hand-picked and generated texts, and at every `<` of the W3C suite's documents (decision
-//! 0018, section 7).
+//! hand-picked and generated texts, and at every `<` of the W3C suite's documents up to 2 KiB that
+//! decode (decision 0018, section 7).
+
+mod common;
 
 use pruvo_parser::tags::{rec_attribute, rec_etag, rec_tag};
 use pruvo_spec::interp::element::{w_attribute, w_empty_elem_tag, w_etag, w_stag};
@@ -100,44 +102,23 @@ fn generated() {
     }
 }
 
-/// Every `<` of the W3C suite's documents up to 2 KiB, once the suite is fetched
-/// (`scripts/fetch-xmlts.sh`). An absent suite skips the test; once it is there, a directory,
-/// entry or file that cannot be listed, examined or read fails it.
+/// Every `<` of the W3C suite's `.xml` documents up to 2 KiB that `decl::decode` accepts, once
+/// the suite has been fetched; see `common::suite_files`. Larger files and files that fail to
+/// decode are skipped.
 #[test]
 fn w3c_suite() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
-    match std::fs::metadata(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("W3C suite not fetched; skipped");
-            return;
-        }
-        Err(e) => panic!("stat {}: {e}", root.display()),
-        Ok(_) => {}
-    }
-    let mut stack = vec![root];
+    let Some(files) = common::suite_files(&["xml"], 2048) else {
+        return;
+    };
     let mut seen = 0;
-    while let Some(dir) = stack.pop() {
-        let entries =
-            std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
-        for e in entries {
-            let p = e
-                .unwrap_or_else(|e| panic!("entry of {}: {e}", dir.display()))
-                .path();
-            let meta =
-                std::fs::metadata(&p).unwrap_or_else(|e| panic!("stat {}: {e}", p.display()));
-            if meta.is_dir() {
-                stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "xml") && meta.len() <= 2048 {
-                let x = std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
-                if let (Ok(t), _) = pruvo_parser::decl::decode(&x) {
-                    for k in 0..t.len() {
-                        if t[k] == 0x3C {
-                            agree_at(&t, k);
-                        }
-                    }
-                    seen += 1;
+    for (_, x) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+            for k in 0..t.len() {
+                if t[k] == 0x3C {
+                    agree_at(&t, k);
                 }
             }
+            seen += 1;
         }
     }
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");

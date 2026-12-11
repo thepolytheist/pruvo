@@ -2,6 +2,8 @@
 //! which is proven equal to the same definition, on hand-picked texts, on generated ones and on
 //! the W3C suite after decoding (decision 0018, section 7).
 
+mod common;
+
 use pruvo_parser::decl::decode;
 use pruvo_parser::normalize::le_norm_in_place;
 use pruvo_spec::interp::normalize::le_norm_of;
@@ -55,44 +57,19 @@ fn generated() {
     }
 }
 
-/// Every file of the W3C suite that decodes, when the suite has been fetched
-/// (`scripts/fetch-xmlts.sh`). An absent suite skips the test; once it is there, a directory, entry
-/// or file that cannot be listed, examined or read fails it.
+/// Every file of the W3C suite (`.xml`, `.ent`, `.dtd`) that `decl::decode` accepts, once the
+/// suite has been fetched; see `common::suite_files`. Files that fail to decode are skipped.
 #[test]
 fn w3c_suite() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
-    match std::fs::metadata(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("W3C suite not fetched; skipped");
-            return;
-        }
-        Err(e) => panic!("stat {}: {e}", root.display()),
-        Ok(_) => {}
-    }
-    let mut stack = vec![root];
+    let Some(files) = common::suite_files(&["xml", "ent", "dtd"], u64::MAX) else {
+        return;
+    };
     let (mut seen, mut with_cr) = (0, 0);
-    while let Some(dir) = stack.pop() {
-        let entries =
-            std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
-        for e in entries {
-            let p = e
-                .unwrap_or_else(|e| panic!("entry of {}: {e}", dir.display()))
-                .path();
-            let meta =
-                std::fs::metadata(&p).unwrap_or_else(|e| panic!("stat {}: {e}", p.display()));
-            if meta.is_dir() {
-                stack.push(p);
-            } else if p
-                .extension()
-                .is_some_and(|x| x == "xml" || x == "ent" || x == "dtd")
-            {
-                let x = std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
-                if let (Ok(s), _) = decode(&x) {
-                    with_cr += usize::from(s.contains(&0x0D));
-                    agree(&s);
-                    seen += 1;
-                }
-            }
+    for (_, x) in &files {
+        if let (Ok(s), _) = decode(x) {
+            with_cr += usize::from(s.contains(&0x0D));
+            agree(&s);
+            seen += 1;
         }
     }
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");

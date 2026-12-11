@@ -2,6 +2,8 @@
 //! `pruvo_spec::interp`, proven equal to the same productions), at every position of hand-picked
 //! texts, of generated ones and of the W3C suite's documents (decision 0018, section 7).
 
+mod common;
+
 use pruvo_parser::lex::{
     rec_att_value, rec_cd_sect, rec_char_data, rec_comment, rec_entity_value, rec_name,
     rec_pe_reference, rec_pi, rec_pubid_literal, rec_reference, rec_s, rec_system_literal,
@@ -201,46 +203,26 @@ fn generated() {
     }
 }
 
-/// Every position where a markup token can start in the W3C suite's documents (once fetched,
-/// `scripts/fetch-xmlts.sh`); documents over 2 KiB are skipped to keep the checker's side cheap.
+/// The markup positions of the W3C suite's `.xml` documents up to 2 KiB that `decl::decode`
+/// accepts, once the suite has been fetched; see `common::suite_files`. Larger files and files
+/// that fail to decode are skipped, to keep the checker's side cheap.
 #[test]
 fn w3c_suite() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
-    match std::fs::metadata(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("W3C suite not fetched; skipped");
-            return;
-        }
-        Err(e) => panic!("stat {}: {e}", root.display()),
-        Ok(_) => {}
-    }
-    let mut stack = vec![root];
+    let Some(files) = common::suite_files(&["xml"], 2048) else {
+        return;
+    };
     let mut seen = 0;
-    while let Some(dir) = stack.pop() {
-        let entries =
-            std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
-        for e in entries {
-            let p = e
-                .unwrap_or_else(|e| panic!("entry of {}: {e}", dir.display()))
-                .path();
-            let meta =
-                std::fs::metadata(&p).unwrap_or_else(|e| panic!("stat {}: {e}", p.display()));
-            if meta.is_dir() {
-                stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "xml") && meta.len() <= 2048 {
-                let x = std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
-                if let (Ok(t), _) = pruvo_parser::decl::decode(&x) {
-                    for k in 0..t.len() {
-                        if matches!(t[k], 0x3C | 0x26 | 0x25 | 0x22 | 0x27) {
-                            agree_at(&t, k);
-                        }
-                        if t[k] == 0x3E {
-                            char_data(&t, k + 1);
-                        }
-                    }
-                    seen += 1;
+    for (_, x) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+            for k in 0..t.len() {
+                if matches!(t[k], 0x3C | 0x26 | 0x25 | 0x22 | 0x27) {
+                    agree_at(&t, k);
+                }
+                if t[k] == 0x3E {
+                    char_data(&t, k + 1);
                 }
             }
+            seen += 1;
         }
     }
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");
