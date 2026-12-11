@@ -151,8 +151,13 @@ while True:
 
 # The crate root is parser/src/lib.rs only while the manifest does not choose another.
 manifest="$(dirname "$dir")/Cargo.toml"
-if [[ -f "$manifest" ]] && grep -qE '^[[:space:]]*\[lib\]' "$manifest"; then
-  report "${manifest#"$root"/}: a [lib] section, which could move the crate root this check reads"
+# Read as TOML, so every spelling of the table ([lib], [ lib ], ["lib"], lib.path = ...) is seen.
+if [[ -f "$manifest" ]]; then
+  has_lib="$(python3 -c 'import sys, tomllib; print("lib" in tomllib.load(open(sys.argv[1], "rb")))' "$manifest")" \
+    || report "${manifest#"$root"/}: cannot be read as TOML"
+  if [[ "${has_lib:-}" == True ]]; then
+    report "${manifest#"$root"/}: a lib table, which could move the crate root this check reads"
+  fi
 fi
 
 # The files to scan, listed first so that a failure to list them fails the check.
