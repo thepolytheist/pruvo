@@ -25,7 +25,7 @@ report() {
 
 # A Rust file without its comments: `//` line comments and nested `/* */` block comments are
 # replaced by spaces, newlines kept, so line numbers still match. String and character literals
-# are skipped, so a `//` or `/*` inside one is not taken for a comment.
+# (raw ones too) are skipped, so a `//`, `/*` or quote inside one is not taken for a comment.
 strip_comments() {
   python3 -c '
 import sys
@@ -45,6 +45,17 @@ while i < n:
             out.append(" "); i += 1
     elif s.startswith("/*", i):
         depth = 1; out.append("  "); i += 2
+    elif c == "r" and (i == 0 or not (s[i - 1].isalnum() or s[i - 1] == "_") or s[i - 1] == "b") \
+            and i + 1 < n and s[i + 1] in "\"#":
+        k = i + 1
+        while k < n and s[k] == "#":
+            k += 1
+        if k < n and s[k] == "\"":
+            end = s.find("\"" + "#" * (k - i - 1), k + 1)
+            j = n - 1 if end < 0 else end + (k - i - 1)
+            out.append(s[i:j + 1]); i = j + 1
+        else:
+            out.append(c); i += 1
     elif c == "\"":
         j = i + 1
         while j < n and s[j] != "\"":
@@ -74,6 +85,12 @@ checks=(
   '\.unwrap[[:space:]]*\(|\.expect[[:space:]]*\(|\bpanic![[:space:]]*[({[]|\bunreachable![[:space:]]*[({[]'
 )
 
+# The files to scan, listed first so that a failure to list them fails the check.
+list="$(mktemp)"
+trap 'rm -f "$list"' EXIT
+find "$dir" -name '*.rs' -type f -print0 > "$list"
+[[ -s "$list" ]] || report "$dir: no Rust files found"
+
 while IFS= read -r -d '' file; do
   rel="${file#"$root"/}"
   code="$(strip_comments "$file")"
@@ -88,9 +105,9 @@ while IFS= read -r -d '' file; do
         [[ "$rel:$(sed -n "${line}p" "$file")" == *"$a"* ]] && allowed=1
       done
       ((allowed)) || report "$rel:$line: $what"
-    done < <(grep -nE "$re" <<< "$code" || true)
+    done < <(grep -nE "$re" <<< "$code" || [[ $? == 1 ]] || echo "0:grep failed")
   done
-done < <(find "$dir" -name '*.rs' -type f -print0)
+done < "$list"
 
 if ((fail)); then
   echo "check-parser: failed (decision 0017, T1 to T3)" >&2
