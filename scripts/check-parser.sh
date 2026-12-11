@@ -48,7 +48,7 @@ while i < n:
             out.append(" "); i += 1
     elif s.startswith("/*", i):
         depth = 1; out.append("  "); i += 2
-    elif c == "r" and (i == 0 or not (s[i - 1].isalnum() or s[i - 1] == "_") or s[i - 1] == "b") \
+    elif c == "r" and (i == 0 or not (s[i - 1].isalnum() or s[i - 1] == "_") or (s[i - 1] in "bc" and (i < 2 or not (s[i - 2].isalnum() or s[i - 2] == "_")))) \
             and i + 1 < n and s[i + 1] in "\"#":
         k = i + 1
         while k < n and s[k] == "#":
@@ -74,7 +74,8 @@ sys.stdout.write("".join(out))
 ' "$1"
 }
 
-if ! strip_comments "$dir/lib.rs" | grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$'; then
+lib="$(strip_comments "$dir/lib.rs")" || report "$dir/lib.rs: cannot be read"
+if ! grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$' <<< "${lib:-}"; then
   report "$dir/lib.rs: #![forbid(unsafe_code)] is missing (T1)"
 fi
 
@@ -93,6 +94,11 @@ list="$(mktemp)"
 trap 'rm -f "$list"' EXIT
 find "$dir" -name '*.rs' -type f -print0 > "$list"
 [[ -s "$list" ]] || report "$dir: no Rust files found"
+# The scan reads regular files only, so a symlink (which the compiler would follow) is refused
+# rather than skipped.
+while IFS= read -r -d '' link; do
+  report "${link#"$root"/}: a symlink, which this check does not scan"
+done < <(find "$dir" -type l -print0)
 
 while IFS= read -r -d '' file; do
   rel="${file#"$root"/}"
