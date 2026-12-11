@@ -195,18 +195,20 @@ fn utf8_first_at(x: &[u8], i: usize) -> (r: Option<(u32, usize)>)
 }
 
 /// The bytes of `x` from `start` decoded as UTF-8: the spec's `utf8_decode`, with its cost.
-/// Each iteration costs three steps (the iteration, `utf8_first_at`, and the character pushed)
+/// The output buffer is allocated once, with room for one character per byte left, since no
+/// sequence is shorter than a byte: that costs one step per byte, and no push grows it. Each
+/// iteration then costs three steps (the iteration, `utf8_first_at`, and the character pushed)
 /// and reads at least one byte; the last, failing one costs two.
 pub fn utf8_decode_bytes(x: &[u8], start: usize) -> (r: (Vec<u32>, bool, Ghost<nat>))
     requires
         start <= x@.len(),
     ensures
         (r.0@, r.1) == utf8_decode(x@.subrange(start as int, x@.len() as int)),
-        r.2@ <= 3 * (x@.len() - start) + 2,
+        r.2@ <= 4 * (x@.len() - start) + 2,
 {
     let ghost whole = utf8_decode(x@.subrange(start as int, x@.len() as int));
-    let ghost mut cost: nat = 0;
-    let mut out: Vec<u32> = Vec::new();
+    let mut out: Vec<u32> = Vec::with_capacity(x.len() - start);
+    let ghost mut cost: nat = (x@.len() - start) as nat;
     let mut i = start;
     while i < x.len()
         invariant
@@ -215,7 +217,7 @@ pub fn utf8_decode_bytes(x: &[u8], start: usize) -> (r: (Vec<u32>, bool, Ghost<n
             whole == (out@ + utf8_decode(x@.subrange(i as int, x@.len() as int)).0, utf8_decode(
                 x@.subrange(i as int, x@.len() as int),
             ).1),
-            cost <= 3 * (i - start),
+            cost <= (x@.len() - start) + 3 * (i - start),
         decreases x@.len() - i,
     {
         let ghost t = x@.subrange(i as int, x@.len() as int);
@@ -320,17 +322,18 @@ fn utf16_first_at(x: &[u8], i: usize, be: bool) -> (r: Option<(u32, usize)>)
 }
 
 /// The bytes of `x` from `start` decoded as UTF-16 in the byte order `be`: the spec's
-/// `utf16_decode`, with its cost, counted as in `utf8_decode_bytes`.
+/// `utf16_decode`, with its cost, counted as in `utf8_decode_bytes` (the buffer is allocated
+/// once, for one character per byte left).
 pub fn utf16_decode_bytes(x: &[u8], start: usize, be: bool) -> (r: (Vec<u32>, bool, Ghost<nat>))
     requires
         start <= x@.len(),
     ensures
         (r.0@, r.1) == utf16_decode(x@.subrange(start as int, x@.len() as int), be),
-        r.2@ <= 3 * (x@.len() - start) + 2,
+        r.2@ <= 4 * (x@.len() - start) + 2,
 {
     let ghost whole = utf16_decode(x@.subrange(start as int, x@.len() as int), be);
-    let ghost mut cost: nat = 0;
-    let mut out: Vec<u32> = Vec::new();
+    let mut out: Vec<u32> = Vec::with_capacity(x.len() - start);
+    let ghost mut cost: nat = (x@.len() - start) as nat;
     let mut i = start;
     while i < x.len()
         invariant
@@ -338,7 +341,7 @@ pub fn utf16_decode_bytes(x: &[u8], start: usize, be: bool) -> (r: (Vec<u32>, bo
             whole == utf16_decode(x@.subrange(start as int, x@.len() as int), be),
             whole == (out@ + utf16_decode(x@.subrange(i as int, x@.len() as int), be).0,
                 utf16_decode(x@.subrange(i as int, x@.len() as int), be).1),
-            cost <= 3 * (i - start),
+            cost <= (x@.len() - start) + 3 * (i - start),
         decreases x@.len() - i,
     {
         let ghost t = x@.subrange(i as int, x@.len() as int);

@@ -858,7 +858,7 @@ fn decode_as_c(d: Detected, x: &[u8], m: usize) -> (r: (Vec<u32>, bool, Ghost<na
         m <= x@.len(),
     ensures
         (r.0@, r.1) == decode_as(d, x@.subrange(m as int, x@.len() as int)),
-        r.2@ <= 3 * x@.len() + 3,
+        r.2@ <= 4 * x@.len() + 3,
 {
     match d {
         Detected::Utf8 => {
@@ -878,7 +878,7 @@ fn decode_as_c(d: Detected, x: &[u8], m: usize) -> (r: (Vec<u32>, bool, Ghost<na
 }
 
 /// The decode stage: the characters of a document given as bytes, or the rule of §4.3.3 it
-/// breaks, `bytes_chars` (decision 0014), at a cost of at most 24 steps per byte plus 200.
+/// breaks, `bytes_chars` (decision 0014), at a cost of at most 25 steps per byte plus 200.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
 pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
@@ -887,7 +887,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
             Ok(v) => bytes_chars(x@) == Ok::<Seq<u32>, Rule>(v@),
             Err(e) => bytes_chars(x@) == Err::<Seq<u32>, Rule>(e),
         },
-        r.1@ <= 24 * x@.len() + 200,
+        r.1@ <= 25 * x@.len() + 200,
 {
     let (d, m) = detect_bytes(x);
     if matches!(d, Detected::Unread) {
@@ -910,7 +910,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
             requires
                 k <= n,
         ;
-        assert(base <= 24 * n + 105);
+        assert(base <= 25 * n + 105);
     }
     match dn {
         Some((i, j)) => {

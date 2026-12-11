@@ -176,29 +176,136 @@ fn generated_stage() {
     }
 }
 
-/// Every file of the W3C suite, when it has been fetched (`scripts/fetch-xmlts.sh`).
+/// One of `xs`, chosen by the generator.
+fn pick<'a>(state: &mut u64, xs: &[&'a str]) -> &'a str {
+    xs[(next(state) >> 8) as usize % xs.len()]
+}
+
+/// Declarations built from a template, so that most generated inputs reach the declaration
+/// scan: each field's spacing, quotes and value vary (including wrong ones), fields may be left
+/// out, and some inputs are cut short or have one byte changed. Each is tried in UTF-8, with a
+/// byte-order mark, and in UTF-16 in both byte orders with and without a mark.
+#[test]
+fn generated_declarations() {
+    let ws = ["", " ", "  ", "\t", "\n", "\r\n", " \t "];
+    let eq = ["=", " =", "= ", " = ", "\t=\n", "", "=="];
+    let q = ["'", "\"", "'", "\""];
+    let versions = ["1.0", "1.1", "1.", "1.00", "2.0", ""];
+    let encodings = [
+        "UTF-8",
+        "utf-8",
+        "UTF-16",
+        "utf-16",
+        "UTF-16LE",
+        "UTF-16BE",
+        "ISO-8859-1",
+        "US-ASCII",
+        "EBCDIC",
+        "x",
+        "8bit",
+        "UTF_8",
+        "",
+        "UTF-8 ",
+    ];
+    let sds = ["yes", "no", "YES", "maybe", ""];
+    let tails = ["<a/>", "<a>\u{e9}</a>", "", "<a/>\u{1F600}", "<"];
+    let mut state = 0x9E37_79B9_7F4A_7C15u64;
+    let (mut ok, mut err) = (0, 0);
+    for _ in 0..4_000 {
+        let mut d = String::from("<?xml");
+        if !next(&mut state).is_multiple_of(8) {
+            d += pick(&mut state, &ws[1..]);
+            d += "version";
+            d += pick(&mut state, &eq);
+            let qv = pick(&mut state, &q);
+            d += &format!("{qv}{}{qv}", pick(&mut state, &versions));
+        }
+        if !next(&mut state).is_multiple_of(3) {
+            d += pick(&mut state, &ws);
+            d += "encoding";
+            d += pick(&mut state, &eq);
+            let qe = pick(&mut state, &q);
+            let qe2 = if next(&mut state).is_multiple_of(16) {
+                pick(&mut state, &q)
+            } else {
+                qe
+            };
+            d += &format!("{qe}{}{qe2}", pick(&mut state, &encodings));
+        }
+        if next(&mut state).is_multiple_of(3) {
+            d += pick(&mut state, &ws);
+            d += "standalone";
+            d += pick(&mut state, &eq);
+            let qs = pick(&mut state, &q);
+            d += &format!("{qs}{}{qs}", pick(&mut state, &sds));
+        }
+        d += pick(&mut state, &ws);
+        d += if next(&mut state).is_multiple_of(16) {
+            "?"
+        } else {
+            "?>"
+        };
+        d += pick(&mut state, &tails);
+        let mut forms = vec![d.clone().into_bytes()];
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice(d.as_bytes());
+        forms.push(bom);
+        for be in [true, false] {
+            for mark in [true, false] {
+                forms.push(utf16(&d, be, mark));
+            }
+        }
+        for mut x in forms {
+            match next(&mut state) % 8 {
+                0 if !x.is_empty() => x.truncate((next(&mut state) >> 8) as usize % x.len()),
+                1 if !x.is_empty() => {
+                    let i = (next(&mut state) >> 8) as usize % x.len();
+                    x[i] = (next(&mut state) >> 16) as u8;
+                }
+                _ => {}
+            }
+            agree_stage(&x);
+            if bytes_chars_x(&x).is_ok() {
+                ok += 1;
+            } else {
+                err += 1;
+            }
+        }
+    }
+    // Both outcomes are reached often, so the template exercises acceptance and rejection.
+    assert!(ok > 1_000 && err > 1_000, "{ok} accepted, {err} rejected");
+}
+
+/// Every file of the W3C suite, when it has been fetched (`scripts/fetch-xmlts.sh`). An absent
+/// suite skips the test; once it is there, an unreadable directory or file fails it.
 #[test]
 fn w3c_suite() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
+    if !root.exists() {
+        eprintln!("W3C suite not fetched; skipped");
+        return;
+    }
     let mut stack = vec![root];
     let mut seen = 0;
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for e in entries.flatten() {
-            let p = e.path();
+        let entries =
+            std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+        for e in entries {
+            let p = e
+                .unwrap_or_else(|e| panic!("entry of {}: {e}", dir.display()))
+                .path();
             if p.is_dir() {
                 stack.push(p);
             } else if p
                 .extension()
                 .is_some_and(|x| x == "xml" || x == "ent" || x == "dtd")
-                && let Ok(x) = std::fs::read(&p)
             {
+                let x = std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
                 agree_stage(&x);
                 seen += 1;
             }
         }
     }
+    assert!(seen > 0, "no suite files under oracle/xmlts");
     eprintln!("decode agreed with bytes_chars_x on {seen} suite files");
 }
