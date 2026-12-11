@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The crate checks for T1 to T3 (decision 0017, "T1 to T3"; decision 0018, step 1): fail unless
-# the code of parser/src, comments aside,
+# the code of parser/src, comments aside (line and nested block comments),
 #   1. keeps #![forbid(unsafe_code)] in lib.rs (T1, with Verus's bounds and overflow checks);
 #   2. has no assume, admit, external_body, external or assume_specification outside ALLOW below;
 #   3. has no exec_allows_no_decreases_clause, so every loop and recursive exec function carries
@@ -23,7 +23,44 @@ report() {
   fail=1
 }
 
-if ! grep -qx '#!\[forbid(unsafe_code)\]' "$dir/lib.rs"; then
+# A Rust file without its comments: `//` line comments and nested `/* */` block comments are
+# replaced by spaces, newlines kept, so line numbers still match. String and character literals
+# are skipped, so a `//` or `/*` inside one is not taken for a comment.
+strip_comments() {
+  python3 -c '
+import sys
+s = open(sys.argv[1], encoding="utf-8").read()
+out, i, n, depth = [], 0, len(s), 0
+while i < n:
+    c = s[i]
+    if depth:
+        if s.startswith("/*", i):
+            depth += 1; out.append("  "); i += 2
+        elif s.startswith("*/", i):
+            depth -= 1; out.append("  "); i += 2
+        else:
+            out.append("\n" if c == "\n" else " "); i += 1
+    elif s.startswith("//", i):
+        while i < n and s[i] != "\n":
+            out.append(" "); i += 1
+    elif s.startswith("/*", i):
+        depth = 1; out.append("  "); i += 2
+    elif c == "\"":
+        j = i + 1
+        while j < n and s[j] != "\"":
+            j += 2 if s[j] == "\\" else 1
+        out.append(s[i:j + 1]); i = j + 1
+    elif c == "\x27" and i + 2 < n and (s[i + 1] == "\\" or s[i + 2] == "\x27"):
+        j = s.find("\x27", i + 2) if s[i + 1] == "\\" else i + 2
+        j = n - 1 if j < 0 else j
+        out.append(s[i:j + 1]); i = j + 1
+    else:
+        out.append(c); i += 1
+sys.stdout.write("".join(out))
+' "$1"
+}
+
+if ! strip_comments "$dir/lib.rs" | grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$'; then
   report "$dir/lib.rs: #![forbid(unsafe_code)] is missing (T1)"
 fi
 
@@ -34,15 +71,12 @@ checks=(
   "T3 loop or recursion without a checked decreases clause"
   'exec_allows_no_decreases_clause'
   "T2 possible panic (unwrap, expect, panic!, unreachable!)"
-  '\.unwrap[[:space:]]*\(|\.expect[[:space:]]*\(|\bpanic![[:space:]]*\(|\bunreachable![[:space:]]*\('
+  '\.unwrap[[:space:]]*\(|\.expect[[:space:]]*\(|\bpanic![[:space:]]*[({[]|\bunreachable![[:space:]]*[({[]'
 )
 
 while IFS= read -r -d '' file; do
   rel="${file#"$root"/}"
-  # The code without comments: drop everything from `//` on each line. A `//` inside a string
-  # literal would hide the rest of its line; parser/src has none that matter, and a hidden
-  # violation would still need to pass review.
-  code="$(sed -E 's#//.*$##' "$file")"
+  code="$(strip_comments "$file")"
   for ((i = 0; i < ${#checks[@]}; i += 2)); do
     what="${checks[i]}"
     re="${checks[i + 1]}"
