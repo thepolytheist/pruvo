@@ -7,8 +7,8 @@
 //! limits, then namespaces and the tree: the order of `spec_document_result`.
 //!
 //! Theorems T1 to T7 in the plan's verification matrix are proven here against
-//! `pruvo-spec`. Their statements are in [`theorems`] (decision 0017); nothing is implemented
-//! yet.
+//! `pruvo-spec`. Their statements are in [`theorems`] (decision 0017). Implemented so far: the
+//! decode stage's detection and decoders ([`decode`]).
 
 #![forbid(unsafe_code)]
 
@@ -20,4 +20,5 @@ use vstd::prelude::*;
 // dependency on the spec visible to cargo there.
 use pruvo_spec as _;
 
+pub mod decode;
 pub mod theorems;
