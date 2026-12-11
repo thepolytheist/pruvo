@@ -197,14 +197,15 @@ pub fn rec_name(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
 
 // --- References ---------------------------------------------------------------------------------
 
-/// Every character of `s` is in `p`, at a cost of one step per character plus one.
+/// Every character of `s` is in `p`, at a cost of two steps per character examined (the iteration
+/// and the call of `c`) plus one.
 fn all_in<C: Fn(u32) -> bool>(s: &[u32], c: &C, Ghost(p): Ghost<spec_fn(u32) -> bool>) -> (r: (bool, Ghost<nat>))
     requires
         forall|x: u32| #[trigger] c.requires((x,)),
         forall|x: u32, b: bool| #[trigger] c.ensures((x,), b) ==> b == p(x),
     ensures
         r.0 == forall|q: int| 0 <= q < s@.len() ==> p(#[trigger] s@[q]),
-        r.1@ <= s@.len() + 1,
+        r.1@ <= 2 * s@.len() + 1,
 {
     let mut k: usize = 0;
     while k < s.len()
@@ -216,11 +217,11 @@ fn all_in<C: Fn(u32) -> bool>(s: &[u32], c: &C, Ghost(p): Ghost<spec_fn(u32) -> 
         decreases s@.len() - k,
     {
         if !c(s[k]) {
-            return (false, Ghost((k + 1) as nat));
+            return (false, Ghost((2 * k + 2) as nat));
         }
         k += 1;
     }
-    (true, Ghost((k + 1) as nat))
+    (true, Ghost((2 * k + 1) as nat))
 }
 
 /// `[0-9]`.
@@ -246,7 +247,7 @@ fn is_plus_class<C: Fn(u32) -> bool>(s: &[u32], c: &C, Ghost(p): Ghost<spec_fn(u
         forall|x: u32, b: bool| #[trigger] c.ensures((x,), b) ==> b == p(x),
     ensures
         r.0 == plus(class(p))(s@),
-        r.1@ <= s@.len() + 1,
+        r.1@ <= 2 * s@.len() + 1,
 {
     proof {
         lemma_plus_class(p, s@);
@@ -261,7 +262,7 @@ fn is_plus_class<C: Fn(u32) -> bool>(s: &[u32], c: &C, Ghost(p): Ghost<spec_fn(u
 fn is_name_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == p_name_grammar()(s@),
-        r.1@ <= s@.len() + 1,
+        r.1@ <= 2 * s@.len() + 1,
 {
     proof {
         lemma_name_grammar(s@);
@@ -280,14 +281,15 @@ fn is_name_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
             assert(rest@[q] == s@[q + 1]);
         }
     }
-    (ok, Ghost(c))
+    // One step for the start character's check, as well as the rest.
+    (ok, Ghost(c + 1))
 }
 
 /// `'open' Name ';'` over a whole slice, for [68] and [69].
 fn is_named_ref_c(s: &[u32], open: u32) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == cat(lit(seq![open]), cat(p_name_grammar(), lit(seq![0x3Bu32])))(s@),
-        r.1@ <= s@.len() + 1,
+        r.1@ <= 2 * s@.len() + 1,
 {
     proof {
         lemma_delimited(seq![open], p_name_grammar(), seq![0x3Bu32], s@);
@@ -317,7 +319,7 @@ fn is_named_ref_c(s: &[u32], open: u32) -> (r: (bool, Ghost<nat>))
 fn is_char_ref_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == p_char_ref()(s@),
-        r.1@ <= s@.len() + 1,
+        r.1@ <= 2 * s@.len() + 1,
 {
     proof {
         reveal_strlit("&#");
@@ -372,7 +374,7 @@ fn is_char_ref_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
 fn is_reference_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == p_reference()(s@),
-        r.1@ <= 2 * s@.len() + 2,
+        r.1@ <= 4 * s@.len() + 2,
 {
     proof {
         reveal_strlit("&");
@@ -442,7 +444,7 @@ pub fn rec_reference(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         i <= t@.len(),
     ensures
         one_end(p_reference(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 3, 4),
+        cost_ok(r.0, r.1@, t@, i as int, 5, 4),
 {
     proof {
         assert forall|x: Seq<u32>| #[trigger] p_reference()(x) implies ref_shape(x, 0x26) by {
@@ -482,7 +484,7 @@ pub fn rec_pe_reference(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         i <= t@.len(),
     ensures
         one_end(p_pe_reference(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 2, 3),
+        cost_ok(r.0, r.1@, t@, i as int, 3, 3),
 {
     proof {
         reveal_strlit("%");
@@ -559,7 +561,7 @@ fn is_pi_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
         forall|q: int| 2 <= q && q + 1 < s@.len() - 2 ==> !(#[trigger] s@[q] == 0x3F && s@[q + 1] == 0x3E),
     ensures
         r.0 == p_pi()(s@),
-        r.1@ <= 3 * s@.len() + 3,
+        r.1@ <= 4 * s@.len() + 4,
 {
     proof {
         reveal_strlit("<?");
@@ -619,7 +621,7 @@ pub fn rec_pi(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         i <= t@.len(),
     ensures
         one_end(p_pi(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 4, 6),
+        cost_ok(r.0, r.1@, t@, i as int, 5, 6),
 {
     proof {
         lemma_pi_det(anything());
@@ -763,7 +765,7 @@ pub fn rec_cd_sect(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         i <= t@.len(),
     ensures
         one_end(p_cd_sect(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 2, 12),
+        cost_ok(r.0, r.1@, t@, i as int, 3, 12),
 {
     let open: [u32; 9] = [0x3C, 0x21, 0x5B, 0x43, 0x44, 0x41, 0x54, 0x41, 0x5B];
     proof {
@@ -905,22 +907,28 @@ pub fn rec_comment(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
     let ghost mut cost: nat = c0;
     // The body read so far, t[b..k], is a well-formed comment body.
     while k < n
+        invariant_except_break
+            cost <= 2 * (k - b) + 5,
         invariant
             n == t@.len(),
             b == i + 4,
             b <= k <= t@.len(),
             t@.subrange(i as int, b as int) == str("<!--"),
             comment_body_ok(t@.subrange(b as int, k as int)),
-            cost <= 2 * (k - b) + 5,
+            cost <= 2 * (k - b) + 8,
         ensures
             b <= k <= t@.len(),
             t@.subrange(i as int, b as int) == str("<!--"),
             comment_body_ok(t@.subrange(b as int, k as int)),
-            cost <= 2 * (k - b) + 5,
+            cost <= 2 * (k - b) + 8,
             k == t@.len() || !p_char(t@[k as int]) || (t@[k as int] == 0x2D && (k + 1 == t@.len()
                 || t@[k + 1] == 0x2D || !p_char(t@[k + 1]))),
         decreases t@.len() - k,
     {
+        // The iteration and the `is_char` call on `ch`, charged before any `break`.
+        proof {
+            cost = cost + 2;
+        }
         let ch = t[k];
         if !is_char(ch) {
             break;
@@ -932,6 +940,10 @@ pub fn rec_comment(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
             let nx = t[k + 1];
             if nx == 0x2D {
                 break;
+            }
+            // The `is_char` call on `nx`.
+            proof {
+                cost = cost + 1;
             }
             if !is_char(nx) {
                 break;
@@ -953,7 +965,7 @@ pub fn rec_comment(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                         }
                     }
                 }
-                cost = cost + 4;
+                cost = cost + 1;
             }
             k += 2;
         } else {
@@ -974,7 +986,6 @@ pub fn rec_comment(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                         }
                     }
                 }
-                cost = cost + 2;
             }
             k += 1;
         }
