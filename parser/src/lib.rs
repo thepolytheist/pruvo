@@ -2,8 +2,9 @@
 //!
 //! Planned stages (decision 0018), over the whole input in memory (nothing is streamed): decode
 //! (bytes to Unicode scalar values), normalize line ends, recognize the document into a skeleton,
-//! then the checks, the budgeted DTD reading and entity expansion, the tree's limits, namespaces
-//! and the tree, in the order of `spec_document_result`.
+//! bind the DTD's declarations, the checks before expansion (Check A), the budgeted DTD reading and
+//! entity expansion, the checks after it (Check B, with the namespace name rules), the tree's
+//! limits, then namespaces and the tree: the order of `spec_document_result`.
 //!
 //! Theorems T1 to T7 in the plan's verification matrix are proven here against
 //! `pruvo-spec`. Their statements are in [`theorems`] (decision 0017); nothing is implemented
