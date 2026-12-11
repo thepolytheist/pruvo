@@ -101,7 +101,7 @@ pub open spec fn cost_ok(r: Option<usize>, c: nat, t: Seq<u32>, i: int, k: nat, 
 
 /// The end of the longest run of characters in `p` from `i`: one step per character in the run,
 /// plus one for the character that stops it.
-fn run_end<C: Fn(u32) -> bool>(t: &[u32], i: usize, c: &C, Ghost(p): Ghost<spec_fn(u32) -> bool>) -> (r: (usize, Ghost<nat>))
+pub(crate) fn run_end<C: Fn(u32) -> bool>(t: &[u32], i: usize, c: &C, Ghost(p): Ghost<spec_fn(u32) -> bool>) -> (r: (usize, Ghost<nat>))
     requires
         i <= t@.len(),
         forall|x: u32| #[trigger] c.requires((x,)),
@@ -1419,7 +1419,7 @@ pub fn rec_pubid_literal(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>)
 // --- Delimited tokens ---------------------------------------------------------------------------
 
 /// `t` has `u` at `i`, at a cost of one step per character compared plus one.
-fn has_at(t: &[u32], i: usize, u: &[u32]) -> (r: (bool, Ghost<nat>))
+pub(crate) fn has_at(t: &[u32], i: usize, u: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == (i + u@.len() <= t@.len() && t@.subrange(i as int, i + u@.len()) == u@),
         r.1@ <= u@.len() + 1,
