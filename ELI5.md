@@ -51,7 +51,7 @@ so there a document with, for example, an undeclared prefix is still reported as
   second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison.
-- `parser/`: the theorem statements for Phase 3 and the decode stage. `ffi/`: a placeholder.
+- `parser/`: the theorem statements for Phase 3 and its first stages, decode and normalize. `ffi/`: a placeholder.
 
 ## Gotchas
 
