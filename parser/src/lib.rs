@@ -20,5 +20,6 @@ use vstd::prelude::*;
 // dependency on the spec visible to cargo there.
 use pruvo_spec as _;
 
+pub mod decl;
 pub mod decode;
 pub mod theorems;

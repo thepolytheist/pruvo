@@ -15,7 +15,9 @@
 > [ledger 0026](ledger/0026.md) is closed. Phase 2 has started: on the W3C conformance
 > suite, every in-scope verdict and canonical output agrees or is explained in the
 > [ledger](ledger/README.md) ([docs/conformance.md](docs/conformance.md)). The verified parser
-> (Phase 3) does not exist yet, so nothing here is a usable parser. The full plan is in
+> (Phase 3) has its first stage, decoding, proven equal to the spec with a linear cost
+> ([decision 0018](docs/decisions/0018-parser-architecture.md)); nothing here is a usable parser
+> yet. The full plan is in
 > [docs/plan.md](docs/plan.md).
 
 ## Why

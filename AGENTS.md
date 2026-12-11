@@ -17,6 +17,8 @@ the W3C suite run (plan §5.1) compares verdicts and canonical outputs, every di
 ledger ([docs/conformance.md](docs/conformance.md)), and differential fuzzing (plan §5.2) has its
 reference-parser contract, a grammar-based generator (`fuzz/grammar/`) and coverage-guided
 mutation fuzzing of the spec seeded with the W3C suite (`fuzz/mutation/`).
+Phase 3 has started ([decision 0018](docs/decisions/0018-parser-architecture.md)): the decode
+stage (`parser/src/decode.rs`, `decl.rs`) is proven equal to `bytes_chars` with a linear cost.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -53,7 +55,7 @@ See [docs/traceability.md](docs/traceability.md).
 | Path | What lives there | Verified by Verus? |
 |---|---|---|
 | `spec/` (`pruvo-spec`) | The executable spec. **The trusted artifact.** Definitions in `spec/src/*.rs`; proven checkers in `spec/src/interp/` | yes |
-| `parser/` (`pruvo-parser`) | The verified parser (empty so far) | yes |
+| `parser/` (`pruvo-parser`) | The verified parser, by stages (decision 0018): so far the decode stage | yes |
 | `ffi/` (`pruvo-ffi`) | libxml2-compatible C ABI shim (empty so far) | no (trusted, fuzzed) |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |

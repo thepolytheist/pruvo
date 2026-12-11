@@ -83,3 +83,122 @@ fn generated() {
         agree(&x);
     }
 }
+
+// --- The whole stage: `decl::decode` against `bytes_chars_x` -----------------------------------
+
+use pruvo_parser::decl::decode;
+use pruvo_spec::interp::encoding::bytes_chars_x;
+
+fn agree_stage(x: &[u8]) {
+    let (r, _) = decode(x);
+    assert_eq!(r, bytes_chars_x(x), "decode {x:02X?}");
+}
+
+/// `s` encoded as UTF-16 in the byte order `be`, with or without a byte order mark.
+fn utf16(s: &str, be: bool, mark: bool) -> Vec<u8> {
+    let mut out = Vec::new();
+    if mark {
+        out.extend_from_slice(if be { &[0xFE, 0xFF] } else { &[0xFF, 0xFE] });
+    }
+    for u in s.encode_utf16() {
+        let [hi, lo] = u.to_be_bytes();
+        if be {
+            out.extend_from_slice(&[hi, lo]);
+        } else {
+            out.extend_from_slice(&[lo, hi]);
+        }
+    }
+    out
+}
+
+#[test]
+fn declarations() {
+    let names = [
+        "UTF-8",
+        "utf-8",
+        "UTF-16",
+        "utf-16",
+        "UTF-16BE",
+        "UTF-16LE",
+        "ISO-8859-1",
+        "x",
+        "",
+    ];
+    let tails = [
+        "?>",
+        " ?>",
+        " standalone='yes'?>",
+        " standalone=\"no\" ?>",
+        " standalone='maybe'?>",
+        "?",
+    ];
+    let mut docs: Vec<String> = vec![
+        "<a/>".into(),
+        "<?xml version='1.0'?><a/>".into(),
+        "<?xml version=\"1.0\" ?><a/>".into(),
+        "<?xml version='1.0' standalone='yes'?><a/>".into(),
+        "<?xml version='1.x' encoding='UTF-8'?><a/>".into(),
+        "<?xml  version = '1.0'  encoding = 'UTF-8' ?><a/>".into(),
+        "<?xml version='1.0' encoding='UTF-8'".into(),
+        "<?xml version='1.0' encoding=UTF-8?><a/>".into(),
+        "<?xml".into(),
+    ];
+    for n in names {
+        for t in tails {
+            docs.push(format!("<?xml version='1.0' encoding='{n}'{t}<a/>"));
+            docs.push(format!("<?xml version=\"1.0\" encoding=\"{n}\"{t}<a/>"));
+        }
+    }
+    for d in &docs {
+        agree_stage(d.as_bytes());
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice(d.as_bytes());
+        agree_stage(&bom);
+        for be in [true, false] {
+            for mark in [true, false] {
+                agree_stage(&utf16(d, be, mark));
+            }
+        }
+    }
+}
+
+#[test]
+fn generated_stage() {
+    let pool: &[u8] =
+        b"<?xml version='1.0' encoding=\"UTF-16LE\" standalone='yes'?>\x00\xFE\xFF\xC3\xA9 ";
+    let mut state = 0x2545_F491_4F6C_DD1Du64;
+    for _ in 0..20_000 {
+        let len = (next(&mut state) % 40) as usize;
+        let x: Vec<u8> = (0..len)
+            .map(|_| pool[(next(&mut state) >> 8) as usize % pool.len()])
+            .collect();
+        agree_stage(&x);
+    }
+}
+
+/// Every file of the W3C suite, when it has been fetched (`scripts/fetch-xmlts.sh`).
+#[test]
+fn w3c_suite() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
+    let mut stack = vec![root];
+    let mut seen = 0;
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p
+                .extension()
+                .is_some_and(|x| x == "xml" || x == "ent" || x == "dtd")
+                && let Ok(x) = std::fs::read(&p)
+            {
+                agree_stage(&x);
+                seen += 1;
+            }
+        }
+    }
+    eprintln!("decode agreed with bytes_chars_x on {seen} suite files");
+}
