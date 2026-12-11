@@ -120,7 +120,7 @@ Each ledger entry gets exactly one classification:
 
 ### 6.1 Architecture
 - **Decoder**: bytes → Unicode scalar values (UTF-8/16, BOM, encoding declaration).
-- **Scanner**: streaming tokenization with line-end normalization.
+- **Scanner**: line-end normalization, then a recognizer over the whole input (nothing is streamed; decision 0018).
 - **Entity layer**: expansion with an explicit, proof-carrying budget (depth, total expanded size, count).
 - **Tree builder**: namespace resolution, attribute normalization, WFC checks.
 - Safe Rust only (`#![forbid(unsafe_code)]` in `parser/`).
