@@ -21,7 +21,10 @@ The project is built in layers, and today only the first one has real code:
   statements of what will be proven about it (`parser/src/theorems.rs`,
   [decision 0017](docs/decisions/0017-phase3-theorems.md)) and its first two stages: decoding the
   bytes (`parser/src/decode.rs`, `decl.rs`) and normalizing line ends (`parser/src/normalize.rs`),
-  each proven equal to the spec with a linear cost. `ffi/` will hold a C interface that looks like
+  each proven equal to the spec with a linear cost. The third stage, recognizing the document's
+  syntax, is under way: recognizers for the small pieces (`lex.rs`), tags (`tags.rs`), elements
+  (`element.rs`) and the entity and notation declarations (`decls.rs`), each proven to find
+  exactly where the spec's production ends. `ffi/` will hold a C interface that looks like
   libxml2's.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
@@ -52,7 +55,8 @@ so there a document with, for example, an undeclared prefix is still reported as
   second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison.
-- `parser/`: the theorem statements for Phase 3 and its first stages, decode and normalize. `ffi/`: a placeholder.
+- `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize) and
+  the recognizers of the third. `ffi/`: a placeholder.
 
 ## Gotchas
 
