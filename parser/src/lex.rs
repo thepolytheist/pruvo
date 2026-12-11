@@ -17,11 +17,13 @@
 #[cfg(verus_only)]
 use pruvo_spec::cdata::*;
 #[cfg(verus_only)]
+use pruvo_spec::chardata::*;
+#[cfg(verus_only)]
 use pruvo_spec::chars::p_char;
 #[cfg(verus_only)]
 use pruvo_spec::comment::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_spec::common::*;
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 use pruvo_spec::interp::chars::is_char;
@@ -29,10 +31,17 @@ use pruvo_spec::interp::chars::is_char;
 use pruvo_spec::interp::comment::{comment_body_ok, lemma_comment_body};
 use pruvo_spec::interp::common::is_space;
 #[cfg(verus_only)]
+use pruvo_spec::interp::common::{
+    lemma_value_token, reference_for, starter, value_char, value_piece,
+};
+#[cfg(verus_only)]
+use pruvo_spec::interp::entities::lemma_ref_no_quote;
+#[cfg(verus_only)]
 use pruvo_spec::interp::grammar::contains;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::{
-    lemma_delimited, lemma_plus_class, lemma_star_class, lemma_star_without,
+    lemma_delimited, lemma_minus_class_lit, lemma_plus_class, lemma_quoted, lemma_star_class,
+    lemma_star_without,
 };
 #[cfg(verus_only)]
 use pruvo_spec::interp::names::lemma_name_grammar;
@@ -43,6 +52,10 @@ use pruvo_spec::interp::pi::{lemma_pi_content, lemma_pi_middle, lemma_xml_any_ca
 use pruvo_spec::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
 #[cfg(verus_only)]
 use pruvo_spec::interp::unique::{anything, det, det2, lemma_pi_det, lemma_pi_shape, starts};
+#[cfg(verus_only)]
+use pruvo_spec::interp::unique::{
+    lemma_literals_det, lemma_nochar_alt, lemma_nochar_class, lemma_nochar_star, nochar,
+};
 #[cfg(verus_only)]
 use pruvo_spec::names::*;
 #[cfg(verus_only)]
@@ -832,6 +845,575 @@ pub fn rec_cd_sect(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
     } else {
         (None, Ghost(c0 + c1 + c2))
     }
+}
+
+// --- Character data -----------------------------------------------------------------------------
+
+/// Production [14] `CharData` from `i`. In content it is followed by markup (`<` or `&`) or the
+/// end, so only its longest run can be used: `Some(j)` when that run is character data, `None`
+/// when it holds `]]>`.
+pub fn rec_char_data(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        match r.0 {
+            Some(j) => longest_run(not_lt_amp(), t@, i as int, j as int) && p_char_data()(
+                t@.subrange(i as int, j as int),
+            ),
+            None => exists|j: int| longest_run(not_lt_amp(), t@, i as int, j) && !#[trigger] p_char_data()(
+                t@.subrange(i as int, j),
+            ),
+        },
+        cost_ok(r.0, r.1@, t@, i as int, 2, 1),
+{
+    let n = t.len();
+    let mut k = i;
+    let mut found = false;
+    let ghost mut at: int = 0;
+    let ghost mut cost: nat = 0;
+    while k < n && is_char(t[k]) && t[k] != 0x3C && t[k] != 0x26
+        invariant
+            n == t@.len(),
+            i <= k <= n,
+            forall|q: int| i <= q < k ==> not_lt_amp()(#[trigger] t@[q]),
+            found ==> i <= at < k && at + 2 < n && t@[at] == 0x5D && t@[at + 1] == 0x5D && t@[at + 2] == 0x3E,
+            !found ==> forall|q: int| i <= q < k && q + 2 < n ==> !(#[trigger] t@[q] == 0x5D && t@[q + 1] == 0x5D
+                && t@[q + 2] == 0x3E),
+            cost <= 2 * (k - i),
+        decreases n - k,
+    {
+        if !found && t[k] == 0x5D && n - k > 2 && t[k + 1] == 0x5D && t[k + 2] == 0x3E {
+            found = true;
+            proof {
+                at = k as int;
+            }
+        }
+        proof {
+            cost = cost + 2;
+        }
+        k += 1;
+    }
+    proof {
+        reveal_strlit("]]>");
+        assert(str("]]>") =~= seq![0x5Du32, 0x5D, 0x3E]);
+        let y = t@.subrange(i as int, k as int);
+        lemma_star_without(not_lt_amp(), str("]]>"), y);
+        assert forall|q: int| 0 <= q < y.len() implies not_lt_amp()(#[trigger] y[q]) by {
+            assert(y[q] == t@[i + q]);
+        }
+        if found {
+            // The `]]>` at `at` lies inside the run: its characters are all in the class.
+            if at + 2 >= k {
+                if at + 1 >= k {
+                    assert(not_lt_amp()(t@[at + 1]));
+                } else {
+                    assert(not_lt_amp()(t@[at + 2]));
+                }
+            }
+            assert(y.subrange(at - i, at - i + 3) =~= str("]]>"));
+            assert(contains(y, str("]]>")));
+        } else {
+            assert(!contains(y, str("]]>"))) by {
+                if contains(y, str("]]>")) {
+                    let q = choose|q: int| 0 <= q && q + 3 <= y.len() && #[trigger] y.subrange(q, q + 3) == str("]]>");
+                    assert(y.subrange(q, q + 3)[0] == t@[i + q]);
+                    assert(y.subrange(q, q + 3)[1] == t@[i + q + 1]);
+                    assert(y.subrange(q, q + 3)[2] == t@[i + q + 2]);
+                }
+            }
+        }
+    }
+    proof {
+        assert(k < n ==> !not_lt_amp()(t@[k as int]));
+        assert(longest_run(not_lt_amp(), t@, i as int, k as int));
+        assert(p_char_data()(t@.subrange(i as int, k as int)) == !found);
+    }
+    if found {
+        (None, Ghost(cost + 1))
+    } else {
+        (Some(k), Ghost(cost + 1))
+    }
+}
+
+// --- Quoted values: AttValue and EntityValue ----------------------------------------------------
+
+/// The first `;` in `s` from `j`, or the end.
+pub open spec fn semi_from(s: Seq<u32>, j: int) -> int
+    decreases s.len() - j,
+{
+    if j >= s.len() || j < 0 {
+        s.len() as int
+    } else if s[j] == 0x3B {
+        j
+    } else {
+        semi_from(s, j + 1)
+    }
+}
+
+proof fn lemma_semi_from(s: Seq<u32>, j: int)
+    requires
+        0 <= j <= s.len(),
+    ensures
+        j <= semi_from(s, j) <= s.len(),
+        forall|q: int| j <= q < semi_from(s, j) ==> #[trigger] s[q] != 0x3B,
+        semi_from(s, j) < s.len() ==> s[semi_from(s, j)] == 0x3B,
+    decreases s.len() - j,
+{
+    if j < s.len() && s[j] != 0x3B {
+        lemma_semi_from(s, j + 1);
+    }
+}
+
+/// A run of value pieces that starts with an ordinary character.
+proof fn lemma_value_plain(pe: bool, q: u32, s: Seq<u32>)
+    requires
+        s.len() > 0,
+        !starter(pe, s[0]),
+    ensures
+        in_star(value_piece(pe, value_char(pe, q)), s) == (value_char(pe, q)(s[0]) && in_star(
+            value_piece(pe, value_char(pe, q)),
+            s.subrange(1, s.len() as int),
+        )),
+{
+    lemma_semi_from(s, 1);
+    assert forall|x: u32| #[trigger] value_char(pe, q)(x) implies !starter(pe, x) by {}
+    lemma_value_token(pe, value_char(pe, q), s, semi_from(s, 1));
+}
+
+/// `value_char` as an executable check.
+fn is_value_char_c(ch: u32, pe: bool, q: u32) -> (r: bool)
+    ensures
+        r == value_char(pe, q)(ch),
+{
+    if pe {
+        is_char(ch) && ch != 0x25 && ch != 0x26 && ch != q
+    } else {
+        is_char(ch) && ch != 0x3C && ch != 0x26 && ch != q
+    }
+}
+
+/// A whole slice is a run of value pieces: ordinary characters and references, each reference
+/// ending at its first `;`. At most six steps per character plus one.
+fn value_body_c(body: &[u32], pe: bool, q: u32) -> (r: (bool, Ghost<nat>))
+    ensures
+        r.0 == in_star(value_piece(pe, value_char(pe, q)), body@),
+        r.1@ <= 6 * body@.len() + 1,
+{
+    let n = body.len();
+    let mut pos: usize = 0;
+    let ghost mut cost: nat = 0;
+    proof {
+        assert(body@.subrange(0, n as int) =~= body@);
+    }
+    while pos < n
+        invariant
+            n == body@.len(),
+            0 <= pos <= n,
+            in_star(value_piece(pe, value_char(pe, q)), body@) == in_star(
+                value_piece(pe, value_char(pe, q)),
+                body@.subrange(pos as int, n as int),
+            ),
+            cost <= 6 * pos,
+        decreases n - pos,
+    {
+        let ch = body[pos];
+        let ghost t = body@.subrange(pos as int, n as int);
+        proof {
+            assert(t[0] == ch);
+        }
+        if ch == 0x26 || (pe && ch == 0x25) {
+            let (k, Ghost(c1)) = first_of(body, pos + 1, 0x3B);
+            proof {
+                assert forall|j: int| 1 <= j < k - pos implies #[trigger] t[j] != 0x3B by {
+                    assert(t[j] == body@[pos + j]);
+                }
+                assert forall|x: u32| #[trigger] value_char(pe, q)(x) implies !starter(pe, x) by {}
+                lemma_value_token(pe, value_char(pe, q), t, k - pos);
+                if k < n {
+                    assert(t[k - pos] == body@[k as int]);
+                    assert(t.subrange(0, k - pos + 1) =~= body@.subrange(pos as int, k + 1));
+                    assert(t.subrange(k - pos + 1, t.len() as int) =~= body@.subrange(k + 1, n as int));
+                }
+            }
+            if k == n {
+                return (false, Ghost(cost + c1 + 1));
+            }
+            let piece = slice_subrange(body, pos, k + 1);
+            let (ok, Ghost(c2)) = if ch == 0x25 {
+                proof {
+                    reveal_strlit("%");
+                    reveal_strlit(";");
+                    assert(str("%") =~= seq![0x25u32]);
+                    assert(str(";") =~= seq![0x3Bu32]);
+                }
+                is_named_ref_c(piece, 0x25)
+            } else {
+                is_reference_c(piece)
+            };
+            if !ok {
+                return (false, Ghost(cost + c1 + c2 + 1));
+            }
+            // The iteration, the scan for `;` and the reference's check.
+            proof {
+                cost = cost + c1 + c2 + 1;
+            }
+            pos = k + 1;
+        } else {
+            proof {
+                lemma_value_plain(pe, q, t);
+                assert(t.subrange(1, t.len() as int) =~= body@.subrange(pos + 1, n as int));
+            }
+            if !is_value_char_c(ch, pe, q) {
+                return (false, Ghost(cost + 2));
+            }
+            proof {
+                cost = cost + 2;
+            }
+            pos += 1;
+        }
+    }
+    proof {
+        assert(body@.subrange(n as int, n as int).len() == 0);
+    }
+    (true, Ghost(cost + 1))
+}
+
+/// The quoted form of a value: `q (piece)* q`.
+pub open spec fn quoted_value(pe: bool, q: u32) -> Lang {
+    cat(lit(seq![q]), cat(star(value_piece(pe, value_char(pe, q))), lit(seq![q])))
+}
+
+/// [10] `AttValue` (`!pe`) and [9] `EntityValue` (`pe`) are the two quoted forms.
+proof fn lemma_value_forms(pe: bool)
+    ensures
+        (if pe { p_entity_value() } else { p_att_value() }) == alt(quoted_value(pe, 0x22), quoted_value(pe, 0x27)),
+{
+    reveal_strlit("\"");
+    reveal_strlit("'");
+    assert(str("\"") =~= seq![0x22u32]);
+    assert(str("'") =~= seq![0x27u32]);
+    if pe {
+        assert(entity_value_char_dquote() =~= value_char(true, 0x22));
+        assert(entity_value_char_squote() =~= value_char(true, 0x27));
+    } else {
+        assert(att_value_char_dquote() =~= value_char(false, 0x22));
+        assert(att_value_char_squote() =~= value_char(false, 0x27));
+    }
+}
+
+/// A quoted value `t[i..e]` opens with the quote `t[i]` and holds no other one before `e - 1`.
+proof fn lemma_quoted_at(pe: bool, t: Seq<u32>, i: int, e: int)
+    requires
+        0 <= i <= e <= t.len(),
+        (if pe { p_entity_value() } else { p_att_value() })(t.subrange(i, e)),
+    ensures
+        i + 2 <= e,
+        t[i] == 0x22 || t[i] == 0x27,
+        t[e - 1] == t[i],
+        forall|k: int| i < k < e - 1 ==> #[trigger] t[k] != t[i],
+        quoted_value(pe, t[i])(t.subrange(i, e)),
+{
+    lemma_value_forms(pe);
+    let y = t.subrange(i, e);
+    let q: u32 = if quoted_value(pe, 0x22)(y) { 0x22 } else { 0x27 };
+    assert(quoted_value(pe, q)(y));
+    lemma_delimited(seq![q], star(value_piece(pe, value_char(pe, q))), seq![q], y);
+    assert(y.subrange(0, 1)[0] == y[0]);
+    assert(y.subrange(y.len() - 1, y.len() as int)[0] == y[y.len() - 1]);
+    lemma_nochar_class(value_char(pe, q), q);
+    assert(nochar(p_reference(), q)) by {
+        assert forall|u: Seq<u32>, j: int| p_reference()(u) && 0 <= j < u.len() implies u[j] != q by {
+            lemma_ref_no_quote(u, j);
+        }
+    }
+    if pe {
+        assert(nochar(p_pe_reference(), q)) by {
+            assert forall|u: Seq<u32>, j: int| p_pe_reference()(u) && 0 <= j < u.len() implies u[j] != q by {
+                lemma_ref_no_quote(u, j);
+            }
+        }
+        lemma_nochar_alt(p_pe_reference(), p_reference(), q);
+        lemma_nochar_alt(class(value_char(pe, q)), alt(p_pe_reference(), p_reference()), q);
+    } else {
+        lemma_nochar_alt(class(value_char(pe, q)), p_reference(), q);
+    }
+    lemma_nochar_star(value_piece(pe, value_char(pe, q)), q);
+    let w = y.subrange(1, y.len() - 1);
+    assert forall|k: int| i < k < e - 1 implies #[trigger] t[k] != t[i] by {
+        assert(w[k - i - 1] == t[k]);
+    }
+}
+
+/// [10] `AttValue` (`!pe`) or [9] `EntityValue` (`pe`) from `i`: a quote, then up to the next
+/// one.
+fn rec_quoted_value(t: &[u32], i: usize, pe: bool) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        one_end(if pe { p_entity_value() } else { p_att_value() }, t@, i as int, r.0),
+        cost_ok(r.0, r.1@, t@, i as int, 7, 4),
+{
+    let ghost l = if pe { p_entity_value() } else { p_att_value() };
+    proof {
+        lemma_literals_det(anything());
+        reveal(det2);
+        assert(det(l, anything()));
+    }
+    if i >= t.len() || (t[i] != 0x22 && t[i] != 0x27) {
+        proof {
+            assert forall|k: int| i <= k <= t@.len() implies !#[trigger] l(t@.subrange(i as int, k)) by {
+                if l(t@.subrange(i as int, k)) {
+                    lemma_quoted_at(pe, t@, i as int, k);
+                }
+            }
+        }
+        return (None, Ghost(1));
+    }
+    let q = t[i];
+    let (p, Ghost(c1)) = first_of(t, i + 1, q);
+    proof {
+        assert forall|k: int| i <= k <= t@.len() && #[trigger] l(t@.subrange(i as int, k)) implies k == p + 1 by {
+            lemma_quoted_at(pe, t@, i as int, k);
+            if p < k - 1 {
+                assert(t@[p as int] == q);
+            }
+        }
+    }
+    if p == t.len() {
+        return (None, Ghost(c1 + 1));
+    }
+    let body = slice_subrange(t, i + 1, p);
+    let (ok, Ghost(c2)) = value_body_c(body, pe, q);
+    proof {
+        let y = t@.subrange(i as int, p + 1);
+        lemma_value_forms(pe);
+        lemma_delimited(seq![q], star(value_piece(pe, value_char(pe, q))), seq![q], y);
+        assert(y.subrange(0, 1) =~= seq![q]);
+        assert(y.subrange(y.len() - 1, y.len() as int) =~= seq![q]);
+        assert(y.subrange(1, y.len() - 1) =~= body@);
+        // Only the form with this quote can match.
+        let other: u32 = if q == 0x22 { 0x27 } else { 0x22 };
+        lemma_delimited(seq![other], star(value_piece(pe, value_char(pe, other))), seq![other], y);
+        assert(y.subrange(0, 1)[0] == y[0]);
+        assert(l(y) == quoted_value(pe, q)(y));
+    }
+    if ok {
+        (Some(p + 1), Ghost(c1 + c2 + 1))
+    } else {
+        (None, Ghost(c1 + c2 + 1))
+    }
+}
+
+/// Production [10] `AttValue` from `i`.
+pub fn rec_att_value(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        one_end(p_att_value(), t@, i as int, r.0),
+        cost_ok(r.0, r.1@, t@, i as int, 7, 4),
+{
+    rec_quoted_value(t, i, false)
+}
+
+/// Production [9] `EntityValue` from `i`.
+pub fn rec_entity_value(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        one_end(p_entity_value(), t@, i as int, r.0),
+        cost_ok(r.0, r.1@, t@, i as int, 7, 4),
+{
+    rec_quoted_value(t, i, true)
+}
+
+// --- Quoted literals: SystemLiteral and PubidLiteral --------------------------------------------
+
+/// `"[cd]*" | '[cs]*'`: a literal quoted with either quote, its characters in a class that
+/// excludes that quote.
+pub open spec fn quoted_class(cd: spec_fn(u32) -> bool, cs: spec_fn(u32) -> bool) -> Lang {
+    alt(
+        cat(lit(seq![0x22u32]), cat(star(class(cd)), lit(seq![0x22u32]))),
+        cat(lit(seq![0x27u32]), cat(star(class(cs)), lit(seq![0x27u32]))),
+    )
+}
+
+/// What a quoted literal `t[i..e]` says about `t`.
+proof fn lemma_quoted_class_at(cd: spec_fn(u32) -> bool, cs: spec_fn(u32) -> bool, t: Seq<u32>, i: int, e: int)
+    requires
+        0 <= i <= e <= t.len(),
+        quoted_class(cd, cs)(t.subrange(i, e)),
+        !cd(0x22),
+        !cs(0x27),
+    ensures
+        i + 2 <= e,
+        t[i] == 0x22 || t[i] == 0x27,
+        t[e - 1] == t[i],
+        forall|k: int| i < k < e - 1 ==> #[trigger] t[k] != t[i],
+{
+    let y = t.subrange(i, e);
+    lemma_quoted(0x22, cd, y);
+    lemma_quoted(0x27, cs, y);
+    assert forall|k: int| i < k < e - 1 implies #[trigger] t[k] != t[i] by {
+        assert(y[k - i] == t[k]);
+    }
+}
+
+/// A quoted literal from `i`: a quote, then up to the next one, every character between in the
+/// class for that quote.
+fn rec_quoted_class<D: Fn(u32) -> bool, S: Fn(u32) -> bool>(
+    t: &[u32],
+    i: usize,
+    d: &D,
+    Ghost(cd): Ghost<spec_fn(u32) -> bool>,
+    s: &S,
+    Ghost(cs): Ghost<spec_fn(u32) -> bool>,
+) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+        !cd(0x22),
+        !cs(0x27),
+        forall|x: u32| #[trigger] d.requires((x,)),
+        forall|x: u32, b: bool| #[trigger] d.ensures((x,), b) ==> b == cd(x),
+        forall|x: u32| #[trigger] s.requires((x,)),
+        forall|x: u32, b: bool| #[trigger] s.ensures((x,), b) ==> b == cs(x),
+    ensures
+        match r.0 {
+            Some(j) => i <= j <= t@.len() && quoted_class(cd, cs)(t@.subrange(i as int, j as int)) && forall|k: int|
+                i <= k <= t@.len() && #[trigger] quoted_class(cd, cs)(t@.subrange(i as int, k)) ==> k == j,
+            None => forall|k: int| i <= k <= t@.len() ==> !#[trigger] quoted_class(cd, cs)(t@.subrange(i as int, k)),
+        },
+        cost_ok(r.0, r.1@, t@, i as int, 3, 3),
+{
+    if i >= t.len() || (t[i] != 0x22 && t[i] != 0x27) {
+        proof {
+            assert forall|k: int| i <= k <= t@.len() implies !#[trigger] quoted_class(cd, cs)(t@.subrange(i as int, k)) by {
+                if quoted_class(cd, cs)(t@.subrange(i as int, k)) {
+                    lemma_quoted_class_at(cd, cs, t@, i as int, k);
+                }
+            }
+        }
+        return (None, Ghost(1));
+    }
+    let q = t[i];
+    let (p, Ghost(c1)) = first_of(t, i + 1, q);
+    proof {
+        assert forall|k: int| i <= k <= t@.len() && #[trigger] quoted_class(cd, cs)(t@.subrange(i as int, k)) implies k == p + 1 by {
+            lemma_quoted_class_at(cd, cs, t@, i as int, k);
+            if p < k - 1 {
+                assert(t@[p as int] == q);
+            }
+        }
+    }
+    if p == t.len() {
+        return (None, Ghost(c1 + 1));
+    }
+    let body = slice_subrange(t, i + 1, p);
+    let (ok, Ghost(c2)) = if q == 0x22 {
+        all_in(body, d, Ghost(cd))
+    } else {
+        all_in(body, s, Ghost(cs))
+    };
+    proof {
+        let y = t@.subrange(i as int, p + 1);
+        lemma_quoted(0x22, cd, y);
+        lemma_quoted(0x27, cs, y);
+        assert(y[0] == q);
+        assert(y[y.len() - 1] == q);
+        let c = if q == 0x22 { cd } else { cs };
+        assert(ok == forall|k: int| 0 <= k < body@.len() ==> c(#[trigger] body@[k]));
+        assert((forall|k: int| 1 <= k < y.len() - 1 ==> c(#[trigger] y[k])) == (forall|k: int|
+            0 <= k < body@.len() ==> c(#[trigger] body@[k]))) by {
+            if forall|k: int| 1 <= k < y.len() - 1 ==> c(#[trigger] y[k]) {
+                assert forall|k: int| 0 <= k < body@.len() implies c(#[trigger] body@[k]) by {
+                    assert(y[k + 1] == body@[k]);
+                }
+            }
+            if forall|k: int| 0 <= k < body@.len() ==> c(#[trigger] body@[k]) {
+                assert forall|k: int| 1 <= k < y.len() - 1 implies c(#[trigger] y[k]) by {
+                    assert(y[k] == body@[k - 1]);
+                }
+            }
+        }
+    }
+    if ok {
+        (Some(p + 1), Ghost(c1 + c2 + 1))
+    } else {
+        (None, Ghost(c1 + c2 + 1))
+    }
+}
+
+/// `[^"]`.
+fn not_dquote_c(x: u32) -> (r: bool)
+    ensures
+        r == not_dquote()(x),
+{
+    is_char(x) && x != 0x22
+}
+
+/// `[^']`.
+fn not_squote_c(x: u32) -> (r: bool)
+    ensures
+        r == not_squote()(x),
+{
+    is_char(x) && x != 0x27
+}
+
+/// [13] `PubidChar`.
+fn pubid_char_c(c: u32) -> (r: bool)
+    ensures
+        r == pubid_char()(c),
+{
+    c == 0x20 || c == 0xD || c == 0xA || (0x61 <= c && c <= 0x7A) || (0x41 <= c && c <= 0x5A) || (0x30 <= c
+        && c <= 0x39) || c == 0x2D || c == 0x27 || c == 0x28 || c == 0x29 || c == 0x2B || c == 0x2C || c == 0x2E
+        || c == 0x2F || c == 0x3A || c == 0x3D || c == 0x3F || c == 0x3B || c == 0x21 || c == 0x2A || c == 0x23
+        || c == 0x40 || c == 0x24 || c == 0x5F || c == 0x25
+}
+
+/// [13] `PubidChar` other than `'`.
+fn pubid_char_sq_c(c: u32) -> (r: bool)
+    ensures
+        r == (pubid_char()(c) && c != 0x27),
+{
+    pubid_char_c(c) && c != 0x27
+}
+
+/// Production [11] `SystemLiteral` from `i`.
+pub fn rec_system_literal(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        one_end(p_system_literal(), t@, i as int, r.0),
+        cost_ok(r.0, r.1@, t@, i as int, 3, 3),
+{
+    proof {
+        reveal_strlit("\"");
+        reveal_strlit("'");
+        assert(str("\"") =~= seq![0x22u32]);
+        assert(str("'") =~= seq![0x27u32]);
+        assert(p_system_literal() == quoted_class(not_dquote(), not_squote()));
+    }
+    rec_quoted_class(t, i, &not_dquote_c, Ghost(not_dquote()), &not_squote_c, Ghost(not_squote()))
+}
+
+/// Production [12] `PubidLiteral` from `i`.
+pub fn rec_pubid_literal(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        i <= t@.len(),
+    ensures
+        one_end(p_pubid_literal(), t@, i as int, r.0),
+        cost_ok(r.0, r.1@, t@, i as int, 3, 3),
+{
+    let ghost sq = |c: u32| pubid_char()(c) && c != 0x27;
+    proof {
+        reveal_strlit("\"");
+        reveal_strlit("'");
+        assert(str("\"") =~= seq![0x22u32]);
+        assert(str("'") =~= seq![0x27u32]);
+        lemma_minus_class_lit(pubid_char(), 0x27);
+        assert(minus(p_pubid_char(), lit(str("'"))) == class(sq));
+        assert(p_pubid_literal() == quoted_class(pubid_char(), sq));
+    }
+    rec_quoted_class(t, i, &pubid_char_c, Ghost(pubid_char()), &pubid_char_sq_c, Ghost(sq))
 }
 
 // --- Delimited tokens ---------------------------------------------------------------------------
