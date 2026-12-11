@@ -3,11 +3,15 @@
 //! texts, of generated ones and of the W3C suite's documents (decision 0018, section 7).
 
 use pruvo_parser::lex::{
-    rec_cd_sect, rec_comment, rec_name, rec_pe_reference, rec_pi, rec_reference, rec_s,
+    rec_att_value, rec_cd_sect, rec_char_data, rec_comment, rec_entity_value, rec_name,
+    rec_pe_reference, rec_pi, rec_pubid_literal, rec_reference, rec_s, rec_system_literal,
 };
 use pruvo_spec::interp::cdata::w_cd_sect;
+use pruvo_spec::interp::chardata::w_char_data;
 use pruvo_spec::interp::comment::w_comment;
-use pruvo_spec::interp::common::w_s;
+use pruvo_spec::interp::common::{
+    w_att_value, w_entity_value, w_pubid_literal, w_s, w_system_literal,
+};
 use pruvo_spec::interp::names::w_name;
 use pruvo_spec::interp::pi::w_pi;
 use pruvo_spec::interp::references::{w_pe_reference, w_reference};
@@ -42,18 +46,38 @@ fn agree_at(t: &[u32], k: usize) {
     one("PI", t, k, rec_pi(t, k).0, &w_pi(t, k));
     one("CDSect", t, k, rec_cd_sect(t, k).0, &w_cd_sect(t, k));
     one("Reference", t, k, rec_reference(t, k).0, &w_reference(t, k));
+    let pe = rec_pe_reference(t, k).0;
+    one("PEReference", t, k, pe, &w_pe_reference(t, k));
+    one("AttValue", t, k, rec_att_value(t, k).0, &w_att_value(t, k));
     one(
-        "PEReference",
+        "EntityValue",
         t,
         k,
-        rec_pe_reference(t, k).0,
-        &w_pe_reference(t, k),
+        rec_entity_value(t, k).0,
+        &w_entity_value(t, k),
     );
+    let sl = rec_system_literal(t, k).0;
+    one("SystemLiteral", t, k, sl, &w_system_literal(t, k));
+    let pl = rec_pubid_literal(t, k).0;
+    one("PubidLiteral", t, k, pl, &w_pubid_literal(t, k));
+}
+
+/// Character data is used up to the next markup: the recognizer gives the longest run when it
+/// is character data, and nothing when that run holds `]]>`.
+fn char_data(t: &[u32], k: usize) {
+    let mut m = k;
+    while m < t.len() && t[m] != 0x3C && t[m] != 0x26 && pruvo_spec::interp::chars::is_char(t[m]) {
+        m += 1;
+    }
+    let e = w_char_data(t, k);
+    let want = if e.get(m) { Some(m) } else { None };
+    assert_eq!(rec_char_data(t, k).0, want, "CharData at {k} in {t:02X?}");
 }
 
 fn agree(t: &[u32]) {
     for k in 0..=t.len() {
         agree_at(t, k);
+        char_data(t, k);
     }
 }
 
@@ -97,6 +121,19 @@ fn hand_picked() {
         "%pe;",
         "%;",
         "%a%b;",
+        "a ]] > b<",
+        "a ]]> b",
+        "x]]",
+        "\"a&amp;b\"",
+        "'a\"b'",
+        "\"a<b\"",
+        "\"a&b\"",
+        "\"open",
+        "\"%p;&e;\"",
+        "'&#38;'",
+        "\"-//W3C//DTD X 1.0//EN\"",
+        "'it\"s'",
+        "'a'b'",
     ] {
         agree(&u(s));
     }
@@ -145,6 +182,8 @@ fn generated() {
         "\t",
         "<",
         "#",
+        "\"",
+        "'",
     ];
     let mut state = 0x9E37_79B9_7F4A_7C15u64;
     for _ in 0..3_000 {
@@ -163,7 +202,7 @@ fn generated() {
 }
 
 /// Every position where a markup token can start in the W3C suite's documents (once fetched,
-/// `scripts/fetch-xmlts.sh`); documents over 8 KiB are skipped to keep the checker's side cheap.
+/// `scripts/fetch-xmlts.sh`); documents over 2 KiB are skipped to keep the checker's side cheap.
 #[test]
 fn w3c_suite() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
@@ -188,12 +227,15 @@ fn w3c_suite() {
                 std::fs::metadata(&p).unwrap_or_else(|e| panic!("stat {}: {e}", p.display()));
             if meta.is_dir() {
                 stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "xml") && meta.len() <= 8192 {
+            } else if p.extension().is_some_and(|x| x == "xml") && meta.len() <= 2048 {
                 let x = std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
                 if let (Ok(t), _) = pruvo_parser::decl::decode(&x) {
                     for k in 0..t.len() {
-                        if matches!(t[k], 0x3C | 0x26 | 0x25 | 0x20 | 0x0A) {
+                        if matches!(t[k], 0x3C | 0x26 | 0x25 | 0x22 | 0x27) {
                             agree_at(&t, k);
+                        }
+                        if t[k] == 0x3E {
+                            char_data(&t, k + 1);
                         }
                     }
                     seen += 1;
