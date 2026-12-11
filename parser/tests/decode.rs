@@ -3,6 +3,8 @@
 //! ones (decision 0018, section 7: each stage is tested against the corresponding piece of
 //! `interp/`).
 
+mod common;
+
 use pruvo_parser::decode::{detect_bytes, utf8_decode_bytes, utf16_decode_bytes};
 use pruvo_spec::interp::encoding::{detect_x, utf8_decode_x, utf16_decode_x};
 
@@ -276,43 +278,18 @@ fn generated_declarations() {
     assert!(ok > 1_000 && err > 1_000, "{ok} accepted, {err} rejected");
 }
 
-/// Every file of the W3C suite, when it has been fetched (`scripts/fetch-xmlts.sh`). An absent
-/// suite skips the test; once it is there, a directory, entry or file that cannot be listed,
-/// examined or read fails it.
+/// Every file of the W3C suite (`.xml`, `.ent`, `.dtd`), once it has been fetched; see
+/// `common::suite_files`.
 #[test]
 fn w3c_suite() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
-    match std::fs::metadata(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("W3C suite not fetched; skipped");
-            return;
-        }
-        Err(e) => panic!("stat {}: {e}", root.display()),
-        Ok(_) => {}
+    let Some(files) = common::suite_files(&["xml", "ent", "dtd"], u64::MAX) else {
+        return;
+    };
+    for (_, x) in &files {
+        agree_stage(x);
     }
-    let mut stack = vec![root];
-    let mut seen = 0;
-    while let Some(dir) = stack.pop() {
-        let entries =
-            std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
-        for e in entries {
-            let p = e
-                .unwrap_or_else(|e| panic!("entry of {}: {e}", dir.display()))
-                .path();
-            let meta =
-                std::fs::metadata(&p).unwrap_or_else(|e| panic!("stat {}: {e}", p.display()));
-            if meta.is_dir() {
-                stack.push(p);
-            } else if p
-                .extension()
-                .is_some_and(|x| x == "xml" || x == "ent" || x == "dtd")
-            {
-                let x = std::fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()));
-                agree_stage(&x);
-                seen += 1;
-            }
-        }
-    }
-    assert!(seen > 0, "no suite files under oracle/xmlts");
-    eprintln!("decode agreed with bytes_chars_x on {seen} suite files");
+    eprintln!(
+        "decode agreed with bytes_chars_x on {} suite files",
+        files.len()
+    );
 }
