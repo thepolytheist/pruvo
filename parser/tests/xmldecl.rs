@@ -37,6 +37,8 @@ fn hand_picked() {
     for s in [
         "",
         "<?xml version='1.0'?>",
+        "<?xml version='1.0'?><a/>",
+        "<?xml version='1.0' encoding='UTF-8' standalone='no'?>\n<!DOCTYPE a><a/>",
         "<?xml version=\"1.0\" ?>",
         "<?xml version = '1.10' encoding = 'UTF-8' standalone = 'yes' ?>",
         "<?xml version='1.0' encoding=\"utf-16\"?>",

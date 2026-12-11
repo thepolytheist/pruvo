@@ -307,6 +307,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                 }
             }
         }
+        // Each round charges one step for itself and one for the `is_space` test.
         if j < t.len() && is_space(t[j]) {
             let (a, Ghost(ca)) = run_end(t, j, &is_space, Ghost(space()));
             proof {
@@ -321,7 +322,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                     }
                 }
                 lemma_star_advance_run(piece(), sub_close(), space(), t@, k as int, j as int, a as int);
-                cost = cost + ca + 1;
+                cost = cost + ca + 2;
             }
             j = a;
         } else if j < t.len() && t[j] == 0x5D {
@@ -342,7 +343,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                 }
                 lemma_star_close(piece(), sub_close(), t@, k as int, j as int, rf);
             }
-            return (rf, Ghost(cost + cf + 1));
+            return (rf, Ghost(cost + cf + 2));
         } else if j < t.len() && (t[j] == 0x25 || t[j] == 0x3C) {
             let (rp, Ghost(cp)) = if t[j] == 0x25 {
                 rec_pe_reference(t, j)
@@ -373,7 +374,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                         assert(piece()(t@.subrange(j as int, p as int)));
                         lemma_piece_at(t@, j as int, p as int);
                         lemma_star_advance(piece(), sub_close(), t@, k as int, j as int, p as int);
-                        cost = cost + cp + 1;
+                        cost = cost + cp + 2;
                     }
                     j = p;
                 },
@@ -381,7 +382,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                     proof {
                         lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
                     }
-                    return (None, Ghost(cost + cp + 1));
+                    return (None, Ghost(cost + cp + 2));
                 },
             }
         } else {
@@ -393,7 +394,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                 }
                 lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
             }
-            return (None, Ghost(cost + 1));
+            return (None, Ghost(cost + 2));
         }
     }
 }

@@ -100,7 +100,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
         forall|z: Lang, e: int|
             after_misc(z) && k <= e <= t@.len() ==> #[trigger] star_then(p_misc(), z)(t@.subrange(k as int, e)) == (r.0
                 <= e && z(t@.subrange(r.0 as int, e))),
-        r.1@ <= 12 * (r.0 - k) + 5 * (t@.len() - r.0) + 8,
+        r.1@ <= 13 * (r.0 - k) + 5 * (t@.len() - r.0) + 9,
 {
     let mut j = k;
     let ghost mut cost: nat = 0;
@@ -114,10 +114,11 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
             k <= j <= t@.len(),
             in_star(p_misc(), t@.subrange(k as int, j as int)),
             forall|z: Lang| after_misc(z) ==> #[trigger] star_inv(p_misc(), z, t@, k as int, j as int),
-            cost <= 12 * (j - k),
+            cost <= 13 * (j - k),
         decreases t@.len() - j,
     {
         let n = t.len();
+        // Each round charges one step for itself and one for the `is_space` test.
         if j < n && is_space(t[j]) {
             let (a, Ghost(ca)) = run_end(t, j, &is_space, Ghost(space()));
             proof {
@@ -139,7 +140,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                     lemma_star_advance_run(p_misc(), z, space(), t@, k as int, j as int, a as int);
                 }
                 lemma_star_append_run(t@, k as int, j as int, a as int);
-                cost = cost + ca + 1;
+                cost = cost + ca + 2;
             }
             j = a;
         } else {
@@ -187,7 +188,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                             lemma_star_advance(p_misc(), z, t@, k as int, j as int, p as int);
                         }
                         lemma_star_append_one(t@, k as int, j as int, p as int);
-                        cost = cost + cp + 1;
+                        cost = cost + cp + 2;
                     }
                     j = p;
                 },
@@ -208,7 +209,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                             }
                         }
                     }
-                    return (j, Ghost(cost + cp + 1));
+                    return (j, Ghost(cost + cp + 2));
                 },
             }
         }
