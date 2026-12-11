@@ -23,13 +23,16 @@ report() {
   fail=1
 }
 
-# A Rust file without its comments: `//` line comments and nested `/* */` block comments are
-# replaced by spaces, newlines kept, so line numbers still match. String and character literals
-# (raw ones too) are skipped, so a `//`, `/*` or quote inside one is not taken for a comment.
+# A Rust file as code only: `//` line comments, nested `/* */` block comments and the string and
+# character literals (raw ones too) are replaced by spaces, newlines kept, so line numbers still
+# match. So neither a comment nor a literal can hide a violation, satisfy a check, or be taken
+# for one.
 strip_comments() {
   python3 -c '
 import sys
 s = open(sys.argv[1], encoding="utf-8").read()
+def blank(t):
+    return "".join("\n" if ch == "\n" else " " for ch in t)
 out, i, n, depth = [], 0, len(s), 0
 while i < n:
     c = s[i]
@@ -53,18 +56,18 @@ while i < n:
         if k < n and s[k] == "\"":
             end = s.find("\"" + "#" * (k - i - 1), k + 1)
             j = n - 1 if end < 0 else end + (k - i - 1)
-            out.append(s[i:j + 1]); i = j + 1
+            out.append(blank(s[i:j + 1])); i = j + 1
         else:
             out.append(c); i += 1
     elif c == "\"":
         j = i + 1
         while j < n and s[j] != "\"":
             j += 2 if s[j] == "\\" else 1
-        out.append(s[i:j + 1]); i = j + 1
+        out.append(blank(s[i:j + 1])); i = j + 1
     elif c == "\x27" and i + 2 < n and (s[i + 1] == "\\" or s[i + 2] == "\x27"):
         j = s.find("\x27", i + 2) if s[i + 1] == "\\" else i + 2
         j = n - 1 if j < 0 else j
-        out.append(s[i:j + 1]); i = j + 1
+        out.append(blank(s[i:j + 1])); i = j + 1
     else:
         out.append(c); i += 1
 sys.stdout.write("".join(out))
