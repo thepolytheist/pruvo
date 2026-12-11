@@ -80,7 +80,26 @@ sys.stdout.write("".join(out))
 lib="$(strip_comments "$dir/lib.rs")" || report "$dir/lib.rs: cannot be read"
 # The attribute must be one of the crate root's leading inner attributes (`#![...]` lines before
 # any item); the same line inside a module would govern only that module.
-root_attrs="$(awk 'NF == 0 { next } /^[[:space:]]*#!\[/ { print; next } { exit }' <<< "${lib:-}")"
+# Read with bracket matching, so an attribute that spans lines is taken whole; literals are
+# already blanked, so their brackets do not count. Each attribute is printed on one line.
+root_attrs="$(python3 -c '
+import sys
+s, i = sys.stdin.read(), 0
+n = len(s)
+while True:
+    while i < n and s[i].isspace():
+        i += 1
+    if not s.startswith("#![", i):
+        break
+    depth, j = 0, i + 2
+    while j < n:
+        depth += {"[": 1, "]": -1}.get(s[j], 0)
+        j += 1
+        if depth == 0:
+            break
+    print(" ".join(s[i:j].split()))
+    i = j
+' <<< "${lib:-}")"
 if ! grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$' <<< "$root_attrs"; then
   report "$dir/lib.rs: #![forbid(unsafe_code)] is missing (T1)"
 fi
@@ -93,8 +112,8 @@ checks=(
   'exec_allows_no_decreases_clause'
   "T2 possible panic (unwrap, expect, panic!, unreachable!)"
   '\bunwrap[[:space:]]*\(|\bexpect[[:space:]]*\(|\bpanic![[:space:]]*[({[]|\bunreachable![[:space:]]*[({[]'
-  "source read from outside the scanned files (#[path], include!)"
-  '#\[[[:space:]]*path[[:space:]]*=|\binclude(_str|_bytes)?![[:space:]]*[({[]'
+  "source read from outside the scanned files (a path attribute, include!)"
+  '#!?\[[^]]*\bpath[[:space:]]*=|\binclude(_str|_bytes)?![[:space:]]*[({[]'
 )
 
 # The files to scan, listed first so that a failure to list them fails the check.
