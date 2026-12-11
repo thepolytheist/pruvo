@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # The crate checks for T1 to T3 (decision 0017, "T1 to T3"; decision 0018, step 1): fail unless
 # the code of parser/src, comments aside (line and nested block comments),
-#   1. keeps #![forbid(unsafe_code)] in lib.rs (T1, with Verus's bounds and overflow checks);
+#   1. keeps #![forbid(unsafe_code)] at the crate root of lib.rs (T1, with Verus's bounds and
+#      overflow checks);
 #   2. has no assume, admit, external_body, external or assume_specification outside ALLOW below;
 #   3. has no exec_allows_no_decreases_clause, so every loop and recursive exec function carries
 #      a decreases clause that Verus checks (T3);
 #   4. has no unwrap, expect, panic! or unreachable! (T2; indexing and arithmetic are checked by
-#      Verus itself).
-# The fifth check, cargo verus verify --workspace, is CI's Verus job.
+#      Verus itself);
+#   5. reads no source from outside parser/src (#[path], include!) and has no symlinks, so the
+#      files scanned are the files compiled.
+# Decision 0017's last check, cargo verus verify --workspace, is CI's Verus job.
 # Usage: scripts/check-parser.sh [dir]   (dir defaults to parser/src)
 set -euo pipefail
 
@@ -75,7 +78,10 @@ sys.stdout.write("".join(out))
 }
 
 lib="$(strip_comments "$dir/lib.rs")" || report "$dir/lib.rs: cannot be read"
-if ! grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$' <<< "${lib:-}"; then
+# The attribute must be one of the crate root's leading inner attributes (`#![...]` lines before
+# any item); the same line inside a module would govern only that module.
+root_attrs="$(awk 'NF == 0 { next } /^[[:space:]]*#!\[/ { print; next } { exit }' <<< "${lib:-}")"
+if ! grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$' <<< "$root_attrs"; then
   report "$dir/lib.rs: #![forbid(unsafe_code)] is missing (T1)"
 fi
 
@@ -86,7 +92,9 @@ checks=(
   "T3 loop or recursion without a checked decreases clause"
   'exec_allows_no_decreases_clause'
   "T2 possible panic (unwrap, expect, panic!, unreachable!)"
-  '\.unwrap[[:space:]]*\(|\.expect[[:space:]]*\(|\bpanic![[:space:]]*[({[]|\bunreachable![[:space:]]*[({[]'
+  '\bunwrap[[:space:]]*\(|\bexpect[[:space:]]*\(|\bpanic![[:space:]]*[({[]|\bunreachable![[:space:]]*[({[]'
+  "source read from outside the scanned files (#[path], include!)"
+  '#\[[[:space:]]*path[[:space:]]*=|\binclude(_str|_bytes)?![[:space:]]*[({[]'
 )
 
 # The files to scan, listed first so that a failure to list them fails the check.
