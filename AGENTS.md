@@ -83,12 +83,13 @@ python3 fuzz/grammar/run.py --seed 7    # differential fuzzing: needs the oracle
 python3 fuzz/mutation/seed.py --limit 1 # mutation fuzzing: seed, then see fuzz/README.md
                                         # (cargo fuzz run --fuzz-dir fuzz/mutation ...)
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
+scripts/check-parser.sh                 # T1-T3 crate checks on parser/src (decision 0017)
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
 ```
 
 Before you say a change is done, run `cargo fmt --all --check`, `cargo clippy` as above,
 `cargo test --workspace`, and, if you touched `spec/` or `parser/`, `cargo verus verify
---workspace`. CI runs all of these plus `scripts/agent-ready.sh` on every push to `main`. On a
+--workspace` (and, for `parser/`, `scripts/check-parser.sh`). CI runs all of these plus `scripts/agent-ready.sh` on every push to `main`. On a
 pull request it skips what the change cannot affect: format, lint and tests when only
 documentation changed (Markdown, `docs/`, `ledger/`; `PINS.md` and the directories
 `tests/pins.rs` scans still run them), and Verus unless a workspace crate's Rust source, a
@@ -150,6 +151,15 @@ The spec is a security boundary. Treat every change to it as one.
 ## Rules for proofs and code
 
 - `spec/` and `parser/` are `#![forbid(unsafe_code)]`. Keep it that way.
+- In `parser/` (T1 to T3, decision 0017): no `assume`, `admit`, `external_body`, `external` or
+  `assume_specification`, no `exec_allows_no_decreases_clause`, and no `unwrap`, `expect`,
+  `panic!` or `unreachable!`. `scripts/check-parser.sh` enforces this in CI; its allowlist is
+  kept in decision 0017 and is empty.
+- Every exec function in `parser/` returns a ghost cost with a bound in the sizes it reads
+  (decision 0018, section 5): every loop iteration and recursive call adds at least one step,
+  allocating or growing by `k` elements adds `k`, and a call adds its callee's cost, or one step
+  for an `interp/` leaf with no loop, recursion or allocation anywhere beneath it. Reviewers
+  check that every loop counts; that is the one part of T4b no proof covers.
 - A proof counts only if `cargo verus verify` accepts it. Never weaken an `ensures`, add
   `assume`, `#[verifier::external_body]` or `admit()` to get verification green without
   calling it out explicitly in the PR description.
