@@ -898,6 +898,10 @@ pub proof fn lemma_depth_start(t: Seq<u32>, i: int, r: Option<(usize, bool)>)
 /// Production [39] `element` from `i`, read with a depth counter: the first tag, then items of
 /// content, start tags opening and end tags closing elements, until the depth is back to 0. At
 /// most thirty steps per character plus twenty.
+///
+/// `Some(j)` says only that `t[i..j]` matches [39], the one place an element from `i` can end. It
+/// is not a well-formedness verdict: names are not compared (WFC Element Type Match is a later
+/// check), and nothing is said about the text after `j`. On `<a></b>tail`, it gives `Some(7)`.
 pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
     requires
         i <= t@.len(),
