@@ -19,7 +19,8 @@ env:
 jobs:
   # Which jobs a pull request needs, from the files it changes against its base. Pushes to main
   # and manual runs need every job. A job this one skips shows as skipped, which satisfies a
-  # required check; if this job itself fails, the jobs below run anyway (their `if:`).
+  # required check. A job is skipped only on an explicit `false`: if this job fails, or an output
+  # is missing for any reason, the jobs below run (their `if:`).
   changes:
     name: Changed files
     runs-on: ubuntu-latest
@@ -46,9 +47,9 @@ jobs:
           rust=false
           verus=false
           # Raw names (-z, no quoting) of both sides of every change (--no-renames: a moved file
-          # counts where it left as well as where it landed).
+          # counts where it left as well as where it landed). The names are never printed: a line
+          # of the log that starts with `::` is a runner command.
           while IFS= read -r -d '' f; do
-            printf '%s\n' "$f"
             # Format, lint and test: anything but documentation. PINS.md and every file in a
             # directory that tests/pins.rs scans still count, whatever their extension.
             case "$f" in
@@ -72,7 +73,7 @@ jobs:
   lint:
     name: Format and lint
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +85,7 @@ jobs:
   test:
     name: Test
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rust == 'true') }}
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,7 +96,7 @@ jobs:
   verify:
     name: Verify (Verus)
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.verus == 'true') }}
+    if: ${{ !cancelled() && needs.changes.outputs.verus != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
