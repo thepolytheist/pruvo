@@ -90,9 +90,10 @@ Before you say a change is done, run `cargo fmt --all --check`, `cargo clippy` a
 `cargo test --workspace`, and, if you touched `spec/` or `parser/`, `cargo verus verify
 --workspace`. CI runs all of these plus `scripts/agent-ready.sh` on every push to `main`. On a
 pull request it skips what the change cannot affect: format, lint and tests when only
-documentation changed (Markdown, `docs/`, `ledger/`; `PINS.md` still runs them), and Verus
-unless a workspace crate's Rust source, a manifest, the toolchain, the Verus installer or
-`ci.yml` changed (the `changes` job in `.github/workflows/ci.yml`).
+documentation changed (Markdown, `docs/`, `ledger/`; `PINS.md` and the directories
+`tests/pins.rs` scans still run them), and Verus unless a workspace crate's Rust source, a
+manifest, Cargo configuration, the toolchain, the Verus installer or `ci.yml` changed (the
+`changes` job in `.github/workflows/ci.yml`; a moved file counts on both sides).
 
 Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
 

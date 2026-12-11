@@ -40,22 +40,34 @@ jobs:
             echo "verus=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          files=$(git diff --name-only "$BASE" HEAD)
-          printf '%s\n' "$files"
-          # Format, lint and test: anything but documentation. PINS.md is checked by tests/pins.rs.
-          if grep -qvE '^(docs/|ledger/)|\.md$|^LICENSE$' <<< "$files" \
-            || grep -qx 'PINS.md' <<< "$files"; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "rust=false" >> "$GITHUB_OUTPUT"
-          fi
-          # Verus verifies the whole workspace: any Rust source of its crates, the manifests, the
-          # toolchain, the Verus installer and this workflow. fuzz/ is outside the workspace.
-          if grep -qE '^(spec|parser|ffi|oracle|src|tests)/.*\.rs$|^Cargo\.(toml|lock)$|^(spec|parser|ffi|oracle)/Cargo\.toml$|^rust-toolchain\.toml$|^scripts/install-verus\.sh$|^\.github/workflows/ci\.yml$' <<< "$files"; then
-            echo "verus=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "verus=false" >> "$GITHUB_OUTPUT"
-          fi
+          # A failing diff fails this job, and then every job runs.
+          list="$RUNNER_TEMP/changed"
+          git diff -z --no-renames --name-only "$BASE" HEAD > "$list"
+          rust=false
+          verus=false
+          # Raw names (-z, no quoting) of both sides of every change (--no-renames: a moved file
+          # counts where it left as well as where it landed).
+          while IFS= read -r -d '' f; do
+            printf '%s\n' "$f"
+            # Format, lint and test: anything but documentation. PINS.md and every file in a
+            # directory that tests/pins.rs scans still count, whatever their extension.
+            case "$f" in
+              PINS.md | scripts/* | .github/* | oracle/docker/*) rust=true ;;
+              docs/* | ledger/* | *.md | LICENSE) ;;
+              *) rust=true ;;
+            esac
+            # Verus verifies the whole workspace: any Rust source of its crates, the manifests and
+            # Cargo configuration, the toolchain, the Verus installer and this workflow. fuzz/ is
+            # outside the workspace.
+            case "$f" in
+              fuzz/*) ;;
+              *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | .cargo/* | */.cargo/* \
+                | rust-toolchain.toml | scripts/install-verus.sh | .github/workflows/ci.yml)
+                verus=true ;;
+            esac
+          done < "$list"
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "verus=$verus" >> "$GITHUB_OUTPUT"
 
   lint:
     name: Format and lint
