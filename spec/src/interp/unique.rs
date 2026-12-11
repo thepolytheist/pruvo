@@ -929,7 +929,7 @@ proof fn lemma_pi_content(u: Seq<u32>, q: int)
 }
 
 /// The shape of a [16] `PI`: a name up to `a`, white space up to `b`, a body without `?>`, then `?>`.
-proof fn lemma_pi_shape(t: Seq<u32>) -> (ab: (int, int))
+pub proof fn lemma_pi_shape(t: Seq<u32>) -> (ab: (int, int))
     requires
         p_pi()(t),
     ensures

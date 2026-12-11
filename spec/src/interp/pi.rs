@@ -73,7 +73,7 @@ pub proof fn lemma_xml_any_case(t: Seq<u32>)
 }
 
 /// A `Name` never contains whitespace, so neither does a `PITarget`.
-pub(crate) proof fn lemma_name_has_no_space(t: Seq<u32>)
+pub proof fn lemma_name_has_no_space(t: Seq<u32>)
     requires
         p_name(t),
     ensures
@@ -87,7 +87,7 @@ pub(crate) proof fn lemma_name_has_no_space(t: Seq<u32>)
 }
 
 /// `pi_content` means: every character is a `Char`, and `?>` does not occur.
-pub(crate) proof fn lemma_pi_content(x: Seq<u32>)
+pub proof fn lemma_pi_content(x: Seq<u32>)
     ensures
         pi_content()(x) == ((forall|i: int| 0 <= i < x.len() ==> p_char(#[trigger] x[i]))
             && !contains(x, str("?>"))),
@@ -160,7 +160,7 @@ pub(crate) proof fn lemma_s_then_content(r: Seq<u32>)
 /// Every way of reading `m` (the text between `<?` and `?>`) as
 /// `PITarget (S (Char* - (Char* '?>' Char*)))?` ends the target at `k`, the first
 /// whitespace character (or the end).
-proof fn lemma_pi_middle(m: Seq<u32>, k: int)
+pub proof fn lemma_pi_middle(m: Seq<u32>, k: int)
     requires
         0 <= k <= m.len(),
         forall|j: int| 0 <= j < k ==> !space()(#[trigger] m[j]),
