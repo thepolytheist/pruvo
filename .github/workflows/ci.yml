@@ -62,7 +62,7 @@ jobs:
             case "$f" in
               fuzz/*) ;;
               *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | .cargo/* | */.cargo/* \
-                | rust-toolchain.toml | scripts/install-verus.sh | .github/workflows/ci.yml)
+                | rust-toolchain | rust-toolchain.toml | scripts/install-verus.sh | .github/workflows/ci.yml)
                 verus=true ;;
             esac
           done < "$list"
