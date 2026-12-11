@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -16,8 +17,63 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Which jobs a pull request needs, from the files it changes against its base. Pushes to main
+  # and manual runs need every job. A job this one skips shows as skipped, which satisfies a
+  # required check. A job is skipped only on an explicit `false`: if this job fails, or an output
+  # is missing for any reason, the jobs below run (their `if:`).
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+      verus: ${{ steps.diff.outputs.verus }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "verus=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A failing diff fails this job, and then every job runs.
+          list="$RUNNER_TEMP/changed"
+          git diff -z --no-renames --name-only "$BASE" HEAD > "$list"
+          rust=false
+          verus=false
+          # Raw names (-z, no quoting) of both sides of every change (--no-renames: a moved file
+          # counts where it left as well as where it landed). The names are never printed: a line
+          # of the log that starts with `::` is a runner command.
+          while IFS= read -r -d '' f; do
+            # Format, lint and test: anything but documentation. PINS.md and every file in a
+            # directory that tests/pins.rs scans still count, whatever their extension.
+            case "$f" in
+              PINS.md | scripts/* | .github/* | oracle/docker/*) rust=true ;;
+              docs/* | ledger/* | *.md | LICENSE) ;;
+              *) rust=true ;;
+            esac
+            # Verus verifies the whole workspace: any Rust source of its crates, the manifests and
+            # Cargo configuration, the toolchain, the Verus installer and this workflow. fuzz/ is
+            # outside the workspace.
+            case "$f" in
+              fuzz/*) ;;
+              *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | .cargo/* | */.cargo/* \
+                | rust-toolchain | rust-toolchain.toml | scripts/install-verus.sh | .github/workflows/ci.yml)
+                verus=true ;;
+            esac
+          done < "$list"
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "verus=$verus" >> "$GITHUB_OUTPUT"
+
   lint:
     name: Format and lint
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +84,8 @@ jobs:
 
   test:
     name: Test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,6 +95,8 @@ jobs:
 
   verify:
     name: Verify (Verus)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.verus != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

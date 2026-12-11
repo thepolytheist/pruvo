@@ -1,6 +1,7 @@
 # 0018: The verified parser's architecture and proof strategy
 
-- **Status:** Proposed
+- **Status:** Accepted (#144; accepted 2026-12-11). Its open questions and the open problem of
+  Bind's bound stay open, to be settled in the steps that need them.
 - **Date:** 2026-12-10
 - **Plan step:** Phase 3 (plan §6.1 and §6.3): how the parser is built and proven, before any
   parser code. Decision 0017 fixed what is proven (the `parse` contract); this record fixes how.
