@@ -155,11 +155,12 @@ The spec is a security boundary. Treat every change to it as one.
   `assume_specification`, no `exec_allows_no_decreases_clause`, and no `unwrap`, `expect`,
   `panic!` or `unreachable!`. `scripts/check-parser.sh` enforces this in CI; its allowlist is
   kept in decision 0017 and is empty.
-- Every exec function in `parser/` returns a ghost cost with a bound in the sizes it reads
-  (decision 0018, section 5): every loop iteration and recursive call adds at least one step,
-  allocating or growing by `k` elements adds `k`, and a call adds its callee's cost, or one step
-  for an `interp/` leaf with no loop, recursion or allocation anywhere beneath it. Reviewers
-  check that every loop counts; that is the one part of T4b no proof covers.
+- Every exec function in `parser/` that loops, recurses or allocates, or calls one that does,
+  returns a ghost cost with a bound in the sizes it reads (decision 0018, section 5): every loop
+  iteration and recursive call adds at least one step, allocating or growing by `k` elements adds
+  `k`, and a call adds its callee's cost. A leaf with no loop, recursion or allocation anywhere
+  beneath it, in `parser/` or `interp/`, returns no cost and counts as one step where it is
+  called. Reviewers check that every loop counts; that is the one part of T4b no proof covers.
 - A proof counts only if `cargo verus verify` accepts it. Never weaken an `ensures`, add
   `assume`, `#[verifier::external_body]` or `admit()` to get verification green without
   calling it out explicitly in the PR description.
