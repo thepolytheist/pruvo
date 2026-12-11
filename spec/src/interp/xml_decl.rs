@@ -77,7 +77,7 @@ pub proof fn lemma_encoding_decl_is_kv()
     assert(alt(a, b) =~= alt(b, a));
 }
 
-proof fn lemma_keywords()
+pub proof fn lemma_keywords()
     ensures
         str("version") =~= seq![0x76u32, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E],
         str("encoding") =~= seq![0x65u32, 0x6E, 0x63, 0x6F, 0x64, 0x69, 0x6E, 0x67],
@@ -112,7 +112,7 @@ proof fn lemma_values_have_no_quotes()
 }
 
 /// The three `kv` productions have the quote shape and start with their keyword.
-pub(crate) proof fn lemma_parts_shape()
+pub proof fn lemma_parts_shape()
     ensures
         forall|z: Seq<u32>| #[trigger] p_version_info()(z) ==> quote_shape(z),
         forall|z: Seq<u32>| #[trigger] p_encoding_decl()(z) ==> quote_shape(z) && fns_char_is(
@@ -159,7 +159,7 @@ pub open spec fn decl_tail_enc() -> Lang {
 }
 
 /// `S? '?>'` is whitespace followed by `?>`.
-pub(crate) proof fn lemma_decl_end(y: Seq<u32>)
+pub proof fn lemma_decl_end(y: Seq<u32>)
     ensures
         decl_end()(y) == (y.len() >= 2 && y[y.len() - 2] == 0x3F && y[y.len() - 1] == 0x3E
             && forall|j: int| 0 <= j < y.len() - 2 ==> space()(#[trigger] y[j])),
@@ -183,7 +183,7 @@ pub(crate) proof fn lemma_decl_end(y: Seq<u32>)
 }
 
 /// No `S? '?>'` string starts (after whitespace) with a letter.
-pub(crate) proof fn lemma_decl_end_first(y: Seq<u32>, ch: u32)
+pub proof fn lemma_decl_end_first(y: Seq<u32>, ch: u32)
     requires
         decl_end()(y),
         ch != 0x3F,

@@ -394,7 +394,7 @@ pub fn utf16_decode_x(x: &[u8], start: usize, be: bool) -> (r: (Vec<u32>, bool))
 
 /// The `S? '?>'` at the start of `u` ends two past `u`'s first non-whitespace character, which
 /// is `?`, followed by `>`.
-proof fn lemma_decl_end_forced(u: Seq<u32>, i: int)
+pub proof fn lemma_decl_end_forced(u: Seq<u32>, i: int)
     requires
         0 <= i <= u.len(),
         decl_end()(u.subrange(0, i)),
@@ -416,7 +416,7 @@ proof fn lemma_decl_end_forced(u: Seq<u32>, i: int)
 }
 
 /// A match of `SDDecl? S? '?>'` ends with `?>`.
-proof fn lemma_tail_ends(t: Seq<u32>)
+pub proof fn lemma_tail_ends(t: Seq<u32>)
     requires
         decl_tail_sd()(t),
     ensures
@@ -435,7 +435,7 @@ proof fn lemma_tail_ends(t: Seq<u32>)
 
 /// A prefix `z[0..i]` that contains a non-whitespace character has the first non-whitespace
 /// character of `z`.
-proof fn lemma_fns_of_prefix(z: Seq<u32>, i: int, p: int)
+pub proof fn lemma_fns_of_prefix(z: Seq<u32>, i: int, p: int)
     requires
         0 <= p < i <= z.len(),
         !space()(z[p]),
@@ -461,7 +461,7 @@ proof fn lemma_fns_of_prefix(z: Seq<u32>, i: int, p: int)
 
 /// Where a match of `SDDecl? S? '?>'` at the start of `z` ends, without an `SDDecl` (the first
 /// non-whitespace character of `z` is not `s`).
-proof fn lemma_tail_forced_plain(z: Seq<u32>, i: int)
+pub proof fn lemma_tail_forced_plain(z: Seq<u32>, i: int)
     requires
         0 <= i <= z.len(),
         decl_tail_sd()(z.subrange(0, i)),
@@ -488,7 +488,7 @@ proof fn lemma_tail_forced_plain(z: Seq<u32>, i: int)
 
 /// Where a match of `SDDecl? S? '?>'` at the start of `z` ends, with an `SDDecl` (the first
 /// non-whitespace character of `z` is `s`): the `SDDecl` ends at the second quote of `z`, `k3`.
-proof fn lemma_tail_forced_sd(z: Seq<u32>, i: int, k3: int)
+pub proof fn lemma_tail_forced_sd(z: Seq<u32>, i: int, k3: int)
     requires
         0 <= i <= z.len(),
         decl_tail_sd()(z.subrange(0, i)),
@@ -528,7 +528,7 @@ proof fn lemma_tail_forced_sd(z: Seq<u32>, i: int, k3: int)
 
 /// `SDDecl? S? '?>'` cannot start `z` if `z` starts (after whitespace) with `s` and has fewer
 /// than two quotes.
-proof fn lemma_tail_sd_quotes(z: Seq<u32>, i: int)
+pub proof fn lemma_tail_sd_quotes(z: Seq<u32>, i: int)
     requires
         0 <= i <= z.len(),
         decl_tail_sd()(z.subrange(0, i)),
@@ -647,7 +647,7 @@ fn tail_end(z: &[u32]) -> (r: Option<usize>)
 }
 
 /// The first quote of `e` is at `q`: what `quoted_text` reads.
-proof fn lemma_quoted_text_unique(e: Seq<u32>, q: int, n: Seq<u32>)
+pub proof fn lemma_quoted_text_unique(e: Seq<u32>, q: int, n: Seq<u32>)
     requires
         0 <= q < e.len() - 1,
         e[q] == 0x22 || e[q] == 0x27,
@@ -702,7 +702,7 @@ fn first_quote(e: &[u32]) -> (q: usize)
 }
 
 /// The parts of a declaration that `declares_encoding` asserts exists.
-proof fn lemma_declares_witness(c: Seq<u32>, n: Seq<u32>) -> (r: (int, int, int))
+pub proof fn lemma_declares_witness(c: Seq<u32>, n: Seq<u32>) -> (r: (int, int, int))
     requires
         declares_encoding(c, n),
     ensures
