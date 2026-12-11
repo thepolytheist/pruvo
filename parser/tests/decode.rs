@@ -277,13 +277,18 @@ fn generated_declarations() {
 }
 
 /// Every file of the W3C suite, when it has been fetched (`scripts/fetch-xmlts.sh`). An absent
-/// suite skips the test; once it is there, an unreadable directory or file fails it.
+/// suite skips the test; once it is there, a directory, entry or file that cannot be listed,
+/// examined or read fails it.
 #[test]
 fn w3c_suite() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../oracle/xmlts");
-    if !root.exists() {
-        eprintln!("W3C suite not fetched; skipped");
-        return;
+    match std::fs::metadata(&root) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("W3C suite not fetched; skipped");
+            return;
+        }
+        Err(e) => panic!("stat {}: {e}", root.display()),
+        Ok(_) => {}
     }
     let mut stack = vec![root];
     let mut seen = 0;
@@ -294,7 +299,9 @@ fn w3c_suite() {
             let p = e
                 .unwrap_or_else(|e| panic!("entry of {}: {e}", dir.display()))
                 .path();
-            if p.is_dir() {
+            let meta =
+                std::fs::metadata(&p).unwrap_or_else(|e| panic!("stat {}: {e}", p.display()));
+            if meta.is_dir() {
                 stack.push(p);
             } else if p
                 .extension()
