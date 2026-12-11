@@ -104,17 +104,49 @@ if ! grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$' <<< "$root
   report "$dir/lib.rs: #![forbid(unsafe_code)] is missing (T1)"
 fi
 
-# Each check: a description, then an extended regular expression matched outside comments.
+# Each check: a description, then an extended regular expression matched outside comments. Names
+# are matched as whole words, not as calls, so a call split across lines is still found.
 checks=(
   "T1/T2 trusted assumption (assume, admit, external_body, external, assume_specification)"
-  '\bassume[[:space:]]*\(|\badmit[[:space:]]*\(|verifier::external_body|verifier::external\b|verifier\(external|\bassume_specification\b'
+  '\bassume\b|\badmit\b|\bexternal_body\b|verifier::external\b|verifier\(external\b|\bassume_specification\b'
   "T3 loop or recursion without a checked decreases clause"
   'exec_allows_no_decreases_clause'
   "T2 possible panic (unwrap, expect, panic!, unreachable!)"
-  '\bunwrap[[:space:]]*\(|\bexpect[[:space:]]*\(|\bpanic![[:space:]]*[({[]|\bunreachable![[:space:]]*[({[]'
-  "source read from outside the scanned files (a path attribute, include!)"
-  '#!?\[[^]]*\bpath[[:space:]]*=|\binclude(_str|_bytes)?![[:space:]]*[({[]'
+  '\bunwrap\b|\bexpect\b|\bpanic!|\bunreachable!'
+  "source read from outside the scanned files (include!)"
+  '\binclude(_str|_bytes)?!'
 )
+
+# The line of every attribute that names a path, read whole by bracket matching (literals are
+# blanked already), so one written across lines is found too: such an attribute, cfg_attr
+# included, can compile a file outside the scanned files.
+path_attrs() {
+  python3 -c '
+import re, sys
+s, i = sys.stdin.read(), 0
+while True:
+    i = s.find("#", i)
+    if i < 0:
+        break
+    j = i + 1
+    if j < len(s) and s[j] == "!":
+        j += 1
+    while j < len(s) and s[j].isspace():
+        j += 1
+    if j >= len(s) or s[j] != "[":
+        i += 1
+        continue
+    depth, k = 0, j
+    while k < len(s):
+        depth += {"[": 1, "]": -1}.get(s[k], 0)
+        k += 1
+        if depth == 0:
+            break
+    if re.search(r"\bpath\s*=", s[j:k]):
+        print(s.count("\n", 0, i) + 1)
+    i = k
+'
+}
 
 # The files to scan, listed first so that a failure to list them fails the check.
 list="$(mktemp)"
@@ -142,6 +174,10 @@ while IFS= read -r -d '' file; do
       done
       ((allowed)) || report "$rel:$line: $what"
     done < <(grep -nE "$re" <<< "$code" || [[ $? == 1 ]] || echo "0:grep failed")
+  done
+  lines="$(path_attrs <<< "$code")" || report "$rel: the attribute scan failed"
+  for line in $lines; do
+    report "$rel:$line: source read from outside the scanned files (a path attribute)"
   done
 done < "$list"
 
