@@ -79,7 +79,7 @@ verus! {
 // --- Line ends -------------------------------------------------------------------------------
 
 /// One step of `le_norm`.
-proof fn lemma_le_norm_step(s: Seq<u32>, i: int)
+pub proof fn lemma_le_norm_step(s: Seq<u32>, i: int)
     requires
         0 <= i < s.len(),
     ensures
