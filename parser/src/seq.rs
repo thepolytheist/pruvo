@@ -8,11 +8,17 @@ use crate::element::{all_in_class, starts_outside};
 #[cfg(verus_only)]
 use crate::lex::one_end;
 #[cfg(verus_only)]
+use pruvo_spec::common::{p_s, space};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
+#[cfg(verus_only)]
+use pruvo_spec::interp::ends::lemma_star_append;
 #[cfg(verus_only)]
 use pruvo_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_cat_assoc, lemma_cat_lit_left};
+use pruvo_spec::interp::grammar::{
+    lemma_cat_assoc, lemma_cat_lit_left, lemma_cat_lit_right, lemma_plus_class,
+};
 use vstd::prelude::*;
 
 verus! {
@@ -216,6 +222,245 @@ pub proof fn lemma_lit_starts(u: Seq<u32>, b: Lang, c: spec_fn(u32) -> bool)
     assert forall|w: Seq<u32>| #[trigger] cat(lit(u), b)(w) implies w.len() >= 1 && !c(w[0]) by {
         lemma_cat_lit_left(u, b, w);
         assert(w.subrange(0, u.len() as int)[0] == w[0]);
+    }
+}
+
+// --- White space, then a literal ------------------------------------------------------------------
+
+/// `S? u` from `k`, where `a` is the first non-white-space position from `k` and `u` starts with
+/// a non-space: it ends exactly when `u` is at `a`.
+pub proof fn lemma_close_lit_at(u: Seq<u32>, t: Seq<u32>, k: int, a: int, e: int)
+    requires
+        u.len() > 0,
+        !space()(u[0]),
+        0 <= k <= a <= t.len(),
+        k <= e <= t.len(),
+        forall|q: int| k <= q < a ==> space()(#[trigger] t[q]),
+        a < t.len() ==> !space()(t[a]),
+    ensures
+        cat(opt(p_s()), lit(u))(t.subrange(k, e)) == (e == a + u.len() && t.subrange(a, e) == u),
+{
+    let z = t.subrange(k, e);
+    lemma_cat_lit_right(opt(p_s()), u, z);
+    if u.len() <= z.len() {
+        let w = z.subrange(0, z.len() - u.len());
+        lemma_plus_class(space(), w);
+        assert(z.subrange(z.len() - u.len(), z.len() as int) =~= t.subrange(e - u.len(), e));
+        if cat(opt(p_s()), lit(u))(z) {
+            assert(t.subrange(e - u.len(), e)[0] == t[e - u.len()]);
+            if e - u.len() > a {
+                assert(w[a - k] == t[a]);
+            } else if e - u.len() < a {
+                assert(space()(t[e - u.len()]));
+            }
+        }
+        if e == a + u.len() && t.subrange(a, e) == u {
+            assert forall|q: int| 0 <= q < w.len() implies space()(#[trigger] w[q]) by {
+                assert(w[q] == t[k + q]);
+            }
+            assert(opt(p_s())(w));
+        }
+    }
+}
+
+/// `S? u` starts with white space or with `u`'s first character.
+pub proof fn lemma_close_lit_starts(u: Seq<u32>, c: spec_fn(u32) -> bool)
+    requires
+        u.len() > 0,
+        !c(u[0]),
+        forall|x: u32| #[trigger] space()(x) ==> !c(x),
+    ensures
+        starts_outside(cat(opt(p_s()), lit(u)), c),
+{
+    assert forall|w: Seq<u32>| #[trigger] cat(opt(p_s()), lit(u))(w) implies w.len() >= 1 && !c(w[0]) by {
+        lemma_cat_lit_right(opt(p_s()), u, w);
+        let v = w.subrange(0, w.len() - u.len());
+        lemma_plus_class(space(), v);
+        if v.len() > 0 {
+            assert(v[0] == w[0]);
+        } else {
+            assert(w.subrange(w.len() - u.len(), w.len() as int)[0] == w[0]);
+        }
+    }
+}
+
+/// `S? u b` starts with white space or with `u`'s first character.
+pub proof fn lemma_opt_s_lit_starts(u: Seq<u32>, b: Lang, c: spec_fn(u32) -> bool)
+    requires
+        u.len() > 0,
+        !c(u[0]),
+        forall|x: u32| #[trigger] space()(x) ==> !c(x),
+    ensures
+        starts_outside(cat(opt(p_s()), cat(lit(u), b)), c),
+{
+    lemma_lit_starts(u, b, c);
+    lemma_cat_opt_eq(p_s(), cat(lit(u), b));
+    assert forall|w: Seq<u32>| #[trigger] p_s()(w) implies w.len() >= 1 && !c(w[0]) by {
+        lemma_plus_class(space(), w);
+    }
+    lemma_starts_cat(p_s(), cat(lit(u), b), c);
+}
+
+/// A concatenation starts where its first part does.
+pub proof fn lemma_starts_cat(a: Lang, b: Lang, c: spec_fn(u32) -> bool)
+    requires
+        starts_outside(a, c),
+    ensures
+        starts_outside(cat(a, b), c),
+{
+    assert forall|w: Seq<u32>| #[trigger] cat(a, b)(w) implies w.len() >= 1 && !c(w[0]) by {
+        assert(w.subrange(0, w.len() as int) =~= w);
+        let q = lemma_mid(a, b, w, 0, w.len() as int);
+        assert(w.subrange(0, q)[0] == w[0]);
+    }
+}
+
+// --- A run of pieces, then a close: `A* Z` --------------------------------------------------------
+
+/// `A* Z`.
+pub open spec fn star_then(a: Lang, z: Lang) -> Lang {
+    cat(star(a), z)
+}
+
+/// A loop reading `A* Z` from `m` has read whole pieces up to `k`, and every match from `m` passes
+/// through `k`.
+pub open spec fn star_inv(a: Lang, z: Lang, t: Seq<u32>, m: int, k: int) -> bool {
+    &&& 0 <= m <= k <= t.len()
+    &&& in_star(a, t.subrange(m, k))
+    &&& forall|e: int| k <= e <= t.len() && #[trigger] star_then(a, z)(t.subrange(m, e)) ==> star_then(a, z)(
+        t.subrange(k, e),
+    )
+    &&& forall|e: int| m <= e < k ==> !#[trigger] star_then(a, z)(t.subrange(m, e))
+}
+
+/// The first piece of a non-empty run of `A`.
+pub proof fn lemma_star_first(a: Lang, s: Seq<u32>) -> (p: int)
+    requires
+        in_star(a, s),
+        s.len() > 0,
+    ensures
+        1 <= p <= s.len(),
+        a(s.subrange(0, p)),
+        in_star(a, s.subrange(p, s.len() as int)),
+{
+    choose|p: int| 1 <= p <= s.len() && #[trigger] a(s.subrange(0, p)) && in_star(a, s.subrange(p, s.len() as int))
+}
+
+/// `A* Z` from `k` is `Z`, or a piece of `A` and then `A* Z` again.
+pub proof fn lemma_star_split(a: Lang, z: Lang, t: Seq<u32>, k: int, e: int) -> (p: int)
+    requires
+        0 <= k <= e <= t.len(),
+        star_then(a, z)(t.subrange(k, e)),
+    ensures
+        z(t.subrange(k, e)) || (k < p <= e && a(t.subrange(k, p)) && star_then(a, z)(t.subrange(p, e))),
+{
+    let q = lemma_mid(star(a), z, t, k, e);
+    if q == k {
+        assert(t.subrange(k, e) =~= t.subrange(q, e));
+        e
+    } else {
+        let u = t.subrange(k, q);
+        let p1 = lemma_star_first(a, u);
+        assert(u.subrange(0, p1) =~= t.subrange(k, k + p1));
+        let rest = u.subrange(p1, u.len() as int);
+        assert(rest =~= t.subrange(k + p1, q));
+        let w = t.subrange(k + p1, e);
+        assert(w.subrange(0, q - k - p1) =~= rest);
+        assert(w.subrange(q - k - p1, w.len() as int) =~= t.subrange(q, e));
+        assert(star_then(a, z)(w));
+        k + p1
+    }
+}
+
+/// `A* Z` starts where `A` and `Z` both start outside `c`.
+pub proof fn lemma_star_then_starts(a: Lang, z: Lang, c: spec_fn(u32) -> bool)
+    requires
+        starts_outside(a, c),
+        starts_outside(z, c),
+    ensures
+        starts_outside(star_then(a, z), c),
+{
+    assert forall|w: Seq<u32>| #[trigger] star_then(a, z)(w) implies w.len() >= 1 && !c(w[0]) by {
+        assert(w.subrange(0, w.len() as int) =~= w);
+        let p = lemma_star_split(a, z, w, 0, w.len() as int);
+        if !z(w) {
+            assert(w.subrange(0, p)[0] == w[0]);
+        }
+    }
+}
+
+/// The loop starts with nothing read.
+pub proof fn lemma_star_start(a: Lang, z: Lang, t: Seq<u32>, m: int)
+    requires
+        0 <= m <= t.len(),
+    ensures
+        star_inv(a, z, t, m, m),
+{
+    assert(t.subrange(m, m).len() == 0);
+}
+
+/// The loop reads one more piece, from `k` to `p`: `Z` does not start at `k`, and no other piece
+/// from `k` is followed by a match.
+pub proof fn lemma_star_advance(a: Lang, z: Lang, t: Seq<u32>, m: int, k: int, p: int)
+    requires
+        star_inv(a, z, t, m, k),
+        k < p <= t.len(),
+        a(t.subrange(k, p)),
+        ends_none(z, t, k),
+        forall|p2: int, e: int|
+            #![trigger a(t.subrange(k, p2)), star_then(a, z)(t.subrange(p2, e))]
+            k < p2 <= e <= t.len() && a(t.subrange(k, p2)) && star_then(a, z)(t.subrange(p2, e)) ==> p2 == p,
+    ensures
+        star_inv(a, z, t, m, p),
+{
+    lemma_star_append(a, t.subrange(m, k), t.subrange(k, p));
+    assert(t.subrange(m, k) + t.subrange(k, p) =~= t.subrange(m, p));
+    assert forall|e: int| p <= e <= t.len() && #[trigger] star_then(a, z)(t.subrange(m, e)) implies star_then(a, z)(
+        t.subrange(p, e),
+    ) by {
+        let p2 = lemma_star_split(a, z, t, k, e);
+    }
+    assert forall|e: int| m <= e < p implies !#[trigger] star_then(a, z)(t.subrange(m, e)) by {
+        if e >= k && star_then(a, z)(t.subrange(m, e)) {
+            let p2 = lemma_star_split(a, z, t, k, e);
+        }
+    }
+}
+
+/// The loop stops at `k`, where no piece starts: `A* Z` from `m` ends where `Z` from `k` does.
+pub proof fn lemma_star_close(a: Lang, z: Lang, t: Seq<u32>, m: int, k: int, rz: Option<usize>)
+    requires
+        star_inv(a, z, t, m, k),
+        one_end(z, t, k, rz),
+        ends_none(a, t, k),
+    ensures
+        one_end(star_then(a, z), t, m, rz),
+{
+    assert forall|e: int| m <= e <= t.len() && #[trigger] star_then(a, z)(t.subrange(m, e)) implies (match rz {
+        Some(f) => e == f,
+        None => false,
+    }) by {
+        let p2 = lemma_star_split(a, z, t, k, e);
+    }
+    if let Some(f) = rz {
+        let y = t.subrange(m, f as int);
+        assert(y.subrange(0, k - m) =~= t.subrange(m, k));
+        assert(y.subrange(k - m, y.len() as int) =~= t.subrange(k, f as int));
+        assert(star_then(a, z)(y));
+    }
+}
+
+/// `l1` from `i` is `l2` from `n`: it ends where `l2` does.
+pub proof fn lemma_one_end_from(l1: Lang, l2: Lang, t: Seq<u32>, i: int, n: int, r: Option<usize>)
+    requires
+        0 <= i <= n <= t.len(),
+        forall|e: int| i <= e <= t.len() ==> #[trigger] l1(t.subrange(i, e)) == (n <= e && l2(t.subrange(n, e))),
+        one_end(l2, t, n, r),
+    ensures
+        one_end(l1, t, i, r),
+{
+    if let Some(f) = r {
+        assert(l1(t.subrange(i, f as int)));
     }
 }
 

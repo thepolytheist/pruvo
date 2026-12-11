@@ -13,7 +13,9 @@ use pruvo_spec::interp::wends::Ends;
 
 /// The one end the spec's checker finds from `k`, if any; it never finds two.
 fn the_end(e: &Ends, k: usize, n: usize, what: &str, t: &[u32]) -> Option<usize> {
-    let ends: Vec<usize> = (k..=n).filter(|&m| e.get(m)).collect();
+    let ends: Vec<usize> = (e.lo.max(k)..e.hi().min(n + 1))
+        .filter(|&m| e.get(m))
+        .collect();
     assert!(ends.len() <= 1, "{what}: ends {ends:?} at {k} in {t:02X?}");
     ends.first().copied()
 }

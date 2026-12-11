@@ -10,8 +10,9 @@
 //! `pruvo-spec`. Their statements are in [`theorems`] (decision 0017). Implemented so far: the
 //! decode stage (detection and decoders in [`decode`], the encoding declaration and the whole
 //! stage in [`decl`]), the normalize stage ([`normalize`]), and the leaf, tag, element and declaration recognizers
-//! of the recognize stage ([`lex`], [`tags`], [`element`], [`decls`]: so far `ExternalID`,
-//! `NotationDecl` and `EntityDecl`), with the composition lemmas they share ([`seq`]).
+//! of the recognize stage ([`lex`], [`tags`], [`element`], and so far `ExternalID`, `NotationDecl`
+//! and `EntityDecl` in [`decls`], `AttlistDecl` in [`attlist`] and `elementdecl` in [`elemdecl`]),
+//! with the composition lemmas they share ([`seq`]).
 
 #![forbid(unsafe_code)]
 
@@ -23,9 +24,11 @@ use vstd::prelude::*;
 // dependency on the spec visible to cargo there.
 use pruvo_spec as _;
 
+pub mod attlist;
 pub mod decl;
 pub mod decls;
 pub mod decode;
+pub mod elemdecl;
 pub mod element;
 pub mod lex;
 pub mod normalize;

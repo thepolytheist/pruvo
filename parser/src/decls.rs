@@ -72,20 +72,6 @@ pub proof fn lemma_s_span(t: Seq<u32>, i: int, m: int)
     }
 }
 
-/// A concatenation starts where its first part does.
-pub proof fn lemma_starts_cat(a: Lang, b: Lang, c: spec_fn(u32) -> bool)
-    requires
-        starts_outside(a, c),
-    ensures
-        starts_outside(cat(a, b), c),
-{
-    assert forall|w: Seq<u32>| #[trigger] cat(a, b)(w) implies w.len() >= 1 && !c(w[0]) by {
-        assert(w.subrange(0, w.len() as int) =~= w);
-        let q = lemma_mid(a, b, w, 0, w.len() as int);
-        assert(w.subrange(0, q)[0] == w[0]);
-    }
-}
-
 /// The quoted literals start with a quote, so not with white space.
 pub proof fn lemma_literals_start()
     ensures
@@ -125,7 +111,7 @@ pub proof fn lemma_id_keywords()
 }
 
 /// `S SystemLiteral` from `k`, where the white space ends at `m`, ends where the literal does.
-proof fn lemma_s_then(b: Lang, t: Seq<u32>, k: int, m: int, e: int)
+pub proof fn lemma_s_then(b: Lang, t: Seq<u32>, k: int, m: int, e: int)
     requires
         starts_outside(b, space()),
         0 <= k <= m <= t.len(),
@@ -343,16 +329,7 @@ pub proof fn lemma_cat_alt(x: Lang, y: Lang, z: Lang, w: Seq<u32>)
     ensures
         cat(alt(x, y), z)(w) == (cat(x, z)(w) || cat(y, z)(w)),
 {
-    assert(w.subrange(0, w.len() as int) =~= w);
-    if cat(alt(x, y), z)(w) {
-        let q = lemma_mid(alt(x, y), z, w, 0, w.len() as int);
-    }
-    if cat(x, z)(w) {
-        let q = lemma_mid(x, z, w, 0, w.len() as int);
-    }
-    if cat(y, z)(w) {
-        let q = lemma_mid(y, z, w, 0, w.len() as int);
-    }
+    lemma_cat_alt_eq(x, y, z);
 }
 
 /// The white space from `k` ends at `a`.

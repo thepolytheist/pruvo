@@ -23,8 +23,10 @@ The project is built in layers, and today only the first one has real code:
   bytes (`parser/src/decode.rs`, `decl.rs`) and normalizing line ends (`parser/src/normalize.rs`),
   each proven equal to the spec with a linear cost. The third stage, recognizing the document's
   syntax, is under way: recognizers for the small pieces (`lex.rs`), tags (`tags.rs`), elements
-  (`element.rs`) and the entity and notation declarations (`decls.rs`), each proven to find
-  exactly where the spec's production ends. `ffi/` will hold a C interface that looks like
+  (`element.rs`) and the entity, notation, attribute-list and element declarations (`decls.rs`,
+  `attlist.rs`, `elemdecl.rs`). Most are proven to find exactly where the spec's production ends. A few pieces
+  that can end at more than one place (white space, a name, character data) are proven to find
+  the longest run instead, and what follows them decides where they stop. `ffi/` will hold a C interface that looks like
   libxml2's.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
@@ -67,8 +69,8 @@ so there a document with, for example, an undeclared prefix is still reported as
 - The spec is done for the v1 scope. It reads a document from its bytes, and an encoding
   declaration that contradicts them is rejected (decision 0014). The conformance run gives it the bytes
   as they are, which closed [ledger 0026](ledger/0026.md). The parser is
-  not there yet either: `parser/` has its theorem statements and its first two stages, decoding and line-end
-  normalization. The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
+  not there yet either: `parser/` has its theorem statements, its first two stages (decoding and
+  line-end normalization) and part of the third (recognizing the syntax; see "Later layers" above). The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
   stands; `docs/traceability.md` lists what is specified.
 - Pruvo only checks well-formedness; it does not validate against a DTD. A document that
   breaks a DTD's validity rules but is well-formed is accepted. Some features are out of
