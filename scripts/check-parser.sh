@@ -105,16 +105,17 @@ if ! grep -qE '^[[:space:]]*#!\[forbid\(unsafe_code\)\][[:space:]]*$' <<< "$root
 fi
 
 # Each check: a description, then an extended regular expression matched outside comments. Names
-# are matched as whole words, not as calls, so a call split across lines is still found.
+# are matched as whole words, alone: not as calls, macros or paths, so no spacing, comment or line
+# break between their tokens hides them.
 checks=(
   "T1/T2 trusted assumption (assume, admit, external_body, external, assume_specification)"
-  '\bassume\b|\badmit\b|\bexternal_body\b|verifier::external\b|verifier\(external\b|\bassume_specification\b'
+  '\bassume\b|\badmit\b|\bexternal_body\b|\bexternal\b|\bassume_specification\b'
   "T3 loop or recursion without a checked decreases clause"
   'exec_allows_no_decreases_clause'
   "T2 possible panic (unwrap, expect, panic!, unreachable!)"
-  '\bunwrap\b|\bexpect\b|\bpanic!|\bunreachable!'
+  '\bunwrap\b|\bexpect\b|\bpanic\b|\bunreachable\b'
   "source read from outside the scanned files (include!)"
-  '\binclude(_str|_bytes)?!'
+  '\binclude(_str|_bytes)?\b'
 )
 
 # The line of every attribute that names a path, read whole by bracket matching (literals are
@@ -147,6 +148,12 @@ while True:
     i = k
 '
 }
+
+# The crate root is parser/src/lib.rs only while the manifest does not choose another.
+manifest="$(dirname "$dir")/Cargo.toml"
+if [[ -f "$manifest" ]] && grep -qE '^[[:space:]]*\[lib\]' "$manifest"; then
+  report "${manifest#"$root"/}: a [lib] section, which could move the crate root this check reads"
+fi
 
 # The files to scan, listed first so that a failure to list them fails the check.
 list="$(mktemp)"
