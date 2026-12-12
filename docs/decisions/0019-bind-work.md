@@ -124,24 +124,34 @@ the text is not a document. Its parts:
   declaration that holds it.
 - `S(x)` is the sum of the lengths of the tree's texts.
 - `m(x)` is the number of its nodes.
-- `bind_work(x)` is `(m(x) + 2) · S(x)` when the document is `standalone='yes'`, and `2 · S(x)`
-  otherwise.
+- `R(x)` is the sum of the lengths of the non-root nodes' texts that contain a [69]
+  `PEReference`. Only these replacement texts can have a hole beneath them. A replacement text
+  without a reference has no hole, and neither does one whose references all lead to texts
+  without holes, so Bind reuses their readings in any state (section 1).
+- `bind_work(x)` is `2 · S(x) + (m(x) + 2) · R(x)` when the document is `standalone='yes'`, and
+  `2 · S(x)` otherwise.
 
 The `lg N` factor leaves room for the sorted name tables, as in decision 0017. The term covers:
 
-- reading each node's text at most `m + 2` times (or twice);
+- reading each node's text twice, and each text counted in `R` at most `m + 2` times more (a
+  reused reading costs one step at its reference, within the text that holds the reference);
 - computing each replacement text from its literal (at most the literal's length);
 - the lookups.
 
 ### 3. What the term means
 
 - For a document without parameter-entity declarations in its replacement texts, `S` is at most
-  twice the internal subset's length, and the bound stays `N log N` in the input.
+  twice the internal subset's length. If, in addition, its replacement texts contain no
+  parameter-entity references, `R` is 0, and the bound stays `N log N` in the input whether or not
+  the document is standalone. This covers a flat DTD with many parameter entities that are
+  declared and never used, or used only at the top level (found in review: the first draft's
+  `(m + 2) · S` was quadratic there).
 - Without `standalone='yes'`, the bound is linear in `S`, which is at most quadratic in the
   internal subset's length, and only that large for the nested escaping above.
-- With `standalone='yes'` and forward references inside replacement texts, a hostile internal
-  subset can force about `m · S` work. Real DTDs do not have that shape. The parser's
-  documentation will state the term.
+- With `standalone='yes'` and references inside replacement texts, the extra work is at most
+  `(m + 2) · R`. A hostile internal subset with forward references inside replacement texts can
+  force about that much. Real DTDs do not have that shape. The parser's documentation will state
+  the term.
 - T7 stays exact. Bind is never cut short by the budget, because the spec reports the entity WFCs
   before any limit.
 
