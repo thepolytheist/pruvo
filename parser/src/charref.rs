@@ -28,7 +28,8 @@ pub open spec fn all_of(p: Seq<u32>, a: int, b: int, c: spec_fn(u32) -> bool) ->
 }
 
 /// The value of the digits `p[a..b]` in base 10 (or 16 when `hex`), saturated at `CODE_LIMIT`, when
-/// they are all digits of that base. At most `b - a + 1` steps.
+/// they are all digits of that base. At most `2 * (b - a) + 1` steps: each digit is one loop
+/// iteration and, in base 16, one call of the leaf `hex_digit_code`.
 fn digits_value(p: &[u32], a: usize, b: usize, hex: bool) -> (r: (Option<u32>, Ghost<nat>))
     requires
         a <= b <= p@.len(),
@@ -36,7 +37,7 @@ fn digits_value(p: &[u32], a: usize, b: usize, hex: bool) -> (r: (Option<u32>, G
         r.0 is Some == all_of(p@, a as int, b as int, if hex { hex_digit() } else { digit() }),
         r.0 is Some && !hex ==> r.0->Some_0 as int == min_int(decimal_value(p@.subrange(a as int, b as int)), CODE_LIMIT as int),
         r.0 is Some && hex ==> r.0->Some_0 as int == min_int(hex_value(p@.subrange(a as int, b as int)), CODE_LIMIT as int),
-        r.1@ <= b - a + 1,
+        r.1@ <= 2 * (b - a) + 1,
 {
     let ghost c = if hex { hex_digit() } else { digit() };
     let mut acc: u32 = 0;
@@ -58,7 +59,7 @@ fn digits_value(p: &[u32], a: usize, b: usize, hex: bool) -> (r: (Option<u32>, G
             0x30 <= x && x <= 0x39
         };
         if !ok {
-            return (None, Ghost((i - a + 1) as nat));
+            return (None, Ghost((2 * (i - a) + 1) as nat));
         }
         let d: u32 = if hex {
             hex_digit_code(x)
@@ -97,17 +98,18 @@ fn digits_value(p: &[u32], a: usize, b: usize, hex: bool) -> (r: (Option<u32>, G
         };
         i += 1;
     }
-    (Some(acc), Ghost((b - a + 1) as nat))
+    (Some(acc), Ghost((2 * (b - a) + 1) as nat))
 }
 
 /// Whether `p` is a [66] `CharRef` (`r.0`), and, when it is one to a legal character (WFC Legal
-/// Character, §4.1), that character (`r.1`). At most `p.len() + 2` steps.
+/// Character, §4.1), that character (`r.1`). At most `2 * p.len() + 2` steps: the digits, and one
+/// step for the leaf `is_char`.
 pub fn char_ref(p: &[u32]) -> (r: (bool, Option<u32>, Ghost<nat>))
     ensures
         r.0 == p_char_ref()(p@),
         r.1 is Some == (r.0 && wfc_legal_character(p@)),
         r.1 is Some ==> r.1->Some_0 as int == char_ref_value(p@),
-        r.2@ <= p@.len() + 2,
+        r.2@ <= 2 * p@.len() + 2,
 {
     proof {
         reveal_strlit("&#");
@@ -187,9 +189,9 @@ pub fn char_ref(p: &[u32]) -> (r: (bool, Option<u32>, Ghost<nat>))
         None => (false, None, Ghost(c + 1)),
         Some(x) => {
             if x <= 0x10FFFF && is_char(x) {
-                (true, Some(x), Ghost(c + 1))
+                (true, Some(x), Ghost(c + 2))
             } else {
-                (true, None, Ghost(c + 1))
+                (true, None, Ghost(c + 2))
             }
         },
     }
