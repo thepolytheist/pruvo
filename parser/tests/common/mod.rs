@@ -59,3 +59,36 @@ pub fn suite_files(exts: &[&str], max: u64) -> Option<Vec<(PathBuf, Vec<u8>)>> {
     assert!(!files.is_empty(), "no suite files under oracle/xmlts");
     Some(files)
 }
+
+/// The mutation-fuzzing corpus's inputs (`fuzz/mutation/corpus/bytes`, written by
+/// `fuzz/mutation/seed.py` and grown by `cargo fuzz`) up to `max` bytes each, or `None` when there
+/// is no corpus. The corpus is not in the repository, so the tests that read it are `#[ignore]`d:
+/// run them with `cargo test -p pruvo-parser -- --ignored`.
+#[allow(dead_code)]
+pub fn corpus_files(max: u64) -> Option<Vec<(PathBuf, Vec<u8>)>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fuzz/mutation/corpus/bytes");
+    let entries = match std::fs::read_dir(&root) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("no mutation corpus at {}; skipped", root.display());
+            return None;
+        }
+        Err(e) => panic!("list {}: {e}", root.display()),
+        Ok(d) => d,
+    };
+    let mut files = Vec::new();
+    for entry in entries {
+        let path = entry
+            .unwrap_or_else(|e| panic!("list {}: {e}", root.display()))
+            .path();
+        let len = std::fs::metadata(&path)
+            .unwrap_or_else(|e| panic!("stat {}: {e}", path.display()))
+            .len();
+        if len <= max {
+            let bytes =
+                std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+            files.push((path, bytes));
+        }
+    }
+    files.sort();
+    Some(files)
+}

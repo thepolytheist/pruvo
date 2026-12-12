@@ -1,6 +1,7 @@
 //! The parser's document recognizer agrees with the spec's checker (`is_document` of
 //! `pruvo_spec::interp::document`) on hand-picked and generated texts and on every W3C suite
-//! document up to 2 KiB that decodes, after line-end normalization (decision 0018, section 7).
+//! document up to 2 KiB that decodes, after line-end normalization (decision 0018, section 7), and,
+//! with `--ignored`, on the local mutation corpus.
 
 mod common;
 
@@ -102,5 +103,31 @@ fn w3c_suite() {
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");
     eprintln!(
         "document recognizer agreed with the checker on {seen} suite files ({yes} match [1])"
+    );
+}
+
+/// Every mutation-corpus input up to 2 KiB that `decl::decode` accepts, after line-end
+/// normalization (decision 0018: each stage is also tested on the mutation corpus). The corpus is
+/// local, so this runs only with `--ignored`; see `common::corpus_files`.
+#[test]
+#[ignore = "needs the local mutation corpus (fuzz/mutation/corpus/bytes)"]
+fn mutation_corpus() {
+    let Some(files) = common::corpus_files(2048) else {
+        return;
+    };
+    let mut seen = 0;
+    let mut yes = 0;
+    for (_, x) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
+            agree(&n);
+            if rec_document(&n).0 {
+                yes += 1;
+            }
+            seen += 1;
+        }
+    }
+    eprintln!(
+        "document recognizer agreed with the checker on {seen} corpus inputs ({yes} match [1])"
     );
 }

@@ -143,7 +143,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                     lemma_star_advance_run(p_misc(), z, space(), t@, k as int, j as int, a as int);
                 }
                 lemma_star_append_run(t@, k as int, j as int, a as int);
-                lemma_star_pass_run(p_misc(), space(), t@, k as int, j as int, a as int);
+                lemma_star_pass_run(p_misc(), t@, k as int, j as int, a as int);
                 cost = cost + ca + 2;
             }
             j = a;

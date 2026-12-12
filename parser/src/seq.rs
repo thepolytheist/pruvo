@@ -554,9 +554,8 @@ pub proof fn lemma_in_star_first(a: Lang, t: Seq<u32>, j: int, e: int) -> (p: in
     j + p1
 }
 
-/// A run of `A` from `q` inside a run of `c` that ends at `p`, where pieces that start in the
-/// run of `c` stay in it, passes through `p`.
-pub proof fn lemma_in_star_skip(a: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, q: int, p: int, e: int)
+/// A run of `A` from `q` passes through `p` when no piece that starts in `[q, p)` crosses `p`.
+pub proof fn lemma_in_star_skip(a: Lang, t: Seq<u32>, q: int, p: int, e: int)
     requires
         0 <= q <= p <= e <= t.len(),
         forall|r: int, x: int| q <= r < p && r <= x <= t.len() && #[trigger] a(t.subrange(r, x)) ==> x <= p,
@@ -567,7 +566,7 @@ pub proof fn lemma_in_star_skip(a: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, q
 {
     if q < p {
         let p2 = lemma_in_star_first(a, t, q, e);
-        lemma_in_star_skip(a, c, t, p2, p, e);
+        lemma_in_star_skip(a, t, p2, p, e);
     }
 }
 
@@ -595,8 +594,8 @@ pub proof fn lemma_star_pass_one(a: Lang, t: Seq<u32>, k: int, j: int, p: int)
     }
 }
 
-/// Past a run of `c` that ends at `p`, where pieces that start in it stay in it.
-pub proof fn lemma_star_pass_run(a: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, k: int, j: int, p: int)
+/// Past `p`, when no piece that starts in `[j, p)` crosses `p`.
+pub proof fn lemma_star_pass_run(a: Lang, t: Seq<u32>, k: int, j: int, p: int)
     requires
         star_pass(a, t, k, j),
         0 <= j <= p <= t.len(),
@@ -608,7 +607,7 @@ pub proof fn lemma_star_pass_run(a: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, 
         a,
         t.subrange(p, e),
     ) by {
-        lemma_in_star_skip(a, c, t, j, p, e);
+        lemma_in_star_skip(a, t, j, p, e);
     }
 }
 
