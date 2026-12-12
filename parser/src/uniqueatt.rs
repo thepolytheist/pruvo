@@ -72,39 +72,6 @@ pub open spec fn cu() -> Lang {
     content_with(uas())
 }
 
-/// A run of `a` is a run of `b` when every piece of `a` is one of `b`.
-proof fn lemma_star_sub(a: Lang, b: Lang, s: Seq<u32>)
-    requires
-        sub_lang(a, b),
-        in_star(a, s),
-    ensures
-        in_star(b, s),
-    decreases s.len(),
-{
-    if s.len() > 0 {
-        let i = choose|i: int| 1 <= i <= s.len() && #[trigger] a(s.subrange(0, i)) && in_star(a, s.subrange(i, s.len() as int));
-        lemma_star_sub(a, b, s.subrange(i, s.len() as int));
-        assert(b(s.subrange(0, i)));
-    }
-}
-
-/// Content keeps inclusion of its elements.
-proof fn lemma_content_with_sub(e1: Lang, e2: Lang)
-    requires
-        sub_lang(e1, e2),
-    ensures
-        sub_lang(content_with(e1), content_with(e2)),
-{
-    let cd = opt(p_char_data());
-    assert(sub_lang(item_with(e1), item_with(e2)));
-    assert(sub_lang(cd, cd));
-    lemma_cat_sub(item_with(e1), item_with(e2), cd, cd);
-    assert forall|w: Seq<u32>| #[trigger] star(cat(item_with(e1), cd))(w) implies star(cat(item_with(e2), cd))(w) by {
-        lemma_star_sub(cat(item_with(e1), cd), cat(item_with(e2), cd), w);
-    }
-    lemma_cat_sub(cd, cd, star(cat(item_with(e1), cd)), star(cat(item_with(e2), cd)));
-}
-
 /// A tag with unique attribute names is a tag.
 pub proof fn lemma_unique_tags_sub()
     ensures
@@ -150,7 +117,7 @@ proof fn lemma_uas_at_sub(d: nat)
         let e1 = element_unique_at((d - 1) as nat);
         let e2 = element_at((d - 1) as nat);
         lemma_uas_at_sub((d - 1) as nat);
-        lemma_content_with_sub(e1, e2);
+        crate::seq::lemma_content_with_sub(e1, e2);
         lemma_unique_tags_sub();
         assert(sub_lang(p_etag(), p_etag()));
         lemma_cat_sub(content_with(e1), content_with(e2), p_etag(), p_etag());
