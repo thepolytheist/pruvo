@@ -3706,7 +3706,7 @@ pub fn element_att_in_table<F: Fn(&[u32]) -> bool>(s: &[u32], okf: &F, Ghost(ok)
 // --- Step 2: the kinds of declaration -----------------------------------------------------------
 
 /// `A* A*` is `A*`.
-proof fn lemma_star_concat(a: Lang, x: Seq<u32>, y: Seq<u32>)
+pub proof fn lemma_star_concat(a: Lang, x: Seq<u32>, y: Seq<u32>)
     requires
         in_star(a, x),
         in_star(a, y),

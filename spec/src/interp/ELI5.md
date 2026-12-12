@@ -45,6 +45,11 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `entities.rs`, `params.rs`, `fuel.rs`: the entity layer. This includes `check_expansion`, the
   verdict on a document's entities and its resource budget, and the proof that reading the
   DTD always finishes.
+- `bind.rs`: the proofs behind the parser's Bind stage (decision 0019). The reading of a text
+  depends on the declarations before it only through how each name it reads resolves (the
+  frame lemma). So a successful reading with no unread references can be reused later (the
+  cache lemma), and so can one with holes while the declared names have not changed (the
+  agreement lemma). A reused reading never loops back to an entity currently being read.
 - `measure.rs`, `t4a.rs`: the proof of theorem T4a, which says that staying within the budget
   really bounds how much expansion can produce.
 - `normalize.rs`, `defaults.rs`, `tags.rs`, `attrs.rs`, `content.rs`, `tree.rs`: the document

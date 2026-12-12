@@ -569,6 +569,47 @@ proof fn lemma_rt_no_quote(x: Seq<u32>, n: Seq<u32>, i0: int, p: int, o2: int, v
     }
 }
 
+/// A parameter entity has at most one replacement text in `x`, and `pe_rt` names it.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
+pub proof fn lemma_pe_rt_unique(x: Seq<u32>, n: Seq<u32>, r: Seq<u32>)
+    requires
+        pe_rt_of(x, n, r),
+    ensures
+        pe_rt(x, n) == r,
+        forall|r2: Seq<u32>| #[trigger] pe_rt_of(x, n, r2) ==> r2 == r,
+{
+    hide(p_markupdecl);
+    hide(pe_decl_def);
+    hide(p_pe_def);
+    hide(p_s);
+    hide(replacement_text);
+    hide(pe_first);
+    let i0 = pe_first(x, n);
+    assert(pe_rt_of(x, n, r) == pe_binds(x, n, def_rt(r)));
+    assert(pe_decl_at(x, n, i0, def_rt(r)));
+    let ext = lemma_pdd_extent(x, i0, n, def_rt(r));
+    let (p, o2, vs, e5) = ext;
+    assert(pe_def_and(p_pe_def())(x.subrange(vs, e5)));
+    assert(pe_decl_at(x, n, i0, p_pe_def()));
+    reveal(rebuilds);
+    assert(at_first(x, n, i0, p, o2, vs, e5));
+    if x[vs] != 0x22 && x[vs] != 0x27 {
+        lemma_rt_no_quote(x, n, i0, p, o2, vs, e5);
+    }
+    lemma_rt_quote(x, n, i0, p, o2, vs, e5);
+    let v = x.subrange(vs, e5);
+    assert forall|r2: Seq<u32>| #[trigger] pe_rt_of(x, n, r2) <==> r2 == r by {
+        if pe_rt_of(x, n, r2) {
+            assert(replacement_text(v, r2));
+            assert(replacement_text(v, r));
+            reveal(replacement_text);
+            crate::interp::fuel::lemma_rt_unique(v.subrange(1, v.len() - 1), r, r2);
+        }
+    }
+    lemma_pe_rt_is(x, n, r);
+}
+
 /// `pe_rt` is the replacement text when there is one.
 proof fn lemma_pe_rt_is(x: Seq<u32>, n: Seq<u32>, r0: Seq<u32>)
     requires
@@ -1395,7 +1436,7 @@ proof fn lemma_mono_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>,
 }
 
 /// More fuel does not change a text's reading that did not run out.
-proof fn lemma_mono_text(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
+pub proof fn lemma_mono_text(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
     requires
         f <= g,
         !(read_text(f, sa, pre, own, cut, stack, t) is Fuel),
