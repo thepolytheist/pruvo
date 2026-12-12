@@ -1,6 +1,8 @@
 # 0019: Bind's cost, and the T4b term for it
 
-- **Status:** Proposed.
+- **Status:** Accepted (#163; accepted 2026-12-12). The amended `work_bound`, with `bind_work`
+  and the declaration tree's sums, is in `parser/src/theorems.rs` (the PR after #163) and frozen
+  with the rest of T4b.
 - **Date:** 2026-12-12
 - **Plan step:** Phase 3, decision 0018 step 5 (Bind). This record settles the open problem that
   decision 0018, section 1, left for this step. It amends T4b (decision 0017), whose statement is
