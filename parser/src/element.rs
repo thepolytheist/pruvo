@@ -937,15 +937,31 @@ pub open spec fn kind_lang(k: Kind) -> Lang {
     }
 }
 
-/// An event is non-empty and matches its production; a tag's name is the name characters from
-/// just after its `<` to `name_end`.
+/// An event is non-empty and matches its production, where nothing else of it starts (character
+/// data is the whole run of `[^<&]`; a start tag is no empty-element tag and the other way round);
+/// a tag's name is the name characters from just after its `<` (or `</`) to `name_end`.
 pub open spec fn event_ok(t: Seq<u32>, e: Event) -> bool {
     &&& e.start < e.end <= t.len()
     &&& kind_lang(e.kind)(t.subrange(e.start as int, e.end as int))
+    &&& e.kind == Kind::CharData ==> longest_run(not_lt_amp(), t, e.start as int, e.end as int)
+    &&& e.kind != Kind::CharData ==> forall|x: int| e.start <= x <= t.len() && #[trigger] kind_lang(e.kind)(
+        t.subrange(e.start as int, x),
+    ) ==> x == e.end
+    &&& e.kind == Kind::STag ==> forall|x: int| e.start <= x <= t.len() ==> !#[trigger] p_empty_elem_tag()(
+        t.subrange(e.start as int, x),
+    )
+    &&& e.kind == Kind::EmptyTag ==> forall|x: int| e.start <= x <= t.len() ==> !#[trigger] p_stag()(
+        t.subrange(e.start as int, x),
+    )
     &&& (e.kind == Kind::STag || e.kind == Kind::EmptyTag) ==> {
         &&& e.start + 1 < e.name_end <= e.end
         &&& p_name_grammar()(t.subrange(e.start + 1, e.name_end as int))
         &&& longest_run(name_char(), t, e.start + 2, e.name_end as int)
+    }
+    &&& e.kind == Kind::ETag ==> {
+        &&& e.start + 2 < e.name_end <= e.end
+        &&& p_name_grammar()(t.subrange(e.start + 2, e.name_end as int))
+        &&& longest_run(name_char(), t, e.start + 3, e.name_end as int)
     }
 }
 
@@ -997,7 +1013,7 @@ proof fn lemma_tag_has_name(cl: Seq<u32>, t: Seq<u32>, k: int, j: int) -> (q: in
 fn tag_event(t: &[u32], k: usize, j: usize, empty: bool) -> (r: (Event, Ghost<nat>))
     requires
         k <= j <= t@.len(),
-        (if empty { p_empty_elem_tag() } else { p_stag() })(t@.subrange(k as int, j as int)),
+        tag_found(t@, k as int, Some((j, empty))),
     ensures
         event_ok(t@, r.0),
         r.0.start == k && r.0.end == j,
@@ -1017,6 +1033,11 @@ fn tag_event(t: &[u32], k: usize, j: usize, empty: bool) -> (r: (Event, Ghost<na
     proof {
         lemma_tag_forms();
         assert(closer(cl));
+        if empty {
+            assert(kind_lang(kind) == p_empty_elem_tag());
+        } else {
+            assert(kind_lang(kind) == p_stag());
+        }
         if empty {
             assert(tag_of(cl)(t@.subrange(k as int, j as int)));
         } else {
@@ -1047,6 +1068,88 @@ fn tag_event(t: &[u32], k: usize, j: usize, empty: bool) -> (r: (Event, Ghost<na
 }
 
 
+/// The event of a reference, CDATA section, comment or PI found from `k` to `j`.
+proof fn lemma_leaf_event(t: Seq<u32>, k: int, j: usize, kind: Kind)
+    requires
+        0 <= k,
+        kind == Kind::Ref || kind == Kind::CData || kind == Kind::Comment || kind == Kind::PI,
+        one_end(kind_lang(kind), t, k, Some(j)),
+        k < j,
+    ensures
+        event_ok(t, Event { kind, start: k as usize, end: j, name_end: j }),
+{
+}
+
+/// The event of an end tag from `k` to `j`, with where its name ends.
+fn etag_event(t: &[u32], k: usize, j: usize) -> (r: (Event, Ghost<nat>))
+    requires
+        k <= j <= t@.len(),
+        one_end(p_etag(), t@, k as int, Some(j)),
+    ensures
+        event_ok(t@, r.0),
+        r.0.start == k && r.0.end == j,
+        r.0.kind == Kind::ETag,
+        r.1@ <= 2 * (j - k) + 2,
+{
+    let ghost rest = cat(opt(pruvo_spec::common::p_s()), lit(str(">")));
+    proof {
+        reveal_strlit("</");
+        assert(str("</") =~= seq![0x3Cu32, 0x2F]);
+        crate::seq::lemma_cat_lit(str("</"), cat(p_name_grammar(), rest), t@, k as int, j as int);
+        let q0 = lemma_mid(p_name_grammar(), rest, t@, k + 2, j as int);
+        pruvo_spec::interp::names::lemma_name_grammar(t@.subrange(k + 2, q0));
+        lemma_etag_name(t@, k as int, j as int, q0);
+    }
+    let (nm, Ghost(c)) = rec_name(t, k + 2);
+    match nm {
+        Some(m) => {
+            proof {
+                let q0 = lemma_mid(p_name_grammar(), rest, t@, k + 2, j as int);
+                lemma_etag_name(t@, k as int, j as int, q0);
+                assert(kind_lang(Kind::ETag) == p_etag());
+            }
+            (Event { kind: Kind::ETag, start: k, end: j, name_end: m }, Ghost(c))
+        },
+        None => {
+            proof {
+                let q0 = lemma_mid(p_name_grammar(), rest, t@, k + 2, j as int);
+                assert(false);
+            }
+            (Event { kind: Kind::ETag, start: k, end: j, name_end: j }, Ghost(c))
+        },
+    }
+}
+
+/// The name of an end tag from `k` to `j` ends at `q`, where the run of name characters from
+/// `k + 3` does, and before `j`.
+proof fn lemma_etag_name(t: Seq<u32>, k: int, j: int, q: int)
+    requires
+        0 <= k,
+        k + 2 <= q <= j <= t.len(),
+        p_name_grammar()(t.subrange(k + 2, q)),
+        cat(opt(pruvo_spec::common::p_s()), lit(str(">")))(t.subrange(q, j)),
+    ensures
+        k + 2 < q,
+        longest_run(name_char(), t, k + 3, q),
+{
+    let w = t.subrange(k + 2, q);
+    pruvo_spec::interp::names::lemma_name_grammar(w);
+    assert forall|p: int| k + 3 <= p < q implies name_char()(#[trigger] t[p]) by {
+        assert(w[p - k - 2] == t[p]);
+    }
+    reveal_strlit(">");
+    assert(str(">") =~= seq![0x3Eu32]);
+    let z = t.subrange(q, j);
+    let g = lemma_mid(opt(pruvo_spec::common::p_s()), lit(str(">")), t, q, j);
+    crate::decls::lemma_name_class();
+    if g > q {
+        pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(q, g));
+        assert(t.subrange(q, g)[0] == t[q]);
+    } else {
+        assert(t.subrange(g, j)[0] == t[q]);
+    }
+}
+
 /// Production [39] `element` from `i`, read with a depth counter: the first tag, then items of
 /// content, start tags opening and end tags closing elements, until the depth is back to 0. At
 /// most thirty steps per character plus twenty.
@@ -1054,6 +1157,8 @@ fn tag_event(t: &[u32], k: usize, j: usize, empty: bool) -> (r: (Event, Ghost<na
 /// `Some(j)` says only that `t[i..j]` matches [39], the one place an element from `i` can end. It
 /// is not a well-formedness verdict: names are not compared (WFC Element Type Match is a later
 /// check), and nothing is said about the text after `j`. On `<a></b>tail`, it gives `Some(7)`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
 pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost<nat>))
     requires
         i <= t@.len(),
@@ -1133,8 +1238,12 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         c1 = c2;
                     }
                     if let Some(j) = r {
+                        let (ev, Ghost(ce)) = etag_event(t, k, j);
+                        proof {
+                            c1 = c1 + ce;
+                        }
                         next = Some(j);
-                        found = Some(Event { kind: Kind::ETag, start: k, end: j, name_end: j });
+                        found = Some(ev);
                         depth = n - 1;
                     }
                 } else if c == 0x21 {
@@ -1147,6 +1256,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         }
                         next = r;
                         if let Some(j) = r {
+                            proof { lemma_leaf_event(t@, k as int, j, Kind::Comment); }
                             found = Some(Event { kind: Kind::Comment, start: k, end: j, name_end: j });
                         }
                     } else if k + 2 < len && t[k + 2] == 0x5B {
@@ -1158,6 +1268,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         }
                         next = r;
                         if let Some(j) = r {
+                            proof { lemma_leaf_event(t@, k as int, j, Kind::CData); }
                             found = Some(Event { kind: Kind::CData, start: k, end: j, name_end: j });
                         }
                     } else {
@@ -1174,7 +1285,8 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                     }
                     next = r;
                     if let Some(j) = r {
-                        found = Some(Event { kind: Kind::PI, start: k, end: j, name_end: j });
+                        proof { lemma_leaf_event(t@, k as int, j, Kind::PI); }
+                            found = Some(Event { kind: Kind::PI, start: k, end: j, name_end: j });
                     }
                 } else if is_name_start_char(c) {
                     let (r, Ghost(c2)) = rec_tag(t, k);
@@ -1217,7 +1329,8 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
             }
             next = r;
             if let Some(j) = r {
-                found = Some(Event { kind: Kind::Ref, start: k, end: j, name_end: j });
+                proof { lemma_leaf_event(t@, k as int, j, Kind::Ref); }
+                            found = Some(Event { kind: Kind::Ref, start: k, end: j, name_end: j });
             }
         } else if is_char(t[k]) {
             let (r, Ghost(c2)) = rec_char_data(t, k);

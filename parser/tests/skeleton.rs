@@ -3,17 +3,19 @@
 //! their productions by the spec's checkers (`w_misc`, `w_s`, `w_comment`, `w_pi`,
 //! `w_pe_reference`, `w_xml_decl`); and the internal subset and the document element are those of
 //! the spec's split (`interp::split::document_split`). The internal subset's rules read off the
-//! skeleton (`check::subset_result`) agree with `interp::dtd::check_int_subset`. On hand-picked
-//! texts and on the W3C suite's documents up to 2 KiB.
+//! skeleton (`check::subset_result`) agree with `interp::dtd::check_int_subset`, and Element Type
+//! Match (`check::type_match_result`) with `interp::document::is_document_type_match`. On
+//! hand-picked texts and on the W3C suite's documents up to 2 KiB.
 
 mod common;
 
-use pruvo_parser::check::subset_result;
+use pruvo_parser::check::{subset_result, type_match_result};
 use pruvo_parser::doctype::rec_markupdecl;
 use pruvo_parser::document::rec_document;
 use pruvo_parser::skeleton::{Item, Part, Skeleton};
 use pruvo_spec::interp::comment::w_comment;
 use pruvo_spec::interp::common::w_s;
+use pruvo_spec::interp::document::is_document_type_match;
 use pruvo_spec::interp::dtd::check_int_subset;
 use pruvo_spec::interp::names::is_name;
 use pruvo_spec::interp::pi::w_pi;
@@ -82,6 +84,11 @@ fn check(t: &[u32]) -> Option<Skeleton> {
         check_int_subset(&x),
         "subset rules in {t:02X?}"
     );
+    assert_eq!(
+        type_match_result(t, &s).0,
+        is_document_type_match(t),
+        "type match in {t:02X?}"
+    );
     check_items(t, &s.body.misc, s.body.el_end, t.len(), true);
     assert_eq!(s.body.events[0].start, i);
     assert_eq!(s.body.events[s.body.events.len() - 1].end, j);
@@ -104,6 +111,11 @@ fn hand_picked() {
         "<!DOCTYPE a [ <!ENTITY % e 'x'> <!ENTITY f '%e;'> ]><a/>",
         "<!DOCTYPE a [ <!ENTITY % e '&#37;x'> <!ENTITY f SYSTEM '%e;'> <!-- %e; --> <?p %e;?> ]><a/>",
         "<?xml version='1.0' standalone='yes'?><!DOCTYPE a PUBLIC 'p' 's' [<!ATTLIST a b CDATA '1'>]><!--x--><a/>\n",
+        "<a><b></a></b>",
+        "<a><b/></ab>",
+        "<ab><a></a></ab >",
+        "<a>x<b>y<c/>&amp;<![CDATA[z]]><?p?><!--c--></b ></a>",
+        "<a:b></a:c>",
     ] {
         let t = u(s);
         assert!(check(&t).is_some(), "no skeleton for {s}");
@@ -125,7 +137,7 @@ fn w3c_suite() {
     let Some(files) = common::suite_files(&["xml"], 2048) else {
         return;
     };
-    let (mut seen, mut yes, mut subsets, mut pes) = (0, 0, 0, 0);
+    let (mut seen, mut yes, mut subsets, mut pes, mut etm) = (0, 0, 0, 0, 0);
     for (_, x) in &files {
         if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
             let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
@@ -133,6 +145,9 @@ fn w3c_suite() {
                 yes += 1;
                 if subset_result(&n, &s) != pruvo_spec::rules::WfResult::WellFormed {
                     pes += 1;
+                }
+                if !type_match_result(&n, &s).0 {
+                    etm += 1;
                 }
                 if s.doctype.is_some_and(|d| d.subset.is_some()) {
                     subsets += 1;
@@ -143,6 +158,32 @@ fn w3c_suite() {
     }
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");
     eprintln!(
-        "checked {yes} skeletons ({subsets} with an internal subset, {pes} breaking PEs in Internal Subset) on {seen} suite files"
+        "checked {yes} skeletons ({subsets} with an internal subset, {pes} breaking PEs in Internal Subset, {etm} breaking Element Type Match) on {seen} suite files"
+    );
+}
+
+/// The local mutation corpus (`fuzz/mutation/corpus/bytes`), when present: `cargo test --release
+/// -p pruvo-parser --test skeleton -- --ignored`.
+#[test]
+#[ignore]
+fn mutation_corpus() {
+    let Some(files) = common::corpus_files(2048) else {
+        return;
+    };
+    let (mut seen, mut yes, mut etm) = (0, 0, 0);
+    for (_, x) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
+            if let Some(s) = check(&n) {
+                yes += 1;
+                if !type_match_result(&n, &s).0 {
+                    etm += 1;
+                }
+            }
+            seen += 1;
+        }
+    }
+    eprintln!(
+        "checked {yes} skeletons ({etm} breaking Element Type Match) on {seen} corpus inputs"
     );
 }
