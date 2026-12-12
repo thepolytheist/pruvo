@@ -657,4 +657,39 @@ pub proof fn lemma_star_pass_run(a: Lang, t: Seq<u32>, k: int, j: int, p: int)
     }
 }
 
+// --- Inclusion of languages ---------------------------------------------------------------------
+
+/// A run of `a` is a run of `b` when every piece of `a` is one of `b`.
+pub proof fn lemma_star_sub(a: Lang, b: Lang, s: Seq<u32>)
+    requires
+        sub_lang(a, b),
+        in_star(a, s),
+    ensures
+        in_star(b, s),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let i = choose|i: int| 1 <= i <= s.len() && #[trigger] a(s.subrange(0, i)) && in_star(a, s.subrange(i, s.len() as int));
+        lemma_star_sub(a, b, s.subrange(i, s.len() as int));
+        assert(b(s.subrange(0, i)));
+    }
+}
+
+/// Content keeps inclusion of its elements.
+pub proof fn lemma_content_with_sub(e1: Lang, e2: Lang)
+    requires
+        sub_lang(e1, e2),
+    ensures
+        sub_lang(pruvo_spec::element::content_with(e1), pruvo_spec::element::content_with(e2)),
+{
+    let cd = opt(pruvo_spec::chardata::p_char_data());
+    assert(sub_lang(pruvo_spec::interp::content::item_with(e1), pruvo_spec::interp::content::item_with(e2)));
+    assert(sub_lang(cd, cd));
+    lemma_cat_sub(pruvo_spec::interp::content::item_with(e1), pruvo_spec::interp::content::item_with(e2), cd, cd);
+    assert forall|w: Seq<u32>| #[trigger] star(cat(pruvo_spec::interp::content::item_with(e1), cd))(w) implies star(cat(pruvo_spec::interp::content::item_with(e2), cd))(w) by {
+        lemma_star_sub(cat(pruvo_spec::interp::content::item_with(e1), cd), cat(pruvo_spec::interp::content::item_with(e2), cd), w);
+    }
+    lemma_cat_sub(cd, cd, star(cat(pruvo_spec::interp::content::item_with(e1), cd)), star(cat(pruvo_spec::interp::content::item_with(e2), cd)));
+}
+
 } // verus!

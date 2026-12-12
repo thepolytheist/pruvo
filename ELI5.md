@@ -36,8 +36,10 @@ The project is built in layers, and today only the first one has real code:
   The checks that come next use the skeleton so they need not parse the text again
   (`check.rs`); so far, the internal subset's rules and the rule that every end tag names its
   start tag (`typematch.rs`, which compares the tag names in the text at the spans the
-  skeleton records), and the rule that no tag repeats an attribute name (`uniqueatt.rs`, which
-  sorts each tag's attribute names with a merge sort in `sortnames.rs` and compares neighbours),
+  skeleton records), and the rule that no tag repeats an attribute name (`uniqueatt.rs`: for each
+  start or empty-element tag of the document element as written, not the tags in replacement
+  texts, it sorts the attribute names with a merge sort in `sortnames.rs` and compares
+  neighbours),
   each proven equal to the spec's verdict. Most are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
