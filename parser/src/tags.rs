@@ -283,7 +283,7 @@ pub open spec fn closer(cl: Seq<u32>) -> bool {
 }
 
 /// [40] `STag` and [44] `EmptyElemTag` are `tag_of` their closing literal.
-proof fn lemma_tag_forms()
+pub proof fn lemma_tag_forms()
     ensures
         p_stag() == tag_of(seq![0x3Eu32]),
         p_empty_elem_tag() == tag_of(seq![0x2Fu32, 0x3Eu32]),
@@ -410,7 +410,7 @@ proof fn lemma_tail_build(cl: Seq<u32>, t: Seq<u32>, m: int, k: int, e: int)
 /// A tag from `i` (`'<' Name tail`), with the name run ending at `m`, is the tail from `m`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-proof fn lemma_tag_at(cl: Seq<u32>, t: Seq<u32>, i: int, m: int, e: int)
+pub proof fn lemma_tag_at(cl: Seq<u32>, t: Seq<u32>, i: int, m: int, e: int)
     requires
         closer(cl),
         0 <= i,

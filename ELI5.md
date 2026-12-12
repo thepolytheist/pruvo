@@ -23,7 +23,8 @@ The project is built in layers, and today only the first one has real code:
   bytes (`parser/src/decode.rs`, `decl.rs`) and normalizing line ends (`parser/src/normalize.rs`),
   each proven equal to the spec with a linear cost. The third stage, recognizing the document's
   syntax, is under way: recognizers for the small pieces (`lex.rs`), tags (`tags.rs`), elements
-  (`element.rs`), the markup declarations (`decls.rs`, `attlist.rs`, `elemdecl.rs`, with the
+  (`element.rs`, which also lists the element's tags, text and other pieces as *events*, the
+  first part of the skeleton later stages read), the markup declarations (`decls.rs`, `attlist.rs`, `elemdecl.rs`, with the
   dispatch among them in `doctype.rs`), the document type declaration with its internal subset
   (`doctype.rs`), the XML declaration (`xmldecl.rs`), the comments, processing instructions and
   white space around them (`prolog.rs`), and the whole document (`document.rs`), proven to say
