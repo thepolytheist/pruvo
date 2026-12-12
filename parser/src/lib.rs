@@ -20,9 +20,11 @@
 //! [`element`] records; it splits the text as the spec's `outcome::split_at` does. The checks
 //! before expansion read the skeleton ([`check`]): so far the internal subset's rules, with WFC PEs
 //! in Internal Subset decided while the subset is recognized ([`pes`]), and WFC Element Type Match,
-//! a walk over the document element's events with a stack of open names ([`typematch`]). Each
-//! start or empty-element tag also records its attributes, and [`atts`] proves that a tag meets
-//! WFC Unique Att Spec exactly when no two of them have the same name.
+//! a walk over the document element's events with a stack of open names ([`typematch`]), and WFC
+//! Unique Att Spec, a walk over the same events ([`uniqueatt`]). Each start or empty-element tag
+//! records its attributes, [`atts`] proves that a tag meets the constraint exactly when no two of
+//! them have the same name, and [`sortnames`] decides that with a merge sort of their names, in
+//! `N log N` steps.
 
 #![forbid(unsafe_code)]
 
@@ -50,7 +52,9 @@ pub mod pes;
 pub mod prolog;
 pub mod seq;
 pub mod skeleton;
+pub mod sortnames;
 pub mod tags;
 pub mod theorems;
 pub mod typematch;
+pub mod uniqueatt;
 pub mod xmldecl;

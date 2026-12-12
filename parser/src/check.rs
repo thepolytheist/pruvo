@@ -1,7 +1,7 @@
 //! The checks before expansion (decision 0018, section 1, "Check A"), read off the skeleton in
 //! the order of `outcome::spec_document_result`. So far: the internal subset's rules ([28b] and WFC
-//! PEs in Internal Subset, `dtd::spec_int_subset_result`) and WFC Element Type Match on the
-//! document element (`typematch`).
+//! PEs in Internal Subset, `dtd::spec_int_subset_result`), WFC Element Type Match on the
+//! document element (`typematch`) and WFC Unique Att Spec on it (`uniqueatt`).
 //!
 //! The rules on the document element are stated on the whole document as `prolog R Misc*`, for a
 //! language `R` of elements. `lemma_root` reduces each to `R` on the element the skeleton records.
@@ -20,6 +20,9 @@ use crate::skeleton::{skel_subset, skeleton_ok, sub_x, subset_ok};
 use crate::typematch::type_match;
 #[cfg(verus_only)]
 use crate::typematch::{etm, lemma_etm_sub};
+use crate::uniqueatt::unique_att;
+#[cfg(verus_only)]
+use crate::uniqueatt::{lemma_uas_sub, mulc, ua_rate, uas};
 #[cfg(verus_only)]
 use pruvo_spec::common::p_s;
 #[cfg(verus_only)]
@@ -27,7 +30,7 @@ use pruvo_spec::dtd::{p_doctypedecl, p_int_subset, spec_int_subset_result};
 #[cfg(verus_only)]
 use pruvo_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::element::wfc_element_type_match;
+use pruvo_spec::element::{wfc_element_type_match, wfc_unique_att_spec};
 #[cfg(verus_only)]
 use pruvo_spec::entities::{doctypedecl_with, empty_when_empty, exactly, prolog_with, subset_part};
 #[cfg(verus_only)]
@@ -115,6 +118,35 @@ pub fn type_match_result(t: &[u32], s: &Skeleton) -> (r: (bool, Ghost<nat>))
         lemma_root(t@, *s, etm());
     }
     type_match(t, &s.body)
+}
+
+/// WFC Unique Att Spec on the document, as `spec_document_result` states it: a prolog, an element
+/// that meets the constraint, and `Misc*`. Read off the document element's events and attributes,
+/// at most `ua_rate(len)` steps per character (the merge sorts of the tags' attribute names cost a
+/// logarithm of the length per character) plus 21.
+pub fn unique_att_result(t: &[u32], s: &Skeleton) -> (r: (bool, Ghost<nat>))
+    requires
+        skeleton_ok(t@, *s),
+    ensures
+        r.0 == cat(p_prolog(), cat(wfc_unique_att_spec(), star(p_misc())))(t@),
+        r.1@ <= ua_rate(t@.len()) * t@.len() + 21,
+{
+    proof {
+        lemma_uas_sub();
+        lemma_root(t@, *s, uas());
+        assert(body_ok(t@, s.body));
+    }
+    let r = unique_att(t, &s.body);
+    proof {
+        let a = ua_rate(t@.len());
+        let d = s.body.el_end - s.body.el_start;
+        assert(mulc(a, d) <= a * t@.len()) by (nonlinear_arith)
+            requires
+                mulc(a, d) == a * d,
+                0 <= d <= t@.len(),
+        ;
+    }
+    r
 }
 
 // --- The document element in `prolog R Misc*` --------------------------------------------------

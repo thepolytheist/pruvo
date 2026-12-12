@@ -772,7 +772,7 @@ proof fn lemma_tiles_from(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
 }
 
 /// A tag's event gives the facts of `tag_at`.
-proof fn lemma_event_tag(t: Seq<u32>, ev: Event)
+pub proof fn lemma_event_tag(t: Seq<u32>, ev: Event)
     requires
         event_ok(t, ev),
         ev.kind == Kind::STag || ev.kind == Kind::EmptyTag,
@@ -817,7 +817,7 @@ proof fn lemma_event_leaf(t: Seq<u32>, ev: Event)
 }
 
 /// The first event of an element is its first tag.
-proof fn lemma_first_tag(t: Seq<u32>, ev: Event, j: int)
+pub proof fn lemma_first_tag(t: Seq<u32>, ev: Event, j: int)
     requires
         event_ok(t, ev),
         ev.start <= j <= t.len(),
@@ -983,7 +983,7 @@ proof fn lemma_walk_mismatch(t: Seq<u32>, i: int, ev: Event, ns: Seq<Seq<u32>>, 
 
 /// The event `q` of a tiling: it matches its production, lies inside `[i, j)`, starts where the
 /// one before ends, and the last one ends at `j`.
-proof fn lemma_ev_at(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
+pub proof fn lemma_ev_at(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
     requires
         tiles(t, evs, i, j),
         0 <= q < evs.len(),
@@ -1004,7 +1004,7 @@ proof fn lemma_ev_at(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
 }
 
 /// A tiling of a non-empty span has an event.
-proof fn lemma_tiles_nonempty(t: Seq<u32>, evs: Seq<Event>, i: int, j: int)
+pub proof fn lemma_tiles_nonempty(t: Seq<u32>, evs: Seq<Event>, i: int, j: int)
     requires
         tiles(t, evs, i, j),
         i < j,
