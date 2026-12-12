@@ -22,6 +22,11 @@ use crate::lex::{cost_ok, one_end};
 use crate::lex::{has_at, rec_comment, rec_name, rec_pe_reference, rec_pi, run_end};
 #[cfg(verus_only)]
 use crate::seq::*;
+use crate::skeleton::{Doctype, Item, Part, Subset};
+#[cfg(verus_only)]
+use crate::skeleton::{
+    doctype_ok, item_ok, items_tile, lemma_items_push, part_lang, sub_x, subset_kind, subset_ok,
+};
 #[cfg(verus_only)]
 use pruvo_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
@@ -32,6 +37,8 @@ use pruvo_spec::common::{p_s, space};
 use pruvo_spec::dtd::*;
 #[cfg(verus_only)]
 use pruvo_spec::element_decl::p_element_decl;
+#[cfg(verus_only)]
+use pruvo_spec::entities::{doctypedecl_with, exactly, subset_part};
 #[cfg(verus_only)]
 use pruvo_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
 #[cfg(verus_only)]
@@ -274,19 +281,36 @@ pub proof fn lemma_piece_at(t: Seq<u32>, j: int, x: int)
     }
 }
 
+/// The subset read from `k`, closed by `']' S? '>'` ending at `f`: it is the text from `k` to its
+/// `]`, a [28b] `intSubset` that its items cover.
+pub open spec fn subset_closed(t: Seq<u32>, s: Subset, k: int, f: int) -> bool {
+    &&& s.start == k
+    &&& k <= s.end < f <= t.len()
+    &&& t[s.end as int] == 0x5D
+    &&& p_int_subset()(t.subrange(k, s.end as int))
+    &&& items_tile(t, s.items@, k, s.end as int, subset_kind())
+    &&& close_gt_l()(t.subrange(s.end + 1, f))
+}
+
 /// `intSubset ']' S? '>'` from `k`. Each round: white space is one piece of `S`; `%` a reference;
 /// `<` a declaration; `]` closes.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghost<nat>))
     requires
         k <= t@.len(),
     ensures
         one_end(subset_close(), t@, k as int, r.0),
-        cost_ok(r.0, r.1@, t@, k as int, 400, 10),
+        match r.0 {
+            Some(f) => subset_closed(t@, r.1, k as int, f as int),
+            None => true,
+        },
+        cost_ok(r.0, r.2@, t@, k as int, 404, 26),
 {
     let mut j = k;
-    let ghost mut cost: nat = 0;
+    let mut v: Vec<Item> = Vec::new();
+    // The vector's growth: 16 up front, and 4 for each push.
+    let ghost mut cost: nat = 16;
     proof {
         lemma_star_start(piece(), sub_close(), t@, k as int);
     }
@@ -294,7 +318,8 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
         invariant
             k <= j <= t@.len(),
             star_inv(piece(), sub_close(), t@, k as int, j as int),
-            cost <= 400 * (j - k),
+            items_tile(t@, v@, k as int, j as int, subset_kind()),
+            cost <= 404 * (j - k) + 16,
         decreases t@.len() - j,
     {
         proof {
@@ -322,8 +347,12 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                     }
                 }
                 lemma_star_advance_run(piece(), sub_close(), space(), t@, k as int, j as int, a as int);
-                cost = cost + ca + 2;
+                let it = Item { kind: Part::S, start: j, end: a };
+                assert(part_lang(it.kind) == p_s());
+                lemma_items_push(t@, v@, k as int, j as int, it, subset_kind());
+                cost = cost + ca + 6;
             }
+            v.push(Item { kind: Part::S, start: j, end: a });
             j = a;
         } else if j < t.len() && t[j] == 0x5D {
             let (rf, Ghost(cf)) = rec_close_gt(t, j + 1);
@@ -342,8 +371,12 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                     }
                 }
                 lemma_star_close(piece(), sub_close(), t@, k as int, j as int, rf);
+                assert(p_int_subset() == star(piece()));
+                if let Some(f) = rf {
+                    lemma_cat_lit(str("]"), close_gt_l(), t@, j as int, f as int);
+                }
             }
-            return (rf, Ghost(cost + cf + 2));
+            return (rf, Subset { start: k, end: j, items: v }, Ghost(cost + cf + 2));
         } else if j < t.len() && (t[j] == 0x25 || t[j] == 0x3C) {
             let (rp, Ghost(cp)) = if t[j] == 0x25 {
                 rec_pe_reference(t, j)
@@ -374,15 +407,19 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                         assert(piece()(t@.subrange(j as int, p as int)));
                         lemma_piece_at(t@, j as int, p as int);
                         lemma_star_advance(piece(), sub_close(), t@, k as int, j as int, p as int);
-                        cost = cost + cp + 2;
+                        let it = Item { kind: if t@[j as int] == 0x25 { Part::PERef } else { Part::Decl }, start: j, end: p };
+                        assert(item_ok(t@, it));
+                        lemma_items_push(t@, v@, k as int, j as int, it, subset_kind());
+                        cost = cost + cp + 6;
                     }
+                    v.push(Item { kind: if t[j] == 0x25 { Part::PERef } else { Part::Decl }, start: j, end: p });
                     j = p;
                 },
                 None => {
                     proof {
                         lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
                     }
-                    return (None, Ghost(cost + cp + 2));
+                    return (None, Subset { start: k, end: j, items: v }, Ghost(cost + cp + 2));
                 },
             }
         } else {
@@ -394,7 +431,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                 }
                 lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
             }
-            return (None, Ghost(cost + 2));
+            return (None, Subset { start: k, end: j, items: v }, Ghost(cost + 2));
         }
     }
 }
@@ -414,6 +451,67 @@ pub open spec fn tail2() -> Lang {
 /// `(S ExternalID)? S? ('[' intSubset ']' S?)? '>'`: after the name.
 pub open spec fn tail1() -> Lang {
     cat(opt(cat(p_s(), p_external_id())), tail2())
+}
+
+/// `S? ('[' intSubset ']' S?)? '>'` with the internal subset `x` (empty when there is none), as
+/// in `entities::doctypedecl_with`.
+pub open spec fn tail2_with(x: Seq<u32>) -> Lang {
+    cat(opt(p_s()), cat(subset_part(x, p_int_subset()), lit(str(">"))))
+}
+
+/// `(S ExternalID)? S? ('[' intSubset ']' S?)? '>'` with the internal subset `x`.
+pub open spec fn tail1_with(x: Seq<u32>) -> Lang {
+    cat(opt(cat(p_s(), p_external_id())), tail2_with(x))
+}
+
+/// The tail without a subset: white space from `x` to `b`, then `>`.
+proof fn lemma_tail2_gt(t: Seq<u32>, x: int, b: int)
+    requires
+        0 <= x <= b < t.len(),
+        opt(p_s())(t.subrange(x, b)),
+        t[b] == 0x3E,
+    ensures
+        tail2_with(Seq::empty())(t.subrange(x, b + 1)),
+{
+    lemma_doctype_open();
+    assert(t.subrange(b, b + 1) =~= seq![0x3Eu32]);
+    assert(t.subrange(b, b).len() == 0);
+    let sp = subset_part(Seq::empty(), p_int_subset());
+    assert(sp(t.subrange(b, b)));
+    lemma_cat_at(sp, lit(str(">")), t, b, b, b + 1);
+    lemma_cat_at(opt(p_s()), cat(sp, lit(str(">"))), t, x, b, b + 1);
+}
+
+/// The tail with a subset: white space from `x` to `b`, then `[`, the subset `s` and its close.
+proof fn lemma_tail2_sub(t: Seq<u32>, x: int, b: int, f: int, s: Subset)
+    requires
+        0 <= x <= b < t.len(),
+        opt(p_s())(t.subrange(x, b)),
+        t[b] == 0x5B,
+        subset_closed(t, s, b + 1, f),
+    ensures
+        tail2_with(t.subrange(b + 1, s.end as int))(t.subrange(x, f)),
+{
+    lemma_doctype_open();
+    reveal_strlit("[");
+    reveal_strlit("]");
+    assert(str("[") =~= seq![0x5Bu32]);
+    assert(str("]") =~= seq![0x5Du32]);
+    let se = s.end as int;
+    let xs = t.subrange(b + 1, se);
+    let g = lemma_mid(opt(p_s()), lit(str(">")), t, se + 1, f);
+    assert(t.subrange(se, se + 1) =~= seq![0x5Du32]);
+    assert(t.subrange(b, b + 1) =~= seq![0x5Bu32]);
+    let close = cat(lit(str("]")), opt(p_s()));
+    lemma_cat_at(lit(str("]")), opt(p_s()), t, se, se + 1, g);
+    let ex = exactly(xs, p_int_subset());
+    assert(ex(t.subrange(b + 1, se)));
+    lemma_cat_at(ex, close, t, b + 1, se, g);
+    lemma_cat_at(lit(str("[")), cat(ex, close), t, b, b + 1, g);
+    let sp = subset_part(xs, p_int_subset());
+    assert(sp(t.subrange(b, g)));
+    lemma_cat_at(sp, lit(str(">")), t, b, g, f);
+    lemma_cat_at(opt(p_s()), cat(sp, lit(str(">"))), t, x, b, f);
 }
 
 /// `<!DOCTYPE`, as a sequence.
@@ -503,12 +601,16 @@ pub proof fn lemma_tail2_at(t: Seq<u32>, x: int, b: int, e: int)
 
 /// `S? ('[' intSubset ']' S?)? '>'` from `x`.
 #[verifier::spinoff_prover]
-pub fn rec_tail2(t: &[u32], x: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_tail2(t: &[u32], x: usize) -> (r: (Option<usize>, Option<Subset>, Ghost<nat>))
     requires
         x <= t@.len(),
     ensures
         one_end(tail2(), t@, x as int, r.0),
-        cost_ok(r.0, r.1@, t@, x as int, 400, 20),
+        match r.0 {
+            Some(f) => tail2_with(sub_x(t@, r.1))(t@.subrange(x as int, f as int)) && subset_ok(t@, r.1, x as int, f as int),
+            None => true,
+        },
+        cost_ok(r.0, r.2@, t@, x as int, 404, 36),
 {
     let ghost after = cat(opt(sub()), lit(str(">")));
     proof {
@@ -557,29 +659,42 @@ pub fn rec_tail2(t: &[u32], x: usize) -> (r: (Option<usize>, Ghost<nat>))
                 }
             }
             assert(tail2()(t@.subrange(x as int, b + 1)));
+            lemma_s_span(t@, x as int, b as int);
+            lemma_tail2_gt(t@, x as int, b as int);
         }
-        return (Some(b + 1), Ghost(c0 + 1));
+        return (Some(b + 1), None, Ghost(c0 + 1));
     }
     if !(b < t.len() && t[b] == 0x5B) {
-        return (None, Ghost(c0 + 1));
+        return (None, None, Ghost(c0 + 1));
     }
-    let (rs, Ghost(c1)) = rec_subset_close(t, b + 1);
+    let (rs, sub, Ghost(c1)) = rec_subset_close(t, b + 1);
     proof {
         lemma_one_end_from(tail2(), subset_close(), t@, x as int, b + 1, rs);
+        if let Some(f) = rs {
+            lemma_s_span(t@, x as int, b as int);
+            lemma_tail2_sub(t@, x as int, b as int, f as int, sub);
+        }
     }
-    (rs, Ghost(c0 + c1 + 1))
+    match rs {
+        Some(_) => (rs, Some(sub), Ghost(c0 + c1 + 1)),
+        None => (rs, None, Ghost(c0 + c1 + 1)),
+    }
 }
 
 /// `(S ExternalID)? S? ('[' intSubset ']' S?)? '>'` from `n`: after the white space, `S` or `P`
 /// starts the external identifier; anything else is the rest.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-pub fn rec_tail1(t: &[u32], n: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_tail1(t: &[u32], n: usize) -> (r: (Option<usize>, Option<Subset>, Ghost<nat>))
     requires
         n <= t@.len(),
     ensures
         one_end(tail1(), t@, n as int, r.0),
-        cost_ok(r.0, r.1@, t@, n as int, 405, 50),
+        match r.0 {
+            Some(f) => tail1_with(sub_x(t@, r.1))(t@.subrange(n as int, f as int)) && subset_ok(t@, r.1, n as int, f as int),
+            None => true,
+        },
+        cost_ok(r.0, r.2@, t@, n as int, 409, 66),
 {
     let ghost ext = cat(p_external_id(), tail2());
     let ghost with = cat(p_s(), ext);
@@ -599,11 +714,18 @@ pub fn rec_tail1(t: &[u32], n: usize) -> (r: (Option<usize>, Ghost<nat>))
     }
     if a > n && a < t.len() && (t[a] == 0x53 || t[a] == 0x50) {
         let (rx, Ghost(c1)) = rec_external_id(t, a);
-        let (r2, Ghost(c2)) = match rx {
+        let (r2, sub, Ghost(c2)) = match rx {
             Some(je) => rec_tail2(t, je),
-            None => (None, Ghost(0nat)),
+            None => (None, None, Ghost(0nat)),
         };
         proof {
+            if let Some(f) = r2 {
+                if let Some(je) = rx {
+                    lemma_s_span(t@, n as int, a as int);
+                    lemma_cat_at(p_s(), p_external_id(), t@, n as int, a as int, je as int);
+                    lemma_cat_at(opt(cat(p_s(), p_external_id())), tail2_with(sub_x(t@, sub)), t@, n as int, je as int, f as int);
+                }
+            }
             lemma_cat_ends(p_external_id(), tail2(), t@, a as int, rx, r2);
             lemma_one_end_from(with, ext, t@, n as int, a as int, r2);
             // Without the identifier, `S? '>'` or `S? '['` would need `>` or `[` at `a`.
@@ -614,10 +736,14 @@ pub fn rec_tail1(t: &[u32], n: usize) -> (r: (Option<usize>, Ghost<nat>))
             }
             lemma_alt_ends(tail2(), with, t@, n as int, None, r2);
         }
-        return (r2, Ghost(c0 + c1 + c2 + 1));
+        return (r2, sub, Ghost(c0 + c1 + c2 + 1));
     }
-    let (r2, Ghost(c1)) = rec_tail2(t, n);
+    let (r2, sub, Ghost(c1)) = rec_tail2(t, n);
     proof {
+        if let Some(f) = r2 {
+            assert(t@.subrange(n as int, n as int).len() == 0);
+            lemma_cat_at(opt(cat(p_s(), p_external_id())), tail2_with(sub_x(t@, sub)), t@, n as int, n as int, f as int);
+        }
         if let Some(f) = r2 {
             lemma_tail2_at(t@, n as int, a as int, f as int);
         }
@@ -629,18 +755,22 @@ pub fn rec_tail1(t: &[u32], n: usize) -> (r: (Option<usize>, Ghost<nat>))
         }
         lemma_alt_ends(tail2(), with, t@, n as int, r2, None);
     }
-    (r2, Ghost(c0 + c1 + 1))
+    (r2, sub, Ghost(c0 + c1 + 1))
 }
 
 /// Production [28] `doctypedecl` from `i`: `'<!DOCTYPE' S Name (S ExternalID)? S? ('['
 /// intSubset ']' S?)? '>'`.
 #[verifier::spinoff_prover]
-pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Option<Doctype>, Ghost<nat>))
     requires
         i <= t@.len(),
     ensures
         one_end(p_doctypedecl(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 405, 70),
+        match r.0 {
+            Some(f) => r.1 matches Some(d) && d.start == i && d.end == f && doctype_ok(t@, d),
+            None => r.1 is None,
+        },
+        cost_ok(r.0, r.2@, t@, i as int, 409, 86),
 {
     let open: [u32; 9] = [0x3C, 0x21, 0x44, 0x4F, 0x43, 0x54, 0x59, 0x50, 0x45];
     let ghost named = cat(p_name_grammar(), tail1());
@@ -661,7 +791,7 @@ pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                 lemma_cat_lit(str("<!DOCTYPE"), cat(p_s(), named), t@, i as int, e);
             }
         }
-        return (None, Ghost(c0));
+        return (None, None, Ghost(c0));
     }
     let _n = t.len();
     proof {
@@ -679,7 +809,7 @@ pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         }
     }
     if a == k0 {
-        return (None, Ghost(c0 + c1 + 1));
+        return (None, None, Ghost(c0 + c1 + 1));
     }
     let (nm, Ghost(c2)) = rec_name(t, a);
     let n = match nm {
@@ -692,10 +822,10 @@ pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                     }
                 }
             }
-            return (None, Ghost(c0 + c1 + c2 + 1));
+            return (None, None, Ghost(c0 + c1 + c2 + 1));
         },
     };
-    let (r, Ghost(c3)) = rec_tail1(t, n);
+    let (r, sub, Ghost(c3)) = rec_tail1(t, n);
     proof {
         assert forall|e: int| i <= e <= t@.len() implies #[trigger] p_doctypedecl()(t@.subrange(i as int, e)) == (n <= e
             && tail1()(t@.subrange(n as int, e))) by {
@@ -704,8 +834,29 @@ pub fn rec_doctypedecl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
             }
         }
         lemma_one_end_from(p_doctypedecl(), tail1(), t@, i as int, n as int, r);
+        if let Some(f) = r {
+            let x = sub_x(t@, sub);
+            lemma_s_span(t@, k0 as int, a as int);
+            lemma_cat_at(p_name_grammar(), tail1_with(x), t@, a as int, n as int, f as int);
+            lemma_cat_at(p_s(), cat(p_name_grammar(), tail1_with(x)), t@, k0 as int, a as int, f as int);
+            lemma_cat_at(
+                lit(str("<!DOCTYPE")),
+                cat(p_s(), cat(p_name_grammar(), tail1_with(x))),
+                t@,
+                i as int,
+                k0 as int,
+                f as int,
+            );
+            assert(doctypedecl_with(x) == cat(
+                lit(str("<!DOCTYPE")),
+                cat(p_s(), cat(p_name_grammar(), tail1_with(x))),
+            ));
+        }
     }
-    (r, Ghost(c0 + c1 + c2 + c3 + 1))
+    match r {
+        Some(f) => (r, Some(Doctype { start: i, name_start: a, name_end: n, end: f, subset: sub }), Ghost(c0 + c1 + c2 + c3 + 1)),
+        None => (r, None, Ghost(c0 + c1 + c2 + c3 + 1)),
+    }
 }
 
 } // verus!

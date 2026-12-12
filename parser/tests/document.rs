@@ -9,7 +9,11 @@ use pruvo_parser::document::rec_document;
 use pruvo_spec::interp::document::is_document;
 
 fn agree(t: &[u32]) {
-    assert_eq!(rec_document(t).0, is_document(t), "document {t:02X?}");
+    assert_eq!(
+        rec_document(t).0.is_some(),
+        is_document(t),
+        "document {t:02X?}"
+    );
 }
 
 fn u(s: &str) -> Vec<u32> {
@@ -94,7 +98,7 @@ fn w3c_suite() {
         if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
             let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
             agree(&n);
-            if rec_document(&n).0 {
+            if rec_document(&n).0.is_some() {
                 yes += 1;
             }
             seen += 1;
@@ -121,7 +125,7 @@ fn mutation_corpus() {
         if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
             let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
             agree(&n);
-            if rec_document(&n).0 {
+            if rec_document(&n).0.is_some() {
                 yes += 1;
             }
             seen += 1;

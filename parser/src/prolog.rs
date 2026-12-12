@@ -12,6 +12,9 @@ use crate::lex::cost_ok;
 use crate::lex::{rec_comment, rec_pi, run_end};
 #[cfg(verus_only)]
 use crate::seq::*;
+use crate::skeleton::{Item, Part};
+#[cfg(verus_only)]
+use crate::skeleton::{item_ok, items_tile, lemma_items_push, misc_kind, part_lang};
 #[cfg(verus_only)]
 use pruvo_spec::comment::p_comment;
 #[cfg(verus_only)]
@@ -88,10 +91,10 @@ proof fn lemma_z_none(z: Lang, t: Seq<u32>, j: int)
 }
 
 /// The run of `Misc` from `k`: it ends at `m`, and for every `Z` that starts like no `Misc`,
-/// `Misc* Z` from `k` is `Z` from `m`.
+/// `Misc* Z` from `k` is `Z` from `m`. The items of the run are its pieces, in order.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
+pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Vec<Item>, Ghost<nat>))
     requires
         k <= t@.len(),
     ensures
@@ -101,10 +104,13 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
             after_misc(z) && k <= e <= t@.len() ==> #[trigger] star_then(p_misc(), z)(t@.subrange(k as int, e)) == (r.0
                 <= e && z(t@.subrange(r.0 as int, e))),
         forall|e: int| k <= e <= t@.len() && #[trigger] in_star(p_misc(), t@.subrange(k as int, e)) ==> e <= r.0,
-        r.1@ <= 13 * (r.0 - k) + 5 * (t@.len() - r.0) + 9,
+        items_tile(t@, r.1@, k as int, r.0 as int, misc_kind()),
+        r.2@ <= 17 * (r.0 - k) + 5 * (t@.len() - r.0) + 25,
 {
     let mut j = k;
-    let ghost mut cost: nat = 0;
+    let mut v: Vec<Item> = Vec::new();
+    // The vector's growth: 16 up front, and 4 for each push.
+    let ghost mut cost: nat = 16;
     proof {
         lemma_star_pass_start(p_misc(), t@, k as int);
         assert forall|z: Lang| after_misc(z) implies #[trigger] star_inv(p_misc(), z, t@, k as int, k as int) by {
@@ -117,7 +123,8 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
             in_star(p_misc(), t@.subrange(k as int, j as int)),
             forall|z: Lang| after_misc(z) ==> #[trigger] star_inv(p_misc(), z, t@, k as int, j as int),
             star_pass(p_misc(), t@, k as int, j as int),
-            cost <= 13 * (j - k),
+            items_tile(t@, v@, k as int, j as int, misc_kind()),
+            cost <= 17 * (j - k) + 16,
         decreases t@.len() - j,
     {
         let n = t.len();
@@ -144,8 +151,12 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                 }
                 lemma_star_append_run(t@, k as int, j as int, a as int);
                 lemma_star_pass_run(p_misc(), t@, k as int, j as int, a as int);
-                cost = cost + ca + 2;
+                let it = Item { kind: Part::S, start: j, end: a };
+                assert(part_lang(it.kind) == p_s());
+                lemma_items_push(t@, v@, k as int, j as int, it, misc_kind());
+                cost = cost + ca + 6;
             }
+            v.push(Item { kind: Part::S, start: j, end: a });
             j = a;
         } else {
             let pi_here = j < n && n - j >= 2 && t[j] == 0x3C && t[j + 1] == 0x3F;
@@ -193,8 +204,12 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                         }
                         lemma_star_append_one(t@, k as int, j as int, p as int);
                         lemma_star_pass_one(p_misc(), t@, k as int, j as int, p as int);
-                        cost = cost + cp + 2;
+                        let it = Item { kind: if pi_here { Part::PI } else { Part::Comment }, start: j, end: p };
+                        assert(item_ok(t@, it));
+                        lemma_items_push(t@, v@, k as int, j as int, it, misc_kind());
+                        cost = cost + cp + 6;
                     }
+                    v.push(Item { kind: if pi_here { Part::PI } else { Part::Comment }, start: j, end: p });
                     j = p;
                 },
                 None => {
@@ -222,7 +237,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                             }
                         }
                     }
-                    return (j, Ghost(cost + cp + 2));
+                    return (j, v, Ghost(cost + cp + 2));
                 },
             }
         }

@@ -53,6 +53,20 @@ pub proof fn lemma_cat_one(a: Lang, b: Lang, t: Seq<u32>, i: int, j: int, e: int
     }
 }
 
+/// Two parts that meet at `k` make their concatenation.
+pub proof fn lemma_cat_at(a: Lang, b: Lang, t: Seq<u32>, i: int, k: int, j: int)
+    requires
+        0 <= i <= k <= j <= t.len(),
+        a(t.subrange(i, k)),
+        b(t.subrange(k, j)),
+    ensures
+        cat(a, b)(t.subrange(i, j)),
+{
+    let y = t.subrange(i, j);
+    assert(y.subrange(0, k - i) =~= t.subrange(i, k));
+    assert(y.subrange(k - i, y.len() as int) =~= t.subrange(k, j));
+}
+
 /// A part that does not start at `i` leaves nothing for the rest.
 pub proof fn lemma_cat_none(a: Lang, b: Lang, t: Seq<u32>, i: int, e: int)
     requires
