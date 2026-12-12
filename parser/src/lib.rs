@@ -14,8 +14,10 @@
 //! and `EntityDecl` in [`decls`], `AttlistDecl` in [`attlist`], `elementdecl` in [`elemdecl`],
 //! `markupdecl`, the internal subset and `doctypedecl` in [`doctype`], `XMLDecl` in [`xmldecl`],
 //! the runs of `Misc` in [`prolog`], and the whole `document` in [`document`], which decides rule
-//! [1]), with the composition lemmas they share ([`seq`]). [`element`] also records the document
-//! element's events, the first part of the skeleton (decision 0018, section 1).
+//! [1]), with the composition lemmas they share ([`seq`]). [`document`] returns the document's
+//! skeleton ([`skeleton`], decision 0018, section 1): the spans of the prolog's items, the document
+//! type declaration and its internal subset's items, and the document element's events, which
+//! [`element`] records; it splits the text as the spec's `outcome::split_at` does.
 
 #![forbid(unsafe_code)]
 
@@ -39,6 +41,7 @@ pub mod lex;
 pub mod normalize;
 pub mod prolog;
 pub mod seq;
+pub mod skeleton;
 pub mod tags;
 pub mod theorems;
 pub mod xmldecl;

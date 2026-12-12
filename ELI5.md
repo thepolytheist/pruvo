@@ -28,7 +28,10 @@ The project is built in layers, and today only the first one has real code:
   dispatch among them in `doctype.rs`), the document type declaration with its internal subset
   (`doctype.rs`), the XML declaration (`xmldecl.rs`), the comments, processing instructions and
   white space around them (`prolog.rs`), and the whole document (`document.rs`), proven to say
-  yes exactly when the text is a document by rule [1]. Most are proven to find exactly where the
+  yes exactly when the text is a document by rule [1]. When it is, it also hands back the
+  document's *skeleton* (`skeleton.rs`): where each part of the text sits (the XML declaration,
+  the comments, PIs and white space, the document type declaration with the pieces of its
+  internal subset, and the element's events), proven to split the text exactly as the spec does. Most are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

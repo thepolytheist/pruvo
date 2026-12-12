@@ -1,7 +1,7 @@
 //! The whole document for the recognize stage (decision 0018, step 3d): [1] `document`, read as
 //! `XMLDecl?`, a run of `Misc`, then `doctypedecl` and another run if `<!D` comes next, the
 //! document element, and a last run of `Misc` that must reach the end of the text.
-//! `rec_document` returns `true` exactly when the text matches [1].
+//! `rec_document` returns the document's skeleton exactly when the text matches [1].
 
 #[cfg(verus_only)]
 use crate::decls::lemma_name_class;
@@ -20,6 +20,11 @@ use crate::prolog::after_misc;
 use crate::prolog::rec_misc_run;
 #[cfg(verus_only)]
 use crate::seq::*;
+use crate::skeleton::{Body, Doctype, Item, Skeleton};
+#[cfg(verus_only)]
+use crate::skeleton::{
+    body_ok, doctype_ok, items_tile, misc_kind, skel_subset, skeleton_ok, sub_x,
+};
 use crate::xmldecl::rec_xml_decl;
 #[cfg(verus_only)]
 use crate::xmldecl::{lemma_kv_head, lemma_xml_words, val};
@@ -31,6 +36,10 @@ use pruvo_spec::document::p_document;
 use pruvo_spec::dtd::p_doctypedecl;
 #[cfg(verus_only)]
 use pruvo_spec::element::*;
+#[cfg(verus_only)]
+use pruvo_spec::entities::{doctypedecl_with, empty_when_empty, prolog_with};
+#[cfg(verus_only)]
+use pruvo_spec::expansion::doc_split_raw;
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
@@ -305,17 +314,18 @@ pub proof fn lemma_w_at(t: Seq<u32>, m: int, e: int)
 
 // --- The recognizer -----------------------------------------------------------------------------
 
-/// `element Misc*` from `p` to the end of the text.
+/// `element Misc*` from `p` to the end of the text, with its body.
 #[verifier::spinoff_prover]
-pub fn rec_tail_y(t: &[u32], p: usize) -> (r: (bool, Ghost<nat>))
+pub fn rec_tail_y(t: &[u32], p: usize) -> (r: (Option<Body>, Ghost<nat>))
     requires
         p <= t@.len(),
     ensures
-        r.0 == tail_y()(t@.subrange(p as int, t@.len() as int)),
-        r.1@ <= 53 * (t@.len() - p) + 50,
+        r.0 is Some == tail_y()(t@.subrange(p as int, t@.len() as int)),
+        r.0 matches Some(b) ==> b.el_start == p && body_ok(t@, b),
+        r.1@ <= 57 * (t@.len() - p) + 70,
 {
     let n = t.len();
-    let (re, _evs, Ghost(c0)) = rec_element(t, p);
+    let (re, evs, Ghost(c0)) = rec_element(t, p);
     match re {
         None => {
             proof {
@@ -323,28 +333,47 @@ pub fn rec_tail_y(t: &[u32], p: usize) -> (r: (bool, Ghost<nat>))
                     let q = lemma_mid(p_element(), star(p_misc()), t@, p as int, n as int);
                 }
             }
-            (false, Ghost(c0 + 1))
+            (None, Ghost(c0 + 1))
         },
         Some(f) => {
-            let (m, Ghost(c1)) = rec_misc_run(t, f);
+            let (m, v, Ghost(c1)) = rec_misc_run(t, f);
             proof {
                 assert(ends_only(p_element(), t@, p as int, f as int));
                 lemma_cat_one(p_element(), star(p_misc()), t@, p as int, f as int, n as int);
             }
-            (m == n, Ghost(c0 + c1 + 1))
+            if m == n {
+                (Some(Body { el_start: p, el_end: f, events: evs, misc: v }), Ghost(c0 + c1 + 1))
+            } else {
+                (None, Ghost(c0 + c1 + 1))
+            }
         },
     }
 }
 
+/// What comes between `m` and the document element at `i`: the declaration `d` and the `Misc`
+/// after it, which the items `v` cover, or nothing.
+pub open spec fn before_body(t: Seq<u32>, d: Option<Doctype>, v: Seq<Item>, m: int, i: int) -> bool {
+    match d {
+        Some(d) => {
+            &&& d.start == m && d.end <= i
+            &&& doctype_ok(t, d)
+            &&& star(p_misc())(t.subrange(d.end as int, i))
+            &&& items_tile(t, v, d.end as int, i, misc_kind())
+        },
+        None => i == m && v.len() == 0,
+    }
+}
+
 /// `(doctypedecl Misc*)? element Misc*` from `m` to the end of the text: `<!D` starts the
-/// `doctypedecl`.
+/// `doctypedecl`. On a match, the declaration if any, the `Misc` after it, and the body.
 #[verifier::spinoff_prover]
-pub fn rec_tail_w(t: &[u32], m: usize) -> (r: (bool, Ghost<nat>))
+pub fn rec_tail_w(t: &[u32], m: usize) -> (r: (Option<Doctype>, Vec<Item>, Option<Body>, Ghost<nat>))
     requires
         m <= t@.len(),
     ensures
-        r.0 == tail_w()(t@.subrange(m as int, t@.len() as int)),
-        r.1@ <= 480 * (t@.len() - m) + 135,
+        r.2 is Some == tail_w()(t@.subrange(m as int, t@.len() as int)),
+        r.2 matches Some(b) ==> body_ok(t@, b) && before_body(t@, r.0, r.1@, m as int, b.el_start as int),
+        r.3@ <= 480 * (t@.len() - m) + 190,
 {
     let n = t.len();
     let ghost rest = star_then(p_misc(), tail_y());
@@ -353,36 +382,72 @@ pub fn rec_tail_w(t: &[u32], m: usize) -> (r: (bool, Ghost<nat>))
         lemma_tails_after_misc();
     }
     if m < n && n - m >= 3 && t[m] == 0x3C && t[m + 1] == 0x21 && t[m + 2] == 0x44 {
-        let (rd, Ghost(c0)) = rec_doctypedecl(t, m);
+        let (rd, od, Ghost(c0)) = rec_doctypedecl(t, m);
         match rd {
             None => {
                 proof {
                     lemma_cat_none(p_doctypedecl(), rest, t@, m as int, n as int);
                 }
-                return (false, Ghost(c0 + 1));
+                return (None, Vec::new(), None, Ghost(c0 + 1));
             },
             Some(d) => {
-                let (m2, Ghost(c1)) = rec_misc_run(t, d);
-                let (ok, Ghost(c2)) = rec_tail_y(t, m2);
+                let (m2, v, Ghost(c1)) = rec_misc_run(t, d);
+                let (ob, Ghost(c2)) = rec_tail_y(t, m2);
                 proof {
                     assert(ends_only(p_doctypedecl(), t@, m as int, d as int));
                     lemma_cat_one(p_doctypedecl(), rest, t@, m as int, d as int, n as int);
                 }
-                return (ok, Ghost(c0 + c1 + c2 + 1));
+                return (od, v, ob, Ghost(c0 + c1 + c2 + 1));
             },
         }
     }
-    let (ok, Ghost(c0)) = rec_tail_y(t, m);
-    (ok, Ghost(c0 + 1))
+    let (ob, Ghost(c0)) = rec_tail_y(t, m);
+    (None, Vec::new(), ob, Ghost(c0 + 1))
 }
 
-/// Production [1] `document`: whether the whole text is one.
+/// The prolog before the document element, with the internal subset `x`, from the parts the
+/// skeleton records.
+proof fn lemma_prolog_with(t: Seq<u32>, x0: int, d: Option<Doctype>, i: int)
+    requires
+        0 <= x0 <= i <= t.len(),
+        opt(p_xml_decl())(t.subrange(0, x0)),
+        match d {
+            Some(d) => {
+                &&& x0 <= d.start <= d.end <= i
+                &&& star(p_misc())(t.subrange(x0, d.start as int))
+                &&& doctypedecl_with(sub_x(t, d.subset))(t.subrange(d.start as int, d.end as int))
+                &&& star(p_misc())(t.subrange(d.end as int, i))
+            },
+            None => star(p_misc())(t.subrange(x0, i)),
+        },
+    ensures
+        prolog_with(sub_x(t, match d { Some(d) => d.subset, None => None }))(t.subrange(0, i)),
+{
+    let x = sub_x(t, match d { Some(d) => d.subset, None => None });
+    let m = star(p_misc());
+    let tail = alt(cat(doctypedecl_with(x), m), empty_when_empty(x));
+    match d {
+        Some(d) => {
+            lemma_cat_at(doctypedecl_with(x), m, t, d.start as int, d.end as int, i);
+            lemma_cat_at(m, tail, t, x0, d.start as int, i);
+        },
+        None => {
+            assert(t.subrange(i, i).len() == 0);
+            assert(tail(t.subrange(i, i)));
+            lemma_cat_at(m, tail, t, x0, i, i);
+        },
+    }
+    lemma_cat_at(opt(p_xml_decl()), cat(m, tail), t, 0, x0, i);
+}
+
+/// Production [1] `document`: the skeleton of the text when it is one, and nothing otherwise.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-pub fn rec_document(t: &[u32]) -> (r: (bool, Ghost<nat>))
+pub fn rec_document(t: &[u32]) -> (r: (Option<Skeleton>, Ghost<nat>))
     ensures
-        r.0 == p_document()(t@),
-        r.1@ <= 510 * t@.len() + 260,
+        r.0 is Some == p_document()(t@),
+        r.0 matches Some(s) ==> skeleton_ok(t@, s),
+        r.1@ <= 510 * t@.len() + 320,
 {
     let _n = t.len();
     let ghost rest = star_then(p_misc(), tail_w());
@@ -412,16 +477,32 @@ pub fn rec_document(t: &[u32]) -> (r: (bool, Ghost<nat>))
                 if cat(p_xml_decl(), rest)(t@.subrange(0, _n as int)) {
                     let q = lemma_mid(p_xml_decl(), rest, t@, 0, _n as int);
                 }
+                assert(t@.subrange(0, 0).len() == 0);
             },
         }
         assert(p_document()(t@) == rest(t@.subrange(x0 as int, _n as int)));
+        assert(opt(p_xml_decl())(t@.subrange(0, x0 as int)));
     }
-    let (m1, Ghost(c1)) = rec_misc_run(t, x0);
-    let (ok, Ghost(c2)) = rec_tail_w(t, m1);
+    let (m1, v1, Ghost(c1)) = rec_misc_run(t, x0);
+    let (od, v2, ob, Ghost(c2)) = rec_tail_w(t, m1);
     proof {
         assert(rest(t@.subrange(x0 as int, _n as int)) == (m1 <= _n && tail_w()(t@.subrange(m1 as int, _n as int))));
     }
-    (ok, Ghost(c0 + c1 + c2 + 1))
+    match ob {
+        None => (None, Ghost(c0 + c1 + c2 + 1)),
+        Some(b) => {
+            let s = Skeleton { xml_end: x0, misc1: v1, doctype: od, misc2: v2, body: b };
+            proof {
+                let i = s.body.el_start as int;
+                let j = s.body.el_end as int;
+                lemma_prolog_with(t@, x0 as int, od, i);
+                assert(skel_subset(s) == match od { Some(d) => d.subset, None => None });
+                assert(t@.subrange(0, _n as int) =~= t@);
+                assert(doc_split_raw(t@, sub_x(t@, skel_subset(s)), i, j));
+            }
+            (Some(s), Ghost(c0 + c1 + c2 + 1))
+        },
+    }
 }
 
 } // verus!
