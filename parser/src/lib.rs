@@ -19,7 +19,8 @@
 //! type declaration and its internal subset's items, and the document element's events, which
 //! [`element`] records; it splits the text as the spec's `outcome::split_at` does. The checks
 //! before expansion read the skeleton ([`check`]): so far the internal subset's rules, with WFC PEs
-//! in Internal Subset decided while the subset is recognized ([`pes`]).
+//! in Internal Subset decided while the subset is recognized ([`pes`]), and WFC Element Type Match,
+//! a walk over the document element's events with a stack of open names ([`typematch`]).
 
 #![forbid(unsafe_code)]
 
@@ -48,4 +49,5 @@ pub mod seq;
 pub mod skeleton;
 pub mod tags;
 pub mod theorems;
+pub mod typematch;
 pub mod xmldecl;
