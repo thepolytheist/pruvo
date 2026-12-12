@@ -56,7 +56,7 @@ See [docs/traceability.md](docs/traceability.md).
 | Path | What lives there | Verified by Verus? |
 |---|---|---|
 | `spec/` (`pruvo-spec`) | The executable spec. **The trusted artifact.** Definitions in `spec/src/*.rs`; proven checkers in `spec/src/interp/` | yes |
-| `parser/` (`pruvo-parser`) | The verified parser, by stages (decision 0018): so far the decode and normalize stages, and the recognizer's leaves, tags, elements, the markup declarations, the document type declaration, the XML declaration and `Misc` | yes |
+| `parser/` (`pruvo-parser`) | The verified parser, by stages (decision 0018): so far the decode and normalize stages, and the recognizer's leaves, tags, elements, the markup declarations, the document type declaration, the XML declaration, `Misc` and the whole document (rule [1] decided) | yes |
 | `ffi/` (`pruvo-ffi`) | libxml2-compatible C ABI shim (empty so far) | no (trusted, fuzzed) |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |

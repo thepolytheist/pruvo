@@ -530,4 +530,85 @@ pub proof fn lemma_lit_char(u: Seq<u32>, b: Lang, t: Seq<u32>, k: int, e: int, i
     assert(t.subrange(k, k + u.len())[i] == t[k + i]);
 }
 
+// --- Runs of pieces alone: `A*` ------------------------------------------------------------------
+
+/// Every run of `A` from `k` that ends at or after `j` passes through `j`.
+pub open spec fn star_pass(a: Lang, t: Seq<u32>, k: int, j: int) -> bool {
+    forall|e: int| j <= e <= t.len() && #[trigger] in_star(a, t.subrange(k, e)) ==> in_star(a, t.subrange(j, e))
+}
+
+/// The first piece of a non-empty run of `A` from `j`.
+pub proof fn lemma_in_star_first(a: Lang, t: Seq<u32>, j: int, e: int) -> (p: int)
+    requires
+        0 <= j < e <= t.len(),
+        in_star(a, t.subrange(j, e)),
+    ensures
+        j < p <= e,
+        a(t.subrange(j, p)),
+        in_star(a, t.subrange(p, e)),
+{
+    let u = t.subrange(j, e);
+    let p1 = lemma_star_first(a, u);
+    assert(u.subrange(0, p1) =~= t.subrange(j, j + p1));
+    assert(u.subrange(p1, u.len() as int) =~= t.subrange(j + p1, e));
+    j + p1
+}
+
+/// A run of `A` from `q` passes through `p` when no piece that starts in `[q, p)` crosses `p`.
+pub proof fn lemma_in_star_skip(a: Lang, t: Seq<u32>, q: int, p: int, e: int)
+    requires
+        0 <= q <= p <= e <= t.len(),
+        forall|r: int, x: int| q <= r < p && r <= x <= t.len() && #[trigger] a(t.subrange(r, x)) ==> x <= p,
+        in_star(a, t.subrange(q, e)),
+    ensures
+        in_star(a, t.subrange(p, e)),
+    decreases p - q,
+{
+    if q < p {
+        let p2 = lemma_in_star_first(a, t, q, e);
+        lemma_in_star_skip(a, t, p2, p, e);
+    }
+}
+
+/// The start: every run from `k` passes through `k`.
+pub proof fn lemma_star_pass_start(a: Lang, t: Seq<u32>, k: int)
+    ensures
+        star_pass(a, t, k, k),
+{
+}
+
+/// Past one piece that ends only at `p`.
+pub proof fn lemma_star_pass_one(a: Lang, t: Seq<u32>, k: int, j: int, p: int)
+    requires
+        star_pass(a, t, k, j),
+        0 <= j < p <= t.len(),
+        forall|x: int| j <= x <= t.len() && #[trigger] a(t.subrange(j, x)) ==> x == p,
+    ensures
+        star_pass(a, t, k, p),
+{
+    assert forall|e: int| p <= e <= t.len() && #[trigger] in_star(a, t.subrange(k, e)) implies in_star(
+        a,
+        t.subrange(p, e),
+    ) by {
+        let p2 = lemma_in_star_first(a, t, j, e);
+    }
+}
+
+/// Past `p`, when no piece that starts in `[j, p)` crosses `p`.
+pub proof fn lemma_star_pass_run(a: Lang, t: Seq<u32>, k: int, j: int, p: int)
+    requires
+        star_pass(a, t, k, j),
+        0 <= j <= p <= t.len(),
+        forall|r: int, x: int| j <= r < p && r <= x <= t.len() && #[trigger] a(t.subrange(r, x)) ==> x <= p,
+    ensures
+        star_pass(a, t, k, p),
+{
+    assert forall|e: int| p <= e <= t.len() && #[trigger] in_star(a, t.subrange(k, e)) implies in_star(
+        a,
+        t.subrange(p, e),
+    ) by {
+        lemma_in_star_skip(a, t, j, p, e);
+    }
+}
+
 } // verus!

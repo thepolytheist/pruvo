@@ -601,7 +601,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
         t@[p as int] == 0x28,
     ensures
         one_end(cat(p_children(), close_gt_l()), t@, p as int, r.0),
-        cost_ok(r.0, r.1@, t@, p as int, 12, 8),
+        cost_ok(r.0, r.1@, t@, p as int, 12, 24),
 {
     let ghost target = cat(p_children(), close_gt_l());
     let mut st: Vec<u8> = Vec::new();
@@ -612,7 +612,10 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
     }
     let mut k = p + 1;
     let mut expecting = true;
-    let ghost mut cost: nat = 2;
+    // The stack grows as a `Vec<u8>` does: room for 8 entries on the first push, then doubling.
+    // Its allocations add up to at most 16 plus 4 per pushed `(`, charged here (16) and at each
+    // `(` (4); a pop followed by a push never grows it.
+    let ghost mut cost: nat = 18;
     proof {
         assert(st@ =~= seq![0u8]);
         assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (k <= e && cat(
@@ -632,7 +635,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 && cat(opt(p_s()), cat(p_cp(), rem(st@)))(t@.subrange(k as int, e))),
             !expecting ==> forall|e: int| p <= e <= t@.len() ==> #[trigger] target(t@.subrange(p as int, e)) == (k <= e
                 && rem(st@)(t@.subrange(k as int, e))),
-            cost <= 12 * (k - p) + 2,
+            cost <= 12 * (k - p) + 18,
         decreases t@.len() - k,
     {
         proof {
@@ -668,7 +671,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                             lemma_cp_at(old_st, t@, b as int, n as int, e);
                         }
                     }
-                    cost = cost + cb + cn + 2;
+                    cost = cost + cb + cn + 6;
                 }
                 k = b + 1;
             } else if b < t.len() && is_name_start_char(t[b]) {

@@ -25,11 +25,12 @@ The project is built in layers, and today only the first one has real code:
   syntax, is under way: recognizers for the small pieces (`lex.rs`), tags (`tags.rs`), elements
   (`element.rs`), the markup declarations (`decls.rs`, `attlist.rs`, `elemdecl.rs`, with the
   dispatch among them in `doctype.rs`), the document type declaration with its internal subset
-  (`doctype.rs`), the XML declaration (`xmldecl.rs`)
-  and the comments, processing instructions and white space around them (`prolog.rs`). Most are proven to find exactly where the spec's production ends. A few pieces
-  that can end at more than one place (white space, a name, character data) are proven to find
-  the longest run instead, and what follows them decides where they stop. `ffi/` will hold a C interface that looks like
-  libxml2's.
+  (`doctype.rs`), the XML declaration (`xmldecl.rs`), the comments, processing instructions and
+  white space around them (`prolog.rs`), and the whole document (`document.rs`), proven to say
+  yes exactly when the text is a document by rule [1]. Most are proven to find exactly where the
+  spec's production ends. A few pieces that can end at more than one place (white space, a name,
+  character data) are proven to find the longest run instead, and what follows them decides where
+  they stop. `ffi/` will hold a C interface that looks like libxml2's.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
