@@ -237,9 +237,22 @@ pub open spec fn kids_sum(t: Seq<u32>, len: bool) -> nat
     }
 }
 
-/// The text `t` contains a [69] `PEReference`.
-pub open spec fn has_pe_ref(t: Seq<u32>) -> bool {
-    exists|i: int, j: int| 0 <= i <= j <= t.len() && #[trigger] p_pe_reference()(t.subrange(i, j))
+/// One of the items of the text `t` ([28b] `intSubset`, split as `params::read_text` splits it)
+/// is a [69] `PEReference`: a reference the reading would include, not a `%` in a comment, a
+/// processing instruction or a literal.
+pub open spec fn has_pe_ref(t: Seq<u32>) -> bool
+    decreases t.len(),
+{
+    if t.len() == 0 || !wfc_pes_in_internal_subset()(t) {
+        false
+    } else {
+        let i = first_item(t);
+        if !(1 <= i <= t.len()) {
+            false
+        } else {
+            p_pe_reference()(t.subrange(0, i)) || has_pe_ref(t.subrange(i, t.len() as int))
+        }
+    }
 }
 
 /// The tree's `R` below the node `t`: the sum of the lengths of the replacement texts beneath `t`
