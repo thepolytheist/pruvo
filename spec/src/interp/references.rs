@@ -199,7 +199,7 @@ pub proof fn lemma_hex_value_nonneg(ds: Seq<u32>)
 }
 
 /// Saturating at `l` after each digit gives the same result as saturating once at the end.
-proof fn lemma_saturate(x: int, d: int, base: int, l: int)
+pub proof fn lemma_saturate(x: int, d: int, base: int, l: int)
     requires
         x >= 0,
         0 <= d < base,
@@ -265,7 +265,7 @@ fn decimal_code(ds: &[u32]) -> (v: u32)
     acc
 }
 
-fn hex_digit_code(c: u32) -> (v: u32)
+pub fn hex_digit_code(c: u32) -> (v: u32)
     requires
         hex_digit()(c),
     ensures

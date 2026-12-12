@@ -176,7 +176,7 @@ proof fn lemma_rt_step_trace(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<
 }
 
 /// One step of the scanner: the only piece at `i` ends at `k` and emits `o`.
-proof fn lemma_rt_step(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<u32>)
+pub proof fn lemma_rt_step(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<u32>)
     requires
         rt_scanned(u, i, out),
         i < k <= u.len(),
@@ -200,7 +200,7 @@ proof fn lemma_rt_step(u: Seq<u32>, i: int, k: int, out: Seq<u32>, o: Seq<u32>)
 }
 
 /// No trace of `u` exists when no piece starts at `i`.
-proof fn lemma_rt_stuck(u: Seq<u32>, i: int, out: Seq<u32>)
+pub proof fn lemma_rt_stuck(u: Seq<u32>, i: int, out: Seq<u32>)
     requires
         rt_scanned(u, i, out),
         i < u.len(),
