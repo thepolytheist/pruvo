@@ -23,8 +23,10 @@ The project is built in layers, and today only the first one has real code:
   bytes (`parser/src/decode.rs`, `decl.rs`) and normalizing line ends (`parser/src/normalize.rs`),
   each proven equal to the spec with a linear cost. The third stage, recognizing the document's
   syntax, is under way: recognizers for the small pieces (`lex.rs`), tags (`tags.rs`), elements
-  (`element.rs`) and the entity, notation, attribute-list and element declarations (`decls.rs`,
-  `attlist.rs`, `elemdecl.rs`). Most are proven to find exactly where the spec's production ends. A few pieces
+  (`element.rs`), the markup declarations (`decls.rs`, `attlist.rs`, `elemdecl.rs`, with the
+  dispatch among them in `doctype.rs`), the document type declaration with its internal subset
+  (`doctype.rs`), the XML declaration (`xmldecl.rs`)
+  and the comments, processing instructions and white space around them (`prolog.rs`). Most are proven to find exactly where the spec's production ends. A few pieces
   that can end at more than one place (white space, a name, character data) are proven to find
   the longest run instead, and what follows them decides where they stop. `ffi/` will hold a C interface that looks like
   libxml2's.

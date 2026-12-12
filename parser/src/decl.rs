@@ -197,7 +197,7 @@ fn ascii_letter(c: u32) -> (r: bool)
 }
 
 /// Production [81] `EncName`.
-fn is_enc_name(s: &[u32]) -> (r: (bool, Ghost<nat>))
+pub(crate) fn is_enc_name(s: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == p_enc_name(s@),
         r.1@ <= 2 * s@.len() + 2,
@@ -232,7 +232,7 @@ fn is_enc_name(s: &[u32]) -> (r: (bool, Ghost<nat>))
 }
 
 /// Production [26] `VersionNum`.
-fn is_version_num(s: &[u32]) -> (r: (bool, Ghost<nat>))
+pub(crate) fn is_version_num(s: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == p_version_num(s@),
         r.1@ <= s@.len() + 1,
@@ -334,7 +334,7 @@ fn check_kv(x: &[u32], kw: &[u32], Ghost(v): Ghost<Lang>) -> (r: (
     (Some((c + 1, n - 1)), Ghost(cost))
 }
 
-fn is_yes_no(s: &[u32]) -> (r: bool)
+pub(crate) fn is_yes_no(s: &[u32]) -> (r: bool)
     ensures
         r == yes_no()(s@),
 {

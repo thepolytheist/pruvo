@@ -11,8 +11,9 @@
 //! decode stage (detection and decoders in [`decode`], the encoding declaration and the whole
 //! stage in [`decl`]), the normalize stage ([`normalize`]), and the leaf, tag, element and declaration recognizers
 //! of the recognize stage ([`lex`], [`tags`], [`element`], and so far `ExternalID`, `NotationDecl`
-//! and `EntityDecl` in [`decls`], `AttlistDecl` in [`attlist`] and `elementdecl` in [`elemdecl`]),
-//! with the composition lemmas they share ([`seq`]).
+//! and `EntityDecl` in [`decls`], `AttlistDecl` in [`attlist`], `elementdecl` in [`elemdecl`],
+//! `markupdecl`, the internal subset and `doctypedecl` in [`doctype`], `XMLDecl` in [`xmldecl`] and
+//! the runs of `Misc` in [`prolog`]), with the composition lemmas they share ([`seq`]).
 
 #![forbid(unsafe_code)]
 
@@ -28,10 +29,13 @@ pub mod attlist;
 pub mod decl;
 pub mod decls;
 pub mod decode;
+pub mod doctype;
 pub mod elemdecl;
 pub mod element;
 pub mod lex;
 pub mod normalize;
+pub mod prolog;
 pub mod seq;
 pub mod tags;
 pub mod theorems;
+pub mod xmldecl;

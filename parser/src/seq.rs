@@ -464,4 +464,70 @@ pub proof fn lemma_one_end_from(l1: Lang, l2: Lang, t: Seq<u32>, i: int, n: int,
     }
 }
 
+/// `A* Z` from `q` inside a run of `c` that ends at `p`, where every piece of `A` that starts in
+/// the run stays in it and `Z` starts outside `c`: the match passes through `p`.
+pub proof fn lemma_star_skip(a: Lang, z: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, q: int, p: int, e: int)
+    requires
+        0 <= q <= p <= t.len(),
+        q <= e <= t.len(),
+        forall|r: int| q <= r < p ==> c(#[trigger] t[r]),
+        forall|r: int, x: int| q <= r < p && r <= x <= t.len() && #[trigger] a(t.subrange(r, x)) ==> x <= p,
+        starts_outside(z, c),
+        star_then(a, z)(t.subrange(q, e)),
+    ensures
+        p <= e,
+        star_then(a, z)(t.subrange(p, e)),
+    decreases p - q,
+{
+    if q < p {
+        let p2 = lemma_star_split(a, z, t, q, e);
+        if z(t.subrange(q, e)) {
+            assert(t.subrange(q, e)[0] == t[q]);
+        } else {
+            lemma_star_skip(a, z, c, t, p2, p, e);
+        }
+    }
+}
+
+/// The loop reads a whole run of `c` from `k` to `p` as pieces of `A`; pieces that start in the
+/// run stay in it, and `Z` starts outside `c`.
+pub proof fn lemma_star_advance_run(a: Lang, z: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, m: int, k: int, p: int)
+    requires
+        star_inv(a, z, t, m, k),
+        k < p <= t.len(),
+        a(t.subrange(k, p)),
+        forall|r: int| k <= r < p ==> c(#[trigger] t[r]),
+        forall|r: int, x: int| k <= r < p && r <= x <= t.len() && #[trigger] a(t.subrange(r, x)) ==> x <= p,
+        starts_outside(z, c),
+    ensures
+        star_inv(a, z, t, m, p),
+{
+    lemma_star_append(a, t.subrange(m, k), t.subrange(k, p));
+    assert(t.subrange(m, k) + t.subrange(k, p) =~= t.subrange(m, p));
+    assert forall|e: int| p <= e <= t.len() && #[trigger] star_then(a, z)(t.subrange(m, e)) implies star_then(a, z)(
+        t.subrange(p, e),
+    ) by {
+        lemma_star_skip(a, z, c, t, k, p, e);
+    }
+    assert forall|e: int| m <= e < p implies !#[trigger] star_then(a, z)(t.subrange(m, e)) by {
+        if e >= k && star_then(a, z)(t.subrange(m, e)) {
+            lemma_star_skip(a, z, c, t, k, p, e);
+        }
+    }
+}
+
+/// A literal head fixes the characters there.
+pub proof fn lemma_lit_char(u: Seq<u32>, b: Lang, t: Seq<u32>, k: int, e: int, i: int)
+    requires
+        0 <= k <= e <= t.len(),
+        0 <= i < u.len(),
+        cat(lit(u), b)(t.subrange(k, e)),
+    ensures
+        k + i < t.len(),
+        t[k + i] == u[i],
+{
+    lemma_cat_lit(u, b, t, k, e);
+    assert(t.subrange(k, k + u.len())[i] == t[k + i]);
+}
+
 } // verus!
