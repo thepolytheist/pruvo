@@ -20,7 +20,9 @@
 //! [`element`] records; it splits the text as the spec's `outcome::split_at` does. The checks
 //! before expansion read the skeleton ([`check`]): so far the internal subset's rules, with WFC PEs
 //! in Internal Subset decided while the subset is recognized ([`pes`]), and WFC Element Type Match,
-//! a walk over the document element's events with a stack of open names ([`typematch`]).
+//! a walk over the document element's events with a stack of open names ([`typematch`]). Each
+//! start or empty-element tag also records its attributes, and [`atts`] proves that a tag meets
+//! WFC Unique Att Spec exactly when no two of them have the same name.
 
 #![forbid(unsafe_code)]
 
@@ -33,6 +35,7 @@ use vstd::prelude::*;
 use pruvo_spec as _;
 
 pub mod attlist;
+pub mod atts;
 pub mod check;
 pub mod decl;
 pub mod decls;

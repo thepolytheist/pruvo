@@ -8,9 +8,10 @@
 //! it is the document element's events (`element::Event`). The declarations are recorded by span
 //! and parsed when a later stage reads them.
 
+use crate::atts::Att;
 use crate::element::Event;
 #[cfg(verus_only)]
-use crate::element::tiles;
+use crate::element::{tags_atts, tiles};
 #[cfg(verus_only)]
 use pruvo_spec::comment::p_comment;
 #[cfg(verus_only)]
@@ -179,12 +180,14 @@ pub open spec fn doctype_ok(t: Seq<u32>, d: Doctype) -> bool {
 
 // --- The whole document -------------------------------------------------------------------------
 
-/// `element Misc*`: the document element's span and events, and the items after it.
+/// `element Misc*`: the document element's span, its events and its tags' attributes, and the
+/// items after it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Body {
     pub el_start: usize,
     pub el_end: usize,
     pub events: Vec<Event>,
+    pub atts: Vec<Att>,
     pub misc: Vec<Item>,
 }
 
@@ -194,6 +197,7 @@ pub open spec fn body_ok(t: Seq<u32>, b: Body) -> bool {
     &&& b.el_start <= b.el_end <= t.len()
     &&& p_element()(t.subrange(b.el_start as int, b.el_end as int))
     &&& tiles(t, b.events@, b.el_start as int, b.el_end as int)
+    &&& tags_atts(t, b.events@, b.atts@)
     &&& star(p_misc())(t.subrange(b.el_end as int, t.len() as int))
     &&& items_tile(t, b.misc@, b.el_end as int, t.len() as int, misc_kind())
 }

@@ -5,10 +5,13 @@
 //! element from `i` is `rem(n)`, the rest of the innermost content, its end tag, and so on out.
 //! An element from `i` ends at `e` exactly when `rem(n)` spans the scan's position to `e`.
 
+use crate::atts::Att;
 use crate::lex::rec_name;
 #[cfg(verus_only)]
 use crate::lex::{cost_ok, longest_run, one_end};
 use crate::lex::{rec_cd_sect, rec_char_data, rec_comment, rec_pi, rec_reference};
+#[cfg(verus_only)]
+use crate::tags::{cl_of, lemma_tile_grow, tag_parts};
 #[cfg(verus_only)]
 use crate::tags::{closer, lemma_tag_at, lemma_tag_forms, tag_found, tag_of, tail_of};
 use crate::tags::{rec_etag, rec_tag};
@@ -914,13 +917,16 @@ pub enum Kind {
     PI,
 }
 
-/// One event: its kind and its span `[start, end)`; for a tag, where its name ends.
+/// One event: its kind and its span `[start, end)`; for a tag, where its name ends, and for a
+/// start or empty-element tag, its attributes `[att_lo, att_hi)` in the element's list of them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Event {
     pub kind: Kind,
     pub start: usize,
     pub end: usize,
     pub name_end: usize,
+    pub att_lo: usize,
+    pub att_hi: usize,
 }
 
 /// The production an event of kind `k` matches.
@@ -1009,64 +1015,108 @@ proof fn lemma_tag_has_name(cl: Seq<u32>, t: Seq<u32>, k: int, j: int) -> (q: in
     lemma_mid(p_name_grammar(), tail_of(cl), t, k + 1, j)
 }
 
-/// The event of a tag from `k` to `j`, with where its name ends: one more read of the name.
-fn tag_event(t: &[u32], k: usize, j: usize, empty: bool) -> (r: (Event, Ghost<nat>))
+/// The event of a tag from `k` to `j`, with where its name ends, `m`, and its attributes
+/// `atts[lo..hi]`, as the tag recognizer found them.
+#[allow(clippy::too_many_arguments)]
+fn tag_event(_t: &[u32], k: usize, j: usize, empty: bool, m: usize, lo: usize, hi: usize, Ghost(atts): Ghost<Seq<Att>>) -> (r: Event)
     requires
-        k <= j <= t@.len(),
-        tag_found(t@, k as int, Some((j, empty))),
+        k <= j <= _t@.len(),
+        tag_found(_t@, k as int, Some((j, empty))),
+        tag_parts(_t@, k as int, m as int, atts, lo as int, hi as int, cl_of(empty), j as int),
     ensures
-        event_ok(t@, r.0),
-        r.0.start == k && r.0.end == j,
-        r.0.kind == (if empty { Kind::EmptyTag } else { Kind::STag }),
-        r.1@ <= 2 * (j - k) + 2,
+        event_ok(_t@, r),
+        r.start == k && r.end == j,
+        r.kind == (if empty { Kind::EmptyTag } else { Kind::STag }),
+        r.name_end == m && r.att_lo == lo && r.att_hi == hi,
 {
     let kind = if empty {
         Kind::EmptyTag
     } else {
         Kind::STag
     };
-    let ghost cl = if empty {
-        seq![0x2Fu32, 0x3Eu32]
-    } else {
-        seq![0x3Eu32]
-    };
     proof {
-        lemma_tag_forms();
-        assert(closer(cl));
         if empty {
             assert(kind_lang(kind) == p_empty_elem_tag());
         } else {
             assert(kind_lang(kind) == p_stag());
         }
-        if empty {
-            assert(tag_of(cl)(t@.subrange(k as int, j as int)));
-        } else {
-            assert(tag_of(cl)(t@.subrange(k as int, j as int)));
-        }
-        reveal_strlit("<");
-        assert(str("<") =~= seq![0x3Cu32]);
-        crate::seq::lemma_lit_char(str("<"), cat(p_name_grammar(), tail_of(cl)), t@, k as int, j as int, 0);
-        let q0 = lemma_tag_has_name(cl, t@, k as int, j as int);
-        pruvo_spec::interp::names::lemma_name_grammar(t@.subrange(k + 1, q0));
     }
-    let (nm, Ghost(c)) = rec_name(t, k + 1);
-    match nm {
-        Some(m) => {
-            proof {
-                lemma_tag_at(cl, t@, k as int, m as int, j as int);
-            }
-            (Event { kind, start: k, end: j, name_end: m }, Ghost(c))
-        },
-        None => {
-            proof {
-                let q = lemma_tag_has_name(cl, t@, k as int, j as int);
-                assert(false);
-            }
-            (Event { kind, start: k, end: j, name_end: j }, Ghost(c))
-        },
+    Event { kind, start: k, end: j, name_end: m, att_lo: lo, att_hi: hi }
+}
+
+/// The attributes of the tags among `evs` are in `atts`, where each tag's event says.
+pub open spec fn tags_atts(t: Seq<u32>, evs: Seq<Event>, atts: Seq<Att>) -> bool {
+    forall|q: int|
+        0 <= q < evs.len() && (#[trigger] evs[q]).kind is STag || 0 <= q < evs.len() && evs[q].kind is EmptyTag ==> tag_parts(
+            t,
+            evs[q].start as int,
+            evs[q].name_end as int,
+            atts,
+            evs[q].att_lo as int,
+            evs[q].att_hi as int,
+            cl_of(evs[q].kind is EmptyTag),
+            evs[q].end as int,
+        )
+}
+
+/// More attributes after the others keep the events' attributes where they were.
+proof fn lemma_tags_atts_grow(t: Seq<u32>, evs: Seq<Event>, v: Seq<Att>, w: Seq<Att>)
+    requires
+        tags_atts(t, evs, v),
+        w.len() >= v.len(),
+        w.subrange(0, v.len() as int) == v,
+    ensures
+        tags_atts(t, evs, w),
+{
+    assert forall|q: int|
+        0 <= q < evs.len() && (#[trigger] evs[q]).kind is STag || 0 <= q < evs.len() && evs[q].kind is EmptyTag implies tag_parts(
+            t,
+            evs[q].start as int,
+            evs[q].name_end as int,
+            w,
+            evs[q].att_lo as int,
+            evs[q].att_hi as int,
+            cl_of(evs[q].kind is EmptyTag),
+            evs[q].end as int,
+        ) by {
+        lemma_tile_grow(t, v, w, evs[q].att_lo as int, evs[q].att_hi as int, evs[q].name_end as int);
     }
 }
 
+/// One more event, whose attributes, if a tag, are in `atts`.
+proof fn lemma_tags_atts_push(t: Seq<u32>, evs: Seq<Event>, atts: Seq<Att>, e: Event)
+    requires
+        tags_atts(t, evs, atts),
+        (e.kind is STag || e.kind is EmptyTag) ==> tag_parts(
+            t,
+            e.start as int,
+            e.name_end as int,
+            atts,
+            e.att_lo as int,
+            e.att_hi as int,
+            cl_of(e.kind is EmptyTag),
+            e.end as int,
+        ),
+    ensures
+        tags_atts(t, evs.push(e), atts),
+{
+    let s2 = evs.push(e);
+    assert forall|q: int|
+        0 <= q < s2.len() && (#[trigger] s2[q]).kind is STag || 0 <= q < s2.len() && s2[q].kind is EmptyTag implies tag_parts(
+            t,
+            s2[q].start as int,
+            s2[q].name_end as int,
+            atts,
+            s2[q].att_lo as int,
+            s2[q].att_hi as int,
+            cl_of(s2[q].kind is EmptyTag),
+            s2[q].end as int,
+        ) by {
+        if q < evs.len() {
+            assert(s2[q] == evs[q]);
+        }
+    }
+}
 
 /// The event of a reference, CDATA section, comment or PI found from `k` to `j`.
 proof fn lemma_leaf_event(t: Seq<u32>, k: int, j: usize, kind: Kind)
@@ -1076,7 +1126,7 @@ proof fn lemma_leaf_event(t: Seq<u32>, k: int, j: usize, kind: Kind)
         one_end(kind_lang(kind), t, k, Some(j)),
         k < j,
     ensures
-        event_ok(t, Event { kind, start: k as usize, end: j, name_end: j }),
+        event_ok(t, Event { kind, start: k as usize, end: j, name_end: j, att_lo: 0, att_hi: 0 }),
 {
 }
 
@@ -1108,14 +1158,14 @@ fn etag_event(t: &[u32], k: usize, j: usize) -> (r: (Event, Ghost<nat>))
                 lemma_etag_name(t@, k as int, j as int, q0);
                 assert(kind_lang(Kind::ETag) == p_etag());
             }
-            (Event { kind: Kind::ETag, start: k, end: j, name_end: m }, Ghost(c))
+            (Event { kind: Kind::ETag, start: k, end: j, name_end: m, att_lo: 0, att_hi: 0 }, Ghost(c))
         },
         None => {
             proof {
                 let q0 = lemma_mid(p_name_grammar(), rest, t@, k + 2, j as int);
                 assert(false);
             }
-            (Event { kind: Kind::ETag, start: k, end: j, name_end: j }, Ghost(c))
+            (Event { kind: Kind::ETag, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 }, Ghost(c))
         },
     }
 }
@@ -1159,28 +1209,30 @@ proof fn lemma_etag_name(t: Seq<u32>, k: int, j: int, q: int)
 /// check), and nothing is said about the text after `j`. On `<a></b>tail`, it gives `Some(7)`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost<nat>))
+pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Vec<Att>, Ghost<nat>))
     requires
         i <= t@.len(),
     ensures
         one_end(p_element(), t@, i as int, r.0),
         match r.0 {
-            Some(j) => tiles(t@, r.1@, i as int, j as int),
+            Some(j) => tiles(t@, r.1@, i as int, j as int) && tags_atts(t@, r.1@, r.2@),
             None => true,
         },
-        cost_ok(r.0, r.2@, t@, i as int, 40, 40),
+        cost_ok(r.0, r.3@, t@, i as int, 40, 56),
 {
     let len = t.len();
-    // The events grow as a `Vec` does: room for a few on the first push, then doubling. Their
-    // allocations add up to at most 16 plus 4 per event, charged here (16) and at each push (4).
+    // The events and the attributes grow as a `Vec` does: room for a few on the first push, then
+    // doubling. Their allocations add up to at most 16 each plus 4 per element, charged here
+    // (16 + 16) and at each push (4; the tag recognizer charges its own).
     let mut evs: Vec<Event> = Vec::new();
-    let (first, Ghost(c0)) = rec_tag(t, i);
+    let mut atts: Vec<Att> = Vec::new();
+    let (first, m0, Ghost(c0)) = rec_tag(t, i, &mut atts);
     proof {
         lemma_depth_start(t@, i as int, first);
     }
     let (mut k, mut n, Ghost(cfirst)) = match first {
         None => {
-            return (None, evs, Ghost(c0 + 16));
+            return (None, evs, atts, Ghost(c0 + 32));
         },
         Some((j, empty)) => {
             proof {
@@ -1188,10 +1240,12 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                     lemma_tag_nonempty(t@, i as int, j as int);
                 }
             }
-            let (ev, Ghost(ce)) = tag_event(t, i, j, empty);
+            let ev = tag_event(t, i, j, empty, m0, 0, atts.len(), Ghost(atts@));
+            let ghost ce: nat = 1;
             evs.push(ev);
             proof {
                 assert(evs@ =~= seq![ev]);
+                assert(tags_atts(t@, evs@, atts@));
             }
             if empty {
                 proof {
@@ -1201,9 +1255,9 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                     assert(rem(0)(t@.subrange(j as int, j as int)));
                     assert(p_element()(t@.subrange(i as int, j as int)));
                 }
-                return (Some(j), evs, Ghost(c0 + ce + 21));
+                return (Some(j), evs, atts, Ghost(c0 + ce + 37));
             }
-            (j, 1usize, Ghost(c0 + ce + 21))
+            (j, 1usize, Ghost(c0 + ce + 37))
         },
     };
     let ghost mut cost: nat = cfirst;
@@ -1214,7 +1268,8 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
             1 <= n <= k - i,
             at_depth(t@, i as int, k as int, n as nat),
             tiles(t@, evs@, i as int, k as int),
-            cost <= 40 * (k - i) + 16,
+            tags_atts(t@, evs@, atts@),
+            cost <= 40 * (k - i) + 32,
         decreases len - k,
     {
         let ghost k0 = k;
@@ -1257,7 +1312,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         next = r;
                         if let Some(j) = r {
                             proof { lemma_leaf_event(t@, k as int, j, Kind::Comment); }
-                            found = Some(Event { kind: Kind::Comment, start: k, end: j, name_end: j });
+                            found = Some(Event { kind: Kind::Comment, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 });
                         }
                     } else if k + 2 < len && t[k + 2] == 0x5B {
                         let (r, Ghost(c2)) = rec_cd_sect(t, k);
@@ -1269,7 +1324,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         next = r;
                         if let Some(j) = r {
                             proof { lemma_leaf_event(t@, k as int, j, Kind::CData); }
-                            found = Some(Event { kind: Kind::CData, start: k, end: j, name_end: j });
+                            found = Some(Event { kind: Kind::CData, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 });
                         }
                     } else {
                         proof {
@@ -1286,10 +1341,15 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                     next = r;
                     if let Some(j) = r {
                         proof { lemma_leaf_event(t@, k as int, j, Kind::PI); }
-                            found = Some(Event { kind: Kind::PI, start: k, end: j, name_end: j });
+                            found = Some(Event { kind: Kind::PI, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 });
                     }
                 } else if is_name_start_char(c) {
-                    let (r, Ghost(c2)) = rec_tag(t, k);
+                    let lo = atts.len();
+                    let ghost a0 = atts@;
+                    let (r, mt, Ghost(c2)) = rec_tag(t, k, &mut atts);
+                    proof {
+                        lemma_tags_atts_grow(t@, evs@, a0, atts@);
+                    }
                     proof {
                         lemma_step_element(t@, k as int, n0, r);
                         c1 = c2;
@@ -1300,9 +1360,9 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                                 lemma_tag_nonempty(t@, k as int, j as int);
                             }
                         }
-                        let (ev, Ghost(ce)) = tag_event(t, k, j, empty);
+                        let ev = tag_event(t, k, j, empty, mt, lo, atts.len(), Ghost(atts@));
                         proof {
-                            c1 = c1 + ce;
+                            c1 = c1 + 1;
                         }
                         next = Some(j);
                         found = Some(ev);
@@ -1330,7 +1390,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
             next = r;
             if let Some(j) = r {
                 proof { lemma_leaf_event(t@, k as int, j, Kind::Ref); }
-                            found = Some(Event { kind: Kind::Ref, start: k, end: j, name_end: j });
+                            found = Some(Event { kind: Kind::Ref, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 });
             }
         } else if is_char(t[k]) {
             let (r, Ghost(c2)) = rec_char_data(t, k);
@@ -1351,7 +1411,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                 proof {
                     assert(not_lt_amp()(t@[k as int]));
                 }
-                found = Some(Event { kind: Kind::CharData, start: k, end: j, name_end: j });
+                found = Some(Event { kind: Kind::CharData, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 });
             }
         } else {
             proof {
@@ -1371,7 +1431,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         }
                     }
                 }
-                return (None, evs, Ghost(cost));
+                return (None, evs, atts, Ghost(cost));
             },
             Some(j) => {
                 proof {
@@ -1379,12 +1439,13 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                 }
                 let ev = match found {
                     Some(e) => e,
-                    None => Event { kind: Kind::CharData, start: k, end: j, name_end: j },
+                    None => Event { kind: Kind::CharData, start: k, end: j, name_end: j, att_lo: 0, att_hi: 0 },
                 };
                 proof {
                     assert(found is Some);
                     assert(event_ok(t@, ev) && ev.start == k && ev.end == j);
                     lemma_tiles_push(t@, evs@, i as int, k as int, ev);
+                    lemma_tags_atts_push(t@, evs@, atts@, ev);
                 }
                 evs.push(ev);
                 proof {
@@ -1398,7 +1459,7 @@ pub fn rec_element(t: &[u32], i: usize) -> (r: (Option<usize>, Vec<Event>, Ghost
                         assert(rem(0)(t@.subrange(j as int, j as int)));
                         assert(p_element()(t@.subrange(i as int, j as int)));
                     }
-                    return (Some(j), evs, Ghost(cost));
+                    return (Some(j), evs, atts, Ghost(cost));
                 }
                 k = j;
                 n = depth;

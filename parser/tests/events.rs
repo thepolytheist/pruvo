@@ -16,7 +16,7 @@ use pruvo_spec::interp::pi::w_pi;
 use pruvo_spec::interp::references::w_reference;
 
 fn check_at(t: &[u32], k: usize) -> usize {
-    let (r, evs, _) = rec_element(t, k);
+    let (r, evs, _, _) = rec_element(t, k);
     let Some(j) = r else {
         return 0;
     };

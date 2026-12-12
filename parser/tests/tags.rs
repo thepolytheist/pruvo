@@ -28,7 +28,11 @@ fn agree_at(t: &[u32], k: usize) {
         (None, None) => None,
         (Some(_), Some(_)) => panic!("both tags at {k} in {t:02X?}"),
     };
-    assert_eq!(rec_tag(t, k).0, want, "tag at {k} in {t:02X?}");
+    assert_eq!(
+        rec_tag(t, k, &mut Vec::new()).0,
+        want,
+        "tag at {k} in {t:02X?}"
+    );
     let etag = the_end(&w_etag(t, k), k, n, "ETag", t);
     assert_eq!(rec_etag(t, k).0, etag, "ETag at {k} in {t:02X?}");
 }

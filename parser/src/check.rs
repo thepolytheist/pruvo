@@ -5,6 +5,10 @@
 //!
 //! The rules on the document element are stated on the whole document as `prolog R Misc*`, for a
 //! language `R` of elements. `lemma_root` reduces each to `R` on the element the skeleton records.
+//!
+//! Each check takes the text `t` together with the skeleton `s` that `document::rec_document`
+//! built from that same text (`requires skeleton_ok(t@, *s)`): the skeleton's spans index into
+//! `t`, and only verified callers, which hold that precondition, may call these functions.
 
 #[cfg(verus_only)]
 use crate::seq::{lemma_cat_at, lemma_cat_sub, sub_lang};

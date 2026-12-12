@@ -2,6 +2,9 @@
 //! `STag`, [44] `EmptyElemTag` and [42] `ETag`, each recognized from a position with the one-end
 //! contract of `lex` and a ghost cost linear in what it read.
 
+use crate::atts::Att;
+#[cfg(verus_only)]
+use crate::atts::{att_ok, atts_tile, bd};
 #[cfg(verus_only)]
 use crate::lex::{cost_ok, longest_run, one_end};
 use crate::lex::{has_at, rec_att_value, rec_name, run_end};
@@ -212,12 +215,18 @@ proof fn lemma_attribute_at(t: Seq<u32>, i: int, m: int, a: int, b: int, k: int)
 }
 
 /// Production [41] `Attribute` from `i`: a name, white space, `=`, white space, a value.
-pub fn rec_attribute(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_attribute(t: &[u32], i: usize) -> (r: (Option<usize>, usize, Ghost<nat>))
     requires
         i <= t@.len(),
     ensures
         one_end(p_attribute(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 9, 10),
+        r.0 matches Some(p) ==> i < r.1 <= p && p_name_grammar()(t@.subrange(i as int, r.1 as int)) && longest_run(
+            name_char(),
+            t@,
+            i + 1,
+            r.1 as int,
+        ),
+        cost_ok(r.0, r.2@, t@, i as int, 9, 10),
 {
     proof {
         lemma_attribute_det(anything());
@@ -234,7 +243,7 @@ pub fn rec_attribute(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                     }
                 }
             }
-            return (None, Ghost(c1));
+            return (None, 0, Ghost(c1));
         },
     };
     let (a, Ghost(c2)) = run_end(t, m, &is_space, Ghost(space()));
@@ -244,7 +253,7 @@ pub fn rec_attribute(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                 lemma_attribute_at(t@, i as int, m as int, a as int, a as int, k);
             }
         }
-        return (None, Ghost(c1 + c2));
+        return (None, m, Ghost(c1 + c2));
     }
     let (b, Ghost(c3)) = run_end(t, a + 1, &is_space, Ghost(space()));
     let (v, Ghost(c4)) = rec_att_value(t, b);
@@ -254,9 +263,14 @@ pub fn rec_attribute(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
             lemma_attribute_at(t@, i as int, m as int, a as int, b as int, k);
         }
     }
+    proof {
+        if let Some(j) = v {
+            lemma_attribute_at(t@, i as int, m as int, a as int, b as int, j as int);
+        }
+    }
     match v {
-        Some(j) => (Some(j), Ghost(c1 + c2 + c3 + c4)),
-        None => (None, Ghost(c1 + c2 + c3 + c4)),
+        Some(j) => (Some(j), m, Ghost(c1 + c2 + c3 + c4)),
+        None => (None, m, Ghost(c1 + c2 + c3 + c4)),
     }
 }
 
@@ -346,6 +360,8 @@ proof fn lemma_star_first(a: Lang, s: Seq<u32>) -> (p: int)
 
 /// One step of a tag's tail from `k`: with `a` the first non-white-space position, a tail either
 /// closes at `a`, or starts with `S Attribute` whose attribute begins at `a > k`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 proof fn lemma_tail_step(cl: Seq<u32>, t: Seq<u32>, k: int, a: int, e: int) -> (p: int)
     requires
         closer(cl),
@@ -657,18 +673,130 @@ pub open spec fn tag_found(t: Seq<u32>, i: int, r: Option<(usize, bool)>) -> boo
     }
 }
 
+/// The parts of a tag found from `i` to `j`, closing with `cl`: `<`, the name `t[i + 1..m]`, the
+/// attributes `v[lo..hi]` from `m`, and `S? cl` from where they end.
+pub open spec fn tag_parts(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int) -> bool {
+    &&& 0 <= i
+    &&& i + 1 < m <= j <= t.len()
+    &&& t[i] == 0x3C
+    &&& p_name_grammar()(t.subrange(i + 1, m))
+    &&& longest_run(name_char(), t, i + 2, m)
+    &&& atts_tile(t, v, lo, hi, m)
+    &&& closer(cl)
+    &&& bd(v, lo, m, hi) <= j
+    &&& close_of(cl)(t.subrange(bd(v, lo, m, hi), j))
+}
+
+/// The closing literal of a tag: `/>` for an empty-element tag, `>` for a start tag.
+pub open spec fn cl_of(empty: bool) -> Seq<u32> {
+    if empty {
+        seq![0x2Fu32, 0x3Eu32]
+    } else {
+        seq![0x3Eu32]
+    }
+}
+
+/// A run of attributes stays one when more are pushed after it.
+pub proof fn lemma_tile_grow(t: Seq<u32>, v: Seq<Att>, w: Seq<Att>, lo: int, hi: int, m: int)
+    requires
+        atts_tile(t, v, lo, hi, m),
+        w.len() >= v.len(),
+        w.subrange(0, v.len() as int) == v,
+    ensures
+        atts_tile(t, w, lo, hi, m),
+{
+    assert forall|x: int| lo <= x < hi implies att_ok(t, bd(w, lo, m, x), #[trigger] w[x]) by {
+        assert(w[x] == w.subrange(0, v.len() as int)[x]);
+        assert(att_ok(t, bd(v, lo, m, x), v[x]));
+        if x > lo {
+            assert(w[x - 1] == w.subrange(0, v.len() as int)[x - 1]);
+        }
+    }
+}
+
+/// No attributes yet, from `m`.
+proof fn lemma_tile_empty(t: Seq<u32>, v: Seq<Att>, m: int)
+    requires
+        0 <= m <= t.len(),
+    ensures
+        atts_tile(t, v, v.len() as int, v.len() as int, m),
+        bd(v, v.len() as int, m, v.len() as int) == m,
+{
+}
+
+/// An attribute read after white space from `k`.
+proof fn lemma_att_make(t: Seq<u32>, k: int, a: Att)
+    requires
+        0 <= k < a.start < a.name_end <= a.end <= t.len(),
+        forall|q: int| k <= q < a.start ==> space()(#[trigger] t[q]),
+        p_name_grammar()(t.subrange(a.start as int, a.name_end as int)),
+        longest_run(name_char(), t, a.start + 1, a.name_end as int),
+        p_attribute()(t.subrange(a.start as int, a.end as int)),
+        forall|e: int| a.start <= e <= t.len() && #[trigger] p_attribute()(t.subrange(a.start as int, e)) ==> e == a.end,
+    ensures
+        att_ok(t, k, a),
+{
+}
+
+/// One more attribute, from white space at `k`.
+proof fn lemma_tile_push(t: Seq<u32>, v: Seq<Att>, lo: int, m: int, k: int, a: Att)
+    requires
+        atts_tile(t, v, lo, v.len() as int, m),
+        k == bd(v, lo, m, v.len() as int),
+        att_ok(t, k, a),
+    ensures
+        atts_tile(t, v.push(a), lo, (v.len() + 1) as int, m),
+        bd(v.push(a), lo, m, (v.len() + 1) as int) == a.end,
+{
+    let w = v.push(a);
+    assert forall|x: int| lo <= x < v.len() + 1 implies att_ok(t, bd(w, lo, m, x), #[trigger] w[x]) by {
+        if x < v.len() {
+            assert(w[x] == v[x]);
+            assert(att_ok(t, bd(v, lo, m, x), v[x]));
+            if x > lo {
+                assert(w[x - 1] == v[x - 1]);
+            }
+        } else {
+            if x > lo {
+                assert(w[x - 1] == v[x - 1]);
+            }
+        }
+    }
+}
+
 /// [40] `STag` or [44] `EmptyElemTag` from `i`: `<`, a name, then `S Attribute` pieces until
 /// `S? >` or `S? />`. At most fifteen steps per character plus five.
-pub fn rec_tag(t: &[u32], i: usize) -> (r: (Option<(usize, bool)>, Ghost<nat>))
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub fn rec_tag(t: &[u32], i: usize, atts: &mut Vec<Att>) -> (r: (Option<(usize, bool)>, usize, Ghost<nat>))
     requires
         i <= t@.len(),
     ensures
         tag_found(t@, i as int, r.0),
+        final(atts)@.len() >= old(atts)@.len(),
+        final(atts)@.subrange(0, old(atts)@.len() as int) == old(atts)@,
+        r.0 matches Some((j, empty)) ==> tag_parts(
+            t@,
+            i as int,
+            r.1 as int,
+            final(atts)@,
+            old(atts)@.len() as int,
+            final(atts)@.len() as int,
+            cl_of(empty),
+            j as int,
+        ),
         match r.0 {
-            Some((j, _)) => r.1@ <= 15 * (j - i) + 5,
-            None => r.1@ <= 15 * (t@.len() - i) + 5,
+            Some((j, _)) => r.2@ <= 15 * (j - i) + 5,
+            None => r.2@ <= 15 * (t@.len() - i) + 5,
         },
 {
+    hide(atts_tile);
+    hide(att_ok);
+    let ghost lo = atts@.len() as int;
+    let ghost v0 = atts@;
+    proof {
+        assert(atts@.subrange(0, lo) =~= v0);
+    }
     let ghost gt = seq![0x3Eu32];
     let ghost sl = seq![0x2Fu32, 0x3Eu32];
     proof {
@@ -692,7 +820,7 @@ pub fn rec_tag(t: &[u32], i: usize) -> (r: (Option<(usize, bool)>, Ghost<nat>))
             }
             assert(closer(gt) && closer(sl));
         }
-        return (None, Ghost(1));
+        return (None, 0, Ghost(1));
     }
     let (nm, Ghost(c1)) = rec_name(t, i + 1);
     let m = match nm {
@@ -713,7 +841,7 @@ pub fn rec_tag(t: &[u32], i: usize) -> (r: (Option<(usize, bool)>, Ghost<nat>))
                 }
                 assert(closer(gt) && closer(sl));
             }
-            return (None, Ghost(c1 + 1));
+            return (None, 0, Ghost(c1 + 1));
         },
     };
     proof {
@@ -725,6 +853,7 @@ pub fn rec_tag(t: &[u32], i: usize) -> (r: (Option<(usize, bool)>, Ghost<nat>))
         assert(t@.subrange(m as int, m as int).len() == 0);
         assert(closer(gt) && closer(sl));
         assert(tail_inv(t@, m as int, m as int));
+        lemma_tile_empty(t@, atts@, m as int);
     }
     let mut k = m;
     let ghost mut cost: nat = c1 + 1;
@@ -740,6 +869,15 @@ pub fn rec_tag(t: &[u32], i: usize) -> (r: (Option<(usize, bool)>, Ghost<nat>))
                 t@.subrange(i as int, e),
             ) == (m <= e && tail_of(cl)(t@.subrange(m as int, e))),
             cost <= 15 * (k - i) + 3,
+            atts@.len() >= lo,
+            atts@.subrange(0, lo) == v0,
+            v0 == old(atts)@,
+            lo == old(atts)@.len(),
+            atts_tile(t@, atts@, lo, atts@.len() as int, m as int),
+            k == bd(atts@, lo, m as int, atts@.len() as int),
+            t@[i as int] == 0x3C,
+            p_name_grammar()(t@.subrange(i + 1, m as int)),
+            longest_run(name_char(), t@, i + 2, m as int),
         decreases n - k,
     {
         let (a, Ghost(c2)) = run_end(t, k, &is_space, Ghost(space()));
@@ -752,37 +890,47 @@ pub fn rec_tag(t: &[u32], i: usize) -> (r: (Option<(usize, bool)>, Ghost<nat>))
                 lemma_tag_forms();
                 assert(t@.subrange(a as int, a + 1) =~= gt);
                 lemma_tag_close(t@, i as int, m as int, k as int, a as int, gt, sl);
+                lemma_close_at(gt, t@, k as int, a as int, a + 1);
             }
-            return (Some((a + 1, false)), Ghost(cost));
+            return (Some((a + 1, false)), m, Ghost(cost));
         }
         if n - a >= 2 && t[a] == 0x2F && t[a + 1] == 0x3E {
             proof {
                 lemma_tag_forms();
                 assert(t@.subrange(a as int, a + 2) =~= sl);
                 lemma_tag_close(t@, i as int, m as int, k as int, a as int, sl, gt);
+                lemma_close_at(sl, t@, k as int, a as int, a + 2);
             }
-            return (Some((a + 2, true)), Ghost(cost));
+            return (Some((a + 2, true)), m, Ghost(cost));
         }
         if a == k {
             proof {
                 lemma_tag_forms();
                 lemma_tag_stuck(t@, i as int, m as int, k as int, a as int, gt, sl);
             }
-            return (None, Ghost(cost));
+            return (None, m, Ghost(cost));
         }
-        let (at, Ghost(c3)) = rec_attribute(t, a);
+        let (at, ne, Ghost(c3)) = rec_attribute(t, a);
         match at {
             None => {
                 proof {
                     lemma_tag_forms();
                     lemma_tag_stuck(t@, i as int, m as int, k as int, a as int, gt, sl);
                 }
-                return (None, Ghost(cost + c3));
+                return (None, m, Ghost(cost + c3));
             },
             Some(p) => {
                 proof {
                     lemma_tag_advance(t@, m as int, k as int, a as int, p as int);
-                    cost = cost + c3;
+                    let att = Att { start: a, name_end: ne, end: p };
+                    lemma_att_make(t@, k as int, att);
+                    lemma_tile_push(t@, atts@, lo, m as int, k as int, att);
+                    cost = cost + c3 + 4;
+                }
+                let ghost before = atts@;
+                atts.push(Att { start: a, name_end: ne, end: p });
+                proof {
+                    assert(atts@.subrange(0, lo) =~= before.subrange(0, lo));
                 }
                 k = p;
             },
