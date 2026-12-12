@@ -442,7 +442,7 @@ proof fn lemma_prolog_with(t: Seq<u32>, x0: int, d: Option<Doctype>, i: int)
 
 /// Production [1] `document`: the skeleton of the text when it is one, and nothing otherwise.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(40)]
+#[verifier::rlimit(80)]
 pub fn rec_document(t: &[u32]) -> (r: (Option<Skeleton>, Ghost<nat>))
     ensures
         r.0 is Some == p_document()(t@),

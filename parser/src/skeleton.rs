@@ -16,7 +16,7 @@ use pruvo_spec::comment::p_comment;
 #[cfg(verus_only)]
 use pruvo_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_spec::dtd::{p_int_subset, p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
 use pruvo_spec::element::p_element;
 #[cfg(verus_only)]
@@ -125,12 +125,14 @@ pub proof fn lemma_items_push(t: Seq<u32>, v: Seq<Item>, i: int, k: int, it: Ite
 
 // --- The internal subset and the document type declaration ---------------------------------------
 
-/// The internal subset: its span `[start, end)`, between `[` and `]`, and its items.
+/// The internal subset: its span `[start, end)`, between `[` and `]`, its items, and whether it
+/// meets WFC PEs in Internal Subset (`dtd::wfc_pes_in_internal_subset`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Subset {
     pub start: usize,
     pub end: usize,
     pub items: Vec<Item>,
+    pub pes_ok: bool,
 }
 
 /// The text of the internal subset `o`, empty when there is none.
@@ -141,10 +143,16 @@ pub open spec fn sub_x(t: Seq<u32>, o: Option<Subset>) -> Seq<u32> {
     }
 }
 
-/// The internal subset `o`, if any, lies in `[i, j)` and its items cover it.
+/// The internal subset `o`, if any, lies in `[i, j)`, its items cover it, it is a [28b]
+/// `intSubset`, and `pes_ok` says whether it meets WFC PEs in Internal Subset.
 pub open spec fn subset_ok(t: Seq<u32>, o: Option<Subset>, i: int, j: int) -> bool {
     match o {
-        Some(s) => i <= s.start <= s.end < j && items_tile(t, s.items@, s.start as int, s.end as int, subset_kind()),
+        Some(s) => {
+            &&& i <= s.start <= s.end < j
+            &&& items_tile(t, s.items@, s.start as int, s.end as int, subset_kind())
+            &&& p_int_subset()(t.subrange(s.start as int, s.end as int))
+            &&& s.pes_ok == wfc_pes_in_internal_subset()(t.subrange(s.start as int, s.end as int))
+        },
         None => true,
     }
 }

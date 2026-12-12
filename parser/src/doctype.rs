@@ -11,6 +11,8 @@ use crate::decls::{
     lemma_name_then, lemma_notation_open, lemma_s_class, lemma_s_span, lemma_s_then,
     lemma_starts_not_name, ws_to,
 };
+#[cfg(verus_only)]
+use crate::decls::{evp, lemma_entity_decl_sub};
 use crate::decls::{rec_close_gt, rec_entity_decl, rec_external_id, rec_notation_decl};
 #[cfg(verus_only)]
 use crate::elemdecl::lemma_decl_words;
@@ -39,6 +41,8 @@ use pruvo_spec::dtd::*;
 use pruvo_spec::element_decl::p_element_decl;
 #[cfg(verus_only)]
 use pruvo_spec::entities::{doctypedecl_with, exactly, subset_part};
+#[cfg(verus_only)]
+use pruvo_spec::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
 use pruvo_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
 #[cfg(verus_only)]
@@ -157,12 +161,13 @@ pub proof fn lemma_md_heads(t: Seq<u32>, k: int, e: int)
 /// or `-` starts an element, entity, attribute-list or notation declaration, or a comment.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, bool, Ghost<nat>))
     requires
         k <= t@.len(),
     ensures
         one_end(p_markupdecl(), t@, k as int, r.0),
-        cost_ok(r.0, r.1@, t@, k as int, 175, 210),
+        r.0 matches Some(f) ==> r.1 == markupdecl_without_pe()(t@.subrange(k as int, f as int)),
+        cost_ok(r.0, r.2@, t@, k as int, 175, 210),
 {
     proof {
         assert forall|e: int| k <= e <= t@.len() implies #[trigger] p_markupdecl()(t@.subrange(k as int, e)) == (
@@ -181,7 +186,7 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
                 lemma_md_heads(t@, k as int, e);
             }
         }
-        return (None, Ghost(1));
+        return (None, false, Ghost(1));
     }
     let c1 = t[k + 1];
     let c2 = t[k + 2];
@@ -191,6 +196,7 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
         0
     };
     // Which of the six can start here; at most one.
+    let mut w = true;
     let (r, Ghost(c)) = if c1 == 0x3F {
         rec_pi(t, k)
     } else if c1 != 0x21 {
@@ -198,7 +204,9 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
     } else if c2 == 0x45 && k + 3 < n && c3 == 0x4C {
         rec_element_decl(t, k)
     } else if c2 == 0x45 {
-        rec_entity_decl(t, k)
+        let (r, we, c) = rec_entity_decl(t, k);
+        w = we;
+        (r, c)
     } else if c2 == 0x41 {
         rec_attlist_decl(t, k)
     } else if c2 == 0x4E {
@@ -232,8 +240,39 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
             lemma_md_heads(t@, k as int, e);
         }
         lemma_one_end_from(p_markupdecl(), l, t@, k as int, k as int, r);
+        if let Some(f) = r {
+            lemma_md_heads(t@, k as int, f as int);
+            lemma_mdw(t@, k as int, f as int, w);
+        }
     }
-    (r, Ghost(c + 1))
+    (r, w, Ghost(c + 1))
+}
+
+/// A declaration free of `PEReference` is a declaration whose entity value, if it is an entity
+/// declaration, is free of them.
+proof fn lemma_mdw(t: Seq<u32>, k: int, f: int, w: bool)
+    requires
+        0 <= k <= f <= t.len(),
+        p_markupdecl()(t.subrange(k, f)),
+        p_entity_decl()(t.subrange(k, f)) ==> w == entity_decl_with(evp())(t.subrange(k, f)),
+        !p_entity_decl()(t.subrange(k, f)) ==> w,
+    ensures
+        w == markupdecl_without_pe()(t.subrange(k, f)),
+{
+    let y = t.subrange(k, f);
+    lemma_md_heads(t, k, f);
+    lemma_entity_decl_sub();
+    if p_entity_decl()(y) {
+        assert(!p_element_decl()(y));
+        assert(!p_attlist_decl()(y));
+        assert(!p_notation_decl()(y));
+        assert(!p_pi()(y));
+        assert(!p_comment()(y));
+    } else {
+        if entity_decl_with(evp())(y) {
+            assert(p_entity_decl()(y));
+        }
+    }
 }
 
 // --- intSubset ([28b]) and its close --------------------------------------------------------------
@@ -241,6 +280,26 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, Ghost<nat>))
 /// One piece of [28b]: `markupdecl | DeclSep`.
 pub open spec fn piece() -> Lang {
     alt(p_markupdecl(), p_decl_sep())
+}
+
+/// One piece of [28b] free of `PEReference` inside declarations: `markupdecl` with its entity
+/// values free of them, or `DeclSep` (`dtd::wfc_pes_in_internal_subset`).
+pub open spec fn pw() -> Lang {
+    alt(markupdecl_without_pe(), p_decl_sep())
+}
+
+/// A piece free of `PEReference` is a piece.
+pub proof fn lemma_pw_sub()
+    ensures
+        sub_lang(pw(), piece()),
+        wfc_pes_in_internal_subset() == star(pw()),
+{
+    lemma_entity_decl_sub();
+    assert forall|w: Seq<u32>| #[trigger] pw()(w) implies piece()(w) by {
+        if entity_decl_with(evp())(w) {
+            assert(p_entity_decl()(w));
+        }
+    }
 }
 
 /// `']' S? '>'`, what follows the internal subset.
@@ -290,6 +349,43 @@ pub open spec fn subset_closed(t: Seq<u32>, s: Subset, k: int, f: int) -> bool {
     &&& p_int_subset()(t.subrange(k, s.end as int))
     &&& items_tile(t, s.items@, k, s.end as int, subset_kind())
     &&& close_gt_l()(t.subrange(s.end + 1, f))
+    &&& s.pes_ok == wfc_pes_in_internal_subset()(t.subrange(k, s.end as int))
+}
+
+/// A piece found from `j` to `p`: it is free of `PEReference` exactly when `wd` says so, and
+/// nothing else free of them starts at `j`.
+proof fn lemma_pw_at(t: Seq<u32>, j: int, p: int, wd: bool)
+    requires
+        0 <= j < p <= t.len(),
+        ends_only(piece(), t, j, p),
+        t[j] == 0x25 ==> wd,
+        t[j] != 0x25 ==> p_markupdecl()(t.subrange(j, p)) && wd == markupdecl_without_pe()(t.subrange(j, p)),
+        t[j] == 0x3C || t[j] == 0x25,
+    ensures
+        wd ==> pw()(t.subrange(j, p)),
+        wd ==> forall|x: int| j <= x <= t.len() && #[trigger] pw()(t.subrange(j, x)) ==> x == p,
+        !wd ==> ends_none(pw(), t, j),
+{
+    lemma_pw_sub();
+    lemma_pi_comment_words();
+    lemma_piece_at(t, j, p);
+    if wd && t[j] == 0x25 {
+        assert(p_pe_reference()(t.subrange(j, p)));
+    }
+    assert forall|x: int| j <= x <= t.len() && #[trigger] pw()(t.subrange(j, x)) implies x == p && (t[j] != 0x25
+        ==> markupdecl_without_pe()(t.subrange(j, x))) by {
+        assert(piece()(t.subrange(j, x)));
+        if t[j] != 0x25 && p_decl_sep()(t.subrange(j, x)) {
+            lemma_piece_at(t, j, x);
+            if p_pe_reference()(t.subrange(j, x)) {
+                lemma_lit_char(str("%"), cat(p_name_grammar(), lit(str(";"))), t, j, x, 0);
+            }
+            if p_s()(t.subrange(j, x)) {
+                lemma_plus_class(space(), t.subrange(j, x));
+                assert(t.subrange(j, x)[0] == t[j]);
+            }
+        }
+    }
 }
 
 /// `intSubset ']' S? '>'` from `k`. Each round: white space is one piece of `S`; `%` a reference;
@@ -309,20 +405,26 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
 {
     let mut j = k;
     let mut v: Vec<Item> = Vec::new();
+    // Whether the pieces so far are free of `PEReference` inside declarations.
+    let mut ok = true;
     // The vector's growth: 16 up front, and 4 for each push.
     let ghost mut cost: nat = 16;
     proof {
         lemma_star_start(piece(), sub_close(), t@, k as int);
+        lemma_star_start(pw(), sub_close(), t@, k as int);
     }
     loop
         invariant
             k <= j <= t@.len(),
             star_inv(piece(), sub_close(), t@, k as int, j as int),
+            ok ==> star_inv(pw(), sub_close(), t@, k as int, j as int),
+            !ok ==> forall|e: int| k <= e <= t@.len() ==> !#[trigger] star_then(pw(), sub_close())(t@.subrange(k as int, e)),
             items_tile(t@, v@, k as int, j as int, subset_kind()),
             cost <= 404 * (j - k) + 16,
         decreases t@.len() - j,
     {
         proof {
+            lemma_pw_sub();
             lemma_pi_comment_words();
             lemma_lit_starts(str("]"), close_gt_l(), space());
             assert forall|x: int| j <= x <= t@.len() implies (#[trigger] sub_close()(t@.subrange(j as int, x))) ==> j
@@ -347,6 +449,15 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                     }
                 }
                 lemma_star_advance_run(piece(), sub_close(), space(), t@, k as int, j as int, a as int);
+                if ok {
+                    assert(pw()(t@.subrange(j as int, a as int)));
+                    assert forall|r: int, x: int| j <= r < a && r <= x <= t@.len() && #[trigger] pw()(
+                        t@.subrange(r, x),
+                    ) implies x <= a by {
+                        assert(piece()(t@.subrange(r, x)));
+                    }
+                    lemma_star_advance_run(pw(), sub_close(), space(), t@, k as int, j as int, a as int);
+                }
                 let it = Item { kind: Part::S, start: j, end: a };
                 assert(part_lang(it.kind) == p_s());
                 lemma_items_push(t@, v@, k as int, j as int, it, subset_kind());
@@ -374,12 +485,23 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                 assert(p_int_subset() == star(piece()));
                 if let Some(f) = rf {
                     lemma_cat_lit(str("]"), close_gt_l(), t@, j as int, f as int);
+                    lemma_pw_sub();
+                    if ok {
+                        assert(in_star(pw(), t@.subrange(k as int, j as int)));
+                        assert(star(pw())(t@.subrange(k as int, j as int)));
+                    } else if star(pw())(t@.subrange(k as int, j as int)) {
+                        assert(sub_close()(t@.subrange(j as int, f as int)));
+                        lemma_cat_at(star(pw()), sub_close(), t@, k as int, j as int, f as int);
+                        assert(star_then(pw(), sub_close())(t@.subrange(k as int, f as int)));
+                    }
+                    assert(ok == wfc_pes_in_internal_subset()(t@.subrange(k as int, j as int)));
                 }
             }
-            return (rf, Subset { start: k, end: j, items: v }, Ghost(cost + cf + 2));
+            return (rf, Subset { start: k, end: j, items: v, pes_ok: ok }, Ghost(cost + cf + 2));
         } else if j < t.len() && (t[j] == 0x25 || t[j] == 0x3C) {
-            let (rp, Ghost(cp)) = if t[j] == 0x25 {
-                rec_pe_reference(t, j)
+            let (rp, wd, Ghost(cp)) = if t[j] == 0x25 {
+                let (rp, cp) = rec_pe_reference(t, j);
+                (rp, true, cp)
             } else {
                 rec_markupdecl(t, j)
             };
@@ -407,19 +529,28 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                         assert(piece()(t@.subrange(j as int, p as int)));
                         lemma_piece_at(t@, j as int, p as int);
                         lemma_star_advance(piece(), sub_close(), t@, k as int, j as int, p as int);
+                        if ok {
+                            lemma_pw_at(t@, j as int, p as int, wd);
+                            if wd {
+                                lemma_star_advance(pw(), sub_close(), t@, k as int, j as int, p as int);
+                            } else {
+                                lemma_star_close(pw(), sub_close(), t@, k as int, j as int, None);
+                            }
+                        }
                         let it = Item { kind: if t@[j as int] == 0x25 { Part::PERef } else { Part::Decl }, start: j, end: p };
                         assert(item_ok(t@, it));
                         lemma_items_push(t@, v@, k as int, j as int, it, subset_kind());
                         cost = cost + cp + 6;
                     }
                     v.push(Item { kind: if t[j] == 0x25 { Part::PERef } else { Part::Decl }, start: j, end: p });
+                    ok = ok && wd;
                     j = p;
                 },
                 None => {
                     proof {
                         lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
                     }
-                    return (None, Subset { start: k, end: j, items: v }, Ghost(cost + cp + 2));
+                    return (None, Subset { start: k, end: j, items: v, pes_ok: false }, Ghost(cost + cp + 2));
                 },
             }
         } else {
@@ -431,7 +562,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                 }
                 lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
             }
-            return (None, Subset { start: k, end: j, items: v }, Ghost(cost + 2));
+            return (None, Subset { start: k, end: j, items: v, pes_ok: false }, Ghost(cost + 2));
         }
     }
 }

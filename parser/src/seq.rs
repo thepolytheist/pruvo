@@ -67,6 +67,38 @@ pub proof fn lemma_cat_at(a: Lang, b: Lang, t: Seq<u32>, i: int, k: int, j: int)
     assert(y.subrange(k - i, y.len() as int) =~= t.subrange(k, j));
 }
 
+/// Every string of `a` is one of `b`.
+pub open spec fn sub_lang(a: Lang, b: Lang) -> bool {
+    forall|w: Seq<u32>| #[trigger] a(w) ==> b(w)
+}
+
+/// Concatenation keeps inclusion.
+pub proof fn lemma_cat_sub(a1: Lang, a2: Lang, b1: Lang, b2: Lang)
+    requires
+        sub_lang(a1, a2),
+        sub_lang(b1, b2),
+    ensures
+        sub_lang(cat(a1, b1), cat(a2, b2)),
+{
+    assert forall|w: Seq<u32>| #[trigger] cat(a1, b1)(w) implies cat(a2, b2)(w) by {
+        let i = choose|i: int| 0 <= i <= w.len() && a1(w.subrange(0, i)) && b1(w.subrange(i, w.len() as int));
+        assert(a2(w.subrange(0, i)));
+    }
+}
+
+/// A part of a language that starts outside `c` starts outside it too.
+pub proof fn lemma_starts_sub(a: Lang, b: Lang, c: spec_fn(u32) -> bool)
+    requires
+        sub_lang(a, b),
+        starts_outside(b, c),
+    ensures
+        starts_outside(a, c),
+{
+    assert forall|w: Seq<u32>| #[trigger] a(w) implies w.len() >= 1 && !c(w[0]) by {
+        assert(b(w));
+    }
+}
+
 /// A part that does not start at `i` leaves nothing for the rest.
 pub proof fn lemma_cat_none(a: Lang, b: Lang, t: Seq<u32>, i: int, e: int)
     requires
