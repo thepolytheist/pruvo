@@ -1,6 +1,8 @@
 # 0019: Bind's cost, and the T4b term for it
 
-- **Status:** Proposed.
+- **Status:** Accepted (#163; accepted 2026-12-12). The amended `work_bound`, with `bind_work`
+  and the declaration tree's sums, is in `parser/src/theorems.rs` (the PR after #163) and frozen
+  with the rest of T4b.
 - **Date:** 2026-12-12
 - **Plan step:** Phase 3, decision 0018 step 5 (Bind). This record settles the open problem that
   decision 0018, section 1, left for this step. It amends T4b (decision 0017), whose statement is
@@ -124,8 +126,8 @@ the text is not a document. Its parts:
   declaration that holds it.
 - `S(x)` is the sum of the lengths of the tree's texts.
 - `m(x)` is the number of its nodes.
-- `R(x)` is the sum of the lengths of the non-root nodes' texts that contain a [69]
-  `PEReference`. Only these replacement texts can have a hole beneath them. A replacement text
+- `R(x)` is the sum of the lengths of the non-root nodes' texts that have a [69] `PEReference`
+  among their items (a `%` in a comment, a processing instruction or a literal does not count). Only these replacement texts can have a hole beneath them. A replacement text
   without a reference has no hole, and neither does one whose references all lead to texts
   without holes, so Bind reuses their readings in any state (section 1).
 - `bind_work(x)` is `2 · S(x) + (m(x) + 2) · R(x)` when the document is `standalone='yes'`, and
