@@ -4,12 +4,14 @@
 //! `w_pe_reference`, `w_xml_decl`); and the internal subset and the document element are those of
 //! the spec's split (`interp::split::document_split`). The internal subset's rules read off the
 //! skeleton (`check::subset_result`) agree with `interp::dtd::check_int_subset`, and Element Type
-//! Match (`check::type_match_result`) with `interp::document::is_document_type_match`. On
-//! hand-picked texts and on the W3C suite's documents up to 2 KiB.
+//! Match (`check::type_match_result`) with `interp::document::is_document_type_match`, and Unique
+//! Att Spec (`check::unique_att_result`) with `interp::document::is_document_unique_att_spec` and
+//! with a direct comparison of the recorded attribute names. On hand-picked texts and on the W3C
+//! suite's documents up to 2 KiB.
 
 mod common;
 
-use pruvo_parser::check::{subset_result, type_match_result};
+use pruvo_parser::check::{subset_result, type_match_result, unique_att_result};
 use pruvo_parser::doctype::rec_markupdecl;
 use pruvo_parser::document::rec_document;
 use pruvo_parser::element::Kind;
@@ -47,8 +49,14 @@ fn check_items(t: &[u32], v: &[Item], i: usize, j: usize, misc: bool) {
     assert_eq!(k, j, "items end at {k}, not {j}, in {t:02X?}");
 }
 
-/// The attributes each tag records: after white space, a name, an `Attribute` ending where the
-/// tag says; and whether some tag repeats a name.
+/// Whether `c` is [3] `S`.
+fn is_space(c: u32) -> bool {
+    c == 0x20 || c == 0x9 || c == 0xA || c == 0xD
+}
+
+/// The attributes each tag records: after white space, a name that ends at the first character
+/// that cannot continue it, an `Attribute` ending where the tag says, and after the last one only
+/// white space and the tag's `>` or `/>`; and whether some tag repeats a name.
 fn check_atts(t: &[u32], s: &Skeleton) -> bool {
     let mut repeats = false;
     for ev in &s.body.events {
@@ -63,12 +71,13 @@ fn check_atts(t: &[u32], s: &Skeleton) -> bool {
                 "no white space before the attribute at {} in {t:02X?}",
                 a.start
             );
-            assert!(
-                t[k..a.start]
-                    .iter()
-                    .all(|&c| c == 0x20 || c == 0x9 || c == 0xA || c == 0xD)
-            );
+            assert!(t[k..a.start].iter().all(|&c| is_space(c)));
             assert!(is_name(&t[a.start..a.name_end]));
+            assert!(
+                !is_name(&t[a.start..a.name_end + 1]),
+                "the name at {} goes on in {t:02X?}",
+                a.start
+            );
             assert!(
                 w_attribute(t, a.start).get(a.end),
                 "attribute at {} in {t:02X?}",
@@ -76,6 +85,18 @@ fn check_atts(t: &[u32], s: &Skeleton) -> bool {
             );
             k = a.end;
         }
+        let close: &[u32] = if ev.kind == Kind::EmptyTag {
+            &[0x2F, 0x3E]
+        } else {
+            &[0x3E]
+        };
+        assert!(ev.end >= k + close.len());
+        assert!(t[k..ev.end - close.len()].iter().all(|&c| is_space(c)));
+        assert_eq!(
+            &t[ev.end - close.len()..ev.end],
+            close,
+            "tag end in {t:02X?}"
+        );
         for (x, a) in atts.iter().enumerate() {
             for b in &atts[x + 1..] {
                 if t[a.start..a.name_end] == t[b.start..b.name_end] {
@@ -136,6 +157,11 @@ fn check(t: &[u32]) -> Option<Skeleton> {
         is_document_unique_att_spec(t),
         "unique attribute names in {t:02X?}"
     );
+    assert_eq!(
+        unique_att_result(t, &s).0,
+        is_document_unique_att_spec(t),
+        "unique att spec in {t:02X?}"
+    );
     check_items(t, &s.body.misc, s.body.el_end, t.len(), true);
     assert_eq!(s.body.events[0].start, i);
     assert_eq!(s.body.events[s.body.events.len() - 1].end, j);
@@ -165,6 +191,11 @@ fn hand_picked() {
         "<a:b></a:c>",
         "<a x='1' y=\"2\"><b x = '1' x='2'/></a>",
         "<a xmlns:p='u' p:x='1' x='2'  ></a>",
+        "<a x='1' x='2'/>",
+        "<a b='' c='' d='' e='' f='' g='' h='' b=''/>",
+        "<a h='' g='' f='' e='' d='' c='' bb='' b=''><b ab='1' a='2'/></a>",
+        "<a><b><c><d x='1' y='2' z='3' y='4'></d></c></b></a>",
+        "<a><b/><c x='1'/><d/>text</a>",
     ] {
         let t = u(s);
         assert!(check(&t).is_some(), "no skeleton for {s}");
@@ -198,7 +229,7 @@ fn w3c_suite() {
                 if !type_match_result(&n, &s).0 {
                     etm += 1;
                 }
-                if check_atts(&n, &s) {
+                if !unique_att_result(&n, &s).0 {
                     uas += 1;
                 }
                 if s.doctype.is_some_and(|d| d.subset.is_some()) {
@@ -210,7 +241,7 @@ fn w3c_suite() {
     }
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");
     eprintln!(
-        "checked {yes} skeletons ({subsets} with an internal subset, {pes} breaking PEs in Internal Subset, {etm} breaking Element Type Match, {uas} repeating an attribute name) on {seen} suite files"
+        "checked {yes} skeletons ({subsets} with an internal subset, {pes} breaking PEs in Internal Subset, {etm} breaking Element Type Match, {uas} breaking Unique Att Spec) on {seen} suite files"
     );
 }
 
@@ -231,7 +262,7 @@ fn mutation_corpus() {
                 if !type_match_result(&n, &s).0 {
                     etm += 1;
                 }
-                if check_atts(&n, &s) {
+                if !unique_att_result(&n, &s).0 {
                     uas += 1;
                 }
             }
@@ -239,6 +270,6 @@ fn mutation_corpus() {
         }
     }
     eprintln!(
-        "checked {yes} skeletons ({etm} breaking Element Type Match, {uas} repeating an attribute name) on {seen} corpus inputs"
+        "checked {yes} skeletons ({etm} breaking Element Type Match, {uas} breaking Unique Att Spec) on {seen} corpus inputs"
     );
 }
