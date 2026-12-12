@@ -100,11 +100,13 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
         forall|z: Lang, e: int|
             after_misc(z) && k <= e <= t@.len() ==> #[trigger] star_then(p_misc(), z)(t@.subrange(k as int, e)) == (r.0
                 <= e && z(t@.subrange(r.0 as int, e))),
+        forall|e: int| k <= e <= t@.len() && #[trigger] in_star(p_misc(), t@.subrange(k as int, e)) ==> e <= r.0,
         r.1@ <= 13 * (r.0 - k) + 5 * (t@.len() - r.0) + 9,
 {
     let mut j = k;
     let ghost mut cost: nat = 0;
     proof {
+        lemma_star_pass_start(p_misc(), t@, k as int);
         assert forall|z: Lang| after_misc(z) implies #[trigger] star_inv(p_misc(), z, t@, k as int, k as int) by {
             lemma_star_start(p_misc(), z, t@, k as int);
         }
@@ -114,6 +116,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
             k <= j <= t@.len(),
             in_star(p_misc(), t@.subrange(k as int, j as int)),
             forall|z: Lang| after_misc(z) ==> #[trigger] star_inv(p_misc(), z, t@, k as int, j as int),
+            star_pass(p_misc(), t@, k as int, j as int),
             cost <= 13 * (j - k),
         decreases t@.len() - j,
     {
@@ -140,6 +143,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                     lemma_star_advance_run(p_misc(), z, space(), t@, k as int, j as int, a as int);
                 }
                 lemma_star_append_run(t@, k as int, j as int, a as int);
+                lemma_star_pass_run(p_misc(), space(), t@, k as int, j as int, a as int);
                 cost = cost + ca + 2;
             }
             j = a;
@@ -188,6 +192,7 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                             lemma_star_advance(p_misc(), z, t@, k as int, j as int, p as int);
                         }
                         lemma_star_append_one(t@, k as int, j as int, p as int);
+                        lemma_star_pass_one(p_misc(), t@, k as int, j as int, p as int);
                         cost = cost + cp + 2;
                     }
                     j = p;
@@ -206,6 +211,14 @@ pub fn rec_misc_run(t: &[u32], k: usize) -> (r: (usize, Ghost<nat>))
                                 let y = t@.subrange(k as int, e);
                                 assert(y.subrange(0, j - k) =~= t@.subrange(k as int, j as int));
                                 assert(y.subrange(j - k, y.len() as int) =~= t@.subrange(j as int, e));
+                            }
+                        }
+                    }
+                    proof {
+                        assert forall|e: int| k <= e <= t@.len() && #[trigger] in_star(p_misc(), t@.subrange(k as int, e))
+                            implies e <= j by {
+                            if e > j {
+                                let p2 = lemma_in_star_first(p_misc(), t@, j as int, e);
                             }
                         }
                     }
