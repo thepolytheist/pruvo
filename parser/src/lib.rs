@@ -17,7 +17,9 @@
 //! [1]), with the composition lemmas they share ([`seq`]). [`document`] returns the document's
 //! skeleton ([`skeleton`], decision 0018, section 1): the spans of the prolog's items, the document
 //! type declaration and its internal subset's items, and the document element's events, which
-//! [`element`] records; it splits the text as the spec's `outcome::split_at` does.
+//! [`element`] records; it splits the text as the spec's `outcome::split_at` does. The checks
+//! before expansion read the skeleton ([`check`]): so far the internal subset's rules, with WFC PEs
+//! in Internal Subset decided while the subset is recognized ([`pes`]).
 
 #![forbid(unsafe_code)]
 
@@ -30,6 +32,7 @@ use vstd::prelude::*;
 use pruvo_spec as _;
 
 pub mod attlist;
+pub mod check;
 pub mod decl;
 pub mod decls;
 pub mod decode;
@@ -39,6 +42,7 @@ pub mod elemdecl;
 pub mod element;
 pub mod lex;
 pub mod normalize;
+pub mod pes;
 pub mod prolog;
 pub mod seq;
 pub mod skeleton;

@@ -11,6 +11,9 @@ use crate::lex::{cost_ok, one_end};
 use crate::lex::{
     has_at, rec_entity_value, rec_name, rec_pubid_literal, rec_system_literal, run_end,
 };
+use crate::pes::has_pct;
+#[cfg(verus_only)]
+use crate::pes::{lemma_ev_head, lemma_ev_no_pe, no_pct};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
@@ -18,8 +21,11 @@ use crate::tags::{close_of, closer, lemma_close_at};
 #[cfg(verus_only)]
 use pruvo_spec::common::{p_entity_value, p_pubid_literal, p_s, p_system_literal, space};
 #[cfg(verus_only)]
+use pruvo_spec::dtd::entity_value_without_pe;
+#[cfg(verus_only)]
 use pruvo_spec::entity_decl::{
-    p_entity_decl, p_entity_def, p_external_id, p_ge_decl, p_ndata_decl, p_pe_decl, p_pe_def,
+    entity_decl_with, entity_def_with, ge_decl_with, p_entity_decl, p_entity_def, p_external_id,
+    p_ge_decl, p_ndata_decl, p_pe_decl, p_pe_def, pe_decl_with, pe_def_with,
 };
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
@@ -886,6 +892,100 @@ pub open spec fn named(ge: bool) -> Lang {
     cat(p_name_grammar(), cat(p_s(), def_tail(ge)))
 }
 
+/// [9] `EntityValue` without `PEReference` (`dtd::entity_value_without_pe`), for WFC PEs in
+/// Internal Subset.
+pub open spec fn evp() -> Lang {
+    entity_value_without_pe()
+}
+
+/// `def_tail(ge)` with its `EntityValue` free of `PEReference`.
+pub open spec fn def_tail_w(ge: bool) -> Lang {
+    if ge {
+        cat(entity_def_with(evp()), close_gt_l())
+    } else {
+        cat(pe_def_with(evp()), close_gt_l())
+    }
+}
+
+/// `named(ge)` with its `EntityValue` free of `PEReference`.
+pub open spec fn named_w(ge: bool) -> Lang {
+    cat(p_name_grammar(), cat(p_s(), def_tail_w(ge)))
+}
+
+/// The forms free of `PEReference` are parts of the plain ones.
+pub proof fn lemma_w_sub(ge: bool)
+    ensures
+        sub_lang(def_tail_w(ge), def_tail(ge)),
+        sub_lang(named_w(ge), named(ge)),
+{
+    assert forall|w: Seq<u32>| #[trigger] evp()(w) implies p_entity_value()(w) by {
+        lemma_ev_no_pe(w);
+    }
+    let d1 = if ge { entity_def_with(evp()) } else { pe_def_with(evp()) };
+    let d2 = if ge { p_entity_def() } else { p_pe_def() };
+    assert(sub_lang(d1, d2));
+    assert(sub_lang(close_gt_l(), close_gt_l()));
+    lemma_cat_sub(d1, d2, close_gt_l(), close_gt_l());
+    assert(def_tail_w(ge) == cat(d1, close_gt_l()));
+    assert(def_tail(ge) == cat(d2, close_gt_l()));
+    assert(sub_lang(p_s(), p_s()));
+    assert(sub_lang(p_name_grammar(), p_name_grammar()));
+    lemma_cat_sub(p_s(), p_s(), def_tail_w(ge), def_tail(ge));
+    lemma_cat_sub(p_name_grammar(), p_name_grammar(), cat(p_s(), def_tail_w(ge)), cat(p_s(), def_tail(ge)));
+}
+
+/// The tail with an `ExternalID` is free of `PEReference` whenever it matches.
+proof fn lemma_dtw_ext(ge: bool, t: Seq<u32>, p: int, f: int)
+    requires
+        0 <= p <= f <= t.len(),
+        def_tail(ge)(t.subrange(p, f)),
+        p < t.len() ==> t[p] != 0x22 && t[p] != 0x27,
+    ensures
+        def_tail_w(ge)(t.subrange(p, f)),
+{
+    let d1 = if ge { entity_def_with(evp()) } else { pe_def_with(evp()) };
+    let d2 = if ge { p_entity_def() } else { p_pe_def() };
+    assert(def_tail(ge) == cat(d2, close_gt_l()));
+    let q = lemma_mid(d2, close_gt_l(), t, p, f);
+    if p_entity_value()(t.subrange(p, q)) {
+        lemma_ev_head(t.subrange(p, q));
+        assert(t.subrange(p, q)[0] == t[p]);
+    }
+    assert(d1(t.subrange(p, q)));
+    lemma_cat_at(d1, close_gt_l(), t, p, q, f);
+}
+
+/// The tail with an `EntityValue` ending at `j` is free of `PEReference` when the value has no `%`.
+proof fn lemma_dtw_ev(ge: bool, t: Seq<u32>, p: int, j: int, f: int)
+    requires
+        ends_only(p_entity_value(), t, p, j),
+        j <= f <= t.len(),
+        close_gt_l()(t.subrange(j, f)),
+    ensures
+        def_tail_w(ge)(t.subrange(p, f)) == no_pct(t.subrange(p, j)),
+{
+    lemma_ext_starts();
+    let d1 = if ge { entity_def_with(evp()) } else { pe_def_with(evp()) };
+    lemma_ev_head(t.subrange(p, j));
+    assert(t.subrange(p, j)[0] == t[p]);
+    lemma_ev_no_pe(t.subrange(p, j));
+    if def_tail_w(ge)(t.subrange(p, f)) {
+        let q = lemma_mid(d1, close_gt_l(), t, p, f);
+        if evp()(t.subrange(p, q)) {
+            lemma_ev_no_pe(t.subrange(p, q));
+        } else if ge {
+            let z = lemma_mid(p_external_id(), opt(p_ndata_decl()), t, p, q);
+            assert(t.subrange(p, z)[0] == t[p]);
+        } else {
+            assert(t.subrange(p, q)[0] == t[p]);
+        }
+    }
+    if no_pct(t.subrange(p, j)) {
+        assert(d1(t.subrange(p, j)));
+        lemma_cat_at(d1, close_gt_l(), t, p, j, f);
+    }
+}
+
 /// `NDataDecl? S? '>'`.
 pub open spec fn nd_close() -> Lang {
     cat(opt(p_ndata_decl()), close_gt_l())
@@ -1045,12 +1145,13 @@ fn rec_ndata_close(t: &[u32], j: usize) -> (r: (Option<usize>, Ghost<nat>))
 /// `EntityDef S? '>'` (`ge`) or `PEDef S? '>'` from `p`: a quote starts an `EntityValue`,
 /// anything else an `ExternalID`.
 #[verifier::spinoff_prover]
-fn rec_def_tail(t: &[u32], p: usize, ge: bool) -> (r: (Option<usize>, Ghost<nat>))
+fn rec_def_tail(t: &[u32], p: usize, ge: bool) -> (r: (Option<usize>, bool, Ghost<nat>))
     requires
         p <= t@.len(),
     ensures
         one_end(def_tail(ge), t@, p as int, r.0),
-        cost_ok(r.0, r.1@, t@, p as int, 10, 40),
+        r.0 matches Some(f) ==> r.1 == def_tail_w(ge)(t@.subrange(p as int, f as int)),
+        cost_ok(r.0, r.2@, t@, p as int, 11, 42),
 {
     let ghost ev_c = cat(p_entity_value(), close_gt_l());
     let ghost ex_c = if ge {
@@ -1090,7 +1191,14 @@ fn rec_def_tail(t: &[u32], p: usize, ge: bool) -> (r: (Option<usize>, Ghost<nat>
             }
             lemma_alt_ends(ev_c, ex_c, t@, p as int, rf, None);
         }
-        return (rf, Ghost(c0 + c1 + 1));
+        if let (Some(j), Some(_f)) = (rv, rf) {
+            let (pc, Ghost(c2)) = has_pct(t, p, j);
+            proof {
+                lemma_dtw_ev(ge, t@, p as int, j as int, _f as int);
+            }
+            return (rf, !pc, Ghost(c0 + c1 + c2 + 1));
+        }
+        return (rf, true, Ghost(c0 + c1 + 1));
     }
     let (rx, Ghost(c0)) = rec_external_id(t, p);
     let (rf, Ghost(c1)) = match rx {
@@ -1114,24 +1222,32 @@ fn rec_def_tail(t: &[u32], p: usize, ge: bool) -> (r: (Option<usize>, Ghost<nat>
             lemma_cat_ends(p_external_id(), close_gt_l(), t@, p as int, rx, rf);
         }
         lemma_alt_ends(ev_c, ex_c, t@, p as int, None, rf);
+        if let Some(f) = rf {
+            lemma_dtw_ext(ge, t@, p as int, f as int);
+        }
     }
-    (rf, Ghost(c0 + c1 + 1))
+    (rf, true, Ghost(c0 + c1 + 1))
 }
 
 /// `Name S` and the tail from `m`.
 #[verifier::spinoff_prover]
-fn rec_named(t: &[u32], m: usize, ge: bool) -> (r: (Option<usize>, Ghost<nat>))
+fn rec_named(t: &[u32], m: usize, ge: bool) -> (r: (Option<usize>, bool, Ghost<nat>))
     requires
         m <= t@.len(),
     ensures
         one_end(named(ge), t@, m as int, r.0),
-        cost_ok(r.0, r.1@, t@, m as int, 10, 44),
+        r.0 matches Some(f) ==> r.1 == named_w(ge)(t@.subrange(m as int, f as int)),
+        cost_ok(r.0, r.2@, t@, m as int, 11, 46),
 {
     let ghost rest = cat(p_s(), def_tail(ge));
     proof {
         lemma_starts_not_name();
         lemma_tails_start();
         lemma_starts_cat(p_s(), def_tail(ge), name_char());
+        lemma_w_sub(ge);
+        assert(starts_outside(def_tail(ge), space()));
+        lemma_starts_sub(def_tail_w(ge), def_tail(ge), space());
+        lemma_starts_cat(p_s(), def_tail_w(ge), name_char());
     }
     let (nm, Ghost(c0)) = rec_name(t, m);
     let n = match nm {
@@ -1144,12 +1260,12 @@ fn rec_named(t: &[u32], m: usize, ge: bool) -> (r: (Option<usize>, Ghost<nat>))
                     }
                 }
             }
-            return (None, Ghost(c0));
+            return (None, false, Ghost(c0));
         },
     };
     let (a, Ghost(c1)) = run_end(t, n, &is_space, Ghost(space()));
-    let (rt, Ghost(c2)) = if a == n {
-        (None, Ghost(0nat))
+    let (rt, ok, Ghost(c2)) = if a == n {
+        (None, false, Ghost(0nat))
     } else {
         rec_def_tail(t, a, ge)
     };
@@ -1165,24 +1281,29 @@ fn rec_named(t: &[u32], m: usize, ge: bool) -> (r: (Option<usize>, Ghost<nat>))
         }
         if let Some(f) = rt {
             assert(named(ge)(t@.subrange(m as int, f as int)));
+            lemma_name_then(cat(p_s(), def_tail_w(ge)), t@, m as int, n as int, f as int);
+            lemma_s_then(def_tail_w(ge), t@, n as int, a as int, f as int);
         }
     }
-    (rt, Ghost(c0 + c1 + c2))
+    (rt, ok, Ghost(c0 + c1 + c2))
 }
 
 /// Production [70] `EntityDecl` from `i`: [71] `GEDecl` or [72] `PEDecl`, told apart by the `%`
 /// after `<!ENTITY S`.
 #[verifier::spinoff_prover]
-pub fn rec_entity_decl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
+pub fn rec_entity_decl(t: &[u32], i: usize) -> (r: (Option<usize>, bool, Ghost<nat>))
     requires
         i <= t@.len(),
     ensures
         one_end(p_entity_decl(), t@, i as int, r.0),
-        cost_ok(r.0, r.1@, t@, i as int, 10, 64),
+        r.0 matches Some(f) ==> r.1 == entity_decl_with(evp())(t@.subrange(i as int, f as int)),
+        cost_ok(r.0, r.2@, t@, i as int, 11, 66),
 {
     let open: [u32; 8] = [0x3C, 0x21, 0x45, 0x4E, 0x54, 0x49, 0x54, 0x59];
     let ghost pct = cat(lit(str("%")), cat(p_s(), named(false)));
+    let ghost pct_w = cat(lit(str("%")), cat(p_s(), named_w(false)));
     proof {
+        lemma_entity_decl_w();
         lemma_entity_words();
         assert(open@ =~= str("<!ENTITY"));
         assert(p_ge_decl() == cat(lit(str("<!ENTITY")), cat(p_s(), named(true))));
@@ -1201,7 +1322,7 @@ pub fn rec_entity_decl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
                 lemma_cat_lit(str("<!ENTITY"), cat(p_s(), pct), t@, i as int, e);
             }
         }
-        return (None, Ghost(c0));
+        return (None, false, Ghost(c0));
     }
     let _n = t.len();
     proof {
@@ -1226,13 +1347,13 @@ pub fn rec_entity_decl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         }
     }
     if m == k {
-        return (None, Ghost(c0 + c1 + 1));
+        return (None, false, Ghost(c0 + c1 + 1));
     }
     if m < t.len() && t[m] == 0x25 {
         let m1 = m + 1;
         let (m2, Ghost(c2)) = run_end(t, m1, &is_space, Ghost(space()));
-        let (rt, Ghost(c3)) = if m2 == m1 {
-            (None, Ghost(0nat))
+        let (rt, ok, Ghost(c3)) = if m2 == m1 {
+            (None, false, Ghost(0nat))
         } else {
             rec_named(t, m2, false)
         };
@@ -1259,12 +1380,19 @@ pub fn rec_entity_decl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
             }
             if let Some(f) = rt {
                 assert(p_pe_decl()(t@.subrange(i as int, f as int)));
+                let e = f as int;
+                assert(!p_ge_decl()(t@.subrange(i as int, e)));
+                lemma_cat_lit(str("<!ENTITY"), cat(p_s(), pct_w), t@, i as int, e);
+                lemma_s_then(pct_w, t@, k as int, m as int, e);
+                lemma_cat_lit(str("%"), cat(p_s(), named_w(false)), t@, m as int, e);
+                assert(t@.subrange(m as int, m + 1) =~= seq![0x25u32]);
+                lemma_s_then(named_w(false), t@, m1 as int, m2 as int, e);
             }
             lemma_alt_ends(p_ge_decl(), p_pe_decl(), t@, i as int, None, rt);
         }
-        return (rt, Ghost(c0 + c1 + c2 + c3 + 1));
+        return (rt, ok, Ghost(c0 + c1 + c2 + c3 + 1));
     }
-    let (rt, Ghost(c2)) = rec_named(t, m, true);
+    let (rt, ok, Ghost(c2)) = rec_named(t, m, true);
     proof {
         assert forall|e: int| i <= e <= t@.len() implies !#[trigger] p_pe_decl()(t@.subrange(i as int, e)) by {
             if m <= e {
@@ -1281,10 +1409,63 @@ pub fn rec_entity_decl(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         }
         if let Some(f) = rt {
             assert(p_ge_decl()(t@.subrange(i as int, f as int)));
+            let e = f as int;
+            assert(!p_pe_decl()(t@.subrange(i as int, e)));
+            lemma_cat_lit(str("<!ENTITY"), cat(p_s(), named_w(true)), t@, i as int, e);
+            lemma_s_then(named_w(true), t@, k as int, m as int, e);
         }
         lemma_alt_ends(p_ge_decl(), p_pe_decl(), t@, i as int, rt, None);
     }
-    (rt, Ghost(c0 + c1 + c2 + 1))
+    (rt, ok, Ghost(c0 + c1 + c2 + 1))
+}
+
+/// An entity declaration free of `PEReference` is an entity declaration.
+pub proof fn lemma_entity_decl_sub()
+    ensures
+        sub_lang(entity_decl_with(evp()), p_entity_decl()),
+{
+    lemma_entity_decl_w();
+}
+
+/// The entity declarations free of `PEReference`, in the form `rec_entity_decl` reads, and the
+/// facts it needs about them.
+proof fn lemma_entity_decl_w()
+    ensures
+        ge_decl_with(evp()) == cat(lit(str("<!ENTITY")), cat(p_s(), named_w(true))),
+        pe_decl_with(evp()) == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(str("%")), cat(p_s(), named_w(false))))),
+        sub_lang(ge_decl_with(evp()), p_ge_decl()),
+        sub_lang(pe_decl_with(evp()), p_pe_decl()),
+        starts_outside(named_w(true), space()),
+        starts_outside(named_w(false), space()),
+        starts_outside(cat(lit(str("%")), cat(p_s(), named_w(false))), space()),
+{
+    lemma_entity_words();
+    lemma_w_sub(true);
+    lemma_w_sub(false);
+    lemma_name_starts();
+    lemma_starts_cat(p_name_grammar(), cat(p_s(), def_tail(true)), space());
+    lemma_starts_cat(p_name_grammar(), cat(p_s(), def_tail(false)), space());
+    lemma_starts_sub(named_w(true), named(true), space());
+    lemma_starts_sub(named_w(false), named(false), space());
+    lemma_lit_starts(str("%"), cat(p_s(), named_w(false)), space());
+    let lt = lit(str("<!ENTITY"));
+    let pc = lit(str("%"));
+    assert(sub_lang(lt, lt));
+    assert(sub_lang(pc, pc));
+    assert(sub_lang(p_s(), p_s()));
+    lemma_cat_sub(p_s(), p_s(), named_w(true), named(true));
+    lemma_cat_sub(lt, lt, cat(p_s(), named_w(true)), cat(p_s(), named(true)));
+    lemma_cat_sub(p_s(), p_s(), named_w(false), named(false));
+    lemma_cat_sub(pc, pc, cat(p_s(), named_w(false)), cat(p_s(), named(false)));
+    lemma_cat_sub(p_s(), p_s(), cat(pc, cat(p_s(), named_w(false))), cat(pc, cat(p_s(), named(false))));
+    lemma_cat_sub(
+        lt,
+        lt,
+        cat(p_s(), cat(pc, cat(p_s(), named_w(false)))),
+        cat(p_s(), cat(pc, cat(p_s(), named(false)))),
+    );
+    assert(p_ge_decl() == cat(lt, cat(p_s(), named(true))));
+    assert(p_pe_decl() == cat(lt, cat(p_s(), cat(pc, cat(p_s(), named(false))))));
 }
 
 } // verus!
