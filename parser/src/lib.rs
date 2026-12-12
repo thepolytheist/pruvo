@@ -14,7 +14,8 @@
 //! and `EntityDecl` in [`decls`], `AttlistDecl` in [`attlist`], `elementdecl` in [`elemdecl`],
 //! `markupdecl`, the internal subset and `doctypedecl` in [`doctype`], `XMLDecl` in [`xmldecl`],
 //! the runs of `Misc` in [`prolog`], and the whole `document` in [`document`], which decides rule
-//! [1]), with the composition lemmas they share ([`seq`]).
+//! [1]), with the composition lemmas they share ([`seq`]). [`element`] also records the document
+//! element's events, the first part of the skeleton (decision 0018, section 1).
 
 #![forbid(unsafe_code)]
 

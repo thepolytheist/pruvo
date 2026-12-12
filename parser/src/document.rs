@@ -312,10 +312,10 @@ pub fn rec_tail_y(t: &[u32], p: usize) -> (r: (bool, Ghost<nat>))
         p <= t@.len(),
     ensures
         r.0 == tail_y()(t@.subrange(p as int, t@.len() as int)),
-        r.1@ <= 43 * (t@.len() - p) + 30,
+        r.1@ <= 53 * (t@.len() - p) + 50,
 {
     let n = t.len();
-    let (re, Ghost(c0)) = rec_element(t, p);
+    let (re, _evs, Ghost(c0)) = rec_element(t, p);
     match re {
         None => {
             proof {
@@ -344,7 +344,7 @@ pub fn rec_tail_w(t: &[u32], m: usize) -> (r: (bool, Ghost<nat>))
         m <= t@.len(),
     ensures
         r.0 == tail_w()(t@.subrange(m as int, t@.len() as int)),
-        r.1@ <= 470 * (t@.len() - m) + 120,
+        r.1@ <= 480 * (t@.len() - m) + 135,
 {
     let n = t.len();
     let ghost rest = star_then(p_misc(), tail_y());
@@ -382,7 +382,7 @@ pub fn rec_tail_w(t: &[u32], m: usize) -> (r: (bool, Ghost<nat>))
 pub fn rec_document(t: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == p_document()(t@),
-        r.1@ <= 500 * t@.len() + 230,
+        r.1@ <= 510 * t@.len() + 260,
 {
     let _n = t.len();
     let ghost rest = star_then(p_misc(), tail_w());
