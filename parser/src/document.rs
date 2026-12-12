@@ -12,6 +12,8 @@ use crate::doctype::lemma_tail_forms;
 use crate::doctype::rec_doctypedecl;
 use crate::element::rec_element;
 #[cfg(verus_only)]
+use crate::element::tags_atts;
+#[cfg(verus_only)]
 use crate::lex::cost_ok;
 #[cfg(verus_only)]
 use crate::lex::one_end;
@@ -325,7 +327,7 @@ pub fn rec_tail_y(t: &[u32], p: usize) -> (r: (Option<Body>, Ghost<nat>))
         r.1@ <= 57 * (t@.len() - p) + 70,
 {
     let n = t.len();
-    let (re, evs, Ghost(c0)) = rec_element(t, p);
+    let (re, evs, atts, Ghost(c0)) = rec_element(t, p);
     match re {
         None => {
             proof {
@@ -342,7 +344,7 @@ pub fn rec_tail_y(t: &[u32], p: usize) -> (r: (Option<Body>, Ghost<nat>))
                 lemma_cat_one(p_element(), star(p_misc()), t@, p as int, f as int, n as int);
             }
             if m == n {
-                (Some(Body { el_start: p, el_end: f, events: evs, misc: v }), Ghost(c0 + c1 + 1))
+                (Some(Body { el_start: p, el_end: f, events: evs, atts, misc: v }), Ghost(c0 + c1 + 1))
             } else {
                 (None, Ghost(c0 + c1 + 1))
             }
@@ -449,6 +451,8 @@ pub fn rec_document(t: &[u32]) -> (r: (Option<Skeleton>, Ghost<nat>))
         r.0 matches Some(s) ==> skeleton_ok(t@, s),
         r.1@ <= 510 * t@.len() + 320,
 {
+    hide(tags_atts);
+    hide(crate::element::tiles);
     let _n = t.len();
     let ghost rest = star_then(p_misc(), tail_w());
     proof {

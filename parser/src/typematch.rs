@@ -162,7 +162,7 @@ pub proof fn lemma_etm_sub()
 
 /// What follows the name in a start tag, an empty-element tag or an end tag starts with white
 /// space, `>` or `/`, none of them a name character.
-proof fn lemma_after_name(x: Seq<u32>, cl: Seq<u32>)
+pub proof fn lemma_after_name(x: Seq<u32>, cl: Seq<u32>)
     requires
         cl.len() >= 1,
         !name_char()(cl[0]),
@@ -200,7 +200,7 @@ proof fn lemma_after_name(x: Seq<u32>, cl: Seq<u32>)
 
 /// A name `n2` that starts at `a`, followed by something that starts outside the name characters,
 /// is the run of name characters from `a` to `ne`.
-proof fn lemma_name_is_run(t: Seq<u32>, a: int, ne: int, n2: Seq<u32>, q: int)
+pub proof fn lemma_name_is_run(t: Seq<u32>, a: int, ne: int, n2: Seq<u32>, q: int)
     requires
         0 <= a < ne <= q <= t.len(),
         longest_run(name_char(), t, a + 1, ne),
@@ -1171,7 +1171,7 @@ pub fn type_match(t: &[u32], b: &Body) -> (r: (bool, Ghost<nat>))
             proof {
                 lemma_walk_end(t@, i as int, j as int, ns);
             }
-            return (st.is_empty(), Ghost(cost));
+            return (st.is_empty(), Ghost(cost + 1));
         }
         let ev = evs[q];
         proof {
@@ -1182,7 +1182,7 @@ pub fn type_match(t: &[u32], b: &Body) -> (r: (bool, Ghost<nat>))
                 assert(ns =~= Seq::<Seq<u32>>::empty());
                 lemma_walk_out(t@, i as int, k as int, j as int);
             }
-            return (false, Ghost(cost));
+            return (false, Ghost(cost + 1));
         }
         let ghost ns0 = ns;
         proof {

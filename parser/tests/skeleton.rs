@@ -12,11 +12,13 @@ mod common;
 use pruvo_parser::check::{subset_result, type_match_result};
 use pruvo_parser::doctype::rec_markupdecl;
 use pruvo_parser::document::rec_document;
+use pruvo_parser::element::Kind;
 use pruvo_parser::skeleton::{Item, Part, Skeleton};
 use pruvo_spec::interp::comment::w_comment;
 use pruvo_spec::interp::common::w_s;
-use pruvo_spec::interp::document::is_document_type_match;
+use pruvo_spec::interp::document::{is_document_type_match, is_document_unique_att_spec};
 use pruvo_spec::interp::dtd::check_int_subset;
+use pruvo_spec::interp::element::w_attribute;
 use pruvo_spec::interp::names::is_name;
 use pruvo_spec::interp::pi::w_pi;
 use pruvo_spec::interp::references::w_pe_reference;
@@ -43,6 +45,46 @@ fn check_items(t: &[u32], v: &[Item], i: usize, j: usize, misc: bool) {
         k = it.end;
     }
     assert_eq!(k, j, "items end at {k}, not {j}, in {t:02X?}");
+}
+
+/// The attributes each tag records: after white space, a name, an `Attribute` ending where the
+/// tag says; and whether some tag repeats a name.
+fn check_atts(t: &[u32], s: &Skeleton) -> bool {
+    let mut repeats = false;
+    for ev in &s.body.events {
+        if !matches!(ev.kind, Kind::STag | Kind::EmptyTag) {
+            continue;
+        }
+        let mut k = ev.name_end;
+        let atts = &s.body.atts[ev.att_lo..ev.att_hi];
+        for a in atts {
+            assert!(
+                k < a.start,
+                "no white space before the attribute at {} in {t:02X?}",
+                a.start
+            );
+            assert!(
+                t[k..a.start]
+                    .iter()
+                    .all(|&c| c == 0x20 || c == 0x9 || c == 0xA || c == 0xD)
+            );
+            assert!(is_name(&t[a.start..a.name_end]));
+            assert!(
+                w_attribute(t, a.start).get(a.end),
+                "attribute at {} in {t:02X?}",
+                a.start
+            );
+            k = a.end;
+        }
+        for (x, a) in atts.iter().enumerate() {
+            for b in &atts[x + 1..] {
+                if t[a.start..a.name_end] == t[b.start..b.name_end] {
+                    repeats = true;
+                }
+            }
+        }
+    }
+    repeats
 }
 
 fn check(t: &[u32]) -> Option<Skeleton> {
@@ -89,6 +131,11 @@ fn check(t: &[u32]) -> Option<Skeleton> {
         is_document_type_match(t),
         "type match in {t:02X?}"
     );
+    assert_eq!(
+        !check_atts(t, &s),
+        is_document_unique_att_spec(t),
+        "unique attribute names in {t:02X?}"
+    );
     check_items(t, &s.body.misc, s.body.el_end, t.len(), true);
     assert_eq!(s.body.events[0].start, i);
     assert_eq!(s.body.events[s.body.events.len() - 1].end, j);
@@ -116,6 +163,8 @@ fn hand_picked() {
         "<ab><a></a></ab >",
         "<a>x<b>y<c/>&amp;<![CDATA[z]]><?p?><!--c--></b ></a>",
         "<a:b></a:c>",
+        "<a x='1' y=\"2\"><b x = '1' x='2'/></a>",
+        "<a xmlns:p='u' p:x='1' x='2'  ></a>",
     ] {
         let t = u(s);
         assert!(check(&t).is_some(), "no skeleton for {s}");
@@ -137,7 +186,7 @@ fn w3c_suite() {
     let Some(files) = common::suite_files(&["xml"], 2048) else {
         return;
     };
-    let (mut seen, mut yes, mut subsets, mut pes, mut etm) = (0, 0, 0, 0, 0);
+    let (mut seen, mut yes, mut subsets, mut pes, mut etm, mut uas) = (0, 0, 0, 0, 0, 0);
     for (_, x) in &files {
         if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
             let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
@@ -149,6 +198,9 @@ fn w3c_suite() {
                 if !type_match_result(&n, &s).0 {
                     etm += 1;
                 }
+                if check_atts(&n, &s) {
+                    uas += 1;
+                }
                 if s.doctype.is_some_and(|d| d.subset.is_some()) {
                     subsets += 1;
                 }
@@ -158,7 +210,7 @@ fn w3c_suite() {
     }
     assert!(seen > 0, "no decodable suite files under oracle/xmlts");
     eprintln!(
-        "checked {yes} skeletons ({subsets} with an internal subset, {pes} breaking PEs in Internal Subset, {etm} breaking Element Type Match) on {seen} suite files"
+        "checked {yes} skeletons ({subsets} with an internal subset, {pes} breaking PEs in Internal Subset, {etm} breaking Element Type Match, {uas} repeating an attribute name) on {seen} suite files"
     );
 }
 
@@ -170,7 +222,7 @@ fn mutation_corpus() {
     let Some(files) = common::corpus_files(2048) else {
         return;
     };
-    let (mut seen, mut yes, mut etm) = (0, 0, 0);
+    let (mut seen, mut yes, mut etm, mut uas) = (0, 0, 0, 0);
     for (_, x) in &files {
         if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
             let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
@@ -179,11 +231,14 @@ fn mutation_corpus() {
                 if !type_match_result(&n, &s).0 {
                     etm += 1;
                 }
+                if check_atts(&n, &s) {
+                    uas += 1;
+                }
             }
             seen += 1;
         }
     }
     eprintln!(
-        "checked {yes} skeletons ({etm} breaking Element Type Match) on {seen} corpus inputs"
+        "checked {yes} skeletons ({etm} breaking Element Type Match, {uas} repeating an attribute name) on {seen} corpus inputs"
     );
 }
