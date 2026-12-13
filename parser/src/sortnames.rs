@@ -362,7 +362,7 @@ pub proof fn lemma_wrange_split(v: Seq<Att>, a: int, m: int, b: int)
 }
 
 /// One more entry in the cost of a prefix.
-proof fn lemma_wsum_prefix(v: Seq<Att>, s: Seq<usize>, i: int)
+pub proof fn lemma_wsum_prefix(v: Seq<Att>, s: Seq<usize>, i: int)
     requires
         0 <= i < s.len(),
     ensures

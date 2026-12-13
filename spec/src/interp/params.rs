@@ -342,7 +342,7 @@ pub proof fn lemma_pdd_split(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang) -> (ps:
 }
 
 /// The parts, with any `PEDef` in `d2`, make a `PEDecl` named `n` at `i`.
-proof fn lemma_pdd_rebuild(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang, d2: Lang, ps: (int, int, int, int, int, int, int))
+pub proof fn lemma_pdd_rebuild(x: Seq<u32>, i: int, n: Seq<u32>, d1: Lang, d2: Lang, ps: (int, int, int, int, int, int, int))
     requires
         pdd_parts(x, i, n, d1, ps),
         pe_def_and(d2)(x.subrange(ps.4, ps.5)),
@@ -1414,7 +1414,7 @@ fn read_text_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &
 // --- Fuel ------------------------------------------------------------------------------------
 
 /// More fuel does not change an item's reading that did not run out.
-proof fn lemma_mono_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, it: Seq<u32>)
+pub proof fn lemma_mono_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, it: Seq<u32>)
     requires
         f <= g,
         !(read_item(f, sa, pre, own, cut, stack, it) is Fuel),

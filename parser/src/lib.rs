@@ -28,8 +28,12 @@
 //!
 //! Bind (decision 0019) has its first parts: the value and legality of a character reference
 //! ([`charref`]) and the replacement text of an entity value ([`rtext`]), each in one pass; the
-//! items of a replacement text read as an internal subset ([`rtitems`]); and an internal
-//! parameter-entity declaration taken apart into its name and replacement text ([`pedecl`]).
+//! items of a replacement text read as an internal subset ([`rtitems`]), and how those items meet
+//! the spec's reading ([`readsplit`]); an internal parameter-entity declaration taken apart into
+//! its name and replacement text, and the name of any parameter-entity declaration ([`pedecl`]);
+//! the declaration tree of decision 0019, each internal parameter entity's replacement text a node
+//! ([`dtree`]); and the parameter-entity names of the tree numbered, equal numbers for equal
+//! names ([`peids`]).
 
 #![forbid(unsafe_code)]
 
@@ -50,13 +54,16 @@ pub mod decls;
 pub mod decode;
 pub mod doctype;
 pub mod document;
+pub mod dtree;
 pub mod elemdecl;
 pub mod element;
 pub mod lex;
 pub mod normalize;
 pub mod pedecl;
+pub mod peids;
 pub mod pes;
 pub mod prolog;
+pub mod readsplit;
 pub mod rtext;
 pub mod rtitems;
 pub mod seq;
