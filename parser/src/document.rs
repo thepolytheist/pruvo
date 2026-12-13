@@ -186,6 +186,7 @@ pub proof fn lemma_tails_after_misc()
 // --- The XML declaration at the start -----------------------------------------------------------
 
 /// An XML declaration at the start opens with `<?xml` and white space.
+#[verifier::spinoff_prover]
 proof fn lemma_xd_head(t: Seq<u32>, x: int)
     requires
         0 <= x <= t.len(),

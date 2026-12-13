@@ -27,7 +27,9 @@
 //! `N log N` steps.
 //!
 //! Bind (decision 0019) has its first parts: the value and legality of a character reference
-//! ([`charref`]) and the replacement text of an entity value ([`rtext`]), each in one pass.
+//! ([`charref`]) and the replacement text of an entity value ([`rtext`]), each in one pass; the
+//! items of a replacement text read as an internal subset ([`rtitems`]); and an internal
+//! parameter-entity declaration taken apart into its name and replacement text ([`pedecl`]).
 
 #![forbid(unsafe_code)]
 
@@ -52,9 +54,11 @@ pub mod elemdecl;
 pub mod element;
 pub mod lex;
 pub mod normalize;
+pub mod pedecl;
 pub mod pes;
 pub mod prolog;
 pub mod rtext;
+pub mod rtitems;
 pub mod seq;
 pub mod skeleton;
 pub mod sortnames;

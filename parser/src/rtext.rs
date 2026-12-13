@@ -172,6 +172,7 @@ pub fn rt_at(t: &[u32], a: usize, b: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>
                 return (None, Ghost((cost + (j - i) + 1) as nat));
             }
             let (p, Ghost(cp)) = copy_span(&u, i, j + 1);
+            let ghost pv = p@;
             let (is_cr, legal, Ghost(cc)) = char_ref(&p);
             proof {
                 assert(p@.len() == j + 1 - i);
@@ -201,15 +202,7 @@ pub fn rt_at(t: &[u32], a: usize, b: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>
                         ce = c2;
                     }
                     if is_er {
-                        let (o2, Ghost(c3)) = copy_span(&p, 0, p.len());
-                        proof {
-                            ce = c2 + c3;
-                            assert(o2@ =~= p@);
-                        }
-                        proof {
-                            assert(ce <= 6 * p@.len() + 18);
-                        }
-                        o2
+                        p
                     } else {
                         proof {
                             assert forall|kk: int, oo: Seq<u32>| i < kk <= u@.len() implies !#[trigger] rt_item()(u@.subrange(i as int, kk), oo) by {
@@ -225,7 +218,7 @@ pub fn rt_at(t: &[u32], a: usize, b: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>
                 },
             };
             proof {
-                let tt = p@;
+                let tt = pv;
                 assert(tt == u@.subrange(i as int, j + 1));
                 if legal.is_some() {
                     assert(legal_char_ref()(tt));

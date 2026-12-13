@@ -34,3 +34,21 @@ fn agrees_with_spec() {
         assert_eq!(got, spec, "value {s}");
     }
 }
+
+/// `char_ref` tells a well-formed reference to an illegal character from a malformed one.
+#[test]
+fn char_ref_flags() {
+    use pruvo_parser::charref::char_ref;
+    let cases: [(&str, bool, Option<u32>); 6] = [
+        ("&#0;", true, None),
+        ("&#;", false, None),
+        ("&#65;", true, Some(65)),
+        ("&#x41;", true, Some(0x41)),
+        ("&#x;", false, None),
+        ("&#x110000;", true, None),
+    ];
+    for (s, is_cr, ch) in cases {
+        let (a, b, _) = char_ref(&u(s));
+        assert_eq!((a, b), (is_cr, ch), "{s}");
+    }
+}
