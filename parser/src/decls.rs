@@ -1145,7 +1145,7 @@ fn rec_ndata_close(t: &[u32], j: usize) -> (r: (Option<usize>, Ghost<nat>))
 /// `EntityDef S? '>'` (`ge`) or `PEDef S? '>'` from `p`: a quote starts an `EntityValue`,
 /// anything else an `ExternalID`.
 #[verifier::spinoff_prover]
-fn rec_def_tail(t: &[u32], p: usize, ge: bool) -> (r: (Option<usize>, bool, Ghost<nat>))
+pub(crate) fn rec_def_tail(t: &[u32], p: usize, ge: bool) -> (r: (Option<usize>, bool, Ghost<nat>))
     requires
         p <= t@.len(),
     ensures

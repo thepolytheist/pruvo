@@ -2,9 +2,9 @@
 //! name and the replacement text of its value, as `interp::fuel::ipd` relates them. XML 1.0
 //! (Fifth Edition) §4.2, productions [72] `PEDecl` and [74] `PEDef`, and §4.5.
 
-use crate::decls::rec_close_gt;
 #[cfg(verus_only)]
-use crate::decls::{close_gt_l, lemma_name_class};
+use crate::decls::{close_gt_l, def_tail, lemma_ext_starts, lemma_name_class};
+use crate::decls::{rec_close_gt, rec_def_tail};
 #[cfg(verus_only)]
 use crate::element::all_in_class;
 #[cfg(verus_only)]
@@ -12,11 +12,13 @@ use crate::lex::{longest_run, one_end};
 use crate::lex::{rec_entity_value, rec_name, run_end};
 #[cfg(verus_only)]
 use crate::pes::lemma_ev_head;
-use crate::rtext::{copy_span, rt_at};
+use crate::rtext::rt_at;
 #[cfg(verus_only)]
 use crate::seq::lemma_cat_at;
 #[cfg(verus_only)]
 use pruvo_spec::common::{p_entity_value, p_s, space};
+#[cfg(verus_only)]
+use pruvo_spec::entity_decl::p_pe_def;
 #[cfg(verus_only)]
 use pruvo_spec::expansion::*;
 #[cfg(verus_only)]
@@ -39,6 +41,7 @@ use pruvo_spec::params::{pe_decl_def, pe_def_and};
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -92,6 +95,20 @@ proof fn lemma_pdd_at(t: Seq<u32>, i: int, b: int, n: Seq<u32>, d: Lang) -> (ps:
     lemma_s_all(t, q, o2);
     lemma_s_all(t, o3, vs);
     (p, o2, o3, vs, e5)
+}
+
+/// An internal parameter-entity declaration starts with `<`.
+pub proof fn lemma_ipd_head(d: Seq<u32>, n: Seq<u32>, r: Seq<u32>)
+    requires
+        ipd(d, n, r),
+    ensures
+        d.len() >= 8,
+        d[0] == 0x3C,
+{
+    reveal_strlit("<!ENTITY");
+    assert(d.subrange(0, d.len() as int) =~= d);
+    let ps = lemma_pdd_at(d, 0, d.len() as int, n, def_rt(r));
+    assert(d.subrange(0, 8)[0] == d[0]);
 }
 
 /// `S` is a non-empty run of white space.
@@ -245,7 +262,7 @@ proof fn lemma_value_at(t: Seq<u32>, b: int, ne: int, a: int, a2: int, j2: int, 
 
 /// The internal parameter-entity declaration `t[i..b]` taken apart: `Some((s, e, r))` when it is
 /// one (`ipd`), with its name at `t[s..e]` and the replacement text `r` of its value; `None`
-/// when it is not. At most `80 * (b - i) + 120` steps.
+/// when it is not. At most `75 * (b - i) + 101` steps.
 #[verifier::spinoff_prover]
 pub fn pe_decl_parts(t: &[u32], i: usize, b: usize) -> (res: (Option<PeParts>, Ghost<nat>))
     requires
@@ -256,13 +273,13 @@ pub fn pe_decl_parts(t: &[u32], i: usize, b: usize) -> (res: (Option<PeParts>, G
             s as int,
             e as int,
         ) && ipd_rt(t@.subrange(i as int, b as int)) == r@,
-        res.1@ <= 80 * (b - i) + 120,
+        res.1@ <= 75 * (b - i) + 101,
 {
     hide(ipd_of);
     hide(ipd_name);
     hide(ipd_rt);
-    let (d, Ghost(c0)) = copy_span(t, i, b);
-    let (r, Ghost(c1)) = decl_parts(&d);
+    let d = slice_subrange(t, i, b);
+    let (r, Ghost(c1)) = decl_parts(d);
     proof {
         assert(d@ == t@.subrange(i as int, b as int));
     }
@@ -271,9 +288,9 @@ pub fn pe_decl_parts(t: &[u32], i: usize, b: usize) -> (res: (Option<PeParts>, G
             proof {
                 assert(t@.subrange(i + s, i + e) =~= d@.subrange(s as int, e as int));
             }
-            (Some((i + s, i + e, rt)), Ghost(c0 + c1))
+            (Some((i + s, i + e, rt)), Ghost(c1 + 1))
         },
-        None => (None, Ghost(c0 + c1)),
+        None => (None, Ghost(c1 + 1)),
     }
 }
 
@@ -434,6 +451,214 @@ fn decl_parts(t: &[u32]) -> (res: (Option<PeParts>, Ghost<nat>))
             (None, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c6 + 9))
         },
     }
+}
+
+// --- Any parameter-entity declaration -------------------------------------------------------------
+
+/// `t[i..b]` is a [72] `PEDecl` of the name `n`, with any [74] `PEDef`.
+pub open spec fn pdecl(d: Seq<u32>, n: Seq<u32>) -> bool {
+    p_name_grammar()(n) && pe_decl_def(n, p_pe_def())(d)
+}
+
+/// The value of a declaration starts where the white space before it ends, and what follows the
+/// name's white space is `PEDef S? '>'`.
+proof fn lemma_def_at(t: Seq<u32>, b: int, ne: int, a: int, a2: int, j2: int)
+    requires
+        longest_run(space(), t, ne, a),
+        0 <= ne <= a2 <= j2 <= b <= t.len(),
+        forall|q: int| ne <= q < a2 ==> space()(#[trigger] t[q]),
+        pe_def_and(p_pe_def())(t.subrange(a2, j2)),
+        close_gt_l()(t.subrange(j2, b)),
+    ensures
+        a == a2,
+        def_tail(false)(t.subrange(a, b)),
+{
+    let v = t.subrange(a2, j2);
+    lemma_ext_starts();
+    if p_entity_value()(v) {
+        lemma_ev_head(v);
+    }
+    assert(v.len() > 0);
+    assert(v[0] == t[a2]);
+    assert(!space()(t[a2]));
+    lemma_run_at(t, ne, a, a2);
+    lemma_cat_at(p_pe_def(), close_gt_l(), t, a, j2, b);
+}
+
+/// The name of the parameter-entity declaration `t[i..b]`: `Some((s, e))` when it is one
+/// (`pdecl`), with its name at `t[s..e]`; `None` when it is not. At most `26 * (b - i) + 45`
+/// steps.
+#[verifier::spinoff_prover]
+pub fn pe_decl_name(t: &[u32], i: usize, b: usize) -> (res: (Option<(usize, usize)>, Ghost<nat>))
+    requires
+        i <= b <= t@.len(),
+    ensures
+        res.0 is Some == exists|n: Seq<u32>| #[trigger] pdecl(t@.subrange(i as int, b as int), n),
+        res.0 matches Some((s, e)) ==> i <= s <= e <= b && forall|n: Seq<u32>|
+            #[trigger] pdecl(t@.subrange(i as int, b as int), n) ==> n == t@.subrange(s as int, e as int),
+        res.1@ <= 26 * (b - i) + 45,
+{
+    let d = slice_subrange(t, i, b);
+    let (r, Ghost(c1)) = decl_name(d);
+    proof {
+        assert(d@ == t@.subrange(i as int, b as int));
+    }
+    match r {
+        Some((s, e)) => {
+            proof {
+                assert(t@.subrange(i + s, i + e) =~= d@.subrange(s as int, e as int));
+            }
+            (Some((i + s, i + e)), Ghost(c1 + 1))
+        },
+        None => (None, Ghost(c1 + 1)),
+    }
+}
+
+/// `pe_decl_name` on the whole of `t`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+fn decl_name(t: &[u32]) -> (res: (Option<(usize, usize)>, Ghost<nat>))
+    ensures
+        res.0 is Some == exists|n: Seq<u32>| #[trigger] pdecl(t@, n),
+        res.0 matches Some((s, e)) ==> s <= e <= t@.len() && forall|n: Seq<u32>| #[trigger] pdecl(t@, n) ==> n
+            == t@.subrange(s as int, e as int),
+        res.1@ <= 26 * t@.len() + 44,
+{
+    let b: usize = t.len();
+    proof {
+        assert(t@.subrange(0, b as int) =~= t@);
+    }
+    if b < 8 {
+        proof {
+            assert forall|n: Seq<u32>| !#[trigger] pdecl(t@, n) by {
+                if pdecl(t@, n) {
+                    let ps = lemma_pdd_at(t@, 0, b as int, n, p_pe_def());
+                }
+            }
+        }
+        return (None, Ghost(1));
+    }
+    let open: [u32; 8] = [0x3C, 0x21, 0x45, 0x4E, 0x54, 0x49, 0x54, 0x59];
+    let mut q: usize = 0;
+    proof {
+        reveal_strlit("<!ENTITY");
+        assert(open@ =~= str("<!ENTITY"));
+    }
+    while q < 8
+        invariant
+            q <= 8,
+            8 <= b == t@.len(),
+            open@ =~= str("<!ENTITY"),
+            forall|z: int| 0 <= z < q ==> t@[z] == open@[z],
+        decreases 8 - q,
+    {
+        if t[q] != open[q] {
+            proof {
+                reveal_strlit("<!ENTITY");
+                assert forall|n: Seq<u32>| !#[trigger] pdecl(t@, n) by {
+                    if pdecl(t@, n) {
+                        assert(t@.subrange(0, b as int) =~= t@);
+                        let ps = lemma_pdd_at(t@, 0, b as int, n, p_pe_def());
+                        assert(t@.subrange(0, 8)[q as int] == t@[q as int]);
+                    }
+                }
+            }
+            return (None, Ghost(1 + q as nat));
+        }
+        q += 1;
+    }
+    proof {
+        reveal_strlit("<!ENTITY");
+        assert(t@.subrange(0, 8) =~= str("<!ENTITY"));
+        assert(!space()(0x25u32));
+    }
+    let k: usize = 8;
+    let (m, Ghost(c0)) = run_end(t, k, &is_space, Ghost(space()));
+    if !(m > k && m < b && t[m] == 0x25) {
+        proof {
+            assert forall|n: Seq<u32>| !#[trigger] pdecl(t@, n) by {
+                if pdecl(t@, n) {
+                    let ps = lemma_pdd_at(t@, 0, b as int, n, p_pe_def());
+                    lemma_run_at(t@, k as int, m as int, ps.0);
+                }
+            }
+        }
+        return (None, Ghost(c0 + 9));
+    }
+    let (m2, Ghost(c1)) = run_end(t, m + 1, &is_space, Ghost(space()));
+    let (nm, Ghost(c2)) = if m2 > m + 1 && m2 < b {
+        rec_name(t, m2)
+    } else {
+        (None, Ghost(0nat))
+    };
+    let ne = match nm {
+        Some(ne) => ne,
+        None => {
+            proof {
+                assert forall|n: Seq<u32>| !#[trigger] pdecl(t@, n) by {
+                    if pdecl(t@, n) {
+                        let ps = lemma_pdd_at(t@, 0, b as int, n, p_pe_def());
+                        lemma_run_at(t@, k as int, m as int, ps.0);
+                        lemma_name_at(t@, m + 1, m2 as int, ps.1, ps.2, n);
+                    }
+                }
+            }
+            return (None, Ghost(c0 + c1 + c2 + 9));
+        },
+    };
+    let (a, Ghost(c3)) = run_end(t, ne, &is_space, Ghost(space()));
+    let (fe, _ok, Ghost(c4)) = if a > ne {
+        rec_def_tail(t, a, false)
+    } else {
+        (None, false, Ghost(0nat))
+    };
+    let found = match fe {
+        Some(f) => f == b,
+        None => false,
+    };
+    if !found {
+        proof {
+            assert forall|n: Seq<u32>| !#[trigger] pdecl(t@, n) by {
+                if pdecl(t@, n) {
+                    let ps = lemma_pdd_at(t@, 0, b as int, n, p_pe_def());
+                    lemma_run_at(t@, k as int, m as int, ps.0);
+                    lemma_name_at(t@, m + 1, m2 as int, ps.1, ps.2, n);
+                    assert(space()(t@[ps.2]));
+                    lemma_name_end(t@, m2 as int, ne as int, ps.2, n);
+                    lemma_def_at(t@, b as int, ne as int, a as int, ps.3, ps.4);
+                }
+            }
+        }
+        return (None, Ghost(c0 + c1 + c2 + c3 + c4 + 9));
+    }
+    proof {
+        let n0 = t@.subrange(m2 as int, ne as int);
+        let j = lemma_mid(p_pe_def(), close_gt_l(), t@, a as int, b as int);
+        assert(pe_def_and(p_pe_def())(t@.subrange(a as int, j)));
+        let ps = (m as int, m2 as int, ne as int, a as int, j);
+        lemma_pdd_build(t@, 0, b as int, n0, p_pe_def(), ps);
+        assert(pdecl(t@, n0));
+        assert forall|n: Seq<u32>| #[trigger] pdecl(t@, n) implies n == t@.subrange(m2 as int, ne as int) by {
+            let ps = lemma_pdd_at(t@, 0, b as int, n, p_pe_def());
+            lemma_run_at(t@, k as int, m as int, ps.0);
+            lemma_name_at(t@, m + 1, m2 as int, ps.1, ps.2, n);
+            assert(space()(t@[ps.2]));
+            lemma_name_end(t@, m2 as int, ne as int, ps.2, n);
+        }
+    }
+    (Some((m2, ne)), Ghost(c0 + c1 + c2 + c3 + c4 + 9))
+}
+
+/// An internal parameter-entity declaration is a parameter-entity declaration.
+pub proof fn lemma_ipd_pdecl(d: Seq<u32>, n: Seq<u32>, r: Seq<u32>)
+    requires
+        ipd(d, n, r),
+    ensures
+        pdecl(d, n),
+{
+    assert(d.subrange(0, d.len() as int) =~= d);
+    let ps = lemma_pdd_at(d, 0, d.len() as int, n, def_rt(r));
+    lemma_pdd_build(d, 0, d.len() as int, n, p_pe_def(), ps);
 }
 
 } // verus!

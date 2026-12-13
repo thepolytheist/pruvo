@@ -46,12 +46,17 @@ Besides one checker module per spec module, a few files hold shared machinery:
   verdict on a document's entities and its resource budget, and the proof that reading the
   DTD always finishes.
 - `bind.rs`: the proofs behind the parser's Bind stage (decision 0019). The reading of a text
-  depends on the declarations before it only through how each name it reads resolves (the
-  frame lemma). So a successful reading without holes (unread references) can be reused with
-  the same cutoff flag in a later state made of the earlier state, then the reading's output,
-  then extra declarations, on a stack whose extra entities it never reads (the cache lemma). One with holes can be reused while every name
-  still resolves the same way (the agreement lemma). A reused reading without holes never
-  loops back to an entity currently being read; that result does not cover readings with holes.
+  depends on the declarations before it only through which names are bound to internal
+  entities, and to what text (the frame lemma). So a successful reading without holes (unread
+  references) can be reused with the same cutoff flag in a later state made of the earlier state,
+  then the reading's output, then extra declarations, on a stack whose extra entities it never
+  reads (the cache lemma). One with holes can be reused in a state that binds the same names to
+  the same internal entities and declares at least as much, if the reading itself bound nothing new
+  (the internal-agreement lemma; the agreement lemma is the case where every name resolves the
+  same way). Neither kind of reused reading loops back to an entity currently being read. Other
+  lemmas say what one declaration or a run of white space declares, that cleanness carries over
+  from one state to another that answers the same, and that it does not depend on the fuel when
+  the fuel suffices.
 - `measure.rs`, `t4a.rs`: the proof of theorem T4a, which says that staying within the budget
   really bounds how much expansion can produce.
 - `normalize.rs`, `defaults.rs`, `tags.rs`, `attrs.rs`, `content.rs`, `tree.rs`: the document

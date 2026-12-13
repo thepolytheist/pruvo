@@ -19,6 +19,7 @@ fn agrees_with_spec() {
         "<!ENTITY a 'x'>",
         "<!ENTITY a 'x'> %p; <!ELEMENT b ANY>",
         "<!ENTITY a %p;>",
+        "<!ENTITY a '%p;'>",
         "<!ENTITY a 'x'",
         "]",
         "]>",

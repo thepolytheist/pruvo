@@ -335,6 +335,31 @@ pub open spec fn res(pre: Seq<u32>, n: Seq<u32>) -> PeRes {
     }
 }
 
+/// The internal resolution of `n` after `pre`: its replacement text when it is bound to an
+/// internal entity. This is all that `params::read_item` asks of `pre`.
+pub open spec fn ires(pre: Seq<u32>, n: Seq<u32>) -> Option<Seq<u32>> {
+    match res(pre, n) {
+        PeRes::Internal(r) => Some(r),
+        _ => None,
+    }
+}
+
+/// What `params::read_item` asks of `pre` about `n` is its internal resolution.
+pub proof fn lemma_ires_of(pre: Seq<u32>, n: Seq<u32>)
+    ensures
+        (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r)) == (ires(pre, n) is Some),
+        (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r)) ==> ires(pre, n) == Some(pe_rt(pre, n)),
+{
+    hide(pe_decl_at);
+    hide(pe_first);
+    hide(pe_rt);
+    if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r) {
+        let r = choose|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r);
+        assert(pe_binds(pre, n, def_rt(r)));
+        assert(declares(pre, n));
+    }
+}
+
 /// What `params::read_item` asks of `pre` about `n` is its resolution.
 #[verifier::spinoff_prover]
 pub proof fn lemma_res_reads(pre1: Seq<u32>, pre2: Seq<u32>, n: Seq<u32>)
@@ -574,7 +599,7 @@ pub open spec fn frame_item(
     &&& p_pe_reference()(it) && it.len() >= 2 ==> {
         let n = it.subrange(1, it.len() - 1);
         sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) || {
-            &&& res(pre1, n) == res(pre2, n)
+            &&& ires(pre1, n) == ires(pre2, n)
             &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r)) ==> st1.contains(n) == st2.contains(n)
             &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r)) && f > 0 && !st1.contains(n)
                 && wfc_pes_in_internal_subset()(pe_rt(pre1, n)) ==> frame_text(
@@ -668,7 +693,8 @@ pub proof fn lemma_frame_item(
         let n = it.subrange(1, it.len() - 1);
         if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
         } else {
-            lemma_res_reads(pre1, pre2, n);
+            lemma_ires_of(pre1, n);
+            lemma_ires_of(pre2, n);
             if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r) {
                 let r = pe_rt(pre1, n);
                 if f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r) {
@@ -1117,6 +1143,941 @@ pub proof fn lemma_agree_text(
     }
 }
 
+
+
+// --- Readings in the same internal bindings ----------------------------------------------------------------
+
+/// Two `pre`s in which every parameter entity has the same internal resolution.
+pub open spec fn int_agree(p1: Seq<u32>, p2: Seq<u32>) -> bool {
+    forall|n: Seq<u32>| #[trigger] ires(p1, n) == ires(p2, n)
+}
+
+/// `p2` declares every parameter entity `p1` declares.
+pub open spec fn dom_le(p1: Seq<u32>, p2: Seq<u32>) -> bool {
+    forall|n: Seq<u32>| #[trigger] declares(p1, n) ==> declares(p2, n)
+}
+
+/// Appending `o` to `p` binds no parameter entity to an internal entity that was not already.
+pub open spec fn keeps_int(p: Seq<u32>, o: Seq<u32>) -> bool {
+    forall|n: Seq<u32>| #[trigger] ires(p + o, n) is Some ==> ires(p, n) is Some
+}
+
+/// The internal resolution and the declaring after `pre + o`, both atoms.
+pub proof fn lemma_ires_cat(pre: Seq<u32>, o: Seq<u32>, n: Seq<u32>)
+    requires
+        atoms(pre),
+        atoms(o),
+    ensures
+        ires(pre + o, n) == if declares(pre, n) {
+            ires(pre, n)
+        } else {
+            ires(o, n)
+        },
+        declares(pre + o, n) == (declares(pre, n) || declares(o, n)),
+        !declares(pre, n) ==> ires(pre, n) is None,
+{
+    let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(pre, b);
+    let b2 = choose|b: Seq<int>| #[trigger] atoms_ok(o, b);
+    lemma_res_cat1(pre, b1, o, b2, n);
+}
+
+/// Internal agreement survives appending the same atoms, when they bind nothing new internally
+/// after `p1`.
+proof fn lemma_int_step(p1: Seq<u32>, p2: Seq<u32>, o: Seq<u32>)
+    requires
+        atoms(p1),
+        atoms(p2),
+        atoms(o),
+        int_agree(p1, p2),
+        dom_le(p1, p2),
+        keeps_int(p1, o),
+    ensures
+        int_agree(p1 + o, p2 + o),
+        dom_le(p1 + o, p2 + o),
+{
+    assert forall|n: Seq<u32>| #[trigger] ires(p1 + o, n) == ires(p2 + o, n) by {
+        lemma_ires_cat(p1, o, n);
+        lemma_ires_cat(p2, o, n);
+        assert(ires(p1, n) == ires(p2, n));
+        if !declares(p1, n) {
+            assert(ires(p1 + o, n) is None);
+        }
+    }
+    assert forall|n: Seq<u32>| #[trigger] declares(p1 + o, n) implies declares(p2 + o, n) by {
+        lemma_ires_cat(p1, o, n);
+        lemma_ires_cat(p2, o, n);
+    }
+}
+
+/// Binding nothing new internally holds of each part of the output.
+proof fn lemma_keeps_split(p: Seq<u32>, o1: Seq<u32>, o2: Seq<u32>)
+    requires
+        atoms(p),
+        atoms(o1),
+        atoms(o2),
+        keeps_int(p, o1 + o2),
+    ensures
+        keeps_int(p, o1),
+        keeps_int(p + o1, o2),
+{
+    lemma_atoms_cat2(p, o1);
+    lemma_atoms_cat2(o1, o2);
+    assert(p + (o1 + o2) =~= (p + o1) + o2);
+    assert forall|n: Seq<u32>| #[trigger] ires(p + o1, n) is Some implies ires(p, n) is Some by {
+        lemma_ires_cat(p + o1, o2, n);
+        lemma_ires_cat(p, o1, n);
+        assert(ires(p + (o1 + o2), n) is Some);
+    }
+    assert forall|n: Seq<u32>| #[trigger] ires((p + o1) + o2, n) is Some implies ires(p + o1, n) is Some by {
+        assert(ires(p + (o1 + o2), n) is Some);
+        lemma_ires_cat(p, o1, n);
+    }
+}
+
+/// **The internal-agreement lemma** for an item: a successful reading from `p1` that looks up no
+/// name of `avoid` and binds nothing new internally reads the same from any `p2` that declares at
+/// least what `p1` does and has the same internal resolutions, with a stack that has more names
+/// only from `avoid`. A parameter entity declared external in one and not at all in the other
+/// reads as nothing in both.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_int_agree_item(
+    f: nat,
+    sa: bool,
+    p1: Seq<u32>,
+    p2: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st1: Seq<Seq<u32>>,
+    st2: Seq<Seq<u32>>,
+    it: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+)
+    requires
+        atoms(p1),
+        atoms(p2),
+        int_agree(p1, p2),
+        dom_le(p1, p2),
+        read_item(f, sa, p1, own, cut, st1, it) is Ok,
+        keeps_int(p1, read_item(f, sa, p1, own, cut, st1, it)->Ok_0),
+        clean_item(f, sa, p1, own, cut, st1, it, avoid, false),
+        stacks_ok(st1, st2, avoid),
+    ensures
+        frame_item(f, sa, p1, p2, own, cut, st1, st2, it),
+    decreases f, it.len(), 0nat,
+{
+    hide(p_markupdecl);
+    hide(pe_binds);
+    hide(entity_or_attlist_decl);
+    hide(wfc_pes_in_internal_subset);
+    hide(atoms);
+    hide(res);
+    hide(int_agree);
+    hide(dom_le);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+        } else {
+            reveal(int_agree);
+            assert(ires(p1, n) == ires(p2, n));
+            if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
+                let r = pe_rt(p1, n);
+                assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
+                assert(!st2.contains(n));
+                lemma_stacks_push(st1, st2, avoid, n);
+                let st1n = st1.push(n);
+                let rd = read_text((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
+                assert(rd is Ok);
+                let oi = rd->Ok_0;
+                lemma_atoms_space();
+                lemma_atoms_cat2(p1, str(" "));
+                lemma_atoms_cat2(p2, str(" "));
+                lemma_text_atoms((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
+                lemma_atoms_cat2(oi, str(" "));
+                let o = read_item(f, sa, p1, own, cut, st1, it)->Ok_0;
+                assert(o == str(" ") + oi + str(" "));
+                assert(o =~= str(" ") + (oi + str(" ")));
+                lemma_keeps_split(p1, str(" "), oi + str(" "));
+                lemma_keeps_split(p1 + str(" "), oi, str(" "));
+                reveal(int_agree);
+                reveal(dom_le);
+                lemma_int_step(p1, p2, str(" "));
+                lemma_int_agree_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1n, st2.push(n), r, avoid);
+            }
+        }
+    }
+}
+
+/// **The internal-agreement lemma** for a text.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_int_agree_text(
+    f: nat,
+    sa: bool,
+    p1: Seq<u32>,
+    p2: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st1: Seq<Seq<u32>>,
+    st2: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+)
+    requires
+        atoms(p1),
+        atoms(p2),
+        int_agree(p1, p2),
+        dom_le(p1, p2),
+        read_text(f, sa, p1, own, cut, st1, t) is Ok,
+        keeps_int(p1, read_text(f, sa, p1, own, cut, st1, t)->Ok_0),
+        clean_text(f, sa, p1, own, cut, st1, t, avoid, false),
+        stacks_ok(st1, st2, avoid),
+    ensures
+        frame_text(f, sa, p1, p2, own, cut, st1, st2, t),
+    decreases f, t.len(), 1nat,
+{
+    hide(atoms);
+    hide(read_item);
+    hide(item);
+    hide(item_split);
+    hide(p_markupdecl);
+    hide(int_agree);
+    hide(dom_le);
+    hide(keeps_int);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        lemma_first_item_ok(t);
+        let i = first_item(t);
+        let it = t.subrange(0, i);
+        let rest = t.subrange(i, t.len() as int);
+        assert(t.subrange(0, t.len() as int) =~= t);
+        lemma_text_step(f, sa, p1, own, cut, st1, t, 0, i);
+        assert(item()(it)) by {
+            reveal(item_split);
+        }
+        assert(clean_item(f, sa, p1, own, cut, st1, it, avoid, false));
+        let ri = read_item(f, sa, p1, own, cut, st1, it);
+        assert(ri is Ok);
+        let o1 = ri->Ok_0;
+        let c1 = ri->Ok_1;
+        let own2 = own_after(st1, own, it);
+        let rr = read_text(f, sa, p1 + o1, own2, c1, st1, rest);
+        assert(rr is Ok);
+        let o2 = rr->Ok_0;
+        lemma_item_atoms(f, sa, p1, own, cut, st1, it);
+        lemma_text_atoms(f, sa, p1 + o1, own2, c1, st1, rest);
+        assert(read_text(f, sa, p1, own, cut, st1, t)->Ok_0 == o1 + o2);
+        reveal(keeps_int);
+        lemma_keeps_split(p1, o1, o2);
+        lemma_int_agree_item(f, sa, p1, p2, own, cut, st1, st2, it, avoid);
+        lemma_atoms_cat2(p1, o1);
+        lemma_atoms_cat2(p2, o1);
+        reveal(int_agree);
+        reveal(dom_le);
+        lemma_int_step(p1, p2, o1);
+        assert(own_after(st1, own, it) == own_after(st2, own, it));
+        lemma_int_agree_text(f, sa, p1 + o1, p2 + o1, own2, c1, st1, st2, rest, avoid);
+        reveal_with_fuel(frame_text, 1);
+    }
+}
+
+// --- One item ------------------------------------------------------------------------------------------------
+
+/// In a single [29] `markupdecl`, a declaration can only be the whole of it.
+pub proof fn lemma_one_decl(d: Seq<u32>, n: Seq<u32>, i: int, def: Lang)
+    requires
+        p_markupdecl()(d),
+        pe_decl_at(d, n, i, def),
+    ensures
+        i == 0,
+        pe_decl_def(n, def)(d),
+        crate::names::p_name_grammar()(n),
+{
+    hide(p_markupdecl);
+    hide(pe_decl_def);
+    crate::interp::unique::lemma_markupdecl_lt(d);
+    let b = seq![0int, d.len() as int];
+    reveal(atoms_ok);
+    assert(d.subrange(0, d.len() as int) =~= d);
+    assert(atoms_ok(d, b));
+    let e = lemma_mid(pe_decl_def(n, def), any_text(), d, i, d.len() as int);
+    lemma_pdd_markupdecl(d.subrange(i, e), n, def);
+    lemma_aligned(d, b, i, e);
+    let k = choose|k: int| 0 <= k && k + 1 < b.len() && b[k] == i && #[trigger] b[k + 1] == e;
+    assert(k == 0);
+}
+
+/// A whole declaration of `n` is one at 0.
+pub proof fn lemma_one_decl_at(d: Seq<u32>, n: Seq<u32>, def: Lang)
+    requires
+        crate::names::p_name_grammar()(n),
+        pe_decl_def(n, def)(d),
+    ensures
+        pe_decl_at(d, n, 0, def),
+{
+    hide(pe_decl_def);
+    assert(d.subrange(0, 0).len() == 0);
+    assert(d.subrange(0, d.len() as int) =~= d);
+    assert(any_text()(d.subrange(d.len() as int, d.len() as int)));
+    assert(d.subrange(0, d.len() as int).subrange(0, d.len() as int) =~= d);
+    assert(cat(pe_decl_def(n, def), any_text())(d.subrange(0, d.len() as int)));
+}
+
+/// How a single [29] `markupdecl` resolves a parameter entity: declared exactly when it is a
+/// `PEDecl` of that name, and internal with replacement text `r` exactly when its value has it.
+pub proof fn lemma_res_one(d: Seq<u32>, n: Seq<u32>)
+    requires
+        p_markupdecl()(d),
+    ensures
+        declares(d, n) == (crate::names::p_name_grammar()(n) && pe_decl_def(n, p_pe_def())(d)),
+        forall|r: Seq<u32>| #[trigger] pe_rt_of(d, n, r) == (crate::names::p_name_grammar()(n) && pe_decl_def(n, def_rt(r))(d)),
+        ires(d, n) is Some == exists|r: Seq<u32>| #[trigger] pe_rt_of(d, n, r),
+        (exists|r: Seq<u32>| #[trigger] pe_rt_of(d, n, r)) ==> pe_rt_of(d, n, ires(d, n)->Some_0),
+{
+    hide(p_markupdecl);
+    hide(pe_decl_def);
+    hide(pe_first);
+    if declares(d, n) {
+        let i = choose|i: int| #[trigger] pe_decl_at(d, n, i, p_pe_def());
+        lemma_one_decl(d, n, i, p_pe_def());
+    }
+    if crate::names::p_name_grammar()(n) && pe_decl_def(n, p_pe_def())(d) {
+        lemma_one_decl_at(d, n, p_pe_def());
+    }
+    assert forall|r: Seq<u32>| #[trigger] pe_rt_of(d, n, r) == (crate::names::p_name_grammar()(n) && pe_decl_def(n, def_rt(r))(d)) by {
+        if pe_rt_of(d, n, r) {
+            lemma_one_decl(d, n, pe_first(d, n), def_rt(r));
+        }
+        if crate::names::p_name_grammar()(n) && pe_decl_def(n, def_rt(r))(d) {
+            lemma_one_decl_at(d, n, def_rt(r));
+            let ps = crate::interp::params::lemma_pdd_split(d, 0, n, def_rt(r));
+            crate::interp::params::lemma_pdd_rebuild(d, 0, n, def_rt(r), p_pe_def(), ps);
+            assert(d.subrange(0, 0).len() == 0);
+            assert(pe_decl_at(d, n, 0, p_pe_def()));
+            let m = lemma_least_decl(d, n, 0);
+            assert(pe_first(d, n) == 0);
+        }
+    }
+    lemma_ires_of(d, n);
+    if exists|r: Seq<u32>| #[trigger] pe_rt_of(d, n, r) {
+        let r = choose|r: Seq<u32>| #[trigger] pe_rt_of(d, n, r);
+        lemma_pe_rt_unique(d, n, r);
+    }
+}
+
+/// White space declares nothing.
+pub proof fn lemma_spaces_declare_nothing(w: Seq<u32>, n: Seq<u32>)
+    requires
+        forall|q: int| 0 <= q < w.len() ==> space()(#[trigger] w[q]),
+    ensures
+        !declares(w, n),
+        ires(w, n) is None,
+{
+    hide(pe_decl_def);
+    if declares(w, n) {
+        let i = choose|i: int| #[trigger] pe_decl_at(w, n, i, p_pe_def());
+        let e = lemma_mid(pe_decl_def(n, p_pe_def()), any_text(), w, i, w.len() as int);
+        lemma_pdd_markupdecl(w.subrange(i, e), n, p_pe_def());
+        crate::interp::unique::lemma_markupdecl_lt(w.subrange(i, e));
+        assert(w.subrange(i, e)[0] == w[i]);
+    }
+    lemma_ires_of(w, n);
+}
+
+
+// --- No cycle, with holes ------------------------------------------------------------------------------------
+
+/// Every parameter entity internal after `now` is internal after `pre` too, with the same
+/// replacement text: what a reading from `pre` sees of `now`.
+pub open spec fn sees(pre: Seq<u32>, now: Seq<u32>) -> bool {
+    forall|a: Seq<u32>| #[trigger] internal(now, a) ==> ires(pre, a) == ires(now, a)
+}
+
+/// What a reading sees of `now` it still sees after more output.
+proof fn lemma_sees_cat(pre: Seq<u32>, o: Seq<u32>, now: Seq<u32>)
+    requires
+        atoms(pre),
+        atoms(o),
+        sees(pre, now),
+    ensures
+        sees(pre + o, now),
+{
+    assert forall|a: Seq<u32>| #[trigger] internal(now, a) implies ires(pre + o, a) == ires(now, a) by {
+        lemma_ires_of(now, a);
+        lemma_ires_cat(pre, o, a);
+    }
+}
+
+/// A name a reading from `pre` looks up that is internal after `now` was followed, to the same text.
+proof fn lemma_sees_internal(pre: Seq<u32>, now: Seq<u32>, a: Seq<u32>)
+    requires
+        sees(pre, now),
+        internal(now, a),
+    ensures
+        internal(pre, a),
+        pe_rt(pre, a) == pe_rt(now, a),
+{
+    lemma_ires_of(now, a);
+    lemma_ires_of(pre, a);
+}
+
+/// The item that refers to `a`, with holes allowed (`lemma_no_chain_item`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+proof fn lemma_no_chain_gen_item(
+    k: nat,
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st: Seq<Seq<u32>>,
+    it: Seq<u32>,
+    now: Seq<u32>,
+    a: Seq<u32>,
+)
+    requires
+        atoms(pre),
+        p_pe_reference()(it),
+        it.len() >= 2,
+        it.subrange(1, it.len() - 1) == a,
+        read_item(f, sa, pre, own, cut, st, it) is Ok,
+        sees(pre, now),
+        clean_item(f, sa, pre, own, cut, st, it, Set::empty(), false),
+        internal(now, a),
+        st.contains(a) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, a), st),
+    ensures
+        false,
+    decreases k, 0nat,
+{
+    hide(atoms);
+    hide(p_markupdecl);
+    hide(res);
+    hide(chain);
+    hide(entity_or_attlist_decl);
+    hide(wfc_pes_in_internal_subset);
+    hide(pe_binds);
+    hide(refers);
+    hide(sees);
+    reveal(sees);
+    lemma_sees_internal(pre, now, a);
+    let r = pe_rt(pre, a);
+    assert(f > 0 && !st.contains(a) && wfc_pes_in_internal_subset()(r));
+    let st2 = st.push(a);
+    assert(clean_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, Set::empty(), false));
+    let rd = read_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r);
+    assert(rd is Ok);
+    reveal(chain);
+    let b = choose|b: Seq<u32>|
+        #[trigger] refers(r, b) && internal(now, b) && (st.contains(b) || (k - 1) as nat > 0 && chain(((k - 1) as nat - 1) as nat, now, pe_rt(now, b), st));
+    lemma_atoms_space();
+    lemma_atoms_cat2(pre, str(" "));
+    lemma_sees_cat(pre, str(" "), now);
+    if st.contains(b) {
+        let j = choose|j: int| 0 <= j < st.len() && st[j] == b;
+        assert(st2[j] == b);
+    } else {
+        lemma_chain_push(((k - 1) as nat - 1) as nat, now, pe_rt(now, b), st, a);
+    }
+    lemma_no_chain_gen((k - 1) as nat, (f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, b);
+}
+
+/// **No cycle, with holes.** A successful reading of `t` from `pre`, which sees `now`'s internal
+/// entities as `now` does, meets no chain from `t` to a name on its stack (`lemma_no_chain`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(150)]
+pub proof fn lemma_no_chain_gen(
+    k: nat,
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    now: Seq<u32>,
+    a: Seq<u32>,
+)
+    requires
+        atoms(pre),
+        read_text(f, sa, pre, own, cut, st, t) is Ok,
+        sees(pre, now),
+        clean_text(f, sa, pre, own, cut, st, t, Set::empty(), false),
+        refers(t, a),
+        internal(now, a),
+        st.contains(a) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, a), st),
+    ensures
+        false,
+    decreases k, 1nat, t.len(),
+{
+    hide(atoms);
+    hide(read_item);
+    hide(item);
+    hide(item_split);
+    hide(p_markupdecl);
+    hide(res);
+    hide(pe_binds);
+    hide(chain);
+    hide(internal);
+    hide(pe_rt);
+    hide(sees);
+    assert(t.len() > 0 && wfc_pes_in_internal_subset()(t));
+    lemma_first_item_ok(t);
+    let i = first_item(t);
+    let it = t.subrange(0, i);
+    let rest = t.subrange(i, t.len() as int);
+    assert(t.subrange(0, t.len() as int) =~= t);
+    lemma_text_step(f, sa, pre, own, cut, st, t, 0, i);
+    assert(item()(it)) by {
+        reveal(item_split);
+    }
+    let ri = read_item(f, sa, pre, own, cut, st, it);
+    assert(ri is Ok);
+    let o1 = ri->Ok_0;
+    let c1 = ri->Ok_1;
+    let own2 = own_after(st, own, it);
+    let rr = read_text(f, sa, pre + o1, own2, c1, st, rest);
+    assert(rr is Ok);
+    lemma_item_atoms(f, sa, pre, own, cut, st, it);
+    assert(1 <= first_item(t) <= t.len());
+    reveal_with_fuel(clean_text, 1);
+    assert(clean_item(f, sa, pre, own, cut, st, it, Set::empty(), false));
+    if p_pe_reference()(it) && it.len() >= 2 && it.subrange(1, it.len() - 1) == a {
+        lemma_no_chain_gen_item(k, f, sa, pre, own, cut, st, it, now, a);
+    } else {
+        assert(refers(rest, a));
+        lemma_atoms_cat2(pre, o1);
+        lemma_sees_cat(pre, o1, now);
+        lemma_no_chain_gen(k, f, sa, pre + o1, own2, c1, st, rest, now, a);
+    }
+}
+
+/// **Stacks, with holes.** A successful reading from `pre`, which sees `now`'s internal entities
+/// as `now` does, looks up no name whose replacement text leads back to its stack, so it meets the
+/// condition of the agreement lemmas for every stack of such names (`lemma_clean_avoid_item`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_clean_avoid_gen_item(
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st: Seq<Seq<u32>>,
+    it: Seq<u32>,
+    now: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+)
+    requires
+        atoms(pre),
+        item()(it),
+        read_item(f, sa, pre, own, cut, st, it) is Ok,
+        sees(pre, now),
+        clean_item(f, sa, pre, own, cut, st, it, Set::empty(), false),
+        leads(now, avoid, st),
+    ensures
+        clean_item(f, sa, pre, own, cut, st, it, avoid, false),
+    decreases f, it.len(), 0nat,
+{
+    hide(atoms);
+    hide(p_markupdecl);
+    hide(res);
+    hide(chain);
+    hide(entity_or_attlist_decl);
+    hide(wfc_pes_in_internal_subset);
+    hide(pe_binds);
+    hide(refers);
+    hide(leads);
+    hide(sees);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && st.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+        } else {
+            if avoid.contains(n) {
+                reveal(leads);
+                reveal(sees);
+                lemma_sees_internal(pre, now, n);
+            }
+            if internal(pre, n) {
+                let r = pe_rt(pre, n);
+                assert(f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r));
+                let st2 = st.push(n);
+                assert(clean_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, Set::empty(), false));
+                let rd = read_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r);
+                assert(rd is Ok);
+                lemma_atoms_space();
+                lemma_atoms_cat2(pre, str(" "));
+                lemma_sees_cat(pre, str(" "), now);
+                if avoid.contains(n) {
+                    reveal(leads);
+                    reveal(sees);
+                    lemma_sees_internal(pre, now, n);
+                    let k = choose|k: nat| chain(k, now, pe_rt(now, n), st);
+                    reveal(chain);
+                    let b = choose|b: Seq<u32>|
+                        #[trigger] refers(r, b) && internal(now, b) && (st.contains(b) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, b), st));
+                    if st.contains(b) {
+                        let j = choose|j: int| 0 <= j < st.len() && st[j] == b;
+                        assert(st2[j] == b);
+                    } else {
+                        lemma_chain_push((k - 1) as nat, now, pe_rt(now, b), st, n);
+                    }
+                    lemma_no_chain_gen(k, (f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, b);
+                }
+                lemma_leads_push(now, avoid, st, n);
+                lemma_clean_avoid_gen_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, avoid);
+            }
+        }
+    }
+}
+
+/// **Stacks, with holes**, for a text.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_clean_avoid_gen_text(
+    f: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    now: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+)
+    requires
+        atoms(pre),
+        read_text(f, sa, pre, own, cut, st, t) is Ok,
+        sees(pre, now),
+        clean_text(f, sa, pre, own, cut, st, t, Set::empty(), false),
+        leads(now, avoid, st),
+    ensures
+        clean_text(f, sa, pre, own, cut, st, t, avoid, false),
+    decreases f, t.len(), 1nat,
+{
+    hide(atoms);
+    hide(read_item);
+    hide(item);
+    hide(item_split);
+    hide(p_markupdecl);
+    hide(res);
+    hide(pe_binds);
+    hide(chain);
+    hide(leads);
+    hide(sees);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        lemma_first_item_ok(t);
+        let i = first_item(t);
+        let it = t.subrange(0, i);
+        let rest = t.subrange(i, t.len() as int);
+        assert(t.subrange(0, t.len() as int) =~= t);
+        lemma_text_step(f, sa, pre, own, cut, st, t, 0, i);
+        assert(item()(it)) by {
+            reveal(item_split);
+        }
+        reveal_with_fuel(clean_text, 1);
+        assert(clean_item(f, sa, pre, own, cut, st, it, Set::empty(), false));
+        let ri = read_item(f, sa, pre, own, cut, st, it);
+        assert(ri is Ok);
+        let o1 = ri->Ok_0;
+        let c1 = ri->Ok_1;
+        let own2 = own_after(st, own, it);
+        let rr = read_text(f, sa, pre + o1, own2, c1, st, rest);
+        assert(rr is Ok);
+        lemma_item_atoms(f, sa, pre, own, cut, st, it);
+        lemma_clean_avoid_gen_item(f, sa, pre, own, cut, st, it, now, avoid);
+        lemma_atoms_cat2(pre, o1);
+        lemma_sees_cat(pre, o1, now);
+        lemma_clean_avoid_gen_text(f, sa, pre + o1, own2, c1, st, rest, now, avoid);
+    }
+}
+
+
+/// Two fuels that both suffice read an item the same.
+pub proof fn lemma_fuel_free_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, st: Seq<Seq<u32>>, it: Seq<u32>)
+    requires
+        !(read_item(f, sa, pre, own, cut, st, it) is Fuel),
+        !(read_item(g, sa, pre, own, cut, st, it) is Fuel),
+    ensures
+        read_item(f, sa, pre, own, cut, st, it) == read_item(g, sa, pre, own, cut, st, it),
+{
+    if f <= g {
+        crate::interp::params::lemma_mono_item(f, g, sa, pre, own, cut, st, it);
+    } else {
+        crate::interp::params::lemma_mono_item(g, f, sa, pre, own, cut, st, it);
+    }
+}
+
+/// Looking up no name of `avoid` (and, when `strict`, meeting no hole) does not depend on the
+/// fuel, when both fuels suffice.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_clean_fuel_item(
+    f: nat,
+    g: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st: Seq<Seq<u32>>,
+    it: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+    strict: bool,
+)
+    requires
+        !(read_item(f, sa, pre, own, cut, st, it) is Fuel),
+        !(read_item(g, sa, pre, own, cut, st, it) is Fuel),
+        clean_item(f, sa, pre, own, cut, st, it, avoid, strict),
+    ensures
+        clean_item(g, sa, pre, own, cut, st, it, avoid, strict),
+    decreases f, it.len(), 0nat,
+{
+    hide(p_markupdecl);
+    hide(pe_binds);
+    hide(entity_or_attlist_decl);
+    hide(wfc_pes_in_internal_subset);
+    hide(res);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && st.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+        } else if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r) {
+            let r = pe_rt(pre, n);
+            if !st.contains(n) && wfc_pes_in_internal_subset()(r) {
+                assert(f > 0 && g > 0);
+                lemma_clean_fuel_text((f - 1) as nat, (g - 1) as nat, sa, pre + str(" "), own, cut, st.push(n), r, avoid, strict);
+            }
+        }
+    }
+}
+
+/// Clean readings do not depend on the fuel, for a text.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_clean_fuel_text(
+    f: nat,
+    g: nat,
+    sa: bool,
+    pre: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+    strict: bool,
+)
+    requires
+        !(read_text(f, sa, pre, own, cut, st, t) is Fuel),
+        !(read_text(g, sa, pre, own, cut, st, t) is Fuel),
+        clean_text(f, sa, pre, own, cut, st, t, avoid, strict),
+    ensures
+        clean_text(g, sa, pre, own, cut, st, t, avoid, strict),
+    decreases f, t.len(), 1nat,
+{
+    hide(read_item);
+    hide(item);
+    hide(item_split);
+    hide(p_markupdecl);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        lemma_first_item_ok(t);
+        let i = first_item(t);
+        let it = t.subrange(0, i);
+        let rest = t.subrange(i, t.len() as int);
+        assert(t.subrange(0, t.len() as int) =~= t);
+        lemma_text_step(f, sa, pre, own, cut, st, t, 0, i);
+        lemma_text_step(g, sa, pre, own, cut, st, t, 0, i);
+        reveal_with_fuel(clean_text, 1);
+        assert(!(read_item(f, sa, pre, own, cut, st, it) is Fuel));
+        assert(!(read_item(g, sa, pre, own, cut, st, it) is Fuel));
+        lemma_fuel_free_item(f, g, sa, pre, own, cut, st, it);
+        lemma_clean_fuel_item(f, g, sa, pre, own, cut, st, it, avoid, strict);
+        match read_item(f, sa, pre, own, cut, st, it) {
+            Read::Ok(o1, c1) => {
+                lemma_clean_fuel_text(f, g, sa, pre + o1, own_after(st, own, it), c1, st, rest, avoid, strict);
+            },
+            _ => {},
+        }
+    }
+}
+
+
+// --- Cleanness along a frame -----------------------------------------------------------------------------------
+
+/// Declaring at least as much survives appending the same atoms.
+pub proof fn lemma_dom_le_cat(p1: Seq<u32>, p2: Seq<u32>, o: Seq<u32>)
+    requires
+        atoms(p1),
+        atoms(p2),
+        atoms(o),
+        dom_le(p1, p2),
+    ensures
+        dom_le(p1 + o, p2 + o),
+{
+    assert forall|n: Seq<u32>| #[trigger] declares(p1 + o, n) implies declares(p2 + o, n) by {
+        lemma_ires_cat(p1, o, n);
+        lemma_ires_cat(p2, o, n);
+    }
+}
+
+/// Looking up no name of the empty set, holes allowed, always holds.
+pub proof fn lemma_clean_empty_item(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, st: Seq<Seq<u32>>, it: Seq<u32>)
+    ensures
+        clean_item(f, sa, pre, own, cut, st, it, Set::empty(), false),
+    decreases f, it.len(), 0nat,
+{
+    hide(p_markupdecl);
+    hide(pe_binds);
+    hide(wfc_pes_in_internal_subset);
+    hide(res);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r)) && f > 0 && !st.contains(n) {
+            lemma_clean_empty_text((f - 1) as nat, sa, pre + str(" "), own, cut, st.push(n), pe_rt(pre, n));
+        }
+    }
+}
+
+/// Looking up no name of the empty set, holes allowed, always holds, for a text.
+pub proof fn lemma_clean_empty_text(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, st: Seq<Seq<u32>>, t: Seq<u32>)
+    ensures
+        clean_text(f, sa, pre, own, cut, st, t, Set::empty(), false),
+    decreases f, t.len(), 1nat,
+{
+    hide(read_item);
+    hide(item);
+    hide(item_split);
+    hide(p_markupdecl);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        lemma_first_item_ok(t);
+        let i = first_item(t);
+        let it = t.subrange(0, i);
+        lemma_clean_empty_item(f, sa, pre, own, cut, st, it);
+        match read_item(f, sa, pre, own, cut, st, it) {
+            Read::Ok(o1, c1) => {
+                lemma_clean_empty_text(f, sa, pre + o1, own_after(st, own, it), c1, st, t.subrange(i, t.len() as int));
+            },
+            _ => {},
+        }
+        reveal_with_fuel(clean_text, 1);
+    }
+}
+
+/// A reading that looks up no name of `avoid` (and meets no hole, when `strict`) from `p1` does so
+/// from any `p2` that asks the same questions with the same answers (`frame_item`) and declares at
+/// least what `p1` does.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_clean_frame_item(
+    f: nat,
+    sa: bool,
+    p1: Seq<u32>,
+    p2: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st1: Seq<Seq<u32>>,
+    st2: Seq<Seq<u32>>,
+    it: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+    strict: bool,
+)
+    requires
+        atoms(p1),
+        atoms(p2),
+        dom_le(p1, p2),
+        frame_item(f, sa, p1, p2, own, cut, st1, st2, it),
+        clean_item(f, sa, p1, own, cut, st1, it, avoid, strict),
+    ensures
+        clean_item(f, sa, p2, own, cut, st2, it, avoid, strict),
+    decreases f, it.len(), 0nat,
+{
+    hide(p_markupdecl);
+    hide(pe_binds);
+    hide(entity_or_attlist_decl);
+    hide(wfc_pes_in_internal_subset);
+    hide(atoms);
+    hide(res);
+    hide(dom_le);
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+        } else {
+            lemma_ires_of(p1, n);
+            lemma_ires_of(p2, n);
+            if strict {
+                reveal(res);
+                reveal(dom_le);
+                assert(declares(p1, n));
+            }
+            if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
+                let r = pe_rt(p1, n);
+                if f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r) {
+                    lemma_atoms_space();
+                    lemma_atoms_cat2(p1, str(" "));
+                    lemma_atoms_cat2(p2, str(" "));
+                    lemma_dom_le_cat(p1, p2, str(" "));
+                    lemma_clean_frame_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1.push(n), st2.push(n), r, avoid, strict);
+                }
+            }
+        }
+    }
+}
+
+/// Cleanness along a frame, for a text.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_clean_frame_text(
+    f: nat,
+    sa: bool,
+    p1: Seq<u32>,
+    p2: Seq<u32>,
+    own: Seq<u32>,
+    cut: bool,
+    st1: Seq<Seq<u32>>,
+    st2: Seq<Seq<u32>>,
+    t: Seq<u32>,
+    avoid: Set<Seq<u32>>,
+    strict: bool,
+)
+    requires
+        atoms(p1),
+        atoms(p2),
+        dom_le(p1, p2),
+        frame_text(f, sa, p1, p2, own, cut, st1, st2, t),
+        clean_text(f, sa, p1, own, cut, st1, t, avoid, strict),
+    ensures
+        clean_text(f, sa, p2, own, cut, st2, t, avoid, strict),
+    decreases f, t.len(), 1nat,
+{
+    hide(atoms);
+    hide(read_item);
+    hide(item);
+    hide(item_split);
+    hide(p_markupdecl);
+    hide(dom_le);
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        lemma_first_item_ok(t);
+        let i = first_item(t);
+        let it = t.subrange(0, i);
+        let rest = t.subrange(i, t.len() as int);
+        assert(item()(it)) by {
+            reveal(item_split);
+        }
+        reveal_with_fuel(frame_text, 1);
+        reveal_with_fuel(clean_text, 1);
+        assert(frame_item(f, sa, p1, p2, own, cut, st1, st2, it));
+        lemma_frame_item(f, sa, p1, p2, own, cut, st1, st2, it);
+        lemma_clean_frame_item(f, sa, p1, p2, own, cut, st1, st2, it, avoid, strict);
+        lemma_item_atoms(f, sa, p1, own, cut, st1, it);
+        match read_item(f, sa, p1, own, cut, st1, it) {
+            Read::Ok(o1, c1) => {
+                lemma_atoms_cat2(p1, o1);
+                lemma_atoms_cat2(p2, o1);
+                lemma_dom_le_cat(p1, p2, o1);
+                assert(own_after(st1, own, it) == own_after(st2, own, it));
+                lemma_clean_frame_text(f, sa, p1 + o1, p2 + o1, own_after(st1, own, it), c1, st1, st2, rest, avoid, strict);
+            },
+            _ => {},
+        }
+    }
+}
 
 // --- Fuel and the internal subset's own declarations -----------------------------------------------------
 
