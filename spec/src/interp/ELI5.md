@@ -48,8 +48,8 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `bind.rs`: the proofs behind the parser's Bind stage (decision 0019). The reading of a text
   depends on the declarations before it only through how each name it reads resolves (the
   frame lemma). So a successful reading without holes (unread references) can be reused with
-  the same cutoff flag in a later state that extends the earlier one, on a stack whose extra
-  entities it never reads (the cache lemma). One with holes can be reused while every name
+  the same cutoff flag in a later state made of the earlier state, then the reading's output,
+  then extra declarations, on a stack whose extra entities it never reads (the cache lemma). One with holes can be reused while every name
   still resolves the same way (the agreement lemma). A reused reading without holes never
   loops back to an entity currently being read; that result does not cover readings with holes.
 - `measure.rs`, `t4a.rs`: the proof of theorem T4a, which says that staying within the budget
