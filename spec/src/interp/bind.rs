@@ -224,24 +224,6 @@ pub proof fn lemma_decl_at_cat(pre: Seq<u32>, b1: Seq<int>, o: Seq<u32>, b2: Seq
 
 // --- The binding declaration in `pre + o` --------------------------------------------------------------
 
-/// The least position of a declaration of `n` is `pe_first`.
-pub proof fn lemma_pe_first_eq(x: Seq<u32>, n: Seq<u32>, i: int)
-    requires
-        pe_decl_at(x, n, i, p_pe_def()),
-        forall|j: int| 0 <= j < i ==> !#[trigger] pe_decl_at(x, n, j, p_pe_def()),
-    ensures
-        pe_first(x, n) == i,
-{
-    let c = pe_first(x, n);
-    assert(pe_decl_at(x, n, c, p_pe_def()) && forall|j: int| 0 <= j < c ==> !#[trigger] pe_decl_at(x, n, j, p_pe_def()));
-    if c < i {
-        assert(0 <= c);
-    }
-    if i < c {
-        assert(0 <= i);
-    }
-}
-
 /// A declaration of `n` at `i` has a least one at or before it, which is `pe_first`.
 pub proof fn lemma_least_decl(x: Seq<u32>, n: Seq<u32>, i: int) -> (m: int)
     requires
@@ -260,7 +242,7 @@ pub proof fn lemma_least_decl(x: Seq<u32>, n: Seq<u32>, i: int) -> (m: int)
         assert(0 <= i) by {
             assert(pe_decl_at(x, n, i, p_pe_def()));
         }
-        lemma_pe_first_eq(x, n, i);
+        crate::interp::params::lemma_pe_first_is(x, n, i);
         i
     }
 }
@@ -301,7 +283,7 @@ pub proof fn lemma_binds_cat(pre: Seq<u32>, b1: Seq<int>, o: Seq<u32>, b2: Seq<i
                 lemma_decl_at_cat(pre, b1, o, b2, n, j, ppd);
             }
         }
-        lemma_pe_first_eq(x, n, p1);
+        crate::interp::params::lemma_pe_first_is(x, n, p1);
         if pe_decl_at(pre, n, p1, def) {
             lemma_decl_at_pre(pre, o, n, p1, def);
         }
@@ -320,7 +302,7 @@ pub proof fn lemma_binds_cat(pre: Seq<u32>, b1: Seq<int>, o: Seq<u32>, b2: Seq<i
                 }
             }
         }
-        lemma_pe_first_eq(x, n, pl + p2);
+        crate::interp::params::lemma_pe_first_is(x, n, pl + p2);
         if pe_decl_at(o, n, p2, def) {
             lemma_decl_at_post(pre, b1, o, n, p2, def);
         }

@@ -25,6 +25,9 @@
 //! records its attributes, [`atts`] proves that a tag meets the constraint exactly when no two of
 //! them have the same name, and [`sortnames`] decides that with a merge sort of their names, in
 //! `N log N` steps.
+//!
+//! Bind (decision 0019) has its first parts: the value and legality of a character reference
+//! ([`charref`]) and the replacement text of an entity value ([`rtext`]), each in one pass.
 
 #![forbid(unsafe_code)]
 
@@ -38,6 +41,7 @@ use pruvo_spec as _;
 
 pub mod attlist;
 pub mod atts;
+pub mod charref;
 pub mod check;
 pub mod decl;
 pub mod decls;
@@ -50,6 +54,7 @@ pub mod lex;
 pub mod normalize;
 pub mod pes;
 pub mod prolog;
+pub mod rtext;
 pub mod seq;
 pub mod skeleton;
 pub mod sortnames;

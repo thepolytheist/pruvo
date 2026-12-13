@@ -445,7 +445,7 @@ proof fn lemma_decl_at_ends(pre: Seq<u32>, n: Seq<u32>, i: int, tl: Seq<bool>, e
 }
 
 /// The least position is `pe_first`.
-proof fn lemma_pe_first_is(pre: Seq<u32>, n: Seq<u32>, i: int)
+pub proof fn lemma_pe_first_is(pre: Seq<u32>, n: Seq<u32>, i: int)
     requires
         pe_decl_at(pre, n, i, p_pe_def()),
         forall|j: int| 0 <= j < i ==> !#[trigger] pe_decl_at(pre, n, j, p_pe_def()),
