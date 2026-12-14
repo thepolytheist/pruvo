@@ -2247,7 +2247,7 @@ proof fn lemma_skip_spaces(x: Seq<u32>, b: Seq<int>, k: int, j: int) -> (k2: int
 
 /// The walk from a common position `i` of the atoms and of whole declarations and white space up
 /// to `p`: `p` is a boundary of the atoms, or inside an atom of white space.
-pub(crate) proof fn lemma_walk_to(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int) -> (k2: int)
+pub proof fn lemma_walk_to(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int) -> (k2: int)
     requires
         atoms_ok(x, b),
         0 <= k < b.len(),

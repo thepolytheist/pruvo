@@ -280,6 +280,7 @@ pub open spec fn xs_tail() -> Lang {
 /// The parts of an XML declaration with `standalone='yes'` at `t[0..e]`: `VersionInfo` to `m.0`,
 /// `EncodingDecl?` to `m.1`, the `SDDecl` to `m.2`, then `S? '?>'`.
 #[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
 proof fn lemma_xs_split(t: Seq<u32>, e: int) -> (m: (int, int, int))
     requires
         0 < e <= t.len(),

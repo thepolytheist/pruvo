@@ -23,7 +23,11 @@ use crate::sortnames::{
 };
 use crate::sortnames::{cmp_text, sort_atts};
 #[cfg(verus_only)]
+use pruvo_spec::entities::ge_decl_named;
+#[cfg(verus_only)]
 use pruvo_spec::interp::references::lemma_pe_reference_shape;
+#[cfg(verus_only)]
+use pruvo_spec::names::p_name_grammar;
 use vstd::prelude::*;
 
 verus! {
@@ -173,6 +177,25 @@ pub open spec fn pe_name_of(t: Seq<u32>, it: Item) -> Option<Seq<u32>> {
     }
 }
 
+/// The name of the general entity that the item `it` of `t` declares ([71] `GEDecl`), if any.
+pub open spec fn ge_name_of(t: Seq<u32>, it: Item) -> Option<Seq<u32>> {
+    let d = sub(t, it);
+    if it.kind == Part::Decl && exists|n: Seq<u32>| p_name_grammar()(n) && #[trigger] ge_decl_named(n)(d) {
+        Some(choose|n: Seq<u32>| p_name_grammar()(n) && #[trigger] ge_decl_named(n)(d))
+    } else {
+        None
+    }
+}
+
+/// The name of item `it`: of a general entity when `ge`, of a parameter entity otherwise.
+pub open spec fn name_of(ge: bool, t: Seq<u32>, it: Item) -> Option<Seq<u32>> {
+    if ge {
+        ge_name_of(t, it)
+    } else {
+        pe_name_of(t, it)
+    }
+}
+
 /// `pool` holds each text of `tv[..k]` at its offset.
 pub open spec fn pooled(pool: Seq<u32>, offs: Seq<usize>, tv: Seq<Seq<u32>>, k: int) -> bool {
     &&& offs.len() >= k
@@ -282,15 +305,28 @@ proof fn lemma_items_le(t: Seq<u32>, v: Seq<Item>, q: int)
 
 /// The name of item `it` (a reference or a declaration) at `[a, b)` of `t`, as `pe_name_of` gives it.
 #[verifier::spinoff_prover]
-fn item_name(t: &[u32], it: Item) -> (res: (Option<(usize, usize)>, Ghost<nat>))
+fn item_name(t: &[u32], it: Item, ge: bool) -> (res: (Option<(usize, usize)>, Ghost<nat>))
     requires
         item_ok(t@, it),
     ensures
-        res.0 is Some == pe_name_of(t@, it) is Some,
-        res.0 matches Some((a, b)) ==> it.start <= a <= b <= it.end && pe_name_of(t@, it) == Some(t@.subrange(a as int, b as int)),
+        res.0 is Some == name_of(ge, t@, it) is Some,
+        res.0 matches Some((a, b)) ==> it.start <= a <= b <= it.end && name_of(ge, t@, it) == Some(t@.subrange(a as int, b as int)),
         res.1@ <= 30 * (it.end - it.start) + 60,
 {
     let ghost d = sub(t@, it);
+    if ge {
+        if let Part::Decl = it.kind {
+            let (r, Ghost(c)) = crate::entnames::ge_item_name(t, it.start, it.end);
+            proof {
+                if let Some((a, b)) = r {
+                    let n = choose|n: Seq<u32>| p_name_grammar()(n) && #[trigger] ge_decl_named(n)(d);
+                    assert(n == t@.subrange(a as int, b as int));
+                }
+            }
+            return (r, Ghost(c));
+        }
+        return (None, Ghost(1));
+    }
     match it.kind {
         Part::PERef => {
             proof {
@@ -313,12 +349,12 @@ fn item_name(t: &[u32], it: Item) -> (res: (Option<(usize, usize)>, Ghost<nat>))
     }
 }
 
-/// The numbers of the parameter-entity names of the tree's items: `ids[k][q]` for item `q` of
-/// node `k`, there exactly when the item has a name (`pe_name_of`), below `count`, and equal
-/// exactly when the names are.
+/// The numbers of the names of the tree's items, of general entities when `ge` and of parameter
+/// entities otherwise: `ids[k][q]` for item `q` of node `k`, there exactly when the item has a
+/// name (`name_of`), below `count`, and equal exactly when the names are.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
-pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+pub fn item_ids(texts: &[Vec<u32>], infos: &[Info], ge: bool, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
     Vec<Vec<Option<usize>>>,
     usize,
     Ghost<nat>,
@@ -334,7 +370,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
             &&& ids@.len() == tv.len()
             &&& forall|k: int| 0 <= k < tv.len() ==> (#[trigger] ids@[k])@.len() == infos@[k].items@.len()
             &&& forall|k: int, q: int|
-                0 <= k < tv.len() && 0 <= q < ids@[k]@.len() ==> (#[trigger] ids@[k]@[q] is Some) == (pe_name_of(
+                0 <= k < tv.len() && 0 <= q < ids@[k]@.len() ==> (#[trigger] ids@[k]@[q] is Some) == (name_of(ge,
                     tv[k],
                     infos@[k].items@[q],
                 ) is Some)
@@ -344,7 +380,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
             &&& forall|k1: int, q1: int, k2: int, q2: int|
                 0 <= k1 < tv.len() && 0 <= q1 < ids@[k1]@.len() && 0 <= k2 < tv.len() && 0 <= q2 < ids@[k2]@.len()
                     && #[trigger] ids@[k1]@[q1] is Some && #[trigger] ids@[k2]@[q2] is Some ==> (ids@[k1]@[q1]
-                    == ids@[k2]@[q2]) == (pe_name_of(tv[k1], infos@[k1].items@[q1]) == pe_name_of(
+                    == ids@[k2]@[q2]) == (name_of(ge, tv[k1], infos@[k1].items@[q1]) == name_of(ge,
                     tv[k2],
                     infos@[k2].items@[q2],
                 ))
@@ -449,7 +485,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
             spans_ok(pool@, ents@, 0, ents@.len() as int),
             forall|i: int| 0 <= i < k ==> (#[trigger] slot@[i])@.len() == infos@[i].items@.len(),
             forall|i: int, q: int|
-                0 <= i < k && 0 <= q < slot@[i]@.len() ==> (#[trigger] slot@[i]@[q] is Some) == (pe_name_of(
+                0 <= i < k && 0 <= q < slot@[i]@.len() ==> (#[trigger] slot@[i]@[q] is Some) == (name_of(ge,
                     tv[i],
                     infos@[i].items@[q],
                 ) is Some),
@@ -458,7 +494,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
                     < ents@.len() && owner[slot@[i]@[q]->Some_0 as int] == (i, q),
             forall|j: int|
                 0 <= j < ents@.len() ==> 0 <= (#[trigger] owner[j]).0 < k && 0 <= owner[j].1 < infos@[owner[j].0].items@.len()
-                    && pe_name_of(tv[owner[j].0], infos@[owner[j].0].items@[owner[j].1]) == Some(att_name(pool@, ents@[j])),
+                    && name_of(ge, tv[owner[j].0], infos@[owner[j].0].items@[owner[j].1]) == Some(att_name(pool@, ents@[j])),
             cost <= cost1 + 32 + 100 * done + 40 * k,
         decreases nk - k,
     {
@@ -502,12 +538,12 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
                 forall|j: int| 0 <= j < ents0.len() ==> ents@[j] == ents0[j] && owner[j] == owner0[j],
                 wrange(ents@, 0, ents@.len() as int) <= done + pos_of(tk, items, q as int) + 2 * ents@.len(),
                 spans_ok(pool@, ents@, 0, ents@.len() as int),
-                forall|z: int| 0 <= z < q ==> (#[trigger] row@[z] is Some) == (pe_name_of(tk, items[z]) is Some),
+                forall|z: int| 0 <= z < q ==> (#[trigger] row@[z] is Some) == (name_of(ge, tk, items[z]) is Some),
                 forall|z: int|
                     0 <= z < q && #[trigger] row@[z] is Some ==> ents0.len() <= row@[z]->Some_0 < ents@.len() && owner[row@[z]->Some_0 as int]
                         == (k as int, z),
                 forall|j: int|
-                    ents0.len() <= j < ents@.len() ==> (#[trigger] owner[j]).0 == k && 0 <= owner[j].1 < q && pe_name_of(
+                    ents0.len() <= j < ents@.len() ==> (#[trigger] owner[j]).0 == k && 0 <= owner[j].1 < q && name_of(ge,
                         tk,
                         items[owner[j].1],
                     ) == Some(att_name(pool@, ents@[j])),
@@ -520,7 +556,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
                 lemma_pos_next(tk, items, q as int);
                 assert(item_ok(tk, it));
             }
-            let (nm0, Ghost(c1)) = item_name(t, it);
+            let (nm0, Ghost(c1)) = item_name(t, it, ge);
             let ghost ents1 = ents@;
             match nm0 {
                 Some((a, b)) => {
@@ -589,7 +625,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
             numbered(pool@, ents@, eid@, count as nat),
             forall|i: int| 0 <= i < nk ==> (#[trigger] slot@[i])@.len() == infos@[i].items@.len(),
             forall|i: int, q: int|
-                0 <= i < nk && 0 <= q < slot@[i]@.len() ==> (#[trigger] slot@[i]@[q] is Some) == (pe_name_of(
+                0 <= i < nk && 0 <= q < slot@[i]@.len() ==> (#[trigger] slot@[i]@[q] is Some) == (name_of(ge,
                     tv[i],
                     infos@[i].items@[q],
                 ) is Some),
@@ -598,7 +634,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
                     < ents@.len() && owner[slot@[i]@[q]->Some_0 as int] == (i, q),
             forall|j: int|
                 0 <= j < ents@.len() ==> 0 <= (#[trigger] owner[j]).0 < nk && 0 <= owner[j].1 < infos@[owner[j].0].items@.len()
-                    && pe_name_of(tv[owner[j].0], infos@[owner[j].0].items@[owner[j].1]) == Some(att_name(pool@, ents@[j])),
+                    && name_of(ge, tv[owner[j].0], infos@[owner[j].0].items@[owner[j].1]) == Some(att_name(pool@, ents@[j])),
             forall|i: int| 0 <= i < k ==> (#[trigger] ids@[i])@.len() == slot@[i]@.len(),
             forall|i: int, q: int|
                 0 <= i < k && 0 <= q < ids@[i]@.len() ==> (#[trigger] ids@[i]@[q] is Some) == (slot@[i]@[q] is Some),
@@ -655,7 +691,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
         assert forall|k1: int, q1: int, k2: int, q2: int|
             0 <= k1 < tv.len() && 0 <= q1 < ids@[k1]@.len() && 0 <= k2 < tv.len() && 0 <= q2 < ids@[k2]@.len()
                 && #[trigger] ids@[k1]@[q1] is Some && #[trigger] ids@[k2]@[q2] is Some implies (ids@[k1]@[q1] == ids@[k2]@[q2])
-            == (pe_name_of(tv[k1], infos@[k1].items@[q1]) == pe_name_of(tv[k2], infos@[k2].items@[q2])) by {
+            == (name_of(ge, tv[k1], infos@[k1].items@[q1]) == name_of(ge, tv[k2], infos@[k2].items@[q2])) by {
             let j1 = slot@[k1]@[q1]->Some_0 as int;
             let j2 = slot@[k2]@[q2]->Some_0 as int;
             assert(owner[j1] == (k1, q1));
@@ -669,6 +705,45 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
         }
     }
     (ids, count, Ghost(cost))
+}
+
+
+/// The numbers of the parameter-entity names of the tree (`item_ids` for parameter entities).
+pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+    Vec<Vec<Option<usize>>>,
+    usize,
+    Ghost<nat>,
+))
+    requires
+        tv.len() == texts@.len() == infos@.len(),
+        forall|k: int| 0 <= k < tv.len() ==> #[trigger] tv[k] == texts@[k]@,
+        forall|k: int| 0 <= k < tv.len() ==> info_ok(#[trigger] tv[k], infos@[k], tv),
+        crate::dtree::size_ok(lens(tv), tv.len() as nat),
+    ensures
+        ({
+            let (ids, count, c) = res;
+            &&& ids@.len() == tv.len()
+            &&& forall|k: int| 0 <= k < tv.len() ==> (#[trigger] ids@[k])@.len() == infos@[k].items@.len()
+            &&& forall|k: int, q: int|
+                0 <= k < tv.len() && 0 <= q < ids@[k]@.len() ==> (#[trigger] ids@[k]@[q] is Some) == (pe_name_of(
+                    tv[k],
+                    infos@[k].items@[q],
+                ) is Some)
+            &&& forall|k: int, q: int|
+                0 <= k < tv.len() && 0 <= q < ids@[k]@.len() && #[trigger] ids@[k]@[q] is Some ==> ids@[k]@[q]->Some_0
+                    < count
+            &&& forall|k1: int, q1: int, k2: int, q2: int|
+                0 <= k1 < tv.len() && 0 <= q1 < ids@[k1]@.len() && 0 <= k2 < tv.len() && 0 <= q2 < ids@[k2]@.len()
+                    && #[trigger] ids@[k1]@[q1] is Some && #[trigger] ids@[k2]@[q2] is Some ==> (ids@[k1]@[q1]
+                    == ids@[k2]@[q2]) == (pe_name_of(tv[k1], infos@[k1].items@[q1]) == pe_name_of(
+                    tv[k2],
+                    infos@[k2].items@[q2],
+                ))
+            &&& count <= lens(tv)
+            &&& c@ <= ids_bound(lens(tv), tv.len())
+        }),
+{
+    item_ids(texts, infos, false, Ghost(tv))
 }
 
 } // verus!

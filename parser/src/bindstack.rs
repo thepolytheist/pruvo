@@ -1806,6 +1806,7 @@ pub proof fn lemma_push_parent(
         st.tb.on_st@ == st0.tb.on_st@.update(i as int, true),
         st.epoch == st0.epoch,
         st.cut == st0.cut,
+        st.ge == st0.ge,
     ensures
         ({
             let t = fv.len() - 1;
@@ -1973,6 +1974,7 @@ pub proof fn lemma_push_done(
         st.tb.on_st@ == st0.tb.on_st@.update(i as int, true),
         st.epoch == st0.epoch,
         st.cut == st0.cut,
+        st.ge == st0.ge,
     ensures
         mach_ok(tr, st, ca, fv2, push_gs(g, *st0, *ca, nm[i as int]), ff, sa, tv, nm, fa),
 {
@@ -2088,6 +2090,8 @@ pub proof fn lemma_push_done(
         reveal(st_ok);
         crate::bind::lemma_tables_spaces(&st0.tb, g.pre, g.own, g.stack, nm, tv, sp);
         crate::bind::lemma_tables_stack(st0.tb.pe_int@, st0.tb.pe_dec@, st0.tb.own_dec@, st0.tb.on_st@, pre2, g.own, g.stack, nm, tv, i as int);
+        crate::getab::lemma_spaces(sp);
+        crate::getab::lemma_ge_known(tr.gids@, tr.infos@, st.ge.gk@, st.ge.gq@, st.ge.gnm@, g.pre, sp, tv);
     }
     crate::bindcache::lemma_cache_step(tr, ca, g.pre, sp, st0.epoch as nat, st0.epoch as nat, st0.cut, st0.cut, sa, tv, nm, fa);
     pruvo_spec::interp::fuel::lemma_good_space(fa);
@@ -2525,6 +2529,7 @@ pub proof fn lemma_pop_read(
             &&& st.tb.on_st@ == st0.tb.on_st@.update(p.i as int, false)
             &&& st.epoch == st0.epoch
             &&& st.cut == st0.cut
+            &&& st.ge == st0.ge
             &&& fv2 == fv.drop_last().update(
                 t - 1,
                 Frame { k: p.k, q: (p.q + 1) as usize, f: p.f, refs: true, i: p.i, c: p.c, cut_x: p.cut_x, epoch_x: p.epoch_x },
@@ -2728,6 +2733,7 @@ pub proof fn lemma_pop_tables(
             &&& st.tb.on_st@ == st0.tb.on_st@.update(p.i as int, false)
             &&& st.epoch == st0.epoch
             &&& st.cut == st0.cut
+            &&& st.ge == st0.ge
             &&& fv2 == fv.drop_last().update(
                 t - 1,
                 Frame { k: p.k, q: (p.q + 1) as usize, f: p.f, refs: true, i: p.i, c: p.c, cut_x: p.cut_x, epoch_x: p.epoch_x },
@@ -2848,6 +2854,8 @@ pub proof fn lemma_pop_tables(
         reveal(st_ok);
         crate::bind::lemma_tables_stack(st0.tb.pe_int@, st0.tb.pe_dec@, st0.tb.own_dec@, st0.tb.on_st@, g.pre, g.own, s2, nm, tv, p.i as int);
         crate::bind::lemma_tables_spaces(&st.tb, g.pre, g.own, s2, nm, tv, sp);
+        crate::getab::lemma_spaces(sp);
+        crate::getab::lemma_ge_known(tr.gids@, tr.infos@, st.ge.gk@, st.ge.gq@, st.ge.gnm@, g.pre, sp, tv);
     }
     crate::bindcache::lemma_cache_step(tr, ca, g.pre, sp, st0.epoch as nat, st0.epoch as nat, st0.cut, st0.cut, sa, tv, nm, fa);
     assert(rbound(ca, tr, sa, tv)) by {
@@ -2924,6 +2932,7 @@ pub proof fn lemma_pop_done(
             &&& st.tb.on_st@ == st0.tb.on_st@.update(p.i as int, false)
             &&& st.epoch == st0.epoch
             &&& st.cut == st0.cut
+            &&& st.ge == st0.ge
             &&& fv2 == fv.drop_last().update(
                 t - 1,
                 Frame { k: p.k, q: (p.q + 1) as usize, f: p.f, refs: true, i: p.i, c: p.c, cut_x: p.cut_x, epoch_x: p.epoch_x },
@@ -3322,6 +3331,7 @@ pub(crate) fn read_all(
         fam(tv[0]).subset_of(fa),
     ensures
         crate::bind::rd_matches(res.0, res.1@, final(st).cut, read_text(f as nat, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), tv[0])),
+        res.0 is Ok ==> crate::getab::ge_ok(tr, &final(st).ge, res.1@, tv),
         rbound(final(ca), tr, sa, tv),
         res.2@ <= (crate::bindcache::BIND_K as nat) * wt(final(ca), tv) + (crate::bindcache::BIND_K as nat) * (tv[0].len() + 1) + (
         crate::bindcache::BIND_K as nat) * xsum(tv, none(), tv.len() as int),
@@ -3457,6 +3467,10 @@ pub(crate) fn read_all(
         lemma_mach_top(tr, st, ca, frames@, g, ff, sa, tv, nm, fa);
         lemma_cost_now(tr, st, ca, frames@, g, ff, sa, tv, nm, fa);
         assert(g.cost <= (crate::bindcache::BIND_K as nat) * wt(ca, tv) + (crate::bindcache::BIND_K as nat) * (tv[0].len() + 1) + (crate::bindcache::BIND_K as nat) * xsum(tv, none(), tv.len() as int));
+        assert(crate::getab::ge_ok(tr, &st.ge, g.pre, tv)) by {
+            reveal(mach_ok);
+            reveal(st_ok);
+        }
     }
     (RdX::Ok, Ghost(g.pre), Ghost(g.cost))
 }
