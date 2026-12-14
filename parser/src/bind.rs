@@ -2369,6 +2369,9 @@ pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghos
         res.4.tr.texts@.len() == res.4.tv@.len(),
         forall|k: int| 0 <= k < res.4.tv@.len() ==> #[trigger] res.4.tr.texts@[k]@ == res.4.tv@[k],
         res.0 is Ok ==> crate::getab::ge_ok(&res.4.tr, &res.4.ge, res.1@, res.4.tv@),
+        forall|k: int| 0 <= k < res.4.tv@.len() ==> info_ok(res.4.tv@[k], #[trigger] res.4.tr.infos@[k], res.4.tv@),
+        crate::dtree::lens(res.4.tv@) == tree_sum(x@, true),
+        res.4.tv@.len() == tree_sum(x@, false),
         !(res.0 is Fuel),
         res.3@ <= 4 * (crate::bindcache::BIND_K as nat) * crate::theorems::bind_work_of(sa, x@) + 2 * crate::peids::ids_bound(
             tree_sum(x@, true),

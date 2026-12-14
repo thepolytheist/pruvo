@@ -56,7 +56,9 @@ The project is built in layers, and today only the first one has real code:
   out of stack. It is proven to give the spec's outcome
   (`params::dtd_read`) within the work decision 0019 allows. As it reads, it notes where each
   general entity is first declared in the declarations it has read (`getab.rs`), which is the
-  declaration that counts (`gebinds.rs`), for the entity rules checked after it. Most of the recognizers are proven to find exactly where the
+  declaration that counts (`gebinds.rs`), for the entity rules checked after it. It sorts those
+  declarations into the kinds the rules forbid in references (unparsed, external, and values with
+  a `<`, `entkind.rs`) and lists the names of each kind (`badnames.rs`). Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

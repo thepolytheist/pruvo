@@ -404,7 +404,7 @@ fn is_reference_c(s: &[u32]) -> (r: (bool, Ghost<nat>))
 }
 
 /// The first `c` in `t` from `from`, or the end of `t`: one step per character passed, plus one.
-fn first_of(t: &[u32], from: usize, c: u32) -> (r: (usize, Ghost<nat>))
+pub(crate) fn first_of(t: &[u32], from: usize, c: u32) -> (r: (usize, Ghost<nat>))
     requires
         from <= t@.len(),
     ensures
@@ -1102,7 +1102,7 @@ proof fn lemma_value_forms(pe: bool)
 }
 
 /// A quoted value `t[i..e]` opens with the quote `t[i]` and holds no other one before `e - 1`.
-proof fn lemma_quoted_at(pe: bool, t: Seq<u32>, i: int, e: int)
+pub proof fn lemma_quoted_at(pe: bool, t: Seq<u32>, i: int, e: int)
     requires
         0 <= i <= e <= t.len(),
         (if pe { p_entity_value() } else { p_att_value() })(t.subrange(i, e)),

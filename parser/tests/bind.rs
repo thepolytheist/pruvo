@@ -129,6 +129,74 @@ fn ge_agree(x: &[u32], sa: bool) -> bool {
     true
 }
 
+/// The names of a list of `badnames`, as a set.
+fn names_of(nl: &pruvo_parser::badnames::Names) -> std::collections::BTreeSet<Vec<u32>> {
+    nl.v.iter()
+        .map(|a| nl.u[a.start..a.name_end].to_vec())
+        .collect()
+}
+
+/// Whether the three lists of names (`badnames::bad_names`) agree with the spec checker's names
+/// bound to unparsed entities, external entities and values with a `<` in the DTD as read
+/// (`interp::entities::kind_names`), and are sorted; `false` when the spec's reading does not
+/// succeed.
+fn kinds_agree(x: &[u32], sa: bool) -> bool {
+    let (ours, _, _, _, out) = bind_read(x, sa);
+    let ReadX::Ok(o, _) = dtd_read_x(sa, x) else {
+        return false;
+    };
+    assert!(matches!(ours, RdX::Ok));
+    let (l0, l1, l2, _) = pruvo_parser::badnames::bad_names(
+        &out.tr,
+        &out.ge,
+        vstd::prelude::Ghost::assume_new(),
+        vstd::prelude::Ghost::assume_new(),
+    );
+    for (kind, nl) in [(0u8, &l0), (1, &l1), (2, &l2)] {
+        let want: std::collections::BTreeSet<Vec<u32>> =
+            pruvo_spec::interp::entities::kind_names(&o, kind)
+                .into_iter()
+                .collect();
+        assert_eq!(
+            names_of(nl),
+            want,
+            "subset {x:02X?}, standalone {sa}, kind {kind}"
+        );
+        assert_eq!(nl.s.len(), nl.v.len());
+        let sorted: Vec<&[u32]> =
+            nl.s.iter()
+                .map(|&i| &nl.u[nl.v[i].start..nl.v[i].name_end])
+                .collect();
+        assert!(
+            sorted.windows(2).all(|w| w[0] <= w[1]),
+            "kind {kind} is sorted"
+        );
+    }
+    true
+}
+
+#[test]
+fn kinds_agree_with_spec() {
+    let cases = [
+        "",
+        "<!ENTITY a 'x'>",
+        "<!ENTITY a SYSTEM 'u'> <!ENTITY b SYSTEM 'u' NDATA n> <!ENTITY c PUBLIC 'p' 'u'  NDATA  n >",
+        "<!ENTITY a '<'> <!ENTITY b '&#60;'> <!ENTITY c '&#x3C;'> <!ENTITY d '&#x3c;x'> <!ENTITY e '&lt;'>",
+        "<!ENTITY a \"a&#61;b\"> <!ENTITY b '&#38;#60;'> <!ENTITY c \"'<'\"> <!ENTITY d '%p;'>",
+        "<!ENTITY a 'x'> <!ENTITY a SYSTEM 'u'> <!ENTITY b SYSTEM 'u'> <!ENTITY b '<'>",
+        "<!ENTITY % p '<!ENTITY a SYSTEM \"u\" NDATA n>'> %p; <!ENTITY a '<'>",
+        "<!ENTITY % p '<!ENTITY q \"&#60;\">'> %p; %p; <!ENTITY r SYSTEM 'u'>",
+        "<!ENTITY a SYSTEM 'u'NDATA n><!ENTITY b SYSTEM \"u\">",
+        "<!ENTITY lt '&#38;#60;'> <!ENTITY gt '&#62;'> <!ENTITY amp '&#38;#38;'>",
+    ];
+    for s in cases {
+        let x = u(s);
+        for sa in [false, true] {
+            kinds_agree(&x, sa);
+        }
+    }
+}
+
 /// The internal subsets of the W3C suite documents up to 2 KiB that the recognizer accepts.
 #[test]
 fn ge_bindings_w3c_suite() {
@@ -145,6 +213,7 @@ fn ge_bindings_w3c_suite() {
             let Some(sub) = &d.subset else { continue };
             let x = t[sub.start..sub.end].to_vec();
             if ge_agree(&x, false) {
+                assert!(kinds_agree(&x, false));
                 seen += 1;
             }
         }
