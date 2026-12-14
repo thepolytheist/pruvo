@@ -856,7 +856,7 @@ proof fn lemma_ge_open(w: Seq<u32>, z: int, c: u32)
 }
 
 /// The name of the declaration item `t[a..b]`, when it is a [71] `GEDecl`: `Some((s, e))`, its
-/// name at `t[s..e]`; `None` when it declares no general entity. At most `b - a + 12` steps.
+/// name at `t[s..e]`; `None` when it declares no general entity. At most `2 * (b - a) + 12` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
 pub fn ge_item_name(t: &[u32], a: usize, b: usize) -> (res: (Option<(usize, usize)>, Ghost<nat>))
