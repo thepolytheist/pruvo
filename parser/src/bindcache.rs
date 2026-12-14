@@ -648,6 +648,7 @@ pub proof fn lemma_cache_use(
         read_text(g, sa, pre + str(" "), own, cut, stack.push(nn), tv[c]) == Read::Ok(ca.recs@[c].1, ca.ent@[c].cut1),
         atoms(ca.recs@[c].1),
         forall|n: Seq<u32>| #[trigger] declares(ca.recs@[c].1, n) ==> declares(pre, n),
+        forall|n: Seq<u32>| #[trigger] crate::gebinds::ge_declares(ca.recs@[c].1, n) ==> crate::gebinds::ge_declares(pre, n),
 {
     hide(read_text);
     hide(clean_text);
@@ -683,6 +684,7 @@ pub proof fn lemma_cache_use(
     }
     lemma_reuse(sa, g1, g, p1, o, ex + sp, own, cut, e.cut1, st1, stack.push(nn), tv[c], fa, stack.to_set(), e.strict);
     lemma_declared_in(p1, o, ex);
+    crate::getab::lemma_ge_declared_in(p1, o, ex);
 }
 
 /// **A new entry.** After a fresh reading of node `c` (the replacement text of `nn`), taken because

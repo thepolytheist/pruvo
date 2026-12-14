@@ -2,6 +2,8 @@
 //! (`interp::params::dtd_read_x`) on hand-picked subsets: the outcome, the rule a failure names,
 //! and the cutoff flag.
 
+mod common;
+
 use pruvo_parser::bind::{RdX, bind_read};
 use pruvo_spec::interp::params::{ReadX, dtd_read_x};
 
@@ -47,7 +49,7 @@ fn agrees_with_spec() {
     for s in cases {
         let x = u(s);
         for sa in [false, true] {
-            let (ours, _, cut, _) = bind_read(&x, sa);
+            let (ours, _, cut, _, _) = bind_read(&x, sa);
             let spec = dtd_read_x(sa, &x);
             assert_eq!(
                 show_ours(&ours, cut),
@@ -72,11 +74,103 @@ fn deep_nesting_uses_no_native_stack() {
     let r = std::thread::Builder::new()
         .stack_size(256 * 1024)
         .spawn(move || {
-            let (ours, _, cut, _) = bind_read(&x, false);
+            let (ours, _, cut, _, _) = bind_read(&x, false);
             show_ours(&ours, cut)
         })
         .unwrap()
         .join()
         .unwrap();
     assert_eq!(r, "ok cut=false");
+}
+
+/// The names of the general entities `o` declares, each with its first declaration's text, as the
+/// subset recognizer splits `o` (whole declarations and white space).
+fn first_ges(o: &[u32]) -> std::collections::BTreeMap<Vec<u32>, Vec<u32>> {
+    let mut t = o.to_vec();
+    t.extend(u("]>"));
+    let (end, sub, _) = pruvo_parser::doctype::rec_subset_close(&t, 0);
+    assert!(end.is_some(), "the DTD as read is a subset");
+    let mut m = std::collections::BTreeMap::new();
+    for it in &sub.items {
+        if let pruvo_parser::skeleton::Part::Decl = it.kind {
+            let (nm, _) = pruvo_parser::entnames::ge_item_name(&t, it.start, it.end);
+            if let Some((a, b)) = nm {
+                m.entry(t[a..b].to_vec())
+                    .or_insert_with(|| t[it.start..it.end].to_vec());
+            }
+        }
+    }
+    m
+}
+
+/// Bind's table of general-entity bindings (`getab`) names, for each general entity the DTD as
+/// read declares, its first declaration.
+/// Whether Bind's table agrees with the first declarations of the spec's DTD as read for the
+/// subset `x`; `false` when the spec's reading does not succeed.
+fn ge_agree(x: &[u32], sa: bool) -> bool {
+    let (ours, _, _, _, out) = bind_read(x, sa);
+    let ReadX::Ok(o, _) = dtd_read_x(sa, x) else {
+        return false;
+    };
+    assert!(matches!(ours, RdX::Ok));
+    let want = first_ges(&o);
+    let mut got = std::collections::BTreeMap::new();
+    for i in 0..out.ge.gk.len() {
+        let k = out.ge.gk[i];
+        if k != pruvo_parser::bind::NONE {
+            let it = out.tr.infos[k].items[out.ge.gq[i]];
+            let t = &out.tr.texts[k];
+            let (nm, _) = pruvo_parser::entnames::ge_item_name(t, it.start, it.end);
+            let (a, b) = nm.expect("an entry is a general-entity declaration");
+            got.insert(t[a..b].to_vec(), t[it.start..it.end].to_vec());
+        }
+    }
+    assert_eq!(got, want, "subset {x:02X?}, standalone {sa}");
+    true
+}
+
+/// The internal subsets of the W3C suite documents up to 2 KiB that the recognizer accepts.
+#[test]
+fn ge_bindings_w3c_suite() {
+    let Some(files) = common::suite_files(&["xml"], 2048) else {
+        return;
+    };
+    let mut seen = 0;
+    for (_, b) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+            let (s, _) = pruvo_parser::document::rec_document(&t);
+            let Some(s) = s else { continue };
+            let Some(d) = &s.doctype else { continue };
+            let Some(sub) = &d.subset else { continue };
+            let x = t[sub.start..sub.end].to_vec();
+            if ge_agree(&x, false) {
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0, "no suite subset read");
+    eprintln!("Bind's general-entity bindings agreed with the spec on {seen} suite subsets");
+}
+
+#[test]
+fn ge_bindings_agree_with_spec() {
+    let cases = [
+        "",
+        "<!ENTITY a 'x'>",
+        "<!ENTITY a 'x'> <!ENTITY a 'y'>",
+        "<!ENTITY % p '<!ENTITY a \"x\">'> %p; <!ENTITY a 'y'>",
+        "<!ENTITY a 'y'> <!ENTITY % p '<!ENTITY a \"x\">'> %p;",
+        "<!ENTITY % p '<!ENTITY b \"x\">'> %p; %p; <!ENTITY c SYSTEM 'u' NDATA n>",
+        "<!ENTITY g \"<!ENTITY e 'x'>\"> <!ENTITY e 'y'>",
+        "<!ENTITY % p SYSTEM 'u'> %p; <!ENTITY a 'x'>",
+        "<!ENTITY % p '&#37;q;'> <!ENTITY % q '<!ENTITY a \"x\">'> %p; %q; <!ENTITY b 'z'>",
+        "<!ENTITY % e ''> %e; <!ENTITY  a  PUBLIC 'p' 'u' > %e;",
+    ];
+    for s in cases {
+        let x = u(s);
+        for sa in [false, true] {
+            ge_agree(&x, sa);
+        }
+    }
 }
