@@ -657,7 +657,7 @@ proof fn lemma_walk_fail(t: Seq<u32>, i: int, k: int, n: nat, j: int)
 }
 
 /// The tag `q` among the events has its parts.
-proof fn lemma_ev_parts(t: Seq<u32>, evs: Seq<Event>, v: Seq<Att>, q: int)
+pub proof fn lemma_ev_parts(t: Seq<u32>, evs: Seq<Event>, v: Seq<Att>, q: int)
     requires
         tags_atts(t, evs, v),
         0 <= q < evs.len(),
@@ -695,7 +695,7 @@ proof fn lemma_att_weight(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x:
 }
 
 /// The attributes of a tag have their names in the text.
-proof fn lemma_spans(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int)
+pub proof fn lemma_spans(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int)
     requires
         atts_tile(t, v, lo, hi, m),
     ensures
@@ -753,7 +753,7 @@ pub open spec fn mulc(a: nat, d: int) -> int {
 /// Adding a step's cost to the walk's: when the step costs `c` within `a` per character from `k`
 /// to `p`, the walk's cost within `a` per character from `i` to `k` grows to within `a` per
 /// character from `i` to `p`.
-proof fn lemma_rate_add(a: nat, i: int, k: int, p: int, cost: nat, c: nat)
+pub proof fn lemma_rate_add(a: nat, i: int, k: int, p: int, cost: nat, c: nat)
     requires
         i <= k < p,
         a >= 10,

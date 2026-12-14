@@ -11,12 +11,22 @@
 //! `t`, and only verified callers, which hold that precondition, may call these functions.
 
 #[cfg(verus_only)]
+use crate::entexempt::dt_g;
+#[cfg(verus_only)]
+use crate::entexempt::lemma_wfc_ed;
+use crate::entexempt::prolog_exempt_skel;
+use crate::entwalk::declared_walk;
+#[cfg(verus_only)]
+use crate::entwalk::wrate;
+#[cfg(verus_only)]
 use crate::seq::{lemma_cat_at, lemma_cat_sub, sub_lang};
 use crate::skeleton::Skeleton;
 #[cfg(verus_only)]
 use crate::skeleton::body_ok;
 #[cfg(verus_only)]
 use crate::skeleton::{skel_subset, skeleton_ok, sub_x, subset_ok};
+#[cfg(verus_only)]
+use crate::sortnames::sort_bound;
 use crate::typematch::type_match;
 #[cfg(verus_only)]
 use crate::typematch::{etm, lemma_etm_sub};
@@ -31,6 +41,8 @@ use pruvo_spec::dtd::{p_doctypedecl, p_int_subset, spec_int_subset_result};
 use pruvo_spec::element::p_element;
 #[cfg(verus_only)]
 use pruvo_spec::element::{wfc_element_type_match, wfc_unique_att_spec};
+#[cfg(verus_only)]
+use pruvo_spec::entities::{declared_names, element_in, wfc_entity_declared, xml_decl_standalone};
 #[cfg(verus_only)]
 use pruvo_spec::entities::{doctypedecl_with, empty_when_empty, exactly, prolog_with, subset_part};
 #[cfg(verus_only)]
@@ -224,6 +236,79 @@ proof fn lemma_sub_piece(v: Seq<u32>) -> (x: Seq<u32>)
     }
 }
 
+/// WFC Entity Declared on the document (`entities::wfc_entity_declared`): exempt as the prolog
+/// reads (`entexempt`), or every reference in the document element names an entity the internal
+/// subset declares or a predefined one (`entwalk`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub fn entity_declared_result(t: &[u32], s: &Skeleton) -> (r: (bool, Ghost<nat>))
+    requires
+        skeleton_ok(t@, *s),
+    ensures
+        r.0 == wfc_entity_declared()(t@),
+        r.1@ <= 46 * t@.len() + sort_bound(3 * t@.len(), t@.len() as nat) + mulc(wrate(t@.len() as nat), s.body.el_end - s.body.el_start) + 156,
+{
+    hide(wfc_entity_declared);
+    hide(element_in);
+    hide(declared_names);
+    hide(xml_decl_standalone);
+    hide(dt_g);
+    proof {
+        lemma_wfc_ed(t@, *s);
+        lemma_subset_of(t@, *s);
+    }
+    let (ex, Ghost(c0)) = prolog_exempt_skel(t, s);
+    if ex {
+        return (true, Ghost(c0 + 1));
+    }
+    let (ok, Ghost(c1)) = declared_walk(t, s);
+    (ok, Ghost(c0 + c1 + 1))
+}
+
+/// A [28] `doctypedecl` has some internal subset `x` (`entities::doctypedecl_with`).
+pub proof fn lemma_dt_x(u: Seq<u32>) -> (x: Seq<u32>)
+    requires
+        p_doctypedecl()(u),
+    ensures
+        doctypedecl_with(x)(u),
+{
+    assert(p_doctypedecl() == dt_y(opt(sub_l())));
+    let (e, f) = lemma_dt_piece(opt(sub_l()), u);
+    let x = lemma_sub_piece(u.subrange(e, f));
+    assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
+    x
+}
+
+/// A `doctypedecl` with an internal subset is a [28] `doctypedecl`.
+pub proof fn lemma_dt_with_doctype(x: Seq<u32>, u: Seq<u32>)
+    requires
+        doctypedecl_with(x)(u),
+    ensures
+        p_doctypedecl()(u),
+{
+    assert(p_doctypedecl() == dt_y(opt(sub_l())));
+    assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
+    let (e, f) = lemma_dt_piece(subset_part(x, p_int_subset()), u);
+    lemma_sp_sub(x, u.subrange(e, f));
+}
+
+/// The subset part with an internal subset `x` is an optional `'[' intSubset ']' S?`.
+proof fn lemma_sp_sub(x: Seq<u32>, v: Seq<u32>)
+    requires
+        subset_part(x, p_int_subset())(v),
+    ensures
+        opt(sub_l())(v),
+{
+    if v.len() > 0 {
+        let cl = cat(lit(str("]")), opt(p_s()));
+        assert(sub_lang(exactly(x, p_int_subset()), p_int_subset()));
+        assert(sub_lang(cl, cl));
+        assert(sub_lang(lit(str("[")), lit(str("["))));
+        lemma_cat_sub(exactly(x, p_int_subset()), p_int_subset(), cl, cl);
+        lemma_cat_sub(lit(str("[")), lit(str("[")), cat(exactly(x, p_int_subset()), cl), cat(p_int_subset(), cl));
+    }
+}
+
 /// A [22] `prolog` is a prolog with some internal subset `x` (`entities::prolog_with`), and the
 /// other way round.
 pub proof fn lemma_prolog_x(w: Seq<u32>) -> (x: Seq<u32>)
@@ -249,10 +334,7 @@ pub proof fn lemma_prolog_x(w: Seq<u32>) -> (x: Seq<u32>)
     } else {
         let c = lemma_mid(p_doctypedecl(), m, w, b, n);
         let u = w.subrange(b, c);
-        let (e, f) = lemma_dt_piece(opt(sub_l()), u);
-        let x = lemma_sub_piece(u.subrange(e, f));
-        assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
-        assert(doctypedecl_with(x)(u));
+        let x = lemma_dt_x(u);
         let tail = alt(cat(doctypedecl_with(x), m), empty_when_empty(x));
         lemma_cat_at(doctypedecl_with(x), m, w, b, c, n);
         lemma_cat_at(m, tail, w, a, b, n);
@@ -270,14 +352,7 @@ pub proof fn lemma_prolog_with_sub(x: Seq<u32>)
     assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
     let sp = subset_part(x, p_int_subset());
     assert forall|v: Seq<u32>| #[trigger] sp(v) implies opt(sub_l())(v) by {
-        if v.len() > 0 {
-            let cl = cat(lit(str("]")), opt(p_s()));
-            assert(sub_lang(exactly(x, p_int_subset()), p_int_subset()));
-            assert(sub_lang(cl, cl));
-            assert(sub_lang(lit(str("[")), lit(str("["))));
-            lemma_cat_sub(exactly(x, p_int_subset()), p_int_subset(), cl, cl);
-            lemma_cat_sub(lit(str("[")), lit(str("[")), cat(exactly(x, p_int_subset()), cl), cat(p_int_subset(), cl));
-        }
+        lemma_sp_sub(x, v);
     }
     let gt = lit(str(">"));
     let os = opt(p_s());
