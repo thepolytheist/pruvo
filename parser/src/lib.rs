@@ -51,7 +51,9 @@
 //! `entities::ge_binds` over the DTD as read is that declaration's ([`gebinds`]). Each binding
 //! declaration's `EntityDef` is classified as unparsed, external, or an entity value with a `<`
 //! ([`entkind`]), and the names bound in each kind are gathered and sorted ([`badnames`]), for
-//! WFC Parsed Entity, No External Entity References and No `<` in Attribute Values.
+//! WFC Parsed Entity, No External Entity References and No `<` in Attribute Values; [`kindwalk`]
+//! checks each over the document element with the walk of WFC Entity Declared, proven equal to the
+//! spec's constraint.
 
 #![forbid(unsafe_code)]
 
@@ -86,6 +88,7 @@ pub mod entnames;
 pub mod entwalk;
 pub mod gebinds;
 pub mod getab;
+pub mod kindwalk;
 pub mod lex;
 pub mod normalize;
 pub mod pedecl;
