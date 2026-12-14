@@ -1340,6 +1340,8 @@ pub(crate) fn step_decl(
             if !skip {
                 let ghost g0 = st.ge;
                 proof {
+                    // The table's lookup of the item's number and its entry, and the two writes.
+                    cost = cost + 4;
                     assert(crate::getab::ge_ok(tr, &st.ge, pre, tv));
                     crate::getab::lemma_one(w, Seq::empty(), pruvo_spec::entity_decl::p_entity_def());
                     assert(crate::getab::item_text(tr.infos@, tv, k as int, q as int) == w);
