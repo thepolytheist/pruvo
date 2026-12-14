@@ -1047,7 +1047,7 @@ pub open spec fn prepend(a: Seq<u32>, r: Read) -> Read {
     }
 }
 
-proof fn lemma_prepend(a: Seq<u32>, b: Seq<u32>, r: Read)
+pub proof fn lemma_prepend(a: Seq<u32>, b: Seq<u32>, r: Read)
     ensures
         prepend(a, prepend(b, r)) == prepend(a + b, r),
         prepend(Seq::empty(), r) == r,

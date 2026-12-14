@@ -430,6 +430,7 @@ pub proof fn lemma_pdd_markupdecl(d: Seq<u32>, n: Seq<u32>, def: Lang)
         pe_decl_def(n, def)(d),
     ensures
         p_markupdecl()(d),
+        p_pe_decl()(d),
 {
     let t7 = cat(opt(p_s()), lit(str(">")));
     assert(sub(lit(n), p_name_grammar()));

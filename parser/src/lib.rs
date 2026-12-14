@@ -33,7 +33,14 @@
 //! its name and replacement text, and the name of any parameter-entity declaration ([`pedecl`]);
 //! the declaration tree of decision 0019, each internal parameter entity's replacement text a node
 //! ([`dtree`]); and the parameter-entity names of the tree numbered, equal numbers for equal
-//! names ([`peids`]).
+//! names ([`peids`]). Over these, [`bind`] reads the internal subset as `params::dtd_read` does,
+//! with tables by name number and a cache of the replacement texts' readings ([`bindcache`]): a
+//! reading is used again when it met no reference to an undeclared parameter entity, or when no
+//! parameter entity has been bound to an internal entity since it was taken (decision 0019,
+//! section 1; the rule that marks a reading as having met none is conservative, see
+//! `bindcache::Entry`). The nesting of parameter entities runs on an explicit stack of frames
+//! ([`bindstack`]), never on the native call stack. It is proven equal to `dtd_read`, in at most `4 * BIND_K` steps per unit of
+//! `theorems::bind_work_of` plus the numbering's cost.
 
 #![forbid(unsafe_code)]
 
@@ -47,6 +54,9 @@ use pruvo_spec as _;
 
 pub mod attlist;
 pub mod atts;
+pub mod bind;
+pub mod bindcache;
+pub mod bindstack;
 pub mod charref;
 pub mod check;
 pub mod decl;

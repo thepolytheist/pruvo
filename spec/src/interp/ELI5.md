@@ -47,16 +47,20 @@ Besides one checker module per spec module, a few files hold shared machinery:
   DTD always finishes.
 - `bind.rs`: the proofs behind the parser's Bind stage (decision 0019). The reading of a text
   depends on the declarations before it only through which names are bound to internal
-  entities, and to what text (the frame lemma). So a successful reading without holes (unread
-  references) can be reused with the same cutoff flag in a later state made of the earlier state,
-  then the reading's output, then extra declarations, on a stack whose extra entities it never
-  reads (the cache lemma). One with holes can be reused in a state that binds the same names to
-  the same internal entities and declares at least as much, if the reading itself bound nothing new
-  (the internal-agreement lemma; the agreement lemma is the case where every name resolves the
-  same way). Neither kind of reused reading loops back to an entity currently being read. Other
-  lemmas say what one declaration or a run of white space declares, that cleanness carries over
-  from one state to another that answers the same, and that it does not depend on the fuel when
-  the fuel suffices.
+  entities, and to what text (the frame lemma). Three rules say when a successful reading from
+  one state reads the same from a later one, each on a stack whose extra entities the reading
+  never looks up:
+  - without holes (unread references), with the same cutoff flag, in a later state made of the
+    earlier state, then the reading's output, then extra declarations (the cache lemma);
+  - with holes, in a state where every name resolves the same way (the agreement lemma);
+  - with holes, in a state that binds the same names to the same internal entities and declares at
+    least as much, if the reading itself bound no new name to an internal entity (the
+    internal-agreement lemma).
+
+  Neither kind of reused reading loops back to an entity currently being read. Other lemmas say
+  what one declaration or a run of white space declares, that cleanness carries over to a state
+  that answers the same questions and declares at least as much, and that it does not depend on
+  the fuel when the fuel suffices.
 - `measure.rs`, `t4a.rs`: the proof of theorem T4a, which says that staying within the budget
   really bounds how much expansion can produce.
 - `normalize.rs`, `defaults.rs`, `tags.rs`, `attrs.rs`, `content.rs`, `tree.rs`: the document
