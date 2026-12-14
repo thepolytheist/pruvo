@@ -1429,7 +1429,7 @@ pub proof fn lemma_entity_decl_sub()
 
 /// The entity declarations free of `PEReference`, in the form `rec_entity_decl` reads, and the
 /// facts it needs about them.
-proof fn lemma_entity_decl_w()
+pub(crate) proof fn lemma_entity_decl_w()
     ensures
         ge_decl_with(evp()) == cat(lit(str("<!ENTITY")), cat(p_s(), named_w(true))),
         pe_decl_with(evp()) == cat(lit(str("<!ENTITY")), cat(p_s(), cat(lit(str("%")), cat(p_s(), named_w(false))))),

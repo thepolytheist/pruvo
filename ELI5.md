@@ -40,7 +40,15 @@ The project is built in layers, and today only the first one has real code:
   start or empty-element tag of the document element as written, not the tags in replacement
   texts, it sorts the attribute names with a merge sort in `sortnames.rs` and compares
   neighbours),
-  each proven equal to the spec's verdict. Most are proven to find exactly where the
+  each proven equal to the spec's verdict. The next stage, *Bind*
+  ([decision 0019](docs/decisions/0019-bind-work.md)), reads the internal subset's parameter
+  entities the way the spec does: it builds the *declaration tree* of their replacement texts
+  (`dtree.rs`), numbers their names (`peids.rs`) and reads the subset (`bind.rs`), remembering
+  each replacement text's reading so that it reads it again only when something that reading
+  depends on has changed (`bindcache.rs`). Entities nested inside entities are read with a
+  to-do list of frames it keeps itself (`bindstack.rs`), so deep nesting cannot run the program
+  out of stack. It is proven to give the spec's outcome
+  (`params::dtd_read`) within the work decision 0019 allows. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.
@@ -73,8 +81,8 @@ so there a document with, for example, an undeclared prefix is still reported as
   second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison.
-- `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize) and
-  the recognizers of the third. `ffi/`: a placeholder.
+- `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize), the
+  recognizers of the third and the reading of the internal subset in Bind. `ffi/`: a placeholder.
 
 ## Gotchas
 
@@ -86,7 +94,8 @@ so there a document with, for example, an undeclared prefix is still reported as
   declaration that contradicts them is rejected (decision 0014). The conformance run gives it the bytes
   as they are, which closed [ledger 0026](ledger/0026.md). The parser is
   not there yet either: `parser/` has its theorem statements, its first two stages (decoding and
-  line-end normalization) and part of the third (recognizing the syntax; see "Later layers" above). The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
+  line-end normalization), part of the third (recognizing the syntax) and the reading of the
+  internal subset in Bind (see "Later layers" above). The status lines in [`README.md`](README.md) and `AGENTS.md` say where the plan
   stands; `docs/traceability.md` lists what is specified.
 - Pruvo only checks well-formedness; it does not validate against a DTD. A document that
   breaks a DTD's validity rules but is well-formed is accepted. Some features are out of

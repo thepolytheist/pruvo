@@ -1971,7 +1971,7 @@ pub open spec fn char_at(l: Lang, idx: int, p: spec_fn(u32) -> bool) -> bool {
 }
 
 /// How each kind of [29] `markupdecl` starts.
-pub(crate) proof fn lemma_markupdecl_prefixes()
+pub proof fn lemma_markupdecl_prefixes()
     ensures
         char_at(p_markupdecl(), 0, |x: u32| x == 0x3C),
         char_at(p_element_decl(), 1, |x: u32| x == 0x21),

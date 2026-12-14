@@ -1,7 +1,9 @@
 //! Names as numbers (decision 0018, step 5, for Bind): the names of parameter entities that the
 //! declaration tree's items declare or reference, numbered so that two items have the same number
 //! exactly when they have the same name. Bind's tables are then arrays indexed by these numbers.
-//! The names are sorted once (`sortnames::sort_atts`), in `N log N` steps.
+//! The names are sorted once (`sortnames::sort_atts`): for `m` names of total length `w`, about
+//! `(w + m) log m` steps (`sort_bound`). Over a tree whose texts have `l` characters in all, both
+//! are at most a few times `l`, so numbering costs `ids_bound(l, nodes)`.
 
 use crate::atts::Att;
 #[cfg(verus_only)]
@@ -325,7 +327,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
         tv.len() == texts@.len() == infos@.len(),
         forall|k: int| 0 <= k < tv.len() ==> #[trigger] tv[k] == texts@[k]@,
         forall|k: int| 0 <= k < tv.len() ==> info_ok(#[trigger] tv[k], infos@[k], tv),
-        lens(tv) + tv.len() < usize::MAX / 8,
+        crate::dtree::size_ok(lens(tv), tv.len() as nat),
     ensures
         ({
             let (ids, count, c) = res;
@@ -346,6 +348,7 @@ pub fn pe_ids(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>>
                     tv[k2],
                     infos@[k2].items@[q2],
                 ))
+            &&& count <= lens(tv)
             &&& c@ <= ids_bound(lens(tv), tv.len())
         }),
 {
