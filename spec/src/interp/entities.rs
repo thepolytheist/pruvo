@@ -4527,7 +4527,7 @@ fn w_prolog_with(s: &[u32], k: usize, x: &[u32], lx: bool) -> (r: Ends)
 }
 
 /// The names bound to the kind `kind` in `x`.
-fn kind_names(x: &[u32], kind: u8) -> (names: Vec<Vec<u32>>)
+pub fn kind_names(x: &[u32], kind: u8) -> (names: Vec<Vec<u32>>)
     requires
         kind <= 2,
     ensures

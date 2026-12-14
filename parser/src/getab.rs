@@ -85,6 +85,9 @@ pub open spec fn ge_ok_s(gids: Seq<Vec<Option<usize>>>, infos: Seq<Info>, gk: Se
         ) && forall|def: Lang| #[trigger]
             ge_bound(pre, gnm[i], def) == ge_decl_def(gnm[i], def)(item_text(infos, tv, gk[i] as int, gq[i] as int))
     &&& forall|n: Seq<u32>| #[trigger] ge_declares(pre, n) ==> exists|i: int| 0 <= i < gnm.len() && gnm[i] == n
+    &&& forall|i: int|
+        0 <= i < gnm.len() && #[trigger] gk[i] != NONE ==> gq[i] < gids[gk[i] as int]@.len() && gids[gk[i] as int]@[gq[i] as int]
+            == Some(i as usize)
 }
 
 /// The table `g` describes the general-entity bindings of `pre`.

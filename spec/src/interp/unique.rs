@@ -1532,7 +1532,7 @@ proof fn lemma_det_name_tail(x: Lang, f: Lang)
 }
 
 /// [73] `EntityDef` and [74] `PEDef` before `S? '>'`.
-proof fn lemma_defs_det(f: Lang)
+pub proof fn lemma_defs_det(f: Lang)
     ensures
         det(p_entity_def(), cat(cat(opt(p_s()), lit(str(">"))), f)),
         det(p_pe_def(), cat(cat(opt(p_s()), lit(str(">"))), f)),

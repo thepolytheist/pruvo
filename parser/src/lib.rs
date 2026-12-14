@@ -48,7 +48,10 @@
 //! ([`bindstack`]), never on the native call stack. It is proven equal to `dtd_read`, in at most `4 * BIND_K` steps per unit of
 //! `theorems::bind_work_of` plus the numberings' cost. As it reads, it keeps a table of each
 //! general entity's binding declaration in the DTD as read, its first ([`getab`]): the spec's
-//! `entities::ge_binds` over the DTD as read is that declaration's ([`gebinds`]).
+//! `entities::ge_binds` over the DTD as read is that declaration's ([`gebinds`]). Each binding
+//! declaration's `EntityDef` is classified as unparsed, external, or an entity value with a `<`
+//! ([`entkind`]), and the names bound in each kind are gathered and sorted ([`badnames`]), for
+//! WFC Parsed Entity, No External Entity References and No `<` in Attribute Values.
 
 #![forbid(unsafe_code)]
 
@@ -62,6 +65,7 @@ use pruvo_spec as _;
 
 pub mod attlist;
 pub mod atts;
+pub mod badnames;
 pub mod bind;
 pub mod bindcache;
 pub mod bindstack;
@@ -77,6 +81,7 @@ pub mod elemdecl;
 pub mod element;
 pub mod entdecl;
 pub mod entexempt;
+pub mod entkind;
 pub mod entnames;
 pub mod entwalk;
 pub mod gebinds;
