@@ -40,7 +40,13 @@ The project is built in layers, and today only the first one has real code:
   start or empty-element tag of the document element as written, not the tags in replacement
   texts, it sorts the attribute names with a merge sort in `sortnames.rs` and compares
   neighbours),
-  each proven equal to the spec's verdict. The next stage, *Bind*
+  each proven equal to the spec's verdict. So is the rule that every entity reference names a
+  declared entity: whether it applies is read off the prolog (`entexempt.rs`: no
+  `standalone='yes'` and an external DTD or a parameter-entity reference make it not apply), and
+  where it does, the subset's own entity declarations are collected (`entnames.rs`), sorted, and
+  looked up for each reference in the document element's text and attribute values
+  (`entdecl.rs`, `entwalk.rs`). The
+  next stage, *Bind*
   ([decision 0019](docs/decisions/0019-bind-work.md)), reads the internal subset's parameter
   entities the way the spec does: it builds the *declaration tree* of their replacement texts
   (`dtree.rs`), numbers their names (`peids.rs`) and reads the subset (`bind.rs`), remembering

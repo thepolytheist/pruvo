@@ -189,7 +189,7 @@ pub open spec fn ids_bound(l: nat, m: nat) -> nat {
 }
 
 /// Sorting more costs more.
-proof fn lemma_sort_bound_mono(w1: nat, n1: nat, w2: nat, n2: nat)
+pub proof fn lemma_sort_bound_mono(w1: nat, n1: nat, w2: nat, n2: nat)
     requires
         w1 <= w2,
         n1 <= n2,
@@ -234,7 +234,7 @@ proof fn lemma_lens_sub_le(tv: Seq<Seq<u32>>, k: int)
 }
 
 /// An extra span after them leaves the cost of the first spans alone.
-proof fn lemma_wrange_push(v: Seq<Att>, x: Att, b: int)
+pub proof fn lemma_wrange_push(v: Seq<Att>, x: Att, b: int)
     requires
         0 <= b <= v.len(),
     ensures

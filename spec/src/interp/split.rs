@@ -476,7 +476,7 @@ proof fn lemma_lit1(t: Seq<u32>, s: Seq<u32>, v: int, m: int)
 
 /// The parts of a [28] `doctypedecl`.
 #[verifier::spinoff_prover]
-proof fn lemma_dt_parts(x: Seq<u32>, s: Seq<u32>, b: int, c: int) -> (p: (int, int, int, int, int))
+pub proof fn lemma_dt_parts(x: Seq<u32>, s: Seq<u32>, b: int, c: int) -> (p: (int, int, int, int, int))
     requires
         0 <= b <= c <= s.len(),
         doctypedecl_with(x)(s.subrange(b, c)),
@@ -504,7 +504,7 @@ proof fn lemma_dt_parts(x: Seq<u32>, s: Seq<u32>, b: int, c: int) -> (p: (int, i
 
 /// What the subset part of [28] starts with, and its parts when it has brackets.
 #[verifier::spinoff_prover]
-proof fn lemma_sp_parts(x: Seq<u32>, s: Seq<u32>, v: int, w: int) -> (y: int)
+pub proof fn lemma_sp_parts(x: Seq<u32>, s: Seq<u32>, v: int, w: int) -> (y: int)
     requires
         0 <= v <= w <= s.len(),
         subset_part(x, p_int_subset())(s.subrange(v, w)),
@@ -559,7 +559,7 @@ proof fn lemma_sp_unique(s: Seq<u32>, v: int, w1: int, w2: int, x1: Seq<u32>, x2
 
 /// The characters after the name, after `(S ExternalID)?` and after `S?` of a [28]
 /// `doctypedecl`.
-proof fn lemma_after_name(x: Seq<u32>, s: Seq<u32>, b: int, c: int, p: (int, int, int, int, int))
+pub proof fn lemma_after_name(x: Seq<u32>, s: Seq<u32>, b: int, c: int, p: (int, int, int, int, int))
     requires
         dt_parts(x, s, b, c, p),
     ensures
@@ -580,7 +580,7 @@ proof fn lemma_after_name(x: Seq<u32>, s: Seq<u32>, b: int, c: int, p: (int, int
 }
 
 /// The name of a [28] `doctypedecl` ends at one place.
-proof fn lemma_dt_name(s: Seq<u32>, b: int, x1: Seq<u32>, x2: Seq<u32>, p1: (int, int, int, int, int), p2: (int, int, int, int, int), c1: int, c2: int)
+pub proof fn lemma_dt_name(s: Seq<u32>, b: int, x1: Seq<u32>, x2: Seq<u32>, p1: (int, int, int, int, int), p2: (int, int, int, int, int), c1: int, c2: int)
     requires
         dt_parts(x1, s, b, c1, p1),
         dt_parts(x2, s, b, c2, p2),
@@ -605,7 +605,7 @@ proof fn lemma_dt_name(s: Seq<u32>, b: int, x1: Seq<u32>, x2: Seq<u32>, p1: (int
 
 /// `(S ExternalID)?` of a [28] `doctypedecl` ends at one place.
 #[verifier::spinoff_prover]
-proof fn lemma_dt_oe(s: Seq<u32>, b: int, x1: Seq<u32>, x2: Seq<u32>, p1: (int, int, int, int, int), p2: (int, int, int, int, int), c1: int, c2: int)
+pub proof fn lemma_dt_oe(s: Seq<u32>, b: int, x1: Seq<u32>, x2: Seq<u32>, p1: (int, int, int, int, int), p2: (int, int, int, int, int), c1: int, c2: int)
     requires
         dt_parts(x1, s, b, c1, p1),
         dt_parts(x2, s, b, c2, p2),
@@ -869,7 +869,7 @@ pub open spec fn prolog_parts(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, in
     }
 }
 
-pub(crate) proof fn lemma_prolog_parts(x: Seq<u32>, s: Seq<u32>, i: int) -> (p: (int, int, int))
+pub proof fn lemma_prolog_parts(x: Seq<u32>, s: Seq<u32>, i: int) -> (p: (int, int, int))
     requires
         0 <= i <= s.len(),
         prolog_with(x)(s.subrange(0, i)),
@@ -995,7 +995,7 @@ pub proof fn lemma_prolog_unique(s: Seq<u32>, x1: Seq<u32>, i1: int, x2: Seq<u32
 /// The prolog before the document element at `i`, with the internal subset `x`, has one set of
 /// parts (`prolog_parts`): the end of the XML declaration, the start of the document type
 /// declaration and its end.
-pub(crate) proof fn lemma_prolog_parts_unique(x: Seq<u32>, s: Seq<u32>, i: int, p1: (int, int, int), p2: (int, int, int))
+pub proof fn lemma_prolog_parts_unique(x: Seq<u32>, s: Seq<u32>, i: int, p1: (int, int, int), p2: (int, int, int))
     requires
         0 <= i,
         i + 1 < s.len(),
@@ -1038,7 +1038,7 @@ pub(crate) proof fn lemma_prolog_parts_unique(x: Seq<u32>, s: Seq<u32>, i: int, 
 
 /// The XML declaration of the prolog before the document element at `i` ends at `k`, if one ends
 /// there.
-pub(crate) proof fn lemma_prolog_decl_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int), k: int)
+pub proof fn lemma_prolog_decl_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int), k: int)
     requires
         0 <= i,
         i + 1 < s.len(),
@@ -1084,7 +1084,7 @@ pub(crate) proof fn lemma_prolog_misc_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (i
 
 /// The document type declaration of the prolog before the document element at `i`, if any, starts
 /// with `<!` and ends at `c`, if one ends there.
-pub(crate) proof fn lemma_prolog_doctype_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int))
+pub proof fn lemma_prolog_doctype_at(x: Seq<u32>, s: Seq<u32>, i: int, p: (int, int, int))
     requires
         0 <= i,
         i + 1 < s.len(),
@@ -1187,7 +1187,7 @@ proof fn lemma_split_subset(s: Seq<u32>, x: Seq<u32>, i: int) -> (a: int)
 }
 
 /// Where the document element of a split starts.
-pub(crate) proof fn lemma_elem_start(s: Seq<u32>, i: int, j: int) -> (d: nat)
+pub proof fn lemma_elem_start(s: Seq<u32>, i: int, j: int) -> (d: nat)
     requires
         0 <= i <= j <= s.len(),
         p_element()(s.subrange(i, j)),

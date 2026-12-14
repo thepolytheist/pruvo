@@ -24,7 +24,13 @@
 //! Unique Att Spec, a walk over the same events ([`uniqueatt`]). Each start or empty-element tag
 //! records its attributes, [`atts`] proves that a tag meets the constraint exactly when no two of
 //! them have the same name, and [`sortnames`] decides that with a merge sort of their names, in
-//! `N log N` steps.
+//! `N log N` steps. WFC Entity Declared is decided too ([`check::entity_declared_result`]): whether
+//! the constraint applies is read off the prolog ([`entexempt`]: the XML declaration's
+//! `standalone='yes'`, an external identifier after the document type's name, a
+//! parameter-entity reference among the subset's items), and where it does, the names of the
+//! general entities the internal subset declares in declarations of its own ([`entnames`]) are
+//! sorted once and looked up ([`entdecl`]) during a walk over the document element's events and
+//! attribute values ([`entwalk`]).
 //!
 //! Bind (decision 0019) has its first parts: the value and legality of a character reference
 //! ([`charref`]) and the replacement text of an entity value ([`rtext`]), each in one pass; the
@@ -67,6 +73,10 @@ pub mod document;
 pub mod dtree;
 pub mod elemdecl;
 pub mod element;
+pub mod entdecl;
+pub mod entexempt;
+pub mod entnames;
+pub mod entwalk;
 pub mod lex;
 pub mod normalize;
 pub mod pedecl;
