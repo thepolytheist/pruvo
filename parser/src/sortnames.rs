@@ -119,8 +119,21 @@ pub fn cmp_text(t: &[u32], a0: usize, a1: usize, b0: usize, b1: usize) -> (r: (b
         r.1 == (t@.subrange(a0 as int, a1 as int) == t@.subrange(b0 as int, b1 as int)),
         r.2@ <= (if a1 - a0 <= b1 - b0 { a1 - a0 } else { b1 - b0 }) + 2,
 {
+    cmp2(t, a0, a1, t, b0, b1)
+}
+
+/// As `cmp_text`, for `t[a0..a1]` and `u[b0..b1]` in two texts.
+pub fn cmp2(t: &[u32], a0: usize, a1: usize, u: &[u32], b0: usize, b1: usize) -> (r: (bool, bool, Ghost<nat>))
+    requires
+        a0 <= a1 <= t@.len(),
+        b0 <= b1 <= u@.len(),
+    ensures
+        r.0 == lex_le(t@.subrange(a0 as int, a1 as int), u@.subrange(b0 as int, b1 as int)),
+        r.1 == (t@.subrange(a0 as int, a1 as int) == u@.subrange(b0 as int, b1 as int)),
+        r.2@ <= (if a1 - a0 <= b1 - b0 { a1 - a0 } else { b1 - b0 }) + 2,
+{
     let ghost x = t@.subrange(a0 as int, a1 as int);
-    let ghost y = t@.subrange(b0 as int, b1 as int);
+    let ghost y = u@.subrange(b0 as int, b1 as int);
     let la = a1 - a0;
     let lb = b1 - b0;
     let m = if la <= lb {
@@ -132,9 +145,9 @@ pub fn cmp_text(t: &[u32], a0: usize, a1: usize, b0: usize, b1: usize) -> (r: (b
     while i < m
         invariant
             x == t@.subrange(a0 as int, a1 as int),
-            y == t@.subrange(b0 as int, b1 as int),
+            y == u@.subrange(b0 as int, b1 as int),
             a0 <= a1 <= t@.len(),
-            b0 <= b1 <= t@.len(),
+            b0 <= b1 <= u@.len(),
             la == a1 - a0,
             lb == b1 - b0,
             m <= la && m <= lb,
@@ -143,7 +156,7 @@ pub fn cmp_text(t: &[u32], a0: usize, a1: usize, b0: usize, b1: usize) -> (r: (b
         decreases m - i,
     {
         let ca = t[a0 + i];
-        let cb = t[b0 + i];
+        let cb = u[b0 + i];
         proof {
             assert(x[i as int] == ca);
             assert(y[i as int] == cb);

@@ -1271,7 +1271,8 @@ pub proof fn lemma_wfc_ed(t: Seq<u32>, s: Skeleton)
                 let q = lemma_mid(prolog_declaring(x2), cat(el2, m), t, 0, n);
                 let r = lemma_mid(el2, m, t, q, n);
                 lemma_declaring_with(x2);
-                crate::entwalk::lemma_ein_sub(declared_names(x2));
+                crate::entwalk::lemma_ein_sub(declared_names(x2), declared_names(x2));
+                crate::entwalk::lemma_ein_element_in(declared_names(x2));
                 assert(p_element()(t.subrange(q, r)));
                 assert(doc_split_raw(t, x2, q, r));
                 lemma_doc_split_unique(t, x, i, j, x2, q, r);

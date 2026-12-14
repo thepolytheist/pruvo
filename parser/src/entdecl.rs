@@ -10,7 +10,7 @@ use crate::atts::{
 };
 #[cfg(verus_only)]
 use crate::seq::{lemma_cat_at, lemma_cat_sub, lemma_star_sub, sub_lang};
-use crate::sortnames::cmp_text;
+use crate::sortnames::cmp2;
 #[cfg(verus_only)]
 use crate::sortnames::{
     clog, lemma_clog_mono, lemma_lex_antisym, lemma_lex_refl, lemma_lex_total, lemma_lex_trans,
@@ -77,17 +77,18 @@ proof fn lemma_halve(m: nat, sz: nat, sz2: nat, it: nat)
     }
 }
 
-/// Whether some span of `v` has the name `t[a0..a1]`, with `s` the spans in order of their names:
+/// Whether some span of `v`, in the text `u`, has the name `t[a0..a1]`, with `s` the spans in order
+/// of their names:
 /// a binary search, at most `clog(|v|) + 1` comparisons.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r: (bool, Ghost<nat>))
+pub fn find_in(u: &[u32], v: &[Att], s: &[usize], t: &[u32], a0: usize, a1: usize) -> (r: (bool, Ghost<nat>))
     requires
-        sorted_perm(t@, v@, s@, 0, v@.len() as int),
-        spans_ok(t@, v@, 0, v@.len() as int),
+        sorted_perm(u@, v@, s@, 0, v@.len() as int),
+        spans_ok(u@, v@, 0, v@.len() as int),
         a0 <= a1 <= t@.len(),
     ensures
-        r.0 == in_list(t@, v@, t@.subrange(a0 as int, a1 as int)),
+        r.0 == in_list(u@, v@, t@.subrange(a0 as int, a1 as int)),
         r.1@ <= (clog(v@.len() as nat) + 1) * (a1 - a0 + 4) + 1,
 {
     let ghost n = t@.subrange(a0 as int, a1 as int);
@@ -98,15 +99,15 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
     let ghost mut cost: nat = 1;
     while lo < hi
         invariant
-            sorted_perm(t@, v@, s@, 0, v@.len() as int),
-            spans_ok(t@, v@, 0, v@.len() as int),
+            sorted_perm(u@, v@, s@, 0, v@.len() as int),
+            spans_ok(u@, v@, 0, v@.len() as int),
             n == t@.subrange(a0 as int, a1 as int),
             m == v@.len(),
             s@.len() == m,
             a0 <= a1 <= t@.len(),
             lo <= hi <= s@.len(),
-            forall|p: int| 0 <= p < lo ==> lex_le(nm(t@, v@, #[trigger] s@[p] as int), n) && nm(t@, v@, s@[p] as int) != n,
-            forall|p: int| hi <= p < s@.len() ==> lex_le(n, nm(t@, v@, #[trigger] s@[p] as int)) && nm(t@, v@, s@[p] as int) != n,
+            forall|p: int| 0 <= p < lo ==> lex_le(nm(u@, v@, #[trigger] s@[p] as int), n) && nm(u@, v@, s@[p] as int) != n,
+            forall|p: int| hi <= p < s@.len() ==> lex_le(n, nm(u@, v@, #[trigger] s@[p] as int)) && nm(u@, v@, s@[p] as int) != n,
             hi - lo > 0 ==> it + clog((hi - lo) as nat) <= clog(m),
             hi - lo == 0 ==> it <= clog(m) + 1,
             cost <= it * (a1 - a0 + 4) + 1,
@@ -114,7 +115,7 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
     {
         let mid = lo + (hi - lo) / 2;
         let x = s[mid];
-        let (le, same, Ghost(c1)) = cmp_text(t, v[x].start, v[x].name_end, a0, a1);
+        let (le, same, Ghost(c1)) = cmp2(u, v[x].start, v[x].name_end, t, a0, a1);
         let ghost l = (a1 - a0 + 4) as nat;
         proof {
             assert(0 <= x < m);
@@ -128,7 +129,7 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
         }
         if same {
             proof {
-                assert(att_name(t@, v@[x as int]) == n);
+                assert(att_name(u@, v@[x as int]) == n);
                 assert(it <= clog(m));
                 assert((it + 1) * l + 1 <= (clog(m) + 1) * l + 1) by (nonlinear_arith)
                     requires
@@ -140,10 +141,10 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
         let ghost sz = (hi - lo) as nat;
         if le {
             proof {
-                let nx = nm(t@, v@, x as int);
-                assert forall|p: int| 0 <= p < mid + 1 implies lex_le(nm(t@, v@, #[trigger] s@[p] as int), n) && nm(t@, v@, s@[p] as int) != n by {
+                let nx = nm(u@, v@, x as int);
+                assert forall|p: int| 0 <= p < mid + 1 implies lex_le(nm(u@, v@, #[trigger] s@[p] as int), n) && nm(u@, v@, s@[p] as int) != n by {
                     if p >= lo {
-                        let np = nm(t@, v@, s@[p] as int);
+                        let np = nm(u@, v@, s@[p] as int);
                         if p < mid {
                             assert(lex_le(np, nx));
                             lemma_lex_trans(np, nx, n);
@@ -159,11 +160,11 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
             lo = mid + 1;
         } else {
             proof {
-                let nx = nm(t@, v@, x as int);
+                let nx = nm(u@, v@, x as int);
                 lemma_lex_total(nx, n);
-                assert forall|p: int| mid <= p < s@.len() implies lex_le(n, nm(t@, v@, #[trigger] s@[p] as int)) && nm(t@, v@, s@[p] as int) != n by {
+                assert forall|p: int| mid <= p < s@.len() implies lex_le(n, nm(u@, v@, #[trigger] s@[p] as int)) && nm(u@, v@, s@[p] as int) != n by {
                     if p < hi {
-                        let np = nm(t@, v@, s@[p] as int);
+                        let np = nm(u@, v@, s@[p] as int);
                         if p > mid {
                             assert(lex_le(nx, np));
                             lemma_lex_trans(n, nx, np);
@@ -184,10 +185,10 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
         }
     }
     proof {
-        assert forall|x: int| 0 <= x < v@.len() implies #[trigger] att_name(t@, v@[x]) != n by {
+        assert forall|x: int| 0 <= x < v@.len() implies #[trigger] att_name(u@, v@[x]) != n by {
             assert(s@.contains(x as usize));
             let p = choose|p: int| 0 <= p < s@.len() && s@[p] == x as usize;
-            assert(nm(t@, v@, s@[p] as int) == att_name(t@, v@[x]));
+            assert(nm(u@, v@, s@[p] as int) == att_name(u@, v@[x]));
         }
         assert(cost <= (clog(m) + 1) * (a1 - a0 + 4) + 1) by (nonlinear_arith)
             requires
@@ -201,10 +202,17 @@ pub fn find_name(t: &[u32], v: &[Att], s: &[usize], a0: usize, a1: usize) -> (r:
 
 // --- References whose names are allowed -------------------------------------------------------------
 
+/// The names a list `v` of names in `u` allows: when `neg`, those not in it (WFC Parsed Entity, No
+/// External Entity References, No `<` in Attribute Values, with the names bound in the kind they
+/// forbid); otherwise the predefined ones and those in it (WFC Entity Declared).
+pub open spec fn lk(u: Seq<u32>, v: Seq<Att>, neg: bool) -> spec_fn(Seq<u32>) -> bool {
+    |n: Seq<u32>| if neg { !in_list(u, v, n) } else { predefined_entity(n) || in_list(u, v, n) }
+}
+
 /// The names WFC Entity Declared allows when the internal subset declares the names of `v`: the
 /// predefined ones and those.
 pub open spec fn dn(t: Seq<u32>, v: Seq<Att>) -> spec_fn(Seq<u32>) -> bool {
-    |n: Seq<u32>| predefined_entity(n) || in_list(t, v, n)
+    lk(t, v, false)
 }
 
 /// A [67] `Reference` is a reference with its name in `ok` exactly when it is a character
@@ -375,25 +383,27 @@ pub open spec fn rate(m: nat) -> nat {
 }
 
 /// A run of pieces `t[b0..b1]` of an attribute value (ordinary characters of `c` and
-/// references): whether it is also a run with every entity reference's name allowed by `dn`.
+/// references): whether it is also a run with every entity reference's name allowed by the list `v`
+/// of names in `u` (`lk`).
 /// At most `rate(|v|)` steps per character, plus one.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
-pub fn value_names_ok(t: &[u32], v: &[Att], s: &[usize], b0: usize, b1: usize, Ghost(c): Ghost<spec_fn(u32) -> bool>) -> (r: (
+#[allow(clippy::too_many_arguments)]
+pub fn value_names_ok(t: &[u32], u: &[u32], v: &[Att], s: &[usize], neg: bool, b0: usize, b1: usize, Ghost(c): Ghost<spec_fn(u32) -> bool>) -> (r: (
     bool,
     Ghost<nat>,
 ))
     requires
-        sorted_perm(t@, v@, s@, 0, v@.len() as int),
-        spans_ok(t@, v@, 0, v@.len() as int),
+        sorted_perm(u@, v@, s@, 0, v@.len() as int),
+        spans_ok(u@, v@, 0, v@.len() as int),
         b0 <= b1 <= t@.len(),
         forall|ch: u32| #[trigger] c(ch) ==> ch != 0x26,
         in_star(alt(class(c), p_reference()), t@.subrange(b0 as int, b1 as int)),
     ensures
-        r.0 == in_star(alt(class(c), reference_in(dn(t@, v@))), t@.subrange(b0 as int, b1 as int)),
+        r.0 == in_star(alt(class(c), reference_in(lk(u@, v@, neg))), t@.subrange(b0 as int, b1 as int)),
         r.1@ <= rate(v@.len() as nat) * (b1 - b0) + 1,
 {
-    let ghost ok = dn(t@, v@);
+    let ghost ok = lk(u@, v@, neg);
     let ghost pp = alt(class(c), p_reference());
     let ghost po = alt(class(c), reference_in(ok));
     let ghost m = v@.len() as nat;
@@ -414,10 +424,10 @@ pub fn value_names_ok(t: &[u32], v: &[Att], s: &[usize], b0: usize, b1: usize, G
     let ghost mut cost: nat = 0;
     while pos < b1
         invariant
-            sorted_perm(t@, v@, s@, 0, v@.len() as int),
-            spans_ok(t@, v@, 0, v@.len() as int),
+            sorted_perm(u@, v@, s@, 0, v@.len() as int),
+            spans_ok(u@, v@, 0, v@.len() as int),
             b0 <= pos <= b1 <= t@.len(),
-            ok == dn(t@, v@),
+            ok == lk(u@, v@, neg),
             pp == alt(class(c), p_reference()),
             po == alt(class(c), reference_in(ok)),
             m == v@.len(),
@@ -466,7 +476,12 @@ pub fn value_names_ok(t: &[u32], v: &[Att], s: &[usize], b0: usize, b1: usize, G
             let ghost l = (k + 1 - pos) as nat;
             if t[pos + 1] != 0x23 {
                 let pre = is_predef(t, pos + 1, k);
-                let (found, Ghost(c1)) = find_name(t, v, s, pos + 1, k);
+                let (found, Ghost(c1)) = find_in(u, v, s, t, pos + 1, k);
+                let good = if neg {
+                    !found
+                } else {
+                    pre || found
+                };
                 proof {
                     assert(l >= 3);
                     assert(c1 <= (clog(m) + 1) * (l + 2) + 1);
@@ -478,7 +493,7 @@ pub fn value_names_ok(t: &[u32], v: &[Att], s: &[usize], b0: usize, b1: usize, G
                             k - pos + 1 == l,
                     ;
                 }
-                if !pre && !found {
+                if !good {
                     proof {
                         assert(k < b1);
                         assert(rt * (pos - b0) + rt * l <= rt * (b1 - b0)) by (nonlinear_arith)
@@ -948,29 +963,30 @@ proof fn lemma_value_at(t: Seq<u32>, va: Seq<Att>, lo: int, hi: int, m: int, z: 
 }
 
 /// Whether each of the attributes `va[lo..hi]` of a tag, from `m`, has its references' names
-/// allowed by `dn(t, v)`. At most `rate(|v|) + 2` steps per character of the attribute list, plus
+/// allowed by `lk(u, v, neg)`. At most `rate(|v|) + 2` steps per character of the attribute list, plus
 /// one.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
 #[allow(unused_variables)] // `m` and `q` are used by the contract and the proof only
-pub fn atts_names_ok(t: &[u32], va: &[Att], lo: usize, hi: usize, m: usize, v: &[Att], s: &[usize]) -> (r: (bool, Ghost<nat>))
+#[allow(clippy::too_many_arguments)]
+pub fn atts_names_ok(t: &[u32], va: &[Att], lo: usize, hi: usize, m: usize, u: &[u32], v: &[Att], s: &[usize], neg: bool) -> (r: (bool, Ghost<nat>))
     requires
         atts_tile(t@, va@, lo as int, hi as int, m as int),
         lo <= hi <= va@.len(),
         m <= t@.len(),
         bd(va@, lo as int, m as int, hi as int) <= t@.len(),
-        sorted_perm(t@, v@, s@, 0, v@.len() as int),
-        spans_ok(t@, v@, 0, v@.len() as int),
+        sorted_perm(u@, v@, s@, 0, v@.len() as int),
+        spans_ok(u@, v@, 0, v@.len() as int),
     ensures
         r.0 == forall|z: int|
-            lo <= z < hi ==> #[trigger] attribute_in(dn(t@, v@))(t@.subrange(va@[z].start as int, va@[z].end as int)),
+            lo <= z < hi ==> #[trigger] attribute_in(lk(u@, v@, neg))(t@.subrange(va@[z].start as int, va@[z].end as int)),
         r.1@ <= (rate(v@.len() as nat) + 2) * (bd(va@, lo as int, m as int, hi as int) - m) + 1,
 {
     hide(attribute_in);
     hide(atts_tile);
-    hide(dn);
+    hide(lk);
     hide(value_char);
-    let ghost ok = dn(t@, v@);
+    let ghost ok = lk(u@, v@, neg);
     let ghost rt = rate(v@.len() as nat);
     let mut z = lo;
     let ghost mut cost: nat = 0;
@@ -982,10 +998,10 @@ pub fn atts_names_ok(t: &[u32], va: &[Att], lo: usize, hi: usize, m: usize, v: &
         invariant
             atts_tile(t@, va@, lo as int, hi as int, m as int),
             bd(va@, lo as int, m as int, hi as int) <= t@.len(),
-            sorted_perm(t@, v@, s@, 0, v@.len() as int),
-            spans_ok(t@, v@, 0, v@.len() as int),
+            sorted_perm(u@, v@, s@, 0, v@.len() as int),
+            spans_ok(u@, v@, 0, v@.len() as int),
             lo <= z <= hi,
-            ok == dn(t@, v@),
+            ok == lk(u@, v@, neg),
             rt == rate(v@.len() as nat),
             forall|z2: int| lo <= z2 < z ==> #[trigger] attribute_in(ok)(t@.subrange(va@[z2].start as int, va@[z2].end as int)),
             m <= bd(va@, lo as int, m as int, z as int) <= bd(va@, lo as int, m as int, hi as int),
@@ -1011,7 +1027,7 @@ pub fn atts_names_ok(t: &[u32], va: &[Att], lo: usize, hi: usize, m: usize, v: &
             lemma_value_at(t@, va@, lo as int, hi as int, m as int, z as int, k as int, ok);
         }
         let q = t[k];
-        let (good, Ghost(c1)) = value_names_ok(t, v, s, k + 1, a.end - 1, Ghost(value_char(false, q)));
+        let (good, Ghost(c1)) = value_names_ok(t, u, v, s, neg, k + 1, a.end - 1, Ghost(value_char(false, q)));
         proof {
             let add = (k - a.start + 1) + c1 + 2;
             assert(add <= (rt + 2) * (a.end - b)) by (nonlinear_arith)

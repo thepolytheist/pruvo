@@ -61,7 +61,8 @@ pub open spec fn part_ok(u: Seq<u32>, v: Seq<Att>, g: &GeTab, pre: Seq<u32>, def
     &&& forall|n: Seq<u32>| #[trigger] in_list(u, v, n) == seen(g, pre, def, k, q, n)
 }
 
-/// Appends the name `t[a..b]` to the list.
+/// Appends the name `t[a..b]` to the list: a step and a pushed character per character, and the
+/// pushed span.
 fn push_name(u: &mut Vec<u32>, v: &mut Vec<Att>, t: &[u32], a: usize, b: usize) -> (c: Ghost<nat>)
     requires
         a <= b <= t@.len(),
@@ -71,7 +72,7 @@ fn push_name(u: &mut Vec<u32>, v: &mut Vec<Att>, t: &[u32], a: usize, b: usize) 
         final(v)@ == old(v)@.push(Att { start: old(u)@.len() as usize, name_end: final(u)@.len() as usize, end: final(u)@.len() as usize }),
         spans_ok(final(u)@, final(v)@, 0, final(v)@.len() as int),
         final(u)@.len() <= usize::MAX,
-        c@ <= b - a + 2,
+        c@ <= 2 * (b - a) + 2,
 {
     let start = u.len();
     let mut j = a;
@@ -91,7 +92,7 @@ fn push_name(u: &mut Vec<u32>, v: &mut Vec<Att>, t: &[u32], a: usize, b: usize) 
     }
     let e = u.len();
     v.push(Att { start, name_end: e, end: e });
-    Ghost((b - a + 2) as nat)
+    Ghost((2 * (b - a) + 2) as nat)
 }
 
 /// A name appended to a list joins the names it holds.
@@ -341,6 +342,7 @@ pub fn bad_names(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): G
         names_ok(&r.0, pre, unparsed_def()),
         names_ok(&r.1, pre, external_def()),
         names_ok(&r.2, pre, entity_value_lt()),
+        r.0.v@.len() <= lens(tv) && r.1.v@.len() <= lens(tv) && r.2.v@.len() <= lens(tv),
         r.3@ <= 61 * lens(tv) + 3 * sort_bound(3 * lens(tv), lens(tv)) + tv.len() + 4,
 {
     hide(ge_ok);

@@ -826,7 +826,7 @@ pub proof fn lemma_element_in_fix(ok: spec_fn(Seq<u32>) -> bool)
     assert(element_in(ok) =~= fix(f));
 }
 
-proof fn lemma_stag_in_marker(ok: spec_fn(Seq<u32>) -> bool)
+pub proof fn lemma_stag_in_marker(ok: spec_fn(Seq<u32>) -> bool)
     ensures
         has_marker(0x3C, stag_in(ok)),
 {
@@ -4390,7 +4390,7 @@ pub open spec fn wfc_kind(kind: u8) -> Lang {
     }
 }
 
-proof fn lemma_kind_def(kind: u8)
+pub proof fn lemma_kind_def(kind: u8)
     ensures
         forall|t: Seq<u32>| #[trigger] kind_def(kind)(t) ==> p_entity_def()(t),
 {
@@ -4404,7 +4404,7 @@ proof fn lemma_kind_def(kind: u8)
     }
 }
 
-proof fn lemma_wfc_kind(kind: u8, s: Seq<u32>)
+pub proof fn lemma_wfc_kind(kind: u8, s: Seq<u32>)
     requires
         kind <= 2,
     ensures
