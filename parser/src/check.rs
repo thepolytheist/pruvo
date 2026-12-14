@@ -289,7 +289,16 @@ pub proof fn lemma_dt_with_doctype(x: Seq<u32>, u: Seq<u32>)
     assert(p_doctypedecl() == dt_y(opt(sub_l())));
     assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
     let (e, f) = lemma_dt_piece(subset_part(x, p_int_subset()), u);
-    let v = u.subrange(e, f);
+    lemma_sp_sub(x, u.subrange(e, f));
+}
+
+/// The subset part with an internal subset `x` is an optional `'[' intSubset ']' S?`.
+proof fn lemma_sp_sub(x: Seq<u32>, v: Seq<u32>)
+    requires
+        subset_part(x, p_int_subset())(v),
+    ensures
+        opt(sub_l())(v),
+{
     if v.len() > 0 {
         let cl = cat(lit(str("]")), opt(p_s()));
         assert(sub_lang(exactly(x, p_int_subset()), p_int_subset()));
@@ -298,7 +307,6 @@ pub proof fn lemma_dt_with_doctype(x: Seq<u32>, u: Seq<u32>)
         lemma_cat_sub(exactly(x, p_int_subset()), p_int_subset(), cl, cl);
         lemma_cat_sub(lit(str("[")), lit(str("[")), cat(exactly(x, p_int_subset()), cl), cat(p_int_subset(), cl));
     }
-    assert(opt(sub_l())(v));
 }
 
 /// A [22] `prolog` is a prolog with some internal subset `x` (`entities::prolog_with`), and the
@@ -326,10 +334,7 @@ pub proof fn lemma_prolog_x(w: Seq<u32>) -> (x: Seq<u32>)
     } else {
         let c = lemma_mid(p_doctypedecl(), m, w, b, n);
         let u = w.subrange(b, c);
-        let (e, f) = lemma_dt_piece(opt(sub_l()), u);
-        let x = lemma_sub_piece(u.subrange(e, f));
-        assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
-        assert(doctypedecl_with(x)(u));
+        let x = lemma_dt_x(u);
         let tail = alt(cat(doctypedecl_with(x), m), empty_when_empty(x));
         lemma_cat_at(doctypedecl_with(x), m, w, b, c, n);
         lemma_cat_at(m, tail, w, a, b, n);
@@ -347,14 +352,7 @@ pub proof fn lemma_prolog_with_sub(x: Seq<u32>)
     assert(doctypedecl_with(x) == dt_y(subset_part(x, p_int_subset())));
     let sp = subset_part(x, p_int_subset());
     assert forall|v: Seq<u32>| #[trigger] sp(v) implies opt(sub_l())(v) by {
-        if v.len() > 0 {
-            let cl = cat(lit(str("]")), opt(p_s()));
-            assert(sub_lang(exactly(x, p_int_subset()), p_int_subset()));
-            assert(sub_lang(cl, cl));
-            assert(sub_lang(lit(str("[")), lit(str("["))));
-            lemma_cat_sub(exactly(x, p_int_subset()), p_int_subset(), cl, cl);
-            lemma_cat_sub(lit(str("[")), lit(str("[")), cat(exactly(x, p_int_subset()), cl), cat(p_int_subset(), cl));
-        }
+        lemma_sp_sub(x, v);
     }
     let gt = lit(str(">"));
     let os = opt(p_s());

@@ -870,7 +870,7 @@ pub fn ge_item_name(t: &[u32], a: usize, b: usize) -> (res: (Option<(usize, usiz
             t@.subrange(s as int, e as int),
         )(t@.subrange(a as int, b as int)) && forall|n: Seq<u32>|
             p_name_grammar()(n) && #[trigger] ge_decl_named(n)(t@.subrange(a as int, b as int)) ==> n == t@.subrange(s as int, e as int),
-        res.1@ <= b - a + 12,
+        res.1@ <= 2 * (b - a) + 12,
 {
     hide(p_markupdecl);
     hide(ge_decl_named);
@@ -939,7 +939,7 @@ pub fn ge_item_name(t: &[u32], a: usize, b: usize) -> (res: (Option<(usize, usiz
         proof {
             lemma_ge_none(w, k - a);
         }
-        return (None, Ghost((k - a + 3) as nat));
+        return (None, Ghost((2 * (k - a) + 3) as nat));
     }
     let mut e = k;
     while e < b && is_name_char(t[e])
@@ -961,7 +961,7 @@ pub fn ge_item_name(t: &[u32], a: usize, b: usize) -> (res: (Option<(usize, usiz
         lemma_ge_found(w, k - a, e - a);
         assert(w.subrange(k - a, e - a) =~= t@.subrange(k as int, e as int));
     }
-    (Some((k, e)), Ghost((e - a + 4) as nat))
+    (Some((k, e)), Ghost((2 * (e - a) + 4) as nat))
 }
 
 // --- The names the subset declares ------------------------------------------------------------------------
@@ -1185,7 +1185,7 @@ pub fn declared_list(t: &[u32], v: &[Item], i: usize, j: usize) -> (r: (Vec<Att>
         }
         proof {
             assert(ipos(v@, j as int, q + 1) == it.end);
-            assert(16 * (ipos(v@, j as int, q as int) - i) + it.end - it.start + 14 <= 16 * (it.end - i));
+            assert(16 * (ipos(v@, j as int, q as int) - i) + 2 * (it.end - it.start) + 14 <= 16 * (it.end - i));
         }
         q += 1;
     }

@@ -92,8 +92,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # The pinned W3C suite, so the tests that compare against it run here rather than skip.
+      # The pinned W3C suite, so the tests that compare against it run here rather than skip. A
+      # failed download does not stop the other tests: they run, the suite tests skip, and the
+      # `test-suite` job shows the failure.
       - run: scripts/fetch-xmlts.sh
+        continue-on-error: true
       - run: cargo test --workspace --locked
 
   verify:
