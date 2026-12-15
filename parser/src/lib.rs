@@ -64,7 +64,10 @@
 //! the entry of Bind's table that binds it, and the names bound, sorted with their entries
 //! ([`gerts`]); and the references of a replacement text read in content or in an attribute value,
 //! when it is in that context's grammar ([`rtrefs`]: content by the element recognizer on the text
-//! wrapped in an element, the references by the scanning machine of `interp::refscan`).
+//! wrapped in an element, the references by the scanning machine of `interp::refscan`). Over these, the
+//! reference graph ([`rgraph`]): a node for each bound entity in each context, content or attribute
+//! value, and an edge for each reference of its replacement text to a bound entity, proven to be
+//! the spec's `expansion::ref_edge`.
 
 #![forbid(unsafe_code)]
 
@@ -111,6 +114,7 @@ pub mod prolog;
 pub mod readb;
 pub mod readbm;
 pub mod readsplit;
+pub mod rgraph;
 pub mod rtext;
 pub mod rtitems;
 pub mod rtrefs;

@@ -228,9 +228,11 @@ fn step_p(q: ScX, s: &[u32], i: usize, cr: bool) -> (res: (ScX, Option<(bool, us
             None => Seq::<RefT>::empty(),
         },
         match res.1 {
-            Some(x) => x.1 <= x.2 <= i + 1,
+            Some(x) => x.1 <= x.2 <= i + 1 && !(res.0 is Rf) && (q matches ScX::Rf(_, st) && x.1 + 1 >= st && x.2 - x.1 <= i
+                + 2 - st),
             None => true,
         },
+        res.0 matches ScX::Rf(_, st2) ==> (st2 == i + 1 || (q matches ScX::Rf(_, st) && st2 == st)),
 {
     let c = s[i];
     match q {
@@ -373,6 +375,17 @@ fn step_p(q: ScX, s: &[u32], i: usize, cr: bool) -> (res: (ScX, Option<(bool, us
     }
 }
 
+/// The total length of the spans `v`.
+pub open spec fn ssum(v: Seq<(bool, usize, usize)>) -> int
+    decreases v.len(),
+{
+    if v.len() == 0 {
+        0
+    } else {
+        ssum(v.drop_last()) + (v.last().2 - v.last().1)
+    }
+}
+
 /// The machine run over `s` from `q0`: the references it emits, as spans. Two steps per
 /// character, plus one.
 fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
@@ -382,12 +395,14 @@ fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Gho
         spans_view(s@, out.0@) == scan(cr, sc_view(q0, s@, 0), s@).1,
         forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= s@.len(),
         out.0@.len() <= s@.len(),
+        ssum(out.0@) <= s@.len(),
         out.1@ <= 2 * s@.len() + 1,
 {
     let mut q = q0;
     let mut out: Vec<(bool, usize, usize)> = Vec::new();
     let mut i: usize = 0;
     let ghost mut cost: nat = 0;
+    let ghost mut last: int = 0;
     proof {
         assert(s@.subrange(0, 0) =~= Seq::<u32>::empty());
         assert(spans_view(s@, out@) =~= Seq::<RefT>::empty());
@@ -402,6 +417,8 @@ fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Gho
             forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
             out@.len() <= i,
             cost <= 2 * i,
+            0 <= ssum(out@) <= last <= i,
+            q matches ScX::Rf(_, st) ==> st >= last + 1,
         decreases s@.len() - i,
     {
         let ghost out0 = out@;
@@ -415,7 +432,9 @@ fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Gho
             out.push(x);
             proof {
                 assert(spans_view(s@, out@) =~= spans_view(s@, out0) + seq![(x.0, s@.subrange(x.1 as int, x.2 as int))]);
+                assert(out@.drop_last() =~= out0);
                 cost = cost + 2;
+                last = x.2 as int;
             }
         } else {
             proof {
@@ -491,7 +510,7 @@ pub fn refs_of(in_att: bool, cr: bool, r: &[u32]) -> (res: (Option<Spans>, Ghost
             #[trigger] rt_refs(in_att, r@, ns) == (!cr && res.0 is Some && spans_view(r@, res.0->Some_0@) == ns) || cr,
         forall|ns: Seq<RefT>|
             #[trigger] rt_char_refs(in_att, r@, ns) == (cr && res.0 is Some && spans_view(r@, res.0->Some_0@) == ns) || !cr,
-        res.0 matches Some(v) ==> v@.len() <= r@.len() && forall|k: int|
+        res.0 matches Some(v) ==> v@.len() <= r@.len() && ssum(v@) <= r@.len() && forall|k: int|
             0 <= k < v@.len() ==> (#[trigger] v@[k]).1 <= v@[k].2 <= r@.len(),
         res.1@ <= 48 * r@.len() + 400,
 {
