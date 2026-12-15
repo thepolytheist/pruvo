@@ -9,6 +9,7 @@ mod common;
 
 use pruvo_parser::atroots::dtd_roots_of;
 use pruvo_parser::bind::{RdX, bind_read};
+use pruvo_parser::dfltall::dflt_all;
 use pruvo_parser::dfltchecks::{root_checks, root_graph};
 use pruvo_parser::readbm::read_budgeted;
 use pruvo_spec::interp::entities::{internal_entities_of, kind_names};
@@ -132,6 +133,33 @@ fn both(x: &[u32], sa: bool) -> Option<Vec<([bool; 7], [bool; 7])>> {
         let refs = attlist_default_refs_of(&o[s..e]).expect("a root has its references");
         res.push((ours, spec_answers(&o[..s], refs)));
     }
+    // The loop over every root gives each constraint over all of them.
+    let all = dflt_all(
+        &o,
+        &ss,
+        &es,
+        &out.tr,
+        &out.ge,
+        &gids2,
+        &gend,
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+    )
+    .0;
+    let mut want = [true; 7];
+    for (_, w) in &res {
+        for c in 0..7 {
+            want[c] = want[c] && w[c];
+        }
+    }
+    assert_eq!(all, want.to_vec(), "all roots of {}", show(x));
     Some(res)
 }
 
@@ -225,7 +253,8 @@ fn w3c_suite() {
             let Some(d) = &s.doctype else { continue };
             let Some(sub) = &d.subset else { continue };
             let x = t[sub.start..sub.end].to_vec();
-            if let Some(rs) = agree(&x, false) {
+            let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(&t, s.xml_end).0;
+            if let Some(rs) = agree(&x, sa) {
                 seen += 1;
                 roots += rs.len();
                 broken += rs.iter().filter(|r| r.iter().any(|b| !b)).count();
@@ -233,6 +262,7 @@ fn w3c_suite() {
         }
     }
     assert!(seen > 0, "no suite subset read");
+    assert!(roots > 0, "no root compared");
     eprintln!(
         "The default values' constraints agreed with the spec on {seen} suite subsets, {roots} roots, {broken} breaking one"
     );
