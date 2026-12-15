@@ -20,13 +20,17 @@ use crate::gerts::ids_ok;
 #[cfg(verus_only)]
 use crate::gerts::{rt_def, rt_ok};
 use crate::getab::GeTab;
-use crate::rtrefs::refs_of;
+use crate::rtrefs::{Spans, refs_of};
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::{clog, sorted_perm, spans_ok};
 #[cfg(verus_only)]
+use pruvo_spec::expansion::ref_path;
+#[cfg(verus_only)]
 use pruvo_spec::expansion::{ref_edge, replacement_text, rt_of, rt_refs};
+#[cfg(verus_only)]
+use pruvo_spec::interp::refgraph::{edge, ipath};
 #[cfg(verus_only)]
 use pruvo_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
@@ -43,6 +47,7 @@ pub open spec fn tab_ok(g: &GeTab, pre: Seq<u32>) -> bool {
     &&& g.gk@.len() == g.gnm@.len()
     &&& forall|j: int, l: int| 0 <= j < g.gnm@.len() && 0 <= l < g.gnm@.len() && #[trigger] g.gnm@[j] == #[trigger] g.gnm@[l] ==> j == l
     &&& forall|j: int| 0 <= j < g.gnm@.len() ==> ((#[trigger] g.gk@[j] != NONE) == ge_declares(pre, g.gnm@[j]))
+    &&& forall|n: Seq<u32>| #[trigger] ge_declares(pre, n) ==> exists|j: int| 0 <= j < g.gnm@.len() && g.gnm@[j] == n
 }
 
 /// Bind's table meets `tab_ok`.
@@ -86,51 +91,38 @@ pub proof fn lemma_node_inj(j1: int, b1: bool, j2: int, b2: bool)
 /// The edges `adj` of a node whose replacement text, read in its context, has the references `ns`:
 /// one to each bound entity some reference names, in the reference's context, and no other.
 pub open spec fn edges_ok(adj: Seq<usize>, ns: Seq<RefT>, g: &GeTab) -> bool {
-    &&& forall|t: int| 0 <= t < adj.len() ==> (#[trigger] adj[t]) < 2 * g.gnm@.len()
+    &&& forall|t: int| 0 <= t < adj.len() ==> (#[trigger] adj[t]) < 2 * g.gnm@.len() && g.gk@[(adj[t] / 2) as int] != NONE
     &&& forall|j: int, b: bool|
         #![trigger g.gk@[j], node(j, b)]
         0 <= j < g.gnm@.len() && g.gk@[j] != NONE ==> (adj.contains(node(j, b) as usize) <==> exists|k: int|
             0 <= k < ns.len() && #[trigger] ns[k] == (b, g.gnm@[j]))
 }
 
-/// The edges of a node whose replacement text is `r`, read in an attribute value (`a`) or in
-/// content: `None` when `r` is not in that context's grammar.
+/// The nodes of the references `sp` of `r`, as spans: one for each bound entity some reference
+/// names, in the reference's context, and no other (`edges_ok`). A lookup per reference, and a
+/// push per node.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(unused_variables, clippy::single_match)]
-pub fn node_edges(
+pub fn span_nodes(
     r: &[u32],
-    a: bool,
+    sp: &Spans,
     nl: &Names,
     ids: &[usize],
     g: &GeTab,
     Ghost(pre): Ghost<Seq<u32>>,
-) -> (res: (Option<Vec<usize>>, Ghost<nat>))
+) -> (res: (Vec<usize>, Ghost<nat>))
     requires
         tab_ok(g, pre),
         names_ok(nl, ids@, g, pre),
         g.gnm@.len() < usize::MAX / 2,
+        forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
     ensures
-        match res.0 {
-            None => forall|ns: Seq<RefT>| !#[trigger] rt_refs(a, r@, ns),
-            Some(adj) => exists|ns: Seq<RefT>| #[trigger] rt_refs(a, r@, ns) && edges_ok(adj@, ns, g),
-        },
-        res.1@ <= (clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) + 50 * r@.len() + 402,
+        edges_ok(res.0@, spans_view(r@, sp@), g),
+        res.0@.len() <= sp@.len(),
+        res.1@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 3 * sp@.len() + 1,
 {
-    let (sp, Ghost(c0)) = refs_of(a, false, r);
-    let sp = match sp {
-        None => {
-            proof {
-                assert((clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) >= 0) by (nonlinear_arith);
-            }
-            return (None, Ghost(c0 + 1));
-        },
-        Some(sp) => sp,
-    };
     let ghost ns = spans_view(r@, sp@);
-    proof {
-        assert(rt_refs(a, r@, ns));
-    }
     let glen = g.gk.len();
     let mut adj: Vec<usize> = Vec::new();
     let mut k: usize = 0;
@@ -146,17 +138,16 @@ pub fn node_edges(
             glen == g.gk@.len() == g.gnm@.len(),
             glen < usize::MAX / 2,
             ns == spans_view(r@, sp@),
-            sp@.len() <= r@.len(),
             forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
             k <= sp@.len(),
-            forall|t: int| 0 <= t < adj@.len() ==> (#[trigger] adj@[t]) < 2 * glen,
+            forall|t: int| 0 <= t < adj@.len() ==> (#[trigger] adj@[t]) < 2 * glen && g.gk@[(adj@[t] / 2) as int] != NONE,
             forall|j: int, b: bool|
                 #![trigger g.gk@[j], node(j, b)]
                 0 <= j < glen && g.gk@[j] != NONE ==> (adj@.contains(node(j, b) as usize) <==> exists|q: int|
                     0 <= q < k && #[trigger] ns[q] == (b, g.gnm@[j])),
-            ssum(sp@) <= r@.len(),
             lg == clog(nl.v@.len() as nat),
-            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + 2 * k,
+            adj@.len() <= k,
+            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + 3 * k,
         decreases sp@.len() - k,
     {
         let (b, s, e) = sp[k];
@@ -166,6 +157,8 @@ pub fn node_edges(
             assert(ns[k as int] == (b, nm));
         }
         let (p, Ghost(c1)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e);
+        // The lookup and the iteration, and one more when an edge is appended.
+        let ghost grow: int = if p is Some { 1 } else { 0 };
         match p {
             Some(x) => {
                 let j = ids[x];
@@ -175,6 +168,10 @@ pub fn node_edges(
                     assert(j < usize::MAX / 2);
                 }
                 let t = 2 * j + if b { 1 } else { 0 };
+                proof {
+                    assert(t / 2 == j);
+                    assert(g.gk@[j as int] != NONE);
+                }
                 adj.push(t);
                 proof {
                     assert forall|j2: int, b2: bool|
@@ -235,23 +232,66 @@ pub fn node_edges(
                 requires
                     ssum(p1) == ssum(p0) + (e - s),
             ;
-            cost = cost + c1 + 1;
+            cost = cost + c1 + 1 + grow;
         }
         k += 1;
     }
     proof {
         assert(edges_ok(adj@, ns, g));
         assert(sp@.subrange(0, sp@.len() as int) =~= sp@);
+    }
+    (adj, Ghost((cost + 1) as nat))
+}
+
+/// The edges of a node whose replacement text is `r`, read in an attribute value (`a`) or in
+/// content: `None` when `r` is not in that context's grammar.
+#[allow(unused_variables)]
+pub fn node_edges(
+    r: &[u32],
+    a: bool,
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    Ghost(pre): Ghost<Seq<u32>>,
+) -> (res: (Option<Vec<usize>>, Ghost<nat>))
+    requires
+        tab_ok(g, pre),
+        names_ok(nl, ids@, g, pre),
+        g.gnm@.len() < usize::MAX / 2,
+    ensures
+        match res.0 {
+            None => forall|ns: Seq<RefT>| !#[trigger] rt_refs(a, r@, ns),
+            Some(adj) => adj@.len() <= r@.len() && exists|ns: Seq<RefT>| #[trigger] rt_refs(a, r@, ns) && edges_ok(adj@, ns, g),
+        },
+        res.1@ <= (clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) + 51 * r@.len() + 402,
+{
+    let (sp, Ghost(c0)) = refs_of(a, false, r);
+    let sp = match sp {
+        None => {
+            proof {
+                assert((clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) >= 0) by (nonlinear_arith);
+            }
+            return (None, Ghost(c0 + 1));
+        },
+        Some(sp) => sp,
+    };
+    let ghost ns = spans_view(r@, sp@);
+    proof {
+        assert(rt_refs(a, r@, ns));
+    }
+    let (adj, Ghost(c1)) = span_nodes(r, &sp, nl, ids, g, Ghost(pre));
+    proof {
+        let lg = clog(nl.v@.len() as nat);
+        let k = sp@.len();
         assert((lg + 1) * (ssum(sp@) + 4 * k) <= (lg + 1) * (5 * r@.len())) by (nonlinear_arith)
             requires
                 ssum(sp@) <= r@.len(),
                 k <= r@.len(),
+                lg >= 0,
         ;
-        assert(k == sp@.len());
-        assert(c0 + cost + 1 <= (lg + 1) * (5 * r@.len()) + 50 * r@.len() + 402);
         assert(rt_refs(a, r@, ns) && edges_ok(adj@, ns, g));
     }
-    (Some(adj), Ghost((c0 + cost + 1) as nat))
+    (Some(adj), Ghost((c0 + c1 + 1) as nat))
 }
 
 // --- The graph ------------------------------------------------------------------------------------
@@ -268,6 +308,32 @@ pub open spec fn rw(rts: Seq<Option<Vec<u32>>>, n: int) -> int
             Some(r) => r@.len() + 1,
             None => 0,
         }
+    }
+}
+
+/// The number of edges of the first `n` nodes of `adj`.
+pub open spec fn esum(adj: Seq<Vec<usize>>, n: int) -> int
+    decreases n,
+{
+    if n <= 0 {
+        0
+    } else {
+        esum(adj, n - 1) + adj[n - 1]@.len()
+    }
+}
+
+/// The edges of the first `n` nodes do not change when nodes are added after them.
+pub proof fn lemma_esum_prefix(a: Seq<Vec<usize>>, b: Seq<Vec<usize>>, n: int)
+    requires
+        0 <= n <= a.len(),
+        n <= b.len(),
+        forall|i: int| 0 <= i < n ==> a[i] == b[i],
+    ensures
+        esum(a, n) == esum(b, n),
+    decreases n,
+{
+    if n > 0 {
+        lemma_esum_prefix(a, b, n - 1);
     }
 }
 
@@ -300,7 +366,8 @@ pub open spec fn graph_at(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, n:
 }
 
 /// The reference graph of the replacement texts `rts`, entry by entry: at most
-/// `(10 * clog(|names|) + 1000) * rw(rts) + 2 * |rts| + 2` steps.
+/// `(10 * clog(|names|) + 1000) * rw(rts) + 5 * |rts| + 2` steps: per entry, the iteration and
+/// its four pushes, and the two readings of its replacement text.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTab, Ghost(pre): Ghost<Seq<u32>>) -> (res: (
@@ -314,7 +381,8 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
         rts@.len() == g.gnm@.len(),
     ensures
         graph_at(&res.0, rts@, g, rts@.len() as int),
-        res.1@ <= (10 * clog(nl.v@.len() as nat) + 1000) * rw(rts@, rts@.len() as int) + 2 * rts@.len() + 2,
+        esum(res.0.adj@, res.0.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
+        res.1@ <= (10 * clog(nl.v@.len() as nat) + 1000) * rw(rts@, rts@.len() as int) + 5 * rts@.len() + 2,
 {
     let n = rts.len();
     let mut gr = RGraph { adj: Vec::new(), ok: Vec::new() };
@@ -330,7 +398,8 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
             lg == clog(nl.v@.len() as nat),
             i <= n,
             graph_at(&gr, rts@, g, i as int),
-            0 <= cost <= (10 * lg + 1000) * rw(rts@, i as int) + 2 * i,
+            esum(gr.adj@, 2 * i) <= 2 * rw(rts@, i as int),
+            0 <= cost <= (10 * lg + 1000) * rw(rts@, i as int) + 5 * i,
         decreases n - i,
     {
         let ghost gr0 = gr;
@@ -343,7 +412,7 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
                 gr.ok.push(true);
                 proof {
                     assert(rw(rts@, i + 1) == w0);
-                    cost = cost + 2;
+                    cost = cost + 5;
                 }
             },
             Some(r) => {
@@ -372,19 +441,22 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
                 proof {
                     let l = r@.len();
                     assert(rw(rts@, i + 1) == w0 + l + 1);
-                    assert(c0 + c1 + 2 <= (10 * lg + 1000) * (l + 1)) by (nonlinear_arith)
+                    assert(c0 + c1 <= (10 * lg + 1000) * (l + 1)) by (nonlinear_arith)
                         requires
-                            c0 <= (lg + 1) * (5 * l) + 50 * l + 402,
-                            c1 <= (lg + 1) * (5 * l) + 50 * l + 402,
+                            c0 <= (lg + 1) * (5 * l) + 51 * l + 402,
+                            c1 <= (lg + 1) * (5 * l) + 51 * l + 402,
                             lg >= 0,
                             l >= 0,
                     ;
                     assert((10 * lg + 1000) * w0 + (10 * lg + 1000) * (l + 1) == (10 * lg + 1000) * (w0 + l + 1)) by (nonlinear_arith);
-                    cost = cost + c0 + c1 + 2;
+                    cost = cost + c0 + c1 + 5;
                 }
             },
         }
         proof {
+            lemma_esum_prefix(gr0.adj@, gr.adj@, 2 * i);
+            assert(esum(gr.adj@, 2 * i + 1) == esum(gr.adj@, 2 * i) + gr.adj@[2 * i]@.len());
+            assert(esum(gr.adj@, 2 * i + 2) == esum(gr0.adj@, 2 * i) + gr.adj@[2 * i]@.len() + gr.adj@[2 * i + 1]@.len());
             assert forall|i2: int, a: bool| 0 <= i2 < i + 1 implies #[trigger] node_ok(&gr, rts@, g, i2, a) by {
                 if i2 < i {
                     assert(node_ok(&gr0, rts@, g, i2, a));
@@ -473,6 +545,182 @@ pub proof fn lemma_graph_edge(
         let ns = choose|ns: Seq<RefT>| #[trigger] rt_refs(a, r@, ns) && edges_ok(gr.adj@[v]@, ns, g);
         lemma_refs_unique(a, r2, ns, ns2);
         assert(ns[k] == (b, g.gnm@[j]));
+    }
+}
+
+/// Each node is its entry's, in its context.
+pub proof fn lemma_node_of(v: int)
+    requires
+        v >= 0,
+    ensures
+        node(v / 2, v % 2 == 1) == v,
+{
+}
+
+/// A reference from an entity reads its replacement text, so the DTD as read declares it.
+pub proof fn lemma_edge_declared(o: Seq<u32>, bs: Seq<int>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>)
+    requires
+        atoms_ok(o, bs),
+        ref_edge(o, a, n, b, m),
+    ensures
+        ge_declares(o, n),
+{
+    let r = choose|r: Seq<u32>, ns: Seq<RefT>, k: int|
+        rt_of(o, n, r) && #[trigger] rt_refs(a, r, ns) && 0 <= k < ns.len() && #[trigger] ns[k] == (b, m);
+    let r = r.0;
+    crate::gebinds::lemma_ge_bridge(o, bs, n, rt_def(r));
+    assert(rt_def(r) == (|t: Seq<u32>| replacement_text(t, r)));
+}
+
+/// The hypotheses of the path lemmas.
+pub open spec fn path_ctx(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, o: Seq<u32>, bs: Seq<int>) -> bool {
+    &&& atoms_ok(o, bs)
+    &&& tab_ok(g, o)
+    &&& rts.len() == g.gnm@.len()
+    &&& g.gnm@.len() < usize::MAX / 2
+    &&& graph_at(gr, rts, g, rts.len() as int)
+    &&& forall|i2: int| 0 <= i2 < rts.len() ==> #[trigger] rt_ok(rts, g, o, i2)
+}
+
+/// A path of the spec's is one of the graph's.
+#[verifier::spinoff_prover]
+pub proof fn lemma_path_fwd(
+    gr: &RGraph,
+    rts: Seq<Option<Vec<u32>>>,
+    g: &GeTab,
+    o: Seq<u32>,
+    bs: Seq<int>,
+    i: int,
+    a: bool,
+    j: int,
+    b: bool,
+    k: nat,
+)
+    requires
+        path_ctx(gr, rts, g, o, bs),
+        0 <= i < rts.len(),
+        0 <= j < rts.len(),
+        g.gk@[j] != NONE,
+        ref_path(o, a, g.gnm@[i], b, g.gnm@[j], k),
+    ensures
+        ipath(gr.adj@, node(i, a), node(j, b), k as int),
+    decreases k,
+{
+    hide(ref_edge);
+    hide(graph_at);
+    hide(rt_ok);
+    let adj = gr.adj@;
+    let u = node(i, a);
+    if k <= 1 {
+        lemma_graph_edge(gr, rts, g, o, bs, i, a, j, b);
+        let t = choose|t: int| 0 <= t < adj[u]@.len() && adj[u]@[t] == node(j, b) as usize;
+        assert(u < adj.len()) by {
+            reveal(graph_at);
+        }
+        assert(0 <= node(j, b) < 2 * g.gnm@.len());
+        assert(adj[u]@[t] as int == node(j, b));
+        assert(edge(adj, u, node(j, b)));
+    } else {
+        let k1 = (k - 1) as nat;
+        let (a2, n2) = choose|a2: bool, n2: Seq<u32>| ref_edge(o, a, g.gnm@[i], a2, n2) && ref_path(o, a2, n2, b, g.gnm@[j], k1);
+        if k1 <= 1 {
+            lemma_edge_declared(o, bs, a2, n2, b, g.gnm@[j]);
+        } else {
+            let (a3, n3) = choose|a3: bool, n3: Seq<u32>| ref_edge(o, a2, n2, a3, n3) && ref_path(o, a3, n3, b, g.gnm@[j], (k1 - 1) as nat);
+            lemma_edge_declared(o, bs, a2, n2, a3, n3);
+        }
+        let j2 = choose|j2: int| 0 <= j2 < g.gnm@.len() && g.gnm@[j2] == n2;
+        assert(g.gk@[j2] != NONE);
+        lemma_path_fwd(gr, rts, g, o, bs, j2, a2, j, b, k1);
+        lemma_graph_edge(gr, rts, g, o, bs, i, a, j2, a2);
+        let w = node(j2, a2);
+        let t = choose|t: int| 0 <= t < adj[u]@.len() && adj[u]@[t] == w as usize;
+        assert(u < adj.len()) by {
+            reveal(graph_at);
+        }
+        assert(0 <= w < 2 * g.gnm@.len());
+        assert(adj[u]@[t] as int == w);
+        assert(edge(adj, u, w));
+    }
+}
+
+/// A path of the graph's is one of the spec's.
+#[verifier::spinoff_prover]
+pub proof fn lemma_path_back(
+    gr: &RGraph,
+    rts: Seq<Option<Vec<u32>>>,
+    g: &GeTab,
+    o: Seq<u32>,
+    bs: Seq<int>,
+    i: int,
+    a: bool,
+    j: int,
+    b: bool,
+    k: nat,
+)
+    requires
+        path_ctx(gr, rts, g, o, bs),
+        0 <= i < rts.len(),
+        0 <= j < rts.len(),
+        g.gk@[j] != NONE,
+        ipath(gr.adj@, node(i, a), node(j, b), k as int),
+    ensures
+        ref_path(o, a, g.gnm@[i], b, g.gnm@[j], k),
+    decreases k,
+{
+    hide(ref_edge);
+    hide(rt_ok);
+    let adj = gr.adj@;
+    let u = node(i, a);
+    if k <= 1 {
+        lemma_graph_edge(gr, rts, g, o, bs, i, a, j, b);
+        let t = choose|t: int| 0 <= t < adj[u]@.len() && #[trigger] adj[u]@[t] as int == node(j, b);
+        assert(adj[u]@[t] == node(j, b) as usize);
+    } else {
+        let k1 = (k - 1) as nat;
+        let w = choose|w: int| #[trigger] edge(adj, u, w) && ipath(adj, w, node(j, b), k - 1);
+        let t = choose|t: int| 0 <= t < adj[u]@.len() && #[trigger] adj[u]@[t] as int == w;
+        assert(node_ok(gr, rts, g, i, a));
+        assert(rts[i] is Some && gr.ok@[u]);
+        let ns = choose|ns: Seq<RefT>| #[trigger] rt_refs(a, rts[i]->Some_0@, ns) && edges_ok(gr.adj@[u]@, ns, g);
+        assert(w < 2 * g.gnm@.len() && g.gk@[w / 2] != NONE);
+        let j2 = w / 2;
+        let a2 = w % 2 == 1;
+        lemma_node_of(w);
+        lemma_path_back(gr, rts, g, o, bs, j2, a2, j, b, k1);
+        lemma_graph_edge(gr, rts, g, o, bs, i, a, j2, a2);
+        assert(adj[u]@.contains(node(j2, a2) as usize));
+        assert(ref_edge(o, a, g.gnm@[i], a2, g.gnm@[j2]));
+    }
+}
+
+/// **The graph's paths are the spec's** (`expansion::ref_path`) between bound entities of the DTD
+/// as read `o`, of every length.
+pub proof fn lemma_graph_path(
+    gr: &RGraph,
+    rts: Seq<Option<Vec<u32>>>,
+    g: &GeTab,
+    o: Seq<u32>,
+    bs: Seq<int>,
+    i: int,
+    a: bool,
+    j: int,
+    b: bool,
+    k: nat,
+)
+    requires
+        path_ctx(gr, rts, g, o, bs),
+        0 <= i < rts.len(),
+        0 <= j < rts.len(),
+        g.gk@[j] != NONE,
+    ensures
+        ref_path(o, a, g.gnm@[i], b, g.gnm@[j], k) == ipath(gr.adj@, node(i, a), node(j, b), k as int),
+{
+    if ref_path(o, a, g.gnm@[i], b, g.gnm@[j], k) {
+        lemma_path_fwd(gr, rts, g, o, bs, i, a, j, b, k);
+    }
+    if ipath(gr.adj@, node(i, a), node(j, b), k as int) {
+        lemma_path_back(gr, rts, g, o, bs, i, a, j, b, k);
     }
 }
 

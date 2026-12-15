@@ -9,7 +9,7 @@ mod common;
 use pruvo_parser::bind::{RdX, bind_read};
 use pruvo_parser::gerts::{ge_names, ge_rts};
 use pruvo_parser::rgraph::build_graph;
-use pruvo_spec::interp::entities::internal_entities_of;
+use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
 use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
 use pruvo_spec::interp::refscan::rt_refs_of;
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,6 +40,14 @@ fn both(x: &[u32], sa: bool) -> Option<(Edges, Edges)> {
     let mut ours = Edges::new();
     for (i, r) in rts.iter().enumerate() {
         if r.is_none() {
+            // No replacement text: both nodes read nothing and have no edges.
+            for a in [false, true] {
+                let v = 2 * i + usize::from(a);
+                assert!(
+                    gr.ok[v] && gr.adj[v].is_empty(),
+                    "entry {i} has no replacement text"
+                );
+            }
             continue;
         }
         for a in [false, true] {
@@ -55,7 +63,8 @@ fn both(x: &[u32], sa: bool) -> Option<(Edges, Edges)> {
         panic!("the spec's reading of {x:02X?} does not succeed");
     };
     let (ns, rs) = internal_entities_of(&o);
-    let declared: BTreeSet<Vec<u32>> = name_of.values().cloned().collect();
+    // The names the DTD as read declares, from the spec's checker, independently of the parser's table.
+    let declared: BTreeSet<Vec<u32>> = declared_names_of(&o).into_iter().collect();
     let mut want = Edges::new();
     for (n, r) in ns.iter().zip(rs.iter()) {
         for a in [false, true] {

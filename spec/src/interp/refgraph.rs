@@ -71,7 +71,7 @@ pub open spec fn count_true(m: Seq<bool>) -> nat
     }
 }
 
-proof fn lemma_count_le(m: Seq<bool>)
+pub proof fn lemma_count_le(m: Seq<bool>)
     ensures
         count_true(m) <= m.len(),
     decreases m.len(),
@@ -81,7 +81,7 @@ proof fn lemma_count_le(m: Seq<bool>)
     }
 }
 
-proof fn lemma_count_set(m: Seq<bool>, i: int)
+pub proof fn lemma_count_set(m: Seq<bool>, i: int)
     requires
         0 <= i < m.len(),
         !m[i],
@@ -98,7 +98,7 @@ proof fn lemma_count_set(m: Seq<bool>, i: int)
     }
 }
 
-proof fn lemma_count_false(n: nat)
+pub proof fn lemma_count_false(n: nat)
     ensures
         count_true(Seq::new(n, |_i: int| false)) == 0,
     decreases n,
@@ -128,7 +128,7 @@ pub proof fn lemma_ipath_snoc(g: Seq<Vec<usize>>, u: int, w: int, v: int, k: int
 }
 
 /// A set closed under the edges of `g` holds everything a path reaches from its members.
-proof fn lemma_closed_reach(g: Seq<Vec<usize>>, m: Seq<bool>, u: int, v: int, k: int)
+pub proof fn lemma_closed_reach(g: Seq<Vec<usize>>, m: Seq<bool>, u: int, v: int, k: int)
     requires
         m.len() == g.len(),
         0 <= u < m.len(),

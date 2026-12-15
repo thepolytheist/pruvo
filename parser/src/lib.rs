@@ -67,7 +67,12 @@
 //! wrapped in an element, the references by the scanning machine of `interp::refscan`). Over these, the
 //! reference graph ([`rgraph`]): a node for each bound entity in each context, content or attribute
 //! value, and an edge for each reference of its replacement text to a bound entity, proven to be
-//! the spec's `expansion::ref_edge`.
+//! the spec's `expansion::ref_edge`, its paths the spec's `ref_path`. The document element's
+//! references are the search's starting points ([`docroots`]); a search of the graph ([`reach`])
+//! marks exactly the bound entities the spec reaches from them, and four constraints are checked
+//! on the replacement texts of the marked nodes ([`rtchecks`]): Legal Character, `content`, No `<`
+//! in Attribute Values and the `AttValue` text, each proven equal to the spec's constraint over the
+//! references the document element reaches.
 
 #![forbid(unsafe_code)]
 
@@ -90,6 +95,7 @@ pub mod check;
 pub mod decl;
 pub mod decls;
 pub mod decode;
+pub mod docroots;
 pub mod doctype;
 pub mod document;
 pub mod dtdb;
@@ -111,10 +117,12 @@ pub mod pedecl;
 pub mod peids;
 pub mod pes;
 pub mod prolog;
+pub mod reach;
 pub mod readb;
 pub mod readbm;
 pub mod readsplit;
 pub mod rgraph;
+pub mod rtchecks;
 pub mod rtext;
 pub mod rtitems;
 pub mod rtrefs;

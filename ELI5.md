@@ -66,9 +66,13 @@ The project is built in layers, and today only the first one has real code:
   limit it exceeds (`readb.rs`, `readbm.rs`). If that reading fails or stops at a limit, that is the
   outcome of expansion (`dtdb.rs`), and the document's outcome unless a check that comes before
   expansion fails first (Element Type Match, for example). For expansion itself, each general
-  entity's replacement text and the references in it are found once, so that they can be followed
+  entity's replacement text is found once, and its references once per context (in content and in
+  an attribute value), so that they can be followed
   without expanding anything (`gerts.rs`, `rtrefs.rs`), and joined into a graph of which entity
-  refers to which (`rgraph.rs`). Most of the recognizers are proven to find exactly where the
+  refers to which (`rgraph.rs`). A search of that graph from the document element's references
+  (`docroots.rs`, `reach.rs`) finds every entity they lead to, and the replacement texts found are
+  checked for four rules: legal character references, well-formed content where read in content,
+  and no `<` and only attribute-value text where read in an attribute value (`rtchecks.rs`). Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.
