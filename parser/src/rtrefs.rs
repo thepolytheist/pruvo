@@ -1,0 +1,534 @@
+//! The references of a replacement text (decision 0018, step 5d, for expansion): whether the
+//! replacement text of an entity is, in the context where it is read, [43] `content` or text that
+//! [10] `AttValue` allows, and the references it holds there (`expansion::rt_refs`,
+//! `rt_char_refs`). Content is decided by the element recognizer on the text wrapped in `<a>` and
+//! `</a>` (`lemma_wrap`); the references are found by the scanning machine of
+//! `interp::refscan`, run here with a cost and emitting spans.
+
+use crate::element::rec_element;
+use crate::lex::value_body_c;
+#[cfg(verus_only)]
+use pruvo_spec::common::p_s;
+#[cfg(verus_only)]
+use pruvo_spec::element::{element_with, p_content, p_element, p_empty_elem_tag, p_etag, p_stag};
+#[cfg(verus_only)]
+use pruvo_spec::expansion::{att_text_char, rt_char_refs, rt_refs};
+#[cfg(verus_only)]
+use pruvo_spec::grammar::*;
+#[cfg(verus_only)]
+use pruvo_spec::interp::common::{value_char, value_piece};
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::{lemma_empty_vs_stag, lemma_tags_det};
+#[cfg(verus_only)]
+use pruvo_spec::interp::element::lemma_element_fixpoint;
+#[cfg(verus_only)]
+use pruvo_spec::interp::entities::lemma_mid;
+#[cfg(verus_only)]
+use pruvo_spec::interp::refscan::{
+    RefT, Sc, att_text, lemma_char_refs_scan, lemma_refs_scan, ret_state, ret_view, sc_ok, sc_view,
+    scan, step,
+};
+use pruvo_spec::interp::refscan::{RetX, ScX};
+#[cfg(verus_only)]
+use pruvo_spec::interp::unique::{anything, lemma_det2, lemma_excl_use, starts};
+#[cfg(verus_only)]
+use pruvo_spec::names::p_name_grammar;
+use vstd::prelude::*;
+
+verus! {
+
+// --- Content, wrapped in an element -----------------------------------------------------------------
+
+/// `<a>`.
+pub open spec fn open_a() -> Seq<u32> {
+    seq![0x3Cu32, 0x61, 0x3E]
+}
+
+/// `</a>`.
+pub open spec fn close_a() -> Seq<u32> {
+    seq![0x3Cu32, 0x2F, 0x61, 0x3E]
+}
+
+/// `r` wrapped in `<a>` and `</a>`.
+pub open spec fn wrap(r: Seq<u32>) -> Seq<u32> {
+    open_a() + r + close_a()
+}
+
+/// `a` is a [5] `Name`.
+proof fn lemma_name_a()
+    ensures
+        p_name_grammar()(seq![0x61u32]),
+{
+    pruvo_spec::interp::names::lemma_name_grammar(seq![0x61u32]);
+}
+
+/// `<a>` is a [40] `STag`.
+proof fn lemma_open_a()
+    ensures
+        p_stag()(open_a()),
+{
+    reveal_strlit("<");
+    reveal_strlit(">");
+    lemma_name_a();
+    let w = open_a();
+    let e = Seq::<u32>::empty();
+    let rest = cat(star(cat(p_s(), pruvo_spec::element::p_attribute())), cat(opt(p_s()), lit(str(">"))));
+    assert(str("<") =~= seq![0x3Cu32]);
+    assert(str(">") =~= seq![0x3Eu32]);
+    assert(w.subrange(2, 3) =~= str(">"));
+    assert(w.subrange(2, 2) =~= e);
+    assert(cat(opt(p_s()), lit(str(">")))(w.subrange(2, 3))) by {
+        assert(w.subrange(2, 3).subrange(0, 0) =~= e);
+        assert(w.subrange(2, 3).subrange(0, 1) =~= str(">"));
+    }
+    assert(rest(w.subrange(2, 3))) by {
+        assert(w.subrange(2, 3).subrange(0, 0) =~= e);
+        assert(w.subrange(2, 3).subrange(0, 3 - 2) =~= w.subrange(2, 3));
+    }
+    assert(cat(p_name_grammar(), rest)(w.subrange(1, 3))) by {
+        assert(w.subrange(1, 3).subrange(0, 1) =~= seq![0x61u32]);
+        assert(w.subrange(1, 3).subrange(1, 2) =~= w.subrange(2, 3));
+    }
+    assert(w.subrange(0, 1) =~= str("<"));
+    assert(w.subrange(1, 3) =~= w.subrange(1, w.len() as int));
+}
+
+/// `</a>` is a [42] `ETag`.
+proof fn lemma_close_a()
+    ensures
+        p_etag()(close_a()),
+{
+    reveal_strlit("</");
+    reveal_strlit(">");
+    lemma_name_a();
+    let w = close_a();
+    let e = Seq::<u32>::empty();
+    assert(str("</") =~= seq![0x3Cu32, 0x2F]);
+    assert(str(">") =~= seq![0x3Eu32]);
+    assert(cat(opt(p_s()), lit(str(">")))(w.subrange(3, 4))) by {
+        assert(w.subrange(3, 4).subrange(0, 0) =~= e);
+        assert(w.subrange(3, 4).subrange(0, 1) =~= str(">"));
+    }
+    assert(cat(p_name_grammar(), cat(opt(p_s()), lit(str(">"))))(w.subrange(2, 4))) by {
+        assert(w.subrange(2, 4).subrange(0, 1) =~= seq![0x61u32]);
+        assert(w.subrange(2, 4).subrange(1, 2) =~= w.subrange(3, 4));
+    }
+    assert(w.subrange(0, 2) =~= str("</"));
+    assert(w.subrange(2, 4) =~= w.subrange(2, w.len() as int));
+}
+
+/// A string is [43] `content` exactly when it wrapped in `<a>` and `</a>` is a [39] `element`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_wrap(r: Seq<u32>)
+    ensures
+        p_element()(wrap(r)) == p_content()(r),
+{
+    let w = wrap(r);
+    let n = w.len() as int;
+    let m = r.len() as int;
+    lemma_open_a();
+    lemma_close_a();
+    lemma_element_fixpoint(w);
+    assert(w.subrange(0, 3) =~= open_a());
+    assert(w.subrange(3, 3 + m) =~= r);
+    assert(w.subrange(3 + m, n) =~= close_a());
+    let body = cat(pruvo_spec::element::content_with(p_element()), p_etag());
+    if p_content()(r) {
+        assert(body(w.subrange(3, n))) by {
+            let u = w.subrange(3, n);
+            assert(u.subrange(0, m) =~= r);
+            assert(u.subrange(m, u.len() as int) =~= close_a());
+        }
+        assert(cat(p_stag(), body)(w)) by {
+            assert(w.subrange(3, n) =~= w.subrange(3, w.len() as int));
+        }
+    }
+    if p_element()(w) {
+        assert(element_with(p_element())(w));
+        assert(starts(anything(), w, 3)) by {
+            assert(anything()(w.subrange(3, 3)));
+        }
+        if p_empty_elem_tag()(w) {
+            lemma_empty_vs_stag(anything());
+            assert(cat(p_stag(), anything())(w.subrange(0, n))) by {
+                assert(w.subrange(0, n) =~= w);
+                assert(w.subrange(0, n).subrange(0, 3) =~= open_a());
+                assert(anything()(w.subrange(0, n).subrange(3, n)));
+            }
+            assert(w.subrange(0, n) =~= w);
+            lemma_excl_use(p_empty_elem_tag(), cat(p_stag(), anything()), w, 0, n, n);
+        }
+        assert(cat(p_stag(), body)(w));
+        assert(w.subrange(0, n) =~= w);
+        let i = lemma_mid(p_stag(), body, w, 0, n);
+        lemma_tags_det(anything());
+        assert(starts(anything(), w, i)) by {
+            assert(anything()(w.subrange(i, i)));
+        }
+        lemma_det2(p_stag(), p_stag(), anything(), w, 0, i, 3);
+        let j = lemma_mid(pruvo_spec::element::content_with(p_element()), p_etag(), w, 3, n);
+        let et = w.subrange(j, n);
+        pruvo_spec::interp::build::lemma_etag_lt(et);
+        if j < 3 + m {
+            assert(et[3 + m - j] == w[3 + m]);
+            assert(w[3 + m] == 0x3C);
+        }
+        if j > 3 + m {
+            assert(et[0] == w[j]);
+            assert(w[j] == close_a()[j - 3 - m]);
+        }
+        assert(j == 3 + m);
+    }
+}
+
+// --- The scanning machine, emitting spans ----------------------------------------------------------
+
+/// The references found, as spans of `s`: each `(att, a, e)` stands for `(att, s[a..e])`.
+pub open spec fn spans_view(s: Seq<u32>, v: Seq<(bool, usize, usize)>) -> Seq<RefT> {
+    v.map_values(|p: (bool, usize, usize)| (p.0, s.subrange(p.1 as int, p.2 as int)))
+}
+
+/// The machine's state `q` at `i` in `s` is one `step_p` reads: its counts are small, and a
+/// reference being read follows its `&`.
+pub open spec fn sc_okp(q: ScX, s: Seq<u32>, i: int) -> bool {
+    &&& sc_ok(q, i)
+    &&& match q {
+        ScX::Rf(_, start) => 1 <= start && s[start - 1] == 0x26,
+        _ => true,
+    }
+}
+
+/// The state a reference returns to.
+fn ret_state_p(r: RetX) -> (q: ScX)
+    ensures
+        forall|s: Seq<u32>, i: int| sc_view(q, s, i) == ret_state(ret_view(r)),
+        !(q is Rf),
+{
+    match r {
+        RetX::Content => ScX::Content,
+        RetX::Adq => ScX::Adq,
+        RetX::Asq => ScX::Asq,
+        RetX::Atx => ScX::Atx,
+    }
+}
+
+/// One step of the machine at position `i` of `s`, as `interp::refscan::step`; a reference it
+/// emits is a span of `s`. No loop: one step.
+#[verifier::rlimit(40)]
+fn step_p(q: ScX, s: &[u32], i: usize, cr: bool) -> (res: (ScX, Option<(bool, usize, usize)>))
+    requires
+        i < s@.len(),
+        sc_okp(q, s@, i as int),
+    ensures
+        sc_okp(res.0, s@, i + 1),
+        sc_view(res.0, s@, i + 1) == step(cr, sc_view(q, s@, i as int), s@[i as int]).0,
+        step(cr, sc_view(q, s@, i as int), s@[i as int]).1 == match res.1 {
+            Some(x) => seq![(x.0, s@.subrange(x.1 as int, x.2 as int))],
+            None => Seq::<RefT>::empty(),
+        },
+        match res.1 {
+            Some(x) => x.1 <= x.2 <= i + 1,
+            None => true,
+        },
+{
+    let c = s[i];
+    match q {
+        ScX::Content => (if c == 0x3C {
+            ScX::Lt
+        } else if c == 0x26 {
+            proof {
+                assert(s@.subrange(i + 1, i + 1) =~= Seq::<u32>::empty());
+            }
+            ScX::Rf(RetX::Content, i + 1)
+        } else {
+            ScX::Content
+        }, None),
+        ScX::Lt => (if c == 0x21 {
+            ScX::Bang
+        } else if c == 0x3F {
+            ScX::Pi(0)
+        } else if c == 0x2F {
+            ScX::ETag
+        } else {
+            ScX::Tag
+        }, None),
+        ScX::Bang => (if c == 0x2D {
+            ScX::BangDash
+        } else if c == 0x5B {
+            ScX::Cdo(0)
+        } else {
+            ScX::Content
+        }, None),
+        ScX::BangDash => (ScX::Com(0), None),
+        ScX::Com(k) => (if c == 0x2D {
+            ScX::Com(if k >= 2 {
+                2
+            } else {
+                k + 1
+            })
+        } else if c == 0x3E && k >= 2 {
+            ScX::Content
+        } else {
+            ScX::Com(0)
+        }, None),
+        ScX::Cdo(k) => (if k >= 5 {
+            ScX::Cd(0)
+        } else {
+            ScX::Cdo(k + 1)
+        }, None),
+        ScX::Cd(k) => (if c == 0x5D {
+            ScX::Cd(if k >= 2 {
+                2
+            } else {
+                k + 1
+            })
+        } else if c == 0x3E && k >= 2 {
+            ScX::Content
+        } else {
+            ScX::Cd(0)
+        }, None),
+        ScX::Pi(k) => (if c == 0x3F {
+            ScX::Pi(1)
+        } else if c == 0x3E && k >= 1 {
+            ScX::Content
+        } else {
+            ScX::Pi(0)
+        }, None),
+        ScX::ETag => (if c == 0x3E {
+            ScX::Content
+        } else {
+            ScX::ETag
+        }, None),
+        ScX::Tag => (if c == 0x22 {
+            ScX::Adq
+        } else if c == 0x27 {
+            ScX::Asq
+        } else if c == 0x3E {
+            ScX::Content
+        } else {
+            ScX::Tag
+        }, None),
+        ScX::Adq => (if c == 0x22 {
+            ScX::Tag
+        } else if c == 0x26 {
+            proof {
+                assert(s@.subrange(i + 1, i + 1) =~= Seq::<u32>::empty());
+            }
+            ScX::Rf(RetX::Adq, i + 1)
+        } else {
+            ScX::Adq
+        }, None),
+        ScX::Asq => (if c == 0x27 {
+            ScX::Tag
+        } else if c == 0x26 {
+            proof {
+                assert(s@.subrange(i + 1, i + 1) =~= Seq::<u32>::empty());
+            }
+            ScX::Rf(RetX::Asq, i + 1)
+        } else {
+            ScX::Asq
+        }, None),
+        ScX::Atx => (if c == 0x26 {
+            proof {
+                assert(s@.subrange(i + 1, i + 1) =~= Seq::<u32>::empty());
+            }
+            ScX::Rf(RetX::Atx, i + 1)
+        } else {
+            ScX::Atx
+        }, None),
+        ScX::Rf(r, start) => {
+            if c == 0x3B {
+                let q2 = ret_state_p(r);
+                let att = !matches!(r, RetX::Content);
+                if i > start && (s[start] == 0x23) == cr {
+                    proof {
+                        assert(s@.subrange(start as int, i as int)[0] == s@[start as int]);
+                        if cr {
+                            assert(s@.subrange(start - 1, i + 1) =~= seq![0x26u32] + s@.subrange(start as int, i as int) + seq![
+                                0x3Bu32,
+                            ]);
+                        }
+                    }
+                    if cr {
+                        (q2, Some((false, start - 1, i + 1)))
+                    } else {
+                        (q2, Some((att, start, i)))
+                    }
+                } else {
+                    proof {
+                        if i > start {
+                            assert(s@.subrange(start as int, i as int)[0] == s@[start as int]);
+                        }
+                    }
+                    (q2, None)
+                }
+            } else {
+                proof {
+                    assert(s@.subrange(start as int, i as int).push(c) =~= s@.subrange(start as int, i + 1));
+                }
+                (ScX::Rf(r, start), None)
+            }
+        },
+    }
+}
+
+/// The machine run over `s` from `q0`: the references it emits, as spans. Two steps per
+/// character, plus one.
+fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
+    requires
+        q0 is Content || q0 is Atx || q0 is Tag,
+    ensures
+        spans_view(s@, out.0@) == scan(cr, sc_view(q0, s@, 0), s@).1,
+        forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= s@.len(),
+        out.0@.len() <= s@.len(),
+        out.1@ <= 2 * s@.len() + 1,
+{
+    let mut q = q0;
+    let mut out: Vec<(bool, usize, usize)> = Vec::new();
+    let mut i: usize = 0;
+    let ghost mut cost: nat = 0;
+    proof {
+        assert(s@.subrange(0, 0) =~= Seq::<u32>::empty());
+        assert(spans_view(s@, out@) =~= Seq::<RefT>::empty());
+    }
+    while i < s.len()
+        invariant
+            q0 is Content || q0 is Atx || q0 is Tag,
+            i <= s@.len(),
+            sc_okp(q, s@, i as int),
+            sc_view(q, s@, i as int) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).0,
+            spans_view(s@, out@) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).1,
+            forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
+            out@.len() <= i,
+            cost <= 2 * i,
+        decreases s@.len() - i,
+    {
+        let ghost out0 = out@;
+        let (q2, e) = step_p(q, s, i, cr);
+        proof {
+            let p = s@.subrange(0, i + 1);
+            assert(p.drop_last() =~= s@.subrange(0, i as int));
+            assert(p.last() == s@[i as int]);
+        }
+        if let Some(x) = e {
+            out.push(x);
+            proof {
+                assert(spans_view(s@, out@) =~= spans_view(s@, out0) + seq![(x.0, s@.subrange(x.1 as int, x.2 as int))]);
+                cost = cost + 2;
+            }
+        } else {
+            proof {
+                assert(spans_view(s@, out@) =~= spans_view(s@, out0) + Seq::<RefT>::empty());
+                cost = cost + 1;
+            }
+        }
+        q = q2;
+        i += 1;
+    }
+    proof {
+        assert(s@.subrange(0, s@.len() as int) =~= s@);
+    }
+    (out, Ghost(cost + 1))
+}
+
+// --- The references of a replacement text -----------------------------------------------------------
+
+/// `att_text` is the run of [10] `AttValue` pieces whose characters exclude a quote that is no
+/// `Char`, U+0000: `lex::value_body_c` with `q == 0` decides it.
+proof fn lemma_att_text_value()
+    ensures
+        forall|r: Seq<u32>| #[trigger] att_text()(r) == in_star(value_piece(false, value_char(false, 0)), r),
+{
+    assert(value_char(false, 0) =~= att_text_char());
+    assert(value_piece(false, value_char(false, 0)) =~= alt(class(att_text_char()), pruvo_spec::references::p_reference()));
+}
+
+/// `r` wrapped in `<a>` and `</a>`: its length plus seven steps, and seven more.
+fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
+    ensures
+        w.0@ == wrap(r@),
+        w.1@ <= r@.len() + 14,
+{
+    let mut w: Vec<u32> = Vec::new();
+    w.push(0x3C);
+    w.push(0x61);
+    w.push(0x3E);
+    let mut i: usize = 0;
+    while i < r.len()
+        invariant
+            i <= r@.len(),
+            w@ == open_a() + r@.subrange(0, i as int),
+        decreases r@.len() - i,
+    {
+        w.push(r[i]);
+        proof {
+            assert(open_a() + r@.subrange(0, i + 1) =~= (open_a() + r@.subrange(0, i as int)).push(r@[i as int]));
+        }
+        i += 1;
+    }
+    w.push(0x3C);
+    w.push(0x2F);
+    w.push(0x61);
+    w.push(0x3E);
+    proof {
+        assert(r@.subrange(0, r@.len() as int) =~= r@);
+        assert(w@ =~= wrap(r@));
+    }
+    (w, Ghost(r@.len() + 14))
+}
+
+/// References as spans: `(att, a, e)` for `(att, r[a..e])`.
+pub type Spans = Vec<(bool, usize, usize)>;
+
+/// The references of the replacement text `r` read in an attribute value (`in_att`) or in
+/// content, as spans of `r`, when it is in that context's grammar: its entity references
+/// (`rt_refs`), or with `cr` its character references (`rt_char_refs`). At most
+/// `48 * r.len() + 400` steps.
+pub fn refs_of(in_att: bool, cr: bool, r: &[u32]) -> (res: (Option<Spans>, Ghost<nat>))
+    ensures
+        forall|ns: Seq<RefT>|
+            #[trigger] rt_refs(in_att, r@, ns) == (!cr && res.0 is Some && spans_view(r@, res.0->Some_0@) == ns) || cr,
+        forall|ns: Seq<RefT>|
+            #[trigger] rt_char_refs(in_att, r@, ns) == (cr && res.0 is Some && spans_view(r@, res.0->Some_0@) == ns) || !cr,
+        res.0 matches Some(v) ==> v@.len() <= r@.len() && forall|k: int|
+            0 <= k < v@.len() ==> (#[trigger] v@[k]).1 <= v@[k].2 <= r@.len(),
+        res.1@ <= 48 * r@.len() + 400,
+{
+    proof {
+        lemma_refs_scan();
+        lemma_char_refs_scan();
+    }
+    if in_att {
+        let (ok, Ghost(c0)) = value_body_c(r, false, 0);
+        proof {
+            lemma_att_text_value();
+        }
+        if !ok {
+            return (None, Ghost(c0 + 1));
+        }
+        let (v, Ghost(c1)) = scan_p(r, ScX::Atx, cr);
+        (Some(v), Ghost(c0 + c1 + 1))
+    } else {
+        let (w, Ghost(c0)) = wrap_x(r);
+        let (e, _evs, _atts, Ghost(c1)) = rec_element(w.as_slice(), 0);
+        proof {
+            lemma_wrap(r@);
+            assert(w@.subrange(0, w@.len() as int) =~= w@);
+        }
+        let ok = match e {
+            Some(j) => j == w.len(),
+            None => false,
+        };
+        proof {
+            assert(ok == p_content()(r@));
+        }
+        if !ok {
+            return (None, Ghost(c0 + c1 + 1));
+        }
+        let (v, Ghost(c2)) = scan_p(r, ScX::Content, cr);
+        (Some(v), Ghost(c0 + c1 + c2 + 1))
+    }
+}
+
+} // verus!

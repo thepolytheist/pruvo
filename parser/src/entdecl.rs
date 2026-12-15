@@ -77,18 +77,20 @@ proof fn lemma_halve(m: nat, sz: nat, sz2: nat, it: nat)
     }
 }
 
-/// Whether some span of `v`, in the text `u`, has the name `t[a0..a1]`, with `s` the spans in order
-/// of their names:
-/// a binary search, at most `clog(|v|) + 1` comparisons.
+/// Which span of `v`, in the text `u`, has the name `t[a0..a1]`, if any, with `s` the spans in order
+/// of their names: a binary search, at most `clog(|v|) + 1` comparisons.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn find_in(u: &[u32], v: &[Att], s: &[usize], t: &[u32], a0: usize, a1: usize) -> (r: (bool, Ghost<nat>))
+pub fn find_pos(u: &[u32], v: &[Att], s: &[usize], t: &[u32], a0: usize, a1: usize) -> (r: (Option<usize>, Ghost<nat>))
     requires
         sorted_perm(u@, v@, s@, 0, v@.len() as int),
         spans_ok(u@, v@, 0, v@.len() as int),
         a0 <= a1 <= t@.len(),
     ensures
-        r.0 == in_list(u@, v@, t@.subrange(a0 as int, a1 as int)),
+        match r.0 {
+            Some(x) => x < v@.len() && att_name(u@, v@[x as int]) == t@.subrange(a0 as int, a1 as int),
+            None => !in_list(u@, v@, t@.subrange(a0 as int, a1 as int)),
+        },
         r.1@ <= (clog(v@.len() as nat) + 1) * (a1 - a0 + 4) + 1,
 {
     let ghost n = t@.subrange(a0 as int, a1 as int);
@@ -136,7 +138,7 @@ pub fn find_in(u: &[u32], v: &[Att], s: &[usize], t: &[u32], a0: usize, a1: usiz
                         it <= clog(m),
                 ;
             }
-            return (true, Ghost(cost));
+            return (Some(x), Ghost(cost));
         }
         let ghost sz = (hi - lo) as nat;
         if le {
@@ -197,7 +199,22 @@ pub fn find_in(u: &[u32], v: &[Att], s: &[usize], t: &[u32], a0: usize, a1: usiz
                 a1 - a0 + 4 >= 0,
         ;
     }
-    (false, Ghost(cost))
+    (None, Ghost(cost))
+}
+
+/// Whether the name `t[a0..a1]` is in the sorted list `v` of names in `u`: `find_pos`, forgetting
+/// where.
+pub fn find_in(u: &[u32], v: &[Att], s: &[usize], t: &[u32], a0: usize, a1: usize) -> (r: (bool, Ghost<nat>))
+    requires
+        sorted_perm(u@, v@, s@, 0, v@.len() as int),
+        spans_ok(u@, v@, 0, v@.len() as int),
+        a0 <= a1 <= t@.len(),
+    ensures
+        r.0 == in_list(u@, v@, t@.subrange(a0 as int, a1 as int)),
+        r.1@ <= (clog(v@.len() as nat) + 1) * (a1 - a0 + 4) + 1,
+{
+    let (p, c) = find_pos(u, v, s, t, a0, a1);
+    (p.is_some(), c)
 }
 
 // --- References whose names are allowed -------------------------------------------------------------

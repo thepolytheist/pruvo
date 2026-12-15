@@ -708,7 +708,7 @@ proof fn lemma_name_no_lt(nm: Seq<u32>)
 
 /// The characters of an end tag after its `<` are not `<`.
 #[verifier::spinoff_prover]
-pub(crate) proof fn lemma_etag_lt(t: Seq<u32>)
+pub proof fn lemma_etag_lt(t: Seq<u32>)
     requires
         p_etag()(t),
     ensures

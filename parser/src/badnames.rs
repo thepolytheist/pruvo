@@ -63,7 +63,7 @@ pub open spec fn part_ok(u: Seq<u32>, v: Seq<Att>, g: &GeTab, pre: Seq<u32>, def
 
 /// Appends the name `t[a..b]` to the list: a step and a pushed character per character, and the
 /// pushed span.
-fn push_name(u: &mut Vec<u32>, v: &mut Vec<Att>, t: &[u32], a: usize, b: usize) -> (c: Ghost<nat>)
+pub fn push_name(u: &mut Vec<u32>, v: &mut Vec<Att>, t: &[u32], a: usize, b: usize) -> (c: Ghost<nat>)
     requires
         a <= b <= t@.len(),
         spans_ok(old(u)@, old(v)@, 0, old(v)@.len() as int),
@@ -130,7 +130,7 @@ proof fn lemma_push_in_list(u: Seq<u32>, v: Seq<Att>, u2: Seq<u32>, v2: Seq<Att>
 
 /// One name appended to a list of kind `def`, as `push_name` does: the list gains it, and its cost
 /// grows by the name's length and two.
-proof fn lemma_pushed(u: Seq<u32>, v: Seq<Att>, u2: Seq<u32>, v2: Seq<Att>, nn: Seq<u32>)
+pub proof fn lemma_pushed(u: Seq<u32>, v: Seq<Att>, u2: Seq<u32>, v2: Seq<Att>, nn: Seq<u32>)
     requires
         spans_ok(u, v, 0, v.len() as int),
         u2 == u + nn,
@@ -303,7 +303,7 @@ proof fn lemma_seen_all(tr: &Tree, g: &GeTab, pre: Seq<u32>, tv: Seq<Seq<u32>>, 
 
 /// Sorts a gathered list.
 #[allow(clippy::len_zero)]
-fn sort_list(u: Vec<u32>, v: Vec<Att>) -> (r: (Names, Ghost<nat>))
+pub fn sort_list(u: Vec<u32>, v: Vec<Att>) -> (r: (Names, Ghost<nat>))
     requires
         spans_ok(u@, v@, 0, v@.len() as int),
     ensures
