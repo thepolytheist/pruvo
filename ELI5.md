@@ -86,7 +86,10 @@ The project is built in layers, and today only the first one has real code:
   entity used in an attribute value, found by two searches per place where content switches to an
   attribute value (`norec.rs`). References in attribute-list default values are checked against
   the declarations before them: the parser lists those declarations in the DTD as read
-  (`atroots.rs`) and notes where each general entity is first declared (`gepos.rs`). Most of the recognizers are proven to find exactly where the
+  (`atroots.rs`), notes where each general entity is first declared (`gepos.rs`), and runs the same
+  checks for each one over Bind's table cut down to the entities declared before it
+  (`rootmask.rs`, `dfltchecks.rs`). Putting those answers together for the whole document is
+  still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

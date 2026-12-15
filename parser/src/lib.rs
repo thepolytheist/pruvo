@@ -98,6 +98,10 @@
 //! and `params::dtd_roots` lists exactly its `AttlistDecl`s, in order, each after the text before it
 //! ([`atroots`]). The reading also records where each general entity's binding declaration ends
 //! ([`gepos`]), so a root sees an entity declared exactly when that declaration ends before it.
+//! Bind's table, masked to the entities declared before a root, is the table of the DTD as read
+//! there ([`rootmask`]), so the graph, the search and the checks above serve each root unchanged
+//! ([`dfltchecks`]). A default value's references are all in an attribute value ([`attonly`]), so
+//! from a root No Recursion is a cycle search only.
 
 #![forbid(unsafe_code)]
 
@@ -111,6 +115,7 @@ use pruvo_spec as _;
 
 pub mod atroots;
 pub mod attlist;
+pub mod attonly;
 pub mod atts;
 pub mod badnames;
 pub mod bind;
@@ -123,6 +128,7 @@ pub mod decl;
 pub mod declchecks;
 pub mod decls;
 pub mod decode;
+pub mod dfltchecks;
 pub mod docroots;
 pub mod doctype;
 pub mod document;
@@ -156,6 +162,7 @@ pub mod readb;
 pub mod readbm;
 pub mod readsplit;
 pub mod rgraph;
+pub mod rootmask;
 pub mod rtchecks;
 pub mod rtext;
 pub mod rtitems;

@@ -669,11 +669,11 @@ pub fn mb_decl(
         assert(e.q < ni);
         assert(rest_of(tr, tv, k, q + 1) == tk.subrange(it.end as int, n));
         assert(it.start < it.end);
-        lemma_adv(tr, &old_st, st, fv, g, o1, own1, g.cost + c0 + c1 + c2 + 1, sa, lim, tv, nm);
+        lemma_adv(tr, &old_st, st, fv, g, o1, own1, g.cost + c0 + c1 + c2 + 2, sa, lim, tv, nm);
     }
     e.q += 1;
     frames.set(t, e);
-    let ghost g2 = advb(g, o1, own1, g.cost + c0 + c1 + c2 + 1);
+    let ghost g2 = advb(g, o1, own1, g.cost + c0 + c1 + c2 + 2);
     proof {
         assert(frames@ == fv.update(t as int, e));
     }

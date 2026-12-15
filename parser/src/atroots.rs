@@ -894,7 +894,8 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
             decls(o@.subrange(0, i as int)),
             decls(o@.subrange(i as int, n as int)),
             ss@.len() == es@.len(),
-            forall|j: int| 0 <= j < ss@.len() ==> (#[trigger] ss@[j]) <= es@[j] <= i,
+            forall|j: int| 0 <= j < ss@.len() ==> (#[trigger] ss@[j]) <= es@[j],
+            forall|j: int| 0 <= j < ss@.len() ==> (#[trigger] es@[j]) <= i,
             roots_list(scan_view(o@, ss@, es@), o@.subrange(0, i as int), 0),
             cost <= 400 * i,
         decreases n - i,
@@ -925,7 +926,8 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
                 assert(y + w =~= o@.subrange(0, i + 1));
                 assert(v0 + e =~= v0);
                 lemma_decls_cat(y, w);
-                cost = cost + 1;
+                // The iteration and its `is_space` call.
+                cost = cost + 2;
                 assert forall|j: int| 0 <= j < ss@.len() implies (#[trigger] ss@[j]) <= es@[j] <= i + 1 by {
                     assert(ss@[j] <= es@[j] <= i);
                 }
@@ -990,7 +992,9 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
                         }
                     }
                     proof {
-                        cost = cost + c + 2;
+                        // The iteration, its `is_space` call, the recognizer, and two pushes for an
+                        // `AttlistDecl`.
+                        cost = cost + c + 2 + if att { 2nat } else { 0nat };
                         assert(f >= i);
                         assert forall|j: int| 0 <= j < ss@.len() implies (#[trigger] ss@[j]) <= es@[j] <= f by {
                             if !att {
