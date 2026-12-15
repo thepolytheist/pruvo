@@ -6,6 +6,8 @@
   once, by the PR with the first T4b proof, as an amendment of this record (see T4b below);
   from then on it is frozen like the rest. Decision 0019 amends `work_bound` with a term for
   Bind (`bind_work`), and `work_bound` now takes the input itself rather than its length.
+  Decision 0020 adds a term for the reference graph's default-value roots and No Recursion
+  across contexts (`ref_work`).
 - **Date:** 2026-12-09
 - **Plan step:** Phase 3, step 1 of plan §6.3: write the theorem statements first, review them
   (with the advisor, Phase 0 step 0.5), freeze them, then prove them.
@@ -60,7 +62,7 @@ result `r: OutcomeX`. `chars_of(x)` is the decoded text, or empty when the bytes
 | T2 | No panics | Likewise |
 | T3 | Termination | Likewise |
 | T4a | Expansion stays within the budget | `expansion::t4a_statement()`, proven |
-| T4b | Work is bounded | `t4b_work(x, b, steps)`: `steps <= work_bound(x, b, out_size(spec_bytes_result(x, b)))` (decision 0019 added Bind's term) |
+| T4b | Work is bounded | `t4b_work(x, b, steps)`: `steps <= work_bound(x, b, out_size(spec_bytes_result(x, b)))` (decision 0019 added Bind's term, decision 0020 the reference graph's term) |
 | T5 | Soundness | `t5_sound`: `r is Accepted ==> outcome_ok(chars_of(x), r, spec_bytes_result(x, b))` |
 | T6 | Completeness | `t6_complete`: `spec_bytes_result(x, b) is Accepted ==> outcome_ok(...)` |
 | T7 | Error agreement | `t7_exact`: `outcome_ok(...)` in every case |
@@ -99,7 +101,9 @@ which are copied onto every element of the declared type. T4c will be stated and
 lemma. `doc_size` depends on more than the raw tree's size and depth: it also counts the comments
 and processing instructions outside the document element, which the raw tree does not hold.
 
-**The work bound** is `WORK_C · N · (lg N + 1)` with `N = x.len() + b.max_size + out + 1`, where
+**The work bound** was first `WORK_C · N · (lg N + 1)`. Decisions 0019 and 0020 add
+`WORK_C · bind_work(x) · (lg N + 1)` and `WORK_C · ref_work(x, b) · (lg N + 1)`, and
+`parser/src/theorems.rs` states the whole bound. The first term has `N = x.len() + b.max_size + out + 1`, where
 `out` is `out_size` of the spec's outcome: `doc_size` of the accepted document, or 0. `b.max_size`
 enters because expansion and copied defaults can produce that many characters from a short input
 (decisions 0006, 0008, 0009, 0012). `out` enters because the output can be larger than both:
