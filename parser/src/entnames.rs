@@ -77,7 +77,7 @@ pub open spec fn sub_piece() -> Lang {
 }
 
 /// The item `q` of a tiling, its first character, and where the next starts.
-proof fn lemma_tile_at(t: Seq<u32>, v: Seq<Item>, i: int, j: int, q: int)
+pub proof fn lemma_tile_at(t: Seq<u32>, v: Seq<Item>, i: int, j: int, q: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= q < v.len(),
@@ -100,7 +100,7 @@ proof fn lemma_tile_at(t: Seq<u32>, v: Seq<Item>, i: int, j: int, q: int)
 }
 
 /// The first characters of the items: white space, `<` for a declaration, `%` for a reference.
-proof fn lemma_item_facts(t: Seq<u32>, it: Item)
+pub proof fn lemma_item_facts(t: Seq<u32>, it: Item)
     requires
         item_ok(t, it),
         subset_kind()(it.kind),
@@ -128,7 +128,7 @@ proof fn lemma_item_facts(t: Seq<u32>, it: Item)
 }
 
 /// The item that holds the position `y`.
-proof fn lemma_item_of(t: Seq<u32>, v: Seq<Item>, i: int, j: int, y: int, q0: int) -> (q: int)
+pub proof fn lemma_item_of(t: Seq<u32>, v: Seq<Item>, i: int, j: int, y: int, q0: int) -> (q: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= q0 < v.len(),
@@ -182,7 +182,7 @@ proof fn lemma_s_chain(t: Seq<u32>, v: Seq<Item>, i: int, j: int, q: int, p: int
 /// A piece of the subset from an aligned position ends at an aligned position.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
-proof fn lemma_piece_aligned(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, p2: int)
+pub proof fn lemma_piece_aligned(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, p2: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= i <= p < p2 <= j <= t.len(),
@@ -247,7 +247,7 @@ proof fn lemma_piece_aligned(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, 
 }
 
 /// A later item starts after an earlier one ends.
-proof fn lemma_after(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
+pub proof fn lemma_after(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= a < b < v.len(),
@@ -264,7 +264,7 @@ proof fn lemma_after(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
 }
 
 /// An aligned position inside the item `q` is its start, or `q` is white space.
-proof fn lemma_aligned_item(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, q: int)
+pub proof fn lemma_aligned_item(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, q: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= q < v.len(),
@@ -294,7 +294,7 @@ proof fn lemma_aligned_item(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, q
 }
 
 /// A tiling of a non-empty span has an item.
-proof fn lemma_tile_nonempty(t: Seq<u32>, v: Seq<Item>, i: int, j: int)
+pub proof fn lemma_tile_nonempty(t: Seq<u32>, v: Seq<Item>, i: int, j: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         i < j,
@@ -304,7 +304,7 @@ proof fn lemma_tile_nonempty(t: Seq<u32>, v: Seq<Item>, i: int, j: int)
 }
 
 /// The items start in order.
-proof fn lemma_starts_mono(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
+pub proof fn lemma_starts_mono(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= a < b < v.len(),
@@ -320,7 +320,7 @@ proof fn lemma_starts_mono(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b:
 }
 
 /// A run of pieces of the subset from an aligned position ends at an aligned position.
-proof fn lemma_star_aligned(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, a: int)
+pub proof fn lemma_star_aligned(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, a: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= i <= p <= a <= j <= t.len(),
@@ -420,7 +420,7 @@ pub open spec fn isw_piece() -> Lang {
 }
 
 /// A `markupdecl` piece from an aligned place is the declaration item that starts there.
-proof fn lemma_decl_piece(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, p2: int) -> (q: int)
+pub proof fn lemma_decl_piece(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, p2: int) -> (q: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= i <= p < p2 <= j <= t.len(),
@@ -458,7 +458,7 @@ proof fn lemma_decl_piece(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int, p2:
 }
 
 /// The items of a tiling start before its end.
-proof fn lemma_item_before_end(t: Seq<u32>, v: Seq<Item>, i: int, j: int, q: int)
+pub proof fn lemma_item_before_end(t: Seq<u32>, v: Seq<Item>, i: int, j: int, q: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= i <= j <= t.len(),
@@ -976,7 +976,7 @@ pub open spec fn ipos(v: Seq<Item>, j: int, q: int) -> int {
 }
 
 /// Item starts lie inside the subset.
-proof fn lemma_ipos_bounds(t: Seq<u32>, v: Seq<Item>, i: int, j: int, x: int)
+pub proof fn lemma_ipos_bounds(t: Seq<u32>, v: Seq<Item>, i: int, j: int, x: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= i <= j <= t.len(),
@@ -1001,7 +1001,7 @@ proof fn lemma_ipos_bounds(t: Seq<u32>, v: Seq<Item>, i: int, j: int, x: int)
 }
 
 /// The items `v[a..b]` are a run of pieces of [28b] `intSubset`.
-proof fn lemma_items_star(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
+pub proof fn lemma_items_star(t: Seq<u32>, v: Seq<Item>, i: int, j: int, a: int, b: int)
     requires
         items_tile(t, v, i, j, subset_kind()),
         0 <= i <= j <= t.len(),

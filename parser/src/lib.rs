@@ -75,6 +75,14 @@
 //! are read off the marked nodes too, from a flag per entry for the names the DTD as read binds to
 //! unparsed and to external entities ([`kindflags`], [`namechecks`]). Each of the six is proven
 //! equal to the spec's constraint over the references the document element reaches.
+//!
+//! WFC Entity Declared reads the replacement texts of the internal subset's own declarations
+//! instead, where an entity binds at its first declaration, also after a parameter-entity
+//! reference. Over the skeleton's items of the subset, that is the first declaration item named
+//! after it ([`rawbind`]). A second table, read off the tree's root node without its
+//! parameter-entity references ([`rawtab`]), binds as the subset itself does, so the same graph and
+//! search serve; every reference reached must name a declared or a predefined entity
+//! ([`declchecks`]).
 
 #![forbid(unsafe_code)]
 
@@ -95,6 +103,7 @@ pub mod bindstack;
 pub mod charref;
 pub mod check;
 pub mod decl;
+pub mod declchecks;
 pub mod decls;
 pub mod decode;
 pub mod docroots;
@@ -121,6 +130,8 @@ pub mod pedecl;
 pub mod peids;
 pub mod pes;
 pub mod prolog;
+pub mod rawbind;
+pub mod rawtab;
 pub mod reach;
 pub mod readb;
 pub mod readbm;
