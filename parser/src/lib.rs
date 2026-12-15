@@ -83,6 +83,14 @@
 //! parameter-entity references ([`rawtab`]), binds as the subset itself does, so the same graph and
 //! search serve; every reference reached must name a declared or a predefined entity
 //! ([`declchecks`]).
+//!
+//! WFC No Recursion is read off the same marks: no reference reached leads back to its own entity.
+//! In the same context that is a cycle through a marked node, found by one depth-first search
+//! ([`cycles`]). A replacement text read in an attribute value holds only references in an
+//! attribute value, so a path from an entity in content to the same entity in an attribute value
+//! crosses one switch, an edge from content into an attribute value; for each marked switch, two
+//! searches decide whether such a path runs through it ([`norec`]). That is the part of the work
+//! decision 0020 adds to T4b as `theorems::ref_work`.
 
 #![forbid(unsafe_code)]
 
@@ -102,6 +110,7 @@ pub mod bindcache;
 pub mod bindstack;
 pub mod charref;
 pub mod check;
+pub mod cycles;
 pub mod decl;
 pub mod declchecks;
 pub mod decls;
@@ -125,6 +134,7 @@ pub mod kindflags;
 pub mod kindwalk;
 pub mod lex;
 pub mod namechecks;
+pub mod norec;
 pub mod normalize;
 pub mod pedecl;
 pub mod peids;

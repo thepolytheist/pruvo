@@ -1,4 +1,4 @@
-//! The six constraints on the references the document element reaches (`rtchecks::doc_checks`)
+//! The seven constraints on the references the document element reaches (`rtchecks::doc_checks`)
 //! give the spec's answers: the references reached are found again from the spec's checkers (the element's references by `interp::refscan::element_refs_of`, the
 //! replacement texts of `interp::entities::internal_entities_of` over the DTD as read, and their
 //! references by `rt_refs_of`), and each constraint is checked on them directly. On hand-picked
@@ -24,7 +24,7 @@ fn u(s: &str) -> Vec<u32> {
 
 /// The four results, ours and the spec's, for the document `t`; `None` when it is not a document
 /// or the reading of its internal subset fails.
-fn both(t: &[u32]) -> Option<([bool; 6], [bool; 6])> {
+fn both(t: &[u32]) -> Option<([bool; 7], [bool; 7])> {
     let (s, _) = pruvo_parser::document::rec_document(t);
     let s = s?;
     let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
@@ -41,7 +41,7 @@ fn both(t: &[u32]) -> Option<([bool; 6], [bool; 6])> {
     let (gr, _) = build_graph(&rts, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
     let (i, j) = (s.body.el_start, s.body.el_end);
     let (unp, ext, _, _) = bad_names(&out.tr, &out.ge, Ghost::assume_new(), Ghost::assume_new());
-    let (ok, pe, ne, _, _) = doc_checks(
+    let (ok, pe, ne, nr, _, _) = doc_checks(
         t,
         i,
         j,
@@ -55,7 +55,7 @@ fn both(t: &[u32]) -> Option<([bool; 6], [bool; 6])> {
         Ghost::assume_new(),
         Ghost::assume_new(),
     );
-    let ours = [ok[0], ok[1], ok[2], ok[3], pe, ne];
+    let ours = [ok[0], ok[1], ok[2], ok[3], pe, ne, nr];
 
     // The spec's side: the references reached from the element, by a search over names.
     let ReadBX::Ok(o, _, _) = dtd_read_bx(sa, (1 << 20, 1 << 40, 1 << 40), x) else {
@@ -76,10 +76,30 @@ fn both(t: &[u32]) -> Option<([bool; 6], [bool; 6])> {
             todo.extend(refs);
         }
     }
-    let mut want = [true; 6];
+    // The references each reference leads to, through replacement texts (one or more steps).
+    let next = |e: &(bool, Vec<u32>)| -> Vec<(bool, Vec<u32>)> {
+        rt.get(&e.1)
+            .and_then(|r| rt_refs_of(e.0, r))
+            .unwrap_or_default()
+    };
+    let leads_to = |from: &(bool, Vec<u32>)| -> BTreeSet<(bool, Vec<u32>)> {
+        let mut out: BTreeSet<(bool, Vec<u32>)> = BTreeSet::new();
+        let mut todo = next(from);
+        while let Some(e) = todo.pop() {
+            if out.insert(e.clone()) {
+                todo.extend(next(&e));
+            }
+        }
+        out
+    };
+    let mut want = [true; 7];
     let unparsed: BTreeSet<Vec<u32>> = kind_names(&o, 0).into_iter().collect();
     let external: BTreeSet<Vec<u32>> = kind_names(&o, 1).into_iter().collect();
     for (a, n) in &seen {
+        let after = leads_to(&(*a, n.clone()));
+        if after.contains(&(false, n.clone())) || after.contains(&(true, n.clone())) {
+            want[6] = false;
+        }
         if unparsed.contains(n) {
             want[4] = false;
         }
@@ -105,7 +125,7 @@ fn both(t: &[u32]) -> Option<([bool; 6], [bool; 6])> {
     Some((ours, want))
 }
 
-fn agree(t: &[u32]) -> Option<[bool; 6]> {
+fn agree(t: &[u32]) -> Option<[bool; 7]> {
     let (ours, want) = both(t)?;
     assert_eq!(
         ours,
@@ -120,65 +140,89 @@ fn agree(t: &[u32]) -> Option<[bool; 6]> {
 
 #[test]
 fn hand_picked() {
-    let cases: [(&str, [bool; 6]); 17] = [
-        ("<r/>", [true; 6]),
-        ("<!DOCTYPE r [<!ENTITY a 'x'>]><r>&a;</r>", [true; 6]),
+    let cases: [(&str, [bool; 7]); 22] = [
+        ("<r/>", [true; 7]),
+        ("<!DOCTYPE r [<!ENTITY a 'x'>]><r>&a;</r>", [true; 7]),
         // `&#0;` is read when the entity is declared: no replacement text, so nothing to check.
-        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r>&a;</r>", [true; 6]),
+        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r>&a;</r>", [true; 7]),
         (
             "<!DOCTYPE r [<!ENTITY a '&#38;#0;'>]><r>&a;</r>",
-            [false, true, true, true, true, true],
+            [false, true, true, true, true, true, true],
         ),
-        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r/>", [true; 6]),
+        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r/>", [true; 7]),
         (
             "<!DOCTYPE r [<!ENTITY a '&b;'><!ENTITY b '&#38;#1;'>]><r>&a;</r>",
-            [false, true, true, true, true, true],
+            [false, true, true, true, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '<x>'>]><r>&a;</r>",
-            [true, false, true, true, true, true],
+            [true, false, true, true, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&#60;'>]><r q='&a;'/>",
-            [true, true, false, false, true, true],
+            [true, true, false, false, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&#60;'>]><r>&a;</r>",
-            [true, false, true, true, true, true],
+            [true, false, true, true, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&#38;'>]><r q='&a;'/>",
-            [true, true, true, false, true, true],
+            [true, true, true, false, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '<p q=\"&b;\"/>'><!ENTITY b 'v&#38;'>]><r>&a;</r>",
-            [true, true, true, false, true, true],
+            [true, true, true, false, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&a;'>]><r>&a;&undeclared;</r>",
-            [true; 6],
+            [true, true, true, true, true, true, false],
         ),
         (
             "<!DOCTYPE r [<!ENTITY b '&#38;#0;'><!ENTITY a '&c;'>]><r q='&a;'/>",
-            [true; 6],
+            [true; 7],
         ),
         // Parsed Entity: an unparsed entity reached, directly or through a replacement text.
         (
             "<!DOCTYPE r [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY a '&u;'>]><r>&a;</r>",
-            [true, true, true, true, false, true],
+            [true, true, true, true, false, true, true],
         ),
         (
             "<!DOCTYPE r [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY a '&u;'>]><r/>",
-            [true; 6],
+            [true; 7],
         ),
         // No External Entity References: an external entity reached in an attribute value only.
         (
             "<!DOCTYPE r [<!ENTITY x SYSTEM 'x'><!ENTITY a '&x;'><!ENTITY b '<p q=\"&a;\"/>'>]><r>&b;</r>",
-            [true, true, true, true, true, false],
+            [true, true, true, true, true, false, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY x SYSTEM 'x'><!ENTITY a '&x;'>]><r>&a;</r>",
-            [true; 6],
+            [true; 7],
+        ),
+        // No Recursion: a cycle in content, one in an attribute value, and a path from content to
+        // the same entity in an attribute value, which is no cycle of the graph.
+        (
+            "<!DOCTYPE r [<!ENTITY a '&b;'><!ENTITY b '&a;'>]><r>&a;</r>",
+            [true, true, true, true, true, true, false],
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY a '&b;'><!ENTITY b '&a;'>]><r q='&a;'/>",
+            [true, true, true, true, true, true, false],
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY e '<x y=\"&e;\"/>'>]><r>&e;</r>",
+            // `e` is also reached in an attribute value, where its `<` is not allowed.
+            [true, true, false, false, true, true, false],
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY e '<x y=\"&f;\"/>'><!ENTITY f 'v'>]><r>&e;&e;</r>",
+            [true; 7],
+        ),
+        // Recursion not reached from the document element.
+        (
+            "<!DOCTYPE r [<!ENTITY a '&a;'><!ENTITY b 'x'>]><r>&b;</r>",
+            [true; 7],
         ),
     ];
     for (s, want) in cases {
@@ -207,6 +251,6 @@ fn w3c_suite() {
     }
     assert!(seen > 0, "no suite document read");
     eprintln!(
-        "The six constraints agreed with the spec on {seen} suite documents, {broken} breaking one"
+        "The seven constraints agreed with the spec on {seen} suite documents, {broken} breaking one"
     );
 }

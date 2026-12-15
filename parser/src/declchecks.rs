@@ -4,6 +4,11 @@
 //! an entity the subset declares, or a predefined one. The graph is built over the table of the
 //! subset as written (`rawtab`); the check reads the element's references and those of the
 //! replacement texts of the nodes the search marks, against the sorted list of declared names.
+//!
+//! The result is that statement alone. The WFC applies only where the prolog is one of
+//! `entities::prolog_declaring`'s (no external subset and no parameter-entity reference, or
+//! `standalone='yes'`); that exemption is applied where the results are put together into the
+//! outcome of expansion, not here.
 
 use crate::badnames::Names;
 #[cfg(verus_only)]
@@ -15,9 +20,9 @@ use crate::docroots::{lemma_bound_entry, lemma_doc_reach, root_reach};
 use crate::dtree::info_ok;
 #[cfg(verus_only)]
 use crate::dtree::lens;
-use crate::entdecl::find_pos;
 #[cfg(verus_only)]
 use crate::entdecl::in_list;
+use crate::entdecl::{find_pos, is_predef};
 #[cfg(verus_only)]
 use crate::gerts::rt_ok;
 use crate::gerts::{GeNames, ge_names, ge_rts};
@@ -53,8 +58,6 @@ use pruvo_spec::expansion::element_refs;
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{ref_edge, ref_path, rt_of, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
-#[cfg(verus_only)]
 use pruvo_spec::interp::bind::atoms;
 #[cfg(verus_only)]
 use pruvo_spec::interp::refgraph::{graph_ok, reach_from};
@@ -74,66 +77,8 @@ pub open spec fn dn(nl: &Names, n: Seq<u32>) -> bool {
     in_list(nl.u@, nl.v@, n) || predefined_entity(n)
 }
 
-/// Whether `t[a..b]` is the name of a predefined entity: `lt`, `gt`, `amp`, `apos` or `quot`.
-pub fn is_predef(t: &[u32], a: usize, b: usize) -> (r: bool)
-    requires
-        a <= b <= t@.len(),
-    ensures
-        r == predefined_entity(t@.subrange(a as int, b as int)),
-{
-    proof {
-        reveal_strlit("amp");
-        reveal_strlit("lt");
-        reveal_strlit("gt");
-        reveal_strlit("apos");
-        reveal_strlit("quot");
-        assert(str("lt") =~= seq![0x6Cu32, 0x74]);
-        assert(str("gt") =~= seq![0x67u32, 0x74]);
-        assert(str("amp") =~= seq![0x61u32, 0x6D, 0x70]);
-        assert(str("apos") =~= seq![0x61u32, 0x70, 0x6F, 0x73]);
-        assert(str("quot") =~= seq![0x71u32, 0x75, 0x6F, 0x74]);
-    }
-    let ghost s = t@.subrange(a as int, b as int);
-    let l = b - a;
-    let r = if l == 2 {
-        (t[a] == 0x6C || t[a] == 0x67) && t[a + 1] == 0x74
-    } else if l == 3 {
-        t[a] == 0x61 && t[a + 1] == 0x6D && t[a + 2] == 0x70
-    } else if l == 4 {
-        (t[a] == 0x61 && t[a + 1] == 0x70 && t[a + 2] == 0x6F && t[a + 3] == 0x73) || (t[a] == 0x71 && t[a + 1] == 0x75 && t[a + 2]
-            == 0x6F && t[a + 3] == 0x74)
-    } else {
-        false
-    };
-    proof {
-        if l == 2 {
-            assert(s[0] == t@[a as int] && s[1] == t@[a + 1]);
-        } else if l == 3 {
-            assert(s[0] == t@[a as int] && s[1] == t@[a + 1] && s[2] == t@[a + 2]);
-        } else if l == 4 {
-            assert(s[0] == t@[a as int] && s[1] == t@[a + 1] && s[2] == t@[a + 2] && s[3] == t@[a + 3]);
-        }
-        if r {
-            if l == 2 {
-                if t@[a as int] == 0x6C {
-                    assert(s =~= str("lt"));
-                } else {
-                    assert(s =~= str("gt"));
-                }
-            } else if l == 3 {
-                assert(s =~= str("amp"));
-            } else if t@[a as int] == 0x61 {
-                assert(s =~= str("apos"));
-            } else {
-                assert(s =~= str("quot"));
-            }
-        }
-    }
-    r
-}
-
 /// Every reference of the spans `sp` of `r` names a declared or predefined entity: a lookup per
-/// reference.
+/// reference, and the test for a predefined name.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
 pub fn refs_declared(r: &[u32], sp: &Spans, nl: &Names) -> (res: (bool, Ghost<nat>))
@@ -143,7 +88,7 @@ pub fn refs_declared(r: &[u32], sp: &Spans, nl: &Names) -> (res: (bool, Ghost<na
         forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
     ensures
         res.0 == forall|k: int| 0 <= k < sp@.len() ==> dn(nl, #[trigger] spans_view(r@, sp@)[k].1),
-        res.1@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 2 * sp@.len() + 1,
+        res.1@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 3 * sp@.len() + 1,
 {
     let ghost ns = spans_view(r@, sp@);
     let ghost lg = clog(nl.v@.len() as nat);
@@ -158,7 +103,7 @@ pub fn refs_declared(r: &[u32], sp: &Spans, nl: &Names) -> (res: (bool, Ghost<na
             lg == clog(nl.v@.len() as nat),
             k <= sp@.len(),
             forall|q: int| 0 <= q < k ==> dn(nl, #[trigger] ns[q].1),
-            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + 2 * k,
+            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + 3 * k,
         decreases sp@.len() - k,
     {
         let (_, s, e) = sp[k];
@@ -178,7 +123,8 @@ pub fn refs_declared(r: &[u32], sp: &Spans, nl: &Names) -> (res: (bool, Ghost<na
                 requires
                     ssum(p1) == ssum(p0) + (e - s),
             ;
-            cost = cost + c1 + 1;
+            // The iteration with its lookup, and the leaf `is_predef`.
+            cost = cost + c1 + 2;
         }
         if p.is_none() && !pd {
             proof {
@@ -370,7 +316,7 @@ pub fn nodes_declared_x(rts: &[Option<Vec<u32>>], marks: &[bool], nl: &Names) ->
                                     assert(c0 + c1 + 1 <= (5 * lg + 402) * (l + 1)) by (nonlinear_arith)
                                         requires
                                             c0 <= 48 * l + 400,
-                                            c1 <= (lg + 1) * (5 * l) + 2 * l + 1,
+                                            c1 <= (lg + 1) * (5 * l) + 3 * l + 1,
                                             lg >= 0,
                                             l >= 0,
                                     ;
@@ -618,9 +564,10 @@ pub open spec fn tree_in(tr: &Tree, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>) -> bo
     &&& gnm.len() < usize::MAX / 2
 }
 
-/// WFC Entity Declared on the references `ns` of the document element, over the internal subset
-/// `x0`: every reference they reach through `x0`'s replacement texts names an entity `x0` declares,
-/// or a predefined one (`expansion::entities_declared`, its document-element part).
+/// Every reference the document element's references `ns` reach through the internal subset
+/// `x0`'s replacement texts names an entity `x0` declares, or a predefined one: the statement of
+/// `expansion::entities_declared`, its document-element part, without the exemption of
+/// `entities::prolog_declaring`.
 pub open spec fn declared_all(x0: Seq<u32>, ns: Seq<RefT>) -> bool {
     forall|a: bool, m: Seq<u32>| #[trigger] root_reach(x0, ns, a, m) ==> declared_names(x0)(m)
 }
@@ -727,7 +674,7 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gn
     ensures
         element_refs()(t@.subrange(i as int, j as int), res.1@),
         res.0 == declared_all(tv[0], res.1@),
-        res.2@ <= raw_cost(tr, n as nat, tv, &res.3) + (clog(res.3.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 9 * (j - i) + (10
+        res.2@ <= raw_cost(tr, n as nat, tv, &res.3) + (clog(res.3.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 10 * (j - i) + (10
             * clog(res.3.gn.names.v@.len() as nat) + 807) * rw(res.3.rts@, res.3.rts@.len() as int) + 11 * n + 10,
 {
     hide(raw_graph_ok);
@@ -794,7 +741,7 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gn
         assert(roots@.len() <= l);
         let w = rw(rg.rts@, rg.rts@.len() as int);
         assert((10 * lg + 805) * w + 2 * w == (10 * lg + 807) * w) by (nonlinear_arith);
-        assert(c0 + c1 + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 9 * l + (10 * lg + 807) * w + 11
+        assert(c0 + c1 + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 10 * l + (10 * lg + 807) * w + 11
             * n + 10);
     }
     (ok, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + 1) as nat), rg)

@@ -13,13 +13,15 @@
 //! spec functions from normal builds.
 
 #[cfg(verus_only)]
+use crate::gebinds::{ge_declares, ge_first};
+#[cfg(verus_only)]
 use pruvo_spec::document::p_document;
 #[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
 use pruvo_spec::encoding::bytes_chars;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::Budget;
+use pruvo_spec::expansion::{Budget, attlist_default_refs, budget_lim, rt_of, rt_refs};
 #[cfg(verus_only)]
 use pruvo_spec::interp::fuel::{ipd_of, ipd_rt};
 #[cfg(verus_only)]
@@ -36,6 +38,8 @@ use pruvo_spec::model::{
 use pruvo_spec::normalize::le_norm;
 #[cfg(verus_only)]
 use pruvo_spec::outcome::{spec_bytes_result, subset_of};
+#[cfg(verus_only)]
+use pruvo_spec::params::{DefaultRoot, ReadB, dtd_read_b, dtd_roots};
 #[cfg(verus_only)]
 use pruvo_spec::params::{doc_standalone, first_item};
 #[cfg(verus_only)]
@@ -312,20 +316,105 @@ pub open spec fn bind_work(x: Seq<u8>) -> nat {
 
 // --- The work bound -------------------------------------------------------------------------------
 
+/// Whether the declaration of the default-value root `r` (`params::dtd_roots`) holds a reference
+/// in its default values (`expansion::attlist_default_refs`, decision 0009).
+pub open spec fn root_has_refs(r: DefaultRoot) -> bool {
+    exists|ns: Seq<(bool, Seq<u32>)>| #[trigger] attlist_default_refs()(r.3, ns) && ns.len() > 0
+}
+
+/// The number of the first `m` default-value roots whose declaration holds a reference: D of
+/// decision 0020.
+pub open spec fn roots_with_refs(roots: Seq<DefaultRoot>, m: int) -> nat
+    decreases m,
+{
+    if m <= 0 {
+        0
+    } else {
+        roots_with_refs(roots, m - 1) + if root_has_refs(roots[m - 1]) {
+            1nat
+        } else {
+            0nat
+        }
+    }
+}
+
+/// The replacement text `r`, read in content, holds a reference in an attribute value
+/// (`expansion::rt_refs`): a switch of the reference graph (decision 0020, section 2).
+pub open spec fn rt_switches(r: Seq<u32>) -> bool {
+    exists|ns: Seq<(bool, Seq<u32>)>, k: int| #[trigger] rt_refs(false, r, ns) && 0 <= k < ns.len() && (#[trigger] ns[k]).0
+}
+
+/// The binding declaration of a general entity starts at position `p` of the DTD as read `o`
+/// (`gebinds::ge_first`), and binds it to an internal entity whose replacement text holds a switch.
+pub open spec fn switch_binding_at(o: Seq<u32>, p: int) -> bool {
+    exists|n: Seq<u32>, r: Seq<u32>| #[trigger] ge_declares(o, n) && ge_first(o, n) == p && #[trigger] rt_of(o, n, r) && rt_switches(r)
+}
+
+/// The number of such binding declarations among the first `m` positions of `o`: K of decision
+/// 0020, one per entity, since an entity has one binding declaration.
+pub open spec fn switch_bindings(o: Seq<u32>, m: int) -> nat
+    decreases m,
+{
+    if m <= 0 {
+        0
+    } else {
+        switch_bindings(o, m - 1) + if switch_binding_at(o, m - 1) {
+            1nat
+        } else {
+            0nat
+        }
+    }
+}
+
+/// The reference graph's work on the internal subset `x0` of a document whose `standalone` is
+/// `sa`, under the budget `b` (decision 0020): `(D + K) · (|o| + |x0|)` when the budgeted reading
+/// of `x0` succeeds with the DTD as read `o`, and 0 otherwise.
+pub open spec fn ref_work_of(sa: bool, x0: Seq<u32>, b: Budget) -> nat {
+    match dtd_read_b(sa, budget_lim(b), x0) {
+        ReadB::Ok(o, _, _) => {
+            let roots = dtd_roots(sa, x0);
+            (roots_with_refs(roots, roots.len() as int) + switch_bindings(o, o.len() as int)) * (o.len() + x0.len())
+        },
+        _ => 0,
+    }
+}
+
+/// The reference graph's work on the input `x` under the budget `b`: on its decoded text with line
+/// ends normalized, when that is a document, from its internal subset (`outcome::subset_of`); 0
+/// otherwise (decision 0020).
+pub open spec fn ref_work(x: Seq<u8>, b: Budget) -> nat {
+    match bytes_chars(x) {
+        Ok(s) => {
+            let t = le_norm(s);
+            if p_document()(t) {
+                ref_work_of(doc_standalone(t), subset_of(t), b)
+            } else {
+                0
+            }
+        },
+        Err(_) => 0,
+    }
+}
+
 /// The constant of the work bound: fixed with the first proof of T4b, then part of the frozen
 /// statement.
 pub const WORK_C: u64 = 64;
 
 /// The work the parser may spend on the input `x` under the budget `b`, when the output the spec
 /// requires has size `out`: `WORK_C · N · (lg N + 1)` with `N = x.len() + b.max_size + out + 1`,
-/// plus Bind's term `WORK_C · bind_work(x) · (lg N + 1)` (decision 0019). The budget's size counts
+/// plus Bind's term `WORK_C · bind_work(x) · (lg N + 1)` (decision 0019) and the reference graph's
+/// term `WORK_C · ref_work(x, b) · (lg N + 1)` (decision 0020). The budget's size counts
 /// because expansion and copied attribute defaults may produce up to `b.max_size` characters (T4a,
 /// decisions 0006, 0008, 0009 and 0012); the output's size counts because no parser can build its
 /// output in less (decision 0017); Bind's term counts because the entity WFCs read the internal
-/// subset's parameter entities without the budget, before any limit (decision 0019).
+/// subset's parameter entities without the budget, before any limit (decision 0019); the
+/// reference graph's term counts because No Recursion across contexts and the default values' roots
+/// need searches per switch and per root (decision 0020).
 pub open spec fn work_bound(x: Seq<u8>, b: Budget, out: nat) -> nat {
     let big_n = x.len() + b.max_size as nat + out + 1;
-    WORK_C as nat * big_n * (lg(big_n) + 1) + WORK_C as nat * bind_work(x) * (lg(big_n) + 1)
+    WORK_C as nat * big_n * (lg(big_n) + 1) + WORK_C as nat * bind_work(x) * (lg(big_n) + 1) + WORK_C as nat * ref_work(x, b) * (lg(
+        big_n,
+    ) + 1)
 }
 
 /// **T4b, bounded work.** The parser's ghost step count is within `work_bound`, for the output

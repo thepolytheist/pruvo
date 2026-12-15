@@ -101,7 +101,7 @@ pub proof fn lemma_named_gid(tr: &Tree, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, r
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
 #[allow(clippy::single_match, clippy::collapsible_match)]
-pub fn raw_table(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+pub(crate) fn raw_table(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
     GeTab,
     Ghost<Seq<u32>>,
     Ghost<nat>,

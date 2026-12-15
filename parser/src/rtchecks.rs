@@ -22,6 +22,9 @@ use crate::kindflags::kind_flags;
 use crate::namechecks::none_flagged_x;
 #[cfg(verus_only)]
 use crate::namechecks::{lemma_none_bound, none_bound};
+use crate::norec::nr_check;
+#[cfg(verus_only)]
+use crate::norec::{norec_all, rt_switch_count};
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::esum;
@@ -552,7 +555,7 @@ pub fn doc_checks(
     ext: &Names,
     Ghost(o): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (res: (Vec<bool>, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>))
+) -> (res: (Vec<bool>, bool, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
@@ -562,16 +565,20 @@ pub fn doc_checks(
         crate::badnames::names_ok(unp, o, unparsed_def()),
         crate::badnames::names_ok(ext, o, external_def()),
     ensures
-        element_refs()(t@.subrange(i as int, j as int), res.3@),
+        element_refs()(t@.subrange(i as int, j as int), res.4@),
         res.0@.len() == 4,
-        forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.3@),
-        res.1 == none_bound(o, res.3@, unparsed_def(), false),
-        res.2 == none_bound(o, res.3@, external_def(), true),
-        res.4@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i) + 2 * wrange(unp.v@, 0, unp.v@.len() as int) + 2 * wrange(
+        forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.4@),
+        res.1 == none_bound(o, res.4@, unparsed_def(), false),
+        res.2 == none_bound(o, res.4@, external_def(), true),
+        res.3 == norec_all(o, res.4@),
+        res.5@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i) + 2 * wrange(unp.v@, 0, unp.v@.len() as int) + 2 * wrange(
             ext.v@,
             0,
             ext.v@.len() as int,
-        )) + 7 * (j - i) + 1002 * rw(rts@, rts@.len() as int) + 17 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 20,
+        )) + 7 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 28 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
+            rts@,
+            rts@.len() as int,
+        ) * (20 * rts@.len() + 10 * rw(rts@, rts@.len() as int) + 5),
 {
     let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
     proof {
@@ -607,7 +614,8 @@ pub fn doc_checks(
         assert((lg + 1) * (5 * (j - i)) + 2 * (lg + 1) * wu + 2 * (lg + 1) * wx == (lg + 1) * (5 * (j - i) + 2 * wu + 2 * wx))
             by (nonlinear_arith);
     }
-    (ok, pe, ne, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + 1) as nat))
+    let (nr, Ghost(c7)) = nr_check(gr, rts, marks.as_slice(), g, Ghost(o), Ghost(bs), Ghost(ns), Ghost(roots@));
+    (ok, pe, ne, nr, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + 1) as nat))
 }
 
 } // verus!
