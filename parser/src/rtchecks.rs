@@ -176,7 +176,7 @@ pub fn legal_refs(r: &[u32], a: bool) -> (res: (bool, Ghost<nat>))
 }
 
 /// The spans of a prefix are no longer than all of them.
-proof fn lemma_ssum_prefix(v: Seq<(bool, usize, usize)>, k: int)
+pub proof fn lemma_ssum_prefix(v: Seq<(bool, usize, usize)>, k: int)
     requires
         0 <= k <= v.len(),
         forall|q: int| 0 <= q < v.len() ==> (#[trigger] v[q]).1 <= v[q].2,
@@ -216,7 +216,7 @@ pub fn no_lt(r: &[u32]) -> (res: (bool, Ghost<nat>))
 // --- The marked nodes -------------------------------------------------------------------------------
 
 /// A replacement text is a declared entity's.
-proof fn lemma_rt_declared(o: Seq<u32>, bs: Seq<int>, n: Seq<u32>, r: Seq<u32>)
+pub proof fn lemma_rt_declared(o: Seq<u32>, bs: Seq<int>, n: Seq<u32>, r: Seq<u32>)
     requires
         atoms_ok(o, bs),
         rt_of(o, n, r),
@@ -297,7 +297,7 @@ proof fn lemma_text_none(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, o: 
 }
 
 /// The weight of the table up to `j` covers the reading of entry `j`.
-proof fn lemma_rw_step(rts: Seq<Option<Vec<u32>>>, j: int)
+pub proof fn lemma_rw_step(rts: Seq<Option<Vec<u32>>>, j: int)
     requires
         0 <= j < rts.len(),
     ensures
