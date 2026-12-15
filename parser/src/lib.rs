@@ -91,6 +91,13 @@
 //! crosses one switch, an edge from content into an attribute value; for each marked switch, two
 //! searches decide whether such a path runs through it ([`norec`]). That is the part of the work
 //! decision 0020 adds to T4b as `theorems::ref_work`.
+//!
+//! The references in attribute-list default values are roots too, each read against the DTD as
+//! read before its declaration (decision 0009). The budgeted reading writes that DTD out, so its
+//! `AttlistDecl`s are found by scanning it: a run of declarations and white space splits one way,
+//! and `params::dtd_roots` lists exactly its `AttlistDecl`s, in order, each after the text before it
+//! ([`atroots`]). The reading also records where each general entity's binding declaration ends
+//! ([`gepos`]), so a root sees an entity declared exactly when that declaration ends before it.
 
 #![forbid(unsafe_code)]
 
@@ -102,6 +109,7 @@ use vstd::prelude::*;
 // dependency on the spec visible to cargo there.
 use pruvo_spec as _;
 
+pub mod atroots;
 pub mod attlist;
 pub mod atts;
 pub mod badnames;
@@ -128,6 +136,7 @@ pub mod entkind;
 pub mod entnames;
 pub mod entwalk;
 pub mod gebinds;
+pub mod gepos;
 pub mod gerts;
 pub mod getab;
 pub mod kindflags;

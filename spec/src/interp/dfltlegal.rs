@@ -266,7 +266,7 @@ proof fn lemma_item_roots(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: b
 
 /// **A text's output is a run, and every root it reads is written whole into it.**
 #[verifier::spinoff_prover]
-proof fn lemma_text_roots(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
+pub proof fn lemma_text_roots(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
     requires
         read_text(f, sa, pre, own, cut, stack, t) is Ok,
     ensures
@@ -625,7 +625,7 @@ proof fn lemma_run_piece(o: Seq<u32>, a: int, e: int)
 
 /// A run's reading as `markupdecl | S` is a split into atoms.
 #[verifier::spinoff_prover]
-proof fn lemma_decls_atoms(o: Seq<u32>) -> (b: Seq<int>)
+pub proof fn lemma_decls_atoms(o: Seq<u32>) -> (b: Seq<int>)
     requires
         decls(o),
     ensures
