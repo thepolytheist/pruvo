@@ -53,7 +53,12 @@
 //! ([`entkind`]), and the names bound in each kind are gathered and sorted ([`badnames`]), for
 //! WFC Parsed Entity, No External Entity References and No `<` in Attribute Values; [`kindwalk`]
 //! checks each over the document element with the walk of WFC Entity Declared, proven equal to the
-//! spec's constraint.
+//! spec's constraint. The budgeted reading of the internal subset, `params::dtd_read_b`, runs on
+//! the same tables and the same kind of explicit stack ([`readbm`], with the reading's cases in
+//! [`readb`]): it measures the depth, count and size of the parameter-entity expansions as it
+//! reads, stops at the first limit passed, and is proven equal to `dtd_read_b`, in steps linear in
+//! the subset's length and the budget's count and size limits. When that reading fails or stops
+//! at a limit, its first event is the outcome of expansion ([`dtdb`]).
 
 #![forbid(unsafe_code)]
 
@@ -78,6 +83,7 @@ pub mod decls;
 pub mod decode;
 pub mod doctype;
 pub mod document;
+pub mod dtdb;
 pub mod dtree;
 pub mod elemdecl;
 pub mod element;
@@ -95,6 +101,8 @@ pub mod pedecl;
 pub mod peids;
 pub mod pes;
 pub mod prolog;
+pub mod readb;
+pub mod readbm;
 pub mod readsplit;
 pub mod rtext;
 pub mod rtitems;

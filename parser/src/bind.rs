@@ -571,7 +571,7 @@ pub open spec fn own_run(st: Seq<Seq<u32>>, own: Seq<u32>, w: Seq<u32>) -> Seq<u
 }
 
 /// A single white-space character is no entity or attribute-list declaration and no reference.
-proof fn lemma_space_item(w: Seq<u32>)
+pub proof fn lemma_space_item(w: Seq<u32>)
     requires
         w.len() == 1,
         space()(w[0]),
@@ -1164,6 +1164,13 @@ pub(crate) proof fn lemma_step_space(
     crate::getab::lemma_ge_known(tr.gids@, tr.infos@, st.ge.gk@, st.ge.gq@, st.ge.gnm@, pre, w, tv);
 }
 
+/// The internal subset's own declarations after the run `w` are `o` (`own_run`; opaque, so that
+/// callers that do not need it carry no more than the fact's name).
+#[verifier::opaque]
+pub open spec fn own_is(o: Seq<u32>, st: Seq<Seq<u32>>, own: Seq<u32>, w: Seq<u32>) -> bool {
+    o == own_run(st, own, w)
+}
+
 /// A declaration, read (`lemma_read_decl`): emitted unless it is skipped after the cutoff, and
 /// recorded in the tables.
 #[allow(clippy::too_many_arguments, clippy::manual_map, clippy::single_match, clippy::collapsible_match)]
@@ -1213,6 +1220,7 @@ pub(crate) fn step_decl(
             )
             &&& st_ok(tr, final(st), pre + res.0@, res.1@, stack, nm, tv)
             &&& stack.len() > 0 ==> res.1@ == own
+            &&& own_is(res.1@, stack, own, sub(tk, it))
             &&& res.0@ == decl_out(old(st).cut, sub(tk, it))
             &&& final(st).cut == old(st).cut
             &&& old(st).epoch <= final(st).epoch
@@ -1380,6 +1388,9 @@ pub(crate) fn step_decl(
         if out.len() > 0 {
             pruvo_spec::interp::bind::lemma_atoms_one(w);
         }
+    }
+    proof {
+        reveal(own_is);
     }
     (Ghost(out), Ghost(own1), Ghost(cost + 2))
 }
@@ -2357,81 +2368,35 @@ pub open spec fn names_of(tr: &Tree, tv: Seq<Seq<u32>>, count: nat) -> Seq<Seq<u
     )
 }
 
-/// Reads the internal subset `x` of a document whose `standalone` is `sa`, as the spec does
-/// (`params::dtd_read`): its outcome, its output, and its cutoff flag.
+/// `bind_read`'s bound on the internal subset `x`, read standalone as `sa`: `4 * BIND_K` steps per
+/// unit of `theorems::bind_work_of`, plus the numberings' cost.
+pub open spec fn bind_bound(sa: bool, x: Seq<u32>) -> nat {
+    4 * (crate::bindcache::BIND_K as nat) * crate::theorems::bind_work_of(sa, x) + 2 * crate::peids::ids_bound(
+        tree_sum(x, true),
+        tree_sum(x, false),
+    ) + 3 * tree_sum(x, true) + 5 * (crate::bindcache::BIND_K as nat) + 1
+}
+
+/// The reading's state for an empty `pre`: no name bound, declared or on the stack, with the
+/// general-entity table `ge` of an empty `pre`. `5 * npe` steps.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(200)]
-pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghost<nat>, BindOut))
+#[verifier::rlimit(100)]
+#[allow(unused_variables)]
+pub fn fresh_st(tr: &Tree, count: usize, ge: crate::getab::GeTab, Ghost(tv): Ghost<Seq<Seq<u32>>>, Ghost(nm): Ghost<Seq<Seq<u32>>>) -> (res: (
+    St,
+    Ghost<nat>,
+))
     requires
-        crate::dtree::size_ok(tree_sum(x@, true), tree_sum(x@, false)),
+        tree_ok(tr, tv, nm),
+        count as nat == nm.len(),
+        crate::getab::ge_ok(tr, &ge, Seq::empty(), tv),
     ensures
-        rd_matches(res.0, res.1@, res.2, dtd_read(sa, x@)),
-        res.4.tr.texts@.len() == res.4.tv@.len(),
-        forall|k: int| 0 <= k < res.4.tv@.len() ==> #[trigger] res.4.tr.texts@[k]@ == res.4.tv@[k],
-        res.0 is Ok ==> crate::getab::ge_ok(&res.4.tr, &res.4.ge, res.1@, res.4.tv@),
-        forall|k: int| 0 <= k < res.4.tv@.len() ==> info_ok(res.4.tv@[k], #[trigger] res.4.tr.infos@[k], res.4.tv@),
-        crate::dtree::lens(res.4.tv@) == tree_sum(x@, true),
-        res.4.tv@.len() == tree_sum(x@, false),
-        !(res.0 is Fuel),
-        res.3@ <= 4 * (crate::bindcache::BIND_K as nat) * crate::theorems::bind_work_of(sa, x@) + 2 * crate::peids::ids_bound(
-            tree_sum(x@, true),
-            tree_sum(x@, false),
-        ) + 3 * tree_sum(x@, true) + 5 * (crate::bindcache::BIND_K as nat) + 1,
+        st_ok(tr, &res.0, Seq::empty(), Seq::empty(), Seq::empty(), nm, tv),
+        !res.0.cut,
+        res.0.epoch == 0,
+        res.0.ge == ge,
+        res.1@ == 5 * count,
 {
-    let (texts, infos, Ghost(tv), Ghost(c0)) = build_tree(x);
-    let (ids, count, Ghost(c1)) = pe_ids(&texts, &infos, Ghost(tv));
-    let (gids, ge, Ghost(cg)) = crate::getab::ge_init(&texts, &infos, Ghost(tv));
-    let tr = Tree { texts, infos, ids, gids };
-    let ghost nm = names_of(&tr, tv, count as nat);
-    proof {
-        reveal(tree_ok);
-        assert forall|k: int, q: int|
-            0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] is Some implies tr.ids@[k]@[q]->Some_0
-            < nm.len() && pe_name_of(tv[k], tr.infos@[k].items@[q]) == Some(nm[tr.ids@[k]@[q]->Some_0 as int]) by {
-            let i = tr.ids@[k]@[q]->Some_0;
-            assert(tr.ids@[k]@[q] == Some(i as usize));
-            let (k2, q2) = choose|k2: int, q2: int|
-                0 <= k2 < tv.len() && 0 <= q2 < tr.ids@[k2]@.len() && #[trigger] tr.ids@[k2]@[q2] == Some(i as usize);
-            assert(tr.ids@[k2]@[q2] is Some);
-        }
-        assert forall|j: int, l: int| 0 <= j < nm.len() && 0 <= l < nm.len() && #[trigger] nm[j] == #[trigger] nm[l] implies j == l by {
-            let uj = exists|k: int, q: int|
-                0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(j as usize);
-            let ul = exists|k: int, q: int|
-                0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(l as usize);
-            if uj {
-                let (k, q) = choose|k: int, q: int|
-                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(j as usize);
-                assert(info_ok(tv[k], tr.infos@[k], tv));
-                assert(tr.ids@[k]@[q] is Some);
-                lemma_name_head_at(&tr, tv, k, q);
-            }
-            if ul {
-                let (k, q) = choose|k: int, q: int|
-                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(l as usize);
-                assert(tr.ids@[k]@[q] is Some);
-                lemma_name_head_at(&tr, tv, k, q);
-            }
-            if uj && ul {
-                let (k1, q1) = choose|k: int, q: int|
-                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(j as usize);
-                let (k2, q2) = choose|k: int, q: int|
-                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(l as usize);
-                assert(tr.ids@[k1]@[q1] is Some && tr.ids@[k2]@[q2] is Some);
-            }
-            if !uj && !ul {
-                assert(nm[j].len() == j + 1);
-                assert(nm[l].len() == l + 1);
-            }
-            if uj && !ul {
-                assert(nm[l][0] == 0);
-            }
-            if !uj && ul {
-                assert(nm[j][0] == 0);
-            }
-        }
-        assert(tree_ok(&tr, tv, nm));
-    }
     let mut pe_int: Vec<usize> = Vec::new();
     let mut pe_dec: Vec<bool> = Vec::new();
     let mut own_dec: Vec<bool> = Vec::new();
@@ -2487,7 +2452,94 @@ pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghos
         }
         assert(tables_ok_s(pe_int@, pe_dec@, own_dec@, on_st@, e, e, Seq::empty(), nm, tv));
     }
-    let mut st = St { tb: Tables { pe_int, pe_dec, own_dec, on_st }, epoch: 0, cut: false, ge };
+    let st = St { tb: Tables { pe_int, pe_dec, own_dec, on_st }, epoch: 0, cut: false, ge };
+    (st, Ghost(ci))
+}
+
+/// Reads the internal subset `x` of a document whose `standalone` is `sa`, as the spec does
+/// (`params::dtd_read`): its outcome, its output, and its cutoff flag.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(200)]
+pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghost<nat>, BindOut))
+    requires
+        crate::dtree::size_ok(tree_sum(x@, true), tree_sum(x@, false)),
+    ensures
+        rd_matches(res.0, res.1@, res.2, dtd_read(sa, x@)),
+        res.4.tr.texts@.len() == res.4.tv@.len(),
+        forall|k: int| 0 <= k < res.4.tv@.len() ==> #[trigger] res.4.tr.texts@[k]@ == res.4.tv@[k],
+        res.0 is Ok ==> crate::getab::ge_ok(&res.4.tr, &res.4.ge, res.1@, res.4.tv@),
+        tree_ok(&res.4.tr, res.4.tv@, res.4.nm@),
+        res.4.npe as nat == res.4.nm@.len(),
+        res.4.tv@.len() > 0 && res.4.tv@[0] == x@,
+        forall|k: int| 0 <= k < res.4.tv@.len() ==> info_ok(res.4.tv@[k], #[trigger] res.4.tr.infos@[k], res.4.tv@),
+        crate::dtree::lens(res.4.tv@) == tree_sum(x@, true),
+        res.4.tv@.len() == tree_sum(x@, false),
+        !(res.0 is Fuel),
+        res.3@ <= bind_bound(sa, x@),
+        5 * res.4.npe <= res.3@,
+{
+    hide(bind_bound);
+    let (texts, infos, Ghost(tv), Ghost(c0)) = build_tree(x);
+    let (ids, count, Ghost(c1)) = pe_ids(&texts, &infos, Ghost(tv));
+    let (gids, ge, Ghost(cg)) = crate::getab::ge_init(&texts, &infos, Ghost(tv));
+    let tr = Tree { texts, infos, ids, gids };
+    let ghost nm = names_of(&tr, tv, count as nat);
+    proof {
+        reveal(tree_ok);
+        assert forall|k: int, q: int|
+            0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] is Some implies tr.ids@[k]@[q]->Some_0
+            < nm.len() && pe_name_of(tv[k], tr.infos@[k].items@[q]) == Some(nm[tr.ids@[k]@[q]->Some_0 as int]) by {
+            let i = tr.ids@[k]@[q]->Some_0;
+            assert(tr.ids@[k]@[q] == Some(i as usize));
+            let (k2, q2) = choose|k2: int, q2: int|
+                0 <= k2 < tv.len() && 0 <= q2 < tr.ids@[k2]@.len() && #[trigger] tr.ids@[k2]@[q2] == Some(i as usize);
+            assert(tr.ids@[k2]@[q2] is Some);
+        }
+        assert forall|j: int, l: int| 0 <= j < nm.len() && 0 <= l < nm.len() && #[trigger] nm[j] == #[trigger] nm[l] implies j == l by {
+            let uj = exists|k: int, q: int|
+                0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(j as usize);
+            let ul = exists|k: int, q: int|
+                0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(l as usize);
+            if uj {
+                let (k, q) = choose|k: int, q: int|
+                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(j as usize);
+                assert(info_ok(tv[k], tr.infos@[k], tv));
+                assert(tr.ids@[k]@[q] is Some);
+                lemma_name_head_at(&tr, tv, k, q);
+            }
+            if ul {
+                let (k, q) = choose|k: int, q: int|
+                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(l as usize);
+                assert(tr.ids@[k]@[q] is Some);
+                lemma_name_head_at(&tr, tv, k, q);
+            }
+            if uj && ul {
+                let (k1, q1) = choose|k: int, q: int|
+                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(j as usize);
+                let (k2, q2) = choose|k: int, q: int|
+                    0 <= k < tv.len() && 0 <= q < tr.ids@[k]@.len() && #[trigger] tr.ids@[k]@[q] == Some(l as usize);
+                assert(tr.ids@[k1]@[q1] is Some && tr.ids@[k2]@[q2] is Some);
+            }
+            if !uj && !ul {
+                assert(nm[j].len() == j + 1);
+                assert(nm[l].len() == l + 1);
+            }
+            if uj && !ul {
+                assert(nm[l][0] == 0);
+            }
+            if !uj && ul {
+                assert(nm[j][0] == 0);
+            }
+        }
+        assert(tree_ok(&tr, tv, nm));
+    }
+    proof {
+        assert(count as nat == nm.len());
+        assert(crate::getab::ge_ok(&tr, &ge, Seq::empty(), tv));
+    }
+    let (mut st, Ghost(ci0)) = fresh_st(&tr, count, ge, Ghost(tv), Ghost(nm));
+    let ghost mut ci: nat = ci0;
+    let ghost e = Seq::<u32>::empty();
     let f = 2 * x.len() + 2;
     proof {
         reveal(tree_ok);
@@ -2566,8 +2618,9 @@ pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghos
     }
     proof {
         reveal(tree_ok);
+        reveal(bind_bound);
     }
-    (r, Ghost(o), st.cut, Ghost(c0 + c1 + ci + nc + cg), BindOut { tr, ge: st.ge, tv: Ghost(tv) })
+    (r, Ghost(o), st.cut, Ghost(c0 + c1 + ci + nc + cg), BindOut { tr, ge: st.ge, tv: Ghost(tv), nm: Ghost(nm), npe: count })
 }
 
 /// What Bind keeps for the checks after it: the declaration tree, its texts as sequences, and
@@ -2576,6 +2629,8 @@ pub struct BindOut {
     pub tr: Tree,
     pub ge: crate::getab::GeTab,
     pub tv: Ghost<Seq<Seq<u32>>>,
+    pub nm: Ghost<Seq<Seq<u32>>>,
+    pub npe: usize,
 }
 
 /// The name of item `q` of node `k` does not start with 0 (`lemma_name_head`).

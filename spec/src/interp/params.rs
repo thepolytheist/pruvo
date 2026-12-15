@@ -2226,7 +2226,7 @@ pub open spec fn prepend_b(a: Seq<u32>, r: ReadB) -> ReadB {
     }
 }
 
-proof fn lemma_prepend_b(a: Seq<u32>, b: Seq<u32>, r: ReadB)
+pub proof fn lemma_prepend_b(a: Seq<u32>, b: Seq<u32>, r: ReadB)
     ensures
         prepend_b(a, prepend_b(b, r)) == prepend_b(a + b, r),
         prepend_b(Seq::empty(), r) == r,
@@ -2241,7 +2241,7 @@ proof fn lemma_prepend_b(a: Seq<u32>, b: Seq<u32>, r: ReadB)
 }
 
 /// One step of `read_text_b` from `k`: the first item, then the rest.
-proof fn lemma_text_step_b(
+pub proof fn lemma_text_step_b(
     f: nat,
     sa: bool,
     lim: (nat, nat, nat),

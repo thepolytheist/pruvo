@@ -111,7 +111,7 @@ proof fn lemma_sa_sub()
 
 /// The document is standalone (`params::doc_standalone`) exactly when the skeleton's XML
 /// declaration says `standalone='yes'`.
-proof fn lemma_doc_sa(t: Seq<u32>, s: Skeleton)
+pub proof fn lemma_doc_sa(t: Seq<u32>, s: Skeleton)
     requires
         skeleton_ok(t, s),
     ensures
@@ -275,21 +275,13 @@ proof fn lemma_walk_is(kind: u8, nl: &Names, o: Seq<u32>)
 
 // --- The three results -------------------------------------------------------------------------------
 
-/// `bind::bind_read`'s bound on the internal subset `x`, read standalone as `sa`.
-pub open spec fn bind_bound(sa: bool, x: Seq<u32>) -> nat {
-    4 * (crate::bindcache::BIND_K as nat) * crate::theorems::bind_work_of(sa, x) + 2 * crate::peids::ids_bound(
-        tree_sum(x, true),
-        tree_sum(x, false),
-    ) + 3 * tree_sum(x, true) + 5 * (crate::bindcache::BIND_K as nat) + 1
-}
-
 /// The cost of `kind_results` on the document `t` with the skeleton `s`: reading the standalone
 /// declaration, reading the internal subset, gathering and sorting the three lists, and the three
 /// walks over the document element.
 pub open spec fn kind_cost(t: Seq<u32>, s: Skeleton) -> int {
     let x = sub_x(t, skel_subset(s));
     let l = tree_sum(x, true);
-    20 * t.len() + 120 + bind_bound(doc_standalone(t), x) + 61 * l + 3 * sort_bound(3 * l, l) + tree_sum(x, false) + 4 + 3 * (
+    20 * t.len() + 120 + crate::bind::bind_bound(doc_standalone(t), x) + 61 * l + 3 * sort_bound(3 * l, l) + tree_sum(x, false) + 4 + 3 * (
     mulc(wrate(l), s.body.el_end - s.body.el_start) + 21) + 4
 }
 
@@ -371,7 +363,7 @@ proof fn lemma_list_one(ok: bool, o: Seq<u32>, o2: Seq<u32>, nl: &Names, def: La
 proof fn lemma_cost(t: Seq<u32>, s: Skeleton, c0: nat, c1: nat, c2: nat, c3: nat, c4: nat, c5: nat, m0: nat, m1: nat, m2: nat)
     requires
         c0 <= 20 * t.len() + 120,
-        c1 <= bind_bound(doc_standalone(t), sub_x(t, skel_subset(s))),
+        c1 <= crate::bind::bind_bound(doc_standalone(t), sub_x(t, skel_subset(s))),
         ({
             let l = tree_sum(sub_x(t, skel_subset(s)), true);
             &&& c2 <= 61 * l + 3 * sort_bound(3 * l, l) + tree_sum(sub_x(t, skel_subset(s)), false) + 4
