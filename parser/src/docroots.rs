@@ -81,7 +81,7 @@ pub fn doc_roots(
         element_refs()(t@.subrange(i as int, j as int), res.1@),
         edges_ok(res.0@, res.1@, g),
         res.0@.len() <= j - i,
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 5 * (j - i) + 3,
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 6 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
     let (sp, Ghost(c0)) = scan_p(el, ScX::Content, false);

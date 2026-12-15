@@ -2,7 +2,7 @@
 //! the reference graph reaches from the document's references. A breadth-first search, as the
 //! spec's checker (`interp::refgraph::reach_idx`) does it, with its cost: each node is marked and
 //! queued at most once, and each queued node's edges are read once, so at most
-//! `3 * |g| + |starts| + esum(g) + 1` steps.
+//! `4 * |g| + |starts| + esum(g) + 1` steps.
 
 #[cfg(verus_only)]
 use crate::rgraph::esum;
@@ -87,8 +87,8 @@ proof fn lemma_msum_none(g: Seq<Vec<usize>>, n: nat)
 }
 
 /// The nodes of `g` reached from `starts`, as marks: `v` is marked exactly when it is one of
-/// `starts` or a path reaches it from one (`reach_from`). At most `3 * |g| + |starts| + esum(g) + 1`
-/// steps: the marks' initialization, one per start, one per node queued, one per node taken
+/// `starts` or a path reaches it from one (`reach_from`). At most `4 * |g| + |starts| + esum(g) + 1`
+/// steps: the marks' initialization, its iterations and pushes, one per start, one per node queued, one per node taken
 /// from the queue and one per edge read.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
@@ -99,7 +99,7 @@ pub fn reach_marks(g: &[Vec<usize>], starts: &[usize]) -> (res: (Vec<bool>, Ghos
     ensures
         res.0@.len() == g@.len(),
         forall|v: int| 0 <= v < g@.len() ==> (res.0@[v] <==> reach_from(g@, starts@, v)),
-        res.1@ <= 3 * g@.len() + starts@.len() + esum(g@, g@.len() as int) + 1,
+        res.1@ <= 4 * g@.len() + starts@.len() + esum(g@, g@.len() as int) + 1,
 {
     let n = g.len();
     let mut m: Vec<bool> = Vec::new();
@@ -167,7 +167,7 @@ pub fn reach_marks(g: &[Vec<usize>], starts: &[usize]) -> (res: (Vec<bool>, Ghos
     }
     let mut p: usize = 0;
     let ghost mut done: Seq<bool> = Seq::new(n as nat, |_i: int| false);
-    let ghost mut cost: int = n + starts@.len() + order@.len();
+    let ghost mut cost: int = 2 * n + starts@.len() + order@.len();
     proof {
         lemma_count_le(m@);
         lemma_msum_none(g@, n as nat);
@@ -188,7 +188,7 @@ pub fn reach_marks(g: &[Vec<usize>], starts: &[usize]) -> (res: (Vec<bool>, Ghos
             forall|q: int, t: int| 0 <= q < p && 0 <= t < g@[order@[q] as int]@.len() ==> m@[#[trigger] g@[order@[q] as int]@[t] as int],
             done.len() == n,
             forall|v: int| 0 <= v < n ==> (#[trigger] done[v] <==> exists|q: int| 0 <= q < p && order@[q] as int == v),
-            cost == n + starts@.len() + order@.len() + p + msum(g@, done, n as int),
+            cost == 2 * n + starts@.len() + order@.len() + p + msum(g@, done, n as int),
         decreases n - p,
     {
         let u = order[p];
@@ -224,7 +224,7 @@ pub fn reach_marks(g: &[Vec<usize>], starts: &[usize]) -> (res: (Vec<bool>, Ghos
                 forall|t2: int| 0 <= t2 < t ==> m@[#[trigger] g@[u as int]@[t2] as int],
                 done.len() == n,
                 forall|v: int| 0 <= v < n ==> (#[trigger] done[v] <==> exists|q: int| 0 <= q < p && order@[q] as int == v),
-                cost == n + starts@.len() + order@.len() + p + msum(g@, done, n as int) + t,
+                cost == 2 * n + starts@.len() + order@.len() + p + msum(g@, done, n as int) + t,
             decreases g@[u as int]@.len() - t,
         {
             let v = g[u][t];

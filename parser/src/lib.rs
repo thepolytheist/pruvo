@@ -71,8 +71,10 @@
 //! references are the search's starting points ([`docroots`]); a search of the graph ([`reach`])
 //! marks exactly the bound entities the spec reaches from them, and four constraints are checked
 //! on the replacement texts of the marked nodes ([`rtchecks`]): Legal Character, `content`, No `<`
-//! in Attribute Values and the `AttValue` text, each proven equal to the spec's constraint over the
-//! references the document element reaches.
+//! in Attribute Values and the `AttValue` text. Parsed Entity and No External Entity References
+//! are read off the marked nodes too, from a flag per entry for the names the DTD as read binds to
+//! unparsed and to external entities ([`kindflags`], [`namechecks`]). Each of the six is proven
+//! equal to the spec's constraint over the references the document element reaches.
 
 #![forbid(unsafe_code)]
 
@@ -110,8 +112,10 @@ pub mod entwalk;
 pub mod gebinds;
 pub mod gerts;
 pub mod getab;
+pub mod kindflags;
 pub mod kindwalk;
 pub mod lex;
+pub mod namechecks;
 pub mod normalize;
 pub mod pedecl;
 pub mod peids;

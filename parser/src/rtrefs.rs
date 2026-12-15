@@ -386,8 +386,8 @@ pub open spec fn ssum(v: Seq<(bool, usize, usize)>) -> int
     }
 }
 
-/// The machine run over `s` from `q0`: the references it emits, as spans. Two steps per
-/// character, plus one.
+/// The machine run over `s` from `q0`: the references it emits, as spans. Per character, the
+/// iteration and its step, and one more when a span is pushed; and one.
 pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
     requires
         q0 is Content || q0 is Atx || q0 is Tag,
@@ -396,7 +396,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
         forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= s@.len(),
         out.0@.len() <= s@.len(),
         ssum(out.0@) <= s@.len(),
-        out.1@ <= 2 * s@.len() + 1,
+        out.1@ <= 3 * s@.len() + 1,
 {
     let mut q = q0;
     let mut out: Vec<(bool, usize, usize)> = Vec::new();
@@ -416,7 +416,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             spans_view(s@, out@) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).1,
             forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
             out@.len() <= i,
-            cost <= 2 * i,
+            cost <= 3 * i,
             0 <= ssum(out@) <= last <= i,
             q matches ScX::Rf(_, st) ==> st >= last + 1,
         decreases s@.len() - i,
@@ -433,13 +433,13 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             proof {
                 assert(spans_view(s@, out@) =~= spans_view(s@, out0) + seq![(x.0, s@.subrange(x.1 as int, x.2 as int))]);
                 assert(out@.drop_last() =~= out0);
-                cost = cost + 2;
+                cost = cost + 3;
                 last = x.2 as int;
             }
         } else {
             proof {
                 assert(spans_view(s@, out@) =~= spans_view(s@, out0) + Seq::<RefT>::empty());
-                cost = cost + 1;
+                cost = cost + 2;
             }
         }
         q = q2;
