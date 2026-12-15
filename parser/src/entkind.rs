@@ -448,7 +448,7 @@ proof fn lemma_quoted4(a: Lang, b: Lang, c: Lang, q: u32, y: Seq<u32>)
 /// pieces between its quotes does.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-proof fn lemma_ev_lt(d: Seq<u32>)
+pub proof fn lemma_ev_lt(d: Seq<u32>)
     requires
         p_entity_value()(d),
     ensures
@@ -586,7 +586,7 @@ pub fn ev_lt(t: &[u32], b0: usize, b1: usize, Ghost(q): Ghost<u32>) -> (r: (bool
 // --- The kinds of a binding declaration --------------------------------------------------------------
 
 /// A longest run from `i` ends where the characters in `c` stop.
-proof fn lemma_run_at(c: spec_fn(u32) -> bool, t: Seq<u32>, i: int, j: int, e: int)
+pub proof fn lemma_run_at(c: spec_fn(u32) -> bool, t: Seq<u32>, i: int, j: int, e: int)
     requires
         longest_run(c, t, i, j),
         i <= e < t.len(),

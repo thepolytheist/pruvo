@@ -994,7 +994,7 @@ fn is_value_char_c(ch: u32, pe: bool, q: u32) -> (r: bool)
 
 /// A whole slice is a run of value pieces: ordinary characters and references, each reference
 /// ending at its first `;`. At most six steps per character plus one.
-fn value_body_c(body: &[u32], pe: bool, q: u32) -> (r: (bool, Ghost<nat>))
+pub(crate) fn value_body_c(body: &[u32], pe: bool, q: u32) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == in_star(value_piece(pe, value_char(pe, q)), body@),
         r.1@ <= 6 * body@.len() + 1,

@@ -59,6 +59,12 @@
 //! reads, stops at the first limit passed, and is proven equal to `dtd_read_b`, in steps linear in
 //! the subset's length and the budget's count and size limits. When that reading fails or stops
 //! at a limit, its first event is the outcome of expansion ([`dtdb`]).
+//!
+//! Expansion has its first parts: each general entity's replacement text in the DTD as read, by
+//! the entry of Bind's table that binds it, and the names bound, sorted with their entries
+//! ([`gerts`]); and the references of a replacement text read in content or in an attribute value,
+//! when it is in that context's grammar ([`rtrefs`]: content by the element recognizer on the text
+//! wrapped in an element, the references by the scanning machine of `interp::refscan`).
 
 #![forbid(unsafe_code)]
 
@@ -93,6 +99,7 @@ pub mod entkind;
 pub mod entnames;
 pub mod entwalk;
 pub mod gebinds;
+pub mod gerts;
 pub mod getab;
 pub mod kindwalk;
 pub mod lex;
@@ -106,6 +113,7 @@ pub mod readbm;
 pub mod readsplit;
 pub mod rtext;
 pub mod rtitems;
+pub mod rtrefs;
 pub mod seq;
 pub mod skeleton;
 pub mod sortnames;
