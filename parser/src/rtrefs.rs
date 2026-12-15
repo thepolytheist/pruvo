@@ -388,7 +388,7 @@ pub open spec fn ssum(v: Seq<(bool, usize, usize)>) -> int
 
 /// The machine run over `s` from `q0`: the references it emits, as spans. Two steps per
 /// character, plus one.
-fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
+pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
     requires
         q0 is Content || q0 is Atx || q0 is Tag,
     ensures
@@ -463,11 +463,12 @@ proof fn lemma_att_text_value()
     assert(value_piece(false, value_char(false, 0)) =~= alt(class(att_text_char()), pruvo_spec::references::p_reference()));
 }
 
-/// `r` wrapped in `<a>` and `</a>`: its length plus seven steps, and seven more.
+/// `r` wrapped in `<a>` and `</a>`: two steps per character, a copy and a push, and the seven
+/// pushes of the tags and one more.
 fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
     ensures
         w.0@ == wrap(r@),
-        w.1@ <= r@.len() + 14,
+        w.1@ <= 2 * r@.len() + 8,
 {
     let mut w: Vec<u32> = Vec::new();
     w.push(0x3C);
@@ -494,7 +495,8 @@ fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
         assert(r@.subrange(0, r@.len() as int) =~= r@);
         assert(w@ =~= wrap(r@));
     }
-    (w, Ghost(r@.len() + 14))
+    // A step and a push per character, and the seven pushes of the tags.
+    (w, Ghost(2 * r@.len() + 8))
 }
 
 /// References as spans: `(att, a, e)` for `(att, r[a..e])`.
