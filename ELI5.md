@@ -78,8 +78,13 @@ The project is built in layers, and today only the first one has real code:
   attribute value, though it may be in content (`kindflags.rs`, `namechecks.rs`). Entity Declared
   follows the replacement texts of the internal subset's own declarations only, not those read
   from parameter entities, so a second table and graph are built from the subset as written
-  (`rawbind.rs`, `rawtab.rs`), and every name reached must be declared there or predefined
-  (`declchecks.rs`). Most of the recognizers are proven to find exactly where the
+  (`rawbind.rs`, `rawtab.rs`), and the check reports whether every name reached is declared
+  there or predefined (`declchecks.rs`). The rule itself applies only to some prologs (no
+  external DTD and no parameter-entity reference, or `standalone='yes'`); that exemption is not
+  applied there yet. No entity reached may lead back to itself: a cycle among the entities
+  reached, found by one search (`cycles.rs`), or a path from an entity used in content to the same
+  entity used in an attribute value, found by two searches per place where content switches to an
+  attribute value (`norec.rs`). Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.
