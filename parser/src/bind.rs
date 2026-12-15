@@ -1228,6 +1228,9 @@ pub(crate) fn step_decl(
             &&& atoms(res.0@)
             &&& res.2@ <= 186 * (it.end - it.start) + 280
         }),
+        final(st).ge.gnm == old(st).ge.gnm,
+        final(st).ge.gk@ == old(st).ge.gk@ || (tr.gids@[k as int]@[q as int] matches Some(gi) && gi < old(st).ge.gk@.len()
+            && old(st).ge.gk@[gi as int] == NONE && final(st).ge.gk@ == old(st).ge.gk@.update(gi as int, k)),
 {
     hide(read_text);
     hide(read_item);
@@ -2459,7 +2462,7 @@ pub fn fresh_st(tr: &Tree, count: usize, ge: crate::getab::GeTab, Ghost(tv): Gho
 /// Reads the internal subset `x` of a document whose `standalone` is `sa`, as the spec does
 /// (`params::dtd_read`): its outcome, its output, and its cutoff flag.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(200)]
+#[verifier::rlimit(500)]
 pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghost<nat>, BindOut))
     requires
         crate::dtree::size_ok(tree_sum(x@, true), tree_sum(x@, false)),

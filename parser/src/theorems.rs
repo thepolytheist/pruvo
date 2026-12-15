@@ -367,13 +367,17 @@ pub open spec fn switch_bindings(o: Seq<u32>, m: int) -> nat
 }
 
 /// The reference graph's work on the internal subset `x0` of a document whose `standalone` is
-/// `sa`, under the budget `b` (decision 0020): `(D + K) · (|o| + |x0|)` when the budgeted reading
-/// of `x0` succeeds with the DTD as read `o`, and 0 otherwise.
+/// `sa`, under the budget `b` (decision 0020): `(D + K) · (|o| + |x0| + T)` when the budgeted
+/// reading of `x0` succeeds with the DTD as read `o`, with `T` the size of Bind's tree
+/// (`tree_sum`), and 0 otherwise.
 pub open spec fn ref_work_of(sa: bool, x0: Seq<u32>, b: Budget) -> nat {
     match dtd_read_b(sa, budget_lim(b), x0) {
         ReadB::Ok(o, _, _) => {
             let roots = dtd_roots(sa, x0);
-            (roots_with_refs(roots, roots.len() as int) + switch_bindings(o, o.len() as int)) * (o.len() + x0.len())
+            (roots_with_refs(roots, roots.len() as int) + switch_bindings(o, o.len() as int)) * (o.len() + x0.len() + tree_sum(
+                x0,
+                true,
+            ))
         },
         _ => 0,
     }

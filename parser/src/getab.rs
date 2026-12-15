@@ -492,6 +492,13 @@ pub proof fn lemma_empty_declares()
 }
 
 /// Numbers the general-entity names of the tree and makes the table for an empty `pre`. At most
+/// There are at most as many names as characters in the tree (opaque, so that callers that do not
+/// need it carry only its name).
+#[verifier::opaque]
+pub open spec fn names_within(gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>) -> bool {
+    gnm.len() <= crate::dtree::lens(tv)
+}
+
 /// `ids_bound(|tv|, #tv) + 3 * |tv| + 1` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
@@ -504,7 +511,9 @@ pub fn ge_init(texts: &[Vec<u32>], infos: &[Info], Ghost(tv): Ghost<Seq<Seq<u32>
     ensures
         ge_ok_s(res.0@, infos@, res.1.gk@, res.1.gq@, res.1.gnm@, Seq::empty(), tv),
         res.2@ <= crate::peids::ids_bound(crate::dtree::lens(tv), tv.len() as nat) + 3 * crate::dtree::lens(tv) + 1,
+        names_within(res.1.gnm@, tv),
 {
+    reveal(names_within);
     let (gids, count, Ghost(c1)) = crate::peids::item_ids(texts, infos, true, Ghost(tv));
     let ghost gnm = gnames_of(gids@, infos@, tv, count as nat);
     proof {

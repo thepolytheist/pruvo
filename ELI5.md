@@ -84,7 +84,9 @@ The project is built in layers, and today only the first one has real code:
   applied there yet. No entity reached may lead back to itself: a cycle among the entities
   reached, found by one search (`cycles.rs`), or a path from an entity used in content to the same
   entity used in an attribute value, found by two searches per place where content switches to an
-  attribute value (`norec.rs`). Most of the recognizers are proven to find exactly where the
+  attribute value (`norec.rs`). References in attribute-list default values are checked against
+  the declarations before them: the parser lists those declarations in the DTD as read
+  (`atroots.rs`) and notes where each general entity is first declared (`gepos.rs`). Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

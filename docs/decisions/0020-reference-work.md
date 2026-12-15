@@ -130,11 +130,25 @@ DTD as read `o`:
 - `K` is the number of general entities bound in `o` to an internal entity (`rt_of(o, n, r)`)
   whose replacement text `r`, read in content, holds a reference in an attribute value:
   `rt_refs(false, r, ns)` with some `ns[k].0` true;
-- `ref_work(x, b)` is `(D + K) · (o.len() + x0.len())`.
+- `T` is the size of Bind's tree: the subset and the replacement texts of its parameter entities,
+  `tree_sum(x0, true)`, already counted once by `bind_work` (decision 0019);
+- `ref_work(x, b)` is `(D + K) · (o.len() + x0.len() + T)`.
 
 One search reads at most the declarations of `o`, and for Entity Declared those of `x0`. The
-replacement texts and their references lie within those declarations, so one search costs at most
-a constant times `o.len() + x0.len()`. The `lg N` factor leaves room for the name lookups.
+replacement texts and their references lie within those declarations. A search over the entities
+declared before a default value's root works on Bind's table of general entities masked to those
+entities, so it also reads the table, whose entries are the general-entity declarations of Bind's
+tree: at most `T` (amended after the first part of step 3, see the note below). So one search costs
+at most a constant times `o.len() + x0.len() + T`. The `lg N` factor leaves room for the name
+lookups.
+
+*Amendment (step 3, the default values' roots).* The record first stated the term as
+`(D + K) · (o.len() + x0.len())`. A default value's root reads its references against the DTD as
+read before it, so its search runs over Bind's table masked to the entities declared there, and
+reading that table costs its length, which `o` and `x0` do not bound: a parameter entity's
+replacement text can declare general entities without ever being included. Searching a compact
+graph of the entities `o` declares would keep the first term, at the cost of new path lemmas; the
+term counts `T` instead, which `bind_work` already holds.
 
 ### 3. What the term means
 
@@ -147,8 +161,8 @@ a constant times `o.len() + x0.len()`. The `lg N` factor leaves room for the nam
   - the replacement text it copied, which the budget's size limit bounds;
   - two spaces per inclusion.
 
-  So the extra work is at most `D + K` times a quantity linear in `x0`, the budget's size and
-  its count.
+  So the extra work is at most `D + K` times a quantity linear in `x0`, the budget's size, its
+  count and the size of Bind's tree.
 - A hostile internal subset can force about `(D + K) · o.len()` steps, quadratic in its length. It
   needs many attribute-list declarations whose defaults reference entities, or many entities whose
   replacement texts hold tags with references in their attribute values. Real DTDs do not have

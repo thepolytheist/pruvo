@@ -135,8 +135,8 @@ pub proof fn lemma_first_event(t: Seq<u32>, s: Skeleton, b: Budget)
 pub open spec fn dtdb_cost(t: Seq<u32>, s: Skeleton, b: Budget) -> int {
     let x = sub_x(t, skel_subset(s));
     20 * t.len() + 120 + 2 * crate::bind::bind_bound(doc_standalone(t), x) + (RK as int) * (x.len() + b.max_size + 3
-        * b.max_count) + (RK as int) + crate::peids::ids_bound(tree_sum(x, true), tree_sum(x, false)) + 3 * tree_sum(x, true)
-        + 6
+        * b.max_count) + (RK as int) + crate::peids::ids_bound(tree_sum(x, true), tree_sum(x, false)) + 5 * tree_sum(x, true)
+        + 7
 }
 
 /// The budgeted reading of the internal subset of the document `t` with the skeleton `s` and the
@@ -192,7 +192,7 @@ pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<Expansion
     proof {
         assert(mv(lim) == budget_lim(b));
     }
-    let (rb, Ghost(c2)) = read_budgeted(&mut out, sa, lim);
+    let (rb, Ghost(c2), _ge, _gids, _gend, Ghost(_gs)) = read_budgeted(&mut out, sa, lim);
     let e = match &rb {
         ReadBX::Fail(rule) => {
             Some(ExpansionResult::NotWellFormed(*rule))

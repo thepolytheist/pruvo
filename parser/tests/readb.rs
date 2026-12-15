@@ -37,7 +37,7 @@ fn show(r: &ReadBX) -> String {
 /// `lim`.
 fn agree(x: &[u32], sa: bool, lim: (u64, u64, u64)) {
     let (_, _, _, _, mut out) = bind_read(x, sa);
-    let (ours, _) = read_budgeted(&mut out, sa, lim);
+    let (ours, _, _, _, _, _) = read_budgeted(&mut out, sa, lim);
     let want = dtd_read_bx(sa, lim, x);
     assert_eq!(
         show(&ours),
@@ -92,12 +92,12 @@ fn nested_fan_out() {
         "<!ENTITY % a '<!--x-->'> <!ENTITY % b '&#37;a;&#37;a;&#37;a;'> <!ENTITY % c '&#37;b;&#37;b;&#37;b;'> %c; %c;",
     );
     let (_, _, _, _, mut out) = bind_read(&x, false);
-    let (r, _) = read_budgeted(&mut out, false, BUDGETS[0]);
+    let (r, _, _, _, _, _) = read_budgeted(&mut out, false, BUDGETS[0]);
     let ReadBX::Ok(_, _, m) = r else {
         panic!("the reading does not succeed: {}", show(&r));
     };
     assert_eq!(m, (3, 26, 216));
-    let (r, _) = read_budgeted(&mut out, false, (2, 100, 1000));
+    let (r, _, _, _, _, _) = read_budgeted(&mut out, false, (2, 100, 1000));
     assert_eq!(show(&r), "limit depth");
 }
 

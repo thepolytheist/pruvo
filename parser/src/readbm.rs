@@ -13,14 +13,22 @@ use crate::bindstack::{after_of, itm, rest_of};
 #[cfg(verus_only)]
 use crate::dtree::sub;
 #[cfg(verus_only)]
+use crate::gepos::{gpos_ok, lemma_gpos_fill, lemma_gpos_grow, lemma_gpos_more};
+#[cfg(verus_only)]
 use crate::readb::wrap_b;
 use crate::skeleton::Part;
 #[cfg(verus_only)]
 use pruvo_spec::common::space;
 #[cfg(verus_only)]
+use pruvo_spec::dtd::p_markupdecl;
+#[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
+#[cfg(verus_only)]
+use pruvo_spec::interp::bind::atoms;
+#[cfg(verus_only)]
+use pruvo_spec::interp::dfltlegal::decls;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_plus_class;
 use pruvo_spec::interp::params::ReadBX;
@@ -470,6 +478,8 @@ pub fn mb_space(
         r@.m == g.m,
         r@.stack == g.stack,
         r@.cost >= g.cost + 1,
+        old(out)@.len() <= final(out)@.len(),
+        final(out)@.subrange(0, old(out)@.len() as int) == old(out)@,
 {
     hide(read_text_b);
     hide(wfc_pes_in_internal_subset);
@@ -536,25 +546,32 @@ pub fn mb_decl(
     st: &mut St,
     frames: &mut Vec<FB>,
     out: &mut Vec<u32>,
+    gend: &mut Vec<usize>,
+    Ghost(gs): Ghost<Seq<int>>,
     Ghost(g): Ghost<GSB>,
     sa: bool,
     Ghost(lim): Ghost<(nat, nat, nat)>,
     Ghost(tv): Ghost<Seq<Seq<u32>>>,
     Ghost(nm): Ghost<Seq<Seq<u32>>>,
-) -> (r: Ghost<GSB>)
+) -> (r: (Ghost<GSB>, Ghost<Seq<int>>))
     requires
+        gpos_ok(old(st).ge.gk@, old(st).ge.gnm@, gs, old(gend)@, g.pre),
         mb_ok(tr, old(st), old(frames)@, g, sa, lim, tv, nm),
         old(out)@ == g.pre,
         old(frames)@.len() >= 1,
         old(frames)@.last().q < itm(tr, old(frames)@.last().k as int).len(),
         itm(tr, old(frames)@.last().k as int)[old(frames)@.last().q as int].kind == Part::Decl,
     ensures
-        mb_ok(tr, final(st), final(frames)@, r@, sa, lim, tv, nm),
-        final(out)@ == r@.pre,
+        mb_ok(tr, final(st), final(frames)@, r.0@, sa, lim, tv, nm),
+        final(out)@ == r.0@.pre,
         final(frames)@.len() == old(frames)@.len(),
-        r@.m == g.m,
-        r@.stack == g.stack,
-        r@.cost >= g.cost + 1,
+        r.0@.m == g.m,
+        r.0@.stack == g.stack,
+        r.0@.cost >= g.cost + 1,
+        old(out)@.len() <= final(out)@.len(),
+        final(out)@.subrange(0, old(out)@.len() as int) == old(out)@,
+        gpos_ok(final(st).ge.gk@, final(st).ge.gnm@, r.1@, final(gend)@, final(out)@),
+        final(st).ge.gnm == old(st).ge.gnm,
 {
     hide(read_text_b);
     hide(wfc_pes_in_internal_subset);
@@ -600,6 +617,16 @@ pub fn mb_decl(
     } else {
         false
     };
+    proof {
+        lemma_st_ge(tr, &old_st, g.pre, g.own, g.stack, nm, tv);
+        assert(old_st.ge.gk@.len() == old_st.ge.gnm@.len());
+    }
+    let gid = tr.gids[e.k][e.q];
+    let was = match gid {
+        Some(gi) => gi < st.ge.gk.len() && st.ge.gk[gi] == NONE,
+        None => false,
+    };
+    let ghost gk0 = st.ge.gk@;
     let (Ghost(o1), Ghost(own1), Ghost(c1)) = crate::bind::step_decl(
         tr,
         e.k,
@@ -631,6 +658,12 @@ pub fn mb_decl(
             assert(out@ + o1 =~= out@);
         }
     }
+    proof {
+        lemma_st_ge(tr, st, g.pre + o1, own1, g.stack, nm, tv);
+        crate::atroots::lemma_atoms_decls(g.pre);
+        assert(o1 == w || o1.len() == 0);
+    }
+    let Ghost(gs2) = note_fill(tr, st, gend, e.k, e.q, was, out.len(), Ghost(gk0), Ghost(gs), Ghost(g.pre), Ghost(o1), Ghost(w), Ghost(tv));
     let ni = tr.infos[e.k].items.len();
     proof {
         assert(e.q < ni);
@@ -644,7 +677,7 @@ pub fn mb_decl(
     proof {
         assert(frames@ == fv.update(t as int, e));
     }
-    Ghost(g2)
+    (Ghost(g2), Ghost(gs2))
 }
 
 // --- A reference -------------------------------------------------------------------------------------
@@ -997,6 +1030,9 @@ pub fn mb_ref(
     ensures
         r.0 is None ==> mb_ok(tr, final(st), final(frames)@, r.1@, sa, mv(lim), tv, nm) && final(out)@ == r.1@.pre && mv(*final(m))
             == r.1@.m && r.1@.cost >= g.cost + 1,
+        final(st).ge == old(st).ge,
+        old(out)@.len() <= final(out)@.len(),
+        final(out)@.subrange(0, old(out)@.len() as int) == old(out)@,
         r.0 matches Some(x) ==> (x is Fail || x is Limit) && final(frames)@ == old(frames)@ && whole_b(
             sa,
             mv(lim),
@@ -1340,6 +1376,9 @@ pub fn mb_pop(
         final(frames)@.len() == old(frames)@.len() - 1,
         r@.m == g.m,
         r@.cost >= g.cost + 1,
+        final(st).ge == old(st).ge,
+        old(out)@.len() <= final(out)@.len(),
+        final(out)@.subrange(0, old(out)@.len() as int) == old(out)@,
 {
     hide(read_text_b);
     hide(wfc_pes_in_internal_subset);
@@ -1407,24 +1446,31 @@ proof fn lemma_cap_mono(tv: Seq<Seq<u32>>, m: (nat, nat, nat), l: (nat, nat, nat
 pub fn read_b(
     tr: &Tree,
     st: &mut St,
+    gend: &mut Vec<usize>,
+    Ghost(gs0): Ghost<Seq<int>>,
     sa: bool,
     lim: (u64, u64, u64),
     Ghost(tv): Ghost<Seq<Seq<u32>>>,
     Ghost(nm): Ghost<Seq<Seq<u32>>>,
-) -> (r: (ReadBX, Ghost<nat>))
+) -> (r: (ReadBX, Ghost<nat>, Ghost<Seq<int>>))
     requires
         tree_ok(tr, tv, nm),
         tv.len() > 0,
         st_ok(tr, old(st), Seq::empty(), Seq::empty(), Seq::empty(), nm, tv),
         !old(st).cut,
+        gpos_ok(old(st).ge.gk@, old(st).ge.gnm@, gs0, old(gend)@, Seq::empty()),
     ensures
         rbx_view(r.0) == pruvo_spec::params::dtd_read_b(sa, mv(lim), tv[0]),
         r.1@ <= cap_b(tv, mv(lim)) + 1,
+        final(st).ge.gnm == old(st).ge.gnm,
+        r.0 matches ReadBX::Ok(o, _, _) ==> gpos_ok(final(st).ge.gk@, final(st).ge.gnm@, r.2@, final(gend)@, o@),
+        r.0 matches ReadBX::Ok(o, _, _) ==> crate::getab::ge_ok(tr, &final(st).ge, o@, tv),
 {
     hide(read_text_b);
     hide(wfc_pes_in_internal_subset);
     hide(st_ok);
     hide(whole_b);
+    hide(gpos_ok);
     let ghost limn = mv(lim);
     proof {
         crate::bind::lemma_tree_node(tr, tv, nm, 0);
@@ -1436,7 +1482,14 @@ pub fn read_b(
             reveal(read_text_b);
             assert(mv((0u64, 0u64, 0u64)) == (0nat, 0nat, 0nat));
         }
-        return (ReadBX::Ok(Vec::new(), false, (0, 0, 0)), Ghost(1));
+        proof {
+            lemma_st_ge(tr, st, Seq::empty(), Seq::empty(), Seq::empty(), nm, tv);
+        }
+        let e: Vec<u32> = Vec::new();
+        proof {
+            assert(e@ =~= Seq::<u32>::empty());
+        }
+        return (ReadBX::Ok(e, false, (0, 0, 0)), Ghost(1), Ghost(gs0));
     }
     let mut frames: Vec<FB> = Vec::new();
     frames.push(FB { k: 0, q: 0, i: 0, c: 0 });
@@ -1476,8 +1529,13 @@ pub fn read_b(
     }
     let ghost bnd = cap_b(tv, limn);
     let mut fin = false;
+    let ghost mut gs = gs0;
+    let ghost gnm0 = st.ge.gnm;
     while !fin
         invariant
+            gpos_ok(st.ge.gk@, st.ge.gnm@, gs, gend@, out@),
+            st.ge.gnm == gnm0,
+            gnm0 == old(st).ge.gnm,
             mb_ok(tr, st, frames@, g, sa, limn, tv, nm),
             limn == mv(lim),
             out@ == g.pre,
@@ -1502,9 +1560,11 @@ pub fn read_b(
             if t == 0 {
                 fin = true;
             } else {
+                let ghost o0 = out@;
                 let Ghost(g2) = mb_pop(tr, st, &mut frames, &mut out, Ghost(g), sa, Ghost(limn), Ghost(tv), Ghost(nm));
                 proof {
                     g = g2;
+                    lemma_gpos_grow(st.ge.gk@, st.ge.gnm@, gs, gend@, o0, out@);
                 }
             }
         } else {
@@ -1514,18 +1574,22 @@ pub fn read_b(
             }
             match kind {
                 Part::S => {
+                    let ghost o0 = out@;
                     let Ghost(g2) = mb_space(tr, st, &mut frames, &mut out, Ghost(g), sa, Ghost(limn), Ghost(tv), Ghost(nm));
                     proof {
                         g = g2;
+                        lemma_gpos_grow(st.ge.gk@, st.ge.gnm@, gs, gend@, o0, out@);
                     }
                 },
                 Part::Decl => {
-                    let Ghost(g2) = mb_decl(tr, st, &mut frames, &mut out, Ghost(g), sa, Ghost(limn), Ghost(tv), Ghost(nm));
+                    let (Ghost(g2), Ghost(gs2)) = mb_decl(tr, st, &mut frames, &mut out, gend, Ghost(gs), Ghost(g), sa, Ghost(limn), Ghost(tv), Ghost(nm));
                     proof {
                         g = g2;
+                        gs = gs2;
                     }
                 },
                 Part::PERef => {
+                    let ghost o0 = out@;
                     let (x, Ghost(g2)) = mb_ref(tr, st, &mut frames, &mut out, &mut m, lim, Ghost(g), sa, Ghost(tv), Ghost(nm));
                     if let Some(x) = x {
                         proof {
@@ -1550,10 +1614,11 @@ pub fn read_b(
                             }
                         }
                         // The last iteration, which ends the reading, counts one step.
-                        return (x, Ghost(g.cost + 1));
+                        return (x, Ghost(g.cost + 1), Ghost(gs));
                     }
                     proof {
                         g = g2;
+                        lemma_gpos_grow(st.ge.gk@, st.ge.gnm@, gs, gend@, o0, out@);
                     }
                 },
                 _ => {
@@ -1590,16 +1655,29 @@ pub fn read_b(
             reveal(whole_b);
         }
         assert(g.pre =~= g.frs[0].acc);
+        assert(st_ok(tr, st, g.pre, g.own, g.stack, nm, tv));
+        lemma_st_ge(tr, st, g.pre, g.own, g.stack, nm, tv);
+        assert(crate::getab::ge_ok(tr, &st.ge, out@, tv));
+        assert(gpos_ok(st.ge.gk@, st.ge.gnm@, gs, gend@, out@));
     }
     // The last iteration, which finds the reading done, counts one step.
-    (ReadBX::Ok(out, st.cut, m), Ghost(g.cost + 1))
+    (ReadBX::Ok(out, st.cut, m), Ghost(g.cost + 1), Ghost(gs))
 }
 
 /// **The budgeted reading of an internal subset Bind has read** (`bind::bind_read`'s tree): with
-/// its own table of general-entity bindings, the tree's own one left as it was.
+/// its own table of general-entity bindings (`r.2`, numbered by `r.3`), the tree's own one left as
+/// it was, and where each entity's binding declaration ends in the DTD as read (`r.4`, `gepos`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64)) -> (r: (ReadBX, Ghost<nat>))
+#[allow(clippy::type_complexity)]
+pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64)) -> (r: (
+    ReadBX,
+    Ghost<nat>,
+    crate::getab::GeTab,
+    Vec<Vec<Option<usize>>>,
+    Vec<usize>,
+    Ghost<Seq<int>>,
+))
     requires
         tree_ok(&old(b).tr, old(b).tv@, old(b).nm@),
         old(b).npe as nat == old(b).nm@.len(),
@@ -1608,8 +1686,17 @@ pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64
     ensures
         rbx_view(r.0) == pruvo_spec::params::dtd_read_b(sa, mv(lim), old(b).tv@[0]),
         *final(b) == *old(b),
-        r.1@ <= cap_b(old(b).tv@, mv(lim)) + crate::peids::ids_bound(crate::dtree::lens(old(b).tv@), old(b).tv@.len() as nat) + 3
-            * crate::dtree::lens(old(b).tv@) + 5 * old(b).npe + 5,
+        r.1@ <= cap_b(old(b).tv@, mv(lim)) + crate::peids::ids_bound(crate::dtree::lens(old(b).tv@), old(b).tv@.len() as nat) + 5
+            * crate::dtree::lens(old(b).tv@) + 5 * old(b).npe + 6,
+        r.0 matches ReadBX::Ok(o, _, _) ==> gpos_ok(r.2.gk@, r.2.gnm@, r.5@, r.4@, o@) && crate::getab::ge_ok_s(
+            r.3@,
+            old(b).tr.infos@,
+            r.2.gk@,
+            r.2.gq@,
+            r.2.gnm@,
+            o@,
+            old(b).tv@,
+        ),
 {
     let ghost tv = b.tv@;
     let ghost nm = b.nm@;
@@ -1617,6 +1704,41 @@ pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64
         reveal(tree_ok);
     }
     let (mut gids2, ge2, Ghost(c0)) = crate::getab::ge_init(b.tr.texts.as_slice(), b.tr.infos.as_slice(), Ghost(tv));
+    let n = ge2.gk.len();
+    proof {
+        reveal(crate::getab::names_within);
+    }
+    let mut gend: Vec<usize> = Vec::new();
+    let ghost mut cg: nat = 0;
+    while gend.len() < n
+        invariant
+            gend@.len() <= n,
+            cg <= 2 * gend@.len(),
+        decreases n - gend@.len(),
+    {
+        gend.push(0);
+        proof {
+            cg = cg + 2;
+        }
+    }
+    let ghost gs0 = Seq::new(n as nat, |i: int| 0int);
+    proof {
+        assert forall|i: int| 0 <= i < ge2.gnm@.len() implies #[trigger] ge2.gk@[i] == NONE by {
+            if ge2.gk@[i] != NONE {
+                assert(crate::gebinds::ge_declares(Seq::empty(), ge2.gnm@[i]));
+                let e = Seq::<u32>::empty();
+                let nn = ge2.gnm@[i];
+                let ed = pruvo_spec::entity_decl::p_entity_def();
+                let j = choose|j: int| #[trigger] crate::gebinds::ge_decl_at(e, nn, j, ed);
+                assert(j == 0);
+                assert(e.subrange(j, 0) =~= e);
+                let k = choose|k: int| 0 <= k <= e.len() && #[trigger] pruvo_spec::entities::ge_decl_def(nn, ed)(e.subrange(0, k)) && pruvo_spec::params::any_text()(e.subrange(k, e.len() as int));
+                assert(e.subrange(0, k) =~= e);
+                crate::gebinds::lemma_gdd(nn, ed, e);
+            }
+        }
+        assert(gpos_ok(ge2.gk@, ge2.gnm@, gs0, gend@, Seq::empty()));
+    }
     let ghost b0 = *b;
     core::mem::swap(&mut b.tr.gids, &mut gids2);
     proof {
@@ -1624,13 +1746,87 @@ pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64
         assert(tree_ok(&b.tr, tv, nm));
     }
     let (mut st, Ghost(c1)) = crate::bind::fresh_st(&b.tr, b.npe, ge2, Ghost(tv), Ghost(nm));
-    let (r, Ghost(c2)) = read_b(&b.tr, &mut st, sa, lim, Ghost(tv), Ghost(nm));
+    let (r, Ghost(c2), Ghost(gs)) = read_b(&b.tr, &mut st, &mut gend, Ghost(gs0), sa, lim, Ghost(tv), Ghost(nm));
     core::mem::swap(&mut b.tr.gids, &mut gids2);
     proof {
         assert(*b == b0);
     }
-    // The two swaps, and this call.
-    (r, Ghost(c0 + c1 + c2 + 3))
+    // The two swaps, the loop's last test, and this call.
+    (r, Ghost(c0 + c1 + c2 + cg + 4), st.ge, gids2, gend, Ghost(gs))
+}
+
+/// The general-entity table's facts in a state of the reading.
+pub proof fn lemma_st_ge(tr: &Tree, st: &St, pre: Seq<u32>, own: Seq<u32>, stack: Seq<Seq<u32>>, nm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>)
+    requires
+        st_ok(tr, st, pre, own, stack, nm, tv),
+    ensures
+        atoms(pre),
+        crate::getab::ge_ok(tr, &st.ge, pre, tv),
+        st.ge.gk@.len() == st.ge.gnm@.len(),
+        tr.gids@.len() == tv.len(),
+        forall|i: int| 0 <= i < st.ge.gnm@.len() ==> (#[trigger] st.ge.gk@[i] != NONE) == crate::gebinds::ge_declares(pre, st.ge.gnm@[i]),
+        forall|k: int| 0 <= k < tv.len() ==> (#[trigger] tr.gids@[k])@.len() == tr.infos@[k].items@.len(),
+        forall|k: int, q: int|
+            0 <= k < tv.len() && 0 <= q < tr.gids@[k]@.len() && #[trigger] tr.gids@[k]@[q] is Some ==> tr.gids@[k]@[q]->Some_0
+                < st.ge.gnm@.len(),
+{
+}
+
+/// The record of binding declarations after `mb_decl`'s declaration `w` of item `q` of node `k`,
+/// read as `o1` after `pre`: filled for its entry when that entry was empty and is now filled.
+#[allow(clippy::too_many_arguments, clippy::collapsible_if)]
+pub fn note_fill(
+    tr: &Tree,
+    st: &St,
+    gend: &mut Vec<usize>,
+    k: usize,
+    q: usize,
+    was: bool,
+    len: usize,
+    Ghost(gk0): Ghost<Seq<usize>>,
+    Ghost(gs): Ghost<Seq<int>>,
+    Ghost(pre): Ghost<Seq<u32>>,
+    Ghost(o1): Ghost<Seq<u32>>,
+    Ghost(w): Ghost<Seq<u32>>,
+    Ghost(tv): Ghost<Seq<Seq<u32>>>,
+) -> (r: Ghost<Seq<int>>)
+    requires
+        gpos_ok(gk0, st.ge.gnm@, gs, old(gend)@, pre),
+        gk0.len() == st.ge.gnm@.len(),
+        st.ge.gk@.len() == st.ge.gnm@.len(),
+        forall|i: int| 0 <= i < st.ge.gnm@.len() ==> (#[trigger] gk0[i] != NONE) == crate::gebinds::ge_declares(pre, st.ge.gnm@[i]),
+        forall|i: int| 0 <= i < st.ge.gnm@.len() ==> (#[trigger] st.ge.gk@[i] != NONE) == crate::gebinds::ge_declares(pre + o1, st.ge.gnm@[i]),
+        k < tr.gids@.len(),
+        q < tr.gids@[k as int]@.len(),
+        tr.gids@[k as int]@[q as int] matches Some(gi) ==> gi < st.ge.gnm@.len(),
+        st.ge.gk@ == gk0 || (tr.gids@[k as int]@[q as int] matches Some(gi) && gi < gk0.len() && gk0[gi as int] == NONE
+            && st.ge.gk@ == gk0.update(gi as int, k)),
+        was == (tr.gids@[k as int]@[q as int] matches Some(gi) && gi < gk0.len() && gk0[gi as int] == NONE),
+        decls(pre),
+        o1 == w || o1.len() == 0,
+        p_markupdecl()(w),
+        k != NONE,
+        len == (pre + o1).len(),
+    ensures
+        gpos_ok(st.ge.gk@, st.ge.gnm@, r@, final(gend)@, pre + o1),
+{
+    let gid = tr.gids[k][q];
+    if let Some(gi) = gid {
+        if was && st.ge.gk[gi] != NONE {
+            proof {
+                if o1.len() == 0 {
+                    assert(pre + o1 =~= pre);
+                }
+                lemma_gpos_fill(gk0, st.ge.gnm@, gs, gend@, pre, o1, gi as int, k);
+            }
+            gend.set(gi, len);
+            return Ghost(gs.update(gi as int, pre.len() as int));
+        }
+    }
+    proof {
+        lemma_gpos_more(gk0, st.ge.gnm@, gs, gend@, pre, o1);
+    }
+    Ghost(gs)
 }
 
 } // verus!
