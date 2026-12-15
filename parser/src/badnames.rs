@@ -343,6 +343,7 @@ pub fn bad_names(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): G
         names_ok(&r.1, pre, external_def()),
         names_ok(&r.2, pre, entity_value_lt()),
         r.0.v@.len() <= lens(tv) && r.1.v@.len() <= lens(tv) && r.2.v@.len() <= lens(tv),
+        wrange(r.0.v@, 0, r.0.v@.len() as int) <= 3 * lens(tv) && wrange(r.1.v@, 0, r.1.v@.len() as int) <= 3 * lens(tv),
         r.3@ <= 61 * lens(tv) + 3 * sort_bound(3 * lens(tv), lens(tv)) + tv.len() + 4,
 {
     hide(ge_ok);
