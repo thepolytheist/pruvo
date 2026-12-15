@@ -7,6 +7,7 @@
 //! and its `<`s. Each result is proven equal to its constraint over the references the document
 //! element reaches (`docroots::root_reach`).
 
+use crate::badnames::Names;
 #[cfg(verus_only)]
 use crate::bind::NONE;
 use crate::charref::char_ref;
@@ -17,6 +18,10 @@ use crate::gebinds::ge_declares;
 #[cfg(verus_only)]
 use crate::gerts::{rt_def, rt_ok};
 use crate::getab::GeTab;
+use crate::kindflags::kind_flags;
+use crate::namechecks::none_flagged_x;
+#[cfg(verus_only)]
+use crate::namechecks::{lemma_none_bound, none_bound};
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::esum;
@@ -28,7 +33,11 @@ use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
+use crate::sortnames::wrange;
+#[cfg(verus_only)]
 use pruvo_spec::element::{p_content, p_element};
+#[cfg(verus_only)]
+use pruvo_spec::entities::{external_def, unparsed_def};
 #[cfg(verus_only)]
 use pruvo_spec::expansion::element_refs;
 #[cfg(verus_only)]
@@ -302,7 +311,7 @@ proof fn lemma_rw_step(rts: Seq<Option<Vec<u32>>>, j: int)
 /// The four constraints at the marked nodes `marks` (the search from the document element's
 /// references): `res.0[c]` is whether constraint `c` holds at every marked node. Per entry, its two
 /// nodes; per marked node with a replacement text, its character references and, in an attribute
-/// value, its `<`s. At most `1000 * rw(rts) + 3 * |rts| + 1` steps.
+/// value, its `<`s. At most `1000 * rw(rts) + 3 * |rts| + 5` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(unused_variables, clippy::vec_init_then_push)]
@@ -317,7 +326,7 @@ pub fn text_checks(gr: &RGraph, rts: &[Option<Vec<u32>>], marks: &[bool], g: &Ge
         res.0@.len() == 4,
         forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == forall|j: int, b: bool|
             0 <= j < rts@.len() && #[trigger] marks@[node(j, b)] ==> text_ok(c, o, b, g.gnm@[j]),
-        res.1@ <= 1000 * rw(rts@, rts@.len() as int) + 3 * rts@.len() + 1,
+        res.1@ <= 1000 * rw(rts@, rts@.len() as int) + 3 * rts@.len() + 5,
 {
     let n = rts.len();
     let mut ok: Vec<bool> = Vec::new();
@@ -326,7 +335,8 @@ pub fn text_checks(gr: &RGraph, rts: &[Option<Vec<u32>>], marks: &[bool], g: &Ge
     ok.push(true);
     ok.push(true);
     let mut j: usize = 0;
-    let ghost mut cost: int = 0;
+    // The four pushes of the flags.
+    let ghost mut cost: int = 4;
     while j < n
         invariant
             path_ctx(gr, rts@, g, o, bs),
@@ -336,7 +346,7 @@ pub fn text_checks(gr: &RGraph, rts: &[Option<Vec<u32>>], marks: &[bool], g: &Ge
             ok@.len() == 4,
             forall|c: int| 0 <= c < 4 ==> #[trigger] ok@[c] == forall|j2: int, b: bool|
                 0 <= j2 < j && #[trigger] marks@[node(j2, b)] ==> text_ok(c, o, b, g.gnm@[j2]),
-            0 <= cost <= 1000 * rw(rts@, j as int) + 3 * j,
+            0 <= cost <= 1000 * rw(rts@, j as int) + 3 * j + 4,
         decreases n - j,
     {
         let ghost ok0 = ok@;
@@ -519,35 +529,49 @@ pub proof fn lemma_all_ok(
     }
 }
 
-/// The four constraints over the references the document element `t[i..j]` reaches: `res.0[c]` is
-/// `all_ok(c, o, ns)`, with `res.1` the element's references `ns`. Its roots (`doc_roots`), the
-/// search from them (`reach_marks`), and the checks at the marked nodes (`text_checks`).
+/// The six constraints over the references the document element `t[i..j]` reaches: `res.0[c]` is
+/// `all_ok(c, o, ns)` (Legal Character, `content`, No `<`, the `AttValue` text), `res.1` is Parsed
+/// Entity and `res.2` No External Entity References (`namechecks::none_bound`), with `res.3` the
+/// element's references `ns`. Its roots (`doc_roots`), the search from them (`reach_marks`), the
+/// checks at the marked nodes (`text_checks`), and the kind flags of the entries (`kind_flags`) read
+/// at the marked nodes (`none_flagged_x`). `unp` and `ext` list the names the DTD as read binds to
+/// unparsed and to external entities (`badnames::bad_names`).
 #[verifier::spinoff_prover]
-#[verifier::rlimit(60)]
-#[allow(clippy::too_many_arguments)]
-pub fn doc_text_checks(
+#[verifier::rlimit(80)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn doc_checks(
     t: &[u32],
     i: usize,
     j: usize,
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
-    nl: &crate::badnames::Names,
+    nl: &Names,
     ids: &[usize],
     g: &GeTab,
+    unp: &Names,
+    ext: &Names,
     Ghost(o): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (res: (Vec<bool>, Ghost<Seq<RefT>>, Ghost<nat>))
+) -> (res: (Vec<bool>, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
         path_ctx(gr, rts@, g, o, bs),
         esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
         crate::rgraph::names_ok(nl, ids@, g, o),
+        crate::badnames::names_ok(unp, o, unparsed_def()),
+        crate::badnames::names_ok(ext, o, external_def()),
     ensures
-        element_refs()(t@.subrange(i as int, j as int), res.1@),
+        element_refs()(t@.subrange(i as int, j as int), res.3@),
         res.0@.len() == 4,
-        forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.1@),
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 6 * (j - i) + 1002 * rw(rts@, rts@.len() as int) + 9 * rts@.len() + 10,
+        forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.3@),
+        res.1 == none_bound(o, res.3@, unparsed_def(), false),
+        res.2 == none_bound(o, res.3@, external_def(), true),
+        res.4@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i) + 2 * wrange(unp.v@, 0, unp.v@.len() as int) + 2 * wrange(
+            ext.v@,
+            0,
+            ext.v@.len() as int,
+        )) + 7 * (j - i) + 1002 * rw(rts@, rts@.len() as int) + 17 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 20,
 {
     let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
     proof {
@@ -570,7 +594,20 @@ pub fn doc_text_checks(
             lemma_all_ok(gr, rts@, g, o, bs, ns, roots@, marks@, c);
         }
     }
-    (ok, Ghost(ns), Ghost((c0 + c1 + c2 + 1) as nat))
+    let (fu, Ghost(c3)) = kind_flags(unp, nl, ids, g, Ghost(o), Ghost(unparsed_def()));
+    let (fx, Ghost(c4)) = kind_flags(ext, nl, ids, g, Ghost(o), Ghost(external_def()));
+    let (pe, Ghost(c5)) = none_flagged_x(marks.as_slice(), fu.as_slice(), false);
+    let (ne, Ghost(c6)) = none_flagged_x(marks.as_slice(), fx.as_slice(), true);
+    proof {
+        lemma_none_bound(gr, rts@, g, o, bs, ns, roots@, marks@, fu@, unparsed_def(), false);
+        lemma_none_bound(gr, rts@, g, o, bs, ns, roots@, marks@, fx@, external_def(), true);
+        let lg = clog(nl.v@.len() as nat);
+        let wu = wrange(unp.v@, 0, unp.v@.len() as int);
+        let wx = wrange(ext.v@, 0, ext.v@.len() as int);
+        assert((lg + 1) * (5 * (j - i)) + 2 * (lg + 1) * wu + 2 * (lg + 1) * wx == (lg + 1) * (5 * (j - i) + 2 * wu + 2 * wx))
+            by (nonlinear_arith);
+    }
+    (ok, pe, ne, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + 1) as nat))
 }
 
 } // verus!

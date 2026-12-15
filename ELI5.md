@@ -72,7 +72,10 @@ The project is built in layers, and today only the first one has real code:
   refers to which (`rgraph.rs`). A search of that graph from the document element's references
   (`docroots.rs`, `reach.rs`) finds every entity they lead to, and the replacement texts found are
   checked for four rules: legal character references, well-formed content where read in content,
-  and no `<` and only attribute-value text where read in an attribute value (`rtchecks.rs`). Most of the recognizers are proven to find exactly where the
+  and no `<` and only attribute-value text where read in an attribute value (`rtchecks.rs`). The
+  entities found are also checked against two lists of names, those bound to unparsed entities and
+  those bound to external ones, which may not be reached at all, or in an attribute value
+  (`kindflags.rs`, `namechecks.rs`). Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

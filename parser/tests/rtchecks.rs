@@ -1,17 +1,17 @@
-//! The four constraints on the replacement texts the document element reaches
-//! (`rtchecks::doc_text_checks`) give the spec's answers: the references reached are found again
-//! from the spec's checkers (the element's references by `interp::refscan::element_refs_of`, the
+//! The six constraints on the references the document element reaches (`rtchecks::doc_checks`)
+//! give the spec's answers: the references reached are found again from the spec's checkers (the element's references by `interp::refscan::element_refs_of`, the
 //! replacement texts of `interp::entities::internal_entities_of` over the DTD as read, and their
 //! references by `rt_refs_of`), and each constraint is checked on them directly. On hand-picked
 //! documents, and on those of the W3C suite once it has been fetched (`scripts/fetch-xmlts.sh`).
 
 mod common;
 
+use pruvo_parser::badnames::bad_names;
 use pruvo_parser::bind::{RdX, bind_read};
 use pruvo_parser::gerts::{ge_names, ge_rts};
 use pruvo_parser::rgraph::build_graph;
-use pruvo_parser::rtchecks::doc_text_checks;
-use pruvo_spec::interp::entities::internal_entities_of;
+use pruvo_parser::rtchecks::doc_checks;
+use pruvo_spec::interp::entities::{internal_entities_of, kind_names};
 use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
 use pruvo_spec::interp::refgraph::char_refs_ok;
 use pruvo_spec::interp::refscan::{element_refs_of, rt_char_refs_of, rt_refs_of};
@@ -24,7 +24,7 @@ fn u(s: &str) -> Vec<u32> {
 
 /// The four results, ours and the spec's, for the document `t`; `None` when it is not a document
 /// or the reading of its internal subset fails.
-fn both(t: &[u32]) -> Option<([bool; 4], [bool; 4])> {
+fn both(t: &[u32]) -> Option<([bool; 6], [bool; 6])> {
     let (s, _) = pruvo_parser::document::rec_document(t);
     let s = s?;
     let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
@@ -40,7 +40,8 @@ fn both(t: &[u32]) -> Option<([bool; 4], [bool; 4])> {
     let (gn, _) = ge_names(&out.tr, &out.ge, Ghost::assume_new(), Ghost::assume_new());
     let (gr, _) = build_graph(&rts, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
     let (i, j) = (s.body.el_start, s.body.el_end);
-    let (ok, _, _) = doc_text_checks(
+    let (unp, ext, _, _) = bad_names(&out.tr, &out.ge, Ghost::assume_new(), Ghost::assume_new());
+    let (ok, pe, ne, _, _) = doc_checks(
         t,
         i,
         j,
@@ -49,10 +50,12 @@ fn both(t: &[u32]) -> Option<([bool; 4], [bool; 4])> {
         &gn.names,
         &gn.ids,
         &out.ge,
+        &unp,
+        &ext,
         Ghost::assume_new(),
         Ghost::assume_new(),
     );
-    let ours = [ok[0], ok[1], ok[2], ok[3]];
+    let ours = [ok[0], ok[1], ok[2], ok[3], pe, ne];
 
     // The spec's side: the references reached from the element, by a search over names.
     let ReadBX::Ok(o, _, _) = dtd_read_bx(sa, (1 << 20, 1 << 40, 1 << 40), x) else {
@@ -73,8 +76,16 @@ fn both(t: &[u32]) -> Option<([bool; 4], [bool; 4])> {
             todo.extend(refs);
         }
     }
-    let mut want = [true; 4];
+    let mut want = [true; 6];
+    let unparsed: BTreeSet<Vec<u32>> = kind_names(&o, 0).into_iter().collect();
+    let external: BTreeSet<Vec<u32>> = kind_names(&o, 1).into_iter().collect();
     for (a, n) in &seen {
+        if unparsed.contains(n) {
+            want[4] = false;
+        }
+        if *a && external.contains(n) {
+            want[5] = false;
+        }
         let Some(r) = rt.get(n) else { continue };
         if let Some(cs) = rt_char_refs_of(*a, r)
             && !char_refs_ok(&cs)
@@ -94,7 +105,7 @@ fn both(t: &[u32]) -> Option<([bool; 4], [bool; 4])> {
     Some((ours, want))
 }
 
-fn agree(t: &[u32]) -> Option<[bool; 4]> {
+fn agree(t: &[u32]) -> Option<[bool; 6]> {
     let (ours, want) = both(t)?;
     assert_eq!(
         ours,
@@ -109,47 +120,65 @@ fn agree(t: &[u32]) -> Option<[bool; 4]> {
 
 #[test]
 fn hand_picked() {
-    let cases: [(&str, [bool; 4]); 13] = [
-        ("<r/>", [true; 4]),
-        ("<!DOCTYPE r [<!ENTITY a 'x'>]><r>&a;</r>", [true; 4]),
+    let cases: [(&str, [bool; 6]); 17] = [
+        ("<r/>", [true; 6]),
+        ("<!DOCTYPE r [<!ENTITY a 'x'>]><r>&a;</r>", [true; 6]),
         // `&#0;` is read when the entity is declared: no replacement text, so nothing to check.
-        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r>&a;</r>", [true; 4]),
+        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r>&a;</r>", [true; 6]),
         (
             "<!DOCTYPE r [<!ENTITY a '&#38;#0;'>]><r>&a;</r>",
-            [false, true, true, true],
+            [false, true, true, true, true, true],
         ),
-        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r/>", [true; 4]),
+        ("<!DOCTYPE r [<!ENTITY a '&#0;'>]><r/>", [true; 6]),
         (
             "<!DOCTYPE r [<!ENTITY a '&b;'><!ENTITY b '&#38;#1;'>]><r>&a;</r>",
-            [false, true, true, true],
+            [false, true, true, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '<x>'>]><r>&a;</r>",
-            [true, false, true, true],
+            [true, false, true, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&#60;'>]><r q='&a;'/>",
-            [true, true, false, false],
+            [true, true, false, false, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&#60;'>]><r>&a;</r>",
-            [true, false, true, true],
+            [true, false, true, true, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&#38;'>]><r q='&a;'/>",
-            [true, true, true, false],
+            [true, true, true, false, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '<p q=\"&b;\"/>'><!ENTITY b 'v&#38;'>]><r>&a;</r>",
-            [true, true, true, false],
+            [true, true, true, false, true, true],
         ),
         (
             "<!DOCTYPE r [<!ENTITY a '&a;'>]><r>&a;&undeclared;</r>",
-            [true; 4],
+            [true; 6],
         ),
         (
             "<!DOCTYPE r [<!ENTITY b '&#38;#0;'><!ENTITY a '&c;'>]><r q='&a;'/>",
-            [true; 4],
+            [true; 6],
+        ),
+        // Parsed Entity: an unparsed entity reached, directly or through a replacement text.
+        (
+            "<!DOCTYPE r [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY a '&u;'>]><r>&a;</r>",
+            [true, true, true, true, false, true],
+        ),
+        (
+            "<!DOCTYPE r [<!NOTATION n SYSTEM 'n'><!ENTITY u SYSTEM 'u' NDATA n><!ENTITY a '&u;'>]><r/>",
+            [true; 6],
+        ),
+        // No External Entity References: an external entity reached in an attribute value only.
+        (
+            "<!DOCTYPE r [<!ENTITY x SYSTEM 'x'><!ENTITY a '&x;'><!ENTITY b '<p q=\"&a;\"/>'>]><r>&b;</r>",
+            [true, true, true, true, true, false],
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY x SYSTEM 'x'><!ENTITY a '&x;'>]><r>&a;</r>",
+            [true; 6],
         ),
     ];
     for (s, want) in cases {
@@ -178,6 +207,6 @@ fn w3c_suite() {
     }
     assert!(seen > 0, "no suite document read");
     eprintln!(
-        "The four constraints agreed with the spec on {seen} suite documents, {broken} breaking one"
+        "The six constraints agreed with the spec on {seen} suite documents, {broken} breaking one"
     );
 }
