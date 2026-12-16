@@ -98,7 +98,7 @@ fn agree(x: &[u32]) -> Option<(bool, usize)> {
 
 #[test]
 fn hand_picked() {
-    let cases: [(&str, bool); 10] = [
+    let cases: [(&str, bool); 11] = [
         ("", true),
         ("<!ATTLIST e a CDATA 'v'>", true),
         ("<!ATTLIST e a CDATA '&amp;&lt;'>", true),
@@ -119,6 +119,12 @@ fn hand_picked() {
         (
             "<!ENTITY % p '<!ENTITY b \"y\">'> %p; <!ATTLIST e a CDATA '&b;'>",
             false,
+        ),
+        // Each declaration against the table as it stands there: `b` is declared between the two,
+        // so the second passes, which a stale table would fail.
+        (
+            "<!ENTITY a 'x'><!ATTLIST e a CDATA '&a;'><!ENTITY b 'y'><!ATTLIST f b CDATA '&b;'>",
+            true,
         ),
         // A default value that is not used still counts; `#IMPLIED` has none.
         (

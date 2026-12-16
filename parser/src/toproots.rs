@@ -1,11 +1,12 @@
 //! The default values of the internal subset itself (decision 0018, step 5d; decision 0020; WFC
 //! Entity Declared on default values, `expansion::default_reachable_declaring`). That constraint
 //! looks only at the roots of `params::dtd_roots` that are in the internal subset itself (`top`),
-//! each with the subset's own declarations before it (`own`), and only where it applies, which is
-//! with `standalone='yes'` or with no parameter-entity reference in the subset
-//! (`entities::prolog_declaring`). There the reading never reaches its cutoff (§5.1), so those roots
-//! are exactly the subset's own [52] `AttlistDecl` items, in order, each with the subset's items
-//! before it other than its parameter-entity references (`lemma_tops_dtd`).
+//! each with the subset's own declarations before it (`own`), and only where it applies
+//! (`entities::prolog_declaring`): with `standalone='yes'`, or with an internal-only DTD, one with
+//! no external identifier, whose subset has no parameter-entity reference. In both cases the
+//! reading never reaches its cutoff (§5.1), which is all `lemma_tops_dtd` needs (`sa`, or no
+//! reference item): those roots are then exactly the subset's own [52] `AttlistDecl` items, in
+//! order, each with the subset's items before it other than its parameter-entity references.
 
 #[cfg(verus_only)]
 use crate::bind::{

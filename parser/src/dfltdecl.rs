@@ -6,8 +6,9 @@
 //! Where the WFC applies, those default values are the subset's own `AttlistDecl` items, each read
 //! against the subset's own text before it (`toproots::lemma_tops_dtd`). The table of the subset as
 //! written (`rawtab`), built item by item, describes exactly that text when it reaches an
-//! `AttlistDecl` item, so `att_tables` copies it there; each copy then serves the graph, the
-//! search and the checks of `declchecks` unchanged.
+//! `AttlistDecl` item, so `dflt_declared` checks each one there, against the table as it stands;
+//! the graph, the search and the checks of `declchecks` serve it unchanged, and nothing is copied or
+//! kept.
 
 use crate::bind::NONE;
 use crate::bind::Tree;
@@ -72,290 +73,22 @@ use vstd::slice::slice_subrange;
 
 verus! {
 
-/// A table copied at item `q`.
-pub struct AttTab {
-    pub q: usize,
-    pub g: GeTab,
-}
-
-/// A copy of the table `g`, one step and two pushes per name.
-pub fn copy_tab(g: &GeTab) -> (res: (GeTab, Ghost<nat>))
-    requires
-        g.gk@.len() == g.gq@.len(),
-    ensures
-        res.0.gk@ == g.gk@,
-        res.0.gq@ == g.gq@,
-        res.0.gnm@ == g.gnm@,
-        res.1@ <= 3 * g.gk@.len() + 1,
-{
-    let n = g.gk.len();
-    let mut gk: Vec<usize> = Vec::new();
-    let mut gq: Vec<usize> = Vec::new();
-    let mut i: usize = 0;
-    while i < n
-        invariant
-            n == g.gk@.len(),
-            n == g.gq@.len(),
-            i <= n,
-            gk@ == g.gk@.subrange(0, i as int),
-            gq@ == g.gq@.subrange(0, i as int),
-        decreases n - i,
-    {
-        gk.push(g.gk[i]);
-        gq.push(g.gq[i]);
-        i += 1;
-        proof {
-            assert(gk@ =~= g.gk@.subrange(0, i as int));
-            assert(gq@ =~= g.gq@.subrange(0, i as int));
-        }
-    }
-    proof {
-        assert(gk@ =~= g.gk@);
-        assert(gq@ =~= g.gq@);
-    }
-    (GeTab { gk, gq, gnm: Ghost(g.gnm@) }, Ghost((3 * n + 1) as nat))
-}
-
-/// What a copy at item `q` describes: the subset's own text before `q` (`ge_ok_s`), which declares
+/// What the table `g` at item `q` describes: the subset's own text before `q` (`ge_ok_s`), which declares
 /// a general entity exactly when one of the declaration items before `q` does.
-pub open spec fn snap_ok(tr: &Tree, a: &AttTab, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>) -> bool {
+pub open spec fn snap_ok(tr: &Tree, q: int, g: &GeTab, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>) -> bool {
     let t0 = tv[0];
     let v = tr.infos@[0].items@;
-    let y = own_before(t0, v, a.q as int);
-    &&& a.q < v.len()
-    &&& a.g.gnm@ == gnm
-    &&& ge_ok_s(tr.gids@, tr.infos@, a.g.gk@, a.g.gq@, gnm, y, tv)
+    let y = own_before(t0, v, q);
+    &&& q < v.len()
+    &&& g.gnm@ == gnm
+    &&& ge_ok_s(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, y, tv)
     &&& atoms(y)
-    &&& forall|n: Seq<u32>| #[trigger] ge_declares(y, n) == (p_name_grammar()(n) && exists|r: int| 0 <= r < a.q && #[trigger] named_at(t0, v, r, n))
+    &&& forall|n: Seq<u32>| #[trigger] ge_declares(y, n) == (p_name_grammar()(n) && exists|r: int| 0 <= r < q && #[trigger] named_at(t0, v, r, n))
     &&& forall|i: int|
-        0 <= i < gnm.len() && #[trigger] a.g.gk@[i] != NONE ==> a.g.gk@[i] == 0 && first_named(t0, v, a.g.gq@[i] as int, gnm[i])
+        0 <= i < gnm.len() && #[trigger] g.gk@[i] != NONE ==> g.gk@[i] == 0 && first_named(t0, v, g.gq@[i] as int, gnm[i])
 }
 
-/// The copies `a` are, in order, at the `AttlistDecl` items before `q`.
-pub open spec fn snaps_at(tr: &Tree, a: Seq<AttTab>, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int) -> bool {
-    let t0 = tv[0];
-    let v = tr.infos@[0].items@;
-    &&& a.len() == att_upto(t0, v, q).len()
-    &&& forall|k: int|
-        #![trigger a[k]]
-        0 <= k < a.len() ==> snap_ok(tr, &a[k], gnm, tv) && a[k].q < q && att_upto(t0, v, q)[k] == (
-            own_before(t0, v, a[k].q as int),
-            sub(t0, v[a[k].q as int]),
-        )
-}
-
-/// The table of the subset as written, copied at each `AttlistDecl` item (`snaps_at`): as
-/// `rawtab::raw_table`, and a copy per `AttlistDecl` item.
-#[verifier::spinoff_prover]
-#[verifier::rlimit(300)]
-#[allow(clippy::single_match, clippy::collapsible_match)]
-pub fn att_tables(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (Vec<AttTab>, Ghost<nat>))
-    requires
-        root_ok(tr, gnm, tv),
-        tr.texts@.len() == tv.len(),
-        forall|k: int| 0 <= k < tv.len() ==> #[trigger] tr.texts@[k]@ == tv[k],
-        n == gnm.len(),
-        gnm.len() <= usize::MAX,
-    ensures
-        snaps_at(tr, res.0@, gnm, tv, tr.infos@[0].items@.len() as int),
-        res.1@ <= 3 * n + tr.infos@[0].items@.len() + 1 + res.0@.len() * (3 * n + 2),
-{
-    let mut gk: Vec<usize> = Vec::new();
-    let mut gq: Vec<usize> = Vec::new();
-    let mut z: usize = 0;
-    while z < n
-        invariant
-            z <= n,
-            gk@.len() == z,
-            gq@.len() == z,
-            forall|i: int| 0 <= i < z ==> #[trigger] gk@[i] == NONE,
-        decreases n - z,
-    {
-        gk.push(NONE);
-        gq.push(0);
-        z += 1;
-    }
-    let mut g = GeTab { gk, gq, gnm: Ghost(gnm) };
-    let ghost t0 = tv[0];
-    let ghost v = tr.infos@[0].items@;
-    let ghost mut pre: Seq<u32> = Seq::empty();
-    proof {
-        crate::getab::lemma_empty_declares();
-        lemma_atoms_empty();
-        assert(items_tile(t0, v, 0, t0.len() as int, subset_kind()));
-        assert(pre == own_before(t0, v, 0));
-    }
-    let items = &tr.infos[0].items;
-    let text = &tr.texts[0];
-    let m = items.len();
-    let mut out: Vec<AttTab> = Vec::new();
-    let ghost mut cost: int = 0;
-    let mut q: usize = 0;
-    while q < m
-        invariant
-            root_ok(tr, gnm, tv),
-            tr.texts@.len() == tv.len(),
-            forall|k: int| 0 <= k < tv.len() ==> #[trigger] tr.texts@[k]@ == tv[k],
-            text@ == t0,
-            n == gnm.len(),
-            gnm.len() <= usize::MAX,
-            t0 == tv[0],
-            v == tr.infos@[0].items@,
-            items@ == v,
-            m == v.len(),
-            q <= m,
-            g.gnm@ == gnm,
-            g.gk@.len() == n,
-            g.gq@.len() == n,
-            ge_ok_s(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv),
-            atoms(pre),
-            pre == own_before(t0, v, q as int),
-            forall|i: int|
-                0 <= i < n && #[trigger] g.gk@[i] != NONE ==> g.gk@[i] == 0 && (g.gq@[i] as int) < q && first_named(
-                    t0,
-                    v,
-                    g.gq@[i] as int,
-                    gnm[i],
-                ),
-            forall|i: int, r: int|
-                0 <= i < n && 0 <= r < q && p_name_grammar()(gnm[i]) && #[trigger] g.gk@[i] == NONE ==> !#[trigger] named_at(
-                    t0,
-                    v,
-                    r,
-                    gnm[i],
-                ),
-            snaps_at(tr, out@, gnm, tv, q as int),
-            0 <= cost <= q + out@.len() * (3 * n + 2),
-        decreases m - q,
-    {
-        let it = items[q];
-        let ghost w = item_text(tr.infos@, tv, 0, q as int);
-        let ghost gk0 = g.gk@;
-        let ghost gq0 = g.gq@;
-        let ghost out0 = out@;
-        proof {
-            assert(items_tile(t0, v, 0, t0.len() as int, subset_kind()));
-            assert(crate::skeleton::item_ok(t0, v[q as int]) && subset_kind()(v[q as int].kind));
-            assert(w == t0.subrange(it.start as int, it.end as int));
-            assert(w == sub(t0, v[q as int]));
-            assert(tr.gids@[0]@.len() == v.len());
-            reveal_with_fuel(att_upto, 2);
-            reveal_with_fuel(own_before, 2);
-        }
-        match it.kind {
-            Part::Decl => {
-                proof {
-                    lemma_atoms_one(w);
-                    crate::atroots::lemma_is_attlist(w);
-                    assert(it.start + 2 < it.end);
-                }
-                proof {
-                    assert(w[1] == t0[it.start + 1] && w[2] == t0[it.start + 2]);
-                }
-                if text[it.start + 1] == 0x21 && text[it.start + 2] == 0x41 {
-                    let (c, Ghost(cc)) = copy_tab(&g);
-                    proof {
-                        assert(p_attlist_decl()(w));
-                        lemma_snap(tr, &g, gnm, tv, pre, q as int);
-                        assert(snap_ok(tr, &AttTab { q, g: c }, gnm, tv));
-                    }
-                    out.push(AttTab { q, g: c });
-                    proof {
-                        assert(out@ == out0.push(out@[out0.len() as int]));
-                        lemma_snaps_push(tr, out0, out@[out0.len() as int], gnm, tv, q as int);
-                        let k0 = out0.len() as int;
-                        let nn = n as int;
-                        assert((k0 + 1) * (3 * nn + 2) == k0 * (3 * nn + 2) + 3 * nn + 2) by (nonlinear_arith);
-                        cost = cost + cc + 1;
-                    }
-                } else {
-                    proof {
-                        assert(!p_attlist_decl()(w));
-                        lemma_snaps_keep(tr, out0, gnm, tv, q as int);
-                    }
-                }
-                match tr.gids[0][q] {
-                    Some(i) => {
-                        if g.gk[i] == NONE {
-                            proof {
-                                assert(tr.gids@[0]@[q as int] is Some);
-                                lemma_ge_new(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv, 0, q as int, i);
-                            }
-                            g.gk.set(i, 0);
-                            g.gq.set(i, q);
-                            proof {
-                                assert(ge_name_of(t0, v[q as int]) == Some(gnm[i as int]));
-                                assert(p_name_grammar()(gnm[i as int]));
-                                lemma_named_gid(tr, gnm, tv, q as int, i as int);
-                                assert forall|r: int| 0 <= r < q implies !#[trigger] named_at(t0, v, r, gnm[i as int]) by {
-                                    assert(gk0[i as int] == NONE);
-                                }
-                                assert(first_named(t0, v, q as int, gnm[i as int]));
-                            }
-                        } else {
-                            proof {
-                                lemma_ge_known_decl(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv, 0, q as int);
-                            }
-                        }
-                    },
-                    None => {
-                        proof {
-                            lemma_ge_known_decl(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv, 0, q as int);
-                        }
-                    },
-                }
-                proof {
-                    let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(pre, b);
-                    let b2 = choose|b: Seq<int>| #[trigger] atoms_ok(w, b);
-                    lemma_atoms_cat(pre, b1, w, b2);
-                    pre = pre + w;
-                }
-            },
-            Part::S => {
-                proof {
-                    lemma_snaps_keep(tr, out0, gnm, tv, q as int);
-                    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), w);
-                    lemma_spaces(w);
-                    lemma_ge_known(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, w, tv);
-                    let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(pre, b);
-                    let b2 = choose|b: Seq<int>| #[trigger] atoms_ok(w, b);
-                    lemma_atoms_cat(pre, b1, w, b2);
-                    pre = pre + w;
-                }
-            },
-            _ => {
-                proof {
-                    lemma_snaps_keep(tr, out0, gnm, tv, q as int);
-                }
-            },
-        }
-        proof {
-            assert forall|i: int, r: int|
-                0 <= i < n && 0 <= r < q + 1 && p_name_grammar()(gnm[i]) && #[trigger] g.gk@[i] == NONE implies !#[trigger] named_at(
-                t0,
-                v,
-                r,
-                gnm[i],
-            ) by {
-                assert(gk0[i] == NONE);
-                if r == q {
-                    lemma_named_gid(tr, gnm, tv, q as int, i);
-                    if tr.gids@[0]@[q as int] == Some(i as usize) {
-                        assert(v[q as int].kind == Part::Decl) by {
-                            assert(ge_name_of(t0, v[q as int]) is Some);
-                        }
-                    }
-                }
-            }
-            assert(pre == own_before(t0, v, q + 1));
-            cost = cost + 1;
-        }
-        q += 1;
-    }
-    (out, Ghost((3 * n + 1 + cost) as nat))
-}
-
-/// The table at item `q` of the loop of `att_tables` describes the subset's own text before `q`,
+/// The table at item `q` of the loop of `dflt_declared` describes the subset's own text before `q`,
 /// which declares a general entity exactly when a declaration item before `q` does.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
@@ -410,60 +143,6 @@ proof fn lemma_snap(tr: &Tree, g: &GeTab, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>,
     }
 }
 
-/// An item other than an `AttlistDecl` adds no copy.
-proof fn lemma_snaps_keep(tr: &Tree, a: Seq<AttTab>, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int)
-    requires
-        snaps_at(tr, a, gnm, tv, q),
-        0 <= q < tr.infos@[0].items@.len(),
-        !(tr.infos@[0].items@[q].kind == Part::Decl && p_attlist_decl()(sub(tv[0], tr.infos@[0].items@[q]))),
-    ensures
-        snaps_at(tr, a, gnm, tv, q + 1),
-{
-    let t0 = tv[0];
-    let v = tr.infos@[0].items@;
-    assert(att_upto(t0, v, q + 1) =~= att_upto(t0, v, q));
-    assert forall|k: int|
-        0 <= k < a.len() implies snap_ok(tr, &#[trigger] a[k], gnm, tv) && a[k].q < q + 1 && att_upto(t0, v, q + 1)[k] == (
-        own_before(t0, v, a[k].q as int),
-        sub(t0, v[a[k].q as int]),
-    ) by {
-        assert(att_upto(t0, v, q)[k] == (own_before(t0, v, a[k].q as int), sub(t0, v[a[k].q as int])));
-    }
-}
-
-/// An `AttlistDecl` item adds its copy.
-proof fn lemma_snaps_push(tr: &Tree, a: Seq<AttTab>, x: AttTab, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int)
-    requires
-        snaps_at(tr, a, gnm, tv, q),
-        0 <= q < tr.infos@[0].items@.len(),
-        x.q == q,
-        snap_ok(tr, &x, gnm, tv),
-        tr.infos@[0].items@[q].kind == Part::Decl && p_attlist_decl()(sub(tv[0], tr.infos@[0].items@[q])),
-    ensures
-        snaps_at(tr, a.push(x), gnm, tv, q + 1),
-{
-    let t0 = tv[0];
-    let v = tr.infos@[0].items@;
-    let a2 = a.push(x);
-    let u = att_upto(t0, v, q);
-    assert(att_upto(t0, v, q + 1) == u + seq![(own_before(t0, v, q), sub(t0, v[q]))]);
-    assert forall|k: int|
-        0 <= k < a2.len() implies snap_ok(tr, &#[trigger] a2[k], gnm, tv) && a2[k].q < q + 1 && att_upto(t0, v, q + 1)[k] == (
-        own_before(t0, v, a2[k].q as int),
-        sub(t0, v[a2[k].q as int]),
-    ) by {
-        let u2 = att_upto(t0, v, q + 1);
-        if k < a.len() {
-            assert(a2[k] == a[k]);
-            assert(u2[k] == u[k]);
-            assert(u[k] == (own_before(t0, v, a[k].q as int), sub(t0, v[a[k].q as int])));
-        } else {
-            assert(a2[k] == x);
-            assert(u2[k] == (own_before(t0, v, q), sub(t0, v[q])));
-        }
-    }
-}
-
 // --- One default value -------------------------------------------------------------------------------
 
 /// WFC Entity Declared on the default values of the `AttlistDecl` `d` read against `y`: every
@@ -479,13 +158,13 @@ pub open spec fn decl_bound(n: int, ln: nat, tl: int, w: int, l: int) -> int {
     148 * ln + 2 * tl + sort_bound(3 * ln, ln) + (20 * clog(ln) + 1807) * w + (clog(ln) + 1) * (10 * l) + 10 * l + 18 * n + 16
 }
 
-/// **WFC Entity Declared on the default values of the `AttlistDecl` at the copy `a`**
+/// **WFC Entity Declared on the default values of the `AttlistDecl` at item `q`**
 /// (`decl_ok`), against the subset's own text before it: `res.1` says whether they have
-/// references; the graph over the copy, the search from them, and the two checks, only then.
+/// references; the graph over the table `g` there, the search from them, and the two checks, only then.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
 #[allow(clippy::type_complexity, clippy::len_zero)]
-pub fn att_declared(tr: &Tree, a: &AttTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+pub fn att_declared(tr: &Tree, q: usize, g: &GeTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
     bool,
     bool,
     Ghost<Seq<Option<Vec<u32>>>>,
@@ -493,20 +172,20 @@ pub fn att_declared(tr: &Tree, a: &AttTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Gho
 ))
     requires
         tree_in(tr, gnm, tv),
-        snap_ok(tr, a, gnm, tv),
-        p_attlist_decl()(sub(tv[0], tr.infos@[0].items@[a.q as int])),
+        snap_ok(tr, q as int, g, gnm, tv),
+        p_attlist_decl()(sub(tv[0], tr.infos@[0].items@[q as int])),
     ensures
-        res.0 == decl_ok(own_before(tv[0], tr.infos@[0].items@, a.q as int), sub(tv[0], tr.infos@[0].items@[a.q as int])),
-        res.1 == exists|ns: Seq<RefT>| #[trigger] attlist_default_refs()(sub(tv[0], tr.infos@[0].items@[a.q as int]), ns) && ns.len() > 0,
+        res.0 == decl_ok(own_before(tv[0], tr.infos@[0].items@, q as int), sub(tv[0], tr.infos@[0].items@[q as int])),
+        res.1 == exists|ns: Seq<RefT>| #[trigger] attlist_default_refs()(sub(tv[0], tr.infos@[0].items@[q as int]), ns) && ns.len() > 0,
         res.1 ==> res.2@.len() == gnm.len(),
-        res.1 ==> forall|i: int| 0 <= i < gnm.len() ==> #[trigger] rt_ok(res.2@, &a.g, own_before(tv[0], tr.infos@[0].items@, a.q as int), i),
-        res.3@ <= 3 * (tr.infos@[0].items@[a.q as int].end - tr.infos@[0].items@[a.q as int].start) + 2 + if res.1 {
+        res.1 ==> forall|i: int| 0 <= i < gnm.len() ==> #[trigger] rt_ok(res.2@, g, own_before(tv[0], tr.infos@[0].items@, q as int), i),
+        res.3@ <= 3 * (tr.infos@[0].items@[q as int].end - tr.infos@[0].items@[q as int].start) + 2 + if res.1 {
             decl_bound(
                 gnm.len() as int,
                 lens(tv),
                 tv.len() as int,
                 rw(res.2@, res.2@.len() as int),
-                tr.infos@[0].items@[a.q as int].end - tr.infos@[0].items@[a.q as int].start,
+                tr.infos@[0].items@[q as int].end - tr.infos@[0].items@[q as int].start,
             )
         } else {
             0
@@ -522,20 +201,20 @@ pub fn att_declared(tr: &Tree, a: &AttTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Gho
     hide(decl_bound);
     let ghost t0 = tv[0];
     let ghost v = tr.infos@[0].items@;
-    let ghost y = own_before(t0, v, a.q as int);
+    let ghost y = own_before(t0, v, q as int);
     proof {
         assert(root_ok(tr, gnm, tv));
         assert(tr.texts@[0]@ == t0);
         assert(items_tile(t0, v, 0, t0.len() as int, subset_kind())) by {
             reveal(crate::dtree::info_ok);
         }
-        assert(crate::skeleton::item_ok(t0, v[a.q as int]));
+        assert(crate::skeleton::item_ok(t0, v[q as int]));
     }
-    let it = tr.infos[0].items[a.q];
+    let it = tr.infos[0].items[q];
     let d = slice_subrange(tr.texts[0].as_slice(), it.start, it.end);
     let (sp, Ghost(c0)) = scan_p(d, ScX::Tag, false);
     let ghost ns = spans_view(d@, sp@);
-    let ghost dd = sub(t0, v[a.q as int]);
+    let ghost dd = sub(t0, v[q as int]);
     proof {
         assert(d@ =~= dd);
         lemma_attlist_default_refs_scan();
@@ -559,28 +238,27 @@ pub fn att_declared(tr: &Tree, a: &AttTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Gho
         }
         return (true, false, Ghost(Seq::empty()), Ghost((c0 + 1) as nat));
     }
-    let ghost g = a.g;
     proof {
-        assert(crate::getab::ge_ok(tr, &a.g, y, tv));
-        crate::rgraph::lemma_tab_ok(tr, &a.g, y, tv);
+        assert(crate::getab::ge_ok(tr, g, y, tv));
+        crate::rgraph::lemma_tab_ok(tr, g, y, tv);
     }
-    let (gn, Ghost(c1)) = ge_names(tr, &a.g, Ghost(y), Ghost(tv));
-    let (rts, Ghost(c2)) = ge_rts(tr, &a.g, Ghost(y), Ghost(tv));
+    let (gn, Ghost(c1)) = ge_names(tr, g, Ghost(y), Ghost(tv));
+    let (rts, Ghost(c2)) = ge_rts(tr, g, Ghost(y), Ghost(tv));
     proof {
-        assert(a.g.gnm@.len() < usize::MAX / 2);
+        assert(g.gnm@.len() < usize::MAX / 2);
     }
-    let (gr, Ghost(c3)) = build_graph(rts.as_slice(), &gn.names, gn.ids.as_slice(), &a.g, Ghost(y));
+    let (gr, Ghost(c3)) = build_graph(rts.as_slice(), &gn.names, gn.ids.as_slice(), g, Ghost(y));
     let ghost bs = choose|b: Seq<int>| #[trigger] atoms_ok(y, b);
     proof {
         reveal(rt_ok);
         reveal(path_ctx);
-        assert(path_ctx(&gr, rts@, &a.g, y, bs));
-        crate::docroots::lemma_graph_ok(&gr, rts@, &a.g);
+        assert(path_ctx(&gr, rts@, g, y, bs));
+        crate::docroots::lemma_graph_ok(&gr, rts@, g);
         assert(gr.adj@.len() == 2 * rts@.len()) by {
             reveal(graph_at);
         }
     }
-    let (roots, Ghost(c4)) = span_nodes(d, &sp, &gn.names, gn.ids.as_slice(), &a.g, Ghost(y));
+    let (roots, Ghost(c4)) = span_nodes(d, &sp, &gn.names, gn.ids.as_slice(), g, Ghost(y));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {
             reveal(path_ctx);
@@ -590,11 +268,11 @@ pub fn att_declared(tr: &Tree, a: &AttTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Gho
     let (r0, Ghost(c6)) = refs_declared(d, &sp, &gn.names);
     let (r1, Ghost(c7)) = nodes_declared_x(rts.as_slice(), marks.as_slice(), &gn.names);
     proof {
-        lemma_all_declared(&gr, rts@, &a.g, y, bs, ns, roots@, marks@, &gn.names);
+        lemma_all_declared(&gr, rts@, g, y, bs, ns, roots@, marks@, &gn.names);
         assert(ns.len() == sp@.len());
         assert((r0 && r1) == all_declared(y, ns, &gn.names));
         assert forall|m: Seq<u32>| #[trigger] declared_names(y)(m) == dn(&gn.names, m) by {
-            crate::toproots::lemma_own_declared(t0, v, a.q as int, m);
+            crate::toproots::lemma_own_declared(t0, v, q as int, m);
         }
         assert((r0 && r1) == decl_ok(y, dd)) by {
             if r0 && r1 {
@@ -608,7 +286,7 @@ pub fn att_declared(tr: &Tree, a: &AttTab, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Gho
             }
         }
         assert(exists|ns2: Seq<RefT>| #[trigger] attlist_default_refs()(dd, ns2) && ns2.len() > 0);
-        assert forall|i: int| 0 <= i < gnm.len() implies #[trigger] rt_ok(rts@, &a.g, y, i) by {
+        assert forall|i: int| 0 <= i < gnm.len() implies #[trigger] rt_ok(rts@, g, y, i) by {
             reveal(path_ctx);
         }
         let l = d@.len() as int;
@@ -686,12 +364,13 @@ proof fn lemma_lens_first(tv: Seq<Seq<u32>>)
     }
 }
 
-/// A copy's replacement texts are the subset's own, for the entities declared before it.
+/// The table's replacement texts at item `qa` are the subset's own, for the entities declared before it.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 proof fn lemma_rts_snap(
     tr: &Tree,
-    a: &AttTab,
+    qa: int,
+    ga: &GeTab,
     rj: Seq<Option<Vec<u32>>>,
     rg: &RawGraph,
     x1: Seq<u32>,
@@ -700,10 +379,10 @@ proof fn lemma_rts_snap(
     tv: Seq<Seq<u32>>,
 )
     requires
-        snap_ok(tr, a, gnm, tv),
+        snap_ok(tr, qa, ga, gnm, tv),
         raw_graph_ok(tr, rg, x1, bs, gnm, tv),
         rj.len() == gnm.len(),
-        forall|i: int| 0 <= i < gnm.len() ==> #[trigger] rt_ok(rj, &a.g, own_before(tv[0], tr.infos@[0].items@, a.q as int), i),
+        forall|i: int| 0 <= i < gnm.len() ==> #[trigger] rt_ok(rj, ga, own_before(tv[0], tr.infos@[0].items@, qa), i),
     ensures
         rw(rj, rj.len() as int) <= rw(rg.rts@, rg.rts@.len() as int),
 {
@@ -711,7 +390,7 @@ proof fn lemma_rts_snap(
     hide(ge_declares);
     let t0 = tv[0];
     let v = tr.infos@[0].items@;
-    let y = own_before(t0, v, a.q as int);
+    let y = own_before(t0, v, qa);
     let g = &rg.g;
     let rr = rg.rts@;
     assert(crate::rawtab::raw_ok(tr, g, x1, gnm, tv));
@@ -721,13 +400,13 @@ proof fn lemma_rts_snap(
         if rj[i] is Some {
             let o = rj[i]->Some_0@;
             let n = gnm[i];
-            assert(rt_ok(rj, &a.g, y, i));
+            assert(rt_ok(rj, ga, y, i));
             assert(crate::gebinds::ge_bound(y, n, crate::gerts::rt_def(o)));
             assert(ge_declares(y, n)) by {
                 reveal(crate::gebinds::ge_bound);
             }
-            assert(a.g.gk@[i] != NONE);
-            let q = a.g.gq@[i] as int;
+            assert(ga.gk@[i] != NONE);
+            let q = ga.gq@[i] as int;
             assert(first_named(t0, v, q, n));
             assert(tr.gids@[0]@[q] == Some(i as usize));
             assert(crate::getab::gids_ok(tr.gids@, tr.infos@, gnm, tv));
@@ -742,14 +421,59 @@ proof fn lemma_rts_snap(
     crate::dfltall::lemma_rw_le(rj, rr, rj.len() as int);
 }
 
+/// One more `AttlistDecl` keeps the earlier ones' answers and counts.
+proof fn lemma_atts_push(s: Seq<(Seq<u32>, Seq<u32>)>, x: (Seq<u32>, Seq<u32>))
+    ensures
+        atts_ok(s.push(x)) == (atts_ok(s) && decl_ok(x.0, x.1)),
+        atts_with_refs(s.push(x), s.len() as int + 1) == atts_with_refs(s, s.len() as int) + if att_has_refs(x.1) {
+            1nat
+        } else {
+            0nat
+        },
+{
+    let s2 = s.push(x);
+    assert forall|k: int| 0 <= k < s.len() implies #[trigger] s2[k] == s[k] by {}
+    lemma_refs_prefix(s, s2, s.len() as int);
+    if atts_ok(s2) {
+        assert(decl_ok(s2[s.len() as int].0, s2[s.len() as int].1));
+        assert forall|k: int| 0 <= k < s.len() implies decl_ok(#[trigger] s[k].0, s[k].1) by {
+            assert(s2[k] == s[k]);
+        }
+    }
+    if atts_ok(s) && decl_ok(x.0, x.1) {
+        assert forall|k: int| 0 <= k < s2.len() implies decl_ok(#[trigger] s2[k].0, s2[k].1) by {
+            if k < s.len() {
+                assert(s2[k] == s[k]);
+            }
+        }
+    }
+}
+
+/// The count over a prefix two lists share is the same.
+proof fn lemma_refs_prefix(s: Seq<(Seq<u32>, Seq<u32>)>, s2: Seq<(Seq<u32>, Seq<u32>)>, k: int)
+    requires
+        k <= s.len(),
+        k <= s2.len(),
+        forall|j: int| 0 <= j < k ==> #[trigger] s2[j] == s[j],
+    ensures
+        atts_with_refs(s2, k) == atts_with_refs(s, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_refs_prefix(s, s2, k - 1);
+        assert(s2[k - 1] == s[k - 1]);
+    }
+}
+
 /// **WFC Entity Declared on the default values of the internal subset itself**: whether every
 /// `AttlistDecl` item passes it against the subset's own text before it (`atts_ok`), with the graph
-/// of the whole subset `rg` (`declchecks::raw_graph`) bounding each one's. The copies, then each
-/// default value's check.
+/// of the whole subset `rg` (`declchecks::raw_graph`) bounding each one's. The table of the subset
+/// as written is built item by item, as `rawtab::raw_table` builds it, and each `AttlistDecl` item
+/// is checked against it when the loop reaches it: nothing is copied or kept.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
 // `rg` and `has` are read only by the proof, which normal builds erase.
-#[allow(unused_variables)]
+#[allow(unused_variables, clippy::single_match, clippy::collapsible_match)]
 pub fn dflt_declared(
     tr: &Tree,
     n: usize,
@@ -765,117 +489,243 @@ pub fn dflt_declared(
         raw_graph_ok(tr, rg, x1, bs, gnm, tv),
     ensures
         res.0 == atts_ok(crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0)),
-        res.1@ <= 3 * n + tr.infos@[0].items@.len() + 2 + crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() * (3 * n + 3
-            * lens(tv) + 6) + atts_with_refs(
+        res.1@ <= 3 * n + tr.infos@[0].items@.len() + 2 + crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() * (3
+            * lens(tv) + 3) + atts_with_refs(
             crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0),
             crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() as int,
         ) * decl_bound(n as int, lens(tv), tv.len() as int, rw(rg.rts@, rg.rts@.len() as int), lens(tv) as int),
 {
-    hide(snap_ok);
     hide(decl_ok);
     hide(decl_bound);
     hide(raw_graph_ok);
     hide(att_has_refs);
-    let ghost t0 = tv[0];
-    let ghost v = tr.infos@[0].items@;
-    let ghost atts = crate::toproots::att_from(t0, v, 0);
+    hide(snap_ok);
     let ghost ln = lens(tv);
     let ghost rr = rw(rg.rts@, rg.rts@.len() as int);
     let ghost ub = decl_bound(n as int, ln, tv.len() as int, rr, ln as int);
+    let mut gk: Vec<usize> = Vec::new();
+    let mut gq: Vec<usize> = Vec::new();
+    let mut z: usize = 0;
+    while z < n
+        invariant
+            z <= n,
+            gk@.len() == z,
+            gq@.len() == z,
+            forall|i: int| 0 <= i < z ==> #[trigger] gk@[i] == NONE,
+        decreases n - z,
+    {
+        gk.push(NONE);
+        gq.push(0);
+        z += 1;
+    }
+    let mut g = GeTab { gk, gq, gnm: Ghost(gnm) };
+    let ghost t0 = tv[0];
+    let ghost v = tr.infos@[0].items@;
+    let ghost mut pre: Seq<u32> = Seq::empty();
     proof {
         assert(root_ok(tr, gnm, tv));
-        crate::toproots::lemma_upto_from(t0, v, v.len() as int);
-        assert(crate::toproots::att_from(t0, v, v.len() as int) =~= Seq::<(Seq<u32>, Seq<u32>)>::empty());
-        assert(att_upto(t0, v, v.len() as int) + Seq::<(Seq<u32>, Seq<u32>)>::empty() =~= att_upto(t0, v, v.len() as int));
-        assert(att_upto(t0, v, v.len() as int) == atts);
+        crate::getab::lemma_empty_declares();
+        lemma_atoms_empty();
+        assert(items_tile(t0, v, 0, t0.len() as int, subset_kind()));
+        assert(pre == own_before(t0, v, 0));
         lemma_lens_first(tv);
         assert(tr.texts@[0]@ == t0);
-    }
-    let (tabs, Ghost(c0)) = att_tables(tr, n, Ghost(gnm), Ghost(tv));
-    let d = tabs.len();
-    proof {
-        assert(atts_with_refs(atts, 0) == 0);
+        assert(att_upto(t0, v, 0) =~= Seq::<(Seq<u32>, Seq<u32>)>::empty());
+        assert(atts_with_refs(att_upto(t0, v, 0), 0) == 0);
         assert(0 * ub == 0) by (nonlinear_arith);
-        assert(0 * (3 * ln + 3) == 0) by (nonlinear_arith);
     }
+    let items = &tr.infos[0].items;
+    let text = &tr.texts[0];
+    let m = items.len();
     let mut ok = true;
-    let mut k: usize = 0;
     let ghost mut cost: int = 0;
-    while k < d
+    let mut q: usize = 0;
+    while q < m
         invariant
             tree_in(tr, gnm, tv),
-            n == gnm.len(),
             raw_graph_ok(tr, rg, x1, bs, gnm, tv),
+            root_ok(tr, gnm, tv),
+            text@ == t0,
+            n == gnm.len(),
+            gnm.len() <= usize::MAX,
             t0 == tv[0],
             v == tr.infos@[0].items@,
-            atts == crate::toproots::att_from(t0, v, 0),
-            snaps_at(tr, tabs@, gnm, tv, v.len() as int),
-            att_upto(t0, v, v.len() as int) == atts,
-            d == tabs@.len(),
-            k <= d,
+            items@ == v,
+            m == v.len(),
+            q <= m,
+            g.gnm@ == gnm,
+            g.gk@.len() == n,
+            g.gq@.len() == n,
+            ge_ok_s(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv),
+            atoms(pre),
+            pre == own_before(t0, v, q as int),
+            forall|i: int|
+                0 <= i < n && #[trigger] g.gk@[i] != NONE ==> g.gk@[i] == 0 && (g.gq@[i] as int) < q && first_named(
+                    t0,
+                    v,
+                    g.gq@[i] as int,
+                    gnm[i],
+                ),
+            forall|i: int, r: int|
+                0 <= i < n && 0 <= r < q && p_name_grammar()(gnm[i]) && #[trigger] g.gk@[i] == NONE ==> !#[trigger] named_at(
+                    t0,
+                    v,
+                    r,
+                    gnm[i],
+                ),
             ln == lens(tv),
             t0.len() <= ln,
             rr == rw(rg.rts@, rg.rts@.len() as int),
             ub == decl_bound(n as int, ln, tv.len() as int, rr, ln as int),
-            ok == forall|j: int| 0 <= j < k ==> decl_ok(#[trigger] atts[j].0, atts[j].1),
-            0 <= cost <= k * (3 * ln + 3) + atts_with_refs(atts, k as int) * ub,
-        decreases d - k,
+            ok == atts_ok(att_upto(t0, v, q as int)),
+            0 <= cost <= q + att_upto(t0, v, q as int).len() * (3 * ln + 3) + atts_with_refs(
+                att_upto(t0, v, q as int),
+                att_upto(t0, v, q as int).len() as int,
+            ) * ub,
+        decreases m - q,
     {
-        let ghost j = k as int;
-        let ghost tq = tabs@[j].q as int;
+        let it = items[q];
+        let ghost w = item_text(tr.infos@, tv, 0, q as int);
+        let ghost gk0 = g.gk@;
+        let ghost gq0 = g.gq@;
+        let ghost u0 = att_upto(t0, v, q as int);
+        let ghost c0 = cost;
         proof {
-            assert(0 <= j < tabs@.len());
-            lemma_snaps_get(tr, tabs@, gnm, tv, v.len() as int, j);
-            assert(snap_ok(tr, &tabs@[j], gnm, tv) && tabs@[j].q < v.len() && att_upto(t0, v, v.len() as int)[j] == (
-                own_before(t0, v, tq),
-                sub(t0, v[tq]),
-            ));
-            assert(atts[j] == (own_before(t0, v, tq), sub(t0, v[tq])));
-            lemma_upto_att(t0, v, v.len() as int, j);
+            assert(items_tile(t0, v, 0, t0.len() as int, subset_kind()));
+            assert(crate::skeleton::item_ok(t0, v[q as int]) && subset_kind()(v[q as int].kind));
+            assert(w == t0.subrange(it.start as int, it.end as int));
+            assert(w == sub(t0, v[q as int]));
+            assert(tr.gids@[0]@.len() == v.len());
+            reveal_with_fuel(own_before, 2);
         }
-        let (r, has, Ghost(rj), Ghost(c)) = att_declared(tr, &tabs[k], Ghost(gnm), Ghost(tv));
+        match it.kind {
+            Part::Decl => {
+                proof {
+                    lemma_atoms_one(w);
+                    crate::atroots::lemma_is_attlist(w);
+                    assert(it.start + 2 < it.end);
+                    assert(w[1] == t0[it.start + 1] && w[2] == t0[it.start + 2]);
+                }
+                if text[it.start + 1] == 0x21 && text[it.start + 2] == 0x41 {
+                    proof {
+                        assert(p_attlist_decl()(w));
+                        lemma_snap(tr, &g, gnm, tv, pre, q as int);
+                        assert(snap_ok(tr, q as int, &g, gnm, tv)) by {
+                            reveal(snap_ok);
+                        }
+                    }
+                    let (r, has, Ghost(rj), Ghost(c)) = att_declared(tr, q, &g, Ghost(gnm), Ghost(tv));
+                    proof {
+                        let x = (own_before(t0, v, q as int), w);
+                        assert(att_upto(t0, v, q + 1) == u0.push(x));
+                        lemma_atts_push(u0, x);
+                        let l = it.end - it.start;
+                        assert(0 <= l <= ln);
+                        assert(has == att_has_refs(w)) by {
+                            reveal(att_has_refs);
+                        }
+                        if has {
+                            lemma_rts_snap(tr, q as int, &g, rj, rg, x1, bs, gnm, tv);
+                            crate::dfltall::lemma_rw_nonneg(rj, rj.len() as int);
+                            lemma_decl_bound_mono(n as int, ln, tv.len() as int, rw(rj, rj.len() as int), rr, l, ln as int);
+                        }
+                        let j = u0.len() as int;
+                        let kk = atts_with_refs(u0, j);
+                        assert((j + 1) * (3 * ln + 3) == j * (3 * ln + 3) + 3 * ln + 3) by (nonlinear_arith);
+                        assert((kk + 1) * ub == kk * ub + ub) by (nonlinear_arith);
+                        cost = cost + c + 1;
+                    }
+                    ok = ok && r;
+                } else {
+                    proof {
+                        assert(!p_attlist_decl()(w));
+                        assert(att_upto(t0, v, q + 1) =~= u0);
+                    }
+                }
+                match tr.gids[0][q] {
+                    Some(i) => {
+                        if g.gk[i] == NONE {
+                            proof {
+                                assert(tr.gids@[0]@[q as int] is Some);
+                                lemma_ge_new(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv, 0, q as int, i);
+                            }
+                            g.gk.set(i, 0);
+                            g.gq.set(i, q);
+                            proof {
+                                assert(ge_name_of(t0, v[q as int]) == Some(gnm[i as int]));
+                                assert(p_name_grammar()(gnm[i as int]));
+                                lemma_named_gid(tr, gnm, tv, q as int, i as int);
+                                assert forall|r: int| 0 <= r < q implies !#[trigger] named_at(t0, v, r, gnm[i as int]) by {
+                                    assert(gk0[i as int] == NONE);
+                                }
+                                assert(first_named(t0, v, q as int, gnm[i as int]));
+                            }
+                        } else {
+                            proof {
+                                lemma_ge_known_decl(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv, 0, q as int);
+                            }
+                        }
+                    },
+                    None => {
+                        proof {
+                            lemma_ge_known_decl(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, tv, 0, q as int);
+                        }
+                    },
+                }
+                proof {
+                    let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(pre, b);
+                    let b2 = choose|b: Seq<int>| #[trigger] atoms_ok(w, b);
+                    lemma_atoms_cat(pre, b1, w, b2);
+                    pre = pre + w;
+                }
+            },
+            Part::S => {
+                proof {
+                    assert(att_upto(t0, v, q + 1) =~= u0);
+                    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), w);
+                    lemma_spaces(w);
+                    lemma_ge_known(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, w, tv);
+                    let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(pre, b);
+                    let b2 = choose|b: Seq<int>| #[trigger] atoms_ok(w, b);
+                    lemma_atoms_cat(pre, b1, w, b2);
+                    pre = pre + w;
+                }
+            },
+            _ => {
+                proof {
+                    assert(att_upto(t0, v, q + 1) =~= u0);
+                }
+            },
+        }
         proof {
-            let it = v[tq];
-            let l = it.end - it.start;
-            assert(root_ok(tr, gnm, tv));
-            assert(items_tile(t0, v, 0, t0.len() as int, subset_kind())) by {
-                reveal(crate::dtree::info_ok);
+            assert forall|i: int, r: int|
+                0 <= i < n && 0 <= r < q + 1 && p_name_grammar()(gnm[i]) && #[trigger] g.gk@[i] == NONE implies !#[trigger] named_at(
+                t0,
+                v,
+                r,
+                gnm[i],
+            ) by {
+                assert(gk0[i] == NONE);
+                if r == q {
+                    lemma_named_gid(tr, gnm, tv, q as int, i);
+                    if tr.gids@[0]@[q as int] == Some(i as usize) {
+                        assert(v[q as int].kind == Part::Decl) by {
+                            assert(ge_name_of(t0, v[q as int]) is Some);
+                        }
+                    }
+                }
             }
-            assert(crate::skeleton::item_ok(t0, v[tq]));
-            assert(0 <= l <= ln);
-            assert(has == att_has_refs(atts[j].1)) by {
-                reveal(att_has_refs);
-            }
-            if has {
-                lemma_rts_snap(tr, &tabs@[j], rj, rg, x1, bs, gnm, tv);
-                crate::dfltall::lemma_rw_nonneg(rj, rj.len() as int);
-                lemma_decl_bound_mono(n as int, ln, tv.len() as int, rw(rj, rj.len() as int), rr, l, ln as int);
-            }
-            let kk = atts_with_refs(atts, j);
-            assert(atts_with_refs(atts, j + 1) == kk + if att_has_refs(atts[j].1) {
-                1nat
-            } else {
-                0nat
-            });
-            assert((j + 1) * (3 * ln + 3) == j * (3 * ln + 3) + 3 * ln + 3) by (nonlinear_arith);
-            assert((kk + 1) * ub == kk * ub + ub) by (nonlinear_arith);
-            cost = cost + c + 1;
-            assert(r == decl_ok(atts[j].0, atts[j].1));
+            assert(pre == own_before(t0, v, q + 1));
+            cost = cost + 1;
         }
-        ok = ok && r;
-        k += 1;
+        q += 1;
     }
     proof {
-        assert(atts.len() == d);
-        let dd = d as int;
-        let nn = n as int;
-        assert(dd * (3 * nn + 2) + dd * (3 * ln + 3) <= dd * (3 * nn + 3 * ln + 6)) by (nonlinear_arith)
-            requires
-                dd >= 0,
-        ;
-        assert(ok == atts_ok(atts));
+        crate::toproots::lemma_upto_from(t0, v, v.len() as int);
+        assert(crate::toproots::att_from(t0, v, v.len() as int) =~= Seq::<(Seq<u32>, Seq<u32>)>::empty());
+        assert(att_upto(t0, v, v.len() as int) + Seq::<(Seq<u32>, Seq<u32>)>::empty() =~= att_upto(t0, v, v.len() as int));
     }
-    (ok, Ghost((c0 + cost + 1) as nat))
+    (ok, Ghost((3 * n + 1 + cost) as nat))
 }
 
 /// The entries of `att_upto` are `AttlistDecl`s.
@@ -913,21 +763,6 @@ proof fn lemma_decl_bound_mono(n: int, ln: nat, tl: int, w: int, w2: int, l: int
             cl >= 0,
             0 <= l <= l2,
     ;
-}
-
-/// One copy of `snaps_at`.
-proof fn lemma_snaps_get(tr: &Tree, a: Seq<AttTab>, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int, j: int)
-    requires
-        snaps_at(tr, a, gnm, tv, q),
-        0 <= j < a.len(),
-    ensures
-        snap_ok(tr, &a[j], gnm, tv),
-        a[j].q < q,
-        att_upto(tv[0], tr.infos@[0].items@, q)[j] == (
-            own_before(tv[0], tr.infos@[0].items@, a[j].q as int),
-            sub(tv[0], tr.infos@[0].items@[a[j].q as int]),
-        ),
-{
 }
 
 } // verus!
