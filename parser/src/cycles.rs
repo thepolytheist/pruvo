@@ -47,6 +47,74 @@ pub open spec fn pot_sum(g: Seq<Vec<usize>>, color: Seq<u8>, cur: Seq<int>, m: i
     }
 }
 
+/// The number of the first `m` nodes that are not white: each turned gray once, by a push.
+pub open spec fn nw(color: Seq<u8>, m: int) -> int
+    decreases m,
+{
+    if m <= 0 {
+        0
+    } else {
+        nw(color, m - 1) + if color[m - 1] != 0 {
+            1int
+        } else {
+            0int
+        }
+    }
+}
+
+/// Changing one node's color changes the count by that node's change.
+proof fn lemma_nw_update(c: Seq<u8>, k: int, x: u8, m: int)
+    requires
+        0 <= k < c.len(),
+        0 <= m <= c.len(),
+    ensures
+        nw(c.update(k, x), m) == nw(c, m) + if k < m {
+            (if x != 0 {
+                1int
+            } else {
+                0int
+            }) - (if c[k] != 0 {
+                1int
+            } else {
+                0int
+            })
+        } else {
+            0int
+        },
+    decreases m,
+{
+    if m > 0 {
+        lemma_nw_update(c, k, x, m - 1);
+    }
+}
+
+/// The count is between 0 and `m`.
+proof fn lemma_nw_bounds(c: Seq<u8>, m: int)
+    requires
+        0 <= m <= c.len(),
+    ensures
+        0 <= nw(c, m) <= m,
+    decreases m,
+{
+    if m > 0 {
+        lemma_nw_bounds(c, m - 1);
+    }
+}
+
+/// No node is gray or black at first.
+proof fn lemma_nw_white(c: Seq<u8>, m: int)
+    requires
+        0 <= m <= c.len(),
+        forall|v: int| 0 <= v < c.len() ==> c[v] == 0,
+    ensures
+        nw(c, m) == 0,
+    decreases m,
+{
+    if m > 0 {
+        lemma_nw_white(c, m - 1);
+    }
+}
+
 /// Changing one node changes the potential by that node's change.
 proof fn lemma_pot_update(g: Seq<Vec<usize>>, c1: Seq<u8>, u1: Seq<int>, c2: Seq<u8>, u2: Seq<int>, k: int, m: int)
     requires
@@ -452,6 +520,11 @@ fn dfs_step(
         !res.0 ==> forall|v: int| 0 <= v < g@.len() && #[trigger] old(color)@[v] != 0 ==> final(color)@[v] != 0,
         !res.0 ==> forall|v: int| 0 <= v < g@.len() && #[trigger] old(color)@[v] == 2 ==> final(color)@[v] == 2,
         !res.0 ==> (final(stack)@.len() > 0 ==> final(stack)@[0].0 == old(stack)@[0].0),
+        !res.0 ==> nw(final(color)@, g@.len() as int) == nw(old(color)@, g@.len() as int) + if final(stack)@.len() > old(stack)@.len() {
+            1int
+        } else {
+            0int
+        },
         final(color)@.len() == old(color)@.len(),
 {
     hide(dfs_inv);
@@ -484,6 +557,10 @@ fn dfs_step(
             }
             (true, Ghost(cur), Ghost(fin), Ghost(counter))
         } else {
+            proof {
+                reveal(dfs_inv);
+                lemma_nw_update(color@, w as int, 1, g@.len() as int);
+            }
             color.set(w, 1);
             stack.push((w, 0));
             proof {
@@ -493,6 +570,11 @@ fn dfs_step(
             (false, Ghost(cur.update(w as int, 0)), Ghost(fin), Ghost(counter))
         }
     } else {
+        proof {
+            reveal(dfs_inv);
+            assert(color@[u as int] == 1);
+            lemma_nw_update(color@, u as int, 2, g@.len() as int);
+        }
         stack.pop();
         color.set(u, 2);
         proof {
@@ -504,9 +586,9 @@ fn dfs_step(
 }
 
 /// Whether some marked node lies on a cycle (`marked_cycle`), when the marks are closed under the
-/// edges: a depth-first search from each marked node not yet visited. At most `5 * |g| + esum(g) + 1`
-/// steps: the colors' initialization, each step of the search, which lowers the potential, and
-/// each start.
+/// edges: a depth-first search from each marked node not yet visited. At most `6 * |g| + esum(g) + 1`
+/// steps: the colors' initialization, each step of the search, which lowers the potential, each
+/// start, and each push, one per node turned gray.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(150)]
 pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
@@ -514,7 +596,7 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
         closed(g@, marks@),
     ensures
         res.0 == marked_cycle(g@, marks@),
-        res.1@ <= 5 * g@.len() + esum(g@, g@.len() as int) + 1,
+        res.1@ <= 6 * g@.len() + esum(g@, g@.len() as int) + 1,
 {
     hide(dfs_inv);
     let n = g.len();
@@ -536,6 +618,7 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
     let mut stack: Vec<(usize, usize)> = Vec::new();
     proof {
         lemma_pot_white(g@, color@, cur, n as int);
+        lemma_nw_white(color@, n as int);
         reveal(dfs_inv);
         assert(dfs_inv(g@, marks@, color@, stack@, cur, fin, counter));
     }
@@ -553,7 +636,7 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
             fin.len() == n,
             dfs_inv(g@, marks@, color@, stack@, cur, fin, counter),
             forall|v: int| 0 <= v < s && #[trigger] marks@[v] ==> color@[v] == 2,
-            cost == 2 * n + p0 - pot_sum(g@, color@, cur, n as int) + s,
+            cost == 2 * n + p0 - pot_sum(g@, color@, cur, n as int) + s + nw(color@, n as int),
             pot_sum(g@, color@, cur, n as int) <= p0,
             p0 == 2 * n + esum(g@, n as int),
         decreases n - s,
@@ -565,8 +648,9 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
             proof {
                 let cur2 = cur.update(s as int, 0);
                 lemma_pot_update(g@, c0, cur, color@, cur2, s as int, n as int);
+                lemma_nw_update(c0, s as int, 1, n as int);
                 cur = cur2;
-                cost = cost + 1;
+                cost = cost + 2;
                 reveal(dfs_inv);
                 assert forall|v: int| 0 <= v < n && #[trigger] color@[v] == 1 implies exists|i: int| 0 <= i < stack@.len() && stack@[i].0 == v by {
                     if v != s {
@@ -588,7 +672,7 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
                     stack@.len() > 0 ==> stack@[0].0 == s,
                     dfs_inv(g@, marks@, color@, stack@, cur, fin, counter),
                     forall|v: int| 0 <= v < s && #[trigger] marks@[v] ==> color@[v] == 2,
-                    cost == 2 * n + p0 - pot_sum(g@, color@, cur, n as int) + s,
+                    cost == 2 * n + p0 - pot_sum(g@, color@, cur, n as int) + s + nw(color@, n as int),
                     pot_sum(g@, color@, cur, n as int) <= p0,
                     p0 == 2 * n + esum(g@, n as int),
                 decreases pot_sum(g@, color@, cur, n as int),
@@ -598,12 +682,16 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
                     lemma_pot_nonneg(g@, color@, cur, n as int);
                 }
                 let ghost st0 = stack@;
+                let ghost cpre = color@;
+                proof {
+                    lemma_nw_bounds(cpre, n as int);
+                }
                 let (found, Ghost(cur2), Ghost(fin2), Ghost(counter2)) = dfs_step(g, Ghost(marks@), &mut color, &mut stack, Ghost(cur), Ghost(fin), Ghost(counter));
                 if found {
                     proof {
-                        assert(cost <= 2 * n + p0 + s);
+                        assert(cost <= 2 * n + p0 + s + n);
                         cost = cost + 1;
-                        assert(cost <= 5 * n + esum(g@, n as int) + 1);
+                        assert(cost <= 6 * n + esum(g@, n as int) + 1);
                     }
                     return (true, Ghost(cost as nat));
                 }
@@ -611,7 +699,11 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
                     cur = cur2;
                     fin = fin2;
                     counter = counter2;
-                    cost = cost + 1;
+                    cost = cost + 1 + if stack@.len() > st0.len() {
+                        1int
+                    } else {
+                        0int
+                    };
                     if stack@.len() > 0 {
                         assert(stack@[0].0 == st0[0].0);
                     }
@@ -640,7 +732,8 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
     proof {
         reveal(dfs_inv);
         lemma_pot_nonneg(g@, color@, cur, n as int);
-        assert(cost <= 5 * n + esum(g@, n as int) + 1);
+        lemma_nw_bounds(color@, n as int);
+        assert(cost <= 6 * n + esum(g@, n as int) + 1);
         assert forall|v: int| 0 <= v < n && #[trigger] marks@[v] implies !on_cycle(g@, v) by {
             if on_cycle(g@, v) {
                 let k = choose|k: int| #[trigger] ipath(g@, v, v, k);
