@@ -210,6 +210,10 @@ pub fn root_graph(
         root_graph_ok(tr, &res.0, o.subrange(0, s as int), res.1@, tv),
         res.0.g.gnm@ == gb.gnm@,
         res.0.rts@.len() == gb.gnm@.len(),
+        res.0.gn.names.v@.len() <= lens(tv),
+        res.0.unp.v@.len() <= lens(tv) && res.0.ext.v@.len() <= lens(tv),
+        wrange(res.0.unp.v@, 0, res.0.unp.v@.len() as int) <= 3 * lens(tv),
+        wrange(res.0.ext.v@, 0, res.0.ext.v@.len() as int) <= 3 * lens(tv),
         res.2@ <= root_graph_cost(gb.gnm@.len() as nat, tv, &res.0),
 {
     hide(ge_ok_s);
@@ -260,7 +264,7 @@ pub open spec fn root_checks_cost(d: int, rg: &RootGraph) -> int {
     let lg = clog(rg.gn.names.v@.len() as nat);
     let wu = wrange(rg.unp.v@, 0, rg.unp.v@.len() as int);
     let wx = wrange(rg.ext.v@, 0, rg.ext.v@.len() as int);
-    (lg + 1) * (5 * d + 2 * wu + 2 * wx) + 7 * d + 1004 * rw(rg.rts@, rg.rts@.len() as int) + 26 * rg.rts@.len() + 2 * rg.unp.v@.len() + 2
+    (lg + 1) * (5 * d + 2 * wu + 2 * wx) + 7 * d + 1004 * rw(rg.rts@, rg.rts@.len() as int) + 28 * rg.rts@.len() + 2 * rg.unp.v@.len() + 2
         * rg.ext.v@.len() + 20
 }
 
@@ -284,6 +288,7 @@ pub fn root_checks(
     requires
         s <= e <= o@.len(),
         p_attlist_decl()(o@.subrange(s as int, e as int)),
+        y == o@.subrange(0, s as int),
         root_graph_ok(tr, rg, y, bs, tv),
     ensures
         attlist_default_refs()(o@.subrange(s as int, e as int), res.4@),

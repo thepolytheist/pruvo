@@ -869,6 +869,7 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
         forall|j: int| 0 <= j < r.0@.len() ==> (#[trigger] r.0@[j]) <= r.1@[j] <= o@.len(),
         roots_list(scan_view(o@, r.0@, r.1@), o@, 0),
         r.2@ <= 400 * o@.len() + 1,
+        forall|j: int, k: int| 0 <= j < k < r.0@.len() ==> #[trigger] r.1@[j] <= #[trigger] r.0@[k],
 {
     hide(roots_list);
     hide(att_at);
@@ -896,6 +897,7 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
             ss@.len() == es@.len(),
             forall|j: int| 0 <= j < ss@.len() ==> (#[trigger] ss@[j]) <= es@[j],
             forall|j: int| 0 <= j < ss@.len() ==> (#[trigger] es@[j]) <= i,
+            forall|j: int, k: int| 0 <= j < k < ss@.len() ==> #[trigger] es@[j] <= #[trigger] ss@[k],
             roots_list(scan_view(o@, ss@, es@), o@.subrange(0, i as int), 0),
             cost <= 400 * i,
         decreases n - i,
@@ -976,6 +978,14 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
                         ss.push(i);
                         es.push(f);
                         proof {
+                            assert forall|j: int, k: int| 0 <= j < k < ss@.len() implies #[trigger] es@[j] <= #[trigger] ss@[k] by {
+                                if k < ss0.len() {
+                                    assert(es@[j] == es0[j] && ss@[k] == ss0[k]);
+                                } else {
+                                    assert(es@[j] == es0[j]);
+                                    assert(es0[j] <= i);
+                                }
+                            }
                             assert forall|j: int| 0 <= j < ss@.len() implies (#[trigger] ss@[j]) <= es@[j] <= f by {
                                 if j < ss0.len() {
                                     assert(ss@[j] == ss0[j] && es@[j] == es0[j]);
@@ -1052,6 +1062,7 @@ pub fn dtd_roots_of(o: &[u32], Ghost(sa): Ghost<bool>, Ghost(lim): Ghost<(nat, n
             0 <= j < r.0@.len() ==> (#[trigger] r.0@[j]) <= r.1@[j] <= o@.len() && dtd_roots(sa, x0)[j].0 == o@.subrange(0, r.0@[j] as int)
                 && dtd_roots(sa, x0)[j].3 == o@.subrange(r.0@[j] as int, r.1@[j] as int),
         r.2@ <= 400 * o@.len() + 1,
+        forall|j: int, k: int| 0 <= j < k < r.0@.len() ==> #[trigger] r.1@[j] <= #[trigger] r.0@[k],
 {
     hide(roots_list);
     hide(dtd_roots);

@@ -101,7 +101,9 @@
 //! Bind's table, masked to the entities declared before a root, is the table of the DTD as read
 //! there ([`rootmask`]), so the graph, the search and the checks above serve each root unchanged
 //! ([`dfltchecks`]). A default value's references are all in an attribute value ([`attonly`]), so
-//! from a root No Recursion is a cycle search only.
+//! from a root No Recursion is a cycle search only. One pass over the `AttlistDecl`s runs those
+//! checks for every root with references and gives, for each constraint, whether every root passes
+//! it, at a cost linear in the roots with references times one root's bound ([`dfltall`]).
 
 #![forbid(unsafe_code)]
 
@@ -128,6 +130,7 @@ pub mod decl;
 pub mod declchecks;
 pub mod decls;
 pub mod decode;
+pub mod dfltall;
 pub mod dfltchecks;
 pub mod docroots;
 pub mod doctype;
