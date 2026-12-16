@@ -89,8 +89,11 @@ The project is built in layers, and today only the first one has real code:
   (`atroots.rs`), notes where each general entity is first declared (`gepos.rs`), and has the
   checks for one declaration, all but Entity Declared, over Bind's table cut down to the entities
   declared before it (`rootmask.rs`, `dfltchecks.rs`), and runs them over every declaration,
-  answering for each check whether every declaration passes it (`dfltall.rs`). Putting those
-  answers together with the rest of the document's is still to come. Most of the recognizers are proven to find exactly where the
+  answering for each check whether the references reached from each declaration's default values
+  pass it (`dfltall.rs`). Entity Declared looks only at the internal subset's own declarations: the
+  parser proves those are its own `AttlistDecl`s where the rule applies (`toproots.rs`), and checks
+  each against a copy of the subset's table made as it reaches the declaration (`dfltdecl.rs`).
+  Putting those answers together with the rest of the document's is still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

@@ -103,7 +103,15 @@
 //! ([`dfltchecks`]). A default value's references are all in an attribute value ([`attonly`]), so
 //! from a root No Recursion is a cycle search only. One pass over the `AttlistDecl`s runs those
 //! checks for every root with references and gives, for each constraint, whether every root passes
-//! it, at a cost linear in the roots with references times one root's bound ([`dfltall`]).
+//! it: a scan of every declaration, linear in the DTD as read and the number of roots, and one
+//! root's bound per root with references ([`dfltall`]).
+//!
+//! WFC Entity Declared on the default values looks only at the internal subset's own
+//! `AttlistDecl`s, each against the subset's own declarations before it, and only where it applies,
+//! where the reading is never cut: there those roots are exactly the subset's own `AttlistDecl`
+//! items ([`toproots`]). The table of the subset as written, built item by item, is copied at each
+//! of them, and each copy serves the graph, the search and the checks of [`declchecks`] unchanged
+//! ([`dfltdecl`]).
 
 #![forbid(unsafe_code)]
 
@@ -132,6 +140,7 @@ pub mod decls;
 pub mod decode;
 pub mod dfltall;
 pub mod dfltchecks;
+pub mod dfltdecl;
 pub mod docroots;
 pub mod doctype;
 pub mod document;
@@ -175,6 +184,7 @@ pub mod skeleton;
 pub mod sortnames;
 pub mod tags;
 pub mod theorems;
+pub mod toproots;
 pub mod typematch;
 pub mod uniqueatt;
 pub mod xmldecl;

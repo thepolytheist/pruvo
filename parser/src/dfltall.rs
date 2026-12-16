@@ -84,7 +84,7 @@ pub open spec fn roots_ok(c: int, rs: Seq<DefaultRoot>, m: int) -> bool
 /// A uniform bound on one root's graph and checks, with `n` names, a tree of `l` characters in `t`
 /// texts, replacement texts of `r` characters in all, and a declaration of `d` characters.
 pub open spec fn root_bound(n: nat, l: nat, t: nat, r: int, d: int) -> int {
-    39 * n + 213 * l + 3 * t + 4 * sort_bound(3 * l, l) + (10 * clog(l) + 2004) * r + (clog(l) + 1) * (5 * d + 12 * l) + 7 * d + 32
+    41 * n + 213 * l + 3 * t + 4 * sort_bound(3 * l, l) + (10 * clog(l) + 2004) * r + (clog(l) + 1) * (5 * d + 12 * l) + 7 * d + 32
 }
 
 /// No reference reaches anything from no reference.

@@ -300,7 +300,7 @@ pub open spec fn raw_ok(tr: &Tree, g: &GeTab, x1: Seq<u32>, gnm: Seq<Seq<u32>>, 
 }
 
 /// A name a root item declares is numbered.
-proof fn lemma_named_numbered(tr: &Tree, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int, n: Seq<u32>) -> (i: int)
+pub proof fn lemma_named_numbered(tr: &Tree, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int, n: Seq<u32>) -> (i: int)
     requires
         root_ok(tr, gnm, tv),
         gnm.len() <= usize::MAX,

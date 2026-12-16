@@ -851,7 +851,7 @@ pub proof fn lemma_marks_closed(g: Seq<Vec<usize>>, roots: Seq<usize>, marks: Se
 /// **WFC No Recursion on the references the document element reaches** (`norec_all`), from the
 /// search's marks: no cycle through a marked node (`cycles::find_cycle`) and no path from a marked
 /// node in content to its entity in an attribute value (`cross_check`). At most
-/// `13 * |rts| + 6 * rw(rts) + 3` steps, and `20 * |rts| + 10 * rw(rts) + 5` more per entry whose
+/// `15 * |rts| + 6 * rw(rts) + 3` steps, and `20 * |rts| + 10 * rw(rts) + 5` more per entry whose
 /// replacement text holds a switch.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
@@ -871,7 +871,7 @@ pub fn nr_check(
         esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
     ensures
         res.0 == norec_all(o, ns),
-        res.1@ <= 13 * rts@.len() + 6 * rw(rts@, rts@.len() as int) + 3 + rt_switch_count(rts@, rts@.len() as int) * (20 * rts@.len() + 10 * rw(
+        res.1@ <= 15 * rts@.len() + 6 * rw(rts@, rts@.len() as int) + 3 + rt_switch_count(rts@, rts@.len() as int) * (20 * rts@.len() + 10 * rw(
             rts@,
             rts@.len() as int,
         ) + 5),

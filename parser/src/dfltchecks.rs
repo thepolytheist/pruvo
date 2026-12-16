@@ -264,7 +264,7 @@ pub open spec fn root_checks_cost(d: int, rg: &RootGraph) -> int {
     let lg = clog(rg.gn.names.v@.len() as nat);
     let wu = wrange(rg.unp.v@, 0, rg.unp.v@.len() as int);
     let wx = wrange(rg.ext.v@, 0, rg.ext.v@.len() as int);
-    (lg + 1) * (5 * d + 2 * wu + 2 * wx) + 7 * d + 1004 * rw(rg.rts@, rg.rts@.len() as int) + 28 * rg.rts@.len() + 2 * rg.unp.v@.len() + 2
+    (lg + 1) * (5 * d + 2 * wu + 2 * wx) + 7 * d + 1004 * rw(rg.rts@, rg.rts@.len() as int) + 30 * rg.rts@.len() + 2 * rg.unp.v@.len() + 2
         * rg.ext.v@.len() + 20
 }
 
