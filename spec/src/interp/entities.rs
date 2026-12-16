@@ -6077,7 +6077,7 @@ proof fn lemma_constraint_x_dtd(w: int, s: Seq<u32>)
 }
 
 /// Each step-3 constraint holds exactly when it holds for every internal subset.
-proof fn lemma_constraint_x(w: int, s: Seq<u32>)
+pub proof fn lemma_constraint_x(w: int, s: Seq<u32>)
     requires
         0 <= w < 11,
     ensures
