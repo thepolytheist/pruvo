@@ -12,9 +12,11 @@ use pruvo_parser::bind::{RdX, bind_read};
 use pruvo_parser::dfltmeas::dmeas_all;
 use pruvo_parser::readbm::read_budgeted;
 use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::entities::dflt_summary;
+use pruvo_spec::interp::entities::{dflt_summary, internal_entities_of};
 use pruvo_spec::interp::measure::Sx;
 use pruvo_spec::interp::params::{ReadBX, ReadX, dtd_roots_x};
+use pruvo_spec::interp::refscan::{attlist_default_refs_of, rt_refs_of};
+use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -37,10 +39,40 @@ const BUDGETS: [Budget; 2] = [
 /// The budget of the reading itself: loose, so that it does not decide the outcome.
 const READ: (u64, u64, u64) = (64, 100_000, 10_000_000);
 
+/// Whether the references `refs`, read against the DTD as read `y`, reach a cycle (No Recursion
+/// broken), decided from the spec's replacement texts and references alone.
+fn spec_cycle(y: &[u32], refs: Vec<(bool, Vec<u32>)>) -> bool {
+    let (ns, rs) = internal_entities_of(y);
+    let rt: BTreeMap<Vec<u32>, Vec<u32>> = ns.into_iter().zip(rs).collect();
+    let next = |e: &(bool, Vec<u32>)| -> Vec<(bool, Vec<u32>)> {
+        rt.get(&e.1)
+            .and_then(|r| rt_refs_of(e.0, r))
+            .unwrap_or_default()
+    };
+    let mut seen: BTreeSet<(bool, Vec<u32>)> = BTreeSet::new();
+    let mut todo = refs;
+    while let Some(e) = todo.pop() {
+        if seen.insert(e.clone()) {
+            todo.extend(next(&e));
+        }
+    }
+    seen.iter().any(|(a, n)| {
+        let mut out: BTreeSet<(bool, Vec<u32>)> = BTreeSet::new();
+        let mut todo = next(&(*a, n.clone()));
+        while let Some(e) = todo.pop() {
+            if out.insert(e.clone()) {
+                todo.extend(next(&e));
+            }
+        }
+        out.contains(&(false, n.clone())) || out.contains(&(true, n.clone()))
+    })
+}
+
 /// Ours and the spec's summaries for the internal subset `x` under each budget; `None` when the
-/// reading of `x` does not succeed. Ours is `None` when a root reaches a cycle, and then the spec
-/// is not compared, since it defines no measures there.
-fn both(x: &[u32], sa: bool) -> Option<Vec<(Option<Sx>, Sx)>> {
+/// reading of `x` does not succeed. When some root reaches a cycle (decided here, on the spec's
+/// side), ours must be `None` and the spec's is `None` too, since it defines no measures there;
+/// otherwise the spec's is `Some` of `dflt_summary`.
+fn both(x: &[u32], sa: bool) -> Option<Vec<(Option<Sx>, Option<Sx>)>> {
     let (rd, _, _, _, mut out) = bind_read(x, sa);
     if !matches!(rd, RdX::Ok) {
         return None;
@@ -60,6 +92,10 @@ fn both(x: &[u32], sa: bool) -> Option<Vec<(Option<Sx>, Sx)>> {
         panic!("the spec's reading does not succeed");
     };
     assert_eq!(o, o2, "the DTD as read of {}", show(x));
+    let cyclic = (0..ss.len()).any(|k| {
+        let refs = attlist_default_refs_of(&o[ss[k]..es[k]]).expect("a root has its references");
+        spec_cycle(&o[..ss[k]], refs)
+    });
     let mut res = Vec::new();
     for b in BUDGETS {
         let c = (
@@ -86,9 +122,16 @@ fn both(x: &[u32], sa: bool) -> Option<Vec<(Option<Sx>, Sx)>> {
             Ghost::assume_new(),
             Ghost::assume_new(),
         );
-        let want = match ours {
-            Some(_) => dflt_summary(&o2, Ghost::assume_new(), &roots, Ghost::assume_new(), b),
-            None => None,
+        let want = if cyclic {
+            None
+        } else {
+            Some(dflt_summary(
+                &o2,
+                Ghost::assume_new(),
+                &roots,
+                Ghost::assume_new(),
+                b,
+            ))
         };
         res.push((ours, want));
     }
@@ -105,9 +148,7 @@ fn show(x: &[u32]) -> String {
 fn agree(x: &[u32], sa: bool) -> Option<Vec<Option<Sx>>> {
     let rs = both(x, sa)?;
     for (ours, want) in &rs {
-        if let Some(o) = ours {
-            assert_eq!(o, want, "subset {}", show(x));
-        }
+        assert_eq!(ours, want, "subset {}", show(x));
     }
     Some(rs.into_iter().map(|r| r.0).collect())
 }
@@ -135,6 +176,16 @@ fn hand_picked() {
         (lol, [Some(Some((4, 11, 41))), Some(Some((4, 40, 171)))]),
         // A cycle reached from a root: none.
         ("<!ENTITY a '&a;'><!ATTLIST e a CDATA '&a;'>", [None; 2]),
+        // Three roots without a cycle, then one with: none.
+        (
+            "<!ENTITY a 'x'><!ATTLIST e a CDATA '&a;'><!ATTLIST f a CDATA '&a;'><!ATTLIST g a CDATA '&a;'><!ENTITY b '&b;'><!ATTLIST h a CDATA '&b;'>",
+            [None; 2],
+        ),
+        // Three roots without a cycle: each counts.
+        (
+            "<!ENTITY a 'x'><!ATTLIST e a CDATA '&a;'><!ATTLIST f a CDATA '&a;'><!ATTLIST g a CDATA '&a;'>",
+            [Some(Some((1, 3, 3))); 2],
+        ),
         // A root inside a parameter entity, read twice.
         (
             "<!ENTITY a 'xy'><!ENTITY % p '<!ATTLIST e a CDATA \"&a;\">'>%p;%p;",

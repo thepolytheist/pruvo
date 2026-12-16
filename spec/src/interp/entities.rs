@@ -8222,7 +8222,7 @@ pub open spec fn lim3(s: Seq<u32>, x: Seq<u32>, b: Budget, r: (bool, bool, bool)
 }
 
 /// `exceeds` is a union over the internal subsets, when every reading succeeds.
-proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
+pub proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
     requires
         all_ok(s, b),
     ensures
@@ -8288,7 +8288,7 @@ proof fn lemma_exceeds_x(s: Seq<u32>, b: Budget, l: Limit)
 }
 
 /// The capped summary `o` of a document's measures decides each limit.
-fn flags_of(o: Sx, b: Budget) -> (r: (bool, bool, bool))
+pub fn flags_of(o: Sx, b: Budget) -> (r: (bool, bool, bool))
     ensures
         r.0 == (sv(o) is Some && comp(sv(o)->Some_0, 0) > comp(caps_of(b), 0) - 1),
         r.1 == (sv(o) is Some && comp(sv(o)->Some_0, 1) > comp(caps_of(b), 1) - 1),
@@ -8648,7 +8648,7 @@ pub fn doc_summary(s: &[u32], x: &[u32], i: usize, j: usize, sa: bool, b: Budget
 }
 
 /// The flags of a summary, per limit.
-proof fn lemma_lim_of(fl: (bool, bool, bool), o: Option<(nat, nat, nat)>, b: Budget, l: Limit)
+pub proof fn lemma_lim_of(fl: (bool, bool, bool), o: Option<(nat, nat, nat)>, b: Budget, l: Limit)
     requires
         fl.0 == (o is Some && comp(o->Some_0, 0) > comp(caps_of(b), 0) - 1),
         fl.1 == (o is Some && comp(o->Some_0, 1) > comp(caps_of(b), 1) - 1),

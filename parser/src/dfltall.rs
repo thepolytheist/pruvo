@@ -450,6 +450,13 @@ pub fn dflt_all(
         assert forall|c: int| 0 <= c < 7 implies #[trigger] flags@[c] == roots_ok(c, rs, 0) by {
             reveal(roots_ok);
         }
+        // Stated over `rs` before the loop, so the solver need not rewrite `dtd_roots` there.
+        assert forall|j2: int| 0 <= j2 < ss@.len() implies (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(
+            0,
+            ss@[j2] as int,
+        ) && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int) by {
+            assert(ss@[j2] <= es@[j2] <= o@.len() && dtd_roots(sa, x0)[j2].0 == o@.subrange(0, ss@[j2] as int));
+        }
     }
     let n = ss.len();
     let mut j: usize = 0;
