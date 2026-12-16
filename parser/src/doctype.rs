@@ -46,6 +46,8 @@ use pruvo_spec::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
 use pruvo_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
 #[cfg(verus_only)]
+use pruvo_spec::expansion::{attlist_decl_legal, entity_value_legal, markupdecl_legal_chars};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 use pruvo_spec::interp::common::is_space;
 #[cfg(verus_only)]
@@ -161,13 +163,14 @@ pub proof fn lemma_md_heads(t: Seq<u32>, k: int, e: int)
 /// or `-` starts an element, entity, attribute-list or notation declaration, or a comment.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, bool, Ghost<nat>))
+pub fn rec_markupdecl(t: &[u32], k: usize, lg: bool) -> (r: (Option<usize>, bool, bool, Ghost<nat>))
     requires
         k <= t@.len(),
     ensures
         one_end(p_markupdecl(), t@, k as int, r.0),
         r.0 matches Some(f) ==> r.1 == markupdecl_without_pe()(t@.subrange(k as int, f as int)),
-        cost_ok(r.0, r.2@, t@, k as int, 175, 210),
+        lg ==> (r.0 matches Some(f) ==> r.2 == markupdecl_legal_chars()(t@.subrange(k as int, f as int))),
+        cost_ok(r.0, r.3@, t@, k as int, if lg { 183 } else { 175 }, if lg { 212 } else { 210 }),
 {
     proof {
         assert forall|e: int| k <= e <= t@.len() implies #[trigger] p_markupdecl()(t@.subrange(k as int, e)) == (
@@ -186,7 +189,7 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, bool, Ghost<na
                 lemma_md_heads(t@, k as int, e);
             }
         }
-        return (None, false, Ghost(1));
+        return (None, false, false, Ghost(1));
     }
     let c1 = t[k + 1];
     let c2 = t[k + 2];
@@ -197,6 +200,7 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, bool, Ghost<na
     };
     // Which of the six can start here; at most one.
     let mut w = true;
+    let mut wl = true;
     let (r, Ghost(c)) = if c1 == 0x3F {
         rec_pi(t, k)
     } else if c1 != 0x21 {
@@ -204,11 +208,20 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, bool, Ghost<na
     } else if c2 == 0x45 && k + 3 < n && c3 == 0x4C {
         rec_element_decl(t, k)
     } else if c2 == 0x45 {
-        let (r, we, c) = rec_entity_decl(t, k);
+        let (r, we, wle, c) = rec_entity_decl(t, k, lg);
         w = we;
+        wl = wle;
         (r, c)
     } else if c2 == 0x41 {
-        rec_attlist_decl(t, k)
+        let (ra, Ghost(ca)) = rec_attlist_decl(t, k);
+        match ra {
+            Some(f) if lg => {
+                let (a, Ghost(cl)) = crate::legal::attlist_legal(t, k, f);
+                wl = a;
+                (ra, Ghost(ca + cl))
+            },
+            _ => (ra, Ghost(ca)),
+        }
     } else if c2 == 0x4E {
         rec_notation_decl(t, k)
     } else if c2 == 0x2D {
@@ -243,9 +256,12 @@ pub fn rec_markupdecl(t: &[u32], k: usize) -> (r: (Option<usize>, bool, Ghost<na
         if let Some(f) = r {
             lemma_md_heads(t@, k as int, f as int);
             lemma_mdw(t@, k as int, f as int, w);
+            if lg {
+                lemma_mdl(t@, k as int, f as int, wl);
+            }
         }
     }
-    (r, w, Ghost(c + 1))
+    (r, w, wl, Ghost(c + 1))
 }
 
 /// A declaration free of `PEReference` is a declaration whose entity value, if it is an entity
@@ -272,6 +288,31 @@ proof fn lemma_mdw(t: Seq<u32>, k: int, f: int, w: bool)
         if entity_decl_with(evp())(y) {
             assert(p_entity_decl()(y));
         }
+    }
+}
+
+/// A legal declaration is a declaration whose entity value, if it is an entity declaration, and
+/// whose default values, if it is an attribute-list declaration, are legal.
+proof fn lemma_mdl(t: Seq<u32>, k: int, f: int, wl: bool)
+    requires
+        0 <= k <= f <= t.len(),
+        p_markupdecl()(t.subrange(k, f)),
+        p_entity_decl()(t.subrange(k, f)) ==> wl == entity_decl_with(entity_value_legal())(t.subrange(k, f)),
+        p_attlist_decl()(t.subrange(k, f)) ==> wl == attlist_decl_legal()(t.subrange(k, f)),
+        !p_entity_decl()(t.subrange(k, f)) && !p_attlist_decl()(t.subrange(k, f)) ==> wl,
+    ensures
+        wl == markupdecl_legal_chars()(t.subrange(k, f)),
+{
+    let y = t.subrange(k, f);
+    lemma_md_heads(t, k, f);
+    pruvo_spec::interp::dfltlegal::lemma_sub_attlist();
+    crate::decls::lemma_evl_sub();
+    crate::decls::lemma_entity_decl_x(crate::decls::evl());
+    if entity_decl_with(entity_value_legal())(y) {
+        assert(p_entity_decl()(y));
+    }
+    if attlist_decl_legal()(y) {
+        assert(p_attlist_decl()(y));
     }
 }
 
@@ -503,7 +544,8 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                 let (rp, cp) = rec_pe_reference(t, j);
                 (rp, true, cp)
             } else {
-                rec_markupdecl(t, j)
+                let (rp, wd, _wl, cp) = rec_markupdecl(t, j, false);
+                (rp, wd, cp)
             };
             proof {
                 assert forall|x: int| j <= x <= t@.len() implies #[trigger] piece()(t@.subrange(j as int, x)) == (if t@[j

@@ -586,7 +586,7 @@ fn decl_name(t: &[u32]) -> (res: (Option<(usize, usize)>, Ghost<nat>))
             return (None, Ghost(c0));
         },
     };
-    let (fe, _ok, Ghost(c4)) = rec_def_tail(t, a, false);
+    let (fe, _ok, _okl, Ghost(c4)) = rec_def_tail(t, a, false, false);
     let found = match fe {
         Some(f) => f == b,
         None => false,

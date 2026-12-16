@@ -941,7 +941,7 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
             i += 1;
         } else {
             let ghost m = lemma_decls_head(z);
-            let (r, _, Ghost(c)) = rec_markupdecl(o, i);
+            let (r, _, _, Ghost(c)) = rec_markupdecl(o, i, false);
             proof {
                 assert(z.subrange(0, m) =~= o@.subrange(i as int, i + m));
             }

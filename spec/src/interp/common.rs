@@ -323,6 +323,101 @@ pub proof fn lemma_value_token(pe: bool, c: spec_fn(u32) -> bool, s: Seq<u32>, k
     }
 }
 
+/// The repeated piece of [9] (`pe`) or [10] (`!pe`) with every [66] `CharRef` to a legal
+/// character (`expansion::reference_legal`; §4.1, WFC: Legal Character).
+pub open spec fn value_piece_legal(pe: bool, c: spec_fn(u32) -> bool) -> Lang {
+    if pe {
+        alt(class(c), alt(p_pe_reference(), crate::expansion::reference_legal()))
+    } else {
+        alt(class(c), crate::expansion::reference_legal())
+    }
+}
+
+/// The legal reference production for a piece starting with `ch`.
+pub open spec fn reference_legal_for(ch: u32) -> Lang {
+    if ch == 0x25 {
+        p_pe_reference()
+    } else {
+        crate::expansion::reference_legal()
+    }
+}
+
+/// `lemma_value_token` for `value_piece_legal`: a legal reference is a reference, so it too ends
+/// at the first `;`.
+pub proof fn lemma_value_token_legal(pe: bool, c: spec_fn(u32) -> bool, s: Seq<u32>, k: int)
+    requires
+        forall|ch: u32| #[trigger] c(ch) ==> !starter(pe, ch),
+        s.len() > 0,
+        1 <= k <= s.len(),
+        forall|j: int| 1 <= j < k ==> #[trigger] s[j] != 0x3B,
+        k < s.len() ==> s[k] == 0x3B,
+    ensures
+        in_star(value_piece_legal(pe, c), s) == if starter(pe, s[0]) {
+            k < s.len() && reference_legal_for(s[0])(s.subrange(0, k + 1)) && in_star(
+                value_piece_legal(pe, c),
+                s.subrange(k + 1, s.len() as int),
+            )
+        } else {
+            c(s[0]) && in_star(value_piece_legal(pe, c), s.subrange(1, s.len() as int))
+        },
+{
+    let p = value_piece_legal(pe, c);
+    let rl = crate::expansion::reference_legal();
+    assert forall|u: Seq<u32>| #[trigger] rl(u) implies p_reference()(u) by {}
+    if in_star(p, s) {
+        let i = choose|i: int|
+            1 <= i <= s.len() && #[trigger] p(s.subrange(0, i)) && in_star(
+                p,
+                s.subrange(i, s.len() as int),
+            );
+        let piece = s.subrange(0, i);
+        assert(piece[0] == s[0]);
+        if class(c)(piece) {
+            assert(i == 1);
+            assert(c(s[0]));
+            assert(!starter(pe, s[0]));
+            assert(s.subrange(1, s.len() as int) == s.subrange(i, s.len() as int));
+        } else {
+            if rl(piece) {
+                assert(p_reference()(piece));
+                lemma_reference_shape(piece);
+            } else {
+                assert(pe && p_pe_reference()(piece));
+                lemma_pe_reference_shape(piece);
+            }
+            assert(piece[i - 1] == s[i - 1]);
+            assert forall|j: int| 1 <= j < i - 1 implies s[j] != 0x3B by {
+                assert(piece[j] == s[j]);
+            }
+            if k < i - 1 {
+                assert(piece[k] == s[k]);
+            }
+            assert(k == i - 1);
+            assert(starter(pe, s[0]));
+            assert(s.subrange(0, k + 1) == piece);
+            assert(reference_legal_for(s[0])(piece));
+        }
+    }
+    if pe {
+        assert(p == alt(class(c), alt(p_pe_reference(), rl)));
+    } else {
+        assert(p == alt(class(c), rl));
+    }
+    if starter(pe, s[0]) {
+        if k < s.len() && reference_legal_for(s[0])(s.subrange(0, k + 1)) && in_star(
+            p,
+            s.subrange(k + 1, s.len() as int),
+        ) {
+            assert(p(s.subrange(0, k + 1)));
+            assert(in_star(p, s));
+        }
+    } else if c(s[0]) && in_star(p, s.subrange(1, s.len() as int)) {
+        assert(class(c)(s.subrange(0, 1)));
+        assert(p(s.subrange(0, 1)));
+        assert(in_star(p, s));
+    }
+}
+
 /// Executable check for the class `value_char`.
 fn is_value_char(ch: u32, pe: bool, q: u32) -> (r: bool)
     ensures
