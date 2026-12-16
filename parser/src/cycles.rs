@@ -115,6 +115,89 @@ proof fn lemma_nw_white(c: Seq<u8>, m: int)
     }
 }
 
+/// The number of the first `m` nodes that are black.
+pub open spec fn nbk(color: Seq<u8>, m: int) -> int
+    decreases m,
+{
+    if m <= 0 {
+        0
+    } else {
+        nbk(color, m - 1) + if color[m - 1] == 2 {
+            1int
+        } else {
+            0int
+        }
+    }
+}
+
+/// Changing one node's color changes the black count by that node's change.
+proof fn lemma_nbk_update(c: Seq<u8>, k: int, x: u8, m: int)
+    requires
+        0 <= k < c.len(),
+        0 <= m <= c.len(),
+    ensures
+        nbk(c.update(k, x), m) == nbk(c, m) + if k < m {
+            (if x == 2 {
+                1int
+            } else {
+                0int
+            }) - (if c[k] == 2 {
+                1int
+            } else {
+                0int
+            })
+        } else {
+            0int
+        },
+    decreases m,
+{
+    if m > 0 {
+        lemma_nbk_update(c, k, x, m - 1);
+    }
+}
+
+/// The black count is between 0 and `m`.
+proof fn lemma_nbk_bounds(c: Seq<u8>, m: int)
+    requires
+        0 <= m <= c.len(),
+    ensures
+        0 <= nbk(c, m) <= m,
+    decreases m,
+{
+    if m > 0 {
+        lemma_nbk_bounds(c, m - 1);
+    }
+}
+
+/// No node is black at first.
+proof fn lemma_nbk_white(c: Seq<u8>, m: int)
+    requires
+        0 <= m <= c.len(),
+        forall|v: int| 0 <= v < c.len() ==> c[v] == 0,
+    ensures
+        nbk(c, m) == 0,
+    decreases m,
+{
+    if m > 0 {
+        lemma_nbk_white(c, m - 1);
+    }
+}
+
+/// Black counts agree when the black nodes do.
+proof fn lemma_nbk_same(c1: Seq<u8>, c2: Seq<u8>, m: int)
+    requires
+        0 <= m <= c1.len(),
+        c1.len() == c2.len(),
+        forall|v: int| 0 <= v < c1.len() ==> (#[trigger] c2[v] == 2) == (c1[v] == 2),
+    ensures
+        nbk(c1, m) == nbk(c2, m),
+    decreases m,
+{
+    if m > 0 {
+        lemma_nbk_same(c1, c2, m - 1);
+    }
+}
+
 /// Changing one node changes the potential by that node's change.
 proof fn lemma_pot_update(g: Seq<Vec<usize>>, c1: Seq<u8>, u1: Seq<int>, c2: Seq<u8>, u2: Seq<int>, k: int, m: int)
     requires
@@ -518,6 +601,10 @@ fn dfs_step(
         !res.0 ==> dfs_inv(g@, marks, final(color)@, final(stack)@, res.1@, res.2@, res.3@),
         !res.0 ==> pot_sum(g@, final(color)@, res.1@, g@.len() as int) == pot_sum(g@, old(color)@, cur, g@.len() as int) - 1,
         !res.0 ==> forall|v: int| 0 <= v < g@.len() && #[trigger] old(color)@[v] != 0 ==> final(color)@[v] != 0,
+        !res.0 && final(stack)@.len() < old(stack)@.len() ==> final(color)@ == old(color)@.update(old(stack)@.last().0 as int, 2) && res.2@
+            == fin.update(old(stack)@.last().0 as int, counter) && res.3@ == counter + 1 && old(color)@[old(stack)@.last().0 as int] == 1,
+        !res.0 && final(stack)@.len() >= old(stack)@.len() ==> res.2@ == fin && res.3@ == counter && forall|v: int|
+            0 <= v < g@.len() ==> (#[trigger] final(color)@[v] == 2) == (old(color)@[v] == 2),
         !res.0 ==> forall|v: int| 0 <= v < g@.len() && #[trigger] old(color)@[v] == 2 ==> final(color)@[v] == 2,
         !res.0 ==> (final(stack)@.len() > 0 ==> final(stack)@[0].0 == old(stack)@[0].0),
         !res.0 ==> nw(final(color)@, g@.len() as int) == nw(old(color)@, g@.len() as int) + if final(stack)@.len() > old(stack)@.len() {
@@ -742,6 +829,266 @@ pub fn find_cycle(g: &[Vec<usize>], marks: &[bool]) -> (res: (bool, Ghost<nat>))
         }
     }
     (false, Ghost(cost as nat))
+}
+
+/// The node `w` comes before position `i` in the order `ord`.
+pub open spec fn earlier(ord: Seq<usize>, i: int, w: usize) -> bool {
+    exists|j: int| 0 <= j < i && #[trigger] ord[j] == w
+}
+
+/// The node `v` is somewhere in the order `ord`.
+pub open spec fn listed(ord: Seq<usize>, v: int) -> bool {
+    exists|i: int| 0 <= i < ord.len() && #[trigger] ord[i] as int == v
+}
+
+/// The order `ord` lists marked nodes, each after every node it has an edge to, and every marked
+/// node: a topological order of the marked part of an acyclic graph.
+pub open spec fn topo_ok(g: Seq<Vec<usize>>, marks: Seq<bool>, ord: Seq<usize>) -> bool {
+    &&& forall|i: int| 0 <= i < ord.len() ==> (#[trigger] ord[i] as int) < g.len() && marks[ord[i] as int]
+    &&& forall|i: int, t: int| 0 <= i < ord.len() && 0 <= t < g[ord[i] as int]@.len() ==> #[trigger] earlier(ord, i, g[ord[i] as int]@[t])
+    &&& forall|v: int| 0 <= v < g.len() && #[trigger] marks[v] ==> listed(ord, v)
+    &&& ord.len() <= g.len()
+    &&& forall|i: int, j: int| 0 <= i < j < ord.len() ==> #[trigger] ord[i] != #[trigger] ord[j]
+}
+
+/// **A topological order of the marked nodes, or none when some marked node lies on a cycle**: the
+/// search of `find_cycle`, which lists each node as it finishes. At most `7 * |g| + esum(g) + 1`
+/// steps: `find_cycle`'s, and a push per node finished.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(200)]
+pub fn topo_order(g: &[Vec<usize>], marks: &[bool]) -> (res: (Option<Vec<usize>>, Ghost<nat>))
+    requires
+        closed(g@, marks@),
+    ensures
+        res.0 is None == marked_cycle(g@, marks@),
+        res.0 matches Some(ord) ==> topo_ok(g@, marks@, ord@),
+        res.1@ <= 7 * g@.len() + esum(g@, g@.len() as int) + 1,
+{
+    hide(dfs_inv);
+    let n = g.len();
+    let mut color: Vec<u8> = Vec::new();
+    let mut z: usize = 0;
+    while z < n
+        invariant
+            z <= n,
+            color@ =~= Seq::new(z as nat, |_i: int| 0u8),
+        decreases n - z,
+    {
+        color.push(0);
+        z += 1;
+    }
+    let ghost mut cur: Seq<int> = Seq::new(n as nat, |_i: int| 0int);
+    let ghost mut fin: Seq<int> = Seq::new(n as nat, |_i: int| 0int);
+    let ghost mut counter: int = 0;
+    let ghost p0 = 2 * n + esum(g@, n as int);
+    let mut stack: Vec<(usize, usize)> = Vec::new();
+    let mut ord: Vec<usize> = Vec::new();
+    proof {
+        lemma_pot_white(g@, color@, cur, n as int);
+        lemma_nw_white(color@, n as int);
+        lemma_nbk_white(color@, n as int);
+        reveal(dfs_inv);
+        assert(dfs_inv(g@, marks@, color@, stack@, cur, fin, counter));
+    }
+    let ghost mut cost: int = 2 * n as int;
+    let mut s: usize = 0;
+    while s < n
+        invariant
+            n == g@.len(),
+            closed(g@, marks@),
+            s <= n,
+            stack@.len() == 0,
+            color@.len() == n,
+            cur.len() == n,
+            fin.len() == n,
+            dfs_inv(g@, marks@, color@, stack@, cur, fin, counter),
+            forall|v: int| 0 <= v < s && #[trigger] marks@[v] ==> color@[v] == 2,
+            cost == 2 * n + p0 - pot_sum(g@, color@, cur, n as int) + s + nw(color@, n as int) + ord@.len(),
+            pot_sum(g@, color@, cur, n as int) <= p0,
+            p0 == 2 * n + esum(g@, n as int),
+            ord@.len() == counter,
+            counter == nbk(color@, n as int),
+            forall|i: int| 0 <= i < counter ==> (#[trigger] ord@[i] as int) < n && color@[ord@[i] as int] == 2 && fin[ord@[i] as int] == i,
+            forall|v: int| 0 <= v < n && #[trigger] color@[v] == 2 ==> 0 <= fin[v] < counter && ord@[fin[v]] as int == v,
+        decreases n - s,
+    {
+        if marks[s] && color[s] == 0 {
+            let ghost c0 = color@;
+            color.set(s, 1);
+            stack.push((s, 0));
+            proof {
+                let cur2 = cur.update(s as int, 0);
+                lemma_pot_update(g@, c0, cur, color@, cur2, s as int, n as int);
+                lemma_nw_update(c0, s as int, 1, n as int);
+                lemma_nbk_update(c0, s as int, 1, n as int);
+                cur = cur2;
+                cost = cost + 2;
+                reveal(dfs_inv);
+                assert forall|v: int| 0 <= v < n && #[trigger] color@[v] == 1 implies exists|i: int| 0 <= i < stack@.len() && stack@[i].0 == v by {
+                    if v != s {
+                        assert(c0[v] == color@[v]);
+                    }
+                    assert(stack@[0].0 == s);
+                }
+                assert(dfs_inv(g@, marks@, color@, stack@, cur, fin, counter));
+                assert forall|v: int| 0 <= v < n && #[trigger] color@[v] == 2 implies 0 <= fin[v] < counter && ord@[fin[v]] as int == v by {
+                    assert(c0[v] == 2);
+                }
+                assert forall|i: int| 0 <= i < counter implies (#[trigger] ord@[i] as int) < n && color@[ord@[i] as int] == 2 && fin[ord@[i] as int] == i by {
+                    assert(c0[ord@[i] as int] == 2);
+                }
+            }
+            while !stack.is_empty()
+                invariant
+                    n == g@.len(),
+                    closed(g@, marks@),
+                    s < n,
+                    color@.len() == n,
+                    cur.len() == n,
+                    fin.len() == n,
+                    color@[s as int] != 0,
+                    stack@.len() > 0 ==> stack@[0].0 == s,
+                    dfs_inv(g@, marks@, color@, stack@, cur, fin, counter),
+                    forall|v: int| 0 <= v < s && #[trigger] marks@[v] ==> color@[v] == 2,
+                    cost == 2 * n + p0 - pot_sum(g@, color@, cur, n as int) + s + nw(color@, n as int) + ord@.len(),
+                    pot_sum(g@, color@, cur, n as int) <= p0,
+                    p0 == 2 * n + esum(g@, n as int),
+                    ord@.len() == counter,
+                    counter == nbk(color@, n as int),
+                    forall|i: int| 0 <= i < counter ==> (#[trigger] ord@[i] as int) < n && color@[ord@[i] as int] == 2 && fin[ord@[i] as int] == i,
+                    forall|v: int| 0 <= v < n && #[trigger] color@[v] == 2 ==> 0 <= fin[v] < counter && ord@[fin[v]] as int == v,
+                decreases pot_sum(g@, color@, cur, n as int),
+            {
+                proof {
+                    reveal(dfs_inv);
+                    lemma_pot_nonneg(g@, color@, cur, n as int);
+                }
+                let ghost st0 = stack@;
+                let ghost cpre = color@;
+                let ghost fpre = fin;
+                let ghost kpre = counter;
+                let top = stack[stack.len() - 1].0;
+                let len0 = stack.len();
+                proof {
+                    lemma_nw_bounds(cpre, n as int);
+                    lemma_nbk_bounds(cpre, n as int);
+                    assert(top == st0.last().0);
+                }
+                let (found, Ghost(cur2), Ghost(fin2), Ghost(counter2)) = dfs_step(g, Ghost(marks@), &mut color, &mut stack, Ghost(cur), Ghost(fin), Ghost(counter));
+                if found {
+                    proof {
+                        assert(cost <= 2 * n + p0 + s + n + n);
+                        cost = cost + 1;
+                    }
+                    return (None, Ghost(cost as nat));
+                }
+                if stack.len() < len0 {
+                    ord.push(top);
+                    proof {
+                        let u = top as int;
+                        lemma_nbk_update(cpre, u, 2, n as int);
+                        assert(color@ == cpre.update(u, 2));
+                        assert(fin2 == fpre.update(u, kpre));
+                        assert forall|i: int| 0 <= i < counter2 implies (#[trigger] ord@[i] as int) < n && color@[ord@[i] as int] == 2 && fin2[ord@[i] as int] == i by {
+                            if i < kpre {
+                                assert(ord@[i] == ord@.drop_last()[i]);
+                                assert(ord@[i] as int != u);
+                            }
+                        }
+                        assert forall|v: int| 0 <= v < n && #[trigger] color@[v] == 2 implies 0 <= fin2[v] < counter2 && ord@[fin2[v]] as int == v by {
+                            if v != u {
+                                assert(cpre[v] == 2);
+                                assert(ord@[fpre[v]] == ord@.drop_last()[fpre[v]]);
+                            }
+                        }
+                    }
+                } else {
+                    proof {
+                        lemma_nbk_same(cpre, color@, n as int);
+                        assert forall|i: int| 0 <= i < counter2 implies (#[trigger] ord@[i] as int) < n && color@[ord@[i] as int] == 2 && fin2[ord@[i] as int] == i by {
+                            assert(cpre[ord@[i] as int] == 2);
+                        }
+                        assert forall|v: int| 0 <= v < n && #[trigger] color@[v] == 2 implies 0 <= fin2[v] < counter2 && ord@[fin2[v]] as int == v by {
+                            assert(cpre[v] == 2);
+                        }
+                    }
+                }
+                proof {
+                    cur = cur2;
+                    fin = fin2;
+                    counter = counter2;
+                    cost = cost + 1 + if stack@.len() > st0.len() {
+                        1int
+                    } else {
+                        0int
+                    } + if stack@.len() < st0.len() {
+                        1int
+                    } else {
+                        0int
+                    };
+                    if stack@.len() > 0 {
+                        assert(stack@[0].0 == st0[0].0);
+                    }
+                    reveal(dfs_inv);
+                    lemma_pot_nonneg(g@, color@, cur, n as int);
+                }
+            }
+            proof {
+                reveal(dfs_inv);
+                if color@[s as int] == 1 {
+                    let i = choose|i: int| 0 <= i < stack@.len() && stack@[i].0 == s;
+                }
+                assert(color@[s as int] == 2);
+            }
+        }
+        proof {
+            cost = cost + 1;
+            reveal(dfs_inv);
+            if marks@[s as int] && color@[s as int] == 1 {
+                let i = choose|i: int| 0 <= i < stack@.len() && stack@[i].0 == s;
+            }
+            assert(marks@[s as int] ==> color@[s as int] == 2);
+        }
+        s += 1;
+    }
+    proof {
+        reveal(dfs_inv);
+        lemma_pot_nonneg(g@, color@, cur, n as int);
+        lemma_nw_bounds(color@, n as int);
+        lemma_nbk_bounds(color@, n as int);
+        assert forall|v: int| 0 <= v < n && #[trigger] marks@[v] implies !on_cycle(g@, v) by {
+            if on_cycle(g@, v) {
+                let k = choose|k: int| #[trigger] ipath(g@, v, v, k);
+                lemma_black_path(g@, color@, fin, v, v, k);
+            }
+        }
+        assert forall|i: int, t: int| 0 <= i < ord@.len() && 0 <= t < g@[ord@[i] as int]@.len() implies #[trigger] earlier(
+            ord@,
+            i,
+            g@[ord@[i] as int]@[t],
+        ) by {
+            let u = ord@[i] as int;
+            let w = g@[u]@[t] as int;
+            assert(color@[u] == 2);
+            assert(color@[w] == 2 && fin[w] < fin[u]);
+            assert(ord@[fin[w]] as int == w);
+        }
+        assert forall|v: int| 0 <= v < n && #[trigger] marks@[v] implies listed(ord@, v) by {
+            assert(color@[v] == 2);
+            assert(ord@[fin[v]] as int == v);
+        }
+        assert forall|i: int| 0 <= i < ord@.len() implies (#[trigger] ord@[i] as int) < n && marks@[ord@[i] as int] by {
+            assert(color@[ord@[i] as int] == 2);
+        }
+        assert forall|i: int, j: int| 0 <= i < j < ord@.len() implies #[trigger] ord@[i] != #[trigger] ord@[j] by {
+            assert(fin[ord@[i] as int] == i);
+            assert(fin[ord@[j] as int] == j);
+        }
+        assert(!marked_cycle(g@, marks@));
+        assert(cost <= 7 * n + esum(g@, n as int) + 1);
+        assert(topo_ok(g@, marks@, ord@));
+    }
+    (Some(ord), Ghost(cost as nat))
 }
 
 } // verus!
