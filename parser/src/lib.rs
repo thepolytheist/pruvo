@@ -119,7 +119,9 @@
 //! ([`cycles::topo_order`]). Each node's measures, depth, count and size, are then summarized with
 //! each component capped, as the spec's checker summarizes them, from its children's, in that
 //! order, and a list of roots from its nodes' ([`measures`]): one reading of each replacement text
-//! and a lookup per reference.
+//! and a lookup per reference. The default values' measures are each root's, over the graph its
+//! checks use, combined over every root; a root that reaches a cycle has none, and breaks No
+//! Recursion ([`dfltmeas`]).
 
 #![forbid(unsafe_code)]
 
@@ -149,6 +151,7 @@ pub mod decode;
 pub mod dfltall;
 pub mod dfltchecks;
 pub mod dfltdecl;
+pub mod dfltmeas;
 pub mod docroots;
 pub mod doctype;
 pub mod document;

@@ -10,6 +10,9 @@ use crate::badnames::Names;
 #[cfg(verus_only)]
 use crate::bind::NONE;
 #[cfg(verus_only)]
+use crate::cycles::marked_cycle;
+use crate::cycles::topo_order;
+#[cfg(verus_only)]
 use crate::cycles::{earlier, listed, topo_ok};
 use crate::entdecl::find_pos;
 #[cfg(verus_only)]
@@ -19,12 +22,16 @@ use crate::gebinds::{ge_bound, ge_declares};
 #[cfg(verus_only)]
 use crate::gerts::{rt_def, rt_ok};
 use crate::getab::GeTab;
+use crate::reach::reach_marks;
 use crate::rgraph::RGraph;
+#[cfg(verus_only)]
+use crate::rgraph::esum;
+use crate::rgraph::span_nodes;
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, graph_at, node_ok, path_ctx, rw};
 #[cfg(verus_only)]
 use crate::rgraph::{names_ok, node, tab_ok};
-use crate::rtrefs::refs_of;
+use crate::rtrefs::{Spans, refs_of};
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
@@ -41,6 +48,8 @@ use pruvo_spec::interp::measure::{
     at_ref, lemma_msr_summ, lemma_seq_summ, lemma_shift, lemma_summ_ext, msr, of_refs, seq_summ,
     shift, shifted, summ_ok,
 };
+#[cfg(verus_only)]
+use pruvo_spec::interp::refgraph::{graph_ok, reach_from};
 use pruvo_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
 use pruvo_spec::interp::unique::atoms_ok;
@@ -667,7 +676,7 @@ pub open spec fn node_cost(l: int, lg: int) -> int {
 
 /// **The summaries of the marked nodes, in the topological order `ord`**: each node's from its
 /// children's (`node_summ`), all stable from one fuel `res.1` on (`sums_at`). An entry without a
-/// replacement text measures nothing. At most the entries' and the extra one's pushes, and per
+/// replacement text measures nothing. At most an iteration and a push per entry and the extra one, and per
 /// node in the order its replacement text's reading and lookups, two steps more, and the set.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
@@ -692,7 +701,8 @@ pub fn summaries(
         caps_ok(c),
     ensures
         sums_at(x, g, ord@, res.0@, c, ord@.len() as int, res.1@),
-        res.2@ <= 2 * g.gnm@.len() + 2 + ord@.len() * 404 + (52 + 5 * (clog(nl.v@.len() as nat) + 1)) * (2 * rw(rts@, rts@.len() as int)),
+        res.1@ >= 1,
+        res.2@ <= 4 * g.gnm@.len() + 3 + ord@.len() * 404 + (52 + 5 * (clog(nl.v@.len() as nat) + 1)) * (2 * rw(rts@, rts@.len() as int)),
 {
     hide(path_ctx);
     hide(topo_ok);
@@ -721,7 +731,8 @@ pub fn summaries(
     let ghost lg = clog(nl.v@.len() as nat) as int;
     let ghost mut f: nat = 1;
     let ghost mut done: Seq<bool> = Seq::new(2 * n as nat, |_i: int| false);
-    let ghost mut cost: int = 2 * n + 1;
+    // The fill: an iteration and a push per entry.
+    let ghost mut cost: int = 2 * (2 * n + 1);
     proof {
         assert(all_le_c(svs(sm@), cv(c)));
         assert(sums_at(x, g, ord@, sm@, c, 0, f));
@@ -744,7 +755,7 @@ pub fn summaries(
             lg == clog(nl.v@.len() as nat) as int,
             done.len() == 2 * n,
             forall|v: int| 0 <= v < 2 * n ==> (#[trigger] done[v] <==> exists|i: int| 0 <= i < k && ord@[i] as int == v),
-            0 <= cost <= 2 * n + 1 + k * 404 + (52 + 5 * (lg + 1)) * wsum(rts@, done, 2 * n),
+            0 <= cost <= 2 * (2 * n + 1) + k * 404 + (52 + 5 * (lg + 1)) * wsum(rts@, done, 2 * n),
         decreases ord@.len() - k,
     {
         let v = ord[k];
@@ -975,6 +986,135 @@ pub fn roots_summ(
         lemma_msr_summ(x, ns, f, sv(acc), cv(c));
     }
     (acc, Ghost(cost))
+}
+
+/// What `measure_roots` may cost, for a graph of `n` entries whose replacement texts weigh `w`,
+/// roots read from a text of length `l`, and lookups in `lg` steps.
+pub open spec fn mr_cost(n: int, w: int, l: int, lg: int) -> int {
+    2 * (lg + 1) * (5 * l) + 7 * l + 834 * n + (108 + 10 * (lg + 1)) * w + 10
+}
+
+/// **The summary of the roots `sp` of `r` over the graph `gr`**, or none when a node they reach lies
+/// on a cycle: their nodes, the search from them (`reach_marks`), a topological order of what it
+/// marks (`cycles::topo_order`), the nodes' summaries in that order (`summaries`), and the roots'
+/// (`roots_summ`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(200)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity, clippy::ptr_arg)]
+pub fn measure_roots(
+    r: &[u32],
+    sp: &Spans,
+    gr: &RGraph,
+    rts: &[Option<Vec<u32>>],
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    c: (u128, u128, u128),
+    Ghost(x): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+) -> (res: (Option<Sx>, Ghost<Seq<usize>>, Ghost<Seq<bool>>, Ghost<nat>))
+    requires
+        path_ctx(gr, rts@, g, x, bs),
+        names_ok(nl, ids@, g, x),
+        graph_ok(gr.adj@),
+        gr.adj@.len() == 2 * rts@.len(),
+        esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
+        caps_ok(c),
+        forall|t: int| 0 <= t < sp@.len() ==> (#[trigger] sp@[t]).1 <= sp@[t].2 <= r@.len(),
+        sp@.len() <= r@.len(),
+        ssum(sp@) <= r@.len(),
+    ensures
+        edges_ok(res.1@, spans_view(r@, sp@), g),
+        res.2@.len() == gr.adj@.len(),
+        forall|v: int| 0 <= v < gr.adj@.len() ==> (#[trigger] res.2@[v] <==> reach_from(gr.adj@, res.1@, v)),
+        res.0 is None ==> marked_cycle(gr.adj@, res.2@),
+        res.0 matches Some(o) ==> summ_ok(msr(x, spans_view(r@, sp@)), sv(o), cv(c)) && le_c(sv(o), cv(c)),
+        res.3@ <= mr_cost(rts@.len() as int, rw(rts@, rts@.len() as int), r@.len() as int, clog(nl.v@.len() as nat) as int),
+{
+    hide(path_ctx);
+    hide(edges_ok);
+    hide(mr_cost);
+    let ghost n = rts@.len() as int;
+    let ghost w = rw(rts@, rts@.len() as int);
+    let ghost lg = clog(nl.v@.len() as nat) as int;
+    proof {
+        reveal(path_ctx);
+        assert(tab_ok(g, x) && g.gnm@.len() < usize::MAX / 2 && rts@.len() == g.gnm@.len());
+        crate::dfltall::lemma_rw_nonneg(rts@, n);
+    }
+    let (roots, Ghost(c1)) = span_nodes(r, sp, nl, ids, g, Ghost(x));
+    proof {
+        assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {
+            reveal(edges_ok);
+        }
+    }
+    let (marks, Ghost(c2)) = reach_marks(gr.adj.as_slice(), roots.as_slice());
+    proof {
+        crate::norec::lemma_marks_closed(gr.adj@, roots@, marks@);
+    }
+    let (ord, Ghost(c3)) = topo_order(gr.adj.as_slice(), marks.as_slice());
+    let ghost mk = marks@;
+    match ord {
+        None => {
+            proof {
+                assert(c1 + c2 + c3 + 1 <= mr_cost(n, w, r@.len() as int, lg)) by {
+                    reveal(mr_cost);
+                    lemma_mr_parts(sp@, r@.len() as int, n, w, lg, c1 as int, c2 as int, c3 as int, 0, 0, 0);
+                }
+            }
+            (None, Ghost(roots@), Ghost(mk), Ghost((c1 + c2 + c3 + 1) as nat))
+        },
+        Some(ord) => {
+            let (sm, Ghost(f), Ghost(c4)) = summaries(gr, rts, nl, ids, g, &ord, c, Ghost(x), Ghost(bs), Ghost(mk));
+            proof {
+                reveal(path_ctx);
+                assert forall|t: int| 0 <= t < roots@.len() implies mk[#[trigger] roots@[t] as int] by {
+                    assert(reach_from(gr.adj@, roots@, roots@[t] as int));
+                }
+            }
+            let (o, Ghost(c5)) = roots_summ(r, sp, sm.as_slice(), nl, ids, g, c, Ghost(x), Ghost(bs), Ghost(f), Ghost(gr.adj@), Ghost(mk), Ghost(ord@), Ghost(roots@));
+            proof {
+                assert(c1 + c2 + c3 + c4 + c5 + 1 <= mr_cost(n, w, r@.len() as int, lg)) by {
+                    reveal(mr_cost);
+                    reveal(topo_ok);
+                    lemma_mr_parts(sp@, r@.len() as int, n, w, lg, c1 as int, c2 as int, c3 as int, c4 as int, c5 as int, ord@.len() as int);
+                }
+            }
+            (Some(o), Ghost(roots@), Ghost(mk), Ghost((c1 + c2 + c3 + c4 + c5 + 1) as nat))
+        },
+    }
+}
+
+/// The parts of `measure_roots`' cost add up within `mr_cost`.
+proof fn lemma_mr_parts(sp: Seq<(bool, usize, usize)>, l: int, n: int, w: int, lg: int, c1: int, c2: int, c3: int, c4: int, c5: int, k: int)
+    requires
+        ssum(sp) <= l,
+        sp.len() <= l,
+        lg >= 0,
+        n >= 0,
+        w >= 0,
+        0 <= k <= 2 * n,
+        c1 <= (lg + 1) * (ssum(sp) + 4 * sp.len()) + 3 * sp.len() + 1,
+        c2 <= 4 * (2 * n) + sp.len() + 2 * w + 1,
+        c3 <= 7 * (2 * n) + 2 * w + 1,
+        0 <= c4 <= 4 * n + 3 + k * 404 + (52 + 5 * (lg + 1)) * (2 * w),
+        0 <= c5 <= (lg + 1) * (ssum(sp) + 4 * sp.len()) + 3 * sp.len() + 1,
+    ensures
+        c1 + c2 + c3 + c4 + c5 + 1 <= mr_cost(n, w, l, lg),
+{
+    assert((lg + 1) * (ssum(sp) + 4 * sp.len()) <= (lg + 1) * (5 * l)) by (nonlinear_arith)
+        requires
+            ssum(sp) <= l,
+            sp.len() <= l,
+            lg >= 0,
+    ;
+    assert(k * 404 <= 808 * n) by (nonlinear_arith)
+        requires
+            0 <= k <= 2 * n,
+    ;
+    assert((52 + 5 * (lg + 1)) * (2 * w) == (104 + 10 * (lg + 1)) * w) by (nonlinear_arith);
+    assert((108 + 10 * (lg + 1)) * w == (104 + 10 * (lg + 1)) * w + 4 * w) by (nonlinear_arith);
+    assert(2 * (lg + 1) * (5 * l) == (lg + 1) * (5 * l) + (lg + 1) * (5 * l)) by (nonlinear_arith);
 }
 
 } // verus!
