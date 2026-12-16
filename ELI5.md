@@ -97,7 +97,10 @@ The project is built in layers, and today only the first one has real code:
   For the expansion budget, the parser works out how deep, how many and how large the expansions
   of the references reached would be, without expanding them: each entity's measures from those
   of the entities it refers to, in an order where those come first (`measures.rs`). It does the
-  same for each declaration's default values, and adds them up (`dfltmeas.rs`).
+  same for each declaration's default values and combines them: the deepest depth, and the counts
+  and sizes added up (`dfltmeas.rs`). Combining those, the same way, with the document element's
+  and with what reading the internal subset cost tells it which limits the document goes over
+  (`docmeas.rs`).
   Putting those answers together with the rest of the document's is still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where

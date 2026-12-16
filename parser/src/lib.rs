@@ -122,6 +122,9 @@
 //! and a lookup per reference. The default values' measures are each root's, over the graph its
 //! checks use, combined over every root; a root that reaches a cycle has none, and breaks No
 //! Recursion ([`dfltmeas`]).
+//! The document element's are those of its references, and the three combined with the measure
+//! of reading the internal subset decide which limits the document exceeds, proven to be
+//! `expansion::exceeds` ([`docmeas`]).
 
 #![forbid(unsafe_code)]
 
@@ -152,6 +155,7 @@ pub mod dfltall;
 pub mod dfltchecks;
 pub mod dfltdecl;
 pub mod dfltmeas;
+pub mod docmeas;
 pub mod docroots;
 pub mod doctype;
 pub mod document;

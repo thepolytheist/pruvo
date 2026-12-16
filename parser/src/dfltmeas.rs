@@ -372,6 +372,13 @@ pub fn dmeas_all(
         lemma_dflt_zero(rs);
         lemma_point_summ(z, cv(c));
         lemma_summ_same(point_m(z), dflt_upto(rs, 0), Some(z), cv(c));
+        // Stated over `rs` before the loop, so the solver need not rewrite `dtd_roots` there.
+        assert forall|j2: int| 0 <= j2 < ss@.len() implies (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(
+            0,
+            ss@[j2] as int,
+        ) && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int) by {
+            assert(ss@[j2] <= es@[j2] <= o@.len() && dtd_roots(sa, x0)[j2].0 == o@.subrange(0, ss@[j2] as int));
+        }
         assert(ub >= 0) by {
             reveal(dmeas_bound);
             assert((20 * clog(lens(tv)) + 1128) * rw(ro, ro.len() as int) >= 0) by (nonlinear_arith)
@@ -474,7 +481,8 @@ pub fn dmeas_all(
                     dn <= roots_with_refs(rs, n as int),
                     ub >= 0,
             ;
-            cost = cost + cm + 1;
+            // The iteration and the join (`join_sx`, a leaf).
+            cost = cost + cm + 2;
             sumd = es@[j as int] as int;
         }
         match m {
