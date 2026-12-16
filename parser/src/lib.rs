@@ -129,7 +129,10 @@
 //! WFC Legal Character on what the document writes (decision 0010): the document element's
 //! character references ([`legal::elem_legal`]), and each declaration of an internal subset with
 //! its entity value and default values legal ([`doctype::rec_markupdecl`] with its legal flag,
-//! through [`lex::ev_legal`], [`decls::rec_entity_decl`] and [`legal::attlist_legal`]).
+//! through [`lex::ev_legal`], [`decls::rec_entity_decl`] and [`legal::attlist_legal`]), and a whole
+//! text read as an internal subset, with every declaration legal (`expansion::int_subset_legal_chars`,
+//! [`doctype::rec_subset_close`] with its legal flag, [`rtitems::text_legal`]): the internal subset
+//! as written and the DTD as read.
 
 #![forbid(unsafe_code)]
 

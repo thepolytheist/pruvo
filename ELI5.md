@@ -103,7 +103,8 @@ The project is built in layers, and today only the first one has real code:
   (`docmeas.rs`).
   It also checks that every character reference the document writes, in the document element
   and in each declaration's entity value and default values, is to a legal character
-  (`legal.rs`, with a flag on the declaration recognizers).
+  (`legal.rs`, with a flag on the declaration recognizers), and the same for the whole internal
+  subset, both as written and as read (`rtitems.rs`).
   Putting those answers together with the rest of the document's is still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where

@@ -88,7 +88,7 @@ fn deep_nesting_uses_no_native_stack() {
 fn first_ges(o: &[u32]) -> std::collections::BTreeMap<Vec<u32>, Vec<u32>> {
     let mut t = o.to_vec();
     t.extend(u("]>"));
-    let (end, sub, _) = pruvo_parser::doctype::rec_subset_close(&t, 0);
+    let (end, sub, _, _) = pruvo_parser::doctype::rec_subset_close(&t, 0, false);
     assert!(end.is_some(), "the DTD as read is a subset");
     let mut m = std::collections::BTreeMap::new();
     for it in &sub.items {
