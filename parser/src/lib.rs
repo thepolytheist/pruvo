@@ -133,6 +133,11 @@
 //! text read as an internal subset, with every declaration legal (`expansion::int_subset_legal_chars`,
 //! [`doctype::rec_subset_close`] with its legal flag, [`rtitems::text_legal`]): the internal subset
 //! as written and the DTD as read.
+//!
+//! The spec's eight entity constraints at the document's one split, in the parser's terms
+//! ([`splitok`]): `constraint(w)(s)` is `parts_ok`, a conjunction of the predicates the
+//! parser's checks decide over the document element's references, the default values' roots,
+//! the subset's own declarations, and the texts themselves (`lemma_parts_ok`).
 
 #![forbid(unsafe_code)]
 
@@ -207,6 +212,7 @@ pub mod rtrefs;
 pub mod seq;
 pub mod skeleton;
 pub mod sortnames;
+pub mod splitok;
 pub mod tags;
 pub mod theorems;
 pub mod toproots;
