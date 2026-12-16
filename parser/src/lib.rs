@@ -113,6 +113,13 @@
 //! before each of them when it reaches it, and serves there the graph, the search and the checks of
 //! [`declchecks`] unchanged, so each is checked as the table is built, with nothing copied or kept
 //! ([`dfltdecl`]).
+//!
+//! The measures of expansion (decision 0020, step 4): where no reference reached lies on a cycle,
+//! the search that finds cycles also lists the marked nodes in a topological order
+//! ([`cycles::topo_order`]). Each node's measures, depth, count and size, are then summarized with
+//! each component capped, as the spec's checker summarizes them, from its children's, in that
+//! order, and a list of roots from its nodes' ([`measures`]): one reading of each replacement text
+//! and a lookup per reference.
 
 #![forbid(unsafe_code)]
 
@@ -161,6 +168,7 @@ pub mod getab;
 pub mod kindflags;
 pub mod kindwalk;
 pub mod lex;
+pub mod measures;
 pub mod namechecks;
 pub mod norec;
 pub mod normalize;
