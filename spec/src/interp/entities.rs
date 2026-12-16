@@ -7894,7 +7894,7 @@ pub open spec fn same_m(p: spec_fn((nat, nat, nat)) -> bool, q: spec_fn((nat, na
 }
 
 /// A summary of `p` is one of any `q` holding of the same measures.
-proof fn lemma_summ_same(p: spec_fn((nat, nat, nat)) -> bool, q: spec_fn((nat, nat, nat)) -> bool, o: Option<(nat, nat, nat)>, c: (nat, nat, nat))
+pub proof fn lemma_summ_same(p: spec_fn((nat, nat, nat)) -> bool, q: spec_fn((nat, nat, nat)) -> bool, o: Option<(nat, nat, nat)>, c: (nat, nat, nat))
     requires
         summ_ok(p, o, c),
         same_m(p, q),
@@ -7925,7 +7925,7 @@ pub open spec fn point_m(u: (nat, nat, nat)) -> spec_fn((nat, nat, nat)) -> bool
 }
 
 /// The summary of one measure within the caps is that measure.
-proof fn lemma_point_summ(u: (nat, nat, nat), c: (nat, nat, nat))
+pub proof fn lemma_point_summ(u: (nat, nat, nat), c: (nat, nat, nat))
     requires
         u.0 <= c.0 && u.1 <= c.1 && u.2 <= c.2,
     ensures
@@ -7979,7 +7979,7 @@ pub open spec fn root_p(r: DefaultRoot) -> spec_fn((nat, nat, nat)) -> bool {
 }
 
 /// No default roots: the empty combination.
-proof fn lemma_dflt_zero(rs: Seq<DefaultRoot>)
+pub proof fn lemma_dflt_zero(rs: Seq<DefaultRoot>)
     ensures
         same_m(dflt_upto(rs, 0), point_m((0nat, 0nat, 0nat))),
 {
@@ -8002,7 +8002,7 @@ proof fn lemma_dflt_zero(rs: Seq<DefaultRoot>)
 
 /// One more default root.
 #[verifier::spinoff_prover]
-proof fn lemma_dflt_step(rs: Seq<DefaultRoot>, k: int)
+pub proof fn lemma_dflt_step(rs: Seq<DefaultRoot>, k: int)
     requires
         0 <= k,
     ensures
@@ -8042,7 +8042,7 @@ proof fn lemma_dflt_step(rs: Seq<DefaultRoot>, k: int)
 }
 
 /// The measures of a default root are those of its references, which are `ns0`.
-proof fn lemma_root_p(r: DefaultRoot, ns0: Seq<RefT>)
+pub proof fn lemma_root_p(r: DefaultRoot, ns0: Seq<RefT>)
     requires
         forall|ns: Seq<RefT>| #[trigger] attlist_default_refs()(r.3, ns) <==> ns == ns0,
     ensures
@@ -8062,7 +8062,7 @@ proof fn lemma_root_p(r: DefaultRoot, ns0: Seq<RefT>)
 
 /// Executable: the summary of `dflt_upto(rts, rts.len())`, the measures of the default values,
 /// capped by `b`, from the roots read as `dtd_roots_x` gives them.
-fn dflt_summary(o: &[u32], Ghost(own): Ghost<Seq<u32>>, roots: &[RootX], Ghost(rts): Ghost<Seq<DefaultRoot>>, b: Budget) -> (r: Sx)
+pub fn dflt_summary(o: &[u32], Ghost(own): Ghost<Seq<u32>>, roots: &[RootX], Ghost(rts): Ghost<Seq<DefaultRoot>>, b: Budget) -> (r: Sx)
     requires
         roots_ok(roots@, rts, o@, own),
     ensures
