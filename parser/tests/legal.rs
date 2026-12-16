@@ -1,0 +1,143 @@
+//! WFC Legal Character on what the document writes: the document element's character references
+//! (`legal::elem_legal`) and each declaration of the internal subset (`doctype::rec_markupdecl`
+//! with its legal flag, through `lex::ev_legal`, `decls::rec_entity_decl` and
+//! `legal::attlist_legal`) give the spec's checkers' answers (`interp::refscan::element_char_refs_of`
+//! with `interp::refgraph::char_refs_ok`, and `interp::expansion::is_int_subset_legal_chars`, which
+//! holds of a subset exactly when it holds of each of its declarations). On hand-picked documents
+//! and subsets, and on those of the W3C suite once it has been fetched (`scripts/fetch-xmlts.sh`).
+
+mod common;
+
+use pruvo_parser::doctype::rec_markupdecl;
+use pruvo_parser::legal::elem_legal;
+use pruvo_parser::skeleton::Part;
+use pruvo_spec::interp::expansion::is_int_subset_legal_chars;
+use pruvo_spec::interp::refgraph::char_refs_ok;
+use pruvo_spec::interp::refscan::element_char_refs_of;
+
+fn u(s: &str) -> Vec<u32> {
+    s.chars().map(|c| c as u32).collect()
+}
+
+fn show(x: &[u32]) -> String {
+    x.iter()
+        .map(|&c| char::from_u32(c).unwrap_or('?'))
+        .collect()
+}
+
+/// Ours and the spec's answers for the document `t`: the element's character references, and the
+/// internal subset's declarations; `None` when it is not a document.
+type Pair = (bool, bool);
+
+fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
+    let (s, _) = pruvo_parser::document::rec_document(t);
+    let s = s?;
+    let (i, j) = (s.body.el_start, s.body.el_end);
+    let (ours_e, _) = elem_legal(t, i, j);
+    let cs = element_char_refs_of(&t[i..j]).expect("an element has its character references");
+    let want_e = char_refs_ok(&cs);
+    let sub = s
+        .doctype
+        .as_ref()
+        .and_then(|d| d.subset.as_ref())
+        .map(|sub| {
+            let mut ours = true;
+            for it in &sub.items {
+                if matches!(it.kind, Part::Decl) {
+                    let (r, _, l, _) = rec_markupdecl(t, it.start, true);
+                    assert_eq!(
+                        r,
+                        Some(it.end),
+                        "the declaration ends where the skeleton says"
+                    );
+                    ours = ours && l;
+                }
+            }
+            (ours, is_int_subset_legal_chars(&t[sub.start..sub.end]))
+        });
+    Some(((ours_e, want_e), sub))
+}
+
+/// Checks that ours and the spec's agree on `t`; returns ours.
+fn agree(t: &[u32]) -> Option<(bool, Option<bool>)> {
+    let ((oe, we), sub) = both(t)?;
+    assert_eq!(oe, we, "element of {}", show(t));
+    if let Some((os, ws)) = sub {
+        assert_eq!(os, ws, "subset of {}", show(t));
+    }
+    Some((oe, sub.map(|p| p.0)))
+}
+
+#[test]
+fn hand_picked() {
+    let cases: Vec<(&str, (bool, Option<bool>))> = vec![
+        ("<r/>", (true, None)),
+        ("<r>&#65;&#x42;</r>", (true, None)),
+        ("<r>&#0;</r>", (false, None)),
+        ("<r a='&#1;'/>", (false, None)),
+        ("<r><![CDATA[&#0;]]><!-- &#0; --></r>", (true, None)),
+        (
+            "<!DOCTYPE r [<!ENTITY a 'x&#65;'>]><r/>",
+            (true, Some(true)),
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY a 'x&#0;'>]><r/>",
+            (true, Some(false)),
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY % p 'x&#xFFFE;'>]><r/>",
+            (true, Some(false)),
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY a SYSTEM 'x&#0;'>]><r/>",
+            (true, Some(true)),
+        ),
+        (
+            "<!DOCTYPE r [<!ATTLIST r a CDATA '&#0;'>]><r/>",
+            (true, Some(false)),
+        ),
+        (
+            "<!DOCTYPE r [<!ATTLIST r a CDATA #FIXED '&#9;&amp;'>]><r/>",
+            (true, Some(true)),
+        ),
+        (
+            "<!DOCTYPE r [<!-- &#0; --><?p &#0;?><!ELEMENT r ANY>]><r/>",
+            (true, Some(true)),
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY % p 'a'> %p; <!ENTITY b '&#0;'>]><r/>",
+            (true, Some(false)),
+        ),
+    ];
+    for (doc, want) in cases {
+        let got = agree(&u(doc)).expect("a document");
+        assert_eq!(got, want, "document {doc}");
+    }
+}
+
+/// The W3C suite documents up to 2 KiB that the recognizer accepts.
+#[test]
+fn w3c_suite() {
+    let Some(files) = common::suite_files(&["xml"], 2048) else {
+        return;
+    };
+    let (mut seen, mut subsets, mut broken) = (0, 0, 0);
+    for (_, b) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+            if let Some((e, s)) = agree(&t) {
+                seen += 1;
+                if s.is_some() {
+                    subsets += 1;
+                }
+                if !e || s == Some(false) {
+                    broken += 1;
+                }
+            }
+        }
+    }
+    assert!(seen > 0);
+    eprintln!(
+        "Legal Character agreed with the spec on {seen} suite documents, {subsets} with a subset, {broken} breaking it"
+    );
+}

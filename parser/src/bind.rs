@@ -538,7 +538,7 @@ pub fn is_ent_or_att(t: &[u32], i: usize, b: usize) -> (res: (bool, Ghost<nat>))
 {
     let d = slice_subrange(t, i, b);
     let n = d.len();
-    let (fe, w, Ghost(c0)) = crate::decls::rec_entity_decl(d, 0);
+    let (fe, w, _wl, Ghost(c0)) = crate::decls::rec_entity_decl(d, 0, false);
     let (fa, Ghost(c1)) = crate::attlist::rec_attlist_decl(d, 0);
     proof {
         assert(d@.subrange(0, n as int) =~= d@);

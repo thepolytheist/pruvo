@@ -35,7 +35,11 @@ fn agree_at(t: &[u32], k: usize) {
         "NotationDecl at {k} in {t:02X?}"
     );
     let ed = the_end(&w_entity_decl(t, k), k, n, "EntityDecl", t);
-    assert_eq!(rec_entity_decl(t, k).0, ed, "EntityDecl at {k} in {t:02X?}");
+    assert_eq!(
+        rec_entity_decl(t, k, false).0,
+        ed,
+        "EntityDecl at {k} in {t:02X?}"
+    );
 }
 
 fn agree(t: &[u32]) {

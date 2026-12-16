@@ -25,6 +25,8 @@ use pruvo_spec::comment::*;
 #[cfg(verus_only)]
 use pruvo_spec::common::*;
 #[cfg(verus_only)]
+use pruvo_spec::expansion::{entity_value_legal, legal_char_ref, reference_legal};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 use pruvo_spec::interp::chars::is_char;
 #[cfg(verus_only)]
@@ -32,7 +34,8 @@ use pruvo_spec::interp::comment::{comment_body_ok, lemma_comment_body};
 use pruvo_spec::interp::common::is_space;
 #[cfg(verus_only)]
 use pruvo_spec::interp::common::{
-    lemma_value_token, reference_for, starter, value_char, value_piece,
+    lemma_value_token, lemma_value_token_legal, reference_for, reference_legal_for, starter,
+    value_char, value_piece, value_piece_legal,
 };
 #[cfg(verus_only)]
 use pruvo_spec::interp::entities::lemma_ref_no_quote;
@@ -1224,6 +1227,166 @@ pub fn rec_entity_value(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         cost_ok(r.0, r.1@, t@, i as int, 7, 4),
 {
     rec_quoted_value(t, i, true)
+}
+
+/// [9] `EntityValue` with every [66] `CharRef` to a legal character
+/// (`expansion::entity_value_legal`): the quoted form of `quoted_value` with legal pieces.
+pub open spec fn quoted_legal(q: u32) -> Lang {
+    cat(lit(seq![q]), cat(star(value_piece_legal(true, value_char(true, q))), lit(seq![q])))
+}
+
+proof fn lemma_ev_legal_forms()
+    ensures
+        entity_value_legal() == alt(quoted_legal(0x22), quoted_legal(0x27)),
+{
+    reveal_strlit("\"");
+    reveal_strlit("'");
+    assert(str("\"") =~= seq![0x22u32]);
+    assert(str("'") =~= seq![0x27u32]);
+    assert(entity_value_char_dquote() =~= value_char(true, 0x22));
+    assert(entity_value_char_squote() =~= value_char(true, 0x27));
+}
+
+/// **The entity value `t[i..e]` is in `entity_value_legal`**: its pieces, each reference that
+/// starts with `&` either a legal character reference (`charref::char_ref`) or an entity
+/// reference. At most `7 * (e - i) + 4` steps.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub fn ev_legal(t: &[u32], i: usize, e: usize) -> (r: (bool, Ghost<nat>))
+    requires
+        i <= e <= t@.len(),
+        p_entity_value()(t@.subrange(i as int, e as int)),
+    ensures
+        r.0 == entity_value_legal()(t@.subrange(i as int, e as int)),
+        r.1@ <= 7 * (e - i) + 4,
+{
+    let ghost y = t@.subrange(i as int, e as int);
+    proof {
+        lemma_quoted_at(true, t@, i as int, e as int);
+    }
+    let ghost q = t@[i as int];
+    let body = slice_subrange(t, i + 1, e - 1);
+    let ghost vc = value_char(true, q);
+    let ghost pl = value_piece(true, vc);
+    let ghost pg = value_piece_legal(true, vc);
+    proof {
+        lemma_delimited(seq![q], star(pl), seq![q], y);
+        assert(y.subrange(0, 1) =~= seq![q]);
+        assert(y.subrange(y.len() - 1, y.len() as int) =~= seq![q]);
+        assert(y.subrange(1, y.len() - 1) =~= body@);
+        assert(in_star(pl, body@));
+        lemma_ev_legal_forms();
+        lemma_delimited(seq![q], star(pg), seq![q], y);
+        let other: u32 = if q == 0x22 { 0x27 } else { 0x22 };
+        lemma_delimited(seq![other], star(value_piece_legal(true, value_char(true, other))), seq![other], y);
+        assert(y.subrange(0, 1)[0] == y[0]);
+        assert(entity_value_legal()(y) == quoted_legal(q)(y));
+        assert(quoted_legal(q)(y) == in_star(pg, body@));
+        assert forall|x: u32| #[trigger] vc(x) implies !starter(true, x) by {}
+    }
+    let n = body.len();
+    let mut pos: usize = 0;
+    let ghost mut cost: nat = 0;
+    proof {
+        assert(body@.subrange(0, n as int) =~= body@);
+    }
+    while pos < n
+        invariant
+            n == body@.len(),
+            n + 2 == e - i,
+            entity_value_legal()(t@.subrange(i as int, e as int)) == in_star(pg, body@),
+            0 <= pos <= n,
+            vc == value_char(true, q),
+            pl == value_piece(true, vc),
+            pg == value_piece_legal(true, vc),
+            forall|x: u32| #[trigger] vc(x) ==> !starter(true, x),
+            in_star(pl, body@.subrange(pos as int, n as int)),
+            in_star(pg, body@) == in_star(pg, body@.subrange(pos as int, n as int)),
+            cost <= 7 * pos,
+        decreases n - pos,
+    {
+        let ch = body[pos];
+        let ghost s = body@.subrange(pos as int, n as int);
+        proof {
+            assert(s[0] == ch);
+        }
+        if ch == 0x26 || ch == 0x25 {
+            let (k, Ghost(c1)) = first_of(body, pos + 1, 0x3B);
+            proof {
+                assert forall|j: int| 1 <= j < k - pos implies #[trigger] s[j] != 0x3B by {
+                    assert(s[j] == body@[pos + j]);
+                }
+                if k < n {
+                    assert(s[k - pos] == body@[k as int]);
+                    assert(s.subrange(0, k - pos + 1) =~= body@.subrange(pos as int, k + 1));
+                    assert(s.subrange(k - pos + 1, s.len() as int) =~= body@.subrange(k + 1, n as int));
+                }
+                lemma_value_token(true, vc, s, k - pos);
+                lemma_value_token_legal(true, vc, s, k - pos);
+                assert(k < n);
+            }
+            if ch == 0x26 {
+                let piece = slice_subrange(body, pos, k + 1);
+                let (_, v, Ghost(c2)) = crate::charref::char_ref(piece);
+                let (er, Ghost(c3)) = if v.is_some() {
+                    (true, Ghost(0nat))
+                } else {
+                    is_named_ref_c(piece, 0x26)
+                };
+                proof {
+                    reveal_strlit("&");
+                    reveal_strlit(";");
+                    assert(str("&") =~= seq![0x26u32]);
+                    assert(str(";") =~= seq![0x3Bu32]);
+                    assert(reference_legal_for(ch) == reference_legal());
+                    assert(reference_legal()(piece@) == (p_entity_ref()(piece@) || legal_char_ref()(piece@)));
+                    assert(legal_char_ref()(piece@) == (p_char_ref()(piece@) && wfc_legal_character(piece@)));
+                    assert(er == reference_legal()(piece@));
+                    assert(piece@.len() == k + 1 - pos);
+                    assert(piece@ == s.subrange(0, k - pos + 1));
+                    assert(c1 + c2 + c3 + 1 <= 7 * (k + 1 - pos));
+                    assert(starter(true, s[0]));
+                    assert(reference_legal_for(s[0]) == reference_legal());
+                    assert(reference_legal_for(s[0])(s.subrange(0, k - pos + 1)) == er);
+                    if !er {
+                        lemma_value_token_legal(true, vc, s, k - pos);
+                        assert(in_star(value_piece_legal(true, vc), s) == (k - pos < s.len() && reference_legal_for(s[0])(s.subrange(0, k - pos + 1)) && in_star(
+                            value_piece_legal(true, vc),
+                            s.subrange(k - pos + 1, s.len() as int),
+                        )));
+                        assert(!in_star(pg, s));
+                        assert(!in_star(pg, body@));
+                        assert(cost + c1 + c2 + c3 + 1 <= 7 * (e - i) + 4);
+                    }
+                }
+                if !er {
+                    return (false, Ghost(cost + c1 + c2 + c3 + 1));
+                }
+                proof {
+                    cost = cost + c1 + c2 + c3 + 1;
+                }
+            } else {
+                proof {
+                    assert(reference_legal_for(ch) == reference_for(ch));
+                    cost = cost + c1 + 1;
+                }
+            }
+            pos = k + 1;
+        } else {
+            proof {
+                lemma_semi_from(s, 1);
+                lemma_value_token(true, vc, s, semi_from(s, 1));
+                lemma_value_token_legal(true, vc, s, semi_from(s, 1));
+                assert(s.subrange(1, s.len() as int) =~= body@.subrange(pos + 1, n as int));
+                cost = cost + 1;
+            }
+            pos += 1;
+        }
+    }
+    proof {
+        assert(body@.subrange(n as int, n as int).len() == 0);
+    }
+    (true, Ghost(cost + 1))
 }
 
 // --- Quoted literals: SystemLiteral and PubidLiteral --------------------------------------------

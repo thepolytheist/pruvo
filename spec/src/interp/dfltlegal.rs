@@ -459,6 +459,37 @@ pub proof fn lemma_sub_attlist()
     );
 }
 
+/// **An attribute-list declaration's character references, read in a tag, are [66] `CharRef`s.**
+pub proof fn lemma_attlist_char_refs(d: Seq<u32>)
+    requires
+        p_attlist_decl()(d),
+    ensures
+        forall|k: int| 0 <= k < scan(true, Sc::Tag, d).1.len() ==> p_char_ref()(#[trigger] scan(true, Sc::Tag, d).1[k].1),
+{
+    crate::interp::refscan::lemma_tagree_attlist(true);
+    crate::interp::refscan::lemma_tcons_attlist(true);
+    let o = choose|o: Seq<RefT>| #[trigger] att_decl_chars()(d, o);
+    assert(o == scan(true, Sc::Tag, d).1);
+}
+
+/// A legal `EntityValue` is an `EntityValue`.
+pub proof fn lemma_sub_entity_value_legal()
+    ensures
+        sub(entity_value_legal(), p_entity_value()),
+{
+    lemma_sub_reference();
+    let rq1 = alt(p_pe_reference(), reference_legal());
+    let rq2 = alt(p_pe_reference(), p_reference());
+    lemma_sub_refl(p_pe_reference());
+    lemma_sub_alt(p_pe_reference(), p_pe_reference(), reference_legal(), p_reference());
+    lemma_sub_refl(class(entity_value_char_dquote()));
+    lemma_sub_refl(class(entity_value_char_squote()));
+    lemma_sub_alt(class(entity_value_char_dquote()), class(entity_value_char_dquote()), rq1, rq2);
+    lemma_sub_alt(class(entity_value_char_squote()), class(entity_value_char_squote()), rq1, rq2);
+    lemma_sub_quoted(str("\""), alt(class(entity_value_char_dquote()), rq1), alt(class(entity_value_char_dquote()), rq2));
+    lemma_sub_quoted(str("'"), alt(class(entity_value_char_squote()), rq1), alt(class(entity_value_char_squote()), rq2));
+}
+
 /// A legal `EntityDecl` is an `EntityDecl`.
 proof fn lemma_sub_entity_decl()
     ensures
@@ -1344,6 +1375,165 @@ proof fn lemma_sim_legal()
         g,
     );
     lemma_al_plain();
+}
+
+/// The same trace.
+pub open spec fn eq_rel() -> Rel<RefT, RefT> {
+    |s: Seq<u32>, o: Seq<RefT>, o2: Seq<RefT>| o2 == o
+}
+
+/// Every item of a trace is a legal character reference's.
+pub open spec fn legal_g() -> spec_fn(Seq<RefT>) -> bool {
+    |o: Seq<RefT>| forall|k: int| 0 <= k < o.len() ==> wfc_legal_character((#[trigger] o[k]).1)
+}
+
+proof fn lemma_eq_legal_ok()
+    ensures
+        rel_ok(eq_rel(), legal_g()),
+{
+    reveal(rel_ok);
+    assert forall|o: Seq<RefT>, i: int, j: int| legal_g()(o) && 0 <= i <= j <= o.len() implies #[trigger] legal_g()(o.subrange(i, j)) by {
+        assert forall|k: int| 0 <= k < o.subrange(i, j).len() implies wfc_legal_character((#[trigger] o.subrange(i, j)[k]).1) by {
+            assert(o.subrange(i, j)[k] == o[i + k]);
+        }
+    }
+}
+
+/// `sim` of the leaves that emit nothing, the other way.
+proof fn lemma_sim_np_back(l: Lang)
+    ensures
+        sim(t_lang(l, np()), t_lang(l, np()), eq_rel(), legal_g()),
+{
+    lemma_sim_lang(l, np(), np(), eq_rel(), legal_g());
+}
+
+/// A plain trace of a declaration all of whose items are legal is a trace that reads only legal
+/// character references.
+proof fn lemma_sim_legal_back()
+    ensures
+        sim(att_decl_chars(), al_with(legal_rf()), eq_rel(), legal_g()),
+{
+    let r = eq_rel();
+    let g = legal_g();
+    let rf2 = reference_t(char_leaf(), entity_ref_quiet());
+    let rf1 = legal_rf();
+    lemma_eq_legal_ok();
+    assert(sim(entity_ref_quiet(), entity_ref_quiet(), r, g)) by {
+        assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] entity_ref_quiet()(s, o) && g(o) implies exists|o2: Seq<RefT>| #[trigger] entity_ref_quiet()(s, o2) && r(s, o, o2) by {
+            assert(r(s, o, o));
+        }
+    }
+    let c1 = t_lang(legal_char_ref(), char_leaf());
+    let c2 = t_lang(p_char_ref(), char_leaf());
+    assert(sim(c2, c1, r, g)) by {
+        assert forall|s: Seq<u32>, o: Seq<RefT>| #[trigger] c2(s, o) && g(o) implies exists|o2: Seq<RefT>| #[trigger] c1(s, o2) && r(s, o, o2) by {
+            assert(o == seq![(false, s)]);
+            assert(o[0] == (false, s));
+            assert(wfc_legal_character(s));
+            assert(c1(s, o));
+            assert(r(s, o, o));
+        }
+    }
+    lemma_sim_alt(entity_ref_quiet(), c2, entity_ref_quiet(), c1, r, g);
+    assert(sim(rf2, rf1, r, g));
+    let dq = lit(str("\""));
+    let sq = lit(str("'"));
+    let cd = class(att_value_char_dquote());
+    let cs = class(att_value_char_squote());
+    lemma_sim_np_back(dq);
+    lemma_sim_np_back(sq);
+    lemma_sim_np_back(cd);
+    lemma_sim_np_back(cs);
+    lemma_sim_alt(t_lang(cd, np()), rf2, t_lang(cd, np()), rf1, r, g);
+    lemma_sim_alt(t_lang(cs, np()), rf2, t_lang(cs, np()), rf1, r, g);
+    lemma_sim_star(t_alt(t_lang(cd, np()), rf2), t_alt(t_lang(cd, np()), rf1), r, g);
+    lemma_sim_star(t_alt(t_lang(cs, np()), rf2), t_alt(t_lang(cs, np()), rf1), r, g);
+    let d2 = t_star(t_alt(t_lang(cd, np()), rf2));
+    let d1 = t_star(t_alt(t_lang(cd, np()), rf1));
+    let e2 = t_star(t_alt(t_lang(cs, np()), rf2));
+    let e1 = t_star(t_alt(t_lang(cs, np()), rf1));
+    lemma_sim_cat(d2, t_lang(dq, np()), d1, t_lang(dq, np()), r, g);
+    lemma_sim_cat(e2, t_lang(sq, np()), e1, t_lang(sq, np()), r, g);
+    lemma_sim_cat(t_lang(dq, np()), t_cat(d2, t_lang(dq, np())), t_lang(dq, np()), t_cat(d1, t_lang(dq, np())), r, g);
+    lemma_sim_cat(t_lang(sq, np()), t_cat(e2, t_lang(sq, np())), t_lang(sq, np()), t_cat(e1, t_lang(sq, np())), r, g);
+    lemma_sim_alt(
+        t_cat(t_lang(dq, np()), t_cat(d2, t_lang(dq, np()))),
+        t_cat(t_lang(sq, np()), t_cat(e2, t_lang(sq, np()))),
+        t_cat(t_lang(dq, np()), t_cat(d1, t_lang(dq, np()))),
+        t_cat(t_lang(sq, np()), t_cat(e1, t_lang(sq, np()))),
+        r,
+        g,
+    );
+    assert(sim(av_with(rf2), av_with(rf1), r, g));
+    lemma_sim_np_back(lit(str("#FIXED")));
+    lemma_sim_np_back(lit(str("#REQUIRED")));
+    lemma_sim_np_back(lit(str("#IMPLIED")));
+    lemma_sim_np_back(p_s());
+    lemma_sim_np_back(p_name_grammar());
+    lemma_sim_np_back(p_att_type());
+    lemma_sim_np_back(lit(str("<!ATTLIST")));
+    lemma_sim_np_back(lit(str(">")));
+    let fx = t_cat(t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()));
+    lemma_sim_cat(t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()), t_lang(lit(str("#FIXED")), np()), t_lang(p_s(), np()), r, g);
+    lemma_sim_opt(fx, fx, r, g);
+    lemma_sim_cat(t_opt(fx), av_with(rf2), t_opt(fx), av_with(rf1), r, g);
+    let im = t_lang(lit(str("#IMPLIED")), np());
+    let rq = t_lang(lit(str("#REQUIRED")), np());
+    lemma_sim_alt(im, t_cat(t_opt(fx), av_with(rf2)), im, t_cat(t_opt(fx), av_with(rf1)), r, g);
+    lemma_sim_alt(rq, t_alt(im, t_cat(t_opt(fx), av_with(rf2))), rq, t_alt(im, t_cat(t_opt(fx), av_with(rf1))), r, g);
+    let dd2 = dd_with(rf2);
+    let dd1 = dd_with(rf1);
+    assert(sim(dd2, dd1, r, g));
+    let s_ = t_lang(p_s(), np());
+    let at = t_lang(p_att_type(), np());
+    let nm = t_lang(p_name_grammar(), np());
+    lemma_sim_cat(s_, dd2, s_, dd1, r, g);
+    lemma_sim_cat(at, t_cat(s_, dd2), at, t_cat(s_, dd1), r, g);
+    lemma_sim_cat(s_, t_cat(at, t_cat(s_, dd2)), s_, t_cat(at, t_cat(s_, dd1)), r, g);
+    lemma_sim_cat(nm, t_cat(s_, t_cat(at, t_cat(s_, dd2))), nm, t_cat(s_, t_cat(at, t_cat(s_, dd1))), r, g);
+    lemma_sim_cat(s_, t_cat(nm, t_cat(s_, t_cat(at, t_cat(s_, dd2)))), s_, t_cat(nm, t_cat(s_, t_cat(at, t_cat(s_, dd1)))), r, g);
+    let ad2 = ad_with(rf2);
+    let ad1 = ad_with(rf1);
+    assert(sim(ad2, ad1, r, g));
+    lemma_sim_star(ad2, ad1, r, g);
+    lemma_sim_opt(s_, s_, r, g);
+    let gt = t_lang(lit(str(">")), np());
+    lemma_sim_cat(t_opt(s_), gt, t_opt(s_), gt, r, g);
+    lemma_sim_cat(t_star(ad2), t_cat(t_opt(s_), gt), t_star(ad1), t_cat(t_opt(s_), gt), r, g);
+    lemma_sim_cat(nm, t_cat(t_star(ad2), t_cat(t_opt(s_), gt)), nm, t_cat(t_star(ad1), t_cat(t_opt(s_), gt)), r, g);
+    lemma_sim_cat(s_, t_cat(nm, t_cat(t_star(ad2), t_cat(t_opt(s_), gt))), s_, t_cat(nm, t_cat(t_star(ad1), t_cat(t_opt(s_), gt))), r, g);
+    let kw = t_lang(lit(str("<!ATTLIST")), np());
+    lemma_sim_cat(
+        kw,
+        t_cat(s_, t_cat(nm, t_cat(t_star(ad2), t_cat(t_opt(s_), gt)))),
+        kw,
+        t_cat(s_, t_cat(nm, t_cat(t_star(ad1), t_cat(t_opt(s_), gt)))),
+        r,
+        g,
+    );
+    lemma_al_plain();
+}
+
+/// **A declaration whose character references are all legal is legal**: the converse of
+/// `lemma_decl_chars_legal`.
+pub proof fn lemma_decl_legal_back(d: Seq<u32>)
+    requires
+        p_attlist_decl()(d),
+        forall|k: int| 0 <= k < scan(true, Sc::Tag, d).1.len() ==> wfc_legal_character((#[trigger] scan(true, Sc::Tag, d).1[k]).1),
+    ensures
+        attlist_decl_legal()(d),
+{
+    crate::interp::refscan::lemma_tagree_attlist(true);
+    crate::interp::refscan::lemma_tcons_attlist(true);
+    crate::interp::refscan::lemma_leaves();
+    assert(cleaf(true) == char_leaf());
+    assert(eleaf(true, true) == entity_ref_quiet());
+    let o = choose|o: Seq<RefT>| #[trigger] att_decl_chars()(d, o);
+    assert(o == scan(true, Sc::Tag, d).1);
+    assert(legal_g()(o));
+    lemma_sim_legal_back();
+    let o2 = choose|o2: Seq<RefT>| #[trigger] al_with(legal_rf())(d, o2) && eq_rel()(d, o, o2);
+    lemma_tagree_legal();
 }
 
 /// **A legal declaration's character references are legal**: the machine with flag `cr` emits

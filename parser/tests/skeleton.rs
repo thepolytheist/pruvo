@@ -38,7 +38,7 @@ fn check_items(t: &[u32], v: &[Item], i: usize, j: usize, misc: bool) {
             Part::Comment => misc && w_comment(t, it.start).get(it.end),
             Part::PI => misc && w_pi(t, it.start).get(it.end),
             Part::PERef => !misc && w_pe_reference(t, it.start).get(it.end),
-            Part::Decl => !misc && rec_markupdecl(t, it.start).0 == Some(it.end),
+            Part::Decl => !misc && rec_markupdecl(t, it.start, false).0 == Some(it.end),
         };
         assert!(ok, "{:?} at {}..{} in {t:02X?}", it.kind, it.start, it.end);
         if misc {

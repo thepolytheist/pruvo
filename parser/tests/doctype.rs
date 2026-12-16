@@ -20,7 +20,11 @@ fn ends_of(t: &[u32], k: usize, f: fn(&[u32]) -> bool, what: &str) -> Option<usi
 
 fn agree_at(t: &[u32], k: usize) {
     let md = ends_of(t, k, is_markupdecl, "markupdecl");
-    assert_eq!(rec_markupdecl(t, k).0, md, "markupdecl at {k} in {t:02X?}");
+    assert_eq!(
+        rec_markupdecl(t, k, false).0,
+        md,
+        "markupdecl at {k} in {t:02X?}"
+    );
     let dt = ends_of(t, k, is_doctypedecl, "doctypedecl");
     assert_eq!(
         rec_doctypedecl(t, k).0,

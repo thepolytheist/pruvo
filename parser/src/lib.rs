@@ -125,6 +125,11 @@
 //! The document element's are those of its references, and the three combined with the measure
 //! of reading the internal subset decide which limits the document exceeds, proven to be
 //! `expansion::exceeds` ([`docmeas`]).
+//!
+//! WFC Legal Character on what the document writes (decision 0010): the document element's
+//! character references ([`legal::elem_legal`]), and each declaration of an internal subset with
+//! its entity value and default values legal ([`doctype::rec_markupdecl`] with its legal flag,
+//! through [`lex::ev_legal`], [`decls::rec_entity_decl`] and [`legal::attlist_legal`]).
 
 #![forbid(unsafe_code)]
 
@@ -174,6 +179,7 @@ pub mod gerts;
 pub mod getab;
 pub mod kindflags;
 pub mod kindwalk;
+pub mod legal;
 pub mod lex;
 pub mod measures;
 pub mod namechecks;
