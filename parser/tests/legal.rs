@@ -10,8 +10,10 @@ mod common;
 
 use pruvo_parser::doctype::rec_markupdecl;
 use pruvo_parser::legal::elem_legal;
+use pruvo_parser::rtitems::text_legal;
 use pruvo_parser::skeleton::Part;
 use pruvo_spec::interp::expansion::is_int_subset_legal_chars;
+use pruvo_spec::interp::params::{ReadX, dtd_roots_x};
 use pruvo_spec::interp::refgraph::char_refs_ok;
 use pruvo_spec::interp::refscan::element_char_refs_of;
 
@@ -53,7 +55,21 @@ fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
                     ours = ours && l;
                 }
             }
-            (ours, is_int_subset_legal_chars(&t[sub.start..sub.end]))
+            let x = &t[sub.start..sub.end];
+            let want = is_int_subset_legal_chars(x);
+            // The whole subset at once, as the outcome reads it.
+            assert_eq!(text_legal(x).0, want, "subset {}", show(x));
+            // And the DTD as read, when the reading succeeds.
+            let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
+            if let (ReadX::Ok(o, _), _, _) = dtd_roots_x(sa, x) {
+                assert_eq!(
+                    text_legal(&o).0,
+                    is_int_subset_legal_chars(&o),
+                    "the DTD as read of {}",
+                    show(x)
+                );
+            }
+            (ours, want)
         });
     Some(((ours_e, want_e), sub))
 }
@@ -107,6 +123,11 @@ fn hand_picked() {
         (
             "<!DOCTYPE r [<!ENTITY % p 'a'> %p; <!ENTITY b '&#0;'>]><r/>",
             (true, Some(false)),
+        ),
+        // A declaration read from a parameter entity: legal as written, not as read.
+        (
+            "<!DOCTYPE r [<!ENTITY % p '<!ENTITY b \"&#38;#0;\">'> %p;]><r/>",
+            (true, Some(true)),
         ),
     ];
     for (doc, want) in cases {

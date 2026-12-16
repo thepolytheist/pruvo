@@ -20,6 +20,8 @@ use pruvo_spec::common::{p_s, space};
 #[cfg(verus_only)]
 use pruvo_spec::dtd::*;
 #[cfg(verus_only)]
+use pruvo_spec::expansion::int_subset_legal_chars;
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::entities::lemma_mid;
@@ -120,7 +122,7 @@ pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
         assert(tt.subrange(0, n as int) =~= r@);
         assert(tt[n as int] == 0x5D && tt[n + 1] == 0x3E);
     }
-    let (f, s, Ghost(c)) = rec_subset_close(&t, 0);
+    let (f, s, _sl, Ghost(c)) = rec_subset_close(&t, 0, false);
     let ok = match f {
         Some(_) => s.end == n && s.pes_ok,
         None => false,
@@ -161,6 +163,82 @@ pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
         }
     }
     (ok, s.items, Ghost((4 * n + 24 + c) as nat))
+}
+
+/// Whether `r` is `int_subset_legal_chars` (§4.1, WFC: Legal Character on its entity values and
+/// default values): `r ]>` read as an internal subset and its close, with the legal flag. At most
+/// `418 * r.len() + 900` steps.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub fn text_legal(r: &[u32]) -> (res: (bool, Ghost<nat>))
+    requires
+        r@.len() + 2 <= usize::MAX,
+    ensures
+        res.0 == int_subset_legal_chars()(r@),
+        res.1@ <= 418 * r@.len() + 900,
+{
+    let n = r.len();
+    let mut t: Vec<u32> = Vec::new();
+    let mut i: usize = 0;
+    while i < n
+        invariant
+            i <= n == r@.len(),
+            t@ == r@.subrange(0, i as int),
+        decreases n - i,
+    {
+        t.push(r[i]);
+        i += 1;
+        proof {
+            assert(t@ =~= r@.subrange(0, i as int));
+        }
+    }
+    t.push(0x5D);
+    t.push(0x3E);
+    let ghost tt = t@;
+    proof {
+        assert(tt.subrange(0, n as int) =~= r@);
+        assert(tt[n as int] == 0x5D && tt[n + 1] == 0x3E);
+    }
+    let (f, s, sl, Ghost(c)) = rec_subset_close(&t, 0, true);
+    let ok = match f {
+        Some(_) => s.end == n && sl,
+        None => false,
+    };
+    proof {
+        crate::doctype::lemma_pl_sub();
+        if int_subset_legal_chars()(r@) {
+            // `r ]>` is `intSubset ']' S? '>'`, so the recognizer finds it, and its `]` is at `n`.
+            lemma_star_sub(crate::doctype::pl(), piece(), r@);
+            reveal_strlit("]");
+            reveal_strlit(">");
+            assert(str("]") =~= seq![0x5Du32]);
+            assert(str(">") =~= seq![0x3Eu32]);
+            assert(tt.subrange(n as int, n + 1) =~= seq![0x5Du32]);
+            assert(tt.subrange(n + 1, n + 2) =~= seq![0x3Eu32]);
+            assert(tt.subrange(n + 1, n + 1).len() == 0);
+            assert(opt(p_s())(tt.subrange(n + 1, n + 1)));
+            lemma_cat_at(opt(p_s()), lit(str(">")), tt, n + 1, n + 1, n + 2);
+            lemma_cat_at(lit(str("]")), close_gt_l(), tt, n as int, n + 1, n + 2);
+            lemma_cat_at(star(piece()), sub_close(), tt, 0, n as int, n + 2);
+            assert(tt.subrange(0, n + 2) =~= tt);
+            assert(subset_close()(tt.subrange(0, n + 2)));
+            let e = s.end as int;
+            assert(f == Some((n + 2) as usize));
+            if e < n {
+                lemma_close_spaces(tt.subrange(e + 1, n + 2), n - e - 1);
+                assert(tt.subrange(e + 1, n + 2)[n - e - 1] == tt[n as int]);
+            }
+            if e == n + 1 {
+                assert(tt[e] == 0x3E);
+            }
+            assert(e == n);
+            assert(tt.subrange(0, e) =~= r@);
+        }
+        if f is Some && s.end == n {
+            assert(tt.subrange(0, n as int) =~= r@);
+        }
+    }
+    (ok, Ghost((4 * n + 24 + c) as nat))
 }
 
 /// A declaration without parameter-entity references, or a `DeclSep`, is a piece.

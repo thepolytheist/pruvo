@@ -46,7 +46,9 @@ use pruvo_spec::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
 use pruvo_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{attlist_decl_legal, entity_value_legal, markupdecl_legal_chars};
+use pruvo_spec::expansion::{
+    attlist_decl_legal, entity_value_legal, int_subset_legal_chars, markupdecl_legal_chars,
+};
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 use pruvo_spec::interp::common::is_space;
@@ -429,11 +431,63 @@ proof fn lemma_pw_at(t: Seq<u32>, j: int, p: int, wd: bool)
     }
 }
 
+/// One piece of [28b] with its entity values and default values legal (§4.1, WFC: Legal
+/// Character): `markupdecl` in `markupdecl_legal_chars`, or `DeclSep`
+/// (`expansion::int_subset_legal_chars`).
+pub open spec fn pl() -> Lang {
+    alt(markupdecl_legal_chars(), p_decl_sep())
+}
+
+/// A legal piece is a piece.
+pub proof fn lemma_pl_sub()
+    ensures
+        sub_lang(pl(), piece()),
+        int_subset_legal_chars() == star(pl()),
+{
+    pruvo_spec::interp::dfltlegal::lemma_sub_markupdecl();
+}
+
+/// A piece found from `j` to `p`: it is legal exactly when `wd` says so, and nothing else legal
+/// starts at `j`.
+proof fn lemma_pl_at(t: Seq<u32>, j: int, p: int, wd: bool)
+    requires
+        0 <= j < p <= t.len(),
+        ends_only(piece(), t, j, p),
+        t[j] == 0x25 ==> wd,
+        t[j] != 0x25 ==> p_markupdecl()(t.subrange(j, p)) && wd == markupdecl_legal_chars()(t.subrange(j, p)),
+        t[j] == 0x3C || t[j] == 0x25,
+    ensures
+        wd ==> pl()(t.subrange(j, p)),
+        wd ==> forall|x: int| j <= x <= t.len() && #[trigger] pl()(t.subrange(j, x)) ==> x == p,
+        !wd ==> ends_none(pl(), t, j),
+{
+    lemma_pl_sub();
+    lemma_pi_comment_words();
+    lemma_piece_at(t, j, p);
+    if wd && t[j] == 0x25 {
+        assert(p_pe_reference()(t.subrange(j, p)));
+    }
+    assert forall|x: int| j <= x <= t.len() && #[trigger] pl()(t.subrange(j, x)) implies x == p && (t[j] != 0x25
+        ==> markupdecl_legal_chars()(t.subrange(j, x))) by {
+        assert(piece()(t.subrange(j, x)));
+        if t[j] != 0x25 && p_decl_sep()(t.subrange(j, x)) {
+            lemma_piece_at(t, j, x);
+            if p_pe_reference()(t.subrange(j, x)) {
+                lemma_lit_char(str("%"), cat(p_name_grammar(), lit(str(";"))), t, j, x, 0);
+            }
+            if p_s()(t.subrange(j, x)) {
+                lemma_plus_class(space(), t.subrange(j, x));
+                assert(t.subrange(j, x)[0] == t[j]);
+            }
+        }
+    }
+}
+
 /// `intSubset ']' S? '>'` from `k`. Each round: white space is one piece of `S`; `%` a reference;
 /// `<` a declaration; `]` closes.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghost<nat>))
+pub fn rec_subset_close(t: &[u32], k: usize, lg: bool) -> (r: (Option<usize>, Subset, bool, Ghost<nat>))
     requires
         k <= t@.len(),
     ensures
@@ -442,17 +496,21 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
             Some(f) => subset_closed(t@, r.1, k as int, f as int),
             None => true,
         },
-        cost_ok(r.0, r.2@, t@, k as int, 404, 26),
+        lg ==> (r.0 is Some ==> r.2 == int_subset_legal_chars()(t@.subrange(k as int, r.1.end as int))),
+        cost_ok(r.0, r.3@, t@, k as int, if lg { 412 } else { 404 }, 26),
 {
     let mut j = k;
     let mut v: Vec<Item> = Vec::new();
     // Whether the pieces so far are free of `PEReference` inside declarations.
     let mut ok = true;
+    // Whether the pieces so far are legal, when `lg`.
+    let mut okl = true;
     // The vector's growth: 16 up front, and 4 for each push.
     let ghost mut cost: nat = 16;
     proof {
         lemma_star_start(piece(), sub_close(), t@, k as int);
         lemma_star_start(pw(), sub_close(), t@, k as int);
+        lemma_star_start(pl(), sub_close(), t@, k as int);
     }
     loop
         invariant
@@ -460,12 +518,15 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
             star_inv(piece(), sub_close(), t@, k as int, j as int),
             ok ==> star_inv(pw(), sub_close(), t@, k as int, j as int),
             !ok ==> forall|e: int| k <= e <= t@.len() ==> !#[trigger] star_then(pw(), sub_close())(t@.subrange(k as int, e)),
+            lg && okl ==> star_inv(pl(), sub_close(), t@, k as int, j as int),
+            lg && !okl ==> forall|e: int| k <= e <= t@.len() ==> !#[trigger] star_then(pl(), sub_close())(t@.subrange(k as int, e)),
             items_tile(t@, v@, k as int, j as int, subset_kind()),
-            cost <= 404 * (j - k) + 16,
+            cost <= (if lg { 412int } else { 404int }) * (j - k) + 16,
         decreases t@.len() - j,
     {
         proof {
             lemma_pw_sub();
+            lemma_pl_sub();
             lemma_pi_comment_words();
             lemma_lit_starts(str("]"), close_gt_l(), space());
             assert forall|x: int| j <= x <= t@.len() implies (#[trigger] sub_close()(t@.subrange(j as int, x))) ==> j
@@ -498,6 +559,15 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                         assert(piece()(t@.subrange(r, x)));
                     }
                     lemma_star_advance_run(pw(), sub_close(), space(), t@, k as int, j as int, a as int);
+                }
+                if lg && okl {
+                    assert(pl()(t@.subrange(j as int, a as int)));
+                    assert forall|r: int, x: int| j <= r < a && r <= x <= t@.len() && #[trigger] pl()(
+                        t@.subrange(r, x),
+                    ) implies x <= a by {
+                        assert(piece()(t@.subrange(r, x)));
+                    }
+                    lemma_star_advance_run(pl(), sub_close(), space(), t@, k as int, j as int, a as int);
                 }
                 let it = Item { kind: Part::S, start: j, end: a };
                 assert(part_lang(it.kind) == p_s());
@@ -536,16 +606,27 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                         assert(star_then(pw(), sub_close())(t@.subrange(k as int, f as int)));
                     }
                     assert(ok == wfc_pes_in_internal_subset()(t@.subrange(k as int, j as int)));
+                    lemma_pl_sub();
+                    if lg {
+                        if okl {
+                            assert(in_star(pl(), t@.subrange(k as int, j as int)));
+                            assert(star(pl())(t@.subrange(k as int, j as int)));
+                        } else if star(pl())(t@.subrange(k as int, j as int)) {
+                            assert(sub_close()(t@.subrange(j as int, f as int)));
+                            lemma_cat_at(star(pl()), sub_close(), t@, k as int, j as int, f as int);
+                            assert(star_then(pl(), sub_close())(t@.subrange(k as int, f as int)));
+                        }
+                        assert(okl == int_subset_legal_chars()(t@.subrange(k as int, j as int)));
+                    }
                 }
             }
-            return (rf, Subset { start: k, end: j, items: v, pes_ok: ok }, Ghost(cost + cf + 2));
+            return (rf, Subset { start: k, end: j, items: v, pes_ok: ok }, okl, Ghost(cost + cf + 2));
         } else if j < t.len() && (t[j] == 0x25 || t[j] == 0x3C) {
-            let (rp, wd, Ghost(cp)) = if t[j] == 0x25 {
+            let (rp, wd, wl, Ghost(cp)) = if t[j] == 0x25 {
                 let (rp, cp) = rec_pe_reference(t, j);
-                (rp, true, cp)
+                (rp, true, true, cp)
             } else {
-                let (rp, wd, _wl, cp) = rec_markupdecl(t, j, false);
-                (rp, wd, cp)
+                rec_markupdecl(t, j, lg)
             };
             proof {
                 assert forall|x: int| j <= x <= t@.len() implies #[trigger] piece()(t@.subrange(j as int, x)) == (if t@[j
@@ -579,6 +660,14 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                                 lemma_star_close(pw(), sub_close(), t@, k as int, j as int, None);
                             }
                         }
+                        if okl && lg {
+                            lemma_pl_at(t@, j as int, p as int, wl);
+                            if wl {
+                                lemma_star_advance(pl(), sub_close(), t@, k as int, j as int, p as int);
+                            } else {
+                                lemma_star_close(pl(), sub_close(), t@, k as int, j as int, None);
+                            }
+                        }
                         let it = Item { kind: if t@[j as int] == 0x25 { Part::PERef } else { Part::Decl }, start: j, end: p };
                         assert(item_ok(t@, it));
                         lemma_items_push(t@, v@, k as int, j as int, it, subset_kind());
@@ -586,13 +675,14 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                     }
                     v.push(Item { kind: if t[j] == 0x25 { Part::PERef } else { Part::Decl }, start: j, end: p });
                     ok = ok && wd;
+                    okl = okl && (!lg || wl);
                     j = p;
                 },
                 None => {
                     proof {
                         lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
                     }
-                    return (None, Subset { start: k, end: j, items: v, pes_ok: false }, Ghost(cost + cp + 2));
+                    return (None, Subset { start: k, end: j, items: v, pes_ok: false }, false, Ghost(cost + cp + 2));
                 },
             }
         } else {
@@ -604,7 +694,7 @@ pub fn rec_subset_close(t: &[u32], k: usize) -> (r: (Option<usize>, Subset, Ghos
                 }
                 lemma_star_close(piece(), sub_close(), t@, k as int, j as int, None);
             }
-            return (None, Subset { start: k, end: j, items: v, pes_ok: false }, Ghost(cost + 2));
+            return (None, Subset { start: k, end: j, items: v, pes_ok: false }, false, Ghost(cost + 2));
         }
     }
 }
@@ -840,7 +930,7 @@ pub fn rec_tail2(t: &[u32], x: usize) -> (r: (Option<usize>, Option<Subset>, Gho
     if !(b < t.len() && t[b] == 0x5B) {
         return (None, None, Ghost(c0 + 1));
     }
-    let (rs, sub, Ghost(c1)) = rec_subset_close(t, b + 1);
+    let (rs, sub, _sl, Ghost(c1)) = rec_subset_close(t, b + 1, false);
     proof {
         lemma_one_end_from(tail2(), subset_close(), t@, x as int, b + 1, rs);
         if let Some(f) = rs {

@@ -497,17 +497,7 @@ proof fn lemma_sub_entity_decl()
 {
     let ev1 = entity_value_legal();
     let ev2 = p_entity_value();
-    lemma_sub_reference();
-    let rq1 = alt(p_pe_reference(), reference_legal());
-    let rq2 = alt(p_pe_reference(), p_reference());
-    lemma_sub_refl(p_pe_reference());
-    lemma_sub_alt(p_pe_reference(), p_pe_reference(), reference_legal(), p_reference());
-    lemma_sub_refl(class(entity_value_char_dquote()));
-    lemma_sub_refl(class(entity_value_char_squote()));
-    lemma_sub_alt(class(entity_value_char_dquote()), class(entity_value_char_dquote()), rq1, rq2);
-    lemma_sub_alt(class(entity_value_char_squote()), class(entity_value_char_squote()), rq1, rq2);
-    lemma_sub_quoted(str("\""), alt(class(entity_value_char_dquote()), rq1), alt(class(entity_value_char_dquote()), rq2));
-    lemma_sub_quoted(str("'"), alt(class(entity_value_char_squote()), rq1), alt(class(entity_value_char_squote()), rq2));
+    lemma_sub_entity_value_legal();
     assert(sub(ev1, ev2));
     let xn = cat(crate::entity_decl::p_external_id(), opt(crate::entity_decl::p_ndata_decl()));
     lemma_sub_refl(xn);
