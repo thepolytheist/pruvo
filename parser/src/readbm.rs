@@ -1697,6 +1697,7 @@ pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64
             o@,
             old(b).tv@,
         ),
+        crate::getab::names_within(r.2.gnm@, old(b).tv@),
 {
     let ghost tv = b.tv@;
     let ghost nm = b.nm@;

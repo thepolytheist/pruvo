@@ -961,7 +961,7 @@ pub proof fn lemma_skel_parts(t: Seq<u32>, s: Skeleton)
 }
 
 /// `standalone='yes'` declarations are XML declarations.
-proof fn lemma_xs_xd(w: Seq<u32>)
+pub proof fn lemma_xs_xd(w: Seq<u32>)
     requires
         xml_decl_standalone()(w),
     ensures
@@ -988,7 +988,7 @@ proof fn lemma_xs_xd(w: Seq<u32>)
 }
 
 /// A `doctypedecl_internal` is a `doctypedecl_with` the same subset.
-proof fn lemma_dti_dtw(x: Seq<u32>, u: Seq<u32>)
+pub proof fn lemma_dti_dtw(x: Seq<u32>, u: Seq<u32>)
     requires
         doctypedecl_internal(x)(u),
     ensures
