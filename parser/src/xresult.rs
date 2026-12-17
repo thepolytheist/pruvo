@@ -536,20 +536,10 @@ pub open spec fn decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rg: &RawGraph)
 /// The cost of Entity Declared on the subset's own default values in `decl_checks`: none where the
 /// constraint does not apply, since `decl_checks` skips it there.
 pub open spec fn dflt_decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rr: int) -> int {
-    let tv = d.tv@;
-    let l = lens(tv);
-    let n = d.ge.gnm@.len();
-    let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
     if !skel_sa(t, s) && !skel_dg(t, s) {
         0
     } else {
-        3 * n + d.tr.infos@[0].items@.len() + 2 + 3 * l + 3 * af.len() + atts_with_refs(af, af.len() as int) * decl_bound(
-            n as int,
-            l,
-            tv.len() as int,
-            rr,
-            l as int,
-        )
+        crate::dfltdecl::dflt_declared_bound(&d.tr, d.ge.gnm@.len(), d.tv@, rr)
     }
 }
 
