@@ -13,7 +13,7 @@ use crate::getab::GeTab;
 use crate::nametrace::{ev_seg, lemma_rt_names};
 use crate::ownitems::own_walk;
 #[cfg(verus_only)]
-use crate::ownitems::{pi_ok_f, tag_qn_f};
+use crate::ownitems::{dflt_q, pi_ok_f, tag_qn_f, tag_qs_f};
 #[cfg(verus_only)]
 use crate::rgraph::{lemma_rt_of, node, rw};
 #[cfg(verus_only)]
@@ -32,6 +32,16 @@ use pruvo_spec::interp::unique::atoms_ok;
 use vstd::prelude::*;
 
 verus! {
+
+/// With the defaults' names `QName`s, the own start tags of `r`'s names trace have `tag_qnames`
+/// exactly when they have `tag_qn`.
+pub open spec fn qs_eq(r: Seq<u32>) -> bool {
+    forall|sa: bool, x0: Seq<u32>| #[trigger] dflt_q(sa, x0) ==> own_all(true, tag_qs_f(sa, x0), names_of_content(r)) == own_all(
+        true,
+        tag_qn_f(),
+        names_of_content(r),
+    )
+}
 
 /// The names trace of a replacement text is what the events of it wrapped contribute.
 pub proof fn lemma_names_of_wrap(r: Seq<u32>, evs: Seq<crate::element::Event>)
@@ -65,6 +75,7 @@ pub fn content_own(r: &[u32]) -> (res: (bool, bool, Ghost<nat>))
         p_content()(r@) ==> is_names_content(r@, names_of_content(r@)),
         p_content()(r@) ==> res.0 == own_all(true, tag_qn_f(), names_of_content(r@)),
         p_content()(r@) ==> res.1 == own_all(false, pi_ok_f(), names_of_content(r@)),
+        p_content()(r@) ==> qs_eq(r@),
         res.2@ <= 50 * r@.len() + 400,
 {
     let (w, Ghost(c0)) = wrap_x(r);
@@ -88,6 +99,13 @@ pub fn content_own(r: &[u32]) -> (res: (bool, bool, Ghost<nat>))
     let (tq, tp, Ghost(c2)) = own_walk(w.as_slice(), evs.as_slice(), atts.as_slice(), 1, Ghost(0), Ghost(len as int));
     proof {
         lemma_names_of_wrap(r@, evs@);
+        assert forall|sa: bool, x0: Seq<u32>| #[trigger] dflt_q(sa, x0) implies own_all(true, tag_qs_f(sa, x0), names_of_content(r@)) == own_all(
+            true,
+            tag_qn_f(),
+            names_of_content(r@),
+        ) by {
+            crate::ownitems::lemma_qs_seg(sa, x0, w@, evs@, atts@, 0, len as int, 1, evs@.len() as int);
+        }
     }
     (tq, tp, Ghost(c0 + c1 + c2 + 1))
 }
@@ -101,7 +119,7 @@ pub open spec fn own_at(k: bool, p: spec_fn(Seq<u32>) -> bool, o: Seq<u32>, n: S
 
 /// The replacement text of `n` over `o`, if any, has a names trace.
 pub open spec fn has_nt(o: Seq<u32>, n: Seq<u32>) -> bool {
-    forall|r: Seq<u32>| #[trigger] rt_of(o, n, r) ==> is_names_content(r, names_of_content(r))
+    forall|r: Seq<u32>| #[trigger] rt_of(o, n, r) ==> is_names_content(r, names_of_content(r)) && qs_eq(r)
 }
 
 /// The own items at the entries marked in content (`marks`): `res.0` for start tags, `res.1` for
@@ -188,7 +206,7 @@ pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
                             }
                         }
                         assert(has_nt(o, nm)) by {
-                            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies is_names_content(r2, names_of_content(r2)) by {
+                            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies is_names_content(r2, names_of_content(r2)) && qs_eq(r2) by {
                                 assert(r2 == r@);
                             }
                         }

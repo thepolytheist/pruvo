@@ -311,4 +311,97 @@ pub fn own_walk(t: &[u32], evs: &[Event], atts: &[Att], q0: usize, Ghost(i): Gho
     (tq, tp, Ghost(cost + 1))
 }
 
+// --- With the defaults ------------------------------------------------------------------------------------
+
+/// Every attribute with a default value has a `QName` (`attnames::lemma_defaults_qnames`).
+pub open spec fn dflt_q(sa: bool, x0: Seq<u32>) -> bool {
+    forall|n: Seq<u32>, a: Seq<u32>| #[trigger] pruvo_spec::defaults::has_default(sa, x0, n, a) ==> ns_p_qname()(a)
+}
+
+/// `treenames::tag_qnames` of a start tag's names, as a property of items.
+pub open spec fn tag_qs_f(sa: bool, x0: Seq<u32>) -> spec_fn(Seq<u32>) -> bool {
+    |u: Seq<u32>| pruvo_spec::interp::treenames::tag_qnames(sa, x0, tag_nm(u))
+}
+
+/// With the defaults' names `QName`s, a tag's `tag_qnames` is `tag_qn`.
+pub proof fn lemma_tag_qs(sa: bool, x0: Seq<u32>, t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, empty: bool, j: int)
+    requires
+        dflt_q(sa, x0),
+        tag_parts(t, i, m, v, lo, hi, cl_of(empty), j),
+    ensures
+        tag_qs_f(sa, x0)(t.subrange(i, j)) == tag_qn(t.subrange(i, j)),
+{
+    lemma_tag_nm_of(t, i, m, v, lo, hi, empty, j);
+    let nms = tag_nm(t.subrange(i, j));
+    assert(nms.len() >= 1);
+}
+
+/// One event: its own start tag has `tag_qnames` exactly when it has `tag_qn`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+proof fn lemma_qs_event(sa: bool, x0: Seq<u32>, t: Seq<u32>, evs: Seq<Event>, atts: Seq<Att>, i: int, j: int, q: int)
+    requires
+        dflt_q(sa, x0),
+        tiles(t, evs, i, j),
+        tags_atts(t, evs, atts),
+        0 <= q < evs.len(),
+    ensures
+        own_all(true, tag_qs_f(sa, x0), ev_item(t, evs[q])) == own_all(true, tag_qn_f(), ev_item(t, evs[q])),
+{
+    hide(pruvo_spec::interp::treenames::tag_qnames);
+    let ev = evs[q];
+    crate::typematch::lemma_ev_at(t, evs, i, j, q);
+    let c = ev_item(t, ev);
+    let u = t.subrange(ev.start as int, ev.end as int);
+    if ev.kind == Kind::STag || ev.kind == Kind::EmptyTag {
+        crate::uniqueatt::lemma_ev_parts(t, evs, atts, q);
+        lemma_tag_qs(sa, x0, t, ev.start as int, ev.name_end as int, atts, ev.att_lo as int, ev.att_hi as int, ev.kind == Kind::EmptyTag, ev.end as int);
+        lemma_tag_item(u);
+        assert(c == seq![u]);
+        assert(c[0] == u);
+    } else if ev.kind == Kind::PI {
+        lemma_pi_item(u);
+        assert(c == seq![u]);
+        assert(c[0] == u);
+    } else if ev.kind == Kind::Ref {
+        lemma_own_event(t, ev);
+        if t[ev.start + 1] != 0x23 {
+            let n = t.subrange(ev.start + 1, ev.end - 1);
+            crate::nametrace::lemma_ref_kind(u);
+            assert(u[1] == t[ev.start + 1]);
+            pruvo_spec::interp::treeitems::lemma_ref_item(u);
+            assert(pruvo_spec::expansion::ref_name(u) =~= n);
+            assert(c == seq![n]);
+            assert(c[0] == n);
+        } else {
+            assert(c.len() == 0);
+        }
+    } else {
+        assert(c.len() == 0);
+    }
+}
+
+/// With the defaults' names `QName`s, the own start tags of events have `tag_qnames` exactly when
+/// they have `tag_qn`.
+pub proof fn lemma_qs_seg(sa: bool, x0: Seq<u32>, t: Seq<u32>, evs: Seq<Event>, atts: Seq<Att>, i: int, j: int, q0: int, q: int)
+    requires
+        dflt_q(sa, x0),
+        tiles(t, evs, i, j),
+        tags_atts(t, evs, atts),
+        0 <= q0 <= q <= evs.len(),
+    ensures
+        own_all(true, tag_qs_f(sa, x0), ev_seg(t, evs, q0, q)) == own_all(true, tag_qn_f(), ev_seg(t, evs, q0, q)),
+    decreases q - q0,
+{
+    if q > q0 {
+        lemma_qs_seg(sa, x0, t, evs, atts, i, j, q0, q - 1);
+        let c = ev_item(t, evs[q - 1]);
+        lemma_own_all_cat(true, tag_qs_f(sa, x0), ev_seg(t, evs, q0, q - 1), c);
+        lemma_own_all_cat(true, tag_qn_f(), ev_seg(t, evs, q0, q - 1), c);
+        lemma_qs_event(sa, x0, t, evs, atts, i, j, q - 1);
+    } else {
+        assert(ev_seg(t, evs, q0, q) =~= Seq::<Seq<u32>>::empty());
+    }
+}
+
 } // verus!
