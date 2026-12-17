@@ -283,7 +283,9 @@ pub open spec fn etm_all(o: Seq<u32>, ns: Seq<RefT>) -> bool {
 /// At most `500 * rw(rts) + 3 * |rts| + 2` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-#[allow(unused_variables)]
+// `g`, `o` and `bs` are read only by the proof, and the `None` arm holds only proof; normal builds
+// erase both.
+#[allow(unused_variables, clippy::single_match)]
 pub fn etm_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (res: (
     bool,
     Ghost<nat>,
