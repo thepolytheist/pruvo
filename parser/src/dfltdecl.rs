@@ -489,8 +489,8 @@ pub fn dflt_declared(
         raw_graph_ok(tr, rg, x1, bs, gnm, tv),
     ensures
         res.0 == atts_ok(crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0)),
-        res.1@ <= 3 * n + tr.infos@[0].items@.len() + 2 + crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() * (3
-            * lens(tv) + 3) + atts_with_refs(
+        res.1@ <= 3 * n + tr.infos@[0].items@.len() + 2 + 3 * lens(tv) + 3 * crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len()
+            + atts_with_refs(
             crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0),
             crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() as int,
         ) * decl_bound(n as int, lens(tv), tv.len() as int, rw(rg.rts@, rg.rts@.len() as int), lens(tv) as int),
@@ -578,7 +578,9 @@ pub fn dflt_declared(
             rr == rw(rg.rts@, rg.rts@.len() as int),
             ub == decl_bound(n as int, ln, tv.len() as int, rr, ln as int),
             ok == atts_ok(att_upto(t0, v, q as int)),
-            0 <= cost <= q + att_upto(t0, v, q as int).len() * (3 * ln + 3) + atts_with_refs(
+            items_tile(t0, v, 0, t0.len() as int, subset_kind()),
+            0 <= crate::dtree::pos(v, q as int, t0.len() as int) <= t0.len(),
+            0 <= cost <= q + 3 * crate::dtree::pos(v, q as int, t0.len() as int) + 3 * att_upto(t0, v, q as int).len() + atts_with_refs(
                 att_upto(t0, v, q as int),
                 att_upto(t0, v, q as int).len() as int,
             ) * ub,
@@ -597,6 +599,12 @@ pub fn dflt_declared(
             assert(w == sub(t0, v[q as int]));
             assert(tr.gids@[0]@.len() == v.len());
             reveal_with_fuel(own_before, 2);
+            assert(crate::dtree::pos(v, q as int, t0.len() as int) == it.start);
+            if q + 1 < m {
+                assert(v[q as int].end == v[q + 1].start);
+            }
+            assert(crate::dtree::pos(v, q + 1, t0.len() as int) == it.end);
+            assert(it.start <= it.end <= t0.len());
         }
         match it.kind {
             Part::Decl => {
@@ -631,7 +639,6 @@ pub fn dflt_declared(
                         }
                         let j = u0.len() as int;
                         let kk = atts_with_refs(u0, j);
-                        assert((j + 1) * (3 * ln + 3) == j * (3 * ln + 3) + 3 * ln + 3) by (nonlinear_arith);
                         assert((kk + 1) * ub == kk * ub + ub) by (nonlinear_arith);
                         cost = cost + c + 1;
                     }

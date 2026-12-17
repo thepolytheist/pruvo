@@ -528,7 +528,7 @@ pub open spec fn decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rg: &RawGraph)
     let rr = rw(rg.rts@, rg.rts@.len() as int);
     let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
     30 * t.len() + 130 + raw_cost(&d.tr, n as nat, tv, rg) + (rlg + 1) * (10 * el) + 10 * el + (10 * rlg + 807) * rr + 11 * n + 10
-        + 3 * n + d.tr.infos@[0].items@.len() + 2 + af.len() * (3 * l + 3) + atts_with_refs(af, af.len() as int) * decl_bound(
+        + 3 * n + d.tr.infos@[0].items@.len() + 2 + 3 * l + 3 * af.len() + atts_with_refs(af, af.len() as int) * decl_bound(
         n as int,
         l,
         tv.len() as int,
@@ -606,7 +606,7 @@ pub fn decl_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): G
                 l >= 0,
         ;
         assert(db >= 0);
-        assert(af.len() * (3 * l + 3) >= 0 && atts_with_refs(af, af.len() as int) * db >= 0) by (nonlinear_arith)
+        assert(atts_with_refs(af, af.len() as int) * db >= 0) by (nonlinear_arith)
             requires
                 db >= 0,
                 atts_with_refs(af, af.len() as int) >= 0,
