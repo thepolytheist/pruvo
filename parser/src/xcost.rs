@@ -3,11 +3,14 @@
 //! budget and the reference graph's work.
 
 #[cfg(verus_only)]
+use crate::dfltdecl::{att_has_refs, atts_with_refs};
+#[cfg(verus_only)]
 use crate::gebinds::{
     ge_bound, ge_decl_at, ge_declares, ge_first, lemma_at_any, lemma_gdd, lemma_ge_bridge,
 };
 #[cfg(verus_only)]
 use crate::gerts::{rt_def, rt_ok};
+#[cfg(verus_only)]
 use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::getab::lemma_name_unique;
@@ -16,7 +19,11 @@ use crate::norec::rt_switch_count;
 #[cfg(verus_only)]
 use crate::rgraph::tab_ok;
 #[cfg(verus_only)]
+use crate::theorems::{root_has_refs, roots_with_refs};
+#[cfg(verus_only)]
 use crate::theorems::{rt_switches, switch_binding_at, switch_bindings};
+#[cfg(verus_only)]
+use crate::toproots::tops;
 #[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
@@ -31,6 +38,8 @@ use pruvo_spec::grammar::str;
 use pruvo_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use pruvo_spec::interp::unique::{anything, atoms_ok, det2, lemma_markupdecl_det, starts};
+#[cfg(verus_only)]
+use pruvo_spec::params::DefaultRoot;
 #[cfg(verus_only)]
 use pruvo_spec::params::any_text;
 #[cfg(verus_only)]
@@ -279,6 +288,91 @@ pub proof fn lemma_switches_le(rts: Seq<Option<Vec<u32>>>, g: &GeTab, o: Seq<u32
         }
     }
     lemma_len_subset(img, s2);
+}
+
+
+// --- The default values' roots: D of decision 0020 ---------------------------------------------------
+
+/// Counting declarations with references over two lists end to end adds the counts.
+proof fn lemma_awr_cat(a: Seq<(Seq<u32>, Seq<u32>)>, b: Seq<(Seq<u32>, Seq<u32>)>, k: int)
+    requires
+        0 <= k <= b.len(),
+    ensures
+        atts_with_refs(a + b, a.len() + k) == atts_with_refs(a, a.len() as int) + atts_with_refs(b, k),
+    decreases k,
+{
+    if k == 0 {
+        lemma_awr_prefix(a, a + b, a.len() as int);
+    } else {
+        lemma_awr_cat(a, b, k - 1);
+        assert((a + b)[a.len() + k - 1] == b[k - 1]);
+    }
+}
+
+/// The count over a prefix depends only on the prefix.
+proof fn lemma_awr_prefix(a: Seq<(Seq<u32>, Seq<u32>)>, c: Seq<(Seq<u32>, Seq<u32>)>, k: int)
+    requires
+        0 <= k <= a.len(),
+        k <= c.len(),
+        forall|j: int| 0 <= j < k ==> #[trigger] c[j] == a[j],
+    ensures
+        atts_with_refs(c, k) == atts_with_refs(a, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_awr_prefix(a, c, k - 1);
+    }
+}
+
+/// Counting the roots with references, the first root first.
+proof fn lemma_rwr_front(rs: Seq<DefaultRoot>, k: int)
+    requires
+        1 <= k <= rs.len(),
+    ensures
+        roots_with_refs(rs, k) == (if root_has_refs(rs[0]) {
+            1nat
+        } else {
+            0nat
+        }) + roots_with_refs(rs.subrange(1, rs.len() as int), k - 1),
+    decreases k,
+{
+    if k > 1 {
+        lemma_rwr_front(rs, k - 1);
+        assert(rs.subrange(1, rs.len() as int)[k - 2] == rs[k - 1]);
+    } else {
+        assert(roots_with_refs(rs, 0) == 0);
+        assert(roots_with_refs(rs.subrange(1, rs.len() as int), 0) == 0);
+    }
+}
+
+/// **The internal subset's own roots with references are at most D**: they are among the roots of
+/// the DTD as read (`toproots::tops`), and a declaration has a reference in its default values
+/// whichever list it is counted in.
+pub proof fn lemma_tops_refs_le(rs: Seq<DefaultRoot>)
+    ensures
+        atts_with_refs(tops(rs), tops(rs).len() as int) <= roots_with_refs(rs, rs.len() as int),
+    decreases rs.len(),
+{
+    if rs.len() > 0 {
+        let rest = rs.subrange(1, rs.len() as int);
+        lemma_tops_refs_le(rest);
+        lemma_rwr_front(rs, rs.len() as int);
+        let h: Seq<(Seq<u32>, Seq<u32>)> = if rs[0].2 {
+            seq![(rs[0].1, rs[0].3)]
+        } else {
+            Seq::empty()
+        };
+        assert(tops(rs) == h + tops(rest));
+        lemma_awr_cat(h, tops(rest), tops(rest).len() as int);
+        if rs[0].2 {
+            assert(atts_with_refs(h, 1) == atts_with_refs(h, 0) + if att_has_refs(h[0].1) {
+                1nat
+            } else {
+                0nat
+            });
+            assert(att_has_refs(rs[0].3) == root_has_refs(rs[0]));
+        }
+    }
 }
 
 } // verus!
