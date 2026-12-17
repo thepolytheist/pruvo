@@ -559,7 +559,7 @@ pub fn decl_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): G
         r.0 == (!skel_sa(t@, *s) && !skel_dg(t@, *s)),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), r.4@),
         r.1 == declared_all(d.tv@[0], r.4@),
-        r.2 == atts_ok(crate::toproots::att_from(d.tv@[0], d.tr.infos@[0].items@, 0)),
+        !r.0 ==> r.2 == atts_ok(crate::toproots::att_from(d.tv@[0], d.tr.infos@[0].items@, 0)),
         r.5@ <= decl_cost(t@, *s, d, &r.3),
 {
     hide(pruvo_spec::params::dtd_read_b);
@@ -582,35 +582,56 @@ pub fn decl_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): G
         assert(crate::rawtab::root_ok(&d.tr, d.ge.gnm@, tv));
     }
     let (decl, Ghost(ns2), Ghost(c1), rg) = doc_declared(t, i, j, &d.tr, n, d.ge.gnm, d.tv);
-    let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, tv);
-    let (dd, Ghost(c2)) = dflt_declared(&d.tr, n, &rg, Ghost(x1), Ghost(bs1), d.ge.gnm, d.tv);
+    // Where the constraint does not apply, its default-value part decides nothing: skip it.
+    let (dd, Ghost(c2)) = if pex {
+        (true, Ghost(0nat))
+    } else {
+        let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, tv);
+        dflt_declared(&d.tr, n, &rg, Ghost(x1), Ghost(bs1), d.ge.gnm, d.tv)
+    };
     proof {
         reveal(raw_cost);
         reveal(decl_bound);
         reveal(atts_with_refs);
+        let l = crate::dtree::lens(tv);
+        let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
+        let rr = rw(rg.rts@, rg.rts@.len() as int);
+        crate::dfltall::lemma_rw_nonneg(rg.rts@, rg.rts@.len() as int);
+        let db = decl_bound(n as int, l, tv.len() as int, rr, l as int);
+        let lg = clog(l);
+        assert((20 * lg + 1807) * rr >= 0 && (lg + 1) * (10 * l) >= 0) by (nonlinear_arith)
+            requires
+                lg >= 0,
+                rr >= 0,
+                l >= 0,
+        ;
+        assert(db >= 0);
+        assert(af.len() * (3 * l + 3) >= 0 && atts_with_refs(af, af.len() as int) * db >= 0) by (nonlinear_arith)
+            requires
+                db >= 0,
+                atts_with_refs(af, af.len() as int) >= 0,
+        ;
     }
     (pex, decl, dd, rg, Ghost(ns2), Ghost((c0 + c1 + c2 + 1) as nat))
 }
 
 /// The cost of `legal_checks`.
-pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>) -> int {
-    418 * sub_x(t, skel_subset(s)).len() + 418 * o.len() + 8 * (s.body.el_end - s.body.el_start) + 1803
+pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton) -> int {
+    418 * sub_x(t, skel_subset(s)).len() + 8 * (s.body.el_end - s.body.el_start) + 904
 }
 
-/// Legal Character on the internal subset (`r.0`), on the DTD as read `o` (`r.1`), and on the
-/// document element's character references (`r.2`).
+/// Legal Character on the internal subset (`r.0`) and on the document element's character
+/// references (`r.1`). The DTD as read is checked where it is held (`rtitems::text_legal_vec`).
 #[verifier::spinoff_prover]
-pub fn legal_checks(t: &[u32], s: &Skeleton, o: &[u32]) -> (r: (bool, bool, bool, Ghost<nat>))
+pub fn legal_checks(t: &[u32], s: &Skeleton) -> (r: (bool, bool, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
-        o@.len() + 2 <= usize::MAX,
     ensures
         r.0 == int_subset_legal_chars()(sub_x(t@, skel_subset(*s))),
-        r.1 == int_subset_legal_chars()(o@),
-        r.2 == forall|cs: Seq<RefT>, k: int|
+        r.1 == forall|cs: Seq<RefT>, k: int|
             #[trigger] element_char_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), cs) && 0 <= k < cs.len()
                 ==> wfc_legal_character(#[trigger] cs[k].1),
-        r.3@ <= legal_cost(t@, *s, o@),
+        r.2@ <= legal_cost(t@, *s),
 {
     let ghost xs = sub_x(t@, skel_subset(*s));
     proof {
@@ -632,9 +653,8 @@ pub fn legal_checks(t: &[u32], s: &Skeleton, o: &[u32]) -> (r: (bool, bool, bool
         assert(x@ =~= xs);
     }
     let (lx, Ghost(c0)) = text_legal(x);
-    let (lo, Ghost(c1)) = text_legal(o);
     let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end);
-    (lx, lo, le, Ghost((c0 + c1 + c2 + 1) as nat))
+    (lx, le, Ghost((c0 + c2 + 1) as nat))
 }
 
 // --- The eight constraints -------------------------------------------------------------------------
@@ -741,7 +761,7 @@ proof fn lemma_flag_declared(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d
         element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
         pex == (!skel_sa(t, s) && !skel_dg(t, s)),
         decl == declared_all(d.tv@[0], ns),
-        dd == atts_ok(crate::toproots::att_from(d.tv@[0], d.tr.infos@[0].items@, 0)),
+        !pex ==> dd == atts_ok(crate::toproots::att_from(d.tv@[0], d.tr.infos@[0].items@, 0)),
     ensures
         flag_is(t, 5, pex || (decl && dd)),
 {
@@ -769,7 +789,7 @@ proof fn lemma_flag_declared(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d
 
 /// The cost of `first_broken`.
 pub open spec fn broken_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg: &XGraph, rg: &RawGraph) -> int {
-    ref_cost(t, s, o, d, xg) + decl_cost(t, s, d, rg) + legal_cost(t, s, o) + 1
+    ref_cost(t, s, o, d, xg) + decl_cost(t, s, d, rg) + legal_cost(t, s) + 1
 }
 
 /// **The first of the eight constraints of expansion that the document `t` with the skeleton `s`
@@ -779,13 +799,13 @@ pub open spec fn broken_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest,
 /// read at the document's one split as `splitok::parts_ok` states it: the checks of the document
 /// element's references and of the default values' roots over the DTD as read (`ref_checks`),
 /// Entity Declared over the subset's own declarations where it applies (`decl_checks`), and Legal
-/// Character on the texts (`legal_checks`). Also returned: the graph over the DTD as read (`r.1`,
+/// Character on the texts (`legal_checks`, with `lo` for the DTD as read). Also returned: the graph over the DTD as read (`r.1`,
 /// with `r.2`), the graph over the subset's own declarations (`r.3`) and the document element's
 /// references (`r.4`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(clippy::type_complexity)]
-pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d: &DtdRest) -> (r: (
+pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d: &DtdRest, lo: bool) -> (r: (
     u8,
     XGraph,
     Ghost<Seq<int>>,
@@ -798,7 +818,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
         rest_ok(t@, *s, b, o@, d),
-        o@.len() + 2 <= usize::MAX,
+        lo == int_subset_legal_chars()(o@),
     ensures
         r.0 <= 8,
         forall|w: int| 0 <= w < r.0 ==> #[trigger] constraint(w)(t@),
@@ -818,7 +838,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     hide(int_subset_legal_chars);
     let (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost(c0)) = ref_checks(t, s, Ghost(b), o, d);
     let (pex, decl, dd, rg, Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d);
-    let (lx, lo, le, Ghost(c2)) = legal_checks(t, s, o);
+    let (lx, le, Ghost(c2)) = legal_checks(t, s);
     proof {
         reveal(ref_flags_ok);
     }
