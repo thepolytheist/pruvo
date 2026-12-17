@@ -27,6 +27,10 @@ use crate::theorems::{rt_switches, switch_binding_at, switch_bindings};
 #[cfg(verus_only)]
 use crate::toproots::tops;
 #[cfg(verus_only)]
+use pruvo_spec::attlist::p_attlist_decl;
+#[cfg(verus_only)]
+use pruvo_spec::dtd::p_markupdecl;
+#[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
 use pruvo_spec::entities::ge_decl_def;
@@ -44,6 +48,10 @@ use pruvo_spec::interp::unique::{anything, atoms_ok, det2, lemma_markupdecl_det,
 use pruvo_spec::params::DefaultRoot;
 #[cfg(verus_only)]
 use pruvo_spec::params::any_text;
+#[cfg(verus_only)]
+use pruvo_spec::params::{
+    Read, dtd_read, dtd_read_at, dtd_roots, read_item, read_text, roots_item, roots_text,
+};
 #[cfg(verus_only)]
 use pruvo_spec::params::{ReadB, dtd_read_b, first_item, measure_inc, read_item_b, read_text_b};
 #[cfg(verus_only)]
@@ -137,6 +145,96 @@ pub proof fn lemma_dtd_out(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
     lemma_text_out(lim.0 + 1, sa, lim, Seq::empty(), Seq::empty(), false, Seq::empty(), (0nat, 0nat, 0nat), x);
 }
 
+
+// --- The default-value roots: at most one per character of the DTD as read ------------------------
+
+/// An item's default-value roots are at most what reading it writes.
+#[verifier::spinoff_prover]
+pub proof fn lemma_roots_item_le(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, it: Seq<u32>)
+    ensures
+        read_item(f, sa, pre, own, cut, stack, it) matches Read::Ok(o, _) ==> roots_item(f, sa, pre, own, cut, stack, it).len()
+            <= o.len(),
+    decreases f, it.len(), 0nat,
+{
+    if p_pe_reference()(it) && it.len() >= 2 {
+        let n = it.subrange(1, it.len() - 1);
+        if sa && stack.len() == 0 && !pruvo_spec::params::pe_binds(own, n, pruvo_spec::entity_decl::p_pe_def()) {
+        } else if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
+            let r = pruvo_spec::params::pe_rt(pre, n);
+            if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
+                lemma_roots_text_le((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), r);
+                reveal_strlit(" ");
+            }
+        }
+    } else if cut && pruvo_spec::params::entity_or_attlist_decl()(it) {
+    } else if p_attlist_decl()(it) {
+        assert(p_markupdecl()(it));
+        crate::atroots::lemma_is_attlist(it);
+    }
+}
+
+/// A text's default-value roots are at most what reading it writes.
+#[verifier::spinoff_prover]
+pub proof fn lemma_roots_text_le(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>)
+    ensures
+        read_text(f, sa, pre, own, cut, stack, t) matches Read::Ok(o, _) ==> roots_text(f, sa, pre, own, cut, stack, t).len()
+            <= o.len(),
+    decreases f, t.len(), 1nat,
+{
+    if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
+        let i = first_item(t);
+        if 1 <= i <= t.len() {
+            let it = t.subrange(0, i);
+            let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
+                own + it
+            } else {
+                own
+            };
+            lemma_roots_item_le(f, sa, pre, own, cut, stack, it);
+            match read_item(f, sa, pre, own, cut, stack, it) {
+                Read::Ok(o1, c1) => {
+                    lemma_roots_text_le(f, sa, pre + o1, own2, c1, stack, t.subrange(i, t.len() as int));
+                },
+                _ => {},
+            }
+        }
+    }
+}
+
+/// **The default-value roots are at most the DTD as read**: `|rs| ≤ |o|`.
+pub proof fn lemma_roots_le(sa: bool, x: Seq<u32>)
+    ensures
+        dtd_read(sa, x) matches Read::Ok(o, _) ==> dtd_roots(sa, x).len() <= o.len(),
+{
+    if dtd_read(sa, x) is Ok {
+        let f = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, x) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, x) is Fuel;
+        lemma_roots_text_le(f, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), x);
+    }
+}
+
+/// D counts some of the roots.
+pub proof fn lemma_rwr_le(rs: Seq<DefaultRoot>, m: int)
+    requires
+        m <= rs.len(),
+    ensures
+        roots_with_refs(rs, m) <= if m < 0 { 0 } else { m },
+    decreases m,
+{
+    if m > 0 {
+        lemma_rwr_le(rs, m - 1);
+    }
+}
+
+/// K counts some of the positions.
+pub proof fn lemma_sb_le(o: Seq<u32>, m: int)
+    ensures
+        switch_bindings(o, m) <= if m < 0 { 0 } else { m },
+    decreases m,
+{
+    if m > 0 {
+        lemma_sb_le(o, m - 1);
+    }
+}
 
 // --- The switches: K of decision 0020 -------------------------------------------------------------
 

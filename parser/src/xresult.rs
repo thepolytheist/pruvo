@@ -528,13 +528,27 @@ pub open spec fn decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rg: &RawGraph)
     let rr = rw(rg.rts@, rg.rts@.len() as int);
     let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
     30 * t.len() + 130 + raw_cost(&d.tr, n as nat, tv, rg) + (rlg + 1) * (10 * el) + 10 * el + (10 * rlg + 807) * rr + 11 * n + 10
-        + 3 * n + d.tr.infos@[0].items@.len() + 2 + 3 * l + 3 * af.len() + atts_with_refs(af, af.len() as int) * decl_bound(
-        n as int,
-        l,
-        tv.len() as int,
-        rr,
-        l as int,
-    ) + 1
+        + dflt_decl_cost(t, s, d, rr) + 1
+}
+
+/// The cost of Entity Declared on the subset's own default values in `decl_checks`: none where the
+/// constraint does not apply, since `decl_checks` skips it there.
+pub open spec fn dflt_decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rr: int) -> int {
+    let tv = d.tv@;
+    let l = lens(tv);
+    let n = d.ge.gnm@.len();
+    let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
+    if !skel_sa(t, s) && !skel_dg(t, s) {
+        0
+    } else {
+        3 * n + d.tr.infos@[0].items@.len() + 2 + 3 * l + 3 * af.len() + atts_with_refs(af, af.len() as int) * decl_bound(
+            n as int,
+            l,
+            tv.len() as int,
+            rr,
+            l as int,
+        )
+    }
 }
 
 /// Where WFC Entity Declared applies (`r.0` says it does not), and Entity Declared over the
