@@ -683,7 +683,7 @@ pub open spec fn ev_okd(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -
 }
 
 /// A reference event: the only item there, ending at its end, when its name is allowed.
-proof fn lemma_event_ref(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, ev: Event)
+pub proof fn lemma_event_ref(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, ev: Event)
     requires
         event_ok(t, ev),
         ev.kind == Kind::Ref,
@@ -763,7 +763,7 @@ proof fn lemma_event_leaf(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>)
 /// what the event asks.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-proof fn lemma_walk_step(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, ev: Event, n: nat, v: Seq<Att>)
+pub proof fn lemma_walk_step(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, ev: Event, n: nat, v: Seq<Att>)
     requires
         0 <= i <= ev.start,
         event_ok(t, ev),
@@ -812,7 +812,7 @@ proof fn lemma_walk_step(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) 
 }
 
 /// Outside all open elements with text left to read, the element does not meet the constraint.
-proof fn lemma_walk_out(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, k: int, j: int)
+pub proof fn lemma_walk_out(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, k: int, j: int)
     requires
         at_d(okc, oka, t, i, true, k, 0),
         0 <= i <= k < j <= t.len(),
@@ -823,7 +823,7 @@ proof fn lemma_walk_out(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -
 }
 
 /// At the end of the events, the element meets the constraint exactly when no element is open.
-proof fn lemma_walk_end(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, j: int, n: nat)
+pub proof fn lemma_walk_end(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, j: int, n: nat)
     requires
         at_d(okc, oka, t, i, true, j, n),
         0 <= i <= j <= t.len(),
@@ -834,7 +834,7 @@ proof fn lemma_walk_end(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -
 }
 
 /// An event whose names are not allowed: the element does not meet the constraint.
-proof fn lemma_walk_fail(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, k: int, n: nat, j: int)
+pub proof fn lemma_walk_fail(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32>) -> bool, t: Seq<u32>, i: int, k: int, n: nat, j: int)
     requires
         at_d(okc, oka, t, i, false, k, n),
         0 <= i <= j <= t.len(),

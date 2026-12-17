@@ -83,11 +83,10 @@ fn hand_picked() {
             "<!DOCTYPE r [<!ENTITY a '<b><c/></d>'><!ENTITY e 'x&a;'>]><r>&e;</r>",
             false,
         ),
-        // Not reached in content: only in an attribute value, where it is never read as content.
-        (
-            "<!DOCTYPE r [<!ENTITY a 'x'><!ENTITY e '<b></c>'>]><r v='&a;'/>",
-            true,
-        ),
+        // Reached only in an attribute value, where it is never read as content: `]]>` is allowed
+        // in an attribute value but is not `content` (CharData excludes it), so a check that read
+        // the attribute-value marks as content would answer false here.
+        ("<!DOCTYPE r [<!ENTITY a ']]>'>]><r v='&a;'/>", true),
         // Declared but not referenced.
         ("<!DOCTYPE r [<!ENTITY e '<b></c>'>]><r/>", true),
         // Nested elements, the inner one mismatched.
