@@ -405,17 +405,20 @@ pub open spec fn ref_work(x: Seq<u8>, b: Budget) -> nat {
 pub const WORK_C: u64 = 64;
 
 /// The work the parser may spend on the input `x` under the budget `b`, when the output the spec
-/// requires has size `out`: `WORK_C · N · (lg N + 1)` with `N = x.len() + b.max_size + out + 1`,
+/// requires has size `out`: `WORK_C · N · (lg N + 1)` with
+/// `N = x.len() + b.max_size + b.max_count + out + 1` (the count by decision 0021),
 /// plus Bind's term `WORK_C · bind_work(x) · (lg N + 1)` (decision 0019) and the reference graph's
 /// term `WORK_C · ref_work(x, b) · (lg N + 1)` (decision 0020). The budget's size counts
 /// because expansion and copied attribute defaults may produce up to `b.max_size` characters (T4a,
-/// decisions 0006, 0008, 0009 and 0012); the output's size counts because no parser can build its
+/// decisions 0006, 0008, 0009 and 0012); the budget's count counts because each inclusion of a
+/// parameter entity, even of an empty one, costs the reading steps and writes two spaces into the
+/// DTD as read (decision 0021); the output's size counts because no parser can build its
 /// output in less (decision 0017); Bind's term counts because the entity WFCs read the internal
 /// subset's parameter entities without the budget, before any limit (decision 0019); the
 /// reference graph's term counts because No Recursion across contexts and the default values' roots
 /// need searches per switch and per root (decision 0020).
 pub open spec fn work_bound(x: Seq<u8>, b: Budget, out: nat) -> nat {
-    let big_n = x.len() + b.max_size as nat + out + 1;
+    let big_n = x.len() + b.max_size as nat + b.max_count as nat + out + 1;
     WORK_C as nat * big_n * (lg(big_n) + 1) + WORK_C as nat * bind_work(x) * (lg(big_n) + 1) + WORK_C as nat * ref_work(x, b) * (lg(
         big_n,
     ) + 1)
