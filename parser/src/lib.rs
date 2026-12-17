@@ -231,6 +231,7 @@ pub mod theorems;
 pub mod toproots;
 pub mod typematch;
 pub mod uniqueatt;
+pub mod xcost;
 pub mod xmldecl;
 pub mod xoutcome;
 pub mod xresult;

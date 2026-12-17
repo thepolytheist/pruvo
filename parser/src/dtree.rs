@@ -802,4 +802,74 @@ proof fn lemma_kids_count_le(t: Seq<u32>)
     }
 }
 
+
+/// **The declaration tree's texts add up to at most the square of its root's length**: each kid
+/// is a replacement text shorter than the declaration it comes from, and a node's declarations do
+/// not overlap. So `lg S` is at most `2 · lg |t|` plus a constant (T4b).
+pub proof fn lemma_sum_square(t: Seq<u32>)
+    ensures
+        tree_sum(t, true) <= t.len() * t.len(),
+    decreases t.len(), 1nat,
+{
+    if t.len() > 0 {
+        lemma_kids_square(t, t.len() as int);
+        assert(t.len() + (t.len() - 1) * t.len() == t.len() * t.len()) by (nonlinear_arith);
+    } else {
+        assert(kids_sum(t, true) == 0);
+    }
+}
+
+/// The kids of `u`, a text no longer than `l`, add up to at most `(l - 1) · |u|`.
+proof fn lemma_kids_square(u: Seq<u32>, l: int)
+    requires
+        1 <= l,
+        u.len() <= l,
+    ensures
+        kids_sum(u, true) <= (l - 1) * u.len(),
+    decreases u.len(), 0nat,
+{
+    if u.len() == 0 || !wfc_pes_in_internal_subset()(u) {
+        assert((l - 1) * u.len() >= 0) by (nonlinear_arith)
+            requires
+                l >= 1,
+        ;
+    } else {
+        let i = first_item(u);
+        if 1 <= i <= u.len() {
+            let it = u.subrange(0, i);
+            let rest = u.subrange(i, u.len() as int);
+            lemma_kids_square(rest, l);
+            assert(it.len() == i && rest.len() == u.len() - i);
+            assert(kids_sum(u, true) == kids_sum(rest, true) + if ipd_of(it) && ipd_rt(it).len() < it.len() {
+                tree_sum(ipd_rt(it), true)
+            } else {
+                0
+            });
+            assert((l - 1) * rest.len() <= (l - 1) * u.len()) by (nonlinear_arith)
+                requires
+                    rest.len() <= u.len(),
+                    l >= 1,
+            ;
+            if ipd_of(it) && ipd_rt(it).len() < it.len() {
+                let r = ipd_rt(it);
+                lemma_sum_square(r);
+                assert(r.len() * r.len() <= (l - 1) * r.len()) by (nonlinear_arith)
+                    requires
+                        r.len() <= l - 1,
+                ;
+                assert((l - 1) * r.len() + (l - 1) * rest.len() <= (l - 1) * u.len()) by (nonlinear_arith)
+                    requires
+                        r.len() + rest.len() <= u.len(),
+                        l >= 1,
+                ;
+            }
+        } else {
+            assert((l - 1) * u.len() >= 0) by (nonlinear_arith)
+                requires
+                    l >= 1,
+            ;
+        }
+    }
+}
+
 } // verus!
