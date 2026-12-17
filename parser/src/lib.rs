@@ -131,8 +131,9 @@
 //! its entity value and default values legal ([`doctype::rec_markupdecl`] with its legal flag,
 //! through [`lex::ev_legal`], [`decls::rec_entity_decl`] and [`legal::attlist_legal`]), and a whole
 //! text read as an internal subset, with every declaration legal (`expansion::int_subset_legal_chars`,
-//! [`doctype::rec_subset_close`] with its legal flag, [`rtitems::text_legal`]): the internal subset
-//! as written and the DTD as read.
+//! [`doctype::rec_subset_close`] with its legal flag, [`rtitems::closed_legal`]): the internal
+//! subset as written ([`rtitems::text_legal`], on a copy) and the DTD as read
+//! ([`rtitems::text_legal_vec`], in place).
 //!
 //! The spec's eight entity constraints at the document's one split, in the parser's terms
 //! ([`splitok`]): `constraint(w)(s)` is `parts_ok`, a conjunction of the predicates the

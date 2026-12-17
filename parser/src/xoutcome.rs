@@ -21,6 +21,7 @@ use crate::dtdb::{dtdb_cost, rest_ok};
 use crate::entexempt::lemma_skel_parts;
 #[cfg(verus_only)]
 use crate::rgraph::path_ctx;
+use crate::rtitems::text_legal_vec;
 use crate::skeleton::Skeleton;
 #[cfg(verus_only)]
 use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
@@ -57,14 +58,6 @@ use pruvo_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
-
-/// The DTD as read, when the budgeted reading of the internal subset of the document `t` with the
-/// skeleton `s` succeeds within the budget `b`, fits in memory with two more characters (the close
-/// `rtitems::text_legal` adds to read it as an internal subset).
-pub open spec fn o_fits(t: Seq<u32>, s: Skeleton, b: Budget) -> bool {
-    dtd_read_b(doc_standalone(t), budget_lim(b), sub_x(t, skel_subset(s))) matches ReadB::Ok(o, _, _) ==> o.len() + 2
-        <= usize::MAX
-}
 
 /// The outcome of expansion after [1] `document` and a budgeted reading that succeeds: the first
 /// of the eight constraints the document breaks, else the first limit its measures exceed.
@@ -417,14 +410,15 @@ proof fn lemma_limits_cost_nonneg(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &Dtd
 /// The cost of `expansion_result` once the reading has succeeded with the DTD as read `o`, the
 /// tables `d` and the graphs `xg` and `rg`: the reading, the eight constraints, the limits.
 pub open spec fn xr_cost(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest, xg: &XGraph, rg: &RawGraph) -> int {
-    dtdb_cost(t, s, b) + broken_cost(t, s, o, d, xg, rg) + limits_cost(t, s, o, d, xg) + 1
+    dtdb_cost(t, s, b) + 414 * o.len() + 882 + broken_cost(t, s, o, d, xg, rg) + limits_cost(t, s, o, d, xg) + 1
 }
 
 /// **The outcome of expansion of the document `t` with the skeleton `s` and the budget `b`**
 /// (`expansion::spec_expansion_result`), when its internal subset meets WFC PEs in Internal Subset
-/// (the spec rejects the document before expansion otherwise) and the DTD as read fits
-/// (`o_fits`): the budgeted reading's first event (`dtdb::dtd_b_state`), then the first broken
-/// constraint (`xresult::first_broken`), then the limits exceeded (`limits_of`).
+/// (the spec rejects the document before expansion otherwise): the budgeted reading's first event
+/// (`dtdb::dtd_b_state`), then the first broken constraint (`xresult::first_broken`, with Legal
+/// Character on the DTD as read checked in place, `rtitems::text_legal_vec`), then the limits
+/// exceeded (`limits_of`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 // `rg` is read only by the proof, which normal builds erase.
@@ -434,7 +428,6 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
-        o_fits(t@, *s, b),
     ensures
         r.0 == spec_expansion_result(t@, b),
         r.1@ <= dtdb_cost(t@, *s, b) + 1 || exists|o: Seq<u32>, d: DtdRest, xg: XGraph, bs: Seq<int>, rg: RawGraph|
@@ -453,7 +446,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
     if let Some(e) = e {
         return (e, Ghost(c0 + 1));
     }
-    let (o, um) = match rb {
+    let (mut o, um) = match rb {
         ReadBX::Ok(o, _, um) => (o, um),
         _ => {
             proof {
@@ -464,20 +457,18 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
     };
     proof {
         lemma_skel_parts(t@, *s);
-        assert(o@.len() + 2 <= usize::MAX) by {
-            reveal(dtd_read_b);
-        }
     }
-    let (w, xg, Ghost(bs), rg, Ghost(ns), Ghost(c1)) = first_broken(t, s, Ghost(b), o.as_slice(), &d);
+    let (lo, Ghost(cl)) = text_legal_vec(&mut o);
+    let (w, xg, Ghost(bs), rg, Ghost(ns), Ghost(c1)) = first_broken(t, s, Ghost(b), o.as_slice(), &d, lo);
     if w < 8 {
         let rule = rule_at(w);
         proof {
             lemma_broken_outcome(t@, b, w as int);
             lemma_limits_cost_nonneg(t@, *s, o@, &d, &xg);
             reveal(xr_cost);
-            assert(xr_cost(t@, *s, b, o@, &d, &xg, &rg) >= c0 + c1 + 1);
+            assert(xr_cost(t@, *s, b, o@, &d, &xg, &rg) >= c0 + cl + c1 + 1);
         }
-        return (ExpansionResult::NotWellFormed(rule), Ghost(c0 + c1 + 1));
+        return (ExpansionResult::NotWellFormed(rule), Ghost(c0 + cl + c1 + 1));
     }
     let (fl, Ghost(c2)) = limits_of(t, s, b, o.as_slice(), um, &d, &xg, Ghost(bs), Ghost(ns));
     let r = if fl.0 {
@@ -492,9 +483,9 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
     proof {
         lemma_limits_outcome(t@, b, fl);
         reveal(xr_cost);
-        assert(xr_cost(t@, *s, b, o@, &d, &xg, &rg) >= c0 + c1 + c2 + 1);
+        assert(xr_cost(t@, *s, b, o@, &d, &xg, &rg) >= c0 + cl + c1 + c2 + 1);
     }
-    (r, Ghost(c0 + c1 + c2 + 1))
+    (r, Ghost(c0 + cl + c1 + c2 + 1))
 }
 
 } // verus!

@@ -165,50 +165,32 @@ pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
     (ok, s.items, Ghost((4 * n + 24 + c) as nat))
 }
 
-/// Whether `r` is `int_subset_legal_chars` (§4.1, WFC: Legal Character on its entity values and
-/// default values): `r ]>` read as an internal subset and its close, with the legal flag. At most
-/// `418 * r.len() + 900` steps.
+/// Whether `t[..n]` is `int_subset_legal_chars` (§4.1, WFC: Legal Character on its entity values
+/// and default values), where `t` is `t[..n]` followed by `]>`: read as an internal subset and its
+/// close, with the legal flag.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn text_legal(r: &[u32]) -> (res: (bool, Ghost<nat>))
+pub fn closed_legal(t: &[u32], n: usize) -> (res: (bool, Ghost<nat>))
     requires
-        r@.len() + 2 <= usize::MAX,
+        t@.len() == n + 2,
+        t@[n as int] == 0x5D,
+        t@[n + 1] == 0x3E,
     ensures
-        res.0 == int_subset_legal_chars()(r@),
-        res.1@ <= 418 * r@.len() + 900,
+        res.0 == int_subset_legal_chars()(t@.subrange(0, n as int)),
+        res.1@ <= 414 * n + 877,
 {
-    let n = r.len();
-    let mut t: Vec<u32> = Vec::new();
-    let mut i: usize = 0;
-    while i < n
-        invariant
-            i <= n == r@.len(),
-            t@ == r@.subrange(0, i as int),
-        decreases n - i,
-    {
-        t.push(r[i]);
-        i += 1;
-        proof {
-            assert(t@ =~= r@.subrange(0, i as int));
-        }
-    }
-    t.push(0x5D);
-    t.push(0x3E);
     let ghost tt = t@;
-    proof {
-        assert(tt.subrange(0, n as int) =~= r@);
-        assert(tt[n as int] == 0x5D && tt[n + 1] == 0x3E);
-    }
-    let (f, s, sl, Ghost(c)) = rec_subset_close(&t, 0, true);
+    let ghost r = t@.subrange(0, n as int);
+    let (f, s, sl, Ghost(c)) = rec_subset_close(t, 0, true);
     let ok = match f {
         Some(_) => s.end == n && sl,
         None => false,
     };
     proof {
         crate::doctype::lemma_pl_sub();
-        if int_subset_legal_chars()(r@) {
+        if int_subset_legal_chars()(r) {
             // `r ]>` is `intSubset ']' S? '>'`, so the recognizer finds it, and its `]` is at `n`.
-            lemma_star_sub(crate::doctype::pl(), piece(), r@);
+            lemma_star_sub(crate::doctype::pl(), piece(), r);
             reveal_strlit("]");
             reveal_strlit(">");
             assert(str("]") =~= seq![0x5Du32]);
@@ -232,13 +214,73 @@ pub fn text_legal(r: &[u32]) -> (res: (bool, Ghost<nat>))
                 assert(tt[e] == 0x3E);
             }
             assert(e == n);
-            assert(tt.subrange(0, e) =~= r@);
-        }
-        if f is Some && s.end == n {
-            assert(tt.subrange(0, n as int) =~= r@);
         }
     }
+    (ok, Ghost(c))
+}
+
+/// Whether `r` is `int_subset_legal_chars` (§4.1, WFC: Legal Character on its entity values and
+/// default values): a copy of `r` followed by `]>`, read by `closed_legal`. At most
+/// `418 * r.len() + 901` steps.
+#[verifier::spinoff_prover]
+pub fn text_legal(r: &[u32]) -> (res: (bool, Ghost<nat>))
+    requires
+        r@.len() + 2 <= usize::MAX,
+    ensures
+        res.0 == int_subset_legal_chars()(r@),
+        res.1@ <= 418 * r@.len() + 901,
+{
+    let n = r.len();
+    let mut t: Vec<u32> = Vec::new();
+    let mut i: usize = 0;
+    while i < n
+        invariant
+            i <= n == r@.len(),
+            t@ == r@.subrange(0, i as int),
+        decreases n - i,
+    {
+        t.push(r[i]);
+        i += 1;
+        proof {
+            assert(t@ =~= r@.subrange(0, i as int));
+        }
+    }
+    t.push(0x5D);
+    t.push(0x3E);
+    proof {
+        assert(t@.subrange(0, n as int) =~= r@);
+    }
+    let (ok, Ghost(c)) = closed_legal(t.as_slice(), n);
     (ok, Ghost((4 * n + 24 + c) as nat))
+}
+
+/// Whether the text `o` holds is `int_subset_legal_chars`, read in place: `]>` pushed after it for
+/// `closed_legal`, then taken off again, so `o` ends as it began. No copy, and no bound on `o`'s
+/// length beyond what a vector can hold. At most `414 * o.len() + 882` steps.
+#[verifier::spinoff_prover]
+pub fn text_legal_vec(o: &mut Vec<u32>) -> (res: (bool, Ghost<nat>))
+    ensures
+        final(o)@ == old(o)@,
+        res.0 == int_subset_legal_chars()(old(o)@),
+        res.1@ <= 414 * old(o)@.len() + 882,
+{
+    let ghost o0 = o@;
+    let n = o.len();
+    o.push(0x5D);
+    o.push(0x3E);
+    // The vector's length is a `usize`, so `n + 2` fits.
+    let _m = o.len();
+    proof {
+        assert(_m == n + 2);
+        assert(o@.subrange(0, n as int) =~= o0);
+    }
+    let (ok, Ghost(c)) = closed_legal(o.as_slice(), n);
+    let _ = o.pop();
+    let _ = o.pop();
+    proof {
+        assert(o@ =~= o0);
+    }
+    (ok, Ghost(c + 5))
 }
 
 /// A declaration without parameter-entity references, or a `DeclSep`, is a piece.

@@ -10,7 +10,7 @@ mod common;
 
 use pruvo_parser::doctype::rec_markupdecl;
 use pruvo_parser::legal::elem_legal;
-use pruvo_parser::rtitems::text_legal;
+use pruvo_parser::rtitems::{text_legal, text_legal_vec};
 use pruvo_parser::skeleton::Part;
 use pruvo_spec::interp::expansion::is_int_subset_legal_chars;
 use pruvo_spec::interp::params::{ReadX, dtd_roots_x};
@@ -62,12 +62,17 @@ fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
             // And the DTD as read, when the reading succeeds.
             let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
             if let (ReadX::Ok(o, _), _, _) = dtd_roots_x(sa, x) {
+                let want_o = is_int_subset_legal_chars(&o);
+                assert_eq!(text_legal(&o).0, want_o, "the DTD as read of {}", show(x));
+                // In place, leaving the text as it was.
+                let mut o2 = o.clone();
                 assert_eq!(
-                    text_legal(&o).0,
-                    is_int_subset_legal_chars(&o),
-                    "the DTD as read of {}",
+                    text_legal_vec(&mut o2).0,
+                    want_o,
+                    "in place, the DTD as read of {}",
                     show(x)
                 );
+                assert_eq!(o2, o);
             }
             (ours, want)
         });
