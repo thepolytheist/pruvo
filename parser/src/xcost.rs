@@ -5,6 +5,8 @@
 #[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
+use pruvo_spec::grammar::str;
+#[cfg(verus_only)]
 use pruvo_spec::params::{ReadB, dtd_read_b, first_item, measure_inc, read_item_b, read_text_b};
 #[cfg(verus_only)]
 use pruvo_spec::references::p_pe_reference;
