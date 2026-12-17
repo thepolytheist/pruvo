@@ -521,4 +521,168 @@ pub proof fn lemma_default_qname(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, v: Seq<u
     assert(o2[z] == a);
 }
 
+// --- In the DTD as read ----------------------------------------------------------------------------------
+
+/// From an aligned place `i`, the pieces of a run of declarations with `QName`s reach the
+/// `AttlistDecl` that is the atom `p..e` as one of them, so it has `QName`s.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
+    requires
+        pruvo_spec::interp::unique::atoms_ok(x, b),
+        crate::gebinds::al(x, b, k, i),
+        star(alt(pruvo_spec::dtd::p_markupdecl(), p_s()))(x.subrange(0, i)),
+        0 <= kk && kk + 1 < b.len(),
+        i <= b[kk],
+        p_attlist_decl()(x.subrange(b[kk], b[kk + 1])),
+        in_star(
+            alt(
+                pruvo_spec::nsnames::markupdecl_n(ns_p_qname(), p_name_grammar()),
+                alt(pruvo_spec::nsnames::pe_reference_n(p_name_grammar()), p_s()),
+            ),
+            x.subrange(i, x.len() as int),
+        ),
+    ensures
+        pruvo_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(x.subrange(b[kk], b[kk + 1])),
+    decreases b[kk] - i,
+{
+    use pruvo_spec::dtd::p_markupdecl;
+    use pruvo_spec::nsnames::{markupdecl_n, pe_reference_n, attlist_decl_n};
+    use pruvo_spec::interp::unique::space_atom;
+    hide(p_markupdecl);
+    hide(p_s);
+    let q = ns_p_qname();
+    let nn = p_name_grammar();
+    let p = b[kk];
+    let e = b[kk + 1];
+    let pc = alt(markupdecl_n(q, nn), alt(pe_reference_n(nn), p_s()));
+    let ms = alt(p_markupdecl(), p_s());
+    pruvo_spec::interp::unique::lemma_atom(x, b, kk);
+    pruvo_spec::interp::unique::lemma_atom_bounds(x, b, kk + 1);
+    pruvo_spec::interp::unique::lemma_atom(x, b, k);
+    pruvo_spec::interp::unique::lemma_atom_bounds(x, b, k);
+    let wa = x.subrange(p, e);
+    pruvo_spec::interp::unique::lemma_markupdecl_prefixes();
+    reveal(p_markupdecl);
+    assert(p_markupdecl()(wa));
+    assert(wa[0] == x[p] && wa[1] == x[p + 1] && wa[2] == x[p + 2]);
+    assert(x[p] == 0x3C);
+    let u = x.subrange(i, x.len() as int);
+    assert(u.len() > 0);
+    let m = choose|m: int| 1 <= m <= u.len() && #[trigger] pc(u.subrange(0, m)) && in_star(pc, u.subrange(m, u.len() as int));
+    let j = i + m;
+    let w = x.subrange(i, j);
+    assert(u.subrange(0, m) =~= w);
+    assert(u.subrange(m, u.len() as int) =~= x.subrange(j, x.len() as int));
+    assert(w[0] == x[i]);
+    crate::nsdtd::lemma_md_sub(true);
+    crate::nsdtd::lemma_wpe_sub();
+    assert(pruvo_spec::interp::nsnames::qm(true) == q && pruvo_spec::interp::nsnames::ncm(true) == nn);
+    if pe_reference_n(nn)(w) {
+        crate::gebinds::lemma_no_peref(x, b, k, i, j);
+    }
+    if p_s()(w) {
+        reveal(p_s);
+        pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+        assert(j <= p) by {
+            if j > p {
+                assert(w[p - i] == x[p]);
+            }
+        }
+    } else {
+        assert(markupdecl_n(q, nn)(w));
+        assert(p_markupdecl()(w));
+        if i == p {
+            pruvo_spec::interp::unique::lemma_aligned(x, b, p, j);
+            let kw = choose|kw: int| 0 <= kw && kw + 1 < b.len() && b[kw] == p && #[trigger] b[kw + 1] == j;
+            if kw < kk {
+                crate::atroots::lemma_b_mono(x, b, kw, kk);
+            }
+            if kk < kw {
+                crate::atroots::lemma_b_mono(x, b, kk, kw);
+            }
+            assert(j == e);
+            crate::nsdtd::lemma_md_prefixes(q, nn, w);
+            assert(attlist_decl_n(q, nn)(w));
+            return;
+        }
+        // A declaration from before `p` ends by `p`.
+        pruvo_spec::interp::unique::lemma_aligned(x, b, i, j);
+        let kw = choose|kw: int| 0 <= kw && kw + 1 < b.len() && b[kw] == i && #[trigger] b[kw + 1] == j;
+        assert(kw < kk) by {
+            if kw >= kk {
+                if kw > kk {
+                    crate::atroots::lemma_b_mono(x, b, kk, kw);
+                }
+            }
+        }
+        if kw + 1 < kk {
+            crate::atroots::lemma_b_mono(x, b, kw + 1, kk);
+        }
+    }
+    assert(ms(w));
+    crate::gebinds::lemma_star_one(ms, w);
+    let k1 = pruvo_spec::interp::unique::lemma_walk_to(x, b, k, i, j);
+    assert(x.subrange(0, i) + w =~= x.subrange(0, j));
+    pruvo_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
+    lemma_n_walk(x, b, k1, j, kk);
+}
+
+/// An `AttlistDecl` of a run of declarations with `QName`s has `QName`s.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_att_at_n(o: Seq<u32>, p: int, e: int)
+    requires
+        pruvo_spec::interp::dfltlegal::decls(o),
+        crate::atroots::att_at(o, p, e),
+        pruvo_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(o),
+    ensures
+        pruvo_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(o.subrange(p, e)),
+{
+    hide(pruvo_spec::dtd::p_markupdecl);
+    let b = pruvo_spec::interp::dfltlegal::lemma_decls_atoms(o);
+    reveal(pruvo_spec::interp::dfltlegal::decls);
+    crate::atroots::lemma_att_lt(o.subrange(p, e));
+    pruvo_spec::interp::unique::lemma_aligned(o, b, p, e);
+    let kk = choose|kk: int| 0 <= kk && kk + 1 < b.len() && b[kk] == p && #[trigger] b[kk + 1] == e;
+    pruvo_spec::interp::unique::lemma_atom(o, b, 0);
+    assert(o.subrange(0, 0) =~= Seq::<u32>::empty());
+    assert(o.subrange(0, o.len() as int) =~= o);
+    lemma_n_walk(o, b, 0, 0, kk);
+}
+
+/// **The attributes with defaults have `QName`s when the DTD as read has**: at a document whose
+/// internal subset `x0` has its parameter-entity references where XML 1.0 allows them, when the
+/// declarations of the DTD as read have `QName`s (as `nsnames::dtd_qnames` asks), every attribute
+/// with a default value (`defaults::has_default`) has a `QName`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_defaults_qnames(t: Seq<u32>, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>)
+    requires
+        pruvo_spec::dtd::wfc_pes_in_internal_subset()(x0),
+        pruvo_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(pruvo_spec::params::dtd_text(t, x0)),
+        pruvo_spec::defaults::has_default(pruvo_spec::params::doc_standalone(t), x0, n, a),
+    ensures
+        ns_p_qname()(a),
+{
+    use pruvo_spec::params::{dtd_read, dtd_roots};
+    hide(pruvo_spec::nsnames::decls_n);
+    hide(pruvo_spec::nsnames::attlist_decl_n);
+    hide(pruvo_spec::defaults::attlist_default);
+    let sa = pruvo_spec::params::doc_standalone(t);
+    let (kd, v) = choose|k: int, v: Seq<u32>| #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v);
+    let rs = dtd_roots(sa, x0);
+    assert(dtd_read(sa, x0) is Ok);
+    let o = dtd_read(sa, x0)->Ok_0;
+    assert(pruvo_spec::params::dtd_text(t, x0) == o);
+    crate::atroots::lemma_dtd_roots_list(sa, x0);
+    let r = rs[kd];
+    let p = r.0.len() as int;
+    let e = (r.0.len() + r.3.len()) as int;
+    assert(crate::atroots::att_at(o, p, e));
+    assert(r.3 == o.subrange(p, e));
+    lemma_att_at_n(o, p, e);
+    lemma_default_qname(r.3, n, a, v);
+}
+
 } // verus!
