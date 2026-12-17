@@ -327,6 +327,8 @@ pub open spec fn xgraph_ok(d: &DtdRest, o: Seq<u32>, xg: &XGraph, bs: Seq<int>) 
     &&& crate::badnames::names_ok(&xg.unp, o, unparsed_def())
     &&& crate::badnames::names_ok(&xg.ext, o, external_def())
     &&& xg.gn.names.v@.len() <= lens(d.tv@)
+    &&& rw(xg.rts@, xg.rts@.len() as int) <= lens(d.tv@)
+    &&& xg.rts@.len() == d.ge.gnm@.len()
     &&& xg.unp.v@.len() <= lens(d.tv@) && xg.ext.v@.len() <= lens(d.tv@)
     &&& wrange(xg.unp.v@, 0, xg.unp.v@.len() as int) <= 3 * lens(d.tv@)
     &&& wrange(xg.ext.v@, 0, xg.ext.v@.len() as int) <= 3 * lens(d.tv@)
@@ -575,6 +577,7 @@ pub fn decl_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): G
         r.1 == declared_all(d.tv@[0], r.4@),
         !r.0 ==> r.2 == atts_ok(crate::toproots::att_from(d.tv@[0], d.tr.infos@[0].items@, 0)),
         r.5@ <= decl_cost(t@, *s, d, &r.3),
+        exists|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &r.3, x1, bs1, d.ge.gnm@, d.tv@),
 {
     hide(pruvo_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
@@ -750,7 +753,7 @@ proof fn lemma_flag_legal(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &
 }
 
 /// The facts about the subset's root node of Bind's tree that Entity Declared needs.
-proof fn lemma_rest_root(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest)
+pub proof fn lemma_rest_root(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest)
     requires
         rest_ok(t, s, b, o, d),
     ensures
@@ -817,7 +820,7 @@ pub open spec fn broken_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest,
 /// with `r.2`), the graph over the subset's own declarations (`r.3`) and the document element's
 /// references (`r.4`).
 #[verifier::spinoff_prover]
-#[verifier::rlimit(100)]
+#[verifier::rlimit(200)]
 #[allow(clippy::type_complexity)]
 pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d: &DtdRest, lo: bool) -> (r: (
     u8,
@@ -826,6 +829,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     RawGraph,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
+    Ghost<(Seq<u32>, Seq<int>)>,
 ))
     requires
         skeleton_ok(t@, *s),
@@ -840,10 +844,12 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         xgraph_ok(d, o@, &r.1, r.2@),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), r.4@),
         r.5@ <= broken_cost(t@, *s, o@, d, &r.1, &r.3),
+        raw_graph_ok(&d.tr, &r.3, r.6@.0, r.6@.1, d.ge.gnm@, d.tv@),
 {
     hide(rest_ok);
     hide(ref_flags_ok);
     hide(xgraph_ok);
+    hide(raw_graph_ok);
     hide(ref_cost);
     hide(decl_cost);
     hide(legal_cost);
@@ -852,6 +858,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     hide(int_subset_legal_chars);
     let (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost(c0)) = ref_checks(t, s, Ghost(b), o, d);
     let (pex, decl, dd, rg, Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d);
+    let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@);
     let (lx, le, Ghost(c2)) = legal_checks(t, s);
     proof {
         reveal(ref_flags_ok);
@@ -914,8 +921,9 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
                 assert(flag_is(t@, 7, f7));
             }
         }
+        assert(raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@));
     }
-    (w, xg, Ghost(bs), rg, Ghost(ns), Ghost((c0 + c1 + c2 + 1) as nat))
+    (w, xg, Ghost(bs), rg, Ghost(ns), Ghost((c0 + c1 + c2 + 1) as nat), Ghost((x1, bs1)))
 }
 
 } // verus!

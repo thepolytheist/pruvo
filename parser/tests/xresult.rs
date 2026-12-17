@@ -45,7 +45,7 @@ fn both(t: &[u32]) -> Option<(u8, u8)> {
         return None;
     };
     let (lo, _) = pruvo_parser::rtitems::text_legal_vec(&mut o);
-    let (w, _, _, _, _, _) = first_broken(t, &s, Ghost::assume_new(), &o, &d, lo);
+    let (w, _, _, _, _, _, _) = first_broken(t, &s, Ghost::assume_new(), &o, &d, lo);
     // Past the eight, the spec's checker counts the unbudgeted reading's failures, which a
     // budgeted reading that succeeds rules out.
     let want = expansion_first_broken(t, 0).min(8);

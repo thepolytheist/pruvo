@@ -592,4 +592,563 @@ pub proof fn lemma_clog_square(k: nat, m: nat)
     }
 }
 
+// --- Sizes of the stages' inputs -------------------------------------------------------------------
+
+/// Items that tile `[i, j)` end at least one past their index.
+proof fn lemma_items_end(t: Seq<u32>, v: Seq<crate::skeleton::Item>, i: int, j: int, ks: spec_fn(crate::skeleton::Part) -> bool, q: int)
+    requires
+        crate::skeleton::items_tile(t, v, i, j, ks),
+        0 <= q < v.len(),
+    ensures
+        v[q].end >= i + q + 1,
+    decreases q,
+{
+    assert(crate::skeleton::item_ok(t, v[q]));
+    if q > 0 {
+        lemma_items_end(t, v, i, j, ks, q - 1);
+        assert(v[q - 1].end == v[q].start);
+    }
+}
+
+/// Items that tile `[i, j)` number at most `j - i`: each is at least one character.
+pub proof fn lemma_items_len(t: Seq<u32>, v: Seq<crate::skeleton::Item>, i: int, j: int, ks: spec_fn(crate::skeleton::Part) -> bool)
+    requires
+        crate::skeleton::items_tile(t, v, i, j, ks),
+    ensures
+        v.len() <= j - i,
+{
+    if v.len() > 0 {
+        lemma_items_end(t, v, i, j, ks, v.len() - 1);
+    }
+}
+
+/// The `AttlistDecl`s from item `q` on are at most the items from `q` on.
+pub proof fn lemma_att_from_len(t: Seq<u32>, v: Seq<crate::skeleton::Item>, q: int)
+    requires
+        0 <= q <= v.len(),
+    ensures
+        crate::toproots::att_from(t, v, q).len() <= v.len() - q,
+    decreases v.len() - q,
+{
+    if q < v.len() {
+        lemma_att_from_len(t, v, q + 1);
+    }
+}
+
+/// The internal subset and the document element are parts of the document.
+pub proof fn lemma_skel_sizes(t: Seq<u32>, s: crate::skeleton::Skeleton)
+    requires
+        crate::skeleton::skeleton_ok(t, s),
+    ensures
+        crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)).len() <= t.len(),
+        s.body.el_start <= s.body.el_end <= t.len(),
+{
+    crate::entexempt::lemma_skel_parts(t, s);
+}
+
+// --- One root's bound --------------------------------------------------------------------------------
+
+/// `sort_bound(3T, T) ≤ 104 · (T · (L + 1)) + 1` when `clog(T) ≤ L`.
+pub proof fn lemma_sort3(tt: nat, l: nat)
+    requires
+        clog(tt) <= l,
+    ensures
+        crate::sortnames::sort_bound(3 * tt, tt) <= 104 * (tt * (l + 1)) + 1,
+{
+    let c = clog(tt);
+    assert(20 * (3 * tt + tt) * (c + 1) + 24 * tt + 1 <= 104 * (tt * (l + 1)) + 1) by (nonlinear_arith)
+        requires
+            c <= l,
+    ;
+}
+
+/// The work for one root (`dfltall::root_bound`, `dfltmeas::dmeas_bound`, `dfltdecl::decl_bound`)
+/// is within `2700 · (T + d) · (L + 1) + 40`.
+pub proof fn lemma_per_root(n: nat, tt: nat, m: nat, w: int, d: int, l: nat)
+    requires
+        n <= tt,
+        m <= tt + 1,
+        0 <= w <= tt,
+        0 <= d,
+        clog(tt) <= l,
+    ensures
+        crate::dfltall::root_bound(n, tt, m, w, d) <= 2700 * ((tt + d) * (l + 1)) + 40,
+        crate::dfltmeas::dmeas_bound(n, tt, m, w, d) <= 2700 * ((tt + d) * (l + 1)) + 40,
+        crate::dfltdecl::decl_bound(n as int, tt, m as int, w, tt as int) <= 2700 * ((tt + d) * (l + 1)) + 40,
+{
+    lemma_sort3(tt, l);
+    let c = clog(tt);
+    let l1 = l + 1;
+    assert((10 * c + 2004) * w <= 2014 * (tt * l1) && (c + 1) * (5 * d + 12 * tt) <= 5 * (d * l1) + 12 * (tt * l1) && (20 * c
+        + 1128) * w <= 1148 * (tt * l1) && 2 * (c + 1) * (5 * d) <= 10 * (d * l1) && (20 * c + 1807) * w <= 1827 * (tt * l1) && (c
+        + 1) * (10 * tt) <= 10 * (tt * l1) && tt <= tt * l1 && d <= d * l1 && (tt + d) * l1 == tt * l1 + d * l1)
+        by (nonlinear_arith)
+        requires
+            0 <= c <= l,
+            l1 == l + 1,
+            0 <= w <= tt,
+            0 <= d,
+    ;
+    assert(tt * (l + 1) == tt * l1);
+}
+
+// --- The stages' costs in a few measures ----------------------------------------------------------------
+
+/// The sizes the costs of the stages after a successful budgeted reading depend on, bounded by the
+/// document `t`, the DTD as read `o`, Bind's tree's size `T` (`tree_sum`), the log `l ≥ clog(T)`,
+/// and D and K of decision 0020.
+pub open spec fn xfacts(
+    t: Seq<u32>,
+    s: crate::skeleton::Skeleton,
+    b: pruvo_spec::expansion::Budget,
+    o: Seq<u32>,
+    d: &crate::dtdb::DtdRest,
+    xg: &crate::xresult::XGraph,
+    rg: &crate::declchecks::RawGraph,
+    l: nat,
+) -> bool {
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let tt = crate::theorems::tree_sum(x, true);
+    let tv = d.tv@;
+    let n = d.ge.gnm@.len();
+    let items = d.tr.infos@[0].items@;
+    let af = crate::toproots::att_from(tv[0], items, 0);
+    let rs = dtd_roots(d.sa, x);
+    let dd = roots_with_refs(rs, rs.len() as int);
+    let kk = switch_bindings(o, o.len() as int);
+    &&& x.len() <= t.len()
+    &&& 0 <= s.body.el_end - s.body.el_start <= t.len()
+    &&& tv.len() > 0
+    &&& crate::dtree::lens(tv) == tt
+    &&& tv.len() <= tt + 1
+    &&& n <= tt
+    &&& xg.rts@.len() == n
+    &&& 0 <= crate::rgraph::rw(xg.rts@, xg.rts@.len() as int) <= tt
+    &&& xg.gn.names.v@.len() <= tt
+    &&& xg.unp.v@.len() <= tt && xg.ext.v@.len() <= tt
+    &&& crate::sortnames::wrange(xg.unp.v@, 0, xg.unp.v@.len() as int) <= 3 * tt
+    &&& crate::sortnames::wrange(xg.ext.v@, 0, xg.ext.v@.len() as int) <= 3 * tt
+    &&& rg.rts@.len() == n
+    &&& 0 <= crate::rgraph::rw(rg.rts@, rg.rts@.len() as int) <= tt
+    &&& rg.gn.names.v@.len() <= tt
+    &&& items.len() <= x.len()
+    &&& af.len() <= items.len()
+    &&& clog(tt) <= l
+    &&& rs.len() <= o.len()
+    &&& dd <= rs.len()
+    &&& kk <= o.len()
+    &&& rt_switch_count(xg.rts@, xg.rts@.len() as int) <= kk
+    &&& (crate::entexempt::skel_sa(t, s) || crate::entexempt::skel_dg(t, s)) ==> atts_with_refs(af, af.len() as int) <= dd
+    &&& o.len() <= x.len() + 2 * b.max_count + b.max_size
+}
+
+/// The checks of the references and of the default values' roots (`xresult::ref_cost`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_ref_le(
+    t: Seq<u32>,
+    s: crate::skeleton::Skeleton,
+    b: pruvo_spec::expansion::Budget,
+    o: Seq<u32>,
+    d: &crate::dtdb::DtdRest,
+    xg: &crate::xresult::XGraph,
+    rg: &crate::declchecks::RawGraph,
+    l: nat,
+)
+    requires
+        xfacts(t, s, b, o, d, xg, rg, l),
+    ensures
+        ({
+            let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+            let tt = crate::theorems::tree_sum(x, true);
+            let rs = dtd_roots(d.sa, x);
+            let dd = roots_with_refs(rs, rs.len() as int);
+            let kk = switch_bindings(o, o.len() as int);
+            let y = (tt + o.len()) * (l + 1);
+            crate::xresult::ref_cost(t, s, o, d, xg) <= 2000 * tt + 2000 * (tt * (l + 1)) + 10 * (t.len() * (l + 1)) + 10
+                * t.len() + 3000 * (dd * y + kk * y) + 700 * o.len() + 100
+        }),
+{
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let tt = crate::theorems::tree_sum(x, true);
+    let tv = d.tv@;
+    let n = d.ge.gnm@.len();
+    let rs = dtd_roots(d.sa, x);
+    let dd = roots_with_refs(rs, rs.len() as int);
+    let kk = switch_bindings(o, o.len() as int);
+    let ol = o.len() as int;
+    let l1 = l + 1;
+    let y = (tt + ol) * l1;
+    let el = s.body.el_end - s.body.el_start;
+    let rts = xg.rts@;
+    let w = crate::rgraph::rw(rts, rts.len() as int);
+    let lgx = clog(xg.gn.names.v@.len() as nat);
+    let wu = crate::sortnames::wrange(xg.unp.v@, 0, xg.unp.v@.len() as int);
+    let wx = crate::sortnames::wrange(xg.ext.v@, 0, xg.ext.v@.len() as int);
+    let rsc = rt_switch_count(rts, rts.len() as int);
+    let rb = crate::dfltall::root_bound(n as nat, tt, tv.len(), w, ol);
+    crate::sortnames::lemma_clog_mono(xg.gn.names.v@.len() as nat, tt);
+    lemma_sort3(tt, l);
+    lemma_per_root(n as nat, tt, tv.len(), w, ol, l);
+    assert((10 * lgx + 1000) * w <= 1010 * (tt * l1) && (lgx + 1) * (5 * el + 2 * wu + 2 * wx) <= 5 * (t.len() * l1) + 12 * (tt
+        * l1) && rsc * (20 * rts.len() + 10 * w + 5) <= 30 * (kk * y) + 5 * kk && dd * rb <= 2700 * (dd * y) + 40 * dd)
+        by (nonlinear_arith)
+        requires
+            0 <= lgx <= l,
+            l1 == l + 1,
+            0 <= w <= tt,
+            0 <= el <= t.len(),
+            0 <= wu <= 3 * tt,
+            0 <= wx <= 3 * tt,
+            0 <= rsc <= kk,
+            rts.len() <= tt,
+            y == (tt + ol) * l1,
+            ol >= 0,
+            0 <= dd,
+            rb <= 2700 * y + 40,
+    ;
+    assert(tt * (l + 1) == tt * l1 && t.len() * (l + 1) == t.len() * l1);
+}
+
+/// Entity Declared over the subset's own declarations (`xresult::decl_cost`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_decl_le(
+    t: Seq<u32>,
+    s: crate::skeleton::Skeleton,
+    b: pruvo_spec::expansion::Budget,
+    o: Seq<u32>,
+    d: &crate::dtdb::DtdRest,
+    xg: &crate::xresult::XGraph,
+    rg: &crate::declchecks::RawGraph,
+    l: nat,
+)
+    requires
+        xfacts(t, s, b, o, d, xg, rg, l),
+    ensures
+        ({
+            let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+            let tt = crate::theorems::tree_sum(x, true);
+            let rs = dtd_roots(d.sa, x);
+            let dd = roots_with_refs(rs, rs.len() as int);
+            let y = (tt + o.len()) * (l + 1);
+            crate::xresult::decl_cost(t, s, d, rg) <= 200 * tt + 2000 * (tt * (l + 1)) + 10 * (t.len() * (l + 1)) + 50 * t.len()
+                + 3000 * (dd * y) + 40 * o.len() + 200
+        }),
+{
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let tt = crate::theorems::tree_sum(x, true);
+    let tv = d.tv@;
+    let n = d.ge.gnm@.len();
+    let rs = dtd_roots(d.sa, x);
+    let dd = roots_with_refs(rs, rs.len() as int);
+    let ol = o.len() as int;
+    let l1 = l + 1;
+    let y = (tt + ol) * l1;
+    let el = s.body.el_end - s.body.el_start;
+    let rlg = clog(rg.gn.names.v@.len() as nat);
+    let rr = crate::rgraph::rw(rg.rts@, rg.rts@.len() as int);
+    let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
+    let awr = atts_with_refs(af, af.len() as int);
+    let db = crate::dfltdecl::decl_bound(n as int, tt, tv.len() as int, rr, tt as int);
+    crate::sortnames::lemma_clog_mono(rg.gn.names.v@.len() as nat, tt);
+    lemma_sort3(tt, l);
+    lemma_per_root(n as nat, tt, tv.len(), rr, ol, l);
+    assert((10 * rlg + 1000) * rr <= 1010 * (tt * l1) && (rlg + 1) * (10 * el) <= 10 * (t.len() * l1) && (10 * rlg + 807) * rr
+        <= 817 * (tt * l1)) by (nonlinear_arith)
+        requires
+            0 <= rlg <= l,
+            l1 == l + 1,
+            0 <= rr <= tt,
+            0 <= el <= t.len(),
+    ;
+    if crate::entexempt::skel_sa(t, s) || crate::entexempt::skel_dg(t, s) {
+        assert(awr * db <= 2700 * (dd * y) + 40 * dd) by (nonlinear_arith)
+            requires
+                0 <= awr <= dd,
+                db <= 2700 * y + 40,
+                y >= 0,
+        ;
+    }
+    assert(tt * (l + 1) == tt * l1 && t.len() * (l + 1) == t.len() * l1);
+}
+
+/// The limits: the measures of the document element and of the default values
+/// (`xoutcome::limits_cost`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_limits_le(
+    t: Seq<u32>,
+    s: crate::skeleton::Skeleton,
+    b: pruvo_spec::expansion::Budget,
+    o: Seq<u32>,
+    d: &crate::dtdb::DtdRest,
+    xg: &crate::xresult::XGraph,
+    rg: &crate::declchecks::RawGraph,
+    l: nat,
+)
+    requires
+        xfacts(t, s, b, o, d, xg, rg, l),
+    ensures
+        ({
+            let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+            let tt = crate::theorems::tree_sum(x, true);
+            let rs = dtd_roots(d.sa, x);
+            let dd = roots_with_refs(rs, rs.len() as int);
+            let y = (tt + o.len()) * (l + 1);
+            crate::xoutcome::limits_cost(t, s, o, d, xg) <= 900 * tt + 200 * (tt * (l + 1)) + 10 * (t.len() * (l + 1)) + 10
+                * t.len() + 3000 * (dd * y) + 500 * o.len() + 20
+        }),
+{
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let tt = crate::theorems::tree_sum(x, true);
+    let tv = d.tv@;
+    let n = d.ge.gnm@.len();
+    let rs = dtd_roots(d.sa, x);
+    let dd = roots_with_refs(rs, rs.len() as int);
+    let ol = o.len() as int;
+    let l1 = l + 1;
+    let y = (tt + ol) * l1;
+    let el = s.body.el_end - s.body.el_start;
+    let rts = xg.rts@;
+    let w = crate::rgraph::rw(rts, rts.len() as int);
+    let lgx = clog(xg.gn.names.v@.len() as nat);
+    let mb = crate::dfltmeas::dmeas_bound(n as nat, tt, tv.len(), w, ol);
+    crate::sortnames::lemma_clog_mono(xg.gn.names.v@.len() as nat, tt);
+    lemma_per_root(n as nat, tt, tv.len(), w, ol, l);
+    assert(2 * (lgx + 1) * (5 * el) <= 10 * (t.len() * l1) && (108 + 10 * (lgx + 1)) * w <= 118 * (tt * l1) && dd * mb <= 2700
+        * (dd * y) + 40 * dd) by (nonlinear_arith)
+        requires
+            0 <= lgx <= l,
+            l1 == l + 1,
+            0 <= w <= tt,
+            0 <= el <= t.len(),
+            0 <= dd,
+            mb <= 2700 * y + 40,
+    ;
+    assert(tt * (l + 1) == tt * l1 && t.len() * (l + 1) == t.len() * l1);
+}
+
+/// The budgeted reading and Bind (`dtdb::dtdb_cost`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_dtdb_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget, l: nat)
+    requires
+        crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)).len() <= t.len(),
+        clog(crate::theorems::tree_sum(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)), true)) <= l,
+    ensures
+        ({
+            let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+            let tt = crate::theorems::tree_sum(x, true);
+            crate::dtdb::dtdb_cost(t, s, b) <= 8000 * crate::theorems::bind_work_of(pruvo_spec::params::doc_standalone(t), x)
+                + 600 * (tt * (l + 1)) + 1300 * tt + 1020 * t.len() + 1000 * b.max_size + 3000 * b.max_count + 12300
+        }),
+{
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let tt = crate::theorems::tree_sum(x, true);
+    let bw = crate::theorems::bind_work_of(pruvo_spec::params::doc_standalone(t), x);
+    let sz = x.len() + b.max_size + 3 * b.max_count;
+    crate::dtree::lemma_count_le(x);
+    lemma_sort3(tt, l);
+    assert(crate::readbm::RK == 1000 && crate::bindcache::BIND_K == 1000);
+    assert((crate::readbm::RK as int) * sz == 1000 * sz);
+    assert(4 * (crate::bindcache::BIND_K as nat) * bw == 4000 * bw);
+    assert(5 * (crate::bindcache::BIND_K as nat) == 5000);
+}
+
+/// The sizes of `xfacts` hold after a successful budgeted reading, with the graphs the checks build.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_xfacts(
+    t: Seq<u32>,
+    s: crate::skeleton::Skeleton,
+    b: pruvo_spec::expansion::Budget,
+    o: Seq<u32>,
+    d: &crate::dtdb::DtdRest,
+    xg: &crate::xresult::XGraph,
+    bs: Seq<int>,
+    rg: &crate::declchecks::RawGraph,
+    x1: Seq<u32>,
+    bs1: Seq<int>,
+)
+    requires
+        crate::skeleton::skeleton_ok(t, s),
+        wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
+        crate::dtdb::rest_ok(t, s, b, o, d),
+        crate::xresult::xgraph_ok(d, o, xg, bs),
+        crate::declchecks::raw_graph_ok(&d.tr, rg, x1, bs1, d.ge.gnm@, d.tv@),
+    ensures
+        xfacts(t, s, b, o, d, xg, rg, clog(crate::theorems::tree_sum(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)), true))),
+{
+    hide(dtd_read_b);
+    hide(crate::gepos::gpos_ok);
+    hide(crate::rgraph::path_ctx);
+    hide(crate::rawtab::raw_ok);
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let tt = crate::theorems::tree_sum(x, true);
+    let tv = d.tv@;
+    let items = d.tr.infos@[0].items@;
+    let af = crate::toproots::att_from(tv[0], items, 0);
+    let rs = dtd_roots(d.sa, x);
+    lemma_skel_sizes(t, s);
+    crate::dtree::lemma_count_le(x);
+    reveal(crate::getab::names_within);
+    crate::dfltall::lemma_rw_nonneg(xg.rts@, xg.rts@.len() as int);
+    crate::dfltall::lemma_rw_nonneg(rg.rts@, rg.rts@.len() as int);
+    crate::xresult::lemma_rest_root(t, s, b, o, d);
+    assert(crate::skeleton::items_tile(tv[0], items, 0, tv[0].len() as int, crate::skeleton::subset_kind()));
+    lemma_items_len(tv[0], items, 0, tv[0].len() as int, crate::skeleton::subset_kind());
+    lemma_att_from_len(tv[0], items, 0);
+    lemma_roots_le(d.sa, x);
+    lemma_rwr_le(rs, rs.len() as int);
+    lemma_sb_le(o, o.len() as int);
+    assert(crate::rgraph::path_ctx(&xg.gr, xg.rts@, &d.ge, o, bs));
+    reveal(crate::rgraph::path_ctx);
+    lemma_switches_le(xg.rts@, &d.ge, o, bs);
+    lemma_dtd_out(d.sa, pruvo_spec::expansion::budget_lim(b), x);
+    reveal(dtd_read_b);
+    pruvo_spec::interp::params::lemma_dtd_read_b_within(d.sa, pruvo_spec::expansion::budget_lim(b), x);
+    if crate::entexempt::skel_sa(t, s) || crate::entexempt::skel_dg(t, s) {
+        crate::xresult::lemma_declaring_uncut(t, s);
+        crate::kindwalk::lemma_doc_sa(t, s);
+        assert(x.subrange(0, x.len() as int) =~= x);
+        assert(pruvo_spec::entities::int_subset_without_pe() == pruvo_spec::grammar::star(crate::entnames::isw_piece()));
+        crate::entnames::lemma_isw_iff(x, items, 0, x.len() as int);
+        crate::toproots::lemma_tops_dtd(d.sa, x, items);
+        lemma_tops_refs_le(rs);
+    }
+}
+
+// --- The bound -----------------------------------------------------------------------------------------
+
+/// The constant of the expansion stage's bound.
+pub const XR_C: u64 = 32768;
+
+/// **The work bound of the expansion stage**, in the shape of T4b's `work_bound` (decisions 0017,
+/// 0019, 0020 and 0021): `XR_C · (n + B + R) · (lg n + 1)` with `n = |t| + max_size + max_count + 1`,
+/// `B` Bind's work and `R` the reference graph's on the document's internal subset.
+pub open spec fn xr_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget) -> nat {
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let sa = pruvo_spec::params::doc_standalone(t);
+    let n0 = t.len() + b.max_size as nat + b.max_count as nat + 1;
+    XR_C as nat * (n0 + crate::theorems::bind_work_of(sa, x) + crate::theorems::ref_work_of(sa, x, b)) * (lg(n0) + 1)
+}
+
+/// The log of the replacement texts' size is within three times T4b's.
+proof fn lemma_log3(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget)
+    requires
+        crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)).len() <= t.len(),
+    ensures
+        clog(crate::theorems::tree_sum(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)), true)) + 1 <= 3 * (lg(
+            t.len() + b.max_size as nat + b.max_count as nat + 1,
+        ) + 1),
+{
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let n0 = t.len() + b.max_size as nat + b.max_count as nat + 1;
+    crate::dtree::lemma_sum_square(x);
+    lemma_clog_square(crate::theorems::tree_sum(x, true), x.len());
+    lemma_lg_mono(x.len(), n0);
+}
+
+/// The budgeted reading and Bind alone are within the bound.
+pub proof fn lemma_dtdb_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget)
+    requires
+        crate::skeleton::skeleton_ok(t, s),
+    ensures
+        crate::dtdb::dtdb_cost(t, s, b) + 1 <= xr_bound(t, s, b),
+{
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let sa = pruvo_spec::params::doc_standalone(t);
+    let tt = crate::theorems::tree_sum(x, true);
+    let l = clog(tt);
+    let n0 = t.len() + b.max_size as nat + b.max_count as nat + 1;
+    let g = lg(n0) + 1;
+    let bw = crate::theorems::bind_work_of(sa, x);
+    let rw = crate::theorems::ref_work_of(sa, x, b);
+    lemma_skel_sizes(t, s);
+    lemma_dtdb_le(t, s, b, l);
+    lemma_log3(t, s, b);
+    assert(tt * (l + 1) <= 3 * (tt * g) && 2 * (tt * g) <= bw * g && n0 <= n0 * g && bw <= bw * g && 0 <= rw * g
+        && XR_C as nat * (n0 + bw + rw) * g == 32768 * (n0 * g) + 32768 * (bw * g) + 32768 * (rw * g)) by (nonlinear_arith)
+        requires
+            l + 1 <= 3 * g,
+            g >= 1,
+            2 * tt <= bw,
+            XR_C == 32768,
+    ;
+}
+
+/// **The expansion stage is within its bound**: once the budgeted reading has succeeded with the
+/// DTD as read `o` and the tables `d`, and the checks have built the graphs `xg` and `rg`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_xr_bound(
+    t: Seq<u32>,
+    s: crate::skeleton::Skeleton,
+    b: pruvo_spec::expansion::Budget,
+    o: Seq<u32>,
+    d: &crate::dtdb::DtdRest,
+    xg: &crate::xresult::XGraph,
+    bs: Seq<int>,
+    rg: &crate::declchecks::RawGraph,
+)
+    requires
+        crate::skeleton::skeleton_ok(t, s),
+        wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
+        crate::dtdb::rest_ok(t, s, b, o, d),
+        crate::xresult::xgraph_ok(d, o, xg, bs),
+        exists|x1: Seq<u32>, bs1: Seq<int>| #[trigger] crate::declchecks::raw_graph_ok(&d.tr, rg, x1, bs1, d.ge.gnm@, d.tv@),
+    ensures
+        crate::xoutcome::xr_cost(t, s, b, o, d, xg, rg) <= xr_bound(t, s, b),
+{
+    hide(crate::xresult::ref_cost);
+    hide(crate::xresult::decl_cost);
+    hide(crate::xoutcome::limits_cost);
+    hide(crate::dtdb::dtdb_cost);
+    hide(xfacts);
+    hide(crate::dtdb::rest_ok);
+    hide(crate::xresult::xgraph_ok);
+    hide(crate::declchecks::raw_graph_ok);
+    let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let sa = pruvo_spec::params::doc_standalone(t);
+    let tt = crate::theorems::tree_sum(x, true);
+    let l = clog(tt);
+    let l1 = l + 1;
+    let n0 = t.len() + b.max_size as nat + b.max_count as nat + 1;
+    let g = lg(n0) + 1;
+    let bw = crate::theorems::bind_work_of(sa, x);
+    let rw = crate::theorems::ref_work_of(sa, x, b);
+    let ol = o.len() as int;
+    let rs = dtd_roots(d.sa, x);
+    let dd = roots_with_refs(rs, rs.len() as int);
+    let kk = switch_bindings(o, o.len() as int);
+    let y = (tt + ol) * l1;
+    let (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] crate::declchecks::raw_graph_ok(&d.tr, rg, x1, bs1, d.ge.gnm@, d.tv@);
+    lemma_xfacts(t, s, b, o, d, xg, bs, rg, x1, bs1);
+    reveal(xfacts);
+    lemma_ref_le(t, s, b, o, d, xg, rg, l);
+    lemma_decl_le(t, s, b, o, d, xg, rg, l);
+    lemma_limits_le(t, s, b, o, d, xg, rg, l);
+    lemma_dtdb_le(t, s, b, l);
+    lemma_log3(t, s, b);
+    assert(d.sa == sa && (dtd_read_b(sa, pruvo_spec::expansion::budget_lim(b), x) matches ReadB::Ok(o2, _, _) && o2 == o)) by {
+        reveal(crate::dtdb::rest_ok);
+    }
+    assert(rw == (dd + kk) * (ol + x.len() + tt));
+    assert(tt * l1 <= 3 * (tt * g) && 2 * (tt * g) <= bw * g && t.len() * l1 <= 3 * (n0 * g) && dd * y + kk * y <= 3 * (rw * g)
+        && n0 <= n0 * g && bw <= bw * g && XR_C as nat * (n0 + bw + rw) * g == 32768 * (n0 * g) + 32768 * (bw * g) + 32768 * (rw
+        * g)) by (nonlinear_arith)
+        requires
+            l1 <= 3 * g,
+            g >= 1,
+            2 * tt <= bw,
+            t.len() <= n0,
+            y == (tt + ol) * l1,
+            rw == (dd + kk) * (ol + x.len() + tt),
+            dd >= 0,
+            kk >= 0,
+            ol >= 0,
+            tt >= 0,
+            XR_C == 32768,
+    ;
+    assert(tt * (l + 1) == tt * l1 && t.len() * (l + 1) == t.len() * l1);
+    assert((tt + o.len()) * (l + 1) == y);
+}
+
 } // verus!

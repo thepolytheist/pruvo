@@ -296,6 +296,7 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
     hide(ge_ok);
     hide(ge_bound);
     hide(rt_ok);
+    hide(crate::rgraph::rw);
     proof {
         reveal(ge_ok);
         assert(tr.infos@.len() == tv.len() && tr.gids@.len() == tv.len());

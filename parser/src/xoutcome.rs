@@ -189,6 +189,7 @@ pub open spec fn limits_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest,
 }
 
 /// At the document's one split, the spec's constraints and limits read the DTD as read `o`.
+#[verifier::spinoff_prover]
 proof fn lemma_limits_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest)
     requires
         skeleton_ok(t, s),
@@ -430,9 +431,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
     ensures
         r.0 == spec_expansion_result(t@, b),
-        r.1@ <= dtdb_cost(t@, *s, b) + 1 || exists|o: Seq<u32>, d: DtdRest, xg: XGraph, bs: Seq<int>, rg: RawGraph|
-            #![trigger xr_cost(t@, *s, b, o, &d, &xg, &rg), xgraph_ok(&d, o, &xg, bs)]
-            rest_ok(t@, *s, b, o, &d) && xgraph_ok(&d, o, &xg, bs) && r.1@ <= xr_cost(t@, *s, b, o, &d, &xg, &rg),
+        r.1@ <= crate::xcost::xr_bound(t@, *s, b),
 {
     hide(spec_expansion_result);
     hide(dtd_read_b);
@@ -444,6 +443,9 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
     hide(xr_cost);
     let (e, rb, d, Ghost(c0)) = dtd_b_state(t, s, b);
     if let Some(e) = e {
+        proof {
+            crate::xcost::lemma_dtdb_bound(t@, *s, b);
+        }
         return (e, Ghost(c0 + 1));
     }
     let (mut o, um) = match rb {
@@ -459,7 +461,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         lemma_skel_parts(t@, *s);
     }
     let (lo, Ghost(cl)) = text_legal_vec(&mut o);
-    let (w, xg, Ghost(bs), rg, Ghost(ns), Ghost(c1)) = first_broken(t, s, Ghost(b), o.as_slice(), &d, lo);
+    let (w, xg, Ghost(bs), rg, Ghost(ns), Ghost(c1), Ghost(xw)) = first_broken(t, s, Ghost(b), o.as_slice(), &d, lo);
     if w < 8 {
         let rule = rule_at(w);
         proof {
@@ -467,6 +469,8 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
             lemma_limits_cost_nonneg(t@, *s, o@, &d, &xg);
             reveal(xr_cost);
             assert(xr_cost(t@, *s, b, o@, &d, &xg, &rg) >= c0 + cl + c1 + 1);
+            assert(crate::declchecks::raw_graph_ok(&d.tr, &rg, xw.0, xw.1, d.ge.gnm@, d.tv@));
+            crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
         }
         return (ExpansionResult::NotWellFormed(rule), Ghost(c0 + cl + c1 + 1));
     }
@@ -484,6 +488,8 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         lemma_limits_outcome(t@, b, fl);
         reveal(xr_cost);
         assert(xr_cost(t@, *s, b, o@, &d, &xg, &rg) >= c0 + cl + c1 + c2 + 1);
+        assert(crate::declchecks::raw_graph_ok(&d.tr, &rg, xw.0, xw.1, d.ge.gnm@, d.tv@));
+        crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
     }
     (r, Ghost(c0 + cl + c1 + c2 + 1))
 }
