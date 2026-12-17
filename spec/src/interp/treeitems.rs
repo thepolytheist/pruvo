@@ -680,4 +680,68 @@ pub proof fn lemma_items_closed(
     lemma_all_nb(k, p, fm, u, c);
 }
 
+// --- One names trace --------------------------------------------------------------------------------------
+
+/// Equal traces relate the leaves of the names grammar to themselves.
+pub proof fn lemma_eq_names_ok()
+    ensures
+        g_ok(g_names(), g_names(), eq2()),
+{
+    let g = g_names();
+    let r = eq2();
+    lemma_rcat_eq2();
+    assert forall|f: Lang| #[trigger] tu2(g.0, g.0, f, r) by {
+        lemma_tags_det(f);
+        lemma_g_leaf(p_empty_elem_tag(), whole(), whole(), f, r);
+    }
+    assert forall|f: Lang| #[trigger] tu2(g.1, g.1, f, r) by {
+        lemma_tags_det(f);
+        lemma_g_leaf(p_stag(), whole(), whole(), f, r);
+    }
+    assert forall|f: Lang| #[trigger] tu2(g.5, g.5, f, r) by {
+        lemma_reference_det(f);
+        lemma_det_sub(p_entity_ref(), p_reference(), f);
+        lemma_u2_leaf(g.5, g.5, p_entity_ref(), p_entity_ref(), f, r);
+    }
+}
+
+/// A string has one names trace as content, whatever the depths.
+pub proof fn lemma_names_content_unique(d1: nat, d2: nat, w: Seq<u32>, u1: Seq<Seq<u32>>, u2: Seq<Seq<u32>>)
+    requires
+        g_content(g_names(), g_at(g_names(), d1))(w, u1),
+        g_content(g_names(), g_at(g_names(), d2))(w, u2),
+    ensures
+        u1 == u2,
+{
+    lemma_eq_names_ok();
+    lemma_g_content_whole(g_names(), g_names(), eq2(), d1, d2, w, u1, u2);
+}
+
+/// A string has one names trace as an element, whatever the depths.
+pub proof fn lemma_names_element_unique(d1: nat, d2: nat, w: Seq<u32>, u1: Seq<Seq<u32>>, u2: Seq<Seq<u32>>)
+    requires
+        g_at(g_names(), d1)(w, u1),
+        g_at(g_names(), d2)(w, u2),
+    ensures
+        u1 == u2,
+{
+    lemma_eq_names_ok();
+    lemma_g_element(g_names(), g_names(), eq2(), d1, d2, w, u1, u2);
+}
+
+/// The names trace of `r` as content, if it has one.
+pub open spec fn names_of_content(r: Seq<u32>) -> Seq<Seq<u32>> {
+    choose|u: Seq<Seq<u32>>| #[trigger] is_names_content(r, u)
+}
+
+/// `u` is a names trace of `r` as content.
+pub open spec fn is_names_content(r: Seq<u32>, u: Seq<Seq<u32>>) -> bool {
+    exists|d: nat| #[trigger] g_content(g_names(), g_at(g_names(), d))(r, u)
+}
+
+/// The names trace of the replacement text of `n` over `x`, if it has one.
+pub open spec fn rt_names(x: Seq<u32>) -> spec_fn(Seq<u32>) -> Seq<Seq<u32>> {
+    |n: Seq<u32>| names_of_content(choose|r: Seq<u32>| #[trigger] rt_of(x, n, r))
+}
+
 } // verus!

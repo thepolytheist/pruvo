@@ -214,6 +214,7 @@ pub mod nsdtd;
 pub mod nselem;
 pub mod nsname;
 pub mod nsstage;
+pub mod nstree;
 pub mod nswalk;
 pub mod oosa;
 pub mod ownitems;
