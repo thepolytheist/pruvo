@@ -19,7 +19,9 @@ use crate::norec::rt_switch_count;
 #[cfg(verus_only)]
 use crate::rgraph::tab_ok;
 #[cfg(verus_only)]
-use crate::theorems::{root_has_refs, roots_with_refs};
+use crate::sortnames::clog;
+#[cfg(verus_only)]
+use crate::theorems::{lg, root_has_refs, roots_with_refs};
 #[cfg(verus_only)]
 use crate::theorems::{rt_switches, switch_binding_at, switch_bindings};
 #[cfg(verus_only)]
@@ -57,6 +59,7 @@ verus! {
 /// Reading an item writes at most the item itself, or, for an inclusion, the replacement text as
 /// read between two spaces: what the item's length and the measure's growth pay for, two for each
 /// inclusion and the size of its text.
+#[verifier::spinoff_prover]
 pub proof fn lemma_item_out(
     f: nat,
     sa: bool,
@@ -87,6 +90,7 @@ pub proof fn lemma_item_out(
 }
 
 /// Reading a text writes at most the text, plus two for each inclusion and the size of its text.
+#[verifier::spinoff_prover]
 pub proof fn lemma_text_out(
     f: nat,
     sa: bool,
@@ -372,6 +376,121 @@ pub proof fn lemma_tops_refs_le(rs: Seq<DefaultRoot>)
             });
             assert(att_has_refs(rs[0].3) == root_has_refs(rs[0]));
         }
+    }
+}
+
+
+// --- Logarithms ------------------------------------------------------------------------------------
+
+/// `2^e`.
+pub open spec fn two_to(e: nat) -> nat
+    decreases e,
+{
+    if e == 0 {
+        1
+    } else {
+        2 * two_to((e - 1) as nat)
+    }
+}
+
+/// A positive number is below the power of two above its `lg`.
+proof fn lemma_below_two_to(m: nat)
+    requires
+        m >= 1,
+    ensures
+        m < two_to(lg(m) + 1),
+    decreases m,
+{
+    if m > 1 {
+        lemma_below_two_to(m / 2);
+        let h = (m / 2) as nat;
+        assert(lg(m) == 1 + lg(h));
+        assert(two_to(lg(m) + 1) == 2 * two_to(lg(h) + 1));
+    } else {
+        assert(lg(m) == 0);
+        assert(two_to(1) == 2 * two_to(0));
+    }
+}
+
+/// A number at most `2^c` has a `clog` at most `c`.
+proof fn lemma_clog_le(m: nat, c: nat)
+    requires
+        m <= two_to(c),
+    ensures
+        clog(m) <= c,
+    decreases c,
+{
+    if m > 1 {
+        assert(c > 0);
+        assert(((m + 1) / 2) as nat <= two_to((c - 1) as nat));
+        lemma_clog_le(((m + 1) / 2) as nat, (c - 1) as nat);
+    }
+}
+
+/// `2^(a + b) = 2^a · 2^b`.
+proof fn lemma_two_to_add(a: nat, b: nat)
+    ensures
+        two_to(a + b) == two_to(a) * two_to(b),
+    decreases a,
+{
+    if a > 0 {
+        let a1 = (a - 1) as nat;
+        lemma_two_to_add(a1, b);
+        assert(two_to(a) == 2 * two_to(a1));
+        assert((a + b - 1) as nat == a1 + b);
+        assert(two_to(a + b) == 2 * two_to(a1 + b));
+        let x = two_to(a1);
+        let y = two_to(b);
+        let z = two_to(a);
+        assert(z * y == 2 * (x * y)) by (nonlinear_arith)
+            requires
+                z == 2 * x,
+        ;
+        assert(two_to(a1 + b) == x * y);
+        assert(two_to(a + b) == 2 * (x * y));
+    } else {
+        assert(a + b == b);
+        assert(two_to(a) == 1);
+        assert(1 * two_to(b) == two_to(b));
+    }
+}
+
+/// `lg` grows with its argument.
+pub proof fn lemma_lg_mono(m1: nat, m2: nat)
+    requires
+        m1 <= m2,
+    ensures
+        lg(m1) <= lg(m2),
+    decreases m2,
+{
+    if m1 > 1 {
+        lemma_lg_mono(m1 / 2, m2 / 2);
+    }
+}
+
+/// **`clog` of up to the square of `m` is at most `2 · lg m + 2`**: the sizes of Bind's tree and
+/// the tables over it are at most the square of the input (`dtree::lemma_sum_square`), so their
+/// logarithms stay within twice T4b's.
+pub proof fn lemma_clog_square(k: nat, m: nat)
+    requires
+        k <= m * m,
+    ensures
+        clog(k) <= 2 * lg(m) + 2,
+{
+    if m == 0 {
+        assert(k == 0);
+    } else {
+        let l = lg(m);
+        lemma_below_two_to(m);
+        let p = two_to(l + 1);
+        assert(m * m <= p * p) by (nonlinear_arith)
+            requires
+                m < p,
+                m >= 1,
+        ;
+        lemma_two_to_add(l + 1, l + 1);
+        assert(k <= two_to(2 * l + 2));
+        lemma_clog_le(k, 2 * l + 2);
     }
 }
 
