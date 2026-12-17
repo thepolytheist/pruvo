@@ -204,6 +204,7 @@ pub mod legal;
 pub mod lex;
 pub mod measures;
 pub mod namechecks;
+pub mod nametrace;
 pub mod norec;
 pub mod normalize;
 pub mod nsatt;
