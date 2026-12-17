@@ -35,6 +35,7 @@ pub mod entity_decl;
 pub mod expansion;
 pub mod fuel;
 pub mod grammar;
+pub mod itemreach;
 pub mod measure;
 pub mod model;
 pub mod names;
