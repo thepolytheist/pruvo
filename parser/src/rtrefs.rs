@@ -63,7 +63,7 @@ proof fn lemma_name_a()
 }
 
 /// `<a>` is a [40] `STag`.
-proof fn lemma_open_a()
+pub proof fn lemma_open_a()
     ensures
         p_stag()(open_a()),
 {
@@ -465,7 +465,7 @@ proof fn lemma_att_text_value()
 
 /// `r` wrapped in `<a>` and `</a>`: two steps per character, a copy and a push, and the seven
 /// pushes of the tags and one more.
-fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
+pub fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
     ensures
         w.0@ == wrap(r@),
         w.1@ <= 2 * r@.len() + 8,
