@@ -489,9 +489,21 @@ pub proof fn lemma_fam_uniq(k: bool, x: Seq<u32>, fam: spec_fn(nat) -> Inner, f:
 
 // --- Entity by entity --------------------------------------------------------------------------------------
 
-/// `us` gives the names trace of the replacement text of every entity that has one, over `x`.
-pub open spec fn nt_ok(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>) -> bool {
-    forall|n: Seq<u32>, r: Seq<u32>| #[trigger] rt_of(x, n, r) ==> exists|d: nat| #[trigger] g_content(g_names(), g_at(g_names(), d))(r, us(n))
+/// `us` gives the names trace of the replacement text of every entity in `ok` that has one, over
+/// `x`.
+pub open spec fn nt_tr(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ok: spec_fn(Seq<u32>) -> bool) -> bool {
+    forall|n: Seq<u32>, r: Seq<u32>| ok(n) && #[trigger] rt_of(x, n, r) ==> exists|d: nat| #[trigger] g_content(g_names(), g_at(g_names(), d))(r, us(n))
+}
+
+/// The names in the names traces of the entities in `ok` are in `ok`.
+pub open spec fn nt_cl(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ok: spec_fn(Seq<u32>) -> bool) -> bool {
+    forall|n: Seq<u32>, r: Seq<u32>, q: int|
+        ok(n) && #[trigger] rt_of(x, n, r) && 0 <= q < us(n).len() && is_nm(#[trigger] us(n)[q]) ==> ok(us(n)[q])
+}
+
+/// `us` gives the names traces of the entities in `ok`, and `ok` holds the names they read.
+pub open spec fn nt_ok(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ok: spec_fn(Seq<u32>) -> bool) -> bool {
+    nt_tr(x, us, ok) && nt_cl(x, us, ok)
 }
 
 /// From `a`, `j` references in content reach `b`: each from an entity with a replacement text, to
@@ -592,12 +604,14 @@ pub proof fn lemma_okc_closed(
     x: Seq<u32>,
     fam: spec_fn(nat) -> Inner,
     us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>,
+    ok: spec_fn(Seq<u32>) -> bool,
     f: nat,
     n: Seq<u32>,
 )
     requires
         fam_ok(k, x, fam),
-        nt_ok(x, us),
+        nt_ok(x, us, ok),
+        ok(n),
         has(fam(f), n),
     ensures
         okc(p, fam(f))(n) == closed(k, p, x, us, n),
@@ -621,7 +635,8 @@ pub proof fn lemma_okc_closed(
         let c = |m: Seq<u32>| closed(k, p, x, us, m);
         assert forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) implies okc(p, fm)(u[q]) == c(u[q]) by {
             assert(has(fm, u[q]));
-            lemma_okc_closed(k, p, x, fam, us, (f - 1) as nat, u[q]);
+            assert(ok(u[q]));
+            lemma_okc_closed(k, p, x, fam, us, ok, (f - 1) as nat, u[q]);
         }
         lemma_all_nb(k, p, fm, u, c);
         lemma_closed_rt(k, p, x, us, n);
@@ -636,6 +651,7 @@ pub proof fn lemma_items_closed(
     x: Seq<u32>,
     fam: spec_fn(nat) -> Inner,
     us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>,
+    ok: spec_fn(Seq<u32>) -> bool,
     f: nat,
     d1: nat,
     d2: nat,
@@ -645,7 +661,8 @@ pub proof fn lemma_items_closed(
 )
     requires
         fam_ok(k, x, fam),
-        nt_ok(x, us),
+        nt_ok(x, us, ok),
+        forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) ==> ok(u[q]),
         g_at(gk(k, fam(f)), d1)(w, ts),
         g_at(g_names(), d2)(w, u),
     ensures
@@ -658,7 +675,7 @@ pub proof fn lemma_items_closed(
     let c = |m: Seq<u32>| closed(k, p, x, us, m);
     assert forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) implies okc(p, fm)(u[q]) == c(u[q]) by {
         assert(has(fm, u[q]));
-        lemma_okc_closed(k, p, x, fam, us, f, u[q]);
+        lemma_okc_closed(k, p, x, fam, us, ok, f, u[q]);
     }
     lemma_all_nb(k, p, fm, u, c);
 }

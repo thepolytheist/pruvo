@@ -377,9 +377,10 @@ pub proof fn lemma_att_path(x: Seq<u32>, n: Seq<u32>, b: bool, m: Seq<u32>, kk: 
 }
 
 /// An edge between references in content is a name of a names trace.
-proof fn lemma_edge(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, a: Seq<u32>, m: Seq<u32>)
+proof fn lemma_edge(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ok: spec_fn(Seq<u32>) -> bool, a: Seq<u32>, m: Seq<u32>)
     requires
-        nt_ok(x, us),
+        nt_tr(x, us, ok),
+        ok(a),
     ensures
         ref_edge(x, false, a, false, m) == ((exists|r: Seq<u32>| rt_of(x, a, r)) && exists|q: int|
             0 <= q < us(a).len() && is_nm(#[trigger] us(a)[q]) && us(a)[q] == m),
@@ -416,16 +417,76 @@ proof fn lemma_edge(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, a: Seq<
 }
 
 
-/// A path between references in content is a path over names traces.
-pub proof fn lemma_path_npath(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, a: Seq<u32>, b: Seq<u32>, kk: nat)
+/// The entities reached in content from the references of a string, as `parser::docroots`'s
+/// `root_reach(x, ns, false, n)` states it.
+pub open spec fn content_reach(x: Seq<u32>, ns: Seq<RefT>, n: Seq<u32>) -> bool {
+    exists|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (false, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, false, n, kk))
+}
+
+/// `content_reach` as a set of names.
+pub open spec fn cr(x: Seq<u32>, ns: Seq<RefT>) -> spec_fn(Seq<u32>) -> bool {
+    |n: Seq<u32>| content_reach(x, ns, n)
+}
+
+/// One more edge at the end of a path.
+pub proof fn lemma_path_snoc(x: Seq<u32>, a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, c: bool, l: Seq<u32>, kk: nat)
     requires
-        nt_ok(x, us),
+        ref_path(x, a, n, b, m, kk),
+        ref_edge(x, b, m, c, l),
+    ensures
+        ref_path(x, a, n, c, l, kk + 1),
+    decreases kk,
+{
+    if kk <= 1 {
+        assert(ref_path(x, b, m, c, l, 1));
+    } else {
+        let (a2, n2) = choose|a2: bool, n2: Seq<u32>| ref_edge(x, a, n, a2, n2) && ref_path(x, a2, n2, b, m, (kk - 1) as nat);
+        lemma_path_snoc(x, a2, n2, b, m, c, l, (kk - 1) as nat);
+    }
+}
+
+/// An edge in content from an entity reached in content reaches another.
+pub proof fn lemma_cr_step(x: Seq<u32>, ns: Seq<RefT>, a: Seq<u32>, m: Seq<u32>)
+    requires
+        content_reach(x, ns, a),
+        ref_edge(x, false, a, false, m),
+    ensures
+        content_reach(x, ns, m),
+{
+    let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (false, a) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, false, a, kk));
+    if ns[k] == (false, a) {
+        assert(ref_path(x, ns[k].0, ns[k].1, false, m, 1));
+    } else {
+        let kk = choose|kk: nat| ref_path(x, ns[k].0, ns[k].1, false, a, kk);
+        lemma_path_snoc(x, ns[k].0, ns[k].1, false, a, false, m, kk);
+    }
+}
+
+/// The names that the names traces of entities reached in content read are reached in content.
+pub proof fn lemma_nt_cl(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ns: Seq<RefT>)
+    requires
+        nt_tr(x, us, cr(x, ns)),
+    ensures
+        nt_ok(x, us, cr(x, ns)),
+{
+    assert forall|n: Seq<u32>, r: Seq<u32>, q: int|
+        cr(x, ns)(n) && #[trigger] rt_of(x, n, r) && 0 <= q < us(n).len() && is_nm(#[trigger] us(n)[q]) implies cr(x, ns)(us(n)[q]) by {
+        lemma_edge(x, us, cr(x, ns), n, us(n)[q]);
+        lemma_cr_step(x, ns, n, us(n)[q]);
+    }
+}
+
+/// A path between references in content is a path over names traces.
+pub proof fn lemma_path_npath(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ns: Seq<RefT>, a: Seq<u32>, b: Seq<u32>, kk: nat)
+    requires
+        nt_tr(x, us, cr(x, ns)),
+        content_reach(x, ns, a),
         kk >= 1,
     ensures
         ref_path(x, false, a, false, b, kk) == npath(x, us, a, b, kk),
     decreases kk,
 {
-    lemma_edge(x, us, a, b);
+    lemma_edge(x, us, cr(x, ns), a, b);
     if kk == 1 {
         assert(npath(x, us, a, b, 1) == ((exists|r: Seq<u32>| rt_of(x, a, r)) && exists|q: int|
             0 <= q < us(a).len() && is_nm(#[trigger] us(a)[q]) && npath(x, us, us(a)[q], b, 0)));
@@ -436,25 +497,21 @@ pub proof fn lemma_path_npath(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>
             if a2 {
                 lemma_att_path(x, n2, false, b, k1);
             }
-            lemma_edge(x, us, a, n2);
-            lemma_path_npath(x, us, n2, b, k1);
+            lemma_edge(x, us, cr(x, ns), a, n2);
+            lemma_cr_step(x, ns, a, n2);
+            lemma_path_npath(x, us, ns, n2, b, k1);
             let q = choose|q: int| 0 <= q < us(a).len() && is_nm(#[trigger] us(a)[q]) && us(a)[q] == n2;
             assert(npath(x, us, us(a)[q], b, k1));
         }
         if npath(x, us, a, b, kk) {
             let q = choose|q: int| 0 <= q < us(a).len() && is_nm(#[trigger] us(a)[q]) && npath(x, us, us(a)[q], b, k1);
             let n2 = us(a)[q];
-            lemma_edge(x, us, a, n2);
-            lemma_path_npath(x, us, n2, b, k1);
+            lemma_edge(x, us, cr(x, ns), a, n2);
+            lemma_cr_step(x, ns, a, n2);
+            lemma_path_npath(x, us, ns, n2, b, k1);
             assert(ref_edge(x, false, a, false, n2) && ref_path(x, false, n2, false, b, k1));
         }
     }
-}
-
-/// The entities reached in content from the references of a string, as `parser::docroots`'s
-/// `root_reach(x, ns, false, n)` states it.
-pub open spec fn content_reach(x: Seq<u32>, ns: Seq<RefT>, n: Seq<u32>) -> bool {
-    exists|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (false, n) || exists|kk: nat| ref_path(x, ns[k].0, ns[k].1, false, n, kk))
 }
 
 /// Every name of the names trace `u` reaches only entities with fine own items, exactly when every
@@ -468,7 +525,7 @@ pub proof fn lemma_reach_closed(
     u: Seq<Seq<u32>>,
 )
     requires
-        nt_ok(x, us),
+        nt_tr(x, us, cr(x, ns)),
         nref()(ns, u),
     ensures
         (forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) ==> closed(k, p, x, us, u[q])) == (forall|n: Seq<u32>|
@@ -486,7 +543,7 @@ pub proof fn lemma_reach_closed(
                     lemma_att_path(x, ns[kk].1, false, n, j);
                 }
                 assert(j >= 1);
-                lemma_path_npath(x, us, ns[kk].1, n, j);
+                lemma_path_npath(x, us, ns, ns[kk].1, n, j);
                 let q = choose|q: int| 0 <= q < u.len() && #[trigger] u[q] == ns[kk].1 && is_nm(u[q]);
                 assert(npath(x, us, u[q], n, j));
             }
@@ -503,7 +560,7 @@ pub proof fn lemma_reach_closed(
                 if j == 0 {
                     assert(content_reach(x, ns, b));
                 } else {
-                    lemma_path_npath(x, us, u[q], b, j);
+                    lemma_path_npath(x, us, ns, u[q], b, j);
                     assert(content_reach(x, ns, b));
                 }
             }
