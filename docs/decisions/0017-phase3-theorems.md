@@ -7,7 +7,7 @@
   from then on it is frozen like the rest. Decision 0019 amends `work_bound` with a term for
   Bind (`bind_work`), and `work_bound` now takes the input itself rather than its length.
   Decision 0020 adds a term for the reference graph's default-value roots and No Recursion
-  across contexts (`ref_work`).
+  across contexts (`ref_work`). Decision 0021 adds the budget's count to `N`.
 - **Date:** 2026-12-09
 - **Plan step:** Phase 3, step 1 of plan §6.3: write the theorem statements first, review them
   (with the advisor, Phase 0 step 0.5), freeze them, then prove them.
@@ -103,7 +103,8 @@ and processing instructions outside the document element, which the raw tree doe
 
 **The work bound** was first `WORK_C · N · (lg N + 1)`. Decisions 0019 and 0020 add
 `WORK_C · bind_work(x) · (lg N + 1)` and `WORK_C · ref_work(x, b) · (lg N + 1)`, and
-`parser/src/theorems.rs` states the whole bound. The first term has `N = x.len() + b.max_size + out + 1`, where
+`parser/src/theorems.rs` states the whole bound. The first term has `N = x.len() + b.max_size + out + 1`
+(decision 0021 adds `b.max_count`), where
 `out` is `out_size` of the spec's outcome: `doc_size` of the accepted document, or 0. `b.max_size`
 enters because expansion and copied defaults can produce that many characters from a short input
 (decisions 0006, 0008, 0009, 0012). `out` enters because the output can be larger than both:
