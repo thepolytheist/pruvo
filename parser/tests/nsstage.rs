@@ -157,3 +157,48 @@ fn w3c_suite() {
     assert!(seen > 0);
     eprintln!("ns_dtd_stage agrees with dtd_qnames_x and dtd_ncnames_x on {seen} W3C documents");
 }
+
+/// Every mutation-corpus input up to 2 KiB that `decl::decode` accepts and that reaches the stage,
+/// after line-end normalization (decision 0018: each stage is also tested on the mutation corpus).
+/// The corpus is local, so this runs only with `--ignored`; see `common::corpus_files`.
+#[test]
+#[ignore = "needs the local mutation corpus (fuzz/mutation/corpus/bytes)"]
+fn mutation_corpus() {
+    let Some(files) = common::corpus_files(2048) else {
+        return;
+    };
+    let mut seen = 0;
+    for (_, x) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+            if agree(&t).is_some() {
+                seen += 1;
+            }
+        }
+    }
+    eprintln!("ns_dtd_stage agrees with dtd_qnames_x and dtd_ncnames_x on {seen} corpus inputs");
+}
+
+/// The document element's references on their own (`nswalk::nc_walk`), so that a walk that
+/// accepted every name would fail here even where the DTD side already answers false.
+#[test]
+fn element_references() {
+    let cases: Vec<(&str, bool)> = vec![
+        ("<!DOCTYPE r [<!ENTITY a 'x'>]><r>&a;</r>", true),
+        ("<!DOCTYPE r [<!ENTITY a 'x'>]><r v='&a;'/>", true),
+        ("<!DOCTYPE r [<!ENTITY a:b 'x'>]><r>&a:b;</r>", false),
+        ("<!DOCTYPE r [<!ENTITY a:b 'x'>]><r v='&a:b;'/>", false),
+        (
+            "<!DOCTYPE r [<!ENTITY a:b 'x'>]><r><s v='x&a:b;'/></r>",
+            false,
+        ),
+        ("<r>&#58;&lt;</r>", true),
+    ];
+    for (doc, want) in cases {
+        let t = u(doc);
+        let (s, _) = rec_document(&t);
+        let s = s.unwrap_or_else(|| panic!("document {doc} is not recognized"));
+        let (got, _) = pruvo_parser::nswalk::nc_walk(&t, &s.body);
+        assert_eq!(got, want, "document {doc}");
+    }
+}

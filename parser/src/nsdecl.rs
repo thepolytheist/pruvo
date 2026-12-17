@@ -1569,8 +1569,12 @@ pub fn bar_list(t: &[u32], k: usize, e: usize, m: u8, Ghost(z2): Ghost<spec_fn(S
             proof {
                 lemma_bar_list_at(p_name_grammar(), z2, t@, pos as int, a as int, 0, 0, e as int);
                 lemma_bar_list_at(q, z2, t@, pos as int, a as int, 0, 0, e as int);
+                // The end `z2` is not empty, so the white space stops before `e`.
+                crate::decls::lemma_s_class();
+                crate::seq::lemma_cat_run(opt(p_s()), z2, space(), t@, pos as int, a as int, e as int);
+                assert(a < e);
             }
-            return (ok, Ghost(cost + 1));
+            return (ok, Ghost(cost + c0 + 1));
         }
         let (b2, Ghost(c1)) = run_end(t, a + 1, &is_space, Ghost(space()));
         let (n2, Ghost(c2)) = run_end(t, b2, &is_name_char, Ghost(name_char()));
