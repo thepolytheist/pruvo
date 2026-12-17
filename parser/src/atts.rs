@@ -310,7 +310,7 @@ proof fn lemma_eq_head(w: Seq<u32>)
 /// The attribute `x` is `S n Eq AttValue` with its own name `n`, from boundary `x`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-proof fn lemma_san_own(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
+pub proof fn lemma_san_own(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
     requires
         atts_tile(t, v, lo, hi, m),
         lo <= x < hi,
