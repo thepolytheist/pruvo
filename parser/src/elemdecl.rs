@@ -25,6 +25,9 @@ use crate::lex::run_end;
 #[cfg(verus_only)]
 use crate::lex::{cost_ok, one_end};
 use crate::lex::{has_at, rec_name};
+use crate::nsname::name_in;
+#[cfg(verus_only)]
+use crate::nsname::{lemma_name_sub_run, lemma_nl_of, name_sub, nl_of};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
@@ -35,8 +38,6 @@ use pruvo_spec::element_decl::*;
 use pruvo_spec::grammar::*;
 use pruvo_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::element_decl::lemma_cp_fixpoint;
-#[cfg(verus_only)]
 use pruvo_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_plus_class;
@@ -44,7 +45,11 @@ use pruvo_spec::interp::grammar::lemma_plus_class;
 use pruvo_spec::interp::names::lemma_name_grammar;
 use pruvo_spec::interp::names::{is_name_char, is_name_start_char};
 #[cfg(verus_only)]
+use pruvo_spec::interp::nsnames::{lemma_cp_n_fixpoint, lemma_cp_name};
+#[cfg(verus_only)]
 use pruvo_spec::names::*;
+#[cfg(verus_only)]
+use pruvo_spec::nsnames::{children_n, cp_n};
 use vstd::prelude::*;
 
 verus! {
@@ -52,23 +57,23 @@ verus! {
 // --- The languages of the scan --------------------------------------------------------------------
 
 /// `S? '|' S? cp`.
-pub open spec fn bar() -> Lang {
-    cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), p_cp())))
+pub open spec fn bar(q: Lang) -> Lang {
+    cat(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), cp_n(q))))
 }
 
 /// `S? ',' S? cp`.
-pub open spec fn comma() -> Lang {
-    cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), p_cp())))
+pub open spec fn comma(q: Lang) -> Lang {
+    cat(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), cp_n(q))))
 }
 
 /// What follows a particle inside a group: undecided (0), a choice (1) or a sequence (2).
-pub open spec fn gt(k: u8) -> Lang {
+pub open spec fn gt(q: Lang, k: u8) -> Lang {
     if k == 1 {
-        star_then(bar(), rparen())
+        star_then(bar(q), rparen())
     } else if k == 2 {
-        star_then(comma(), rparen())
+        star_then(comma(q), rparen())
     } else {
-        alt(cat(plus(bar()), rparen()), star_then(comma(), rparen()))
+        alt(cat(plus(bar(q)), rparen()), star_then(comma(q), rparen()))
     }
 }
 
@@ -79,19 +84,19 @@ pub open spec fn quant_c() -> spec_fn(u32) -> bool {
 
 /// What is left after a particle, inside the groups of `st` (innermost last): each group's rest,
 /// its indicator, and then the outer ones; outside all of them, `S? '>'`.
-pub open spec fn rem(st: Seq<u8>) -> Lang
+pub open spec fn rem(q: Lang, st: Seq<u8>) -> Lang
     decreases st.len(),
 {
     if st.len() == 0 {
         close_gt_l()
     } else {
-        cat(gt(st.last()), cat(opt(quantifier()), rem(st.drop_last())))
+        cat(gt(q, st.last()), cat(opt(quantifier()), rem(q, st.drop_last())))
     }
 }
 
 /// The group forms of [49] and [50], `choice | seq`.
-pub open spec fn group() -> Lang {
-    alt(choice_with(p_cp()), seq_with(p_cp()))
+pub open spec fn group(q: Lang) -> Lang {
+    alt(choice_with(cp_n(q)), seq_with(cp_n(q)))
 }
 
 /// The punctuation of [47]-[50], as sequences.
@@ -186,24 +191,24 @@ pub proof fn lemma_star_append_front(a: Lang, x: Seq<u32>, y: Seq<u32>)
 
 /// The groups of [49] and [50] share their start: `'(' S? cp`, then the rest of an undecided
 /// group.
-pub proof fn lemma_group_form()
+pub proof fn lemma_group_form(q: Lang)
     ensures
-        group() == cat(lit(str("(")), cat(opt(p_s()), cat(p_cp(), gt(0)))),
-        p_cp() == cat(alt(p_name_grammar(), group()), opt(quantifier())),
-        p_children() == cat(group(), opt(quantifier())),
+        group(q) == cat(lit(str("(")), cat(opt(p_s()), cat(cp_n(q), gt(q, 0)))),
+        cp_n(q) == cat(alt(q, group(q)), opt(quantifier())),
+        children_n(q) == cat(group(q), opt(quantifier())),
 {
-    let x3 = p_cp();
-    lemma_cat_alt_right(x3, cat(plus(bar()), rparen()), star_then(comma(), rparen()));
-    lemma_cat_alt_right(opt(p_s()), cat(x3, cat(plus(bar()), rparen())), cat(x3, star_then(comma(), rparen())));
+    let x3 = cp_n(q);
+    lemma_cat_alt_right(x3, cat(plus(bar(q)), rparen()), star_then(comma(q), rparen()));
+    lemma_cat_alt_right(opt(p_s()), cat(x3, cat(plus(bar(q)), rparen())), cat(x3, star_then(comma(q), rparen())));
     lemma_cat_alt_right(
         lit(str("(")),
-        cat(opt(p_s()), cat(x3, cat(plus(bar()), rparen()))),
-        cat(opt(p_s()), cat(x3, star_then(comma(), rparen()))),
+        cat(opt(p_s()), cat(x3, cat(plus(bar(q)), rparen()))),
+        cat(opt(p_s()), cat(x3, star_then(comma(q), rparen()))),
     );
-    assert forall|w: Seq<u32>| #[trigger] p_cp()(w) == cat(alt(p_name_grammar(), group()), opt(quantifier()))(w) by {
-        lemma_cp_fixpoint(w);
+    assert forall|w: Seq<u32>| #[trigger] cp_n(q)(w) == cat(alt(q, group(q)), opt(quantifier()))(w) by {
+        lemma_cp_n_fixpoint(q, w);
     }
-    assert(p_cp() =~= cat(alt(p_name_grammar(), group()), opt(quantifier())));
+    assert(cp_n(q) =~= cat(alt(q, group(q)), opt(quantifier())));
 }
 
 // --- Where the pieces start ---------------------------------------------------------------------
@@ -216,48 +221,50 @@ pub open spec fn avoids_rest(c: spec_fn(u32) -> bool) -> bool {
 }
 
 /// The rests start with white space, `|`, `,`, `)` or `>`.
-pub proof fn lemma_rem_starts(st: Seq<u8>, c: spec_fn(u32) -> bool)
+pub proof fn lemma_rem_starts(q: Lang, st: Seq<u8>, c: spec_fn(u32) -> bool)
     requires
         avoids_rest(c),
     ensures
-        starts_outside(rem(st), c),
-        starts_outside(gt(0), c),
-        starts_outside(gt(1), c),
-        starts_outside(gt(2), c),
+        starts_outside(rem(q, st), c),
+        starts_outside(gt(q, 0), c),
+        starts_outside(gt(q, 1), c),
+        starts_outside(gt(q, 2), c),
 {
     lemma_cp_words();
-    lemma_opt_s_lit_starts(str("|"), cat(opt(p_s()), p_cp()), c);
-    lemma_opt_s_lit_starts(str(","), cat(opt(p_s()), p_cp()), c);
+    lemma_opt_s_lit_starts(str("|"), cat(opt(p_s()), cp_n(q)), c);
+    lemma_opt_s_lit_starts(str(","), cat(opt(p_s()), cp_n(q)), c);
     lemma_close_lit_starts(str(")"), c);
-    lemma_star_then_starts(bar(), rparen(), c);
-    lemma_star_then_starts(comma(), rparen(), c);
-    lemma_starts_cat(bar(), star(bar()), c);
-    lemma_starts_cat(plus(bar()), rparen(), c);
+    lemma_star_then_starts(bar(q), rparen(), c);
+    lemma_star_then_starts(comma(q), rparen(), c);
+    lemma_starts_cat(bar(q), star(bar(q)), c);
+    lemma_starts_cat(plus(bar(q)), rparen(), c);
     reveal_strlit(">");
     assert(str(">") =~= seq![0x3Eu32]);
     lemma_close_lit_starts(str(">"), c);
     if st.len() > 0 {
-        lemma_starts_cat(gt(st.last()), cat(opt(quantifier()), rem(st.drop_last())), c);
+        lemma_starts_cat(gt(q, st.last()), cat(opt(quantifier()), rem(q, st.drop_last())), c);
     }
 }
 
 /// A particle starts with a name start character or `(`.
-pub proof fn lemma_cp_starts()
+pub proof fn lemma_cp_starts(q: Lang)
+    requires
+        name_sub(q),
     ensures
-        starts_outside(p_cp(), space()),
-        forall|w: Seq<u32>| #[trigger] p_cp()(w) ==> w.len() >= 1 && (w[0] == 0x28 || p_name_start_char(w[0])),
+        starts_outside(cp_n(q), space()),
+        forall|w: Seq<u32>| #[trigger] cp_n(q)(w) ==> w.len() >= 1 && (w[0] == 0x28 || p_name_start_char(w[0])),
 {
-    lemma_group_form();
+    lemma_group_form(q);
     lemma_cp_words();
-    assert forall|w: Seq<u32>| #[trigger] p_cp()(w) implies w.len() >= 1 && (w[0] == 0x28 || p_name_start_char(w[0])) by {
+    assert forall|w: Seq<u32>| #[trigger] cp_n(q)(w) implies w.len() >= 1 && (w[0] == 0x28 || p_name_start_char(w[0])) by {
         assert(w.subrange(0, w.len() as int) =~= w);
-        let q = lemma_mid(alt(p_name_grammar(), group()), opt(quantifier()), w, 0, w.len() as int);
-        let v = w.subrange(0, q);
-        if p_name_grammar()(v) {
+        let j = lemma_mid(alt(q, group(q)), opt(quantifier()), w, 0, w.len() as int);
+        let v = w.subrange(0, j);
+        if q(v) {
             lemma_name_grammar(v);
         } else {
             assert(v.subrange(0, v.len() as int) =~= v);
-            lemma_cat_lit(str("("), cat(opt(p_s()), cat(p_cp(), gt(0))), v, 0, v.len() as int);
+            lemma_cat_lit(str("("), cat(opt(p_s()), cat(cp_n(q), gt(q, 0))), v, 0, v.len() as int);
             assert(v.subrange(0, 1)[0] == v[0]);
         }
         assert(v[0] == w[0]);
@@ -369,39 +376,39 @@ pub proof fn lemma_cat_shift(g: Lang, h: Lang, w: Lang, t: Seq<u32>, k: int, j: 
 /// `,` at `a` leaves, by the group's kind.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-pub proof fn lemma_gt_at(kind: u8, t: Seq<u32>, k: int, a: int, x: int)
+pub proof fn lemma_gt_at(q: Lang, kind: u8, t: Seq<u32>, k: int, a: int, x: int)
     requires
         kind <= 2,
         ws_to(t, k, a),
         k <= x <= t.len(),
     ensures
-        a < t.len() && t[a] == 0x29 ==> gt(kind)(t.subrange(k, x)) == (x == a + 1),
-        a < t.len() && t[a] == 0x7C ==> gt(kind)(t.subrange(k, x)) == (kind != 2 && a + 1 <= x && cat(
+        a < t.len() && t[a] == 0x29 ==> gt(q, kind)(t.subrange(k, x)) == (x == a + 1),
+        a < t.len() && t[a] == 0x7C ==> gt(q, kind)(t.subrange(k, x)) == (kind != 2 && a + 1 <= x && cat(
             opt(p_s()),
-            cat(p_cp(), gt(1)),
+            cat(cp_n(q), gt(q, 1)),
         )(t.subrange(a + 1, x))),
-        a < t.len() && t[a] == 0x2C ==> gt(kind)(t.subrange(k, x)) == (kind != 1 && a + 1 <= x && cat(
+        a < t.len() && t[a] == 0x2C ==> gt(q, kind)(t.subrange(k, x)) == (kind != 1 && a + 1 <= x && cat(
             opt(p_s()),
-            cat(p_cp(), gt(2)),
+            cat(cp_n(q), gt(q, 2)),
         )(t.subrange(a + 1, x))),
-        !(a < t.len() && (t[a] == 0x29 || t[a] == 0x7C || t[a] == 0x2C)) ==> !gt(kind)(t.subrange(k, x)),
+        !(a < t.len() && (t[a] == 0x29 || t[a] == 0x7C || t[a] == 0x2C)) ==> !gt(q, kind)(t.subrange(k, x)),
 {
     lemma_cp_words();
-    let ob = cat(opt(p_s()), cat(p_cp(), gt(1)));
-    let oc = cat(opt(p_s()), cat(p_cp(), gt(2)));
-    // `bar gt(1)` and `comma gt(2)` read their separator at `a`.
-    lemma_assoc(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), p_cp())), gt(1));
-    lemma_assoc(lit(str("|")), cat(opt(p_s()), p_cp()), gt(1));
-    lemma_assoc(opt(p_s()), p_cp(), gt(1));
-    lemma_assoc(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), p_cp())), gt(2));
-    lemma_assoc(lit(str(",")), cat(opt(p_s()), p_cp()), gt(2));
-    lemma_assoc(opt(p_s()), p_cp(), gt(2));
-    assert(cat(bar(), gt(1)) == cat(opt(p_s()), cat(lit(str("|")), ob)));
-    assert(cat(comma(), gt(2)) == cat(opt(p_s()), cat(lit(str(",")), oc)));
+    let ob = cat(opt(p_s()), cat(cp_n(q), gt(q, 1)));
+    let oc = cat(opt(p_s()), cat(cp_n(q), gt(q, 2)));
+    // `bar gt(q, 1)` and `comma gt(q, 2)` read their separator at `a`.
+    lemma_assoc(opt(p_s()), cat(lit(str("|")), cat(opt(p_s()), cp_n(q))), gt(q, 1));
+    lemma_assoc(lit(str("|")), cat(opt(p_s()), cp_n(q)), gt(q, 1));
+    lemma_assoc(opt(p_s()), cp_n(q), gt(q, 1));
+    lemma_assoc(opt(p_s()), cat(lit(str(",")), cat(opt(p_s()), cp_n(q))), gt(q, 2));
+    lemma_assoc(lit(str(",")), cat(opt(p_s()), cp_n(q)), gt(q, 2));
+    lemma_assoc(opt(p_s()), cp_n(q), gt(q, 2));
+    assert(cat(bar(q), gt(q, 1)) == cat(opt(p_s()), cat(lit(str("|")), ob)));
+    assert(cat(comma(q), gt(q, 2)) == cat(opt(p_s()), cat(lit(str(",")), oc)));
     lemma_sep_at(str("|"), ob, t, k, a, x);
     lemma_sep_at(str(","), oc, t, k, a, x);
-    lemma_sep_at(str("|"), cat(opt(p_s()), p_cp()), t, k, a, x);
-    lemma_sep_at(str(","), cat(opt(p_s()), p_cp()), t, k, a, x);
+    lemma_sep_at(str("|"), cat(opt(p_s()), cp_n(q)), t, k, a, x);
+    lemma_sep_at(str(","), cat(opt(p_s()), cp_n(q)), t, k, a, x);
     // `S? ')'`.
     lemma_close_lit_at(str(")"), t, k, a, x);
     if x == a + 1 && a < t.len() {
@@ -411,75 +418,75 @@ pub proof fn lemma_gt_at(kind: u8, t: Seq<u32>, k: int, a: int, x: int)
         }
     }
     // The three kinds, unfolded one piece.
-    lemma_star_then_unfold(bar(), rparen());
-    lemma_star_then_unfold(comma(), rparen());
-    lemma_assoc(bar(), star(bar()), rparen());
-    assert(cat(plus(bar()), rparen()) == cat(bar(), gt(1)));
-    assert(gt(1) == alt(rparen(), cat(bar(), gt(1))));
-    assert(gt(2) == alt(rparen(), cat(comma(), gt(2))));
+    lemma_star_then_unfold(bar(q), rparen());
+    lemma_star_then_unfold(comma(q), rparen());
+    lemma_assoc(bar(q), star(bar(q)), rparen());
+    assert(cat(plus(bar(q)), rparen()) == cat(bar(q), gt(q, 1)));
+    assert(gt(q, 1) == alt(rparen(), cat(bar(q), gt(q, 1))));
+    assert(gt(q, 2) == alt(rparen(), cat(comma(q), gt(q, 2))));
 }
 
 /// The rest from `k` inside the groups of `st`, with the white space ending at `a`: a `)` at `a`
 /// closes the innermost group, and `|` or `,` goes on in it, deciding its kind.
 #[verifier::spinoff_prover]
-pub proof fn lemma_rem_at(st: Seq<u8>, t: Seq<u32>, k: int, a: int, e: int)
+pub proof fn lemma_rem_at(q: Lang, st: Seq<u8>, t: Seq<u32>, k: int, a: int, e: int)
     requires
         st.len() > 0,
         st.last() <= 2,
         ws_to(t, k, a),
         k <= e <= t.len(),
     ensures
-        a < t.len() && t[a] == 0x29 ==> rem(st)(t.subrange(k, e)) == (a + 1 <= e && cat(
+        a < t.len() && t[a] == 0x29 ==> rem(q, st)(t.subrange(k, e)) == (a + 1 <= e && cat(
             opt(quantifier()),
-            rem(st.drop_last()),
+            rem(q, st.drop_last()),
         )(t.subrange(a + 1, e))),
-        a < t.len() && t[a] == 0x7C ==> rem(st)(t.subrange(k, e)) == (st.last() != 2 && a + 1 <= e && cat(
+        a < t.len() && t[a] == 0x7C ==> rem(q, st)(t.subrange(k, e)) == (st.last() != 2 && a + 1 <= e && cat(
             opt(p_s()),
-            cat(p_cp(), rem(st.drop_last().push(1u8))),
+            cat(cp_n(q), rem(q, st.drop_last().push(1u8))),
         )(t.subrange(a + 1, e))),
-        a < t.len() && t[a] == 0x2C ==> rem(st)(t.subrange(k, e)) == (st.last() != 1 && a + 1 <= e && cat(
+        a < t.len() && t[a] == 0x2C ==> rem(q, st)(t.subrange(k, e)) == (st.last() != 1 && a + 1 <= e && cat(
             opt(p_s()),
-            cat(p_cp(), rem(st.drop_last().push(2u8))),
+            cat(cp_n(q), rem(q, st.drop_last().push(2u8))),
         )(t.subrange(a + 1, e))),
-        !(a < t.len() && (t[a] == 0x29 || t[a] == 0x7C || t[a] == 0x2C)) ==> !rem(st)(t.subrange(k, e)),
+        !(a < t.len() && (t[a] == 0x29 || t[a] == 0x7C || t[a] == 0x2C)) ==> !rem(q, st)(t.subrange(k, e)),
 {
     let kind = st.last();
-    let w = cat(opt(quantifier()), rem(st.drop_last()));
-    assert(rem(st) == cat(gt(kind), w));
+    let w = cat(opt(quantifier()), rem(q, st.drop_last()));
+    assert(rem(q, st) == cat(gt(q, kind), w));
     assert(st.drop_last().push(1u8).drop_last() =~= st.drop_last());
     assert(st.drop_last().push(2u8).drop_last() =~= st.drop_last());
-    assert(rem(st.drop_last().push(1u8)) == cat(gt(1), w));
-    assert(rem(st.drop_last().push(2u8)) == cat(gt(2), w));
+    assert(rem(q, st.drop_last().push(1u8)) == cat(gt(q, 1), w));
+    assert(rem(q, st.drop_last().push(2u8)) == cat(gt(q, 2), w));
     if a < t.len() && t[a] == 0x29 {
-        assert(ends_only(gt(kind), t, k, a + 1)) by {
-            lemma_gt_at(kind, t, k, a, a + 1);
-            assert forall|x: int| k <= x <= t.len() && #[trigger] gt(kind)(t.subrange(k, x)) implies x == a + 1 by {
-                lemma_gt_at(kind, t, k, a, x);
+        assert(ends_only(gt(q, kind), t, k, a + 1)) by {
+            lemma_gt_at(q, kind, t, k, a, a + 1);
+            assert forall|x: int| k <= x <= t.len() && #[trigger] gt(q, kind)(t.subrange(k, x)) implies x == a + 1 by {
+                lemma_gt_at(q, kind, t, k, a, x);
             }
         }
-        lemma_cat_one(gt(kind), w, t, k, a + 1, e);
+        lemma_cat_one(gt(q, kind), w, t, k, a + 1, e);
     } else if a < t.len() && t[a] == 0x7C {
-        let h = cat(opt(p_s()), cat(p_cp(), gt(1)));
-        assert forall|x: int| k <= x <= t.len() implies #[trigger] gt(kind)(t.subrange(k, x)) == (kind != 2 && a + 1 <= x
+        let h = cat(opt(p_s()), cat(cp_n(q), gt(q, 1)));
+        assert forall|x: int| k <= x <= t.len() implies #[trigger] gt(q, kind)(t.subrange(k, x)) == (kind != 2 && a + 1 <= x
             && h(t.subrange(a + 1, x))) by {
-            lemma_gt_at(kind, t, k, a, x);
+            lemma_gt_at(q, kind, t, k, a, x);
         }
-        lemma_cat_shift(gt(kind), h, w, t, k, a + 1, e, kind != 2);
-        lemma_assoc(opt(p_s()), cat(p_cp(), gt(1)), w);
-        lemma_assoc(p_cp(), gt(1), w);
+        lemma_cat_shift(gt(q, kind), h, w, t, k, a + 1, e, kind != 2);
+        lemma_assoc(opt(p_s()), cat(cp_n(q), gt(q, 1)), w);
+        lemma_assoc(cp_n(q), gt(q, 1), w);
     } else if a < t.len() && t[a] == 0x2C {
-        let h = cat(opt(p_s()), cat(p_cp(), gt(2)));
-        assert forall|x: int| k <= x <= t.len() implies #[trigger] gt(kind)(t.subrange(k, x)) == (kind != 1 && a + 1 <= x
+        let h = cat(opt(p_s()), cat(cp_n(q), gt(q, 2)));
+        assert forall|x: int| k <= x <= t.len() implies #[trigger] gt(q, kind)(t.subrange(k, x)) == (kind != 1 && a + 1 <= x
             && h(t.subrange(a + 1, x))) by {
-            lemma_gt_at(kind, t, k, a, x);
+            lemma_gt_at(q, kind, t, k, a, x);
         }
-        lemma_cat_shift(gt(kind), h, w, t, k, a + 1, e, kind != 1);
-        lemma_assoc(opt(p_s()), cat(p_cp(), gt(2)), w);
-        lemma_assoc(p_cp(), gt(2), w);
+        lemma_cat_shift(gt(q, kind), h, w, t, k, a + 1, e, kind != 1);
+        lemma_assoc(opt(p_s()), cat(cp_n(q), gt(q, 2)), w);
+        lemma_assoc(cp_n(q), gt(q, 2), w);
     } else {
-        if rem(st)(t.subrange(k, e)) {
-            let q = lemma_mid(gt(kind), w, t, k, e);
-            lemma_gt_at(kind, t, k, a, q);
+        if rem(q, st)(t.subrange(k, e)) {
+            let j = lemma_mid(gt(q, kind), w, t, k, e);
+            lemma_gt_at(q, kind, t, k, a, j);
         }
     }
 }
@@ -487,36 +494,37 @@ pub proof fn lemma_rem_at(st: Seq<u8>, t: Seq<u32>, k: int, a: int, e: int)
 /// A particle and then `r` from `b`: a `(` opens a group, a name runs to the end `n` of the name
 /// characters, and anything else is no particle.
 #[verifier::spinoff_prover]
-pub proof fn lemma_cp_at(st: Seq<u8>, t: Seq<u32>, b: int, n: int, e: int)
+pub proof fn lemma_cp_at(q: Lang, st: Seq<u8>, t: Seq<u32>, b: int, n: int, e: int)
     requires
+        name_sub(q),
         0 <= b <= e <= t.len(),
         longest_run(name_char(), t, b, n),
     ensures
-        b < t.len() && t[b] == 0x28 ==> cat(p_cp(), rem(st))(t.subrange(b, e)) == (b + 1 <= e && cat(
+        b < t.len() && t[b] == 0x28 ==> cat(cp_n(q), rem(q, st))(t.subrange(b, e)) == (b + 1 <= e && cat(
             opt(p_s()),
-            cat(p_cp(), rem(st.push(0u8))),
+            cat(cp_n(q), rem(q, st.push(0u8))),
         )(t.subrange(b + 1, e))),
-        b < t.len() && p_name_start_char(t[b]) ==> cat(p_cp(), rem(st))(t.subrange(b, e)) == (n <= e && cat(
-            opt(quantifier()),
-            rem(st),
-        )(t.subrange(n, e))),
-        !(b < t.len() && (t[b] == 0x28 || p_name_start_char(t[b]))) ==> !cat(p_cp(), rem(st))(t.subrange(b, e)),
+        b < t.len() && p_name_start_char(t[b]) ==> cat(cp_n(q), rem(q, st))(t.subrange(b, e)) == (n <= e && q(
+            t.subrange(b, n),
+        ) && cat(opt(quantifier()), rem(q, st))(t.subrange(n, e))),
+        b < t.len() && p_name_start_char(t[b]) ==> b < n && p_name_grammar()(t.subrange(b, n)),
+        !(b < t.len() && (t[b] == 0x28 || p_name_start_char(t[b]))) ==> !cat(cp_n(q), rem(q, st))(t.subrange(b, e)),
 {
-    lemma_group_form();
+    lemma_group_form(q);
     lemma_cp_words();
-    let r = rem(st);
+    let r = rem(q, st);
     let v = cat(opt(quantifier()), r);
     // `cp r` is `Name v` or `group v`.
-    lemma_assoc(alt(p_name_grammar(), group()), opt(quantifier()), r);
-    lemma_cat_alt_eq(p_name_grammar(), group(), v);
-    assert(cat(p_cp(), r) == alt(cat(p_name_grammar(), v), cat(group(), v)));
-    // `group v` is `'(' S? cp rem(st + [0])`.
-    lemma_assoc(lit(str("(")), cat(opt(p_s()), cat(p_cp(), gt(0))), v);
-    lemma_assoc(opt(p_s()), cat(p_cp(), gt(0)), v);
-    lemma_assoc(p_cp(), gt(0), v);
+    lemma_assoc(alt(q, group(q)), opt(quantifier()), r);
+    lemma_cat_alt_eq(q, group(q), v);
+    assert(cat(cp_n(q), r) == alt(cat(q, v), cat(group(q), v)));
+    // `group v` is `'(' S? cp rem(q, st + [0])`.
+    lemma_assoc(lit(str("(")), cat(opt(p_s()), cat(cp_n(q), gt(q, 0))), v);
+    lemma_assoc(opt(p_s()), cat(cp_n(q), gt(q, 0)), v);
+    lemma_assoc(cp_n(q), gt(q, 0), v);
     assert(st.push(0u8).drop_last() =~= st);
-    assert(rem(st.push(0u8)) == cat(gt(0), v));
-    lemma_cat_lit(str("("), cat(opt(p_s()), cat(p_cp(), rem(st.push(0u8)))), t, b, e);
+    assert(rem(q, st.push(0u8)) == cat(gt(q, 0), v));
+    lemma_cat_lit(str("("), cat(opt(p_s()), cat(cp_n(q), rem(q, st.push(0u8)))), t, b, e);
     if b + 1 <= e {
         assert(t.subrange(b, b + 1)[0] == t[b]);
         if t[b] == 0x28 {
@@ -525,59 +533,76 @@ pub proof fn lemma_cp_at(st: Seq<u8>, t: Seq<u32>, b: int, n: int, e: int)
     }
     // `Name v`: the name ends where the name characters do.
     lemma_name_class();
-    lemma_rem_starts(st, name_char());
+    lemma_rem_starts(q, st, name_char());
+    lemma_cp_name_at(q, r, t, b, n, e);
+}
+
+/// A name of `q` and then `[?*+]? r`, from `b`, where `r` starts outside the name characters: the
+/// name runs to the end `n` of the name characters.
+#[verifier::spinoff_prover]
+proof fn lemma_cp_name_at(q: Lang, r: Lang, t: Seq<u32>, b: int, n: int, e: int)
+    requires
+        name_sub(q),
+        starts_outside(r, name_char()),
+        0 <= b <= e <= t.len(),
+        longest_run(name_char(), t, b, n),
+    ensures
+        b < t.len() && p_name_start_char(t[b]) ==> cat(q, cat(opt(quantifier()), r))(t.subrange(b, e)) == (n <= e
+            && q(t.subrange(b, n)) && cat(opt(quantifier()), r)(t.subrange(n, e))),
+        b < t.len() && p_name_start_char(t[b]) ==> b < n && p_name_grammar()(t.subrange(b, n)),
+        cat(q, cat(opt(quantifier()), r))(t.subrange(b, e)) ==> b < t.len() && p_name_start_char(t[b]),
+{
+    let v = cat(opt(quantifier()), r);
+    lemma_name_class();
     lemma_cat_opt_eq(quantifier(), r);
     assert forall|w: Seq<u32>| #[trigger] quantifier()(w) implies w.len() >= 1 && !name_char()(w[0]) by {
         lemma_quant(w);
     }
     lemma_starts_cat(quantifier(), r, name_char());
     assert(starts_outside(v, name_char()));
-    if cat(p_name_grammar(), v)(t.subrange(b, e)) {
-        let q = lemma_mid(p_name_grammar(), v, t, b, e);
-        lemma_name_grammar(t.subrange(b, q));
-        assert(t.subrange(b, q)[0] == t[b]);
+    if cat(q, v)(t.subrange(b, e)) {
+        let j = lemma_mid(q, v, t, b, e);
+        lemma_name_grammar(t.subrange(b, j));
+        assert(t.subrange(b, j)[0] == t[b]);
     }
     if b < t.len() && p_name_start_char(t[b]) {
         assert(name_char()(t[b]));
-        if n > b + 1 {
-            assert forall|q: int| b + 1 <= q < n implies name_char()(#[trigger] t[q]) by {
-            }
-        }
         let y = t.subrange(b, n);
-        assert forall|q: int| 1 <= q < y.len() implies #[trigger] p_name_char(y[q]) by {
-            assert(y[q] == t[b + q]);
-            assert(name_char()(t[b + q]));
+        assert forall|j: int| 1 <= j < y.len() implies #[trigger] p_name_char(y[j]) by {
+            assert(y[j] == t[b + j]);
+            assert(name_char()(t[b + j]));
         }
         assert(y[0] == t[b]);
         lemma_name_grammar(y);
-        lemma_name_then(v, t, b, n, e);
+        lemma_name_sub_run(q, v);
+        lemma_cat_run(q, v, name_char(), t, b, n, e);
     }
 }
 
 /// `children S? '>'` from `p`, with `(` at `p`: `S? cp` and then the rest of one undecided group.
-pub proof fn lemma_children_at(t: Seq<u32>, p: int, e: int)
+pub proof fn lemma_children_at(q: Lang, t: Seq<u32>, p: int, e: int)
     requires
         0 <= p < t.len(),
         t[p] == 0x28,
         p <= e <= t.len(),
     ensures
-        cat(p_children(), close_gt_l())(t.subrange(p, e)) == (p + 1 <= e && cat(
+        cat(children_n(q), close_gt_l())(t.subrange(p, e)) == (p + 1 <= e && cat(
             opt(p_s()),
-            cat(p_cp(), rem(seq![0u8])),
+            cat(cp_n(q), rem(q, seq![0u8])),
         )(t.subrange(p + 1, e))),
 {
-    lemma_group_form();
+    lemma_group_form(q);
     lemma_cp_words();
     let v = cat(opt(quantifier()), close_gt_l());
     assert(seq![0u8].drop_last() =~= Seq::<u8>::empty());
     assert(seq![0u8].last() == 0u8);
-    assert(rem(Seq::<u8>::empty()) == close_gt_l());
-    assert(rem(seq![0u8]) == cat(gt(0), v));
-    lemma_assoc(group(), opt(quantifier()), close_gt_l());
-    lemma_assoc(lit(str("(")), cat(opt(p_s()), cat(p_cp(), gt(0))), v);
-    lemma_assoc(opt(p_s()), cat(p_cp(), gt(0)), v);
-    lemma_assoc(p_cp(), gt(0), v);
-    lemma_cat_lit(str("("), cat(opt(p_s()), cat(p_cp(), rem(seq![0u8]))), t, p, e);
+    assert(rem(q, Seq::<u8>::empty()) == close_gt_l());
+    assert(rem(q, seq![0u8]) == cat(gt(q, 0), v));
+    lemma_assoc(group(q), opt(quantifier()), close_gt_l());
+    lemma_assoc(lit(str("(")), cat(opt(p_s()), cat(cp_n(q), gt(q, 0))), v);
+    lemma_assoc(opt(p_s()), cat(cp_n(q), gt(q, 0)), v);
+    lemma_assoc(cp_n(q), gt(q, 0), v);
+    lemma_cat_lit(str("("), cat(opt(p_s()), cat(cp_n(q), rem(q, seq![0u8]))), t, p, e);
     if p + 1 <= e {
         assert(t.subrange(p, p + 1) =~= seq![0x28u32]);
     }
@@ -603,7 +628,38 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
         one_end(cat(p_children(), close_gt_l()), t@, p as int, r.0),
         cost_ok(r.0, r.1@, t@, p as int, 12, 24),
 {
-    let ghost target = cat(p_children(), close_gt_l());
+    proof {
+        lemma_children_name();
+    }
+    rec_children_close_m(t, p, 0)
+}
+
+/// `children_n(Name)` is [47] `children`.
+pub proof fn lemma_children_name()
+    ensures
+        children_n(p_name_grammar()) == p_children(),
+        nl_of(0) == p_name_grammar(),
+{
+    lemma_cp_name();
+}
+
+/// `children S? '>'` from `p`, with the names of mode `m` (`nl_of`): `rec_children_close`'s scan,
+/// checking each name it reads when `m` is not 0.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub fn rec_children_close_m(t: &[u32], p: usize, m: u8) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        p < t@.len(),
+        t@[p as int] == 0x28,
+    ensures
+        one_end(cat(children_n(nl_of(m)), close_gt_l()), t@, p as int, r.0),
+        cost_ok(r.0, r.1@, t@, p as int, if m == 0 { 12 } else { 16 }, 24),
+{
+    let ghost q = nl_of(m);
+    proof {
+        lemma_nl_of(m);
+    }
+    let ghost target = cat(children_n(q), close_gt_l());
     let mut st: Vec<u8> = Vec::new();
     st.push(0u8);
     let _n = t.len();
@@ -620,44 +676,46 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
         assert(st@ =~= seq![0u8]);
         assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (k <= e && cat(
             opt(p_s()),
-            cat(p_cp(), rem(st@)),
+            cat(cp_n(q), rem(q, st@)),
         )(t@.subrange(k as int, e))) by {
-            lemma_children_at(t@, p as int, e);
+            lemma_children_at(q, t@, p as int, e);
         }
     }
     loop
         invariant
-            target == cat(p_children(), close_gt_l()),
+            q == nl_of(m),
+            name_sub(q),
+            target == cat(children_n(q), close_gt_l()),
             p < k <= t@.len(),
             kinds_ok(st@),
             expecting ==> st@.len() > 0,
             expecting ==> forall|e: int| p <= e <= t@.len() ==> #[trigger] target(t@.subrange(p as int, e)) == (k <= e
-                && cat(opt(p_s()), cat(p_cp(), rem(st@)))(t@.subrange(k as int, e))),
+                && cat(opt(p_s()), cat(cp_n(q), rem(q, st@)))(t@.subrange(k as int, e))),
             !expecting ==> forall|e: int| p <= e <= t@.len() ==> #[trigger] target(t@.subrange(p as int, e)) == (k <= e
-                && rem(st@)(t@.subrange(k as int, e))),
-            cost <= 12 * (k - p) + 18,
+                && rem(q, st@)(t@.subrange(k as int, e))),
+            cost <= (if m == 0 { 12 * (k - p) } else { 16 * (k - p) }) + 18,
         decreases t@.len() - k,
     {
         proof {
             lemma_s_class();
-            lemma_cp_starts();
-            lemma_rem_starts(st@, quant_c());
+            lemma_cp_starts(q);
+            lemma_rem_starts(q, st@, quant_c());
         }
         if expecting {
             let (b, Ghost(cb)) = run_end(t, k, &is_space, Ghost(space()));
             let (n, Ghost(cn)) = run_end(t, b, &is_name_char, Ghost(name_char()));
             proof {
-                lemma_starts_cat(p_cp(), rem(st@), space());
+                lemma_starts_cat(cp_n(q), rem(q, st@), space());
                 assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (b <= e
-                    && cat(p_cp(), rem(st@))(t@.subrange(b as int, e))) by {
+                    && cat(cp_n(q), rem(q, st@))(t@.subrange(b as int, e))) by {
                     if k <= e {
-                        lemma_cat_run(opt(p_s()), cat(p_cp(), rem(st@)), space(), t@, k as int, b as int, e);
+                        lemma_cat_run(opt(p_s()), cat(cp_n(q), rem(q, st@)), space(), t@, k as int, b as int, e);
                         lemma_s_span(t@, k as int, b as int);
                     }
                 }
-                assert forall|e: int| b <= e <= t@.len() implies #[trigger] cat(p_cp(), rem(st@))(t@.subrange(b as int, e))
-                    == cat(p_cp(), rem(st@))(t@.subrange(b as int, e)) by {
-                    lemma_cp_at(st@, t@, b as int, n as int, e);
+                assert forall|e: int| b <= e <= t@.len() implies #[trigger] cat(cp_n(q), rem(q, st@))(t@.subrange(b as int, e))
+                    == cat(cp_n(q), rem(q, st@))(t@.subrange(b as int, e)) by {
+                    lemma_cp_at(q, st@, t@, b as int, n as int, e);
                 }
             }
             if b < t.len() && t[b] == 0x28 {
@@ -666,48 +724,75 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 proof {
                     assert(st@ == old_st.push(0u8));
                     assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (b + 1
-                        <= e && cat(opt(p_s()), cat(p_cp(), rem(st@)))(t@.subrange(b + 1, e))) by {
+                        <= e && cat(opt(p_s()), cat(cp_n(q), rem(q, st@)))(t@.subrange(b + 1, e))) by {
                         if b <= e {
-                            lemma_cp_at(old_st, t@, b as int, n as int, e);
+                            lemma_cp_at(q, old_st, t@, b as int, n as int, e);
                         }
                     }
                     cost = cost + cb + cn + 6;
                 }
                 k = b + 1;
             } else if b < t.len() && is_name_start_char(t[b]) {
+                let ghost cq: nat = 0;
+                if m != 0 {
+                    proof {
+                        lemma_cp_at(q, st@, t@, b as int, n as int, n as int);
+                    }
+                    let (okq, Ghost(cq1)) = name_in(t, b, n, m);
+                    if !okq {
+                        proof {
+                            assert forall|e: int| p <= e <= t@.len() implies !#[trigger] target(t@.subrange(p as int, e)) by {
+                                if b <= e {
+                                    lemma_cp_at(q, st@, t@, b as int, n as int, e);
+                                }
+                            }
+                        }
+                        return (None, Ghost(cost + cb + cn + cq1 + 2));
+                    }
+                    proof {
+                        cq = cq1;
+                    }
+                }
                 proof {
+                    lemma_cp_at(q, st@, t@, b as int, n as int, n as int);
+                    if m == 0 {
+                        assert(q(t@.subrange(b as int, n as int)));
+                    }
+                    assert(q(t@.subrange(b as int, n as int)));
+                    assert(cq <= n - b + 3);
+                    assert(m == 0 ==> cq == 0);
                     assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (n <= e
-                        && cat(opt(quantifier()), rem(st@))(t@.subrange(n as int, e))) by {
+                        && cat(opt(quantifier()), rem(q, st@))(t@.subrange(n as int, e))) by {
                         if b <= e {
-                            lemma_cp_at(st@, t@, b as int, n as int, e);
+                            lemma_cp_at(q, st@, t@, b as int, n as int, e);
                         }
                     }
-                    assert forall|e: int| n <= e <= t@.len() implies #[trigger] cat(opt(quantifier()), rem(st@))(
+                    assert forall|e: int| n <= e <= t@.len() implies #[trigger] cat(opt(quantifier()), rem(q, st@))(
                         t@.subrange(n as int, e),
-                    ) == cat(opt(quantifier()), rem(st@))(t@.subrange(n as int, e)) by {
-                        lemma_opt_quant(rem(st@), t@, n as int, e);
+                    ) == cat(opt(quantifier()), rem(q, st@))(t@.subrange(n as int, e)) by {
+                        lemma_opt_quant(rem(q, st@), t@, n as int, e);
                     }
                 }
                 if n < t.len() && (t[n] == 0x3F || t[n] == 0x2A || t[n] == 0x2B) {
                     proof {
                         assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (n
-                            + 1 <= e && rem(st@)(t@.subrange(n + 1, e))) by {
+                            + 1 <= e && rem(q, st@)(t@.subrange(n + 1, e))) by {
                             if n <= e {
-                                lemma_opt_quant(rem(st@), t@, n as int, e);
+                                lemma_opt_quant(rem(q, st@), t@, n as int, e);
                             }
                         }
-                        cost = cost + cb + cn + 2;
+                        cost = cost + cb + cn + cq + 2;
                     }
                     k = n + 1;
                 } else {
                     proof {
                         assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (n
-                            <= e && rem(st@)(t@.subrange(n as int, e))) by {
+                            <= e && rem(q, st@)(t@.subrange(n as int, e))) by {
                             if n <= e {
-                                lemma_opt_quant(rem(st@), t@, n as int, e);
+                                lemma_opt_quant(rem(q, st@), t@, n as int, e);
                             }
                         }
-                        cost = cost + cb + cn + 2;
+                        cost = cost + cb + cn + cq + 2;
                     }
                     k = n;
                 }
@@ -716,7 +801,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 proof {
                     assert forall|e: int| p <= e <= t@.len() implies !#[trigger] target(t@.subrange(p as int, e)) by {
                         if b <= e {
-                            lemma_cp_at(st@, t@, b as int, n as int, e);
+                            lemma_cp_at(q, st@, t@, b as int, n as int, e);
                         }
                     }
                 }
@@ -726,7 +811,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
             if st.is_empty() {
                 let (rf, Ghost(cf)) = rec_close_gt(t, k);
                 proof {
-                    assert(rem(st@) == close_gt_l());
+                    assert(rem(q, st@) == close_gt_l());
                     lemma_one_end_from(target, close_gt_l(), t@, p as int, k as int, rf);
                 }
                 return (rf, Ghost(cost + cf + 1));
@@ -736,21 +821,21 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
             let ghost old_st = st@;
             proof {
                 assert(old_st.last() == top);
-                assert forall|e: int| k <= e <= t@.len() implies #[trigger] rem(old_st)(t@.subrange(k as int, e)) == rem(
+                assert forall|e: int| k <= e <= t@.len() implies #[trigger] rem(q, old_st)(t@.subrange(k as int, e)) == rem(q,
                     old_st,
                 )(t@.subrange(k as int, e)) by {
-                    lemma_rem_at(old_st, t@, k as int, a as int, e);
+                    lemma_rem_at(q, old_st, t@, k as int, a as int, e);
                 }
             }
             if a < t.len() && t[a] == 0x29 {
                 let _ = st.pop();
                 proof {
                     assert(st@ =~= old_st.drop_last());
-                    lemma_rem_starts(st@, quant_c());
+                    lemma_rem_starts(q, st@, quant_c());
                     assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (a + 1
-                        <= e && cat(opt(quantifier()), rem(st@))(t@.subrange(a + 1, e))) by {
+                        <= e && cat(opt(quantifier()), rem(q, st@))(t@.subrange(a + 1, e))) by {
                         if k <= e {
-                            lemma_rem_at(old_st, t@, k as int, a as int, e);
+                            lemma_rem_at(q, old_st, t@, k as int, a as int, e);
                         }
                     }
                 }
@@ -758,9 +843,9 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 if a1 < t.len() && (t[a1] == 0x3F || t[a1] == 0x2A || t[a1] == 0x2B) {
                     proof {
                         assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (a1
-                            + 1 <= e && rem(st@)(t@.subrange(a1 + 1, e))) by {
+                            + 1 <= e && rem(q, st@)(t@.subrange(a1 + 1, e))) by {
                             if a1 <= e {
-                                lemma_opt_quant(rem(st@), t@, a1 as int, e);
+                                lemma_opt_quant(rem(q, st@), t@, a1 as int, e);
                             }
                         }
                         cost = cost + ca + 3;
@@ -769,9 +854,9 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 } else {
                     proof {
                         assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (a1
-                            <= e && rem(st@)(t@.subrange(a1 as int, e))) by {
+                            <= e && rem(q, st@)(t@.subrange(a1 as int, e))) by {
                             if a1 <= e {
-                                lemma_opt_quant(rem(st@), t@, a1 as int, e);
+                                lemma_opt_quant(rem(q, st@), t@, a1 as int, e);
                             }
                         }
                         cost = cost + ca + 3;
@@ -784,7 +869,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                     proof {
                         assert forall|e: int| p <= e <= t@.len() implies !#[trigger] target(t@.subrange(p as int, e)) by {
                             if k <= e {
-                                lemma_rem_at(old_st, t@, k as int, a as int, e);
+                                lemma_rem_at(q, old_st, t@, k as int, a as int, e);
                             }
                         }
                     }
@@ -796,9 +881,9 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 proof {
                     assert(st@ =~= old_st.drop_last().push(nk));
                     assert forall|e: int| p <= e <= t@.len() implies #[trigger] target(t@.subrange(p as int, e)) == (a + 1
-                        <= e && cat(opt(p_s()), cat(p_cp(), rem(st@)))(t@.subrange(a + 1, e))) by {
+                        <= e && cat(opt(p_s()), cat(cp_n(q), rem(q, st@)))(t@.subrange(a + 1, e))) by {
                         if k <= e {
-                            lemma_rem_at(old_st, t@, k as int, a as int, e);
+                            lemma_rem_at(q, old_st, t@, k as int, a as int, e);
                         }
                     }
                     cost = cost + ca + 3;
@@ -809,7 +894,7 @@ pub fn rec_children_close(t: &[u32], p: usize) -> (r: (Option<usize>, Ghost<nat>
                 proof {
                     assert forall|e: int| p <= e <= t@.len() implies !#[trigger] target(t@.subrange(p as int, e)) by {
                         if k <= e {
-                            lemma_rem_at(old_st, t@, k as int, a as int, e);
+                            lemma_rem_at(q, old_st, t@, k as int, a as int, e);
                         }
                     }
                 }
@@ -1211,10 +1296,12 @@ pub proof fn lemma_cs_paren(t: Seq<u32>, m: int, e: int)
         assert(t.subrange(m, m + 1)[0] == t[m]);
     }
     if cat(p_children(), close_gt_l())(t.subrange(m, e)) {
-        lemma_group_form();
+        let qn = p_name_grammar();
+        lemma_children_name();
+        lemma_group_form(qn);
         let q = lemma_mid(p_children(), close_gt_l(), t, m, e);
-        let g = lemma_mid(group(), opt(quantifier()), t, m, q);
-        lemma_cat_lit(str("("), cat(opt(p_s()), cat(p_cp(), gt(0))), t, m, g);
+        let g = lemma_mid(group(qn), opt(quantifier()), t, m, q);
+        lemma_cat_lit(str("("), cat(opt(p_s()), cat(cp_n(qn), gt(qn, 0))), t, m, g);
         assert(t.subrange(m, m + 1)[0] == t[m]);
     }
 }
@@ -1233,13 +1320,16 @@ pub proof fn lemma_cs_hash(t: Seq<u32>, m: int, b: int, e: int)
 {
     lemma_mixed_words();
     if b < t.len() && t[b] == 0x23 {
-        lemma_children_at(t, m, e);
-        if m + 1 <= e && cat(opt(p_s()), cat(p_cp(), rem(seq![0u8])))(t.subrange(m + 1, e)) {
+        let qn = p_name_grammar();
+        lemma_children_name();
+        lemma_nl_of(0);
+        lemma_children_at(qn, t, m, e);
+        if m + 1 <= e && cat(opt(p_s()), cat(cp_n(qn), rem(qn, seq![0u8])))(t.subrange(m + 1, e)) {
             lemma_s_class();
-            lemma_cp_starts();
-            lemma_starts_cat(p_cp(), rem(seq![0u8]), space());
-            lemma_cat_run(opt(p_s()), cat(p_cp(), rem(seq![0u8])), space(), t, m + 1, b, e);
-            lemma_cp_at(seq![0u8], t, b, b, e);
+            lemma_cp_starts(qn);
+            lemma_starts_cat(cp_n(qn), rem(qn, seq![0u8]), space());
+            lemma_cat_run(opt(p_s()), cat(cp_n(qn), rem(qn, seq![0u8])), space(), t, m + 1, b, e);
+            lemma_cp_at(qn, seq![0u8], t, b, b, e);
         }
     } else {
         lemma_mixed_form();
@@ -1284,10 +1374,13 @@ pub proof fn lemma_paren_past(t: Seq<u32>, m: int, b: int, f: int)
 {
     lemma_s_class();
     if cat(p_children(), close_gt_l())(t.subrange(m, f)) {
-        lemma_children_at(t, m, f);
-        lemma_cp_starts();
-        lemma_starts_cat(p_cp(), rem(seq![0u8]), space());
-        lemma_cat_run(opt(p_s()), cat(p_cp(), rem(seq![0u8])), space(), t, m + 1, b, f);
+        let qn = p_name_grammar();
+        lemma_children_name();
+        lemma_nl_of(0);
+        lemma_children_at(qn, t, m, f);
+        lemma_cp_starts(qn);
+        lemma_starts_cat(cp_n(qn), rem(qn, seq![0u8]), space());
+        lemma_cat_run(opt(p_s()), cat(cp_n(qn), rem(qn, seq![0u8])), space(), t, m + 1, b, f);
         assert(t.subrange(b, f).len() >= 1);
     } else {
         lemma_mixed_form();

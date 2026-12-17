@@ -574,7 +574,8 @@ pub open spec fn upper() -> spec_fn(u32) -> bool {
     |x: u32| 0x41 <= x && x <= 0x5A
 }
 
-fn is_upper(x: u32) -> (r: bool)
+/// Whether `x` is a capital letter.
+pub fn is_upper(x: u32) -> (r: bool)
     ensures
         r == upper()(x),
 {
@@ -719,7 +720,7 @@ fn eq_at(t: &[u32], b: usize, r: usize, u: &[u32]) -> (res: (bool, Ghost<nat>))
 }
 
 /// `t[b..r]` is one of the keyword types.
-fn is_kw(t: &[u32], b: usize, r: usize) -> (res: (bool, Ghost<nat>))
+pub fn is_kw(t: &[u32], b: usize, r: usize) -> (res: (bool, Ghost<nat>))
     requires
         b <= r <= t@.len(),
     ensures
@@ -810,7 +811,7 @@ pub fn rec_notation_type(t: &[u32], b: usize) -> (r: (Option<usize>, Ghost<nat>)
 }
 
 /// Where each of the three forms of `AttType S DefaultDecl` can start.
-proof fn lemma_td_starts(t: Seq<u32>, b: int)
+pub proof fn lemma_td_starts(t: Seq<u32>, b: int)
     requires
         0 <= b <= t.len(),
     ensures

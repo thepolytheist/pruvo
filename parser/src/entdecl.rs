@@ -935,7 +935,7 @@ pub proof fn lemma_tag_in(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi:
 /// `ok` exactly when that body does.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-proof fn lemma_value_at(t: Seq<u32>, va: Seq<Att>, lo: int, hi: int, m: int, z: int, k: int, ok: spec_fn(Seq<u32>) -> bool)
+pub proof fn lemma_value_at(t: Seq<u32>, va: Seq<Att>, lo: int, hi: int, m: int, z: int, k: int, ok: spec_fn(Seq<u32>) -> bool)
     requires
         atts_tile(t, va, lo, hi, m),
         lo <= z < hi,

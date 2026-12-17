@@ -1,0 +1,159 @@
+//! The DTD side of the namespace name rules (`nsstage::ns_dtd_stage`) is the spec's checkers'
+//! (`interp::nsnames::dtd_qnames_x`, `dtd_ncnames_x`) at the document's split, on the documents
+//! whose internal subset is read within the budget: on hand-picked documents, and on the W3C suite
+//! once it has been fetched (`scripts/fetch-xmlts.sh`).
+
+mod common;
+
+use pruvo_parser::document::rec_document;
+use pruvo_parser::dtdb::dtd_b_state;
+use pruvo_parser::nsstage::ns_dtd_stage;
+use pruvo_spec::expansion::Budget;
+use pruvo_spec::interp::nsnames::{dtd_ncnames_x, dtd_qnames_x};
+use pruvo_spec::interp::params::ReadBX;
+use vstd::prelude::Ghost;
+
+fn u(s: &str) -> Vec<u32> {
+    s.chars().map(|c| c as u32).collect()
+}
+
+const BUDGET: Budget = Budget {
+    max_depth: 64,
+    max_count: 100_000,
+    max_size: 10_000_000,
+};
+
+/// Ours, after checking it against the spec's; `None` when the stage does not run: the recognizer
+/// rejects the document, its internal subset breaks WFC PEs in Internal Subset, or the budgeted
+/// reading of the subset does not succeed.
+fn agree(t: &[u32]) -> Option<(bool, bool)> {
+    let (s, _) = rec_document(t);
+    let s = s?;
+    let sub = s.doctype.as_ref().and_then(|d| d.subset.as_ref());
+    if !sub.is_none_or(|sub| sub.pes_ok) {
+        return None;
+    }
+    let (e, rb, d, _) = dtd_b_state(t, &s, BUDGET);
+    let o = match (e, rb) {
+        (None, ReadBX::Ok(o, _, _)) => o,
+        _ => return None,
+    };
+    let (q, n, _) = ns_dtd_stage(t, &s, Ghost::assume_new(), &o, &d);
+    let x: Vec<u32> = sub.map_or(Vec::new(), |sub| t[sub.start..sub.end].to_vec());
+    let (i, j) = (s.body.el_start, s.body.el_end);
+    let doc = || {
+        t.iter()
+            .map(|&c| char::from_u32(c).unwrap_or('?'))
+            .collect::<String>()
+    };
+    assert_eq!(q, dtd_qnames_x(t, &x, &o, i), "QName, document {:?}", doc());
+    assert_eq!(
+        n,
+        dtd_ncnames_x(t, &x, &o, i, j),
+        "NCName, document {:?}",
+        doc()
+    );
+    Some((q, n))
+}
+
+#[test]
+fn hand_picked() {
+    let cases: Vec<(&str, bool, bool)> = vec![
+        ("<r/>", true, true),
+        ("<a:r/>", true, true),
+        ("<!DOCTYPE a:r><a:r/>", true, true),
+        ("<!DOCTYPE :r><r/>", false, true),
+        (
+            "<!DOCTYPE r [<!ELEMENT a:b (c:d, (e | f:g)*)>]><r/>",
+            true,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ELEMENT a:b (c:d, (e | :g)*)>]><r/>",
+            false,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ELEMENT a (#PCDATA | b:c | d)*>]><r/>",
+            true,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ELEMENT a (#PCDATA | b:c:d)*>]><r/>",
+            false,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ATTLIST a:b c:d CDATA #IMPLIED>]><r/>",
+            true,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ATTLIST a:b c:: CDATA #IMPLIED>]><r/>",
+            false,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ATTLIST a b NOTATION (n | m:o) #IMPLIED>]><r/>",
+            true,
+            false,
+        ),
+        ("<!DOCTYPE r [<!ENTITY a:b 'x'>]><r/>", true, false),
+        (
+            "<!DOCTYPE r [<!ENTITY a 'x'><!ATTLIST r v CDATA '&a;'>]><r/>",
+            true,
+            true,
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY a:b 'x'><!ATTLIST r v CDATA '&a:b;'>]><r/>",
+            true,
+            false,
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY a 'x&b:c;'><!ENTITY b:c 'y'>]><r/>",
+            true,
+            false,
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY % p:e '<!ELEMENT a EMPTY>'>]><r/>",
+            true,
+            false,
+        ),
+        (
+            "<!DOCTYPE r [<!ENTITY % e '<!ELEMENT a:b:c EMPTY>'>%e;]><r/>",
+            false,
+            true,
+        ),
+        ("<!DOCTYPE r [<!NOTATION n:m SYSTEM 'x'>]><r/>", true, false),
+        ("<!DOCTYPE r [<?p:i x?>]><r/>", true, false),
+        ("<!DOCTYPE r [<!ENTITY a:b 'x'>]><r>&a:b;</r>", true, false),
+        (
+            "<!DOCTYPE r [<!ENTITY a 'x'>]><r v='&a;'>&a;</r>",
+            true,
+            true,
+        ),
+    ];
+    for (doc, wq, wn) in cases {
+        let got = agree(&u(doc)).unwrap_or_else(|| panic!("document {doc} is not compared"));
+        assert_eq!(got, (wq, wn), "document {doc}");
+    }
+}
+
+/// The W3C suite documents up to 2 KiB that reach the stage.
+#[test]
+fn w3c_suite() {
+    let Some(files) = common::suite_files(&["xml"], 2048) else {
+        return;
+    };
+    let mut seen = 0;
+    for (_, b) in &files {
+        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+            if agree(&t).is_some() {
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0);
+    eprintln!("ns_dtd_stage agrees with dtd_qnames_x and dtd_ncnames_x on {seen} W3C documents");
+}
