@@ -8,6 +8,9 @@ use crate::badnames::Names;
 use crate::bind::NONE;
 #[cfg(verus_only)]
 use crate::docroots::root_reach;
+use crate::dtdb::DtdRest;
+#[cfg(verus_only)]
+use crate::dtdb::rest_ok;
 #[cfg(verus_only)]
 use crate::element::Event;
 #[cfg(verus_only)]
@@ -23,15 +26,24 @@ use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
 use crate::rtrefs::{close_a, open_a, wrap};
 use crate::skeleton::Body;
+use crate::skeleton::Skeleton;
+#[cfg(verus_only)]
+use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 use crate::typematch::type_match;
 #[cfg(verus_only)]
 use crate::typematch::{cm, etm, remm};
+use crate::xresult::XGraph;
+#[cfg(verus_only)]
+use crate::xresult::xgraph_ok;
 #[cfg(verus_only)]
 use pruvo_spec::common::{p_s, space};
 #[cfg(verus_only)]
+use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+#[cfg(verus_only)]
 use pruvo_spec::element::{content_with, etag_named, p_element, wfc_element_type_match};
+use pruvo_spec::expansion::Budget;
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{doc_split_raw, element_refs, ref_path, rt_of};
 #[cfg(verus_only)]
@@ -510,6 +522,66 @@ pub proof fn lemma_etm_split(s: Seq<u32>, t: Seq<u32>, x: Seq<u32>, i: int, j: i
             assert(cm()(r));
         }
     }
+}
+
+// --- The stage ------------------------------------------------------------------------------------------
+
+/// **WFC Element Type Match in the replacement texts read in content, for the document `s0`**
+/// (`tree::entities_element_type_match`), once the budgeted reading of its internal subset has
+/// succeeded with the DTD as read `o` and the tables `d`, and the graph `xg` over it is built: the
+/// check from the document element's references over that graph (`doc_etm`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+#[allow(clippy::too_many_arguments)]
+pub fn etm_stage(
+    t: &[u32],
+    s: &Skeleton,
+    Ghost(b): Ghost<Budget>,
+    Ghost(o): Ghost<Seq<u32>>,
+    d: &DtdRest,
+    xg: &XGraph,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(s0): Ghost<Seq<u32>>,
+) -> (r: (bool, Ghost<nat>))
+    requires
+        t@ == pruvo_spec::normalize::le_norm(s0),
+        skeleton_ok(t@, *s),
+        wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
+        rest_ok(t@, *s, b, o, d),
+        xgraph_ok(d, o, xg, bs),
+    ensures
+        r.0 == entities_element_type_match(s0),
+        r.1@ <= etm_cost(
+            s.body.el_end - s.body.el_start,
+            clog(xg.gn.names.v@.len() as nat) as int,
+            rw(xg.rts@, xg.rts@.len() as int),
+            xg.rts@.len() as int,
+        ),
+{
+    hide(rest_ok);
+    let i = s.body.el_start;
+    let j = s.body.el_end;
+    proof {
+        crate::entexempt::lemma_skel_parts(t@, *s);
+        crate::xresult::lemma_split_ctx(t@, *s, b, o, d);
+    }
+    let (ok, Ghost(ns), Ghost(c)) = doc_etm(
+        t,
+        i,
+        j,
+        &xg.gr,
+        xg.rts.as_slice(),
+        &xg.gn.names,
+        xg.gn.ids.as_slice(),
+        &d.ge,
+        Ghost(o),
+        Ghost(bs),
+    );
+    proof {
+        let x = sub_x(t@, skel_subset(*s));
+        lemma_etm_split(s0, t@, x, i as int, j as int, ns);
+    }
+    (ok, Ghost(c))
 }
 
 } // verus!
