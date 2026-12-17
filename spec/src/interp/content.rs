@@ -800,7 +800,7 @@ pub proof fn lemma_empty_vs_stag(r: Lang)
 }
 
 /// A string of `'<' X` where `X` starts with a name starts with `<` and a name start character.
-proof fn lemma_lt_name(x: Lang, b: Lang, t: Seq<u32>)
+pub(crate) proof fn lemma_lt_name(x: Lang, b: Lang, t: Seq<u32>)
     requires
         cat(lit(str("<")), cat(p_name_grammar(), x))(t),
     ensures
