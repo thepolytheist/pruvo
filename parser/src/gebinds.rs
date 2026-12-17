@@ -369,7 +369,7 @@ pub proof fn lemma_at_lt(x: Seq<u32>, n: Seq<u32>, j: int)
 }
 
 /// At an aligned place a [69] `PEReference` cannot start: atoms start with `<` or white space.
-proof fn lemma_no_peref(x: Seq<u32>, b: Seq<int>, k: int, i: int, m: int)
+pub proof fn lemma_no_peref(x: Seq<u32>, b: Seq<int>, k: int, i: int, m: int)
     requires
         atoms_ok(x, b),
         al(x, b, k, i),
