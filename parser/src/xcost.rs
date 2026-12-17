@@ -3,14 +3,43 @@
 //! budget and the reference graph's work.
 
 #[cfg(verus_only)]
+use crate::gebinds::{
+    ge_bound, ge_decl_at, ge_declares, ge_first, lemma_at_any, lemma_gdd, lemma_ge_bridge,
+};
+#[cfg(verus_only)]
+use crate::gerts::{rt_def, rt_ok};
+use crate::getab::GeTab;
+#[cfg(verus_only)]
+use crate::getab::lemma_name_unique;
+#[cfg(verus_only)]
+use crate::norec::rt_switch_count;
+#[cfg(verus_only)]
+use crate::rgraph::tab_ok;
+#[cfg(verus_only)]
+use crate::theorems::{rt_switches, switch_binding_at, switch_bindings};
+#[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
+use pruvo_spec::entities::ge_decl_def;
+#[cfg(verus_only)]
+use pruvo_spec::entity_decl::p_entity_def;
+#[cfg(verus_only)]
+use pruvo_spec::expansion::{replacement_text, rt_of};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::str;
+#[cfg(verus_only)]
+use pruvo_spec::interp::entities::lemma_mid;
+#[cfg(verus_only)]
+use pruvo_spec::interp::unique::{anything, atoms_ok, det2, lemma_markupdecl_det, starts};
+#[cfg(verus_only)]
+use pruvo_spec::params::any_text;
 #[cfg(verus_only)]
 use pruvo_spec::params::{ReadB, dtd_read_b, first_item, measure_inc, read_item_b, read_text_b};
 #[cfg(verus_only)]
 use pruvo_spec::references::p_pe_reference;
 use vstd::prelude::*;
+#[cfg(verus_only)]
+use vstd::set_lib::{lemma_int_range, lemma_len_subset, lemma_map_size, set_int_range};
 
 verus! {
 
@@ -93,6 +122,163 @@ pub proof fn lemma_dtd_out(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
         dtd_read_b(sa, lim, x) matches ReadB::Ok(o, _, u) ==> o.len() <= x.len() + 2 * u.1 + u.2,
 {
     lemma_text_out(lim.0 + 1, sa, lim, Seq::empty(), Seq::empty(), false, Seq::empty(), (0nat, 0nat, 0nat), x);
+}
+
+
+// --- The switches: K of decision 0020 -------------------------------------------------------------
+
+/// Two declarations at one position of `x` name the same entity.
+pub proof fn lemma_at_name(x: Seq<u32>, n1: Seq<u32>, n2: Seq<u32>, i: int)
+    requires
+        ge_decl_at(x, n1, i, p_entity_def()),
+        ge_decl_at(x, n2, i, p_entity_def()),
+    ensures
+        n1 == n2,
+{
+    let len = x.len() as int;
+    let e1 = lemma_mid(ge_decl_def(n1, p_entity_def()), any_text(), x, i, len);
+    let e2 = lemma_mid(ge_decl_def(n2, p_entity_def()), any_text(), x, i, len);
+    lemma_gdd(n1, p_entity_def(), x.subrange(i, e1));
+    lemma_gdd(n2, p_entity_def(), x.subrange(i, e2));
+    lemma_markupdecl_det(anything());
+    reveal(det2);
+    assert(anything()(x.subrange(e1, e1)));
+    assert(anything()(x.subrange(e2, e2)));
+    assert(starts(anything(), x, e1));
+    assert(starts(anything(), x, e2));
+    assert(e1 == e2);
+    lemma_name_unique(x.subrange(i, e1), n1, n2);
+}
+
+/// The entries among the first `m` whose replacement text holds a switch, as a set.
+pub open spec fn sw_set(rts: Seq<Option<Vec<u32>>>, m: int) -> Set<int> {
+    set_int_range(0, m).filter(|i: int| rts[i] is Some && rt_switches(rts[i]->Some_0@))
+}
+
+/// `sw_set` counts `rt_switch_count`.
+proof fn lemma_sw_set(rts: Seq<Option<Vec<u32>>>, m: int)
+    requires
+        0 <= m,
+    ensures
+        sw_set(rts, m).len() == rt_switch_count(rts, m),
+    decreases m,
+{
+    broadcast use vstd::set::lemma_set_filter;
+    lemma_int_range(0, m);
+    if m > 0 {
+        lemma_int_range(0, m - 1);
+    }
+    if m == 0 {
+        assert(sw_set(rts, m) =~= Set::<int>::empty());
+    } else {
+        lemma_sw_set(rts, m - 1);
+        if rts[m - 1] is Some && rt_switches(rts[m - 1]->Some_0@) {
+            assert(sw_set(rts, m) =~= sw_set(rts, m - 1).insert(m - 1));
+        } else {
+            assert(sw_set(rts, m) =~= sw_set(rts, m - 1));
+        }
+    }
+}
+
+/// The positions among the first `m` of `o` where a switch binding starts, as a set.
+pub open spec fn sb_set(o: Seq<u32>, m: int) -> Set<int> {
+    set_int_range(0, m).filter(|p: int| switch_binding_at(o, p))
+}
+
+/// `sb_set` counts `switch_bindings`.
+proof fn lemma_sb_set(o: Seq<u32>, m: int)
+    requires
+        0 <= m,
+    ensures
+        sb_set(o, m).len() == switch_bindings(o, m),
+    decreases m,
+{
+    broadcast use vstd::set::lemma_set_filter;
+    lemma_int_range(0, m);
+    if m > 0 {
+        lemma_int_range(0, m - 1);
+    }
+    if m == 0 {
+        assert(sb_set(o, m) =~= Set::<int>::empty());
+    } else {
+        lemma_sb_set(o, m - 1);
+        if switch_binding_at(o, m - 1) {
+            assert(sb_set(o, m) =~= sb_set(o, m - 1).insert(m - 1));
+        } else {
+            assert(sb_set(o, m) =~= sb_set(o, m - 1));
+        }
+    }
+}
+
+/// An entry with a switch is a switch binding at its entity's first declaration.
+proof fn lemma_entry_sb(rts: Seq<Option<Vec<u32>>>, g: &GeTab, o: Seq<u32>, bs: Seq<int>, i: int)
+    requires
+        atoms_ok(o, bs),
+        0 <= i < rts.len(),
+        rts.len() == g.gnm@.len(),
+        rt_ok(rts, g, o, i),
+        rts[i] is Some,
+        rt_switches(rts[i]->Some_0@),
+    ensures
+        switch_binding_at(o, ge_first(o, g.gnm@[i])),
+        ge_decl_at(o, g.gnm@[i], ge_first(o, g.gnm@[i]), p_entity_def()),
+        0 <= ge_first(o, g.gnm@[i]) < o.len(),
+{
+    let r = rts[i]->Some_0@;
+    let n = g.gnm@[i];
+    reveal(rt_ok);
+    assert(ge_bound(o, n, rt_def(r)));
+    lemma_at_any(o, n, ge_first(o, n), rt_def(r));
+    lemma_ge_bridge(o, bs, n, rt_def(r));
+    assert(rt_def(r) =~= (|t: Seq<u32>| replacement_text(t, r)));
+    assert(rt_of(o, n, r));
+    assert(ge_declares(o, n));
+}
+
+/// **The table's entries with a switch are at most K**: each is the binding declaration of its own
+/// entity, which starts at its own position of the DTD as read `o` (`theorems::switch_bindings`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_switches_le(rts: Seq<Option<Vec<u32>>>, g: &GeTab, o: Seq<u32>, bs: Seq<int>)
+    requires
+        atoms_ok(o, bs),
+        tab_ok(g, o),
+        rts.len() == g.gnm@.len(),
+        forall|i: int| 0 <= i < rts.len() ==> #[trigger] rt_ok(rts, g, o, i),
+    ensures
+        rt_switch_count(rts, rts.len() as int) <= switch_bindings(o, o.len() as int),
+{
+    hide(rt_ok);
+    hide(switch_binding_at);
+    hide(ge_decl_at);
+    hide(rt_switches);
+    broadcast use vstd::set::lemma_set_filter;
+    let m = rts.len() as int;
+    let l = o.len() as int;
+    lemma_int_range(0, m);
+    lemma_int_range(0, l);
+    let f = |i: int| ge_first(o, g.gnm@[i]);
+    let s1 = sw_set(rts, m);
+    let s2 = sb_set(o, l);
+    lemma_sw_set(rts, m);
+    lemma_sb_set(o, l);
+    assert forall|i: int| #[trigger] s1.contains(i) implies s2.contains(f(i)) by {
+        lemma_entry_sb(rts, g, o, bs, i);
+    }
+    assert(s1.injective_on(f)) by {
+        assert forall|i: int, j: int| s1.contains(i) && s1.contains(j) && #[trigger] f(i) == #[trigger] f(j) implies i == j by {
+            lemma_entry_sb(rts, g, o, bs, i);
+            lemma_entry_sb(rts, g, o, bs, j);
+            lemma_at_name(o, g.gnm@[i], g.gnm@[j], f(i));
+        }
+    }
+    let img = s1.map(f);
+    lemma_map_size(s1, img, f);
+    assert(img.subset_of(s2)) by {
+        assert forall|p: int| #[trigger] img.contains(p) implies s2.contains(p) by {
+            let i = choose|i: int| s1.contains(i) && f(i) == p;
+        }
+    }
+    lemma_len_subset(img, s2);
 }
 
 } // verus!
