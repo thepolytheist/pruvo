@@ -591,6 +591,8 @@ pub open spec fn raw_graph_ok(tr: &Tree, rg: &RawGraph, x1: Seq<u32>, bs: Seq<in
     &&& graph_ok(rg.gr.adj@)
     &&& esum(rg.gr.adj@, rg.gr.adj@.len() as int) <= 2 * rw(rg.rts@, rg.rts@.len() as int)
     &&& rg.rts@.len() == gnm.len()
+    &&& rw(rg.rts@, rg.rts@.len() as int) <= lens(tv)
+    &&& rg.gn.names.v@.len() <= lens(tv)
 }
 
 /// The cost of `raw_graph`: the table, the names and their sort, the replacement texts, and the graph.

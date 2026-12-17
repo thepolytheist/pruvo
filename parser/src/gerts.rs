@@ -142,6 +142,7 @@ pub fn def_rt(t: &[u32], a: usize, b: usize, Ghost(n): Ghost<Seq<u32>>) -> (r: (
                 && r.0->Some_0@ == o),
         a < r.1 <= r.2 < b,
         t@.subrange(r.1 as int, r.2 as int) == n,
+        r.0 is Some ==> r.0->Some_0@.len() + 1 <= b - a,
         r.3@ <= 75 * (b - a) + 60,
 {
     hide(ge_decl_named);
@@ -189,6 +190,10 @@ pub fn def_rt(t: &[u32], a: usize, b: usize, Ghost(n): Ghost<Seq<u32>>) -> (r: (
             assert forall|o2: Seq<u32>| #[trigger] replacement_text(d, o2) == (o is Some && o->Some_0@ == o2) by {
                 assert(in_t_star(rt_item(), t@.subrange(p + 1, f - 1), o2) == (o is Some && o->Some_0@ == o2));
             }
+            if o is Some {
+                assert(replacement_text(d, o->Some_0@));
+                pruvo_spec::interp::fuel::lemma_rt_len(d, o->Some_0@);
+            }
         }
         (o, n0, n1, Ghost(c0 + c1 + c2 + 1))
     } else {
@@ -200,6 +205,42 @@ pub fn def_rt(t: &[u32], a: usize, b: usize, Ghost(n): Ghost<Seq<u32>>) -> (r: (
 }
 
 // --- The table --------------------------------------------------------------------------------------
+
+/// A table of empty entries sums to nothing.
+proof fn lemma_rw_none(a: Seq<Option<Vec<u32>>>, n: int)
+    requires
+        0 <= n <= a.len(),
+        forall|i: int| 0 <= i < n ==> #[trigger] a[i] is None,
+    ensures
+        crate::rgraph::rw(a, n) == 0,
+    decreases n,
+{
+    if n > 0 {
+        lemma_rw_none(a, n - 1);
+    }
+}
+
+/// Filling an empty entry adds its text's length and one to the table's sum, if it is a text.
+proof fn lemma_rw_set(a: Seq<Option<Vec<u32>>>, i: int, v: Option<Vec<u32>>, n: int)
+    requires
+        0 <= i < a.len(),
+        0 <= n <= a.len(),
+        a[i] is None,
+    ensures
+        crate::rgraph::rw(a.update(i, v), n) == crate::rgraph::rw(a, n) + if i < n {
+            match v {
+                Some(r) => r@.len() + 1,
+                None => 0,
+            }
+        } else {
+            0
+        },
+    decreases n,
+{
+    if n > 0 {
+        lemma_rw_set(a, i, v, n - 1);
+    }
+}
 
 /// Entry `i` of the table `rts` is the replacement text that `pre` binds to the general entity
 /// `g.gnm[i]`, if any (`ge_bound(pre, n, rt_def(o))`).
@@ -250,10 +291,12 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
         r.0@.len() == g.gnm@.len(),
         forall|i: int| 0 <= i < g.gnm@.len() ==> rt_ok(r.0@, g, pre, i),
         r.1@ <= 136 * lens(tv) + tv.len() + 2 * g.gnm@.len() + 2,
+        crate::rgraph::rw(r.0@, r.0@.len() as int) <= lens(tv),
 {
     hide(ge_ok);
     hide(ge_bound);
     hide(rt_ok);
+    hide(crate::rgraph::rw);
     proof {
         reveal(ge_ok);
         assert(tr.infos@.len() == tv.len() && tr.gids@.len() == tv.len());
@@ -281,6 +324,7 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
     let mut k: usize = 0;
     proof {
         assert(tv.subrange(0, 0).len() == 0);
+        lemma_rw_none(rts@, rts@.len() as int);
         assert(rts_at(rts@, g, pre, 0, 0)) by {
             assert forall|i: int| 0 <= i < rts@.len() implies !(g.gk@[i] != NONE && before(g, i, 0, 0)) by {}
         }
@@ -297,6 +341,7 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
             k <= nk,
             rts_at(rts@, g, pre, k as int, 0),
             cost <= 136 * lens(tv.subrange(0, k as int)) + k + 2 * glen,
+            crate::rgraph::rw(rts@, rts@.len() as int) <= lens(tv.subrange(0, k as int)),
         decreases nk - k,
     {
         let t = tr.texts[k].as_slice();
@@ -330,6 +375,7 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
                 q < ni ==> items@[q as int].start == pos,
                 q == ni && ni > 0 ==> pos == t@.len(),
                 rts_at(rts@, g, pre, k as int, q as int),
+                crate::rgraph::rw(rts@, rts@.len() as int) <= base + pos,
                 ck <= 136 * pos,
             decreases ni - q,
         {
@@ -363,6 +409,15 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
                     assert(forall|def: Lang| #[trigger] ge_bound(pre, n, def) == ge_decl_def(n, def)(item_text(tr.infos@, tv, k as int, q as int)));
                 }
                 let (o, _n0, _n1, Ghost(c1)) = def_rt(t, it.start, it.end, Ghost(n));
+                proof {
+                    assert(r0[i as int] is None) by {
+                        if r0[i as int] is Some {
+                            assert(g.gk@[i as int] != NONE && before(g, i as int, k as int, q as int));
+                            assert(false);
+                        }
+                    }
+                    lemma_rw_set(r0, i as int, o, r0.len() as int);
+                }
                 rts.set(i, o);
                 proof {
                     cq = c1 + 1;

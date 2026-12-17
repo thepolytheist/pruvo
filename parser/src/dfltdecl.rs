@@ -506,9 +506,36 @@ pub open spec fn tab_next(tr: &Tree, gk: Seq<usize>, gq: Seq<usize>, q: int) -> 
     }
 }
 
-/// The bound on the cost of the loop of `dflt_declared` before item `q`.
+/// The bound on the cost of the loop of `dflt_declared` before item `q`: a step per item, three
+/// per character of the items before it (each `AttlistDecl`'s scan), three per `AttlistDecl`, and
+/// `ub` per one with references.
 pub open spec fn cost_cap(t0: Seq<u32>, v: Seq<Item>, q: int, ln: nat, ub: int) -> int {
-    q + att_upto(t0, v, q).len() * (3 * ln + 3) + atts_with_refs(att_upto(t0, v, q), att_upto(t0, v, q).len() as int) * ub
+    q + 3 * crate::dtree::pos(v, q, t0.len() as int) + 3 * att_upto(t0, v, q).len() + atts_with_refs(
+        att_upto(t0, v, q),
+        att_upto(t0, v, q).len() as int,
+    ) * ub
+}
+
+/// Item `q` spans `[pos(q), pos(q + 1))` of the subset's own text.
+proof fn lemma_pos_step(tr: &Tree, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>, q: int)
+    requires
+        tree_in(tr, gnm, tv),
+        0 <= q < tr.infos@[0].items@.len(),
+    ensures
+        crate::dtree::pos(tr.infos@[0].items@, q, tv[0].len() as int) == tr.infos@[0].items@[q].start,
+        crate::dtree::pos(tr.infos@[0].items@, q + 1, tv[0].len() as int) == tr.infos@[0].items@[q].end,
+        tr.infos@[0].items@[q].start < tr.infos@[0].items@[q].end <= tv[0].len(),
+{
+    let t0 = tv[0];
+    let v = tr.infos@[0].items@;
+    assert(root_ok(tr, gnm, tv));
+    assert(items_tile(t0, v, 0, t0.len() as int, subset_kind())) by {
+        reveal(crate::dtree::info_ok);
+    }
+    assert(crate::skeleton::item_ok(t0, v[q]));
+    if q + 1 < v.len() {
+        assert(v[q].end == v[q + 1].start);
+    }
 }
 
 /// The tree has a root, whose text is the first.
@@ -584,7 +611,10 @@ proof fn lemma_tab_init(tr: &Tree, gk: Seq<usize>, gq: Seq<usize>, gnm: Seq<Seq<
     assert(att_upto(t0, v, 0) =~= Seq::<(Seq<u32>, Seq<u32>)>::empty());
     assert(atts_with_refs(att_upto(t0, v, 0), 0) == 0);
     assert(0 * ub == 0) by (nonlinear_arith);
-    assert(0 * (3 * lens(tv) + 3) == 0) by (nonlinear_arith);
+    assert(items_tile(t0, v, 0, t0.len() as int, subset_kind())) by {
+        reveal(crate::dtree::info_ok);
+    }
+    assert(crate::dtree::pos(v, 0, t0.len() as int) == 0);
 }
 
 /// The table before item `q` of the loop is what `att_declared` reads there (`snap_ok`).
@@ -726,9 +756,10 @@ proof fn lemma_not_att(t0: Seq<u32>, v: Seq<Item>, q: int, ln: nat, ub: int)
     requires
         0 <= q < v.len(),
         !(v[q].kind == Part::Decl && p_attlist_decl()(sub(t0, v[q]))),
+        crate::dtree::pos(v, q, t0.len() as int) <= crate::dtree::pos(v, q + 1, t0.len() as int),
     ensures
         att_upto(t0, v, q + 1) == att_upto(t0, v, q),
-        cost_cap(t0, v, q + 1, ln, ub) == cost_cap(t0, v, q, ln, ub) + 1,
+        cost_cap(t0, v, q, ln, ub) + 1 <= cost_cap(t0, v, q + 1, ln, ub),
 {
     assert(att_upto(t0, v, q + 1) =~= att_upto(t0, v, q));
 }
@@ -820,8 +851,23 @@ proof fn lemma_att_step(
     }
     let j = u0.len() as int;
     let kk = atts_with_refs(u0, j);
-    assert((j + 1) * (3 * ln + 3) == j * (3 * ln + 3) + 3 * ln + 3) by (nonlinear_arith);
+    lemma_pos_step(tr, gnm, tv, q);
     assert((kk + 1) * ub == kk * ub + ub) by (nonlinear_arith);
+}
+
+/// The cost of `dflt_declared` over Bind's tree `tr` with `n` general entities and texts `tv`,
+/// when `rr` is the size of the raw graph's replacement texts: three steps per entity, a step per
+/// item, three per character of the subset and per `AttlistDecl`, and `decl_bound` per
+/// `AttlistDecl` with references.
+pub open spec fn dflt_declared_bound(tr: &Tree, n: nat, tv: Seq<Seq<u32>>, rr: int) -> int {
+    let af = crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0);
+    3 * n + tr.infos@[0].items@.len() + 2 + 3 * lens(tv) + 3 * af.len() + atts_with_refs(af, af.len() as int) * decl_bound(
+        n as int,
+        lens(tv),
+        tv.len() as int,
+        rr,
+        lens(tv) as int,
+    )
 }
 
 /// **WFC Entity Declared on the default values of the internal subset itself**: whether every
@@ -848,11 +894,7 @@ pub fn dflt_declared(
         raw_graph_ok(tr, rg, x1, bs, gnm, tv),
     ensures
         res.0 == atts_ok(crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0)),
-        res.1@ <= 3 * n + tr.infos@[0].items@.len() + 2 + crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() * (3
-            * lens(tv) + 3) + atts_with_refs(
-            crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0),
-            crate::toproots::att_from(tv[0], tr.infos@[0].items@, 0).len() as int,
-        ) * decl_bound(n as int, lens(tv), tv.len() as int, rw(rg.rts@, rg.rts@.len() as int), lens(tv) as int),
+        res.1@ <= dflt_declared_bound(tr, n as nat, tv, rw(rg.rts@, rg.rts@.len() as int)),
 {
     hide(decl_ok);
     hide(decl_bound);
@@ -913,6 +955,7 @@ pub fn dflt_declared(
             g.gq@.len() == n,
             tab_at(tr, g.gk@, g.gq@, gnm, tv, q as int),
             ln == lens(tv),
+            t0.len() <= ln,
             rr == rw(rg.rts@, rg.rts@.len() as int),
             ub == decl_bound(n as int, ln, tv.len() as int, rr, ln as int),
             ok == atts_ok(att_upto(t0, v, q as int)),
@@ -924,6 +967,7 @@ pub fn dflt_declared(
         let ghost gq0 = g.gq@;
         proof {
             lemma_item_facts(tr, gnm, tv, q as int);
+            lemma_pos_step(tr, gnm, tv, q as int);
         }
         match it.kind {
             Part::Decl => {
