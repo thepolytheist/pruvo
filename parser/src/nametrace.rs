@@ -732,4 +732,116 @@ pub proof fn lemma_events_names(t: Seq<u32>, i: int, j: int, evs: Seq<Event>)
     lemma_walk(t, i, j, evs, i, gl, 0, 1, true, n0);
 }
 
+// --- A replacement text, wrapped ----------------------------------------------------------------------------
+
+/// An end tag that ends where `</a>` does is `</a>`: a `<` inside it is not allowed.
+pub proof fn lemma_etag_suffix(w: Seq<u32>, m: int)
+    requires
+        w.len() >= 4,
+        w.subrange(w.len() - 4, w.len() as int) == crate::rtrefs::close_a(),
+        0 <= m <= w.len(),
+        p_etag()(w.subrange(m, w.len() as int)),
+    ensures
+        m == w.len() - 4,
+{
+    use pruvo_spec::common::{p_s, space};
+    reveal_strlit("</");
+    reveal_strlit(">");
+    assert(str("</") =~= seq![0x3Cu32, 0x2F]);
+    assert(str(">") =~= seq![0x3Eu32]);
+    let s = w.subrange(m, w.len() as int);
+    let n = s.len() as int;
+    let l = w.len() as int;
+    let rest2 = cat(opt(p_s()), lit(str(">")));
+    let rest1 = cat(pruvo_spec::names::p_name_grammar(), rest2);
+    assert(s.subrange(0, n) =~= s);
+    crate::seq::lemma_cat_lit(str("</"), rest1, s, 0, n);
+    let q = pruvo_spec::interp::entities::lemma_mid(pruvo_spec::names::p_name_grammar(), rest2, s, 2, n);
+    let q2 = pruvo_spec::interp::entities::lemma_mid(opt(p_s()), lit(str(">")), s, q, n);
+    assert(q2 == n - 1);
+    let nm = s.subrange(2, q);
+    pruvo_spec::interp::names::lemma_name_grammar(nm);
+    assert(q > 2);
+    assert(w.subrange(l - 4, l)[0] == w[l - 4]);
+    assert(w[l - 4] == 0x3C);
+    if m < l - 4 {
+        let idx = l - 4 - m;
+        assert(s[idx] == w[l - 4]);
+        assert(s.subrange(0, 2)[1] == s[1]);
+        if idx >= 2 {
+            if idx < q {
+                assert(nm[idx - 2] == s[idx]);
+                assert(!pruvo_spec::names::name_char()(0x3C)) by {
+                    reveal(pruvo_spec::names::p_name_char);
+                }
+            } else if idx < n - 1 {
+                if q < q2 {
+                    pruvo_spec::interp::grammar::lemma_plus_class(space(), s.subrange(q, q2));
+                    assert(s.subrange(q, q2)[idx - q] == s[idx]);
+                }
+            } else {
+                assert(s.subrange(n - 1, n)[0] == s[n - 1]);
+            }
+        }
+    }
+}
+
+/// **A replacement text's names trace, from the events of it wrapped in `<a>` and `</a>`**: what
+/// the events after the first contribute.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_rt_names(r: Seq<u32>, evs: Seq<Event>)
+    requires
+        tiles(crate::rtrefs::wrap(r), evs, 0, crate::rtrefs::wrap(r).len() as int),
+        p_element()(crate::rtrefs::wrap(r)),
+    ensures
+        evs.len() >= 1,
+        g_content(g_names(), g_at(g_names(), evs.len() as nat))(r, ev_seg(crate::rtrefs::wrap(r), evs, 1, evs.len() as int)),
+{
+    let w = crate::rtrefs::wrap(r);
+    let len = w.len() as int;
+    let dm = (evs.len() + 1) as nat;
+    assert(w.subrange(0, len) =~= w);
+    crate::typematch::lemma_tiles_nonempty(w, evs, 0, len);
+    crate::typematch::lemma_ev_at(w, evs, 0, len, 0);
+    let e0 = evs[0];
+    crate::typematch::lemma_first_tag(w, e0, len);
+    crate::typematch::lemma_event_tag(w, e0);
+    crate::rtrefs::lemma_open_a();
+    assert(w.subrange(0, 3) =~= crate::rtrefs::open_a());
+    // The first event is `<a>`.
+    assert(e0.kind == Kind::STag && e0.end == 3) by {
+        if e0.kind == Kind::EmptyTag {
+            assert(!p_stag()(w.subrange(0, 3)));
+        }
+        assert(p_stag()(w.subrange(0, e0.end as int)));
+    }
+    assert(tag_found(w, 0, Some((3usize, false))));
+    lemma_depth_start(w, 0, Some((3usize, false)));
+    let gl = sb(dm, 1);
+    reveal_with_fuel(ev_seg, 2);
+    assert(ev_seg(w, evs, 1, 1) =~= Seq::<Seq<u32>>::empty());
+    assert forall|e: int, o: Seq<Seq<u32>>| 3 <= e <= w.len() && #[trigger] st(dm, 1, true)(w.subrange(3, e), o) implies gl(
+        w.subrange(3, e),
+        Seq::<Seq<u32>>::empty() + o,
+    ) by {
+        assert(Seq::<Seq<u32>>::empty() + o =~= o);
+    }
+    lemma_walk(w, 0, len, evs, 3, gl, 1, 1, true, 1);
+    let u = ev_seg(w, evs, 1, evs.len() as int);
+    let s3 = w.subrange(3, len);
+    let (e, f) = lemma_close_out(dm, 1, s3, u);
+    assert(sb(dm, 0)(s3.subrange(e, s3.len() as int), u.subrange(f, u.len() as int)));
+    assert(s3.subrange(0, e) =~= s3);
+    assert(u.subrange(0, f) =~= u);
+    let ct = g_content(g_names(), g_at(g_names(), (dm - 1) as nat));
+    let (m, fm) = lemma_cat_out(ct, etg(), s3, u);
+    assert(w.subrange(3 + m, len) =~= s3.subrange(m, s3.len() as int));
+    assert(w.subrange(len - 4, len) =~= crate::rtrefs::close_a());
+    lemma_etag_suffix(w, 3 + m);
+    assert(s3.subrange(0, m) =~= r);
+    assert(u.subrange(fm, u.len() as int).len() == 0);
+    assert(u.subrange(0, fm) =~= u);
+}
+
 } // verus!
