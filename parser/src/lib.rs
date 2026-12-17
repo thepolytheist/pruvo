@@ -138,6 +138,18 @@
 //! ([`splitok`]): `constraint(w)(s)` is `parts_ok`, a conjunction of the predicates the
 //! parser's checks decide over the document element's references, the default values' roots,
 //! the subset's own declarations, and the texts themselves (`lemma_parts_ok`).
+//!
+//! The first of those eight constraints the document breaks ([`xresult::first_broken`]), once
+//! the budgeted reading has succeeded and handed on its tables ([`dtdb::dtd_b_state`]): the
+//! checks run over the graph of the DTD as read, the default values' roots, the subset's own
+//! declarations and the texts, and each constraint is read off them as `parts_ok` states it,
+//! with where Entity Declared applies read off the skeleton's prolog
+//! ([`xresult::lemma_declaring_skel`]).
+//!
+//! The outcome of expansion, proven to be `expansion::spec_expansion_result`
+//! ([`xoutcome::expansion_result`]): the budgeted reading's first event, then the first broken
+//! constraint, then the limits the document's expansions exceed ([`xoutcome::limits_of`]), for a
+//! document whose internal subset meets WFC PEs in Internal Subset.
 
 #![forbid(unsafe_code)]
 
@@ -219,3 +231,5 @@ pub mod toproots;
 pub mod typematch;
 pub mod uniqueatt;
 pub mod xmldecl;
+pub mod xoutcome;
+pub mod xresult;

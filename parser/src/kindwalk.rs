@@ -150,7 +150,7 @@ pub proof fn lemma_doc_sa(t: Seq<u32>, s: Skeleton)
 // --- The DTD as read -----------------------------------------------------------------------------------
 
 /// The DTD as read, when the reading succeeds, splits into declarations and white space.
-proof fn lemma_read_atoms(sa: bool, x: Seq<u32>)
+pub proof fn lemma_read_atoms(sa: bool, x: Seq<u32>)
     ensures
         dtd_read(sa, x) matches Read::Ok(o, _) ==> atoms(o),
 {

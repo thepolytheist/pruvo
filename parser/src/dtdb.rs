@@ -4,10 +4,18 @@
 //! the outcome of expansion (`expansion::spec_expansion_result`, through `dtd_fails` and
 //! `dtd_limit`). A reading that succeeds is returned for the stages after it.
 
+use crate::bind::Tree;
 use crate::bind::bind_read;
+#[cfg(verus_only)]
+use crate::dtree::{info_ok, lens};
 #[cfg(verus_only)]
 use crate::entexempt::lemma_skel_parts;
 use crate::entexempt::xml_standalone;
+#[cfg(verus_only)]
+use crate::gepos::gpos_ok;
+use crate::getab::GeTab;
+#[cfg(verus_only)]
+use crate::getab::{ge_ok, names_within};
 #[cfg(verus_only)]
 use crate::kindwalk::lemma_doc_sa;
 #[cfg(verus_only)]
@@ -27,12 +35,14 @@ use pruvo_spec::expansion::{
 };
 use pruvo_spec::interp::params::ReadBX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::{lemma_dtd_read_b_cases, mv, rbx_view, read_rule};
+use pruvo_spec::interp::params::{
+    lemma_dtd_read_b, lemma_dtd_read_b_cases, mv, rbx_view, read_rule, strip,
+};
 #[cfg(verus_only)]
 use pruvo_spec::interp::split::lemma_doc_split_unique;
 use pruvo_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, doc_standalone, dtd_read_b};
+use pruvo_spec::params::{Read, ReadB, doc_standalone, dtd_read, dtd_read_b};
 #[cfg(verus_only)]
 use pruvo_spec::rules::Rule;
 use vstd::prelude::*;
@@ -139,14 +149,47 @@ pub open spec fn dtdb_cost(t: Seq<u32>, s: Skeleton, b: Budget) -> int {
         + 7
 }
 
+/// What the stages after a budgeted reading that succeeds need: the document's standalone flag,
+/// Bind's tree of the internal subset (`tv`) numbered by the reading's own table of general
+/// entities (`ge`), and where each entity's binding declaration starts (`gs`) and ends (`gend`) in
+/// the DTD as read (`gepos`).
+pub struct DtdRest {
+    pub sa: bool,
+    pub tr: Tree,
+    pub ge: GeTab,
+    pub gend: Vec<usize>,
+    pub gs: Ghost<Seq<int>>,
+    pub tv: Ghost<Seq<Seq<u32>>>,
+}
+
+/// `d` describes the budgeted reading of the internal subset of the document `t` with the skeleton
+/// `s` and the budget `b`, which succeeds with the DTD as read `o`, the same as the reading without
+/// a budget.
+pub open spec fn rest_ok(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest) -> bool {
+    let x = sub_x(t, skel_subset(s));
+    let tv = d.tv@;
+    &&& d.sa == doc_standalone(t)
+    &&& dtd_read_b(d.sa, budget_lim(b), x) matches ReadB::Ok(o2, _, _) && o2 == o
+    &&& dtd_read(d.sa, x) matches Read::Ok(o3, _) && o3 == o
+    &&& ge_ok(&d.tr, &d.ge, o, tv)
+    &&& names_within(d.ge.gnm@, tv)
+    &&& gpos_ok(d.ge.gk@, d.ge.gnm@, d.gs@, d.gend@, o)
+    &&& d.tr.texts@.len() == tv.len()
+    &&& forall|k: int| 0 <= k < tv.len() ==> #[trigger] d.tr.texts@[k]@ == tv[k]
+    &&& forall|k: int| 0 <= k < tv.len() ==> info_ok(tv[k], #[trigger] d.tr.infos@[k], tv)
+    &&& tv.len() > 0 && tv[0] == x
+    &&& lens(tv) == tree_sum(x, true)
+    &&& tv.len() == tree_sum(x, false)
+}
+
 /// The budgeted reading of the internal subset of the document `t` with the skeleton `s` and the
 /// budget `b` (`r.1`), and the outcome of expansion when the reading's first event decides it
 /// (`r.0`): a failure (`WFC-ENTITY-DECLARED`, `WFC-NO-RECURSION`, `WFC-PE-BETWEEN-DECLARATIONS`)
 /// or a limit (depth, count, size). When the reading succeeds, `r.0` is `None` and the outcome
-/// is decided by the stages after it.
+/// is decided by the stages after it, from the tables in `r.2`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionResult>, ReadBX, Ghost<nat>))
+pub fn dtd_b_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionResult>, ReadBX, DtdRest, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
@@ -155,9 +198,11 @@ pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<Expansion
         r.0 matches Some(e) ==> e == spec_expansion_result(t@, b),
         r.0 is None ==> r.1 is Ok && (forall|rule: Rule| !#[trigger] dtd_fails(t@, b, rule)) && (forall|l: Limit|
             !#[trigger] dtd_limit(t@, b, l)),
-        r.2@ <= dtdb_cost(t@, *s, b),
+        r.1 matches ReadBX::Ok(o, _, _) ==> rest_ok(t@, *s, b, o@, &r.2),
+        r.3@ <= dtdb_cost(t@, *s, b),
 {
     hide(dtd_read_b);
+    hide(dtd_read);
     hide(spec_expansion_result);
     hide(dtd_fails);
     hide(dtd_limit);
@@ -192,7 +237,8 @@ pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<Expansion
     proof {
         assert(mv(lim) == budget_lim(b));
     }
-    let (rb, Ghost(c2), _ge, _gids, _gend, Ghost(_gs)) = read_budgeted(&mut out, sa, lim);
+    let ghost out0 = out;
+    let (rb, Ghost(c2), ge, gids, gend, Ghost(gs)) = read_budgeted(&mut out, sa, lim);
     let e = match &rb {
         ReadBX::Fail(rule) => {
             Some(ExpansionResult::NotWellFormed(*rule))
@@ -207,7 +253,35 @@ pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<Expansion
         },
         _ => None,
     };
-    (e, rb, Ghost(c0 + c1 + c2 + 1))
+    let mut tr = out.tr;
+    tr.gids = gids;
+    let d = DtdRest { sa, tr, ge, gend, gs: Ghost(gs), tv: out.tv };
+    proof {
+        assert(out == out0);
+        if rb is Ok {
+            lemma_dtd_read_b(sa, budget_lim(b), xs);
+            assert(strip(dtd_read_b(sa, budget_lim(b), xs)) == dtd_read(sa, xs));
+        }
+    }
+    (e, rb, d, Ghost(c0 + c1 + c2 + 1))
+}
+
+/// The budgeted reading of the internal subset of the document `t` with the skeleton `s` and the
+/// budget `b` (`r.1`), and the outcome of expansion when the reading's first event decides it
+/// (`r.0`), as `dtd_b_state` finds them.
+pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionResult>, ReadBX, Ghost<nat>))
+    requires
+        skeleton_ok(t@, *s),
+        crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
+    ensures
+        rbx_view(r.1) == dtd_read_b(doc_standalone(t@), budget_lim(b), sub_x(t@, skel_subset(*s))),
+        r.0 matches Some(e) ==> e == spec_expansion_result(t@, b),
+        r.0 is None ==> r.1 is Ok && (forall|rule: Rule| !#[trigger] dtd_fails(t@, b, rule)) && (forall|l: Limit|
+            !#[trigger] dtd_limit(t@, b, l)),
+        r.2@ <= dtdb_cost(t@, *s, b),
+{
+    let (e, rb, _d, c) = dtd_b_state(t, s, b);
+    (e, rb, c)
 }
 
 } // verus!

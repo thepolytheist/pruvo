@@ -107,8 +107,10 @@ The project is built in layers, and today only the first one has real code:
   subset, both as written and as read (`rtitems.rs`).
   A set of proofs then shows that the spec's eight entity rules, for the one way the document
   splits into prolog, subset and element, say exactly what those checks decide
-  (`splitok.rs`).
-  Putting those answers together with the rest of the document's is still to come. Most of the recognizers are proven to find exactly where the
+  (`splitok.rs`). Running all of those checks on the tables the budgeted reading leaves behind
+  then finds the first of the eight rules the document breaks (`xresult.rs`), and with the limits
+  that gives the whole outcome of expanding the document's entities, the same answer the spec gives
+  (`xoutcome.rs`). Putting that together with the rest of the document's checks is still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

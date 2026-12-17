@@ -674,6 +674,7 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gn
     ensures
         element_refs()(t@.subrange(i as int, j as int), res.1@),
         res.0 == declared_all(tv[0], res.1@),
+        exists|x1: Seq<u32>, bs: Seq<int>| #[trigger] raw_graph_ok(tr, &res.3, x1, bs, gnm, tv),
         res.2@ <= raw_cost(tr, n as nat, tv, &res.3) + (clog(res.3.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 10 * (j - i) + (10
             * clog(res.3.gn.names.v@.len() as nat) + 807) * rw(res.3.rts@, res.3.rts@.len() as int) + 11 * n + 10,
 {
@@ -744,7 +745,11 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gn
         assert(c0 + c1 + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 10 * l + (10 * lg + 807) * w + 11
             * n + 10);
     }
-    (ok, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + 1) as nat), rg)
+    let res = (ok, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + 1) as nat), rg);
+    proof {
+        assert(raw_graph_ok(tr, &res.3, x1, bs, gnm, tv));
+    }
+    res
 }
 
 } // verus!

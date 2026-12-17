@@ -47,7 +47,7 @@ verus! {
 /// The parser's form of the constraint `w` on the references reached from `ns` over the DTD as
 /// read `o`: No Recursion (0), the four checks on replacement texts (1 to 4, `all_ok`), Parsed
 /// Entity (6) and No External Entity References (7). Entity Declared (5) is read over the
-/// subset's own declarations instead.
+/// subset's own declarations instead. Defined for `w` in 0 to 4, 6 and 7; 5 is not an input.
 pub open spec fn parser_ok(w: int, o: Seq<u32>, ns: Seq<RefT>) -> bool {
     if w == 0 {
         norec_all(o, ns)
@@ -143,7 +143,8 @@ pub proof fn lemma_split_ok(w: int, o: Seq<u32>, y: Seq<u32>, ns: Seq<RefT>)
 
 
 /// `dfltall`'s number for the spec's constraint `w`: the four text checks keep their order, then
-/// Parsed Entity (4), No External Entity References (5) and No Recursion (6).
+/// Parsed Entity (4), No External Entity References (5) and No Recursion (6). Defined for `w` in 0
+/// to 4, 6 and 7; 5 is not an input.
 pub open spec fn dflt_c(w: int) -> int {
     if w == 0 {
         6
@@ -466,7 +467,9 @@ pub proof fn lemma_constraint_at(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: in
 
 /// **The constraint `w` at the document's one split, in the parser's terms**: for the internal
 /// subset `x` of the split, the document element `s[i..j]` with references `ns`, and the DTD as
-/// read `dtd_text(s, x)` with its default roots.
+/// read `dtd_text(s, x)` with its default roots. Defined for `w` in 0 to 7 (the DTD-reading
+/// failures, 8 to 10, are decided elsewhere), and equal to `constraint(w)` only under the split
+/// and reference preconditions of `lemma_parts_ok`.
 pub open spec fn parts_ok(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>) -> bool {
     let o = dtd_text(s, x);
     let rs = dtd_roots(doc_standalone(s), x);
