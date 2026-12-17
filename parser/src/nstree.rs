@@ -7,19 +7,28 @@ use crate::element::rec_element;
 #[cfg(verus_only)]
 use crate::element::tiles;
 #[cfg(verus_only)]
+use crate::gerts::rt_ok;
+use crate::getab::GeTab;
+#[cfg(verus_only)]
 use crate::nametrace::{ev_seg, lemma_rt_names};
 use crate::ownitems::own_walk;
 #[cfg(verus_only)]
 use crate::ownitems::{pi_ok_f, tag_qn_f};
+#[cfg(verus_only)]
+use crate::rgraph::{lemma_rt_of, node, rw};
 #[cfg(verus_only)]
 use crate::rtrefs::wrap;
 use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
 use pruvo_spec::element::{p_content, p_element};
 #[cfg(verus_only)]
+use pruvo_spec::expansion::rt_of;
+#[cfg(verus_only)]
 use pruvo_spec::interp::treeitems::{
     is_names_content, lemma_names_content_unique, names_of_content, own_all,
 };
+#[cfg(verus_only)]
+use pruvo_spec::interp::unique::atoms_ok;
 use vstd::prelude::*;
 
 verus! {
@@ -81,6 +90,148 @@ pub fn content_own(r: &[u32]) -> (res: (bool, bool, Ghost<nat>))
         lemma_names_of_wrap(r@, evs@);
     }
     (tq, tp, Ghost(c0 + c1 + c2 + 1))
+}
+
+// --- Every replacement text reached in content -------------------------------------------------------
+
+/// The replacement text of `n` over `o`, if any, has its own items fine.
+pub open spec fn own_at(k: bool, p: spec_fn(Seq<u32>) -> bool, o: Seq<u32>, n: Seq<u32>) -> bool {
+    forall|r: Seq<u32>| #[trigger] rt_of(o, n, r) ==> own_all(k, p, names_of_content(r))
+}
+
+/// The replacement text of `n` over `o`, if any, has a names trace.
+pub open spec fn has_nt(o: Seq<u32>, n: Seq<u32>) -> bool {
+    forall|r: Seq<u32>| #[trigger] rt_of(o, n, r) ==> is_names_content(r, names_of_content(r))
+}
+
+/// The own items at the entries marked in content (`marks`): `res.0` for start tags, `res.1` for
+/// PIs. Per entry, its mark and, when marked with a replacement text, that text's check
+/// (`content_own`). At most `60 * rw(rts) + 410 * |rts| + 2` steps.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+// `g`, `o` and `bs` are read only by the proof; normal builds erase it.
+#[allow(unused_variables, clippy::single_match)]
+pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (res: (
+    bool,
+    bool,
+    Ghost<nat>,
+))
+    requires
+        atoms_ok(o, bs),
+        rts@.len() == g.gnm@.len(),
+        forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
+        marks@.len() == 2 * rts@.len(),
+        forall|j: int|
+            0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] && rts@[j] is Some ==> p_content()(rts@[j]->Some_0@),
+    ensures
+        res.0 == forall|j: int| 0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] ==> own_at(true, tag_qn_f(), o, g.gnm@[j]),
+        res.1 == forall|j: int| 0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] ==> own_at(false, pi_ok_f(), o, g.gnm@[j]),
+        forall|j: int| 0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] ==> has_nt(o, g.gnm@[j]),
+        res.2@ <= 60 * rw(rts@, rts@.len() as int) + 410 * rts@.len() + 2,
+{
+    let n = rts.len();
+    let ml = marks.len();
+    let mut tq = true;
+    let mut tp = true;
+    let mut j: usize = 0;
+    let ghost mut cost: int = 0;
+    while j < n
+        invariant
+            ml == marks@.len(),
+            atoms_ok(o, bs),
+            n == rts@.len() == g.gnm@.len(),
+            forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
+            marks@.len() == 2 * n,
+            forall|j2: int|
+                0 <= j2 < rts@.len() && #[trigger] marks@[node(j2, false)] && rts@[j2] is Some ==> p_content()(rts@[j2]->Some_0@),
+            j <= n,
+            tq == forall|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] ==> own_at(true, tag_qn_f(), o, g.gnm@[j2]),
+            tp == forall|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] ==> own_at(false, pi_ok_f(), o, g.gnm@[j2]),
+            forall|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] ==> has_nt(o, g.gnm@[j2]),
+            0 <= cost <= 60 * rw(rts@, j as int) + 410 * j,
+        decreases n - j,
+    {
+        proof {
+            crate::rtchecks::lemma_rw_step(rts@, j as int);
+            crate::dfltall::lemma_rw_nonneg(rts@, j as int);
+            assert(node(j as int, false) == 2 * j);
+        }
+        let ghost tq0 = tq;
+        let ghost tp0 = tp;
+        let ghost nm = g.gnm@[j as int];
+        if marks[j + j] {
+            match &rts[j] {
+                Some(r) => {
+                    proof {
+                        assert(rts@[j as int] is Some && rts@[j as int]->Some_0@ == r@);
+                        assert(marks@[node(j as int, false)]);
+                        assert(p_content()(r@));
+                    }
+                    let (a, b, Ghost(c)) = content_own(r.as_slice());
+                    proof {
+                        assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) == (r2 == r@) by {
+                            lemma_rt_of(rts@, g, o, bs, j as int, r2);
+                        }
+                        assert(rt_of(o, nm, r@));
+                        assert(a == own_at(true, tag_qn_f(), o, nm)) by {
+                            if a {
+                                assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies own_all(true, tag_qn_f(), names_of_content(r2)) by {
+                                    assert(r2 == r@);
+                                }
+                            }
+                        }
+                        assert(b == own_at(false, pi_ok_f(), o, nm)) by {
+                            if b {
+                                assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies own_all(false, pi_ok_f(), names_of_content(r2)) by {
+                                    assert(r2 == r@);
+                                }
+                            }
+                        }
+                        assert(has_nt(o, nm)) by {
+                            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies is_names_content(r2, names_of_content(r2)) by {
+                                assert(r2 == r@);
+                            }
+                        }
+                        cost = cost + c + 3;
+                    }
+                    tq = tq && a;
+                    tp = tp && b;
+                },
+                None => {
+                    proof {
+                        assert forall|r2: Seq<u32>| !#[trigger] rt_of(o, nm, r2) by {
+                            lemma_rt_of(rts@, g, o, bs, j as int, r2);
+                        }
+                        cost = cost + 3;
+                    }
+                },
+            }
+        } else {
+            proof {
+                cost = cost + 3;
+            }
+        }
+        proof {
+            assert(tq == forall|j2: int| 0 <= j2 < j + 1 && #[trigger] marks@[node(j2, false)] ==> own_at(true, tag_qn_f(), o, g.gnm@[j2])) by {
+                if tq0 && !tq {
+                    assert(marks@[node(j as int, false)]);
+                }
+                if !tq0 {
+                    let j2 = choose|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] && !own_at(true, tag_qn_f(), o, g.gnm@[j2]);
+                }
+            }
+            assert(tp == forall|j2: int| 0 <= j2 < j + 1 && #[trigger] marks@[node(j2, false)] ==> own_at(false, pi_ok_f(), o, g.gnm@[j2])) by {
+                if tp0 && !tp {
+                    assert(marks@[node(j as int, false)]);
+                }
+                if !tp0 {
+                    let j2 = choose|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] && !own_at(false, pi_ok_f(), o, g.gnm@[j2]);
+                }
+            }
+        }
+        j += 1;
+    }
+    (tq, tp, Ghost((cost + 2) as nat))
 }
 
 } // verus!
