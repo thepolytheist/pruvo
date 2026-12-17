@@ -219,6 +219,7 @@ pub mod readsplit;
 pub mod rgraph;
 pub mod rootmask;
 pub mod rtchecks;
+pub mod rtetm;
 pub mod rtext;
 pub mod rtitems;
 pub mod rtrefs;
