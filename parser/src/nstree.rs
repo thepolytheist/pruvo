@@ -20,15 +20,41 @@ use crate::rgraph::{lemma_rt_of, node, rw};
 use crate::rtrefs::wrap;
 use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
+use pruvo_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
+#[cfg(verus_only)]
 use pruvo_spec::element::{p_content, p_element};
 #[cfg(verus_only)]
 use pruvo_spec::expansion::rt_of;
+#[cfg(verus_only)]
+use pruvo_spec::expansion::{doc_split_raw, element_refs};
+#[cfg(verus_only)]
+use pruvo_spec::interp::itemreach::{
+    RefT, content_reach, cr, lemma_element_nref, lemma_nt_cl, lemma_reach_closed, nref,
+};
+#[cfg(verus_only)]
+use pruvo_spec::interp::tracerel::{g_at, g_content, g_tags, lemma_g_tags_at};
+#[cfg(verus_only)]
+use pruvo_spec::interp::treeitems::{
+    all_of, g_names, gk, is_nm, lemma_fam_tags, lemma_items_closed, nt_ok, rt_names,
+};
 #[cfg(verus_only)]
 use pruvo_spec::interp::treeitems::{
     is_names_content, lemma_names_content_unique, names_of_content, own_all,
 };
 #[cfg(verus_only)]
 use pruvo_spec::interp::unique::atoms_ok;
+#[cfg(verus_only)]
+use pruvo_spec::names::p_name_grammar;
+#[cfg(verus_only)]
+use pruvo_spec::namespaces::{ns_p_qname, tree_qnames};
+#[cfg(verus_only)]
+use pruvo_spec::normalize::le_norm;
+#[cfg(verus_only)]
+use pruvo_spec::params::{doc_standalone, dtd_text};
+#[cfg(verus_only)]
+use pruvo_spec::tree::RawElement;
+#[cfg(verus_only)]
+use pruvo_spec::tree::doc_tree;
 use vstd::prelude::*;
 
 verus! {
@@ -250,6 +276,124 @@ pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
         j += 1;
     }
     (tq, tp, Ghost((cost + 2) as nat))
+}
+
+// --- The tree's names ------------------------------------------------------------------------------------
+
+/// The entities reached in content from the document element's references have names traces, and
+/// the names traces the spec reads (`treeitems::rt_names`) are theirs.
+pub proof fn lemma_nt(o: Seq<u32>, ns: Seq<RefT>)
+    requires
+        forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) ==> has_nt(o, n),
+    ensures
+        nt_ok(o, rt_names(o), cr(o, ns)),
+{
+    assert forall|n: Seq<u32>, r: Seq<u32>| cr(o, ns)(n) && #[trigger] rt_of(o, n, r) implies exists|d: nat|
+        #[trigger] g_content(g_names(), g_at(g_names(), d))(r, rt_names(o)(n)) by {
+        let r2 = choose|r2: Seq<u32>| #[trigger] rt_of(o, n, r2);
+        pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+        assert(has_nt(o, n));
+        assert(rt_names(o)(n) == names_of_content(r2));
+        assert(is_names_content(r, names_of_content(r)));
+        let d = choose|d: nat| #[trigger] g_content(g_names(), g_at(g_names(), d))(r, names_of_content(r));
+        assert(g_content(g_names(), g_at(g_names(), d))(r, rt_names(o)(n)));
+    }
+    lemma_nt_cl(o, rt_names(o), ns);
+}
+
+/// The names of the document element's names trace are reached in content.
+proof fn lemma_names_reached(o: Seq<u32>, ns: Seq<RefT>, u: Seq<Seq<u32>>)
+    requires
+        nref()(ns, u),
+    ensures
+        forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) ==> cr(o, ns)(u[q]),
+{
+    assert forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) implies cr(o, ns)(u[q]) by {
+        let k = choose|k: int| 0 <= k < ns.len() && #[trigger] ns[k] == (false, u[q]);
+        assert(content_reach(o, ns, u[q]));
+    }
+}
+
+/// **`NS-P-7-QNAME` on the tree, from its parts**: the tree of the document has `QName`s exactly
+/// when the start tags of its document element, from its events, and those of every replacement
+/// text it reaches in content have, given that the DTD's names are `QName`s.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_tree_qnames_own(
+    s: Seq<u32>,
+    e: RawElement,
+    x0: Seq<u32>,
+    i: int,
+    j: int,
+    evs: Seq<crate::element::Event>,
+    atts: Seq<crate::atts::Att>,
+    ns: Seq<RefT>,
+)
+    requires
+        doc_tree(s, e),
+        doc_split_raw(le_norm(s), x0, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        0 <= i <= j <= le_norm(s).len(),
+        tiles(le_norm(s), evs, i, j),
+        crate::element::tags_atts(le_norm(s), evs, atts),
+        element_refs()(le_norm(s).subrange(i, j), ns),
+        pruvo_spec::dtd::wfc_pes_in_internal_subset()(x0),
+        pruvo_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(dtd_text(le_norm(s), x0)),
+        forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> has_nt(dtd_text(le_norm(s), x0), n),
+    ensures
+        tree_qnames(e) == (own_all(true, tag_qn_f(), ev_seg(le_norm(s), evs, 0, evs.len() as int)) && forall|n: Seq<u32>|
+            #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> own_at(true, tag_qn_f(), dtd_text(le_norm(s), x0), n)),
+{
+    let t = le_norm(s);
+    let o = dtd_text(t, x0);
+    let sa = doc_standalone(t);
+    let w = t.subrange(i, j);
+    // The defaults have `QName`s.
+    assert forall|n: Seq<u32>, a: Seq<u32>| #[trigger] pruvo_spec::defaults::has_default(sa, x0, n, a) implies ns_p_qname()(a) by {
+        crate::attnames::lemma_defaults_qnames(t, x0, n, a);
+    }
+    assert(dflt_q(sa, x0));
+    let p = tag_qs_f(sa, x0);
+    // A reading of the start tags.
+    pruvo_spec::interp::treetags::lemma_tree_tags(s, e);
+    let (x1, i1, j1, f, ts) = choose|x1: Seq<u32>, i1: int, j1: int, f: nat, ts: Seq<Seq<u32>>|
+        #![trigger doc_split_raw(t, x1, i1, j1), tags_at(dtd_text(t, x1), f), ts.len()]
+        doc_split_raw(t, x1, i1, j1) && tag_element_t(ref_tags(tags_at(dtd_text(t, x1), f)))(t.subrange(i1, j1), ts);
+    let ec = ref_tags(tags_at(dtd_text(t, x1), f));
+    let d1 = choose|d: nat| #[trigger] tag_element_t_at(ec, d)(t.subrange(i1, j1), ts);
+    pruvo_spec::interp::treetags::lemma_tl_tag_at(ec, d1);
+    pruvo_spec::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
+    pruvo_spec::interp::treenames::lemma_tree_qnames_tags(s, e, x0, i, j, f, ts);
+    assert(tree_qnames(e) == all_of(p, ts));
+    // The reading, as a grammar of the framework; the names trace of the element.
+    let fam = |f: nat| tags_at(o, f);
+    lemma_fam_tags(o);
+    assert(fam(f) == tags_at(o, f));
+    lemma_g_tags_at(ec, d1);
+    assert(gk(true, fam(f)) == g_tags(ec));
+    crate::nametrace::lemma_events_names(t, i, j, evs);
+    let u = ev_seg(t, evs, 0, evs.len() as int);
+    let d2 = (evs.len() + 1) as nat;
+    // Entity by entity.
+    lemma_nt(o, ns);
+    lemma_element_nref(w, ns, d2, u);
+    lemma_names_reached(o, ns, u);
+    lemma_items_closed(true, p, o, fam, rt_names(o), cr(o, ns), f, d1, d2, w, ts, u);
+    lemma_reach_closed(true, p, o, rt_names(o), ns, u);
+    crate::ownitems::lemma_qs_seg(sa, x0, t, evs, atts, i, j, 0, evs.len() as int);
+    assert forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) implies ((exists|r: Seq<u32>| rt_of(o, n, r)) ==> own_all(true, p, rt_names(o)(n)))
+        == own_at(true, tag_qn_f(), o, n) by {
+        if exists|r: Seq<u32>| rt_of(o, n, r) {
+            let r = choose|r: Seq<u32>| #[trigger] rt_of(o, n, r);
+            assert(rt_names(o)(n) == names_of_content(r));
+            assert(has_nt(o, n));
+            assert(qs_eq(r));
+            assert(own_all(true, p, names_of_content(r)) == own_all(true, tag_qn_f(), names_of_content(r)));
+            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, n, r2) implies r2 == r by {
+                pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+            }
+        }
+    }
 }
 
 } // verus!
