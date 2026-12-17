@@ -396,4 +396,72 @@ pub proof fn lemma_tree_qnames_own(
     }
 }
 
+/// **`NS-P-4-NCNAME` on the tree's PIs, from its parts**: the tree of the document has its PI
+/// targets `NCName`s exactly when the PIs of its document element, from its events, and those of
+/// every replacement text it reaches in content have.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_tree_pis_own(
+    s: Seq<u32>,
+    e: RawElement,
+    x0: Seq<u32>,
+    i: int,
+    j: int,
+    evs: Seq<crate::element::Event>,
+    ns: Seq<RefT>,
+)
+    requires
+        doc_tree(s, e),
+        doc_split_raw(le_norm(s), x0, i, j),
+        p_element()(le_norm(s).subrange(i, j)),
+        0 <= i <= j <= le_norm(s).len(),
+        tiles(le_norm(s), evs, i, j),
+        element_refs()(le_norm(s).subrange(i, j), ns),
+        forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> has_nt(dtd_text(le_norm(s), x0), n),
+    ensures
+        pruvo_spec::namespaces::tree_pi_targets(e) == (own_all(false, pi_ok_f(), ev_seg(le_norm(s), evs, 0, evs.len() as int))
+            && forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> own_at(false, pi_ok_f(), dtd_text(le_norm(s), x0), n)),
+{
+    use pruvo_spec::interp::treepis::{pis_read, pis_at, ref_pis, pi_element_at, pis_ok};
+    let t = le_norm(s);
+    let o = dtd_text(t, x0);
+    let w = t.subrange(i, j);
+    let p = pi_ok_f();
+    // A reading of the PIs.
+    pruvo_spec::interp::treepis::lemma_tree_pis(s, e);
+    let (x1, i1, j1, f, ps) = choose|x1: Seq<u32>, i1: int, j1: int, f: nat, ps: Seq<Seq<u32>>| #[trigger] pis_read(t, x1, i1, j1, f, ps);
+    assert(pruvo_spec::namespaces::tree_pi_targets(e) == pis_ok(ps));
+    reveal(pis_read);
+    let ec = ref_pis(pis_at(dtd_text(t, x1), f));
+    let d1 = choose|d: nat| #[trigger] pi_element_at(ec, d)(t.subrange(i1, j1), ps);
+    pruvo_spec::interp::treepis::lemma_tl_pi_at(ec, d1);
+    pruvo_spec::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
+    assert(pis_ok(ps) == all_of(p, ps));
+    // The reading, as a grammar of the framework; the names trace of the element.
+    let fam = |f: nat| pis_at(o, f);
+    pruvo_spec::interp::treeitems::lemma_fam_pis(o);
+    assert(fam(f) == pis_at(o, f));
+    pruvo_spec::interp::tracerel::lemma_g_pis_at(ec, d1);
+    assert(gk(false, fam(f)) == pruvo_spec::interp::tracerel::g_pis(ec));
+    crate::nametrace::lemma_events_names(t, i, j, evs);
+    let u = ev_seg(t, evs, 0, evs.len() as int);
+    let d2 = (evs.len() + 1) as nat;
+    // Entity by entity.
+    lemma_nt(o, ns);
+    lemma_element_nref(w, ns, d2, u);
+    lemma_names_reached(o, ns, u);
+    lemma_items_closed(false, p, o, fam, rt_names(o), cr(o, ns), f, d1, d2, w, ps, u);
+    lemma_reach_closed(false, p, o, rt_names(o), ns, u);
+    assert forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) implies ((exists|r: Seq<u32>| rt_of(o, n, r)) ==> own_all(false, p, rt_names(o)(n)))
+        == own_at(false, p, o, n) by {
+        if exists|r: Seq<u32>| rt_of(o, n, r) {
+            let r = choose|r: Seq<u32>| #[trigger] rt_of(o, n, r);
+            assert(rt_names(o)(n) == names_of_content(r));
+            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, n, r2) implies r2 == r by {
+                pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+            }
+        }
+    }
+}
+
 } // verus!
