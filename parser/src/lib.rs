@@ -222,6 +222,7 @@ pub mod nstree;
 pub mod nswalk;
 pub mod oosa;
 pub mod oosbroot;
+pub mod oosbtab;
 pub mod ownitems;
 pub mod pedecl;
 pub mod peids;

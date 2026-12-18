@@ -1,0 +1,265 @@
+//! The marked first bindings of the DTD as read, for part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY`
+//! (decision 0018, step 6c): for each element type, the attributes whose default value
+//! (`defaults::att_default_of`) reads an unread reference (`interp::unread::bad_default`). Each
+//! default-value root's declaration is walked (`attdefs::att_defs`) and its definitions marked
+//! (`oosbroot::root_marks`); the first definition of each element type and attribute name is found
+//! by sorting (`firstdef::bad_groups`).
+
+use crate::attdefs::ADef;
+#[cfg(verus_only)]
+use crate::attdefs::{decl_ok, def_ok, defs_ok, dname, first_named, val_at};
+#[cfg(verus_only)]
+use crate::atts::Att;
+#[cfg(verus_only)]
+use crate::firstdef::{dnm, firstkq, key, mfirst, vd};
+#[cfg(verus_only)]
+use crate::oosbroot::vbad;
+#[cfg(verus_only)]
+use crate::theorems::root_has_refs;
+#[cfg(verus_only)]
+use pruvo_spec::interp::unread::bad_default;
+#[cfg(verus_only)]
+use pruvo_spec::params::{DefaultRoot, dtd_roots};
+use vstd::prelude::*;
+
+verus! {
+
+/// The walk of root `k`'s declaration: where its element type's name starts and ends, where its
+/// definitions end, and its definitions.
+pub type RootWalk = (int, int, int, Seq<ADef>);
+
+/// The tables `en`, `defs`, `mk` hold, for each root, its element type, its definitions' names,
+/// and whether each gives a default value that reads an unread reference (`vbad`), when its
+/// declaration holds a reference.
+pub open spec fn tab_ok(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+) -> bool {
+    &&& ss.len() == es.len() == rs.len() == ws.len() == en.len() == defs.len() == mk.len()
+    &&& forall|k: int|
+        #![trigger ws[k]]
+        0 <= k < ws.len() ==> {
+            let (en0, en1, c, v) = ws[k];
+            &&& decl_ok(o, ss[k] as int, es[k] as int, en0, en1, c, v)
+            &&& rs[k].0 == o.subrange(0, ss[k] as int)
+            &&& rs[k].3 == o.subrange(ss[k] as int, es[k] as int)
+            &&& en[k].start == en0 && en[k].name_end == en1
+            &&& defs[k]@.len() == v.len()
+            &&& mk[k]@.len() == v.len()
+            &&& forall|q: int| 0 <= q < v.len() ==> (#[trigger] defs[k]@[q]).start == v[q].ns && defs[k]@[q].name_end == v[q].ne
+            &&& forall|q: int| 0 <= q < v.len() ==> #[trigger] mk[k]@[q] == (root_has_refs(rs[k]) && vbad(o, v[q], rs[k].0))
+        }
+}
+
+/// The tables' names are the walks'.
+proof fn lemma_tab_names(o: Seq<u32>, ss: Seq<usize>, es: Seq<usize>, rs: Seq<DefaultRoot>, ws: Seq<RootWalk>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, k: int)
+    requires
+        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        0 <= k < ws.len(),
+    ensures
+        key(o, en, k) == o.subrange(ws[k].0, ws[k].1),
+        forall|q: int| 0 <= q < ws[k].3.len() ==> #[trigger] dnm(o, defs, k, q) == dname(o, ws[k].3, q),
+        forall|q: int| 0 <= q < ws[k].3.len() ==> p_name_grammar_of(o, ws[k].3, q),
+        defs[k]@.len() == ws[k].3.len(),
+{
+    let (en0, en1, c, v) = ws[k];
+    assert(decl_ok(o, ss[k] as int, es[k] as int, en0, en1, c, v));
+    assert forall|q: int| 0 <= q < v.len() implies #[trigger] dnm(o, defs, k, q) == dname(o, v, q) by {
+        assert(defs[k]@[q].start == v[q].ns && defs[k]@[q].name_end == v[q].ne);
+    }
+    assert forall|q: int| 0 <= q < v.len() implies p_name_grammar_of(o, v, q) by {
+        assert(defs_ok(o, en1, c, v));
+        assert(def_ok(o, v[q]));
+    }
+}
+
+/// The name of the walk's definition `q` is a `Name`.
+pub open spec fn p_name_grammar_of(o: Seq<u32>, v: Seq<ADef>, q: int) -> bool {
+    pruvo_spec::names::p_name_grammar()(dname(o, v, q))
+}
+
+/// **A first binding of the tables** is the first definition of its name in its declaration,
+/// with no earlier declaration declaring the attribute for its element type.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_firstkq_decl(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    k: int,
+    q: int,
+)
+    requires
+        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        0 <= k < ws.len(),
+        0 <= q < ws[k].3.len(),
+    ensures
+        firstkq(o, en, defs, k, q) == (first_named(o, ws[k].3, dnm(o, defs, k, q), q) && forall|k2: int|
+            0 <= k2 < k ==> !#[trigger] pruvo_spec::normalize::attlist_declares(rs[k2].3, key(o, en, k), dnm(o, defs, k, q))),
+{
+    hide(decl_ok);
+    lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k);
+    let a = dnm(o, defs, k, q);
+    let e = key(o, en, k);
+    let v = ws[k].3;
+    assert(pruvo_spec::names::p_name_grammar()(a)) by {
+        assert(p_name_grammar_of(o, v, q));
+    }
+    if firstkq(o, en, defs, k, q) {
+        assert forall|q2: int| 0 <= q2 < q implies dname(o, v, q2) != a by {
+            assert(defs[k]@[q2] == defs[k]@[q2]);
+            assert(vd(defs, k, q2));
+            assert(dnm(o, defs, k, q2) == dname(o, v, q2));
+        }
+        assert forall|k2: int| 0 <= k2 < k implies !#[trigger] pruvo_spec::normalize::attlist_declares(rs[k2].3, e, a) by {
+            let (en0, en1, c, v2) = ws[k2];
+            assert(decl_ok(o, ss[k2] as int, es[k2] as int, en0, en1, c, v2) && rs[k2].3 == o.subrange(ss[k2] as int, es[k2] as int));
+            crate::attdefs::lemma_declares(o, ss[k2] as int, es[k2] as int, en0, en1, c, v2, e, a);
+            if pruvo_spec::normalize::attlist_declares(rs[k2].3, e, a) {
+                let q2 = choose|q2: int| 0 <= q2 < v2.len() && #[trigger] dname(o, v2, q2) == a;
+                lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k2);
+                assert(dnm(o, defs, k2, q2) == a);
+                assert(key(o, en, k2) == e);
+                assert(defs[k2]@[q2] == defs[k2]@[q2]);
+            }
+        }
+    }
+    if first_named(o, v, a, q) && forall|k2: int|
+        0 <= k2 < k ==> !#[trigger] pruvo_spec::normalize::attlist_declares(rs[k2].3, e, a) {
+        assert forall|k2: int, q2: int|
+            #![trigger defs[k2]@[q2]]
+            vd(defs, k2, q2) && (k2 < k || (k2 == k && q2 < q)) && key(o, en, k2) == e implies dnm(o, defs, k2, q2) != a by {
+            lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k2);
+            if k2 == k {
+                assert(dname(o, v, q2) != a);
+            } else {
+                let (en0, en1, c, v2) = ws[k2];
+                assert(decl_ok(o, ss[k2] as int, es[k2] as int, en0, en1, c, v2) && rs[k2].3 == o.subrange(ss[k2] as int, es[k2] as int));
+                crate::attdefs::lemma_declares(o, ss[k2] as int, es[k2] as int, en0, en1, c, v2, e, a);
+                if dnm(o, defs, k2, q2) == a {
+                    assert(dname(o, v2, q2) == a);
+                    assert(!pruvo_spec::normalize::attlist_declares(rs[k2].3, e, a));
+                }
+            }
+        }
+    }
+}
+
+/// **A default value that reads an unread reference is a marked first binding of the tables.**
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_dflt_mfirst(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    sa: bool,
+    x0: Seq<u32>,
+    n: Seq<u32>,
+    a: Seq<u32>,
+    k: int,
+    v: Seq<u32>,
+) -> (q: int)
+    requires
+        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        rs == dtd_roots(sa, x0),
+        forall|k2: int| 0 <= k2 < rs.len() ==> pruvo_spec::attlist::p_attlist_decl()(#[trigger] rs[k2].3),
+        pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v),
+        bad_default(rs[k].0, v),
+    ensures
+        mfirst(o, en, defs, mk, k, q),
+        key(o, en, k) == n,
+        dnm(o, defs, k, q) == a,
+{
+    hide(decl_ok);
+    hide(bad_default);
+    let (en0, en1, c, w) = ws[k];
+    assert(decl_ok(o, ss[k] as int, es[k] as int, en0, en1, c, w) && rs[k].3 == o.subrange(ss[k] as int, es[k] as int));
+    assert(pruvo_spec::defaults::attlist_default(rs[k].3, n, a, v));
+    crate::attdefs::lemma_default(o, ss[k] as int, es[k] as int, en0, en1, c, w, n, a, v);
+    let (q, vs) = choose|q: int, vs: int| #[trigger] first_named(o, w, a, q) && #[trigger] val_at(o, w[q], vs) && v == o.subrange(vs, w[q].end as int);
+    lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k);
+    assert(dnm(o, defs, k, q) == a);
+    lemma_firstkq_decl(o, ss, es, rs, ws, en, defs, mk, k, q);
+    assert forall|k2: int| 0 <= k2 < k implies !#[trigger] pruvo_spec::normalize::attlist_declares(rs[k2].3, key(o, en, k), dnm(o, defs, k, q)) by {}
+    assert(firstkq(o, en, defs, k, q));
+    // The value reads a reference, so its declaration holds one.
+    assert(root_has_refs(rs[k])) by {
+        reveal(bad_default);
+        let (vs2, kv, a2, n2) = choose|vs2: Seq<(bool, Seq<u32>)>, kv: int, a2: bool, n2: Seq<u32>|
+            #![trigger pruvo_spec::expansion::att_value_t(pruvo_spec::expansion::nothing(), pruvo_spec::expansion::nothing(), pruvo_spec::expansion::name_leaf(true))(v, vs2), vs2[kv], pruvo_spec::tree::reaches(rs[k].0, vs2[kv].0, vs2[kv].1, a2, n2)]
+            pruvo_spec::expansion::att_value_t(pruvo_spec::expansion::nothing(), pruvo_spec::expansion::nothing(), pruvo_spec::expansion::name_leaf(true))(v, vs2) && 0 <= kv < vs2.len()
+                && pruvo_spec::tree::reaches(rs[k].0, vs2[kv].0, vs2[kv].1, a2, n2) && pruvo_spec::tree::unread_ref(rs[k].0, n2);
+        pruvo_spec::interp::dfltlegal::lemma_default_refs_in(rs[k].3, n, a, v, vs2, kv);
+        let (ns, kk) = choose|ns: Seq<(bool, Seq<u32>)>, kk: int|
+            #![trigger pruvo_spec::expansion::attlist_default_refs()(rs[k].3, ns), ns[kk]]
+            pruvo_spec::expansion::attlist_default_refs()(rs[k].3, ns) && 0 <= kk < ns.len() && ns[kk] == vs2[kv];
+        assert(pruvo_spec::expansion::attlist_default_refs()(rs[k].3, ns) && ns.len() > 0);
+    }
+    assert(vbad(o, w[q], rs[k].0));
+    assert(mk[k]@[q]);
+    q
+}
+
+/// **A marked first binding of the tables is a default value that reads an unread reference.**
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_mfirst_dflt(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    sa: bool,
+    x0: Seq<u32>,
+    k: int,
+    q: int,
+) -> (v: Seq<u32>)
+    requires
+        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        rs == dtd_roots(sa, x0),
+        mfirst(o, en, defs, mk, k, q),
+    ensures
+        pruvo_spec::defaults::att_default_of(sa, x0, key(o, en, k), dnm(o, defs, k, q), k, v),
+        bad_default(rs[k].0, v),
+{
+    hide(decl_ok);
+    hide(bad_default);
+    let (en0, en1, c, w) = ws[k];
+    assert(decl_ok(o, ss[k] as int, es[k] as int, en0, en1, c, w) && rs[k].3 == o.subrange(ss[k] as int, es[k] as int));
+    lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k);
+    let a = dnm(o, defs, k, q);
+    let e = key(o, en, k);
+    assert(vd(defs, k, q));
+    assert(mk[k]@[q] == (root_has_refs(rs[k]) && vbad(o, w[q], rs[k].0)));
+    let vs = choose|vs: int| #[trigger] val_at(o, w[q], vs) && bad_default(rs[k].0, o.subrange(vs, w[q].end as int));
+    let v = o.subrange(vs, w[q].end as int);
+    lemma_firstkq_decl(o, ss, es, rs, ws, en, defs, mk, k, q);
+    assert(pruvo_spec::names::p_name_grammar()(a)) by {
+        assert(p_name_grammar_of(o, w, q));
+    }
+    crate::attdefs::lemma_default(o, ss[k] as int, es[k] as int, en0, en1, c, w, e, a, v);
+    assert(first_named(o, w, a, q) && val_at(o, w[q], vs));
+    assert(pruvo_spec::defaults::attlist_default(rs[k].3, e, a, v));
+    v
+}
+
+} // verus!
