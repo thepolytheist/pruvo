@@ -881,4 +881,115 @@ pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: 
     (fl, org, mkf, Ghost((fsum(w, p@.subrange(r as int, r2 as int)) + (r2 - r) + 1) as nat), Ghost(st))
 }
 
+// --- First bindings across declarations ----------------------------------------------------------
+
+/// The element type of declaration `k`.
+pub open spec fn key(t: Seq<u32>, en: Seq<Att>, k: int) -> Seq<u32> {
+    att_name(t, en[k])
+}
+
+/// The name of definition `q` of declaration `k`.
+pub open spec fn dnm(t: Seq<u32>, defs: Seq<Vec<Att>>, k: int, q: int) -> Seq<u32> {
+    att_name(t, defs[k]@[q])
+}
+
+/// `(k, q)` is a definition.
+pub open spec fn vd(defs: Seq<Vec<Att>>, k: int, q: int) -> bool {
+    0 <= k < defs.len() && 0 <= q < defs[k]@.len()
+}
+
+/// **Definition `q` of declaration `k` is the first for its element type and attribute name**,
+/// in the order of the declarations and, within one, of its definitions.
+pub open spec fn firstkq(t: Seq<u32>, en: Seq<Att>, defs: Seq<Vec<Att>>, k: int, q: int) -> bool {
+    &&& vd(defs, k, q)
+    &&& forall|k2: int, q2: int|
+        #![trigger defs[k2]@[q2]]
+        vd(defs, k2, q2) && (k2 < k || (k2 == k && q2 < q)) && key(t, en, k2) == key(t, en, k) ==> dnm(t, defs, k2, q2) != dnm(t, defs, k, q)
+}
+
+/// In the list of one element type's definitions, coming first among a name is being its first
+/// definition.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_emin_first(
+    t: Seq<u32>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    p: Seq<usize>,
+    r: int,
+    r2: int,
+    fl: Seq<Att>,
+    org: Seq<(usize, usize)>,
+    st: Seq<int>,
+    i: int,
+)
+    requires
+        0 <= r < r2 <= p.len(),
+        en.len() == defs.len(),
+        forall|k: int| 0 <= k < defs.len() ==> (#[trigger] defs[k])@.len() <= usize::MAX,
+        fl.len() == org.len(),
+        0 <= i < fl.len(),
+        forall|j: int|
+            #![trigger org[j]]
+            0 <= j < org.len() ==> {
+                let (k, q) = org[j];
+                &&& (k as int) < defs.len()
+                &&& (q as int) < defs[k as int]@.len()
+                &&& exists|m: int| r <= m < r2 && #[trigger] p[m] == k
+                &&& fl[j] == defs[k as int]@[q as int]
+            },
+        cov(org, st, defs, p, r, r2),
+        forall|i1: int, i2: int| 0 <= i1 < i2 < org.len() ==> #[trigger] org[i1] != #[trigger] org[i2],
+        forall|m: int| r <= m < r2 ==> key(t, en, #[trigger] p[m] as int) == key(t, en, p[r] as int),
+        forall|k: int| 0 <= k < en.len() && #[trigger] key(t, en, k) == key(t, en, p[r] as int) ==> exists|m: int| r <= m < r2 && #[trigger] p[m] as int == k,
+    ensures
+        emin(t, fl, org, i) == firstkq(t, en, defs, org[i].0 as int, org[i].1 as int),
+{
+    let (k, q) = org[i];
+    let (ki, qi) = (k as int, q as int);
+    assert((k as int) < defs.len() && (q as int) < defs[k as int]@.len());
+    let mk0 = choose|m: int| r <= m < r2 && #[trigger] p[m] == k;
+    assert(key(t, en, ki) == key(t, en, p[r] as int));
+    assert(att_name(t, fl[i]) == dnm(t, defs, ki, qi));
+    if emin(t, fl, org, i) {
+        assert forall|k2: int, q2: int|
+            #![trigger defs[k2]@[q2]]
+            vd(defs, k2, q2) && (k2 < ki || (k2 == ki && q2 < qi)) && key(t, en, k2) == key(t, en, ki) implies dnm(t, defs, k2, q2) != dnm(t, defs, ki, qi) by {
+            let m = choose|m: int| r <= m < r2 && #[trigger] p[m] as int == k2;
+            assert(r <= m < r2 && 0 <= q2 < defs[p[m] as int]@.len());
+            assert(0 <= st[m] && st[m] + defs[p[m] as int]@.len() <= org.len());
+            let n = defs[p[m] as int]@.len();
+            assert(org.subrange(st[m], st[m] + n) == idx_seq(p[m], n));
+            assert(org.subrange(st[m], st[m] + n)[q2] == org[st[m] + q2]);
+            let j = st[m] + q2;
+            assert(org[j] == (p[m], q2 as usize));
+            assert(defs[k2]@.len() <= usize::MAX);
+            assert(org[j].0 as int == k2 && org[j].1 as int == q2);
+            assert(fl[j] == defs[k2]@[q2]);
+            if dnm(t, defs, k2, q2) == dnm(t, defs, ki, qi) {
+                assert(j != i);
+                assert(att_name(t, fl[j]) == att_name(t, fl[i]));
+                assert(before(org[i], org[j]));
+            }
+        }
+    }
+    if firstkq(t, en, defs, ki, qi) {
+        assert forall|j: int| 0 <= j < fl.len() && j != i && #[trigger] att_name(t, fl[j]) == att_name(t, fl[i]) implies before(org[i], org[j]) by {
+            let (k2, q2) = org[j];
+            let m = choose|m: int| r <= m < r2 && #[trigger] p[m] == k2;
+            assert(key(t, en, k2 as int) == key(t, en, ki));
+            assert(fl[j] == defs[k2 as int]@[q2 as int]);
+            assert(vd(defs, k2 as int, q2 as int));
+            if i < j {
+                assert(org[i] != org[j]);
+            } else {
+                assert(org[j] != org[i]);
+            }
+            if before(org[j], org[i]) {
+                assert(dnm(t, defs, k2 as int, q2 as int) != dnm(t, defs, ki, qi));
+            }
+        }
+    }
+}
+
 } // verus!
