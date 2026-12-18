@@ -1,8 +1,9 @@
 //! Whether a start tag receives a default value that reads an unread reference (part (B) of
 //! `OUT-OF-SCOPE-UNREAD-ENTITY`, `interp::unread::tag_bad`; decision 0018, step 6c): the group of
 //! its element type (`oosbtab::oosb_table`), found by a binary search, holds a name the tag does
-//! not specify. The tag's attribute names are distinct (Unique Att Spec), so that is when fewer of
-//! them are in the group than the group holds.
+//! not specify: when fewer of the tag's distinct attribute names are in the group than the group
+//! holds. The names are counted once each, since Unique Att Spec holds of the document's own tags
+//! but not of those read from replacement texts.
 
 use crate::atts::Att;
 #[cfg(verus_only)]
