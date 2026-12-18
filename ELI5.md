@@ -116,8 +116,10 @@ The project is built in layers, and today only the first one has real code:
   events of the document element and of each replacement text it reaches rather than from a built
   tree (`nstree.rs`, `nsmisc.rs`), and the rule for a reference the tree cannot read, whether
   reached in the element (`oosa.rs`) or through a default value a start tag receives (`oosb.rs`);
-  `nsoos.rs` puts the last two together, proven to give the spec's answers. Putting all that
-  together with the rest of the document's checks is still to come. Most of the recognizers are proven to find exactly where the
+  `nsoos.rs` puts the last two together, proven to give the spec's answers. `cascade.rs` runs
+  all of these in the spec's order, from recognizing the document through that last rule, and
+  stops at the first rule broken or limit exceeded, the same answer the spec gives. What comes
+  after it (the tree's limits, the namespace constraints and the document itself) is still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.
