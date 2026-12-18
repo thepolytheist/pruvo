@@ -144,7 +144,7 @@ pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
         rev_ok(g@, res.0@),
         graph_ok(res.0@),
         esum(res.0@, res.0@.len() as int) == esum(g@, g@.len() as int),
-        res.1@ <= 2 * g@.len() + esum(g@, g@.len() as int) + 1,
+        res.1@ <= 3 * g@.len() + 2 * esum(g@, g@.len() as int) + 1,
 {
     let n = g.len();
     let mut r: Vec<Vec<usize>> = Vec::new();
@@ -163,7 +163,8 @@ pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
     proof {
         lemma_esum_empty(r@, n as int);
     }
-    let ghost mut cost: nat = n as nat;
+    // The first loop: an iteration and a push per node.
+    let ghost mut cost: nat = (2 * n) as nat;
     let mut i: usize = 0;
     while i < n
         invariant
@@ -174,7 +175,7 @@ pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
             forall|a: int, x: int| 0 <= a < n && 0 <= x < r@[a]@.len() ==> (#[trigger] r@[a]@[x] as int) < i,
             forall|a: int, b: int| 0 <= a < n ==> (#[trigger] rin(r@, a, b) <==> gin(g@, i as int, 0, a, b)),
             esum(r@, n as int) == esum(g@, i as int),
-            cost <= n + i + esum(g@, i as int),
+            cost <= 2 * n + i + 2 * esum(g@, i as int),
         decreases n - i,
     {
         let gi = &g[i];
@@ -190,7 +191,7 @@ pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
                 forall|a: int, x: int| 0 <= a < n && 0 <= x < r@[a]@.len() ==> (#[trigger] r@[a]@[x] as int) <= i,
                 forall|a: int, b: int| 0 <= a < n ==> (#[trigger] rin(r@, a, b) <==> gin(g@, i as int, j as int, a, b)),
                 esum(r@, n as int) == esum(g@, i as int) + j,
-                cost <= n + i + esum(g@, i as int) + j,
+                cost <= 2 * n + i + 2 * esum(g@, i as int) + 2 * j,
             decreases gi@.len() - j,
         {
             let a = gi[j];
@@ -228,7 +229,8 @@ pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
                         }
                     }
                 }
-                cost = cost + 1;
+                // The iteration and the push.
+                cost = cost + 2;
             }
             j += 1;
         }
@@ -277,7 +279,7 @@ pub fn co_reach_marks(g: &[Vec<usize>], src: &[bool]) -> (res: (Vec<bool>, Ghost
     ensures
         res.0@.len() == g@.len(),
         forall|v: int| 0 <= v < g@.len() ==> (res.0@[v] <==> co_reach(g@, src@, v)),
-        res.1@ <= 8 * g@.len() + 2 * esum(g@, g@.len() as int) + 3,
+        res.1@ <= 10 * g@.len() + 3 * esum(g@, g@.len() as int) + 4,
 {
     let (r, Ghost(c1)) = reverse_graph(g);
     let mut starts: Vec<usize> = Vec::new();
@@ -329,7 +331,8 @@ pub fn co_reach_marks(g: &[Vec<usize>], src: &[bool]) -> (res: (Vec<bool>, Ghost
             }
         }
     }
-    (m, Ghost(c1 + c2 + src.len() as nat + 1))
+    // The scan, and a push per start.
+    (m, Ghost(c1 + c2 + src.len() as nat + starts.len() as nat + 1))
 }
 
 } // verus!

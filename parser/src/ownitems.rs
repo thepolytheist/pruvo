@@ -136,10 +136,11 @@ pub fn tag_qn_x(t: &[u32], atts: &[Att], ev: Event) -> (r: (bool, Ghost<nat>))
                 assert(nms[1 + x - lo] == att_name(tt, v[x as int]));
                 assert(tag_nm(tt.subrange(k, j))[1 + x - lo] == att_name(tt, v[x as int]));
             }
-            return (false, Ghost(cost + ca));
+            // The attribute's check and its iteration.
+            return (false, Ghost(cost + ca + 1));
         }
         proof {
-            cost = cost + ca;
+            cost = cost + ca + 1;
         }
         x += 1;
     }

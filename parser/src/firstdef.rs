@@ -191,6 +191,10 @@ pub fn run_first(t: &[u32], fl: &[Att], org: &[(usize, usize)], s: &[usize], r: 
         decreases n - r2,
     {
         if r2 == n {
+            // The last iteration, at the end of the slice.
+            proof {
+                cost = cost + 1;
+            }
             break;
         }
         let a = s[r];
@@ -292,7 +296,7 @@ pub fn group_firsts(t: &[u32], fl: &[Att], org: &[(usize, usize)], mk: &[bool]) 
         marked_firsts(t@, fl@, org@, mk@, r.0@),
         r.0@.len() <= fl@.len(),
         spans_ok(t@, r.0@, 0, r.0@.len() as int),
-        r.1@ <= sort_bound(wrange(fl@, 0, fl@.len() as int), fl@.len() as nat) + 2 * wrange(fl@, 0, fl@.len() as int) + 8 * fl@.len() + 2,
+        r.1@ <= sort_bound(wrange(fl@, 0, fl@.len() as int), fl@.len() as nat) + 2 * wrange(fl@, 0, fl@.len() as int) + 9 * fl@.len() + 2,
 {
     let n = fl.len();
     let mut atts: Vec<Att> = Vec::new();
@@ -332,7 +336,7 @@ pub fn group_firsts(t: &[u32], fl: &[Att], org: &[(usize, usize)], mk: &[bool]) 
                 crate::sortnames::w1(fl@, s@[r as int] as int)
             } else {
                 0
-            }) + 8 * r,
+            }) + 9 * r,
         decreases n - r,
     {
         let (best, r2, Ghost(cr)) = run_first(t, fl, org, s.as_slice(), r);
@@ -352,6 +356,7 @@ pub fn group_firsts(t: &[u32], fl: &[Att], org: &[(usize, usize)], mk: &[bool]) 
             let ghost a0 = atts@;
             atts.push(fl[best]);
             proof {
+                cost = cost + 1;
                 let nb = nm(t@, fl@, s@[r as int] as int);
                 assert(att_name(t@, fl@[best as int]) == nb);
                 assert forall|x: int| 0 <= x < a0.len() implies lex_le(att_name(t@, a0[x]), nb) && att_name(t@, a0[x]) != nb by {
@@ -576,7 +581,7 @@ pub fn push_defs(
     mk: &[Vec<bool>],
     k: usize,
     Ghost(t): Ghost<Seq<u32>>,
-)
+) -> (c: Ghost<nat>)
     requires
         (k as int) < defs@.len(),
         defs@.len() == mk@.len(),
@@ -592,6 +597,7 @@ pub fn push_defs(
         forall|i: int| old(org)@.len() <= i < final(org)@.len() ==> #[trigger] final(org)@[i] == (k, (i - old(org)@.len()) as usize),
         spans_ok(t, final(fl)@, 0, final(fl)@.len() as int),
         wrange(final(fl)@, 0, final(fl)@.len() as int) == wrange(old(fl)@, 0, old(fl)@.len() as int) + wrange(defs@[k as int]@, 0, defs@[k as int]@.len() as int),
+        c@ <= 4 * defs@[k as int]@.len() + 1,
 {
     let dk = &defs[k];
     let mkk = &mk[k];
@@ -636,6 +642,19 @@ pub fn push_defs(
     proof {
         assert(dk@.subrange(0, q as int) =~= dk@);
         assert(mkk@.subrange(0, q as int) =~= mkk@);
+    }
+    // Each definition: the iteration and three pushes.
+    Ghost((4 * q + 1) as nat)
+}
+
+/// Every name weighs at least two.
+pub proof fn lemma_wrange_ge(v: Seq<Att>, a: int, b: int)
+    ensures
+        a <= b ==> wrange(v, a, b) >= 2 * (b - a),
+    decreases b - a,
+{
+    if a < b {
+        lemma_wrange_ge(v, a, b - 1);
     }
 }
 
@@ -797,7 +816,7 @@ pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: 
         forall|i1: int, i2: int| 0 <= i1 < i2 < res.1@.len() ==> #[trigger] res.1@[i1] != #[trigger] res.1@[i2],
         spans_ok(t, res.0@, 0, res.0@.len() as int),
         wrange(res.0@, 0, res.0@.len() as int) + res.0@.len() == fsum(dweights(defs@), p@.subrange(r as int, r2 as int)),
-        res.3@ <= fsum(dweights(defs@), p@.subrange(r as int, r2 as int)) + (r2 - r) + 1,
+        res.3@ <= 2 * fsum(dweights(defs@), p@.subrange(r as int, r2 as int)) + 2 * (r2 - r) + 1,
 {
     hide(spans_ok);
     hide(fsum);
@@ -808,6 +827,7 @@ pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: 
     let ghost w = dweights(defs@);
     let ghost mut st: Seq<int> = Seq::new(p@.len(), |i: int| 0int);
     let ghost mut src: Seq<int> = Seq::empty();
+    let ghost mut cost: int = 0;
     let mut m = r;
     proof {
         assert(p@.subrange(r as int, r as int) =~= Seq::<usize>::empty());
@@ -831,6 +851,7 @@ pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: 
             forall|i1: int, i2: int| 0 <= i1 < i2 < org@.len() ==> #[trigger] org@[i1] != #[trigger] org@[i2],
             spans_ok(t, fl@, 0, fl@.len() as int),
             wrange(fl@, 0, fl@.len() as int) + fl@.len() == fsum(w, p@.subrange(r as int, m as int)),
+            0 <= cost <= 4 * fl@.len() + 2 * (m - r),
         decreases r2 - m,
     {
         let k = p[m];
@@ -841,8 +862,9 @@ pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: 
         proof {
             assert(spans_ok(t, defs@[k as int]@, 0, defs@[k as int]@.len() as int));
         }
-        push_defs(&mut fl, &mut org, &mut mkf, defs, mk, k, Ghost(t));
+        let Ghost(cp) = push_defs(&mut fl, &mut org, &mut mkf, defs, mk, k, Ghost(t));
         proof {
+            cost = cost + cp + 1;
             let dl = defs@[k as int]@.len() as int;
             lemma_flat_step(defs@, mk@, p@, r as int, m as int, k, fl0, org0, mkf0, fl@, org@, mkf@, src, st, f0);
             let st0 = st;
@@ -878,7 +900,10 @@ pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: 
         }
         reveal(fsum);
     }
-    (fl, org, mkf, Ghost((fsum(w, p@.subrange(r as int, r2 as int)) + (r2 - r) + 1) as nat), Ghost(st))
+    proof {
+        lemma_wrange_ge(fl@, 0, fl@.len() as int);
+    }
+    (fl, org, mkf, Ghost((cost + 1) as nat), Ghost(st))
 }
 
 // --- First bindings across declarations ----------------------------------------------------------
@@ -1038,6 +1063,10 @@ pub fn run_end(t: &[u32], v: &[Att], s: &[usize], r: usize) -> (res: (usize, Gho
         decreases n - r2,
     {
         if r2 == n {
+            // The last iteration, at the end of the slice.
+            proof {
+                cost = cost + 1;
+            }
             break;
         }
         let a = s[r];
@@ -1192,7 +1221,7 @@ proof fn lemma_in_groups_push(t: Seq<u32>, gs: Seq<BGroup>, g: BGroup, e: Seq<u3
 /// The cost of `bad_groups`, with `we` the element types' comparison costs, `n` the declarations
 /// and `w` their definitions' weights (`dweights`).
 pub open spec fn bg_cost(we: nat, n: nat, w: nat) -> nat {
-    sort_bound(we, n) + 2 * we + 20 * w * (crate::sortnames::clog(w) + 1) + 33 * w + 17 * n + 4
+    sort_bound(we, n) + 2 * we + 20 * w * (crate::sortnames::clog(w) + 1) + 35 * w + 17 * n + 4
 }
 
 /// One run's cost fits the loop's bound.
@@ -1221,13 +1250,13 @@ proof fn lemma_run_cost(
         fs_r >= 0,
         f >= 0,
         cr + 1 <= ws_r2 - ws_r + w1n + 4 * (r2 - r) + 4,
-        cf <= f + (r2 - r) + 1,
-        cg <= sort_bound(wf, nf) + 2 * wf + 8 * nf + 2,
+        cf <= 2 * f + 2 * (r2 - r) + 1,
+        cg <= sort_bound(wf, nf) + 2 * wf + 9 * nf + 2,
         wf + nf == f,
         nf <= w,
-        c <= base + 2 * ws_r + w1r + 20 * fs_r * (crate::sortnames::clog(w) + 1) + 33 * fs_r + 15 * r,
+        c <= base + 2 * ws_r + w1r + 20 * fs_r * (crate::sortnames::clog(w) + 1) + 35 * fs_r + 15 * r,
     ensures
-        c + cr + cf + cg + 2 <= base + 2 * ws_r2 + w1n + 20 * (fs_r + f) * (crate::sortnames::clog(w) + 1) + 33 * (fs_r + f) + 15 * r2,
+        c + cr + cf + cg + 2 <= base + 2 * ws_r2 + w1n + 20 * (fs_r + f) * (crate::sortnames::clog(w) + 1) + 35 * (fs_r + f) + 15 * r2,
 {
     let lg = crate::sortnames::clog(w);
     crate::sortnames::lemma_clog_mono(nf, w);
@@ -1285,7 +1314,7 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
     let ghost mut cost: nat = (c0 + n + 1) as nat;
     proof {
         assert(perm@.subrange(0, 0) =~= Seq::<usize>::empty());
-        assert(cost <= base + 2 * wsum(en@, perm@.subrange(0, 0)) + crate::sortnames::w1(en@, perm@[0] as int) + 20 * fsum(w, perm@.subrange(0, 0)) * (crate::sortnames::clog(lw) + 1) + 33 * fsum(w, perm@.subrange(0, 0)) + 15 * 0);
+        assert(cost <= base + 2 * wsum(en@, perm@.subrange(0, 0)) + crate::sortnames::w1(en@, perm@[0] as int) + 20 * fsum(w, perm@.subrange(0, 0)) * (crate::sortnames::clog(lw) + 1) + 35 * fsum(w, perm@.subrange(0, 0)) + 15 * 0);
     }
     let mut r: usize = 0;
     while r < n
@@ -1322,7 +1351,7 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
                 crate::sortnames::w1(en@, perm@[r as int] as int)
             } else {
                 0
-            }) + 20 * fsum(w, perm@.subrange(0, r as int)) * (crate::sortnames::clog(lw) + 1) + 33 * fsum(w, perm@.subrange(0, r as int)) + 15 * r,
+            }) + 20 * fsum(w, perm@.subrange(0, r as int)) * (crate::sortnames::clog(lw) + 1) + 35 * fsum(w, perm@.subrange(0, r as int)) + 15 * r,
         decreases n - r,
     {
         let (r2, Ghost(cr)) = run_end(t, en, perm.as_slice(), r);

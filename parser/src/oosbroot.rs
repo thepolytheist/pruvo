@@ -59,7 +59,7 @@ pub open spec fn vbad(o: Seq<u32>, x: ADef, y: Seq<u32>) -> bool {
 
 /// The extra cost of the marks over a root's graph: its sources, the search, and each value.
 pub open spec fn mark_extra(l: nat, r: int, n: nat, d: int) -> int {
-    (10 * clog(l) + 809) * r + 19 * n + (clog(l) + 1) * (10 * d) + 25 * d + 10
+    (10 * clog(l) + 811) * r + 23 * n + (clog(l) + 1) * (10 * d) + 25 * d + 11
 }
 
 /// **The marks of the definitions `v` of the `AttlistDecl` `o[s..e]`** (from `attdefs::att_defs`):
@@ -162,7 +162,8 @@ pub fn root_marks(
             marks.push(false);
             q += 1;
         }
-        return (marks, false, Ghost(c0 + m as nat + 1));
+        // An iteration and a push per definition.
+        return (marks, false, Ghost(c0 + 2 * m as nat + 1));
     }
     let ghost y = o@.subrange(0, s as int);
     let (rg, Ghost(bs), Ghost(c1)) = root_graph(
@@ -208,7 +209,7 @@ pub fn root_marks(
             lg == clog(rg.gn.names.v@.len() as nat),
             marks@.len() == q,
             forall|q2: int| 0 <= q2 < q ==> #[trigger] marks@[q2] == vbad(o@, v@[q2], y),
-            0 <= cost <= (lg + 1) * (10 * (crate::attdefs::dpos(v@, c, q as int) - en1)) + 12 * (crate::attdefs::dpos(v@, c, q as int) - en1) + 9 * q,
+            0 <= cost <= (lg + 1) * (10 * (crate::attdefs::dpos(v@, c, q as int) - en1)) + 12 * (crate::attdefs::dpos(v@, c, q as int) - en1) + 10 * q,
         decreases m - q,
     {
         let x = v[q];
@@ -260,8 +261,8 @@ pub fn root_marks(
                             val@.len() <= l,
                             lg >= 0,
                     ;
-                    cost = cost + cv + cb + 1;
-                    assert(cost <= cost0 + (lg + 1) * (10 * l) + 12 * l + 8);
+                    cost = cost + cv + cb + 2;
+                    assert(cost <= cost0 + (lg + 1) * (10 * l) + 12 * l + 9);
                 }
             },
             None => {
@@ -272,14 +273,14 @@ pub fn root_marks(
                             let vs3 = choose|vs3: int| #[trigger] val_at(o@, x, vs3) && bad_default(y, o@.subrange(vs3, x.end as int));
                         }
                     }
-                    cost = cost + cv + 1;
+                    cost = cost + cv + 2;
                     let l = x.end - x.start;
                     assert((lg + 1) * (10 * l) >= 0) by (nonlinear_arith)
                         requires
                             lg >= 0,
                             l >= 0,
                     ;
-                    assert(cost <= cost0 + (lg + 1) * (10 * l) + 12 * l + 8);
+                    assert(cost <= cost0 + (lg + 1) * (10 * l) + 12 * l + 9);
                 }
             },
         }
@@ -299,7 +300,7 @@ pub fn root_marks(
                 requires
                     p1 - en1 == (p0 - en1) + l,
             ;
-            assert(cost <= (lg + 1) * (10 * (p1 - en1)) + 12 * (p1 - en1) + 9 * (q + 1));
+            assert(cost <= (lg + 1) * (10 * (p1 - en1)) + 12 * (p1 - en1) + 10 * (q + 1));
             assert forall|q2: int| 0 <= q2 < q + 1 implies #[trigger] marks@[q2] == vbad(o@, v@[q2], y) by {}
         }
         q += 1;
@@ -350,14 +351,14 @@ pub fn root_marks(
             ;
         }
         assert(c1 <= crate::dfltall::root_bound(n as nat, l, tv.len(), rr, e - s));
-        assert(c2 + c3 <= (10 * cl + 809) * rr + 19 * n + 4) by (nonlinear_arith)
+        assert(c2 + c3 <= (10 * cl + 811) * rr + 23 * n + 5) by (nonlinear_arith)
             requires
                 c2 <= (10 * lg + 805) * w + 3 * n + 1,
-                c3 <= 16 * n + 4 * w + 3,
+                c3 <= 20 * n + 6 * w + 4,
                 (10 * lg + 805) * w <= (10 * cl + 805) * rr,
                 0 <= w <= rr,
         ;
-        assert(cost <= (cl + 1) * (10 * (e - s)) + 12 * (e - s) + 9 * m);
+        assert(cost <= (cl + 1) * (10 * (e - s)) + 12 * (e - s) + 10 * m);
         assert(m <= e - s);
     }
     (marks, true, Ghost((c0 + c1 + c2 + c3 + cost + 2) as nat))

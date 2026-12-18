@@ -225,7 +225,8 @@ pub fn misc_pis(t: &[u32], v: &[Item], Ghost(a): Ghost<int>, Ghost(b): Ghost<int
             Part::S => {
                 let Ghost(cs) = scan_space(t, it.start, it.end, Ghost(a), Ghost(b), Ghost(out));
                 proof {
-                    cost = cost + cs;
+                    // The scan and this item's iteration.
+                    cost = cost + cs + 1;
                 }
             },
             Part::Comment => {

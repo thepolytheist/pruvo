@@ -429,7 +429,7 @@ pub fn att_defs(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Vec<ADef>, 
                 proof {
                     assert(t@.subrange(k as int, x.end as int).len() >= 1);
                     lemma_star_advance(p_att_def(), close_gt_l(), t@, n as int, k as int, x.end as int);
-                    cost = cost + c3 + c4 + 1;
+                    cost = cost + c3 + c4 + 2;
                 }
                 v.push(x);
                 proof {

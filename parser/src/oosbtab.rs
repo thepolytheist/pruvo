@@ -461,7 +461,7 @@ pub fn root_row(
         reveal(crate::dfltall::root_bound);
     }
     let ghost w: RootWalk = (en0 as int, en1 as int, c as int, v@);
-    (Att { start: en0, name_end: en1, end: en1 }, names, marks, has, Ghost(w), Ghost((ca + cm + v.len() + 2) as nat))
+    (Att { start: en0, name_end: en1, end: en1 }, names, marks, has, Ghost(w), Ghost((ca + cm + 2 * v.len() + 2) as nat))
 }
 
 // --- The table of all roots ------------------------------------------------------------------------
@@ -575,7 +575,7 @@ proof fn lemma_bg_mono(we: nat, n: nat, w: nat, we2: nat, w2: nat)
 /// The cost of `oosb_table`, with `d` the DTD as read's length, `rn` its roots, `dn` those with a
 /// reference in their default values, and `ub` one root's bound (`root_bound` and `mark_extra`).
 pub open spec fn oosb_cost(d: nat, rn: nat, dn: nat, ub: int) -> int {
-    185 * d + 211 * rn + 20 + dn * ub + if dn > 0 {
+    185 * d + 214 * rn + 20 + dn * ub + if dn > 0 {
         crate::firstdef::bg_cost(d + 2 * rn, rn, 4 * d) as int
     } else {
         0
@@ -633,7 +633,7 @@ proof fn lemma_row_cost(nn: nat, lt: nat, tl: nat, rr: int, d: int, od: int, has
         c <= row_cost(nn, lt, tl, rr, d, has),
         ub == crate::dfltall::root_bound(nn, lt, tl, rr, od) + crate::oosbroot::mark_extra(lt, rr, nn, od),
     ensures
-        c + 1 <= 185 * d + 211 + if has { ub } else { 0 },
+        c + 4 <= 185 * d + 214 + if has { ub } else { 0 },
 {
     reveal(crate::dfltall::root_bound);
     reveal(crate::oosbroot::mark_extra);
@@ -879,7 +879,7 @@ pub fn oosb_table(
             0 <= sumd <= if j > 0 { es@[j - 1] as int } else { 0 },
             crate::sortnames::wrange(en@, 0, j as int) <= sumd + 2 * j,
             crate::firstdef::frange(crate::firstdef::dweights(defs@), j as int) <= 4 * sumd,
-            0 <= cost <= 15 + 185 * sumd + 211 * j + dn * ub,
+            0 <= cost <= 15 + 185 * sumd + 214 * j + dn * ub,
         decreases n - j,
     {
         let s = ss[j];
@@ -950,7 +950,8 @@ pub fn oosb_table(
                 dn = dn + 1;
                 assert(dn * ub == (dn - 1) * ub + ub) by (nonlinear_arith);
             }
-            cost = cost + c + 1;
+            // The row, the iteration and the three pushes.
+            cost = cost + c + 4;
             sumd = sumd + (e - s);
             assert(sumd <= es@[j as int]);
         }

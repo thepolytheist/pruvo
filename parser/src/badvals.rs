@@ -96,7 +96,8 @@ pub fn node_src(rts: &[Option<Vec<u32>>], nl: &Names) -> (res: (Vec<bool>, Ghost
                 proof {
                     assert(src@.subrange(0, 2 * j as int) =~= s0);
                     assert(src@[node(j as int, false)] && src@[node(j as int, true)]);
-                    cost = cost + 1;
+                    // The iteration and the two pushes.
+                    cost = cost + 3;
                 }
             },
             Some(r) => {
@@ -204,7 +205,8 @@ pub fn node_src(rts: &[Option<Vec<u32>>], nl: &Names) -> (res: (Vec<bool>, Ghost
                     ;
                     assert((10 * lg + 805) * rw(rts@, j as int) + (10 * lg + 805) * (l + 1) == (10 * lg + 805) * (rw(rts@, j as int) + l + 1))
                         by (nonlinear_arith);
-                    cost = cost + cj + 1;
+                    // The checks with their iterations, the two pushes and this iteration.
+                    cost = cost + cj + 3;
                 }
             },
         }
