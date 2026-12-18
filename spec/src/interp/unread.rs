@@ -216,7 +216,7 @@ pub open spec fn bad_default(y: Seq<u32>, v: Seq<u32>) -> bool {
 }
 
 /// `bad_default` is a question about the references the value's references reach.
-proof fn lemma_bad_default(y: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>)
+pub proof fn lemma_bad_default(y: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>)
     requires
         forall|ns2: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(v, ns2) <==> ns2 == ns,
     ensures

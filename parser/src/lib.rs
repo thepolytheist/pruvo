@@ -168,6 +168,7 @@ pub mod attnames;
 pub mod attonly;
 pub mod atts;
 pub mod badnames;
+pub mod badvals;
 pub mod bind;
 pub mod bindcache;
 pub mod bindstack;
