@@ -1215,4 +1215,56 @@ pub fn def_value(t: &[u32], x: ADef) -> (r: (Option<usize>, Ghost<nat>))
     (Some(i), Ghost((x.end - i) as nat))
 }
 
+/// **What default value an `AttlistDecl`'s binding definition gives** (`defaults::attlist_default`):
+/// for the walk's element type, the value of the walk's first definition named `a`, when it has one.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_default(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, n: Seq<u32>, a: Seq<u32>, val: Seq<u32>)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+    ensures
+        pruvo_spec::defaults::attlist_default(t.subrange(s, e), n, a, val) == (p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|
+            q: int,
+            vs: int,
+        | #[trigger] first_named(t, v, a, q) && #[trigger] val_at(t, v[q], vs) && val == t.subrange(vs, v[q].end as int)),
+{
+    hide(decl_ok);
+    hide(def_ok);
+    hide(pruvo_spec::interp::normalize::pre_l);
+    hide(pruvo_spec::interp::normalize::tail_l);
+    hide(pruvo_spec::normalize::att_def_for);
+    hide(pruvo_spec::defaults::att_def_valued);
+    hide(pruvo_spec::attlist::p_att_type);
+    hide(pruvo_spec::common::p_att_value);
+    hide(p_name_grammar);
+    let d = t.subrange(s, e);
+    assert(0 <= s <= e <= t.len() && p_name_grammar()(t.subrange(en0, en1))) by {
+        reveal(decl_ok);
+    }
+    assert(d.len() == e - s);
+    if pruvo_spec::defaults::attlist_default(d, n, a, val) {
+        let (p, f, ty) = pruvo_spec::interp::defaults::lemma_default_positions(d, n, a, val);
+        let q = lemma_binding_is(t, s, e, en0, en1, c, v, n, a, p, f);
+        assert(texts(t, v)[q] == t.subrange(v[q].start as int, v[q].end as int));
+        assert(defs_ok(t, en1, c, v)) by {
+            reveal(decl_ok);
+        }
+        assert(def_ok(t, v[q]));
+        lemma_valued_val(t, v[q], a, ty, val);
+        let vs = v[q].end - val.len();
+        assert(first_named(t, v, a, q) && val_at(t, v[q], vs) && val == t.subrange(vs, v[q].end as int));
+    }
+    if p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|q: int, vs: int|
+        #[trigger] first_named(t, v, a, q) && #[trigger] val_at(t, v[q], vs) && val == t.subrange(vs, v[q].end as int) {
+        let (q, vs) = choose|q: int, vs: int|
+            #[trigger] first_named(t, v, a, q) && #[trigger] val_at(t, v[q], vs) && val == t.subrange(vs, v[q].end as int);
+        lemma_binding_at(t, s, e, en0, en1, c, v, a, q);
+        let (vs2, ty) = lemma_val_exists(t, v[q]);
+        lemma_val_unique(t, v[q], vs, vs2);
+        let (ps, pe) = (v[q].start as int, v[q].end as int);
+        assert(d.subrange(ps - s, pe - s) =~= t.subrange(ps, pe));
+        pruvo_spec::interp::defaults::lemma_default_split(d, n, a, ty, val, ps - s, pe - s);
+    }
+}
+
 } // verus!
