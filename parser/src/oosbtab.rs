@@ -462,4 +462,89 @@ pub fn root_row(
     (Att { start: en0, name_end: en1, end: en1 }, names, marks, has, Ghost(w), Ghost((ca + cm + v.len() + 2) as nat))
 }
 
+// --- The table of all roots ------------------------------------------------------------------------
+
+/// The attribute `a` of the element type `n` has a default value that reads an unread reference.
+pub open spec fn bad_pair(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>) -> bool {
+    exists|k: int, v: Seq<u32>|
+        #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v) && bad_default(dtd_roots(sa, x0)[k].0, v)
+}
+
+/// The groups come strictly in order of element type, and each group's names too: what a lookup
+/// needs.
+pub open spec fn groups_sorted(t: Seq<u32>, gs: Seq<crate::firstdef::BGroup>) -> bool {
+    &&& forall|i: int, j: int|
+        0 <= i < j < gs.len() ==> crate::sortnames::lex_le(
+            crate::firstdef::gname(t, #[trigger] gs[i]),
+            crate::firstdef::gname(t, #[trigger] gs[j]),
+        ) && crate::firstdef::gname(t, gs[i]) != crate::firstdef::gname(t, gs[j])
+    &&& forall|i: int|
+        0 <= i < gs.len() ==> crate::firstdef::strict(t, (#[trigger] gs[i]).atts@) && crate::sortnames::spans_ok(
+            t,
+            gs[i].atts@,
+            0,
+            gs[i].atts@.len() as int,
+        ) && gs[i].e.start <= gs[i].e.name_end <= t.len()
+}
+
+/// The sum of `f` over `0..n` depends only on `f`'s first `n` entries.
+proof fn lemma_frange_same(f1: Seq<nat>, f2: Seq<nat>, n: int)
+    requires
+        n <= f1.len(),
+        n <= f2.len(),
+        forall|i: int| 0 <= i < n ==> f1[i] == f2[i],
+    ensures
+        crate::firstdef::frange(f1, n) == crate::firstdef::frange(f2, n),
+    decreases n,
+{
+    if n > 0 {
+        lemma_frange_same(f1, f2, n - 1);
+    }
+}
+
+/// **The groups of the DTD's defaults that read an unread reference**, by element type:
+/// `in_groups` is `bad_pair`.
+pub proof fn lemma_groups_bad(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    sa: bool,
+    x0: Seq<u32>,
+    gs: Seq<crate::firstdef::BGroup>,
+)
+    requires
+        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        rs == dtd_roots(sa, x0),
+        forall|k2: int| 0 <= k2 < rs.len() ==> pruvo_spec::attlist::p_attlist_decl()(#[trigger] rs[k2].3),
+        crate::firstdef::groups_ok(o, en, defs, mk, gs),
+    ensures
+        forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == bad_pair(sa, x0, n, a),
+{
+    assert forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == bad_pair(sa, x0, n, a) by {
+        if crate::firstdef::in_groups(o, gs, n, a) {
+            let (i, x) = choose|i: int, x: int|
+                0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && crate::firstdef::gname(o, gs[i]) == n && crate::sortnames::nm(o, gs[i].atts@, x) == a
+                    && att_name_eq(o, gs[i].atts@[x], a);
+            assert(crate::firstdef::has_src(o, en, defs, mk, n, a));
+            let (k, q) = choose|k: int, q: int| #[trigger] mfirst(o, en, defs, mk, k, q) && key(o, en, k) == n && dnm(o, defs, k, q) == a;
+            let v = lemma_mfirst_dflt(o, ss, es, rs, ws, en, defs, mk, sa, x0, k, q);
+        }
+        if bad_pair(sa, x0, n, a) {
+            let (k, v) = choose|k: int, v: Seq<u32>|
+                #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v) && bad_default(dtd_roots(sa, x0)[k].0, v);
+            let q = lemma_dflt_mfirst(o, ss, es, rs, ws, en, defs, mk, sa, x0, n, a, k, v);
+        }
+    }
+}
+
+/// The name of `x` is `a`.
+pub open spec fn att_name_eq(t: Seq<u32>, x: Att, a: Seq<u32>) -> bool {
+    crate::atts::att_name(t, x) == a
+}
+
 } // verus!
