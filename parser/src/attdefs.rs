@@ -149,6 +149,8 @@ pub open spec fn def_ok(t: Seq<u32>, x: ADef) -> bool {
 
 /// The definitions `v` follow each other from `b` to `c`.
 pub open spec fn defs_ok(t: Seq<u32>, b: int, c: int, v: Seq<ADef>) -> bool {
+    &&& 0 <= b <= c <= t.len()
+    &&& forall|q: int| 0 <= q < v.len() ==> b <= (#[trigger] v[q]).start && v[q].end <= c
     &&& v.len() == 0 ==> b == c
     &&& v.len() > 0 ==> v[0].start == b && v.last().end == c
     &&& forall|q: int| 0 <= q < v.len() ==> def_ok(t, #[trigger] v[q])
@@ -261,6 +263,14 @@ proof fn lemma_defs_push(t: Seq<u32>, n: int, k: int, v: Seq<ADef>, x: ADef)
 {
     hide(def_ok);
     let w = v.push(x);
+    assert(x.start < x.end <= t.len()) by {
+        reveal(def_ok);
+    }
+    assert forall|q: int| 0 <= q < w.len() implies n <= (#[trigger] w[q]).start && w[q].end <= x.end by {
+        if q < v.len() {
+            assert(w[q] == v[q]);
+        }
+    }
     assert forall|q: int| 0 <= q < w.len() implies def_ok(t, #[trigger] w[q]) by {
         if q < v.len() {
             assert(w[q] == v[q]);
@@ -438,6 +448,151 @@ pub fn att_defs(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Vec<ADef>, 
             },
         }
     }
+}
+
+// --- The trace of the walk's parts -----------------------------------------------------------------
+
+/// The texts of the definitions `v`.
+pub open spec fn texts(t: Seq<u32>, v: Seq<ADef>) -> Seq<Seq<u32>> {
+    Seq::new(v.len(), |q: int| t.subrange(v[q].start as int, v[q].end as int))
+}
+
+/// The definitions after the first follow each other from its end.
+proof fn lemma_defs_tail(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
+    requires
+        defs_ok(t, b, c, v),
+        v.len() > 0,
+    ensures
+        defs_ok(t, v[0].end as int, c, v.subrange(1, v.len() as int)),
+        def_ok(t, v[0]),
+        v[0].start == b,
+{
+    hide(def_ok);
+    let w = v.subrange(1, v.len() as int);
+    let m = v[0].end as int;
+    assert forall|q: int| 0 <= q < w.len() implies def_ok(t, #[trigger] w[q]) by {
+        assert(w[q] == v[q + 1]);
+    }
+    assert forall|q: int| 0 <= q < w.len() - 1 implies #[trigger] w[q].end == w[q + 1].start by {
+        assert(w[q] == v[q + 1] && w[q + 1] == v[q + 2]);
+    }
+    assert forall|q: int| 0 <= q < w.len() implies m <= (#[trigger] w[q]).start && w[q].end <= c by {
+        assert(w[q] == v[q + 1]);
+        assert(v[0].end == v[1].start);
+        lemma_chain(t, b, c, v, 1, q + 1);
+    }
+    if w.len() > 0 {
+        assert(w[0] == v[1]);
+        assert(v[0].end == v[1].start);
+        assert(w.last() == v.last());
+    } else {
+        assert(v.last() == v[0]);
+    }
+}
+
+/// The definitions from `b` to `c` are a trace of `AttDef*`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_defs_trace(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
+    requires
+        defs_ok(t, b, c, v),
+    ensures
+        in_t_star(adw_t(), t.subrange(b, c), texts(t, v)),
+    decreases v.len(),
+{
+    hide(adw_t);
+    hide(def_ok);
+    hide(in_t_star);
+    if v.len() == 0 {
+        assert(b == c);
+        assert(t.subrange(b, c).len() == 0);
+        assert(in_t_star(adw_t(), t.subrange(b, c), texts(t, v))) by {
+            reveal(in_t_star);
+        }
+        assert(texts(t, v).len() == 0);
+    } else {
+        let w = v.subrange(1, v.len() as int);
+        let m = v[0].end as int;
+        lemma_defs_tail(t, b, c, v);
+        lemma_defs_trace(t, m, c, w);
+        let x = t.subrange(b, m);
+        assert(adw_t()(x, seq![x])) by {
+            reveal(adw_t);
+            reveal(def_ok);
+        }
+        assert(x.len() >= 1) by {
+            reveal(def_ok);
+        }
+        crate::nametrace::lemma_star_in(adw_t(), x, seq![x], t.subrange(m, c), texts(t, w));
+        assert(x + t.subrange(m, c) =~= t.subrange(b, c));
+        assert(seq![x] + texts(t, w) =~= texts(t, v));
+    }
+}
+
+/// Along the chain, a later definition starts no sooner.
+proof fn lemma_chain(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, p: int, q: int)
+    requires
+        defs_ok(t, b, c, v),
+        0 <= p <= q < v.len(),
+    ensures
+        v[p].start <= v[q].start,
+    decreases q - p,
+{
+    if p < q {
+        lemma_chain(t, b, c, v, p + 1, q);
+        assert(def_ok(t, v[p]));
+        assert(v[p].end == v[p + 1].start);
+    }
+}
+
+/// **The walk's parts are a trace of the `AttlistDecl`**: its element type's name, then its
+/// definitions' texts.
+#[verifier::spinoff_prover]
+pub proof fn lemma_decl_trace(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+    ensures
+        dl_t()(t.subrange(s, e), seq![t.subrange(en0, en1)] + texts(t, v)),
+{
+    hide(defs_ok);
+    hide(p_name_grammar);
+    hide(in_t_star);
+    hide(adw_t);
+    let em = Seq::<Seq<u32>>::empty();
+    // `<!ATTLIST S`.
+    let s1 = t.subrange(s, en0);
+    crate::decls::lemma_s_span(t, s + 9, en0);
+    assert(s1.subrange(0, 9) =~= t.subrange(s, s + 9));
+    assert(s1.subrange(9, s1.len() as int) =~= t.subrange(s + 9, en0));
+    assert(hd_l()(s1));
+    assert(t_lang(hd_l(), nothing())(s1, em));
+    // The name.
+    let s2 = t.subrange(en0, en1);
+    assert(t_lang(p_name_grammar(), whole())(s2, seq![s2]));
+    // The definitions and the close.
+    lemma_defs_trace(t, en1, c, v);
+    let s3 = t.subrange(en1, c);
+    let s4 = t.subrange(c, e);
+    assert(close_l() == close_gt_l());
+    assert(t_lang(close_l(), nothing())(s4, em));
+    crate::nametrace::lemma_cat_in(t_star(adw_t()), t_lang(close_l(), nothing()), s3, texts(t, v), s4, em);
+    crate::nametrace::lemma_cat_in(
+        t_lang(p_name_grammar(), whole()),
+        t_cat(t_star(adw_t()), t_lang(close_l(), nothing())),
+        s2,
+        seq![s2],
+        s3 + s4,
+        texts(t, v) + em,
+    );
+    crate::nametrace::lemma_cat_in(
+        t_lang(hd_l(), nothing()),
+        t_cat(t_lang(p_name_grammar(), whole()), t_cat(t_star(adw_t()), t_lang(close_l(), nothing()))),
+        s1,
+        em,
+        s2 + (s3 + s4),
+        seq![s2] + (texts(t, v) + em),
+    );
+    assert(s1 + (s2 + (s3 + s4)) =~= t.subrange(s, e));
+    assert(em + (seq![s2] + (texts(t, v) + em)) =~= seq![s2] + texts(t, v));
 }
 
 } // verus!
