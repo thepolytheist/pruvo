@@ -255,6 +255,7 @@ pub mod tagnames;
 pub mod tags;
 pub mod theorems;
 pub mod toproots;
+pub mod treesum;
 pub mod typematch;
 pub mod uniqueatt;
 pub mod xcost;
