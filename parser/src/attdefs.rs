@@ -595,4 +595,260 @@ pub proof fn lemma_decl_trace(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
     assert(em + (seq![s2] + (texts(t, v) + em)) =~= seq![s2] + texts(t, v));
 }
 
+// --- A definition's name -------------------------------------------------------------------------
+
+/// **A definition is for the attribute `a`** (`normalize::att_def_for`) exactly when its name is
+/// `a`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_def_name(t: Seq<u32>, x: ADef, a: Seq<u32>)
+    requires
+        def_ok(t, x),
+        p_name_grammar()(a),
+    ensures
+        pruvo_spec::normalize::att_def_for(a)(t.subrange(x.start as int, x.end as int)) == (a == t.subrange(x.ns as int, x.ne as int)),
+{
+    let b = cat(lit(a), rest_l());
+    let (st, ns, ne, en) = (x.start as int, x.ns as int, x.ne as int, x.end as int);
+    crate::attnames::lemma_att_def_parts();
+    assert(pruvo_spec::normalize::att_def_for(a) == cat(p_s(), b));
+    lemma_name_grammar(a);
+    crate::decls::lemma_name_class();
+    lemma_def_starts();
+    assert(crate::attlist::type_default() == cat(pruvo_spec::attlist::p_att_type(), crate::attlist::s_default()));
+    assert(rest_l() == cat(p_s(), type_default()));
+    assert(starts_outside(b, space())) by {
+        assert forall|w: Seq<u32>| #[trigger] b(w) implies w.len() >= 1 && !space()(w[0]) by {
+            let i = choose|i: int| 0 <= i <= w.len() && lit(a)(w.subrange(0, i)) && rest_l()(w.subrange(i, w.len() as int));
+            assert(w.subrange(0, i) == a);
+            assert(w[0] == a[0]);
+        }
+    }
+    lemma_s_then(b, t, st, ns, en);
+    if b(t.subrange(ns, en)) {
+        let i = choose|i: int| 0 <= i <= en - ns && lit(a)(t.subrange(ns, en).subrange(0, i)) && rest_l()(t.subrange(ns, en).subrange(i, en - ns));
+        assert(t.subrange(ns, en).subrange(0, i) =~= t.subrange(ns, ns + i));
+        assert(t.subrange(ns, en).subrange(i, en - ns) =~= t.subrange(ns + i, en));
+        assert(i == a.len());
+        let w = t.subrange(ns + i, en);
+        assert(w.len() >= 1 && !name_char()(w[0]));
+        assert(w[0] == t[ns + i]);
+        if ns + i > ne {
+            assert(t[ne] == a[ne - ns]);
+            assert(name_char()(a[ne - ns]));
+        }
+        if ns + i < ne {
+            assert(ns + i >= ns + 1);
+        }
+        assert(ns + i == ne);
+    }
+    if a == t.subrange(ns, ne) {
+        let y = t.subrange(ns, en);
+        assert(y.subrange(0, ne - ns) =~= a);
+        assert(y.subrange(ne - ns, y.len() as int) =~= t.subrange(ne, en));
+        assert(b(y));
+    }
+}
+
+// --- The spec's bindings are the walk's definitions ---------------------------------------------------
+
+/// Two traces of one `AttlistDecl` are equal.
+pub proof fn lemma_dl_eq(d: Seq<u32>, o1: Seq<Seq<u32>>, o2: Seq<Seq<u32>>)
+    requires
+        dl_t()(d, o1),
+        dl_t()(d, o2),
+    ensures
+        o1 == o2,
+{
+    lemma_dl_u2();
+    reveal(tu2);
+    let n = d.len() as int;
+    assert(d.subrange(0, n) =~= d);
+    assert(anything()(d.subrange(n, n)));
+    assert(starts(anything(), d, n));
+    assert(dl_t()(d.subrange(0, n), o1) && dl_t()(d.subrange(0, n), o2));
+}
+
+/// A string of `l*`, where every string of `l` is an `AttDef`, as a trace of `AttDef*`, each piece
+/// in `l`.
+pub proof fn lemma_star_whole(l: Lang, w: Seq<u32>) -> (o: Seq<Seq<u32>>)
+    requires
+        star(l)(w),
+        forall|x: Seq<u32>| #[trigger] l(x) ==> p_att_def()(x),
+    ensures
+        in_t_star(adw_t(), w, o),
+        forall|i: int| 0 <= i < o.len() ==> l(#[trigger] o[i]),
+    decreases w.len(),
+{
+    if w.len() == 0 {
+        Seq::empty()
+    } else {
+        let i = choose|i: int| 1 <= i <= w.len() && #[trigger] l(w.subrange(0, i)) && in_star(l, w.subrange(i, w.len() as int));
+        let x = w.subrange(0, i);
+        let o2 = lemma_star_whole(l, w.subrange(i, w.len() as int));
+        assert(adw_t()(x, seq![x]));
+        crate::nametrace::lemma_star_in(adw_t(), x, seq![x], w.subrange(i, w.len() as int), o2);
+        assert(x + w.subrange(i, w.len() as int) =~= w);
+        let o = seq![x] + o2;
+        assert forall|k: int| 0 <= k < o.len() implies l(#[trigger] o[k]) by {
+            if k > 0 {
+                assert(o[k] == o2[k - 1]);
+            }
+        }
+        o
+    }
+}
+
+/// A definition for a `Name` is an `AttDef`.
+pub proof fn lemma_adf_def(a: Seq<u32>, w: Seq<u32>)
+    requires
+        p_name_grammar()(a),
+        pruvo_spec::normalize::att_def_for(a)(w),
+    ensures
+        p_att_def()(w),
+{
+    crate::attnames::lemma_att_def_parts();
+    let b = cat(lit(a), rest_l());
+    assert(pruvo_spec::normalize::att_def_for(a) == cat(p_s(), b));
+    assert(w.subrange(0, w.len() as int) =~= w);
+    let m1 = lemma_mid(p_s(), b, w, 0, w.len() as int);
+    let m2 = lemma_mid(lit(a), rest_l(), w, m1, w.len() as int);
+    pruvo_spec::interp::entities::lemma_cat_in(p_name_grammar(), rest_l(), w, m1, m2, w.len() as int);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(p_name_grammar(), rest_l()), w, 0, m1, w.len() as int);
+    assert(w.subrange(0, w.len() as int) =~= w);
+}
+
+/// The trace of an `AttlistDecl` from its parts.
+#[verifier::spinoff_prover]
+proof fn lemma_dl_parts(d: Seq<u32>, m2: int, m3: int, m6: int, o: Seq<Seq<u32>>)
+    requires
+        0 <= m2 <= m3 <= m6 <= d.len(),
+        hd_l()(d.subrange(0, m2)),
+        p_name_grammar()(d.subrange(m2, m3)),
+        in_t_star(adw_t(), d.subrange(m3, m6), o),
+        close_l()(d.subrange(m6, d.len() as int)),
+    ensures
+        dl_t()(d, seq![d.subrange(m2, m3)] + o),
+{
+    hide(hd_l);
+    hide(close_l);
+    hide(p_name_grammar);
+    hide(in_t_star);
+    hide(adw_t);
+    let em = Seq::<Seq<u32>>::empty();
+    let (s1, s2, s3, s4) = (d.subrange(0, m2), d.subrange(m2, m3), d.subrange(m3, m6), d.subrange(m6, d.len() as int));
+    assert(t_lang(hd_l(), nothing())(s1, em));
+    assert(t_lang(p_name_grammar(), whole())(s2, seq![s2]));
+    assert(t_lang(close_l(), nothing())(s4, em));
+    crate::nametrace::lemma_cat_in(t_star(adw_t()), t_lang(close_l(), nothing()), s3, o, s4, em);
+    crate::nametrace::lemma_cat_in(
+        t_lang(p_name_grammar(), whole()),
+        t_cat(t_star(adw_t()), t_lang(close_l(), nothing())),
+        s2,
+        seq![s2],
+        s3 + s4,
+        o + em,
+    );
+    crate::nametrace::lemma_cat_in(
+        t_lang(hd_l(), nothing()),
+        t_cat(t_lang(p_name_grammar(), whole()), t_cat(t_star(adw_t()), t_lang(close_l(), nothing()))),
+        s1,
+        em,
+        s2 + (s3 + s4),
+        seq![s2] + (o + em),
+    );
+    assert(s1 + (s2 + (s3 + s4)) =~= d);
+    assert(em + (seq![s2] + (o + em)) =~= seq![s2] + o);
+}
+
+/// The name of the walk's definition `q`.
+pub open spec fn dname(t: Seq<u32>, v: Seq<ADef>, q: int) -> Seq<u32> {
+    t.subrange(v[q].ns as int, v[q].ne as int)
+}
+
+/// `q` is the first of the walk's definitions named `a`.
+pub open spec fn first_named(t: Seq<u32>, v: Seq<ADef>, a: Seq<u32>, q: int) -> bool {
+    &&& 0 <= q < v.len()
+    &&& dname(t, v, q) == a
+    &&& forall|q2: int| 0 <= q2 < q ==> dname(t, v, q2) != a
+}
+
+/// **A binding position of the spec's is one of the walk's definitions**: given a split of the
+/// declaration `d = t[s..e]` into `pre_l(n, a)`, a definition for `a` and `tail_l`, the element
+/// type is the walk's, and the definition is the walk's first named `a`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, n: Seq<u32>, a: Seq<u32>, p: int, f: int) -> (q: int)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+        p_name_grammar()(n),
+        p_name_grammar()(a),
+        0 <= p <= f <= e - s,
+        pruvo_spec::interp::normalize::pre_l(n, a)(t.subrange(s, e).subrange(0, p)),
+        pruvo_spec::normalize::att_def_for(a)(t.subrange(s, e).subrange(p, f)),
+        pruvo_spec::interp::normalize::tail_l()(t.subrange(s, e).subrange(f, e - s)),
+    ensures
+        n == t.subrange(en0, en1),
+        first_named(t, v, a, q),
+        texts(t, v)[q] == t.subrange(s, e).subrange(p, f),
+{
+    hide(def_ok);
+    hide(decl_ok);
+    assert(0 <= s <= e <= t.len()) by {
+        reveal(decl_ok);
+    }
+    let d = t.subrange(s, e);
+    let mm = minus(p_att_def(), pruvo_spec::normalize::att_def_for(a));
+    let lt = lit(str("<!ATTLIST"));
+    assert(pruvo_spec::interp::normalize::pre_l(n, a) == cat(lt, cat(p_s(), cat(lit(n), star(mm)))));
+    assert(pruvo_spec::interp::normalize::tail_l() == cat(star(p_att_def()), close_l()));
+    // The parts of `pre_l`.
+    let m1 = lemma_mid(lt, cat(p_s(), cat(lit(n), star(mm))), d, 0, p);
+    let m2 = lemma_mid(p_s(), cat(lit(n), star(mm)), d, m1, p);
+    let m3 = lemma_mid(lit(n), star(mm), d, m2, p);
+    pruvo_spec::interp::entities::lemma_cat_in(lt, p_s(), d, 0, m1, m2);
+    assert(d.subrange(m2, m3) == n);
+    let w1 = lemma_star_whole(mm, d.subrange(m3, p));
+    // The definition.
+    let w = d.subrange(p, f);
+    lemma_adf_def(a, w);
+    // The tail.
+    let m6 = lemma_mid(star(p_att_def()), close_l(), d, f, e - s);
+    let w2 = lemma_star_whole(p_att_def(), d.subrange(f, m6));
+    assert(adw_t()(w, seq![w]));
+    crate::nametrace::lemma_star_in(adw_t(), w, seq![w], d.subrange(f, m6), w2);
+    assert(w + d.subrange(f, m6) =~= d.subrange(p, m6));
+    crate::attnames::lemma_star_cat(adw_t(), d.subrange(m3, p), w1, d.subrange(p, m6), seq![w] + w2);
+    assert(d.subrange(m3, p) + d.subrange(p, m6) =~= d.subrange(m3, m6));
+    assert(d.len() == e - s);
+    lemma_dl_parts(d, m2, m3, m6, w1 + (seq![w] + w2));
+    // The walk's trace is the same.
+    assert(decl_ok(t, s, e, en0, en1, c, v) ==> dl_t()(d, seq![t.subrange(en0, en1)] + texts(t, v))) by {
+        reveal(decl_ok);
+        lemma_decl_trace(t, s, e, en0, en1, c, v);
+    }
+    let o1 = seq![t.subrange(en0, en1)] + texts(t, v);
+    let o2 = seq![n] + (w1 + (seq![w] + w2));
+    lemma_dl_eq(d, o1, o2);
+    assert(o1[0] == o2[0]);
+    let q = w1.len() as int;
+    assert(texts(t, v) =~= w1 + (seq![w] + w2)) by {
+        assert(o1.subrange(1, o1.len() as int) =~= texts(t, v));
+        assert(o2.subrange(1, o2.len() as int) =~= w1 + (seq![w] + w2));
+    }
+    assert(texts(t, v)[q] == w);
+    assert(v.len() == texts(t, v).len());
+    assert(defs_ok(t, en1, c, v)) by {
+        reveal(decl_ok);
+    }
+    assert(def_ok(t, v[q]));
+    lemma_def_name(t, v[q], a);
+    assert forall|q2: int| 0 <= q2 < q implies dname(t, v, q2) != a by {
+        assert(def_ok(t, v[q2]));
+        lemma_def_name(t, v[q2], a);
+        assert(texts(t, v)[q2] == w1[q2]);
+        assert(mm(w1[q2]));
+    }
+    q
+}
+
 } // verus!
