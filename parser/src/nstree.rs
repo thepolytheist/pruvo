@@ -29,8 +29,9 @@ use pruvo_spec::expansion::rt_of;
 use pruvo_spec::expansion::{doc_split_raw, element_refs};
 #[cfg(verus_only)]
 use pruvo_spec::interp::itemreach::{
-    RefT, content_reach, cr, lemma_element_nref, lemma_nt_cl, lemma_reach_closed, nref,
+    content_reach, cr, lemma_element_nref, lemma_nt_cl, lemma_reach_closed, nref,
 };
+use pruvo_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
 use pruvo_spec::interp::tracerel::{g_at, g_content, g_tags, lemma_g_tags_at};
 #[cfg(verus_only)]
@@ -462,6 +463,182 @@ pub proof fn lemma_tree_pis_own(
             }
         }
     }
+}
+
+// --- The marks of the search -------------------------------------------------------------------------------
+
+/// **A property of the entities, vacuous without a replacement text, holds at every entry marked in
+/// content exactly when it holds at every entity the document element reaches in content**, when
+/// the marks are the search's from the element's references.
+#[verifier::spinoff_prover]
+pub proof fn lemma_marks_reach(
+    gr: &crate::rgraph::RGraph,
+    rts: Seq<Option<Vec<u32>>>,
+    g: &GeTab,
+    o: Seq<u32>,
+    bs: Seq<int>,
+    ns: Seq<RefT>,
+    roots: Seq<usize>,
+    marks: Seq<bool>,
+    q: spec_fn(Seq<u32>) -> bool,
+)
+    requires
+        crate::rgraph::path_ctx(gr, rts, g, o, bs),
+        crate::rgraph::edges_ok(roots, ns, g),
+        marks.len() == 2 * rts.len(),
+        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
+        forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] rt_of(o, n, r)) ==> #[trigger] q(n),
+    ensures
+        (forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> q(g.gnm@[j])) == (forall|n: Seq<u32>|
+            #[trigger] content_reach(o, ns, n) ==> q(n)),
+{
+    if forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> q(g.gnm@[j]) {
+        assert forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) implies q(n) by {
+            if !q(n) {
+                let r = choose|r: Seq<u32>| #[trigger] rt_of(o, n, r);
+                crate::rtchecks::lemma_rt_declared(o, bs, n, r);
+                let j = crate::docroots::lemma_bound_entry(g, o, n);
+                assert(crate::docroots::root_reach(o, ns, false, n));
+                crate::docroots::lemma_doc_reach(gr, rts, g, o, bs, ns, roots, j, false);
+                assert(marks[node(j, false)]);
+            }
+        }
+    }
+    if forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) ==> q(n) {
+        assert forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] implies q(g.gnm@[j]) by {
+            if !q(g.gnm@[j]) {
+                let r = choose|r: Seq<u32>| #[trigger] rt_of(o, g.gnm@[j], r);
+                crate::rtchecks::lemma_rt_declared(o, bs, g.gnm@[j], r);
+                assert(g.gk@[j] != crate::bind::NONE);
+                crate::docroots::lemma_doc_reach(gr, rts, g, o, bs, ns, roots, j, false);
+                assert(content_reach(o, ns, g.gnm@[j]));
+            }
+        }
+    }
+}
+
+// --- The check ----------------------------------------------------------------------------------------------
+
+/// The property that a replacement text, if any, is [43] `content`.
+pub open spec fn rt_content(o: Seq<u32>) -> spec_fn(Seq<u32>) -> bool {
+    |n: Seq<u32>| forall|r: Seq<u32>| #[trigger] rt_of(o, n, r) ==> p_content()(r)
+}
+
+/// **The tree side of the two name rules, from the parts**: over the element `t[b.el_start..b.el_end]`
+/// and its events, with `res.2` its references, `res.0` says its own start tags, and those of every
+/// replacement text it reaches in content, have `QName`s, and `res.1` the same of their PIs' targets
+/// as `NCName`s. Those texts must be [43] `content` (expansion checks it).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(120)]
+#[allow(clippy::too_many_arguments)]
+pub fn tree_names_x(
+    t: &[u32],
+    b: &crate::skeleton::Body,
+    gr: &crate::rgraph::RGraph,
+    rts: &[Option<Vec<u32>>],
+    nl: &crate::badnames::Names,
+    ids: &[usize],
+    g: &GeTab,
+    Ghost(o): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+) -> (res: (bool, bool, Ghost<Seq<RefT>>, Ghost<nat>))
+    requires
+        crate::skeleton::body_ok(t@, *b),
+        crate::rgraph::path_ctx(gr, rts@, g, o, bs),
+        crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
+        crate::rgraph::names_ok(nl, ids@, g, o),
+        forall|ns: Seq<RefT>, n: Seq<u32>|
+            #[trigger] element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) && #[trigger] content_reach(o, ns, n) ==> rt_content(o)(n),
+    ensures
+        element_refs()(t@.subrange(b.el_start as int, b.el_end as int), res.2@),
+        forall|n: Seq<u32>| #[trigger] content_reach(o, res.2@, n) ==> has_nt(o, n),
+        res.0 == (own_all(true, tag_qn_f(), ev_seg(t@, b.events@, 0, b.events@.len() as int)) && forall|n: Seq<u32>|
+            #[trigger] content_reach(o, res.2@, n) ==> own_at(true, tag_qn_f(), o, n)),
+        res.1 == (own_all(false, pi_ok_f(), ev_seg(t@, b.events@, 0, b.events@.len() as int)) && forall|n: Seq<u32>|
+            #[trigger] content_reach(o, res.2@, n) ==> own_at(false, pi_ok_f(), o, n)),
+        res.3@ <= tree_names_cost(
+            b.el_end - b.el_start,
+            crate::sortnames::clog(nl.v@.len() as nat) as int,
+            rw(rts@, rts@.len() as int),
+            rts@.len() as int,
+        ),
+{
+    hide(own_at);
+    hide(has_nt);
+    hide(content_reach);
+    hide(ev_seg);
+    hide(own_all);
+    let i = b.el_start;
+    let j = b.el_end;
+    let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
+    proof {
+        crate::docroots::lemma_graph_ok(gr, rts@, g);
+        assert(gr.adj@.len() == 2 * rts@.len()) by {
+            reveal(crate::rgraph::graph_at);
+        }
+    }
+    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots.as_slice());
+    proof {
+        lemma_marks_reach(gr, rts@, g, o, bs, ns, roots@, marks@, rt_content(o));
+        assert forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) implies rt_content(o)(n) by {}
+        assert forall|jj: int| 0 <= jj < rts@.len() && #[trigger] marks@[node(jj, false)] && rts@[jj] is Some implies p_content()(
+            rts@[jj]->Some_0@,
+        ) by {
+            assert(rt_content(o)(g.gnm@[jj]));
+            crate::rgraph::lemma_rt_of(rts@, g, o, bs, jj, rts@[jj]->Some_0@);
+        }
+    }
+    let (aq, ap, Ghost(c2)) = own_checks(rts, marks.as_slice(), g, Ghost(o), Ghost(bs));
+    let (eq, ep, Ghost(c3)) = own_walk(t, b.events.as_slice(), b.atts.as_slice(), 0, Ghost(i as int), Ghost(j as int));
+    proof {
+        lemma_marks_three(gr, rts@, g, o, bs, ns, roots@, marks@);
+        let lg = crate::sortnames::clog(nl.v@.len() as nat) as int;
+        let el = j - i;
+        let w = rw(rts@, rts@.len() as int);
+        crate::dfltall::lemma_rw_nonneg(rts@, rts@.len() as int);
+        assert(c0 <= (lg + 1) * (5 * el) + 6 * el + 3);
+        assert(c1 <= 8 * rts@.len() + el + 2 * w + 1);
+    }
+    (eq && aq, ep && ap, Ghost(ns), Ghost(c0 + c1 + c2 + c3 + 1))
+}
+
+/// The three properties of `own_checks`, from the marks to the entities reached in content.
+#[verifier::spinoff_prover]
+proof fn lemma_marks_three(
+    gr: &crate::rgraph::RGraph,
+    rts: Seq<Option<Vec<u32>>>,
+    g: &GeTab,
+    o: Seq<u32>,
+    bs: Seq<int>,
+    ns: Seq<RefT>,
+    roots: Seq<usize>,
+    marks: Seq<bool>,
+)
+    requires
+        crate::rgraph::path_ctx(gr, rts, g, o, bs),
+        crate::rgraph::edges_ok(roots, ns, g),
+        marks.len() == 2 * rts.len(),
+        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
+    ensures
+        (forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> own_at(true, tag_qn_f(), o, g.gnm@[j])) == (forall|n: Seq<u32>|
+            #[trigger] content_reach(o, ns, n) ==> own_at(true, tag_qn_f(), o, n)),
+        (forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> own_at(false, pi_ok_f(), o, g.gnm@[j])) == (forall|n: Seq<u32>|
+            #[trigger] content_reach(o, ns, n) ==> own_at(false, pi_ok_f(), o, n)),
+        (forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> has_nt(o, g.gnm@[j])) ==> (forall|n: Seq<u32>|
+            #[trigger] content_reach(o, ns, n) ==> has_nt(o, n)),
+{
+    let q1 = |n: Seq<u32>| own_at(true, tag_qn_f(), o, n);
+    let q2 = |n: Seq<u32>| own_at(false, pi_ok_f(), o, n);
+    let q3 = |n: Seq<u32>| has_nt(o, n);
+    lemma_marks_reach(gr, rts, g, o, bs, ns, roots, marks, q1);
+    lemma_marks_reach(gr, rts, g, o, bs, ns, roots, marks, q2);
+    lemma_marks_reach(gr, rts, g, o, bs, ns, roots, marks, q3);
+}
+
+/// The cost of `tree_names_x` on an element of length `el`, with `lg` the log of the names, `w` the
+/// replacement texts' total and `n` the entries.
+pub open spec fn tree_names_cost(el: int, lg: int, w: int, n: int) -> int {
+    (lg + 1) * (5 * el) + 13 * el + 62 * w + 418 * n + 10
 }
 
 } // verus!

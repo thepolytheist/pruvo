@@ -212,6 +212,7 @@ pub mod nsatt;
 pub mod nsdecl;
 pub mod nsdtd;
 pub mod nselem;
+pub mod nsmisc;
 pub mod nsname;
 pub mod nsstage;
 pub mod nstree;
