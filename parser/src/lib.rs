@@ -221,6 +221,7 @@ pub mod nsstage;
 pub mod nstree;
 pub mod nswalk;
 pub mod oosa;
+pub mod oosbroot;
 pub mod ownitems;
 pub mod pedecl;
 pub mod peids;
