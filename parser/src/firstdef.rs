@@ -418,4 +418,467 @@ pub fn group_firsts(t: &[u32], fl: &[Att], org: &[(usize, usize)], mk: &[bool]) 
     (atts, Ghost(cost + 1))
 }
 
+// --- Sums over distinct indices -------------------------------------------------------------------
+
+/// The sum of `f` over the indices `s`.
+pub open spec fn fsum(f: Seq<nat>, s: Seq<usize>) -> nat
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        fsum(f, s.drop_last()) + f[s.last() as int]
+    }
+}
+
+/// The sum of `f` over `0..n`.
+pub open spec fn frange(f: Seq<nat>, n: int) -> nat
+    decreases n,
+{
+    if n <= 0 {
+        0
+    } else {
+        frange(f, n - 1) + f[n - 1]
+    }
+}
+
+/// Sums over two lists side by side.
+pub proof fn lemma_fsum_append(f: Seq<nat>, s1: Seq<usize>, s2: Seq<usize>)
+    ensures
+        fsum(f, s1 + s2) == fsum(f, s1) + fsum(f, s2),
+    decreases s2.len(),
+{
+    if s2.len() == 0 {
+        assert(s1 + s2 =~= s1);
+    } else {
+        lemma_fsum_append(f, s1, s2.drop_last());
+        assert((s1 + s2).drop_last() =~= s1 + s2.drop_last());
+        assert((s1 + s2).last() == s2.last());
+    }
+}
+
+/// One index out of a sum.
+proof fn lemma_fsum_remove(f: Seq<nat>, s: Seq<usize>, p: int)
+    requires
+        0 <= p < s.len(),
+    ensures
+        fsum(f, s) == fsum(f, s.subrange(0, p) + s.subrange(p + 1, s.len() as int)) + f[s[p] as int],
+{
+    let s1 = s.subrange(0, p);
+    let s2 = s.subrange(p + 1, s.len() as int);
+    assert(s =~= s1 + seq![s[p]] + s2);
+    lemma_fsum_append(f, s1 + seq![s[p]], s2);
+    lemma_fsum_append(f, s1, seq![s[p]]);
+    lemma_fsum_append(f, s1, s2);
+    assert(seq![s[p]].drop_last() =~= Seq::<usize>::empty());
+    assert(fsum(f, seq![s[p]]) == f[s[p] as int]) by {
+        reveal_with_fuel(fsum, 2);
+    }
+}
+
+/// **A sum over distinct indices below `n` is at most the sum over all of them.**
+#[verifier::spinoff_prover]
+pub proof fn lemma_fsum_le(f: Seq<nat>, s: Seq<usize>, n: int)
+    requires
+        n <= f.len(),
+        n <= usize::MAX as int,
+        forall|k: int| 0 <= k < s.len() ==> #[trigger] s[k] < n,
+        forall|p: int, q: int| 0 <= p < q < s.len() ==> #[trigger] s[p] != #[trigger] s[q],
+    ensures
+        fsum(f, s) <= frange(f, n),
+    decreases n,
+{
+    if n <= 0 {
+        if s.len() > 0 {
+            assert(s[0] < n);
+        }
+        assert(s.len() == 0);
+    } else {
+        let top = (n - 1) as usize;
+        if exists|p: int| 0 <= p < s.len() && s[p] == top {
+            let p = choose|p: int| 0 <= p < s.len() && s[p] == top;
+            let r = s.subrange(0, p) + s.subrange(p + 1, s.len() as int);
+            lemma_fsum_remove(f, s, p);
+            assert forall|k: int| 0 <= k < r.len() implies #[trigger] r[k] < n - 1 by {
+                if k < p {
+                    assert(r[k] == s[k]);
+                } else {
+                    assert(r[k] == s[k + 1]);
+                }
+            }
+            assert forall|x: int, y: int| 0 <= x < y < r.len() implies #[trigger] r[x] != #[trigger] r[y] by {
+                let xs = if x < p { x } else { x + 1 };
+                let ys = if y < p { y } else { y + 1 };
+                assert(r[x] == s[xs] && r[y] == s[ys]);
+            }
+            lemma_fsum_le(f, r, n - 1);
+        } else {
+            assert forall|k: int| 0 <= k < s.len() implies #[trigger] s[k] < n - 1 by {
+                assert(s[k] != top);
+            }
+            lemma_fsum_le(f, s, n - 1);
+        }
+    }
+}
+
+// --- The declarations of one element type -----------------------------------------------------------
+
+/// The weight of declaration `k`'s definitions: their comparison costs and their number.
+pub open spec fn dweight(defs: Seq<Vec<Att>>, k: int) -> nat {
+    wrange(defs[k]@, 0, defs[k]@.len() as int) + defs[k]@.len()
+}
+
+/// The weights of all the declarations.
+pub open spec fn dweights(defs: Seq<Vec<Att>>) -> Seq<nat> {
+    Seq::new(defs.len(), |k: int| dweight(defs, k))
+}
+
+/// One more entry in the cost of a list.
+proof fn lemma_wrange_push(v: Seq<Att>, x: Att)
+    ensures
+        wrange(v.push(x), 0, v.len() as int + 1) == wrange(v, 0, v.len() as int) + crate::sortnames::w1(v.push(x), v.len() as int),
+{
+    lemma_wrange_same(v, v.push(x), v.len() as int);
+}
+
+/// Lists that agree below `b` cost alike.
+proof fn lemma_wrange_same(v1: Seq<Att>, v2: Seq<Att>, b: int)
+    requires
+        b <= v1.len(),
+        b <= v2.len(),
+        forall|i: int| 0 <= i < b ==> v1[i] == v2[i],
+    ensures
+        wrange(v1, 0, b) == wrange(v2, 0, b),
+    decreases b,
+{
+    if b > 0 {
+        lemma_wrange_same(v1, v2, b - 1);
+    }
+}
+
+/// Entry `i` of the list is the definition `org[i]` names, with its mark.
+pub open spec fn entry_ok(defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, fl: Seq<Att>, mkf: Seq<bool>, org: Seq<(usize, usize)>, i: int) -> bool {
+    let (k, q) = org[i];
+    &&& (k as int) < defs.len()
+    &&& (q as int) < defs[k as int]@.len()
+    &&& fl[i] == defs[k as int]@[q as int]
+    &&& mkf[i] == mk[k as int]@[q as int]
+}
+
+/// Appends declaration `k`'s definitions, their origins and their marks. One step per definition,
+/// and one.
+#[verifier::spinoff_prover]
+pub fn push_defs(
+    fl: &mut Vec<Att>,
+    org: &mut Vec<(usize, usize)>,
+    mkf: &mut Vec<bool>,
+    defs: &[Vec<Att>],
+    mk: &[Vec<bool>],
+    k: usize,
+    Ghost(t): Ghost<Seq<u32>>,
+)
+    requires
+        (k as int) < defs@.len(),
+        defs@.len() == mk@.len(),
+        mk@[k as int]@.len() == defs@[k as int]@.len(),
+        spans_ok(t, defs@[k as int]@, 0, defs@[k as int]@.len() as int),
+        spans_ok(t, old(fl)@, 0, old(fl)@.len() as int),
+    ensures
+        defs@[k as int]@.len() <= usize::MAX,
+        final(fl)@ == old(fl)@ + defs@[k as int]@,
+        final(mkf)@ == old(mkf)@ + mk@[k as int]@,
+        final(org)@.len() == old(org)@.len() + defs@[k as int]@.len(),
+        forall|i: int| 0 <= i < old(org)@.len() ==> #[trigger] final(org)@[i] == old(org)@[i],
+        forall|i: int| old(org)@.len() <= i < final(org)@.len() ==> #[trigger] final(org)@[i] == (k, (i - old(org)@.len()) as usize),
+        spans_ok(t, final(fl)@, 0, final(fl)@.len() as int),
+        wrange(final(fl)@, 0, final(fl)@.len() as int) == wrange(old(fl)@, 0, old(fl)@.len() as int) + wrange(defs@[k as int]@, 0, defs@[k as int]@.len() as int),
+{
+    let dk = &defs[k];
+    let mkk = &mk[k];
+    let _dl = dk.len();
+    let ghost fl0 = fl@;
+    let ghost org0 = org@;
+    let ghost mkf0 = mkf@;
+    let mut q: usize = 0;
+    while q < dk.len()
+        invariant
+            dk@ == defs@[k as int]@,
+            mkk@ == mk@[k as int]@,
+            mkk@.len() == dk@.len(),
+            spans_ok(t, dk@, 0, dk@.len() as int),
+            q <= dk@.len(),
+            fl@ == fl0 + dk@.subrange(0, q as int),
+            mkf@ == mkf0 + mkk@.subrange(0, q as int),
+            org@.len() == org0.len() + q,
+            forall|i: int| 0 <= i < org0.len() ==> #[trigger] org@[i] == org0[i],
+            forall|i: int| org0.len() <= i < org@.len() ==> #[trigger] org@[i] == (k, (i - org0.len()) as usize),
+            spans_ok(t, fl@, 0, fl@.len() as int),
+            wrange(fl@, 0, fl@.len() as int) == wrange(fl0, 0, fl0.len() as int) + wrange(dk@, 0, q as int),
+        decreases dk@.len() - q,
+    {
+        let ghost flp = fl@;
+        fl.push(dk[q]);
+        org.push((k, q));
+        mkf.push(mkk[q]);
+        proof {
+            lemma_wrange_push(flp, dk@[q as int]);
+            assert(fl@ =~= fl0 + dk@.subrange(0, q + 1));
+            assert(mkf@ =~= mkf0 + mkk@.subrange(0, q + 1));
+            assert(crate::sortnames::w1(fl@, flp.len() as int) == crate::sortnames::w1(dk@, q as int));
+            assert forall|x: int| 0 <= x < fl@.len() implies (#[trigger] fl@[x]).start <= fl@[x].name_end <= t.len() by {
+                if x < flp.len() {
+                    assert(fl@[x] == flp[x]);
+                }
+            }
+        }
+        q += 1;
+    }
+    proof {
+        assert(dk@.subrange(0, q as int) =~= dk@);
+        assert(mkk@.subrange(0, q as int) =~= mkk@);
+    }
+}
+
+/// The origins of declaration `k`'s `n` definitions.
+pub open spec fn idx_seq(k: usize, n: nat) -> Seq<(usize, usize)> {
+    Seq::new(n, |q: int| (k, q as usize))
+}
+
+/// Declaration `p[mm]`'s definitions, for `mm` in `r..m`, sit in `org` from `st[mm]`.
+pub open spec fn cov(org: Seq<(usize, usize)>, st: Seq<int>, defs: Seq<Vec<Att>>, p: Seq<usize>, r: int, m: int) -> bool {
+    forall|mm: int|
+        #![trigger st[mm]]
+        r <= mm < m ==> 0 <= st[mm] && st[mm] + defs[p[mm] as int]@.len() <= org.len() && org.subrange(
+            st[mm],
+            st[mm] + defs[p[mm] as int]@.len(),
+        ) == idx_seq(p[mm], defs[p[mm] as int]@.len())
+}
+
+/// One declaration's definitions appended after the others extend `cov` by one.
+proof fn lemma_cov_step(
+    org0: Seq<(usize, usize)>,
+    org: Seq<(usize, usize)>,
+    st0: Seq<int>,
+    defs: Seq<Vec<Att>>,
+    p: Seq<usize>,
+    r: int,
+    m: int,
+    k: usize,
+    f0: int,
+)
+    requires
+        cov(org0, st0, defs, p, r, m),
+        st0.len() == p.len(),
+        0 <= r <= m < p.len(),
+        p[m] == k,
+        f0 == org0.len(),
+        org.len() == org0.len() + defs[k as int]@.len(),
+        forall|i: int| 0 <= i < org0.len() ==> #[trigger] org[i] == org0[i],
+        forall|i: int| org0.len() <= i < org.len() ==> #[trigger] org[i] == (k, (i - org0.len()) as usize),
+    ensures
+        cov(org, st0.update(m, f0), defs, p, r, m + 1),
+{
+    let st = st0.update(m, f0);
+    assert forall|mm: int| #![trigger st[mm]] r <= mm < m + 1 implies 0 <= st[mm] && st[mm] + defs[p[mm] as int]@.len() <= org.len()
+        && org.subrange(st[mm], st[mm] + defs[p[mm] as int]@.len()) == idx_seq(p[mm], defs[p[mm] as int]@.len()) by {
+        let n = defs[p[mm] as int]@.len();
+        if mm < m {
+            assert(st[mm] == st0[mm]);
+            assert(0 <= st0[mm] && st0[mm] + n <= org0.len() && org0.subrange(st0[mm], st0[mm] + n) == idx_seq(p[mm], n));
+            assert(org.subrange(st[mm], st[mm] + n) =~= org0.subrange(st0[mm], st0[mm] + n));
+        } else {
+            assert(st[mm] == f0);
+            assert(org.subrange(f0, f0 + n) =~= idx_seq(k, n));
+        }
+    }
+}
+
+/// One declaration's definitions appended keep the list's entries right and distinct.
+#[verifier::spinoff_prover]
+proof fn lemma_flat_step(
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    p: Seq<usize>,
+    r: int,
+    m: int,
+    k: usize,
+    fl0: Seq<Att>,
+    org0: Seq<(usize, usize)>,
+    mkf0: Seq<bool>,
+    fl: Seq<Att>,
+    org: Seq<(usize, usize)>,
+    mkf: Seq<bool>,
+    src: Seq<int>,
+    st: Seq<int>,
+    f0: int,
+)
+    requires
+        0 <= r <= m < p.len(),
+        p[m] == k,
+        (k as int) < defs.len(),
+        defs.len() == mk.len(),
+        mk[k as int]@.len() == defs[k as int]@.len(),
+        defs[k as int]@.len() <= usize::MAX,
+        forall|m1: int, m2: int| 0 <= m1 < m2 < p.len() ==> #[trigger] p[m1] != #[trigger] p[m2],
+        f0 == fl0.len() == org0.len() == mkf0.len() == src.len(),
+        forall|i: int| #![trigger org0[i]] 0 <= i < org0.len() ==> entry_ok(defs, mk, fl0, mkf0, org0, i),
+        forall|i: int| #![trigger src[i]] 0 <= i < org0.len() ==> r <= src[i] < m && p[src[i]] == org0[i].0,
+        forall|i1: int, i2: int| 0 <= i1 < i2 < org0.len() ==> #[trigger] org0[i1] != #[trigger] org0[i2],
+        fl == fl0 + defs[k as int]@,
+        mkf == mkf0 + mk[k as int]@,
+        org.len() == org0.len() + defs[k as int]@.len(),
+        forall|i: int| 0 <= i < org0.len() ==> #[trigger] org[i] == org0[i],
+        forall|i: int| org0.len() <= i < org.len() ==> #[trigger] org[i] == (k, (i - org0.len()) as usize),
+    ensures
+        forall|i: int| #![trigger org[i]] 0 <= i < org.len() ==> entry_ok(defs, mk, fl, mkf, org, i),
+        forall|i1: int, i2: int| 0 <= i1 < i2 < org.len() ==> #[trigger] org[i1] != #[trigger] org[i2],
+{
+    assert forall|i: int| #![trigger org[i]] 0 <= i < org.len() implies entry_ok(defs, mk, fl, mkf, org, i) by {
+        if i < f0 {
+            assert(entry_ok(defs, mk, fl0, mkf0, org0, i));
+            assert(org[i] == org0[i] && fl[i] == fl0[i] && mkf[i] == mkf0[i]);
+        } else {
+            let q = i - f0;
+            assert(org[i] == (k, q as usize));
+            assert((q as usize) as int == q);
+            assert(fl[i] == defs[k as int]@[q]);
+            assert(mkf[i] == mk[k as int]@[q]);
+        }
+    }
+    assert forall|i1: int, i2: int| 0 <= i1 < i2 < org.len() implies #[trigger] org[i1] != #[trigger] org[i2] by {
+        if i1 < f0 && i2 < f0 {
+            assert(org[i1] == org0[i1] && org[i2] == org0[i2]);
+        } else if i1 < f0 {
+            assert(org[i1] == org0[i1]);
+            assert(r <= src[i1] < m && p[src[i1]] == org0[i1].0);
+            assert(p[src[i1]] != p[m]);
+            assert(org[i2] == (k, (i2 - f0) as usize));
+        } else {
+            assert(org[i1] == (k, (i1 - f0) as usize));
+            assert(org[i2] == (k, (i2 - f0) as usize));
+            assert(((i1 - f0) as usize) as int == i1 - f0);
+            assert(((i2 - f0) as usize) as int == i2 - f0);
+        }
+    }
+}
+
+/// **The definitions of the declarations `p[r..r2]`**, in one list, with where each came from and
+/// its mark. At most their weight plus one per declaration, and one.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+#[allow(clippy::type_complexity)]
+pub fn flat_run(defs: &[Vec<Att>], mk: &[Vec<bool>], p: &[usize], r: usize, r2: usize, Ghost(t): Ghost<Seq<u32>>) -> (res: (
+    Vec<Att>,
+    Vec<(usize, usize)>,
+    Vec<bool>,
+    Ghost<nat>,
+    Ghost<Seq<int>>,
+))
+    requires
+        r <= r2 <= p@.len(),
+        defs@.len() == mk@.len(),
+        forall|k: int| 0 <= k < defs@.len() ==> (#[trigger] mk@[k])@.len() == defs@[k]@.len(),
+        forall|k: int| 0 <= k < defs@.len() ==> spans_ok(t, (#[trigger] defs@[k])@, 0, defs@[k]@.len() as int),
+        forall|m: int| 0 <= m < p@.len() ==> (#[trigger] p@[m] as int) < defs@.len(),
+        forall|m1: int, m2: int| 0 <= m1 < m2 < p@.len() ==> #[trigger] p@[m1] != #[trigger] p@[m2],
+    ensures
+        res.0@.len() == res.1@.len() == res.2@.len(),
+        forall|i: int|
+            #![trigger res.1@[i]]
+            0 <= i < res.1@.len() ==> {
+                let (k, q) = res.1@[i];
+                &&& (k as int) < defs@.len()
+                &&& (q as int) < defs@[k as int]@.len()
+                &&& exists|m: int| r <= m < r2 && #[trigger] p@[m] == k
+                &&& res.0@[i] == defs@[k as int]@[q as int]
+                &&& res.2@[i] == mk@[k as int]@[q as int]
+            },
+        cov(res.1@, res.4@, defs@, p@, r as int, r2 as int),
+        forall|i1: int, i2: int| 0 <= i1 < i2 < res.1@.len() ==> #[trigger] res.1@[i1] != #[trigger] res.1@[i2],
+        spans_ok(t, res.0@, 0, res.0@.len() as int),
+        wrange(res.0@, 0, res.0@.len() as int) + res.0@.len() == fsum(dweights(defs@), p@.subrange(r as int, r2 as int)),
+        res.3@ <= fsum(dweights(defs@), p@.subrange(r as int, r2 as int)) + (r2 - r) + 1,
+{
+    hide(spans_ok);
+    hide(fsum);
+    hide(dweights);
+    let mut fl: Vec<Att> = Vec::new();
+    let mut org: Vec<(usize, usize)> = Vec::new();
+    let mut mkf: Vec<bool> = Vec::new();
+    let ghost w = dweights(defs@);
+    let ghost mut st: Seq<int> = Seq::new(p@.len(), |i: int| 0int);
+    let ghost mut src: Seq<int> = Seq::empty();
+    let mut m = r;
+    proof {
+        assert(p@.subrange(r as int, r as int) =~= Seq::<usize>::empty());
+        reveal(fsum);
+        reveal(spans_ok);
+    }
+    while m < r2
+        invariant
+            r <= m <= r2 <= p@.len(),
+            w == dweights(defs@),
+            defs@.len() == mk@.len(),
+            forall|k: int| 0 <= k < defs@.len() ==> (#[trigger] mk@[k])@.len() == defs@[k]@.len(),
+            forall|k: int| 0 <= k < defs@.len() ==> spans_ok(t, (#[trigger] defs@[k])@, 0, defs@[k]@.len() as int),
+            forall|mm: int| 0 <= mm < p@.len() ==> (#[trigger] p@[mm] as int) < defs@.len(),
+            forall|m1: int, m2: int| 0 <= m1 < m2 < p@.len() ==> #[trigger] p@[m1] != #[trigger] p@[m2],
+            fl@.len() == org@.len() == mkf@.len() == src.len(),
+            st.len() == p@.len(),
+            forall|i: int| #![trigger org@[i]] 0 <= i < org@.len() ==> entry_ok(defs@, mk@, fl@, mkf@, org@, i),
+            forall|i: int| #![trigger src[i]] 0 <= i < org@.len() ==> r <= src[i] < m && p@[src[i]] == org@[i].0,
+            cov(org@, st, defs@, p@, r as int, m as int),
+            forall|i1: int, i2: int| 0 <= i1 < i2 < org@.len() ==> #[trigger] org@[i1] != #[trigger] org@[i2],
+            spans_ok(t, fl@, 0, fl@.len() as int),
+            wrange(fl@, 0, fl@.len() as int) + fl@.len() == fsum(w, p@.subrange(r as int, m as int)),
+        decreases r2 - m,
+    {
+        let k = p[m];
+        let ghost f0 = fl@.len() as int;
+        let ghost org0 = org@;
+        let ghost fl0 = fl@;
+        let ghost mkf0 = mkf@;
+        proof {
+            assert(spans_ok(t, defs@[k as int]@, 0, defs@[k as int]@.len() as int));
+        }
+        push_defs(&mut fl, &mut org, &mut mkf, defs, mk, k, Ghost(t));
+        proof {
+            let dl = defs@[k as int]@.len() as int;
+            lemma_flat_step(defs@, mk@, p@, r as int, m as int, k, fl0, org0, mkf0, fl@, org@, mkf@, src, st, f0);
+            let st0 = st;
+            lemma_cov_step(org0, org@, st0, defs@, p@, r as int, m as int, k, f0);
+            src = src + Seq::new(dl as nat, |q: int| m as int);
+            st = st.update(m as int, f0);
+            assert forall|i: int| #![trigger src[i]] 0 <= i < org@.len() implies r <= src[i] < m + 1 && p@[src[i]] == org@[i].0 by {
+                if i < f0 {
+                    assert(org@[i] == org0[i]);
+                }
+            }
+            let s1 = p@.subrange(r as int, m as int);
+            let s2 = p@.subrange(r as int, m + 1);
+            assert(s2.drop_last() =~= s1);
+            assert(s2.last() == k);
+            reveal(fsum);
+            reveal(dweights);
+            assert(w[k as int] == dweight(defs@, k as int));
+        }
+        m += 1;
+    }
+    proof {
+        assert forall|i: int| #![trigger org@[i]] 0 <= i < org@.len() implies {
+            let (k, q) = org@[i];
+            &&& (k as int) < defs@.len()
+            &&& (q as int) < defs@[k as int]@.len()
+            &&& exists|mm: int| r <= mm < r2 && #[trigger] p@[mm] == k
+            &&& fl@[i] == defs@[k as int]@[q as int]
+            &&& mkf@[i] == mk@[k as int]@[q as int]
+        } by {
+            assert(entry_ok(defs@, mk@, fl@, mkf@, org@, i));
+            assert(r <= src[i] < r2 && p@[src[i]] == org@[i].0);
+        }
+        reveal(fsum);
+    }
+    (fl, org, mkf, Ghost((fsum(w, p@.subrange(r as int, r2 as int)) + (r2 - r) + 1) as nat), Ghost(st))
+}
+
 } // verus!
