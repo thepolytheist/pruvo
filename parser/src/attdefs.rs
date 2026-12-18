@@ -1081,4 +1081,138 @@ pub proof fn lemma_declares(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: 
     }
 }
 
+// --- Default values ------------------------------------------------------------------------------
+
+/// The definition `x` ends with an [10] `AttValue` from `vs`: it ends with a quote, and `vs` holds
+/// the same quote with no other between.
+pub open spec fn val_at(t: Seq<u32>, x: ADef, vs: int) -> bool {
+    &&& x.start < vs && vs + 2 <= x.end <= t.len()
+    &&& t[x.end - 1] == 0x22 || t[x.end - 1] == 0x27
+    &&& t[vs] == t[x.end - 1]
+    &&& forall|k: int| vs < k < x.end - 1 ==> #[trigger] t[k] != t[vs]
+}
+
+/// At most one start of a value.
+pub proof fn lemma_val_unique(t: Seq<u32>, x: ADef, v1: int, v2: int)
+    requires
+        val_at(t, x, v1),
+        val_at(t, x, v2),
+    ensures
+        v1 == v2,
+{
+    if v1 < v2 {
+        assert(t[v2] != t[v1]);
+    }
+    if v2 < v1 {
+        assert(t[v1] != t[v2]);
+    }
+}
+
+/// A value the spec reads from the definition `x` (`att_def_valued`) starts at a `val_at`.
+pub proof fn lemma_valued_val(t: Seq<u32>, x: ADef, a: Seq<u32>, ty: Seq<u32>, val: Seq<u32>)
+    requires
+        def_ok(t, x),
+        pruvo_spec::defaults::att_def_valued(a, ty, val)(t.subrange(x.start as int, x.end as int)),
+        pruvo_spec::common::p_att_value()(val),
+    ensures
+        val.len() <= x.end,
+        val_at(t, x, x.end - val.len()),
+        val == t.subrange(x.end - val.len(), x.end as int),
+{
+    let (s1, s3, s5, s6) = pruvo_spec::interp::defaults::lemma_valued_parts(t, a, ty, val, x.start as int, x.end as int);
+    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(x.start as int, s1));
+    assert(t.subrange(s6, x.end as int).len() == val.len());
+    crate::lex::lemma_quoted_at(false, t, s6, x.end as int);
+}
+
+/// A definition that ends with a quote ends with a value: its start, at a `val_at`, and the spec's
+/// reading of it (`att_def_valued`), with the definition's name and type.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_val_exists(t: Seq<u32>, x: ADef) -> (r: (int, Seq<u32>))
+    requires
+        def_ok(t, x),
+        t[x.end - 1] == 0x22 || t[x.end - 1] == 0x27,
+    ensures
+        val_at(t, x, r.0),
+        pruvo_spec::attlist::p_att_type()(r.1),
+        pruvo_spec::common::p_att_value()(t.subrange(r.0, x.end as int)),
+        pruvo_spec::defaults::att_def_valued(t.subrange(x.ns as int, x.ne as int), r.1, t.subrange(r.0, x.end as int))(
+            t.subrange(x.start as int, x.end as int),
+        ),
+{
+    let (st, ns, ne, en) = (x.start as int, x.ns as int, x.ne as int, x.end as int);
+    let (k1, k2, k3) = lemma_def_type(t, x);
+    let ty = t.subrange(k1, k2);
+    let dd = t.subrange(k3, en);
+    reveal_strlit("#REQUIRED");
+    reveal_strlit("#IMPLIED");
+    let fx = pruvo_spec::interp::defaults::fx_l();
+    assert(fx == cat(lit(str("#FIXED")), p_s()));
+    if lit(str("#REQUIRED"))(dd) {
+        assert(dd[dd.len() - 1] == t[en - 1]);
+        assert(false);
+    }
+    if lit(str("#IMPLIED"))(dd) {
+        assert(dd[dd.len() - 1] == t[en - 1]);
+        assert(false);
+    }
+    assert(cat(opt(fx), pruvo_spec::common::p_att_value())(dd));
+    let k4 = lemma_mid(opt(fx), pruvo_spec::common::p_att_value(), t, k3, en);
+    crate::lex::lemma_quoted_at(false, t, k4, en);
+    let val = t.subrange(k4, en);
+    let a = t.subrange(ns, ne);
+    let r6 = cat(opt(fx), lit(val));
+    pruvo_spec::interp::entities::lemma_cat_in(opt(fx), lit(val), t, k3, k4, en);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), r6, t, k2, k3, en);
+    pruvo_spec::interp::entities::lemma_cat_in(lit(ty), cat(p_s(), r6), t, k1, k2, en);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(ty), cat(p_s(), r6)), t, ne, k1, en);
+    pruvo_spec::interp::entities::lemma_cat_in(lit(a), cat(p_s(), cat(lit(ty), cat(p_s(), r6))), t, ns, ne, en);
+    crate::decls::lemma_s_span(t, st, ns);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(lit(ty), cat(p_s(), r6)))), t, st, ns, en);
+    (k4, ty)
+}
+
+/// **The default value of the definition `x`**, if it has one: its start (`val_at`), found from
+/// its end. At most `x.end - x.start + 1` steps.
+pub fn def_value(t: &[u32], x: ADef) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        def_ok(t@, x),
+    ensures
+        match r.0 {
+            Some(vs) => val_at(t@, x, vs as int),
+            None => !(t@[x.end - 1] == 0x22 || t@[x.end - 1] == 0x27),
+        },
+        r.1@ <= x.end - x.start + 1,
+{
+    let q = t[x.end - 1];
+    if q != 0x22 && q != 0x27 {
+        return (None, Ghost(1));
+    }
+    let ghost vs0 = lemma_val_exists(t@, x).0;
+    let mut i: usize = x.end - 2;
+    while i > x.start && t[i] != q
+        invariant
+            x.start <= i <= x.end - 2,
+            def_ok(t@, x),
+            q == t@[x.end - 1],
+            val_at(t@, x, vs0),
+            forall|k: int| i < k < x.end - 1 ==> #[trigger] t@[k] != q,
+        decreases i,
+    {
+        i -= 1;
+    }
+    if i == x.start {
+        proof {
+            assert(vs0 > i);
+            assert(t@[vs0] == q);
+        }
+        return (None, Ghost((x.end - x.start) as nat));
+    }
+    proof {
+        assert(val_at(t@, x, i as int));
+    }
+    (Some(i), Ghost((x.end - i) as nat))
+}
+
 } // verus!
