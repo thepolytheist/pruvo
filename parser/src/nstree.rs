@@ -568,6 +568,11 @@ pub fn tree_names_x(
     hide(content_reach);
     hide(ev_seg);
     hide(own_all);
+    hide(crate::skeleton::items_tile);
+    hide(pruvo_spec::grammar::star);
+    hide(tiles);
+    hide(crate::element::tags_atts);
+    hide(p_element);
     let i = b.el_start;
     let j = b.el_end;
     let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
@@ -592,6 +597,14 @@ pub fn tree_names_x(
     let (eq, ep, Ghost(c3)) = own_walk(t, b.events.as_slice(), b.atts.as_slice(), 0, Ghost(i as int), Ghost(j as int));
     proof {
         lemma_marks_three(gr, rts@, g, o, bs, ns, roots@, marks@);
+        assert(aq == (forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) ==> own_at(true, tag_qn_f(), o, n)));
+        assert(ap == (forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) ==> own_at(false, pi_ok_f(), o, n)));
+        assert(forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) ==> has_nt(o, n));
+        let es = ev_seg(t@, b.events@, 0, b.events@.len() as int);
+        assert((eq && aq) == (own_all(true, tag_qn_f(), es) && forall|n: Seq<u32>|
+            #[trigger] content_reach(o, ns, n) ==> own_at(true, tag_qn_f(), o, n)));
+        assert((ep && ap) == (own_all(false, pi_ok_f(), es) && forall|n: Seq<u32>|
+            #[trigger] content_reach(o, ns, n) ==> own_at(false, pi_ok_f(), o, n)));
         let lg = crate::sortnames::clog(nl.v@.len() as nat) as int;
         let el = j - i;
         let w = rw(rts@, rts@.len() as int);
@@ -599,7 +612,15 @@ pub fn tree_names_x(
         assert(c0 <= (lg + 1) * (5 * el) + 6 * el + 3);
         assert(c1 <= 8 * rts@.len() + el + 2 * w + 1);
     }
-    (eq && aq, ep && ap, Ghost(ns), Ghost(c0 + c1 + c2 + c3 + 1))
+    let res = (eq && aq, ep && ap, Ghost(ns), Ghost(c0 + c1 + c2 + c3 + 1));
+    proof {
+        assert(res.2@ == ns);
+        assert(res.0 == (own_all(true, tag_qn_f(), ev_seg(t@, b.events@, 0, b.events@.len() as int)) && forall|n: Seq<u32>|
+            #[trigger] content_reach(o, res.2@, n) ==> own_at(true, tag_qn_f(), o, n)));
+        assert(res.1 == (own_all(false, pi_ok_f(), ev_seg(t@, b.events@, 0, b.events@.len() as int)) && forall|n: Seq<u32>|
+            #[trigger] content_reach(o, res.2@, n) ==> own_at(false, pi_ok_f(), o, n)));
+    }
+    res
 }
 
 /// The three properties of `own_checks`, from the marks to the entities reached in content.

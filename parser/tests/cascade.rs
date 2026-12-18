@@ -126,7 +126,7 @@ fn w3c_suite() {
     eprintln!("the cascade agrees with the spec's outcome on {seen} runs ({stopped} stopped)");
 }
 
-/// Every mutation-corpus input up to 2 KiB, under each budget. The corpus is local, so this runs
+/// Every mutation-corpus input up to 2 KiB, under the larger budget. The corpus is local, so this runs
 /// only with `--ignored`; see `common::corpus_files`.
 #[test]
 #[ignore = "needs the local mutation corpus (fuzz/mutation/corpus/bytes)"]
@@ -138,10 +138,9 @@ fn mutation_corpus() {
     for (_, x) in &files {
         if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
             let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
-            for b in BUDGETS {
-                agree(&t, b);
-                seen += 1;
-            }
+            // One budget: the spec's checker is slow, and the W3C run covers both.
+            agree(&t, BUDGETS[1]);
+            seen += 1;
         }
     }
     eprintln!("the cascade agrees with the spec's outcome on {seen} corpus runs");

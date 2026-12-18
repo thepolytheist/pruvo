@@ -430,6 +430,27 @@ pub proof fn lemma_u_tag(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, n: n
 {
     hide(tag_parts);
     hide(names_distinct);
+    let nd = names_distinct(t, v, lo, hi);
+    let n2: nat = if empty { n } else { n + 1 };
+    assert forall|e: int| k <= e <= t.len() implies #[trigger] remu(n)(t.subrange(k, e)) == (nd && j <= e && remu(n2)(t.subrange(j, e))) by {
+        lemma_u_tag_at(t, k, j, ne, empty, n, v, lo, hi, e);
+    }
+}
+
+/// [`lemma_u_tag`] at one end `e`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+proof fn lemma_u_tag_at(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, n: nat, v: Seq<Att>, lo: int, hi: int, e: int)
+    requires
+        n > 0,
+        tag_at(t, k, j, ne, empty),
+        tag_parts(t, k, ne, v, lo, hi, cl_of(empty), j),
+        k <= e <= t.len(),
+    ensures
+        remu(n)(t.subrange(k, e)) == (names_distinct(t, v, lo, hi) && j <= e && remu(if empty { n } else { n + 1 })(t.subrange(j, e))),
+{
+    hide(tag_parts);
+    hide(names_distinct);
     lemma_u_facts(n);
     lemma_uas_tag(t, k, j, ne, empty, v, lo, hi);
     let nd = names_distinct(t, v, lo, hi);
@@ -437,44 +458,41 @@ pub proof fn lemma_u_tag(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, n: n
     let it = item_with(uas());
     let x = xu(n);
     let et = p_etag();
-    let n2: nat = if empty { n } else { n + 1 };
     assert(remu(n + 1) == cat(cu(), cat(et, remu(n))));
-    assert forall|e: int| k <= e <= t.len() implies #[trigger] remu(n)(t.subrange(k, e)) == (nd && j <= e && remu(n2)(t.subrange(j, e))) by {
-        let z = t.subrange(k, e);
-        lemma_items_at_tag(t, k, j, ne, empty, e);
-        if e == k {
-            lemma_remu_empty(n, z);
-        } else {
-            assert(z[0] == t[k]);
-            lemma_content_item(cd, it, x, not_lt_amp(), z);
-            if x(z) {
-                assert(z[1] == t[k + 1]);
+    let z = t.subrange(k, e);
+    lemma_items_at_tag(t, k, j, ne, empty, e);
+    if e == k {
+        lemma_remu_empty(n, z);
+    } else {
+        assert(z[0] == t[k]);
+        lemma_content_item(cd, it, x, not_lt_amp(), z);
+        if x(z) {
+            assert(z[1] == t[k + 1]);
+        }
+        assert forall|p2: int| 1 <= p2 <= z.len() implies #[trigger] it(z.subrange(0, p2)) == uas()(t.subrange(k, k + p2)) by {
+            assert(z.subrange(0, p2) =~= t.subrange(k, k + p2));
+            lemma_items_at_tag(t, k, j, ne, empty, k + p2);
+        }
+        if remu(n)(z) && !x(z) {
+            let p2 = choose|p2: int| 1 <= p2 <= z.len() && #[trigger] it(z.subrange(0, p2)) && cat(content_of(cd, it), x)(z.subrange(p2, z.len() as int));
+            let q = k + p2;
+            assert(z.subrange(p2, z.len() as int) =~= t.subrange(q, e));
+            if !empty {
+                lemma_cat_at(cat(cu(), et), remu(n), t, j, q, e);
+                lemma_cat_assoc(cu(), et, remu(n), t.subrange(j, e));
             }
-            assert forall|p2: int| 1 <= p2 <= z.len() implies #[trigger] it(z.subrange(0, p2)) == uas()(t.subrange(k, k + p2)) by {
-                assert(z.subrange(0, p2) =~= t.subrange(k, k + p2));
-                lemma_items_at_tag(t, k, j, ne, empty, k + p2);
+        }
+        if nd && j <= e {
+            if empty && remu(n)(t.subrange(j, e)) {
+                assert(z.subrange(j - k, z.len() as int) =~= t.subrange(j, e));
+                assert(it(z.subrange(0, j - k)));
             }
-            if remu(n)(z) && !x(z) {
-                let p2 = choose|p2: int| 1 <= p2 <= z.len() && #[trigger] it(z.subrange(0, p2)) && cat(content_of(cd, it), x)(z.subrange(p2, z.len() as int));
-                let q = k + p2;
-                assert(z.subrange(p2, z.len() as int) =~= t.subrange(q, e));
-                if !empty {
-                    lemma_cat_at(cat(cu(), et), remu(n), t, j, q, e);
-                    lemma_cat_assoc(cu(), et, remu(n), t.subrange(j, e));
-                }
-            }
-            if nd && j <= e {
-                if empty && remu(n)(t.subrange(j, e)) {
-                    assert(z.subrange(j - k, z.len() as int) =~= t.subrange(j, e));
-                    assert(it(z.subrange(0, j - k)));
-                }
-                if !empty && remu(n + 1)(t.subrange(j, e)) {
-                    lemma_cat_assoc(cu(), et, remu(n), t.subrange(j, e));
-                    let q = lemma_mid(cat(cu(), et), remu(n), t, j, e);
-                    assert(uas()(t.subrange(k, q)));
-                    assert(z.subrange(q - k, z.len() as int) =~= t.subrange(q, e));
-                    assert(it(z.subrange(0, q - k)));
-                }
+            if !empty && remu(n + 1)(t.subrange(j, e)) {
+                lemma_cat_assoc(cu(), et, remu(n), t.subrange(j, e));
+                let q = lemma_mid(cat(cu(), et), remu(n), t, j, e);
+                assert(uas()(t.subrange(k, q)));
+                assert(z.subrange(q - k, z.len() as int) =~= t.subrange(q, e));
+                assert(it(z.subrange(0, q - k)));
             }
         }
     }
