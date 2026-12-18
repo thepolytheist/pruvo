@@ -566,6 +566,8 @@ proof fn lemma_word_forms(t: Seq<u32>, m1: int, r: int, p: int)
 }
 
 /// A run of capitals that is a keyword type does not start a notation type.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 proof fn lemma_kw_not_nt(t: Seq<u32>, m1: int, r: int, p: int)
     requires
         0 <= m1 <= p <= t.len(),

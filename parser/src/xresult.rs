@@ -672,6 +672,8 @@ pub open spec fn flag_is(t: Seq<u32>, w: int, f: bool) -> bool {
 }
 
 /// At the document's one split, the spec's constraints read the DTD as read `o`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 pub proof fn lemma_split_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest)
     requires
         skeleton_ok(t, s),

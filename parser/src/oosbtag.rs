@@ -497,7 +497,7 @@ pub fn tag_bad_x(
             }
             if fy.is_some() {
                 proof {
-                    let z = fy.unwrap() as int;
+                    let z = fy->Some_0 as int;
                     assert(gn[z] == att_name(o@, g.atts@[z]));
                     assert(gn.contains(nx));
                 }
