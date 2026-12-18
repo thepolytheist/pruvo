@@ -126,6 +126,31 @@ proof fn lemma_spaces_tag(t: Seq<u32>, i: int, j: int)
 }
 
 /// What the walk's declaration says, with each definition opaque.
+pub proof fn lemma_decl_facts_pub(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+    ensures
+        forall|q: int| 0 <= q < v.len() ==> def_ok(t, #[trigger] v[q]),
+        forall|q: int| 0 <= q < v.len() ==> s <= (#[trigger] v[q]).start && v[q].end <= e,
+{
+    lemma_decl_facts(t, s, e, en0, en1, c, v);
+}
+
+/// What the walk's declaration says, with each definition opaque (all of it).
+pub proof fn lemma_decl_facts_all(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+    ensures
+        0 <= s && s + 9 < en0 < en1 <= c <= e <= t.len(),
+        forall|q: int| 0 <= q < v.len() ==> def_ok(t, #[trigger] v[q]),
+        forall|q: int| 0 <= q < v.len() ==> en1 <= (#[trigger] v[q]).start && v[q].end <= c,
+        v.len() > 0 ==> v[0].start == en1,
+        forall|q: int| 0 <= q < v.len() - 1 ==> #[trigger] v[q].end == v[q + 1].start,
+{
+    lemma_decl_facts(t, s, e, en0, en1, c, v);
+}
+
+/// What the walk's declaration says, with each definition opaque.
 proof fn lemma_decl_facts(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>)
     requires
         decl_ok(t, s, e, en0, en1, c, v),

@@ -68,7 +68,7 @@ pub open spec fn dmeas_bound(n: nat, l: nat, t: nat, r: int, d: int) -> int {
 }
 
 /// One root's graph and summary are within `dmeas_bound`.
-proof fn lemma_dmeas_cost(rg: &crate::dfltchecks::RootGraph, n: nat, tv: Seq<Seq<u32>>, r: int, d: int, cg: int, cm: int)
+pub proof fn lemma_dmeas_cost(rg: &crate::dfltchecks::RootGraph, n: nat, tv: Seq<Seq<u32>>, r: int, d: int, cg: int, cm: int)
     requires
         rg.gn.names.v@.len() <= lens(tv),
         rg.rts@.len() == n,

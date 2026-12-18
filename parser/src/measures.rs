@@ -1086,7 +1086,7 @@ pub fn measure_roots(
 }
 
 /// The parts of `measure_roots`' cost add up within `mr_cost`.
-proof fn lemma_mr_parts(sp: Seq<(bool, usize, usize)>, l: int, n: int, w: int, lg: int, c1: int, c2: int, c3: int, c4: int, c5: int, k: int)
+pub proof fn lemma_mr_parts(sp: Seq<(bool, usize, usize)>, l: int, n: int, w: int, lg: int, c1: int, c2: int, c3: int, c4: int, c5: int, k: int)
     requires
         ssum(sp) <= l,
         sp.len() <= l,
