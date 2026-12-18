@@ -231,6 +231,7 @@ pub mod readbm;
 pub mod readsplit;
 pub mod rgraph;
 pub mod rootmask;
+pub mod rreach;
 pub mod rtchecks;
 pub mod rtetm;
 pub mod rtext;
