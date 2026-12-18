@@ -677,7 +677,7 @@ pub open spec fn ua_rate(len: nat) -> nat {
 
 /// The attributes `v[lo..x]` from `m` weigh at most three times the text they cover, and there are
 /// no more of them than characters.
-proof fn lemma_att_weight(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
+pub proof fn lemma_att_weight(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
     requires
         atts_tile(t, v, lo, hi, m),
         lo <= x <= hi,

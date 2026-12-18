@@ -1856,7 +1856,7 @@ proof fn lemma_excl_fixed(t: Seq<u32>)
 }
 
 /// [60] `DefaultDecl` ends at one place.
-proof fn lemma_default_decl_det(h: Lang)
+pub proof fn lemma_default_decl_det(h: Lang)
     ensures
         det(p_default_decl(), h),
         firsts(p_default_decl(), hashq_c()),

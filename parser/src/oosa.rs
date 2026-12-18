@@ -354,7 +354,7 @@ pub fn all_rt_x(rts: &[Option<Vec<u32>>], marks: &[bool]) -> (res: (bool, Ghost<
 }
 
 /// What `unread_a_x` reads off its context.
-proof fn lemma_unread_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest, xg: &XGraph, bs: Seq<int>)
+pub proof fn lemma_unread_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest, xg: &XGraph, bs: Seq<int>)
     requires
         skeleton_ok(t, s),
         wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),

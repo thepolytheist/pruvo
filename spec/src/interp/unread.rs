@@ -216,7 +216,7 @@ pub open spec fn bad_default(y: Seq<u32>, v: Seq<u32>) -> bool {
 }
 
 /// `bad_default` is a question about the references the value's references reach.
-proof fn lemma_bad_default(y: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>)
+pub proof fn lemma_bad_default(y: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>)
     requires
         forall|ns2: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(v, ns2) <==> ns2 == ns,
     ensures
@@ -398,7 +398,7 @@ pub open spec fn unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> bool {
 
 /// A witness of `unread_b`: the fuel and reading of the start tags, the tag, its names, the
 /// default it receives, and the reference that default reaches that is unread.
-pub(crate) proof fn lemma_unread_b_witness(t: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> (r: (
+pub proof fn lemma_unread_b_witness(t: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> (r: (
     nat,
     Seq<Seq<u32>>,
     int,
@@ -452,7 +452,7 @@ pub(crate) proof fn lemma_unread_b_witness(t: Seq<u32>, x0: Seq<u32>, i: int, j:
 
 /// With the one reading `ts` of the start tags, `unread_b` asks whether one of them has names
 /// `tag_bad` holds of.
-proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>)
+pub proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>)
     requires
         forall|f: nat, ts2: Seq<Seq<u32>>|
             #[trigger] tag_element_t(ref_tags(tags_at(dtd_text(t, x0), f)))(t.subrange(i, j), ts2) ==> ts2 == ts,
@@ -537,7 +537,7 @@ pub(crate) fn tag_names_one(tag: &[u32]) -> (r: Option<Vec<Vec<u32>>>)
 }
 
 /// A reading of the start tags of `w` is a reading of an [39] `element`.
-pub(crate) proof fn lemma_tags_element(x: Seq<u32>, f: nat, w: Seq<u32>, ts: Seq<Seq<u32>>)
+pub proof fn lemma_tags_element(x: Seq<u32>, f: nat, w: Seq<u32>, ts: Seq<Seq<u32>>)
     requires
         tag_element_t(ref_tags(tags_at(x, f)))(w, ts),
     ensures
@@ -620,7 +620,7 @@ pub fn unread_b_x(t: &[u32], x0: &[u32], i: usize, j: usize, sa: bool) -> (r: bo
 // --- The whole rule ---------------------------------------------------------------------------------
 
 /// The rule is part (A) or part (B) at some split.
-pub(crate) proof fn lemma_oosu_def(s: Seq<u32>)
+pub proof fn lemma_oosu_def(s: Seq<u32>)
     ensures
         out_of_scope_unread(s) <==> exists|x0: Seq<u32>, i: int, j: int|
             #[trigger] doc_split_raw(le_norm(s), x0, i, j) && (unread_a(le_norm(s), x0, i, j) || unread_b(le_norm(s), x0, i, j)),
@@ -628,7 +628,7 @@ pub(crate) proof fn lemma_oosu_def(s: Seq<u32>)
 }
 
 /// Part (A) holds only of an element.
-pub(crate) proof fn lemma_a_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
+pub proof fn lemma_a_element(t: Seq<u32>, x0: Seq<u32>, i: int, j: int)
     requires
         unread_a(t, x0, i, j),
     ensures

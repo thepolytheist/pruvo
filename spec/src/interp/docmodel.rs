@@ -133,7 +133,7 @@ proof fn lemma_not_s(x: Seq<u32>)
 
 /// A white space character: `t_scanned` moves past it with the same trace. Every piece of
 /// `misc_t` that starts there is white space and emits nothing.
-proof fn lemma_misc_space(u: Seq<u32>, i: int, out: Seq<RawNode>)
+pub proof fn lemma_misc_space(u: Seq<u32>, i: int, out: Seq<RawNode>)
     requires
         t_scanned(misc_t(), u, i, out),
         0 <= i < u.len(),
@@ -187,7 +187,7 @@ proof fn lemma_misc_space(u: Seq<u32>, i: int, out: Seq<RawNode>)
 }
 
 /// A comment ends at `k` from `i`: the only piece of `misc_t` there is that comment.
-proof fn lemma_misc_comment(u: Seq<u32>, i: int, k: int)
+pub proof fn lemma_misc_comment(u: Seq<u32>, i: int, k: int)
     requires
         0 <= i < k <= u.len(),
         p_comment()(u.subrange(i, k)),
@@ -219,7 +219,7 @@ proof fn lemma_misc_comment(u: Seq<u32>, i: int, k: int)
 }
 
 /// A PI with parts `t`, `c` ends at `k` from `i`: the only piece of `misc_t` there is that PI.
-proof fn lemma_misc_pi(u: Seq<u32>, i: int, k: int, t: Seq<u32>, c: Seq<u32>)
+pub proof fn lemma_misc_pi(u: Seq<u32>, i: int, k: int, t: Seq<u32>, c: Seq<u32>)
     requires
         0 <= i < k <= u.len(),
         p_pi()(u.subrange(i, k)),
@@ -1343,7 +1343,7 @@ proof fn lemma_prolog_model_intro(
 
 /// What the reader found is a reading of the document.
 #[verifier::spinoff_prover]
-proof fn lemma_doc_exists(
+pub proof fn lemma_doc_exists(
     s: Seq<u32>,
     x: Seq<u32>,
     i: int,

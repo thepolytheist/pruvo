@@ -69,7 +69,7 @@ pub open spec fn pi_split(tl: Lang, w: Seq<u32>, k: int) -> bool {
 }
 
 /// `cat(lit("<?"), cat(cat(tl, R), L))` is `pi_split` at some `k`.
-proof fn lemma_pi_split(tl: Lang, w: Seq<u32>)
+pub proof fn lemma_pi_split(tl: Lang, w: Seq<u32>)
     ensures
         cat(lit(str("<?")), cat(cat(tl, opt(cat(p_s(), pi_content()))), lit(str("?>"))))(w) == exists|k: int| #[trigger]
             pi_split(tl, w, k),
@@ -110,7 +110,7 @@ proof fn lemma_pi_split(tl: Lang, w: Seq<u32>)
 }
 
 /// A PI's split puts the end of its target at the end of the run of name characters after `<?`.
-proof fn lemma_pi_split_at(tl: Lang, w: Seq<u32>, k: int)
+pub proof fn lemma_pi_split_at(tl: Lang, w: Seq<u32>, k: int)
     requires
         forall|s: Seq<u32>| #[trigger] tl(s) ==> p_name_grammar()(s),
         pi_split(tl, w, k),

@@ -343,6 +343,8 @@ proof fn lemma_xs_build(t: Seq<u32>, e: int, j1: int, j2: int, j3: int)
 }
 
 /// An XML declaration starts with `<?xml`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 proof fn lemma_xd_open(t: Seq<u32>, e: int)
     requires
         0 < e <= t.len(),
