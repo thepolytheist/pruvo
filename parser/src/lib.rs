@@ -191,6 +191,7 @@ pub mod doctype;
 pub mod document;
 pub mod dtdb;
 pub mod dtree;
+pub mod dvrefs;
 pub mod elemdecl;
 pub mod element;
 pub mod entdecl;
