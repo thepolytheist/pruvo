@@ -173,6 +173,7 @@ pub mod badvals;
 pub mod bind;
 pub mod bindcache;
 pub mod bindstack;
+pub mod cascade;
 pub mod charref;
 pub mod check;
 pub mod cycles;
