@@ -249,6 +249,26 @@ pub proof fn lemma_body(t: Seq<u32>, s: Skeleton)
 {
 }
 
+/// **The replacement texts the document element reaches in content are [43] `content`**, when the
+/// document passes the XML 1.0 rules.
+pub proof fn lemma_rt_content(t: Seq<u32>, xs: Seq<u32>, i: int, j: int, ns: Seq<pruvo_spec::interp::refscan::RefT>, n: Seq<u32>)
+    requires
+        p_doc_ok(t),
+        pruvo_spec::expansion::doc_split_raw(t, xs, i, j),
+        element_refs()(t.subrange(i, j), ns),
+        content_reach(pruvo_spec::params::dtd_text(t, xs), ns, n),
+    ensures
+        crate::nstree::rt_content(pruvo_spec::params::dtd_text(t, xs))(n),
+{
+    let x = pruvo_spec::params::dtd_text(t, xs);
+    assert(pruvo_spec::expansion::doc_split(t, x, i, j));
+    let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (false, n) || exists|kk: nat| pruvo_spec::expansion::ref_path(x, ns[k].0, ns[k].1, false, n, kk));
+    assert(pruvo_spec::expansion::reachable(t, x, false, n));
+    assert forall|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(x, n, r) implies pruvo_spec::element::p_content()(r) by {
+        assert(pruvo_spec::expansion::entities_content()(t));
+    }
+}
+
 /// The steps of `unread_b_x` add up to `unread_b_cost`.
 proof fn lemma_b_cost(
     t: Seq<u32>,
@@ -284,8 +304,8 @@ proof fn lemma_b_cost(
 }
 
 /// **Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY`** (`interp::unread::unread_b`) at the document's split,
-/// for a document that passes the XML 1.0 rules and whose replacement texts read in content are
-/// [43] `content` (what expansion checks).
+/// for a document that passes the XML 1.0 rules (`t4a::p_doc_ok`, which expansion within budget
+/// gives).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
 pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d: &DtdRest, xg: &XGraph, Ghost(bs): Ghost<Seq<int>>) -> (r: (
@@ -298,9 +318,6 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         rest_ok(t@, *s, b, o@, d),
         xgraph_ok(d, o@, xg, bs),
         p_doc_ok(t@),
-        forall|ns: Seq<pruvo_spec::interp::refscan::RefT>, n: Seq<u32>|
-            #[trigger] element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), ns) && #[trigger] content_reach(o@, ns, n)
-                ==> crate::nstree::rt_content(o@)(n),
     ensures
         r.0 == unread_b(t@, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int),
         r.1@ <= unread_b_cost(t@, *s, o@, d, xg),
@@ -371,7 +388,9 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     let (roots, Ghost(ns), Ghost(c3)) = crate::docroots::doc_roots(t, i, j, &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o@));
     let (marks, Ghost(c4)) = crate::reach::reach_marks(xg.gr.adj.as_slice(), roots.as_slice());
     proof {
-        assert forall|n: Seq<u32>| #[trigger] content_reach(o@, ns, n) implies crate::nstree::rt_content(o@)(n) by {}
+        assert forall|n: Seq<u32>| #[trigger] content_reach(o@, ns, n) implies crate::nstree::rt_content(o@)(n) by {
+            lemma_rt_content(t@, xs, i as int, j as int, ns, n);
+        }
         lemma_b_marks(&xg.gr, xg.rts@, &d.ge, o@, bs, ns, roots@, marks@);
     }
     let (okc, Ghost(c5)) = bad_checks(
