@@ -195,7 +195,7 @@ pub fn dtd_b_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionR
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
     ensures
         rbx_view(r.1) == dtd_read_b(doc_standalone(t@), budget_lim(b), sub_x(t@, skel_subset(*s))),
-        r.0 matches Some(e) ==> e == spec_expansion_result(t@, b),
+        r.0 matches Some(e) ==> e == spec_expansion_result(t@, b) && !(e is WithinBudget),
         r.0 is None ==> r.1 is Ok && (forall|rule: Rule| !#[trigger] dtd_fails(t@, b, rule)) && (forall|l: Limit|
             !#[trigger] dtd_limit(t@, b, l)),
         r.1 matches ReadBX::Ok(o, _, _) ==> rest_ok(t@, *s, b, o@, &r.2),
@@ -275,7 +275,7 @@ pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<Expansion
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
     ensures
         rbx_view(r.1) == dtd_read_b(doc_standalone(t@), budget_lim(b), sub_x(t@, skel_subset(*s))),
-        r.0 matches Some(e) ==> e == spec_expansion_result(t@, b),
+        r.0 matches Some(e) ==> e == spec_expansion_result(t@, b) && !(e is WithinBudget),
         r.0 is None ==> r.1 is Ok && (forall|rule: Rule| !#[trigger] dtd_fails(t@, b, rule)) && (forall|l: Limit|
             !#[trigger] dtd_limit(t@, b, l)),
         r.2@ <= dtdb_cost(t@, *s, b),
