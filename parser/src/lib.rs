@@ -221,6 +221,7 @@ pub mod nsstage;
 pub mod nstree;
 pub mod nswalk;
 pub mod oosa;
+pub mod oosb;
 pub mod oosbroot;
 pub mod oosbtab;
 pub mod oosbtag;

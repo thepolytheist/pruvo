@@ -21,14 +21,16 @@ use crate::nametrace::lemma_rt_names;
 #[cfg(verus_only)]
 use crate::nametrace::{ev_item, ev_seg};
 #[cfg(verus_only)]
-use crate::nstree::has_nt;
-#[cfg(verus_only)]
 use crate::nstree::own_at;
+#[cfg(verus_only)]
+use crate::nstree::{has_nt, qs_eq};
 #[cfg(verus_only)]
 use crate::oosbtab::{bad_pair, groups_sorted};
 use crate::oosbtag::tag_bad_x;
 #[cfg(verus_only)]
 use crate::oosbtag::{gnames, tag_bad_g, tb_cost, tnames};
+#[cfg(verus_only)]
+use crate::ownitems::{dflt_q, tag_qn_f, tag_qs_f};
 #[cfg(verus_only)]
 use crate::rgraph::{lemma_rt_of, node, rw};
 use crate::rtrefs::wrap_x;
@@ -56,6 +58,8 @@ use pruvo_spec::interp::refscan::RefT;
 use pruvo_spec::interp::t4a::p_doc_ok;
 #[cfg(verus_only)]
 use pruvo_spec::interp::tracerel::{g_tags, lemma_g_tags_at};
+#[cfg(verus_only)]
+use pruvo_spec::interp::treeitems::is_names_content;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treeitems::names_of_content;
 #[cfg(verus_only)]
@@ -489,6 +493,7 @@ pub fn content_bad(
         gctx(o@, gs@, ge@, k, sa, x0),
     ensures
         p_content()(r@) ==> res.0 == own_all(true, tag_ok_b(sa, x0), names_of_content(r@)),
+        p_content()(r@) ==> is_names_content(r@, names_of_content(r@)) && qs_eq(r@),
         res.1@ <= cb_rate(l, k) * (r@.len() + 7) + 52,
 {
     hide(gctx);
@@ -522,6 +527,14 @@ pub fn content_bad(
     let (b, Ghost(c2)) = bad_walk(w.as_slice(), evs.as_slice(), atts.as_slice(), 1, o, gs, ge, Ghost(0), Ghost(len as int), Ghost(k), Ghost(l), Ghost(sa), Ghost(x0));
     proof {
         crate::nstree::lemma_names_of_wrap(r@, evs@);
+        assert forall|sa2: bool, x2: Seq<u32>| #[trigger] dflt_q(sa2, x2) implies own_all(true, tag_qs_f(sa2, x2), names_of_content(r@)) == own_all(
+            true,
+            tag_qn_f(),
+            names_of_content(r@),
+        ) by {
+            crate::ownitems::lemma_qs_seg(sa2, x2, w@, evs@, atts@, 0, len as int, 1, evs@.len() as int);
+        }
+        assert(qs_eq(r@));
         assert(bw_rate(l, k) * (r@.len() + 7) + 42 * (r@.len() + 7) == cb_rate(l, k) * (r@.len() + 7)) by (nonlinear_arith)
             requires
                 cb_rate(l, k) == bw_rate(l, k) + 42,
@@ -568,6 +581,7 @@ pub fn bad_checks(
     ensures
         res.0 == forall|j: int|
             0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] ==> own_at(true, tag_ok_b(sa, x0), o, g.gnm@[j]),
+        forall|j: int| 0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] ==> has_nt(o, g.gnm@[j]),
         res.1@ <= bc_cost(cb_rate(l, k), rw(rts@, rts@.len() as int), rts@.len() as int),
 {
     hide(gctx);
@@ -596,6 +610,7 @@ pub fn bad_checks(
             rate == cb_rate(l, k),
             j <= n,
             ok == forall|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] ==> own_at(true, p, o, g.gnm@[j2]),
+            forall|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] ==> has_nt(o, g.gnm@[j2]),
             0 <= cost <= rate * rw(rts@, j as int) + (6 * rate + 58) * j,
         decreases n - j,
     {
@@ -625,6 +640,11 @@ pub fn bad_checks(
                                 assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies own_all(true, p, names_of_content(r2)) by {
                                     assert(r2 == r@);
                                 }
+                            }
+                        }
+                        assert(has_nt(o, nm)) by {
+                            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies is_names_content(r2, names_of_content(r2)) && qs_eq(r2) by {
+                                assert(r2 == r@);
                             }
                         }
                         assert(rate * (r@.len() + 7) + 55 <= rate * (r@.len() + 1) + 6 * rate + 58) by (nonlinear_arith);
