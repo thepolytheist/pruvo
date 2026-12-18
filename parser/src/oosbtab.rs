@@ -262,4 +262,94 @@ pub proof fn lemma_mfirst_dflt(
     v
 }
 
+// --- Building the tables -------------------------------------------------------------------------
+
+/// The definitions' names, as `Att`s.
+pub open spec fn names_of(v: Seq<ADef>) -> Seq<Att> {
+    Seq::new(v.len(), |q: int| Att { start: v[q].ns, name_end: v[q].ne, end: v[q].ne })
+}
+
+/// The definitions before the last follow each other from `b` to where it starts.
+proof fn lemma_defs_front(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
+    requires
+        defs_ok(t, b, c, v),
+        v.len() > 0,
+    ensures
+        defs_ok(t, b, v.last().start as int, v.drop_last()),
+        def_ok(t, v.last()),
+        v.last().end == c,
+{
+    hide(def_ok);
+    let v2 = v.drop_last();
+    let l = v.len() - 1;
+    let b2 = v.last().start as int;
+    assert forall|q: int| 0 <= q < v2.len() implies def_ok(t, #[trigger] v2[q]) by {
+        assert(v2[q] == v[q]);
+    }
+    assert forall|q: int| 0 <= q < v2.len() - 1 implies #[trigger] v2[q].end == v2[q + 1].start by {
+        assert(v2[q] == v[q] && v2[q + 1] == v[q + 1]);
+    }
+    if v2.len() > 0 {
+        assert(v2[0] == v[0]);
+        assert(v2.last() == v[l - 1]);
+        assert(v[l - 1].end == v[l].start);
+    } else {
+        assert(v[0].start == b);
+    }
+    assert forall|q: int| 0 <= q < v2.len() implies b <= (#[trigger] v2[q]).start && v2[q].end <= b2 by {
+        assert(v2[q] == v[q]);
+        crate::attdefs::lemma_chain_end(t, b, c, v, q, l);
+    }
+    assert(b <= b2) by {
+        assert(b <= v[l].start);
+    }
+    assert(b2 <= c) by {
+        assert(v[l].end <= c);
+        reveal(def_ok);
+    }
+}
+
+/// The definitions from `b` cover their names, and each is at least two characters long.
+#[verifier::spinoff_prover]
+proof fn lemma_defs_weight(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
+    requires
+        defs_ok(t, b, c, v),
+    ensures
+        crate::sortnames::wrange(names_of(v), 0, v.len() as int) + v.len() <= 4 * (c - b),
+        spans_ok_names(t, v),
+    decreases v.len(),
+{
+    hide(defs_ok);
+    let w = names_of(v);
+    if v.len() == 0 {
+        assert(b == c) by {
+            reveal(defs_ok);
+        }
+    } else {
+        let v2 = v.drop_last();
+        let x = v.last();
+        let l = v.len() - 1;
+        lemma_defs_front(t, b, c, v);
+        let b2 = x.start as int;
+        lemma_defs_weight(t, b, b2, v2);
+        assert(names_of(v2) =~= w.drop_last());
+        crate::firstdef::lemma_wrange_push(w.drop_last(), w.last());
+        assert(w.drop_last().push(w.last()) =~= w);
+        assert(x.start < x.ns < x.ne <= x.end <= t.len());
+        assert(crate::sortnames::w1(w, l) == x.ne - x.ns + 2);
+        assert(spans_ok_names(t, v)) by {
+            assert forall|q: int| 0 <= q < v.len() implies (#[trigger] names_of(v)[q]).start <= names_of(v)[q].name_end <= t.len() by {
+                if q < l {
+                    assert(names_of(v)[q] == names_of(v2)[q]);
+                }
+            }
+        }
+    }
+}
+
+/// The definitions' names lie within the text.
+pub open spec fn spans_ok_names(t: Seq<u32>, v: Seq<ADef>) -> bool {
+    forall|q: int| 0 <= q < v.len() ==> (#[trigger] names_of(v)[q]).start <= names_of(v)[q].name_end <= t.len()
+}
+
 } // verus!

@@ -534,7 +534,7 @@ pub open spec fn dweights(defs: Seq<Vec<Att>>) -> Seq<nat> {
 }
 
 /// One more entry in the cost of a list.
-proof fn lemma_wrange_push(v: Seq<Att>, x: Att)
+pub proof fn lemma_wrange_push(v: Seq<Att>, x: Att)
     ensures
         wrange(v.push(x), 0, v.len() as int + 1) == wrange(v, 0, v.len() as int) + crate::sortnames::w1(v.push(x), v.len() as int),
 {

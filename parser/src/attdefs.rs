@@ -528,6 +528,18 @@ pub proof fn lemma_defs_trace(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
     }
 }
 
+/// Along the chain, an earlier definition ends before a later one starts.
+pub proof fn lemma_chain_end(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, q: int, l: int)
+    requires
+        defs_ok(t, b, c, v),
+        0 <= q < l < v.len(),
+    ensures
+        v[q].end <= v[l].start,
+{
+    assert(v[q].end == v[q + 1].start);
+    lemma_chain(t, b, c, v, q + 1, l);
+}
+
 /// Along the chain, a later definition starts no sooner.
 proof fn lemma_chain(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, p: int, q: int)
     requires
