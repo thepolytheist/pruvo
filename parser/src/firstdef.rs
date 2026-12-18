@@ -992,4 +992,154 @@ pub proof fn lemma_emin_first(
     }
 }
 
+/// The end of the run of names equal to `nm(s[r])` from `r`, in the sorted order `s`. At most
+/// the run's comparison costs, the next name's, and four per entry.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub fn run_end(t: &[u32], v: &[Att], s: &[usize], r: usize) -> (res: (usize, Ghost<nat>))
+    requires
+        spans_ok(t@, v@, 0, v@.len() as int),
+        sorted_perm(t@, v@, s@, 0, v@.len() as int),
+        r < s@.len(),
+    ensures
+        r < res.0 <= s@.len(),
+        res.0 < s@.len() ==> nm(t@, v@, s@[res.0 as int] as int) != nm(t@, v@, s@[r as int] as int),
+        forall|m: int| r <= m < res.0 ==> nm(t@, v@, #[trigger] s@[m] as int) == nm(t@, v@, s@[r as int] as int),
+        res.1@ + 1 <= wsum(v@, s@.subrange(0, res.0 as int)) - wsum(v@, s@.subrange(0, r as int)) + (if res.0 < s@.len() {
+            crate::sortnames::w1(v@, s@[res.0 as int] as int)
+        } else {
+            0
+        }) + 4 * (res.0 - r) + 4,
+{
+    let n = s.len();
+    let mut r2 = r + 1;
+    let ghost mut cost: nat = 0;
+    proof {
+        assert(s@.subrange(0, r + 1) =~= s@.subrange(0, r as int).push(s@[r as int]));
+        crate::sortnames::lemma_wsum_prefix(v@, s@, r as int);
+        assert(0 <= s@[r as int] < n);
+    }
+    loop
+        invariant_except_break
+            cost + 1 <= wsum(v@, s@.subrange(0, r2 as int)) - wsum(v@, s@.subrange(0, r as int)) + 4 * (r2 - r),
+        invariant
+            n == v@.len() == s@.len(),
+            spans_ok(t@, v@, 0, n as int),
+            sorted_perm(t@, v@, s@, 0, n as int),
+            r < r2 <= n,
+            forall|m: int| r <= m < r2 ==> nm(t@, v@, #[trigger] s@[m] as int) == nm(t@, v@, s@[r as int] as int),
+        ensures
+            r2 < n ==> nm(t@, v@, s@[r2 as int] as int) != nm(t@, v@, s@[r as int] as int),
+            cost + 1 <= wsum(v@, s@.subrange(0, r2 as int)) - wsum(v@, s@.subrange(0, r as int)) + (if r2 < n {
+                crate::sortnames::w1(v@, s@[r2 as int] as int)
+            } else {
+                0
+            }) + 4 * (r2 - r) + 4,
+        decreases n - r2,
+    {
+        if r2 == n {
+            break;
+        }
+        let a = s[r];
+        let b = s[r2];
+        proof {
+            assert(0 <= b < n && 0 <= a < n);
+            assert(v@[a as int].start <= v@[a as int].name_end <= t@.len());
+            assert(v@[b as int].start <= v@[b as int].name_end <= t@.len());
+        }
+        let (_le, eq, Ghost(cc)) = cmp_text(t, v[a].start, v[a].name_end, v[b].start, v[b].name_end);
+        proof {
+            assert(s@.subrange(0, r2 + 1) =~= s@.subrange(0, r2 as int).push(s@[r2 as int]));
+            crate::sortnames::lemma_wsum_prefix(v@, s@, r2 as int);
+            assert(crate::sortnames::w1(v@, b as int) == v@[b as int].name_end - v@[b as int].start + 2);
+            cost = cost + cc + 2;
+            assert(nm(t@, v@, a as int) == t@.subrange(v@[a as int].start as int, v@[a as int].name_end as int));
+            assert(nm(t@, v@, b as int) == t@.subrange(v@[b as int].start as int, v@[b as int].name_end as int));
+        }
+        if !eq {
+            break;
+        }
+        r2 += 1;
+    }
+    (r2, Ghost(cost))
+}
+
+/// The first bindings of the element type `key(p[r])` that `mk` marks.
+pub open spec fn mfirst(t: Seq<u32>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, k: int, q: int) -> bool {
+    firstkq(t, en, defs, k, q) && mk[k]@[q]
+}
+
+/// The name `a` is that of a marked first binding of the element type `e`.
+pub open spec fn has_src(t: Seq<u32>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, e: Seq<u32>, a: Seq<u32>) -> bool {
+    exists|k: int, q: int| #[trigger] mfirst(t, en, defs, mk, k, q) && key(t, en, k) == e && dnm(t, defs, k, q) == a
+}
+
+/// **One run's names are its element type's marked first bindings.**
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_run_groups(
+    t: Seq<u32>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    p: Seq<usize>,
+    r: int,
+    r2: int,
+    fl: Seq<Att>,
+    org: Seq<(usize, usize)>,
+    mkf: Seq<bool>,
+    st: Seq<int>,
+    atts: Seq<Att>,
+)
+    requires
+        0 <= r < r2 <= p.len(),
+        en.len() == defs.len() == mk.len(),
+        forall|k: int| 0 <= k < defs.len() ==> (#[trigger] defs[k])@.len() <= usize::MAX,
+        fl.len() == org.len() == mkf.len(),
+        forall|j: int|
+            #![trigger org[j]]
+            0 <= j < org.len() ==> {
+                let (k, q) = org[j];
+                &&& (k as int) < defs.len()
+                &&& (q as int) < defs[k as int]@.len()
+                &&& exists|m: int| r <= m < r2 && #[trigger] p[m] == k
+                &&& fl[j] == defs[k as int]@[q as int]
+                &&& mkf[j] == mk[k as int]@[q as int]
+            },
+        cov(org, st, defs, p, r, r2),
+        forall|i1: int, i2: int| 0 <= i1 < i2 < org.len() ==> #[trigger] org[i1] != #[trigger] org[i2],
+        forall|m: int| r <= m < r2 ==> key(t, en, #[trigger] p[m] as int) == key(t, en, p[r] as int),
+        forall|k: int| 0 <= k < en.len() && #[trigger] key(t, en, k) == key(t, en, p[r] as int) ==> exists|m: int| r <= m < r2 && #[trigger] p[m] as int == k,
+        marked_firsts(t, fl, org, mkf, atts),
+    ensures
+        forall|x: int| 0 <= x < atts.len() ==> has_src(t, en, defs, mk, key(t, en, p[r] as int), att_name(t, #[trigger] atts[x])),
+        forall|k: int, q: int|
+            #[trigger] mfirst(t, en, defs, mk, k, q) && key(t, en, k) == key(t, en, p[r] as int) ==> exists|x: int|
+                0 <= x < atts.len() && att_name(t, #[trigger] atts[x]) == dnm(t, defs, k, q),
+{
+    assert forall|x: int| 0 <= x < atts.len() implies has_src(t, en, defs, mk, key(t, en, p[r] as int), att_name(t, #[trigger] atts[x])) by {
+        assert(att_srcs(t, fl, org, mkf, atts));
+        let j = choose|j: int| 0 <= j < fl.len() && att_name(t, #[trigger] fl[j]) == att_name(t, atts[x]) && emin(t, fl, org, j) && mkf[j];
+        lemma_emin_first(t, en, defs, p, r, r2, fl, org, st, j);
+        let (k, q) = org[j];
+        let m = choose|m: int| r <= m < r2 && #[trigger] p[m] == k;
+        assert(key(t, en, k as int) == key(t, en, p[r] as int));
+        assert(mfirst(t, en, defs, mk, k as int, q as int));
+    }
+    assert forall|k: int, q: int|
+        #[trigger] mfirst(t, en, defs, mk, k, q) && key(t, en, k) == key(t, en, p[r] as int) implies exists|x: int|
+            0 <= x < atts.len() && att_name(t, #[trigger] atts[x]) == dnm(t, defs, k, q) by {
+        let m = choose|m: int| r <= m < r2 && #[trigger] p[m] as int == k;
+        let n = defs[p[m] as int]@.len();
+        assert(0 <= st[m] && st[m] + n <= org.len() && org.subrange(st[m], st[m] + n) == idx_seq(p[m], n));
+        assert(org.subrange(st[m], st[m] + n)[q] == org[st[m] + q]);
+        let j = st[m] + q;
+        assert(defs[k]@.len() <= usize::MAX);
+        assert(org[j].0 as int == k && org[j].1 as int == q);
+        lemma_emin_first(t, en, defs, p, r, r2, fl, org, st, j);
+        assert(emin(t, fl, org, j) && mkf[j]);
+        assert(fl[j] == defs[k]@[q]);
+    }
+}
+
 } // verus!
