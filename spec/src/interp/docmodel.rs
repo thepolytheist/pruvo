@@ -1343,7 +1343,7 @@ proof fn lemma_prolog_model_intro(
 
 /// What the reader found is a reading of the document.
 #[verifier::spinoff_prover]
-proof fn lemma_doc_exists(
+pub proof fn lemma_doc_exists(
     s: Seq<u32>,
     x: Seq<u32>,
     i: int,

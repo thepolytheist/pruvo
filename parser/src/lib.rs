@@ -217,6 +217,7 @@ pub mod nsdtd;
 pub mod nselem;
 pub mod nsmisc;
 pub mod nsname;
+pub mod nsoos;
 pub mod nsstage;
 pub mod nstree;
 pub mod nswalk;
