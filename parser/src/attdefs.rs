@@ -851,4 +851,135 @@ pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
     q
 }
 
+/// Where definition `i` starts, or `c` after the last.
+pub open spec fn dpos(v: Seq<ADef>, c: int, i: int) -> int {
+    if i < v.len() {
+        v[i].start as int
+    } else {
+        c
+    }
+}
+
+/// Definitions start between `b` and `c`.
+proof fn lemma_dpos_bound(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, i: int)
+    requires
+        defs_ok(t, b, c, v),
+        0 <= i <= v.len(),
+    ensures
+        b <= dpos(v, c, i) <= c,
+        c <= t.len(),
+        0 <= b,
+{
+    if i < v.len() {
+        assert(b <= v[i].start && v[i].end <= c);
+    }
+}
+
+/// The definitions `p..q`, each in `l`, are a string of `l*`.
+#[verifier::spinoff_prover]
+proof fn lemma_defs_star(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, p: int, q: int, l: Lang)
+    requires
+        defs_ok(t, b, c, v),
+        0 <= p <= q <= v.len(),
+        forall|i: int| p <= i < q ==> l(#[trigger] texts(t, v)[i]),
+    ensures
+        dpos(v, c, p) <= dpos(v, c, q),
+        star(l)(t.subrange(dpos(v, c, p), dpos(v, c, q))),
+    decreases q - p,
+{
+    hide(def_ok);
+    lemma_dpos_bound(t, b, c, v, p);
+    lemma_dpos_bound(t, b, c, v, q);
+    if p == q {
+        assert(t.subrange(dpos(v, c, p), dpos(v, c, q)).len() == 0);
+    } else {
+        lemma_defs_star(t, b, c, v, p + 1, q, l);
+        assert(def_ok(t, v[p]));
+        assert(v[p].start < v[p].end) by {
+            reveal(def_ok);
+        }
+        assert(dpos(v, c, p + 1) == v[p].end) by {
+            if p + 1 < v.len() {
+                assert(v[p].end == v[p + 1].start);
+            } else {
+                assert(v.last() == v[p]);
+            }
+        }
+        let (x0, x1, x2) = (dpos(v, c, p), dpos(v, c, p + 1), dpos(v, c, q));
+        let u = t.subrange(x0, x2);
+        assert(u.subrange(0, x1 - x0) =~= t.subrange(x0, x1));
+        assert(u.subrange(x1 - x0, u.len() as int) =~= t.subrange(x1, x2));
+        assert(texts(t, v)[p] == t.subrange(x0, x1));
+        assert(l(u.subrange(0, x1 - x0)));
+    }
+}
+
+/// **The walk's first definition named `a` is the binding position**: `pre_l` before it, the
+/// definition, and `tail_l` after it.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_binding_at(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, a: Seq<u32>, q: int)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+        p_name_grammar()(a),
+        first_named(t, v, a, q),
+    ensures
+        s <= v[q].start < v[q].end <= e,
+        def_ok(t, v[q]),
+        pruvo_spec::interp::normalize::pre_l(t.subrange(en0, en1), a)(t.subrange(s, e).subrange(0, v[q].start - s)),
+        pruvo_spec::normalize::att_def_for(a)(t.subrange(s, e).subrange(v[q].start - s, v[q].end - s)),
+        pruvo_spec::interp::normalize::tail_l()(t.subrange(s, e).subrange(v[q].end - s, e - s)),
+{
+    hide(def_ok);
+    let d = t.subrange(s, e);
+    let n = t.subrange(en0, en1);
+    let mm = minus(p_att_def(), pruvo_spec::normalize::att_def_for(a));
+    let lt = lit(str("<!ATTLIST"));
+    assert(pruvo_spec::interp::normalize::pre_l(n, a) == cat(lt, cat(p_s(), cat(lit(n), star(mm)))));
+    assert(pruvo_spec::interp::normalize::tail_l() == cat(star(p_att_def()), close_l()));
+    assert(def_ok(t, v[q]));
+    assert(v[q].start < v[q].end) by {
+        reveal(def_ok);
+    }
+    assert(en1 <= v[q].start && v[q].end <= c);
+    let (ps, pe) = (v[q].start as int, v[q].end as int);
+    // Before it.
+    assert forall|i: int| 0 <= i < q implies mm(#[trigger] texts(t, v)[i]) by {
+        assert(def_ok(t, v[i]));
+        lemma_def_name(t, v[i], a);
+        assert(texts(t, v)[i] == t.subrange(v[i].start as int, v[i].end as int));
+        assert(dname(t, v, i) != a);
+        assert(p_att_def()(t.subrange(v[i].start as int, v[i].end as int))) by {
+            reveal(def_ok);
+        }
+    }
+    lemma_defs_star(t, en1, c, v, 0, q, mm);
+    assert(dpos(v, c, 0) == en1);
+    assert(dpos(v, c, q) == ps);
+    crate::decls::lemma_s_span(t, s + 9, en0);
+    pruvo_spec::interp::entities::lemma_cat_in(lit(n), star(mm), t, en0, en1, ps);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(n), star(mm)), t, s + 9, en0, ps);
+    pruvo_spec::interp::entities::lemma_cat_in(lt, cat(p_s(), cat(lit(n), star(mm))), t, s, s + 9, ps);
+    assert(d.subrange(0, ps - s) =~= t.subrange(s, ps));
+    // The definition.
+    lemma_def_name(t, v[q], a);
+    assert(d.subrange(ps - s, pe - s) =~= t.subrange(ps, pe));
+    // After it.
+    assert forall|i: int| q + 1 <= i < v.len() implies p_att_def()(#[trigger] texts(t, v)[i]) by {
+        assert(def_ok(t, v[i]));
+        reveal(def_ok);
+    }
+    lemma_defs_star(t, en1, c, v, q + 1, v.len() as int, p_att_def());
+    assert(dpos(v, c, q + 1) == pe) by {
+        if q + 1 < v.len() {
+            assert(v[q].end == v[q + 1].start);
+        } else {
+            assert(v.last() == v[q]);
+        }
+    }
+    assert(close_l() == close_gt_l());
+    pruvo_spec::interp::entities::lemma_cat_in(star(p_att_def()), close_l(), t, pe, c, e);
+    assert(d.subrange(pe - s, e - s) =~= t.subrange(pe, e));
+}
+
 } // verus!
