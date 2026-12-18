@@ -623,7 +623,7 @@ pub proof fn lemma_graph_att_closed(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: 
 }
 
 /// A node the search reaches from the element's references is a bound entry's.
-proof fn lemma_marked_bound(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, roots: Seq<usize>, ns: Seq<RefT>, v: int)
+pub proof fn lemma_marked_bound(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, roots: Seq<usize>, ns: Seq<RefT>, v: int)
     requires
         rts.len() == g.gnm@.len(),
         graph_at(gr, rts, g, rts.len() as int),

@@ -213,6 +213,7 @@ pub mod nselem;
 pub mod nsname;
 pub mod nsstage;
 pub mod nswalk;
+pub mod oosa;
 pub mod pedecl;
 pub mod peids;
 pub mod pes;
