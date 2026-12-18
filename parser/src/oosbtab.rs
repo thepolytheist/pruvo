@@ -8,7 +8,6 @@
 use crate::attdefs::ADef;
 #[cfg(verus_only)]
 use crate::attdefs::{decl_ok, def_ok, defs_ok, dname, first_named, val_at};
-#[cfg(verus_only)]
 use crate::atts::Att;
 #[cfg(verus_only)]
 use crate::firstdef::{dnm, firstkq, key, mfirst, vd};
@@ -18,8 +17,9 @@ use crate::oosbroot::vbad;
 use crate::theorems::root_has_refs;
 #[cfg(verus_only)]
 use pruvo_spec::interp::unread::bad_default;
+use pruvo_spec::params::DefaultRoot;
 #[cfg(verus_only)]
-use pruvo_spec::params::{DefaultRoot, dtd_roots};
+use pruvo_spec::params::dtd_roots;
 use vstd::prelude::*;
 
 verus! {
@@ -350,6 +350,116 @@ proof fn lemma_defs_weight(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
 /// The definitions' names lie within the text.
 pub open spec fn spans_ok_names(t: Seq<u32>, v: Seq<ADef>) -> bool {
     forall|q: int| 0 <= q < v.len() ==> (#[trigger] names_of(v)[q]).start <= names_of(v)[q].name_end <= t.len()
+}
+
+/// The cost of one row: the walk, the marks, and the names.
+pub open spec fn row_cost(n: nat, l: nat, t: nat, r: int, d: int, has: bool) -> int {
+    185 * d + 210 + if has {
+        crate::dfltall::root_bound(n, l, t, r, d) + crate::oosbroot::mark_extra(l, r, n, d)
+    } else {
+        0
+    }
+}
+
+/// **One root's row of the tables**: its declaration's walk (`attdefs::att_defs`), its marks
+/// (`oosbroot::root_marks`), and its definitions' names.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+// `c` is read only by the proof, which normal builds erase.
+#[allow(clippy::too_many_arguments, clippy::type_complexity, unused_variables)]
+pub fn root_row(
+    o: &[u32],
+    s: usize,
+    e: usize,
+    tr: &crate::bind::Tree,
+    gb: &crate::getab::GeTab,
+    g2: &[Vec<Option<usize>>],
+    gend: &[usize],
+    Ghost(r): Ghost<DefaultRoot>,
+    Ghost(gk2): Ghost<Seq<usize>>,
+    Ghost(gq2): Ghost<Seq<usize>>,
+    Ghost(gnm2): Ghost<Seq<Seq<u32>>>,
+    Ghost(gs): Ghost<Seq<int>>,
+    Ghost(ro): Ghost<Seq<Option<Vec<u32>>>>,
+    Ghost(tv): Ghost<Seq<Seq<u32>>>,
+) -> (res: (Att, Vec<Att>, Vec<bool>, bool, Ghost<RootWalk>, Ghost<nat>))
+    requires
+        s <= e <= o@.len(),
+        r.0 == o@.subrange(0, s as int),
+        r.3 == o@.subrange(s as int, e as int),
+        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        crate::atroots::att_at(o@, s as int, e as int),
+        pruvo_spec::interp::dfltlegal::decls(o@),
+        crate::dfltchecks::tree_at(tr, tv),
+        crate::getab::ge_ok(tr, gb, o@, tv),
+        crate::getab::ge_ok_s(g2@, tr.infos@, gk2, gq2, gnm2, o@, tv),
+        crate::gepos::gpos_ok(gk2, gnm2, gs, gend@, o@),
+        gb.gnm@.len() < usize::MAX / 2,
+        ro.len() == gb.gnm@.len(),
+        forall|i: int| 0 <= i < ro.len() ==> #[trigger] crate::gerts::rt_ok(ro, gb, o@, i),
+    ensures
+        ({
+            let (en0, en1, c, v) = res.4@;
+            &&& decl_ok(o@, s as int, e as int, en0, en1, c, v)
+            &&& res.0.start == en0 && res.0.name_end == en1
+            &&& res.1@ == names_of(v)
+            &&& res.2@.len() == v.len()
+            &&& forall|q: int| 0 <= q < v.len() ==> #[trigger] res.2@[q] == (res.3 && vbad(o@, v[q], r.0))
+            &&& crate::sortnames::wrange(names_of(v), 0, v.len() as int) + v.len() <= 4 * (e - s)
+            &&& spans_ok_names(o@, v)
+            &&& en1 - en0 <= e - s
+        }),
+        res.3 == root_has_refs(r),
+        res.5@ <= row_cost(gb.gnm@.len() as nat, crate::dtree::lens(tv), tv.len(), crate::rgraph::rw(ro, ro.len() as int), e - s, res.3),
+{
+    proof {
+        assert(o@.subrange(s as int, e as int) == r.3);
+    }
+    let (en0, en1, v, c, Ghost(ca)) = crate::attdefs::att_defs(o, s, e);
+    proof {
+        assert(defs_ok(o@, en1 as int, c as int, v@));
+    }
+    let (marks, has, Ghost(cm)) = crate::oosbroot::root_marks(
+        o,
+        s,
+        e,
+        v.as_slice(),
+        tr,
+        gb,
+        g2,
+        gend,
+        Ghost(r),
+        Ghost(en1 as int),
+        Ghost(c as int),
+        Ghost(gk2),
+        Ghost(gq2),
+        Ghost(gnm2),
+        Ghost(gs),
+        Ghost(ro),
+        Ghost(tv),
+    );
+    let mut names: Vec<Att> = Vec::new();
+    let mut q: usize = 0;
+    while q < v.len()
+        invariant
+            q <= v@.len(),
+            names@ == names_of(v@).subrange(0, q as int),
+        decreases v@.len() - q,
+    {
+        let x = v[q];
+        names.push(Att { start: x.ns, name_end: x.ne, end: x.ne });
+        proof {
+            assert(names@ =~= names_of(v@).subrange(0, q + 1));
+        }
+        q += 1;
+    }
+    proof {
+        assert(names@ =~= names_of(v@));
+        lemma_defs_weight(o@, en1 as int, c as int, v@);
+        reveal(crate::dfltall::root_bound);
+    }
+    let ghost w: RootWalk = (en0 as int, en1 as int, c as int, v@);
+    (Att { start: en0, name_end: en1, end: en1 }, names, marks, has, Ghost(w), Ghost((ca + cm + v.len() + 2) as nat))
 }
 
 } // verus!
