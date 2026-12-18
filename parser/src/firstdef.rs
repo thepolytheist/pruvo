@@ -1254,6 +1254,8 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
         forall|k: int| 0 <= k < defs@.len() ==> spans_ok(t@, (#[trigger] defs@[k])@, 0, defs@[k]@.len() as int),
     ensures
         groups_ok(t@, en@, defs@, mk@, res.0@),
+        res.0@.len() <= en@.len(),
+        forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= frange(dweights(defs@), defs@.len() as int),
         res.1@ <= bg_cost(wrange(en@, 0, en@.len() as int), en@.len() as nat, frange(dweights(defs@), defs@.len() as int)),
 {
     let n = en.len();
@@ -1296,6 +1298,8 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
             forall|k: int| 0 <= k < defs@.len() ==> (#[trigger] defs@[k])@.len() <= usize::MAX,
             sorted_perm(t@, en@, perm@, 0, n as int),
             r <= n,
+            gs@.len() <= r,
+            forall|i: int| 0 <= i < gs@.len() ==> (#[trigger] gs@[i]).atts@.len() <= lw,
             0 < r < n ==> key(t@, en@, perm@[r - 1] as int) != key(t@, en@, perm@[r as int] as int),
             forall|i: int, j: int|
                 0 <= i < j < gs@.len() ==> lex_le(gname(t@, #[trigger] gs@[i]), gname(t@, #[trigger] gs@[j])) && gname(t@, gs@[i]) != gname(t@, gs@[j]),
@@ -1376,7 +1380,21 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
             assert(att_name(t@, e) == key(t@, en@, perm@[r as int] as int));
         }
         let ghost g0 = gs@;
+        proof {
+            let f = fsum(w, perm@.subrange(r as int, r2 as int));
+            lemma_fsum_le(w, perm@.subrange(r as int, r2 as int), n as int);
+            assert(atts@.len() <= fl@.len());
+            assert(fl@.len() <= f);
+            assert(atts@.len() <= lw);
+        }
         gs.push(BGroup { e, atts });
+        proof {
+            assert forall|i: int| 0 <= i < gs@.len() implies (#[trigger] gs@[i]).atts@.len() <= lw by {
+                if i < g0.len() {
+                    assert(gs@[i] == g0[i]);
+                }
+            }
+        }
         proof {
             let ke = key(t@, en@, perm@[r as int] as int);
             assert(gname(t@, gs@[g0.len() as int]) == ke);

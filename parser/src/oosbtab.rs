@@ -789,6 +789,8 @@ pub fn oosb_table(
     ensures
         groups_sorted(o@, res.0@),
         forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, res.0@, n, a) == bad_pair(sa, x0, n, a),
+        res.0@.len() <= ss@.len(),
+        forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= 4 * o@.len(),
         res.1@ <= oosb_cost(
             o@.len(),
             ss@.len(),
@@ -998,6 +1000,9 @@ pub fn oosb_table(
             (4 * o@.len()) as nat,
         );
         assert(dn > 0);
+        assert forall|i: int| 0 <= i < groups@.len() implies (#[trigger] groups@[i]).atts@.len() <= 4 * o@.len() by {
+            assert(groups@[i].atts@.len() <= crate::firstdef::frange(crate::firstdef::dweights(defs@), n as int));
+        }
     }
     (groups, Ghost((cost + cg + 1) as nat))
 }
