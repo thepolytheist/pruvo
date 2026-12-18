@@ -283,7 +283,7 @@ proof fn lemma_run_emin(t: Seq<u32>, fl: Seq<Att>, org: Seq<(usize, usize)>, s: 
 
 /// **The entries of `fl` that come first among their name, by `org`, and that `mk` marks**, as
 /// their names, in order: sort `fl` by name, then read each run of equal names for its first
-/// entry. At most the sort and `wrange(fl) + 4 * |fl| + 1` steps.
+/// entry. At most the sort and `2 * wrange(fl) + 9 * |fl| + 2` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn group_firsts(t: &[u32], fl: &[Att], org: &[(usize, usize)], mk: &[bool]) -> (r: (Vec<Att>, Ghost<nat>))
@@ -570,8 +570,8 @@ pub open spec fn entry_ok(defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, fl: Seq<Att>,
     &&& mkf[i] == mk[k as int]@[q as int]
 }
 
-/// Appends declaration `k`'s definitions, their origins and their marks. One step per definition,
-/// and one.
+/// Appends declaration `k`'s definitions, their origins and their marks. Four steps per definition
+/// (the iteration and three pushes), and one.
 #[verifier::spinoff_prover]
 pub fn push_defs(
     fl: &mut Vec<Att>,
@@ -782,7 +782,7 @@ proof fn lemma_flat_step(
 }
 
 /// **The definitions of the declarations `p[r..r2]`**, in one list, with where each came from and
-/// its mark. At most their weight plus one per declaration, and one.
+/// its mark. At most twice their weight plus two per declaration, and one.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
 #[allow(clippy::type_complexity)]

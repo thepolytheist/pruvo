@@ -134,7 +134,8 @@ pub open spec fn seen(g: Seq<Vec<usize>>, i: int, j: int, b: int, t: int) -> boo
     ||| (b == i && 0 <= t < j)
 }
 
-/// **The reversed graph** of `g`. At most `2 * |g| + esum(g) + 1` steps.
+/// **The reversed graph** of `g`. At most `3 * |g| + 2 * esum(g) + 1` steps: an iteration and a push
+/// per node, an iteration per node, and an iteration and a push per edge.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
 pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
@@ -269,7 +270,7 @@ pub fn reverse_graph(g: &[Vec<usize>]) -> (res: (Vec<Vec<usize>>, Ghost<nat>))
 }
 
 /// **The nodes from which a path reaches a node of `src`** (`co_reach`): a search of the reversed
-/// graph from them. At most `8 * |g| + 2 * esum(g) + 3` steps.
+/// graph from them. At most `10 * |g| + 3 * esum(g) + 4` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
 pub fn co_reach_marks(g: &[Vec<usize>], src: &[bool]) -> (res: (Vec<bool>, Ghost<nat>))
