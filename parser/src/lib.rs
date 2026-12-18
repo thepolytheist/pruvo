@@ -223,6 +223,7 @@ pub mod nswalk;
 pub mod oosa;
 pub mod oosbroot;
 pub mod oosbtab;
+pub mod oosbtag;
 pub mod ownitems;
 pub mod pedecl;
 pub mod peids;
