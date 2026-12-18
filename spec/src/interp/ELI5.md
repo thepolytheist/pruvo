@@ -202,6 +202,12 @@ Besides one checker module per spec module, a few files hold shared machinery:
   `treenames.rs`, `pitread.rs` and `docmodel::doc_miscs`). An accepted document carries its
   `model::Document`: a document that passes the rules has a tree (`treeexists.rs`), so the builder
   always finds it.
+- `tracerel.rs`, `treeitems.rs`, `itemreach.rs`: proofs, with no checker, for the parser's
+  stages after expansion. `tracerel.rs` relates two readings of the same element-shaped grammar
+  (start tags, PIs or references as the items). `treeitems.rs` shows that a property holds of every
+  start tag (or PI) the expanded document reads exactly when it holds of the element's own ones and
+  of those of each replacement text it reaches in content (`lemma_items_closed`), and
+  `itemreach.rs` says which texts those are, from the element's references (`content_reach`).
 - `canonical.rs`: writes an accepted document out in the canonical form (`canonical_x`, equal to
   `canonical` for the `model::Document` the document's events stand for). It walks the root
   element's events with a stack of open element names (`walk`; `lemma_walk_node` shows this
