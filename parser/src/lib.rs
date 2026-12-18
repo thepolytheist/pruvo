@@ -197,6 +197,7 @@ pub mod entexempt;
 pub mod entkind;
 pub mod entnames;
 pub mod entwalk;
+pub mod firstdef;
 pub mod gebinds;
 pub mod gepos;
 pub mod gerts;
