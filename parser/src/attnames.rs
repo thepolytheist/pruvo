@@ -71,7 +71,7 @@ pub proof fn lemma_att_def_parts()
 }
 
 /// A leaf of `Name`s against one of a part of them.
-proof fn lemma_leaf_sub(l1: Lang, l2: Lang, e: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, f: Lang)
+pub proof fn lemma_leaf_sub(l1: Lang, l2: Lang, e: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, f: Lang)
     requires
         det(l1, f),
         forall|s: Seq<u32>| #[trigger] l2(s) ==> l1(s),

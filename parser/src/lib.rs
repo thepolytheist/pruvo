@@ -163,6 +163,7 @@ use vstd::prelude::*;
 use pruvo_spec as _;
 
 pub mod atroots;
+pub mod attdefs;
 pub mod attlist;
 pub mod attnames;
 pub mod attonly;
