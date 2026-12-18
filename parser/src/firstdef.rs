@@ -1142,4 +1142,206 @@ pub proof fn lemma_run_groups(
     }
 }
 
+// --- The groups ------------------------------------------------------------------------------------
+
+/// An element type, and the names of its marked first bindings, in order.
+pub struct BGroup {
+    pub e: Att,
+    pub atts: Vec<Att>,
+}
+
+/// The element type of group `g`.
+pub open spec fn gname(t: Seq<u32>, g: BGroup) -> Seq<u32> {
+    att_name(t, g.e)
+}
+
+/// Some group is for the element type `e` and holds the name `a`.
+pub open spec fn in_groups(t: Seq<u32>, gs: Seq<BGroup>, e: Seq<u32>, a: Seq<u32>) -> bool {
+    exists|i: int, x: int| 0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && gname(t, gs[i]) == e && att_name(t, #[trigger] gs[i].atts@[x]) == a
+}
+
+/// The groups' element types come strictly in order, each group's names too, and they hold the
+/// names of the marked first bindings of their element types, and no other.
+pub open spec fn groups_ok(t: Seq<u32>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, gs: Seq<BGroup>) -> bool {
+    &&& forall|i: int, j: int|
+        0 <= i < j < gs.len() ==> lex_le(gname(t, #[trigger] gs[i]), gname(t, #[trigger] gs[j])) && gname(t, gs[i]) != gname(t, gs[j])
+    &&& forall|i: int|
+        0 <= i < gs.len() ==> strict(t, (#[trigger] gs[i]).atts@) && spans_ok(t, gs[i].atts@, 0, gs[i].atts@.len() as int) && gs[i].e.start
+            <= gs[i].e.name_end <= t.len()
+    &&& forall|i: int, x: int|
+        0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() ==> has_src(t, en, defs, mk, gname(t, gs[i]), att_name(t, #[trigger] gs[i].atts@[x]))
+    &&& forall|k: int, q: int| #[trigger] mfirst(t, en, defs, mk, k, q) ==> in_groups(t, gs, key(t, en, k), dnm(t, defs, k, q))
+}
+
+/// The element type `e` is that of one of the declarations `p[..r]`.
+pub open spec fn seen_key(t: Seq<u32>, en: Seq<Att>, p: Seq<usize>, r: int, e: Seq<u32>) -> bool {
+    exists|m: int| 0 <= m < r && key(t, en, #[trigger] p[m] as int) == e
+}
+
+/// A group added keeps the others' names.
+proof fn lemma_in_groups_push(t: Seq<u32>, gs: Seq<BGroup>, g: BGroup, e: Seq<u32>, a: Seq<u32>)
+    requires
+        in_groups(t, gs, e, a),
+    ensures
+        in_groups(t, gs.push(g), e, a),
+{
+    let (i, x) = choose|i: int, x: int| 0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && gname(t, gs[i]) == e && att_name(t, #[trigger] gs[i].atts@[x]) == a;
+    assert(gs.push(g)[i] == gs[i]);
+}
+
+/// **The groups of marked first bindings**: the declarations sorted by element type, and for each
+/// run of one element type, its definitions in one list (`flat_run`) and their first of each name
+/// that `mk` marks (`group_firsts`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) -> (res: (Vec<BGroup>, Ghost<nat>))
+    requires
+        en@.len() == defs@.len() == mk@.len(),
+        spans_ok(t@, en@, 0, en@.len() as int),
+        forall|k: int| 0 <= k < defs@.len() ==> (#[trigger] mk@[k])@.len() == defs@[k]@.len(),
+        forall|k: int| 0 <= k < defs@.len() ==> spans_ok(t@, (#[trigger] defs@[k])@, 0, defs@[k]@.len() as int),
+    ensures
+        groups_ok(t@, en@, defs@, mk@, res.0@),
+{
+    let n = en.len();
+    let mut gs: Vec<BGroup> = Vec::new();
+    // Every declaration's definitions fit a `usize`.
+    let mut k0: usize = 0;
+    while k0 < n
+        invariant
+            n == en@.len() == defs@.len(),
+            k0 <= n,
+            forall|k: int| 0 <= k < k0 ==> (#[trigger] defs@[k])@.len() <= usize::MAX,
+        decreases n - k0,
+    {
+        let _l = defs[k0].len();
+        k0 += 1;
+    }
+    if n == 0 {
+        proof {
+            assert forall|k: int, q: int| #[trigger] mfirst(t@, en@, defs@, mk@, k, q) implies in_groups(t@, gs@, key(t@, en@, k), dnm(t@, defs@, k, q)) by {}
+        }
+        return (gs, Ghost(1));
+    }
+    let (perm, Ghost(_c0)) = sort_atts(t, en, 0, n);
+    let mut r: usize = 0;
+    while r < n
+        invariant
+            n == en@.len() == defs@.len() == mk@.len(),
+            n > 0,
+            spans_ok(t@, en@, 0, n as int),
+            forall|k: int| 0 <= k < defs@.len() ==> (#[trigger] mk@[k])@.len() == defs@[k]@.len(),
+            forall|k: int| 0 <= k < defs@.len() ==> spans_ok(t@, (#[trigger] defs@[k])@, 0, defs@[k]@.len() as int),
+            forall|k: int| 0 <= k < defs@.len() ==> (#[trigger] defs@[k])@.len() <= usize::MAX,
+            sorted_perm(t@, en@, perm@, 0, n as int),
+            r <= n,
+            0 < r < n ==> key(t@, en@, perm@[r - 1] as int) != key(t@, en@, perm@[r as int] as int),
+            forall|i: int, j: int|
+                0 <= i < j < gs@.len() ==> lex_le(gname(t@, #[trigger] gs@[i]), gname(t@, #[trigger] gs@[j])) && gname(t@, gs@[i]) != gname(t@, gs@[j]),
+            forall|i: int|
+                0 <= i < gs@.len() ==> strict(t@, (#[trigger] gs@[i]).atts@) && spans_ok(t@, gs@[i].atts@, 0, gs@[i].atts@.len() as int)
+                    && gs@[i].e.start <= gs@[i].e.name_end <= t@.len(),
+            forall|i: int, x: int|
+                0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> has_src(t@, en@, defs@, mk@, gname(t@, gs@[i]), att_name(t@, #[trigger] gs@[i].atts@[x])),
+            forall|i: int| 0 <= i < gs@.len() ==> seen_key(t@, en@, perm@, r as int, gname(t@, #[trigger] gs@[i])),
+            forall|k: int, q: int|
+                #[trigger] mfirst(t@, en@, defs@, mk@, k, q) && seen_key(t@, en@, perm@, r as int, key(t@, en@, k)) ==> in_groups(
+                    t@,
+                    gs@,
+                    key(t@, en@, k),
+                    dnm(t@, defs@, k, q),
+                ),
+        decreases n - r,
+    {
+        let (r2, Ghost(_cr)) = run_end(t, en, perm.as_slice(), r);
+        proof {
+            assert forall|m: int| r <= m < r2 implies key(t@, en@, #[trigger] perm@[m] as int) == key(t@, en@, perm@[r as int] as int) by {
+                assert(nm(t@, en@, perm@[m] as int) == nm(t@, en@, perm@[r as int] as int));
+            }
+            assert forall|k: int| 0 <= k < en@.len() && #[trigger] key(t@, en@, k) == key(t@, en@, perm@[r as int] as int) implies exists|m: int|
+                r <= m < r2 && #[trigger] perm@[m] as int == k by {
+                assert(perm@.contains(k as usize));
+                let m = choose|m: int| 0 <= m < perm@.len() && perm@[m] == k as usize;
+                assert(nm(t@, en@, perm@[m] as int) == nm(t@, en@, perm@[r as int] as int));
+                lemma_run_out(t@, en@, perm@, 0, n as int, r as int, r2 as int, m);
+            }
+            assert forall|m: int| 0 <= m < perm@.len() implies (#[trigger] perm@[m] as int) < defs@.len() by {}
+        }
+        let (fl, org, mkf, Ghost(_cf), Ghost(st)) = flat_run(defs, mk, perm.as_slice(), r, r2, Ghost(t@));
+        let (atts, Ghost(_cg)) = group_firsts(t, fl.as_slice(), org.as_slice(), mkf.as_slice());
+        let e = en[perm[r]];
+        proof {
+            lemma_run_groups(t@, en@, defs@, mk@, perm@, r as int, r2 as int, fl@, org@, mkf@, st, atts@);
+            assert(att_name(t@, e) == key(t@, en@, perm@[r as int] as int));
+        }
+        let ghost g0 = gs@;
+        gs.push(BGroup { e, atts });
+        proof {
+            let ke = key(t@, en@, perm@[r as int] as int);
+            assert(gname(t@, gs@[g0.len() as int]) == ke);
+            assert forall|i: int| 0 <= i < g0.len() implies lex_le(gname(t@, g0[i]), ke) && gname(t@, g0[i]) != ke by {
+                let m = choose|m: int| 0 <= m < r && key(t@, en@, #[trigger] perm@[m] as int) == gname(t@, g0[i]);
+                lemma_run_before(t@, en@, perm@, 0, n as int, r as int, m);
+            }
+            assert forall|i: int, j: int|
+                0 <= i < j < gs@.len() implies lex_le(gname(t@, #[trigger] gs@[i]), gname(t@, #[trigger] gs@[j])) && gname(t@, gs@[i]) != gname(t@, gs@[j]) by {
+                assert(gs@[i] == g0[i]);
+                if j < g0.len() {
+                    assert(gs@[j] == g0[j]);
+                }
+            }
+            assert forall|i: int|
+                0 <= i < gs@.len() implies strict(t@, (#[trigger] gs@[i]).atts@) && spans_ok(t@, gs@[i].atts@, 0, gs@[i].atts@.len() as int)
+                    && gs@[i].e.start <= gs@[i].e.name_end <= t@.len() by {
+                if i < g0.len() {
+                    assert(gs@[i] == g0[i]);
+                } else {
+                    assert(0 <= perm@[r as int] < n);
+                }
+            }
+            assert forall|i: int, x: int|
+                0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() implies has_src(t@, en@, defs@, mk@, gname(t@, gs@[i]), att_name(t@, #[trigger] gs@[i].atts@[x])) by {
+                if i < g0.len() {
+                    assert(gs@[i] == g0[i]);
+                }
+            }
+            assert forall|i: int| 0 <= i < gs@.len() implies seen_key(t@, en@, perm@, r2 as int, gname(t@, #[trigger] gs@[i])) by {
+                if i < g0.len() {
+                    assert(gs@[i] == g0[i]);
+                    let m = choose|m: int| 0 <= m < r && key(t@, en@, #[trigger] perm@[m] as int) == gname(t@, g0[i]);
+                } else {
+                    assert(key(t@, en@, perm@[r as int] as int) == gname(t@, gs@[i]));
+                }
+            }
+            assert forall|k: int, q: int|
+                #[trigger] mfirst(t@, en@, defs@, mk@, k, q) && seen_key(t@, en@, perm@, r2 as int, key(t@, en@, k)) implies in_groups(
+                    t@,
+                    gs@,
+                    key(t@, en@, k),
+                    dnm(t@, defs@, k, q),
+                ) by {
+                let m = choose|m: int| 0 <= m < r2 && key(t@, en@, #[trigger] perm@[m] as int) == key(t@, en@, k);
+                if m < r {
+                    assert(seen_key(t@, en@, perm@, r as int, key(t@, en@, k)));
+                    lemma_in_groups_push(t@, g0, BGroup { e, atts }, key(t@, en@, k), dnm(t@, defs@, k, q));
+                } else {
+                    assert(key(t@, en@, k) == ke);
+                    let x = choose|x: int| 0 <= x < atts@.len() && att_name(t@, #[trigger] atts@[x]) == dnm(t@, defs@, k, q);
+                    let li = g0.len() as int;
+                    assert(gs@[li].atts@[x] == atts@[x]);
+                }
+            }
+        }
+        r = r2;
+    }
+    proof {
+        assert forall|k: int, q: int| #[trigger] mfirst(t@, en@, defs@, mk@, k, q) implies in_groups(t@, gs@, key(t@, en@, k), dnm(t@, defs@, k, q)) by {
+            assert(perm@.contains(k as usize));
+            let m = choose|m: int| 0 <= m < perm@.len() && perm@[m] == k as usize;
+            assert(key(t@, en@, perm@[m] as int) == key(t@, en@, k));
+        }
+    }
+    (gs, Ghost(1))
+}
+
 } // verus!
