@@ -414,6 +414,21 @@ pub open spec fn xr_cost(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
     dtdb_cost(t, s, b) + 414 * o.len() + 882 + broken_cost(t, s, o, d, xg, rg) + limits_cost(t, s, o, d, xg) + 1
 }
 
+/// The state the expansion stage leaves for the checks after it: the DTD as read `o`, the tables of
+/// the budgeted reading `d`, and the reference graph `xg` with the split `bs` of `o`.
+pub struct XState {
+    pub o: Vec<u32>,
+    pub d: DtdRest,
+    pub xg: XGraph,
+    pub bs: Ghost<Seq<int>>,
+}
+
+/// What the expansion stage's state says of the document `t` with the skeleton `s` and budget `b`.
+pub open spec fn xstate_ok(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> bool {
+    &&& rest_ok(t, s, b, x.o@, &x.d)
+    &&& xgraph_ok(&x.d, x.o@, &x.xg, x.bs@)
+}
+
 /// **The outcome of expansion of the document `t` with the skeleton `s` and the budget `b`**
 /// (`expansion::spec_expansion_result`), when its internal subset meets WFC PEs in Internal Subset
 /// (the spec rejects the document before expansion otherwise): the budgeted reading's first event
@@ -421,20 +436,23 @@ pub open spec fn xr_cost(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
 /// Character on the DTD as read checked in place, `rtitems::text_legal_vec`), then the limits
 /// exceeded (`limits_of`).
 #[verifier::spinoff_prover]
-#[verifier::rlimit(100)]
+#[verifier::rlimit(300)]
 // `rg` is read only by the proof, which normal builds erase.
 #[allow(unused_variables)]
-pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Ghost<nat>))
+pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<XState>, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
     ensures
         r.0 == spec_expansion_result(t@, b),
-        r.1@ <= crate::xcost::xr_bound(t@, *s, b),
+        r.2@ <= crate::xcost::xr_bound(t@, *s, b),
+        r.0 is WithinBudget ==> r.1 is Some,
+        r.1 matches Some(x) ==> xstate_ok(t@, *s, b, x),
 {
     hide(spec_expansion_result);
     hide(dtd_read_b);
+    hide(xstate_ok);
     hide(rest_ok);
     hide(xgraph_ok);
     hide(broken_cost);
@@ -446,7 +464,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         proof {
             crate::xcost::lemma_dtdb_bound(t@, *s, b);
         }
-        return (e, Ghost(c0 + 1));
+        return (e, None, Ghost(c0 + 1));
     }
     let (mut o, um) = match rb {
         ReadBX::Ok(o, _, um) => (o, um),
@@ -454,7 +472,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
             proof {
                 assert(false);
             }
-            return (ExpansionResult::WithinBudget, Ghost(0nat));
+            return (ExpansionResult::WithinBudget, None, Ghost(0nat));
         },
     };
     proof {
@@ -472,7 +490,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
             assert(crate::declchecks::raw_graph_ok(&d.tr, &rg, xw.0, xw.1, d.ge.gnm@, d.tv@));
             crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
         }
-        return (ExpansionResult::NotWellFormed(rule), Ghost(c0 + cl + c1 + 1));
+        return (ExpansionResult::NotWellFormed(rule), None, Ghost(c0 + cl + c1 + 1));
     }
     let (fl, Ghost(c2)) = limits_of(t, s, b, o.as_slice(), um, &d, &xg, Ghost(bs), Ghost(ns));
     let r = if fl.0 {
@@ -491,7 +509,28 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         assert(crate::declchecks::raw_graph_ok(&d.tr, &rg, xw.0, xw.1, d.ge.gnm@, d.tv@));
         crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
     }
-    (r, Ghost(c0 + cl + c1 + c2 + 1))
+    let st = XState { o, d, xg, bs: Ghost(bs) };
+    proof {
+        assert(xstate_ok(t@, *s, b, st)) by {
+            reveal(xstate_ok);
+        }
+    }
+    (r, Some(st), Ghost(c0 + cl + c1 + c2 + 1))
+}
+
+
+/// **The outcome of expansion** alone (`expansion_state` without its state).
+pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Ghost<nat>))
+    requires
+        skeleton_ok(t@, *s),
+        wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
+        crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
+    ensures
+        r.0 == spec_expansion_result(t@, b),
+        r.1@ <= crate::xcost::xr_bound(t@, *s, b),
+{
+    let (e, _st, c) = expansion_state(t, s, b);
+    (e, c)
 }
 
 } // verus!
