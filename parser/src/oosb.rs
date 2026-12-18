@@ -436,4 +436,88 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     (!(oke && okc), Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c6 + 1))
 }
 
+/// At the document's one split, `OUT-OF-SCOPE-UNREAD-ENTITY` is part (A) or part (B) there.
+#[verifier::spinoff_prover]
+pub proof fn lemma_oos_split(src: Seq<u32>, xs: Seq<u32>, i: int, j: int)
+    requires
+        pruvo_spec::expansion::doc_split_raw(pruvo_spec::normalize::le_norm(src), xs, i, j),
+        pruvo_spec::element::p_element()(pruvo_spec::normalize::le_norm(src).subrange(i, j)),
+    ensures
+        pruvo_spec::tree::out_of_scope_unread(src) == (pruvo_spec::interp::unread::unread_a(pruvo_spec::normalize::le_norm(src), xs, i, j)
+            || unread_b(pruvo_spec::normalize::le_norm(src), xs, i, j)),
+{
+    hide(unread_b);
+    hide(pruvo_spec::interp::unread::unread_a);
+    let t = pruvo_spec::normalize::le_norm(src);
+    pruvo_spec::interp::unread::lemma_oosu_def(src);
+    if pruvo_spec::tree::out_of_scope_unread(src) {
+        let (x2, i2, j2) = choose|x2: Seq<u32>, i2: int, j2: int|
+            #[trigger] pruvo_spec::expansion::doc_split_raw(t, x2, i2, j2) && (pruvo_spec::interp::unread::unread_a(t, x2, i2, j2) || unread_b(
+                t,
+                x2,
+                i2,
+                j2,
+            ));
+        if pruvo_spec::interp::unread::unread_a(t, x2, i2, j2) {
+            pruvo_spec::interp::unread::lemma_a_element(t, x2, i2, j2);
+        } else {
+            let r = pruvo_spec::interp::unread::lemma_unread_b_witness(t, x2, i2, j2);
+            pruvo_spec::interp::unread::lemma_tags_element(pruvo_spec::params::dtd_text(t, x2), r.0, t.subrange(i2, j2), r.1);
+        }
+        pruvo_spec::interp::split::lemma_doc_split_unique(t, xs, i, j, x2, i2, j2);
+    }
+}
+
+/// **`OUT-OF-SCOPE-UNREAD-ENTITY`** (`tree::out_of_scope_unread`) of the document `src`, whose
+/// normalized text is `t` and passes the XML 1.0 rules: part (A), then part (B).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+#[allow(clippy::too_many_arguments)]
+pub fn oos_x(
+    t: &[u32],
+    s: &Skeleton,
+    Ghost(b): Ghost<Budget>,
+    o: &[u32],
+    d: &DtdRest,
+    xg: &XGraph,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(src): Ghost<Seq<u32>>,
+) -> (r: (bool, Ghost<nat>))
+    requires
+        t@ == pruvo_spec::normalize::le_norm(src),
+        skeleton_ok(t@, *s),
+        wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
+        rest_ok(t@, *s, b, o@, d),
+        xgraph_ok(d, o@, xg, bs),
+        p_doc_ok(t@),
+    ensures
+        r.0 == pruvo_spec::tree::out_of_scope_unread(src),
+        r.1@ <= crate::oosa::unread_a_cost(
+            s.body.el_end - s.body.el_start,
+            xg.rts@.len() as int,
+            rw(xg.rts@, xg.rts@.len() as int),
+            clog(xg.gn.names.v@.len() as nat) as int,
+        ) + unread_b_cost(t@, *s, o@, d, xg) + 1,
+{
+    hide(skeleton_ok);
+    hide(rest_ok);
+    hide(xgraph_ok);
+    hide(path_ctx);
+    hide(p_doc_ok);
+    hide(unread_b);
+    hide(pruvo_spec::interp::unread::unread_a);
+    hide(unread_b_cost);
+    hide(crate::oosa::unread_a_cost);
+    hide(pruvo_spec::tree::out_of_scope_unread);
+    proof {
+        crate::xresult::lemma_split_ctx(t@, *s, b, o@, d);
+        crate::oosa::lemma_unread_ctx(t@, *s, b, o@, d, xg, bs);
+        lemma_oos_split(src, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int);
+    }
+    let (a, Ghost(ca)) = crate::oosa::unread_a_x(t, s, Ghost(b), Ghost(o@), d, xg, Ghost(bs));
+    // Part (B) is read whatever (A) says: its cost is in the bound either way.
+    let (bb, Ghost(cb)) = unread_b_x(t, s, Ghost(b), o, d, xg, Ghost(bs));
+    (a || bb, Ghost(ca + cb + 1))
+}
+
 } // verus!
