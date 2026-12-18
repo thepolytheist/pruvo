@@ -1424,7 +1424,7 @@ pub proof fn lemma_binds_split(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32
 }
 
 /// The positions of the binding definition of `attlist_binds`, in the terms of `pre_l`.
-proof fn lemma_binds_positions(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>) -> (res: (int, int))
+pub proof fn lemma_binds_positions(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>) -> (res: (int, int))
     requires
         attlist_binds(d, n, a, t),
     ensures

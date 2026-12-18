@@ -252,7 +252,7 @@ pub proof fn lemma_default_positions(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, v: S
 }
 
 /// `attlist_default` by the positions of its binding definition.
-proof fn lemma_default_split(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: int, e: int)
+pub proof fn lemma_default_split(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, t: Seq<u32>, v: Seq<u32>, p: int, e: int)
     requires
         p_name_grammar()(n),
         p_name_grammar()(a),

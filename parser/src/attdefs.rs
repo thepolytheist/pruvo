@@ -982,4 +982,103 @@ pub proof fn lemma_binding_at(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
     assert(d.subrange(pe - s, e - s) =~= t.subrange(pe, e));
 }
 
+// --- What a declaration declares ----------------------------------------------------------------
+
+/// A definition's type and default: after its name, white space to `k1`, its [54] `AttType` to `k2`,
+/// white space to `k3`, and its [60] `DefaultDecl` to its end.
+pub proof fn lemma_def_type(t: Seq<u32>, x: ADef) -> (r: (int, int, int))
+    requires
+        def_ok(t, x),
+    ensures
+        x.ne < r.0 <= r.1 < r.2 <= x.end,
+        p_s()(t.subrange(x.ne as int, r.0)),
+        pruvo_spec::attlist::p_att_type()(t.subrange(r.0, r.1)),
+        p_s()(t.subrange(r.1, r.2)),
+        pruvo_spec::attlist::p_default_decl()(t.subrange(r.2, x.end as int)),
+        pruvo_spec::normalize::att_def_typed(t.subrange(x.ns as int, x.ne as int), t.subrange(r.0, r.1))(
+            t.subrange(x.start as int, x.end as int),
+        ),
+{
+    let (st, ns, ne, en) = (x.start as int, x.ns as int, x.ne as int, x.end as int);
+    crate::attnames::lemma_att_def_parts();
+    let at = pruvo_spec::attlist::p_att_type();
+    let dd = pruvo_spec::attlist::p_default_decl();
+    let k1 = lemma_mid(p_s(), cat(at, cat(p_s(), dd)), t, ne, en);
+    let k2 = lemma_mid(at, cat(p_s(), dd), t, k1, en);
+    let k3 = lemma_mid(p_s(), dd, t, k2, en);
+    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(ne, k1));
+    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(k2, k3));
+    let a = t.subrange(ns, ne);
+    let ty = t.subrange(k1, k2);
+    let ld = cat(p_s(), dd);
+    pruvo_spec::interp::entities::lemma_cat_in(lit(ty), ld, t, k1, k2, en);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(ty), ld), t, ne, k1, en);
+    pruvo_spec::interp::entities::lemma_cat_in(lit(a), cat(p_s(), cat(lit(ty), ld)), t, ns, ne, en);
+    crate::decls::lemma_s_span(t, st, ns);
+    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(lit(ty), ld))), t, st, ns, en);
+    (k1, k2, k3)
+}
+
+/// The walk has a definition named `a`; then it has a first one.
+pub proof fn lemma_first_exists(t: Seq<u32>, v: Seq<ADef>, a: Seq<u32>, q: int) -> (f: int)
+    requires
+        0 <= q < v.len(),
+        dname(t, v, q) == a,
+    ensures
+        first_named(t, v, a, f),
+    decreases q,
+{
+    if exists|q2: int| 0 <= q2 < q && dname(t, v, q2) == a {
+        let q2 = choose|q2: int| 0 <= q2 < q && dname(t, v, q2) == a;
+        lemma_first_exists(t, v, a, q2)
+    } else {
+        q
+    }
+}
+
+/// **What an `AttlistDecl` declares**: the attributes the walk's definitions name, for the walk's
+/// element type.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+pub proof fn lemma_declares(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, n: Seq<u32>, a: Seq<u32>)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+    ensures
+        pruvo_spec::normalize::attlist_declares(t.subrange(s, e), n, a) == (p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|q: int|
+            0 <= q < v.len() && #[trigger] dname(t, v, q) == a),
+{
+    hide(decl_ok);
+    hide(def_ok);
+    hide(pruvo_spec::normalize::attlist_binds);
+    hide(pruvo_spec::interp::normalize::pre_l);
+    hide(pruvo_spec::interp::normalize::tail_l);
+    hide(pruvo_spec::normalize::att_def_for);
+    hide(pruvo_spec::normalize::att_def_typed);
+    hide(pruvo_spec::attlist::p_att_type);
+    hide(p_name_grammar);
+    let d = t.subrange(s, e);
+    assert(0 <= s <= e <= t.len() && p_name_grammar()(t.subrange(en0, en1))) by {
+        reveal(decl_ok);
+    }
+    if pruvo_spec::normalize::attlist_declares(d, n, a) {
+        let ty = choose|ty: Seq<u32>| #[trigger] pruvo_spec::normalize::attlist_binds(d, n, a, ty);
+        assert(p_name_grammar()(n) && p_name_grammar()(a)) by {
+            reveal(pruvo_spec::normalize::attlist_binds);
+        }
+        let (p, f) = pruvo_spec::interp::normalize::lemma_binds_positions(d, n, a, ty);
+        assert(d.len() == e - s);
+        let q = lemma_binding_is(t, s, e, en0, en1, c, v, n, a, p, f);
+    }
+    if p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|q: int| 0 <= q < v.len() && #[trigger] dname(t, v, q) == a {
+        let q0 = choose|q: int| 0 <= q < v.len() && #[trigger] dname(t, v, q) == a;
+        let q = lemma_first_exists(t, v, a, q0);
+        lemma_binding_at(t, s, e, en0, en1, c, v, a, q);
+        let (k1, k2, k3) = lemma_def_type(t, v[q]);
+        let ty = t.subrange(k1, k2);
+        let (ps, pe) = (v[q].start as int, v[q].end as int);
+        assert(d.subrange(ps - s, pe - s) =~= t.subrange(ps, pe));
+        pruvo_spec::interp::normalize::lemma_binds_split(d, n, a, ty, ps - s, pe - s);
+    }
+}
+
 } // verus!
