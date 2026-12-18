@@ -265,15 +265,22 @@ pub open spec fn tag_bad_g(o: Seq<u32>, gs: Seq<crate::firstdef::BGroup>, e: Seq
 /// The cost of `tag_bad_x` on a tag whose element type's name has `l` characters and whose
 /// attributes' comparison costs are `w`, `m` of them, with at most `k` groups or names in a group.
 pub open spec fn tb_cost(k: nat, l: int, w: int, m: int) -> int {
-    (clog(k) + 1) * (l + 3 + w + m) + 2 * m + 3
+    crate::sortnames::sort_bound(w as nat, m as nat) + (clog(k) + 1) * (l + 3 + 2 * w + m) + 4 * m + 4
+}
+
+/// The distinct names `ded` are those of `s[..i]`: each is one, and each one is in it.
+pub open spec fn ded_ok(t: Seq<u32>, v: Seq<Att>, s: Seq<usize>, i: int, ded: Seq<Seq<u32>>) -> bool {
+    &&& ded.no_duplicates()
+    &&& forall|x: int| 0 <= x < ded.len() ==> exists|m: int| 0 <= m < i && #[trigger] ded[x] == crate::sortnames::nm(t, v, s[m] as int)
+    &&& forall|m: int| 0 <= m < i ==> #[trigger] ded.contains(crate::sortnames::nm(t, v, s[m] as int))
 }
 
 /// **Whether the tag with element type `t[ns..ne]` and attributes `atts[lo..hi]` receives a default
 /// that reads an unread reference**: the group of its element type, then a lookup of each of its
-/// attributes' names in the group, counted.
+/// distinct attribute names (sorted, `sortnames::sort_atts`) in the group, counted.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(100)]
-#[allow(clippy::too_many_arguments)]
+#[verifier::rlimit(150)]
+#[allow(clippy::too_many_arguments, clippy::len_zero)]
 pub fn tag_bad_x(
     o: &[u32],
     gs: &[crate::firstdef::BGroup],
@@ -294,7 +301,6 @@ pub fn tag_bad_x(
         forall|i: int| 0 <= i < gs@.len() ==> (#[trigger] gs@[i]).atts@.len() <= k,
         lo <= hi <= atts@.len(),
         spans_ok(t@, atts@, lo as int, hi as int),
-        crate::atts::names_distinct(t@, atts@, lo as int, hi as int),
         ns <= ne <= t@.len(),
     ensures
         r.0 == tag_bad_g(o@, gs@, t@.subrange(ns as int, ne as int), tnames(t@, atts@, lo as int, hi as int)),
@@ -302,6 +308,8 @@ pub fn tag_bad_x(
 {
     let ghost e = t@.subrange(ns as int, ne as int);
     let ghost tn = tnames(t@, atts@, lo as int, hi as int);
+    let ghost w = crate::sortnames::wrange(atts@, lo as int, hi as int) as int;
+    let ghost lg = clog(k);
     proof {
         assert(strict(o@, ge@)) by {
             assert forall|x: int, y: int| 0 <= x < y < ge@.len() implies lex_le(att_name(o@, #[trigger] ge@[x]), att_name(o@, #[trigger] ge@[y]))
@@ -314,16 +322,13 @@ pub fn tag_bad_x(
                 assert(ge@[x] == gs@[x].e);
             }
         }
-        assert(tn.no_duplicates()) by {
-            assert forall|x: int, y: int| 0 <= x < tn.len() && 0 <= y < tn.len() && x != y implies tn[x] != tn[y] by {
-                if x < y {
-                    assert(att_name(t@, atts@[lo + x]) != att_name(t@, atts@[lo + y]));
-                } else {
-                    assert(att_name(t@, atts@[lo + y]) != att_name(t@, atts@[lo + x]));
-                }
-            }
-        }
         lemma_clog_mono(ge@.len() as nat, k);
+        lemma_tb_cost(k, ne - ns, w, hi - lo);
+        assert((clog(ge@.len() as nat) + 1) * (ne - ns + 3) <= (lg + 1) * (ne - ns + 3)) by (nonlinear_arith)
+            requires
+                clog(ge@.len() as nat) <= lg,
+                ne - ns + 3 >= 0,
+        ;
     }
     let (gi, Ghost(c0)) = find_att(o, ge, t, ns, ne);
     let gi = match gi {
@@ -336,12 +341,6 @@ pub fn tag_bad_x(
                             #[trigger] gnames(o@, gs@[i]).contains(a) && !tn.contains(a);
                     assert(ge@[i] == gs@[i].e);
                 }
-                assert((clog(ge@.len() as nat) + 1) * (ne - ns + 3) <= (clog(k) + 1) * (ne - ns + 3)) by (nonlinear_arith)
-                    requires
-                        clog(ge@.len() as nat) <= clog(k),
-                        ne - ns + 3 >= 0,
-                ;
-                lemma_tb_cost(k, ne - ns, crate::sortnames::wrange(atts@, lo as int, hi as int) as int, hi - lo);
             }
             return (false, Ghost(c0 + 1));
         },
@@ -362,107 +361,241 @@ pub fn tag_bad_x(
         }
         lemma_clog_mono(g.atts@.len() as nat, k);
     }
+    if hi == lo {
+        proof {
+            assert(tn.len() == 0);
+            assert(tag_bad_g(o@, gs@, e, tn) == (gn.len() > 0)) by {
+                if gn.len() > 0 {
+                    assert(gn.contains(gn[0]));
+                    assert(crate::firstdef::gname(o@, gs@[gi as int]) == e);
+                }
+                if tag_bad_g(o@, gs@, e, tn) {
+                    let i = choose|i: int|
+                        0 <= i < gs@.len() && crate::firstdef::gname(o@, #[trigger] gs@[i]) == e && exists|a: Seq<u32>|
+                            #[trigger] gnames(o@, gs@[i]).contains(a) && !tn.contains(a);
+                    lemma_unique_group(o@, gs@, i, gi as int);
+                }
+            }
+        }
+        return (g.atts.len() > 0, Ghost(c0 + 1));
+    }
+    let (s, Ghost(cs)) = crate::sortnames::sort_atts(t, atts, lo, hi);
+    proof {
+        crate::sortnames::lemma_wsum_le(atts@, s@, lo as int, hi as int);
+    }
+    let n = s.len();
     let mut h: usize = 0;
-    let mut y: usize = lo;
-    let ghost lg = clog(k);
-    let ghost mut cost: int = (c0 + 1) as int;
-    while y < hi
+    let mut i: usize = 0;
+    let ghost mut ded: Seq<Seq<u32>> = Seq::empty();
+    let ghost mut cost: int = (c0 + cs + 1) as int;
+    while i < n
         invariant
-            lo <= y <= hi <= atts@.len(),
+            n == s@.len() == hi - lo,
+            lo < hi <= atts@.len(),
             spans_ok(t@, atts@, lo as int, hi as int),
+            crate::sortnames::sorted_perm(t@, atts@, s@, lo as int, hi as int),
             strict(o@, g.atts@),
             spans_ok(o@, g.atts@, 0, g.atts@.len() as int),
             gn == gnames(o@, *g),
-            tn == tnames(t@, atts@, lo as int, hi as int),
-            h == cnt(tn.subrange(0, y - lo), gn),
-            h <= y - lo,
+            i <= n,
+            ded_ok(t@, atts@, s@, i as int, ded),
+            h == cnt(ded, gn),
+            h <= i,
             lg == clog(k),
             clog(g.atts@.len() as nat) <= lg,
-            0 <= cost <= c0 + 1 + (lg + 1) * (crate::sortnames::wrange(atts@, lo as int, y as int) + (y - lo)) + 2 * (y - lo),
-        decreases hi - y,
+            0 <= cost <= c0 + cs + 1 + (lg + 1) * (crate::sortnames::wsum(atts@, s@.subrange(0, i as int)) + i) + 4 * i
+                + crate::sortnames::wsum(atts@, s@.subrange(0, i as int)),
+        decreases n - i,
     {
+        let x = s[i];
         proof {
-            assert(atts@[y as int].start <= atts@[y as int].name_end <= t@.len());
+            assert(lo <= x < hi);
+            assert(atts@[x as int].start <= atts@[x as int].name_end <= t@.len());
+            assert(s@.subrange(0, i + 1) =~= s@.subrange(0, i as int).push(s@[i as int]));
+            crate::sortnames::lemma_wsum_prefix(atts@, s@, i as int);
         }
-        let (fy, Ghost(c1)) = find_att(o, g.atts.as_slice(), t, atts[y].start, atts[y].name_end);
-        let ghost prev = tn.subrange(0, y - lo);
-        proof {
-            assert(tn.subrange(0, y + 1 - lo) =~= prev.push(tn[y - lo]));
-            assert(tn.subrange(0, y + 1 - lo).drop_last() =~= prev);
-            assert(tn[y - lo] == att_name(t@, atts@[y as int]));
-        }
-        if fy.is_some() {
+        let mut dup = false;
+        let ghost mut cd: nat = 0;
+        if i > 0 {
+            let p = s[i - 1];
             proof {
-                let x = fy.unwrap() as int;
-                assert(gn[x] == att_name(o@, g.atts@[x]));
-                assert(gn.contains(tn[y - lo]));
+                assert(lo <= p < hi);
+                assert(atts@[p as int].start <= atts@[p as int].name_end <= t@.len());
             }
-            h += 1;
-        } else {
+            let (_le, eq, Ghost(cc)) = crate::sortnames::cmp_text(t, atts[p].start, atts[p].name_end, atts[x].start, atts[x].name_end);
+            dup = eq;
             proof {
-                assert(!gn.contains(tn[y - lo])) by {
-                    if gn.contains(tn[y - lo]) {
-                        let x = choose|x: int| 0 <= x < gn.len() && gn[x] == tn[y - lo];
-                        assert(att_name(o@, g.atts@[x]) == att_name(t@, atts@[y as int]));
+                cd = cc;
+                assert(crate::sortnames::nm(t@, atts@, p as int) == t@.subrange(atts@[p as int].start as int, atts@[p as int].name_end as int));
+                assert(crate::sortnames::nm(t@, atts@, x as int) == t@.subrange(atts@[x as int].start as int, atts@[x as int].name_end as int));
+            }
+        }
+        let ghost nx = crate::sortnames::nm(t@, atts@, x as int);
+        let ghost lx = atts@[x as int].name_end - atts@[x as int].start;
+        proof {
+            assert(crate::sortnames::w1(atts@, x as int) == lx + 2);
+            assert(cd <= lx + 2);
+        }
+        if dup {
+            proof {
+                assert(ded.contains(crate::sortnames::nm(t@, atts@, s@[i - 1] as int)));
+                assert forall|m: int| 0 <= m < i + 1 implies #[trigger] ded.contains(crate::sortnames::nm(t@, atts@, s@[m] as int)) by {}
+                assert forall|y: int| 0 <= y < ded.len() implies exists|m: int| 0 <= m < i + 1 && #[trigger] ded[y] == crate::sortnames::nm(t@, atts@, s@[m] as int) by {
+                    let m = choose|m: int| 0 <= m < i && #[trigger] ded[y] == crate::sortnames::nm(t@, atts@, s@[m] as int);
+                }
+                cost = cost + cd + 1;
+            }
+        } else {
+            let (fy, Ghost(c1)) = find_att(o, g.atts.as_slice(), t, atts[x].start, atts[x].name_end);
+            proof {
+                // The name is new.
+                assert(!ded.contains(nx)) by {
+                    if ded.contains(nx) {
+                        let y = choose|y: int| 0 <= y < ded.len() && ded[y] == nx;
+                        let m = choose|m: int| 0 <= m < i && #[trigger] ded[y] == crate::sortnames::nm(t@, atts@, s@[m] as int);
+                        crate::firstdef::lemma_run_mid(t@, atts@, s@, lo as int, hi as int, m, i as int, i - 1);
+                    }
+                }
+                let ded2 = ded.push(nx);
+                assert(ded2.drop_last() =~= ded);
+                assert(ded2.no_duplicates()) by {
+                    assert forall|a: int, b: int| 0 <= a < ded2.len() && 0 <= b < ded2.len() && a != b implies ded2[a] != ded2[b] by {
+                        if a < ded.len() && b < ded.len() {
+                            assert(ded2[a] == ded[a] && ded2[b] == ded[b]);
+                        } else if a < ded.len() {
+                            assert(ded.contains(ded2[a]));
+                        } else {
+                            assert(ded.contains(ded2[b]));
+                        }
+                    }
+                }
+                assert forall|y: int| 0 <= y < ded2.len() implies exists|m: int| 0 <= m < i + 1 && #[trigger] ded2[y] == crate::sortnames::nm(t@, atts@, s@[m] as int) by {
+                    if y < ded.len() {
+                        assert(ded2[y] == ded[y]);
+                        let m = choose|m: int| 0 <= m < i && #[trigger] ded[y] == crate::sortnames::nm(t@, atts@, s@[m] as int);
+                    } else {
+                        assert(ded2[y] == crate::sortnames::nm(t@, atts@, s@[i as int] as int));
+                    }
+                }
+                assert forall|m: int| 0 <= m < i + 1 implies #[trigger] ded2.contains(crate::sortnames::nm(t@, atts@, s@[m] as int)) by {
+                    if m < i {
+                        let xm = crate::sortnames::nm(t@, atts@, s@[m] as int);
+                        assert(ded.contains(xm));
+                        let y = choose|y: int| 0 <= y < ded.len() && ded[y] == xm;
+                        assert(ded2[y] == ded[y]);
+                    } else {
+                        assert(ded2[ded.len() as int] == nx);
+                    }
+                }
+                assert((clog(g.atts@.len() as nat) + 1) * (lx + 3) <= (lg + 1) * (lx + 3)) by (nonlinear_arith)
+                    requires
+                        clog(g.atts@.len() as nat) <= lg,
+                        lx + 3 >= 0,
+                ;
+                cost = cost + cd + c1 + 1;
+            }
+            if fy.is_some() {
+                proof {
+                    let z = fy.unwrap() as int;
+                    assert(gn[z] == att_name(o@, g.atts@[z]));
+                    assert(gn.contains(nx));
+                }
+                h += 1;
+            } else {
+                proof {
+                    assert(!gn.contains(nx)) by {
+                        if gn.contains(nx) {
+                            let z = choose|z: int| 0 <= z < gn.len() && gn[z] == nx;
+                            assert(att_name(o@, g.atts@[z]) == nx);
+                        }
                     }
                 }
             }
+            proof {
+                ded = ded.push(nx);
+            }
         }
         proof {
-            let ly = atts@[y as int].name_end - atts@[y as int].start;
-            assert(crate::sortnames::wrange(atts@, lo as int, y + 1) == crate::sortnames::wrange(atts@, lo as int, y as int) + crate::sortnames::w1(atts@, y as int));
-            assert(crate::sortnames::w1(atts@, y as int) == ly + 2);
-            assert((clog(g.atts@.len() as nat) + 1) * (ly + 3) <= (lg + 1) * (ly + 3)) by (nonlinear_arith)
+            let ws0 = crate::sortnames::wsum(atts@, s@.subrange(0, i as int));
+            let ws1 = crate::sortnames::wsum(atts@, s@.subrange(0, i + 1));
+            assert(ws1 == ws0 + lx + 2);
+            assert((lg + 1) * (ws0 + i) + (lg + 1) * (lx + 3) == (lg + 1) * (ws1 + i + 1)) by (nonlinear_arith)
                 requires
-                    clog(g.atts@.len() as nat) <= lg,
-                    ly + 3 >= 0,
+                    ws1 == ws0 + lx + 2,
             ;
-            assert((lg + 1) * (crate::sortnames::wrange(atts@, lo as int, y as int) + (y - lo)) + (lg + 1) * (ly + 3) == (lg + 1) * (
-            crate::sortnames::wrange(atts@, lo as int, y + 1) + (y + 1 - lo))) by (nonlinear_arith)
+            assert((lg + 1) * (lx + 3) >= 0) by (nonlinear_arith)
                 requires
-                    crate::sortnames::wrange(atts@, lo as int, y + 1) == crate::sortnames::wrange(atts@, lo as int, y as int) + ly + 2,
+                    lg >= 0,
+                    lx >= 0,
             ;
-            cost = cost + c1 + 1;
         }
-        y += 1;
+        i += 1;
     }
     proof {
-        assert(tn.subrange(0, hi - lo) =~= tn);
-        lemma_cnt(tn, gn);
-        assert(tag_bad_g(o@, gs@, e, tn) == (exists|a: Seq<u32>| #[trigger] gn.contains(a) && !tn.contains(a))) by {
-            if tag_bad_g(o@, gs@, e, tn) {
-                let i = choose|i: int|
-                    0 <= i < gs@.len() && crate::firstdef::gname(o@, #[trigger] gs@[i]) == e && exists|a: Seq<u32>|
-                        #[trigger] gnames(o@, gs@[i]).contains(a) && !tn.contains(a);
-                if i != gi {
-                    assert(ge@[i] == gs@[i].e);
-                    if i < gi {
-                        assert(crate::firstdef::gname(o@, gs@[i]) != crate::firstdef::gname(o@, gs@[gi as int]));
-                    } else {
-                        assert(crate::firstdef::gname(o@, gs@[gi as int]) != crate::firstdef::gname(o@, gs@[i]));
-                    }
-                }
+        assert(s@.subrange(0, n as int) =~= s@);
+        // The distinct names are the tag's.
+        assert forall|a: Seq<u32>| ded.contains(a) == tn.contains(a) by {
+            if ded.contains(a) {
+                let y = choose|y: int| 0 <= y < ded.len() && ded[y] == a;
+                let m = choose|m: int| 0 <= m < n && #[trigger] ded[y] == crate::sortnames::nm(t@, atts@, s@[m] as int);
+                assert(lo <= s@[m] < hi);
+                assert(tn[s@[m] - lo] == a);
             }
-            if exists|a: Seq<u32>| #[trigger] gn.contains(a) && !tn.contains(a) {
+            if tn.contains(a) {
+                let y = choose|y: int| 0 <= y < tn.len() && tn[y] == a;
+                assert(s@.contains((lo + y) as usize));
+                let m = choose|m: int| 0 <= m < s@.len() && s@[m] == (lo + y) as usize;
+                assert(crate::sortnames::nm(t@, atts@, s@[m] as int) == a);
+            }
+        }
+        lemma_cnt(ded, gn);
+        assert(tag_bad_g(o@, gs@, e, tn) == (exists|a: Seq<u32>| #[trigger] gn.contains(a) && !ded.contains(a))) by {
+            if tag_bad_g(o@, gs@, e, tn) {
+                let i2 = choose|i2: int|
+                    0 <= i2 < gs@.len() && crate::firstdef::gname(o@, #[trigger] gs@[i2]) == e && exists|a: Seq<u32>|
+                        #[trigger] gnames(o@, gs@[i2]).contains(a) && !tn.contains(a);
+                lemma_unique_group(o@, gs@, i2, gi as int);
+            }
+            if exists|a: Seq<u32>| #[trigger] gn.contains(a) && !ded.contains(a) {
                 assert(crate::firstdef::gname(o@, gs@[gi as int]) == e);
             }
         }
         assert(g.atts@.len() == gn.len());
-        assert((clog(ge@.len() as nat) + 1) * (ne - ns + 3) <= (lg + 1) * (ne - ns + 3)) by (nonlinear_arith)
+        let ws = crate::sortnames::wsum(atts@, s@);
+        assert(ws <= w);
+        assert((lg + 1) * (ws + n) <= (lg + 1) * (w + n)) by (nonlinear_arith)
             requires
-                clog(ge@.len() as nat) <= lg,
-                ne - ns + 3 >= 0,
+                ws <= w,
+                lg >= 0,
         ;
-        lemma_tb_cost(k, ne - ns, crate::sortnames::wrange(atts@, lo as int, hi as int) as int, hi - lo);
-        assert((lg + 1) * (ne - ns + 3) + (lg + 1) * (crate::sortnames::wrange(atts@, lo as int, hi as int) + (hi - lo)) == (lg + 1) * (ne - ns + 3
-            + crate::sortnames::wrange(atts@, lo as int, hi as int) + (hi - lo))) by (nonlinear_arith);
-        let w = crate::sortnames::wrange(atts@, lo as int, hi as int) as int;
-        let m = hi - lo;
+        assert((lg + 1) * (ne - ns + 3) + (lg + 1) * (w + n) + w <= (lg + 1) * (ne - ns + 3 + 2 * w + n)) by (nonlinear_arith)
+            requires
+                w >= 0,
+                lg >= 0,
+        ;
         assert(c0 <= (lg + 1) * (ne - ns + 3) + 1);
-        assert(cost <= c0 + 1 + (lg + 1) * (w + m) + 2 * m);
-        assert(tb_cost(k, ne - ns, w, m) == (lg + 1) * (ne - ns + 3 + w + m) + 2 * m + 3);
+        assert(cs <= crate::sortnames::sort_bound(w as nat, n as nat));
+        assert(cost <= c0 + cs + 1 + (lg + 1) * (ws + n) + 4 * n + ws);
     }
     (h < g.atts.len(), Ghost((cost + 1) as nat))
+}
+
+/// At most one group has an element type.
+proof fn lemma_unique_group(o: Seq<u32>, gs: Seq<crate::firstdef::BGroup>, i: int, j: int)
+    requires
+        crate::oosbtab::groups_sorted(o, gs),
+        0 <= i < gs.len(),
+        0 <= j < gs.len(),
+        crate::firstdef::gname(o, gs[i]) == crate::firstdef::gname(o, gs[j]),
+    ensures
+        i == j,
+{
+    if i < j {
+        assert(crate::firstdef::gname(o, gs[i]) != crate::firstdef::gname(o, gs[j]));
+    }
+    if j < i {
+        assert(crate::firstdef::gname(o, gs[j]) != crate::firstdef::gname(o, gs[i]));
+    }
 }
 
 /// `tb_cost` is at least the lookup of the element type.
@@ -474,7 +607,7 @@ proof fn lemma_tb_cost(k: nat, l: int, w: int, m: int)
     ensures
         (clog(k) + 1) * (l + 3) + 2 <= tb_cost(k, l, w, m),
 {
-    assert((clog(k) + 1) * (l + 3) <= (clog(k) + 1) * (l + 3 + w + m)) by (nonlinear_arith)
+    assert((clog(k) + 1) * (l + 3) <= (clog(k) + 1) * (l + 3 + 2 * w + m)) by (nonlinear_arith)
         requires
             w >= 0,
             m >= 0,
