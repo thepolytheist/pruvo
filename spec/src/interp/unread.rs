@@ -452,7 +452,7 @@ pub(crate) proof fn lemma_unread_b_witness(t: Seq<u32>, x0: Seq<u32>, i: int, j:
 
 /// With the one reading `ts` of the start tags, `unread_b` asks whether one of them has names
 /// `tag_bad` holds of.
-proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>)
+pub proof fn lemma_unread_b(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, ts: Seq<Seq<u32>>)
     requires
         forall|f: nat, ts2: Seq<Seq<u32>>|
             #[trigger] tag_element_t(ref_tags(tags_at(dtd_text(t, x0), f)))(t.subrange(i, j), ts2) ==> ts2 == ts,
