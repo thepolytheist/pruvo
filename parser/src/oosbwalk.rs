@@ -6,6 +6,7 @@
 //! `oosbtab::oosb_table` (`oosbtag::tag_bad_x`).
 
 use crate::atts::Att;
+use crate::element::rec_element;
 use crate::element::{Event, Kind};
 #[cfg(verus_only)]
 use crate::element::{event_ok, tags_atts, tiles};
@@ -13,12 +14,24 @@ use crate::firstdef::BGroup;
 #[cfg(verus_only)]
 use crate::firstdef::{gname, in_groups};
 #[cfg(verus_only)]
+use crate::gerts::rt_ok;
+use crate::getab::GeTab;
+#[cfg(verus_only)]
+use crate::nametrace::lemma_rt_names;
+#[cfg(verus_only)]
 use crate::nametrace::{ev_item, ev_seg};
+#[cfg(verus_only)]
+use crate::nstree::has_nt;
+#[cfg(verus_only)]
+use crate::nstree::own_at;
 #[cfg(verus_only)]
 use crate::oosbtab::{bad_pair, groups_sorted};
 use crate::oosbtag::tag_bad_x;
 #[cfg(verus_only)]
 use crate::oosbtag::{gnames, tag_bad_g, tb_cost, tnames};
+#[cfg(verus_only)]
+use crate::rgraph::{lemma_rt_of, node, rw};
+use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
 use crate::sortnames::{clog, lemma_clog_mono, sort_bound, wrange};
 #[cfg(verus_only)]
@@ -28,11 +41,37 @@ use crate::tags::{cl_of, tag_parts};
 #[cfg(verus_only)]
 use pruvo_spec::defaults::{att_default_of, tag_names_t};
 #[cfg(verus_only)]
+use pruvo_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
+#[cfg(verus_only)]
+use pruvo_spec::element::{p_content, p_element};
+#[cfg(verus_only)]
+use pruvo_spec::expansion::rt_of;
+#[cfg(verus_only)]
+use pruvo_spec::expansion::{doc_split_raw, element_refs};
+#[cfg(verus_only)]
+use pruvo_spec::interp::itemreach::{content_reach, cr, lemma_element_nref, lemma_reach_closed};
+#[cfg(verus_only)]
+use pruvo_spec::interp::refscan::RefT;
+#[cfg(verus_only)]
+use pruvo_spec::interp::t4a::p_doc_ok;
+#[cfg(verus_only)]
+use pruvo_spec::interp::tracerel::{g_tags, lemma_g_tags_at};
+#[cfg(verus_only)]
+use pruvo_spec::interp::treeitems::names_of_content;
+#[cfg(verus_only)]
+use pruvo_spec::interp::treeitems::{all_of, gk, lemma_fam_tags, lemma_items_closed, rt_names};
+#[cfg(verus_only)]
 use pruvo_spec::interp::treeitems::{is_nm, lemma_pi_item, lemma_tag_item, own_all};
+#[cfg(verus_only)]
+use pruvo_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
 use pruvo_spec::interp::unread::{bad_default, tag_bad};
 #[cfg(verus_only)]
+use pruvo_spec::interp::unread::{lemma_unread_b, unread_b};
+#[cfg(verus_only)]
 use pruvo_spec::params::dtd_roots;
+#[cfg(verus_only)]
+use pruvo_spec::params::{doc_standalone, dtd_text};
 use vstd::prelude::*;
 
 verus! {
@@ -418,6 +457,309 @@ pub fn bad_walk(
         ;
     }
     (ok, Ghost(cost + 1))
+}
+
+// --- The replacement texts reached in content -----------------------------------------------------------
+
+/// The steps per character of a replacement text's check: the walk's, and the wrapping and the
+/// recognizer's.
+pub open spec fn cb_rate(l: nat, k: nat) -> nat {
+    bw_rate(l, k) + 42
+}
+
+/// **The own start tags of a replacement text read in content**: whether none receives a default
+/// value that reads an unread reference, over its names trace. The text wrapped in `<a>` and
+/// `</a>`, its events, and `bad_walk` after the first. At most `cb_rate(l, k) * (r.len() + 7) + 52`
+/// steps.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+#[allow(clippy::too_many_arguments)]
+pub fn content_bad(
+    r: &[u32],
+    o: &[u32],
+    gs: &[BGroup],
+    ge: &[Att],
+    Ghost(k): Ghost<nat>,
+    Ghost(l): Ghost<nat>,
+    Ghost(sa): Ghost<bool>,
+    Ghost(x0): Ghost<Seq<u32>>,
+) -> (res: (bool, Ghost<nat>))
+    requires
+        r@.len() + 7 <= l,
+        gctx(o@, gs@, ge@, k, sa, x0),
+    ensures
+        p_content()(r@) ==> res.0 == own_all(true, tag_ok_b(sa, x0), names_of_content(r@)),
+        res.1@ <= cb_rate(l, k) * (r@.len() + 7) + 52,
+{
+    hide(gctx);
+    hide(own_all);
+    hide(tag_ok_b);
+    let (w, Ghost(c0)) = wrap_x(r);
+    let (e, evs, atts, Ghost(c1)) = rec_element(w.as_slice(), 0);
+    let len = w.len();
+    let ok = match e {
+        Some(j) => j == len,
+        None => false,
+    };
+    proof {
+        crate::rtrefs::lemma_wrap(r@);
+        assert(w@.subrange(0, w@.len() as int) =~= w@);
+        assert(ok == p_element()(w@));
+        assert(w@.len() == r@.len() + 7);
+        let rate = cb_rate(l, k);
+        assert(rate >= 42);
+        assert(42 * (r@.len() + 7) <= rate * (r@.len() + 7)) by (nonlinear_arith)
+            requires
+                rate >= 42,
+        ;
+    }
+    if !ok {
+        return (false, Ghost(c0 + c1 + 1));
+    }
+    proof {
+        lemma_rt_names(r@, evs@);
+    }
+    let (b, Ghost(c2)) = bad_walk(w.as_slice(), evs.as_slice(), atts.as_slice(), 1, o, gs, ge, Ghost(0), Ghost(len as int), Ghost(k), Ghost(l), Ghost(sa), Ghost(x0));
+    proof {
+        crate::nstree::lemma_names_of_wrap(r@, evs@);
+        assert(bw_rate(l, k) * (r@.len() + 7) + 42 * (r@.len() + 7) == cb_rate(l, k) * (r@.len() + 7)) by (nonlinear_arith)
+            requires
+                cb_rate(l, k) == bw_rate(l, k) + 42,
+        ;
+    }
+    (b, Ghost(c0 + c1 + c2 + 1))
+}
+
+/// The cost of `bad_checks` over `n` entries whose texts total `w`, at the rate `r`.
+pub open spec fn bc_cost(r: nat, w: int, n: int) -> int {
+    r * w + (6 * r + 58) * n + 2
+}
+
+/// The own start tags at the entries marked in content (`marks`): per entry, its mark and, when
+/// marked with a replacement text, that text's check (`content_bad`). At most
+/// `bc_cost(cb_rate(l, k), rw(rts), |rts|)` steps.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+// `g`, `o`, `bs`, `sa` and `x0` are read only by the proof; normal builds erase it.
+#[allow(unused_variables, clippy::single_match, clippy::too_many_arguments)]
+pub fn bad_checks(
+    rts: &[Option<Vec<u32>>],
+    marks: &[bool],
+    g: &GeTab,
+    od: &[u32],
+    gs: &[BGroup],
+    ge: &[Att],
+    Ghost(o): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(k): Ghost<nat>,
+    Ghost(l): Ghost<nat>,
+    Ghost(sa): Ghost<bool>,
+    Ghost(x0): Ghost<Seq<u32>>,
+) -> (res: (bool, Ghost<nat>))
+    requires
+        atoms_ok(o, bs),
+        rts@.len() == g.gnm@.len(),
+        forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
+        marks@.len() == 2 * rts@.len(),
+        forall|j: int|
+            0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] && rts@[j] is Some ==> p_content()(rts@[j]->Some_0@),
+        forall|j: int| 0 <= j < rts@.len() && #[trigger] rts@[j] is Some ==> rts@[j]->Some_0@.len() + 7 <= l,
+        gctx(od@, gs@, ge@, k, sa, x0),
+    ensures
+        res.0 == forall|j: int|
+            0 <= j < rts@.len() && #[trigger] marks@[node(j, false)] ==> own_at(true, tag_ok_b(sa, x0), o, g.gnm@[j]),
+        res.1@ <= bc_cost(cb_rate(l, k), rw(rts@, rts@.len() as int), rts@.len() as int),
+{
+    hide(gctx);
+    hide(own_all);
+    hide(tag_ok_b);
+    hide(cb_rate);
+    let ghost p = tag_ok_b(sa, x0);
+    let ghost rate = cb_rate(l, k);
+    let n = rts.len();
+    let ml = marks.len();
+    let mut ok = true;
+    let mut j: usize = 0;
+    let ghost mut cost: int = 0;
+    while j < n
+        invariant
+            ml == marks@.len(),
+            marks@.len() == 2 * n,
+            atoms_ok(o, bs),
+            n == rts@.len() == g.gnm@.len(),
+            forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
+            forall|j2: int|
+                0 <= j2 < rts@.len() && #[trigger] marks@[node(j2, false)] && rts@[j2] is Some ==> p_content()(rts@[j2]->Some_0@),
+            forall|j2: int| 0 <= j2 < rts@.len() && #[trigger] rts@[j2] is Some ==> rts@[j2]->Some_0@.len() + 7 <= l,
+            gctx(od@, gs@, ge@, k, sa, x0),
+            p == tag_ok_b(sa, x0),
+            rate == cb_rate(l, k),
+            j <= n,
+            ok == forall|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] ==> own_at(true, p, o, g.gnm@[j2]),
+            0 <= cost <= rate * rw(rts@, j as int) + (6 * rate + 58) * j,
+        decreases n - j,
+    {
+        proof {
+            crate::rtchecks::lemma_rw_step(rts@, j as int);
+            crate::dfltall::lemma_rw_nonneg(rts@, j as int);
+            assert(node(j as int, false) == 2 * j);
+        }
+        let ghost ok0 = ok;
+        let ghost nm = g.gnm@[j as int];
+        if marks[j + j] {
+            match &rts[j] {
+                Some(r) => {
+                    proof {
+                        assert(rts@[j as int] is Some && rts@[j as int]->Some_0@ == r@);
+                        assert(marks@[node(j as int, false)]);
+                        assert(p_content()(r@));
+                    }
+                    let (a, Ghost(c)) = content_bad(r.as_slice(), od, gs, ge, Ghost(k), Ghost(l), Ghost(sa), Ghost(x0));
+                    proof {
+                        assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) == (r2 == r@) by {
+                            lemma_rt_of(rts@, g, o, bs, j as int, r2);
+                        }
+                        assert(rt_of(o, nm, r@));
+                        assert(a == own_at(true, p, o, nm)) by {
+                            if a {
+                                assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) implies own_all(true, p, names_of_content(r2)) by {
+                                    assert(r2 == r@);
+                                }
+                            }
+                        }
+                        assert(rate * (r@.len() + 7) + 55 <= rate * (r@.len() + 1) + 6 * rate + 58) by (nonlinear_arith);
+                        cost = cost + c + 3;
+                    }
+                    ok = ok && a;
+                },
+                None => {
+                    proof {
+                        assert forall|r2: Seq<u32>| !#[trigger] rt_of(o, nm, r2) by {
+                            lemma_rt_of(rts@, g, o, bs, j as int, r2);
+                        }
+                        cost = cost + 3;
+                    }
+                },
+            }
+        } else {
+            proof {
+                cost = cost + 3;
+            }
+        }
+        proof {
+            assert((6 * rate + 58) * (j + 1) == (6 * rate + 58) * j + 6 * rate + 58) by (nonlinear_arith);
+            assert(rate * rw(rts@, j as int + 1) >= rate * rw(rts@, j as int)) by (nonlinear_arith)
+                requires
+                    rw(rts@, j as int + 1) >= rw(rts@, j as int),
+            ;
+            assert(rts@[j as int] is Some ==> rate * rw(rts@, j as int + 1) == rate * rw(rts@, j as int) + rate * (
+            rts@[j as int]->Some_0@.len() + 1)) by (nonlinear_arith)
+                requires
+                    rts@[j as int] is Some ==> rw(rts@, j as int + 1) == rw(rts@, j as int) + rts@[j as int]->Some_0@.len() + 1,
+            ;
+            assert(ok == forall|j2: int| 0 <= j2 < j + 1 && #[trigger] marks@[node(j2, false)] ==> own_at(true, p, o, g.gnm@[j2])) by {
+                if ok0 && !ok {
+                    assert(marks@[node(j as int, false)]);
+                }
+                if !ok0 {
+                    let j2 = choose|j2: int| 0 <= j2 < j && #[trigger] marks@[node(j2, false)] && !own_at(true, p, o, g.gnm@[j2]);
+                }
+            }
+        }
+        j += 1;
+    }
+    (ok, Ghost((cost + 2) as nat))
+}
+
+// --- The spec's part (B) -------------------------------------------------------------------------------
+
+/// Part (B) is that some start tag of the reading `ts` is not `tag_ok_b`, given that the reading is
+/// the one.
+proof fn lemma_unread_b_all(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, ts: Seq<Seq<u32>>)
+    requires
+        tag_element_t(ref_tags(tags_at(dtd_text(t, x0), f)))(t.subrange(i, j), ts),
+    ensures
+        unread_b(t, x0, i, j) == !all_of(tag_ok_b(doc_standalone(t), x0), ts),
+{
+    let x = dtd_text(t, x0);
+    let sa = doc_standalone(t);
+    let p = tag_ok_b(sa, x0);
+    assert forall|f2: nat, ts2: Seq<Seq<u32>>| #[trigger] tag_element_t(ref_tags(tags_at(x, f2)))(t.subrange(i, j), ts2) implies ts2 == ts by {
+        pruvo_spec::interp::tagsuniq::lemma_tags_unique(x, f2, f, t.subrange(i, j), ts2, ts);
+    }
+    lemma_unread_b(t, x0, i, j, ts);
+    if unread_b(t, x0, i, j) {
+        let (q, names) = choose|q: int, names: Seq<Seq<u32>>| 0 <= q < ts.len() && #[trigger] tag_names_t()(ts[q], names) && tag_bad(sa, x0, names);
+        assert(!p(ts[q]));
+    }
+    if !all_of(p, ts) {
+        let q = choose|q: int| 0 <= q < ts.len() && !p(#[trigger] ts[q]);
+        let names = choose|nm: Seq<Seq<u32>>| #[trigger] tag_names_t()(ts[q], nm) && tag_bad(sa, x0, nm);
+        assert(tag_names_t()(ts[q], names) && tag_bad(sa, x0, names));
+    }
+}
+
+/// **Part (B) of `OUT-OF-SCOPE-UNREAD-ENTITY`, from its parts**: of a document that passes the XML
+/// 1.0 rules (`t4a::p_doc_ok`), some start tag receives a default value that reads an unread
+/// reference exactly when one of the document element's own start tags, from its events, or of a
+/// replacement text it reaches in content does.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(80)]
+pub proof fn lemma_unread_b_own(
+    t: Seq<u32>,
+    x0: Seq<u32>,
+    i: int,
+    j: int,
+    evs: Seq<Event>,
+    ns: Seq<RefT>,
+)
+    requires
+        p_doc_ok(t),
+        doc_split_raw(t, x0, i, j),
+        p_element()(t.subrange(i, j)),
+        0 <= i <= j <= t.len(),
+        tiles(t, evs, i, j),
+        element_refs()(t.subrange(i, j), ns),
+        forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(t, x0), ns, n) ==> has_nt(dtd_text(t, x0), n),
+    ensures
+        unread_b(t, x0, i, j) == !(own_all(true, tag_ok_b(doc_standalone(t), x0), ev_seg(t, evs, 0, evs.len() as int)) && forall|n: Seq<u32>|
+            #[trigger] content_reach(dtd_text(t, x0), ns, n) ==> own_at(true, tag_ok_b(doc_standalone(t), x0), dtd_text(t, x0), n)),
+{
+    let o = dtd_text(t, x0);
+    let sa = doc_standalone(t);
+    let w = t.subrange(i, j);
+    let p = tag_ok_b(sa, x0);
+    let (f, ts) = pruvo_spec::interp::tagsexist::lemma_doc_tags_exist(t, x0, i, j);
+    lemma_unread_b_all(t, x0, i, j, f, ts);
+    let ec = ref_tags(tags_at(o, f));
+    let d1 = choose|d: nat| #[trigger] tag_element_t_at(ec, d)(w, ts);
+    pruvo_spec::interp::treetags::lemma_tl_tag_at(ec, d1);
+    let fam = |f: nat| tags_at(o, f);
+    lemma_fam_tags(o);
+    assert(fam(f) == tags_at(o, f));
+    lemma_g_tags_at(ec, d1);
+    assert(gk(true, fam(f)) == g_tags(ec));
+    crate::nametrace::lemma_events_names(t, i, j, evs);
+    let u = ev_seg(t, evs, 0, evs.len() as int);
+    let d2 = (evs.len() + 1) as nat;
+    crate::nstree::lemma_nt(o, ns);
+    lemma_element_nref(w, ns, d2, u);
+    assert forall|q: int| 0 <= q < u.len() && is_nm(#[trigger] u[q]) implies cr(o, ns)(u[q]) by {
+        let kk = choose|kk: int| 0 <= kk < ns.len() && #[trigger] ns[kk] == (false, u[q]);
+        assert(content_reach(o, ns, u[q]));
+    }
+    lemma_items_closed(true, p, o, fam, rt_names(o), cr(o, ns), f, d1, d2, w, ts, u);
+    lemma_reach_closed(true, p, o, rt_names(o), ns, u);
+    assert forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) implies ((exists|r: Seq<u32>| rt_of(o, n, r)) ==> own_all(true, p, rt_names(o)(n)))
+        == own_at(true, p, o, n) by {
+        if exists|r: Seq<u32>| rt_of(o, n, r) {
+            let r = choose|r: Seq<u32>| #[trigger] rt_of(o, n, r);
+            assert(rt_names(o)(n) == names_of_content(r));
+            assert forall|r2: Seq<u32>| #[trigger] rt_of(o, n, r2) implies r2 == r by {
+                pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+            }
+        }
+    }
 }
 
 } // verus!
