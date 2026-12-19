@@ -239,6 +239,7 @@ pub fn ref_into(
         r.0 ==> final(out)@.len() <= old(out)@.len() + t@.len() + r.1@,
         r.0 ==> bpiece()(t@, r.3@.0) && rmeas(x, f as nat, r.3@.0, r.3@.1, r.1@),
         r.2@ <= (nrate(nl.v@.len() as nat) - 6) * t@.len() + nrate(nl.v@.len() as nat) * r.1@,
+        f == 0 ==> r.1@ == 0,
     decreases f, 0nat,
 {
     let ghost inner = nl_at(x, f as nat);
@@ -461,6 +462,7 @@ pub fn norm_into(
         r.0 ==> final(out)@.len() <= old(out)@.len() + u@.len() + r.1@,
         r.0 ==> in_t_star(bpiece(), u@, r.3@.0) && rmeas(x, f as nat, r.3@.0, r.3@.1, r.1@),
         r.2@ <= nrate(nl.v@.len() as nat) * (u@.len() + r.1@) + 1,
+        f == 0 ==> r.1@ == 0,
     decreases f, 1nat,
 {
     let ghost inner = nl_at(x, f as nat);
@@ -498,6 +500,7 @@ pub fn norm_into(
             0 <= cost <= rate * (i + sz) + 1,
             in_t_star(bpiece(), u@.subrange(0, i as int), rns),
             rmeas(x, f as nat, rns, rms, sz),
+            f == 0 ==> sz == 0,
         decreases u@.len() - i,
     {
         let ghost acc = out@.subrange(pre.len() as int, out@.len() as int);
@@ -828,6 +831,290 @@ pub fn att_norm_x(
         assert(nrate(kn) * (v@.len() + sz) + 4 * (v@.len() + sz) == (nrate(kn) + 4) * (v@.len() + sz)) by (nonlinear_arith);
     }
     (Some(o), Ghost(sz), Ghost(v@.len() as nat + c1 + c2 + 1), Ghost(nm))
+}
+
+
+// --- Values without entity references ------------------------------------------------------------
+
+/// A piece of an [10] `AttValue` between its quotes, traced to its entity references, with `cl` the
+/// characters it allows unescaped.
+pub open spec fn vpiece(cl: spec_fn(u32) -> bool) -> Traced<RefT> {
+    t_alt(
+        t_lang(class(cl), pruvo_spec::expansion::nothing()),
+        pruvo_spec::expansion::reference_t(pruvo_spec::expansion::nothing(), pruvo_spec::expansion::name_leaf(true)),
+    )
+}
+
+/// A [66] `CharRef` starts with `&#`, so it is no [68] `EntityRef`.
+proof fn lemma_char_ref_hash(t: Seq<u32>)
+    requires
+        p_char_ref()(t),
+    ensures
+        t.len() >= 3,
+        t[0] == 0x26,
+        t[1] == 0x23,
+        !p_entity_ref()(t),
+{
+    pruvo_spec::interp::references::lemma_reference_shape(t);
+    reveal_strlit("&#");
+    reveal_strlit("&#x");
+    reveal_strlit(";");
+    pruvo_spec::interp::grammar::lemma_delimited(str("&#"), plus(class(pruvo_spec::prolog::digit())), str(";"), t);
+    pruvo_spec::interp::grammar::lemma_delimited(str("&#x"), plus(class(pruvo_spec::references::hex_digit())), str(";"), t);
+    assert(str("&#") =~= seq![0x26u32, 0x23]);
+    assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
+    if cat(lit(str("&#")), cat(plus(class(pruvo_spec::prolog::digit())), lit(str(";"))))(t) {
+        assert(t.subrange(0, 2)[1] == t[1]);
+    } else {
+        assert(t.subrange(0, 3)[1] == t[1]);
+    }
+    pruvo_spec::interp::refscan::lemma_ref_mid(t);
+}
+
+/// **A text whose pieces read no entity reference reads the same under any names**: each of its
+/// pieces is a character or a [66] `CharRef`.
+proof fn lemma_plain_items(
+    cl: spec_fn(u32) -> bool,
+    i1: spec_fn(Seq<u32>, Seq<u32>) -> bool,
+    i2: spec_fn(Seq<u32>, Seq<u32>) -> bool,
+    u: Seq<u32>,
+    o: Seq<u32>,
+)
+    requires
+        forall|c: u32| #[trigger] cl(c) ==> c != 0x26,
+        in_t_star(vpiece(cl), u, Seq::<RefT>::empty()),
+        in_t_star(item_l(i1), u, o),
+    ensures
+        in_t_star(item_l(i2), u, o),
+    decreases u.len(),
+{
+    if u.len() > 0 {
+        let (k1, j1) = choose|k1: int, j1: int|
+            1 <= k1 <= u.len() && 0 <= j1 <= o.len() && #[trigger] item_l(i1)(u.subrange(0, k1), o.subrange(0, j1)) && in_t_star(
+                item_l(i1),
+                u.subrange(k1, u.len() as int),
+                o.subrange(j1, o.len() as int),
+            );
+        let e = Seq::<RefT>::empty();
+        let (k2, j2) = choose|k2: int, j2: int|
+            1 <= k2 <= u.len() && 0 <= j2 <= e.len() && #[trigger] vpiece(cl)(u.subrange(0, k2), e.subrange(0, j2)) && in_t_star(
+                vpiece(cl),
+                u.subrange(k2, u.len() as int),
+                e.subrange(j2, e.len() as int),
+            );
+        let t1 = u.subrange(0, k1);
+        let o1 = o.subrange(0, j1);
+        let t2 = u.subrange(0, k2);
+        assert(j2 == 0);
+        assert(e.subrange(0, j2) =~= e);
+        assert(e.subrange(j2, e.len() as int) =~= e);
+        // The reference piece is a `CharRef`: an `EntityRef` would emit its name.
+        if pruvo_spec::expansion::name_leaf(true)(t2, e) {
+            assert(e.len() == 1);
+        }
+        assert(t2[0] == u[0]);
+        assert(t1[0] == u[0]);
+        if u[0] != 0x26 {
+            lemma_first_char(i1, u, 0);
+            if p_char_ref()(t2) {
+                lemma_char_ref_hash(t2);
+            }
+            assert(class(cl)(t2));
+            assert(k2 == 1);
+            assert(k1 == 1);
+            assert(t1 =~= u.subrange(0, 1));
+            assert(class(att_text_char())(t1));
+            assert(item_l(i2)(t1, o1));
+        } else {
+            assert(!cl(u[0]));
+            assert(p_char_ref()(t2));
+            lemma_char_ref_hash(t2);
+            assert(pruvo_spec::references::p_reference()(t2));
+            pruvo_spec::interp::references::lemma_reference_shape(t2);
+            assert forall|q: int| 0 < q < k2 - 1 implies u[q] != 0x3B by {
+                assert(t2[q] == u[q]);
+            }
+            assert(t2[k2 - 1] == u[k2 - 1]);
+            lemma_first_ref(i1, u, 0, k2 - 1);
+            assert(k1 == k2);
+            assert(t1 == t2);
+            lemma_piece_l(i1, i1, t1, o1);
+            lemma_piece_s(i1, t1, o1);
+            assert(legal_char_ref()(t1));
+            assert(item_l(i2)(t1, o1));
+        }
+        lemma_plain_items(cl, i1, i2, u.subrange(k1, u.len() as int), o.subrange(j1, o.len() as int));
+        assert(item_l(i2)(u.subrange(0, k1), o.subrange(0, j1)));
+    }
+}
+
+/// An [10] `AttValue` traced to no entity reference: between its quotes, pieces of the kind its
+/// quote allows, none an `EntityRef`.
+proof fn lemma_value_pieces(v: Seq<u32>) -> (cl: spec_fn(u32) -> bool)
+    requires
+        pruvo_spec::expansion::att_value_t(
+            pruvo_spec::expansion::nothing(),
+            pruvo_spec::expansion::nothing(),
+            pruvo_spec::expansion::name_leaf(true),
+        )(v, Seq::<RefT>::empty()),
+    ensures
+        v.len() >= 2,
+        cl == pruvo_spec::common::att_value_char_dquote() || cl == pruvo_spec::common::att_value_char_squote(),
+        forall|c: u32| #[trigger] cl(c) ==> c != 0x26,
+        in_t_star(vpiece(cl), v.subrange(1, v.len() - 1), Seq::<RefT>::empty()),
+{
+    reveal_strlit("\"");
+    reveal_strlit("'");
+    let em = Seq::<RefT>::empty();
+    let p = pruvo_spec::expansion::nothing::<RefT>();
+    let dq = pruvo_spec::common::att_value_char_dquote();
+    let sq = pruvo_spec::common::att_value_char_squote();
+    let side = |q: Seq<u32>, c: spec_fn(u32) -> bool| t_cat(t_lang(lit(q), p), t_cat(t_star(vpiece(c)), t_lang(lit(q), p)));
+    assert(side(str("\""), dq)(v, em) || side(str("'"), sq)(v, em));
+    let (q, c) = if side(str("\""), dq)(v, em) {
+        (str("\""), dq)
+    } else {
+        (str("'"), sq)
+    };
+    assert(side(q, c)(v, em));
+    assert(q.len() == 1);
+    let (i, j) = choose|i: int, j: int|
+        0 <= i <= v.len() && 0 <= j <= em.len() && t_lang(lit(q), p)(v.subrange(0, i), em.subrange(0, j)) && t_cat(
+            t_star(vpiece(c)),
+            t_lang(lit(q), p),
+        )(v.subrange(i, v.len() as int), em.subrange(j, em.len() as int));
+    assert(i == 1);
+    assert(j == 0);
+    let r = v.subrange(1, v.len() as int);
+    assert(em.subrange(j, em.len() as int) =~= em);
+    let (i2, j2) = choose|i2: int, j2: int|
+        0 <= i2 <= r.len() && 0 <= j2 <= em.len() && t_star(vpiece(c))(r.subrange(0, i2), em.subrange(0, j2)) && t_lang(lit(q), p)(
+            r.subrange(i2, r.len() as int),
+            em.subrange(j2, em.len() as int),
+        );
+    assert(r.len() - i2 == 1);
+    assert(j2 == 0);
+    assert(em.subrange(0, j2) =~= em);
+    assert(r.subrange(0, i2) =~= v.subrange(1, v.len() - 1));
+    c
+}
+
+/// **An [10] `AttValue` that references no entity normalizes the same over any declarations**: as
+/// its pieces read under any names.
+pub proof fn lemma_plain_norm(y: Seq<u32>, e: spec_fn(Seq<u32>, Seq<u32>) -> bool, v: Seq<u32>, w: Seq<u32>)
+    requires
+        forall|n: Seq<u32>, t: Seq<u32>| !#[trigger] e(n, t),
+        pruvo_spec::expansion::att_value_t(
+            pruvo_spec::expansion::nothing(),
+            pruvo_spec::expansion::nothing(),
+            pruvo_spec::expansion::name_leaf(true),
+        )(v, Seq::<RefT>::empty()),
+        pruvo_spec::common::p_att_value()(v),
+    ensures
+        v.len() >= 2,
+        pruvo_spec::normalize::att_value_norm(y, v, w) == in_t_star(item_l(e), v.subrange(1, v.len() - 1), w),
+{
+    let cl = lemma_value_pieces(v);
+    let u = v.subrange(1, v.len() - 1);
+    if pruvo_spec::normalize::att_value_norm(y, v, w) {
+        let f = choose|f: nat| #[trigger] t_star(pruvo_spec::normalize::att_item(pruvo_spec::normalize::norm_at(y, f)))(u, w);
+        lemma_plain_items(cl, pruvo_spec::normalize::norm_at(y, f), e, u, w);
+    }
+    if in_t_star(item_l(e), u, w) {
+        pruvo_spec::interp::normalize::lemma_items_mono(e, pruvo_spec::normalize::norm_at(y, 0));
+        assert(t_star(pruvo_spec::normalize::att_item(pruvo_spec::normalize::norm_at(y, 0)))(u, w));
+    }
+}
+
+
+/// **The normalized value of an [10] `AttValue` `v` that references no entity**, over any
+/// declarations `y` (`normalize::att_norm`): its pieces read at depth 0, where no name has a text,
+/// over any tables. `None` exactly when it has none.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+#[allow(clippy::too_many_arguments)]
+pub fn att_norm_plain(
+    cdata: bool,
+    v: &[u32],
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    rts: &[Option<Vec<u32>>],
+    Ghost(ty): Ghost<Seq<u32>>,
+    Ghost(x): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(y): Ghost<Seq<u32>>,
+) -> (r: (Option<Vec<u32>>, Ghost<nat>))
+    requires
+        nctx(nl, ids@, g, rts@, x, bs),
+        cdata == (ty == str("CDATA")),
+        pruvo_spec::common::p_att_value()(v@),
+        pruvo_spec::expansion::att_value_t(
+            pruvo_spec::expansion::nothing(),
+            pruvo_spec::expansion::nothing(),
+            pruvo_spec::expansion::name_leaf(true),
+        )(v@, Seq::<RefT>::empty()),
+    ensures
+        r.0 is None ==> forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o),
+        r.0 matches Some(o) ==> pruvo_spec::normalize::att_norm(y, ty, v@, o@),
+        r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o2) ==> o2 == o@,
+        r.1@ <= an_cost(nl.v@.len() as nat, v@.len() as int, 0),
+{
+    let ghost kn = nl.v@.len() as nat;
+    let ghost e = nl_at(x, 0);
+    proof {
+        lemma_value_pieces(v@);
+        assert forall|n: Seq<u32>, t: Seq<u32>| !#[trigger] e(n, t) by {}
+    }
+    let inside = slice_subrange(v, 1, v.len() - 1);
+    let mut u: Vec<u32> = Vec::new();
+    let (ok, Ghost(sz), Ghost(c1), Ghost(_nm)) = norm_into(inside, 0, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
+    proof {
+        assert(inside@ =~= v@.subrange(1, v@.len() - 1));
+        assert(sz == 0);
+        assert(nrate(kn) * (inside@.len() + 0) <= nrate(kn) * (v@.len() + 0)) by (nonlinear_arith)
+            requires
+                inside@.len() <= v@.len(),
+        ;
+        assert(nrate(kn) * v@.len() + 4 * v@.len() == (nrate(kn) + 4) * (v@.len() + 0)) by (nonlinear_arith);
+    }
+    if !ok {
+        proof {
+            assert forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o) by {
+                if pruvo_spec::normalize::att_norm(y, ty, v@, o) {
+                    let u2 = choose|u2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_value_norm(y, v@, u2) && o == if ty == str("CDATA") {
+                        u2
+                    } else {
+                        pruvo_spec::normalize::att_collapse(u2)
+                    };
+                    lemma_plain_norm(y, e, v@, u2);
+                    assert(in_t_star(item_l(e), inside@, u2));
+                }
+            }
+        }
+        return (None, Ghost(v@.len() as nat + c1 + 1));
+    }
+    proof {
+        let w = choose|w: Seq<u32>| #[trigger] in_t_star(item_l(e), inside@, w) && appended(u@, Seq::<u32>::empty(), w);
+        assert(u@ =~= w);
+        lemma_plain_norm(y, e, v@, u@);
+    }
+    let ghost lu = u@.len();
+    let (o, Ghost(c2)) = if cdata {
+        (u, Ghost(0nat))
+    } else {
+        collapse_x(u.as_slice())
+    };
+    proof {
+        assert(pruvo_spec::normalize::att_value_norm(y, v@, u@));
+        assert(pruvo_spec::normalize::att_norm(y, ty, v@, o@));
+        assert forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o2) implies o2 == o@ by {
+            pruvo_spec::interp::normalize::lemma_att_norm_unique(y, ty, v@, o2, o@);
+        }
+        assert(lu <= v@.len());
+        assert(c2 <= 3 * v@.len() + 1);
+    }
+    (Some(o), Ghost(v@.len() as nat + c1 + c2 + 1))
 }
 
 } // verus!

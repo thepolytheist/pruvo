@@ -232,7 +232,7 @@ pub open spec fn item_l(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool) -> Traced<u3
 }
 
 /// A star of `item_l(il)` is one of `item_l(is)` when `il` is within `is`.
-pub(crate) proof fn lemma_items_mono(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool)
+pub proof fn lemma_items_mono(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool)
     requires
         forall|n: Seq<u32>, w: Seq<u32>| #[trigger] il(n, w) ==> is(n, w),
     ensures
