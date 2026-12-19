@@ -209,6 +209,7 @@ pub fn ref_into(
     ensures
         r.0 ==> exists|o: Seq<u32>| #[trigger] item_l(nl_at(x, f as nat))(t@, o) && appended(final(out)@, old(out)@, o),
         !r.0 ==> forall|oo: Seq<u32>| !#[trigger] item_l(nl_at(x, f as nat))(t@, oo),
+        r.0 ==> final(out)@.len() <= old(out)@.len() + t@.len() + r.1@,
         r.2@ <= (nrate(nl.v@.len() as nat) - 6) * t@.len() + nrate(nl.v@.len() as nat) * r.1@,
     decreases f, 0nat,
 {
@@ -405,6 +406,7 @@ pub fn norm_into(
     ensures
         r.0 ==> exists|o: Seq<u32>| #[trigger] in_t_star(item_l(nl_at(x, f as nat)), u@, o) && appended(final(out)@, old(out)@, o),
         !r.0 ==> forall|o: Seq<u32>| !#[trigger] in_t_star(item_l(nl_at(x, f as nat)), u@, o),
+        r.0 ==> final(out)@.len() <= old(out)@.len() + u@.len() + r.1@,
         r.2@ <= nrate(nl.v@.len() as nat) * (u@.len() + r.1@) + 1,
     decreases f, 1nat,
 {
@@ -432,6 +434,7 @@ pub fn norm_into(
             i <= u@.len(),
             out@.len() >= pre.len(),
             out@.subrange(0, pre.len() as int) == pre,
+            out@.len() <= pre.len() + i + sz,
             t_scanned(a, u@, i as int, out@.subrange(pre.len() as int, out@.len() as int)),
             0 <= cost <= rate * (i + sz) + 1,
         decreases u@.len() - i,
@@ -544,6 +547,201 @@ pub fn norm_into(
         assert(out@ =~= pre + acc);
     }
     (true, Ghost(sz), Ghost(cost as nat))
+}
+
+/// `normalize::att_collapse` (§3.3.3, last paragraph), with at most `3 * |o| + 1` steps.
+pub fn collapse_x(o: &[u32]) -> (r: (Vec<u32>, Ghost<nat>))
+    ensures
+        r.0@ == pruvo_spec::normalize::att_collapse(o@),
+        r.1@ <= 3 * o@.len() + 1,
+{
+    let mut out: Vec<u32> = Vec::new();
+    let mut started = false;
+    let mut gap = false;
+    let mut i: usize = 0;
+    proof {
+        assert(o@.subrange(0, o@.len() as int) =~= o@);
+        assert(out@ + pruvo_spec::normalize::collapse_from(o@, false, false) =~= pruvo_spec::normalize::att_collapse(o@));
+    }
+    while i < o.len()
+        invariant
+            i <= o@.len(),
+            out@ + pruvo_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap)
+                == pruvo_spec::normalize::att_collapse(o@),
+        decreases o@.len() - i,
+    {
+        let ghost o0 = out@;
+        proof {
+            pruvo_spec::interp::normalize::lemma_collapse_step(o@, i as int, started, gap);
+        }
+        if o[i] == 0x20 {
+            gap = started;
+        } else {
+            if gap {
+                out.push(0x20);
+            }
+            out.push(o[i]);
+            started = true;
+            gap = false;
+        }
+        i += 1;
+        proof {
+            if o@[i - 1] != 0x20 {
+                if o0.len() + 2 == out@.len() {
+                    assert(out@ =~= o0 + seq![0x20u32] + seq![o@[i - 1]]);
+                } else {
+                    assert(out@ =~= o0 + Seq::<u32>::empty() + seq![o@[i - 1]]);
+                }
+            }
+        }
+        assert(out@ + pruvo_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap)
+            =~= pruvo_spec::normalize::att_collapse(o@));
+    }
+    proof {
+        assert(out@ =~= out@ + pruvo_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap));
+    }
+    (out, Ghost((3 * o@.len() + 1) as nat))
+}
+
+/// The names that can be read over `x` (`interp::treefuel::can_norm`): the table's, then the five
+/// predefined ones.
+pub open spec fn all_names(g: &GeTab) -> Seq<Seq<u32>> {
+    g.gnm@ + seq![str("amp"), str("lt"), str("gt"), str("apos"), str("quot")]
+}
+
+/// The depth the parser reads values at: enough for any value (`lemma_att_value_builder`).
+pub open spec fn fa_of(g: &GeTab) -> nat {
+    (g.gnm@.len() + 5) as nat
+}
+
+/// `all_names` covers the names that can be read over `x`.
+pub proof fn lemma_covers(nl: &Names, ids: Seq<usize>, g: &GeTab, rts: Seq<Option<Vec<u32>>>, x: Seq<u32>, bs: Seq<int>)
+    requires
+        nctx(nl, ids, g, rts, x, bs),
+    ensures
+        pruvo_spec::interp::treefuel::covers_x(x, all_names(g)),
+        all_names(g).len() == fa_of(g),
+{
+    let all = all_names(g);
+    assert forall|n: Seq<u32>| #[trigger] pruvo_spec::interp::treefuel::can_norm(x, n) implies all.contains(n) by {
+        if exists|r: Seq<u32>| rt_of(x, n, r) {
+            if !crate::gebinds::ge_declares(x, n) {
+                crate::measures::lemma_no_rt(x, bs, n);
+            }
+            reveal(tab_ok);
+            let j = choose|j: int| 0 <= j < g.gnm@.len() && g.gnm@[j] == n;
+            assert(all[j] == n);
+        } else {
+            assert(predefined_entity(n));
+            let k = g.gnm@.len() as int;
+            if n == str("amp") {
+                assert(all[k] == n);
+            } else if n == str("lt") {
+                assert(all[k + 1] == n);
+            } else if n == str("gt") {
+                assert(all[k + 2] == n);
+            } else if n == str("apos") {
+                assert(all[k + 3] == n);
+            } else {
+                assert(all[k + 4] == n);
+            }
+        }
+    }
+}
+
+/// What normalizing the value `v` may cost: its copy, its reading, and the collapse.
+pub open spec fn an_cost(kn: nat, l: int, sz: int) -> int {
+    (nrate(kn) + 4) * (l + sz) + 4
+}
+
+/// **The normalized value of the [10] `AttValue` `v` of an attribute of declared type `ty`**
+/// (`normalize::att_norm`, §3.3.3), read over the tables of `x`: `None` exactly when it has none.
+/// `r.1` is the length of the replacement texts read.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+#[allow(clippy::too_many_arguments)]
+pub fn att_norm_x(
+    cdata: bool,
+    v: &[u32],
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    rts: &[Option<Vec<u32>>],
+    Ghost(ty): Ghost<Seq<u32>>,
+    Ghost(x): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+) -> (r: (Option<Vec<u32>>, Ghost<nat>, Ghost<nat>))
+    requires
+        nctx(nl, ids@, g, rts@, x, bs),
+        cdata == (ty == str("CDATA")),
+        pruvo_spec::common::p_att_value()(v@),
+        v@.len() >= 2,
+    ensures
+        r.0 is None ==> forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o),
+        r.0 matches Some(o) ==> pruvo_spec::normalize::att_norm(x, ty, v@, o@),
+        r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o2) ==> o2 == o@,
+        r.2@ <= an_cost(nl.v@.len() as nat, v@.len() as int, r.1@ as int),
+{
+    let ghost kn = nl.v@.len() as nat;
+    let fa = g.gk.len() + 5;
+    proof {
+        reveal(nctx);
+        assert(g.gk@.len() == g.gnm@.len()) by {
+            reveal(tab_ok);
+        }
+        assert(fa == fa_of(g));
+        lemma_covers(nl, ids@, g, rts@, x, bs);
+    }
+    let inside = slice_subrange(v, 1, v.len() - 1);
+    let mut u: Vec<u32> = Vec::new();
+    let (ok, Ghost(sz), Ghost(c1)) = norm_into(inside, fa, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
+    proof {
+        assert(inside@ =~= v@.subrange(1, v@.len() - 1));
+        assert(nrate(kn) * (inside@.len() + sz) <= nrate(kn) * (v@.len() + sz)) by (nonlinear_arith)
+            requires
+                inside@.len() <= v@.len(),
+        ;
+    }
+    if !ok {
+        proof {
+            assert forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o) by {
+                if pruvo_spec::normalize::att_norm(x, ty, v@, o) {
+                    let u2 = choose|u2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_value_norm(x, v@, u2) && o == if ty == str("CDATA") {
+                        u2
+                    } else {
+                        pruvo_spec::normalize::att_collapse(u2)
+                    };
+                    pruvo_spec::interp::treefuel::lemma_att_value_builder(x, all_names(g), fa as nat, v@, u2);
+                    assert(in_t_star(item_l(nl_at(x, fa as nat)), inside@, u2));
+                }
+            }
+            assert(c1 <= nrate(kn) * (v@.len() + sz) + 1);
+            assert(nrate(kn) * (v@.len() + sz) + 4 * (v@.len() + sz) == (nrate(kn) + 4) * (v@.len() + sz)) by (nonlinear_arith);
+        }
+        return (None, Ghost(sz), Ghost(v@.len() as nat + c1 + 1));
+    }
+    proof {
+        let w = choose|w: Seq<u32>| #[trigger] in_t_star(item_l(nl_at(x, fa as nat)), inside@, w) && appended(u@, Seq::<u32>::empty(), w);
+        assert(u@ =~= w);
+        assert(pruvo_spec::interp::normalize::att_value_norm_l(x, fa as nat, v@, u@));
+        pruvo_spec::interp::normalize::lemma_att_value_norm_l_sub(x, fa as nat, v@, u@);
+    }
+    let ghost lu = u@.len();
+    let (o, Ghost(c2)) = if cdata {
+        (u, Ghost(0nat))
+    } else {
+        collapse_x(u.as_slice())
+    };
+    proof {
+        assert(pruvo_spec::normalize::att_norm(x, ty, v@, o@));
+        assert forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o2) implies o2 == o@ by {
+            pruvo_spec::interp::normalize::lemma_att_norm_unique(x, ty, v@, o2, o@);
+        }
+        assert(lu <= v@.len() + sz);
+        assert(c2 <= 3 * v@.len() + 3 * sz + 1);
+        assert(nrate(kn) * (v@.len() + sz) + 4 * (v@.len() + sz) == (nrate(kn) + 4) * (v@.len() + sz)) by (nonlinear_arith);
+    }
+    (Some(o), Ghost(sz), Ghost(v@.len() as nat + c1 + c2 + 1))
 }
 
 } // verus!

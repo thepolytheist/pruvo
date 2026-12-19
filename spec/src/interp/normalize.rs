@@ -147,7 +147,7 @@ pub fn le_norm_of(s: &[u32]) -> (r: Vec<u32>)
 // --- Collapsing spaces ------------------------------------------------------------------------
 
 /// One step of `collapse_from`.
-proof fn lemma_collapse_step(o: Seq<u32>, i: int, started: bool, gap: bool)
+pub proof fn lemma_collapse_step(o: Seq<u32>, i: int, started: bool, gap: bool)
     requires
         0 <= i < o.len(),
     ensures

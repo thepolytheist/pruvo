@@ -764,7 +764,7 @@ pub proof fn lemma_att_value_at_bound(x: Seq<u32>, all: Seq<Seq<u32>>, v: Seq<u3
 
 /// Every attribute value read over `x` at some fuel is read by the builder's scanner at `fa`, when a
 /// list of at most `fa` names covers `x`.
-proof fn lemma_att_value_builder(x: Seq<u32>, all: Seq<Seq<u32>>, fa: nat, v: Seq<u32>, u: Seq<u32>)
+pub proof fn lemma_att_value_builder(x: Seq<u32>, all: Seq<Seq<u32>>, fa: nat, v: Seq<u32>, u: Seq<u32>)
     requires
         covers_x(x, all),
         all.len() <= fa,
