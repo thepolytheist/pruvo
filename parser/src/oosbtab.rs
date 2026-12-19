@@ -603,7 +603,7 @@ pub open spec fn oosb_cost(d: nat, rn: nat, dn: nat, ub: int) -> int {
 
 /// One more row's weights: the element type's name and the definitions' names.
 #[verifier::spinoff_prover]
-proof fn lemma_row_weights(o: Seq<u32>, s: int, e: int, w: RootWalk, en0: Seq<Att>, ea: Att, defs0: Seq<Vec<Att>>, nv: Vec<Att>, j: int)
+pub proof fn lemma_row_weights(o: Seq<u32>, s: int, e: int, w: RootWalk, en0: Seq<Att>, ea: Att, defs0: Seq<Vec<Att>>, nv: Vec<Att>, j: int)
     requires
         ({
             let (a0, a1, ac, av) = w;
