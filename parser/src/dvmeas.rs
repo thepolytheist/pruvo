@@ -41,6 +41,8 @@ use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
+use crate::theorems::root_has_refs;
+#[cfg(verus_only)]
 use pruvo_spec::expansion::{
     att_value_t, attlist_default_refs, measure_at, measures_of, name_leaf, nothing,
 };
@@ -330,6 +332,19 @@ proof fn lemma_defs_mono(lg: int, cl: int, p: int, d: int, q: int)
 }
 
 /// The next definition starts where the ones before it end.
+pub proof fn lemma_dpos_next_pub(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, q: int)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+        0 <= q < v.len(),
+    ensures
+        v[q].start == dpos(v, en1, q),
+        dpos(v, en1, q + 1) == v[q].end,
+        v[q].start < v[q].end,
+{
+    lemma_dpos_next(t, s, e, en0, en1, c, v, q);
+}
+
+/// The next definition starts where the ones before it end.
 proof fn lemma_dpos_next(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, q: int)
     requires
         decl_ok(t, s, e, en0, en1, c, v),
@@ -346,6 +361,16 @@ proof fn lemma_dpos_next(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int
     }
     assert(def_ok(t, v[q]));
     reveal(def_ok);
+}
+
+/// The definitions end within the declaration.
+pub proof fn lemma_dpos_end_pub(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+    ensures
+        s <= en1 <= dpos(v, en1, v.len() as int) <= e,
+{
+    lemma_dpos_end(t, s, e, en0, en1, c, v);
 }
 
 /// The definitions end within the declaration.
@@ -383,8 +408,12 @@ proof fn lemma_dv_cost_zero(n: nat, l: nat, t: nat, r: int, d: int, nv: int)
 
 /// What one declaration's values may cost: its scan, its graph and search, and each definition's
 /// value.
-pub open spec fn dv_cost(n: nat, l: nat, t: nat, r: int, d: int, nv: int) -> int {
-    3 * d + 4 + crate::dfltmeas::dmeas_bound(n, l, t, r, d) + 2 * (clog(l) + 1) * (5 * d) + 11 * d + 8 * nv
+pub open spec fn dv_cost(n: nat, l: nat, t: nat, r: int, d: int, nv: int, has: bool) -> int {
+    3 * d + 4 + (if has {
+        crate::dfltmeas::dmeas_bound(n, l, t, r, d)
+    } else {
+        0
+    }) + 2 * (clog(l) + 1) * (5 * d) + 11 * d + 8 * nv
 }
 
 /// **The summary of each default value of the `AttlistDecl` `o[s..e]`** with the definitions `v`
@@ -435,7 +464,7 @@ pub fn dv_root(
     ensures
         res.0@.len() == v@.len(),
         forall|q: int| 0 <= q < v@.len() ==> dv_ok(o@, #[trigger] v@[q], r.0, res.0@[q], c),
-        res.1@ <= dv_cost(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), e - s, v@.len() as int),
+        res.1@ <= dv_cost(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), e - s, v@.len() as int, root_has_refs(r)),
 {
     hide(decl_ok);
     hide(def_ok);
@@ -540,13 +569,19 @@ pub fn dv_root(
             lemma_dpos_end(o@, s as int, e as int, en0, en1, cc, v@);
             lemma_defs_mono(0, clog(lens(tv)) as int, dpos(v@, en1, v@.len() as int) - en1, e - s, v@.len() as int);
             lemma_dv_cost_zero(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), e - s, v@.len() as int);
+            assert(!root_has_refs(r)) by {
+                if root_has_refs(r) {
+                    let ns2 = choose|ns2: Seq<RefT>| #[trigger] attlist_default_refs()(r.3, ns2) && ns2.len() > 0;
+                    crate::dfltall::lemma_one_trace(r.3, ns, ns2);
+                }
+            }
             let dd = e - s;
             let nv = v@.len() as int;
             let cl = clog(lens(tv)) as int;
             assert(cost <= c0 + 1 + defs_cost(0, dpos(v@, en1, nv) - en1, nv));
             assert(cost <= 3 * dd + 2 + 2 * (cl + 1) * (5 * dd) + 11 * dd + 8 * nv);
             assert(2 * (cl + 1) * (5 * dd) == 2 * (clog(lens(tv)) + 1) * (5 * dd));
-            assert(cost <= dv_cost(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), dd, nv));
+            assert(cost <= dv_cost(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), dd, nv, root_has_refs(r)));
         }
         return (out, Ghost(cost as nat));
     }
@@ -737,7 +772,10 @@ pub fn dv_root(
         crate::sortnames::lemma_clog_mono(rg.gn.names.v@.len() as nat, lens(tv));
         lemma_defs_mono(lg, cl, dpos(v@, en1, nv) - en1, dd, nv);
         assert(2 * (cl + 1) * (5 * dd) == 2 * (clog(lens(tv)) + 1) * (5 * dd));
-        assert(cost <= dv_cost(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), dd, nv));
+        assert(root_has_refs(r)) by {
+            assert(attlist_default_refs()(r.3, ns) && ns.len() > 0);
+        }
+        assert(cost <= dv_cost(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), dd, nv, root_has_refs(r)));
     }
     (out, Ghost(cost as nat))
 }
