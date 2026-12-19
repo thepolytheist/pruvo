@@ -264,6 +264,7 @@ pub mod theorems;
 pub mod tlimits;
 pub mod toproots;
 pub mod treesum;
+pub mod ttab;
 pub mod typematch;
 pub mod uniqueatt;
 pub mod xcost;
