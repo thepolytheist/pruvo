@@ -601,6 +601,16 @@ pub open spec fn tag_tp(sa: bool, x0: Seq<u32>, e: Seq<u32>, tn: Seq<Seq<u32>>, 
 }
 
 /// Two sets with the same measures read the same with depths as flags.
+pub proof fn lemma_tp_same_pub(p: MRel, q: MRel, c0: nat)
+    requires
+        forall|m: (nat, nat, nat)| #[trigger] p(m) == q(m),
+    ensures
+        forall|m: (nat, nat, nat)| #[trigger] tp(p, c0)(m) == tp(q, c0)(m),
+{
+    lemma_tp_same(p, q, c0);
+}
+
+/// Two sets with the same measures read the same with depths as flags.
 proof fn lemma_tp_same(p: MRel, q: MRel, c0: nat)
     requires
         forall|m: (nat, nat, nat)| #[trigger] p(m) == q(m),

@@ -195,6 +195,7 @@ pub mod dtree;
 pub mod dvmeas;
 pub mod dvrefs;
 pub mod dvtab;
+pub mod dwalk;
 pub mod elemdecl;
 pub mod element;
 pub mod entdecl;
