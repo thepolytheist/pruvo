@@ -181,6 +181,7 @@ pub mod decl;
 pub mod declchecks;
 pub mod decls;
 pub mod decode;
+pub mod dents;
 pub mod dfltall;
 pub mod dfltchecks;
 pub mod dfltdecl;
