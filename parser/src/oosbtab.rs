@@ -818,6 +818,7 @@ pub fn oosb_table(
                 + crate::oosbroot::mark_extra(crate::dtree::lens(tv), crate::rgraph::rw(ro, ro.len() as int), gb.gnm@.len() as nat, o@.len() as int),
         ),
 {
+    hide(crate::dtag::gsize);
     hide(crate::dfltall::root_bound);
     hide(crate::getab::ge_ok_s);
     hide(crate::gepos::gpos_ok);

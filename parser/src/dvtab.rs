@@ -671,6 +671,7 @@ pub fn dflt_table(
             crate::sortnames::clog(crate::dtree::lens(tv)),
         ),
 {
+    hide(crate::dtag::gsize);
     hide(crate::getab::ge_ok_s);
     hide(crate::gepos::gpos_ok);
     hide(crate::dfltchecks::tree_at);
