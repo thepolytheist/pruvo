@@ -183,6 +183,33 @@ pub open spec fn appended(out: Seq<u32>, pre: Seq<u32>, o: Seq<u32>) -> bool {
     out == pre + o
 }
 
+/// A reference in a trace: `(in an attribute value, name)`.
+pub type RefT = (bool, Seq<u32>);
+
+/// The references a read reads, with a measure of each.
+pub type RMeas = (Seq<RefT>, Seq<(nat, nat, nat)>);
+
+/// One piece of `expansion::att_text_t` traced to its references (`rt_refs(true, ..)`).
+pub open spec fn bpiece() -> Traced<RefT> {
+    t_alt(
+        t_lang(class(att_text_char()), pruvo_spec::expansion::nothing()),
+        pruvo_spec::expansion::reference_t(pruvo_spec::expansion::nothing(), pruvo_spec::expansion::name_leaf(true)),
+    )
+}
+
+/// `ms` holds a measure of each reference of `ns` at depth `f` over `x` (`expansion::measure_at`).
+pub open spec fn mfor(x: Seq<u32>, f: nat, ns: Seq<RefT>, ms: Seq<(nat, nat, nat)>) -> bool {
+    &&& ms.len() == ns.len()
+    &&& forall|k: int| 0 <= k < ns.len() ==> pruvo_spec::expansion::measure_at(x, f)(ns[k].0, ns[k].1, #[trigger] ms[k])
+}
+
+/// What a read reports of its references: their trace, a measure of each, and that the measures'
+/// sizes add up to `sz`.
+pub open spec fn rmeas(x: Seq<u32>, f: nat, ns: Seq<RefT>, ms: Seq<(nat, nat, nat)>, sz: nat) -> bool {
+    &&& mfor(x, f, ns, ms)
+    &&& pruvo_spec::expansion::combine_measures(ms).2 == sz
+}
+
 /// **What the reference `t` appends, as a piece of `item_l(nl_at(x, f))`**, if anything
 /// (`interp::normalize::ref_piece`): its replacement text read at depth `f - 1`, a predefined
 /// entity's character, or a legal `CharRef`'s character. `r.1` is the length of the replacement
@@ -200,7 +227,7 @@ pub fn ref_into(
     rts: &[Option<Vec<u32>>],
     Ghost(x): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (r: (bool, Ghost<nat>, Ghost<nat>))
+) -> (r: (bool, Ghost<nat>, Ghost<nat>, Ghost<RMeas>))
     requires
         nctx(nl, ids@, g, rts@, x, bs),
         t@.len() >= 2,
@@ -210,6 +237,7 @@ pub fn ref_into(
         r.0 ==> exists|o: Seq<u32>| #[trigger] item_l(nl_at(x, f as nat))(t@, o) && appended(final(out)@, old(out)@, o),
         !r.0 ==> forall|oo: Seq<u32>| !#[trigger] item_l(nl_at(x, f as nat))(t@, oo),
         r.0 ==> final(out)@.len() <= old(out)@.len() + t@.len() + r.1@,
+        r.0 ==> bpiece()(t@, r.3@.0) && rmeas(x, f as nat, r.3@.0, r.3@.1, r.1@),
         r.2@ <= (nrate(nl.v@.len() as nat) - 6) * t@.len() + nrate(nl.v@.len() as nat) * r.1@,
     decreases f, 0nat,
 {
@@ -239,7 +267,7 @@ pub fn ref_into(
                     }
                 }
             }
-            return (false, Ghost(0), Ghost(c0 + 1));
+            return (false, Ghost(0), Ghost(c0 + 1), Ghost((Seq::empty(), Seq::empty())));
         }
         let ghost f1 = (f - 1) as nat;
         proof {
@@ -271,8 +299,24 @@ pub fn ref_into(
                             assert(rt_of(x, name, rr@));
                         }
                         let ghost o0 = out@;
-                        let (ok, Ghost(sz), Ghost(c2)) = norm_into(rr.as_slice(), f - 1, out, nl, ids, g, rts, Ghost(x), Ghost(bs));
+                        let (ok, Ghost(sz), Ghost(c2), Ghost(nm2)) = norm_into(rr.as_slice(), f - 1, out, nl, ids, g, rts, Ghost(x), Ghost(bs));
+                        let ghost m1 = pruvo_spec::expansion::combine_measures(nm2.1);
+                        let ghost mm: (nat, nat, nat) = (m1.0 + 1, m1.1 + 1, m1.2 + rr@.len());
                         proof {
+                            if ok {
+                                assert(pruvo_spec::expansion::rt_refs(true, rr@, nm2.0));
+                                assert(pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(x, f1), nm2.0, m1));
+                                assert(pruvo_spec::expansion::measure_at(x, f as nat) == pruvo_spec::expansion::measure_with(
+                                    x,
+                                    pruvo_spec::expansion::measure_at(x, f1),
+                                ));
+                                assert(pruvo_spec::expansion::measure_at(x, f as nat)(true, name, mm));
+                                assert(pruvo_spec::expansion::name_leaf(true)(t@, seq![(true, name)]));
+                                assert(bpiece()(t@, seq![(true, name)]));
+                                assert(pruvo_spec::expansion::combine_measures(seq![mm]) == mm) by {
+                                    reveal_with_fuel(pruvo_spec::expansion::combine_measures, 2);
+                                }
+                            }
                             if ok {
                                 let o = choose|o: Seq<u32>| #[trigger] in_t_star(item_l(nl_at(x, f1)), rr@, o) && appended(out@, o0, o);
                                 assert(inner(name, o));
@@ -292,7 +336,7 @@ pub fn ref_into(
                             assert(c2 <= nrate(kn) * (rr@.len() + sz) + 1);
                             assert(nrate(kn) * (rr@.len() + sz) == nrate(kn) * (rr@.len() + sz) as nat) by (nonlinear_arith);
                         }
-                        (ok, Ghost((rr@.len() + sz) as nat), Ghost(c0 + c1 + c2 + 2))
+                        (ok, Ghost((rr@.len() + sz) as nat), Ghost(c0 + c1 + c2 + 2), Ghost((seq![(true, name)], seq![mm])))
                     },
                     None => {
                         proof {
@@ -310,7 +354,7 @@ pub fn ref_into(
                                 }
                             }
                         }
-                        (false, Ghost(0), Ghost(c0 + c1 + 2))
+                        (false, Ghost(0), Ghost(c0 + c1 + 2), Ghost((Seq::empty(), Seq::empty())))
                     },
                 }
             },
@@ -334,8 +378,14 @@ pub fn ref_into(
                             assert(norm_leaf(inner)(t@, seq![pc]));
                             assert(a(t@, seq![pc]));
                             assert(appended(out@, o0, seq![pc]));
+                            assert(pruvo_spec::expansion::measure_at(x, f as nat)(true, name, (0nat, 0nat, 0nat)));
+                            assert(pruvo_spec::expansion::name_leaf(true)(t@, seq![(true, name)]));
+                            assert(bpiece()(t@, seq![(true, name)]));
+                            assert(pruvo_spec::expansion::combine_measures(seq![(0nat, 0nat, 0nat)]) == (0nat, 0nat, 0nat)) by {
+                                reveal_with_fuel(pruvo_spec::expansion::combine_measures, 2);
+                            }
                         }
-                        (true, Ghost(0), Ghost(c0 + c1 + n as nat + 3))
+                        (true, Ghost(0), Ghost(c0 + c1 + n as nat + 3), Ghost((seq![(true, name)], seq![(0nat, 0nat, 0nat)])))
                     },
                     None => {
                         proof {
@@ -347,7 +397,7 @@ pub fn ref_into(
                                 }
                             }
                         }
-                        (false, Ghost(0), Ghost(c0 + c1 + n as nat + 2))
+                        (false, Ghost(0), Ghost(c0 + c1 + n as nat + 2), Ghost((Seq::empty(), Seq::empty())))
                     },
                 }
             },
@@ -365,8 +415,10 @@ pub fn ref_into(
                     assert(legal_char_ref()(t@));
                     assert(a(t@, seq![ch]));
                     assert(appended(out@, o0, seq![ch]));
+                    assert(bpiece()(t@, Seq::<RefT>::empty()));
+                    assert(pruvo_spec::expansion::combine_measures(Seq::<(nat, nat, nat)>::empty()) == (0nat, 0nat, 0nat));
                 }
-                (true, Ghost(0), Ghost(c0 + c1 + 2))
+                (true, Ghost(0), Ghost(c0 + c1 + 2), Ghost((Seq::empty(), Seq::empty())))
             },
             None => {
                 proof {
@@ -377,7 +429,7 @@ pub fn ref_into(
                         }
                     }
                 }
-                (false, Ghost(0), Ghost(c0 + c1 + 1))
+                (false, Ghost(0), Ghost(c0 + c1 + 1), Ghost((Seq::empty(), Seq::empty())))
             },
         }
     }
@@ -400,13 +452,14 @@ pub fn norm_into(
     rts: &[Option<Vec<u32>>],
     Ghost(x): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (r: (bool, Ghost<nat>, Ghost<nat>))
+) -> (r: (bool, Ghost<nat>, Ghost<nat>, Ghost<RMeas>))
     requires
         nctx(nl, ids@, g, rts@, x, bs),
     ensures
         r.0 ==> exists|o: Seq<u32>| #[trigger] in_t_star(item_l(nl_at(x, f as nat)), u@, o) && appended(final(out)@, old(out)@, o),
         !r.0 ==> forall|o: Seq<u32>| !#[trigger] in_t_star(item_l(nl_at(x, f as nat)), u@, o),
         r.0 ==> final(out)@.len() <= old(out)@.len() + u@.len() + r.1@,
+        r.0 ==> in_t_star(bpiece(), u@, r.3@.0) && rmeas(x, f as nat, r.3@.0, r.3@.1, r.1@),
         r.2@ <= nrate(nl.v@.len() as nat) * (u@.len() + r.1@) + 1,
     decreases f, 1nat,
 {
@@ -423,6 +476,12 @@ pub fn norm_into(
     let mut i: usize = 0;
     let ghost mut sz: nat = 0;
     let ghost mut cost: int = 1;
+    let ghost mut rns: Seq<RefT> = Seq::empty();
+    let ghost mut rms: Seq<(nat, nat, nat)> = Seq::empty();
+    proof {
+        assert(u@.subrange(0, 0) =~= Seq::<u32>::empty());
+        assert(pruvo_spec::expansion::combine_measures(rms) == (0nat, 0nat, 0nat));
+    }
     while i < u.len()
         invariant
             nctx(nl, ids@, g, rts@, x, bs),
@@ -437,6 +496,8 @@ pub fn norm_into(
             out@.len() <= pre.len() + i + sz,
             t_scanned(a, u@, i as int, out@.subrange(pre.len() as int, out@.len() as int)),
             0 <= cost <= rate * (i + sz) + 1,
+            in_t_star(bpiece(), u@.subrange(0, i as int), rns),
+            rmeas(x, f as nat, rns, rms, sz),
         decreases u@.len() - i,
     {
         let ghost acc = out@.subrange(pre.len() as int, out@.len() as int);
@@ -456,7 +517,7 @@ pub fn norm_into(
                 proof {
                     lemma_t_scan_stuck(a, u@, i as int, acc);
                 }
-                return (false, Ghost(sz), Ghost(cost as nat));
+                return (false, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)));
             }
             let e: u32 = if ch == 0x20 || ch == 0x0D || ch == 0x0A || ch == 0x09 {
                 0x20
@@ -477,6 +538,12 @@ pub fn norm_into(
                 assert(out@.subrange(0, pre.len() as int) =~= pre);
                 assert(rate * (i + 1 + sz) == rate * (i + sz) + rate) by (nonlinear_arith);
                 cost = cost + 2;
+                let tt = u@.subrange(i as int, i + 1);
+                assert(class(att_text_char())(tt));
+                assert(bpiece()(tt, Seq::<RefT>::empty()));
+                pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, tt, Seq::<RefT>::empty());
+                assert(u@.subrange(0, i as int) + tt =~= u@.subrange(0, i + 1));
+                assert(rns + Seq::<RefT>::empty() =~= rns);
             }
             i += 1;
         } else {
@@ -494,7 +561,7 @@ pub fn norm_into(
                     lemma_no_semicolon(inner, u@, i as int);
                     lemma_t_scan_stuck(a, u@, i as int, acc);
                 }
-                return (false, Ghost(sz), Ghost(cost as nat));
+                return (false, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)));
             }
             let t = slice_subrange(u, i, j + 1);
             proof {
@@ -502,7 +569,7 @@ pub fn norm_into(
                 lemma_first_ref(inner, u@, i as int, j as int);
             }
             let ghost o0 = out@;
-            let (ok, Ghost(st), Ghost(cr)) = ref_into(t, f, out, nl, ids, g, rts, Ghost(x), Ghost(bs));
+            let (ok, Ghost(st), Ghost(cr), Ghost(tm)) = ref_into(t, f, out, nl, ids, g, rts, Ghost(x), Ghost(bs));
             if !ok {
                 proof {
                     assert forall|kk: int, oo: Seq<u32>| i < kk <= u@.len() implies !#[trigger] a(u@.subrange(i as int, kk), oo) by {
@@ -512,7 +579,7 @@ pub fn norm_into(
                     }
                     lemma_t_scan_stuck(a, u@, i as int, acc);
                 }
-                return (false, Ghost(sz), Ghost(cost as nat));
+                return (false, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)));
             }
             proof {
                 let o = choose|o: Seq<u32>| #[trigger] a(t@, o) && appended(out@, o0, o);
@@ -536,6 +603,23 @@ pub fn norm_into(
                         l >= 1,
                 ;
                 cost = cost + (j - i) + l + cr + 1;
+                pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, t@, tm.0);
+                assert(u@.subrange(0, i as int) + t@ =~= u@.subrange(0, j + 1));
+                crate::treesum::lemma_combine_cat(rms, tm.1);
+                let rms2 = rms + tm.1;
+                assert forall|k: int| 0 <= k < (rns + tm.0).len() implies pruvo_spec::expansion::measure_at(x, f as nat)(
+                    (rns + tm.0)[k].0,
+                    (rns + tm.0)[k].1,
+                    #[trigger] rms2[k],
+                ) by {
+                    if k < rns.len() {
+                        assert(rms2[k] == rms[k]);
+                    } else {
+                        assert(rms2[k] == tm.1[k - rns.len()]);
+                    }
+                }
+                rns = rns + tm.0;
+                rms = rms2;
                 sz = sz + st;
             }
             i = j + 1;
@@ -545,8 +629,9 @@ pub fn norm_into(
         let acc = out@.subrange(pre.len() as int, out@.len() as int);
         lemma_t_scan_done(a, u@, acc);
         assert(out@ =~= pre + acc);
+        assert(u@.subrange(0, u@.len() as int) =~= u@);
     }
-    (true, Ghost(sz), Ghost(cost as nat))
+    (true, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)))
 }
 
 /// `normalize::att_collapse` (§3.3.3, last paragraph), with at most `3 * |o| + 1` steps.
@@ -670,7 +755,7 @@ pub fn att_norm_x(
     Ghost(ty): Ghost<Seq<u32>>,
     Ghost(x): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (r: (Option<Vec<u32>>, Ghost<nat>, Ghost<nat>))
+) -> (r: (Option<Vec<u32>>, Ghost<nat>, Ghost<nat>, Ghost<RMeas>))
     requires
         nctx(nl, ids@, g, rts@, x, bs),
         cdata == (ty == str("CDATA")),
@@ -681,6 +766,7 @@ pub fn att_norm_x(
         r.0 matches Some(o) ==> pruvo_spec::normalize::att_norm(x, ty, v@, o@),
         r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o2) ==> o2 == o@,
         r.2@ <= an_cost(nl.v@.len() as nat, v@.len() as int, r.1@ as int),
+        r.0 is Some ==> in_t_star(bpiece(), v@.subrange(1, v@.len() - 1), r.3@.0) && rmeas(x, fa_of(g), r.3@.0, r.3@.1, r.1@),
 {
     let ghost kn = nl.v@.len() as nat;
     let fa = g.gk.len() + 5;
@@ -694,7 +780,7 @@ pub fn att_norm_x(
     }
     let inside = slice_subrange(v, 1, v.len() - 1);
     let mut u: Vec<u32> = Vec::new();
-    let (ok, Ghost(sz), Ghost(c1)) = norm_into(inside, fa, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
+    let (ok, Ghost(sz), Ghost(c1), Ghost(nm)) = norm_into(inside, fa, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
     proof {
         assert(inside@ =~= v@.subrange(1, v@.len() - 1));
         assert(nrate(kn) * (inside@.len() + sz) <= nrate(kn) * (v@.len() + sz)) by (nonlinear_arith)
@@ -718,7 +804,7 @@ pub fn att_norm_x(
             assert(c1 <= nrate(kn) * (v@.len() + sz) + 1);
             assert(nrate(kn) * (v@.len() + sz) + 4 * (v@.len() + sz) == (nrate(kn) + 4) * (v@.len() + sz)) by (nonlinear_arith);
         }
-        return (None, Ghost(sz), Ghost(v@.len() as nat + c1 + 1));
+        return (None, Ghost(sz), Ghost(v@.len() as nat + c1 + 1), Ghost(nm));
     }
     proof {
         let w = choose|w: Seq<u32>| #[trigger] in_t_star(item_l(nl_at(x, fa as nat)), inside@, w) && appended(u@, Seq::<u32>::empty(), w);
@@ -741,7 +827,7 @@ pub fn att_norm_x(
         assert(c2 <= 3 * v@.len() + 3 * sz + 1);
         assert(nrate(kn) * (v@.len() + sz) + 4 * (v@.len() + sz) == (nrate(kn) + 4) * (v@.len() + sz)) by (nonlinear_arith);
     }
-    (Some(o), Ghost(sz), Ghost(v@.len() as nat + c1 + c2 + 1))
+    (Some(o), Ghost(sz), Ghost(v@.len() as nat + c1 + c2 + 1), Ghost(nm))
 }
 
 } // verus!
