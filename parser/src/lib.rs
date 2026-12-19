@@ -189,6 +189,7 @@ pub mod docmeas;
 pub mod docroots;
 pub mod doctype;
 pub mod document;
+pub mod dtag;
 pub mod dtdb;
 pub mod dtree;
 pub mod dvmeas;
