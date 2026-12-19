@@ -582,6 +582,19 @@ pub fn tag_bad_x(
 }
 
 /// At most one group has an element type.
+pub proof fn lemma_unique_group_pub(o: Seq<u32>, gs: Seq<crate::firstdef::BGroup>, i: int, j: int)
+    requires
+        crate::oosbtab::groups_sorted(o, gs),
+        0 <= i < gs.len(),
+        0 <= j < gs.len(),
+        crate::firstdef::gname(o, gs[i]) == crate::firstdef::gname(o, gs[j]),
+    ensures
+        i == j,
+{
+    lemma_unique_group(o, gs, i, j);
+}
+
+/// At most one group has an element type.
 proof fn lemma_unique_group(o: Seq<u32>, gs: Seq<crate::firstdef::BGroup>, i: int, j: int)
     requires
         crate::oosbtab::groups_sorted(o, gs),

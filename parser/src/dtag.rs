@@ -561,4 +561,199 @@ pub proof fn lemma_tp_fold(p: crate::treesum::PItem, l: Seq<Seq<u32>>, c0: nat, 
     }
 }
 
+// --- One tag ---------------------------------------------------------------------------------------------
+
+/// What a tag's lookup needs: the groups' sums, that the groups hold the attributes with defaults,
+/// and that each entry finds its default value's summary.
+pub open spec fn tag_ctx(
+    o: Seq<u32>,
+    gs: Seq<crate::firstdef::BGroup>,
+    tots: Seq<(u128, u128, u128, u128)>,
+    sums: Seq<pruvo_spec::interp::measure::Sx>,
+    c: (u128, u128, u128),
+    sa: bool,
+    x0: Seq<u32>,
+) -> bool {
+    &&& tots.len() == gs.len()
+    &&& forall|i: int| 0 <= i < gs.len() ==> t4(#[trigger] tots[i]) == gt(es_of(sums, gs[i], c), all_t(gs[i].atts@.len()), gs[i].atts@.len() as int)
+    &&& forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == pruvo_spec::defaults::has_default(sa, x0, n, a)
+    &&& forall|i: int, x: int|
+        0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() ==> crate::dvtab::entry_ok(o, sa, x0, sums, c, crate::firstdef::gname(o, gs[i]), #[trigger] gs[i].atts@[x])
+    &&& pruvo_spec::interp::measure::caps_ok(c)
+    &&& c.0 >= 1
+}
+
+/// The measures of the defaults a tag with the element type `e` and the specified names `tn`
+/// receives, their depths read as flags.
+pub open spec fn tag_tp(sa: bool, x0: Seq<u32>, e: Seq<u32>, tn: Seq<Seq<u32>>, c0: nat) -> MRel {
+    tp(|m: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, seq![e] + tn, m), c0)
+}
+
+/// Two sets with the same measures read the same with depths as flags.
+proof fn lemma_tp_same(p: MRel, q: MRel, c0: nat)
+    requires
+        forall|m: (nat, nat, nat)| #[trigger] p(m) == q(m),
+    ensures
+        forall|m: (nat, nat, nat)| #[trigger] tp(p, c0)(m) == tp(q, c0)(m),
+{
+    assert forall|m: (nat, nat, nat)| #[trigger] tp(p, c0)(m) == tp(q, c0)(m) by {
+        if tp(p, c0)(m) {
+            let m0 = choose|m0: (nat, nat, nat)| #[trigger] p(m0) && m == thm(m0, c0);
+            assert(q(m0));
+        }
+        if tp(q, c0)(m) {
+            let m0 = choose|m0: (nat, nat, nat)| #[trigger] q(m0) && m == thm(m0, c0);
+            assert(p(m0));
+        }
+    }
+}
+
+/// **A tag whose element type has a group receives the defaults that `f` does not mark**, when `f`
+/// marks exactly the entries it specifies: their summary is the one the unmarked sums give.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(150)]
+pub proof fn lemma_tag_group(
+    o: Seq<u32>,
+    gs: Seq<crate::firstdef::BGroup>,
+    tots: Seq<(u128, u128, u128, u128)>,
+    sums: Seq<pruvo_spec::interp::measure::Sx>,
+    c: (u128, u128, u128),
+    sa: bool,
+    x0: Seq<u32>,
+    gi: int,
+    e: Seq<u32>,
+    tn: Seq<Seq<u32>>,
+    f: Seq<bool>,
+)
+    requires
+        tag_ctx(o, gs, tots, sums, c, sa, x0),
+        crate::oosbtab::groups_sorted(o, gs),
+        0 <= gi < gs.len(),
+        crate::firstdef::gname(o, gs[gi]) == e,
+        f.len() == gs[gi].atts@.len(),
+        forall|z: int| 0 <= z < f.len() ==> f[z] == tn.contains(crate::oosbtag::gnames(o, gs[gi])[z]),
+    ensures
+        summ_ok(
+            tag_tp(sa, x0, e, tn, c.0 as nat),
+            res_of(gt(es_of(sums, gs[gi], c), neg(f), f.len() as int), tcap(c)),
+            tcap(c),
+        ),
+{
+    hide(pruvo_spec::interp::treetags::names_dm);
+    hide(crate::dvtab::entry_ok);
+    let g = gs[gi];
+    let nm = crate::oosbtag::gnames(o, g);
+    let es = es_of(sums, g, c);
+    let keep = neg(f);
+    let gl = g.atts@.len() as int;
+    let c0 = c.0 as nat;
+    let p = pa_n(sa, x0, e);
+    let q = tpi(p, c0);
+    let ns = seq![e] + tn;
+    assert(nm.no_duplicates()) by {
+        assert forall|x: int, y: int| 0 <= x < nm.len() && 0 <= y < nm.len() && x != y implies nm[x] != nm[y] by {
+            if x < y {
+                assert(crate::atts::att_name(o, g.atts@[x]) != crate::atts::att_name(o, g.atts@[y]));
+            } else {
+                assert(crate::atts::att_name(o, g.atts@[y]) != crate::atts::att_name(o, g.atts@[x]));
+            }
+        }
+    }
+    lemma_kept(nm, keep, gl);
+    let l = kept(nm, keep, gl);
+    assert(ns[0] == e);
+    assert(ns.subrange(1, ns.len() as int) =~= tn);
+    assert forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (pruvo_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)) by {
+        if l.contains(a) {
+            let i = choose|i: int| 0 <= i < gl && keep[i] && nm[i] == a;
+            assert(crate::firstdef::in_groups(o, gs, e, a)) by {
+                assert(crate::atts::att_name(o, gs[gi].atts@[i]) == a);
+            }
+        }
+        if pruvo_spec::defaults::has_default(sa, x0, e, a) && !tn.contains(a) {
+            assert(crate::firstdef::in_groups(o, gs, e, a));
+            let (i2, x) = choose|i2: int, x: int|
+                0 <= i2 < gs.len() && 0 <= x < gs[i2].atts@.len() && crate::firstdef::gname(o, gs[i2]) == e && crate::atts::att_name(o, #[trigger] gs[i2].atts@[x]) == a;
+            crate::oosbtag::lemma_unique_group_pub(o, gs, i2, gi);
+            assert(nm[x] == a);
+            assert(keep[x]);
+        }
+    }
+    // The entries' summaries, with depths as flags.
+    assert forall|x: int| 0 <= x < nm.len() implies summ_ok(q(nm[x]), #[trigger] es[x], tcap(c)) && le_c(es[x], tcap(c)) by {
+        assert(crate::dvtab::entry_ok(o, sa, x0, sums, c, e, g.atts@[x]));
+        reveal(crate::dvtab::entry_ok);
+        let y = g.atts@[x];
+        let a = crate::atts::att_name(o, y);
+        assert(nm[x] == a);
+        lemma_tp_summ(crate::dvtab::adm(sa, x0, e, a), pruvo_spec::interp::measure::sv(sums[y.end as int]), c);
+        assert forall|m: (nat, nat, nat)| #[trigger] tp(crate::dvtab::adm(sa, x0, e, a), c0)(m) == q(a)(m) by {
+            lemma_tp_same(crate::dvtab::adm(sa, x0, e, a), p(a), c0);
+        }
+        pruvo_spec::interp::entities::lemma_summ_same(tp(crate::dvtab::adm(sa, x0, e, a), c0), q(a), es[x], tcap(c));
+    }
+    lemma_kept_summ(q, nm, es, keep, tcap(c), gl);
+    // The tag's measures are the fold's.
+    assert forall|m: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(q, l)(m) == tag_tp(sa, x0, e, tn, c0)(m) by {
+        assert forall|y: (nat, nat, nat)| #[trigger] pruvo_spec::interp::treetags::names_dm(sa, x0, ns, y) == crate::treesum::fold_ms(p, l)(y) by {
+            lemma_ndm_list(sa, x0, ns, l, y);
+        }
+        lemma_tp_same(|y: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, ns, y), crate::treesum::fold_ms(p, l), c0);
+        lemma_tp_fold(p, l, c0, m);
+    }
+    pruvo_spec::interp::entities::lemma_summ_same(crate::treesum::fold_ms(q, l), tag_tp(sa, x0, e, tn, c0), res_of(gt(es, keep, gl), tcap(c)), tcap(c));
+}
+
+/// **A tag whose element type has no group receives no defaults.**
+#[verifier::spinoff_prover]
+pub proof fn lemma_tag_none(
+    o: Seq<u32>,
+    gs: Seq<crate::firstdef::BGroup>,
+    tots: Seq<(u128, u128, u128, u128)>,
+    sums: Seq<pruvo_spec::interp::measure::Sx>,
+    c: (u128, u128, u128),
+    sa: bool,
+    x0: Seq<u32>,
+    e: Seq<u32>,
+    tn: Seq<Seq<u32>>,
+)
+    requires
+        tag_ctx(o, gs, tots, sums, c, sa, x0),
+        forall|i: int| 0 <= i < gs.len() ==> crate::firstdef::gname(o, #[trigger] gs[i]) != e,
+    ensures
+        summ_ok(tag_tp(sa, x0, e, tn, c.0 as nat), Some((0nat, 0nat, 0nat)), tcap(c)),
+{
+    hide(pruvo_spec::interp::treetags::names_dm);
+    let c0 = c.0 as nat;
+    let p = pa_n(sa, x0, e);
+    let ns = seq![e] + tn;
+    let l = Seq::<Seq<u32>>::empty();
+    let z = (0nat, 0nat, 0nat);
+    assert(ns[0] == e);
+    assert(ns.subrange(1, ns.len() as int) =~= tn);
+    assert forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (pruvo_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)) by {
+        if pruvo_spec::defaults::has_default(sa, x0, e, a) {
+            assert(crate::firstdef::in_groups(o, gs, e, a));
+        }
+    }
+    let pz = pruvo_spec::interp::entities::point_m(z);
+    let cl0 = |y: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, seq![e] + tn, y);
+    assert forall|y: (nat, nat, nat)| #[trigger] cl0(y) == pz(y) by {
+        lemma_ndm_list(sa, x0, ns, l, y);
+        crate::treesum::lemma_fold_empty(p, y);
+    }
+    lemma_tp_same(cl0, pz, c0);
+    assert forall|m: (nat, nat, nat)| #[trigger] tag_tp(sa, x0, e, tn, c0)(m) <==> m == z by {
+        assert(tag_tp(sa, x0, e, tn, c0)(m) == tp(pz, c0)(m));
+        if tp(pz, c0)(m) {
+            let m0 = choose|m0: (nat, nat, nat)| #[trigger] pz(m0) && m == thm(m0, c0);
+        }
+        if m == z {
+            assert(pz(z) && z == thm(z, c0));
+        }
+    }
+    pruvo_spec::interp::entities::lemma_point_summ(z, tcap(c));
+    pruvo_spec::interp::entities::lemma_summ_same(pruvo_spec::interp::entities::point_m(z), tag_tp(sa, x0, e, tn, c0), Some(z), tcap(c));
+}
+
 } // verus!
