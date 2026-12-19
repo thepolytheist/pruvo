@@ -377,7 +377,7 @@ pub proof fn lemma_att_path(x: Seq<u32>, n: Seq<u32>, b: bool, m: Seq<u32>, kk: 
 }
 
 /// An edge between references in content is a name of a names trace.
-proof fn lemma_edge(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ok: spec_fn(Seq<u32>) -> bool, a: Seq<u32>, m: Seq<u32>)
+pub proof fn lemma_edge(x: Seq<u32>, us: spec_fn(Seq<u32>) -> Seq<Seq<u32>>, ok: spec_fn(Seq<u32>) -> bool, a: Seq<u32>, m: Seq<u32>)
     requires
         nt_tr(x, us, ok),
         ok(a),

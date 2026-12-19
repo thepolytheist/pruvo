@@ -43,7 +43,28 @@ pub open spec fn tab_ok(
     defs: Seq<Vec<Att>>,
     mk: Seq<Vec<bool>>,
 ) -> bool {
-    &&& ss.len() == es.len() == rs.len() == ws.len() == en.len() == defs.len() == mk.len()
+    &&& tab_shape(o, ss, es, rs, ws, en, defs)
+    &&& mk.len() == ws.len()
+    &&& forall|k: int|
+        #![trigger ws[k]]
+        0 <= k < ws.len() ==> {
+            let v = ws[k].3;
+            &&& mk[k]@.len() == v.len()
+            &&& forall|q: int| 0 <= q < v.len() ==> #[trigger] mk[k]@[q] == (root_has_refs(rs[k]) && vbad(o, v[q], rs[k].0))
+        }
+}
+
+/// The tables `en` and `defs` hold, for each root, its element type and its definitions' names.
+pub open spec fn tab_shape(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+) -> bool {
+    &&& ss.len() == es.len() == rs.len() == ws.len() == en.len() == defs.len()
     &&& forall|k: int|
         #![trigger ws[k]]
         0 <= k < ws.len() ==> {
@@ -53,16 +74,14 @@ pub open spec fn tab_ok(
             &&& rs[k].3 == o.subrange(ss[k] as int, es[k] as int)
             &&& en[k].start == en0 && en[k].name_end == en1
             &&& defs[k]@.len() == v.len()
-            &&& mk[k]@.len() == v.len()
             &&& forall|q: int| 0 <= q < v.len() ==> (#[trigger] defs[k]@[q]).start == v[q].ns && defs[k]@[q].name_end == v[q].ne
-            &&& forall|q: int| 0 <= q < v.len() ==> #[trigger] mk[k]@[q] == (root_has_refs(rs[k]) && vbad(o, v[q], rs[k].0))
         }
 }
 
 /// The tables' names are the walks'.
-proof fn lemma_tab_names(o: Seq<u32>, ss: Seq<usize>, es: Seq<usize>, rs: Seq<DefaultRoot>, ws: Seq<RootWalk>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, k: int)
+pub proof fn lemma_tab_names(o: Seq<u32>, ss: Seq<usize>, es: Seq<usize>, rs: Seq<DefaultRoot>, ws: Seq<RootWalk>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, k: int)
     requires
-        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        tab_shape(o, ss, es, rs, ws, en, defs),
         0 <= k < ws.len(),
     ensures
         key(o, en, k) == o.subrange(ws[k].0, ws[k].1),
@@ -103,7 +122,7 @@ pub proof fn lemma_firstkq_decl(
     q: int,
 )
     requires
-        tab_ok(o, ss, es, rs, ws, en, defs, mk),
+        tab_shape(o, ss, es, rs, ws, en, defs),
         0 <= k < ws.len(),
         0 <= q < ws[k].3.len(),
     ensures
@@ -313,7 +332,7 @@ proof fn lemma_defs_front(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
 
 /// The definitions from `b` cover their names, and each is at least two characters long.
 #[verifier::spinoff_prover]
-proof fn lemma_defs_weight(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
+pub proof fn lemma_defs_weight(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
     requires
         defs_ok(t, b, c, v),
     ensures
@@ -490,7 +509,7 @@ pub open spec fn groups_sorted(t: Seq<u32>, gs: Seq<crate::firstdef::BGroup>) ->
 }
 
 /// The sum of `f` over `0..n` depends only on `f`'s first `n` entries.
-proof fn lemma_frange_same(f1: Seq<nat>, f2: Seq<nat>, n: int)
+pub proof fn lemma_frange_same(f1: Seq<nat>, f2: Seq<nat>, n: int)
     requires
         n <= f1.len(),
         n <= f2.len(),
@@ -550,7 +569,7 @@ pub open spec fn att_name_eq(t: Seq<u32>, x: Att, a: Seq<u32>) -> bool {
 }
 
 /// `bg_cost` grows with its sizes.
-proof fn lemma_bg_mono(we: nat, n: nat, w: nat, we2: nat, w2: nat)
+pub proof fn lemma_bg_mono(we: nat, n: nat, w: nat, we2: nat, w2: nat)
     requires
         we <= we2,
         w <= w2,
@@ -799,6 +818,7 @@ pub fn oosb_table(
                 + crate::oosbroot::mark_extra(crate::dtree::lens(tv), crate::rgraph::rw(ro, ro.len() as int), gb.gnm@.len() as nat, o@.len() as int),
         ),
 {
+    hide(crate::dtag::gsize);
     hide(crate::dfltall::root_bound);
     hide(crate::getab::ge_ok_s);
     hide(crate::gepos::gpos_ok);
@@ -808,6 +828,7 @@ pub fn oosb_table(
     hide(crate::atroots::roots_list);
     hide(crate::getab::ge_ok);
     hide(tab_ok);
+    hide(tab_shape);
     hide(crate::oosbroot::mark_extra);
     let ghost rs = dtd_roots(sa, x0);
     let ghost lt = crate::dtree::lens(tv);
@@ -830,6 +851,7 @@ pub fn oosb_table(
         assert(rs.subrange(0, 0) =~= Seq::<DefaultRoot>::empty());
         assert(tab_ok(o@, ss@.subrange(0, 0), es@.subrange(0, 0), rs.subrange(0, 0), Seq::empty(), Seq::empty(), Seq::empty(), Seq::empty())) by {
             reveal(tab_ok);
+            reveal(tab_shape);
         }
     }
     let n = ss.len();
@@ -968,6 +990,7 @@ pub fn oosb_table(
         }
         assert forall|k2: int| 0 <= k2 < en@.len() implies (#[trigger] mk@[k2])@.len() == defs@[k2]@.len() by {
             reveal(tab_ok);
+            reveal(tab_shape);
             assert(ws[k2] == ws[k2]);
         }
     }
@@ -982,6 +1005,7 @@ pub fn oosb_table(
                     assert(mk@[k]@[q]);
                     assert(tab_ok(o@, ss@, es@, rs, ws, en@, defs@, mk@));
                     reveal(tab_ok);
+                    reveal(tab_shape);
                     assert(ws[k] == ws[k]);
                     assert(root_has_refs(rs[k]));
                 }

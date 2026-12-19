@@ -218,7 +218,7 @@ pub open spec fn bw_rate(l: nat, k: nat) -> nat {
 }
 
 /// A tag's check, and a step of the walk, fit the walk's rate per character of the tag.
-proof fn lemma_tag_cost_b(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int, k: nat, l: nat, c: nat)
+pub proof fn lemma_tag_cost_b(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int, k: nat, l: nat, c: nat)
     requires
         tag_parts(t, i, m, v, lo, hi, cl, j),
         t.len() <= l,

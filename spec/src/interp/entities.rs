@@ -8529,7 +8529,7 @@ proof fn lemma_doc_part_iff(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<Re
 }
 
 /// `lemma_doc_part_iff` for every measure.
-proof fn lemma_doc_part_all(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, b: Budget)
+pub proof fn lemma_doc_part_all(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>, b: Budget)
     requires
         doc_split_raw(s, x, i, j),
         p_element()(s.subrange(i, j)),

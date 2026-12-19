@@ -493,7 +493,7 @@ pub open spec fn wsum(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, m: int) -> in
 }
 
 /// Marking a node done adds its replacement text's length.
-proof fn lemma_wsum_update(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, v: int, m: int)
+pub proof fn lemma_wsum_update(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, v: int, m: int)
     requires
         0 <= v < done.len(),
         0 <= m <= done.len(),
@@ -523,7 +523,7 @@ pub open spec fn rlsum(rts: Seq<Option<Vec<u32>>>, j: int) -> int
 }
 
 /// The nodes done weigh at most twice the entries.
-proof fn lemma_wsum_le(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, k: int)
+pub proof fn lemma_wsum_le(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, k: int)
     requires
         0 <= k,
         2 * k <= done.len(),
@@ -551,7 +551,7 @@ proof fn lemma_wsum_le(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, k: int)
 }
 
 /// The replacement texts' lengths are within `rw`.
-proof fn lemma_rlsum_rw(rts: Seq<Option<Vec<u32>>>, j: int)
+pub proof fn lemma_rlsum_rw(rts: Seq<Option<Vec<u32>>>, j: int)
     requires
         0 <= j <= rts.len(),
     ensures
@@ -882,7 +882,7 @@ pub fn summaries(
 }
 
 /// Nothing done weighs nothing.
-proof fn lemma_wsum_zero(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, m: int)
+pub proof fn lemma_wsum_zero(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, m: int)
     requires
         0 <= m <= done.len(),
         forall|v: int| 0 <= v < done.len() ==> !#[trigger] done[v],
@@ -1086,7 +1086,7 @@ pub fn measure_roots(
 }
 
 /// The parts of `measure_roots`' cost add up within `mr_cost`.
-proof fn lemma_mr_parts(sp: Seq<(bool, usize, usize)>, l: int, n: int, w: int, lg: int, c1: int, c2: int, c3: int, c4: int, c5: int, k: int)
+pub proof fn lemma_mr_parts(sp: Seq<(bool, usize, usize)>, l: int, n: int, w: int, lg: int, c1: int, c2: int, c3: int, c4: int, c5: int, k: int)
     requires
         ssum(sp) <= l,
         sp.len() <= l,

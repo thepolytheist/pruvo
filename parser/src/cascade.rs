@@ -149,6 +149,7 @@ pub open spec fn pass_ok(t: Seq<u32>, b: Budget, u: Upto) -> bool {
     &&& skeleton_ok(t, u.skel->Some_0)
     &&& xstate_ok(t, u.skel->Some_0, b, u.st->Some_0)
     &&& p_doc_ok(t)
+    &&& pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(u.skel->Some_0)))
 }
 
 /// The cost of Check A on the document `t` with the skeleton `s`.
@@ -337,6 +338,152 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
         None
     };
     (Upto { stop, skel: Some(s), st: Some(x) }, Ghost(ca + c5 + c6 + c7))
+}
+
+/// **`spec_document_result` through the tree's limits**: `upto_oos`, then whether the tree's
+/// measures exceed the budget's depth, count or size (`outcome::tree_exceeds`).
+pub open spec fn upto_limits(s0: Seq<u32>, b: Budget) -> Option<Outcome> {
+    let t = le_norm(s0);
+    if upto_oos(s0, b) is Some {
+        upto_oos(s0, b)
+    } else if pruvo_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionDepth) {
+        Some(Outcome::ResourceLimit(Limit::EntityExpansionDepth))
+    } else if pruvo_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionCount) {
+        Some(Outcome::ResourceLimit(Limit::EntityExpansionCount))
+    } else if pruvo_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionSize) {
+        Some(Outcome::ResourceLimit(Limit::EntityExpansionSize))
+    } else {
+        None
+    }
+}
+
+/// When `upto_limits` decides the document, that is the spec's outcome.
+pub proof fn lemma_upto_limits(s0: Seq<u32>, b: Budget)
+    ensures
+        upto_limits(s0, b) matches Some(o) ==> spec_document_result(s0, b) == o,
+{
+    hide(p_document);
+    hide(spec_int_subset_result);
+    hide(cat);
+    hide(star);
+    hide(spec_expansion_result);
+    hide(entities_element_type_match);
+    hide(ns_qnames);
+    hide(ns_ncnames);
+    hide(out_of_scope_unread);
+    hide(wfc_entity_declared);
+    hide(wfc_parsed_entity);
+    hide(wfc_no_external_entity_references);
+    hide(wfc_no_lt_in_attribute_values);
+    hide(le_norm);
+    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(pruvo_spec::outcome::nsc_rule_of);
+    hide(pruvo_spec::outcome::document_of);
+    lemma_upto_oos(s0, b);
+}
+
+/// What the cascade through the tree's limits may cost: through `OUT-OF-SCOPE-UNREAD-ENTITY`, and
+/// the limits' stage (`tlimits::tl_cost`) when it got that far.
+pub open spec fn limits_cost(t: Seq<u32>, b: Budget, sk: Option<Skeleton>, st: Option<XState>) -> int {
+    upto_cost(t, b, sk, st) + match (sk, st) {
+        (Some(s), Some(x)) => crate::tlimits::tl_cost(t, s, x),
+        _ => 0,
+    }
+}
+
+/// **The cascade through the tree's limits** on the document `s0`, whose line ends are normalized
+/// in `t`, under the budget `b`: where it stops is `upto_limits`. When it does not stop, it hands on
+/// the skeleton and the expansion stage's state.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub fn upto_limits_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto, Ghost<nat>))
+    requires
+        t@ == le_norm(s0),
+        sizes_ok(t@),
+    ensures
+        r.0.stop matches Some(x) ==> upto_limits(s0, b) == Some(stop_view(x)),
+        r.0.stop is None ==> upto_limits(s0, b) is None,
+        r.0.stop is None ==> pass_ok(t@, b, r.0),
+        r.0.st is Some ==> r.0.skel is Some,
+        r.1@ <= limits_cost(t@, b, r.0.skel, r.0.st),
+{
+    hide(upto_oos);
+    hide(upto_limits);
+    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(upto_cost);
+    hide(limits_cost);
+    hide(crate::tlimits::tl_cost);
+    hide(pass_ok);
+    hide(le_norm);
+    hide(sizes_ok);
+    hide(skeleton_ok);
+    hide(xstate_ok);
+    hide(p_doc_ok);
+    let (u, Ghost(c0)) = upto_oos_x(t, b, Ghost(s0));
+    proof {
+        if u.skel is Some && u.st is Some {
+            crate::tlimits::lemma_tl_cost_nonneg(t@, u.skel->Some_0, u.st->Some_0);
+        }
+    }
+    if u.stop.is_some() {
+        proof {
+            reveal(upto_limits);
+            reveal(limits_cost);
+        }
+        return (u, Ghost(c0));
+    }
+    let (s, x) = match (&u.skel, &u.st) {
+        (Some(s), Some(x)) => (s, x),
+        _ => {
+            proof {
+                reveal(pass_ok);
+                assert(false);
+            }
+            return (u, Ghost(c0));
+        },
+    };
+    proof {
+        reveal(pass_ok);
+        lemma_oos_passed(s0, b);
+    }
+    let (fl, Ghost(c1)) = crate::tlimits::tree_limits_x(t, s, b, x, Ghost(s0));
+    let stop = if fl.0 {
+        Some(Stop::Limit(Limit::EntityExpansionDepth))
+    } else if fl.1 {
+        Some(Stop::Limit(Limit::EntityExpansionCount))
+    } else if fl.2 {
+        Some(Stop::Limit(Limit::EntityExpansionSize))
+    } else {
+        None
+    };
+    proof {
+        reveal(upto_limits);
+        reveal(limits_cost);
+    }
+    (Upto { stop, skel: u.skel, st: u.st }, Ghost(c0 + c1))
+}
+
+/// A document `upto_oos` does not decide meets `OUT-OF-SCOPE-UNREAD-ENTITY`'s condition.
+proof fn lemma_oos_passed(s0: Seq<u32>, b: Budget)
+    requires
+        upto_oos(s0, b) is None,
+    ensures
+        !out_of_scope_unread(s0),
+{
+    hide(p_document);
+    hide(spec_int_subset_result);
+    hide(cat);
+    hide(star);
+    hide(spec_expansion_result);
+    hide(entities_element_type_match);
+    hide(ns_qnames);
+    hide(ns_ncnames);
+    hide(out_of_scope_unread);
+    hide(wfc_entity_declared);
+    hide(wfc_parsed_entity);
+    hide(wfc_no_external_entity_references);
+    hide(wfc_no_lt_in_attribute_values);
+    hide(le_norm);
 }
 
 } // verus!

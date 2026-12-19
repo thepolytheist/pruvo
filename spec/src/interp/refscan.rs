@@ -2003,7 +2003,7 @@ pub open spec fn tag_plain(c: u32) -> bool {
     c != 0x22 && c != 0x27 && c != 0x3E
 }
 
-pub(crate) proof fn lemma_scan_tag_plain(cr: bool, s: Seq<u32>)
+pub proof fn lemma_scan_tag_plain(cr: bool, s: Seq<u32>)
     requires
         forall|i: int| 0 <= i < s.len() ==> tag_plain(#[trigger] s[i]),
     ensures
@@ -2034,7 +2034,7 @@ pub(crate) proof fn lemma_lcons_tag_lit(cr: bool, t: Seq<u32>)
 }
 
 /// The keywords and punctuation of [52]-[60] leave a tag as they are.
-pub(crate) proof fn lemma_lcons_attlist_lits(cr: bool)
+pub proof fn lemma_lcons_attlist_lits(cr: bool)
     ensures
         lcons(cr, lit(str("<!ATTLIST")), Sc::Tag, Sc::Tag),
         lcons(cr, lit(str("#REQUIRED")), Sc::Tag, Sc::Tag),
@@ -2088,7 +2088,7 @@ pub(crate) proof fn lemma_lcons_attlist_lits(cr: bool)
 }
 
 /// [54] `AttType` leaves a tag as it is.
-pub(crate) proof fn lemma_lcons_att_type(cr: bool)
+pub proof fn lemma_lcons_att_type(cr: bool)
     ensures
         lcons(cr, p_att_type(), Sc::Tag, Sc::Tag),
 {
@@ -2168,7 +2168,7 @@ pub(crate) proof fn lemma_lcons_att_type(cr: bool)
 }
 
 /// [53] `AttDef` leaves a tag as it is, emitting the references of its default value.
-pub(crate) proof fn lemma_tcons_att_def(cr: bool)
+pub proof fn lemma_tcons_att_def(cr: bool)
     ensures
         tcons(cr, att_def_t(np(), cleaf(cr), eleaf(cr, true)), Sc::Tag, Sc::Tag),
 {
@@ -2247,7 +2247,7 @@ pub(crate) proof fn lemma_tcons_attlist(cr: bool)
 }
 
 /// The traced [53] has a trace exactly for the strings of [53].
-pub(crate) proof fn lemma_tagree_att_def(cr: bool)
+pub proof fn lemma_tagree_att_def(cr: bool)
     ensures
         tagree(att_def_t(np(), cleaf(cr), eleaf(cr, true)), p_att_def()),
 {

@@ -58,7 +58,7 @@ pub proof fn lemma_rw_elem(rts: Seq<Option<Vec<u32>>>, j: int, n: int)
 }
 
 /// The element types of the groups, in order.
-fn group_types(gs: &[BGroup]) -> (r: (Vec<Att>, Ghost<nat>))
+pub fn group_types(gs: &[BGroup]) -> (r: (Vec<Att>, Ghost<nat>))
     ensures
         r.0@.len() == gs@.len(),
         forall|i: int| 0 <= i < gs@.len() ==> #[trigger] r.0@[i] == gs@[i].e,

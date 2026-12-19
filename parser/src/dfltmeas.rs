@@ -68,7 +68,7 @@ pub open spec fn dmeas_bound(n: nat, l: nat, t: nat, r: int, d: int) -> int {
 }
 
 /// One root's graph and summary are within `dmeas_bound`.
-proof fn lemma_dmeas_cost(rg: &crate::dfltchecks::RootGraph, n: nat, tv: Seq<Seq<u32>>, r: int, d: int, cg: int, cm: int)
+pub proof fn lemma_dmeas_cost(rg: &crate::dfltchecks::RootGraph, n: nat, tv: Seq<Seq<u32>>, r: int, d: int, cg: int, cm: int)
     requires
         rg.gn.names.v@.len() <= lens(tv),
         rg.rts@.len() == n,
@@ -281,7 +281,7 @@ proof fn lemma_rwr_mono(rs: Seq<DefaultRoot>, a: int, b: int)
 }
 
 /// A root among the first `m` that passes constraint `c` passes it on its own.
-proof fn lemma_roots_ok_at(c: int, rs: Seq<DefaultRoot>, m: int, k: int)
+pub proof fn lemma_roots_ok_at(c: int, rs: Seq<DefaultRoot>, m: int, k: int)
     requires
         roots_ok(c, rs, m),
         0 <= k < m,

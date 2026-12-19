@@ -46,7 +46,7 @@ use pruvo_spec::expansion::{
 use pruvo_spec::interp::entities::{constraint, constraint_rule, dflt_upto, lim_of};
 use pruvo_spec::interp::measure::Sx;
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{caps_ok, cv, le_c, summ_ok, sv};
+use pruvo_spec::interp::measure::{caps_of, caps_ok, cv, le_c, summ_ok, sv};
 use pruvo_spec::interp::params::ReadBX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::params::rbx_view;
@@ -301,7 +301,7 @@ pub fn limits_of(
     xg: &XGraph,
     Ghost(bs): Ghost<Seq<int>>,
     Ghost(ns): Ghost<Seq<RefT>>,
-) -> (r: ((bool, bool, bool), Ghost<nat>))
+) -> (r: ((bool, bool, bool), Sx, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
@@ -313,7 +313,9 @@ pub fn limits_of(
         constraint(0)(t@),
     ensures
         forall|l: Limit| #[trigger] lim_of(r.0, l) == exceeds(t@, b, l),
-        r.1@ <= limits_cost(t@, *s, o@, d, xg),
+        summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(t@, m), sv(r.1), caps_of(b)),
+        le_c(sv(r.1), caps_of(b)),
+        r.2@ <= limits_cost(t@, *s, o@, d, xg),
 {
     hide(dtd_read_b);
     hide(rest_ok);
@@ -350,14 +352,14 @@ pub fn limits_of(
     }
     match (se, sd) {
         (Some(se), Some(sd)) => {
-            let fl = doc_limits(um, sd, se, b, Ghost(t@), Ghost(xs), Ghost(i as int), Ghost(j as int), Ghost(ns));
-            (fl, Ghost(c2 + c3 + 1))
+            let (fl, dm) = doc_limits(um, sd, se, b, Ghost(t@), Ghost(xs), Ghost(i as int), Ghost(j as int), Ghost(ns));
+            (fl, dm, Ghost(c2 + c3 + 1))
         },
         _ => {
             proof {
                 assert(false);
             }
-            ((false, false, false), Ghost(0nat))
+            ((false, false, false), None, Ghost(0nat))
         },
     }
 }
@@ -421,12 +423,16 @@ pub struct XState {
     pub d: DtdRest,
     pub xg: XGraph,
     pub bs: Ghost<Seq<int>>,
+    /// The summary of the document's measures (`expansion::doc_measures`), capped by the budget.
+    pub dm: Sx,
 }
 
 /// What the expansion stage's state says of the document `t` with the skeleton `s` and budget `b`.
 pub open spec fn xstate_ok(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> bool {
     &&& rest_ok(t, s, b, x.o@, &x.d)
     &&& xgraph_ok(&x.d, x.o@, &x.xg, x.bs@)
+    &&& summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(t, m), sv(x.dm), caps_of(b))
+    &&& le_c(sv(x.dm), caps_of(b))
 }
 
 /// **The outcome of expansion of the document `t` with the skeleton `s` and the budget `b`**
@@ -492,7 +498,7 @@ pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         }
         return (ExpansionResult::NotWellFormed(rule), None, Ghost(c0 + cl + c1 + 1));
     }
-    let (fl, Ghost(c2)) = limits_of(t, s, b, o.as_slice(), um, &d, &xg, Ghost(bs), Ghost(ns));
+    let (fl, dm, Ghost(c2)) = limits_of(t, s, b, o.as_slice(), um, &d, &xg, Ghost(bs), Ghost(ns));
     let r = if fl.0 {
         ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
     } else if fl.1 {
@@ -509,7 +515,7 @@ pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         assert(crate::declchecks::raw_graph_ok(&d.tr, &rg, xw.0, xw.1, d.ge.gnm@, d.tv@));
         crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
     }
-    let st = XState { o, d, xg, bs: Ghost(bs) };
+    let st = XState { o, d, xg, bs: Ghost(bs), dm };
     proof {
         assert(xstate_ok(t@, *s, b, st)) by {
             reveal(xstate_ok);
