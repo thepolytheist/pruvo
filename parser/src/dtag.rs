@@ -226,4 +226,151 @@ pub proof fn lemma_kept_summ(
     }
 }
 
+// --- One tag's defaults --------------------------------------------------------------------------------
+
+/// The measures of the default of each attribute of the element type `n`.
+pub open spec fn pa_n(sa: bool, x0: Seq<u32>, n: Seq<u32>) -> crate::treesum::PItem {
+    |a: Seq<u32>| |m: (nat, nat, nat)| pruvo_spec::defaults::att_default_measure(sa, x0, n, a, m)
+}
+
+/// **The defaults a tag with the names `ns` receives, measured (`treetags::names_dm`), are those of
+/// any list `l` of them, once each, combined in its order.**
+pub proof fn lemma_ndm_list(sa: bool, x0: Seq<u32>, ns: Seq<Seq<u32>>, l: Seq<Seq<u32>>, m: (nat, nat, nat))
+    requires
+        ns.len() >= 1,
+        l.no_duplicates(),
+        forall|a: Seq<u32>|
+            #[trigger] l.contains(a) <==> (pruvo_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)),
+    ensures
+        pruvo_spec::interp::treetags::names_dm(sa, x0, ns, m) == crate::treesum::fold_ms(pa_n(sa, x0, ns[0]), l)(m),
+{
+    hide(pruvo_spec::defaults::att_default_measure);
+    hide(pruvo_spec::defaults::has_default);
+    let p = pa_n(sa, x0, ns[0]);
+    if pruvo_spec::interp::treetags::names_dm(sa, x0, ns, m) {
+        let (as_, ms) = choose|as_: Seq<Seq<u32>>, ms: Seq<(nat, nat, nat)>|
+            #![trigger pruvo_spec::expansion::combine_measures(ms), as_.len()]
+            pruvo_spec::interp::treetags::ndm_body(sa, x0, ns, m, as_, ms);
+        assert forall|i: int| 0 <= i < as_.len() implies p(as_[i])(#[trigger] ms[i]) by {
+            assert(pruvo_spec::defaults::att_default_measure(sa, x0, ns[0], as_[i], ms[i]));
+        }
+        assert forall|a: Seq<u32>| #[trigger] as_.contains(a) <==> l.contains(a) by {}
+        let ml = pruvo_spec::interp::treemeasure::lemma_reorder(p, as_, ms, l);
+        assert(crate::treesum::fold_ms(p, l)(pruvo_spec::expansion::combine_measures(ml)));
+    }
+    if crate::treesum::fold_ms(p, l)(m) {
+        let ms = choose|ms: Seq<(nat, nat, nat)>|
+            #![trigger pruvo_spec::expansion::combine_measures(ms)]
+            pruvo_spec::interp::treemeasure::ms_for(p, l, ms) && m == pruvo_spec::expansion::combine_measures(ms);
+        assert forall|i: int| 0 <= i < l.len() implies #[trigger] pruvo_spec::defaults::att_default_measure(sa, x0, ns[0], l[i], ms[i]) by {
+            assert(p(l[i])(ms[i]));
+        }
+        assert(pruvo_spec::interp::treetags::ndm_body(sa, x0, ns, m, l, ms));
+    }
+}
+
+/// What one summary adds to the sums.
+pub open spec fn contrib(e: Option<(nat, nat, nat)>) -> (nat, nat, nat, nat) {
+    match e {
+        None => (0nat, 1nat, 0nat, 0nat),
+        Some(x) => (x.0, 0nat, x.1, x.2),
+    }
+}
+
+/// Sums, part by part.
+pub open spec fn add4(a: (nat, nat, nat, nat), b: (nat, nat, nat, nat)) -> (nat, nat, nat, nat) {
+    (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3)
+}
+
+/// Keeping what `f` does not.
+pub open spec fn neg(f: Seq<bool>) -> Seq<bool> {
+    Seq::new(f.len(), |i: int| !f[i])
+}
+
+/// Keeping all `n`.
+pub open spec fn all_t(n: nat) -> Seq<bool> {
+    Seq::new(n, |i: int| true)
+}
+
+/// **All the sums are those of what is kept and of what is not.**
+pub proof fn lemma_gt_split(es: Seq<Option<(nat, nat, nat)>>, f: Seq<bool>, k: int)
+    requires
+        0 <= k <= f.len(),
+    ensures
+        gt(es, all_t(f.len()), k) == add4(gt(es, neg(f), k), gt(es, f, k)),
+    decreases k,
+{
+    if k > 0 {
+        lemma_gt_split(es, f, k - 1);
+    }
+}
+
+/// Marking one more summary adds it to the sums.
+pub proof fn lemma_gt_mark(es: Seq<Option<(nat, nat, nat)>>, f: Seq<bool>, z: int, k: int)
+    requires
+        0 <= z < f.len(),
+        !f[z],
+        0 <= k <= f.len(),
+    ensures
+        gt(es, f.update(z, true), k) == if z < k { add4(gt(es, f, k), contrib(es[z])) } else { gt(es, f, k) },
+    decreases k,
+{
+    if k > 0 {
+        lemma_gt_mark(es, f, z, k - 1);
+    }
+}
+
+/// The kept names are among the names, once each, and every kept name is there.
+pub proof fn lemma_kept(nm: Seq<Seq<u32>>, keep: Seq<bool>, k: int)
+    requires
+        0 <= k <= nm.len(),
+        k <= keep.len(),
+        nm.no_duplicates(),
+    ensures
+        kept(nm, keep, k).no_duplicates(),
+        forall|a: Seq<u32>| #[trigger] kept(nm, keep, k).contains(a) <==> exists|i: int| 0 <= i < k && keep[i] && nm[i] == a,
+    decreases k,
+{
+    if k > 0 {
+        lemma_kept(nm, keep, k - 1);
+        let a0 = kept(nm, keep, k - 1);
+        if keep[k - 1] {
+            let x = nm[k - 1];
+            assert(!a0.contains(x)) by {
+                if a0.contains(x) {
+                    let i = choose|i: int| 0 <= i < k - 1 && keep[i] && nm[i] == x;
+                }
+            }
+            assert(a0.push(x).no_duplicates()) by {
+                assert forall|i: int, j: int| 0 <= i < a0.push(x).len() && 0 <= j < a0.push(x).len() && i != j implies a0.push(x)[i] != a0.push(x)[j] by {
+                    if i < a0.len() && j < a0.len() {
+                    } else if i < a0.len() {
+                        assert(a0.contains(a0[i]));
+                    } else {
+                        assert(a0.contains(a0[j]));
+                    }
+                }
+            }
+            assert forall|a: Seq<u32>| #[trigger] a0.push(x).contains(a) <==> exists|i: int| 0 <= i < k && keep[i] && nm[i] == a by {
+                if a0.push(x).contains(a) {
+                    let j = choose|j: int| 0 <= j < a0.push(x).len() && a0.push(x)[j] == a;
+                    if j < a0.len() {
+                        assert(a0.contains(a));
+                    }
+                }
+                if exists|i: int| 0 <= i < k && keep[i] && nm[i] == a {
+                    let i = choose|i: int| 0 <= i < k && keep[i] && nm[i] == a;
+                    if i < k - 1 {
+                        assert(a0.contains(a));
+                        let j = choose|j: int| 0 <= j < a0.len() && a0[j] == a;
+                        assert(a0.push(x)[j] == a);
+                    } else {
+                        assert(a0.push(x)[a0.len() as int] == a);
+                    }
+                }
+            }
+        }
+    }
+}
+
 } // verus!
