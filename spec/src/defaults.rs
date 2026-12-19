@@ -125,13 +125,14 @@ pub open spec fn tag_names_t() -> Traced<Seq<u32>> {
 /// DTD as read, to one element (decision 0012, point 3): the depth and count of expanding its
 /// references over the declarations read before `r` (where they bind, decision 0009), as
 /// `expansion::root_measure` measures them, and as size the value as written between its quotes
-/// plus every replacement text those expansions copy. That bounds the applied value, before or
-/// after its spaces are collapsed, and the work of expanding it again.
+/// plus every replacement text those expansions copy, plus one for the attribute it adds to the
+/// element (ledger 0061). That bounds the applied value, before or after its spaces are collapsed,
+/// and the work of expanding it again, and an empty default still costs its application.
 pub open spec fn default_measure(r: DefaultRoot, v: Seq<u32>, m: (nat, nat, nat)) -> bool {
     exists|ns: Seq<(bool, Seq<u32>)>, f: nat, mm: (nat, nat, nat)|
         #![trigger att_value_t(nothing(), nothing(), name_leaf(true))(v, ns), measures_of(measure_at(r.0, f), ns, mm)]
         v.len() >= 2 && att_value_t(nothing(), nothing(), name_leaf(true))(v, ns) && measures_of(measure_at(r.0, f), ns, mm)
-            && m == (mm.0, mm.1, (v.len() - 2) as nat + mm.2)
+            && m == (mm.0, mm.1, (v.len() - 2) as nat + mm.2 + 1)
 }
 
 /// The measure `m` of applying the default value of the attribute `a` of the element type `n`

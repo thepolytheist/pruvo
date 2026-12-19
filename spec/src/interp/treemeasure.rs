@@ -79,7 +79,7 @@ pub open spec fn dm_p(y: Seq<u32>, v: Seq<u32>) -> spec_fn((nat, nat, nat)) -> b
     |m: (nat, nat, nat)| exists|ns: Seq<(bool, Seq<u32>)>, f: nat, mm: (nat, nat, nat)|
         #![trigger att_value_t(nothing(), nothing(), name_leaf(true))(v, ns), measures_of(measure_at(y, f), ns, mm)]
         v.len() >= 2 && att_value_t(nothing(), nothing(), name_leaf(true))(v, ns) && measures_of(measure_at(y, f), ns, mm)
-            && m == (mm.0, mm.1, (v.len() - 2) as nat + mm.2)
+            && m == (mm.0, mm.1, (v.len() - 2) as nat + mm.2 + 1)
 }
 
 /// `dm_p` is `default_measure`.
@@ -141,15 +141,15 @@ pub proof fn lemma_size_shift(p: spec_fn((nat, nat, nat)) -> bool, o: Option<(na
 }
 
 /// With its references `ns` (its one trace), a default value's measures are those of `ns`, with
-/// the value's length between its quotes added to the size.
+/// the value's length between its quotes, and one for its application, added to the size.
 proof fn lemma_dm_p_refs(y: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>)
     requires
         v.len() >= 2,
         forall|ns2: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(v, ns2) <==> ns2 == ns,
     ensures
-        forall|m: (nat, nat, nat)| #[trigger] dm_p(y, v)(m) <==> size_shifted(msr(y, ns), (v.len() - 2) as nat)(m),
+        forall|m: (nat, nat, nat)| #[trigger] dm_p(y, v)(m) <==> size_shifted(msr(y, ns), (v.len() - 1) as nat)(m),
 {
-    let d = (v.len() - 2) as nat;
+    let d = (v.len() - 1) as nat;
     assert forall|m: (nat, nat, nat)| #[trigger] dm_p(y, v)(m) <==> size_shifted(msr(y, ns), d)(m) by {
         if dm_p(y, v)(m) {
             let (ns2, f, mm) = choose|ns2: Seq<(bool, Seq<u32>)>, f: nat, mm: (nat, nat, nat)|
@@ -187,7 +187,7 @@ pub fn default_summary(y: &[u32], v: &[u32], b: Budget) -> (r: Sx)
                                 measure_at(y@, f),
                                 ns2,
                                 mm,
-                            ) && m == (mm.0, mm.1, (v@.len() - 2) as nat + mm.2);
+                            ) && m == (mm.0, mm.1, (v@.len() - 2) as nat + mm.2 + 1);
                     }
                 }
             }
@@ -228,7 +228,7 @@ pub fn default_summary(y: &[u32], v: &[u32], b: Budget) -> (r: Sx)
                 let t = tables_of(Ghost(y@), names, rtx);
                 split_summary(Ghost(y@), &t, refs.as_slice(), b)
             };
-            let d = v.len() - 2;
+            let d = v.len() - 1;
             let c2: u128 = b.max_size as u128 + 1;
             let r: Sx = match sk {
                 None => None,
