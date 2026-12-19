@@ -373,4 +373,192 @@ pub proof fn lemma_kept(nm: Seq<Seq<u32>>, keep: Seq<bool>, k: int)
     }
 }
 
+// --- The groups' sums -----------------------------------------------------------------------------------
+
+/// The summaries of the entries of `g`, their depths read as flags.
+pub open spec fn es_of(sums: Seq<pruvo_spec::interp::measure::Sx>, g: crate::firstdef::BGroup, c: (u128, u128, u128)) -> Seq<Option<(nat, nat, nat)>> {
+    Seq::new(g.atts@.len(), |x: int| tsum(pruvo_spec::interp::measure::sv(sums[g.atts@[x].end as int]), c.0 as nat))
+}
+
+/// The sums of a group, as numbers.
+pub open spec fn t4(t: (u128, u128, u128, u128)) -> (nat, nat, nat, nat) {
+    (t.0 as nat, t.1 as nat, t.2 as nat, t.3 as nat)
+}
+
+/// How many entries the first `k` groups hold.
+pub open spec fn gsize(gs: Seq<crate::firstdef::BGroup>, k: int) -> nat
+    decreases k,
+{
+    if k <= 0 {
+        0
+    } else {
+        gsize(gs, k - 1) + gs[k - 1].atts@.len()
+    }
+}
+
+/// A summary's contribution, as numbers.
+fn contrib_x(e: pruvo_spec::interp::measure::Sx, c0: u128) -> (r: (u128, u128, u128, u128))
+    requires
+        e matches Some(x) ==> x.0 <= c0,
+    ensures
+        t4(r) == contrib(tsum(pruvo_spec::interp::measure::sv(e), c0 as nat)),
+{
+    match e {
+        None => (0, 1, 0, 0),
+        Some(x) => (if x.0 >= c0 { 1 } else { 0 }, 0, x.1, x.2),
+    }
+}
+
+/// **The sums of every group** (`gt` over all its entries). A step and a lookup per entry, and one
+/// per group.
+#[allow(clippy::type_complexity)]
+pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::measure::Sx], c: (u128, u128, u128)) -> (r: (
+    Vec<(u128, u128, u128, u128)>,
+    Ghost<nat>,
+))
+    requires
+        pruvo_spec::interp::measure::caps_ok(c),
+        forall|i: int, x: int| 0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> (#[trigger] gs@[i].atts@[x]).end < sums@.len(),
+        forall|y: int| 0 <= y < sums@.len() ==> le_c(pruvo_spec::interp::measure::sv(#[trigger] sums@[y]), cv(c)),
+    ensures
+        r.0@.len() == gs@.len(),
+        forall|i: int|
+            0 <= i < gs@.len() ==> t4(#[trigger] r.0@[i]) == gt(es_of(sums@, gs@[i], c), all_t(gs@[i].atts@.len()), gs@[i].atts@.len() as int),
+        r.1@ <= gsize(gs@, gs@.len() as int) + 2 * gs@.len() + 1,
+{
+    let mut out: Vec<(u128, u128, u128, u128)> = Vec::new();
+    let mut i: usize = 0;
+    let ghost mut cost: nat = 0;
+    while i < gs.len()
+        invariant
+            pruvo_spec::interp::measure::caps_ok(c),
+            forall|i2: int, x: int| 0 <= i2 < gs@.len() && 0 <= x < gs@[i2].atts@.len() ==> (#[trigger] gs@[i2].atts@[x]).end < sums@.len(),
+            forall|y: int| 0 <= y < sums@.len() ==> le_c(pruvo_spec::interp::measure::sv(#[trigger] sums@[y]), cv(c)),
+            i <= gs@.len(),
+            out@.len() == i,
+            forall|i2: int|
+                0 <= i2 < i ==> t4(#[trigger] out@[i2]) == gt(es_of(sums@, gs@[i2], c), all_t(gs@[i2].atts@.len()), gs@[i2].atts@.len() as int),
+            cost <= gsize(gs@, i as int) + 2 * i,
+        decreases gs@.len() - i,
+    {
+        let g = &gs[i];
+        let ghost es = es_of(sums@, *g, c);
+        let ghost al = all_t(g.atts@.len());
+        let mut t: (u128, u128, u128, u128) = (0, 0, 0, 0);
+        let mut x: usize = 0;
+        while x < g.atts.len()
+            invariant
+                pruvo_spec::interp::measure::caps_ok(c),
+                forall|x2: int| 0 <= x2 < g.atts@.len() ==> (#[trigger] g.atts@[x2]).end < sums@.len(),
+                forall|y: int| 0 <= y < sums@.len() ==> le_c(pruvo_spec::interp::measure::sv(#[trigger] sums@[y]), cv(c)),
+                es == es_of(sums@, *g, c),
+                al == all_t(g.atts@.len()),
+                x <= g.atts@.len(),
+                t4(t) == gt(es, al, x as int),
+                t.0 <= x && t.1 <= x,
+                t.2 <= x * 0x1_0000_0000_0000_0000 && t.3 <= x * 0x1_0000_0000_0000_0000,
+                cost <= gsize(gs@, i as int) + 2 * i + x,
+            decreases g.atts@.len() - x,
+        {
+            let y = g.atts[x].end;
+            let e = sums[y];
+            proof {
+                assert(g.atts@[x as int].end < sums@.len());
+                assert(le_c(pruvo_spec::interp::measure::sv(sums@[y as int]), cv(c)));
+            }
+            let d = contrib_x(e, c.0);
+            proof {
+                assert(es[x as int] == tsum(pruvo_spec::interp::measure::sv(e), c.0 as nat));
+                assert(al[x as int]);
+                assert((x + 1) * 0x1_0000_0000_0000_0000 == x * 0x1_0000_0000_0000_0000 + 0x1_0000_0000_0000_0000) by (nonlinear_arith);
+                assert(x * 0x1_0000_0000_0000_0000 <= 0xFFFF_FFFF_FFFF_FFFF * 0x1_0000_0000_0000_0000) by (nonlinear_arith)
+                    requires
+                        x <= 0xFFFF_FFFF_FFFF_FFFF,
+                ;
+            }
+            t = (t.0 + d.0, t.1 + d.1, t.2 + d.2, t.3 + d.3);
+            proof {
+                cost = cost + 1;
+            }
+            x += 1;
+        }
+        out.push(t);
+        proof {
+            assert(gsize(gs@, i + 1) == gsize(gs@, i as int) + g.atts@.len());
+            cost = cost + 2;
+            assert forall|i2: int| 0 <= i2 < i + 1 implies t4(#[trigger] out@[i2]) == gt(
+                es_of(sums@, gs@[i2], c),
+                all_t(gs@[i2].atts@.len()),
+                gs@[i2].atts@.len() as int,
+            ) by {
+                if i2 == i {
+                    assert(gs@[i2] == *g);
+                }
+            }
+        }
+        i += 1;
+    }
+    (out, Ghost(cost + 1))
+}
+
+/// The measures of each item, their depths read as flags.
+pub open spec fn tpi(p: crate::treesum::PItem, c0: nat) -> crate::treesum::PItem {
+    |a: Seq<u32>| tp(p(a), c0)
+}
+
+/// **Reading depths as flags commutes with folding.**
+pub proof fn lemma_tp_fold(p: crate::treesum::PItem, l: Seq<Seq<u32>>, c0: nat, m: (nat, nat, nat))
+    requires
+        c0 >= 1,
+    ensures
+        tp(crate::treesum::fold_ms(p, l), c0)(m) == crate::treesum::fold_ms(tpi(p, c0), l)(m),
+    decreases l.len(),
+{
+    let q = tpi(p, c0);
+    if l.len() == 0 {
+        assert(l =~= Seq::<Seq<u32>>::empty());
+        crate::treesum::lemma_fold_empty(q, m);
+        if tp(crate::treesum::fold_ms(p, l), c0)(m) {
+            let m0 = choose|m0: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(p, l)(m0) && m == thm(m0, c0);
+            crate::treesum::lemma_fold_empty(p, m0);
+        }
+        if m == (0nat, 0nat, 0nat) {
+            crate::treesum::lemma_fold_empty(p, (0nat, 0nat, 0nat));
+            assert(thm((0nat, 0nat, 0nat), c0) == (0nat, 0nat, 0nat));
+            assert(crate::treesum::fold_ms(p, l)((0nat, 0nat, 0nat)));
+            assert(tp(crate::treesum::fold_ms(p, l), c0)(m));
+        }
+    } else {
+        let a = l.drop_last();
+        let x = l.last();
+        assert(l == a + seq![x]);
+        assert forall|y: (nat, nat, nat)| #[trigger] tp(crate::treesum::fold_ms(p, a), c0)(y) == crate::treesum::fold_ms(q, a)(y) by {
+            lemma_tp_fold(p, a, c0, y);
+        }
+        assert forall|y: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(p, seq![x])(y) == p(x)(y) by {
+            crate::treesum::lemma_fold_one(p, x, y);
+        }
+        assert forall|y: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(q, seq![x])(y) == q(x)(y) by {
+            crate::treesum::lemma_fold_one(q, x, y);
+        }
+        assert forall|y: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(p, l)(y) == comb(crate::treesum::fold_ms(p, a), p(x))(y) by {
+            crate::treesum::lemma_fold_cat(p, a, seq![x], y);
+            crate::treesum::lemma_comb_ext(crate::treesum::fold_ms(p, a), crate::treesum::fold_ms(p, seq![x]), crate::treesum::fold_ms(p, a), p(x), y);
+        }
+        crate::treesum::lemma_fold_cat(q, a, seq![x], m);
+        crate::treesum::lemma_comb_ext(crate::treesum::fold_ms(q, a), crate::treesum::fold_ms(q, seq![x]), tp(crate::treesum::fold_ms(p, a), c0), tp(p(x), c0), m);
+        lemma_tp_comb(crate::treesum::fold_ms(p, a), p(x), c0, m);
+        // `tp` of two sets with the same measures has the same measures.
+        if tp(crate::treesum::fold_ms(p, l), c0)(m) {
+            let m0 = choose|m0: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(p, l)(m0) && m == thm(m0, c0);
+            assert(comb(crate::treesum::fold_ms(p, a), p(x))(m0));
+            assert(tp(comb(crate::treesum::fold_ms(p, a), p(x)), c0)(m));
+        }
+        if tp(comb(crate::treesum::fold_ms(p, a), p(x)), c0)(m) {
+            let m0 = choose|m0: (nat, nat, nat)| #[trigger] comb(crate::treesum::fold_ms(p, a), p(x))(m0) && m == thm(m0, c0);
+            assert(crate::treesum::fold_ms(p, l)(m0));
+        }
+    }
+}
+
 } // verus!
