@@ -652,6 +652,7 @@ pub fn dflt_table(
         forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, res.0@, n, a) == pruvo_spec::defaults::has_default(sa, x0, n, a),
         res.0@.len() <= ss@.len(),
         forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= 4 * o@.len(),
+        crate::dtag::gsize(res.0@, res.0@.len() as int) <= 4 * o@.len(),
         forall|i: int, x: int|
             0 <= i < res.0@.len() && 0 <= x < res.0@[i].atts@.len() ==> entry_ok(
                 o@,

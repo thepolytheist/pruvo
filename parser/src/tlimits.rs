@@ -284,6 +284,34 @@ proof fn lemma_tl_ctx(t: Seq<u32>, s: Skeleton, b: Budget, x: XState)
     }
 }
 
+/// What `tree_limits_x` may cost on the document `t` with the skeleton `s` and the expansion stage's
+/// state: the default values' roots, their table and its sums, and the document element's pass
+/// (`dents::ds_cost`).
+pub open spec fn tl_cost(t: Seq<u32>, s: Skeleton, x: XState) -> int {
+    let o = x.o@;
+    let d = x.d;
+    let xg = x.xg;
+    let tv = d.tv@;
+    let rs = pruvo_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
+    let ro = xg.rts@;
+    let lt = crate::dtree::lens(tv);
+    let rr = crate::rgraph::rw(ro, ro.len() as int);
+    let nv = xg.gn.names.v@.len() as nat;
+    400 * o.len() + crate::dvtab::dt_cost(
+        o.len(),
+        rs.len(),
+        crate::theorems::roots_with_refs(rs, rs.len() as int),
+        crate::dfltmeas::dmeas_bound(d.ge.gnm@.len() as nat, lt, tv.len(), rr, o.len() as int),
+        crate::sortnames::clog(lt),
+    ) + 4 * rs.len() + 4 * o.len() + crate::dents::ds_cost(
+        crate::dwalk::dw_rate(crate::oosb::len_cap(t, &d) + 2, crate::oosb::grp_cap(t, s, o, &d), nv),
+        crate::sortnames::clog(nv) as int,
+        s.body.el_end - s.body.el_start,
+        ro.len() as int,
+        rr,
+    ) + 4
+}
+
 /// **Whether the measures of the tree of the document `s0` exceed each limit of the budget `b`**
 /// (`outcome::tree_exceeds`: depth, count, size), on `t = le_norm(s0)` with the skeleton `s` and
 /// the expansion stage's state `x`, for a document that passes every rule before them.
@@ -301,6 +329,7 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
         r.0.0 == tree_exceeds(t@, b, Limit::EntityExpansionDepth),
         r.0.1 == tree_exceeds(t@, b, Limit::EntityExpansionCount),
         r.0.2 == tree_exceeds(t@, b, Limit::EntityExpansionSize),
+        r.1@ <= tl_cost(t@, *s, *x),
 {
     hide(xstate_ok);
     hide(crate::rgraph::path_ctx);
@@ -320,6 +349,9 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
     hide(tree_exceeds);
     hide(crate::dvtab::entry_ok);
     hide(crate::dents::ds_cost);
+    hide(crate::dvtab::dt_cost);
+    hide(crate::dfltmeas::dmeas_bound);
+    hide(crate::theorems::roots_with_refs);
     let o = x.o.as_slice();
     let d = &x.d;
     let xg = &x.xg;
@@ -411,6 +443,11 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
         assert(tree_exceeds(t@, b, Limit::EntityExpansionDepth) == fl.0);
         assert(tree_exceeds(t@, b, Limit::EntityExpansionCount) == fl.1);
         assert(tree_exceeds(t@, b, Limit::EntityExpansionSize) == fl.2);
+        assert(c0 <= 400 * o@.len() + 1);
+        assert(groups@.len() <= ss@.len());
+        assert(c2 <= 2 * ss@.len() + 1);
+        assert(c3 <= 4 * o@.len() + 2 * ss@.len() + 1);
+        reveal(crate::dents::ds_cost);
     }
     (fl, Ghost(c0 + c1 + c2 + c3 + c4 + 1))
 }

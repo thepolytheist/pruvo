@@ -1293,6 +1293,32 @@ proof fn lemma_run_cost(
 /// **The groups of marked first bindings**: the declarations sorted by element type, and for each
 /// run of one element type, its definitions in one list (`flat_run`) and their first of each name
 /// that `mk` marks (`group_firsts`).
+/// The groups' sizes, one group more.
+pub proof fn lemma_gsize_push(g0: Seq<BGroup>, g1: Seq<BGroup>)
+    requires
+        g1.len() == g0.len() + 1,
+        forall|i: int| 0 <= i < g0.len() ==> #[trigger] g1[i] == g0[i],
+    ensures
+        crate::dtag::gsize(g1, g1.len() as int) == crate::dtag::gsize(g0, g0.len() as int) + g1[g0.len() as int].atts@.len(),
+{
+    lemma_gsize_same(g0, g1, g0.len() as int);
+}
+
+/// The first `k` groups' sizes depend on those groups alone.
+proof fn lemma_gsize_same(g0: Seq<BGroup>, g1: Seq<BGroup>, k: int)
+    requires
+        0 <= k <= g0.len(),
+        k <= g1.len(),
+        forall|i: int| 0 <= i < k ==> #[trigger] g1[i] == g0[i],
+    ensures
+        crate::dtag::gsize(g1, k) == crate::dtag::gsize(g0, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_gsize_same(g0, g1, k - 1);
+    }
+}
+
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) -> (res: (Vec<BGroup>, Ghost<nat>))
@@ -1306,6 +1332,7 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
         groups_x(t@, en@, defs@, mk@, res.0@),
         res.0@.len() <= en@.len(),
         forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= frange(dweights(defs@), defs@.len() as int),
+        crate::dtag::gsize(res.0@, res.0@.len() as int) <= frange(dweights(defs@), defs@.len() as int),
         res.1@ <= bg_cost(wrange(en@, 0, en@.len() as int), en@.len() as nat, frange(dweights(defs@), defs@.len() as int)),
 {
     let n = en.len();
@@ -1350,6 +1377,7 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
             r <= n,
             gs@.len() <= r,
             forall|i: int| 0 <= i < gs@.len() ==> (#[trigger] gs@[i]).atts@.len() <= lw,
+            crate::dtag::gsize(gs@, gs@.len() as int) <= fsum(w, perm@.subrange(0, r as int)),
             0 < r < n ==> key(t@, en@, perm@[r - 1] as int) != key(t@, en@, perm@[r as int] as int),
             forall|i: int, j: int|
                 0 <= i < j < gs@.len() ==> lex_le(gname(t@, #[trigger] gs@[i]), gname(t@, #[trigger] gs@[j])) && gname(t@, gs@[i]) != gname(t@, gs@[j]),
@@ -1440,6 +1468,8 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
         }
         gs.push(BGroup { e, atts });
         proof {
+            lemma_gsize_push(g0, gs@);
+            assert(fsum(w, perm@.subrange(0, r2 as int)) == fsum(w, perm@.subrange(0, r as int)) + fsum(w, perm@.subrange(r as int, r2 as int)));
             assert forall|i: int| 0 <= i < gs@.len() implies (#[trigger] gs@[i]).atts@.len() <= lw by {
                 if i < g0.len() {
                     assert(gs@[i] == g0[i]);
