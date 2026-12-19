@@ -882,7 +882,7 @@ pub fn summaries(
 }
 
 /// Nothing done weighs nothing.
-proof fn lemma_wsum_zero(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, m: int)
+pub proof fn lemma_wsum_zero(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, m: int)
     requires
         0 <= m <= done.len(),
         forall|v: int| 0 <= v < done.len() ==> !#[trigger] done[v],

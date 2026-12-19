@@ -47,7 +47,7 @@ pub open spec fn sm_ok(g: &GeTab, x: Seq<u32>, sa: bool, x0: Seq<u32>, c: (u128,
 }
 
 /// Reading the depths of the one measure `(0, 0, 0)` as flags leaves it as it is.
-proof fn lemma_tp_zero(c0: nat, m: (nat, nat, nat))
+pub proof fn lemma_tp_zero(c0: nat, m: (nat, nat, nat))
     requires
         c0 >= 1,
     ensures
@@ -61,7 +61,7 @@ proof fn lemma_tp_zero(c0: nat, m: (nat, nat, nat))
 }
 
 /// The summary of the one measure `(0, 0, 0)`.
-proof fn lemma_zero_summ(p: MRel, c: (u128, u128, u128))
+pub proof fn lemma_zero_summ(p: MRel, c: (u128, u128, u128))
     requires
         forall|m: (nat, nat, nat)| #[trigger] p(m) == (m == (0nat, 0nat, 0nat)),
     ensures
