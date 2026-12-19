@@ -332,7 +332,7 @@ proof fn lemma_defs_front(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
 
 /// The definitions from `b` cover their names, and each is at least two characters long.
 #[verifier::spinoff_prover]
-proof fn lemma_defs_weight(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
+pub proof fn lemma_defs_weight(t: Seq<u32>, b: int, c: int, v: Seq<ADef>)
     requires
         defs_ok(t, b, c, v),
     ensures
@@ -509,7 +509,7 @@ pub open spec fn groups_sorted(t: Seq<u32>, gs: Seq<crate::firstdef::BGroup>) ->
 }
 
 /// The sum of `f` over `0..n` depends only on `f`'s first `n` entries.
-proof fn lemma_frange_same(f1: Seq<nat>, f2: Seq<nat>, n: int)
+pub proof fn lemma_frange_same(f1: Seq<nat>, f2: Seq<nat>, n: int)
     requires
         n <= f1.len(),
         n <= f2.len(),
@@ -569,7 +569,7 @@ pub open spec fn att_name_eq(t: Seq<u32>, x: Att, a: Seq<u32>) -> bool {
 }
 
 /// `bg_cost` grows with its sizes.
-proof fn lemma_bg_mono(we: nat, n: nat, w: nat, we2: nat, w2: nat)
+pub proof fn lemma_bg_mono(we: nat, n: nat, w: nat, we2: nat, w2: nat)
     requires
         we <= we2,
         w <= w2,
