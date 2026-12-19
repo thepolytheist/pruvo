@@ -3,8 +3,9 @@
 //!
 //! The scanner of `interp::refscan` reads an [52] `AttlistDecl` from a tag
 //! (`lemma_attlist_default_refs_scan`), and each [10] `AttValue` from a tag back to one
-//! (`lemma_att_value_refs_scan`). Everything in a declaration other than its default values
-//! leaves the scanner in a tag, emitting nothing. So the references of a definition's default
+//! (`lemma_att_value_refs_scan`). Everything in a declaration before its closing `>` other than its
+//! default values leaves the scanner in a tag, emitting nothing; the closing `>` emits nothing
+//! either, and moves the scanner to content. So the references of a definition's default
 //! value are a run of the declaration's (`lemma_value_refs_in`): a default value's references are
 //! among the roots of its declaration's search.
 

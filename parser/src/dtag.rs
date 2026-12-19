@@ -420,8 +420,8 @@ fn contrib_x(e: pruvo_spec::interp::measure::Sx, c0: u128) -> (r: (u128, u128, u
     }
 }
 
-/// **The sums of every group** (`gt` over all its entries). A step and a lookup per entry, and one
-/// per group.
+/// **The sums of every group** (`gt` over all its entries). Two steps per entry (the iteration and
+/// `contrib_x`), and two per group.
 #[allow(clippy::type_complexity)]
 pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::measure::Sx], c: (u128, u128, u128)) -> (r: (
     Vec<(u128, u128, u128, u128)>,
@@ -436,7 +436,7 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
         r.0@.len() == gs@.len(),
         forall|i: int|
             0 <= i < gs@.len() ==> t4(#[trigger] r.0@[i]) == gt(es_of(sums@, gs@[i], c), all_t(gs@[i].atts@.len()), gs@[i].atts@.len() as int),
-        r.1@ <= gsize(gs@, gs@.len() as int) + 2 * gs@.len() + 1,
+        r.1@ <= 2 * gsize(gs@, gs@.len() as int) + 2 * gs@.len() + 1,
 {
     let mut out: Vec<(u128, u128, u128, u128)> = Vec::new();
     let mut i: usize = 0;
@@ -451,7 +451,7 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
             out@.len() == i,
             forall|i2: int|
                 0 <= i2 < i ==> t4(#[trigger] out@[i2]) == gt(es_of(sums@, gs@[i2], c), all_t(gs@[i2].atts@.len()), gs@[i2].atts@.len() as int),
-            cost <= gsize(gs@, i as int) + 2 * i,
+            cost <= 2 * gsize(gs@, i as int) + 2 * i,
         decreases gs@.len() - i,
     {
         let g = &gs[i];
@@ -470,7 +470,7 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
                 t4(t) == gt(es, al, x as int),
                 t.0 <= x && t.1 <= x,
                 t.2 <= x * 0x1_0000_0000_0000_0000 && t.3 <= x * 0x1_0000_0000_0000_0000,
-                cost <= gsize(gs@, i as int) + 2 * i + x,
+                cost <= 2 * gsize(gs@, i as int) + 2 * i + 2 * x,
             decreases g.atts@.len() - x,
         {
             let y = g.atts[x].end;
@@ -490,8 +490,9 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
                 ;
             }
             t = (t.0 + d.0, t.1 + d.1, t.2 + d.2, t.3 + d.3);
+            // The iteration and the call to `contrib_x`.
             proof {
-                cost = cost + 1;
+                cost = cost + 2;
             }
             x += 1;
         }

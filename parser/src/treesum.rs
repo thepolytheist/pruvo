@@ -12,7 +12,7 @@
 //! start tag measured as its defaults are, each PI as nothing, and each name as what the reference
 //! reads (`nq`). `rm_rel` relates the two traces; `lemma_rm_ok` shows that it relates the leaves
 //! of the two grammars (`interp::tracerel::g_ok`), so it relates any two traces of one element
-//! (`lemma_rm_element`) or of one replacement text read as [43] `content` (`lemma_rm_content`).
+//! (`lemma_tm_element`) or of one replacement text read as [43] `content` (`lemma_tm_rt`).
 
 #[cfg(verus_only)]
 use pruvo_spec::defaults::whole;

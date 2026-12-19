@@ -731,7 +731,8 @@ pub fn meas_walk(
                 requires
                     a2 == a1 + len,
             ;
-            cost = cost + ce + 1;
+            // The iteration, the event's summary and the join.
+            cost = cost + ce + 2;
             pos = evs@[q as int].end as int;
         }
         q += 1;

@@ -1,8 +1,9 @@
 //! The parser's cascade of checks in the order of `outcome::spec_document_result` (decision 0018,
-//! sections 1 and 3), so far through `OUT-OF-SCOPE-UNREAD-ENTITY`: rule [1] and the skeleton
-//! (`document`), Check A (`check`, `kindwalk`), the DTD as read and expansion (`xoutcome`), and
-//! Check B (`rtetm`, `nsoos`). The first rule broken, or limit exceeded, is the outcome; when none
-//! is, the skeleton and the expansion stage's state are handed on to the tree's stages.
+//! sections 1 and 3): rule [1] and the skeleton (`document`), Check A (`check`, `kindwalk`), the DTD
+//! as read and expansion (`xoutcome`), and Check B (`rtetm`, `nsoos`), through
+//! `OUT-OF-SCOPE-UNREAD-ENTITY` (`upto_oos_x`), then the tree's depth, count and size limits
+//! (`tlimits`, `upto_limits_x`). The first rule broken, or limit exceeded, is the outcome; when none
+//! is, the skeleton and the expansion stage's state are handed on to the stages after.
 
 use crate::check::{entity_declared_result, subset_result, type_match_result, unique_att_result};
 use crate::document::rec_document;
