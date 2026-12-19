@@ -281,7 +281,7 @@ proof fn lemma_rwr_mono(rs: Seq<DefaultRoot>, a: int, b: int)
 }
 
 /// A root among the first `m` that passes constraint `c` passes it on its own.
-proof fn lemma_roots_ok_at(c: int, rs: Seq<DefaultRoot>, m: int, k: int)
+pub proof fn lemma_roots_ok_at(c: int, rs: Seq<DefaultRoot>, m: int, k: int)
     requires
         roots_ok(c, rs, m),
         0 <= k < m,

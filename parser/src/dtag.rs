@@ -430,7 +430,8 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
     requires
         pruvo_spec::interp::measure::caps_ok(c),
         forall|i: int, x: int| 0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> (#[trigger] gs@[i].atts@[x]).end < sums@.len(),
-        forall|y: int| 0 <= y < sums@.len() ==> le_c(pruvo_spec::interp::measure::sv(#[trigger] sums@[y]), cv(c)),
+        forall|i: int, x: int|
+            0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> le_c(pruvo_spec::interp::measure::sv(sums@[(#[trigger] gs@[i].atts@[x]).end as int]), cv(c)),
     ensures
         r.0@.len() == gs@.len(),
         forall|i: int|
@@ -444,7 +445,8 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
         invariant
             pruvo_spec::interp::measure::caps_ok(c),
             forall|i2: int, x: int| 0 <= i2 < gs@.len() && 0 <= x < gs@[i2].atts@.len() ==> (#[trigger] gs@[i2].atts@[x]).end < sums@.len(),
-            forall|y: int| 0 <= y < sums@.len() ==> le_c(pruvo_spec::interp::measure::sv(#[trigger] sums@[y]), cv(c)),
+            forall|i2: int, x: int|
+                0 <= i2 < gs@.len() && 0 <= x < gs@[i2].atts@.len() ==> le_c(pruvo_spec::interp::measure::sv(sums@[(#[trigger] gs@[i2].atts@[x]).end as int]), cv(c)),
             i <= gs@.len(),
             out@.len() == i,
             forall|i2: int|
@@ -461,7 +463,7 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
             invariant
                 pruvo_spec::interp::measure::caps_ok(c),
                 forall|x2: int| 0 <= x2 < g.atts@.len() ==> (#[trigger] g.atts@[x2]).end < sums@.len(),
-                forall|y: int| 0 <= y < sums@.len() ==> le_c(pruvo_spec::interp::measure::sv(#[trigger] sums@[y]), cv(c)),
+                forall|x2: int| 0 <= x2 < g.atts@.len() ==> le_c(pruvo_spec::interp::measure::sv(sums@[(#[trigger] g.atts@[x2]).end as int]), cv(c)),
                 es == es_of(sums@, *g, c),
                 al == all_t(g.atts@.len()),
                 x <= g.atts@.len(),
@@ -475,7 +477,7 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
             let e = sums[y];
             proof {
                 assert(g.atts@[x as int].end < sums@.len());
-                assert(le_c(pruvo_spec::interp::measure::sv(sums@[y as int]), cv(c)));
+                assert(le_c(pruvo_spec::interp::measure::sv(sums@[g.atts@[x as int].end as int]), cv(c)));
             }
             let d = contrib_x(e, c.0);
             proof {
