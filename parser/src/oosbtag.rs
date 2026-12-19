@@ -613,7 +613,7 @@ proof fn lemma_unique_group(o: Seq<u32>, gs: Seq<crate::firstdef::BGroup>, i: in
 }
 
 /// `tb_cost` is at least the lookup of the element type.
-proof fn lemma_tb_cost(k: nat, l: int, w: int, m: int)
+pub proof fn lemma_tb_cost(k: nat, l: int, w: int, m: int)
     requires
         l >= 0,
         w >= 0,
