@@ -19,9 +19,15 @@ use crate::getab::GeTab;
 use crate::nametrace::ev_seg;
 #[cfg(verus_only)]
 use crate::treesum::{fold_ms, has_any, tm};
+#[cfg(verus_only)]
+use pruvo_spec::defaults::{ref_tags, tag_element_t, tags_at};
+#[cfg(verus_only)]
+use pruvo_spec::interp::itemreach::content_reach;
 use pruvo_spec::interp::measure::Sx;
 #[cfg(verus_only)]
 use pruvo_spec::interp::measure::{le_c, summ_ok, sv};
+#[cfg(verus_only)]
+use pruvo_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treeitems::{is_names_content, names_of_content};
 use vstd::prelude::*;
@@ -143,9 +149,14 @@ pub fn ent_one(
     (acc, Ghost(c0 + c1 + c2 + 1))
 }
 
-/// The names done before position `k` of the order `ord`, and every name nothing declares.
+/// Whether `m` is declared with a replacement text in the DTD as read `x`.
+pub open spec fn has_rt(x: Seq<u32>, m: Seq<u32>) -> bool {
+    crate::gebinds::ge_declares(x, m) && exists|r: Seq<u32>| pruvo_spec::expansion::rt_of(x, m, r)
+}
+
+/// The names done before position `k` of the order `ord`, and every name with no replacement text.
 pub open spec fn okd(x: Seq<u32>, g: &GeTab, ord: Seq<usize>, k: int) -> spec_fn(Seq<u32>) -> bool {
-    |m: Seq<u32>| !crate::gebinds::ge_declares(x, m) || exists|i0: int, j2: int|
+    |m: Seq<u32>| !has_rt(x, m) || exists|i0: int, j2: int|
         0 <= i0 < k && 0 <= j2 < g.gnm@.len() && #[trigger] ord[i0] as int == crate::rgraph::node(j2, false) && #[trigger] g.gnm@[j2] == m
 }
 
@@ -371,7 +382,7 @@ pub proof fn lemma_sm_step(
         if crate::rgraph::node(j, false) == ord[k] as int {
         } else {
             assert(sm1[2 * j] == sm0[2 * j]);
-            if crate::gebinds::ge_declares(x, g.gnm@[j]) {
+            if has_rt(x, g.gnm@[j]) {
                 let (i0, j2) = choose|i0: int, j2: int|
                     0 <= i0 < k + 1 && 0 <= j2 < g.gnm@.len() && #[trigger] ord[i0] as int == crate::rgraph::node(j2, false) && #[trigger] g.gnm@[j2]
                         == g.gnm@[j];
@@ -469,7 +480,9 @@ pub fn ent_summs(
                 sv(sm@[2 * j]),
                 tcap(c),
             ) by {
-                crate::measures::lemma_no_rt(x, bs, g.gnm@[j]);
+                if !crate::gebinds::ge_declares(x, g.gnm@[j]) {
+                    crate::measures::lemma_no_rt(x, bs, g.gnm@[j]);
+                }
                 lemma_zero_entry(x, sa, x0, c, g.gnm@[j]);
             }
             assert forall|v: int| 0 <= v < sm@.len() implies le_c(sv(#[trigger] sm@[v]), tcap(c)) by {
@@ -634,6 +647,279 @@ pub fn ent_summs(
         reveal(es_cost);
     }
     (sm, Ghost(cost as nat))
+}
+
+/// **The summary of the document element's start tags, with what its references read**: the names
+/// trace of the element's events measured (`dwalk::qi`), once every name in it is done, is that of
+/// the measures of any list of start tags the spec reads of it, depths as flags.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_doc_summ(
+    t: Seq<u32>,
+    i: int,
+    j: int,
+    evs: Seq<crate::element::Event>,
+    x: Seq<u32>,
+    ok: spec_fn(Seq<u32>) -> bool,
+    ns: Seq<RefT>,
+    sa: bool,
+    x0: Seq<u32>,
+    c: (u128, u128, u128),
+    o: Sx,
+    f: nat,
+    ts: Seq<Seq<u32>>,
+)
+    requires
+        0 <= i <= j <= t.len(),
+        crate::element::tiles(t, evs, i, j),
+        pruvo_spec::element::p_element()(t.subrange(i, j)),
+        pruvo_spec::expansion::element_refs()(t.subrange(i, j), ns),
+        forall|n: Seq<u32>| #[trigger] content_reach(x, ns, n) ==> ok(n),
+        all_read(x, ok, ev_seg(t, evs, 0, evs.len() as int)) ==> summ_ok(
+            fold_ms(qi(sa, x0, x, c.0 as nat), ev_seg(t, evs, 0, evs.len() as int)),
+            sv(o),
+            tcap(c),
+        ),
+        tag_element_t(ref_tags(tags_at(x, f)))(t.subrange(i, j), ts),
+        c.0 >= 1,
+    ensures
+        summ_ok(tp(fold_ms(ptag(sa, x0), ts), c.0 as nat), sv(o), tcap(c)),
+{
+    let u = ev_seg(t, evs, 0, evs.len() as int);
+    let w = t.subrange(i, j);
+    let d = (evs.len() + 1) as nat;
+    let c0 = c.0 as nat;
+    let p = ptag(sa, x0);
+    crate::nametrace::lemma_events_names(t, i, j, evs);
+    crate::treesum::lemma_tm_element(x, p, f, w, ts, d, u);
+    pruvo_spec::interp::itemreach::lemma_element_nref(w, ns, d, u);
+    assert(all_read(x, ok, u)) by {
+        assert forall|y: int| 0 <= y < u.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] u[y]) implies has_any(x, u[y]) && ok(u[y]) by {
+            let kk = choose|kk: int| 0 <= kk < ns.len() && #[trigger] ns[kk] == (false, u[y]);
+            assert(content_reach(x, ns, u[y]));
+        }
+    }
+    crate::dtag::lemma_tp_same_pub(fold_ms(p, ts), fold_ms(crate::treesum::nqx(x, p), u), c0);
+    assert forall|m: (nat, nat, nat)| #[trigger] tp(fold_ms(p, ts), c0)(m) == fold_ms(qi(sa, x0, x, c0), u)(m) by {
+        crate::dtag::lemma_tp_fold(crate::treesum::nqx(x, p), u, c0, m);
+        assert(qi(sa, x0, x, c0) == crate::dtag::tpi(crate::treesum::nqx(x, p), c0));
+    }
+    pruvo_spec::interp::entities::lemma_summ_same(fold_ms(qi(sa, x0, x, c0), u), tp(fold_ms(p, ts), c0), sv(o), tcap(c));
+}
+
+/// What `doc_summ` may cost on an element of length `el`, with `lg` the log of the names, `n` the
+/// entries, `w` the replacement texts' weight.
+pub open spec fn ds_cost(rate: nat, lg: int, el: int, n: int, w: int) -> int {
+    (lg + 1) * (5 * el) + 7 * el + 22 * n + 4 * w + 5 + es_cost(rate, n, 2 * n, w) + rate * el + 1
+}
+
+/// **The summary of the start tags of the document element `t[b.el_start..b.el_end]`, with what
+/// its references in content read** (`defaults::tag_element_t`), their measures' depths as flags:
+/// the entities reached in content are summarized in a topological order (`ent_summs`), then the
+/// element's events walked (`dwalk::meas_walk`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(300)]
+#[allow(clippy::too_many_arguments)]
+pub fn doc_summ(
+    t: &[u32],
+    b: &crate::skeleton::Body,
+    gr: &crate::rgraph::RGraph,
+    rts: &[Option<Vec<u32>>],
+    o: &[u32],
+    gs: &[BGroup],
+    ge: &[Att],
+    tots: &[(u128, u128, u128, u128)],
+    sums: &[Sx],
+    c: (u128, u128, u128),
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    Ghost(sa): Ghost<bool>,
+    Ghost(x0): Ghost<Seq<u32>>,
+    Ghost(k): Ghost<nat>,
+    Ghost(l): Ghost<nat>,
+    Ghost(x): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+) -> (res: (Sx, Ghost<nat>))
+    requires
+        crate::skeleton::body_ok(t@, *b),
+        crate::rgraph::path_ctx(gr, rts@, g, x, bs),
+        crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * crate::rgraph::rw(rts@, rts@.len() as int),
+        forall|ns: Seq<RefT>, n: Seq<u32>|
+            #[trigger] pruvo_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) && #[trigger] content_reach(
+                x,
+                ns,
+                n,
+            ) ==> crate::nstree::rt_content(x)(n),
+        forall|ns: Seq<RefT>|
+            #[trigger] pruvo_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) ==> crate::norec::norec_all(x, ns),
+        forall|j: int| 0 <= j < rts@.len() && #[trigger] rts@[j] is Some ==> rts@[j]->Some_0@.len() + 9 <= l,
+        t@.len() <= l,
+        walk_base(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs),
+    ensures
+        forall|f: nat, ts: Seq<Seq<u32>>|
+            #[trigger] tag_element_t(ref_tags(tags_at(x, f)))(t@.subrange(b.el_start as int, b.el_end as int), ts) ==> summ_ok(
+                tp(fold_ms(ptag(sa, x0), ts), c.0 as nat),
+                sv(res.0),
+                tcap(c),
+            ),
+        le_c(sv(res.0), tcap(c)),
+        res.1@ <= ds_cost(
+            dw_rate(l, k, nl.v@.len() as nat),
+            crate::sortnames::clog(nl.v@.len() as nat) as int,
+            b.el_end - b.el_start,
+            rts@.len() as int,
+            crate::rgraph::rw(rts@, rts@.len() as int),
+        ),
+{
+    hide(crate::rgraph::path_ctx);
+    hide(crate::cycles::topo_ok);
+    hide(walk_base);
+    hide(dw_rate);
+    hide(es_cost);
+    hide(content_reach);
+    hide(crate::norec::norec_all);
+    hide(crate::cycles::marked_cycle);
+    hide(crate::element::tiles);
+    hide(crate::element::tags_atts);
+    hide(pruvo_spec::element::p_element);
+    hide(ev_seg);
+    hide(fold_ms);
+    hide(qi);
+    let i = b.el_start;
+    let j = b.el_end;
+    let ghost rate = dw_rate(l, k, nl.v@.len() as nat);
+    let ghost lg = crate::sortnames::clog(nl.v@.len() as nat) as int;
+    let ghost n = rts@.len() as int;
+    let ghost w = crate::rgraph::rw(rts@, rts@.len() as int);
+    proof {
+        reveal(crate::rgraph::path_ctx);
+        assert(crate::rgraph::tab_ok(g, x) && g.gnm@.len() < usize::MAX / 2 && rts@.len() == g.gnm@.len());
+        assert(crate::rgraph::names_ok(nl, ids@, g, x) && c.0 >= 1) by {
+            reveal(walk_base);
+        }
+        crate::dfltall::lemma_rw_nonneg(rts@, n);
+    }
+    let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(x));
+    proof {
+        reveal(crate::rgraph::path_ctx);
+        crate::docroots::lemma_graph_ok(gr, rts@, g);
+        assert(gr.adj@.len() == 2 * rts@.len()) by {
+            reveal(crate::rgraph::graph_at);
+        }
+        assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {
+            reveal(crate::rgraph::edges_ok);
+        }
+    }
+    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots.as_slice());
+    proof {
+        crate::norec::lemma_marks_closed(gr.adj@, roots@, marks@);
+    }
+    let (ord0, Ghost(c2)) = crate::cycles::topo_order(gr.adj.as_slice(), marks.as_slice());
+    let ord = match ord0 {
+        Some(ord) => ord,
+        None => {
+            proof {
+                crate::norec::lemma_norec(gr, rts@, g, x, bs, ns, roots@, marks@);
+            }
+            return (Some((0, 0, 0)), Ghost(0));
+        },
+    };
+    proof {
+        crate::nstree::lemma_marks_reach(gr, rts@, g, x, bs, ns, roots@, marks@, crate::nstree::rt_content(x));
+        assert forall|n2: Seq<u32>| #[trigger] content_reach(x, ns, n2) implies crate::nstree::rt_content(x)(n2) by {}
+        assert forall|jj: int| 0 <= jj < rts@.len() && #[trigger] marks@[crate::rgraph::node(jj, false)] && rts@[jj] is Some implies pruvo_spec::element::p_content()(
+            rts@[jj]->Some_0@,
+        ) by {
+            assert(crate::nstree::rt_content(x)(g.gnm@[jj]));
+            crate::rgraph::lemma_rt_of(rts@, g, x, bs, jj, rts@[jj]->Some_0@);
+        }
+    }
+    let (sm, Ghost(c3)) = ent_summs(
+        gr,
+        rts,
+        ord.as_slice(),
+        o,
+        gs,
+        ge,
+        tots,
+        sums,
+        c,
+        nl,
+        ids,
+        g,
+        Ghost(sa),
+        Ghost(x0),
+        Ghost(k),
+        Ghost(l),
+        Ghost(x),
+        Ghost(bs),
+        Ghost(marks@),
+    );
+    let ghost ok = okd(x, g, ord@, ord@.len() as int);
+    proof {
+        let qd = ok;
+        assert forall|n2: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(x, n2, r)) implies #[trigger] qd(n2) by {}
+        crate::nstree::lemma_marks_reach(gr, rts@, g, x, bs, ns, roots@, marks@, qd);
+        assert forall|jj: int| 0 <= jj < rts@.len() && #[trigger] marks@[crate::rgraph::node(jj, false)] implies qd(g.gnm@[jj]) by {
+            reveal(crate::cycles::topo_ok);
+            let v = crate::rgraph::node(jj, false);
+            assert(crate::cycles::listed(ord@, v));
+            let i0 = choose|i0: int| 0 <= i0 < ord@.len() && #[trigger] ord@[i0] as int == v;
+            assert(ord@[i0] as int == crate::rgraph::node(jj, false) && g.gnm@[jj] == g.gnm@[jj]);
+        }
+        assert(walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok));
+    }
+    let (acc, Ghost(c4)) = crate::dwalk::meas_walk(
+        t,
+        b.events.as_slice(),
+        b.atts.as_slice(),
+        0,
+        o,
+        gs,
+        ge,
+        tots,
+        sums,
+        c,
+        nl,
+        ids,
+        g,
+        sm.as_slice(),
+        Ghost(i as int),
+        Ghost(j as int),
+        Ghost(sa),
+        Ghost(x0),
+        Ghost(k),
+        Ghost(l),
+        Ghost(x),
+        Ghost(bs),
+        Ghost(ok),
+    );
+    proof {
+        assert forall|f: nat, ts: Seq<Seq<u32>>|
+            #[trigger] tag_element_t(ref_tags(tags_at(x, f)))(t@.subrange(i as int, j as int), ts) implies summ_ok(
+            tp(fold_ms(ptag(sa, x0), ts), c.0 as nat),
+            sv(acc),
+            tcap(c),
+        ) by {
+            lemma_doc_summ(t@, i as int, j as int, b.events@, x, ok, ns, sa, x0, c, acc, f, ts);
+        }
+        reveal(crate::cycles::topo_ok);
+        let el = j - i;
+        assert(c0 <= (lg + 1) * (5 * el) + 6 * el + 3);
+        assert(c1 <= 8 * n + el + 2 * w + 1);
+        assert(c2 <= 14 * n + 2 * w + 1);
+        assert(ord@.len() <= 2 * n);
+        assert(c3 <= es_cost(rate, n, 2 * n, w)) by {
+            reveal(es_cost);
+            assert(ord@.len() * (9 * (rate + 42) + 3) <= 2 * n * (9 * (rate + 42) + 3)) by (nonlinear_arith)
+                requires
+                    ord@.len() <= 2 * n,
+            ;
+        }
+        assert(c4 <= rate * el + 1);
+    }
+    (acc, Ghost(c0 + c1 + c2 + c3 + c4))
 }
 
 } // verus!
