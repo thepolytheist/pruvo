@@ -19,7 +19,7 @@
   tree (`spec/src/interp/outcome.rs`); its checker waits for 4b.4c and 4c. PR 4b.4c, part 1 (#86): the fuel bounds of the tree's references
   and of attribute values (`spec/src/interp/treefuel.rs`). Ledger 0029 (#87) amends point 1: every
   rule reads `le_norm(s)`. Ledger 0030 (#88): the tree and attribute values read only legal
-  character references. PR 4b.4c, part 2: the builder finds every tree (`lemma_doc_tree_complete`,
+  character references. Ledger 0061 amends point 3: each application of a default costs one more. PR 4b.4c, part 2: the builder finds every tree (`lemma_doc_tree_complete`,
   `doc_tree_full`). PR 4c, part 1 (#90): the tree and the start tags of its document element name
   the same elements, so `tree_measures` is read from the tree's names
   (`spec/src/interp/treetags.rs`). PR 4c, part 2: its checker, `tree_limits`
@@ -171,6 +171,9 @@ its references bind. It measures only the default of attribute `a`:
   element. It charges more than that length by the references' own spelling: a stricter limit,
   never a looser one, and simpler to state and check. The builder may share the expansion, but
   the charge does not depend on it. (Amended in PR 4a; PR 3a, #68, defined it so.)
+- one more, for the attribute the application adds to the element ([ledger 0061](../../ledger/0061.md)):
+  without it an empty default costs nothing, and a tree within the budget could hold as many
+  defaulted attributes as elements times defaults.
 
 `root_measure` (decision 0009)
 measures every default of the declaration together. That is right for charging a declaration once

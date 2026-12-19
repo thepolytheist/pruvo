@@ -303,7 +303,7 @@ pub open spec fn tl_cost(t: Seq<u32>, s: Skeleton, x: XState) -> int {
         crate::theorems::roots_with_refs(rs, rs.len() as int),
         crate::dfltmeas::dmeas_bound(d.ge.gnm@.len() as nat, lt, tv.len(), rr, o.len() as int),
         crate::sortnames::clog(lt),
-    ) + 4 * rs.len() + 4 * o.len() + crate::dents::ds_cost(
+    ) + 4 * rs.len() + 8 * o.len() + crate::dents::ds_cost(
         crate::dwalk::dw_rate(crate::oosb::len_cap(t, &d) + 2, crate::oosb::grp_cap(t, s, o, &d), nv),
         crate::sortnames::clog(nv) as int,
         el_len(s),
@@ -498,7 +498,7 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
         assert(c0 <= 400 * o@.len() + 1);
         assert(groups@.len() <= ss@.len());
         assert(c2 <= 2 * ss@.len() + 1);
-        assert(c3 <= 4 * o@.len() + 2 * ss@.len() + 1);
+        assert(c3 <= 8 * o@.len() + 2 * ss@.len() + 1);
         reveal(crate::dents::ds_cost);
     }
     (fl, Ghost(c0 + c1 + c2 + c3 + c4 + 1))

@@ -1290,9 +1290,6 @@ proof fn lemma_run_cost(
     assert(20 * fs_r * (lg + 1) + 20 * f * (lg + 1) == 20 * (fs_r + f) * (lg + 1)) by (nonlinear_arith);
 }
 
-/// **The groups of marked first bindings**: the declarations sorted by element type, and for each
-/// run of one element type, its definitions in one list (`flat_run`) and their first of each name
-/// that `mk` marks (`group_firsts`).
 /// The groups' sizes, one group more.
 pub proof fn lemma_gsize_push(g0: Seq<BGroup>, g1: Seq<BGroup>)
     requires
@@ -1319,6 +1316,9 @@ proof fn lemma_gsize_same(g0: Seq<BGroup>, g1: Seq<BGroup>, k: int)
     }
 }
 
+/// **The groups of marked first bindings**: the declarations sorted by element type, and for each
+/// run of one element type, its definitions in one list (`flat_run`) and their first of each name
+/// that `mk` marks (`group_firsts`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) -> (res: (Vec<BGroup>, Ghost<nat>))

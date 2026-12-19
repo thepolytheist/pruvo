@@ -74,15 +74,15 @@ pub open spec fn dv_ok(t: Seq<u32>, x: ADef, y: Seq<u32>, o: Sx, c: (u128, u128,
 }
 
 /// With its references `ns` (its one trace), a default value's measures are those of `ns`, with
-/// the value's length between its quotes added to the size.
+/// the value's length between its quotes, and one for its application, added to the size.
 proof fn lemma_dm_refs(y: Seq<u32>, v: Seq<u32>, ns: Seq<RefT>)
     requires
         v.len() >= 2,
         forall|ns2: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(v, ns2) <==> ns2 == ns,
     ensures
-        forall|m: (nat, nat, nat)| #[trigger] dm_p(y, v)(m) <==> size_shifted(msr(y, ns), (v.len() - 2) as nat)(m),
+        forall|m: (nat, nat, nat)| #[trigger] dm_p(y, v)(m) <==> size_shifted(msr(y, ns), (v.len() - 1) as nat)(m),
 {
-    let d = (v.len() - 2) as nat;
+    let d = (v.len() - 1) as nat;
     assert forall|m: (nat, nat, nat)| #[trigger] dm_p(y, v)(m) <==> size_shifted(msr(y, ns), d)(m) by {
         if dm_p(y, v)(m) {
             let (ns2, f, mm) = choose|ns2: Seq<(bool, Seq<u32>)>, f: nat, mm: (nat, nat, nat)|
@@ -226,7 +226,7 @@ pub fn value_meas(
         Ghost(ord),
         Ghost(vr@),
     );
-    let d = v.len() - 2;
+    let d = v.len() - 1;
     let r = shift_size(acc, d, c);
     proof {
         lemma_size_shift(msr(y, vn), sv(acc), d as nat, cv(c));
@@ -254,8 +254,8 @@ proof fn lemma_no_refs(y: Seq<u32>, v: Seq<u32>, c: (u128, u128, u128))
         caps_ok(c),
         forall|ns2: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(v, ns2) <==> ns2 == Seq::<RefT>::empty(),
     ensures
-        summ_ok(dm_p(y, v), size_shift(Some((0nat, 0nat, 0nat)), (v.len() - 2) as nat, cv(c)), cv(c)),
-        le_c(size_shift(Some((0nat, 0nat, 0nat)), (v.len() - 2) as nat, cv(c)), cv(c)),
+        summ_ok(dm_p(y, v), size_shift(Some((0nat, 0nat, 0nat)), (v.len() - 1) as nat, cv(c)), cv(c)),
+        le_c(size_shift(Some((0nat, 0nat, 0nat)), (v.len() - 1) as nat, cv(c)), cv(c)),
 {
     let ns = Seq::<RefT>::empty();
     let z = (0nat, 0nat, 0nat);
@@ -271,9 +271,9 @@ proof fn lemma_no_refs(y: Seq<u32>, v: Seq<u32>, c: (u128, u128, u128))
         }
     }
     lemma_summ_same(point_m(z), msr(y, ns), Some(z), cv(c));
-    lemma_size_shift(msr(y, ns), Some(z), (v.len() - 2) as nat, cv(c));
+    lemma_size_shift(msr(y, ns), Some(z), (v.len() - 1) as nat, cv(c));
     lemma_dm_refs(y, v, ns);
-    lemma_summ_same(size_shifted(msr(y, ns), (v.len() - 2) as nat), dm_p(y, v), size_shift(Some(z), (v.len() - 2) as nat, cv(c)), cv(c));
+    lemma_summ_same(size_shifted(msr(y, ns), (v.len() - 1) as nat), dm_p(y, v), size_shift(Some(z), (v.len() - 1) as nat, cv(c)), cv(c));
 }
 
 /// Where the definitions before `q` end.
@@ -533,7 +533,7 @@ pub fn dv_root(
                         assert(val.len() >= 2);
                         lemma_no_refs(r.0, val, c);
                     }
-                    let z = shift_size(Some((0, 0, 0)), x.end - vs - 2, c);
+                    let z = shift_size(Some((0, 0, 0)), x.end - vs - 1, c);
                     proof {
                         cost = cost + cv0 + 1;
                     }
