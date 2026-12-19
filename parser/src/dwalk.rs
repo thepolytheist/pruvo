@@ -131,6 +131,27 @@ pub open spec fn walk_ctx(
     sm: Seq<Sx>,
     ok: spec_fn(Seq<u32>) -> bool,
 ) -> bool {
+    &&& walk_base(o, gs, ge, tots, sums, c, sa, x0, k, nl, ids, g, x, bs)
+    &&& sm_ok(g, x, sa, x0, c, sm, ok)
+}
+
+/// What the walk reads apart from the entities' summaries.
+pub open spec fn walk_base(
+    o: Seq<u32>,
+    gs: Seq<BGroup>,
+    ge: Seq<Att>,
+    tots: Seq<(u128, u128, u128, u128)>,
+    sums: Seq<Sx>,
+    c: (u128, u128, u128),
+    sa: bool,
+    x0: Seq<u32>,
+    k: nat,
+    nl: &Names,
+    ids: Seq<usize>,
+    g: &GeTab,
+    x: Seq<u32>,
+    bs: Seq<int>,
+) -> bool {
     &&& tag_ctx(o, gs, tots, sums, c, sa, x0)
     &&& crate::oosbtab::groups_sorted(o, gs)
     &&& ge.len() == gs.len()
@@ -141,7 +162,6 @@ pub open spec fn walk_ctx(
     &&& crate::rgraph::tab_ok(g, x)
     &&& g.gnm@.len() < usize::MAX / 2
     &&& pruvo_spec::interp::unique::atoms_ok(x, bs)
-    &&& sm_ok(g, x, sa, x0, c, sm, ok)
 }
 
 /// The steps per character of the walk.

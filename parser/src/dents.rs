@@ -141,4 +141,104 @@ pub fn ent_one(
     (acc, Ghost(c0 + c1 + c2 + 1))
 }
 
+/// The names done before position `k` of the order `ord`, and every name nothing declares.
+pub open spec fn okd(x: Seq<u32>, g: &GeTab, ord: Seq<usize>, k: int) -> spec_fn(Seq<u32>) -> bool {
+    |m: Seq<u32>| !crate::gebinds::ge_declares(x, m) || exists|i0: int, j2: int|
+        0 <= i0 < k && 0 <= j2 < g.gnm@.len() && #[trigger] ord[i0] as int == crate::rgraph::node(j2, false) && #[trigger] g.gnm@[j2] == m
+}
+
+/// **A name the replacement text at node `ord[k]` reads in content comes earlier in the order**,
+/// when something declares it.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(150)]
+pub proof fn lemma_child_done(
+    gr: &crate::rgraph::RGraph,
+    rts: Seq<Option<Vec<u32>>>,
+    g: &GeTab,
+    x: Seq<u32>,
+    bs: Seq<int>,
+    marks: Seq<bool>,
+    ord: Seq<usize>,
+    k: int,
+    j: int,
+    m: Seq<u32>,
+)
+    requires
+        crate::rgraph::path_ctx(gr, rts, g, x, bs),
+        crate::cycles::topo_ok(gr.adj@, marks, ord),
+        0 <= k < ord.len(),
+        0 <= j < g.gnm@.len(),
+        ord[k] as int == crate::rgraph::node(j, false),
+        rts[j] is Some,
+        is_names_content(rts[j]->Some_0@, names_of_content(rts[j]->Some_0@)),
+        names_of_content(rts[j]->Some_0@).contains(m),
+        pruvo_spec::interp::treeitems::is_nm(m),
+        crate::gebinds::ge_declares(x, m),
+    ensures
+        okd(x, g, ord, k)(m),
+{
+    hide(crate::cycles::topo_ok);
+    let r = rts[j]->Some_0@;
+    let n = g.gnm@[j];
+    let u = names_of_content(r);
+    assert(crate::rgraph::tab_ok(g, x) && pruvo_spec::interp::unique::atoms_ok(x, bs) && rts.len() == g.gnm@.len()) by {
+        reveal(crate::rgraph::path_ctx);
+    }
+    assert(forall|i2: int| 0 <= i2 < rts.len() ==> #[trigger] crate::gerts::rt_ok(rts, g, x, i2)) by {
+        reveal(crate::rgraph::path_ctx);
+    }
+    crate::rgraph::lemma_rt_of(rts, g, x, bs, j, r);
+    assert(pruvo_spec::expansion::rt_of(x, n, r));
+    let us = |a: Seq<u32>| u;
+    let ok1 = |a: Seq<u32>| a == n;
+    assert(pruvo_spec::interp::treeitems::nt_tr(x, us, ok1)) by {
+        assert forall|n2: Seq<u32>, r2: Seq<u32>| ok1(n2) && #[trigger] pruvo_spec::expansion::rt_of(x, n2, r2) implies exists|d: nat|
+            #[trigger] pruvo_spec::interp::tracerel::g_content(
+                pruvo_spec::interp::treeitems::g_names(),
+                pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d),
+            )(r2, us(n2)) by {
+            pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r, r2);
+            let d = choose|d: nat|
+                #[trigger] pruvo_spec::interp::tracerel::g_content(
+                    pruvo_spec::interp::treeitems::g_names(),
+                    pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d),
+                )(r, u);
+            assert(us(n2) == u);
+            assert(pruvo_spec::interp::tracerel::g_content(
+                pruvo_spec::interp::treeitems::g_names(),
+                pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d),
+            )(r2, us(n2)));
+        }
+    }
+    pruvo_spec::interp::itemreach::lemma_edge(x, us, ok1, n, m);
+    let q = choose|q: int| 0 <= q < u.len() && u[q] == m;
+    assert(pruvo_spec::expansion::ref_edge(x, false, n, false, m));
+    let (r1, ns1, k1) = choose|r1: Seq<u32>, ns1: Seq<pruvo_spec::interp::refscan::RefT>, k1: int|
+        pruvo_spec::expansion::rt_of(x, n, r1) && #[trigger] pruvo_spec::expansion::rt_refs(false, r1, ns1) && 0 <= k1 < ns1.len() && #[trigger] ns1[k1] == (false, m);
+    pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r, r1);
+    let v = ord[k] as int;
+    assert(gr.adj@.len() == 2 * rts.len() && crate::rgraph::node_ok(gr, rts, g, j, false)) by {
+        reveal(crate::rgraph::path_ctx);
+        reveal(crate::rgraph::graph_at);
+    }
+    assert(gr.ok@[v]) by {
+        if !gr.ok@[v] {
+            assert(!pruvo_spec::expansion::rt_refs(false, r, ns1));
+        }
+    }
+    let ns2 = choose|ns2: Seq<pruvo_spec::interp::refscan::RefT>| #[trigger] pruvo_spec::expansion::rt_refs(false, r, ns2) && crate::rgraph::edges_ok(gr.adj@[v]@, ns2, g);
+    crate::rgraph::lemma_refs_unique(false, r, ns1, ns2);
+    let j2 = choose|j2: int| 0 <= j2 < g.gnm@.len() && g.gnm@[j2] == m;
+    assert(g.gk@[j2] != crate::bind::NONE);
+    assert(gr.adj@[v]@.contains(crate::rgraph::node(j2, false) as usize)) by {
+        assert(ns2[k1] == (false, g.gnm@[j2]));
+    }
+    let t = choose|t: int| 0 <= t < gr.adj@[v]@.len() && gr.adj@[v]@[t] == crate::rgraph::node(j2, false) as usize;
+    assert(crate::cycles::earlier(ord, k, gr.adj@[ord[k] as int]@[t])) by {
+        reveal(crate::cycles::topo_ok);
+    }
+    let i0 = choose|i0: int| 0 <= i0 < k && #[trigger] ord[i0] == gr.adj@[ord[k] as int]@[t];
+    assert(ord[i0] as int == crate::rgraph::node(j2, false));
+}
+
 } // verus!
