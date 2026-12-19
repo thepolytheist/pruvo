@@ -162,6 +162,7 @@ use vstd::prelude::*;
 // dependency on the spec visible to cargo there.
 use pruvo_spec as _;
 
+pub mod anorm;
 pub mod atroots;
 pub mod attdefs;
 pub mod attlist;

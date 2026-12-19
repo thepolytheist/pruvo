@@ -254,7 +254,7 @@ pub(crate) proof fn lemma_items_mono(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is
 /// What a piece of `item_s` can be: a character other than `&`, appended as `att_char` appends
 /// it, or a reference ending at its first `;`, which, if it is an `EntityRef`, appends a text of
 /// `inner`, and otherwise is a `CharRef` appending its character.
-proof fn lemma_piece_s(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, o: Seq<u32>)
+pub proof fn lemma_piece_s(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, o: Seq<u32>)
     requires
         item_s(inner)(t, o),
     ensures
@@ -277,7 +277,7 @@ proof fn lemma_piece_s(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, 
 
 /// A piece of `item_l(il)` is a piece of `item_s(is)` when `il` is within `is`; it is a piece
 /// of `item_s(il)` and, unless it is a `CharRef`, one of `item_l(il)` is legal.
-proof fn lemma_piece_l(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, o: Seq<u32>)
+pub proof fn lemma_piece_l(il: spec_fn(Seq<u32>, Seq<u32>) -> bool, is: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, o: Seq<u32>)
     requires
         item_l(il)(t, o),
         forall|n: Seq<u32>, w: Seq<u32>| #[trigger] il(n, w) ==> is(n, w),
@@ -533,7 +533,7 @@ pub proof fn lemma_norm_nl(x: Seq<u32>, f: nat)
 }
 
 /// `nl_at` gives a name at most one text.
-proof fn lemma_nl_agree(x: Seq<u32>, f: nat)
+pub proof fn lemma_nl_agree(x: Seq<u32>, f: nat)
     ensures
         agree(nl_at(x, f), nl_at(x, f)),
 {
@@ -714,7 +714,7 @@ fn predefined_char_of(n: &[u32]) -> (r: u32)
 }
 
 /// A piece of `item_l` that starts with a character other than `&` is that character.
-proof fn lemma_first_char(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, i: int)
+pub proof fn lemma_first_char(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, i: int)
     requires
         0 <= i < u.len(),
         u[i] != 0x26,
@@ -733,7 +733,7 @@ proof fn lemma_first_char(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32
 }
 
 /// A piece of `item_l` that starts with `&` ends at the first `;` after it.
-proof fn lemma_first_ref(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, i: int, j: int)
+pub proof fn lemma_first_ref(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, i: int, j: int)
     requires
         0 <= i < j < u.len(),
         u[i] == 0x26,
@@ -755,7 +755,7 @@ proof fn lemma_first_ref(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>
 }
 
 /// No piece of `item_l` starts with `&` when no `;` follows it.
-proof fn lemma_no_semicolon(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, i: int)
+pub proof fn lemma_no_semicolon(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u32>, i: int)
     requires
         0 <= i < u.len(),
         u[i] == 0x26,
@@ -775,7 +775,7 @@ proof fn lemma_no_semicolon(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, u: Seq<u
 }
 
 /// The piece `t`, a reference, gives `o`, and nothing else, as a piece of `item_l(inner)`.
-proof fn lemma_ref_piece(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, o: Seq<u32>, oo: Seq<u32>)
+pub proof fn lemma_ref_piece(inner: spec_fn(Seq<u32>, Seq<u32>) -> bool, t: Seq<u32>, o: Seq<u32>, oo: Seq<u32>)
     requires
         agree(inner, inner),
         item_l(inner)(t, o),
