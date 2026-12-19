@@ -306,10 +306,62 @@ pub open spec fn tl_cost(t: Seq<u32>, s: Skeleton, x: XState) -> int {
     ) + 4 * rs.len() + 4 * o.len() + crate::dents::ds_cost(
         crate::dwalk::dw_rate(crate::oosb::len_cap(t, &d) + 2, crate::oosb::grp_cap(t, s, o, &d), nv),
         crate::sortnames::clog(nv) as int,
-        s.body.el_end - s.body.el_start,
+        el_len(s),
         ro.len() as int,
         rr,
     ) + 4
+}
+
+/// The length of the skeleton's document element.
+pub open spec fn el_len(s: Skeleton) -> int {
+    if s.body.el_start <= s.body.el_end {
+        s.body.el_end - s.body.el_start
+    } else {
+        0
+    }
+}
+
+/// `tl_cost` is not negative.
+pub proof fn lemma_tl_cost_nonneg(t: Seq<u32>, s: Skeleton, x: XState)
+    ensures
+        tl_cost(t, s, x) >= 0,
+{
+    let o = x.o@;
+    let d = x.d;
+    let tv = d.tv@;
+    let rs = pruvo_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
+    let ro = x.xg.rts@;
+    let lt = crate::dtree::lens(tv);
+    let rr = crate::rgraph::rw(ro, ro.len() as int);
+    let nv = x.xg.gn.names.v@.len() as nat;
+    crate::dfltall::lemma_rw_nonneg(ro, ro.len() as int);
+    let ub = crate::dfltmeas::dmeas_bound(d.ge.gnm@.len() as nat, lt, tv.len(), rr, o.len() as int);
+    let cl = crate::sortnames::clog(lt);
+    assert((20 * cl + 1128) * rr >= 0 && 2 * (cl + 1) * (5 * o.len()) >= 0) by (nonlinear_arith)
+        requires
+            rr >= 0,
+    ;
+    assert(ub >= 0);
+    let dn = crate::theorems::roots_with_refs(rs, rs.len() as int);
+    assert(dn * ub >= 0) by (nonlinear_arith)
+        requires
+            ub >= 0,
+    ;
+    assert((10 * (cl + 1) + 204) * o.len() >= 0) by (nonlinear_arith);
+    let rate = crate::dwalk::dw_rate(crate::oosb::len_cap(t, &d) + 2, crate::oosb::grp_cap(t, s, o, &d), nv);
+    let lg = crate::sortnames::clog(nv) as int;
+    let el = el_len(s);
+    let n = ro.len() as int;
+    assert((lg + 1) * (5 * el) >= 0 && rate * el >= 0) by (nonlinear_arith)
+        requires
+            lg >= 0,
+            el >= 0,
+    ;
+    assert(2 * n * (9 * (rate + 42) + 3) >= 0 && 2 * (rate + 42) * rr >= 0) by (nonlinear_arith)
+        requires
+            n >= 0,
+            rr >= 0,
+    ;
 }
 
 /// **Whether the measures of the tree of the document `s0` exceed each limit of the budget `b`**
