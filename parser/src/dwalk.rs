@@ -37,13 +37,13 @@ pub open spec fn qi(sa: bool, x0: Seq<u32>, x: Seq<u32>, c0: nat) -> PItem {
     tpi(nqx(x, ptag(sa, x0)), c0)
 }
 
-/// The entities' summaries `sm` (by node): the content node of every entry whose name reads
-/// something holds the summary of what it reads, depths as flags.
-pub open spec fn sm_ok(g: &GeTab, x: Seq<u32>, sa: bool, x0: Seq<u32>, c: (u128, u128, u128), sm: Seq<Sx>) -> bool {
+/// The entities' summaries `sm` (by node): the content node of every entry in `ok` whose name
+/// reads something holds the summary of what it reads, depths as flags.
+pub open spec fn sm_ok(g: &GeTab, x: Seq<u32>, sa: bool, x0: Seq<u32>, c: (u128, u128, u128), sm: Seq<Sx>, ok: spec_fn(Seq<u32>) -> bool) -> bool {
     &&& sm.len() == 2 * g.gnm@.len()
     &&& forall|j: int|
-        0 <= j < g.gnm@.len() && #[trigger] has_any(x, g.gnm@[j]) ==> summ_ok(tp(tm(x, ptag(sa, x0))(g.gnm@[j]), c.0 as nat), sv(sm[2 * j]), tcap(c))
-            && le_c(sv(sm[2 * j]), tcap(c))
+        0 <= j < g.gnm@.len() && #[trigger] has_any(x, g.gnm@[j]) && ok(g.gnm@[j]) ==> summ_ok(tp(tm(x, ptag(sa, x0))(g.gnm@[j]), c.0 as nat), sv(sm[2 * j]), tcap(c))
+    &&& forall|v: int| 0 <= v < sm.len() ==> le_c(sv(#[trigger] sm[v]), tcap(c))
 }
 
 /// Reading the depths of the one measure `(0, 0, 0)` as flags leaves it as it is.
@@ -129,6 +129,7 @@ pub open spec fn walk_ctx(
     x: Seq<u32>,
     bs: Seq<int>,
     sm: Seq<Sx>,
+    ok: spec_fn(Seq<u32>) -> bool,
 ) -> bool {
     &&& tag_ctx(o, gs, tots, sums, c, sa, x0)
     &&& crate::oosbtab::groups_sorted(o, gs)
@@ -140,7 +141,7 @@ pub open spec fn walk_ctx(
     &&& crate::rgraph::tab_ok(g, x)
     &&& g.gnm@.len() < usize::MAX / 2
     &&& pruvo_spec::interp::unique::atoms_ok(x, bs)
-    &&& sm_ok(g, x, sa, x0, c, sm)
+    &&& sm_ok(g, x, sa, x0, c, sm, ok)
 }
 
 /// The steps per character of the walk.
@@ -149,8 +150,8 @@ pub open spec fn dw_rate(l: nat, k: nat, kn: nat) -> nat {
 }
 
 /// The names of the event's items read something.
-pub open spec fn names_read(x: Seq<u32>, it: Seq<Seq<u32>>) -> bool {
-    forall|y: int| 0 <= y < it.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] it[y]) ==> has_any(x, it[y])
+pub open spec fn names_read(x: Seq<u32>, ok: spec_fn(Seq<u32>) -> bool, it: Seq<Seq<u32>>) -> bool {
+    forall|y: int| 0 <= y < it.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] it[y]) ==> has_any(x, it[y]) && ok(it[y])
 }
 
 /// **The summary of what a reference to the name `t[a..b]` reads**, from the entities' summaries.
@@ -171,6 +172,7 @@ pub fn ref_summ(
     Ghost(x0): Ghost<Seq<u32>>,
     Ghost(x): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
+    Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>,
 ) -> (r: (Sx, Ghost<nat>))
     requires
         a <= b <= t@.len(),
@@ -178,12 +180,15 @@ pub fn ref_summ(
         crate::rgraph::tab_ok(g, x),
         g.gnm@.len() < usize::MAX / 2,
         pruvo_spec::interp::unique::atoms_ok(x, bs),
-        sm_ok(g, x, sa, x0, c, sm@),
+        sm_ok(g, x, sa, x0, c, sm@, ok),
         c.0 >= 1,
         pruvo_spec::interp::treeitems::is_nm(t@.subrange(a as int, b as int)),
-        has_any(x, t@.subrange(a as int, b as int)),
     ensures
-        summ_ok(qi(sa, x0, x, c.0 as nat)(t@.subrange(a as int, b as int)), sv(r.0), tcap(c)),
+        has_any(x, t@.subrange(a as int, b as int)) && ok(t@.subrange(a as int, b as int)) ==> summ_ok(
+            qi(sa, x0, x, c.0 as nat)(t@.subrange(a as int, b as int)),
+            sv(r.0),
+            tcap(c),
+        ),
         le_c(sv(r.0), tcap(c)),
         r.1@ <= (crate::sortnames::clog(nl.v@.len() as nat) + 1) * (b - a + 4) + 1,
 {
@@ -201,8 +206,11 @@ pub fn ref_summ(
             let jj = ids[xi];
             proof {
                 assert(jj < g.gnm@.len() && g.gnm@[jj as int] == n);
-                assert(has_any(x, g.gnm@[jj as int]));
                 assert(sm@.len() == 2 * g.gnm@.len());
+                if has_any(x, n) && ok(n) {
+                    assert(has_any(x, g.gnm@[jj as int]) && ok(g.gnm@[jj as int]));
+                }
+                reveal(sm_ok);
             }
             sm[2 * jj]
         },
@@ -210,14 +218,17 @@ pub fn ref_summ(
             proof {
                 assert(!crate::gebinds::ge_declares(x, n));
                 crate::measures::lemma_no_rt(x, bs, n);
-                assert forall|y: (nat, nat, nat)| #[trigger] tm(x, ptag(sa, x0))(n)(y) == (y == (0nat, 0nat, 0nat)) by {
-                    crate::treesum::lemma_tm_none(x, ptag(sa, x0), n, y);
+                if has_any(x, n) {
+                    assert forall|y: (nat, nat, nat)| #[trigger] tm(x, ptag(sa, x0))(n)(y) == (y == (0nat, 0nat, 0nat)) by {
+                        crate::treesum::lemma_tm_none(x, ptag(sa, x0), n, y);
+                    }
+                    crate::dtag::lemma_tp_same_pub(tm(x, ptag(sa, x0))(n), |y: (nat, nat, nat)| y == (0nat, 0nat, 0nat), c0);
+                    assert forall|m: (nat, nat, nat)| #[trigger] qi(sa, x0, x, c0)(n)(m) == (m == (0nat, 0nat, 0nat)) by {
+                        lemma_tp_zero(c0, m);
+                    }
+                    lemma_zero_summ(qi(sa, x0, x, c0)(n), c);
                 }
-                crate::dtag::lemma_tp_same_pub(tm(x, ptag(sa, x0))(n), |y: (nat, nat, nat)| y == (0nat, 0nat, 0nat), c0);
-                assert forall|m: (nat, nat, nat)| #[trigger] qi(sa, x0, x, c0)(n)(m) == (m == (0nat, 0nat, 0nat)) by {
-                    lemma_tp_zero(c0, m);
-                }
-                lemma_zero_summ(qi(sa, x0, x, c0)(n), c);
+                assert(le_c(Some((0nat, 0nat, 0nat)), tcap(c)));
             }
             Some((0, 0, 0))
         },
@@ -441,18 +452,18 @@ pub fn ev_summ(
     Ghost(l): Ghost<nat>,
     Ghost(x): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
+    Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>,
 ) -> (r: (Sx, Ghost<nat>))
     requires
         crate::element::tiles(t@, evs@, i, j),
         crate::element::tags_atts(t@, evs@, atts@),
         q < evs@.len(),
         t@.len() <= l,
-        walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@),
-        names_read(x, ev_item(t@, evs@[q as int])),
+        walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok),
     ensures
         ev_item(t@, evs@[q as int]).len() <= 1,
         ev_item(t@, evs@[q as int]).len() == 0 ==> sv(r.0) == Some((0nat, 0nat, 0nat)),
-        ev_item(t@, evs@[q as int]).len() == 1 ==> summ_ok(qi(sa, x0, x, c.0 as nat)(ev_item(t@, evs@[q as int])[0]), sv(r.0), tcap(c)),
+        ev_item(t@, evs@[q as int]).len() == 1 && names_read(x, ok, ev_item(t@, evs@[q as int])) ==> summ_ok(qi(sa, x0, x, c.0 as nat)(ev_item(t@, evs@[q as int])[0]), sv(r.0), tcap(c)),
         le_c(sv(r.0), tcap(c)),
         r.1@ + 3 <= dw_rate(l, k, nl.v@.len() as nat) * (evs@[q as int].end - evs@[q as int].start),
 {
@@ -529,10 +540,9 @@ pub fn ev_summ(
                 pruvo_spec::interp::treeitems::lemma_ref_item(u);
                 assert(pruvo_spec::expansion::ref_name(u) =~= n);
                 assert(it[0] == n);
-                assert(has_any(x, n));
                 pruvo_spec::interp::treeitems::lemma_ref_item(u);
             }
-            let (r, Ghost(cf)) = ref_summ(t, ev.start + 1, ev.end - 1, nl, ids, g, sm, c, Ghost(sa), Ghost(x0), Ghost(x), Ghost(bs));
+            let (r, Ghost(cf)) = ref_summ(t, ev.start + 1, ev.end - 1, nl, ids, g, sm, c, Ghost(sa), Ghost(x0), Ghost(x), Ghost(bs), Ghost(ok));
             proof {
                 let len = ev.end - ev.start;
                 let lk = crate::sortnames::clog(nl.v@.len() as nat);
@@ -567,8 +577,8 @@ pub fn ev_summ(
 }
 
 /// The names of the items of `o` read something.
-pub open spec fn all_read(x: Seq<u32>, o: Seq<Seq<u32>>) -> bool {
-    forall|y: int| 0 <= y < o.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] o[y]) ==> has_any(x, o[y])
+pub open spec fn all_read(x: Seq<u32>, ok: spec_fn(Seq<u32>) -> bool, o: Seq<Seq<u32>>) -> bool {
+    forall|y: int| 0 <= y < o.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] o[y]) ==> has_any(x, o[y]) && ok(o[y])
 }
 
 /// **The summary of the names trace of the events `evs[q0..]`** (`ev_seg`), each item measured by
@@ -599,6 +609,7 @@ pub fn meas_walk(
     Ghost(l): Ghost<nat>,
     Ghost(x): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
+    Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>,
 ) -> (r: (Sx, Ghost<nat>))
     requires
         crate::element::tiles(t@, evs@, i, j),
@@ -606,10 +617,13 @@ pub fn meas_walk(
         q0 <= evs@.len(),
         0 <= i <= j <= t@.len(),
         t@.len() <= l,
-        walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@),
-        all_read(x, ev_seg(t@, evs@, q0 as int, evs@.len() as int)),
+        walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok),
     ensures
-        summ_ok(fold_ms(qi(sa, x0, x, c.0 as nat), ev_seg(t@, evs@, q0 as int, evs@.len() as int)), sv(r.0), tcap(c)),
+        all_read(x, ok, ev_seg(t@, evs@, q0 as int, evs@.len() as int)) ==> summ_ok(
+            fold_ms(qi(sa, x0, x, c.0 as nat), ev_seg(t@, evs@, q0 as int, evs@.len() as int)),
+            sv(r.0),
+            tcap(c),
+        ),
         le_c(sv(r.0), tcap(c)),
         r.1@ <= dw_rate(l, k, nl.v@.len() as nat) * (j - i) + 1,
 {
@@ -657,14 +671,13 @@ pub fn meas_walk(
             t@.len() <= l,
             i <= pos <= j,
             q < n ==> evs@[q as int].start == pos,
-            walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@),
-            all_read(x, ev_seg(t@, evs@, q0 as int, evs@.len() as int)),
+            walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok),
             p == qi(sa, x0, x, c.0 as nat),
             cc == tcap(c),
             pruvo_spec::interp::measure::cv(tc) == cc,
             pruvo_spec::interp::measure::caps_ok(tc),
             rate == dw_rate(l, k, nl.v@.len() as nat),
-            summ_ok(fold_ms(p, ev_seg(t@, evs@, q0 as int, q as int)), sv(acc), cc),
+            all_read(x, ok, ev_seg(t@, evs@, q0 as int, evs@.len() as int)) ==> summ_ok(fold_ms(p, ev_seg(t@, evs@, q0 as int, q as int)), sv(acc), cc),
             le_c(sv(acc), cc),
             cost <= rate * (pos - i),
         decreases n - q,
@@ -679,13 +692,17 @@ pub fn meas_walk(
         let ghost b = ev_item(t@, evs@[q as int]);
         proof {
             assert(ev_seg(t@, evs@, q0 as int, q as int + 1) == a + b);
-            lemma_seg_read(t@, evs@, q0 as int, q as int, evs@.len() as int, x);
+            if all_read(x, ok, ev_seg(t@, evs@, q0 as int, evs@.len() as int)) {
+                lemma_seg_read(t@, evs@, q0 as int, q as int, evs@.len() as int, x, ok);
+            }
         }
-        let (e, Ghost(ce)) = ev_summ(t, evs, atts, q, o, gs, ge, tots, sums, c, nl, ids, g, sm, Ghost(i), Ghost(j), Ghost(sa), Ghost(x0), Ghost(k), Ghost(l), Ghost(x), Ghost(bs));
+        let (e, Ghost(ce)) = ev_summ(t, evs, atts, q, o, gs, ge, tots, sums, c, nl, ids, g, sm, Ghost(i), Ghost(j), Ghost(sa), Ghost(x0), Ghost(k), Ghost(l), Ghost(x), Ghost(bs), Ghost(ok));
         let ghost acc0 = acc;
         acc = pruvo_spec::interp::measure::join_sx(acc, e, tc);
         proof {
-            lemma_walk_step(p, a, b, sv(acc0), sv(e), cc);
+            if all_read(x, ok, ev_seg(t@, evs@, q0 as int, evs@.len() as int)) {
+                lemma_walk_step(p, a, b, sv(acc0), sv(e), cc);
+            }
             let len = evs@[q as int].end - evs@[q as int].start;
             let a1 = pos - i;
             let a2 = evs@[q as int].end - i;
@@ -710,29 +727,29 @@ pub fn meas_walk(
 }
 
 /// A name in a part of the names trace is a name in the whole.
-proof fn lemma_seg_read(t: Seq<u32>, evs: Seq<Event>, q0: int, q: int, n: int, x: Seq<u32>)
+proof fn lemma_seg_read(t: Seq<u32>, evs: Seq<Event>, q0: int, q: int, n: int, x: Seq<u32>, ok: spec_fn(Seq<u32>) -> bool)
     requires
         q0 <= q < n,
         n <= evs.len(),
-        all_read(x, ev_seg(t, evs, q0, n)),
+        all_read(x, ok, ev_seg(t, evs, q0, n)),
     ensures
-        names_read(x, ev_item(t, evs[q])),
+        names_read(x, ok, ev_item(t, evs[q])),
     decreases n - q,
 {
     let it = ev_item(t, evs[q]);
     if q + 1 == n {
         assert(ev_seg(t, evs, q0, n) == ev_seg(t, evs, q0, q) + it);
-        assert forall|y: int| 0 <= y < it.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] it[y]) implies has_any(x, it[y]) by {
+        assert forall|y: int| 0 <= y < it.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] it[y]) implies has_any(x, it[y]) && ok(it[y]) by {
             let w = ev_seg(t, evs, q0, q);
             assert((w + it)[w.len() + y] == it[y]);
         }
     } else {
         let w = ev_seg(t, evs, q0, n - 1);
         assert(ev_seg(t, evs, q0, n) == w + ev_item(t, evs[n - 1]));
-        assert forall|y: int| 0 <= y < w.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] w[y]) implies has_any(x, w[y]) by {
+        assert forall|y: int| 0 <= y < w.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] w[y]) implies has_any(x, w[y]) && ok(w[y]) by {
             assert((w + ev_item(t, evs[n - 1]))[y] == w[y]);
         }
-        lemma_seg_read(t, evs, q0, q, n - 1, x);
+        lemma_seg_read(t, evs, q0, q, n - 1, x, ok);
     }
 }
 
