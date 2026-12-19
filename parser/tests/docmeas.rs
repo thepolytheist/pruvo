@@ -110,7 +110,7 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
         let (Some(se), Some(sd)) = (se, sd) else {
             return None;
         };
-        let ours = doc_limits(
+        let (ours, dm) = doc_limits(
             um,
             sd,
             se,
@@ -121,7 +121,10 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
             Ghost::assume_new(),
             Ghost::assume_new(),
         );
-        let want = flags_of(doc_summary(t, x, i, j, sa, b), b);
+        let ds = doc_summary(t, x, i, j, sa, b);
+        // The summary handed on is the interpreter's, capped the same way.
+        assert_eq!(dm, ds);
+        let want = flags_of(ds, b);
         res.push((ours, want));
     }
     Some(res)

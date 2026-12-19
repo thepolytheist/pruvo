@@ -650,6 +650,8 @@ pub fn dflt_table(
     ensures
         crate::oosbtab::groups_sorted(o@, res.0@),
         forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, res.0@, n, a) == pruvo_spec::defaults::has_default(sa, x0, n, a),
+        res.0@.len() <= ss@.len(),
+        forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= 4 * o@.len(),
         forall|i: int, x: int|
             0 <= i < res.0@.len() && 0 <= x < res.0@[i].atts@.len() ==> entry_ok(
                 o@,
@@ -889,6 +891,9 @@ pub fn dflt_table(
                 0 <= sumd <= o@.len(),
         ;
         assert(cost + cg + 1 <= dt_cost(o@.len(), n as nat, dn, ub, cl as nat));
+        assert forall|i: int| 0 <= i < groups@.len() implies (#[trigger] groups@[i]).atts@.len() <= 4 * o@.len() by {
+            assert(groups@[i].atts@.len() <= crate::firstdef::frange(crate::firstdef::dweights(defs@), defs@.len() as int));
+        }
     }
     proof {
         assert(ss@.subrange(0, n as int) =~= ss@);

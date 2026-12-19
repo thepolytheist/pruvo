@@ -200,7 +200,7 @@ pub fn doc_limits(
     Ghost(i): Ghost<int>,
     Ghost(j): Ghost<int>,
     Ghost(ns): Ghost<Seq<RefT>>,
-) -> (r: (bool, bool, bool))
+) -> (r: ((bool, bool, bool), Sx))
     requires
         doc_split_raw(s, x, i, j),
         element_refs()(s.subrange(i, j), ns),
@@ -210,7 +210,9 @@ pub fn doc_limits(
         summ_ok(msr(dtd_text(s, x), ns), sv(se), caps_of(b)),
         le_c(sv(se), caps_of(b)),
     ensures
-        forall|l: Limit| #[trigger] lim_of(r, l) == exceeds(s, b, l),
+        forall|l: Limit| #[trigger] lim_of(r.0, l) == exceeds(s, b, l),
+        p_element()(s.subrange(i, j)) ==> summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(s, m), sv(r.1), caps_of(b)),
+        le_c(sv(r.1), caps_of(b)),
 {
     hide(doc_part);
     hide(dtd_read_b);
@@ -237,8 +239,20 @@ pub fn doc_limits(
             lemma_lim_of(fl, sv(tot), b, l);
             lemma_doc_exceeds(s, x, i, j, ns, b, l);
         }
+        if p_element()(s.subrange(i, j)) {
+            assert forall|ns2: Seq<RefT>| #[trigger] element_refs()(s.subrange(i, j), ns2) <==> ns2 == ns by {
+                if element_refs()(s.subrange(i, j), ns2) {
+                    crate::docroots::lemma_element_refs_unique(s.subrange(i, j), ns, ns2);
+                }
+            }
+            reveal(dtd_read_b);
+            pruvo_spec::interp::entities::lemma_doc_part_all(s, x, i, j, ns, b);
+            assert(ug == ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x)));
+            pruvo_spec::interp::measure::lemma_summ_ext(doc_part(s, x, ns, ug), |m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(s, m), sv(tot), caps_of(b));
+        }
+        pruvo_spec::interp::measure::lemma_summ_le_c(doc_part(s, x, ns, ug), sv(tot), caps_of(b));
     }
-    fl
+    (fl, tot)
 }
 
 } // verus!
