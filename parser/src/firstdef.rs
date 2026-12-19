@@ -98,8 +98,7 @@ pub open spec fn strict(t: Seq<u32>, w: Seq<Att>) -> bool {
 pub open spec fn att_srcs(t: Seq<u32>, fl: Seq<Att>, org: Seq<(usize, usize)>, mk: Seq<bool>, atts: Seq<Att>) -> bool {
     forall|x: int|
         #![trigger atts[x]]
-        0 <= x < atts.len() ==> exists|i: int|
-            0 <= i < fl.len() && att_name(t, #[trigger] fl[i]) == att_name(t, atts[x]) && emin(t, fl, org, i) && mk[i]
+        0 <= x < atts.len() ==> exists|i: int| 0 <= i < fl.len() && #[trigger] fl[i] == atts[x] && emin(t, fl, org, i) && mk[i]
 }
 
 /// The names `atts` holds: those of the entries of `fl` that come first among their name and that
@@ -387,7 +386,7 @@ pub fn group_firsts(t: &[u32], fl: &[Att], org: &[(usize, usize)], mk: &[bool]) 
             }
             assert(att_srcs(t@, fl@, org@, mk@, a_old));
             assert forall|x: int| #![trigger atts@[x]] 0 <= x < atts@.len() implies exists|i: int|
-                0 <= i < fl@.len() && att_name(t@, #[trigger] fl@[i]) == att_name(t@, atts@[x]) && emin(t@, fl@, org@, i) && mk@[i] by {
+                0 <= i < fl@.len() && #[trigger] fl@[i] == atts@[x] && emin(t@, fl@, org@, i) && mk@[i] by {
                 if x < a_old.len() {
                     assert(atts@[x] == a_old[x]);
                 } else {
@@ -1145,15 +1144,26 @@ pub proof fn lemma_run_groups(
         forall|k: int, q: int|
             #[trigger] mfirst(t, en, defs, mk, k, q) && key(t, en, k) == key(t, en, p[r] as int) ==> exists|x: int|
                 0 <= x < atts.len() && att_name(t, #[trigger] atts[x]) == dnm(t, defs, k, q),
+        forall|x: int| 0 <= x < atts.len() ==> src_x(t, en, defs, mk, key(t, en, p[r] as int), #[trigger] atts[x]),
 {
     assert forall|x: int| 0 <= x < atts.len() implies has_src(t, en, defs, mk, key(t, en, p[r] as int), att_name(t, #[trigger] atts[x])) by {
         assert(att_srcs(t, fl, org, mkf, atts));
-        let j = choose|j: int| 0 <= j < fl.len() && att_name(t, #[trigger] fl[j]) == att_name(t, atts[x]) && emin(t, fl, org, j) && mkf[j];
+        let j = choose|j: int| 0 <= j < fl.len() && #[trigger] fl[j] == atts[x] && emin(t, fl, org, j) && mkf[j];
         lemma_emin_first(t, en, defs, p, r, r2, fl, org, st, j);
         let (k, q) = org[j];
         let m = choose|m: int| r <= m < r2 && #[trigger] p[m] == k;
         assert(key(t, en, k as int) == key(t, en, p[r] as int));
         assert(mfirst(t, en, defs, mk, k as int, q as int));
+    }
+    assert forall|x: int| 0 <= x < atts.len() implies src_x(t, en, defs, mk, key(t, en, p[r] as int), #[trigger] atts[x]) by {
+        assert(att_srcs(t, fl, org, mkf, atts));
+        let j = choose|j: int| 0 <= j < fl.len() && #[trigger] fl[j] == atts[x] && emin(t, fl, org, j) && mkf[j];
+        lemma_emin_first(t, en, defs, p, r, r2, fl, org, st, j);
+        let (k, q) = org[j];
+        let m = choose|m: int| r <= m < r2 && #[trigger] p[m] == k;
+        assert(key(t, en, k as int) == key(t, en, p[r] as int));
+        assert(mfirst(t, en, defs, mk, k as int, q as int));
+        assert(defs[k as int]@[q as int] == atts[x]);
     }
     assert forall|k: int, q: int|
         #[trigger] mfirst(t, en, defs, mk, k, q) && key(t, en, k) == key(t, en, p[r] as int) implies exists|x: int|
@@ -1187,6 +1197,16 @@ pub open spec fn gname(t: Seq<u32>, g: BGroup) -> Seq<u32> {
 /// Some group is for the element type `e` and holds the name `a`.
 pub open spec fn in_groups(t: Seq<u32>, gs: Seq<BGroup>, e: Seq<u32>, a: Seq<u32>) -> bool {
     exists|i: int, x: int| 0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && gname(t, gs[i]) == e && att_name(t, #[trigger] gs[i].atts@[x]) == a
+}
+
+/// Each name of each group is the very entry of a marked first binding of its element type.
+pub open spec fn groups_x(t: Seq<u32>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, gs: Seq<BGroup>) -> bool {
+    forall|i: int, x: int| 0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() ==> src_x(t, en, defs, mk, gname(t, gs[i]), #[trigger] gs[i].atts@[x])
+}
+
+/// `y` is the entry of a marked first binding of the element type `e`.
+pub open spec fn src_x(t: Seq<u32>, en: Seq<Att>, defs: Seq<Vec<Att>>, mk: Seq<Vec<bool>>, e: Seq<u32>, y: Att) -> bool {
+    exists|k: int, q: int| #[trigger] mfirst(t, en, defs, mk, k, q) && key(t, en, k) == e && defs[k]@[q] == y
 }
 
 /// The groups' element types come strictly in order, each group's names too, and they hold the
@@ -1283,6 +1303,7 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
         forall|k: int| 0 <= k < defs@.len() ==> spans_ok(t@, (#[trigger] defs@[k])@, 0, defs@[k]@.len() as int),
     ensures
         groups_ok(t@, en@, defs@, mk@, res.0@),
+        groups_x(t@, en@, defs@, mk@, res.0@),
         res.0@.len() <= en@.len(),
         forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= frange(dweights(defs@), defs@.len() as int),
         res.1@ <= bg_cost(wrange(en@, 0, en@.len() as int), en@.len() as nat, frange(dweights(defs@), defs@.len() as int)),
@@ -1338,6 +1359,7 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
             forall|i: int, x: int|
                 0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> has_src(t@, en@, defs@, mk@, gname(t@, gs@[i]), att_name(t@, #[trigger] gs@[i].atts@[x])),
             forall|i: int| 0 <= i < gs@.len() ==> seen_key(t@, en@, perm@, r as int, gname(t@, #[trigger] gs@[i])),
+            groups_x(t@, en@, defs@, mk@, gs@),
             forall|k: int, q: int|
                 #[trigger] mfirst(t@, en@, defs@, mk@, k, q) && seen_key(t@, en@, perm@, r as int, key(t@, en@, k)) ==> in_groups(
                     t@,
@@ -1451,6 +1473,20 @@ pub fn bad_groups(t: &[u32], en: &[Att], defs: &[Vec<Att>], mk: &[Vec<bool>]) ->
                 0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() implies has_src(t@, en@, defs@, mk@, gname(t@, gs@[i]), att_name(t@, #[trigger] gs@[i].atts@[x])) by {
                 if i < g0.len() {
                     assert(gs@[i] == g0[i]);
+                }
+            }
+            assert forall|i: int, x: int| 0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() implies src_x(
+                t@,
+                en@,
+                defs@,
+                mk@,
+                gname(t@, gs@[i]),
+                #[trigger] gs@[i].atts@[x],
+            ) by {
+                if i < g0.len() {
+                    assert(gs@[i] == g0[i]);
+                } else {
+                    assert(gs@[i].atts@[x] == atts@[x]);
                 }
             }
             assert forall|i: int| 0 <= i < gs@.len() implies seen_key(t@, en@, perm@, r2 as int, gname(t@, #[trigger] gs@[i])) by {
