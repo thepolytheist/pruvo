@@ -243,6 +243,7 @@ pub mod pedecl;
 pub mod peids;
 pub mod pes;
 pub mod prolog;
+pub mod ptree;
 pub mod rawbind;
 pub mod rawtab;
 pub mod reach;
