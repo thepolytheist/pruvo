@@ -250,6 +250,7 @@ pub mod pframe;
 pub mod pstep;
 pub mod ptag;
 pub mod pref;
+pub mod pwalk;
 pub mod ptree;
 pub mod rawbind;
 pub mod rawtab;
