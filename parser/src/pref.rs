@@ -356,6 +356,10 @@ pub fn push_ref(
     ensures
         r.0 matches Some(p) ==> winv(g, final(out)@, final(st)@, p.1@, p.0 as int) && p.1@.len() == fr.len() + 1 && p.0 >= 1
             && p.0 <= 2 && p.1@.last().ti == j + 1 && p.1@.last().rf && pos(g, j + 1, p.0 as int) >= 3,
+        r.0 is Some ==> final(st)@.len() == old(st)@.len() + 1 && final(st)@.drop_last() == old(st)@.update(
+            old(st)@.len() - 1,
+            XF { q: q as usize, ..old(st)@.last() },
+        ) && final(st)@.last().rf && final(st)@.last().ti == j + 1 && final(st)@.last().f + 1 == old(st)@.last().f,
         r.0 matches Some(p) ==> r.1@ <= 2 * (pos(g, j + 1, p.0 as int) - 3) + 9,
         r.0 is None ==> r.1@ <= 1,
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
@@ -535,6 +539,7 @@ pub fn pop_ref(
         fr.len() >= 2,
         wmid(g, out, final(st)@, fr.drop_last(), r.0 as int, r.1@),
         final(st)@ == old(st)@.drop_last(),
+        final(st)@.len() >= 1 && r.0 == final(st)@.last().q + 1,
         crate::pcomp::hframes(g, old(st)@, fr) ==> crate::pcomp::hmid(g, final(st)@, fr.drop_last(), r.0 as int),
 {
     hide(winv);

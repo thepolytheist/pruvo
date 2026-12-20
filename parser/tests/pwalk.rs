@@ -56,13 +56,11 @@ fn walk(doc: &str) -> Option<Vec<String>> {
         &rw,
         &tb,
         1,
-        usize::MAX,
         Ghost::assume_new(),
         Ghost::assume_new(),
         Ghost::assume_new(),
         Ghost::assume_new(),
     );
-    assert!(!w.ran_out);
     let (out, _) = w.out?;
     Some(
         out.iter()
