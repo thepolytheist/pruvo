@@ -18,7 +18,7 @@ use pruvo_spec::comment::p_comment;
 #[cfg(verus_only)]
 use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::ref_name;
+use pruvo_spec::expansion::{ref_name, rt_of};
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
@@ -727,6 +727,121 @@ pub proof fn lemma_h_pop_elem(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int)
     lemma_text(g, top.ti);
     lemma_ps_next(tx(g, top.ti), tev(g, top.ti), tbeg(g, top.ti), te(g, top.ti), q);
     assert(fr.drop_last().last() == lo);
+}
+
+// --- References ------------------------------------------------------------------------------------
+
+/// **What a reference's nodes in a trace say**: references are read at least one deep, and an
+/// entity with a replacement text reads it as content one less deep.
+pub proof fn lemma_nodes_rt(ctx: TreeCtx, fa: nat, f: nat, n: Seq<u32>, o: Seq<RawNode>, r: Seq<u32>)
+    requires
+        nodes_at_l(ctx, fa, f)(n, o),
+        rt_of(ctx.x, n, r),
+    ensures
+        f >= 1,
+        exists|d: nat, o2: Seq<RawNode>| #[trigger] content_l(ecf(ctx, fa, (f - 1) as nat), elf(ctx, fa, (f - 1) as nat, d))(r, o2),
+{
+    assert(f >= 1);
+    let inner = nodes_at_l(ctx, fa, (f - 1) as nat);
+    assert(nodes_at_l(ctx, fa, f) == pruvo_spec::interp::treel::nodes_with_l(ctx, fa, inner));
+    let r2 = choose|r2: Seq<u32>|
+        rt_of(ctx.x, n, r2) && pruvo_spec::interp::treel::content_t_l(ctx, fa, pruvo_spec::tree::ref_nodes(inner))(r2, o);
+    pruvo_spec::interp::entities::lemma_rt_of_unique(ctx.x, n, r, r2);
+    let d = choose|d: nat|
+        #[trigger] content_l(
+            pruvo_spec::tree::ref_nodes(inner),
+            pruvo_spec::interp::treel::element_at_l(ctx, fa, pruvo_spec::tree::ref_nodes(inner), d),
+        )(r, o);
+    assert(content_l(ecf(ctx, fa, (f - 1) as nat), elf(ctx, fa, (f - 1) as nat, d))(r, o));
+}
+
+/// The last event is the one that ends where the events do.
+pub proof fn lemma_last_ev(t: Seq<u32>, evs: Seq<Event>, b: int, e: int, q: int)
+    requires
+        crate::element::tiles(t, evs, b, e),
+        0 <= q < evs.len(),
+        evs[q].end == e,
+    ensures
+        q + 1 == evs.len(),
+{
+    if q + 1 < evs.len() {
+        lemma_ps_next(t, evs, b, e, q + 1);
+        lemma_ps_next(t, evs, b, e, q);
+        lemma_ps_mono(t, evs, b, e, q + 2, evs.len() as int);
+    }
+}
+
+/// **A reference's frame pushed**: the replacement text's trace gives the new frame its content,
+/// and the frame below reads on after the reference.
+#[verifier::spinoff_prover]
+pub proof fn lemma_h_push_ref(g: G, st: Seq<XF>, fr: Seq<Fr>, q: usize, x: XF, nf: Fr, d: nat, o: Seq<RawNode>)
+    requires
+        wbase(g, st, fr),
+        hinv(g, st, fr, q as int),
+        (q as int) < tev(g, fr.last().ti).len(),
+        after_ok(g, fr.last(), tev(g, fr.last().ti)[q as int].end as int),
+        nf.rf && nf.ti >= 1 && tv(g, nf.ti),
+        tx(g, nf.ti) == crate::rtrefs::wrap(nf.r),
+        nf.lo == 3 && nf.hi == tx(g, nf.ti).len() - 4 && nf.ke == tx(g, nf.ti).len(),
+        content_l(ecf(g.ctx, g.fa, nf.f), elf(g.ctx, g.fa, nf.f, d))(nf.r, o),
+    ensures
+        hbeg(g, st.update(st.len() - 1, XF { q, ..st.last() }).push(x), fr.push(nf)),
+{
+    hide(after_ok);
+    hide(content_has);
+    hide(g_ok);
+    hide(crate::element::tags_atts);
+    hide(crate::element::tiles);
+    hide(pruvo_spec::tree::tag_attributes);
+    hide(star_has);
+    hide(wbase);
+    lemma_top_x(g, st, fr);
+    assert(item_end(g, fr.last(), XF { q, ..st.last() }, nf) == tev(g, fr.last().ti)[q as int].end);
+    lemma_hf_push(g, st, fr, q, x, nf);
+    assert(fr.push(nf).last() == nf);
+    lemma_rt_elem(g.ctx, g.fa, nf.f, d, nf.r, o);
+    let w = tx(g, nf.ti);
+    crate::rtrefs::lemma_close_a();
+    assert(w.subrange(w.len() - 4, w.len() as int) =~= crate::rtrefs::close_a());
+    assert(g_ok(g)) by {
+        reveal(wbase);
+    }
+    lemma_text(g, nf.ti);
+    assert(content_ok(g, nf));
+}
+
+/// **The end of a replacement text**: the frame below reads on after the reference.
+#[verifier::spinoff_prover]
+pub proof fn lemma_h_pop_ref(g: G, st: Seq<XF>, fr: Seq<Fr>)
+    requires
+        wbase(g, st, fr),
+        hframes(g, st, fr),
+        fr.len() >= 2,
+        fr.last().rf,
+    ensures
+        hmid(g, st.drop_last(), fr.drop_last(), st[st.len() - 2].q + 1),
+{
+    hide(after_ok);
+    hide(g_ok);
+    hide(crate::element::tags_atts);
+    hide(crate::element::tiles);
+    hide(pruvo_spec::tree::tag_attributes);
+    hide(star_has);
+    hide(wbase);
+    lemma_top_x(g, st, fr);
+    lemma_hf_pop(g, st, fr);
+    lemma_pop(g, st, fr);
+    let lo = fr[fr.len() - 2];
+    let xl = st[st.len() - 2];
+    assert(g_ok(g)) by {
+        reveal(wbase);
+    }
+    assert(fr_link(g, lo, xl, fr.last()));
+    assert(fr_self(g, lo, xl));
+    lemma_text(g, lo.ti);
+    lemma_ps_next(tx(g, lo.ti), tev(g, lo.ti), tbeg(g, lo.ti), te(g, lo.ti), xl.q as int);
+    assert(fr.drop_last().last() == lo);
+    assert(fr.drop_last().len() >= 1);
 }
 
 } // verus!
