@@ -253,6 +253,7 @@ pub mod ptag;
 pub mod ptdoc;
 pub mod ptrace;
 pub mod ptree;
+pub mod ptstage;
 pub mod pwalk;
 pub mod rawbind;
 pub mod rawtab;
