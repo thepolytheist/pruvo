@@ -24,7 +24,11 @@ use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::attrs::tag_attributes_l;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::elf;
+use pruvo_spec::interp::build::{ecf, elf};
+#[cfg(verus_only)]
+use pruvo_spec::interp::treel::content_l;
+#[cfg(verus_only)]
+use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{content_has, full_ok, item_hyp, star_has};
 #[cfg(verus_only)]
@@ -286,6 +290,350 @@ pub proof fn lemma_cd_align(t: Seq<u32>, evs: Seq<Event>, b: int, e: int, q: int
     } else if qq > k {
         assert(not_lt_amp()(t[k]));
     }
+}
+
+// --- What a trace says of the walk's frames ------------------------------------------------------
+
+/// From `p`, the frame's content reads as items and text up to `hi`, then its end tag to `ke`.
+pub open spec fn rest_ok(g: G, fr: Fr, p: int) -> bool {
+    let w = tx(g, fr.ti);
+    &&& 0 <= p <= fr.hi < fr.ke <= te(g, fr.ti)
+    &&& star_has(g.ctx, g.fa, fr.f, w, p, fr.hi)
+    &&& (p == fr.hi || w[p] == 0x3C || w[p] == 0x26)
+    &&& p_etag()(w.subrange(fr.hi, fr.ke))
+    &&& fr.rf ==> fr.ke == te(g, fr.ti)
+}
+
+/// After an item that ends at `k`: character data, then the rest of the content.
+pub open spec fn after_ok(g: G, fr: Fr, k: int) -> bool {
+    exists|qq: int| #[trigger] rest_ok(g, fr, qq) && k <= qq && opt(p_char_data())(tx(g, fr.ti).subrange(k, qq))
+}
+
+/// The content of the frame from where it begins: [43] `content` to `hi`, then its end tag.
+pub open spec fn content_ok(g: G, fr: Fr) -> bool {
+    let w = tx(g, fr.ti);
+    &&& 0 <= fr.lo <= fr.hi < fr.ke <= te(g, fr.ti)
+    &&& content_has(g.ctx, g.fa, fr.f, w, fr.lo, fr.hi)
+    &&& p_etag()(w.subrange(fr.hi, fr.ke))
+    &&& fr.rf ==> fr.ke == te(g, fr.ti)
+}
+
+/// Where the item frame `lo` waits on ends: the reference's end, or the element's end tag's.
+pub open spec fn item_end(g: G, lo: Fr, xl: XF, up: Fr) -> int {
+    if up.rf {
+        tev(g, lo.ti)[xl.q as int].end as int
+    } else {
+        up.ke
+    }
+}
+
+/// Every frame below the top reads on after the item it waits on; the document element ends
+/// where its events do.
+pub open spec fn hframes(g: G, st: Seq<XF>, fr: Seq<Fr>) -> bool {
+    &&& forall|k: int| 0 <= k < fr.len() - 1 ==> after_ok(g, #[trigger] fr[k], item_end(g, fr[k], st[k], fr[k + 1]))
+    &&& fr[0].ke == g.e0
+}
+
+/// **The trace, at the walk's state**: the top frame reads on from event `q`.
+pub open spec fn hinv(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int) -> bool {
+    &&& hframes(g, st, fr)
+    &&& rest_ok(g, fr.last(), pos(g, fr.last().ti, q))
+}
+
+/// The trace, in the middle of an item: the top frame reads on after the item that ends at event
+/// `q`.
+pub open spec fn hmid(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int) -> bool {
+    &&& hframes(g, st, fr)
+    &&& after_ok(g, fr.last(), pos(g, fr.last().ti, q))
+}
+
+/// The trace, after a frame is pushed: its content from where it begins.
+pub open spec fn hbeg(g: G, st: Seq<XF>, fr: Seq<Fr>) -> bool {
+    &&& hframes(g, st, fr)
+    &&& content_ok(g, fr.last())
+}
+
+/// An end tag starts with `<`.
+pub proof fn lemma_etag_first(w: Seq<u32>)
+    requires
+        p_etag()(w),
+    ensures
+        w.len() >= 1 && w[0] == 0x3C,
+{
+    pruvo_spec::interp::build::lemma_etag_lt(w);
+}
+
+/// **The character data after an item, as `take_cd` takes it**: the frame then reads on from
+/// where `take_cd` stops.
+#[verifier::spinoff_prover]
+pub proof fn lemma_take_ok(g: G, fr: Fr, q: int, q2: int)
+    requires
+        g_ok(g),
+        tv(g, fr.ti),
+        after_ok(g, fr, pos(g, fr.ti, q)),
+        0 <= q <= tev(g, fr.ti).len(),
+        q <= q2 <= q + 1,
+        q2 == q + 1 ==> tev(g, fr.ti)[q].kind == Kind::CharData,
+        q2 == q && q < tev(g, fr.ti).len() ==> tev(g, fr.ti)[q].kind != Kind::CharData,
+    ensures
+        rest_ok(g, fr, pos(g, fr.ti, q2)),
+{
+    let w = tx(g, fr.ti);
+    let evs = tev(g, fr.ti);
+    let b = tbeg(g, fr.ti);
+    let e = te(g, fr.ti);
+    let k = pos(g, fr.ti, q);
+    let qq = choose|qq: int| #[trigger] rest_ok(g, fr, qq) && k <= qq && opt(p_char_data())(w.subrange(k, qq));
+    lemma_text(g, fr.ti);
+    lemma_etag_first(w.subrange(fr.hi, fr.ke));
+    assert(w.subrange(fr.hi, fr.ke)[0] == w[fr.hi]);
+    if q == evs.len() {
+        assert(k == e);
+        assert(false);
+    }
+    lemma_cd_align(w, evs, b, e, q, qq, fr.hi);
+    if q2 == q + 1 {
+        lemma_ps_next(w, evs, b, e, q);
+    }
+}
+
+/// The first `<` or `&` from `lo`, or `hi`.
+pub proof fn lemma_first_lt(s: Seq<u32>, lo: int, hi: int) -> (j0: int)
+    requires
+        0 <= lo <= hi <= s.len(),
+    ensures
+        lo <= j0 <= hi,
+        forall|x: int| lo <= x < j0 ==> s[x] != 0x3C && s[x] != 0x26,
+        j0 == hi || s[j0] == 0x3C || s[j0] == 0x26,
+    decreases hi - lo,
+{
+    if lo == hi || s[lo] == 0x3C || s[lo] == 0x26 {
+        lo
+    } else {
+        lemma_first_lt(s, lo + 1, hi)
+    }
+}
+
+/// A frame's content from where it begins: the text before its first item, then the rest.
+#[verifier::spinoff_prover]
+pub proof fn lemma_begin_ok(g: G, fr: Fr)
+    requires
+        content_ok(g, fr),
+        tv(g, fr.ti),
+        g_ok(g),
+    ensures
+        after_ok(g, fr, fr.lo),
+{
+    let w = tx(g, fr.ti);
+    lemma_text(g, fr.ti);
+    let j0 = lemma_first_lt(w, fr.lo, fr.hi);
+    pruvo_spec::interp::build::lemma_content_start(g.ctx, g.fa, fr.f, w, fr.lo, fr.hi, j0);
+    assert(rest_ok(g, fr, j0));
+}
+
+// --- Replacement texts, end tags, the next item ---------------------------------------------------
+
+/// **A replacement text with a trace as content**: wrapped, it is an element, and its content
+/// reads between the wrapper's tags.
+#[verifier::spinoff_prover]
+pub proof fn lemma_rt_elem(ctx: TreeCtx, fa: nat, f: nat, d: nat, r: Seq<u32>, o: Seq<RawNode>)
+    requires
+        content_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(r, o),
+    ensures
+        pruvo_spec::element::p_element()(crate::rtrefs::wrap(r)),
+        content_has(ctx, fa, f, crate::rtrefs::wrap(r), 3, crate::rtrefs::wrap(r).len() - 4),
+{
+    let w = crate::rtrefs::wrap(r);
+    let n = w.len() as int;
+    let ec = ecf(ctx, fa, f);
+    let el = elf(ctx, fa, f, d);
+    let e = pruvo_spec::element::element_at(d);
+    pruvo_spec::interp::build::lemma_l_langs(ctx, fa, f, d);
+    assert(pruvo_spec::interp::content::tl(ec, p_entity_ref())) by {
+        assert forall|x: Seq<u32>, y: Seq<RawNode>| #[trigger] ec(x, y) implies p_entity_ref()(x) by {}
+    }
+    pruvo_spec::interp::treetags::lemma_tl_tree_content(ec, el, e);
+    crate::ptrace::lemma_content_is(ec, el);
+    assert(pruvo_spec::element::content_with(e)(r));
+    crate::rtrefs::lemma_open_a();
+    crate::rtrefs::lemma_close_a();
+    assert(w.subrange(0, 3) =~= crate::rtrefs::open_a());
+    let w2 = w.subrange(3, n);
+    assert(w2.subrange(0, r.len() as int) =~= r);
+    assert(w2.subrange(r.len() as int, w2.len() as int) =~= crate::rtrefs::close_a());
+    assert(cat(pruvo_spec::element::content_with(e), p_etag())(w2));
+    assert(w.subrange(3, n) =~= w2);
+    assert(cat(p_stag(), cat(pruvo_spec::element::content_with(e), p_etag()))(w));
+    assert(pruvo_spec::element::element_at(d + 1) == pruvo_spec::element::element_with(e));
+    assert(pruvo_spec::element::element_at(d + 1)(w));
+    assert(w.subrange(3, n - 4) =~= r);
+    assert(content_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(w.subrange(3, n - 4), o));
+}
+
+/// **At the end of a frame's content**: the event there is its end tag, which ends where the
+/// trace's does.
+#[verifier::spinoff_prover]
+pub proof fn lemma_at_end(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        winv(g, out, st, fr, q),
+        hinv(g, st, fr, q),
+        fr.last().i == fr.last().hi,
+    ensures
+        q < tev(g, fr.last().ti).len(),
+        tev(g, fr.last().ti)[q].kind == Kind::ETag,
+        tev(g, fr.last().ti)[q].end == fr.last().ke,
+{
+    hide(star_has);
+    hide(wbase);
+    hide(g_ok);
+    hide(crate::element::tags_atts);
+    hide(crate::element::tiles);
+    hide(pruvo_spec::tree::tag_attributes);
+    hide(crate::ptree::run_ok);
+    hide(hframes);
+    let top = fr.last();
+    let w = tx(g, top.ti);
+    lemma_winv(g, out, st, fr, q);
+    lemma_top_self(g, st, fr);
+    lemma_text(g, top.ti);
+    let evs = tev(g, top.ti);
+    if q == evs.len() {
+        assert(pos(g, top.ti, q) == te(g, top.ti));
+        assert(false);
+    }
+    let ev = evs[q];
+    assert(event_ok(w, ev)) by {
+        reveal(crate::element::tiles);
+    }
+    lemma_ev_first(w, ev);
+    let x = w.subrange(top.hi, top.ke);
+    reveal_strlit("</");
+    assert(str("</") =~= seq![0x3Cu32, 0x2F]);
+    pruvo_spec::interp::grammar::lemma_cat_lit_left(str("</"), cat(p_name_grammar(), cat(opt(pruvo_spec::common::p_s()), lit(str(">")))), x);
+    assert(x.subrange(0, 2)[0] == w[top.hi] && x.subrange(0, 2)[1] == w[top.hi + 1]);
+    lemma_slash_no_name();
+    assert(ev.kind == Kind::ETag);
+    assert(kind_lang(ev.kind) == p_etag());
+}
+
+/// **The next item of the top frame's content**, and the event that starts it (`lemma_align`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_next_item(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int) -> (r: (int, nat, Seq<RawNode>, int))
+    requires
+        winv(g, out, st, fr, q),
+        hinv(g, st, fr, q),
+        fr.last().i < fr.last().hi,
+    ensures
+        ({
+            let (k2, d, o, e) = r;
+            let top = fr.last();
+            let w = tx(g, top.ti);
+            let ev = tev(g, top.ti)[q];
+            &&& q < tev(g, top.ti).len()
+            &&& ev.start == top.i
+            &&& top.i < k2 <= top.hi
+            &&& item_hyp(g.ctx, g.fa, top.f, w, top.i, top.hi, k2, d, o)
+            &&& after_ok(g, top, k2)
+            &&& ev.kind != Kind::CharData && ev.kind != Kind::ETag
+            &&& ev.kind != Kind::STag ==> ev.end == k2
+            &&& ev.kind == Kind::Ref ==> (p_char_ref()(w.subrange(top.i, k2)) && pruvo_spec::references::wfc_legal_character(
+                w.subrange(top.i, k2),
+            )) || (p_entity_ref()(w.subrange(top.i, k2)) && nodes_at_l(g.ctx, g.fa, top.f)(ref_name(w.subrange(top.i, k2)), o))
+            &&& ev.kind == Kind::EmptyTag ==> exists|n: Seq<u32>, a: Seq<RawAttribute>|
+                #[trigger] tag_attributes_l(g.ctx, g.fa, w.subrange(top.i, k2), n, a)
+            &&& ev.kind == Kind::STag ==> full_at(g.ctx, g.fa, top.f, w, top.i, ev.end as int, e, k2)
+        }),
+{
+    let top = fr.last();
+    let w = tx(g, top.ti);
+    lemma_winv(g, out, st, fr, q);
+    lemma_top_self(g, st, fr);
+    lemma_text(g, top.ti);
+    let evs = tev(g, top.ti);
+    if q == evs.len() {
+        assert(pos(g, top.ti, q) == te(g, top.ti));
+        assert(false);
+    }
+    let (k2, qq, d, o) = pruvo_spec::interp::build::lemma_content_next(g.ctx, g.fa, top.f, w, top.i, top.hi);
+    assert(rest_ok(g, top, qq));
+    let ev = evs[q];
+    assert(event_ok(w, ev));
+    let e = lemma_align(g.ctx, g.fa, top.f, w, ev, top.hi, k2, d, o);
+    (k2, d, o, e)
+}
+
+// --- The frames, kept --------------------------------------------------------------------------------
+
+/// A new top frame of the same kind and place keeps what the trace says of the frames.
+pub proof fn lemma_hf_update(g: G, st: Seq<XF>, fr: Seq<Fr>, nt: Fr)
+    requires
+        hframes(g, st, fr),
+        fr.len() >= 1,
+        st.len() == fr.len(),
+        same_but_content(fr.last(), nt),
+    ensures
+        hframes(g, st, fr.update(fr.len() - 1, nt)),
+{
+    hide(after_ok);
+    let f2 = fr.update(fr.len() - 1, nt);
+    let l = fr.len() - 1;
+    assert forall|k: int| 0 <= k < f2.len() - 1 implies after_ok(g, #[trigger] f2[k], item_end(g, f2[k], st[k], f2[k + 1])) by {
+        assert(f2[k] == fr[k]);
+        if k + 1 < l {
+            assert(f2[k + 1] == fr[k + 1]);
+        } else {
+            assert(item_end(g, fr[k], st[k], f2[k + 1]) == item_end(g, fr[k], st[k], fr[k + 1]));
+        }
+    }
+    if l == 0 {
+        assert(f2[0] == nt);
+    } else {
+        assert(f2[0] == fr[0]);
+    }
+}
+
+/// One more frame, the top's exec `q` set to the item it waits on.
+pub proof fn lemma_hf_push(g: G, st: Seq<XF>, fr: Seq<Fr>, q: usize, x: XF, nf: Fr)
+    requires
+        hframes(g, st, fr),
+        fr.len() >= 1,
+        st.len() == fr.len(),
+        after_ok(g, fr.last(), item_end(g, fr.last(), XF { q, ..st.last() }, nf)),
+    ensures
+        hframes(g, st.update(st.len() - 1, XF { q, ..st.last() }).push(x), fr.push(nf)),
+{
+    hide(after_ok);
+    let l = fr.len() - 1;
+    let s2 = st.update(st.len() - 1, XF { q, ..st.last() }).push(x);
+    let f2 = fr.push(nf);
+    assert forall|k: int| 0 <= k < f2.len() - 1 implies after_ok(g, #[trigger] f2[k], item_end(g, f2[k], s2[k], f2[k + 1])) by {
+        if k < l {
+            assert(f2[k] == fr[k] && s2[k] == st[k] && f2[k + 1] == fr[k + 1]);
+        } else {
+            assert(f2[k] == fr.last() && s2[k] == XF { q, ..st.last() } && f2[k + 1] == nf);
+        }
+    }
+    assert(f2[0] == fr[0]);
+}
+
+/// One frame less: the frame below reads on after the item the popped frame read.
+pub proof fn lemma_hf_pop(g: G, st: Seq<XF>, fr: Seq<Fr>)
+    requires
+        hframes(g, st, fr),
+        fr.len() >= 2,
+        st.len() == fr.len(),
+    ensures
+        hframes(g, st.drop_last(), fr.drop_last()),
+        after_ok(g, fr[fr.len() - 2], item_end(g, fr[fr.len() - 2], st[st.len() - 2], fr.last())),
+{
+    hide(after_ok);
+    let s2 = st.drop_last();
+    let f2 = fr.drop_last();
+    assert forall|k: int| 0 <= k < f2.len() - 1 implies after_ok(g, #[trigger] f2[k], item_end(g, f2[k], s2[k], f2[k + 1])) by {
+        assert(f2[k] == fr[k] && s2[k] == st[k] && f2[k + 1] == fr[k + 1]);
+    }
+    assert(f2[0] == fr[0]);
+    assert(after_ok(g, fr[fr.len() - 2], item_end(g, fr[fr.len() - 2], st[fr.len() - 2], fr[fr.len() - 2 + 1])));
 }
 
 } // verus!
