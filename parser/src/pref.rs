@@ -356,7 +356,7 @@ pub fn push_ref(
     ensures
         r.0 matches Some(p) ==> winv(g, final(out)@, final(st)@, p.1@, p.0 as int) && p.1@.len() == fr.len() + 1 && p.0 >= 1
             && p.0 <= 2 && p.1@.last().ti == j + 1 && p.1@.last().rf && pos(g, j + 1, p.0 as int) >= 3,
-        r.0 matches Some(p) ==> r.1@ <= pos(g, j + 1, p.0 as int) - 3 + 8,
+        r.0 matches Some(p) ==> r.1@ <= 2 * (pos(g, j + 1, p.0 as int) - 3) + 9,
         r.0 is None ==> r.1@ <= 1,
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
             && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|
@@ -432,7 +432,7 @@ pub fn push_ref(
         }
     }
     let (q2, Ghost(f3), Ghost(c2)) = crate::pstep::begin(out, st.as_slice(), 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
-    (Some((q2, Ghost(f3))), Ghost(c2 + 2))
+    (Some((q2, Ghost(f3))), Ghost(c2 + 3))
 }
 
 /// The replacement text's content read: its nodes, an item of the frame below.

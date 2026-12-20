@@ -564,7 +564,7 @@ pub fn take_cd(
         ps(evs@, q as int, e) <= ps(evs@, r.0 as int, e) <= w@.len(),
         cdo()(w@.subrange(ps(evs@, q as int, e), ps(evs@, r.0 as int, e)), r.1@),
         run_ok(final(out)@, pre, acc + r.1@),
-        r.2@ <= ps(evs@, r.0 as int, e) - ps(evs@, q as int, e) + 5,
+        r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 5,
         r.0 == q + 1 ==> evs@[q as int].kind == crate::element::Kind::CharData,
         r.0 == q && q < evs@.len() ==> evs@[q as int].kind != crate::element::Kind::CharData,
 {
@@ -686,7 +686,7 @@ pub fn rt_texts(rts: &[Option<Vec<u32>>]) -> (r: (Vec<RtW>, Ghost<nat>))
                 }
                 rw.push(x);
                 proof {
-                    cost = c0 + c1 + 1;
+                    cost = c0 + c1 + 2;
                 }
             },
             None => {
@@ -695,7 +695,7 @@ pub fn rt_texts(rts: &[Option<Vec<u32>>]) -> (r: (Vec<RtW>, Ghost<nat>))
                 }
                 rw.push(RtW { w: Vec::new(), evs: Vec::new(), atts: Vec::new(), ok: false });
                 proof {
-                    cost = c0 + 1;
+                    cost = c0 + 2;
                 }
             },
         }

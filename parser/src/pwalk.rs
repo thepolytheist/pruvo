@@ -427,7 +427,7 @@ pub fn tree_walk(
         decreases lim,
     {
         proof {
-            lemma_add(rt, cost, work, tw, 1, 1, 0);
+            lemma_add(rt, cost, work, tw, 2, 1, 0);
         }
         if lim == 0 {
             return (Walked { out: None, ran_out: true }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
@@ -458,7 +458,7 @@ pub fn tree_walk(
             }
         }
         if q >= evs.len() {
-            return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
+            return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
         }
         proof {
             lemma_cur(g, out@, st@, fr, q as int);
@@ -480,16 +480,16 @@ pub fn tree_walk(
                         }
                     }
                     if q + 1 != evs.len() {
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
+                        return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
                     }
                     let ghost f1 = fr.drop_last();
                     let (q1, Ghost(oi)) = crate::pref::pop_ref(&mut st, q, t, evs0, atts0, rw, Ghost(out@), Ghost(g), Ghost(fr));
                     let (q2, Ghost(f2), Ghost(c)) = item_done(&mut out, st.as_slice(), q1, t, evs0, atts0, rw, Ghost(g), Ghost(f1), Ghost(oi));
                     proof {
                         let d: nat = (pos(g, f1.last().ti, q2 as int) - pos(g, f1.last().ti, q1 as int)) as nat;
-                        assert(c + 2 <= 60 * (el + d + 5));
-                        lemma_within(rt, 60, c + 2, el + d + 5, 0);
-                        ci = c + 2;
+                        assert(c + 3 <= 60 * (el + d + 5));
+                        lemma_within(rt, 60, c + 3, el + d + 5, 0);
+                        ci = c + 3;
                         wi = el + d + 5;
                         fr = f2;
                     }
@@ -508,7 +508,7 @@ pub fn tree_walk(
                         }
                     }
                     if q + 1 != evs.len() {
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
+                        return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
                     }
                     let ghost b0 = fr[0];
                     let ghost out0 = out@;
@@ -540,7 +540,7 @@ pub fn tree_walk(
                         assert(p.1@ == e);
                         assert(evv(p.0@) == ser_node(RawNode::Element(p.1@)));
                     }
-                    return (res, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
+                    return (res, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
                 } else {
                     let ghost f1 = fr.drop_last();
                     proof {
@@ -555,9 +555,9 @@ pub fn tree_walk(
                     let (q2, Ghost(f2), Ghost(c)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f1), Ghost(oi));
                     proof {
                         let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
-                        assert(c + 2 <= 60 * (el + d + 5));
-                        lemma_within(rt, 60, c + 2, el + d + 5, 0);
-                        ci = c + 2;
+                        assert(c + 3 <= 60 * (el + d + 5));
+                        lemma_within(rt, 60, c + 3, el + d + 5, 0);
+                        ci = c + 3;
                         wi = el + d + 5;
                         fr = f2;
                     }
@@ -585,18 +585,18 @@ pub fn tree_walk(
                 match r {
                     None => {
                         proof {
-                            assert(c + 1 <= 60 * (el + 5) + tc);
-                            lemma_within(rt, 60, c + 1, el + 5, tc);
-                            lemma_add(rt, cost, work, tw, c + 1, el + 5, tc);
+                            assert(c + 2 <= 60 * (el + 5) + tc);
+                            lemma_within(rt, 60, c + 2, el + 5, tc);
+                            lemma_add(rt, cost, work, tw, c + 2, el + 5, tc);
                         }
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 1), Ghost(work + el + 5), Ghost(tw + tc));
+                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 2), Ghost(work + el + 5), Ghost(tw + tc));
                     },
                     Some((q2, gf2)) => {
                         proof {
                             let d: nat = (pos(g, ti, q2 as int) - (pos(g, ti, q as int) + el)) as nat;
-                            assert(c + 1 <= 60 * (el + d + 5) + tc);
-                            lemma_within(rt, 60, c + 1, el + d + 5, tc);
-                            ci = c + 1;
+                            assert(c + 2 <= 60 * (el + d + 5) + tc);
+                            lemma_within(rt, 60, c + 2, el + d + 5, tc);
+                            ci = c + 2;
                             wi = el + d + 5;
                             tci = tc;
                             fr = gf2@;
@@ -624,19 +624,19 @@ pub fn tree_walk(
                 match r {
                     None => {
                         proof {
-                            assert(c + 1 <= 60 * (el + 5) + tc);
-                            lemma_within(rt, 60, c + 1, el + 5, tc);
-                            lemma_add(rt, cost, work, tw, c + 1, el + 5, tc);
+                            assert(c + 2 <= 60 * (el + 5) + tc);
+                            lemma_within(rt, 60, c + 2, el + 5, tc);
+                            lemma_add(rt, cost, work, tw, c + 2, el + 5, tc);
                         }
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 1), Ghost(work + el + 5), Ghost(tw + tc));
+                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 2), Ghost(work + el + 5), Ghost(tw + tc));
                     },
                     Some(goi) => {
                         let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
                         proof {
                             let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
-                            assert(c + c2 + 1 <= 60 * (el + d + 5) + tc);
-                            lemma_within(rt, 60, c + c2 + 1, el + d + 5, tc);
-                            ci = c + c2 + 1;
+                            assert(c + c2 + 2 <= 60 * (el + d + 5) + tc);
+                            lemma_within(rt, 60, c + c2 + 2, el + d + 5, tc);
+                            ci = c + c2 + 2;
                             wi = el + d + 5;
                             tci = tc;
                             fr = f2;
@@ -653,20 +653,20 @@ pub fn tree_walk(
                             rt == clog(kn) + 60,
                     ;
                     assert(rt * (el + 6) == rt * (el + 5) + rt) by (nonlinear_arith);
-                    lemma_add(rt, cost, work, tw, c + 1, el + 6, 0);
+                    lemma_add(rt, cost, work, tw, c + 2, el + 6, 0);
                 }
                 match r {
                     RefR::Fail => {
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 1), Ghost(work + el + 6), Ghost(tw));
+                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 2), Ghost(work + el + 6), Ghost(tw));
                     },
                     RefR::Mid(goi) => {
                         let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
                         proof {
                             let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
-                            assert(c2 + 1 <= 60 * (d + 5));
-                            lemma_within(rt, 60, c2 + 1, d + 5, 0);
-                            lemma_add(rt, c, el + 5, 0, c2 + 1, d + 5, 0);
-                            ci = c + c2 + 1;
+                            assert(c2 + 2 <= 60 * (d + 5));
+                            lemma_within(rt, 60, c2 + 2, d + 5, 0);
+                            lemma_add(rt, c, el + 5, 0, c2 + 2, d + 5, 0);
+                            ci = c + c2 + 2;
                             wi = el + 5 + (d + 5);
                             fr = f2;
                         }
@@ -688,17 +688,17 @@ pub fn tree_walk(
                         match r2 {
                             None => {
                                 proof {
-                                    lemma_add(rt, cost, work, tw, c + c2 + 1, el + 6, 0);
+                                    lemma_add(rt, cost, work, tw, c + c2 + 2, el + 6, 0);
                                 }
-                                return (Walked { out: None, ran_out: false }, Ghost(cost + c + c2 + 1), Ghost(work + el + 6), Ghost(tw));
+                                return (Walked { out: None, ran_out: false }, Ghost(cost + c + c2 + 2), Ghost(work + el + 6), Ghost(tw));
                             },
                             Some((q2, gf2)) => {
                                 proof {
                                     let d: nat = (pos(g, j + 1, q2 as int) - 3) as nat;
-                                    assert(c2 + 1 <= 60 * (d + 9));
-                                    lemma_within(rt, 60, c2 + 1, d + 9, 0);
-                                    lemma_add(rt, c, el + 5, 0, c2 + 1, d + 9, 0);
-                                    ci = c + c2 + 1;
+                                    assert(c2 + 2 <= 60 * (d + 9));
+                                    lemma_within(rt, 60, c2 + 2, d + 9, 0);
+                                    lemma_add(rt, c, el + 5, 0, c2 + 2, d + 9, 0);
+                                    ci = c + c2 + 2;
                                     wi = el + 5 + (d + 9);
                                     fr = gf2@;
                                 }
@@ -709,16 +709,16 @@ pub fn tree_walk(
                 }
             },
             Kind::CharData => {
-                return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
+                return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
             },
             _ => {
                 let (Ghost(oi), Ghost(c)) = step_leaf(&mut out, st.as_slice(), q, t, evs0, atts0, rw, Ghost(g), Ghost(fr));
                 let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(oi));
                 proof {
                     let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
-                    assert(c + c2 + 1 <= 60 * (el + d + 5));
-                    lemma_within(rt, 60, c + c2 + 1, el + d + 5, 0);
-                    ci = c + c2 + 1;
+                    assert(c + c2 + 2 <= 60 * (el + d + 5));
+                    lemma_within(rt, 60, c + c2 + 2, el + d + 5, 0);
+                    ci = c + c2 + 2;
                     wi = el + d + 5;
                     fr = f2;
                 }

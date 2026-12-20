@@ -208,7 +208,7 @@ pub fn item_done(
         forall|i: int| 0 <= i < fr.len() - 1 ==> r.1@[i] == fr[i],
         q <= r.0 <= q + 1,
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
-        r.2@ <= pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int) + 6,
+        r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 6,
         crate::pcomp::hmid(g, st@, fr, q as int) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
 {
     hide(wbase);
@@ -238,7 +238,7 @@ pub fn item_done(
             crate::pcomp::lemma_h_take(g, st@, fr, q as int, q2 as int, nt);
         }
     }
-    (q2, Ghost(fr.update(fr.len() - 1, nt)), Ghost(c))
+    (q2, Ghost(fr.update(fr.len() - 1, nt)), Ghost(c + 1))
 }
 
 /// `ptrace::lemma_cs_step`, restated over `item_l`.
@@ -297,7 +297,7 @@ pub fn begin(
         forall|i: int| 0 <= i < fr.len() - 1 ==> r.1@[i] == fr[i],
         q <= r.0 <= q + 1,
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
-        r.2@ <= pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int) + 6,
+        r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 6,
         crate::pcomp::hbeg(g, st@, fr) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
 {
     let ghost top = fr.last();
@@ -335,7 +335,7 @@ pub fn begin(
             crate::pcomp::lemma_h_take(g, st@, fr, q as int, q2 as int, nt);
         }
     }
-    (q2, Ghost(fr.update(fr.len() - 1, nt)), Ghost(c))
+    (q2, Ghost(fr.update(fr.len() - 1, nt)), Ghost(c + 1))
 }
 
 // --- Leaves --------------------------------------------------------------------------------------

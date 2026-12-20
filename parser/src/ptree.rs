@@ -45,7 +45,7 @@ proof fn lemma_evs_push(out: Seq<EventX>, e: EventX)
 }
 
 /// **One more text node, `src[a..b]`**: extending the text event before it when the run ends in
-/// text, a new text event otherwise, nothing when it is empty. At most `b - a + 4` steps.
+/// text, a new text event otherwise, nothing when it is empty. At most `2 * (b - a) + 4` steps: per character, a loop step and the copy's growth.
 pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usize, Ghost(pre): Ghost<Seq<Event>>, Ghost(acc): Ghost<Seq<RawNode>>) -> (r: Ghost<nat>)
     requires
         a <= b <= src@.len(),
@@ -53,7 +53,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         pl == pre.len(),
     ensures
         run_ok(final(out)@, pre, acc.push(RawNode::Text(src@.subrange(a as int, b as int)))),
-        r@ <= b - a + 4,
+        r@ <= 2 * (b - a) + 4,
 {
     let ghost s = src@.subrange(a as int, b as int);
     let ghost x = RawNode::Text(s);
@@ -123,7 +123,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             assert(evs(o0).subrange(0, n - 1) =~= pre + ser_list(m).subrange(0, ser_list(m).len() - 1));
             assert(evs(out@) =~= pre + ser_list(ml + seq![y]));
         }
-        Ghost((b - a + 4) as nat)
+        Ghost((2 * (b - a) + 4) as nat)
     } else {
         let mut v: Vec<u32> = Vec::new();
         let mut q = a;
@@ -155,7 +155,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             pruvo_spec::interp::build::lemma_ser_one(x);
             assert(evs(out@) =~= pre + ser_list(m + seq![x]));
         }
-        Ghost((b - a + 4) as nat)
+        Ghost((2 * (b - a) + 4) as nat)
     }
 }
 

@@ -286,7 +286,7 @@ pub fn push_elem(
     ensures
         r.0 matches Some(p) ==> winv(g, final(out)@, final(st)@, p.1@, p.0 as int) && p.1@.len() == fr.len() + 1 && p.0 > q
             && p.0 <= q + 2 && p.1@.last().ti == fr.last().ti && pos(g, fr.last().ti, p.0 as int) >= cur(g, fr, q as int).end,
-        r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end + 30 + r.2@,
+        r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + 2 * (pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end) + 30 + r.2@,
         r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::full_at(
             g.ctx,
@@ -390,7 +390,7 @@ pub fn push_elem(
                 }
             }
             let (q2, Ghost(f3), Ghost(c2)) = begin(out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
-            (Some((q2, Ghost(f3))), Ghost(c1 + c2 + 2), Ghost(tc))
+            (Some((q2, Ghost(f3))), Ghost(c1 + c2 + 3), Ghost(tc))
         },
     }
 }

@@ -184,7 +184,7 @@ pub fn emit_comment(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, Ghost(
     (Ghost(x), Ghost(c1 + 1))
 }
 
-/// **A [18] `CDSect`'s text**: what is between `<![CDATA[` and `]]>`. At most `e - s + 4` steps.
+/// **A [18] `CDSect`'s text**: what is between `<![CDATA[` and `]]>`. At most `2 * (e - s) + 4` steps.
 pub fn emit_cdata(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usize, Ghost(pre): Ghost<Seq<Event>>, Ghost(acc): Ghost<Seq<RawNode>>) -> (r: (
     Ghost<RawNode>,
     Ghost<nat>,
@@ -197,7 +197,7 @@ pub fn emit_cdata(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usiz
     ensures
         cdata_leaf()(t@.subrange(s as int, e as int)) == seq![r.0@],
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= e - s + 4,
+        r.1@ <= 2 * (e - s) + 4,
 {
     let ghost x0 = t@.subrange(s as int, e as int);
     proof {
