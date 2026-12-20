@@ -6,11 +6,9 @@
 //! not in exec recursion (decision 0018, section 2).
 
 use crate::atts::Att;
-use crate::badnames::Names;
 use crate::element::Event;
 #[cfg(verus_only)]
 use crate::element::{Kind, tags_atts, tiles};
-use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::ptree::run_ok;
 use pruvo_spec::interp::build::EventX;
@@ -23,8 +21,6 @@ use pruvo_spec::element::p_stag;
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{ref_name, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
-#[cfg(verus_only)]
 use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
 use pruvo_spec::references::p_entity_ref;
@@ -32,7 +28,8 @@ use pruvo_spec::references::p_entity_ref;
 use pruvo_spec::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
+use pruvo_spec::interp::content::Event as TEvent;
 use vstd::prelude::*;
 
 verus! {
@@ -537,6 +534,7 @@ pub proof fn lemma_pop(g: G, st: Seq<XF>, fr: Seq<Fr>)
 /// `q` starts. At most the data's length plus five steps.
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
+#[allow(unused_variables)]
 pub fn take_cd(
     out: &mut Vec<EventX>,
     w: &[u32],

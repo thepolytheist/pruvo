@@ -2,7 +2,9 @@
 //! frame, an empty-element tag is an element, and an end tag closes the top frame's element.
 
 use crate::atts::Att;
-use crate::element::{Event, Kind};
+use crate::element::Event;
+#[cfg(verus_only)]
+use crate::element::Kind;
 #[cfg(verus_only)]
 use crate::element::{event_ok, kind_lang, tags_atts, tiles};
 use crate::pframe::*;
@@ -16,8 +18,6 @@ use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
-#[cfg(verus_only)]
 use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use pruvo_spec::expansion::rt_of;
@@ -27,6 +27,11 @@ use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
 use pruvo_spec::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
+use pruvo_spec::tree::{RawNode, TreeCtx};
+#[cfg(verus_only)]
+use pruvo_spec::tree::{RawAttribute, RawElement};
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::Event as TEvent;
 use vstd::prelude::*;
 
 verus! {
@@ -45,6 +50,7 @@ pub open spec fn tag_cost(k: nat, kn: nat, l: int, sz: nat, nsp: int, part: Seq<
 /// `None` when it has none. `r.2` is what its attributes may cost.
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
 pub fn tag_node(
     w: &[u32],
     evs: &[Event],
@@ -215,6 +221,7 @@ proof fn lemma_open(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, n:
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::type_complexity)]
+#[allow(unused_variables)]
 pub fn push_elem(
     out: &mut Vec<EventX>,
     st: &mut Vec<XF>,
@@ -294,7 +301,7 @@ pub fn push_elem(
                     reveal(run_ok);
                 }
             }
-            let (q2, Ghost(f3), Ghost(c2)) = begin(out, st, q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
+            let (q2, Ghost(f3), Ghost(c2)) = begin(out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
             (Some((q2, Ghost(f3))), Ghost(c1 + c2 + 2), Ghost(tc))
         },
     }
@@ -346,7 +353,7 @@ proof fn lemma_empty(g: G, out0: Seq<EventX>, out: Seq<EventX>, st: Seq<XF>, fr:
 #[allow(clippy::type_complexity)]
 pub fn empty_elem(
     out: &mut Vec<EventX>,
-    st: &Vec<XF>,
+    st: &[XF],
     q: usize,
     t: &[u32],
     evs0: &[Event],
@@ -486,6 +493,7 @@ pub proof fn lemma_close_post(g: G, out0: Seq<EventX>, out: Seq<EventX>, st: Seq
 
 /// **An end tag closing the top frame's element**: the element, an item of the frame below.
 #[verifier::spinoff_prover]
+#[allow(unused_variables)]
 pub fn pop_elem(out: &mut Vec<EventX>, st: &mut Vec<XF>, q: usize, Ghost(g): Ghost<G>, Ghost(fr): Ghost<Seq<Fr>>) -> (r: Ghost<Seq<RawNode>>)
     requires
         winv(g, old(out)@, old(st)@, fr, q as int),

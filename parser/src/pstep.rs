@@ -13,14 +13,13 @@ use crate::pframe::*;
 use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
-use pruvo_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::attrs::attxs;
 use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{Event as TEvent, ser_node};
+use pruvo_spec::interp::content::ser_node;
 #[cfg(verus_only)]
 use pruvo_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
@@ -39,8 +38,10 @@ use pruvo_spec::references::{p_entity_ref, p_reference};
 use pruvo_spec::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
+use pruvo_spec::tree::RawNode;
+#[cfg(verus_only)]
+use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
 use vstd::prelude::*;
-use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -187,7 +188,7 @@ proof fn lemma_item_done(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: in
 #[allow(clippy::too_many_arguments)]
 pub fn item_done(
     out: &mut Vec<EventX>,
-    st: &Vec<XF>,
+    st: &[XF],
     q: usize,
     t: &[u32],
     evs0: &[Event],
@@ -264,7 +265,7 @@ proof fn lemma_cs_step_l(
 #[allow(clippy::too_many_arguments)]
 pub fn begin(
     out: &mut Vec<EventX>,
-    st: &Vec<XF>,
+    st: &[XF],
     q: usize,
     t: &[u32],
     evs0: &[Event],
@@ -334,7 +335,7 @@ pub fn begin(
 #[allow(clippy::too_many_arguments)]
 pub fn step_leaf(
     out: &mut Vec<EventX>,
-    st: &Vec<XF>,
+    st: &[XF],
     q: usize,
     t: &[u32],
     evs0: &[Event],

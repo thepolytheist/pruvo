@@ -42,6 +42,7 @@ pub open spec fn look_ok(r: Look, rts: Seq<Option<Vec<u32>>>, x: Seq<u32>, n: Se
 
 /// **The entity the [68] `EntityRef` `t` reads** over the DTD as read `x`. At most
 /// `(clog(kn) + 2) * (|t| + 4) + 2` steps, with `kn` names bound.
+#[allow(unused_variables)]
 pub fn look(t: &[u32], nl: &Names, ids: &[usize], g: &GeTab, rts: &[Option<Vec<u32>>], Ghost(x): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (r: (
     Look,
     Ghost<nat>,

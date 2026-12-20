@@ -4,7 +4,9 @@
 //! of the frame below.
 
 use crate::atts::Att;
-use crate::element::{Event, Kind};
+use crate::element::Event;
+#[cfg(verus_only)]
+use crate::element::Kind;
 #[cfg(verus_only)]
 use crate::element::{event_ok, kind_lang, tags_atts, tiles};
 use crate::pframe::*;
@@ -29,6 +31,11 @@ use pruvo_spec::references::{p_entity_ref, p_reference};
 use pruvo_spec::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
+use pruvo_spec::tree::RawNode;
+#[cfg(verus_only)]
+use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::Event as TEvent;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -89,9 +96,10 @@ proof fn lemma_predef(ctx: TreeCtx, f: nat, s: Seq<u32>, c: u32)
 /// frame's item; `Fail` when it reads nothing.
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
+#[allow(unused_variables)]
 pub fn step_ref(
     out: &mut Vec<EventX>,
-    st: &Vec<XF>,
+    st: &[XF],
     q: usize,
     t: &[u32],
     evs0: &[Event],
@@ -338,7 +346,7 @@ pub fn push_ref(
         assert(st@ == old(st)@.update(old(st)@.len() - 1, XF { q: q as usize, ..old(st)@.last() }).push(x2));
         assert(f2.last() == nf);
     }
-    let (q2, Ghost(f3), Ghost(c2)) = crate::pstep::begin(out, st, 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
+    let (q2, Ghost(f3), Ghost(c2)) = crate::pstep::begin(out, st.as_slice(), 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
     (Some((q2, Ghost(f3))), Ghost(c2 + 2))
 }
 
@@ -420,6 +428,7 @@ proof fn lemma_leave(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int)
 /// reference. `r.0` is where.
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
+#[allow(unused_variables)]
 pub fn pop_ref(
     st: &mut Vec<XF>,
     q: usize,

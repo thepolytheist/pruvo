@@ -21,16 +21,20 @@ use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{Event as TEvent, ser_node};
+use pruvo_spec::interp::content::ser_node;
 #[cfg(verus_only)]
 use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::tree_item_l;
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
-use pruvo_spec::tree::RawElement;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
+use pruvo_spec::tree::RawElement;
+#[cfg(verus_only)]
+use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::Event as TEvent;
 use vstd::prelude::*;
 
 verus! {
@@ -227,6 +231,7 @@ pub struct Walked {
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(clippy::too_many_arguments)]
+#[allow(unused_variables)]
 pub fn tree_walk(
     t: &[u32],
     evs0: &[Event],
@@ -365,7 +370,7 @@ pub fn tree_walk(
         assert(st@ == seq![x0]);
     }
     let ghost fb = seq![b];
-    let (mut q, Ghost(fr1), Ghost(c2)) = begin(&mut out, &st, 1, t, evs0, atts0, rw, Ghost(g), Ghost(fb));
+    let (mut q, Ghost(fr1), Ghost(c2)) = begin(&mut out, st.as_slice(), 1, t, evs0, atts0, rw, Ghost(g), Ghost(fb));
     let ghost mut fr = fr1;
     let ghost d0: nat = (pos(g, 0, q as int) - pos(g, 0, 1)) as nat;
     let ghost mut cost: nat = c1 + c2 + 4;
@@ -421,7 +426,7 @@ pub fn tree_walk(
                     }
                     let ghost f1 = fr.drop_last();
                     let (q1, Ghost(oi)) = crate::pref::pop_ref(&mut st, q, t, evs0, atts0, rw, Ghost(out@), Ghost(g), Ghost(fr));
-                    let (q2, Ghost(f2), Ghost(c)) = item_done(&mut out, &st, q1, t, evs0, atts0, rw, Ghost(g), Ghost(f1), Ghost(oi));
+                    let (q2, Ghost(f2), Ghost(c)) = item_done(&mut out, st.as_slice(), q1, t, evs0, atts0, rw, Ghost(g), Ghost(f1), Ghost(oi));
                     proof {
                         let d: nat = (pos(g, f1.last().ti, q2 as int) - pos(g, f1.last().ti, q1 as int)) as nat;
                         assert(c + 2 <= 60 * (el + d + 5));
@@ -477,7 +482,7 @@ pub fn tree_walk(
                         }
                     }
                     let Ghost(oi) = crate::ptag::pop_elem(&mut out, &mut st, q, Ghost(g), Ghost(fr));
-                    let (q2, Ghost(f2), Ghost(c)) = item_done(&mut out, &st, q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f1), Ghost(oi));
+                    let (q2, Ghost(f2), Ghost(c)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f1), Ghost(oi));
                     proof {
                         let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
                         assert(c + 2 <= 60 * (el + d + 5));
@@ -554,7 +559,7 @@ pub fn tree_walk(
                         return (Walked { out: None, ran_out: false }, Ghost(cost + c + 1), Ghost(work + el + 5), Ghost(tw + tc));
                     },
                     Some(goi) => {
-                        let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, &st, q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
+                        let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
                         proof {
                             let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
                             assert(c + c2 + 1 <= 60 * (el + d + 5) + tc);
@@ -569,7 +574,7 @@ pub fn tree_walk(
                 }
             },
             Kind::Ref => {
-                let (r, Ghost(c)) = crate::pref::step_ref(&mut out, &st, q, t, evs0, atts0, rw, tb, Ghost(g), Ghost(fr), Ghost(bs), Ghost(kp), Ghost(k));
+                let (r, Ghost(c)) = crate::pref::step_ref(&mut out, st.as_slice(), q, t, evs0, atts0, rw, tb, Ghost(g), Ghost(fr), Ghost(bs), Ghost(kp), Ghost(k));
                 proof {
                     assert((clog(kn) + 6) * (el + 4) + 20 <= rt * (el + 5)) by (nonlinear_arith)
                         requires
@@ -583,7 +588,7 @@ pub fn tree_walk(
                         return (Walked { out: None, ran_out: false }, Ghost(cost + c + 1), Ghost(work + el + 6), Ghost(tw));
                     },
                     RefR::Mid(goi) => {
-                        let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, &st, q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
+                        let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
                         proof {
                             let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
                             assert(c2 + 1 <= 60 * (d + 5));
@@ -624,8 +629,8 @@ pub fn tree_walk(
                 return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
             },
             _ => {
-                let (Ghost(oi), Ghost(c)) = step_leaf(&mut out, &st, q, t, evs0, atts0, rw, Ghost(g), Ghost(fr));
-                let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, &st, q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(oi));
+                let (Ghost(oi), Ghost(c)) = step_leaf(&mut out, st.as_slice(), q, t, evs0, atts0, rw, Ghost(g), Ghost(fr));
+                let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(oi));
                 proof {
                     let d: nat = (pos(g, ti, q2 as int) - pos(g, ti, q + 1)) as nat;
                     assert(c + c2 + 1 <= 60 * (el + d + 5));
