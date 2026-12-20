@@ -802,6 +802,7 @@ pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
         n == t.subrange(en0, en1),
         first_named(t, v, a, q),
         texts(t, v)[q] == t.subrange(s, e).subrange(p, f),
+        v[q].start == s + p,
 {
     hide(def_ok);
     hide(decl_ok);
@@ -852,6 +853,12 @@ pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
     assert(defs_ok(t, en1, c, v)) by {
         reveal(decl_ok);
     }
+    // Where the definition starts: after the name, and the definitions before it.
+    lemma_adw_len(d.subrange(m3, p), w1);
+    assert(texts(t, v).subrange(0, q) =~= w1);
+    lemma_defs_lsum(t, en1, c, v, q);
+    lemma_name_place(t, s, e, en0, en1, c, v, n, m1, m2, m3);
+    assert(v[q].start == dpos(v, c, q));
     assert(def_ok(t, v[q]));
     lemma_def_name(t, v[q], a);
     assert forall|q2: int| 0 <= q2 < q implies dname(t, v, q2) != a by {
@@ -861,6 +868,135 @@ pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
         assert(mm(w1[q2]));
     }
     q
+}
+
+/// The element type's name, after `<!ATTLIST` and white space at `m1..m2`, ends where the walk's
+/// does.
+proof fn lemma_name_place(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, n: Seq<u32>, m1: int, m2: int, m3: int)
+    requires
+        decl_ok(t, s, e, en0, en1, c, v),
+        0 <= m1 <= m2 <= m3 <= e - s,
+        lit(str("<!ATTLIST"))(t.subrange(s, e).subrange(0, m1)),
+        p_s()(t.subrange(s, e).subrange(m1, m2)),
+        t.subrange(s, e).subrange(m2, m3) == n,
+        p_name_grammar()(n),
+        n == t.subrange(en0, en1),
+    ensures
+        en1 == s + m3,
+{
+    let d = t.subrange(s, e);
+    assert(0 <= s <= e <= t.len()) by {
+        reveal(decl_ok);
+    }
+    assert(m1 == 9) by {
+        reveal_strlit("<!ATTLIST");
+        assert(d.subrange(0, m1) == str("<!ATTLIST"));
+        assert(str("<!ATTLIST").len() == 9);
+    }
+    pruvo_spec::interp::grammar::lemma_plus_class(space(), d.subrange(m1, m2));
+    lemma_name_grammar(n);
+    assert(d.subrange(m2, m3)[0] == d[m2]);
+    assert(!space()(d[m2]));
+    assert(en0 == s + m2) by {
+        reveal(decl_ok);
+        if en0 < s + m2 {
+            assert(d.subrange(m1, m2)[en0 - s - m1] == t[en0]);
+        } else if en0 > s + m2 {
+            assert(t[s + m2] == d[m2]);
+        }
+    }
+    assert(t.subrange(en0, en1).len() == en1 - en0) by {
+        reveal(decl_ok);
+    }
+}
+
+/// The total length of the strings `o`.
+pub open spec fn lsum(o: Seq<Seq<u32>>) -> int
+    decreases o.len(),
+{
+    if o.len() == 0 {
+        0
+    } else {
+        o[0].len() + lsum(o.subrange(1, o.len() as int))
+    }
+}
+
+/// Appending a string adds its length.
+proof fn lemma_lsum_push(o: Seq<Seq<u32>>, x: Seq<u32>)
+    ensures
+        lsum(o.push(x)) == lsum(o) + x.len(),
+    decreases o.len(),
+{
+    assert(o.push(x)[0] == if o.len() > 0 {
+        o[0]
+    } else {
+        x
+    });
+    if o.len() > 0 {
+        assert(o.push(x).subrange(1, o.len() as int + 1) =~= o.subrange(1, o.len() as int).push(x));
+        lemma_lsum_push(o.subrange(1, o.len() as int), x);
+    } else {
+        assert(o.push(x).subrange(1, 1) =~= Seq::<Seq<u32>>::empty());
+        reveal_with_fuel(lsum, 2);
+    }
+}
+
+/// A string of `AttDef*` is as long as its pieces together.
+proof fn lemma_adw_len(w: Seq<u32>, o: Seq<Seq<u32>>)
+    requires
+        in_t_star(adw_t(), w, o),
+    ensures
+        w.len() == lsum(o),
+    decreases w.len(),
+{
+    if w.len() > 0 {
+        let (i, j) = choose|i: int, j: int|
+            1 <= i <= w.len() && 0 <= j <= o.len() && #[trigger] adw_t()(w.subrange(0, i), o.subrange(0, j)) && in_t_star(
+                adw_t(),
+                w.subrange(i, w.len() as int),
+                o.subrange(j, o.len() as int),
+            );
+        assert(o.subrange(0, j) == seq![w.subrange(0, i)]);
+        assert(j == 1);
+        lemma_adw_len(w.subrange(i, w.len() as int), o.subrange(j, o.len() as int));
+        assert(o.subrange(1, o.len() as int) == o.subrange(j, o.len() as int));
+        assert(o[0] == o.subrange(0, j)[0]);
+    } else {
+        assert(o.len() == 0);
+    }
+}
+
+/// The definitions before `q` reach from `b` to where definition `q` starts.
+#[verifier::spinoff_prover]
+proof fn lemma_defs_lsum(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, q: int)
+    requires
+        defs_ok(t, b, c, v),
+        0 <= q <= v.len(),
+    ensures
+        dpos(v, c, q) == b + lsum(texts(t, v).subrange(0, q)),
+    decreases q,
+{
+    if q == 0 {
+        assert(texts(t, v).subrange(0, 0) =~= Seq::<Seq<u32>>::empty());
+        if v.len() > 0 {
+            assert(v[0].start == b);
+        }
+    } else {
+        lemma_defs_lsum(t, b, c, v, q - 1);
+        assert(texts(t, v).subrange(0, q) =~= texts(t, v).subrange(0, q - 1).push(texts(t, v)[q - 1]));
+        lemma_lsum_push(texts(t, v).subrange(0, q - 1), texts(t, v)[q - 1]);
+        assert(def_ok(t, v[q - 1]));
+        assert(v[q - 1].start <= v[q - 1].end <= t.len()) by {
+            reveal(def_ok);
+        }
+        assert(texts(t, v)[q - 1] == t.subrange(v[q - 1].start as int, v[q - 1].end as int));
+        assert(texts(t, v)[q - 1].len() == v[q - 1].end - v[q - 1].start);
+        if q < v.len() {
+            assert(v[q - 1].end == v[q].start);
+        } else {
+            assert(v.last().end == c);
+        }
+    }
 }
 
 /// Where definition `i` starts, or `c` after the last.

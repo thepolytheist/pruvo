@@ -786,7 +786,7 @@ pub open spec fn ref_emits(cr: bool, r: Ret, x: Seq<u32>) -> Seq<RefT> {
 
 /// What follows the `&` of a reference, up to its `;`: the name of an `EntityRef`, which does
 /// not start with `#`, or the `#` and digits of a `CharRef`.
-proof fn lemma_ref_mid(x: Seq<u32>)
+pub proof fn lemma_ref_mid(x: Seq<u32>)
     requires
         p_reference()(x),
     ensures

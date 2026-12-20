@@ -94,7 +94,7 @@ pub proof fn lemma_open_a()
 }
 
 /// `</a>` is a [42] `ETag`.
-proof fn lemma_close_a()
+pub proof fn lemma_close_a()
     ensures
         p_etag()(close_a()),
 {

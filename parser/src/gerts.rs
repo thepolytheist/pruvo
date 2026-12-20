@@ -278,6 +278,42 @@ proof fn lemma_no_rt(g: &GeTab, pre: Seq<u32>, i: int, tr: &Tree, tv: Seq<Seq<u3
 
 /// The replacement texts that the table `g` binds, by entry: one pass over the items of the tree,
 /// which reads the replacement text of each binding declaration (`def_rt`).
+/// One more item of node `k` read: the table is right before the next.
+#[verifier::spinoff_prover]
+proof fn lemma_rts_step(g: &GeTab, pre: Seq<u32>, r0: Seq<Option<Vec<u32>>>, r1: Seq<Option<Vec<u32>>>, k: int, q: int, hit: bool, i: int)
+    requires
+        rts_at(r0, g, pre, k, q),
+        0 <= k < NONE,
+        r1.len() == r0.len(),
+        forall|i2: int| 0 <= i2 < g.gnm@.len() && #[trigger] g.gk@[i2] == k && g.gq@[i2] == q ==> hit && i2 == i,
+        hit ==> 0 <= i < r1.len() && g.gk@[i] == k && g.gq@[i] == q && rt_ok(r1, g, pre, i),
+        forall|i2: int| 0 <= i2 < r1.len() && !(hit && i2 == i) ==> #[trigger] r1[i2] == r0[i2],
+    ensures
+        rts_at(r1, g, pre, k, q + 1),
+{
+    hide(ge_bound);
+    assert forall|i2: int| 0 <= i2 < r1.len() implies if g.gk@[i2] != NONE && before(g, i2, k, q + 1) {
+        rt_ok(r1, g, pre, i2)
+    } else {
+        #[trigger] r1[i2] is None
+    } by {
+        if hit && i2 == i {
+            assert(before(g, i2, k, q + 1));
+        } else {
+            assert(r1[i2] == r0[i2]);
+            if g.gk@[i2] != NONE && before(g, i2, k, q + 1) {
+                assert(before(g, i2, k, q));
+                assert(rt_ok(r0, g, pre, i2));
+                assert forall|o: Seq<u32>| #[trigger] ge_bound(pre, g.gnm@[i2], rt_def(o)) == (r1[i2] is Some && r1[i2]->Some_0@ == o) by {
+                    assert(ge_bound(pre, g.gnm@[i2], rt_def(o)) == (r0[i2] is Some && r0[i2]->Some_0@ == o));
+                }
+            } else {
+                assert(!(g.gk@[i2] != NONE && before(g, i2, k, q)));
+            }
+        }
+    }
+}
+
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
 #[allow(unused_variables, unused_assignments)]
@@ -431,28 +467,15 @@ pub fn ge_rts(tr: &Tree, g: &GeTab, Ghost(pre): Ghost<Seq<u32>>, Ghost(tv): Ghos
                 }
             }
             proof {
-                assert(rts_at(rts@, g, pre, k as int, q + 1)) by {
-                    assert forall|i2: int| 0 <= i2 < rts@.len() implies if g.gk@[i2] != NONE && before(g, i2, k as int, q + 1) {
-                        rt_ok(rts@, g, pre, i2)
-                    } else {
-                        #[trigger] rts@[i2] is None
-                    } by {
-                        if hit && i2 == i {
-                            assert(before(g, i2, k as int, q + 1));
-                        } else {
-                            assert(rts@[i2] == r0[i2]);
-                            if !before(g, i2, k as int, q as int) && before(g, i2, k as int, q + 1) {
-                                assert(g.gk@[i2] == k && g.gq@[i2] == q);
-                                assert(tr.gids@[k as int]@[q as int] == Some(i2 as usize));
-                                assert(false);
-                            }
-                            if g.gk@[i2] != NONE && before(g, i2, k as int, q + 1) {
-                                reveal(rt_ok);
-                                assert(rt_ok(r0, g, pre, i2));
-                            }
-                        }
+                assert(forall|i2: int|
+                    0 <= i2 < g.gnm@.len() && #[trigger] g.gk@[i2] == k && g.gq@[i2] == q ==> hit && i2 == i) by {
+                    assert forall|i2: int| 0 <= i2 < g.gnm@.len() && #[trigger] g.gk@[i2] == k && g.gq@[i2] == q implies hit && i2
+                        == i by {
+                        reveal(ge_ok);
+                        assert(tr.gids@[k as int]@[q as int] == Some(i2 as usize));
                     }
                 }
+                lemma_rts_step(g, pre, r0, rts@, k as int, q as int, hit, i as int);
                 ck = ck + cq;
                 pos = it.end as int;
             }
