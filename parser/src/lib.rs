@@ -247,6 +247,7 @@ pub mod prolog;
 pub mod ptrace;
 pub mod pres;
 pub mod pframe;
+pub mod pstep;
 pub mod ptree;
 pub mod rawbind;
 pub mod rawtab;

@@ -379,6 +379,30 @@ pub open spec fn wmid(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, 
     &&& run_ok(out, top.rpre, run(top) + oi)
 }
 
+/// The top frame, on its own.
+pub proof fn lemma_top_self(g: G, st: Seq<XF>, fr: Seq<Fr>)
+    requires
+        wbase(g, st, fr),
+    ensures
+        fr_self(g, fr.last(), st.last()),
+        g_ok(g),
+        st.len() == fr.len(),
+        fr.len() >= 1,
+{
+    assert(fr_self(g, fr[fr.len() - 1], st[st.len() - 1]));
+}
+
+/// A frame with new content of its own is still a frame.
+pub proof fn lemma_self_content(g: G, a: Fr, b: Fr, x: XF)
+    requires
+        fr_self(g, a, x),
+        same_but_content(a, b),
+        fr_content(g.ctx, tx(g, b.ti), b),
+    ensures
+        fr_self(g, b, x),
+{
+}
+
 /// The top frame changes only in its content.
 pub open spec fn same_but_content(a: Fr, b: Fr) -> bool {
     &&& a.ti == b.ti && a.rf == b.rf && a.f == b.f && a.dd == b.dd
