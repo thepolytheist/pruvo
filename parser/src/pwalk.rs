@@ -223,14 +223,275 @@ proof fn lemma_within(rt: nat, m: nat, c: nat, u: nat, t: nat)
     ;
 }
 
-/// The result of the walk: an element node and its events, and whether it ran out of steps.
-pub struct Walked {
-    pub out: Option<(Vec<EventX>, Ghost<RawElement>)>,
-    pub ran_out: bool,
+// --- The walk ends ----------------------------------------------------------------------------------
+
+/// The number of events of text `ti`.
+pub open spec fn tl(g: G, ti: int) -> nat {
+    tev(g, ti).len()
 }
 
-/// **The tree walk** of the document element, references read at most `f0` deep, in at most
-/// `lim` steps. `Some` holds the events of the element node `e` that the document element reads
+/// The events of the first `n` replacement texts, in all.
+pub open spec fn lsum(g: G, n: int) -> nat
+    decreases n,
+{
+    if n <= 0 {
+        0
+    } else {
+        lsum(g, n - 1) + tl(g, n)
+    }
+}
+
+/// What an event at depth of references `f` may still take: one step, and, for a reference, the
+/// steps of any replacement text at depth `f - 1`.
+pub open spec fn ew(g: G, f: nat) -> nat
+    decreases f,
+{
+    if f == 0 {
+        1
+    } else {
+        3 + lsum(g, g.rw.len() as int) * ew(g, (f - 1) as nat)
+    }
+}
+
+/// What the frame `x`'s text may still take from event `q`.
+pub open spec fn rem(g: G, x: XF, q: int) -> nat {
+    if q < tl(g, x.ti as int) {
+        ((tl(g, x.ti as int) - q) * ew(g, x.f as nat)) as nat
+    } else {
+        0
+    }
+}
+
+/// What the texts below the references on the stack `st` may still take, each from after its
+/// reference.
+pub open spec fn accs(g: G, st: Seq<XF>) -> nat
+    decreases st.len(),
+{
+    if st.len() <= 1 {
+        0
+    } else {
+        accs(g, st.drop_last()) + if st.last().rf {
+            rem(g, st[st.len() - 2], st[st.len() - 2].q + 1)
+        } else {
+            0
+        }
+    }
+}
+
+/// **What the walk may still take** with the stack `st`, its top read to event `q`: it falls with
+/// every step, so the walk ends.
+pub open spec fn pot(g: G, st: Seq<XF>, q: int) -> nat {
+    rem(g, st.last(), q) + accs(g, st)
+}
+
+/// Reading on in the same frame takes less.
+proof fn lemma_rem_less(g: G, x: XF, q: int, q2: int)
+    requires
+        0 <= q < q2,
+        q < tl(g, x.ti as int),
+    ensures
+        rem(g, x, q2) < rem(g, x, q),
+        rem(g, x, q) == ew(g, x.f as nat) + rem(g, x, q + 1),
+{
+    let e = ew(g, x.f as nat);
+    let l = tl(g, x.ti as int) as int;
+    assert(e >= 1) by {
+        reveal_with_fuel(ew, 1);
+    }
+    assert((l - q) * e == e + (l - q - 1) * e) by (nonlinear_arith);
+    if q2 < l {
+        assert((l - q2) * e < (l - q) * e) by (nonlinear_arith)
+            requires
+                q < q2,
+                e >= 1,
+        ;
+    }
+}
+
+/// `accs` reads the top frame's flag only.
+proof fn lemma_accs_top(g: G, st: Seq<XF>, st2: Seq<XF>)
+    requires
+        st.len() >= 1,
+        st2.len() == st.len(),
+        st2.drop_last() == st.drop_last(),
+        st2.last().rf == st.last().rf,
+    ensures
+        accs(g, st2) == accs(g, st),
+{
+    if st.len() > 1 {
+        assert(st2[st.len() - 2] == st2.drop_last()[st.len() - 2]);
+        assert(st[st.len() - 2] == st.drop_last()[st.len() - 2]);
+    }
+}
+
+/// Reading on takes no more.
+proof fn lemma_rem_mono(g: G, x: XF, q: int, q2: int)
+    requires
+        0 <= q <= q2,
+    ensures
+        rem(g, x, q2) <= rem(g, x, q),
+{
+    if q < q2 && q < tl(g, x.ti as int) {
+        lemma_rem_less(g, x, q, q2);
+    }
+}
+
+/// An element's frame reads the text of the frame below at the same depth.
+proof fn lemma_elem_below(g: G, st: Seq<XF>, fr: Seq<Fr>)
+    requires
+        wbase(g, st, fr),
+        fr.len() >= 2,
+        !fr.last().rf,
+    ensures
+        st[st.len() - 2].ti == st.last().ti,
+        st[st.len() - 2].f == st.last().f,
+        !st.last().rf,
+{
+    reveal(wbase);
+    let k = fr.len() - 2;
+    assert(fr_link(g, fr[k], st[k], fr[k + 1]));
+    assert(fr_self(g, fr[k], st[k]));
+    assert(fr_self(g, fr[k + 1], st[k + 1]));
+    assert(fr[k + 1] == fr.last());
+}
+
+/// A text has no more events than all of them.
+proof fn lemma_lsum(g: G, j: int, n: int)
+    requires
+        1 <= j <= n,
+    ensures
+        tl(g, j) <= lsum(g, n),
+    decreases n,
+{
+    if j < n {
+        lemma_lsum(g, j, n - 1);
+    }
+}
+
+/// Entering a replacement text takes less than the reference's event.
+proof fn lemma_rem_enter(g: G, x: XF, x2: XF, q2: int)
+    requires
+        0 <= q2,
+        x.f >= 1,
+        x2.f + 1 == x.f,
+        1 <= x2.ti <= g.rw.len(),
+    ensures
+        rem(g, x2, q2) < ew(g, x.f as nat),
+{
+    let e1 = ew(g, x2.f as nat);
+    let ll = lsum(g, g.rw.len() as int);
+    let l2 = tl(g, x2.ti as int);
+    lemma_lsum(g, x2.ti as int, g.rw.len() as int);
+    assert(ew(g, x.f as nat) == 3 + ll * e1);
+    if q2 < l2 {
+        assert((l2 - q2) * e1 <= ll * e1) by (nonlinear_arith)
+            requires
+                0 <= l2 - q2 <= l2 <= ll,
+                e1 >= 0,
+        ;
+    }
+}
+
+/// A step in the same frame takes less.
+proof fn lemma_pot_same(g: G, st: Seq<XF>, q0: int, q: int)
+    requires
+        0 <= q0 < q,
+        q0 < tl(g, st.last().ti as int),
+    ensures
+        pot(g, st, q) < pot(g, st, q0),
+{
+    lemma_rem_less(g, st.last(), q0, q);
+}
+
+/// Leaving a replacement text takes less.
+proof fn lemma_pot_pop_ref(g: G, st0: Seq<XF>, q0: int, st1: Seq<XF>, q: int)
+    requires
+        st0.len() >= 2,
+        st1 == st0.drop_last(),
+        st0.last().rf,
+        0 <= q0 < tl(g, st0.last().ti as int),
+        q >= st1.last().q + 1,
+    ensures
+        pot(g, st1, q) < pot(g, st0, q0),
+{
+    assert(st0[st0.len() - 2] == st1.last());
+    assert(accs(g, st0) == accs(g, st1) + rem(g, st1.last(), st1.last().q + 1));
+    lemma_rem_mono(g, st1.last(), st1.last().q + 1, q);
+    lemma_rem_less(g, st0.last(), q0, q0 + 1);
+}
+
+/// Leaving an element takes less.
+proof fn lemma_pot_pop_elem(g: G, st0: Seq<XF>, q0: int, st1: Seq<XF>, q: int)
+    requires
+        st0.len() >= 2,
+        st1 == st0.drop_last(),
+        !st0.last().rf,
+        st0[st0.len() - 2].ti == st0.last().ti,
+        st0[st0.len() - 2].f == st0.last().f,
+        0 <= q0 < q,
+        q0 < tl(g, st0.last().ti as int),
+    ensures
+        pot(g, st1, q) < pot(g, st0, q0),
+{
+    assert(st1.last() == st0[st0.len() - 2]);
+    assert(accs(g, st0) == accs(g, st1));
+    lemma_rem_less(g, st0.last(), q0, q);
+    assert(rem(g, st1.last(), q) == rem(g, st0.last(), q));
+}
+
+/// Entering an element takes less.
+proof fn lemma_pot_push_elem(g: G, st0: Seq<XF>, q0: int, st1: Seq<XF>, q: int)
+    requires
+        st0.len() >= 1,
+        st1.len() == st0.len() + 1,
+        st1.drop_last() == st0.update(st0.len() - 1, XF { q: q0 as usize, ..st0.last() }),
+        !st1.last().rf,
+        st1.last().ti == st0.last().ti,
+        st1.last().f == st0.last().f,
+        0 <= q0 < q,
+        q0 < tl(g, st0.last().ti as int),
+    ensures
+        pot(g, st1, q) < pot(g, st0, q0),
+{
+    assert(st1.drop_last().drop_last() =~= st0.drop_last());
+    lemma_accs_top(g, st0, st1.drop_last());
+    assert(accs(g, st1) == accs(g, st1.drop_last()));
+    lemma_rem_less(g, st0.last(), q0, q);
+    assert(rem(g, st1.last(), q) == rem(g, st0.last(), q));
+}
+
+/// Entering a replacement text takes less.
+proof fn lemma_pot_push_ref(g: G, st0: Seq<XF>, q0: int, st1: Seq<XF>, q: int)
+    requires
+        st0.len() >= 1,
+        st1.len() == st0.len() + 1,
+        st1.drop_last() == st0.update(st0.len() - 1, XF { q: q0 as usize, ..st0.last() }),
+        st1.last().rf,
+        1 <= st1.last().ti <= g.rw.len(),
+        st1.last().f + 1 == st0.last().f,
+        0 <= q0 < tl(g, st0.last().ti as int),
+        q0 <= usize::MAX,
+        0 <= q,
+    ensures
+        pot(g, st1, q) < pot(g, st0, q0),
+{
+    let x1 = st1[st1.len() - 2];
+    assert(st1.drop_last().drop_last() =~= st0.drop_last());
+    lemma_accs_top(g, st0, st1.drop_last());
+    assert(x1 == st1.drop_last().last());
+    assert(accs(g, st1) == accs(g, st1.drop_last()) + rem(g, x1, x1.q + 1));
+    assert(x1.q == q0);
+    assert(rem(g, x1, q0 + 1) == rem(g, st0.last(), q0 + 1));
+    lemma_rem_less(g, st0.last(), q0, q0 + 1);
+    lemma_rem_enter(g, st0.last(), st1.last(), q);
+}
+
+/// The result of the walk: an element node and its events.
+pub struct Walked {
+    pub out: Option<(Vec<EventX>, Ghost<RawElement>)>,
+}
+
+/// **The tree walk** of the document element, references read at most `f0` deep. `Some` holds the events of the element node `e` that the document element reads
 /// as (`tree::tree_element_at`, at some depth of elements). Its cost is at most `rate` per unit of
 /// `work` (the events it reads, each time it reads them, with their lengths) plus what the start
 /// tags' attributes cost (`tw`, `ptag::tag_cost`).
@@ -245,7 +506,6 @@ pub fn tree_walk(
     rw: &[RtW],
     tb: &Tabs,
     f0: usize,
-    lim: usize,
     Ghost(g): Ghost<G>,
     Ghost(bs): Ghost<Seq<int>>,
     Ghost(kp): Ghost<Seq<(int, int)>>,
@@ -259,7 +519,7 @@ pub fn tree_walk(
         r.0.out matches Some(p) ==> evv(p.0@) == ser_node(RawNode::Element(p.1@)) && exists|d: nat|
             #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(p.1@)]),
         r.1@ <= rate(tb.nl.v@.len() as nat) * r.2@ + r.3@,
-        crate::pcomp::tree_hyp(g) ==> r.0.out is Some || r.0.ran_out,
+        crate::pcomp::tree_hyp(g) ==> r.0.out is Some,
 {
     hide(winv);
     hide(wbase);
@@ -270,6 +530,10 @@ pub fn tree_walk(
     hide(tag_attributes);
     hide(run_ok);
     hide(tabs_ok);
+    hide(pot);
+    hide(rem);
+    hide(accs);
+    hide(ew);
     let ghost kn = tb.nl.v@.len() as nat;
     let ghost rt = rate(kn);
     let ghost hyp = crate::pcomp::tree_hyp(g);
@@ -298,7 +562,7 @@ pub fn tree_walk(
                         rt >= 60,
                 ;
             }
-            return (Walked { out: None, ran_out: false }, Ghost(1), Ghost(1), Ghost(0));
+            return (Walked { out: None }, Ghost(1), Ghost(1), Ghost(0));
         },
     }
     let (tn, Ghost(c1), Ghost(tc1)) = crate::ptag::tag_node(t, evs0, atts0, 0, tb, Ghost(g.ctx), Ghost(bs), Ghost(kp), Ghost(k));
@@ -325,7 +589,7 @@ pub fn tree_walk(
                     pruvo_spec::interp::treel::lemma_ta_l_sub(g.ctx, g.fa, tg, n, a);
                 }
             }
-            return (Walked { out: None, ran_out: false }, Ghost(c1 + 1), Ghost(w0), Ghost(tc1));
+            return (Walked { out: None }, Ghost(c1 + 1), Ghost(w0), Ghost(tc1));
         },
         Some(p) => p,
     };
@@ -347,7 +611,7 @@ pub fn tree_walk(
     }
     if matches!(ev0.kind, Kind::EmptyTag) {
         if evs0.len() != 1 {
-            return (Walked { out: None, ran_out: false }, Ghost(c1 + 2), Ghost(w0), Ghost(tc1));
+            return (Walked { out: None }, Ghost(c1 + 2), Ghost(w0), Ghost(tc1));
         }
         crate::ptree::close_element(&mut out, Ghost(Seq::empty()), Ghost(Seq::empty()), Ghost(nn), Ghost(ats), Ghost(Seq::empty()));
         let ghost e = RawElement { name: nn, attributes: ats, children: merge_text(Seq::<RawNode>::empty()) };
@@ -372,7 +636,7 @@ pub fn tree_walk(
             assert(evv(out@) == ser_node(RawNode::Element(e)));
             assert(exists|d: nat| #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(e)]));
         }
-        let res = Walked { out: Some((out, Ghost(e))), ran_out: false };
+        let res = Walked { out: Some((out, Ghost(e))) };
         proof {
             let p = res.out->Some_0;
             assert(p.1@ == e);
@@ -412,7 +676,6 @@ pub fn tree_walk(
         lemma_within(rt, 60, c2 + 1, d0 + 6, 0);
         lemma_add(rt, c1 + 3, w0, tc1, c2 + 1, d0 + 6, 0);
     }
-    let mut lim = lim;
     loop
         invariant
             wctx(g, t@, evs0@, atts0@, rw@, tb, bs, kp, k),
@@ -424,15 +687,14 @@ pub fn tree_walk(
             kn == tb.nl.v@.len(),
             rt == rate(kn),
             rt >= 60,
-        decreases lim,
+        decreases pot(g, st@, q as int),
     {
         proof {
             lemma_add(rt, cost, work, tw, 2, 1, 0);
         }
-        if lim == 0 {
-            return (Walked { out: None, ran_out: true }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
-        }
-        lim -= 1;
+        let ghost st0 = st@;
+        let ghost q0 = q as int;
+        let ghost fr0 = fr;
         proof {
             lemma_winv(g, out@, st@, fr, q as int);
             lemma_top_x(g, st@, fr);
@@ -458,7 +720,7 @@ pub fn tree_walk(
             }
         }
         if q >= evs.len() {
-            return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
+            return (Walked { out: None }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
         }
         proof {
             lemma_cur(g, out@, st@, fr, q as int);
@@ -480,7 +742,7 @@ pub fn tree_walk(
                         }
                     }
                     if q + 1 != evs.len() {
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
+                        return (Walked { out: None }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
                     }
                     let ghost f1 = fr.drop_last();
                     let (q1, Ghost(oi)) = crate::pref::pop_ref(&mut st, q, t, evs0, atts0, rw, Ghost(out@), Ghost(g), Ghost(fr));
@@ -494,6 +756,9 @@ pub fn tree_walk(
                         fr = f2;
                     }
                     q = q2;
+proof {
+ lemma_pot_pop_ref(g, st0, q0, st@, q as int);
+}
                 } else if st.len() == 1 {
                     proof {
                         if hyp {
@@ -508,7 +773,7 @@ pub fn tree_walk(
                         }
                     }
                     if q + 1 != evs.len() {
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
+                        return (Walked { out: None }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
                     }
                     let ghost b0 = fr[0];
                     let ghost out0 = out@;
@@ -534,7 +799,7 @@ pub fn tree_walk(
                         assert(evv(out@) == ser_node(RawNode::Element(e)));
                         assert(exists|d: nat| #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(e)]));
                     }
-                    let res = Walked { out: Some((out, Ghost(e))), ran_out: false };
+                    let res = Walked { out: Some((out, Ghost(e))) };
                     proof {
                         let p = res.out->Some_0;
                         assert(p.1@ == e);
@@ -562,6 +827,10 @@ pub fn tree_walk(
                         fr = f2;
                     }
                     q = q2;
+proof {
+ lemma_elem_below(g, st0, fr0);
+ lemma_pot_pop_elem(g, st0, q0, st@, q as int);
+}
                 }
             },
             Kind::STag => {
@@ -589,7 +858,7 @@ pub fn tree_walk(
                             lemma_within(rt, 60, c + 2, el + 5, tc);
                             lemma_add(rt, cost, work, tw, c + 2, el + 5, tc);
                         }
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 2), Ghost(work + el + 5), Ghost(tw + tc));
+                        return (Walked { out: None }, Ghost(cost + c + 2), Ghost(work + el + 5), Ghost(tw + tc));
                     },
                     Some((q2, gf2)) => {
                         proof {
@@ -602,6 +871,9 @@ pub fn tree_walk(
                             fr = gf2@;
                         }
                         q = q2;
+proof {
+ lemma_pot_push_elem(g, st0, q0, st@, q as int);
+}
                     },
                 }
             },
@@ -628,7 +900,7 @@ pub fn tree_walk(
                             lemma_within(rt, 60, c + 2, el + 5, tc);
                             lemma_add(rt, cost, work, tw, c + 2, el + 5, tc);
                         }
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 2), Ghost(work + el + 5), Ghost(tw + tc));
+                        return (Walked { out: None }, Ghost(cost + c + 2), Ghost(work + el + 5), Ghost(tw + tc));
                     },
                     Some(goi) => {
                         let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
@@ -642,6 +914,9 @@ pub fn tree_walk(
                             fr = f2;
                         }
                         q = q2;
+proof {
+    lemma_pot_same(g, st0, q0, q as int);
+}
                     },
                 }
             },
@@ -657,7 +932,7 @@ pub fn tree_walk(
                 }
                 match r {
                     RefR::Fail => {
-                        return (Walked { out: None, ran_out: false }, Ghost(cost + c + 2), Ghost(work + el + 6), Ghost(tw));
+                        return (Walked { out: None }, Ghost(cost + c + 2), Ghost(work + el + 6), Ghost(tw));
                     },
                     RefR::Mid(goi) => {
                         let (q2, Ghost(f2), Ghost(c2)) = item_done(&mut out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(fr), Ghost(goi@));
@@ -671,6 +946,9 @@ pub fn tree_walk(
                             fr = f2;
                         }
                         q = q2;
+proof {
+    lemma_pot_same(g, st0, q0, q as int);
+}
                     },
                     RefR::Push(j) => {
                         proof {
@@ -690,7 +968,7 @@ pub fn tree_walk(
                                 proof {
                                     lemma_add(rt, cost, work, tw, c + c2 + 2, el + 6, 0);
                                 }
-                                return (Walked { out: None, ran_out: false }, Ghost(cost + c + c2 + 2), Ghost(work + el + 6), Ghost(tw));
+                                return (Walked { out: None }, Ghost(cost + c + c2 + 2), Ghost(work + el + 6), Ghost(tw));
                             },
                             Some((q2, gf2)) => {
                                 proof {
@@ -703,13 +981,18 @@ pub fn tree_walk(
                                     fr = gf2@;
                                 }
                                 q = q2;
+proof {
+ lemma_winv(g, out@, st@, fr, q as int);
+ lemma_top_x(g, st@, fr);
+ lemma_pot_push_ref(g, st0, q0, st@, q as int);
+}
                             },
                         }
                     },
                 }
             },
             Kind::CharData => {
-                return (Walked { out: None, ran_out: false }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
+                return (Walked { out: None }, Ghost(cost + 2), Ghost(work + 1), Ghost(tw));
             },
             _ => {
                 let (Ghost(oi), Ghost(c)) = step_leaf(&mut out, st.as_slice(), q, t, evs0, atts0, rw, Ghost(g), Ghost(fr));
@@ -723,6 +1006,9 @@ pub fn tree_walk(
                     fr = f2;
                 }
                 q = q2;
+proof {
+    lemma_pot_same(g, st0, q0, q as int);
+}
             },
         }
         proof {

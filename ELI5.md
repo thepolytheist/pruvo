@@ -134,7 +134,8 @@ The project is built in layers, and today only the first one has real code:
   on a stack rather than recursing (`pframe.rs`). It is proven to return only a tree the spec
   reads, and to find one whenever the spec reads the element within the reference depths the walk
   is given (`pcomp.rs` follows the spec's reading item by item and lines each item up with the
-  event that starts it), unless it runs out of the steps it is given. The namespace constraints and the document itself are still to come. Most of the recognizers are proven to find exactly where the
+  event that starts it). It needs no step limit: a measure of what is left to read falls with every
+  step, so it always ends. The namespace constraints and the document itself are still to come. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

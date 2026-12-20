@@ -286,6 +286,10 @@ pub fn push_elem(
     ensures
         r.0 matches Some(p) ==> winv(g, final(out)@, final(st)@, p.1@, p.0 as int) && p.1@.len() == fr.len() + 1 && p.0 > q
             && p.0 <= q + 2 && p.1@.last().ti == fr.last().ti && pos(g, fr.last().ti, p.0 as int) >= cur(g, fr, q as int).end,
+        r.0 is Some ==> final(st)@.len() == old(st)@.len() + 1 && final(st)@.drop_last() == old(st)@.update(
+            old(st)@.len() - 1,
+            XF { q: q as usize, ..old(st)@.last() },
+        ) && !final(st)@.last().rf && final(st)@.last().ti == old(st)@.last().ti && final(st)@.last().f == old(st)@.last().f,
         r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + 2 * (pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end) + 30 + r.2@,
         r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::full_at(

@@ -250,6 +250,7 @@ pub mod pres;
 pub mod prolog;
 pub mod pstep;
 pub mod ptag;
+pub mod ptdoc;
 pub mod ptrace;
 pub mod ptree;
 pub mod pwalk;
