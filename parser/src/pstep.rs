@@ -209,6 +209,7 @@ pub fn item_done(
         q <= r.0 <= q + 1,
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int) + 6,
+        crate::pcomp::hmid(g, st@, fr, q as int) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
 {
     hide(wbase);
     hide(item_l);
@@ -232,6 +233,11 @@ pub fn item_done(
         Ghost(te(g, top.ti)),
     );
     let ghost nt = lemma_item_done(g, out@, st@, fr, q as int, oi, q2 as int, oc);
+    proof {
+        if crate::pcomp::hmid(g, st@, fr, q as int) {
+            crate::pcomp::lemma_h_take(g, st@, fr, q as int, q2 as int, nt);
+        }
+    }
     (q2, Ghost(fr.update(fr.len() - 1, nt)), Ghost(c))
 }
 
@@ -292,6 +298,7 @@ pub fn begin(
         q <= r.0 <= q + 1,
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int) + 6,
+        crate::pcomp::hbeg(g, st@, fr) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
 {
     let ghost top = fr.last();
     let x = st[st.len() - 1];
@@ -323,6 +330,10 @@ pub fn begin(
         let f2 = fr.update(fr.len() - 1, nt);
         assert(f2.last() == nt);
         assert(run(top) + oc =~= run(nt));
+        if crate::pcomp::hbeg(g, st@, fr) {
+            crate::pcomp::lemma_h_begin(g, st@, fr, q as int);
+            crate::pcomp::lemma_h_take(g, st@, fr, q as int, q2 as int, nt);
+        }
     }
     (q2, Ghost(fr.update(fr.len() - 1, nt)), Ghost(c))
 }

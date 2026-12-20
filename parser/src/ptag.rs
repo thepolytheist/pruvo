@@ -46,6 +46,20 @@ pub open spec fn tag_cost(k: nat, kn: nat, l: int, sz: nat, nsp: int, part: Seq<
     }
 }
 
+/// The element type a start tag's attributes are read for is the tag's name.
+pub proof fn lemma_ta_name(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int, n: Seq<u32>, ats: Seq<RawAttribute>)
+    requires
+        crate::tags::tag_parts(t, i, m, v, lo, hi, cl, j),
+        tag_attributes(ctx, t.subrange(i, j), n, ats),
+    ensures
+        n == t.subrange(i + 1, m),
+{
+    crate::tagparts::lemma_tag_parts(t, i, m, v, lo, hi, cl, j);
+    let (ps, _ks, _pos) = pruvo_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
+    pruvo_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, crate::tagparts::tps(t, i, m, v, lo, hi));
+    assert(crate::tagparts::tps(t, i, m, v, lo, hi)[0] == t.subrange(i + 1, m));
+}
+
 /// **A start or empty-element tag's element type and attributes** (`tree::tag_attributes`), or
 /// `None` when it has none. `r.2` is what its attributes may cost.
 #[verifier::spinoff_prover]
@@ -76,6 +90,8 @@ pub fn tag_node(
             attxs(p.1@),
         ),
         r.1@ <= 4 * (evs@[q as int].end - evs@[q as int].start) + 20 + r.2@,
+        r.0 is None ==> forall|n: Seq<u32>, a: Seq<RawAttribute>|
+            !#[trigger] tag_attributes(ctx, w@.subrange(evs@[q as int].start as int, evs@[q as int].end as int), n, a),
 {
     hide(tags_atts);
     hide(tabs_ok);
@@ -148,7 +164,29 @@ pub fn tag_node(
             }
             (Some((n, a)), Ghost(c1 + c2 + 1), Ghost(tc))
         },
-        None => (None, Ghost(c1 + 1), Ghost(tc)),
+        None => {
+            proof {
+                assert forall|n: Seq<u32>, a: Seq<RawAttribute>|
+                    !#[trigger] tag_attributes(ctx, w@.subrange(ev.start as int, ev.end as int), n, a) by {
+                    if tag_attributes(ctx, w@.subrange(ev.start as int, ev.end as int), n, a) {
+                        lemma_ta_name(
+                            ctx,
+                            w@,
+                            ev.start as int,
+                            ev.name_end as int,
+                            atts@,
+                            ev.att_lo as int,
+                            ev.att_hi as int,
+                            crate::tags::cl_of(ev.kind is EmptyTag),
+                            ev.end as int,
+                            n,
+                            a,
+                        );
+                    }
+                }
+            }
+            (None, Ghost(c1 + 1), Ghost(tc))
+        },
     }
 }
 
@@ -250,6 +288,17 @@ pub fn push_elem(
             && p.0 <= q + 2 && p.1@.last().ti == fr.last().ti && pos(g, fr.last().ti, p.0 as int) >= cur(g, fr, q as int).end,
         r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end + 30 + r.2@,
         r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
+        crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::full_at(
+            g.ctx,
+            g.fa,
+            fr.last().f,
+            tx(g, fr.last().ti),
+            fr.last().i,
+            cur(g, fr, q as int).end as int,
+            hk.0,
+            hk.1,
+        ) && hk.1 <= fr.last().hi && crate::pcomp::after_ok(g, fr.last(), hk.1) ==> r.0 is Some && (r.0 matches Some(p)
+            ==> crate::pcomp::hinv(g, final(st)@, p.1@, p.0 as int)),
 {
     hide(winv);
     hide(wbase);
@@ -270,8 +319,41 @@ pub fn push_elem(
     let x = st[st.len() - 1];
     let (w, evs, atts) = text_at(t, evs0, atts0, rw, x.ti, Ghost(g));
     let (tn, Ghost(c1), Ghost(tc)) = tag_node(w, evs, atts, q, tb, Ghost(g.ctx), Ghost(bs), Ghost(kp), Ghost(k));
+    let ghost hyp = crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::full_at(
+        g.ctx,
+        g.fa,
+        fr.last().f,
+        tx(g, fr.last().ti),
+        fr.last().i,
+        cur(g, fr, q as int).end as int,
+        hk.0,
+        hk.1,
+    ) && hk.1 <= fr.last().hi && crate::pcomp::after_ok(g, fr.last(), hk.1);
     match tn {
-        None => (None, Ghost(c1 + 1), Ghost(tc)),
+        None => {
+            proof {
+                if hyp {
+                    let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>|
+                        #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                            g.ctx,
+                            g.fa,
+                            tx(g, fr.last().ti).subrange(fr.last().i, cur(g, fr, q as int).end as int),
+                            n,
+                            a,
+                        );
+                    pruvo_spec::interp::treel::lemma_ta_l_sub(
+                        g.ctx,
+                        g.fa,
+                        tx(g, fr.last().ti).subrange(fr.last().i, cur(g, fr, q as int).end as int),
+                        n,
+                        a,
+                    );
+                    assert(fr.last().i == evs@[q as int].start);
+                    assert(false);
+                }
+            }
+            (None, Ghost(c1 + 1), Ghost(tc))
+        },
         Some((n, a)) => {
             let ghost top = fr.last();
             let ghost nf = elem_frame(top, evs@[q as int], n@, attxs(a@), hk);
@@ -302,6 +384,9 @@ pub fn push_elem(
                 assert(run(nf) =~= Seq::<RawNode>::empty());
                 assert(run_ok(out@, nf.rpre, run(nf))) by {
                     reveal(run_ok);
+                }
+                if hyp {
+                    crate::pcomp::lemma_h_push_elem(g, old(st)@, fr, q, x2, nf);
                 }
             }
             let (q2, Ghost(f3), Ghost(c2)) = begin(out, st.as_slice(), q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
@@ -377,6 +462,14 @@ pub fn empty_elem(
     ensures
         r.0 matches Some(oi) ==> wmid(g, final(out)@, st@, fr, q + 1, oi@),
         r.1@ <= 4 * elen(g, fr, q as int) + 24 + r.2@,
+        (exists|n: Seq<u32>, a: Seq<RawAttribute>|
+            #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                g.ctx,
+                g.fa,
+                tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
+                n,
+                a,
+            )) ==> r.0 is Some,
 {
     hide(winv);
     hide(wbase);
@@ -396,7 +489,35 @@ pub fn empty_elem(
     let (w, evs, atts) = text_at(t, evs0, atts0, rw, x.ti, Ghost(g));
     let (tn, Ghost(c1), Ghost(tc)) = tag_node(w, evs, atts, q, tb, Ghost(g.ctx), Ghost(bs), Ghost(kp), Ghost(k));
     match tn {
-        None => (None, Ghost(c1 + 1), Ghost(tc)),
+        None => {
+            proof {
+                if exists|n: Seq<u32>, a: Seq<RawAttribute>|
+                    #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                        g.ctx,
+                        g.fa,
+                        tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
+                        n,
+                        a,
+                    ) {
+                    let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>|
+                        #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                            g.ctx,
+                            g.fa,
+                            tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
+                            n,
+                            a,
+                        );
+                    pruvo_spec::interp::treel::lemma_ta_l_sub(
+                        g.ctx,
+                        g.fa,
+                        tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
+                        n,
+                        a,
+                    );
+                }
+            }
+            (None, Ghost(c1 + 1), Ghost(tc))
+        },
         Some((n, a)) => {
             let ghost top = fr.last();
             let ghost nn = n@;
@@ -507,6 +628,12 @@ pub fn pop_elem(out: &mut Vec<EventX>, st: &mut Vec<XF>, q: usize, Ghost(g): Gho
     ensures
         wmid(g, final(out)@, final(st)@, fr.drop_last(), q + 1, r@),
         final(st)@ == old(st)@.drop_last(),
+        crate::pcomp::hinv(g, old(st)@, fr, q as int) && cur(g, fr, q as int).end == fr.last().ke ==> crate::pcomp::hmid(
+            g,
+            final(st)@,
+            fr.drop_last(),
+            q + 1,
+        ),
 {
     hide(winv);
     hide(run_ok);
@@ -522,6 +649,10 @@ pub fn pop_elem(out: &mut Vec<EventX>, st: &mut Vec<XF>, q: usize, Ghost(g): Gho
     let _ = st.pop();
     proof {
         lemma_close_post(g, out0, out@, old(st)@, fr, q as int);
+        if crate::pcomp::hinv(g, old(st)@, fr, q as int) && cur(g, fr, q as int).end == fr.last().ke {
+            lemma_winv(g, old(out)@, old(st)@, fr, q as int);
+            crate::pcomp::lemma_h_pop_elem(g, old(st)@, fr, q as int);
+        }
     }
     let ghost oi = seq![RawNode::Element(RawElement { name: top.n, attributes: top.ats, children: merge_text(top.o0 + top.os) })];
     Ghost(oi)

@@ -636,4 +636,97 @@ pub proof fn lemma_hf_pop(g: G, st: Seq<XF>, fr: Seq<Fr>)
     assert(after_ok(g, fr[fr.len() - 2], item_end(g, fr[fr.len() - 2], st[fr.len() - 2], fr[fr.len() - 2 + 1])));
 }
 
+/// **After `take_cd` at the top frame**: the trace reads on from where it stopped.
+#[verifier::spinoff_prover]
+pub proof fn lemma_h_take(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int, q2: int, nt: Fr)
+    requires
+        wbase(g, st, fr),
+        hframes(g, st, fr),
+        after_ok(g, fr.last(), pos(g, fr.last().ti, q)),
+        0 <= q <= tev(g, fr.last().ti).len(),
+        q <= q2 <= q + 1,
+        q2 == q + 1 ==> tev(g, fr.last().ti)[q].kind == Kind::CharData,
+        q2 == q && q < tev(g, fr.last().ti).len() ==> tev(g, fr.last().ti)[q].kind != Kind::CharData,
+        same_but_content(fr.last(), nt),
+    ensures
+        hinv(g, st, fr.update(fr.len() - 1, nt), q2),
+{
+    hide(after_ok);
+    hide(rest_ok);
+    lemma_top_self(g, st, fr);
+    lemma_top_x(g, st, fr);
+    lemma_take_ok(g, fr.last(), q, q2);
+    lemma_hf_update(g, st, fr, nt);
+    let f2 = fr.update(fr.len() - 1, nt);
+    assert(f2.last() == nt);
+    assert(rest_ok(g, nt, pos(g, nt.ti, q2))) by {
+        reveal(rest_ok);
+    }
+}
+
+/// A frame's content from where it begins is what follows the empty item before it.
+#[verifier::spinoff_prover]
+pub proof fn lemma_h_begin(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        wbase(g, st, fr),
+        hbeg(g, st, fr),
+        fr.last().lo == pos(g, fr.last().ti, q),
+    ensures
+        hframes(g, st, fr),
+        after_ok(g, fr.last(), pos(g, fr.last().ti, q)),
+{
+    lemma_top_self(g, st, fr);
+    lemma_begin_ok(g, fr.last());
+}
+
+/// **A start tag's frame pushed**: the trace's element from the tag gives the new frame its
+/// content, and the frame below reads on after the element.
+#[verifier::spinoff_prover]
+pub proof fn lemma_h_push_elem(g: G, st: Seq<XF>, fr: Seq<Fr>, q: usize, x: XF, nf: Fr)
+    requires
+        wbase(g, st, fr),
+        hinv(g, st, fr, q as int),
+        nf.ti == fr.last().ti && nf.f == fr.last().f && !nf.rf,
+        full_at(g.ctx, g.fa, nf.f, tx(g, nf.ti), fr.last().i, nf.lo, nf.hi, nf.ke),
+        nf.ke <= fr.last().hi,
+        after_ok(g, fr.last(), nf.ke),
+    ensures
+        hbeg(g, st.update(st.len() - 1, XF { q, ..st.last() }).push(x), fr.push(nf)),
+{
+    hide(after_ok);
+    hide(content_has);
+    lemma_top_x(g, st, fr);
+    assert(item_end(g, fr.last(), XF { q, ..st.last() }, nf) == nf.ke);
+    lemma_hf_push(g, st, fr, q, x, nf);
+    assert(fr.push(nf).last() == nf);
+    assert(content_ok(g, nf));
+}
+
+/// **An end tag closing the top frame's element**: the frame below reads on after it.
+#[verifier::spinoff_prover]
+pub proof fn lemma_h_pop_elem(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        wbase(g, st, fr),
+        hinv(g, st, fr, q),
+        fr.len() >= 2,
+        !fr.last().rf,
+        0 <= q < tev(g, fr.last().ti).len(),
+        tev(g, fr.last().ti)[q].end == fr.last().ke,
+    ensures
+        hmid(g, st.drop_last(), fr.drop_last(), q + 1),
+{
+    hide(after_ok);
+    lemma_top_x(g, st, fr);
+    lemma_hf_pop(g, st, fr);
+    lemma_pop(g, st, fr);
+    let lo = fr[fr.len() - 2];
+    let top = fr.last();
+    assert(item_end(g, lo, st[st.len() - 2], top) == top.ke);
+    assert(lo.ti == top.ti);
+    lemma_top_self(g, st, fr);
+    lemma_text(g, top.ti);
+    lemma_ps_next(tx(g, top.ti), tev(g, top.ti), tbeg(g, top.ti), te(g, top.ti), q);
+    assert(fr.drop_last().last() == lo);
+}
+
 } // verus!
