@@ -844,4 +844,91 @@ pub proof fn lemma_h_pop_ref(g: G, st: Seq<XF>, fr: Seq<Fr>)
     assert(fr.drop_last().len() >= 1);
 }
 
+// --- The document element ----------------------------------------------------------------------------
+
+/// **The trace the walk follows**: the document element reads as an element node.
+pub open spec fn tree_hyp(g: G) -> bool {
+    exists|d: nat, x: RawNode| #[trigger] elf(g.ctx, g.fa, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![x])
+}
+
+/// **The document element's first event under the trace**: an empty-element tag that is the
+/// only event, with attributes; or a start tag whose element's content ends at `r`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_root_ok(g: G) -> (r: int)
+    requires
+        g_ok(g),
+        tree_hyp(g),
+    ensures
+        g.evs0[0].kind == Kind::STag || g.evs0[0].kind == Kind::EmptyTag,
+        g.evs0[0].kind == Kind::EmptyTag ==> g.evs0.len() == 1 && exists|n: Seq<u32>, a: Seq<RawAttribute>|
+            #[trigger] tag_attributes_l(g.ctx, g.fa, g.t.subrange(g.i0, g.e0), n, a),
+        g.evs0[0].kind == Kind::STag ==> full_at(g.ctx, g.fa, g.f0, g.t, g.i0, g.evs0[0].end as int, r, g.e0),
+{
+    hide(content_has);
+    hide(tag_attributes_l);
+    hide(crate::element::tags_atts);
+    hide(crate::element::tiles);
+    hide(nodes_at_l);
+    hide(pruvo_spec::interp::treel::element_at_l);
+    let (d, x) = choose|d: nat, x: RawNode| #[trigger] elf(g.ctx, g.fa, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![x]);
+    lemma_text(g, 0);
+    let ev = g.evs0[0];
+    assert(event_ok(g.t, ev) && ev.start == g.i0) by {
+        reveal(crate::element::tiles);
+    }
+    lemma_ev_first(g.t, ev);
+    let w = g.t.subrange(g.i0, g.e0);
+    pruvo_spec::interp::build::lemma_l_langs(g.ctx, g.fa, g.f0, d);
+    assert(pruvo_spec::element::p_element()(w));
+    crate::document::lemma_element_head(w);
+    assert(w[0] == g.t[g.i0] && w[1] == g.t[g.i0 + 1]);
+    lemma_slash_no_name();
+    assert(ev.kind == Kind::STag || ev.kind == Kind::EmptyTag);
+    pruvo_spec::interp::build::lemma_element_cases(g.ctx, g.fa, g.f0, d, g.t, g.i0, g.e0, x);
+    if p_empty_elem_tag()(w) {
+        if ev.kind == Kind::STag {
+            assert(!p_empty_elem_tag()(g.t.subrange(g.i0, g.e0)));
+        }
+        assert(kind_lang(ev.kind) == p_empty_elem_tag());
+        assert(ev.end == g.e0);
+        assert(crate::element::tiles(g.t, g.evs0, g.i0, g.e0));
+        lemma_last_ev(g.t, g.evs0, g.i0, g.e0, 0);
+        0
+    } else {
+        let (m, e) = choose|m: int, e: int|
+            #![trigger g.t.subrange(g.i0, m), g.t.subrange(e, g.e0)]
+            g.i0 < m <= e < g.e0 && p_stag()(g.t.subrange(g.i0, m)) && p_etag()(g.t.subrange(e, g.e0)) && content_has(
+                g.ctx,
+                g.fa,
+                g.f0,
+                g.t,
+                m,
+                e,
+            ) && exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] tag_attributes_l(g.ctx, g.fa, g.t.subrange(g.i0, m), n, a);
+        if ev.kind == Kind::EmptyTag {
+            assert(!p_stag()(g.t.subrange(g.i0, m)));
+        }
+        assert(kind_lang(ev.kind) == p_stag());
+        assert(m == ev.end);
+        e
+    }
+}
+
+/// The document element's frame from the trace: its content from where its start tag ends.
+pub proof fn lemma_h_root(g: G, st: Seq<XF>, b: Fr)
+    requires
+        g_ok(g),
+        st.len() == 1,
+        b.ti == 0 && !b.rf && b.f == g.f0 && b.ke == g.e0,
+        full_at(g.ctx, g.fa, g.f0, g.t, g.i0, b.lo, b.hi, b.ke),
+    ensures
+        hbeg(g, st, seq![b]),
+{
+    hide(content_has);
+    lemma_text(g, 0);
+    let f = seq![b];
+    assert(f[0] == b && f.last() == b);
+    assert(content_ok(g, b));
+}
+
 } // verus!
