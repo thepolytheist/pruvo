@@ -18,6 +18,10 @@ use crate::sortnames::clog;
 #[cfg(verus_only)]
 use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
+use pruvo_spec::expansion::ref_name;
+#[cfg(verus_only)]
+use pruvo_spec::references::{p_char_ref, p_entity_ref};
+#[cfg(verus_only)]
 use pruvo_spec::interp::attrs::attxs;
 use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
@@ -255,6 +259,7 @@ pub fn tree_walk(
         r.0.out matches Some(p) ==> evv(p.0@) == ser_node(RawNode::Element(p.1@)) && exists|d: nat|
             #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(p.1@)]),
         r.1@ <= rate(tb.nl.v@.len() as nat) * r.2@ + r.3@,
+        crate::pcomp::tree_hyp(g) ==> r.0.out is Some || r.0.ran_out,
 {
     hide(winv);
     hide(wbase);
@@ -267,7 +272,12 @@ pub fn tree_walk(
     hide(tabs_ok);
     let ghost kn = tb.nl.v@.len() as nat;
     let ghost rt = rate(kn);
+    let ghost hyp = crate::pcomp::tree_hyp(g);
+    let ghost mut hre: int = 0;
     proof {
+        if hyp {
+            hre = crate::pcomp::lemma_root_ok(g);
+        }
         lemma_text(g, 0);
         assert(event_ok(g.t, g.evs0[0])) by {
             reveal(tiles);
@@ -300,6 +310,21 @@ pub fn tree_walk(
     }
     let (n, a) = match tn {
         None => {
+            proof {
+                if hyp {
+                    let tg = g.t.subrange(g.i0, ev0.end as int);
+                    assert(exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(g.ctx, g.fa, tg, n, a)) by {
+                        if ev0.kind == Kind::EmptyTag {
+                            assert(ev0.end == g.e0) by {
+                                reveal(tiles);
+                                assert(g.evs0.last() == ev0);
+                            }
+                        }
+                    }
+                    let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(g.ctx, g.fa, tg, n, a);
+                    pruvo_spec::interp::treel::lemma_ta_l_sub(g.ctx, g.fa, tg, n, a);
+                }
+            }
             return (Walked { out: None, ran_out: false }, Ghost(c1 + 1), Ghost(w0), Ghost(tc1));
         },
         Some(p) => p,
@@ -358,7 +383,7 @@ pub fn tree_walk(
     let x0 = XF { ti: 0, q: 0, rf: false, pl: 1, f: f0 };
     let mut st: Vec<XF> = Vec::new();
     st.push(x0);
-    let ghost hroot: int = 0;
+    let ghost hroot: int = hre;
     let ghost b = root_frame(g, ev0, nn, ats, hroot);
     proof {
         assert(out@.len() == 1) by {
@@ -371,6 +396,9 @@ pub fn tree_walk(
         }
         lemma_root(g, out@, nn, ats, x0, hroot);
         assert(st@ == seq![x0]);
+        if hyp {
+            crate::pcomp::lemma_h_root(g, st@, b);
+        }
     }
     let ghost fb = seq![b];
     let (mut q, Ghost(fr1), Ghost(c2)) = begin(&mut out, st.as_slice(), 1, t, evs0, atts0, rw, Ghost(g), Ghost(fb));
@@ -391,6 +419,8 @@ pub fn tree_walk(
             g.f0 == f0,
             winv(g, out@, st@, fr, q as int),
             cost <= rt * work + tw,
+            hyp == crate::pcomp::tree_hyp(g),
+            hyp ==> crate::pcomp::hinv(g, st@, fr, q as int),
             kn == tb.nl.v@.len(),
             rt == rate(kn),
             rt >= 60,
@@ -409,6 +439,24 @@ pub fn tree_walk(
         }
         let x = st[st.len() - 1];
         let (w, evs, _a) = text_at(t, evs0, atts0, rw, x.ti, Ghost(g));
+        // What the trace says of the next event, when there is a trace.
+        let ghost mut hk2: int = 0;
+        let ghost mut hd: nat = 0;
+        let ghost mut ho: Seq<RawNode> = Seq::empty();
+        let ghost mut he: int = 0;
+        proof {
+            if hyp {
+                if fr.last().i == fr.last().hi {
+                    crate::pcomp::lemma_at_end(g, out@, st@, fr, q as int);
+                } else {
+                    let (k2, d, o, e) = crate::pcomp::lemma_next_item(g, out@, st@, fr, q as int);
+                    hk2 = k2;
+                    hd = d;
+                    ho = o;
+                    he = e;
+                }
+            }
+        }
         if q >= evs.len() {
             return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
         }
@@ -424,6 +472,13 @@ pub fn tree_walk(
         match evs[q].kind {
             Kind::ETag => {
                 if x.rf {
+                    proof {
+                        if hyp {
+                            assert(crate::pcomp::rest_ok(g, fr.last(), pos(g, ti, q as int)));
+                            assert(fr.last().ke == te(g, ti));
+                            crate::pcomp::lemma_last_ev(tx(g, ti), tev(g, ti), tbeg(g, ti), te(g, ti), q as int);
+                        }
+                    }
                     if q + 1 != evs.len() {
                         return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
                     }
@@ -440,6 +495,18 @@ pub fn tree_walk(
                     }
                     q = q2;
                 } else if st.len() == 1 {
+                    proof {
+                        if hyp {
+                            assert(fr.len() == 1);
+                            assert(fr.last() == fr[0]);
+                            assert(crate::pcomp::hframes(g, st@, fr));
+                            assert(fr[0].ke == g.e0);
+                            assert(ti == 0) by {
+                                reveal(wbase);
+                            }
+                            crate::pcomp::lemma_last_ev(tx(g, ti), tev(g, ti), tbeg(g, ti), te(g, ti), q as int);
+                        }
+                    }
                     if q + 1 != evs.len() {
                         return (Walked { out: None, ran_out: false }, Ghost(cost + 1), Ghost(work + 1), Ghost(tw));
                     }
@@ -498,7 +565,7 @@ pub fn tree_walk(
                 }
             },
             Kind::STag => {
-                let ghost hk: (int, int) = (0, 0);
+                let ghost hk: (int, int) = (he, hk2);
                 let (r, Ghost(c), Ghost(tc)) = crate::ptag::push_elem(
                     &mut out,
                     &mut st,
@@ -606,6 +673,17 @@ pub fn tree_walk(
                         q = q2;
                     },
                     RefR::Push(j) => {
+                        proof {
+                            if hyp {
+                                let ct = crate::pref::cur_text(g, fr, q as int);
+                                if p_char_ref()(ct) {
+                                    pruvo_spec::interp::content::lemma_refs_excl();
+                                    assert(ct.subrange(0, ct.len() as int) =~= ct);
+                                    pruvo_spec::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), ct, 0, ct.len() as int, ct.len() as int);
+                                }
+                                crate::pcomp::lemma_nodes_rt(g.ctx, g.fa, fr.last().f, ref_name(ct), ho, g.rts[j as int]->Some_0@);
+                            }
+                        }
                         let (r2, Ghost(c2)) = crate::pref::push_ref(&mut out, &mut st, q, j, t, evs0, atts0, rw, Ghost(g), Ghost(fr));
                         match r2 {
                             None => {
