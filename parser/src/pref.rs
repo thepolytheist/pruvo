@@ -194,4 +194,277 @@ pub fn step_ref(
     }
 }
 
+/// The frame a reference to entity `j` opens: its replacement text, read from after `<a>`.
+pub open spec fn ref_frame(g: G, top: Fr, j: int, nm: Seq<u32>) -> Fr {
+    Fr {
+        ti: j + 1,
+        rf: true,
+        f: (top.f - 1) as nat,
+        dd: g.rw[j].evs@.len(),
+        lo: 3,
+        j0: 3,
+        i: 3,
+        o0: Seq::empty(),
+        os: Seq::empty(),
+        a: 0,
+        n: top.n,
+        ats: top.ats,
+        nm,
+        r: g.rts[j]->Some_0@,
+        rpre: top.rpre,
+        racc: run(top),
+    }
+}
+
+/// The frames with the one a reference opens.
+#[verifier::spinoff_prover]
+proof fn lemma_enter(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: usize, j: usize, x: XF)
+    requires
+        winv(g, out, st, fr, q as int),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q as int).kind == Kind::Ref,
+        j < g.rts.len(),
+        j + 1 <= usize::MAX,
+        g.rts[j as int] is Some,
+        g.rw[j as int].ok,
+        fr.last().f >= 1,
+        p_entity_ref()(cur_text(g, fr, q as int)),
+        rt_of(g.ctx.x, ref_name(cur_text(g, fr, q as int)), g.rts[j as int]->Some_0@),
+        x == (XF { ti: (j + 1) as usize, q: 1, rf: true, pl: st.last().pl, f: (st.last().f - 1) as usize }),
+    ensures
+        ({
+            let nf = ref_frame(g, fr.last(), j as int, ref_name(cur_text(g, fr, q as int)));
+            &&& wbase(g, st.update(st.len() - 1, XF { q, ..st.last() }).push(x), fr.push(nf))
+            &&& nf.dd >= tev(g, nf.ti).len() - 1
+            &&& nf.i == pos(g, nf.ti, 1)
+            &&& 1 <= tev(g, nf.ti).len()
+            &&& run_ok(out, nf.rpre, run(nf))
+        }),
+{
+    hide(wbase);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    hide(in_t_star);
+    hide(tree_item_l);
+    hide(run_ok);
+    let top = fr.last();
+    let nm = ref_name(cur_text(g, fr, q as int));
+    let nf = ref_frame(g, top, j as int, nm);
+    lemma_cur(g, out, st, fr, q as int);
+    lemma_winv(g, out, st, fr, q as int);
+    lemma_top_self(g, st, fr);
+    assert(g.rw.len() == g.rts.len() && rt_text_ok(g.rw[j as int], g.rts[j as int]->Some_0@)) by {
+        reveal(g_ok);
+    }
+    let w = tx(g, nf.ti);
+    assert(w.len() == g.rts[j as int]->Some_0@.len() + 7);
+    assert(tv(g, nf.ti));
+    assert(w.subrange(3, 3).len() == 0);
+    assert(in_t_star(tree_item_l(ecf(g.ctx, nf.f), elf(g.ctx, nf.f, nf.dd)), w.subrange(3, 3), nf.os)) by {
+        reveal(in_t_star);
+    }
+    assert(fr_content(g.ctx, w, nf));
+    assert(fr_self(g, nf, x));
+    assert(fr_link(g, top, XF { q, ..st.last() }, nf));
+    lemma_push(g, st, fr, q, x, nf);
+    let evs = g.rw[j as int].evs@;
+    assert(evs[0].end == evs[1].start) by {
+        reveal(tiles);
+    }
+    assert(run(nf) =~= run(top));
+}
+
+/// **A reference to entity `j`**: its replacement text's frame on top, its first text read;
+/// `None` when it cannot be read (it reads as no content, or references nest too deep).
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
+pub fn push_ref(
+    out: &mut Vec<EventX>,
+    st: &mut Vec<XF>,
+    q: usize,
+    j: usize,
+    t: &[u32],
+    evs0: &[Event],
+    atts0: &[Att],
+    rw: &[RtW],
+    Ghost(g): Ghost<G>,
+    Ghost(fr): Ghost<Seq<Fr>>,
+) -> (r: (Option<(usize, Ghost<Seq<Fr>>)>, Ghost<nat>))
+    requires
+        g_is(g, t@, evs0@, atts0@, rw@),
+        winv(g, old(out)@, old(st)@, fr, q as int),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q as int).kind == Kind::Ref,
+        j < g.rts.len(),
+        g.rts[j as int] is Some,
+        p_entity_ref()(cur_text(g, fr, q as int)),
+        rt_of(g.ctx.x, ref_name(cur_text(g, fr, q as int)), g.rts[j as int]->Some_0@),
+    ensures
+        r.0 matches Some(p) ==> winv(g, final(out)@, final(st)@, p.1@, p.0 as int) && p.1@.len() == fr.len() + 1 && p.0 >= 1
+            && p.0 <= 2 && p.1@.last().ti == j + 1 && p.1@.last().rf && pos(g, j + 1, p.0 as int) >= 3,
+        r.0 matches Some(p) ==> r.1@ <= pos(g, j + 1, p.0 as int) - 3 + 8,
+        r.0 is None ==> r.1@ <= 1,
+{
+    hide(winv);
+    hide(wbase);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(run_ok);
+    proof {
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+        lemma_top_self(g, st@, fr);
+        assert(g.rw.len() == g.rts.len()) by {
+            reveal(g_ok);
+        }
+    }
+    let x = st[st.len() - 1];
+    if j >= rw.len() || !rw[j].ok || x.f == 0 {
+        return (None, Ghost(1));
+    }
+    let x2 = XF { ti: j + 1, q: 1, rf: true, pl: x.pl, f: x.f - 1 };
+    let ghost nf = ref_frame(g, fr.last(), j as int, ref_name(cur_text(g, fr, q as int)));
+    proof {
+        lemma_enter(g, out@, st@, fr, q, j, x2);
+    }
+    st.set(st.len() - 1, XF { q, ..x });
+    st.push(x2);
+    let ghost f2 = fr.push(nf);
+    proof {
+        assert(st@ == old(st)@.update(old(st)@.len() - 1, XF { q: q as usize, ..old(st)@.last() }).push(x2));
+        assert(f2.last() == nf);
+    }
+    let (q2, Ghost(f3), Ghost(c2)) = crate::pstep::begin(out, st, 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
+    (Some((q2, Ghost(f3))), Ghost(c2 + 2))
+}
+
+/// The replacement text's content read: its nodes, an item of the frame below.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(30)]
+proof fn lemma_leave(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        winv(g, out, st, fr, q),
+        q + 1 == tev(g, fr.last().ti).len(),
+        cur(g, fr, q).kind == Kind::ETag,
+        fr.last().rf,
+    ensures
+        fr.len() >= 2,
+        st[st.len() - 2].q + 1 <= tev(g, fr[fr.len() - 2].ti).len(),
+        st[st.len() - 2].ti == fr[fr.len() - 2].ti,
+        wmid(g, out, st.drop_last(), fr.drop_last(), st[st.len() - 2].q + 1, fr.last().o0 + fr.last().os),
+{
+    hide(wbase);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    hide(run_ok);
+    hide(in_t_star);
+    let top = fr.last();
+    lemma_cur(g, out, st, fr, q);
+    lemma_winv(g, out, st, fr, q);
+    lemma_top_self(g, st, fr);
+    assert(fr.len() >= 2) by {
+        reveal(wbase);
+        if fr.len() == 1 {
+            assert(bottom(g, fr[0]));
+        }
+    }
+    lemma_pop(g, st, fr);
+    let lo = fr[fr.len() - 2];
+    let xl = st[st.len() - 2];
+    let ev = cur(g, fr, q);
+    let w = tx(g, top.ti);
+    let r = top.r;
+    let f = top.f;
+    let o = top.o0 + top.os;
+    assert(rt_text_ok(g.rw[top.ti - 1], g.rts[top.ti - 1]->Some_0@)) by {
+        reveal(g_ok);
+    }
+    assert(w == crate::rtrefs::wrap(r));
+    // The end tag is the wrapper's `</a>`.
+    assert(ev.end == w.len()) by {
+        reveal(tiles);
+        assert(tev(g, top.ti).last() == ev);
+    }
+    assert(kind_lang(ev.kind) == p_etag());
+    assert(w.subrange(w.len() - 4, w.len() as int) =~= crate::rtrefs::close_a());
+    crate::nametrace::lemma_etag_suffix(w, ev.start as int);
+    assert(w.subrange(3, w.len() - 4) =~= r);
+    // Its content is the replacement text's nodes.
+    let ec = ecf(g.ctx, f);
+    let el = elf(g.ctx, f, top.dd);
+    crate::ptrace::lemma_cs_done(ec, el, w, 3, top.j0, top.i, top.o0, top.os);
+    crate::ptrace::lemma_content_is(ec, el);
+    assert(tree_content_t(g.ctx, ec)(r, o));
+    assert(nodes_at(g.ctx, f + 1) == nodes_with(g.ctx, nodes_at(g.ctx, f)));
+    assert(nodes_at(g.ctx, f + 1)(top.nm, o));
+    // The reference below reads them.
+    assert(fr_link(g, lo, xl, top));
+    let wl = tx(g, lo.ti);
+    let evl = tev(g, lo.ti)[xl.q as int];
+    assert(ecf(g.ctx, lo.f)(wl.subrange(lo.i, evl.end as int), o));
+    assert(item_l(ecf(g.ctx, lo.f), elf(g.ctx, lo.f, lo.dd))(wl.subrange(lo.i, evl.end as int), o));
+    assert(fr_self(g, lo, xl));
+    lemma_text(g, lo.ti);
+    lemma_ps_next(wl, tev(g, lo.ti), tbeg(g, lo.ti), te(g, lo.ti), xl.q as int);
+    assert(fr.drop_last().last() == lo);
+    assert(run(top) =~= run(lo) + o);
+}
+
+/// **The end of a replacement text**: its nodes, an item of the frame below, read on from the
+/// reference. `r.0` is where.
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+pub fn pop_ref(
+    st: &mut Vec<XF>,
+    q: usize,
+    t: &[u32],
+    evs0: &[Event],
+    atts0: &[Att],
+    rw: &[RtW],
+    Ghost(out): Ghost<Seq<EventX>>,
+    Ghost(g): Ghost<G>,
+    Ghost(fr): Ghost<Seq<Fr>>,
+) -> (r: (usize, Ghost<Seq<RawNode>>))
+    requires
+        g_is(g, t@, evs0@, atts0@, rw@),
+        winv(g, out, old(st)@, fr, q as int),
+        q + 1 == tev(g, fr.last().ti).len(),
+        cur(g, fr, q as int).kind == Kind::ETag,
+        fr.last().rf,
+    ensures
+        fr.len() >= 2,
+        wmid(g, out, final(st)@, fr.drop_last(), r.0 as int, r.1@),
+        final(st)@ == old(st)@.drop_last(),
+{
+    hide(winv);
+    hide(wbase);
+    hide(wmid);
+    hide(g_ok);
+    hide(tiles);
+    hide(tags_atts);
+    proof {
+        lemma_leave(g, out, st@, fr, q as int);
+        lemma_winv(g, out, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+        lemma_pop(g, st@, fr);
+        lemma_top_x(g, st@.drop_last(), fr.drop_last());
+        assert(st@.drop_last().last() == st@[st@.len() - 2]);
+    }
+    let _ = st.pop();
+    let xl = st[st.len() - 1];
+    let (_w, evs, _a) = text_at(t, evs0, atts0, rw, xl.ti, Ghost(g));
+    let ne = evs.len();
+    proof {
+        assert(xl.q < ne);
+    }
+    let ghost o = fr.last().o0 + fr.last().os;
+    (xl.q + 1, Ghost(o))
+}
+
 } // verus!
