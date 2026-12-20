@@ -250,7 +250,7 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
 
 /// The names of the spans `v` of `u` are in strict order: each comes before the next and differs.
 pub open spec fn strict(u: Seq<u32>, v: Seq<Att>) -> bool {
-    forall|p: int, q: int| 0 <= p < q < v.len() ==> lex_le(nm(u, v, p), nm(u, v, q)) && nm(u, v, p) != nm(u, v, q)
+    forall|p: int, q: int| 0 <= p < q < v.len() ==> lex_le(#[trigger] nm(u, v, p), #[trigger] nm(u, v, q)) && nm(u, v, p) != nm(u, v, q)
 }
 
 /// The numbers `0..m`, in order.
