@@ -20,8 +20,6 @@ use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use pruvo_spec::expansion::ref_name;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref};
-#[cfg(verus_only)]
 use pruvo_spec::interp::attrs::attxs;
 use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
@@ -32,6 +30,8 @@ use pruvo_spec::interp::content::Event as TEvent;
 use pruvo_spec::interp::content::ser_node;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::tree_item_l;
+#[cfg(verus_only)]
+use pruvo_spec::references::{p_char_ref, p_entity_ref};
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
 use pruvo_spec::tree::RawElement;

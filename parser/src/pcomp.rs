@@ -4,6 +4,7 @@
 //! text (`interp::build::star_has`) up to its end tag, and the item there starts at the event
 //! there and ends where the event does.
 
+#[cfg(verus_only)]
 use crate::element::Event;
 #[cfg(verus_only)]
 use crate::element::{Kind, event_ok, kind_lang};
@@ -24,15 +25,15 @@ use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::attrs::tag_attributes_l;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{ecf, elf};
-#[cfg(verus_only)]
-use pruvo_spec::interp::treel::content_l;
-#[cfg(verus_only)]
 use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{content_has, full_ok, item_hyp, star_has};
 #[cfg(verus_only)]
+use pruvo_spec::interp::build::{ecf, elf};
+#[cfg(verus_only)]
 use pruvo_spec::interp::content::lemma_item_starts;
+#[cfg(verus_only)]
+use pruvo_spec::interp::treel::content_l;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::nodes_at_l;
 #[cfg(verus_only)]
