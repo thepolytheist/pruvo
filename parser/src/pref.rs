@@ -28,7 +28,7 @@ use pruvo_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_entity_ref, p_reference};
+use pruvo_spec::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
 use pruvo_spec::tree::RawNode;
@@ -123,6 +123,10 @@ pub fn step_ref(
             cur_text(g, fr, q as int),
         ) && rt_of(g.ctx.x, ref_name(cur_text(g, fr, q as int)), g.rts[j as int]->Some_0@),
         r.1@ <= (clog(tb.nl.v@.len() as nat) + 6) * (elen(g, fr, q as int) + 4) + 20,
+        (p_char_ref()(cur_text(g, fr, q as int)) && pruvo_spec::references::wfc_legal_character(cur_text(g, fr, q as int))) || (
+        p_entity_ref()(cur_text(g, fr, q as int)) && exists|o: Seq<RawNode>|
+            #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, fr.last().f)(ref_name(cur_text(g, fr, q as int)), o))
+            ==> !(r.0 is Fail),
 {
     hide(winv);
     hide(wbase);
@@ -152,6 +156,20 @@ pub fn step_ref(
         assert(p@.len() == len);
         assert(elen(g, fr, q as int) == len);
     }
+    let ghost hc = p_char_ref()(p@) && pruvo_spec::references::wfc_legal_character(p@);
+    let ghost he = p_entity_ref()(p@) && exists|o: Seq<RawNode>|
+        #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
+    proof {
+        if p_entity_ref()(p@) && p_char_ref()(p@) {
+            pruvo_spec::interp::content::lemma_refs_excl();
+            assert(p@.subrange(0, p@.len() as int) =~= p@);
+            pruvo_spec::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), p@, 0, p@.len() as int, p@.len() as int);
+        }
+        if hc || he {
+            assert(pruvo_spec::references::p_reference()(p@));
+            pruvo_spec::interp::references::lemma_reference_shape(p@);
+        }
+    }
     if !(p.len() >= 2 && p[0] == 0x26 && p[p.len() - 1] == 0x3B) {
         return (RefR::Fail, Ghost(1));
     }
@@ -170,6 +188,9 @@ pub fn step_ref(
                 return (RefR::Mid(Ghost(o1)), Ghost(c0 + c1 + 2));
             },
             None => {
+                proof {
+                    assert(p@ == w@.subrange(s as int, e as int));
+                }
                 return (RefR::Fail, Ghost(c0 + c1 + 2));
             },
         }
@@ -184,6 +205,13 @@ pub fn step_ref(
         Look::Rt(j) => (RefR::Push(j), Ghost(c0 + c1 + 2)),
         Look::Pre(c) => {
             if x.f == 0 {
+                proof {
+                    if he {
+                        let o = choose|o: Seq<RawNode>| #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
+                        assert(top.f == 0);
+                        assert(!pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, 0)(ref_name(p@), o));
+                    }
+                }
                 return (RefR::Fail, Ghost(c0 + c1 + 2));
             }
             let v = vec![c];
@@ -198,7 +226,20 @@ pub fn step_ref(
             let ghost o1 = seq![nd];
             (RefR::Mid(Ghost(o1)), Ghost(c0 + c1 + c2@ + 4))
         },
-        Look::Bad => (RefR::Fail, Ghost(c0 + c1 + 2)),
+        Look::Bad => {
+            proof {
+                if he {
+                    let o = choose|o: Seq<RawNode>| #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
+                    assert(top.f >= 1);
+                    assert(pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f) == pruvo_spec::interp::treel::nodes_with_l(
+                        g.ctx,
+                        g.fa,
+                        pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, (top.f - 1) as nat),
+                    ));
+                }
+            }
+            (RefR::Fail, Ghost(c0 + c1 + 2))
+        },
     }
 }
 
@@ -317,6 +358,17 @@ pub fn push_ref(
             && p.0 <= 2 && p.1@.last().ti == j + 1 && p.1@.last().rf && pos(g, j + 1, p.0 as int) >= 3,
         r.0 matches Some(p) ==> r.1@ <= pos(g, j + 1, p.0 as int) - 3 + 8,
         r.0 is None ==> r.1@ <= 1,
+        crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
+            && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|
+            #[trigger] content_l(
+                pruvo_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
+                pruvo_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
+            )(g.rts[j as int]->Some_0@, o)) ==> r.0 is Some && (r.0 matches Some(p) ==> crate::pcomp::hinv(
+            g,
+            final(st)@,
+            p.1@,
+            p.0 as int,
+        )),
 {
     hide(winv);
     hide(wbase);
@@ -333,6 +385,29 @@ pub fn push_ref(
         }
     }
     let x = st[st.len() - 1];
+    let ghost hyp = crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
+        && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|
+        #[trigger] content_l(
+            pruvo_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
+            pruvo_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
+        )(g.rts[j as int]->Some_0@, o));
+    let ghost mut hd: nat = 0;
+    let ghost mut ho: Seq<RawNode> = Seq::empty();
+    proof {
+        if hyp {
+            let (d, o) = choose|d: nat, o: Seq<RawNode>|
+                #[trigger] content_l(
+                    pruvo_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
+                    pruvo_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
+                )(g.rts[j as int]->Some_0@, o);
+            hd = d;
+            ho = o;
+            crate::pcomp::lemma_rt_elem(g.ctx, g.fa, (fr.last().f - 1) as nat, d, g.rts[j as int]->Some_0@, o);
+            assert(g.rw[j as int].ok) by {
+                reveal(g_ok);
+            }
+        }
+    }
     if j >= rw.len() || !rw[j].ok || x.f == 0 {
         return (None, Ghost(1));
     }
@@ -347,6 +422,14 @@ pub fn push_ref(
     proof {
         assert(st@ == old(st)@.update(old(st)@.len() - 1, XF { q: q as usize, ..old(st)@.last() }).push(x2));
         assert(f2.last() == nf);
+        if hyp {
+            assert(rt_text_ok(g.rw[j as int], g.rts[j as int]->Some_0@)) by {
+                reveal(g_ok);
+            }
+            lemma_winv(g, old(out)@, old(st)@, fr, q as int);
+            assert(tv(g, nf.ti));
+            crate::pcomp::lemma_h_push_ref(g, old(st)@, fr, q, x2, nf, hd, ho);
+        }
     }
     let (q2, Ghost(f3), Ghost(c2)) = crate::pstep::begin(out, st.as_slice(), 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
     (Some((q2, Ghost(f3))), Ghost(c2 + 2))
@@ -452,6 +535,7 @@ pub fn pop_ref(
         fr.len() >= 2,
         wmid(g, out, final(st)@, fr.drop_last(), r.0 as int, r.1@),
         final(st)@ == old(st)@.drop_last(),
+        crate::pcomp::hframes(g, old(st)@, fr) ==> crate::pcomp::hmid(g, final(st)@, fr.drop_last(), r.0 as int),
 {
     hide(winv);
     hide(wbase);
@@ -466,6 +550,9 @@ pub fn pop_ref(
         lemma_pop(g, st@, fr);
         lemma_top_x(g, st@.drop_last(), fr.drop_last());
         assert(st@.drop_last().last() == st@[st@.len() - 2]);
+        if crate::pcomp::hframes(g, st@, fr) {
+            crate::pcomp::lemma_h_pop_ref(g, st@, fr);
+        }
     }
     let _ = st.pop();
     let xl = st[st.len() - 1];
