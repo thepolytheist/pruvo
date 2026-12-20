@@ -444,7 +444,7 @@ proof fn lemma_zeros(n: nat)
 }
 
 /// The attributes' ends grow.
-proof fn lemma_bd_mono(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int, y: int)
+pub proof fn lemma_bd_mono(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int, y: int)
     requires
         atts_tile(t, v, lo, hi, m),
         lo <= x <= y <= hi,
@@ -459,7 +459,7 @@ proof fn lemma_bd_mono(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: in
 }
 
 /// The bound grows with its sizes.
-proof fn lemma_spa_mono(k: nat, kn: nat, d1: int, d2: int, sz: int, c1: int, c2: int)
+pub proof fn lemma_spa_mono(k: nat, kn: nat, d1: int, d2: int, sz: int, c1: int, c2: int)
     requires
         0 <= d1 <= d2,
         0 <= c1 <= c2,

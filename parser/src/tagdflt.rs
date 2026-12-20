@@ -50,7 +50,7 @@ pub open spec fn in_sp(t: Seq<u32>, v: Seq<Att>, lo: int, z: int, a: Seq<u32>) -
 }
 
 /// `in_sp` is `snames` containing the name.
-proof fn lemma_in_sp(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, a: Seq<u32>)
+pub proof fn lemma_in_sp(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, a: Seq<u32>)
     requires
         lo <= hi,
     ensures
