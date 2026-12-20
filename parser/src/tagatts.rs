@@ -15,7 +15,18 @@ use crate::oosbtab::groups_sorted;
 use crate::sortnames::{clog, spans_ok};
 #[cfg(verus_only)]
 use crate::tagparts::{aval, vstart};
+#[cfg(verus_only)]
+use pruvo_spec::grammar::str;
+use pruvo_spec::interp::attrs::AttX;
+#[cfg(verus_only)]
+use pruvo_spec::interp::attrs::attx;
+#[cfg(verus_only)]
+use pruvo_spec::normalize::{att_norm, att_type_of};
+use pruvo_spec::tree::TreeCtx;
+#[cfg(verus_only)]
+use pruvo_spec::tree::{RawAttribute, specified_att};
 use vstd::prelude::*;
+use vstd::slice::slice_subrange;
 
 verus! {
 
@@ -208,6 +219,109 @@ pub fn vstart_x(t: &[u32], x: Att, Ghost(b): Ghost<int>) -> (r: (usize, Ghost<na
         }
     }
     (k, Ghost((x.end - x.start + 1) as nat))
+}
+
+
+/// The type table's groups are the attributes not declared `CDATA` (`ttab::type_table`).
+pub open spec fn types_ok(o: Seq<u32>, ctx: TreeCtx, tg: Seq<BGroup>) -> bool {
+    &&& groups_sorted(o, tg)
+    &&& forall|n: Seq<u32>, a: Seq<u32>, ty: Seq<u32>|
+        #[trigger] att_type_of(ctx.sa, ctx.x0, n, a, ty) ==> (in_groups(o, tg, n, a) == (ty != str("CDATA")))
+}
+
+/// What one specified attribute may cost, with `k` bounding the groups, `kn` the names of the
+/// tables, `l` the element type's length, `d` the attribute's, and `sz` the replacement texts read.
+pub open spec fn sa_cost(k: nat, kn: nat, l: int, d: int, sz: int) -> int {
+    find_cost(k, l) + find_cost(k, d) + crate::anorm::an_cost(kn, d, sz) + 5 * d + 20
+}
+
+/// **The specified attribute `x` of a tag of element type `t[ns..ne]`** (`tree::specified_att`):
+/// its name, and its value normalized for its declared type over the DTD as read; `None` when the
+/// value has none. `r.1` is the length of the replacement texts read.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(150)]
+#[allow(clippy::too_many_arguments)]
+pub fn spec_att(
+    t: &[u32],
+    x: Att,
+    ns: usize,
+    ne: usize,
+    o: &[u32],
+    tg: &[BGroup],
+    tge: &[Att],
+    nl: &crate::badnames::Names,
+    ids: &[usize],
+    g: &crate::getab::GeTab,
+    rts: &[Option<Vec<u32>>],
+    Ghost(b): Ghost<int>,
+    Ghost(ctx): Ghost<TreeCtx>,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(k): Ghost<nat>,
+) -> (r: (Option<AttX>, Ghost<nat>, Ghost<nat>))
+    requires
+        att_ok(t@, b, x),
+        ns <= ne <= t@.len(),
+        types_ok(o@, ctx, tg@),
+        ge_of(tge@, tg@),
+        tg@.len() <= k,
+        forall|i: int| 0 <= i < tg@.len() ==> (#[trigger] tg@[i]).atts@.len() <= k,
+        crate::anorm::nctx(nl, ids@, g, rts@, ctx.x, bs),
+    ensures
+        r.0 matches Some(a) ==> specified_att(ctx, t@.subrange(ns as int, ne as int), att_name(t@, x), aval(t@, x), attx(a)),
+        r.0 is None ==> forall|at: RawAttribute|
+            !#[trigger] specified_att(ctx, t@.subrange(ns as int, ne as int), att_name(t@, x), aval(t@, x), at),
+        r.2@ <= sa_cost(k, nl.v@.len() as nat, ne - ns, x.end - x.start, r.1@ as int),
+{
+    let ghost n = t@.subrange(ns as int, ne as int);
+    let ghost a = att_name(t@, x);
+    proof {
+        crate::tagparts::lemma_att_parts(t@, b, x);
+    }
+    let (vs, Ghost(c0)) = vstart_x(t, x, Ghost(b));
+    let (ty_not_cdata, Ghost(c1)) = in_groups_x(o, tg, tge, t, ns, ne, x.start, x.name_end, Ghost(k));
+    let ghost ty = pruvo_spec::interp::attrsexist::lemma_att_type_exists(ctx.sa, ctx.x0, n, a);
+    let v = slice_subrange(t, vs, x.end);
+    proof {
+        assert(v@ == aval(t@, x));
+        crate::entdecl::lemma_value_in(|s: Seq<u32>| true, v@);
+    }
+    let (w, Ghost(sz), Ghost(c2), Ghost(_m)) = crate::anorm::att_norm_x(!ty_not_cdata, v, nl, ids, g, rts, Ghost(ty), Ghost(ctx.x), Ghost(bs));
+    let (name, Ghost(c3)) = crate::rtext::copy_span(t, x.start, x.name_end);
+    proof {
+        let l = x.end - x.start;
+        let lv = v@.len() as int;
+        let kn = nl.v@.len() as nat;
+        assert((crate::anorm::nrate(kn) + 4) * (lv + sz) <= (crate::anorm::nrate(kn) + 4) * (l + sz)) by (nonlinear_arith)
+            requires
+                lv <= l,
+        ;
+        assert(find_cost(k, x.name_end - x.start) <= find_cost(k, l)) by (nonlinear_arith)
+            requires
+                x.name_end - x.start <= l,
+                clog(k) >= 0,
+        ;
+    }
+    match w {
+        Some(w) => {
+            let ra: AttX = (name, w, true);
+            proof {
+                assert(attx(ra).name == a && attx(ra).specified);
+                assert(att_type_of(ctx.sa, ctx.x0, n, a, ty) && att_norm(ctx.x, ty, aval(t@, x), attx(ra).value));
+            }
+            (Some(ra), Ghost(sz), Ghost(c0 + c1 + c2 + c3 + 1))
+        },
+        None => {
+            proof {
+                assert forall|at: RawAttribute| !#[trigger] specified_att(ctx, n, a, aval(t@, x), at) by {
+                    if specified_att(ctx, n, a, aval(t@, x), at) {
+                        let ty2 = choose|ty2: Seq<u32>| #[trigger] att_type_of(ctx.sa, ctx.x0, n, a, ty2) && att_norm(ctx.x, ty2, aval(t@, x), at.value);
+                        pruvo_spec::interp::attrs::lemma_att_type_unique(ctx.sa, ctx.x0, n, a, ty, ty2);
+                    }
+                }
+            }
+            (None, Ghost(sz), Ghost(c0 + c1 + c2 + c3 + 1))
+        },
+    }
 }
 
 } // verus!
