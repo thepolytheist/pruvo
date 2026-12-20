@@ -967,6 +967,7 @@ proof fn lemma_adw_len(w: Seq<u32>, o: Seq<Seq<u32>>)
 }
 
 /// The definitions before `q` reach from `b` to where definition `q` starts.
+#[verifier::spinoff_prover]
 proof fn lemma_defs_lsum(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, q: int)
     requires
         defs_ok(t, b, c, v),
@@ -985,7 +986,10 @@ proof fn lemma_defs_lsum(t: Seq<u32>, b: int, c: int, v: Seq<ADef>, q: int)
         assert(texts(t, v).subrange(0, q) =~= texts(t, v).subrange(0, q - 1).push(texts(t, v)[q - 1]));
         lemma_lsum_push(texts(t, v).subrange(0, q - 1), texts(t, v)[q - 1]);
         assert(def_ok(t, v[q - 1]));
-        reveal(def_ok);
+        assert(v[q - 1].start <= v[q - 1].end <= t.len()) by {
+            reveal(def_ok);
+        }
+        assert(texts(t, v)[q - 1] == t.subrange(v[q - 1].start as int, v[q - 1].end as int));
         assert(texts(t, v)[q - 1].len() == v[q - 1].end - v[q - 1].start);
         if q < v.len() {
             assert(v[q - 1].end == v[q].start);
