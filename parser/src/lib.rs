@@ -262,6 +262,7 @@ pub mod skeleton;
 pub mod sortnames;
 pub mod splitok;
 pub mod tagatts;
+pub mod tagdflt;
 pub mod tagnames;
 pub mod tagparts;
 pub mod tags;
