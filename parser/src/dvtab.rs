@@ -585,7 +585,7 @@ pub open spec fn dt_cost(d: nat, rn: nat, dn: nat, ub: int, cl: nat) -> int {
 }
 
 /// Entries with the same names weigh the same.
-proof fn lemma_wrange_names(v1: Seq<Att>, v2: Seq<Att>, b: int)
+pub proof fn lemma_wrange_names(v1: Seq<Att>, v2: Seq<Att>, b: int)
     requires
         0 <= b <= v1.len(),
         b <= v2.len(),

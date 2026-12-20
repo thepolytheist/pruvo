@@ -94,7 +94,7 @@ proof fn lemma_pre_defs(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, p: int)
 
 /// The witnesses of `default_at`: the value `v`, the type `t` and the end `e` of the binding
 /// definition at `p`.
-pub(crate) proof fn lemma_default_at_parts(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int) -> (res: (Seq<u32>, Seq<u32>, int))
+pub proof fn lemma_default_at_parts(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, k: int, p: int) -> (res: (Seq<u32>, Seq<u32>, int))
     requires
         default_at(ctx, n, a, k, p),
     ensures
