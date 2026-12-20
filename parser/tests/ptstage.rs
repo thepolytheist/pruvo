@@ -28,7 +28,28 @@ fn s(v: &[u32]) -> String {
         .collect()
 }
 
-/// The events, written out: attributes with `*` when defaulted.
+/// An event's fields, for comparison: its kind, its name or target or text, its attributes (name,
+/// value, specified) and a PI's content.
+type Key = (u8, Vec<u32>, Vec<(Vec<u32>, Vec<u32>, bool)>, Vec<u32>);
+
+fn key(e: &EventX) -> Key {
+    match e {
+        EventX::Start(n, a) => (
+            0,
+            n.clone(),
+            a.iter()
+                .map(|(an, av, sp)| (an.clone(), av.clone(), *sp))
+                .collect(),
+            Vec::new(),
+        ),
+        EventX::End => (1, Vec::new(), Vec::new(), Vec::new()),
+        EventX::Text(x) => (2, x.clone(), Vec::new(), Vec::new()),
+        EventX::Comment(x) => (3, x.clone(), Vec::new(), Vec::new()),
+        EventX::Pi(tg, c) => (4, tg.clone(), Vec::new(), c.clone()),
+    }
+}
+
+/// The events, written out for messages: attributes with `*` when defaulted.
 fn show(evs: &[EventX]) -> Vec<String> {
     evs.iter()
         .map(|e| match e {
@@ -62,7 +83,15 @@ fn agree(t: &[u32]) -> bool {
     let (w, _, _, _, _) = tree_x(t, &sk, BUDGET, x, Ghost::assume_new());
     let (got, _) = w.out.expect("the tree stage found no tree");
     let want = doc_tree_full(t).expect("the spec's builder found no tree");
-    assert_eq!(show(&got), show(&want), "document {}", s(t));
+    let same =
+        got.len() == want.len() && got.iter().zip(want.iter()).all(|(a, b)| key(a) == key(b));
+    assert!(
+        same,
+        "document {}: the tree stage gives {:?}, the spec's builder {:?}",
+        s(t),
+        show(&got),
+        show(&want)
+    );
     true
 }
 
