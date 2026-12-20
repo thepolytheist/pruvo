@@ -394,7 +394,7 @@ pub open spec fn specs_ok(ctx: TreeCtx, t: Seq<u32>, n: Seq<u32>, v: Seq<Att>, l
 /// What the specified attributes may cost, `d` long in all, `cnt` of them, reading `sz` of
 /// replacement texts.
 pub open spec fn spa_cost(k: nat, kn: nat, d: int, sz: int, cnt: int) -> int {
-    (clog(k) + 1) * (d + 3 * cnt) + (crate::anorm::nrate(kn) + 4) * (d + sz) + 5 * d + 26 * cnt + 1
+    (clog(k) + 1) * (d + 3 * cnt) + (crate::anorm::nrate(kn) + 4) * (d + sz) + 5 * d + 27 * cnt + 1
 }
 
 /// One more attribute's cost fits the loop's bound.
@@ -408,7 +408,7 @@ proof fn lemma_spa_step(k: nat, kn: nat, d: int, sz: int, cnt: int, acc: int, dz
         acc <= spa_cost(k, kn, d, sz, cnt),
         c <= sa_cost(k, kn, dz, szz),
     ensures
-        acc + c + 1 <= spa_cost(k, kn, d + dz, sz + szz, cnt + 1),
+        acc + c + 2 <= spa_cost(k, kn, d + dz, sz + szz, cnt + 1),
 {
     let a = clog(k) + 1;
     let b = crate::anorm::nrate(kn) + 4;
@@ -610,7 +610,7 @@ pub fn spec_atts(
                 z + 1 - lo,
                 z + 1 - lo,
             );
-            cost = cost + c + 1;
+            cost = cost + c + 2;
             szs = s2;
         }
         match ra {

@@ -68,7 +68,8 @@ pub proof fn lemma_in_sp(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, a: Seq<u32>
 }
 
 /// **Which entries of the group `ga` the tag specifies**: `r[x]` when some attribute of
-/// `v[lo..hi]` has entry `x`'s name. At most `|ga| + 1` steps plus a lookup per attribute.
+/// `v[lo..hi]` has entry `x`'s name. At most `2 * |ga| + 1` steps (a step and a push per entry)
+/// plus a lookup per attribute.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(150)]
 #[allow(unused_variables, clippy::too_many_arguments)]
@@ -81,7 +82,7 @@ pub fn marks(o: &[u32], ga: &[Att], t: &[u32], v: &[Att], lo: usize, hi: usize, 
     ensures
         r.0@.len() == ga@.len(),
         forall|x: int| 0 <= x < ga@.len() ==> #[trigger] r.0@[x] == in_sp(t@, v@, lo as int, hi as int, att_name(o@, ga@[x])),
-        r.1@ <= ga@.len() + 2 + (hi - lo) * (1 + find_cost(k, 0)) + (clog(k) + 1) * (bd(v@, lo as int, m, hi as int) - m),
+        r.1@ <= 2 * ga@.len() + 2 + (hi - lo) * (1 + find_cost(k, 0)) + (clog(k) + 1) * (bd(v@, lo as int, m, hi as int) - m),
 {
     hide(atts_tile);
     let n = ga.len();
@@ -98,7 +99,7 @@ pub fn marks(o: &[u32], ga: &[Att], t: &[u32], v: &[Att], lo: usize, hi: usize, 
         mk.push(false);
         x += 1;
     }
-    let ghost c0 = n as int + 1;
+    let ghost c0 = 2 * n as int + 1;
     proof {
         assert(lo <= hi <= v@.len() && m == bd(v@, lo as int, m, lo as int)) by {
             reveal(atts_tile);

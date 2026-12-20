@@ -519,8 +519,13 @@ pub fn norm_into(
             if !(pruvo_spec::interp::chars::is_char(ch) && ch != 0x3C) {
                 proof {
                     lemma_t_scan_stuck(a, u@, i as int, acc);
+                    assert(rate * (i + sz) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
+                        requires
+                            i < u@.len(),
+                            rate >= 20,
+                    ;
                 }
-                return (false, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)));
+                return (false, Ghost(sz), Ghost((cost + 1) as nat), Ghost((rns, rms)));
             }
             let e: u32 = if ch == 0x20 || ch == 0x0D || ch == 0x0A || ch == 0x09 {
                 0x20
@@ -540,7 +545,7 @@ pub fn norm_into(
                 assert(out@.subrange(pre.len() as int, out@.len() as int) =~= acc + seq![e]);
                 assert(out@.subrange(0, pre.len() as int) =~= pre);
                 assert(rate * (i + 1 + sz) == rate * (i + sz) + rate) by (nonlinear_arith);
-                cost = cost + 2;
+                cost = cost + 3;
                 let tt = u@.subrange(i as int, i + 1);
                 assert(class(att_text_char())(tt));
                 assert(bpiece()(tt, Seq::<RefT>::empty()));
@@ -563,8 +568,14 @@ pub fn norm_into(
                 proof {
                     lemma_no_semicolon(inner, u@, i as int);
                     lemma_t_scan_stuck(a, u@, i as int, acc);
+                    assert(rate * (i + sz) + (j - i) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
+                        requires
+                            i < j,
+                            j == u@.len(),
+                            rate >= 20,
+                    ;
                 }
-                return (false, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)));
+                return (false, Ghost(sz), Ghost((cost + (j - i) + 1) as nat), Ghost((rns, rms)));
             }
             let t = slice_subrange(u, i, j + 1);
             proof {
@@ -581,8 +592,21 @@ pub fn norm_into(
                         }
                     }
                     lemma_t_scan_stuck(a, u@, i as int, acc);
+                    let l = j + 1 - i;
+                    assert(cr <= (rate - 6) * l + rate * st);
+                    assert(rate * (i + sz) + rate * l + rate * st <= rate * (u@.len() + sz + st)) by (nonlinear_arith)
+                        requires
+                            l == j + 1 - i,
+                            j < u@.len(),
+                            rate >= 20,
+                    ;
+                    assert((rate - 6) * l + 2 * l <= rate * l) by (nonlinear_arith)
+                        requires
+                            rate >= 20,
+                            l >= 1,
+                    ;
                 }
-                return (false, Ghost(sz), Ghost(cost as nat), Ghost((rns, rms)));
+                return (false, Ghost(sz + st), Ghost((cost + (j - i) + (j + 1 - i) + cr + 1) as nat), Ghost((rns, rms)));
             }
             proof {
                 let o = choose|o: Seq<u32>| #[trigger] a(t@, o) && appended(out@, o0, o);

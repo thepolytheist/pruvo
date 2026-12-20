@@ -313,7 +313,7 @@ proof fn lemma_dgroup(
 /// length, `sz` the replacement texts its values read, `nsp` its specified attributes, and `al` and
 /// `nd` the length and number of the defaults it receives.
 pub open spec fn ta_cost(k: nat, kn: nat, l: int, sz: int, nsp: int, al: int, nd: int) -> int {
-    2 * crate::tagatts::find_cost(k, l) + crate::tagatts::spa_cost(k, kn, l, sz, nsp) + 3 * k + 3 + nsp * (1 + crate::tagatts::find_cost(k, 0))
+    2 * crate::tagatts::find_cost(k, l) + crate::tagatts::spa_cost(k, kn, l, sz, nsp) + 4 * k + 3 + nsp * (1 + crate::tagatts::find_cost(k, 0))
         + (crate::sortnames::clog(k) + 1) * l + 4 * al + 35 * nd + 4
 }
 
@@ -353,7 +353,7 @@ proof fn lemma_ta_bound(
         0 <= c0 <= crate::tagatts::find_cost(tgl, ms),
         0 <= c1 <= crate::tagatts::find_cost(dgl, ms),
         0 <= c2 <= crate::tagatts::spa_cost(k, kn, dm, sz, nsp),
-        0 <= c3 <= gal + 2 + nsp * (1 + crate::tagatts::find_cost(k, 0)) + (crate::sortnames::clog(k) + 1) * dm,
+        0 <= c3 <= 2 * gal + 2 + nsp * (1 + crate::tagatts::find_cost(k, 0)) + (crate::sortnames::clog(k) + 1) * dm,
         0 <= c4 <= 2 * odl + 1 + 4 * al + 34 * nd,
     ensures
         c0 + c1 + c2 + c3 + c4 + nd + 1 <= ta_cost(k, kn, l, sz, nsp, al, nd),
@@ -593,7 +593,7 @@ pub fn tag_atts(
         }
         assert(ga@ == dg@[gi as int].atts@);
         assert(ga@.len() <= k);
-        assert(0 <= c3 <= ga@.len() + 2 + (hi - lo) * (1 + crate::tagatts::find_cost(k, 0)) + (crate::sortnames::clog(k) + 1) * dm);
+        assert(0 <= c3 <= 2 * ga@.len() + 2 + (hi - lo) * (1 + crate::tagatts::find_cost(k, 0)) + (crate::sortnames::clog(k) + 1) * dm);
         assert(0 <= c4 <= 2 * ord@[gi as int]@.len() + 1 + 4 * crate::tagdflt::alen(part) + 34 * part.len());
         assert(crate::tagdflt::alen(part) >= 0) by {
             lemma_alen_nonneg(part);

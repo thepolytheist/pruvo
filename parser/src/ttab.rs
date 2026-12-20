@@ -278,7 +278,7 @@ pub fn type_row(o: &[u32], s: usize, e: usize) -> (res: (Att, Vec<Att>, Vec<bool
             &&& crate::oosbtab::spans_ok_names(o@, v)
             &&& en1 - en0 <= e - s
         }),
-        res.4@ <= 180 * (e - s) + 205,
+        res.4@ <= 185 * (e - s) + 205,
 {
     hide(cdef);
     hide(def_ok);
@@ -301,7 +301,7 @@ pub fn type_row(o: &[u32], s: usize, e: usize) -> (res: (Att, Vec<Att>, Vec<bool
             names@ == crate::oosbtab::names_of(v@).subrange(0, q as int),
             marks@.len() == q,
             forall|q2: int| 0 <= q2 < q ==> #[trigger] marks@[q2] == tmark(o@, v@[q2]),
-            0 <= cm <= if q > 0 { v@[q - 1].end - en1 } else { 0 } + 4 * q,
+            0 <= cm <= if q > 0 { v@[q - 1].end - en1 } else { 0 } + 5 * q,
         decreases v@.len() - q,
     {
         let x = v[q];
@@ -324,7 +324,7 @@ pub fn type_row(o: &[u32], s: usize, e: usize) -> (res: (Att, Vec<Att>, Vec<bool
         marks.push(!cd);
         proof {
             assert(names@ =~= crate::oosbtab::names_of(v@).subrange(0, q + 1));
-            cm = cm + cq + 2;
+            cm = cm + cq + 3;
         }
         q += 1;
     }
@@ -620,7 +620,7 @@ proof fn lemma_tt_push(
 
 /// The cost of `type_table`, with `d` the DTD as read's length and `rn` its roots.
 pub open spec fn tt_cost(d: nat, rn: nat) -> int {
-    180 * d + 209 * rn + 20 + crate::firstdef::bg_cost(d + 2 * rn, rn, 4 * d) as int
+    185 * d + 209 * rn + 20 + crate::firstdef::bg_cost(d + 2 * rn, rn, 4 * d) as int
 }
 
 /// **The table of declared types**, grouped by element type: a row per default-value root
@@ -696,7 +696,7 @@ pub fn type_table(o: &[u32], ss: &[usize], es: &[usize], Ghost(sa): Ghost<bool>,
             0 <= sumd <= if j > 0 { es@[j - 1] as int } else { 0 },
             crate::sortnames::wrange(en@, 0, j as int) <= sumd + 2 * j,
             crate::firstdef::frange(crate::firstdef::dweights(defs@), j as int) <= 4 * sumd,
-            0 <= cost <= 15 + 180 * sumd + 209 * j,
+            0 <= cost <= 15 + 185 * sumd + 209 * j,
         decreases n - j,
     {
         let s = ss[j];

@@ -177,9 +177,9 @@ proof fn lemma_wrange_keys(kv: Seq<Att>, n: int)
 proof fn lemma_order_part(m: nat, tot: nat, acc: nat, done: nat, i: nat)
     requires
         done + m <= tot,
-        acc <= 100 * done * (crate::sortnames::clog(tot) + 1) + 28 * done + 4 * i,
+        acc <= 100 * done * (crate::sortnames::clog(tot) + 1) + 28 * done + 5 * i,
     ensures
-        acc + order_cost(m) + 1 <= 100 * (done + m) * (crate::sortnames::clog(tot) + 1) + 28 * (done + m) + 4 * (i + 1),
+        acc + order_cost(m) + 2 <= 100 * (done + m) * (crate::sortnames::clog(tot) + 1) + 28 * (done + m) + 5 * (i + 1),
 {
     crate::sortnames::lemma_clog_mono(m, tot);
     let c = crate::sortnames::clog(tot);
@@ -206,7 +206,7 @@ proof fn lemma_gsize_mono(gs: Seq<crate::firstdef::BGroup>, k: int, n: int)
 
 /// What ordering groups of `tot` entries in all, `g` groups, may cost.
 pub open spec fn orders_cost(tot: nat, g: nat) -> nat {
-    100 * tot * (crate::sortnames::clog(tot) + 1) + 28 * tot + 4 * g + 1
+    100 * tot * (crate::sortnames::clog(tot) + 1) + 28 * tot + 5 * g + 1
 }
 
 /// **Each group's entries sorted by place** (`by_place`).
@@ -240,7 +240,7 @@ pub fn group_orders(gs: &[crate::firstdef::BGroup]) -> (r: (Vec<Vec<usize>>, Gho
                 0 <= i2 < gs@.len() && 0 <= x < y < gs@[i2].atts@.len() ==> (#[trigger] gs@[i2].atts@[x]).end != (#[trigger] gs@[i2].atts@[y]).end,
             forall|i2: int| 0 <= i2 < gs@.len() ==> (#[trigger] gs@[i2]).atts@.len() < usize::MAX / 4,
             forall|k: int| 0 <= k < i ==> by_place(gs@[k].atts@, (#[trigger] out@[k])@),
-            cost <= 100 * crate::dtag::gsize(gs@, i as int) * (crate::sortnames::clog(tot) + 1) + 28 * crate::dtag::gsize(gs@, i as int) + 4 * i,
+            cost <= 100 * crate::dtag::gsize(gs@, i as int) * (crate::sortnames::clog(tot) + 1) + 28 * crate::dtag::gsize(gs@, i as int) + 5 * i,
         decreases gs@.len() - i,
     {
         let (o, Ghost(c)) = group_order(gs[i].atts.as_slice());
@@ -250,7 +250,7 @@ pub fn group_orders(gs: &[crate::firstdef::BGroup]) -> (r: (Vec<Vec<usize>>, Gho
             assert(crate::dtag::gsize(gs@, i + 1) == done + m);
             assert(done + m <= tot);
             lemma_order_part(m, tot, cost, done, i as nat);
-            cost = cost + c + 1;
+            cost = cost + c + 2;
         }
         out.push(o);
         i += 1;
