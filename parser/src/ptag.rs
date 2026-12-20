@@ -1,0 +1,303 @@
+//! The tree walk's tags (decision 0018, step 6: the tree): a start tag opens an element and its
+//! frame, an empty-element tag is an element, and an end tag closes the top frame's element.
+
+use crate::atts::Att;
+use crate::element::{Event, Kind};
+#[cfg(verus_only)]
+use crate::element::{event_ok, kind_lang, tags_atts, tiles};
+use crate::pframe::*;
+use crate::pstep::*;
+#[cfg(verus_only)]
+use crate::ptree::run_ok;
+use pruvo_spec::interp::attrs::AttX;
+#[cfg(verus_only)]
+use pruvo_spec::interp::attrs::attxs;
+use pruvo_spec::interp::build::EventX;
+#[cfg(verus_only)]
+use pruvo_spec::interp::build::{evs as evv, ser_list};
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::Event as TEvent;
+#[cfg(verus_only)]
+use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+#[cfg(verus_only)]
+use pruvo_spec::expansion::rt_of;
+#[cfg(verus_only)]
+use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
+#[cfg(verus_only)]
+use pruvo_spec::traced::*;
+#[cfg(verus_only)]
+use pruvo_spec::tree::*;
+use vstd::prelude::*;
+
+verus! {
+
+/// What a tag's attributes may cost: `tagall::ta_cost` of what it read.
+pub open spec fn tag_cost(k: nat, kn: nat, l: int, sz: nat, nsp: int, part: Seq<AttX>) -> nat {
+    let c = crate::tagall::ta_cost(k, kn, l, sz as int, nsp, crate::tagdflt::alen(part), part.len() as int);
+    if c >= 0 {
+        c as nat
+    } else {
+        0
+    }
+}
+
+/// **A start or empty-element tag's element type and attributes** (`tree::tag_attributes`), or
+/// `None` when it has none. `r.2` is what its attributes may cost.
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+pub fn tag_node(
+    w: &[u32],
+    evs: &[Event],
+    atts: &[Att],
+    q: usize,
+    tb: &Tabs,
+    Ghost(ctx): Ghost<TreeCtx>,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(kp): Ghost<Seq<(int, int)>>,
+    Ghost(k): Ghost<nat>,
+) -> (r: (Option<(Vec<u32>, Vec<AttX>)>, Ghost<nat>, Ghost<nat>))
+    requires
+        tabs_ok(tb, ctx, bs, kp, k),
+        tags_atts(w@, evs@, atts@),
+        q < evs@.len(),
+        event_ok(w@, evs@[q as int]),
+        evs@[q as int].kind == Kind::STag || evs@[q as int].kind == Kind::EmptyTag,
+    ensures
+        r.0 matches Some(p) ==> p.0@ == w@.subrange(evs@[q as int].start + 1, evs@[q as int].name_end as int) && tag_attributes(
+            ctx,
+            w@.subrange(evs@[q as int].start as int, evs@[q as int].end as int),
+            p.0@,
+            attxs(p.1@),
+        ),
+        r.1@ <= 4 * (evs@[q as int].end - evs@[q as int].start) + 20 + r.2@,
+{
+    hide(tags_atts);
+    hide(tabs_ok);
+    let ev = evs[q];
+    proof {
+        assert(crate::tags::tag_parts(
+            w@,
+            ev.start as int,
+            ev.name_end as int,
+            atts@,
+            ev.att_lo as int,
+            ev.att_hi as int,
+            crate::tags::cl_of(ev.kind is EmptyTag),
+            ev.end as int,
+        )) by {
+            reveal(tags_atts);
+        }
+        assert(crate::tagatts::types_ok(tb.o@, ctx, tb.tg@) && crate::tagatts::ge_of(tb.tge@, tb.tg@) && crate::dntab::dtab_ok(
+            tb.o@,
+            ctx,
+            tb.dg@,
+            tb.vals@,
+            kp,
+        ) && crate::tagatts::ge_of(tb.dge@, tb.dg@) && tb.ord@.len() == tb.dg@.len() && (forall|q: int|
+            0 <= q < tb.dg@.len() ==> crate::dorder::by_place(tb.dg@[q].atts@, (#[trigger] tb.ord@[q])@)) && tb.tg@.len() <= k
+            && tb.dg@.len() <= k && (forall|q: int| 0 <= q < tb.tg@.len() ==> (#[trigger] tb.tg@[q]).atts@.len() <= k) && (forall|q: int|
+            0 <= q < tb.dg@.len() ==> (#[trigger] tb.dg@[q]).atts@.len() <= k) && crate::anorm::nctx(
+            &tb.nl,
+            tb.ids@,
+            &tb.g,
+            tb.rts@,
+            ctx.x,
+            bs,
+        )) by {
+            reveal(tabs_ok);
+        }
+        reveal(crate::tags::tag_parts);
+    }
+    let (ra, Ghost(sz), Ghost(part), Ghost(c1)) = crate::tagall::tag_atts(
+        w,
+        atts,
+        ev.att_lo,
+        ev.att_hi,
+        ev.start,
+        ev.name_end,
+        tb.o.as_slice(),
+        tb.tg.as_slice(),
+        tb.tge.as_slice(),
+        tb.dg.as_slice(),
+        tb.dge.as_slice(),
+        tb.vals.as_slice(),
+        tb.ord.as_slice(),
+        &tb.nl,
+        tb.ids.as_slice(),
+        &tb.g,
+        tb.rts.as_slice(),
+        Ghost(crate::tags::cl_of(ev.kind is EmptyTag)),
+        Ghost(ev.end as int),
+        Ghost(ctx),
+        Ghost(bs),
+        Ghost(kp),
+        Ghost(k),
+    );
+    let ghost tc = tag_cost(k, tb.nl.v@.len() as nat, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part);
+    match ra {
+        Some(a) => {
+            let (n, Ghost(c2)) = crate::rtext::copy_span(w, ev.start + 1, ev.name_end);
+            proof {
+                assert(c2 <= 4 * (ev.end - ev.start) + 12);
+            }
+            (Some((n, a)), Ghost(c1 + c2 + 1), Ghost(tc))
+        },
+        None => (None, Ghost(c1 + 1), Ghost(tc)),
+    }
+}
+
+/// The frame a start tag opens, read from where the tag ends.
+pub open spec fn elem_frame(top: Fr, ev: Event, n: Seq<u32>, ats: Seq<RawAttribute>) -> Fr {
+    Fr {
+        ti: top.ti,
+        rf: false,
+        f: top.f,
+        dd: (top.dd - 1) as nat,
+        lo: ev.end as int,
+        j0: ev.end as int,
+        i: ev.end as int,
+        o0: Seq::empty(),
+        os: Seq::empty(),
+        a: ev.start as int,
+        n,
+        ats,
+        nm: top.nm,
+        r: top.r,
+        rpre: top.rpre + ser_list(merge_text(run(top))) + seq![TEvent::Start(n, ats)],
+        racc: Seq::empty(),
+    }
+}
+
+/// The frames with the one a start tag opens.
+#[verifier::spinoff_prover]
+proof fn lemma_open(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, n: Seq<u32>, ats: Seq<RawAttribute>, x: XF)
+    requires
+        winv(g, out, st, fr, q),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q).kind == Kind::STag,
+        tag_attributes(g.ctx, tx(g, fr.last().ti).subrange(cur(g, fr, q).start as int, cur(g, fr, q).end as int), n, ats),
+        x == (XF { ti: st.last().ti, q: (q + 1) as usize, rf: false, pl: x.pl, f: st.last().f }),
+        x.pl == elem_frame(fr.last(), cur(g, fr, q), n, ats).rpre.len(),
+    ensures
+        ({
+            let nf = elem_frame(fr.last(), cur(g, fr, q), n, ats);
+            &&& wbase(g, st.update(st.len() - 1, XF { q: q as usize, ..st.last() }).push(x), fr.push(nf))
+            &&& nf.dd >= tev(g, nf.ti).len() - (q + 1)
+            &&& nf.i == pos(g, nf.ti, q + 1)
+            &&& q + 1 <= tev(g, nf.ti).len()
+        }),
+{
+    hide(wbase);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    hide(in_t_star);
+    hide(tree_item_l);
+    let top = fr.last();
+    let ev = cur(g, fr, q);
+    let nf = elem_frame(top, ev, n, ats);
+    let w = tx(g, top.ti);
+    lemma_cur(g, out, st, fr, q);
+    lemma_top_self(g, st, fr);
+    assert(kind_lang(ev.kind) == p_stag());
+    assert(w.subrange(nf.lo, nf.j0).len() == 0);
+    assert(in_t_star(tree_item_l(ecf(g.ctx, nf.f), elf(g.ctx, nf.f, nf.dd)), w.subrange(nf.j0, nf.i), nf.os)) by {
+        reveal(in_t_star);
+    }
+    assert(fr_content(g.ctx, w, nf));
+    assert(fr_self(g, nf, x));
+    assert(fr_link(g, top, XF { q: q as usize, ..st.last() }, nf));
+    lemma_push(g, st, fr, q as usize, x, nf);
+}
+
+/// **A start tag**: its element's frame on top, its content's first text read.
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
+pub fn push_elem(
+    out: &mut Vec<EventX>,
+    st: &mut Vec<XF>,
+    q: usize,
+    t: &[u32],
+    evs0: &[Event],
+    atts0: &[Att],
+    rw: &[RtW],
+    tb: &Tabs,
+    Ghost(g): Ghost<G>,
+    Ghost(fr): Ghost<Seq<Fr>>,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(kp): Ghost<Seq<(int, int)>>,
+    Ghost(k): Ghost<nat>,
+) -> (r: (Option<(usize, Ghost<Seq<Fr>>)>, Ghost<nat>, Ghost<nat>))
+    requires
+        wctx(g, t@, evs0@, atts0@, rw@, tb, bs, kp, k),
+        winv(g, old(out)@, old(st)@, fr, q as int),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q as int).kind == Kind::STag,
+    ensures
+        r.0 matches Some(p) ==> winv(g, final(out)@, final(st)@, p.1@, p.0 as int) && p.1@.len() == fr.len() + 1 && p.0 > q
+            && p.0 <= q + 2 && p.1@.last().ti == fr.last().ti && pos(g, fr.last().ti, p.0 as int) >= cur(g, fr, q as int).end,
+        r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end + 30 + r.2@,
+        r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
+{
+    hide(winv);
+    hide(wbase);
+    hide(tabs_ok);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    hide(in_t_star);
+    hide(tree_item_l);
+    hide(fr_self);
+    hide(run_ok);
+    proof {
+        lemma_cur(g, out@, st@, fr, q as int);
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+    }
+    let x = st[st.len() - 1];
+    let (w, evs, atts) = text_at(t, evs0, atts0, rw, x.ti, Ghost(g));
+    let (tn, Ghost(c1), Ghost(tc)) = tag_node(w, evs, atts, q, tb, Ghost(g.ctx), Ghost(bs), Ghost(kp), Ghost(k));
+    match tn {
+        None => (None, Ghost(c1 + 1), Ghost(tc)),
+        Some((n, a)) => {
+            let ghost top = fr.last();
+            let ghost nf = elem_frame(top, evs@[q as int], n@, attxs(a@));
+            crate::ptree::open_element(out, n, a, Ghost(top.rpre), Ghost(run(top)));
+            let pl = out.len();
+            proof {
+                assert(merge_text(Seq::<RawNode>::empty()) =~= Seq::<RawNode>::empty());
+                assert(ser_list(Seq::<RawNode>::empty()) =~= Seq::<TEvent>::empty());
+                assert(evv(out@).len() == out@.len());
+                assert(evv(out@) =~= nf.rpre) by {
+                    reveal(run_ok);
+                }
+            }
+            let ne = evs.len();
+            proof {
+                assert(q < ne);
+            }
+            let x2 = XF { ti: x.ti, q: q + 1, rf: false, pl, f: x.f };
+            proof {
+                lemma_open(g, old(out)@, st@, fr, q as int, n@, attxs(a@), x2);
+            }
+            st.set(st.len() - 1, XF { q, ..x });
+            st.push(x2);
+            let ghost f2 = fr.push(nf);
+            proof {
+                assert(st@ == old(st)@.update(old(st)@.len() - 1, XF { q: q as usize, ..old(st)@.last() }).push(x2));
+                assert(f2.last() == nf);
+                assert(run(nf) =~= Seq::<RawNode>::empty());
+                assert(run_ok(out@, nf.rpre, run(nf))) by {
+                    reveal(run_ok);
+                }
+            }
+            let (q2, Ghost(f3), Ghost(c2)) = begin(out, st, q + 1, t, evs0, atts0, rw, Ghost(g), Ghost(f2));
+            (Some((q2, Ghost(f3))), Ghost(c1 + c2 + 2), Ghost(tc))
+        },
+    }
+}
+
+} // verus!

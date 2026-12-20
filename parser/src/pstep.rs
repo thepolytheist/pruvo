@@ -203,7 +203,10 @@ pub fn item_done(
     ensures
         winv(g, final(out)@, st@, r.1@, r.0 as int),
         r.1@.len() == fr.len(),
+        same_but_content(fr.last(), r.1@.last()),
+        forall|i: int| 0 <= i < fr.len() - 1 ==> r.1@[i] == fr[i],
         q <= r.0 <= q + 1,
+        pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int) + 6,
 {
     hide(wbase);
@@ -283,7 +286,10 @@ pub fn begin(
     ensures
         winv(g, final(out)@, st@, r.1@, r.0 as int),
         r.1@.len() == fr.len(),
+        same_but_content(fr.last(), r.1@.last()),
+        forall|i: int| 0 <= i < fr.len() - 1 ==> r.1@[i] == fr[i],
         q <= r.0 <= q + 1,
+        pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int) + 6,
 {
     let ghost top = fr.last();

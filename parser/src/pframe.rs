@@ -66,7 +66,8 @@ pub open spec fn rtw_ok(rw: Seq<RtW>, rts: Seq<Option<Vec<u32>>>) -> bool {
 }
 
 /// What the walk reads: the tree's context, the document text `t` with the document element's
-/// events `evs0` over `[i0, e0)`, and the wrapped replacement texts.
+/// events `evs0` over `[i0, e0)`, the wrapped replacement texts, and the depth of references `f0`
+/// the document element is read with.
 pub struct G {
     pub ctx: TreeCtx,
     pub t: Seq<u32>,
@@ -76,6 +77,7 @@ pub struct G {
     pub e0: int,
     pub rw: Seq<RtW>,
     pub rts: Seq<Option<Vec<u32>>>,
+    pub f0: nat,
 }
 
 /// Text `ti`: the document's (0), or entity `ti - 1`'s wrapped.
@@ -341,7 +343,7 @@ pub open spec fn fr_link(g: G, lo: Fr, xl: XF, up: Fr) -> bool {
 
 /// The bottom frame: the document element.
 pub open spec fn bottom(g: G, b: Fr) -> bool {
-    &&& !b.rf && b.ti == 0 && b.a == g.i0
+    &&& !b.rf && b.ti == 0 && b.a == g.i0 && b.f == g.f0
     &&& b.rpre == seq![TEvent::Start(b.n, b.ats)]
     &&& b.racc == Seq::<RawNode>::empty()
 }
@@ -390,6 +392,35 @@ pub proof fn lemma_top_self(g: G, st: Seq<XF>, fr: Seq<Fr>)
         fr.len() >= 1,
 {
     assert(fr_self(g, fr[fr.len() - 1], st[st.len() - 1]));
+}
+
+/// The top frame's exec fields.
+pub proof fn lemma_top_x(g: G, st: Seq<XF>, fr: Seq<Fr>)
+    requires
+        wbase(g, st, fr),
+    ensures
+        st.len() == fr.len() && fr.len() >= 1,
+        tv(g, fr.last().ti),
+        fr.last().ti == 0 || 1 <= fr.last().ti <= g.rw.len(),
+        st.last().ti == fr.last().ti,
+        st.last().rf == fr.last().rf,
+        st.last().f == fr.last().f,
+        st.last().pl == fr.last().rpre.len(),
+{
+    lemma_top_self(g, st, fr);
+}
+
+/// What the walk's state says of the frames.
+pub proof fn lemma_winv(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        winv(g, out, st, fr, q),
+    ensures
+        wbase(g, st, fr),
+        0 <= q <= tev(g, fr.last().ti).len(),
+        fr.last().i == pos(g, fr.last().ti, q),
+        fr.last().dd >= tev(g, fr.last().ti).len() - q,
+        run_ok(out, fr.last().rpre, run(fr.last())),
+{
 }
 
 /// A frame with new content of its own is still a frame.
