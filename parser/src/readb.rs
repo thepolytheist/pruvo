@@ -123,16 +123,24 @@ pub proof fn lemma_read_decl_b(
         ),
 {
     hide(pruvo_spec::params::pe_first);
+    hide(read_text_b);
+    hide(p_markupdecl);
+    hide(wfc_pes_in_internal_subset);
     let n = u.len() as int;
     crate::readsplit::lemma_first_decl(u, e);
     pruvo_spec::interp::fuel::lemma_first_item_ok(u);
     assert(u.subrange(0, n) =~= u);
     lemma_text_step_b(f, sa, lim, pre, own, cut, st, m, u, 0, e);
     let d = u.subrange(0, e);
-    pruvo_spec::interp::unique::lemma_markupdecl_lt(d);
-    if p_pe_reference()(d) {
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+    // A markup declaration starts with `<`, so it is no parameter-entity reference.
+    assert(!p_pe_reference()(d)) by {
+        pruvo_spec::interp::unique::lemma_markupdecl_lt(d);
+        if p_pe_reference()(d) {
+            pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        }
     }
+    assert(read_item_b(f, sa, lim, pre, own, cut, st, m, d) == ReadB::Ok(decl_out(cut, d), cut, m));
+    assert(pruvo_spec::interp::params::own_after(st, own, d) == own_run(st, own, d));
 }
 
 /// Reading a [69] `PEReference` ending at `e` at the start of `u` reads it as
