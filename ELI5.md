@@ -126,8 +126,14 @@ The project is built in layers, and today only the first one has real code:
   document's own measures, which expansion hands on, proven to give the spec's `tree_exceeds`.
   `cascade.rs` runs all of these in the spec's order, from recognizing the document through the
   tree's limits, and stops at the first rule broken or limit exceeded, the same answer the spec
-  gives. What comes after it (the namespace constraints and the document itself) is still to
-  come. Most of the recognizers are proven to find exactly where the
+  gives. After it comes the tree itself. Each start tag's attributes are worked out as the spec
+  gives them: the specified values normalized for their declared types, then the defaults the tag
+  does not specify, in the order they bind (`tagall.rs` and the modules before it). The tree walk
+  (`pwalk.rs`) then reads the document element's events, and each replacement text's when a
+  reference reads one, into the events of one element node, keeping open elements and references
+  on a stack rather than recursing (`pframe.rs`). It is proven to return only a tree the spec
+  reads; that it always finds one when the spec has one is still to come, as are the namespace
+  constraints and the document itself. Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.
