@@ -261,6 +261,7 @@ pub mod skeleton;
 pub mod sortnames;
 pub mod splitok;
 pub mod tagnames;
+pub mod tagparts;
 pub mod tags;
 pub mod theorems;
 pub mod tlimits;

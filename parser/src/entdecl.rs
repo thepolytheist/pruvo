@@ -592,7 +592,7 @@ pub open spec fn fq(w: Seq<u32>, i: int) -> int
     }
 }
 
-proof fn lemma_fq(w: Seq<u32>, i: int)
+pub proof fn lemma_fq(w: Seq<u32>, i: int)
     requires
         0 <= i <= w.len(),
     ensures
@@ -665,7 +665,7 @@ pub proof fn lemma_value_in(ok: spec_fn(Seq<u32>) -> bool, y: Seq<u32>)
 }
 
 /// A [25] `Eq` holds no quotation mark, and neither does a name.
-proof fn lemma_no_quote_prefix(w: Seq<u32>, i1: int, i2: int)
+pub proof fn lemma_no_quote_prefix(w: Seq<u32>, i1: int, i2: int)
     requires
         0 <= i1 <= i2 <= w.len(),
         p_name_grammar()(w.subrange(0, i1)),
@@ -772,7 +772,7 @@ pub proof fn lemma_sa_in_sub(ok: spec_fn(Seq<u32>) -> bool)
 }
 
 /// The facts of attribute `x` from its boundary: white space, then the attribute.
-proof fn lemma_att_spaces(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
+pub proof fn lemma_att_spaces(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
     requires
         atts_tile(t, v, lo, hi, m),
         lo <= x < hi,
