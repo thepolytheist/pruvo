@@ -43,8 +43,7 @@ pub open spec fn vtab_ok(
     sums: Seq<Sx>,
     c: (u128, u128, u128),
 ) -> bool {
-    &&& tab_shape(o, ss, es, rs, ws, en, defs)
-    &&& mk.len() == ws.len()
+    &&& mtab_ok(o, ss, es, rs, ws, en, defs, mk)
     &&& forall|k: int|
         #![trigger ws[k]]
         0 <= k < ws.len() ==> {
@@ -53,6 +52,29 @@ pub open spec fn vtab_ok(
             &&& forall|q: int| 0 <= q < v.len() ==> #[trigger] mk[k]@[q] == has_val(o, v[q])
             &&& forall|q: int|
                 0 <= q < v.len() ==> (#[trigger] defs[k]@[q]).end < sums.len() && dv_ok(o, v[q], rs[k].0, sums[defs[k]@[q].end as int], c)
+        }
+}
+
+/// The tables of the walks `ws`: the shape of `oosbtab::tab_shape`, each definition marked when it
+/// gives a value.
+pub open spec fn mtab_ok(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+) -> bool {
+    &&& tab_shape(o, ss, es, rs, ws, en, defs)
+    &&& mk.len() == ws.len()
+    &&& forall|k: int|
+        #![trigger ws[k]]
+        0 <= k < ws.len() ==> {
+            let v = ws[k].3;
+            &&& mk[k]@.len() == v.len()
+            &&& forall|q: int| 0 <= q < v.len() ==> #[trigger] mk[k]@[q] == has_val(o, v[q])
         }
 }
 
@@ -68,15 +90,13 @@ pub proof fn lemma_mfirst_val(
     en: Seq<Att>,
     defs: Seq<Vec<Att>>,
     mk: Seq<Vec<bool>>,
-    sums: Seq<Sx>,
-    c: (u128, u128, u128),
     sa: bool,
     x0: Seq<u32>,
     k: int,
     q: int,
 ) -> (vs: int)
     requires
-        vtab_ok(o, ss, es, rs, ws, en, defs, mk, sums, c),
+        mtab_ok(o, ss, es, rs, ws, en, defs, mk),
         rs == pruvo_spec::params::dtd_roots(sa, x0),
         mfirst(o, en, defs, mk, k, q),
     ensures
@@ -117,8 +137,6 @@ pub proof fn lemma_val_mfirst(
     en: Seq<Att>,
     defs: Seq<Vec<Att>>,
     mk: Seq<Vec<bool>>,
-    sums: Seq<Sx>,
-    c: (u128, u128, u128),
     sa: bool,
     x0: Seq<u32>,
     n: Seq<u32>,
@@ -127,7 +145,7 @@ pub proof fn lemma_val_mfirst(
     v: Seq<u32>,
 ) -> (q: int)
     requires
-        vtab_ok(o, ss, es, rs, ws, en, defs, mk, sums, c),
+        mtab_ok(o, ss, es, rs, ws, en, defs, mk),
         rs == pruvo_spec::params::dtd_roots(sa, x0),
         pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v),
     ensures
@@ -525,7 +543,7 @@ proof fn lemma_entry(
         entry_ok(o, sa, x0, sums, c, key(o, en, k), defs[k]@[q]),
 {
     hide(dv_ok);
-    let vs = lemma_mfirst_val(o, ss, es, rs, ws, en, defs, mk, sums, c, sa, x0, k, q);
+    let vs = lemma_mfirst_val(o, ss, es, rs, ws, en, defs, mk, sa, x0, k, q);
     let w = ws[k].3;
     let v = o.subrange(vs, w[q].end as int);
     let n = key(o, en, k);
@@ -902,6 +920,9 @@ pub fn dflt_table(
         assert(es@.subrange(0, n as int) =~= es@);
         assert(rs.subrange(0, n as int) =~= rs);
         let (ens, dfs, mks) = (en@, defs@, mk@);
+        assert(mtab_ok(o@, ss@, es@, rs, ws, ens, dfs, mks)) by {
+            reveal(vtab_ok);
+        }
         assert forall|nn: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, groups@, nn, a) == pruvo_spec::defaults::has_default(sa, x0, nn, a) by {
             if crate::firstdef::in_groups(o@, groups@, nn, a) {
                 let (i, x) = choose|i: int, x: int|
@@ -912,12 +933,12 @@ pub fn dflt_table(
                 assert(crate::firstdef::src_x(o@, ens, dfs, mks, nn, groups@[i].atts@[x]));
                 let (k, q) = choose|k: int, q: int|
                     #[trigger] mfirst(o@, ens, dfs, mks, k, q) && key(o@, ens, k) == nn && dfs[k]@[q] == groups@[i].atts@[x];
-                let vs = lemma_mfirst_val(o@, ss@, es@, rs, ws, ens, dfs, mks, sums@, c, sa, x0, k, q);
+                let vs = lemma_mfirst_val(o@, ss@, es@, rs, ws, ens, dfs, mks, sa, x0, k, q);
                 assert(dnm(o@, dfs, k, q) == a);
             }
             if pruvo_spec::defaults::has_default(sa, x0, nn, a) {
                 let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, nn, a, k, v);
-                let q = lemma_val_mfirst(o@, ss@, es@, rs, ws, ens, dfs, mks, sums@, c, sa, x0, nn, a, k, v);
+                let q = lemma_val_mfirst(o@, ss@, es@, rs, ws, ens, dfs, mks, sa, x0, nn, a, k, v);
             }
         }
         assert forall|i: int, x: int|
