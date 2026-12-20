@@ -118,7 +118,7 @@ fn shift_size(o: Sx, d: usize, c: (u128, u128, u128)) -> (r: Sx)
 }
 
 /// The value `t[vs..e]` of a definition: its references are the scan's, its one trace.
-proof fn lemma_value_trace(t: Seq<u32>, x: ADef, vs: int)
+pub proof fn lemma_value_trace(t: Seq<u32>, x: ADef, vs: int)
     requires
         def_ok(t, x),
         val_at(t, x, vs),

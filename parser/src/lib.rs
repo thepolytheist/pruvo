@@ -187,6 +187,7 @@ pub mod dfltall;
 pub mod dfltchecks;
 pub mod dfltdecl;
 pub mod dfltmeas;
+pub mod dnorm;
 pub mod docmeas;
 pub mod docroots;
 pub mod doctype;
