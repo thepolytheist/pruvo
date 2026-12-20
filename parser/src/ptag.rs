@@ -300,4 +300,220 @@ pub fn push_elem(
     }
 }
 
+/// The element of an empty-element tag, as the top frame's item.
+#[verifier::spinoff_prover]
+proof fn lemma_empty(g: G, out0: Seq<EventX>, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, n: Seq<u32>, ats: Seq<RawAttribute>)
+    requires
+        winv(g, out0, st, fr, q),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q).kind == Kind::EmptyTag,
+        tag_attributes(g.ctx, tx(g, fr.last().ti).subrange(cur(g, fr, q).start as int, cur(g, fr, q).end as int), n, ats),
+        run_ok(
+            out,
+            fr.last().rpre,
+            run(fr.last()).push(RawNode::Element(RawElement { name: n, attributes: ats, children: merge_text(Seq::<RawNode>::empty()) })),
+        ),
+    ensures
+        wmid(
+            g,
+            out,
+            st,
+            fr,
+            q + 1,
+            seq![RawNode::Element(RawElement { name: n, attributes: ats, children: merge_text(Seq::<RawNode>::empty()) })],
+        ),
+{
+    hide(wbase);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    let top = fr.last();
+    let ev = cur(g, fr, q);
+    let w = tx(g, top.ti);
+    let x = RawNode::Element(RawElement { name: n, attributes: ats, children: merge_text(Seq::<RawNode>::empty()) });
+    lemma_cur(g, out0, st, fr, q);
+    lemma_winv(g, out0, st, fr, q);
+    assert(kind_lang(ev.kind) == p_empty_elem_tag());
+    crate::ptrace::lemma_el_empty(g.ctx, ecf(g.ctx, top.f), top.dd, w, ev.start as int, ev.end as int, n, ats);
+    assert(item_l(ecf(g.ctx, top.f), elf(g.ctx, top.f, top.dd))(w.subrange(ev.start as int, ev.end as int), seq![x]));
+    assert(run(top).push(x) =~= run(top) + seq![x]);
+}
+
+/// **An empty-element tag**: its element, an item of the top frame's content.
+#[verifier::spinoff_prover]
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity)]
+pub fn empty_elem(
+    out: &mut Vec<EventX>,
+    st: &Vec<XF>,
+    q: usize,
+    t: &[u32],
+    evs0: &[Event],
+    atts0: &[Att],
+    rw: &[RtW],
+    tb: &Tabs,
+    Ghost(g): Ghost<G>,
+    Ghost(fr): Ghost<Seq<Fr>>,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(kp): Ghost<Seq<(int, int)>>,
+    Ghost(k): Ghost<nat>,
+) -> (r: (Option<Ghost<Seq<RawNode>>>, Ghost<nat>, Ghost<nat>))
+    requires
+        wctx(g, t@, evs0@, atts0@, rw@, tb, bs, kp, k),
+        winv(g, old(out)@, st@, fr, q as int),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q as int).kind == Kind::EmptyTag,
+    ensures
+        r.0 matches Some(oi) ==> wmid(g, final(out)@, st@, fr, q + 1, oi@),
+        r.1@ <= 4 * elen(g, fr, q as int) + 24 + r.2@,
+{
+    hide(winv);
+    hide(wbase);
+    hide(tabs_ok);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    hide(fr_self);
+    hide(run_ok);
+    proof {
+        lemma_cur(g, out@, st@, fr, q as int);
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+    }
+    let x = st[st.len() - 1];
+    let (w, evs, atts) = text_at(t, evs0, atts0, rw, x.ti, Ghost(g));
+    let (tn, Ghost(c1), Ghost(tc)) = tag_node(w, evs, atts, q, tb, Ghost(g.ctx), Ghost(bs), Ghost(kp), Ghost(k));
+    match tn {
+        None => (None, Ghost(c1 + 1), Ghost(tc)),
+        Some((n, a)) => {
+            let ghost top = fr.last();
+            let ghost nn = n@;
+            let ghost ats = attxs(a@);
+            let ghost out0 = out@;
+            crate::ptree::open_element(out, n, a, Ghost(top.rpre), Ghost(run(top)));
+            crate::ptree::close_element(out, Ghost(top.rpre), Ghost(run(top)), Ghost(nn), Ghost(ats), Ghost(Seq::empty()));
+            proof {
+                lemma_empty(g, out0, out@, st@, fr, q as int, nn, ats);
+            }
+            let ghost oi = seq![RawNode::Element(RawElement { name: nn, attributes: ats, children: merge_text(Seq::<RawNode>::empty()) })];
+            (Some(Ghost(oi)), Ghost(c1 + 3), Ghost(tc))
+        },
+    }
+}
+
+/// Before an end tag closes the top frame's element: the buffer as `close_element` needs it.
+pub proof fn lemma_close_pre(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        winv(g, out, st, fr, q),
+        fr.len() >= 2,
+        !fr.last().rf,
+    ensures
+        run_ok(
+            out,
+            fr[fr.len() - 2].rpre + ser_list(merge_text(run(fr[fr.len() - 2]))) + seq![TEvent::Start(fr.last().n, fr.last().ats)],
+            fr.last().o0 + fr.last().os,
+        ),
+{
+    hide(g_ok);
+    hide(fr_self);
+    hide(run_ok);
+    lemma_winv(g, out, st, fr, q);
+    lemma_pop(g, st, fr);
+    assert(run(fr.last()) =~= fr.last().o0 + fr.last().os);
+}
+
+/// After an end tag closes the top frame's element: the element, an item of the frame below.
+#[verifier::spinoff_prover]
+pub proof fn lemma_close_post(g: G, out0: Seq<EventX>, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int)
+    requires
+        winv(g, out0, st, fr, q),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q).kind == Kind::ETag,
+        fr.len() >= 2,
+        !fr.last().rf,
+        run_ok(
+            out,
+            fr[fr.len() - 2].rpre,
+            run(fr[fr.len() - 2]).push(
+                RawNode::Element(
+                    RawElement { name: fr.last().n, attributes: fr.last().ats, children: merge_text(fr.last().o0 + fr.last().os) },
+                ),
+            ),
+        ),
+    ensures
+        wmid(
+            g,
+            out,
+            st.drop_last(),
+            fr.drop_last(),
+            q + 1,
+            seq![
+                RawNode::Element(
+                    RawElement { name: fr.last().n, attributes: fr.last().ats, children: merge_text(fr.last().o0 + fr.last().os) },
+                ),
+            ],
+        ),
+{
+    hide(wbase);
+    hide(g_ok);
+    hide(tags_atts);
+    hide(tiles);
+    hide(tag_attributes);
+    hide(run_ok);
+    let top = fr.last();
+    let lo = fr[fr.len() - 2];
+    let ev = cur(g, fr, q);
+    let w = tx(g, top.ti);
+    let inner = top.o0 + top.os;
+    let x = RawNode::Element(RawElement { name: top.n, attributes: top.ats, children: merge_text(inner) });
+    lemma_cur(g, out0, st, fr, q);
+    lemma_winv(g, out0, st, fr, q);
+    lemma_pop(g, st, fr);
+    assert(kind_lang(ev.kind) == p_etag());
+    let ec = ecf(g.ctx, top.f);
+    crate::ptrace::lemma_cs_done(ec, elf(g.ctx, top.f, top.dd), w, top.lo, top.j0, top.i, top.o0, top.os);
+    assert(elf(g.ctx, top.f, top.dd) == tree_element_at(g.ctx, ec, ((top.dd + 1) - 1) as nat));
+    crate::ptrace::lemma_el_full(g.ctx, ec, top.dd + 1, w, top.a, top.lo, top.i, ev.end as int, top.n, top.ats, inner);
+    assert(lo.dd == top.dd + 1 && lo.f == top.f && lo.ti == top.ti && lo.i == top.a);
+    assert(item_l(ecf(g.ctx, lo.f), elf(g.ctx, lo.f, lo.dd))(w.subrange(lo.i, ev.end as int), seq![x]));
+    let f2 = fr.drop_last();
+    let s2 = st.drop_last();
+    assert(f2.last() == lo);
+    assert(run(lo).push(x) =~= run(lo) + seq![x]);
+}
+
+/// **An end tag closing the top frame's element**: the element, an item of the frame below.
+#[verifier::spinoff_prover]
+pub fn pop_elem(out: &mut Vec<EventX>, st: &mut Vec<XF>, q: usize, Ghost(g): Ghost<G>, Ghost(fr): Ghost<Seq<Fr>>) -> (r: Ghost<Seq<RawNode>>)
+    requires
+        winv(g, old(out)@, old(st)@, fr, q as int),
+        q < tev(g, fr.last().ti).len(),
+        cur(g, fr, q as int).kind == Kind::ETag,
+        fr.len() >= 2,
+        !fr.last().rf,
+    ensures
+        wmid(g, final(out)@, final(st)@, fr.drop_last(), q + 1, r@),
+        final(st)@ == old(st)@.drop_last(),
+{
+    hide(winv);
+    hide(run_ok);
+    let ghost top = fr.last();
+    let ghost lo = fr[fr.len() - 2];
+    let ghost out0 = out@;
+    proof {
+        lemma_close_pre(g, out@, st@, fr, q as int);
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+    }
+    crate::ptree::close_element(out, Ghost(lo.rpre), Ghost(run(lo)), Ghost(top.n), Ghost(top.ats), Ghost(top.o0 + top.os));
+    let _ = st.pop();
+    proof {
+        lemma_close_post(g, out0, out@, old(st)@, fr, q as int);
+    }
+    let ghost oi = seq![RawNode::Element(RawElement { name: top.n, attributes: top.ats, children: merge_text(top.o0 + top.os) })];
+    Ghost(oi)
+}
+
 } // verus!
