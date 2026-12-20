@@ -14,13 +14,6 @@ use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::interp::build::EventX;
-#[cfg(verus_only)]
-use pruvo_spec::interp::build::{evs as evv, ser_list};
-#[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
-#[cfg(verus_only)]
 use pruvo_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
 use pruvo_spec::comment::p_comment;
@@ -29,6 +22,13 @@ use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{legal_char_ref, ref_name, rt_of};
 #[cfg(verus_only)]
+use pruvo_spec::interp::attrs::attxs;
+use pruvo_spec::interp::build::EventX;
+#[cfg(verus_only)]
+use pruvo_spec::interp::build::{evs as evv, ser_list};
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::ser_node;
+#[cfg(verus_only)]
 use pruvo_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
 use pruvo_spec::pi::p_pi;
@@ -36,9 +36,9 @@ use pruvo_spec::pi::p_pi;
 use pruvo_spec::references::{p_entity_ref, p_reference};
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
+use pruvo_spec::tree::RawNode;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
-use pruvo_spec::tree::RawNode;
 #[cfg(verus_only)]
 use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
 use vstd::prelude::*;

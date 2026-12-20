@@ -16,26 +16,26 @@ use crate::pstep::*;
 use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
-use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::element::p_etag;
 #[cfg(verus_only)]
 use pruvo_spec::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{legal_char_ref, predefined_char, ref_name, rt_of};
+use pruvo_spec::interp::build::EventX;
+#[cfg(verus_only)]
+use pruvo_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
 use pruvo_spec::references::{p_entity_ref, p_reference};
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
-#[cfg(verus_only)]
-use pruvo_spec::tree::*;
 use pruvo_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
+use pruvo_spec::tree::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 

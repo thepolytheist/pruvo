@@ -16,25 +16,25 @@ use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
+use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+#[cfg(verus_only)]
 use pruvo_spec::interp::attrs::attxs;
 use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
+use pruvo_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+use pruvo_spec::interp::content::ser_node;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::tree_item_l;
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
-#[cfg(verus_only)]
-use pruvo_spec::tree::*;
 use pruvo_spec::tree::RawElement;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
+use pruvo_spec::tree::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
 use vstd::prelude::*;
 
 verus! {

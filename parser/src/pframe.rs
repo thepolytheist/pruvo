@@ -11,15 +11,16 @@ use crate::element::Event;
 use crate::element::{Kind, tags_atts, tiles};
 #[cfg(verus_only)]
 use crate::ptree::run_ok;
-use pruvo_spec::interp::build::EventX;
-#[cfg(verus_only)]
-use pruvo_spec::interp::build::{evs, ser_list};
 #[cfg(verus_only)]
 use pruvo_spec::chardata::p_char_data;
 #[cfg(verus_only)]
 use pruvo_spec::element::p_stag;
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{ref_name, rt_of};
+use pruvo_spec::interp::build::EventX;
+#[cfg(verus_only)]
+use pruvo_spec::interp::build::{evs, ser_list};
+use pruvo_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
@@ -29,7 +30,6 @@ use pruvo_spec::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
 use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
-use pruvo_spec::interp::content::Event as TEvent;
 use vstd::prelude::*;
 
 verus! {

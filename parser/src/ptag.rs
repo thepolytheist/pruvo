@@ -11,6 +11,10 @@ use crate::pframe::*;
 use crate::pstep::*;
 #[cfg(verus_only)]
 use crate::ptree::run_ok;
+#[cfg(verus_only)]
+use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+#[cfg(verus_only)]
+use pruvo_spec::expansion::rt_of;
 use pruvo_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::attrs::attxs;
@@ -18,20 +22,16 @@ use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
-#[cfg(verus_only)]
-use pruvo_spec::expansion::rt_of;
+use pruvo_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
 use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
 use pruvo_spec::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::tree::*;
-use pruvo_spec::tree::{RawNode, TreeCtx};
 #[cfg(verus_only)]
 use pruvo_spec::tree::{RawAttribute, RawElement};
-#[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_spec::tree::{RawNode, TreeCtx};
 use vstd::prelude::*;
 
 verus! {
