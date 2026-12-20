@@ -3,10 +3,11 @@
 //! text, so that a sorted table of them (`sortnames`) can give each prefix an index once.
 
 use crate::atts::Att;
+use crate::badnames::Names;
 #[cfg(verus_only)]
 use crate::entdecl::in_list;
 #[cfg(verus_only)]
-use crate::sortnames::spans_ok;
+use crate::sortnames::{lex_le, nm, sort_bound, sorted_perm, spans_ok, w1, wrange, wsum};
 use pruvo_spec::interp::build::EventX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::build::evs as evv;
@@ -245,6 +246,205 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
         i += 1;
     }
     (u, sp, Ghost(cost))
+}
+
+/// The names of the spans `v` of `u` are in strict order: each comes before the next and differs.
+pub open spec fn strict(u: Seq<u32>, v: Seq<Att>) -> bool {
+    forall|p: int, q: int| 0 <= p < q < v.len() ==> lex_le(nm(u, v, p), nm(u, v, q)) && nm(u, v, p) != nm(u, v, q)
+}
+
+/// The numbers `0..m`, in order.
+pub open spec fn ident(s: Seq<usize>, m: int) -> bool {
+    &&& s.len() == m
+    &&& forall|k: int| 0 <= k < m ==> s[k] == k
+}
+
+/// What `dedup_table` may cost on the spans `v`: their sort, a comparison of each with the one
+/// before, and the copies.
+pub open spec fn dt_cost(v: Seq<Att>) -> nat {
+    sort_bound(wrange(v, 0, v.len() as int), v.len()) + wrange(v, 0, v.len() as int) + 5 * v.len() + 4
+}
+
+/// **The table of the names of the spans `v` of `u`, each once**: sorted, then each kept unless it
+/// is the one before. A name is in it exactly when it is one of `v`'s, and in the table's order, so
+/// a search (`entdecl::find_pos`) finds the one entry a name has.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub fn dedup_table(u: Vec<u32>, v: &[Att]) -> (r: (Names, Ghost<nat>))
+    requires
+        spans_ok(u@, v@, 0, v@.len() as int),
+    ensures
+        r.0.u@ == u@,
+        spans_ok(r.0.u@, r.0.v@, 0, r.0.v@.len() as int),
+        sorted_perm(r.0.u@, r.0.v@, r.0.s@, 0, r.0.v@.len() as int),
+        strict(r.0.u@, r.0.v@),
+        forall|n: Seq<u32>| #[trigger] in_list(u@, r.0.v@, n) == in_list(u@, v@, n),
+        r.0.v@.len() <= v@.len(),
+        r.1@ <= dt_cost(v@),
+{
+    let n = v.len();
+    let ghost wr = wrange(v@, 0, n as int);
+    let mut v2: Vec<Att> = Vec::new();
+    if n == 0 {
+        let s2: Vec<usize> = Vec::new();
+        proof {
+            assert forall|nn: Seq<u32>| #[trigger] in_list(u@, v2@, nn) == in_list(u@, v@, nn) by {}
+        }
+        return (Names { u, v: v2, s: s2 }, Ghost(1));
+    }
+    let (s, Ghost(c0)) = crate::sortnames::sort_atts(u.as_slice(), v, 0, n);
+    let mut k: usize = 0;
+    let ghost mut cost: nat = c0 + 1;
+    while k < n
+        invariant
+            n == v@.len() == s@.len(),
+            n >= 1,
+            k <= n,
+            spans_ok(u@, v@, 0, n as int),
+            sorted_perm(u@, v@, s@, 0, n as int),
+            spans_ok(u@, v2@, 0, v2@.len() as int),
+            strict(u@, v2@),
+            v2@.len() <= k,
+            k > 0 ==> v2@.len() > 0 && nm(u@, v2@, v2@.len() - 1) == nm(u@, v@, s@[k - 1] as int),
+            forall|q: int| 0 <= q < k ==> #[trigger] in_list(u@, v2@, nm(u@, v@, s@[q] as int)),
+            forall|x: int| 0 <= x < v2@.len() ==> exists|q: int| 0 <= q < k && #[trigger] v2@[x] == v@[s@[q] as int],
+            cost <= c0 + 1 + wsum(v@, s@.subrange(0, k as int)) + 3 * k,
+        decreases n - k,
+    {
+        let y = s[k];
+        proof {
+            assert(y < n);
+            crate::sortnames::lemma_wsum_prefix(v@, s@, k as int);
+        }
+        let keep = if k == 0 {
+            true
+        } else {
+            let l = v2.len() - 1;
+            let (_le, eq, Ghost(cc)) = crate::sortnames::cmp2(
+                u.as_slice(),
+                v2[l].start,
+                v2[l].name_end,
+                u.as_slice(),
+                v[y].start,
+                v[y].name_end,
+            );
+            proof {
+                assert(cc <= w1(v@, y as int));
+                cost = cost + cc;
+                assert(eq == (nm(u@, v2@, l as int) == nm(u@, v@, y as int)));
+            }
+            !eq
+        };
+        let ghost v20 = v2@;
+        proof {
+            if k > 0 {
+                assert(lex_le(nm(u@, v@, s@[k - 1] as int), nm(u@, v@, s@[k as int] as int)));
+            }
+            assert(keep ==> k == 0 || nm(u@, v20, v20.len() - 1) != nm(u@, v@, y as int));
+            assert(!keep ==> k > 0 && nm(u@, v20, v20.len() - 1) == nm(u@, v@, y as int));
+        }
+        if keep {
+            v2.push(v[y]);
+            proof {
+                let m = v20.len() as int;
+                assert(v2@ =~= v20.push(v@[y as int]));
+                assert forall|p: int, q: int| 0 <= p < q < v2@.len() implies lex_le(nm(u@, v2@, p), nm(u@, v2@, q)) && nm(u@, v2@, p)
+                    != nm(u@, v2@, q) by {
+                    if q < m {
+                        assert(v2@[p] == v20[p] && v2@[q] == v20[q]);
+                        assert(nm(u@, v2@, p) == nm(u@, v20, p) && nm(u@, v2@, q) == nm(u@, v20, q));
+                        assert(strict(u@, v20));
+                        assert(lex_le(nm(u@, v20, p), nm(u@, v20, q)) && nm(u@, v20, p) != nm(u@, v20, q));
+                    } else {
+                        assert(v2@[p] == v20[p]);
+                        assert(nm(u@, v2@, p) == nm(u@, v20, p));
+                        assert(strict(u@, v20));
+                        let w = nm(u@, v@, y as int);
+                        assert(nm(u@, v2@, q) == w);
+                        // The last one kept is the name before `y` in sorted order.
+                        let l = nm(u@, v20, m - 1);
+                        assert(l == nm(u@, v@, s@[k - 1] as int));
+                        assert(lex_le(l, w));
+                        assert(l != w);
+                        if p < m - 1 {
+                            assert(lex_le(nm(u@, v20, p), l) && nm(u@, v20, p) != l);
+                            crate::sortnames::lemma_lex_trans(nm(u@, v20, p), l, w);
+                            if nm(u@, v20, p) == w {
+                                crate::sortnames::lemma_lex_antisym(l, w);
+                            }
+                        }
+                    }
+                }
+                assert forall|q: int| 0 <= q <= k implies #[trigger] in_list(u@, v2@, nm(u@, v@, s@[q] as int)) by {
+                    if q < k {
+                        assert(in_list(u@, v20, nm(u@, v@, s@[q] as int)));
+                        let x = choose|x: int| 0 <= x < v20.len() && #[trigger] crate::atts::att_name(u@, v20[x]) == nm(u@, v@, s@[q] as int);
+                        assert(v2@[x] == v20[x]);
+                    } else {
+                        assert(crate::atts::att_name(u@, v2@[m]) == nm(u@, v@, y as int));
+                    }
+                }
+                assert forall|x: int| 0 <= x < v2@.len() implies exists|q: int| 0 <= q < k + 1 && #[trigger] v2@[x] == v@[s@[q] as int] by {
+                    if x < m {
+                        assert(v2@[x] == v20[x]);
+                        let q = choose|q: int| 0 <= q < k && #[trigger] v20[x] == v@[s@[q] as int];
+                        assert(v2@[x] == v@[s@[q] as int]);
+                    } else {
+                        assert(v2@[x] == v@[s@[k as int] as int]);
+                    }
+                }
+            }
+        } else {
+            proof {
+                assert(nm(u@, v2@, v2@.len() - 1) == nm(u@, v@, y as int));
+                assert forall|q: int| 0 <= q <= k implies #[trigger] in_list(u@, v2@, nm(u@, v@, s@[q] as int)) by {
+                    if q == k {
+                        assert(crate::atts::att_name(u@, v2@[v2@.len() - 1]) == nm(u@, v@, y as int));
+                    }
+                }
+            }
+        }
+        proof {
+            cost = cost + 3;
+        }
+        k += 1;
+    }
+    let m = v2.len();
+    let mut s2: Vec<usize> = Vec::new();
+    let mut j: usize = 0;
+    while j < m
+        invariant
+            m == v2@.len(),
+            m <= n,
+            j <= m,
+            ident(s2@, j as int),
+        decreases m - j,
+    {
+        s2.push(j);
+        j += 1;
+    }
+    proof {
+        assert(s@.subrange(0, n as int) =~= s@);
+        crate::sortnames::lemma_wsum_le(v@, s@, 0, n as int);
+        assert forall|nn: Seq<u32>| #[trigger] in_list(u@, v2@, nn) == in_list(u@, v@, nn) by {
+            if in_list(u@, v@, nn) {
+                let x = choose|x: int| 0 <= x < v@.len() && #[trigger] crate::atts::att_name(u@, v@[x]) == nn;
+                assert(s@.contains(x as usize));
+                let q = choose|q: int| 0 <= q < s@.len() && s@[q] == x as usize;
+                assert(in_list(u@, v2@, nm(u@, v@, s@[q] as int)));
+            }
+            if in_list(u@, v2@, nn) {
+                let x = choose|x: int| 0 <= x < v2@.len() && #[trigger] crate::atts::att_name(u@, v2@[x]) == nn;
+                let q = choose|q: int| 0 <= q < n && #[trigger] v2@[x] == v@[s@[q] as int];
+                assert(crate::atts::att_name(u@, v@[s@[q] as int]) == nn);
+            }
+        }
+        assert forall|x: usize| 0 <= x < m implies #[trigger] s2@.contains(x) by {
+            assert(s2@[x as int] == x);
+        }
+        assert forall|p: int, q: int| 0 <= p < q < s2@.len() implies lex_le(nm(u@, v2@, #[trigger] s2@[p] as int), nm(u@, v2@, #[trigger] s2@[q] as int)) by {}
+    }
+    (Names { u, v: v2, s: s2 }, Ghost((cost + m + 1) as nat))
 }
 
 } // verus!
