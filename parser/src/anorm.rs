@@ -65,7 +65,7 @@ pub open spec fn nrate(kn: nat) -> nat {
 
 /// The character of the predefined entity `n` (§4.6), if it is one: `amp`, `lt`, `gt`, `apos` or
 /// `quot`. No loop: at most four characters are compared.
-fn predef_x(n: &[u32]) -> (r: Option<u32>)
+pub fn predef_x(n: &[u32]) -> (r: Option<u32>)
     ensures
         r is Some == predefined_entity(n@),
         r is Some ==> r->Some_0 == predefined_char(n@),
@@ -127,7 +127,7 @@ fn predef_x(n: &[u32]) -> (r: Option<u32>)
 
 /// Whether `t` is a [68] `EntityRef`, given that it starts with `&` and ends at its first `;`.
 /// A copy of its name and the name's scan: at most `3 * |t| + 3` steps.
-fn entity_ref_x(t: &[u32]) -> (r: (bool, Ghost<nat>))
+pub fn entity_ref_x(t: &[u32]) -> (r: (bool, Ghost<nat>))
     requires
         t@.len() >= 2,
         t@[0] == 0x26,
@@ -846,7 +846,7 @@ pub open spec fn vpiece(cl: spec_fn(u32) -> bool) -> Traced<RefT> {
 }
 
 /// A [66] `CharRef` starts with `&#`, so it is no [68] `EntityRef`.
-proof fn lemma_char_ref_hash(t: Seq<u32>)
+pub proof fn lemma_char_ref_hash(t: Seq<u32>)
     requires
         p_char_ref()(t),
     ensures
