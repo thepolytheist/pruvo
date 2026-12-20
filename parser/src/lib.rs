@@ -244,6 +244,7 @@ pub mod peids;
 pub mod pes;
 pub mod pleaf;
 pub mod prolog;
+pub mod ptrace;
 pub mod ptree;
 pub mod rawbind;
 pub mod rawtab;
