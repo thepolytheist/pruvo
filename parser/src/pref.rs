@@ -221,6 +221,8 @@ pub open spec fn ref_frame(g: G, top: Fr, j: int, nm: Seq<u32>) -> Fr {
         r: g.rts[j]->Some_0@,
         rpre: top.rpre,
         racc: run(top),
+        hi: g.rw[j].w@.len() - 4,
+        ke: g.rw[j].w@.len() as int,
     }
 }
 

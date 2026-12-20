@@ -239,6 +239,7 @@ pub mod oosbtab;
 pub mod oosbtag;
 pub mod oosbwalk;
 pub mod ownitems;
+pub mod pcomp;
 pub mod pedecl;
 pub mod peids;
 pub mod pes;

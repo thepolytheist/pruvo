@@ -574,7 +574,7 @@ proof fn lemma_delimited_len(o: Seq<u32>, inner: Lang, c: Seq<u32>, t: Seq<u32>)
 // --- Completeness: what a trace of the builder grammar says about the string ----------------------
 
 /// An item starts with `<` or `&` and has at least two characters.
-proof fn lemma_item_first(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: Seq<RawNode>)
+pub proof fn lemma_item_first(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: Seq<RawNode>)
     requires
         item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(t, o),
     ensures
@@ -597,7 +597,7 @@ pub open spec fn star_has(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi
 }
 
 /// After the text before the first item come items and text; the text ends at the first `<` or `&`.
-proof fn lemma_content_start(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi: int, j0: int)
+pub proof fn lemma_content_start(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi: int, j0: int)
     requires
         0 <= lo <= j0 <= hi <= s.len(),
         content_has(ctx, fa, f, s, lo, hi),
@@ -624,7 +624,7 @@ proof fn lemma_content_start(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int
 }
 
 /// The empty string is [14] `CharData`.
-pub(crate) proof fn lemma_char_data_empty()
+pub proof fn lemma_char_data_empty()
     ensures
         p_char_data()(Seq::<u32>::empty()),
 {
@@ -657,7 +657,7 @@ proof fn lemma_next_first(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, q:
 }
 
 /// The next item, the text after it, and the rest.
-proof fn lemma_content_next(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int) -> (r: (int, int, nat, Seq<RawNode>))
+pub proof fn lemma_content_next(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int) -> (r: (int, int, nat, Seq<RawNode>))
     requires
         0 <= i < hi <= s.len(),
         star_has(ctx, fa, f, s, i, hi),
@@ -759,7 +759,7 @@ pub open spec fn full_ok(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi
 }
 
 /// The two forms of an element.
-proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, lo: int, hi: int, x: RawNode)
+pub proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>, lo: int, hi: int, x: RawNode)
     requires
         0 <= lo <= hi <= s.len(),
         elf(ctx, fa, f, d)(s.subrange(lo, hi), seq![x]),
@@ -816,7 +816,7 @@ proof fn lemma_element_cases(ctx: TreeCtx, fa: nat, f: nat, d: nat, s: Seq<u32>,
 }
 
 /// What an item is, by its first characters.
-proof fn lemma_item_kind(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: Seq<RawNode>)
+pub proof fn lemma_item_kind(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: Seq<RawNode>)
     requires
         item_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(t, o),
     ensures
@@ -844,7 +844,7 @@ proof fn lemma_item_kind(ctx: TreeCtx, fa: nat, f: nat, d: nat, t: Seq<u32>, o: 
 }
 
 /// An element's trace is one node.
-proof fn lemma_elf_one(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>, o: Seq<RawNode>)
+pub proof fn lemma_elf_one(ctx: TreeCtx, fa: nat, f: nat, d: nat, w: Seq<u32>, o: Seq<RawNode>)
     requires
         elf(ctx, fa, f, d)(w, o),
     ensures
@@ -1441,7 +1441,7 @@ pub open spec fn item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi
 
 /// What an item at `s[i..k2]` is, by the characters of `s`.
 #[verifier::spinoff_prover]
-proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int, k2: int, d: nat, o: Seq<RawNode>)
+pub proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: int, k2: int, d: nat, o: Seq<RawNode>)
     requires
         0 <= i,
         hi <= s.len(),
@@ -1471,7 +1471,7 @@ proof fn lemma_item_hyp(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, i: int, hi: 
 }
 
 /// A [67] `Reference` at `s[i..k2]` ends at the first `;` after `i`.
-pub(crate) proof fn lemma_ref_semi(s: Seq<u32>, i: int, k2: int)
+pub proof fn lemma_ref_semi(s: Seq<u32>, i: int, k2: int)
     requires
         0 <= i < k2 <= s.len(),
         p_char_ref()(s.subrange(i, k2)) || p_entity_ref()(s.subrange(i, k2)),

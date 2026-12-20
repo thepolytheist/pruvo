@@ -264,7 +264,7 @@ proof fn lemma_t_sub_wrap2(
 }
 
 /// Attributes within a fuel bound are attributes.
-proof fn lemma_ta_l_sub(ctx: TreeCtx, fa: nat, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawAttribute>)
+pub proof fn lemma_ta_l_sub(ctx: TreeCtx, fa: nat, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawAttribute>)
     requires
         tag_attributes_l(ctx, fa, tag, n, ats),
     ensures

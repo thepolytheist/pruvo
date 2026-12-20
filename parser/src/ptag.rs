@@ -153,7 +153,7 @@ pub fn tag_node(
 }
 
 /// The frame a start tag opens, read from where the tag ends.
-pub open spec fn elem_frame(top: Fr, ev: Event, n: Seq<u32>, ats: Seq<RawAttribute>) -> Fr {
+pub open spec fn elem_frame(top: Fr, ev: Event, n: Seq<u32>, ats: Seq<RawAttribute>, hk: (int, int)) -> Fr {
     Fr {
         ti: top.ti,
         rf: false,
@@ -171,22 +171,24 @@ pub open spec fn elem_frame(top: Fr, ev: Event, n: Seq<u32>, ats: Seq<RawAttribu
         r: top.r,
         rpre: top.rpre + ser_list(merge_text(run(top))) + seq![TEvent::Start(n, ats)],
         racc: Seq::empty(),
+        hi: hk.0,
+        ke: hk.1,
     }
 }
 
 /// The frames with the one a start tag opens.
 #[verifier::spinoff_prover]
-proof fn lemma_open(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, n: Seq<u32>, ats: Seq<RawAttribute>, x: XF)
+proof fn lemma_open(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, n: Seq<u32>, ats: Seq<RawAttribute>, x: XF, hk: (int, int))
     requires
         winv(g, out, st, fr, q),
         q < tev(g, fr.last().ti).len(),
         cur(g, fr, q).kind == Kind::STag,
         tag_attributes(g.ctx, tx(g, fr.last().ti).subrange(cur(g, fr, q).start as int, cur(g, fr, q).end as int), n, ats),
         x == (XF { ti: st.last().ti, q: (q + 1) as usize, rf: false, pl: x.pl, f: st.last().f }),
-        x.pl == elem_frame(fr.last(), cur(g, fr, q), n, ats).rpre.len(),
+        x.pl == elem_frame(fr.last(), cur(g, fr, q), n, ats, hk).rpre.len(),
     ensures
         ({
-            let nf = elem_frame(fr.last(), cur(g, fr, q), n, ats);
+            let nf = elem_frame(fr.last(), cur(g, fr, q), n, ats, hk);
             &&& wbase(g, st.update(st.len() - 1, XF { q: q as usize, ..st.last() }).push(x), fr.push(nf))
             &&& nf.dd >= tev(g, nf.ti).len() - (q + 1)
             &&& nf.i == pos(g, nf.ti, q + 1)
@@ -202,7 +204,7 @@ proof fn lemma_open(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: int, n:
     hide(tree_item_l);
     let top = fr.last();
     let ev = cur(g, fr, q);
-    let nf = elem_frame(top, ev, n, ats);
+    let nf = elem_frame(top, ev, n, ats, hk);
     let w = tx(g, top.ti);
     lemma_cur(g, out, st, fr, q);
     lemma_top_self(g, st, fr);
@@ -236,6 +238,7 @@ pub fn push_elem(
     Ghost(bs): Ghost<Seq<int>>,
     Ghost(kp): Ghost<Seq<(int, int)>>,
     Ghost(k): Ghost<nat>,
+    Ghost(hk): Ghost<(int, int)>,
 ) -> (r: (Option<(usize, Ghost<Seq<Fr>>)>, Ghost<nat>, Ghost<nat>))
     requires
         wctx(g, t@, evs0@, atts0@, rw@, tb, bs, kp, k),
@@ -271,7 +274,7 @@ pub fn push_elem(
         None => (None, Ghost(c1 + 1), Ghost(tc)),
         Some((n, a)) => {
             let ghost top = fr.last();
-            let ghost nf = elem_frame(top, evs@[q as int], n@, attxs(a@));
+            let ghost nf = elem_frame(top, evs@[q as int], n@, attxs(a@), hk);
             crate::ptree::open_element(out, n, a, Ghost(top.rpre), Ghost(run(top)));
             let pl = out.len();
             proof {
@@ -288,7 +291,7 @@ pub fn push_elem(
             }
             let x2 = XF { ti: x.ti, q: q + 1, rf: false, pl, f: x.f };
             proof {
-                lemma_open(g, old(out)@, st@, fr, q as int, n@, attxs(a@), x2);
+                lemma_open(g, old(out)@, st@, fr, q as int, n@, attxs(a@), x2, hk);
             }
             st.set(st.len() - 1, XF { q, ..x });
             st.push(x2);

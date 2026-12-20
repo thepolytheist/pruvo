@@ -8,7 +8,7 @@
 use crate::atts::Att;
 use crate::element::Event;
 #[cfg(verus_only)]
-use crate::element::{Kind, tags_atts, tiles};
+use crate::element::{Kind, event_ok, kind_lang, tags_atts, tiles};
 #[cfg(verus_only)]
 use crate::ptree::run_ok;
 #[cfg(verus_only)]
@@ -51,20 +51,21 @@ pub open spec fn rt_text_ok(r: RtW, rt: Seq<u32>) -> bool {
     &&& tiles(r.w@, r.evs@, 0, r.w@.len() as int)
     &&& tags_atts(r.w@, r.evs@, r.atts@)
     &&& r.evs@.len() >= 2
-    &&& r.evs@[0].kind == Kind::STag
     &&& r.evs@[0].end == 3
-    &&& r.evs@.last().kind == Kind::ETag
 }
 
 /// The wrapped replacement texts.
 pub open spec fn rtw_ok(rw: Seq<RtW>, rts: Seq<Option<Vec<u32>>>) -> bool {
     &&& rw.len() == rts.len()
     &&& forall|j: int| 0 <= j < rw.len() && (#[trigger] rw[j]).ok ==> rts[j] is Some && rt_text_ok(rw[j], rts[j]->Some_0@)
+    &&& forall|j: int|
+        0 <= j < rw.len() && rts[j] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(rts[j]->Some_0@)) ==> (#[trigger] rw[j]).ok
 }
 
 /// What the walk reads: the tree's context, the document text `t` with the document element's
-/// events `evs0` over `[i0, e0)`, the wrapped replacement texts, and the depth of references `f0`
-/// the document element is read with.
+/// events `evs0` over `[i0, e0)`, the wrapped replacement texts, the depth of references `f0`
+/// the document element is read with, and, for completeness, the depth of references in
+/// attribute values `fa` a trace of it is read with (`interp::build`).
 pub struct G {
     pub ctx: TreeCtx,
     pub t: Seq<u32>,
@@ -75,6 +76,7 @@ pub struct G {
     pub rw: Seq<RtW>,
     pub rts: Seq<Option<Vec<u32>>>,
     pub f0: nat,
+    pub fa: nat,
 }
 
 /// Text `ti`: the document's (0), or entity `ti - 1`'s wrapped.
@@ -256,8 +258,9 @@ pub struct XF {
 /// A frame as the proof keeps it: its text `ti`; whether it reads a reference (`rf`); its depth
 /// of references `f` and of elements `dd`; its content from `lo`, first text to `j0` with trace
 /// `o0`, items to `i` with trace `os`; for an element, its start tag from `a`, type `n` and
-/// attributes `ats`; for a reference, the name `nm` and replacement text `r`; and the run its
-/// nodes go to, `rpre` and then the nodes `racc` before its own.
+/// attributes `ats`; for a reference, the name `nm` and replacement text `r`; the run its
+/// nodes go to, `rpre` and then the nodes `racc` before its own; and, for completeness, where a
+/// trace's content ends (`hi`) and its end tag (`ke`).
 pub struct Fr {
     pub ti: int,
     pub rf: bool,
@@ -275,6 +278,8 @@ pub struct Fr {
     pub r: Seq<u32>,
     pub rpre: Seq<TEvent>,
     pub racc: Seq<RawNode>,
+    pub hi: int,
+    pub ke: int,
 }
 
 /// References in content at depth `f`.
@@ -436,6 +441,7 @@ pub open spec fn same_but_content(a: Fr, b: Fr) -> bool {
     &&& a.ti == b.ti && a.rf == b.rf && a.f == b.f && a.dd == b.dd
     &&& a.a == b.a && a.n == b.n && a.ats == b.ats && a.nm == b.nm && a.r == b.r
     &&& a.rpre == b.rpre && a.racc == b.racc && a.lo == b.lo
+    &&& a.hi == b.hi && a.ke == b.ke
 }
 
 /// A new top frame of the same kind and place keeps the frames.
@@ -559,6 +565,8 @@ pub fn take_cd(
         cdo()(w@.subrange(ps(evs@, q as int, e), ps(evs@, r.0 as int, e)), r.1@),
         run_ok(final(out)@, pre, acc + r.1@),
         r.2@ <= ps(evs@, r.0 as int, e) - ps(evs@, q as int, e) + 5,
+        r.0 == q + 1 ==> evs@[q as int].kind == crate::element::Kind::CharData,
+        r.0 == q && q < evs@.len() ==> evs@[q as int].kind != crate::element::Kind::CharData,
 {
     hide(tiles);
     proof {
@@ -605,19 +613,20 @@ pub open spec fn rsum(rts: Seq<Option<Vec<u32>>>, n: int) -> nat
     }
 }
 
-/// **The replacement text `r`, wrapped and read as an element**, kept when it reads as one with
-/// `<a>` first and an end tag last. At most `42 * |r| + 360` steps.
+/// **The replacement text `r`, wrapped and read as an element**, kept when it reads as one
+/// whose first event ends after `<a>`; always when `<a>r</a>` is an element. At most
+/// `42 * |r| + 360` steps.
 fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
     ensures
         res.0.ok ==> rt_text_ok(res.0, r@),
+        pruvo_spec::element::p_element()(crate::rtrefs::wrap(r@)) ==> res.0.ok,
         res.1@ <= 42 * r@.len() + 360,
 {
     let (w, Ghost(c1)) = crate::rtrefs::wrap_x(r);
     let (e, evs, atts, Ghost(c2)) = crate::element::rec_element(w.as_slice(), 0);
     let len = w.len();
     let ok = match e {
-        Some(k) => k == len && evs.len() >= 2 && matches!(evs[0].kind, crate::element::Kind::STag) && evs[0].end == 3 && matches!(evs[evs.len()
-            - 1].kind, crate::element::Kind::ETag),
+        Some(k) => k == len && evs.len() >= 2 && evs[0].end == 3,
         None => false,
     };
     proof {
@@ -626,8 +635,23 @@ fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
             assert(k <= len);
         }
         assert(c2 <= 40 * len + 56);
-        if ok {
-            assert(evs@.last() == evs@[evs@.len() - 1]);
+        if pruvo_spec::element::p_element()(w@) {
+            assert(w@.subrange(0, len as int) =~= w@);
+            assert(e == Some(len));
+            crate::typematch::lemma_tiles_nonempty(w@, evs@, 0, len as int);
+            let e0 = evs@[0];
+            assert(event_ok(w@, e0) && e0.start == 0);
+            crate::typematch::lemma_first_tag(w@, e0, len as int);
+            crate::rtrefs::lemma_open_a();
+            assert(w@.subrange(0, 3) =~= crate::rtrefs::open_a());
+            if e0.kind == Kind::EmptyTag {
+                assert(!p_stag()(w@.subrange(0, 3)));
+            }
+            assert(kind_lang(e0.kind) == p_stag());
+            assert(e0.end == 3);
+            if evs@.len() == 1 {
+                assert(evs@.last() == e0);
+            }
         }
     }
     (RtW { w, evs, atts, ok }, Ghost(c1 + c2 + 1))
@@ -648,6 +672,8 @@ pub fn rt_texts(rts: &[Option<Vec<u32>>]) -> (r: (Vec<RtW>, Ghost<nat>))
             j <= rts@.len(),
             rw@.len() == j,
             forall|i: int| 0 <= i < j && (#[trigger] rw@[i]).ok ==> rts@[i] is Some && rt_text_ok(rw@[i], rts@[i]->Some_0@),
+            forall|i: int|
+                0 <= i < j && rts@[i] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(rts@[i]->Some_0@)) ==> (#[trigger] rw@[i]).ok,
             cost <= 100 * rsum(rts@, j as int) + 400 * j + 1,
         decreases rts@.len() - j,
     {

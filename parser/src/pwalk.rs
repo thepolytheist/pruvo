@@ -45,7 +45,7 @@ pub open spec fn rate(kn: nat) -> nat {
 }
 
 /// The document element's frame, from its start tag.
-pub open spec fn root_frame(g: G, ev: Event, n: Seq<u32>, ats: Seq<RawAttribute>) -> Fr {
+pub open spec fn root_frame(g: G, ev: Event, n: Seq<u32>, ats: Seq<RawAttribute>, hi: int) -> Fr {
     Fr {
         ti: 0,
         rf: false,
@@ -63,12 +63,14 @@ pub open spec fn root_frame(g: G, ev: Event, n: Seq<u32>, ats: Seq<RawAttribute>
         r: Seq::empty(),
         rpre: seq![TEvent::Start(n, ats)],
         racc: Seq::empty(),
+        hi,
+        ke: g.e0,
     }
 }
 
 /// The walk begins with the document element's frame.
 #[verifier::spinoff_prover]
-proof fn lemma_root(g: G, out: Seq<EventX>, n: Seq<u32>, ats: Seq<RawAttribute>, x: XF)
+proof fn lemma_root(g: G, out: Seq<EventX>, n: Seq<u32>, ats: Seq<RawAttribute>, x: XF, hi: int)
     requires
         g_ok(g),
         g.evs0[0].kind == Kind::STag,
@@ -78,7 +80,7 @@ proof fn lemma_root(g: G, out: Seq<EventX>, n: Seq<u32>, ats: Seq<RawAttribute>,
         run_ok(out, seq![TEvent::Start(n, ats)], Seq::empty()),
     ensures
         ({
-            let b = root_frame(g, g.evs0[0], n, ats);
+            let b = root_frame(g, g.evs0[0], n, ats, hi);
             &&& wbase(g, seq![x], seq![b])
             &&& b.i == pos(g, 0, 1)
             &&& b.dd >= g.evs0.len() - 1
@@ -91,7 +93,7 @@ proof fn lemma_root(g: G, out: Seq<EventX>, n: Seq<u32>, ats: Seq<RawAttribute>,
     hide(in_t_star);
     hide(run_ok);
     let ev = g.evs0[0];
-    let b = root_frame(g, ev, n, ats);
+    let b = root_frame(g, ev, n, ats, hi);
     lemma_text(g, 0);
     lemma_ps_next(g.t, g.evs0, g.i0, g.e0, 0);
     assert(event_ok(g.t, ev)) by {
@@ -356,7 +358,8 @@ pub fn tree_walk(
     let x0 = XF { ti: 0, q: 0, rf: false, pl: 1, f: f0 };
     let mut st: Vec<XF> = Vec::new();
     st.push(x0);
-    let ghost b = root_frame(g, ev0, nn, ats);
+    let ghost hroot: int = 0;
+    let ghost b = root_frame(g, ev0, nn, ats, hroot);
     proof {
         assert(out@.len() == 1) by {
             reveal(run_ok);
@@ -366,7 +369,7 @@ pub fn tree_walk(
         assert(run_ok(out@, seq![TEvent::Start(nn, ats)], Seq::empty())) by {
             reveal(run_ok);
         }
-        lemma_root(g, out@, nn, ats, x0);
+        lemma_root(g, out@, nn, ats, x0, hroot);
         assert(st@ == seq![x0]);
     }
     let ghost fb = seq![b];
@@ -495,6 +498,7 @@ pub fn tree_walk(
                 }
             },
             Kind::STag => {
+                let ghost hk: (int, int) = (0, 0);
                 let (r, Ghost(c), Ghost(tc)) = crate::ptag::push_elem(
                     &mut out,
                     &mut st,
@@ -509,6 +513,7 @@ pub fn tree_walk(
                     Ghost(bs),
                     Ghost(kp),
                     Ghost(k),
+                    Ghost(hk),
                 );
                 match r {
                     None => {
