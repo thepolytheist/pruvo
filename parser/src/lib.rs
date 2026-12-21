@@ -284,6 +284,7 @@ pub mod rtext;
 pub mod rtitems;
 pub mod rtrefs;
 pub mod seq;
+pub mod sizes;
 pub mod skeleton;
 pub mod sortnames;
 pub mod splitok;
