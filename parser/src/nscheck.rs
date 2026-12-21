@@ -12,9 +12,14 @@ use crate::sortnames::nm;
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
+use pruvo_spec::namespaces::Binding;
+#[cfg(verus_only)]
 use pruvo_spec::namespaces::{
-    lookup, ns_p_qname, prefix_declared, qname_parts, reserved_ok, xml_ns, xmlns_ns,
+    lookup, ns_p_qname, nsc_no_prefix_undeclaring_at, nsc_reserved_at, prefix_declared,
+    qname_parts, reserved_ok, xml_ns, xmlns_ns,
 };
+#[cfg(verus_only)]
+use pruvo_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -255,6 +260,68 @@ pub fn declared(tb: &Names, Ghost(env): Ghost<Seq<Bx>>, cur: &[usize], q: &[u32]
         assert(ok == (lookup(e, Some(p)) is Some));
     }
     (ok, Ghost(c0 + c1 + c2 + c3 + 1))
+}
+
+/// A `QName` has the prefix `xmlns` exactly when it starts with `xmlns:`.
+pub proof fn lemma_xmlns_prefix(n: Seq<u32>)
+    requires
+        ns_p_qname()(n),
+    ensures
+        (forall|l: Seq<u32>| !#[trigger] qname_parts(n, Some(str("xmlns")), l)) == !crate::nsptab::xp(n),
+{
+    reveal_strlit("xmlns");
+    reveal_strlit(":");
+    if crate::nsptab::xp(n) {
+        assert(crate::nsq::first_colon_at(n, 5));
+        crate::nsq::lemma_split(n, 5);
+        assert(n.subrange(0, 5) =~= str("xmlns"));
+        assert(qname_parts(n, Some(str("xmlns")), n.subrange(6, n.len() as int)));
+    } else {
+        assert forall|l: Seq<u32>| !#[trigger] qname_parts(n, Some(str("xmlns")), l) by {
+            if qname_parts(n, Some(str("xmlns")), l) {
+                assert(n == str("xmlns") + str(":") + l);
+                assert(n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && n[5] == 0x3A);
+            }
+        }
+    }
+}
+
+/// **Reserved Prefixes and No Prefix Undeclaring at a tag** are its name's prefix and what
+/// `decl_checks` finds of its declarations, the bindings `env[mark..]`.
+pub proof fn lemma_decl_rules(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, mark: int, e: Seq<Binding>, n: Seq<u32>, a: Seq<RawAttribute>)
+    requires
+        0 <= mark <= env.len(),
+        envv(u, v, env) == e,
+        e.subrange(mark, e.len() as int) == pruvo_spec::namespaces::decls_of(a),
+        ns_p_qname()(n),
+    ensures
+        nsc_reserved_at(e, n, a) == (!crate::nsptab::xp(n) && forall|i: int|
+            mark <= i < env.len() ==> reserved_ok(#[trigger] bview(u, v, env[i]))),
+        nsc_no_prefix_undeclaring_at(e, n, a) == forall|i: int|
+            mark <= i < env.len() && (#[trigger] bview(u, v, env[i])).0 is Some ==> bview(u, v, env[i]).1.len() > 0,
+{
+    let d = pruvo_spec::namespaces::decls_of(a);
+    lemma_xmlns_prefix(n);
+    assert forall|i: int| 0 <= i < d.len() implies #[trigger] d[i] == bview(u, v, env[mark + i]) by {
+        assert(d[i] == e.subrange(mark, e.len() as int)[i]);
+    }
+    assert((forall|i: int| 0 <= i < d.len() ==> reserved_ok(#[trigger] d[i])) == forall|i: int|
+        mark <= i < env.len() ==> reserved_ok(#[trigger] bview(u, v, env[i]))) by {
+        if forall|i: int| 0 <= i < d.len() ==> reserved_ok(#[trigger] d[i]) {
+            assert forall|i: int| mark <= i < env.len() implies reserved_ok(#[trigger] bview(u, v, env[i])) by {
+                assert(d[i - mark] == bview(u, v, env[i]));
+            }
+        }
+    }
+    assert((forall|i: int| 0 <= i < d.len() && (#[trigger] d[i]).0 is Some ==> d[i].1.len() > 0) == forall|i: int|
+        mark <= i < env.len() && (#[trigger] bview(u, v, env[i])).0 is Some ==> bview(u, v, env[i]).1.len() > 0) by {
+        if forall|i: int| 0 <= i < d.len() && (#[trigger] d[i]).0 is Some ==> d[i].1.len() > 0 {
+            assert forall|i: int| mark <= i < env.len() && (#[trigger] bview(u, v, env[i])).0 is Some implies bview(u, v, env[i]).1.len()
+                > 0 by {
+                assert(d[i - mark] == bview(u, v, env[i]));
+            }
+        }
+    }
 }
 
 } // verus!
