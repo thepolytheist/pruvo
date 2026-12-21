@@ -64,7 +64,7 @@ pub open spec fn vals_ok(ut: &Names, a: Seq<RawAttribute>) -> bool {
 }
 
 /// The attributes `a[..k+1]` declare what `a[..k]` do, and `a[k]`'s binding if it is one.
-proof fn lemma_decls_step(a: Seq<RawAttribute>, k: int)
+pub proof fn lemma_decls_step(a: Seq<RawAttribute>, k: int)
     requires
         0 <= k < a.len(),
     ensures

@@ -231,6 +231,7 @@ pub mod nsenv;
 pub mod nsmisc;
 pub mod nsname;
 pub mod nsoos;
+pub mod nsproc;
 pub mod nsptab;
 pub mod nsq;
 pub mod nsstage;
