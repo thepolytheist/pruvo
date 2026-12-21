@@ -11,8 +11,9 @@ tools (`workers.py`), and for every disagreement:
 3. writes each cluster as a candidate ledger entry, in the shape of `ledger/TEMPLATE.md`, under
    the output directory, for a person to triage. Nothing is filed in `ledger/` automatically.
 
-A document over the spec's expansion budget (`L`) is counted apart: the spec gives no verdict,
-so it is not a disagreement. A timeout or crash is reported, not minimized.
+A timeout or crash of any tool is reported, not minimized, whatever the spec's verdict. Otherwise
+a document over the spec's expansion budget (`L`) is counted apart: the spec gives no verdict,
+so it is not a disagreement.
 
 Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p pruvo-oracle
 --example suite_check`.
@@ -185,12 +186,14 @@ def main():
                 tally["agree"] += 1
                 continue
             pat = pattern(results)
-            if "L" in pat.split():
-                tally["over the spec's budget"] += 1
-                continue
+            # A worker's failure is recorded whatever the spec's verdict, a limit included:
+            # the budget exempts only the comparison of verdicts.
             if any(v in ("timeout", "crash") for v, _ in results):
                 tally["timeout or crash"] += 1
                 clusters[("TC", pat, "")].append((doc, results, where))
+                continue
+            if "L" in pat.split():
+                tally["over the spec's budget"] += 1
                 continue
             tally["disagree"] += 1
             sig = signature(results)
