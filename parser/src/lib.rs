@@ -223,6 +223,7 @@ pub mod nametrace;
 pub mod norec;
 pub mod normalize;
 pub mod nsatt;
+pub mod nscheck;
 pub mod nsdecl;
 pub mod nsdtd;
 pub mod nselem;
