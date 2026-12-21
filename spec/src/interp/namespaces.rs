@@ -410,7 +410,7 @@ pub proof fn lemma_qname_parts_unique(q: Seq<u32>, p1: Option<Seq<u32>>, l1: Seq
 }
 
 /// Where the colon of a prefixed name is.
-proof fn lemma_qname_parts_colon(q: Seq<u32>, p: Option<Seq<u32>>, l: Seq<u32>)
+pub proof fn lemma_qname_parts_colon(q: Seq<u32>, p: Option<Seq<u32>>, l: Seq<u32>)
     requires
         qname_parts(q, p, l),
     ensures
