@@ -887,6 +887,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
             Ok(v) => bytes_chars(x@) == Ok::<Seq<u32>, Rule>(v@),
             Err(e) => bytes_chars(x@) == Err::<Seq<u32>, Rule>(e),
         },
+        r.0 matches Ok(v) ==> v@.len() <= x@.len(),
         r.1@ <= 25 * x@.len() + 200,
 {
     let (d, m) = detect_bytes(x);

@@ -22,10 +22,20 @@ fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
 }
 
+/// A string, quoted with its quotes and backslashes escaped, so that no two strings or lists of
+/// them render alike; code points that are not characters as a list of numbers.
 fn s(v: &[u32]) -> String {
-    v.iter().filter_map(|&c| char::from_u32(c)).collect()
+    match v
+        .iter()
+        .map(|&c| char::from_u32(c))
+        .collect::<Option<String>>()
+    {
+        Some(t) => format!("{t:?}"),
+        None => format!("{v:?}"),
+    }
 }
 
+/// An optional string: `-` for none, which no quoted string renders as.
 fn o(v: &Option<Vec<u32>>) -> String {
     v.as_deref().map(s).unwrap_or_else(|| "-".into())
 }
@@ -106,7 +116,7 @@ fn outcome(r: &OutcomeX) -> String {
 fn agree(t: &[u32], b: Budget) -> String {
     let (got, _, _, _) = document_x(t, b, Ghost::assume_new());
     let want = document_result(t, b);
-    assert_eq!(outcome(&got), outcome(&want), "document {:?}", s(t));
+    assert_eq!(outcome(&got), outcome(&want), "document {}", s(t));
     outcome(&got)
 }
 
@@ -115,7 +125,7 @@ fn hand_picked() {
     let cases: Vec<(&str, &str)> = vec![
         (
             "<a/>",
-            "accept - ;  ; <{-}-:a [] [] [xml=http://www.w3.org/XML/1998/namespace]></> ; ",
+            r#"accept - ;  ; <{-}-:"a" [] [] ["xml"="http://www.w3.org/XML/1998/namespace"]></> ; "#,
         ),
         ("<a>", "reject P-1-DOCUMENT"),
         ("<a></b>", "reject WFC-ELEMENT-TYPE-MATCH"),
