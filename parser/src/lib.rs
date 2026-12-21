@@ -193,6 +193,7 @@ pub mod dntab;
 pub mod docmeas;
 pub mod docmodelx;
 pub mod docparts;
+pub mod docresult;
 pub mod docroots;
 pub mod doctype;
 pub mod document;
