@@ -210,7 +210,7 @@ pub fn add_key(kt: &mut Vec<u32>, ks: &mut Vec<Att>, mark: u32, n: &[u32], a: us
     ensures
         spans_ok(final(kt)@, final(ks)@, 0, final(ks)@.len() as int),
         final(ks)@ == old(ks)@.push(final(ks)@.last()),
-        final(kt)@.len() >= old(kt)@.len(),
+        final(kt)@.len() == old(kt)@.len() + 1 + (n@.len() - a),
         final(kt)@.subrange(0, old(kt)@.len() as int) == old(kt)@,
         att_name(final(kt)@, final(ks)@.last()) == seq![mark] + n@.subrange(a as int, n@.len() as int),
         r@ <= 2 * (n@.len() - a) + 4,
@@ -276,6 +276,36 @@ proof fn lemma_keys_grow(k1: Seq<u32>, k2: Seq<u32>, s1: Seq<Att>, s2: Seq<Att>,
     }
 }
 
+/// How long the keys of the attributes `a[..k]` may be, in all: each attribute's name and one.
+pub open spec fn ksz(a: Seq<RawAttribute>, k: int) -> nat
+    decreases k,
+{
+    if k <= 0 {
+        0
+    } else {
+        ksz(a, k - 1) + a[k - 1].name.len() + 1
+    }
+}
+
+/// The comparison costs of a prefix of the spans are what they were.
+proof fn lemma_wrange_prefix(s1: Seq<Att>, s2: Seq<Att>, k: int)
+    requires
+        0 <= k <= s1.len(),
+        k <= s2.len(),
+        s2.subrange(0, k) == s1.subrange(0, k),
+    ensures
+        crate::sortnames::wrange(s2, 0, k) == crate::sortnames::wrange(s1, 0, k),
+    decreases k,
+{
+    if k > 0 {
+        assert(s2[k - 1] == s2.subrange(0, k)[k - 1]);
+        assert(s1[k - 1] == s1.subrange(0, k)[k - 1]);
+        assert(s2.subrange(0, k - 1) == s2.subrange(0, k).subrange(0, k - 1));
+        assert(s1.subrange(0, k - 1) == s1.subrange(0, k).subrange(0, k - 1));
+        lemma_wrange_prefix(s1, s2, k - 1);
+    }
+}
+
 /// What the keys of the attributes `a[..k]` may cost, `m` prefixes in their table: per attribute,
 /// the test of its name, its colon, a search, and its key.
 pub open spec fn key_cost(m: nat, a: Seq<RawAttribute>, k: int) -> nat
@@ -309,6 +339,9 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
         atts_ok(tb, attxs(atts@)),
     ensures
         keys_ok(ut.u@, ut.v@, e, attxs(atts@), r.0@, r.1@, r.2@, atts@.len() as int),
+        crate::sortnames::wrange(r.1@, 0, r.1@.len() as int) == r.0@.len() + 2 * r.1@.len(),
+        r.0@.len() <= ksz(attxs(atts@), atts@.len() as int),
+        r.1@.len() <= atts@.len(),
         r.3@ <= key_cost(tb.v@.len() as nat, attxs(atts@), atts@.len() as int) + 1,
 {
     let ghost a = attxs(atts@);
@@ -344,6 +377,9 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
             atts_ok(tb, a),
             k <= atts@.len(),
             keys_ok(uu, uv, e, a, kt@, ks@, idx, k as int),
+            crate::sortnames::wrange(ks@, 0, ks@.len() as int) == kt@.len() + 2 * ks@.len(),
+            kt@.len() <= ksz(a, k as int),
+            ks@.len() <= k,
             cost <= key_cost(m, a, k as int) + 1,
             forall|id: usize|
                 id < v.len() ==> #[trigger] lookup(e, Some(nm(u, v, id as int))) == if last_of(env@, id, env@.len() as int) >= 0 {
@@ -480,6 +516,16 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
             }
         }
         proof {
+            assert(ksz(a, k + 1) == ksz(a, k as int) + q.len() + 1);
+            if ks@.len() > ks0.len() {
+                assert(ks@.len() == ks0.len() + 1);
+                assert(ks@.subrange(0, ks0.len() as int) =~= ks0);
+                assert(crate::sortnames::wrange(ks@, 0, ks@.len() as int) == crate::sortnames::wrange(ks@, 0, ks0.len() as int)
+                    + crate::sortnames::w1(ks@, ks0.len() as int));
+                assert(ks0.subrange(0, ks0.len() as int) =~= ks0);
+                lemma_wrange_prefix(ks0, ks@, ks0.len() as int);
+                assert(crate::sortnames::w1(ks@, ks0.len() as int) == att_name(kt@, ks@[ks0.len() as int]).len() + 2);
+            }
             // The keys so far keep their names, and the new one, if any, is attribute `k`'s.
             assert forall|p: int| 0 <= p < idx0.len() implies att_name(kt@, ks@[p]) == att_name(kt0, ks0[p]) && idx[p] == idx0[p] by {
                 if idx.len() > idx0.len() {
