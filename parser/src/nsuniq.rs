@@ -288,7 +288,7 @@ pub open spec fn ksz(a: Seq<RawAttribute>, k: int) -> nat
 }
 
 /// The comparison costs of a prefix of the spans are what they were.
-proof fn lemma_wrange_prefix(s1: Seq<Att>, s2: Seq<Att>, k: int)
+pub proof fn lemma_wrange_prefix(s1: Seq<Att>, s2: Seq<Att>, k: int)
     requires
         0 <= k <= s1.len(),
         k <= s2.len(),

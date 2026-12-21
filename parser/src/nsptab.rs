@@ -87,9 +87,13 @@ pub fn add_tail(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32], a: usize) -> (r:
     ensures
         spans_ok(final(u)@, final(sp)@, 0, final(sp)@.len() as int),
         old(u)@.len() <= final(u)@.len(),
+        final(u)@.len() == old(u)@.len() + (n@.len() - a),
         final(u)@.subrange(0, old(u)@.len() as int) == old(u)@,
         final(sp)@ == old(sp)@.push(final(sp)@.last()),
+        final(sp)@.last().start == old(u)@.len() && final(sp)@.last().name_end == final(u)@.len(),
         crate::atts::att_name(final(u)@, final(sp)@.last()) == n@.subrange(a as int, n@.len() as int),
+        crate::sortnames::wrange(final(sp)@, 0, final(sp)@.len() as int) == crate::sortnames::wrange(old(sp)@, 0, old(sp)@.len() as int)
+            + (n@.len() - a) + 2,
         r@ <= 2 * (n@.len() - a) + 2,
 {
     let ghost u0 = u@;
@@ -118,6 +122,9 @@ pub fn add_tail(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32], a: usize) -> (r:
     proof {
         assert(sp@ =~= sp0.push(s));
         assert(sp@.last() == s);
+        assert(sp@.subrange(0, sp0.len() as int) =~= sp0);
+        assert(sp0.subrange(0, sp0.len() as int) =~= sp0);
+        crate::nsuniq::lemma_wrange_prefix(sp0, sp@, sp0.len() as int);
         assert(crate::atts::att_name(u@, s) == u@.subrange(st as int, u@.len() as int));
         assert forall|y: int| 0 <= y < sp@.len() implies (#[trigger] sp@[y]).start <= sp@[y].name_end <= u@.len() by {
             if y < sp0.len() {
@@ -138,7 +145,10 @@ pub fn add_prefix(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32]) -> (r: Ghost<n
         old(u)@.len() <= final(u)@.len(),
         final(u)@.subrange(0, old(u)@.len() as int) == old(u)@,
         final(sp)@ == old(sp)@.push(final(sp)@.last()),
+        final(u)@.len() == old(u)@.len() + (n@.len() - 6),
         crate::atts::att_name(final(u)@, final(sp)@.last()) == n@.subrange(6, n@.len() as int),
+        crate::sortnames::wrange(final(sp)@, 0, final(sp)@.len() as int) == crate::sortnames::wrange(old(sp)@, 0, old(sp)@.len() as int)
+            + (n@.len() - 6) + 2,
         r@ <= 2 * n@.len() + 2,
 {
     add_tail(u, sp, n, 6)
@@ -153,6 +163,9 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
         spans_ok(r.0@, r.1@, 0, r.1@.len() as int),
         pt_has(r.0@, r.1@, evv(v@), v@.len() as int),
         r.2@ <= 3 * esz(evv(v@), v@.len() as int) + 1,
+        r.0@.len() <= esz(evv(v@), v@.len() as int),
+        r.1@.len() <= esz(evv(v@), v@.len() as int),
+        crate::sortnames::wrange(r.1@, 0, r.1@.len() as int) == r.0@.len() + 2 * r.1@.len(),
 {
     let ghost e = evv(v@);
     let mut u: Vec<u32> = Vec::new();
@@ -167,6 +180,9 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
             spans_ok(u@, sp@, 0, sp@.len() as int),
             pt_has(u@, sp@, e, i as int),
             cost <= 3 * esz(e, i as int) + 1,
+            u@.len() <= esz(e, i as int),
+            sp@.len() <= esz(e, i as int),
+            crate::sortnames::wrange(sp@, 0, sp@.len() as int) == u@.len() + 2 * sp@.len(),
         decreases v@.len() - i,
     {
         let ghost ei = e[i as int];
@@ -196,6 +212,9 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                         forall|k2: int|
                             0 <= k2 < k && xp(#[trigger] ra[k2].name) ==> in_list(u@, sp@, ra[k2].name.subrange(6, ra[k2].name.len() as int)),
                         cost <= cs + 3 * asz(ra, k as int),
+                        u@.len() <= esz(e, i as int) + asz(ra, k as int),
+                        sp@.len() <= esz(e, i as int) + asz(ra, k as int),
+                        crate::sortnames::wrange(sp@, 0, sp@.len() as int) == u@.len() + 2 * sp@.len(),
                     decreases a@.len() - k,
                 {
                     let n = &a[k].0;
@@ -314,6 +333,9 @@ pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
         spans_ok(r.0@, r.1@, 0, r.1@.len() as int),
         vt_has(r.0@, r.1@, evv(v@), v@.len() as int),
         r.2@ <= 3 * vsz(evv(v@), v@.len() as int) + 1,
+        r.0@.len() <= vsz(evv(v@), v@.len() as int),
+        r.1@.len() <= vsz(evv(v@), v@.len() as int),
+        crate::sortnames::wrange(r.1@, 0, r.1@.len() as int) == r.0@.len() + 2 * r.1@.len(),
 {
     let ghost e = evv(v@);
     let mut u: Vec<u32> = Vec::new();
@@ -328,6 +350,9 @@ pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
             spans_ok(u@, sp@, 0, sp@.len() as int),
             vt_has(u@, sp@, e, i as int),
             cost <= 3 * vsz(e, i as int) + 1,
+            u@.len() <= vsz(e, i as int),
+            sp@.len() <= vsz(e, i as int),
+            crate::sortnames::wrange(sp@, 0, sp@.len() as int) == u@.len() + 2 * sp@.len(),
         decreases v@.len() - i,
     {
         let ghost ei = e[i as int];
@@ -357,6 +382,9 @@ pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                         forall|k2: int|
                             0 <= k2 < k && dn(#[trigger] ra[k2].name) ==> in_list(u@, sp@, ra[k2].value),
                         cost <= cs + 3 * avsz(ra, k as int),
+                        u@.len() <= vsz(e, i as int) + avsz(ra, k as int),
+                        sp@.len() <= vsz(e, i as int) + avsz(ra, k as int),
+                        crate::sortnames::wrange(sp@, 0, sp@.len() as int) == u@.len() + 2 * sp@.len(),
                     decreases a@.len() - k,
                 {
                     let n = &a[k].0;
