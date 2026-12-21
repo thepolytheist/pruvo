@@ -139,8 +139,15 @@ The project is built in layers, and today only the first one has real code:
   the walk's tables from what expansion found and runs the walk, which is proven to return the
   document's tree (`ptdoc.rs`). The four namespace constraints are then checked in one pass over
   the tree's events (`nsx.rs`), keeping the bindings in scope on a stack with, for each prefix,
-  where its innermost binding is, so that looking a prefix up is one step (`nsenv.rs`). Turning the
-  tree into the final document is still to come. Most of the recognizers are proven to find exactly where the
+  where its innermost binding is, so that looking a prefix up is one step (`nsenv.rs`). A second
+  pass with the same stack turns the events into the model's (`nsproc.rs`): each start tag's names
+  in their namespaces, its declarations, and the bindings in scope at it, each tag's worked out from its
+  parent's (`nsscope.rs`), so shadowed bindings are never looked at again. With the XML declaration's
+  values (`declvals.rs`) and the comments and PIs around the document element (`docparts.rs`), that
+  makes the document's model (`docmodelx.rs`). `docresult.rs` joins it all into the parser's
+  outcome for a whole document, proven to be the spec's, given sizes the entry point is still to
+  establish (`stage_sizes_ok`); the entry point that decodes bytes and checks them is still to come.
+  Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` will hold a C interface that looks like libxml2's.

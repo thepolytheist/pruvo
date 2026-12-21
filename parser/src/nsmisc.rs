@@ -112,7 +112,7 @@ proof fn lemma_pi_step(u: Seq<u32>, i: int, k: int, out: Seq<RawNode>) -> (out2:
 /// White space in the run, character by character: the scan goes past it with the same trace.
 // `t` is read only by the contract and the proof, which normal builds erase.
 #[allow(unused_variables)]
-fn scan_space(t: &[u32], i: usize, e: usize, Ghost(a): Ghost<int>, Ghost(b): Ghost<int>, Ghost(out): Ghost<Seq<RawNode>>) -> (c: Ghost<nat>)
+pub fn scan_space(t: &[u32], i: usize, e: usize, Ghost(a): Ghost<int>, Ghost(b): Ghost<int>, Ghost(out): Ghost<Seq<RawNode>>) -> (c: Ghost<nat>)
     requires
         0 <= a <= i <= e <= b <= t@.len(),
         pruvo_spec::common::p_s()(t@.subrange(i as int, e as int)),
@@ -145,7 +145,7 @@ fn scan_space(t: &[u32], i: usize, e: usize, Ghost(a): Ghost<int>, Ghost(b): Gho
 }
 
 /// The facts of `items_tile` about item `q`.
-proof fn lemma_item_at(t: Seq<u32>, v: Seq<Item>, a: int, b: int, q: int)
+pub proof fn lemma_item_at(t: Seq<u32>, v: Seq<Item>, a: int, b: int, q: int)
     requires
         items_tile(t, v, a, b, misc_kind()),
         0 <= q < v.len(),
@@ -324,7 +324,7 @@ proof fn lemma_xml_decl_of(s: Seq<u32>, d: pruvo_spec::model::XmlDeclaration)
 }
 
 /// A `doctypedecl` is not empty.
-proof fn lemma_dt_nonempty(x: Seq<u32>)
+pub proof fn lemma_dt_nonempty(x: Seq<u32>)
     ensures
         !pruvo_spec::entities::doctypedecl_with(x)(Seq::<u32>::empty()),
 {

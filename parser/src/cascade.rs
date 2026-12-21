@@ -465,7 +465,7 @@ pub fn upto_limits_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (U
 }
 
 /// A document `upto_oos` does not decide meets `OUT-OF-SCOPE-UNREAD-ENTITY`'s condition.
-proof fn lemma_oos_passed(s0: Seq<u32>, b: Budget)
+pub proof fn lemma_oos_passed(s0: Seq<u32>, b: Budget)
     requires
         upto_oos(s0, b) is None,
     ensures
@@ -485,6 +485,40 @@ proof fn lemma_oos_passed(s0: Seq<u32>, b: Budget)
     hide(wfc_no_external_entity_references);
     hide(wfc_no_lt_in_attribute_values);
     hide(le_norm);
+}
+
+/// **After the tree's limits**: a document `upto_limits` does not decide has its names as `QName`s
+/// and reads no unread reference, and its outcome is its first namespace constraint broken, else
+/// its model.
+pub proof fn lemma_limits_passed(s0: Seq<u32>, b: Budget)
+    requires
+        upto_limits(s0, b) is None,
+    ensures
+        !out_of_scope_unread(s0),
+        ns_qnames(s0),
+        spec_document_result(s0, b) == if pruvo_spec::outcome::nsc_rule_of(s0) is Some {
+            Outcome::NotWellFormed(pruvo_spec::outcome::nsc_rule_of(s0)->Some_0)
+        } else {
+            Outcome::Accepted(pruvo_spec::outcome::document_of(s0))
+        },
+{
+    hide(p_document);
+    hide(spec_int_subset_result);
+    hide(cat);
+    hide(star);
+    hide(spec_expansion_result);
+    hide(entities_element_type_match);
+    hide(ns_qnames);
+    hide(ns_ncnames);
+    hide(out_of_scope_unread);
+    hide(wfc_entity_declared);
+    hide(wfc_parsed_entity);
+    hide(wfc_no_external_entity_references);
+    hide(wfc_no_lt_in_attribute_values);
+    hide(le_norm);
+    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(pruvo_spec::outcome::nsc_rule_of);
+    hide(pruvo_spec::outcome::document_of);
 }
 
 } // verus!

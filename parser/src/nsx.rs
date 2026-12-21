@@ -309,7 +309,7 @@ pub open spec fn verdicts(f: (bool, bool, bool, bool), all: Seq<TEvent>, i: int,
 }
 
 /// An attribute list is no longer than it weighs.
-proof fn lemma_alen(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
+pub proof fn lemma_alen(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
     requires
         0 <= k <= a.len(),
     ensures
@@ -322,7 +322,7 @@ proof fn lemma_alen(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
 }
 
 /// The stack cut back to its first `k` bindings stands for the first `k` bindings.
-proof fn lemma_envv_prefix(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, k: int)
+pub proof fn lemma_envv_prefix(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, k: int)
     requires
         0 <= k <= env.len(),
     ensures
@@ -518,7 +518,7 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
 }
 
 /// The events weigh more the more there are.
-proof fn lemma_vsz_mono(e: Seq<TEvent>, i: int, j: int)
+pub proof fn lemma_vsz_mono(e: Seq<TEvent>, i: int, j: int)
     requires
         0 <= i <= j,
     ensures

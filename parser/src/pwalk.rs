@@ -299,6 +299,22 @@ proof fn lemma_rem_less(g: G, x: XF, q: int, q2: int)
         reveal_with_fuel(ew, 1);
     }
     assert((l - q) * e == e + (l - q - 1) * e) by (nonlinear_arith);
+    assert(rem(g, x, q) == (l - q) * e);
+    if q + 1 < l {
+        assert((l - q - 1) * e >= 0) by (nonlinear_arith)
+            requires
+                q + 1 < l,
+                e >= 1,
+        ;
+        assert(rem(g, x, q + 1) == (l - q - 1) * e);
+    } else {
+        assert(rem(g, x, q + 1) == 0);
+        assert(l - q == 1);
+        assert((l - q) * e == e) by (nonlinear_arith)
+            requires
+                l - q == 1,
+        ;
+    }
     if q2 < l {
         assert((l - q2) * e < (l - q) * e) by (nonlinear_arith)
             requires
