@@ -27,6 +27,7 @@ use pruvo_spec::interp::content::Event as TEvent;
 use pruvo_spec::interp::namespaces::ev_ok;
 #[cfg(verus_only)]
 use pruvo_spec::namespaces::{Binding, ElemCheck, decls_of, nsc_check, qnames_check, root_env};
+use pruvo_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -527,6 +528,53 @@ proof fn lemma_vsz_mono(e: Seq<TEvent>, i: int, j: int)
     if i < j {
         lemma_vsz_mono(e, i, j - 1);
     }
+}
+
+/// The verdict over a tree's events is the tree's (`interp::namespaces::lemma_ev_elem`).
+pub proof fn lemma_ev_tree(c: ElemCheck, all: Seq<TEvent>, e: pruvo_spec::tree::RawElement)
+    requires
+        all == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
+    ensures
+        ev_ok(c, root_env(), Seq::empty(), all) == pruvo_spec::namespaces::elem_all(c, root_env(), e),
+{
+    pruvo_spec::interp::namespaces::lemma_ev_elem(c, root_env(), Seq::empty(), e, Seq::empty());
+    assert(all + Seq::<TEvent>::empty() =~= all);
+    reveal_with_fuel(ev_ok, 1);
+}
+
+/// **The first namespace constraint the tree `e` breaks** (`namespaces::nsc_violation`), from its
+/// events `v`, when its names are `QName`s (`namespaces::tree_qnames`).
+pub fn nsc_violation_of(v: &[EventX], Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: (Option<Rule>, Ghost<nat>, Ghost<nat>, Ghost<nat>))
+    requires
+        evv(v@) == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
+        pruvo_spec::namespaces::tree_qnames(e),
+        vsz(evv(v@), v@.len() as int) + 64 < UMAX,
+    ensures
+        r.0 == pruvo_spec::namespaces::nsc_violation(e),
+        r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
+        r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
+        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,
+{
+    proof {
+        lemma_ev_tree(qnames_check(), evv(v@), e);
+        lemma_ev_tree(nsc_check(0), evv(v@), e);
+        lemma_ev_tree(nsc_check(1), evv(v@), e);
+        lemma_ev_tree(nsc_check(2), evv(v@), e);
+        lemma_ev_tree(nsc_check(3), evv(v@), e);
+    }
+    let (f, c, m, mu) = nsc_pass(v);
+    let r = if !f.0 {
+        Some(Rule::NscReservedPrefixesAndNamespaceNames)
+    } else if !f.1 {
+        Some(Rule::NscPrefixDeclared)
+    } else if !f.2 {
+        Some(Rule::NscNoPrefixUndeclaring)
+    } else if !f.3 {
+        Some(Rule::NscAttributesUnique)
+    } else {
+        None
+    };
+    (r, c, m, mu)
 }
 
 } // verus!
