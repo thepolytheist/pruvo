@@ -58,7 +58,7 @@ pub open spec fn pt_has(u: Seq<u32>, sp: Seq<Att>, e: Seq<TEvent>, i: int) -> bo
 }
 
 /// Growing the text keeps the spans' names: what was in the table still is.
-proof fn lemma_grow(u1: Seq<u32>, u2: Seq<u32>, sp1: Seq<Att>, sp2: Seq<Att>, n: Seq<u32>)
+pub proof fn lemma_grow(u1: Seq<u32>, u2: Seq<u32>, sp1: Seq<Att>, sp2: Seq<Att>, n: Seq<u32>)
     requires
         spans_ok(u1, sp1, 0, sp1.len() as int),
         u1.len() <= u2.len(),
@@ -78,8 +78,57 @@ proof fn lemma_grow(u1: Seq<u32>, u2: Seq<u32>, sp1: Seq<Att>, sp2: Seq<Att>, n:
     }
 }
 
-/// **Appends the prefix the name `n` declares** to the table: its characters after `xmlns:` to the
-/// text, and their span. Two steps a character, and two.
+/// **Appends `n[a..]` to the table**: its characters to the text, and their span. Two steps a
+/// character, and two.
+pub fn add_tail(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32], a: usize) -> (r: Ghost<nat>)
+    requires
+        a <= n@.len(),
+        spans_ok(old(u)@, old(sp)@, 0, old(sp)@.len() as int),
+    ensures
+        spans_ok(final(u)@, final(sp)@, 0, final(sp)@.len() as int),
+        old(u)@.len() <= final(u)@.len(),
+        final(u)@.subrange(0, old(u)@.len() as int) == old(u)@,
+        final(sp)@ == old(sp)@.push(final(sp)@.last()),
+        crate::atts::att_name(final(u)@, final(sp)@.last()) == n@.subrange(a as int, n@.len() as int),
+        r@ <= 2 * (n@.len() - a) + 2,
+{
+    let ghost u0 = u@;
+    let st = u.len();
+    let mut x: usize = a;
+    while x < n.len()
+        invariant
+            a <= x <= n@.len(),
+            st == u0.len(),
+            u@.len() == st + (x - a),
+            u@.subrange(0, st as int) == u0,
+            u@.subrange(st as int, u@.len() as int) == n@.subrange(a as int, x as int),
+        decreases n@.len() - x,
+    {
+        let ghost ub = u@;
+        u.push(n[x]);
+        proof {
+            assert(u@.subrange(0, st as int) =~= ub.subrange(0, st as int));
+            assert(u@.subrange(st as int, u@.len() as int) =~= n@.subrange(a as int, x + 1));
+        }
+        x += 1;
+    }
+    let s = Att { start: st, name_end: u.len(), end: u.len() };
+    let ghost sp0 = sp@;
+    sp.push(s);
+    proof {
+        assert(sp@ =~= sp0.push(s));
+        assert(sp@.last() == s);
+        assert(crate::atts::att_name(u@, s) == u@.subrange(st as int, u@.len() as int));
+        assert forall|y: int| 0 <= y < sp@.len() implies (#[trigger] sp@[y]).start <= sp@[y].name_end <= u@.len() by {
+            if y < sp0.len() {
+                assert(sp@[y] == sp0[y]);
+            }
+        }
+    }
+    Ghost((2 * (n.len() - a) + 2) as nat)
+}
+
+/// **Appends the prefix the name `n` declares** to the table: its characters after `xmlns:`.
 pub fn add_prefix(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32]) -> (r: Ghost<nat>)
     requires
         xp(n@),
@@ -92,40 +141,7 @@ pub fn add_prefix(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32]) -> (r: Ghost<n
         crate::atts::att_name(final(u)@, final(sp)@.last()) == n@.subrange(6, n@.len() as int),
         r@ <= 2 * n@.len() + 2,
 {
-    let ghost u0 = u@;
-    let st = u.len();
-    let mut x: usize = 6;
-    while x < n.len()
-        invariant
-            6 <= x <= n@.len(),
-            st == u0.len(),
-            u@.len() == st + (x - 6),
-            u@.subrange(0, st as int) == u0,
-            u@.subrange(st as int, u@.len() as int) == n@.subrange(6, x as int),
-        decreases n@.len() - x,
-    {
-        let ghost ub = u@;
-        u.push(n[x]);
-        proof {
-            assert(u@.subrange(0, st as int) =~= ub.subrange(0, st as int));
-            assert(u@.subrange(st as int, u@.len() as int) =~= n@.subrange(6, x + 1));
-        }
-        x += 1;
-    }
-    let a = Att { start: st, name_end: u.len(), end: u.len() };
-    let ghost sp0 = sp@;
-    sp.push(a);
-    proof {
-        assert(sp@ =~= sp0.push(a));
-        assert(sp@.last() == a);
-        assert(crate::atts::att_name(u@, a) == u@.subrange(st as int, u@.len() as int));
-        assert forall|y: int| 0 <= y < sp@.len() implies (#[trigger] sp@[y]).start <= sp@[y].name_end <= u@.len() by {
-            if y < sp0.len() {
-                assert(sp@[y] == sp0[y]);
-            }
-        }
-    }
-    Ghost((2 * (n.len() - 6) + 2) as nat)
+    add_tail(u, sp, n, 6)
 }
 
 /// **The prefixes the events `v` declare**, as the names of the spans `r.1` of the text `r.0`. At
@@ -240,6 +256,167 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
             proof {
                 assert(!(e[i as int] is Start));
                 assert(esz(e, i + 1) == esz(e, i as int) + 1);
+                cost = cost + 1;
+            }
+        }
+        i += 1;
+    }
+    (u, sp, Ghost(cost))
+}
+
+
+/// The name `a` declares a namespace: it is `xmlns`, or starts with `xmlns:`.
+pub open spec fn dn(a: Seq<u32>) -> bool {
+    ||| a.len() == 5 && a[0] == 0x78 && a[1] == 0x6D && a[2] == 0x6C && a[3] == 0x6E && a[4] == 0x73
+    ||| xp(a)
+}
+
+/// What the attributes `a[..k]` weigh with their values: each one step, its name's length and its
+/// value's.
+pub open spec fn avsz(a: Seq<RawAttribute>, k: int) -> nat
+    decreases k,
+{
+    if k <= 0 {
+        0
+    } else {
+        avsz(a, k - 1) + a[k - 1].name.len() + a[k - 1].value.len() + 1
+    }
+}
+
+/// What the events `e[..i]` weigh with their attributes' values.
+pub open spec fn vsz(e: Seq<TEvent>, i: int) -> nat
+    decreases i,
+{
+    if i <= 0 {
+        0
+    } else {
+        vsz(e, i - 1) + 1 + match e[i - 1] {
+            TEvent::Start(_, a) => avsz(a, a.len() as int),
+            _ => 0,
+        }
+    }
+}
+
+/// The namespace names the start tags among the events `e[..i]` declare are in the table.
+pub open spec fn vt_has(u: Seq<u32>, sp: Seq<Att>, e: Seq<TEvent>, i: int) -> bool {
+    forall|j: int, k: int|
+        0 <= j < i && #[trigger] e[j] is Start && 0 <= k < e[j]->Start_1.len() && dn(#[trigger] e[j]->Start_1[k].name)
+            ==> in_list(u, sp, e[j]->Start_1[k].value)
+}
+
+/// **The namespace names the events `v` declare**: the values of their `xmlns` and `xmlns:`
+/// attributes, as the names of the spans `r.1` of the text `r.0`. At most three steps per character
+/// of an attribute's name and value, and per attribute and per event.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
+    ensures
+        spans_ok(r.0@, r.1@, 0, r.1@.len() as int),
+        vt_has(r.0@, r.1@, evv(v@), v@.len() as int),
+        r.2@ <= 3 * vsz(evv(v@), v@.len() as int) + 1,
+{
+    let ghost e = evv(v@);
+    let mut u: Vec<u32> = Vec::new();
+    let mut sp: Vec<Att> = Vec::new();
+    let mut i: usize = 0;
+    let ghost mut cost: nat = 1;
+    while i < v.len()
+        invariant
+            e == evv(v@),
+            e.len() == v@.len(),
+            i <= v@.len(),
+            spans_ok(u@, sp@, 0, sp@.len() as int),
+            vt_has(u@, sp@, e, i as int),
+            cost <= 3 * vsz(e, i as int) + 1,
+        decreases v@.len() - i,
+    {
+        let ghost ei = e[i as int];
+        proof {
+            assert(ei == pruvo_spec::interp::build::ev_view(v@[i as int]));
+        }
+        let ghost cs = cost;
+        if let EventX::Start(_, a) = &v[i] {
+            {
+                let ghost ra = ei->Start_1;
+                proof {
+                    assert(ra == pruvo_spec::interp::attrs::attxs(a@));
+                }
+                let mut k: usize = 0;
+                while k < a.len()
+                    invariant
+                        e == evv(v@),
+                        e.len() == v@.len(),
+                        i < v@.len(),
+                        ei == e[i as int],
+                        ei is Start,
+                        ra == ei->Start_1,
+                        ra == pruvo_spec::interp::attrs::attxs(a@),
+                        k <= a@.len(),
+                        spans_ok(u@, sp@, 0, sp@.len() as int),
+                        vt_has(u@, sp@, e, i as int),
+                        forall|k2: int|
+                            0 <= k2 < k && dn(#[trigger] ra[k2].name) ==> in_list(u@, sp@, ra[k2].value),
+                        cost <= cs + 3 * avsz(ra, k as int),
+                    decreases a@.len() - k,
+                {
+                    let n = &a[k].0;
+                    let val = &a[k].1;
+                    proof {
+                        assert(ra[k as int] == pruvo_spec::interp::attrs::attx(a@[k as int]));
+                        assert(ra[k as int].name == n@ && ra[k as int].value == val@);
+                    }
+                    if n.len() >= 5 && n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && (n.len() == 5 || n[5] == 0x3A) {
+                        let ghost u0 = u@;
+                        let ghost sp0 = sp@;
+                        let Ghost(c) = add_tail(&mut u, &mut sp, val.as_slice(), 0);
+                        proof {
+                            assert(val@.subrange(0, val@.len() as int) =~= val@);
+                        }
+                        proof {
+                            assert(sp@.subrange(0, sp0.len() as int) =~= sp0);
+                            assert forall|j: int, k3: int|
+                                0 <= j < i && #[trigger] e[j] is Start && 0 <= k3 < e[j]->Start_1.len() && dn(
+                                    #[trigger] e[j]->Start_1[k3].name,
+                                ) implies in_list(u@, sp@, e[j]->Start_1[k3].value) by {
+                                lemma_grow(u0, u@, sp0, sp@, e[j]->Start_1[k3].value);
+                            }
+                            assert forall|k2: int| 0 <= k2 <= k && dn(#[trigger] ra[k2].name) implies in_list(u@, sp@, ra[k2].value) by {
+                                if k2 < k {
+                                    lemma_grow(u0, u@, sp0, sp@, ra[k2].value);
+                                } else {
+                                    assert(crate::atts::att_name(u@, sp@[sp@.len() - 1]) == ra[k2].value);
+                                }
+                            }
+                            cost = cost + c + 1;
+                        }
+                    } else {
+                        proof {
+                            cost = cost + 1;
+                        }
+                    }
+                    proof {
+                        assert(avsz(ra, k + 1) == avsz(ra, k as int) + n@.len() + val@.len() + 1);
+                    }
+                    k += 1;
+                }
+                proof {
+                    assert(ra.len() == a@.len());
+                    assert(vsz(e, i + 1) == vsz(e, i as int) + 1 + avsz(ra, ra.len() as int));
+                    assert forall|j: int, k3: int|
+                        0 <= j < i + 1 && #[trigger] e[j] is Start && 0 <= k3 < e[j]->Start_1.len() && dn(
+                            #[trigger] e[j]->Start_1[k3].name,
+                        ) implies in_list(u@, sp@, e[j]->Start_1[k3].value) by {
+                        if j == i {
+                            assert(e[j]->Start_1[k3] == ra[k3]);
+                        }
+                    }
+                    cost = cost + 1;
+                }
+            }
+        } else {
+            proof {
+                assert(!(e[i as int] is Start));
+                assert(vsz(e, i + 1) == vsz(e, i as int) + 1);
                 cost = cost + 1;
             }
         }
