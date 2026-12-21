@@ -231,6 +231,7 @@ pub mod nsmisc;
 pub mod nsname;
 pub mod nsoos;
 pub mod nsptab;
+pub mod nsq;
 pub mod nsstage;
 pub mod nstree;
 pub mod nswalk;
