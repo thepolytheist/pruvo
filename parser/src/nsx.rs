@@ -244,7 +244,7 @@ pub fn ns_setup(v: &[EventX]) -> (r: (NsSetup, Ghost<nat>))
             lemma_clog_le(n);
         }
     }
-    (NsSetup { tb, ut, k, env, cur }, Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + m + 2) as nat))
+    (NsSetup { tb, ut, k, env, cur }, Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + 2 * m + 4) as nat))
 }
 
 /// `ev_ok` at a start tag: the check of the tag in its scope, then the rest in that scope.
