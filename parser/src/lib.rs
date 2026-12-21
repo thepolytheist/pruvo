@@ -236,6 +236,7 @@ pub mod nsq;
 pub mod nsstage;
 pub mod nstag;
 pub mod nstree;
+pub mod nsuniq;
 pub mod nswalk;
 pub mod oosa;
 pub mod oosb;
