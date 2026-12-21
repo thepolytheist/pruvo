@@ -17,10 +17,20 @@ const BUDGET: Budget = Budget {
     max_size: 10_000_000,
 };
 
+/// A string, quoted with its quotes and backslashes escaped, so that no two strings or lists of
+/// them render alike; code points that are not characters as a list of numbers.
 fn s(v: &[u32]) -> String {
-    v.iter().filter_map(|&c| char::from_u32(c)).collect()
+    match v
+        .iter()
+        .map(|&c| char::from_u32(c))
+        .collect::<Option<String>>()
+    {
+        Some(t) => format!("{t:?}"),
+        None => format!("{v:?}"),
+    }
 }
 
+/// An optional string: `-` for none, which no quoted string renders as.
 fn o(v: &Option<Vec<u32>>) -> String {
     v.as_deref().map(s).unwrap_or_else(|| "-".into())
 }
@@ -123,11 +133,11 @@ fn hand_picked() {
     let cases: Vec<(Vec<u8>, &str)> = vec![
         (
             b"<a/>".to_vec(),
-            "accept - ;  ; <{-}-:a [] [] [xml=http://www.w3.org/XML/1998/namespace]></> ; ",
+            r#"accept - ;  ; <{-}-:"a" [] [] ["xml"="http://www.w3.org/XML/1998/namespace"]></> ; "#,
         ),
         (
             b"<a>\r\n</a>".to_vec(),
-            "accept - ;  ; <{-}-:a [] [] [xml=http://www.w3.org/XML/1998/namespace]>T(\n)</> ; ",
+            r#"accept - ;  ; <{-}-:"a" [] [] ["xml"="http://www.w3.org/XML/1998/namespace"]>T("\n")</> ; "#,
         ),
         (b"<a>".to_vec(), "reject P-1-DOCUMENT"),
         (b"<a>\xFF</a>".to_vec(), "reject ENC-ILLEGAL-BYTE-SEQUENCE"),
@@ -137,7 +147,7 @@ fn hand_picked() {
         ),
         (
             utf16le("<a/>"),
-            "accept - ;  ; <{-}-:a [] [] [xml=http://www.w3.org/XML/1998/namespace]></> ; ",
+            r#"accept - ;  ; <{-}-:"a" [] [] ["xml"="http://www.w3.org/XML/1998/namespace"]></> ; "#,
         ),
     ];
     for (x, want) in cases {
