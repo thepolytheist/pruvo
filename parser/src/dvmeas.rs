@@ -330,12 +330,13 @@ proof fn lemma_defs_step(lg: int, p: int, q: int, l: int, lv: int, k: int, cv0: 
     requires
         lg >= 0,
         0 <= lv <= l,
+        l >= 1,
         p >= 0,
         k <= defs_cost(lg, p, q),
         0 <= cv0 <= l + 1,
         0 <= cz <= value_cost(lv, lg) || cz == 1,
     ensures
-        k + cv0 + cz + 2 <= defs_cost(lg, p + l, q + 1),
+        k + cv0 + cz + 3 <= defs_cost(lg, p + l, q + 1),
 {
     assert(2 * (lg + 1) * (5 * (p + l)) == 2 * (lg + 1) * (5 * p) + 2 * (lg + 1) * (5 * l)) by (nonlinear_arith);
     assert(2 * (lg + 1) * (5 * lv) <= 2 * (lg + 1) * (5 * l)) by (nonlinear_arith)
@@ -600,15 +601,11 @@ pub fn dv_root(
                     reveal(def_ok);
                 }
             }
+            let sx = name_shift(o, x, Ghost(r.0), sx, c);
+            out.push(sx);
             proof {
-            assert(x.ns <= x.ne) by {
-                reveal(def_ok);
-            }
-        }
-        let sx = name_shift(o, x, Ghost(r.0), sx, c);
-        out.push(sx);
-            proof {
-                cost = cost + 2;
+                // `name_shift`, the push and the iteration.
+                cost = cost + 3;
                 crate::dvrefs::lemma_decl_facts_pub(o@, s as int, e as int, en0, en1, cc, v@);
                 lemma_dpos_next(o@, s as int, e as int, en0, en1, cc, v@, q as int);
                 lemma_defs_step(0, dpos(v@, en1, q as int) - en1, q as int, x.end - x.start, 0, k0 - (c0 + 1), cv0 as int, 1);
@@ -789,7 +786,8 @@ pub fn dv_root(
         let sx = name_shift(o, x, Ghost(r.0), sx, c);
         out.push(sx);
         proof {
-            cost = cost + 2;
+            // `name_shift`, the push and the iteration.
+            cost = cost + 3;
             lemma_dpos_next(o@, s as int, e as int, en0, en1, cc, v@, q as int);
             assert(0 <= lv <= x.end - x.start);
             lemma_defs_step(
