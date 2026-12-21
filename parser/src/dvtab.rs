@@ -550,27 +550,40 @@ proof fn lemma_entry(
     let a = dnm(o, defs, k, q);
     let y = defs[k]@[q];
     assert(y.end < sums.len() && dv_ok(o, w[q], rs[k].0, sums[y.end as int], c));
-    assert(pruvo_spec::interp::measure::summ_ok(
-        pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v),
-        pruvo_spec::interp::measure::sv(sums[y.end as int]),
-        pruvo_spec::interp::measure::cv(c),
-    ) && pruvo_spec::interp::measure::le_c(pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))) by {
+    let d = (w[q].ne - w[q].ns) as nat;
+    assert(a.len() == d) by {
+        lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k);
+        assert(a == crate::attdefs::dname(o, w, q));
+        let (en0, en1, cc, _) = ws[k];
+        assert(decl_ok(o, ss[k] as int, es[k] as int, en0, en1, cc, w));
+        assert(crate::attdefs::defs_ok(o, en1, cc, w));
+        assert(crate::attdefs::def_ok(o, w[q]));
+    }
+    let p = pruvo_spec::interp::treemeasure::size_shifted(pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v), d);
+    assert(pruvo_spec::interp::measure::summ_ok(p, pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))
+        && pruvo_spec::interp::measure::le_c(pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))) by {
         reveal(dv_ok);
     }
-    assert forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v)(m) == adm(sa, x0, n, a)(m) by {
-        pruvo_spec::interp::treemeasure::lemma_dm_p(rs[k], v, m);
+    assert forall|m: (nat, nat, nat)| #[trigger] p(m) == adm(sa, x0, n, a)(m) by {
+        if p(m) {
+            let mm = choose|mm: (nat, nat, nat)| #[trigger] pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v)(mm) && m == (mm.0, mm.1, mm.2 + d);
+            pruvo_spec::interp::treemeasure::lemma_dm_p(rs[k], v, mm);
+        }
         if adm(sa, x0, n, a)(m) {
-            let (k2, v2) = choose|k2: int, v2: Seq<u32>|
-                #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, n, a, k2, v2) && pruvo_spec::defaults::default_measure(
+            let (k2, v2, dm) = choose|k2: int, v2: Seq<u32>, dm: (nat, nat, nat)|
+                #![trigger pruvo_spec::defaults::att_default_of(sa, x0, n, a, k2, v2), pruvo_spec::defaults::default_measure(pruvo_spec::params::dtd_roots(sa, x0)[k2], v2, dm)]
+                pruvo_spec::defaults::att_default_of(sa, x0, n, a, k2, v2) && pruvo_spec::defaults::default_measure(
                     pruvo_spec::params::dtd_roots(sa, x0)[k2],
                     v2,
-                    m,
-                );
+                    dm,
+                ) && m == (dm.0, dm.1, dm.2 + a.len());
             lemma_default_unique(o, ss, es, rs, ws, en, defs, sa, x0, n, a, k, v, k2, v2);
+            pruvo_spec::interp::treemeasure::lemma_dm_p(rs[k], v, dm);
+            assert(pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v)(dm));
         }
     }
     pruvo_spec::interp::entities::lemma_summ_same(
-        pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v),
+        p,
         adm(sa, x0, n, a),
         pruvo_spec::interp::measure::sv(sums[y.end as int]),
         pruvo_spec::interp::measure::cv(c),

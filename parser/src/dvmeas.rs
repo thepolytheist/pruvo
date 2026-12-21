@@ -69,8 +69,43 @@ use vstd::slice::slice_subrange;
 verus! {
 
 /// The default value of `x` starts at `vs` and its measures are summarized by `o`, over `y`.
-pub open spec fn dv_ok(t: Seq<u32>, x: ADef, y: Seq<u32>, o: Sx, c: (u128, u128, u128)) -> bool {
+pub open spec fn dv0_ok(t: Seq<u32>, x: ADef, y: Seq<u32>, o: Sx, c: (u128, u128, u128)) -> bool {
     forall|vs: int| #[trigger] val_at(t, x, vs) ==> summ_ok(dm_p(y, t.subrange(vs, x.end as int)), sv(o), cv(c)) && le_c(sv(o), cv(c))
+}
+
+/// The default value of `x` starts at `vs` and the measures of applying it are summarized by `o`,
+/// over `y`: its value's, with `x`'s name added to the size (ledger 0062).
+pub open spec fn dv_ok(t: Seq<u32>, x: ADef, y: Seq<u32>, o: Sx, c: (u128, u128, u128)) -> bool {
+    forall|vs: int|
+        #[trigger] val_at(t, x, vs) ==> summ_ok(size_shifted(dm_p(y, t.subrange(vs, x.end as int)), (x.ne - x.ns) as nat), sv(o), cv(c))
+            && le_c(sv(o), cv(c))
+}
+
+/// The name of `x` added to a summary of its value's measures.
+// `t` and `y` are read only by the contract and the proof, which normal builds erase.
+#[allow(unused_variables)]
+fn name_shift(t: &[u32], x: ADef, y: Ghost<Seq<u32>>, o: Sx, c: (u128, u128, u128)) -> (r: Sx)
+    requires
+        caps_ok(c),
+        x.ns <= x.ne,
+        le_c(sv(o), cv(c)),
+        dv0_ok(t@, x, y@, o, c),
+    ensures
+        dv_ok(t@, x, y@, r, c),
+{
+    let r = shift_size(o, x.ne - x.ns, c);
+    proof {
+        reveal(dv0_ok);
+        reveal(dv_ok);
+        assert forall|vs: int| #[trigger] val_at(t@, x, vs) implies summ_ok(
+            size_shifted(dm_p(y@, t@.subrange(vs, x.end as int)), (x.ne - x.ns) as nat),
+            sv(r),
+            cv(c),
+        ) && le_c(sv(r), cv(c)) by {
+            lemma_size_shift(dm_p(y@, t@.subrange(vs, x.end as int)), sv(o), (x.ne - x.ns) as nat, cv(c));
+        }
+    }
+    r
 }
 
 /// With its references `ns` (its one trace), a default value's measures are those of `ns`, with
@@ -295,12 +330,13 @@ proof fn lemma_defs_step(lg: int, p: int, q: int, l: int, lv: int, k: int, cv0: 
     requires
         lg >= 0,
         0 <= lv <= l,
+        l >= 1,
         p >= 0,
         k <= defs_cost(lg, p, q),
         0 <= cv0 <= l + 1,
         0 <= cz <= value_cost(lv, lg) || cz == 1,
     ensures
-        k + cv0 + cz + 2 <= defs_cost(lg, p + l, q + 1),
+        k + cv0 + cz + 3 <= defs_cost(lg, p + l, q + 1),
 {
     assert(2 * (lg + 1) * (5 * (p + l)) == 2 * (lg + 1) * (5 * p) + 2 * (lg + 1) * (5 * l)) by (nonlinear_arith);
     assert(2 * (lg + 1) * (5 * lv) <= 2 * (lg + 1) * (5 * l)) by (nonlinear_arith)
@@ -355,12 +391,15 @@ proof fn lemma_dpos_next(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int
         v[q].start < v[q].end,
 {
     hide(def_ok);
+    hide(decl_ok);
     crate::dvrefs::lemma_decl_facts_all(t, s, e, en0, en1, c, v);
     if q > 0 {
         assert(v[q - 1].end == v[q].start);
     }
     assert(def_ok(t, v[q]));
-    reveal(def_ok);
+    assert(v[q].start < v[q].end) by {
+        reveal(def_ok);
+    }
 }
 
 /// The definitions end within the declaration.
@@ -477,6 +516,7 @@ pub fn dv_root(
     hide(crate::getab::ge_ok);
     hide(crate::atroots::att_at);
     hide(dv_ok);
+    hide(dv0_ok);
     hide(scan);
     let d = slice_subrange(o, s, e);
     let (sp, Ghost(c0)) = scan_p(d, ScX::Tag, false);
@@ -543,22 +583,29 @@ pub fn dv_root(
                             && le_c(sv(z), cv(c)) by {
                             crate::attdefs::lemma_val_unique(o@, x, vs as int, vs2);
                         }
-                        reveal(dv_ok);
+                        reveal(dv0_ok);
                     }
                     z
                 },
                 None => {
                     proof {
                         assert forall|vs2: int| #[trigger] val_at(o@, x, vs2) implies false by {}
-                        reveal(dv_ok);
+                        reveal(dv0_ok);
                         cost = cost + cv0 + 1;
                     }
                     Some((0, 0, 0))
                 },
             };
+            proof {
+                assert(x.ns <= x.ne) by {
+                    reveal(def_ok);
+                }
+            }
+            let sx = name_shift(o, x, Ghost(r.0), sx, c);
             out.push(sx);
             proof {
-                cost = cost + 2;
+                // `name_shift`, the push and the iteration.
+                cost = cost + 3;
                 crate::dvrefs::lemma_decl_facts_pub(o@, s as int, e as int, en0, en1, cc, v@);
                 lemma_dpos_next(o@, s as int, e as int, en0, en1, cc, v@, q as int);
                 lemma_defs_step(0, dpos(v@, en1, q as int) - en1, q as int, x.end - x.start, 0, k0 - (c0 + 1), cv0 as int, 1);
@@ -715,7 +762,7 @@ pub fn dv_root(
                         && le_c(sv(z), cv(c)) by {
                         crate::attdefs::lemma_val_unique(o@, x, vs as int, vs2);
                     }
-                    reveal(dv_ok);
+                    reveal(dv0_ok);
                     lv = x.end - vs;
                     cz0 = cz as int;
                     cost = cost + cv0 + cz;
@@ -725,15 +772,22 @@ pub fn dv_root(
             None => {
                 proof {
                     assert forall|vs2: int| #[trigger] val_at(o@, x, vs2) implies false by {}
-                    reveal(dv_ok);
+                    reveal(dv0_ok);
                     cost = cost + cv0 + 1;
                 }
                 Some((0, 0, 0))
             },
         };
+        proof {
+            assert(x.ns <= x.ne) by {
+                reveal(def_ok);
+            }
+        }
+        let sx = name_shift(o, x, Ghost(r.0), sx, c);
         out.push(sx);
         proof {
-            cost = cost + 2;
+            // `name_shift`, the push and the iteration.
+            cost = cost + 3;
             lemma_dpos_next(o@, s as int, e as int, en0, en1, cc, v@, q as int);
             assert(0 <= lv <= x.end - x.start);
             lemma_defs_step(

@@ -97,16 +97,20 @@ fn tag_charge(x: &str, tag: &str, b: pruvo_spec::expansion::Budget) -> Option<(u
 fn defaults_charges() {
     use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
     let b = DEFAULT_BUDGET;
-    // A literal default costs its length between the quotes, and one for its application, once
-    // per element that receives it (ledger 0061).
+    // A literal default costs its length between the quotes, one for its application (ledger
+    // 0061) and its name's length (ledger 0062), once per element that receives it.
     assert_eq!(
         tag_charge("<!ATTLIST a x CDATA 'abc'>", "<a>", b),
-        Some((0, 0, 4))
+        Some((0, 0, 5))
     );
-    // An empty default still costs its application.
+    // An empty default still costs its application and its name.
     assert_eq!(
         tag_charge("<!ATTLIST a x CDATA ''>", "<a>", b),
-        Some((0, 0, 1))
+        Some((0, 0, 2))
+    );
+    assert_eq!(
+        tag_charge("<!ATTLIST a abcdefghij CDATA ''>", "<a>", b),
+        Some((0, 0, 11))
     );
     // A specified attribute receives no default, so costs nothing.
     assert_eq!(
@@ -120,17 +124,17 @@ fn defaults_charges() {
     // Two defaults add up.
     assert_eq!(
         tag_charge("<!ATTLIST a x CDATA 'ab' y CDATA 'c'>", "<a>", b),
-        Some((0, 0, 5))
+        Some((0, 0, 7))
     );
     assert_eq!(
         tag_charge("<!ATTLIST a x CDATA 'ab' y CDATA 'c'>", "<a y='z'>", b),
-        Some((0, 0, 3))
+        Some((0, 0, 4))
     );
     // A reference in a default: its expansion's depth, count and copied text, plus the value as
-    // written and one for the application.
+    // written, one for the application and the name.
     assert_eq!(
         tag_charge("<!ENTITY e 'hello'><!ATTLIST a x CDATA '&e;'>", "<a>", b),
-        Some((1, 1, 9))
+        Some((1, 1, 10))
     );
     // Capped at the budget's limit plus one.
     let small = Budget {
@@ -157,6 +161,6 @@ fn defaults_charges() {
             &tags,
             b
         ),
-        Some((0, 0, 8))
+        Some((0, 0, 10))
     );
 }

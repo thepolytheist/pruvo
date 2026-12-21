@@ -137,9 +137,12 @@ pub open spec fn default_measure(r: DefaultRoot, v: Seq<u32>, m: (nat, nat, nat)
 
 /// The measure `m` of applying the default value of the attribute `a` of the element type `n`
 /// (§3.3.2): the `default_measure` of the value of its binding definition (`att_default_of`), in
-/// the `AttlistDecl` of the DTD as read that holds it.
+/// the `AttlistDecl` of the DTD as read that holds it, with the name `a` the application copies
+/// onto the element added to its size (ledger 0062).
 pub open spec fn att_default_measure(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>, m: (nat, nat, nat)) -> bool {
-    exists|k: int, v: Seq<u32>| #[trigger] att_default_of(sa, x0, n, a, k, v) && default_measure(dtd_roots(sa, x0)[k], v, m)
+    exists|k: int, v: Seq<u32>, dm: (nat, nat, nat)|
+        #![trigger att_default_of(sa, x0, n, a, k, v), default_measure(dtd_roots(sa, x0)[k], v, dm)]
+        att_default_of(sa, x0, n, a, k, v) && default_measure(dtd_roots(sa, x0)[k], v, dm) && m == (dm.0, dm.1, dm.2 + a.len())
 }
 
 /// The measure `m` of the defaults applied to the element whose start tag is `tag`: one
