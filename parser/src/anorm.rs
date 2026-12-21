@@ -32,6 +32,8 @@ use pruvo_spec::interp::normalize::{
     lemma_piece_l, lemma_piece_s, lemma_ref_piece, nl_at, nl_with,
 };
 #[cfg(verus_only)]
+use pruvo_spec::interp::refscan::{Sc, scan};
+#[cfg(verus_only)]
 use pruvo_spec::interp::traced::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::unique::atoms_ok;
@@ -240,6 +242,7 @@ pub fn ref_into(
         r.0 ==> bpiece()(t@, r.3@.0) && rmeas(x, f as nat, r.3@.0, r.3@.1, r.1@),
         r.2@ <= (nrate(nl.v@.len() as nat) - 6) * t@.len() + nrate(nl.v@.len() as nat) * r.1@,
         f == 0 ==> r.1@ == 0,
+        crate::readle::le_meas(x, crate::readle::arefs(t@), r.1@),
     decreases f, 0nat,
 {
     let ghost inner = nl_at(x, f as nat);
@@ -335,6 +338,7 @@ pub fn ref_into(
                                 }
                             }
                             assert(c2 <= nrate(kn) * (rr@.len() + sz) + 1);
+                            crate::readle::lemma_ref_le(x, t@, rr@, sz);
                             assert(nrate(kn) * (rr@.len() + sz) == nrate(kn) * (rr@.len() + sz) as nat) by (nonlinear_arith);
                         }
                         (ok, Ghost((rr@.len() + sz) as nat), Ghost(c0 + c1 + c2 + 2), Ghost((seq![(true, name)], seq![mm])))
@@ -463,8 +467,11 @@ pub fn norm_into(
         r.0 ==> in_t_star(bpiece(), u@, r.3@.0) && rmeas(x, f as nat, r.3@.0, r.3@.1, r.1@),
         r.2@ <= nrate(nl.v@.len() as nat) * (u@.len() + r.1@) + 1,
         f == 0 ==> r.1@ == 0,
+        crate::readle::le_meas(x, crate::readle::arefs(u@), r.1@),
     decreases f, 1nat,
 {
+    hide(crate::readle::le_meas);
+    hide(scan);
     let ghost inner = nl_at(x, f as nat);
     let ghost a = item_l(inner);
     let ghost kn = nl.v@.len() as nat;
@@ -483,6 +490,7 @@ pub fn norm_into(
     proof {
         assert(u@.subrange(0, 0) =~= Seq::<u32>::empty());
         assert(pruvo_spec::expansion::combine_measures(rms) == (0nat, 0nat, 0nat));
+        crate::readle::lemma_arefs_start(x, u@);
     }
     while i < u.len()
         invariant
@@ -501,6 +509,8 @@ pub fn norm_into(
             in_t_star(bpiece(), u@.subrange(0, i as int), rns),
             rmeas(x, f as nat, rns, rms, sz),
             f == 0 ==> sz == 0,
+            scan(false, Sc::Atx, u@.subrange(0, i as int)).0 == Sc::Atx,
+            crate::readle::le_meas(x, crate::readle::arefs(u@.subrange(0, i as int)), sz),
         decreases u@.len() - i,
     {
         let ghost acc = out@.subrange(pre.len() as int, out@.len() as int);
@@ -519,6 +529,7 @@ pub fn norm_into(
             if !(pruvo_spec::interp::chars::is_char(ch) && ch != 0x3C) {
                 proof {
                     lemma_t_scan_stuck(a, u@, i as int, acc);
+                    crate::readle::lemma_le_meas_upto(x, u@, i as int, sz);
                     assert(rate * (i + sz) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
                         requires
                             i < u@.len(),
@@ -550,6 +561,7 @@ pub fn norm_into(
                 assert(class(att_text_char())(tt));
                 assert(bpiece()(tt, Seq::<RefT>::empty()));
                 pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, tt, Seq::<RefT>::empty());
+                crate::readle::lemma_arefs_char(u@, i as int);
                 assert(u@.subrange(0, i as int) + tt =~= u@.subrange(0, i + 1));
                 assert(rns + Seq::<RefT>::empty() =~= rns);
             }
@@ -568,6 +580,7 @@ pub fn norm_into(
                 proof {
                     lemma_no_semicolon(inner, u@, i as int);
                     lemma_t_scan_stuck(a, u@, i as int, acc);
+                    crate::readle::lemma_le_meas_upto(x, u@, i as int, sz);
                     assert(rate * (i + sz) + (j - i) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
                         requires
                             i < j,
@@ -592,6 +605,9 @@ pub fn norm_into(
                         }
                     }
                     lemma_t_scan_stuck(a, u@, i as int, acc);
+                    crate::readle::lemma_arefs_ref(u@, i as int, j as int);
+                    crate::readle::lemma_le_meas_cat(x, crate::readle::arefs(u@.subrange(0, i as int)), crate::readle::arefs(t@), sz, st);
+                    crate::readle::lemma_le_meas_upto(x, u@, j + 1, sz + st);
                     let l = j + 1 - i;
                     assert(cr <= (rate - 6) * l + rate * st);
                     assert(rate * (i + sz) + rate * l + rate * st <= rate * (u@.len() + sz + st)) by (nonlinear_arith)
@@ -631,6 +647,8 @@ pub fn norm_into(
                 ;
                 cost = cost + (j - i) + l + cr + 1;
                 pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, t@, tm.0);
+                crate::readle::lemma_arefs_ref(u@, i as int, j as int);
+                crate::readle::lemma_le_meas_cat(x, crate::readle::arefs(u@.subrange(0, i as int)), crate::readle::arefs(t@), sz, st);
                 assert(u@.subrange(0, i as int) + t@ =~= u@.subrange(0, j + 1));
                 crate::treesum::lemma_combine_cat(rms, tm.1);
                 let rms2 = rms + tm.1;
@@ -794,6 +812,7 @@ pub fn att_norm_x(
         r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o2) ==> o2 == o@,
         r.2@ <= an_cost(nl.v@.len() as nat, v@.len() as int, r.1@ as int),
         r.0 is Some ==> in_t_star(bpiece(), v@.subrange(1, v@.len() - 1), r.3@.0) && rmeas(x, fa_of(g), r.3@.0, r.3@.1, r.1@),
+        crate::readle::le_meas(x, crate::readle::arefs(v@.subrange(1, v@.len() - 1)), r.1@),
 {
     let ghost kn = nl.v@.len() as nat;
     let fa = g.gk.len() + 5;

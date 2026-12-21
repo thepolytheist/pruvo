@@ -100,6 +100,7 @@ pub fn norm_def(
         dn_ok(o@, x, y, r.0),
         plain ==> r.1@ == 0,
         r.2@ <= def_cost(nl.v@.len() as nat, x.end - x.start, r.1@ as int),
+        crate::readle::le_meas(y, scan(false, Sc::Tag, o@.subrange(x.start as int, x.end as int)).1, r.1@),
 {
     let ghost kn = nl.v@.len() as nat;
     let (ov, Ghost(c0)) = def_value(o, x);
@@ -137,6 +138,10 @@ pub fn norm_def(
         (w, Ghost(0nat), Ghost(c))
     } else {
         let (w, Ghost(sz), Ghost(c), Ghost(_nm)) = att_norm_x(cd, val, nl, ids, g, rts, Ghost(ty0), Ghost(xc), Ghost(bs));
+        proof {
+            crate::readle::lemma_value_arefs(val@);
+            crate::dvrefs::lemma_def_value_scan(o@, x, vs as int);
+        }
         (w, Ghost(sz), Ghost(c))
     };
     proof {
@@ -267,6 +272,7 @@ pub fn dn_root(
             crate::firstdef::frange(res.1@, v@.len() as int) as int,
             root_has_refs(r),
         ),
+        crate::readle::le_meas(r.0, scan(false, Sc::Tag, r.3).1, crate::firstdef::frange(res.1@, v@.len() as int)),
 {
     hide(decl_ok);
     hide(def_ok);
@@ -335,6 +341,10 @@ pub fn dn_root(
     let ghost mut sl: int = 0;
     let ghost mut acc: int = 0;
     let mut q: usize = 0;
+    proof {
+        crate::dvrefs::lemma_defs_tag(o@, s as int, e as int, en0, en1, cc, v@, 0);
+        crate::readle::lemma_le_meas_zero(y, scan(false, Sc::Tag, o@.subrange(s as int, en1)).1);
+    }
     while q < v.len()
         invariant
             decl_ok(o@, s as int, e as int, en0, en1, cc, v@),
@@ -364,6 +374,12 @@ pub fn dn_root(
             sl == if q > 0 { v@[q - 1].end - en1 } else { 0 },
             0 <= acc <= (crate::anorm::nrate(lens(tv)) + 7) * sl + (crate::anorm::nrate(lens(tv)) + 4) * crate::firstdef::frange(szs, q as int) + 12
                 * q,
+            scan(false, Sc::Tag, o@.subrange(s as int, if q == 0 { en1 } else { v@[q - 1].end as int })).0 == Sc::Tag,
+            crate::readle::le_meas(
+                y,
+                scan(false, Sc::Tag, o@.subrange(s as int, if q == 0 { en1 } else { v@[q - 1].end as int })).1,
+                crate::firstdef::frange(szs, q as int),
+            ),
         decreases v@.len() - q,
     {
         let x = v[q];
@@ -406,6 +422,14 @@ pub fn dn_root(
             let szs1 = szs.push(sz);
             crate::oosbtab::lemma_frange_same(szs, szs1, q as int);
             assert(crate::firstdef::frange(szs1, q + 1) == crate::firstdef::frange(szs, q as int) + sz);
+            let pq = if q == 0 { en1 } else { v@[q - 1].end as int };
+            assert(x.start == pq);
+            assert(pruvo_spec::attlist::p_att_def()(o@.subrange(x.start as int, x.end as int)) && s <= pq <= x.end <= o@.len()) by {
+                reveal(def_ok);
+                reveal(crate::attdefs::defs_ok);
+            }
+            crate::dvrefs::lemma_def_tag(o@.subrange(x.start as int, x.end as int));
+            crate::readle::lemma_def_step(y, o@, s as int, pq, x.end as int, crate::firstdef::frange(szs, q as int), sz);
             szs = szs1;
             acc = acc + c + 2;
             sl = x.end - en1;
@@ -413,6 +437,14 @@ pub fn dn_root(
         q += 1;
     }
     proof {
+        let pn = if q == 0 { en1 } else { v@[q - 1].end as int };
+        assert(s <= pn <= e) by {
+            reveal(crate::attdefs::defs_ok);
+            if q > 0 {
+                assert(v@[q - 1].end <= cc);
+            }
+        }
+        crate::readle::lemma_decl_rest(y, o@, s as int, pn, e as int, crate::firstdef::frange(szs, q as int));
         let dd = e - s;
         let nv = v@.len() as int;
         let l = lens(tv);

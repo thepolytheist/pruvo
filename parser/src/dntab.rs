@@ -111,6 +111,7 @@ pub fn dn_row(
             crate::firstdef::frange(res.4@, res.4@.len() as int) as int,
             crate::theorems::root_has_refs(r),
         ),
+        crate::readle::root_le(r, crate::firstdef::frange(res.4@, res.4@.len() as int)),
 {
     hide(decl_ok);
     hide(crate::dnorm::dn_cost);
@@ -191,6 +192,7 @@ pub fn dn_row(
             reveal(decl_ok);
         }
         reveal(crate::dnorm::dn_cost);
+        crate::readle::lemma_root_le(r, crate::firstdef::frange(szs, v@.len() as int));
     }
     (
         Att { start: en0, name_end: en1, end: en1 },
@@ -893,6 +895,10 @@ pub fn dn_table(
         forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= 4 * o@.len(),
         crate::dtag::gsize(res.0@, res.0@.len() as int) <= 4 * o@.len(),
         res.3@.len() == res.1@.len(),
+        forall|ms: Seq<(nat, nat, nat)>|
+            ms.len() == dtd_roots(ctx.sa, ctx.x0).len() && (forall|k: int|
+                0 <= k < ms.len() ==> pruvo_spec::expansion::root_measure(dtd_roots(ctx.sa, ctx.x0)[k], #[trigger] ms[k]))
+                ==> crate::firstdef::frange(res.3@, res.3@.len() as int) <= #[trigger] pruvo_spec::expansion::combine_measures(ms).2,
         res.4@ <= dnt_cost(
             o@.len(),
             ss@.len() as nat,
@@ -964,6 +970,7 @@ pub fn dn_table(
     let ghost mut ws: Seq<RootWalk> = Seq::empty();
     let ghost mut org: Seq<(int, int)> = Seq::empty();
     let ghost mut fsz: Seq<nat> = Seq::empty();
+    let ghost mut rsums: Seq<nat> = Seq::empty();
     let mut j: usize = 0;
     let ghost mut cost: int = 0;
     let ghost mut sumd: int = 0;
@@ -1009,6 +1016,9 @@ pub fn dn_table(
             crate::sortnames::wrange(en@, 0, j as int) <= sumd + 2 * j,
             crate::firstdef::frange(crate::firstdef::dweights(defs@), j as int) <= 4 * sumd,
             0 <= cost <= k1 * sumd + 210 * j + dn * ub + k2 * crate::firstdef::frange(fsz, fsz.len() as int),
+            rsums.len() == j,
+            crate::firstdef::frange(fsz, fsz.len() as int) == crate::firstdef::frange(rsums, j as int),
+            forall|i: int| 0 <= i < j ==> crate::readle::root_le(rs[i], #[trigger] rsums[i]),
         decreases n - j,
     {
         let s = ss[j];
@@ -1082,6 +1092,15 @@ pub fn dn_table(
                 dn = dn + 1;
             }
             org = org + row_org(j as int, row@.len() as int);
+            let rsums1 = rsums.push(crate::firstdef::frange(rsz, rsz.len() as int));
+            crate::oosbtab::lemma_frange_same(rsums, rsums1, j as int);
+            assert(crate::firstdef::frange(rsums1, j + 1) == crate::firstdef::frange(rsums, j as int) + crate::firstdef::frange(rsz, rsz.len() as int));
+            assert forall|i: int| 0 <= i < j + 1 implies crate::readle::root_le(rs[i], #[trigger] rsums1[i]) by {
+                if i < j {
+                    assert(rsums1[i] == rsums[i]);
+                }
+            }
+            rsums = rsums1;
             fsz = fsz + rsz;
         }
         en.push(ea);
@@ -1140,6 +1159,12 @@ pub fn dn_table(
         assert(es@.subrange(0, n as int) =~= es@);
         assert(rs.subrange(0, n as int) =~= rs);
         lemma_table_results(o@, ss@, es@, rs, ws, en@, defs@, mk@, vals@, org, ctx, groups@);
+        assert forall|ms: Seq<(nat, nat, nat)>|
+            ms.len() == rs.len() && (forall|k: int| 0 <= k < ms.len() ==> pruvo_spec::expansion::root_measure(rs[k], #[trigger] ms[k]))
+                implies crate::firstdef::frange(fsz, fsz.len() as int) <= #[trigger] pruvo_spec::expansion::combine_measures(ms).2 by {
+            crate::readle::lemma_roots_le(rs, rsums, ms, n as int);
+            assert(ms.subrange(0, n as int) =~= ms);
+        }
     }
     (groups, vals, Ghost(kp), Ghost(fsz), Ghost((cost + cg + 1) as nat))
 }

@@ -85,11 +85,20 @@ pub open spec fn dfw(a: Seq<RawAttribute>, k: int) -> nat
 }
 
 /// An event's weight without its defaulted attributes: one, and a start event's specified
-/// attributes.
+/// attributes and its element type after the first character, `nl`.
 pub open spec fn wa(e: Event) -> nat {
     1 + match e {
-        Event::Start(_, a) => spw(a, a.len() as int),
+        Event::Start(n, a) => nl(n) + spw(a, a.len() as int),
         _ => 0nat,
+    }
+}
+
+/// A name's length after its first character.
+pub open spec fn nl(n: Seq<u32>) -> nat {
+    if n.len() > 0 {
+        (n.len() - 1) as nat
+    } else {
+        0
     }
 }
 
@@ -607,7 +616,7 @@ pub proof fn lemma_tag_w(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawA
     ensures
         ms.len() == tn.len(),
         forall|k: int| 0 <= k < tn.len() ==> ma(ctx.x)(tn[k].0, tn[k].1, #[trigger] ms[k]),
-        2 + spw(ats, ats.len() as int) <= 3 * tag.len() + 3 * combine_measures(ms).2,
+        2 + nl(n) + spw(ats, ats.len() as int) <= 3 * tag.len() + 3 * combine_measures(ms).2,
 {
     let x = ctx.x;
     let (ps, ks, pos) = crate::interp::attrs::lemma_ta_witness(ctx, tag, n, ats);
@@ -639,6 +648,7 @@ pub proof fn lemma_tag_w(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawA
     crate::interp::notree::lemma_parts_layout(tag, ps);
     crate::interp::names::lemma_name_grammar(ps[0]);
     assert(ps[0].len() >= 1);
+    assert(ps[0] == n);
     ms
 }
 
