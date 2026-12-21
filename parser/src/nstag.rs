@@ -95,7 +95,7 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
         env_ok(final(env)@, final(cur)@, tb.v@.len()),
         final(env)@.subrange(0, old(env)@.len() as int) == old(env)@,
         envv(tb.u@, tb.v@, final(env)@) == envv(tb.u@, tb.v@, old(env)@) + decls_of(attxs(atts@)),
-        final(env)@.len() <= old(env)@.len() + atts@.len(),
+        old(env)@.len() <= final(env)@.len() <= old(env)@.len() + atts@.len(),
         r@ <= decl_cost(tb.v@.len() as nat, ut.v@.len() as nat, attxs(atts@), atts@.len() as int) + 1,
 {
     let ghost a = attxs(atts@);

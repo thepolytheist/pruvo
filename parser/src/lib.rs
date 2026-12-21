@@ -234,6 +234,7 @@ pub mod nsoos;
 pub mod nsptab;
 pub mod nsq;
 pub mod nsstage;
+pub mod nsstart;
 pub mod nstag;
 pub mod nstree;
 pub mod nsuniq;
