@@ -302,6 +302,7 @@ pub mod treesum;
 pub mod ttab;
 pub mod typematch;
 pub mod uniqueatt;
+pub mod wcost;
 pub mod xcost;
 pub mod xmldecl;
 pub mod xoutcome;
