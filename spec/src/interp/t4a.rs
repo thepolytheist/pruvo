@@ -215,7 +215,7 @@ pub open spec fn bound_rel(mi: MFn) -> Rel<u32, (bool, Seq<u32>)> {
 }
 
 /// The size of combined measures is the sum of the sizes.
-proof fn lemma_combine_size(ms1: Seq<(nat, nat, nat)>, ms2: Seq<(nat, nat, nat)>)
+pub proof fn lemma_combine_size(ms1: Seq<(nat, nat, nat)>, ms2: Seq<(nat, nat, nat)>)
     ensures
         combine_measures(ms1 + ms2).2 == combine_measures(ms1).2 + combine_measures(ms2).2,
     decreases ms1.len(),
@@ -229,7 +229,7 @@ proof fn lemma_combine_size(ms1: Seq<(nat, nat, nat)>, ms2: Seq<(nat, nat, nat)>
     }
 }
 
-proof fn lemma_bound_rel_ok(mi: MFn)
+pub proof fn lemma_bound_rel_ok(mi: MFn)
     ensures
         rel_ok(bound_rel(mi), g_all()),
 {
@@ -265,7 +265,7 @@ proof fn lemma_bound_rel_ok(mi: MFn)
 }
 
 /// A [66] `CharRef` and a [68] `EntityRef` are not empty; an `EntityRef` is `&`, its name, `;`.
-proof fn lemma_ref_lens(s: Seq<u32>)
+pub proof fn lemma_ref_lens(s: Seq<u32>)
     ensures
         p_char_ref()(s) ==> s.len() >= 1,
         p_entity_ref()(s) ==> s.len() >= 2,
@@ -520,7 +520,7 @@ proof fn lemma_root_measure_exists(s: Seq<u32>, x0: Seq<u32>, i: int, j: int, k:
 }
 
 /// The default values have a measure (`dflt_measures`).
-proof fn lemma_dflt_measures_exist(s: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> (m: (nat, nat, nat))
+pub proof fn lemma_dflt_measures_exist(s: Seq<u32>, x0: Seq<u32>, i: int, j: int) -> (m: (nat, nat, nat))
     requires
         p_doc_ok(s),
         doc_split_raw(s, x0, i, j),

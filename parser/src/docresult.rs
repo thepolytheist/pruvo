@@ -35,13 +35,17 @@ verus! {
 
 /// The sizes the stages after the cascade need, on the document `s0` whose line ends are normalized
 /// in `t`: the cascade's own (`cascade::sizes_ok`), the subset as read short enough for the tree's
-/// walk, and the tree's events light enough for the namespace stages' keys.
+/// walk, and the tree's events, when the cascade passes, light enough for the namespace stages' keys.
+/// `sizes::lemma_stage_sizes` proves them for every text and budget within `sizes::MAX_INPUT`
+/// (decision 0022).
 pub open spec fn stage_sizes_ok(t: Seq<u32>, b: Budget, s0: Seq<u32>) -> bool {
     &&& sizes_ok(t)
     &&& forall|s: Skeleton, x: XState| skeleton_ok(t, s) && #[trigger] xstate_ok(t, s, b, x) ==> x.o@.len() < usize::MAX / 16
     &&& forall|e: RawElement|
-        #[trigger] doc_tree(s0, e) ==> crate::nsptab::vsz(ser_node(RawNode::Element(e)), ser_node(RawNode::Element(e)).len() as int) + 64
-            < crate::nsuniq::UMAX
+        #[trigger] doc_tree(s0, e) && crate::cascade::upto_limits(s0, b) is None ==> crate::nsptab::vsz(
+            ser_node(RawNode::Element(e)),
+            ser_node(RawNode::Element(e)).len() as int,
+        ) + 64 < crate::nsuniq::UMAX
 }
 
 /// What the stages after the cascade went through: the skeleton and the expansion stage's state
@@ -113,6 +117,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         pass_ok(t@, b, Upto { stop: None, skel: Some(sk), st: Some(x) }),
         !pruvo_spec::tree::out_of_scope_unread(s0),
         pruvo_spec::outcome::ns_qnames(s0),
+        crate::cascade::upto_limits(s0, b) is None,
         stage_sizes_ok(t@, b, s0),
     ensures
         outcome_ok(s0, r.0, after_outcome(s0)),

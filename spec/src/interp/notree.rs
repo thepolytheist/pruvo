@@ -250,7 +250,7 @@ pub open spec fn tag_refs_t() -> Traced<RefT> {
 }
 
 /// `tag_refs_t` takes the reference scanner from content back to content.
-proof fn lemma_tcons_tag_refs()
+pub(crate) proof fn lemma_tcons_tag_refs()
     ensures
         tcons(false, tag_refs_t(), Sc::Content, Sc::Content),
 {
@@ -688,7 +688,7 @@ proof fn lemma_node_tag_good(ctx: TreeCtx, tag: Seq<u32>, inner: Seq<RawNode>, x
 }
 
 /// A tag of the grammar has a trace of references.
-proof fn lemma_tag_trace(tag: Seq<u32>, empty: bool) -> (ns: Seq<RefT>)
+pub(crate) proof fn lemma_tag_trace(tag: Seq<u32>, empty: bool) -> (ns: Seq<RefT>)
     requires
         if empty {
             p_empty_elem_tag()(tag)
