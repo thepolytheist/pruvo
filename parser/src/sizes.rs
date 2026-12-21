@@ -239,7 +239,7 @@ pub proof fn lemma_dtd_short(t: Seq<u32>, b: pruvo_spec::expansion::Budget)
 // --- The tree's weight ----------------------------------------------------------------------------
 
 /// An attribute list weighs its specified attributes and its defaulted ones.
-proof fn lemma_avsz(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
+pub proof fn lemma_avsz(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
     requires
         0 <= k <= a.len(),
     ensures
@@ -251,13 +251,13 @@ proof fn lemma_avsz(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
     }
 }
 
-/// The events' weight in the namespace stages (`nsptab::vsz`) is the spec's weight of their
-/// specified and defaulted attributes (`interp::wsim::esum`).
-proof fn lemma_vsz_esum(e: Seq<pruvo_spec::interp::content::Event>, i: int)
+/// The events' weight in the namespace stages (`nsptab::vsz`) is at most the spec's weight of
+/// their element types and their specified and defaulted attributes (`interp::wsim::esum`).
+pub proof fn lemma_vsz_esum(e: Seq<pruvo_spec::interp::content::Event>, i: int)
     requires
         0 <= i <= e.len(),
     ensures
-        crate::nsptab::vsz(e, i) == pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), e.subrange(0, i))
+        crate::nsptab::vsz(e, i) <= pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), e.subrange(0, i))
             + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), e.subrange(0, i)),
     decreases i,
 {
@@ -305,6 +305,26 @@ pub proof fn lemma_tree_light(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, e:
     pruvo_spec::interp::dweight::lemma_tree_weight(s0, e, b);
     lemma_vsz_esum(ev, ev.len() as int);
     assert(ev.subrange(0, ev.len() as int) =~= ev);
+}
+
+/// The tree's events, on a document the cascade passes, weigh at most three times its text and its
+/// budget's size, and their weight in the namespace stages is at most that (`interp::dweight`).
+pub proof fn lemma_ev_weight(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, e: pruvo_spec::tree::RawElement, ev: Seq<pruvo_spec::interp::content::Event>)
+    requires
+        crate::cascade::upto_limits(s0, b) is None,
+        pruvo_spec::tree::doc_tree(s0, e),
+        ev == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
+    ensures
+        crate::nsptab::vsz(ev, ev.len() as int) <= pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), ev) + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), ev),
+        pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), ev) + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), ev) <= 3 * pruvo_spec::normalize::le_norm(s0).len() + 3 * b.max_size,
+{
+    let t = pruvo_spec::normalize::le_norm(s0);
+    assert(crate::cascade::upto_oos(s0, b) is None);
+    assert(!pruvo_spec::outcome::tree_exceeds(t, b, pruvo_spec::model::Limit::EntityExpansionSize));
+    assert(pruvo_spec::expansion::spec_expansion_result(t, b) == pruvo_spec::expansion::ExpansionResult::WithinBudget);
+    pruvo_spec::interp::dweight::lemma_tree_weight(s0, e, b);
+    assert(ev.subrange(0, ev.len() as int) =~= ev);
+    crate::sizes::lemma_vsz_esum(ev, ev.len() as int);
 }
 
 /// **The sizes the stages after the cascade need** (`docresult::stage_sizes_ok`), for a text and a

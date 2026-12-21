@@ -843,6 +843,32 @@ pub proof fn lemma_scan_reference(cr: bool, r: Ret, x: Seq<u32>)
     assert(seq![0x26u32] + mid + seq![0x3Bu32] =~= x);
 }
 
+/// A reference's text, `&`, then no `;`, then `;`, read from the state it returns to, whether or
+/// not it is a [67] `Reference`: it returns there, emitting what `rf_emits` says of its middle.
+pub proof fn lemma_scan_ref_text(cr: bool, r: Ret, x: Seq<u32>)
+    requires
+        x.len() >= 2,
+        x[0] == 0x26,
+        x[x.len() - 1] == 0x3B,
+        forall|i: int| 0 < i < x.len() - 1 ==> #[trigger] x[i] != 0x3B,
+        r is Content || r is Adq || r is Asq || r is Atx,
+    ensures
+        scan(cr, ret_state(r), x) == (ret_state(r), rf_emits(cr, r, x.subrange(1, x.len() - 1))),
+{
+    let mid = x.subrange(1, x.len() - 1);
+    assert(x =~= seq![x[0]] + (mid + seq![0x3Bu32]));
+    assert(quiet(cr, ret_state(r), 0x26, Sc::Rf(r, Seq::empty())));
+    lemma_scan_quiet(cr, ret_state(r), 0x26, Sc::Rf(r, Seq::empty()), mid + seq![0x3Bu32]);
+    assert forall|i: int| 0 <= i < mid.len() implies #[trigger] mid[i] != 0x3B by {
+        assert(mid[i] == x[i + 1]);
+    }
+    lemma_scan_concat(cr, Sc::Rf(r, Seq::empty()), mid, seq![0x3Bu32]);
+    lemma_scan_rf(cr, r, Seq::empty(), mid);
+    assert(Seq::<u32>::empty() + mid =~= mid);
+    lemma_scan_one(cr, Sc::Rf(r, mid), 0x3B);
+    assert(Seq::<RefT>::empty() + step(cr, Sc::Rf(r, mid), 0x3B).1 =~= step(cr, Sc::Rf(r, mid), 0x3B).1);
+}
+
 /// [67] `Reference`, traced with the names of entity references, read from the state it
 /// returns to.
 pub proof fn lemma_tcons_reference(cr: bool, r: Ret)

@@ -86,6 +86,20 @@ pub open spec fn tail_cost(t: Seq<u32>, d: Tail) -> int {
     }
 }
 
+/// What the stages after the cascade say of what they went through, when the tree ran: the default
+/// values' reads are within every measure of the default values (`expansion::dflt_measures`), the
+/// events are the document's tree's, and the namespace stages' tables are within the events'
+/// weight.
+pub open spec fn tail_ok(t: Seq<u32>, s0: Seq<u32>, d: Tail) -> bool {
+    let w = crate::nsptab::vsz(d.evs, d.evs.len() as int);
+    &&& d.ssz >= 0
+    &&& (d.ran && d.skel is Some) ==> forall|m: (nat, nat, nat)|
+        #[trigger] pruvo_spec::expansion::dflt_measures(t, crate::skeleton::sub_x(t, crate::skeleton::skel_subset(d.skel->Some_0)), m) ==> d.ssz <= m.2
+    &&& d.ran ==> exists|e: RawElement| #[trigger] doc_tree(s0, e) && d.evs == ser_node(RawNode::Element(e))
+    &&& d.ran ==> d.m1 <= w + 1 && d.mu1 <= w + 1
+    &&& d.model ==> d.ran && d.m2 <= w + 1 && d.mu2 <= w + 1
+}
+
 /// The namespace constraint the document breaks first is its tree's.
 proof fn lemma_nsc_rule(s0: Seq<u32>, e: RawElement)
     requires
@@ -123,6 +137,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         outcome_ok(s0, r.0, after_outcome(s0)),
         r.1@ <= tail_cost(t@, r.2@),
         r.2@.skel == Some(sk) && r.2@.st == Some(x),
+        tail_ok(t@, s0, r.2@),
 {
     hide(skeleton_ok);
     hide(xstate_ok);
@@ -221,6 +236,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
         outcome_ok(s0, r.0, spec_document_result(s0, b)),
         r.1@ <= limits_cost(t@, b, r.2@.skel, r.2@.st) + tail_cost(t@, r.3@),
         r.3@.skel == r.2@.skel && r.3@.st == r.2@.st,
+        tail_ok(t@, s0, r.3@),
 {
     hide(upto_limits);
     hide(spec_document_result);

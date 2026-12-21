@@ -277,6 +277,8 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         r.0.out is Some,
         r.0.out matches Some(p) ==> doc_tree(s0, p.1@) && evv(p.0@) == ser_node(RawNode::Element(p.1@)),
         r.1@ <= ts_cost(t@, *s, x, r.4@) + crate::pwalk::rate(x.xg.gn.names.v@.len() as nat) * r.2@ + r.3@,
+        r.4@ >= 0,
+        forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::dflt_measures(t@, sub_x(t@, skel_subset(*s)), m) ==> r.4@ <= m.2,
 {
     hide(xstate_ok);
     hide(skeleton_ok);
@@ -405,6 +407,14 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     }
     let ghost ssz = crate::firstdef::frange(szs, szs.len() as int) as int;
     proof {
+        assert forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::dflt_measures(t@, xs, m) implies ssz <= m.2 by {
+            let rs = pruvo_spec::params::dtd_roots(pruvo_spec::params::doc_standalone(t@), xs);
+            let ms = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger pruvo_spec::expansion::combine_measures(ms)]
+                ms.len() == rs.len() && (forall|k: int| 0 <= k < ms.len() ==> pruvo_spec::expansion::root_measure(rs[k], #[trigger] ms[k]))
+                    && m == pruvo_spec::expansion::combine_measures(ms);
+            assert(ctx.sa == pruvo_spec::params::doc_standalone(t@) && ctx.x0 == xs);
+        }
         lemma_orders_mono(crate::dtag::gsize(tb.dg@, tb.dg@.len() as int), tb.dg@.len() as nat, 4 * tb.o@.len(), ss@.len() as nat);
     }
     (w, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c6 + cw), Ghost(work), Ghost(tw), Ghost(ssz))

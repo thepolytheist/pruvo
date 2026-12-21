@@ -147,8 +147,8 @@ Besides one checker module per spec module, a few files hold shared machinery:
 - `treeweight.rs`, `wsim.rs`, `dweight.rs`: how much a tree weighs (decision 0022, the first half
   of T4c). A normalized attribute value is at most its text plus the size of its references'
   measures (`treeweight.rs`, as T4a bounds an expansion). A simulation like `notree.rs`'s turns the
-  tree's trace into its element's references, with the weight of every event and specified
-  attribute at most three times the text and those measures (`wsim.rs`). The defaulted attributes
+  tree's trace into its element's references, with the weight of every event, element type and
+  specified attribute at most three times the text and those measures (`wsim.rs`). The defaulted attributes
   weigh at most what the budget charges for applying them (`dweight.rs`). Together, a document within
   budget has a tree whose events weigh at most three times its text and its budget's size
   (`dweight::lemma_tree_weight`), which the parser needs for its namespace stages.

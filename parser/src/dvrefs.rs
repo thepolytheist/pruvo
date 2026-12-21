@@ -171,7 +171,7 @@ proof fn lemma_decl_facts(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: in
 /// The scan of a declaration from a tag reaches its definitions in a tag, and leaves each in one.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
-proof fn lemma_defs_tag(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, q: int)
+pub proof fn lemma_defs_tag(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int, v: Seq<ADef>, q: int)
     requires
         decl_ok(t, s, e, en0, en1, c, v),
         0 <= q <= v.len(),
@@ -223,6 +223,22 @@ proof fn lemma_defs_tag(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: int,
         lemma_def_tag(d);
         lemma_scan_concat(false, Sc::Tag, a, d);
     }
+}
+
+/// A definition with a default value scans from a tag as its value does.
+pub proof fn lemma_def_value_scan(t: Seq<u32>, x: ADef, vs: int)
+    requires
+        def_ok(t, x),
+        val_at(t, x, vs),
+    ensures
+        scan(false, Sc::Tag, t.subrange(x.start as int, x.end as int)) == scan(false, Sc::Tag, t.subrange(vs, x.end as int)),
+{
+    let (vs2, ty) = crate::attdefs::lemma_val_exists(t, x);
+    assert(x.ns < x.ne <= x.end <= t.len() && p_name_grammar()(t.subrange(x.ns as int, x.ne as int))) by {
+        reveal(def_ok);
+    }
+    crate::attdefs::lemma_val_unique(t, x, vs, vs2);
+    lemma_valued_scan(t.subrange(x.ns as int, x.ne as int), ty, t.subrange(vs, x.end as int), t.subrange(x.start as int, x.end as int));
 }
 
 /// **The references of a definition's default value are a run of its declaration's.**
