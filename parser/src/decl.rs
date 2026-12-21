@@ -48,7 +48,7 @@ verus! {
 // --- Scans --------------------------------------------------------------------------------------
 
 /// The index of the first non-whitespace character of `s` (or `s.len()`).
-fn first_nonspace_at(s: &[u32]) -> (r: (usize, Ghost<nat>))
+pub(crate) fn first_nonspace_at(s: &[u32]) -> (r: (usize, Ghost<nat>))
     ensures
         first_nonspace(s@, r.0 as int),
         r.0 as int == fns_index(s@),
@@ -76,7 +76,7 @@ fn first_nonspace_at(s: &[u32]) -> (r: (usize, Ghost<nat>))
 }
 
 /// The index of the second quote character in `s`, if there is one.
-fn second_quote(s: &[u32]) -> (r: (Option<usize>, Ghost<nat>))
+pub(crate) fn second_quote(s: &[u32]) -> (r: (Option<usize>, Ghost<nat>))
     ensures
         match r.0 {
             Some(k) => k < s@.len() && quote_shape(s@.subrange(0, k + 1)),

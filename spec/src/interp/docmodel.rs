@@ -462,7 +462,7 @@ pub fn misc_run(u: &[u32]) -> (res: Option<Vec<MiscX>>)
 // --- The XML declaration's values -----------------------------------------------------------------
 
 /// `first_quote` is the index of the first quote.
-proof fn lemma_first_quote(a: Seq<u32>, f: int)
+pub proof fn lemma_first_quote(a: Seq<u32>, f: int)
     requires
         0 <= f <= a.len(),
         forall|j: int| 0 <= j < f ==> !is_quote(#[trigger] a[j]),
@@ -510,7 +510,7 @@ fn quoted_value_x(a: &[u32]) -> (r: Vec<u32>)
 }
 
 /// A string with the quote shape has a quote before its last character.
-proof fn lemma_shape_has_quote(z: Seq<u32>)
+pub proof fn lemma_shape_has_quote(z: Seq<u32>)
     requires
         quote_shape(z),
     ensures
@@ -734,7 +734,7 @@ proof fn lemma_decl_exists(s: Seq<u32>, ka: int, kb: int, kc: int)
 /// (the version's quote shape, and the only splits of what follows), its parts are a reading of
 /// `s`, and every reading has them.
 #[verifier::spinoff_prover]
-proof fn lemma_decl_reader(s: Seq<u32>, ka: int, kb: int, kc: int)
+pub proof fn lemma_decl_reader(s: Seq<u32>, ka: int, kb: int, kc: int)
     requires
         p_xml_decl()(s),
         decl_positions(s, ka, kb, kc),
@@ -786,7 +786,7 @@ proof fn lemma_decl_reader(s: Seq<u32>, ka: int, kb: int, kc: int)
 }
 
 /// The first characters after white space of what follows each optional part.
-proof fn lemma_tail_firsts()
+pub proof fn lemma_tail_firsts()
     ensures
         forall|z: Seq<u32>| #[trigger] decl_tail_sd()(z) ==> !fns_char_is(z, 0x65),
         forall|z: Seq<u32>| #[trigger] decl_end()(z) ==> !fns_char_is(z, 0x73),
