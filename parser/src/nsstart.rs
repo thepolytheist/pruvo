@@ -101,7 +101,7 @@ pub fn start_tag(
         env_ok(final(env)@, final(cur)@, tb.v@.len()),
         uids_ok(ut, final(env)@),
         final(env)@.subrange(0, old(env)@.len() as int) == old(env)@,
-        final(env)@.len() <= old(env)@.len() + atts@.len(),
+        old(env)@.len() <= final(env)@.len() <= old(env)@.len() + atts@.len(),
         envv(tb.u@, tb.v@, final(env)@) == e0 + decls_of(attxs(atts@)),
         r.0.0 == nsc_check(0)(e0 + decls_of(attxs(atts@)), n@, attxs(atts@)),
         r.0.1 == nsc_check(1)(e0 + decls_of(attxs(atts@)), n@, attxs(atts@)),

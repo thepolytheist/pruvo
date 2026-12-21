@@ -24,7 +24,9 @@ use pruvo_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
 use pruvo_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::root_env;
+use pruvo_spec::interp::namespaces::ev_ok;
+#[cfg(verus_only)]
+use pruvo_spec::namespaces::{Binding, ElemCheck, decls_of, nsc_check, qnames_check, root_env};
 use vstd::prelude::*;
 
 verus! {
@@ -242,6 +244,289 @@ pub fn ns_setup(v: &[EventX]) -> (r: (NsSetup, Ghost<nat>))
         }
     }
     (NsSetup { tb, ut, k, env, cur }, Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + m + 2) as nat))
+}
+
+/// `ev_ok` at a start tag: the check of the tag in its scope, then the rest in that scope.
+pub proof fn lemma_ev_start(c: ElemCheck, e: Seq<Binding>, mk: Seq<nat>, s: Seq<TEvent>, n: Seq<u32>, a: Seq<pruvo_spec::tree::RawAttribute>)
+    requires
+        s.len() > 0,
+        s[0] == TEvent::Start(n, a),
+    ensures
+        ev_ok(c, e, mk, s) == (c(e + decls_of(a), n, a) && ev_ok(c, e + decls_of(a), mk.push(e.len()), s.subrange(1, s.len() as int))),
+{
+}
+
+/// `ev_ok` at an end tag: the scope as it was before the last open tag, then the rest.
+pub proof fn lemma_ev_end(c: ElemCheck, e: Seq<Binding>, mk: Seq<nat>, s: Seq<TEvent>)
+    requires
+        s.len() > 0,
+        s[0] == TEvent::End,
+    ensures
+        ev_ok(c, e, mk, s) == (mk.len() > 0 && ev_ok(c, e.subrange(0, mk.last() as int), mk.drop_last(), s.subrange(1, s.len() as int))),
+{
+}
+
+/// `ev_ok` at any other event: the rest.
+pub proof fn lemma_ev_other(c: ElemCheck, e: Seq<Binding>, mk: Seq<nat>, s: Seq<TEvent>)
+    requires
+        s.len() > 0,
+        !(s[0] is Start),
+        !(s[0] is End),
+    ensures
+        ev_ok(c, e, mk, s) == ev_ok(c, e, mk, s.subrange(1, s.len() as int)),
+{
+}
+
+/// The marks the stack keeps, as the spec keeps them.
+pub open spec fn mv(marks: Seq<usize>) -> Seq<nat> {
+    marks.map_values(|x: usize| x as nat)
+}
+
+/// What the pass may cost on the events `e[..i]`, with `m` prefixes and `mu` namespace names: each
+/// start tag's checks and its bindings, and a few steps an event.
+pub open spec fn wk(m: nat, mu: nat, e: Seq<TEvent>, i: int) -> nat
+    decreases i,
+{
+    if i <= 0 {
+        0
+    } else {
+        wk(m, mu, e, i - 1) + 8 + match e[i - 1] {
+            TEvent::Start(n, a) => crate::nsstart::tag_cost(m, mu, n, a) + a.len(),
+            _ => 0,
+        }
+    }
+}
+
+/// The verdicts so far: each constraint holds over all the events exactly when it has held so far
+/// and holds over the rest, from the scope `e` with the marks `mk`.
+pub open spec fn verdicts(f: (bool, bool, bool, bool), all: Seq<TEvent>, i: int, e: Seq<Binding>, mk: Seq<nat>) -> bool {
+    let rest = all.subrange(i, all.len() as int);
+    &&& ev_ok(nsc_check(0), root_env(), Seq::empty(), all) == (f.0 && ev_ok(nsc_check(0), e, mk, rest))
+    &&& ev_ok(nsc_check(1), root_env(), Seq::empty(), all) == (f.1 && ev_ok(nsc_check(1), e, mk, rest))
+    &&& ev_ok(nsc_check(2), root_env(), Seq::empty(), all) == (f.2 && ev_ok(nsc_check(2), e, mk, rest))
+    &&& ev_ok(nsc_check(3), root_env(), Seq::empty(), all) == (f.3 && ev_ok(nsc_check(3), e, mk, rest))
+}
+
+/// An attribute list is no longer than it weighs.
+proof fn lemma_alen(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
+    requires
+        0 <= k <= a.len(),
+    ensures
+        k <= crate::nsptab::avsz(a, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_alen(a, k - 1);
+    }
+}
+
+/// The stack cut back to its first `k` bindings stands for the first `k` bindings.
+proof fn lemma_envv_prefix(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, k: int)
+    requires
+        0 <= k <= env.len(),
+    ensures
+        envv(u, v, env.subrange(0, k)) == envv(u, v, env).subrange(0, k),
+{
+    assert(envv(u, v, env.subrange(0, k)) =~= envv(u, v, env).subrange(0, k));
+}
+
+/// What the pass returns: whether each constraint holds, the cost, and the tables' sizes.
+pub type NscOut = ((bool, bool, bool, bool), Ghost<nat>, Ghost<nat>, Ghost<nat>);
+
+/// **The four namespace constraints over the events `v`** of a tree whose names are `QName`s:
+/// `r.0` holds `interp::namespaces::ev_ok` of each, the spec's verdict over a tree's events.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(400)]
+#[allow(non_shorthand_field_patterns)]
+pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
+    requires
+        vsz(evv(v@), v@.len() as int) + 64 < UMAX,
+        ev_ok(qnames_check(), root_env(), Seq::empty(), evv(v@)),
+    ensures
+        r.0.0 == ev_ok(nsc_check(0), root_env(), Seq::empty(), evv(v@)),
+        r.0.1 == ev_ok(nsc_check(1), root_env(), Seq::empty(), evv(v@)),
+        r.0.2 == ev_ok(nsc_check(2), root_env(), Seq::empty(), evv(v@)),
+        r.0.3 == ev_ok(nsc_check(3), root_env(), Seq::empty(), evv(v@)),
+        r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
+        r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
+        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,
+{
+    hide(env_ok);
+    hide(tab_ok);
+    hide(uids_ok);
+    hide(k_ok);
+    hide(tabs_have);
+    hide(envv);
+    hide(crate::nsstart::tag_cost);
+    hide(ev_ok);
+    let ghost all = evv(v@);
+    let ghost len = v@.len() as int;
+    let ghost w = vsz(all, len);
+    let (st, Ghost(c0)) = ns_setup(v);
+    let NsSetup { tb, ut, k, mut env, mut cur } = st;
+    let ghost m = tb.v@.len() as nat;
+    let ghost mu = ut.v@.len() as nat;
+    let mut f: (bool, bool, bool, bool) = (true, true, true, true);
+    let mut marks: Vec<usize> = Vec::new();
+    let mut i: usize = 0;
+    let ghost mut cost: nat = c0;
+    proof {
+        assert(all.subrange(0, len) =~= all);
+        assert(mv(marks@) =~= Seq::<nat>::empty());
+    }
+    while i < v.len()
+        invariant
+            all == evv(v@),
+            len == v@.len(),
+            all.len() == len,
+            w == vsz(all, len),
+            w + 64 < UMAX,
+            m == tb.v@.len(),
+            mu == ut.v@.len(),
+            m <= w + 1,
+            mu <= w + 1,
+            tab_ok(&tb),
+            tab_ok(&ut),
+            ut.v@.len() < UMAX,
+            k_ok(&k),
+            tabs_have(&tb, &ut, all),
+            i <= len,
+            env_ok(env@, cur@, m),
+            uids_ok(&ut, env@),
+            env@.len() <= vsz(all, i as int) + 1,
+            forall|q: int| 0 <= q < marks@.len() ==> #[trigger] marks@[q] <= env@.len(),
+            forall|q1: int, q2: int| 0 <= q1 < q2 < marks@.len() ==> #[trigger] marks@[q1] <= #[trigger] marks@[q2],
+            verdicts(f, all, i as int, envv(tb.u@, tb.v@, env@), mv(marks@)),
+            ev_ok(qnames_check(), envv(tb.u@, tb.v@, env@), mv(marks@), all.subrange(i as int, len)),
+            cost + env@.len() <= c0 + 1 + wk(m, mu, all, i as int),
+        decreases len - i,
+    {
+        let ghost e = envv(tb.u@, tb.v@, env@);
+        let ghost mk = mv(marks@);
+        let ghost s = all.subrange(i as int, len);
+        let ghost s1 = all.subrange(i + 1, len);
+        proof {
+            assert(s.subrange(1, s.len() as int) =~= s1);
+            assert(s[0] == all[i as int]);
+            assert(all[i as int] == pruvo_spec::interp::build::ev_view(v@[i as int]));
+            assert(vsz(all, i + 1) >= vsz(all, i as int) + 1);
+            assert(vsz(all, i + 1) <= w) by {
+                lemma_vsz_mono(all, i + 1, len);
+            }
+        }
+        match &v[i] {
+            EventX::Start(n, a) => {
+                let ghost ra = pruvo_spec::interp::attrs::attxs(a@);
+                let ghost e2 = e + decls_of(ra);
+                proof {
+                    assert(s[0] == TEvent::Start(n@, ra));
+                    lemma_ev_start(qnames_check(), e, mk, s, n@, ra);
+                    lemma_ev_start(nsc_check(0), e, mk, s, n@, ra);
+                    lemma_ev_start(nsc_check(1), e, mk, s, n@, ra);
+                    lemma_ev_start(nsc_check(2), e, mk, s, n@, ra);
+                    lemma_ev_start(nsc_check(3), e, mk, s, n@, ra);
+                    assert(pruvo_spec::namespaces::qnames_at(e2, n@, ra));
+                    assert(crate::nstag::atts_ok(&tb, ra)) by {
+                        reveal(tabs_have);
+                        assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
+                    }
+                    assert(crate::nstag::vals_ok(&ut, ra)) by {
+                        reveal(tabs_have);
+                        assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
+                    }
+                    assert(vsz(all, i + 1) == vsz(all, i as int) + 1 + crate::nsptab::avsz(ra, ra.len() as int));
+                    lemma_alen(ra, ra.len() as int);
+                    assert(wk(m, mu, all, i + 1) == wk(m, mu, all, i as int) + 8 + crate::nsstart::tag_cost(m, mu, n@, ra) + ra.len());
+                }
+                let mark = env.len();
+                let (g, Ghost(c1)) = crate::nsstart::start_tag(&tb, &ut, &k, &mut env, &mut cur, n.as_slice(), a.as_slice(), Ghost(e));
+                f = (f.0 && g.0, f.1 && g.1, f.2 && g.2, f.3 && g.3);
+                marks.push(mark);
+                proof {
+                    assert(mark as nat == e.len()) by {
+                        reveal(envv);
+                    }
+                    assert(mv(marks@) =~= mk.push(e.len()));
+                    cost = cost + c1 + 3;
+                }
+            },
+            EventX::End => {
+                proof {
+                    assert(s[0] == TEvent::End);
+                    lemma_ev_end(qnames_check(), e, mk, s);
+                    lemma_ev_end(nsc_check(0), e, mk, s);
+                    lemma_ev_end(nsc_check(1), e, mk, s);
+                    lemma_ev_end(nsc_check(2), e, mk, s);
+                    lemma_ev_end(nsc_check(3), e, mk, s);
+                    assert(mk.len() > 0);
+                    assert(wk(m, mu, all, i + 1) == wk(m, mu, all, i as int) + 8);
+                }
+                let ghost mk0 = marks@;
+                let top = match marks.pop() {
+                    Some(t) => t,
+                    None => {
+                        proof {
+                            assert(false);
+                        }
+                        0
+                    },
+                };
+                let ghost env0 = env@;
+                let Ghost(c1) = unbind_to(&mut env, &mut cur, top, Ghost(m));
+                proof {
+                    assert(env@ == env0.subrange(0, top as int));
+                    assert(uids_ok(&ut, env@)) by {
+                        reveal(uids_ok);
+                        assert forall|q: int| 0 <= q < env@.len() implies env@[q] == env0[q] by {}
+                    }
+                    assert(forall|q: int| 0 <= q < mk0.len() - 1 ==> #[trigger] mk0[q] <= mk0[mk0.len() - 1]);
+                    assert(e.len() == env0.len()) by {
+                        reveal(envv);
+                    }
+                    assert(marks@ =~= mk0.drop_last());
+                    assert forall|q: int| 0 <= q < marks@.len() implies #[trigger] marks@[q] <= env@.len() by {
+                        assert(marks@[q] == mk0[q]);
+                    }
+                    assert(mv(marks@) =~= mk.drop_last());
+                    assert(mk.last() == top as nat);
+                    lemma_envv_prefix(tb.u@, tb.v@, env0, top as int);
+                    assert(envv(tb.u@, tb.v@, env@) == e.subrange(0, top as int));
+                    cost = cost + c1 + 2;
+                }
+            },
+            _ => {
+                proof {
+                    assert(!(s[0] is Start) && !(s[0] is End));
+                    lemma_ev_other(qnames_check(), e, mk, s);
+                    lemma_ev_other(nsc_check(0), e, mk, s);
+                    lemma_ev_other(nsc_check(1), e, mk, s);
+                    lemma_ev_other(nsc_check(2), e, mk, s);
+                    lemma_ev_other(nsc_check(3), e, mk, s);
+                    assert(wk(m, mu, all, i + 1) == wk(m, mu, all, i as int) + 8);
+                    cost = cost + 1;
+                }
+            },
+        }
+        i += 1;
+    }
+    proof {
+        assert(all.subrange(len, len) =~= Seq::<TEvent>::empty());
+        reveal(ev_ok);
+    }
+    (f, Ghost(cost), Ghost(m), Ghost(mu))
+}
+
+/// The events weigh more the more there are.
+proof fn lemma_vsz_mono(e: Seq<TEvent>, i: int, j: int)
+    requires
+        0 <= i <= j,
+    ensures
+        vsz(e, i) <= vsz(e, j),
+    decreases j - i,
+{
+    if i < j {
+        lemma_vsz_mono(e, i, j - 1);
+    }
 }
 
 } // verus!
