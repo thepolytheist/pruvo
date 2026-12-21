@@ -324,7 +324,7 @@ proof fn lemma_xml_decl_of(s: Seq<u32>, d: pruvo_spec::model::XmlDeclaration)
 }
 
 /// A `doctypedecl` is not empty.
-proof fn lemma_dt_nonempty(x: Seq<u32>)
+pub proof fn lemma_dt_nonempty(x: Seq<u32>)
     ensures
         !pruvo_spec::entities::doctypedecl_with(x)(Seq::<u32>::empty()),
 {

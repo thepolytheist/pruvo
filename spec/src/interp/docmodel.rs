@@ -1513,7 +1513,7 @@ proof fn lemma_parts_facts(x: Seq<u32>, t: Seq<u32>, i: int, a: int, b: int, c: 
 /// the values of the XML declaration and the comments and PIs of the three `Misc` runs, each the
 /// only one), `r` stands for a reading of `s` and for every reading.
 #[verifier::spinoff_prover]
-proof fn lemma_doc_reader(
+pub proof fn lemma_doc_reader(
     s: Seq<u32>,
     x: Seq<u32>,
     i: int,

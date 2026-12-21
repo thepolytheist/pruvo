@@ -191,6 +191,7 @@ pub mod dfltmeas;
 pub mod dnorm;
 pub mod dntab;
 pub mod docmeas;
+pub mod docmodelx;
 pub mod docparts;
 pub mod docroots;
 pub mod doctype;

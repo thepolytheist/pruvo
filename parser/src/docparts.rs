@@ -57,6 +57,7 @@ pub fn misc_values(t: &[u32], v: &[Item], Ghost(a): Ghost<int>, Ghost(b): Ghost<
         miscs_xv(r.0@) == miscs_of(r.1@),
         misc_ok(t@.subrange(a, b), r.0@),
         r.2@ <= 50 * (b - a) + 1,
+        r.0@.len() <= b - a,
 {
     hide(miscs_of);
     hide(t_scanned);
@@ -92,6 +93,7 @@ pub fn misc_values(t: &[u32], v: &[Item], Ghost(a): Ghost<int>, Ghost(b): Ghost<
             t_scanned(misc_t(), u, pos - a, out),
             miscs_xv(vals@) == miscs_of(out),
             cost <= 50 * (pos - a),
+            vals@.len() <= pos - a,
         decreases v@.len() - q,
     {
         let it = v[q];
