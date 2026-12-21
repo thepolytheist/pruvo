@@ -238,6 +238,7 @@ pub mod nsoos;
 pub mod nsproc;
 pub mod nsptab;
 pub mod nsq;
+pub mod nsscope;
 pub mod nsstage;
 pub mod nsstart;
 pub mod nstag;

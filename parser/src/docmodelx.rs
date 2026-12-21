@@ -184,10 +184,9 @@ pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: &[EventX], Ghost(e): Ghost<RawE
         r.1@ <= model_cost(t@.len()) + crate::nsx::setup_cost(crate::nsptab::vsz(evv(v@), v@.len() as int)) + crate::nsproc::pk(
             r.2@,
             r.3@,
-            crate::nsptab::vsz(evv(v@), v@.len() as int) + 40,
             evv(v@),
             v@.len() as int,
-        ) + 1,
+        ) + 50 * crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r.0.root@)) + 3,
 {
     hide(doc_model);
     hide(doc_tree);

@@ -141,7 +141,8 @@ The project is built in layers, and today only the first one has real code:
   the tree's events (`nsx.rs`), keeping the bindings in scope on a stack with, for each prefix,
   where its innermost binding is, so that looking a prefix up is one step (`nsenv.rs`). A second
   pass with the same stack turns the events into the model's (`nsproc.rs`): each start tag's names
-  in their namespaces, its declarations, and the bindings in scope at it. With the XML declaration's
+  in their namespaces, its declarations, and the bindings in scope at it, each tag's worked out from its
+  parent's (`nsscope.rs`), so shadowed bindings are never looked at again. With the XML declaration's
   values (`declvals.rs`) and the comments and PIs around the document element (`docparts.rs`), that
   makes the document's model (`docmodelx.rs`). `docresult.rs` joins it all into the parser's
   outcome for a whole document, proven to be the spec's, given sizes the entry point is still to

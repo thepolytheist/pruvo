@@ -140,6 +140,10 @@ fn hand_picked() {
         "<!DOCTYPE r [<!ENTITY e '<p:s xmlns:p=\"urn:e\"/>'>]><r xmlns:p='urn:a'>&e;<p:t/></r>",
         "<r xmlns:xml='http://www.w3.org/XML/1998/namespace'/>",
         "<r>a<![CDATA[b]]>c</r>",
+        // A prefix rebound at every level, and a default namespace undeclared and declared again:
+        // each tag's bindings in scope come from its parent's.
+        "<p:a xmlns:p='u1' xmlns='d'><p:a xmlns:p='u2' xmlns=''><p:a xmlns:p='u3' xmlns='e'><p:a/></p:a></p:a></p:a>",
+        "<a xmlns:p='u' xmlns:q='v'><b xmlns:p='w'><c xmlns:q='x'/><d/></b><e/></a>",
     ] {
         agree(&u(doc)).unwrap_or_else(|| panic!("the cascade stopped on {doc}"));
     }

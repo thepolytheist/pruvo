@@ -60,6 +60,7 @@ pub struct Tail {
     pub mu2: nat,
     pub ran: bool,
     pub model: bool,
+    pub rs: nat,
 }
 
 /// What the stages after the cascade may cost, when they ran: the walk (`ptstage::ts_cost` and its
@@ -71,8 +72,8 @@ pub open spec fn tail_cost(t: Seq<u32>, d: Tail) -> int {
         let w = crate::nsptab::vsz(d.evs, d.evs.len() as int);
         crate::ptstage::ts_cost(t, d.skel->Some_0, x, d.ssz) + crate::pwalk::rate(x.xg.gn.names.v@.len() as nat) * d.work + d.tw
             + crate::nsx::setup_cost(w) + crate::nsx::wk(d.m1, d.mu1, d.evs, d.evs.len() as int) + 1 + if d.model {
-            crate::docmodelx::model_cost(t.len()) + crate::nsx::setup_cost(w) + crate::nsproc::pk(d.m2, d.mu2, w + 40, d.evs, d.evs.len() as int)
-                + 1
+            crate::docmodelx::model_cost(t.len()) + crate::nsx::setup_cost(w) + crate::nsproc::pk(d.m2, d.mu2, d.evs, d.evs.len() as int)
+                + 50 * d.rs + 3
         } else {
             0
         }
@@ -153,6 +154,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         mu2: 0,
         ran: false,
         model: false,
+        rs: 0,
     };
     proof {
         reveal(pass_ok);
@@ -186,11 +188,12 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         lemma_nsc_rule(s0, e);
     }
     if let Some(rule) = v {
-        let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, work, tw, evs: ev, m1, mu1, m2: 0, mu2: 0, ran: true, model: false };
+        let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, work, tw, evs: ev, m1, mu1, m2: 0, mu2: 0, ran: true, model: false, rs: 0 };
         return (OutcomeX::NotWellFormed(rule), Ghost(c1 + c2), Ghost(tl));
     }
     let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs.as_slice(), Ghost(e), Ghost(s0));
-    let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, work, tw, evs: ev, m1, mu1, m2, mu2, ran: true, model: true };
+    let ghost rs = crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(d.root@));
+    let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, work, tw, evs: ev, m1, mu1, m2, mu2, ran: true, model: true, rs };
     proof {
         reveal(document_of);
         let dm = choose|dd: pruvo_spec::model::Document| #[trigger] pruvo_spec::docmodel::doc_model(s0, dd);
@@ -250,6 +253,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
         mu2: 0,
         ran: false,
         model: false,
+        rs: 0,
     };
     if let Some(stop) = up.stop {
         let r = match stop {
