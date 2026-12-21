@@ -21,11 +21,13 @@ verus! {
 pub const NONE: usize = usize::MAX;
 
 /// A binding on the stack: its prefix's index (`m`, the number of prefixes, for the default
-/// namespace), its namespace name, and where the binding of the same index before it is.
+/// namespace), its namespace name, where the binding of the same index before it is, and its
+/// namespace name's index in a table of them.
 pub struct Bx {
     pub pid: usize,
     pub uri: Vec<u32>,
     pub prev: usize,
+    pub uid: usize,
 }
 
 /// Where the last binding of index `id` among `env[..k]` is, or -1.
@@ -96,7 +98,7 @@ pub proof fn lemma_last_of_prefix(env: Seq<Bx>, env2: Seq<Bx>, id: usize, k: int
 }
 
 /// **Binds** the prefix of index `pid` (or the default namespace, `m`) to `uri`, innermost.
-pub fn bind(env: &mut Vec<Bx>, cur: &mut Vec<usize>, pid: usize, uri: Vec<u32>, Ghost(m): Ghost<nat>) -> (r: Ghost<nat>)
+pub fn bind(env: &mut Vec<Bx>, cur: &mut Vec<usize>, pid: usize, uri: Vec<u32>, uid: usize, Ghost(m): Ghost<nat>) -> (r: Ghost<nat>)
     requires
         env_ok(old(env)@, old(cur)@, m),
         pid <= m,
@@ -107,12 +109,13 @@ pub fn bind(env: &mut Vec<Bx>, cur: &mut Vec<usize>, pid: usize, uri: Vec<u32>, 
         final(env)@.subrange(0, old(env)@.len() as int) == old(env)@,
         final(env)@.last().pid == pid,
         final(env)@.last().uri@ == uri@,
+        final(env)@.last().uid == uid,
         r@ == 2,
 {
     let ghost e0 = env@;
     let ghost c0 = cur@;
     let k = env.len();
-    let b = Bx { pid, uri, prev: cur[pid] };
+    let b = Bx { pid, uri, prev: cur[pid], uid };
     env.push(b);
     cur.set(pid, k);
     proof {

@@ -39,16 +39,28 @@ pub open spec fn atts_ok(tb: &Names, a: Seq<RawAttribute>) -> bool {
         ))
 }
 
-/// What declaring the attributes `a[..k]` may cost, with `m` prefixes in the table: per attribute,
-/// the test of its name, the search, the copy of its value and the binding.
-pub open spec fn decl_cost(m: nat, a: Seq<RawAttribute>, k: int) -> nat
+/// What declaring the attributes `a[..k]` may cost, with `m` prefixes and `mu` namespace names in
+/// the tables: per attribute, the test of its name, the two searches, the copy of its value and the
+/// binding.
+pub open spec fn decl_cost(m: nat, mu: nat, a: Seq<RawAttribute>, k: int) -> nat
     decreases k,
 {
     if k <= 0 {
         0
     } else {
-        decl_cost(m, a, k - 1) + (clog(m) + 1) * (a[k - 1].name.len() + 4) + 4 * a[k - 1].value.len() + 30
+        decl_cost(m, mu, a, k - 1) + (clog(m) + 1) * (a[k - 1].name.len() + 4) + (clog(mu) + 1) * (a[k - 1].value.len() + 4)
+            + 4 * a[k - 1].value.len() + 31
     }
+}
+
+/// Each binding's namespace name is the name of its index in the table `ut`.
+pub open spec fn uids_ok(ut: &Names, env: Seq<Bx>) -> bool {
+    forall|i: int| 0 <= i < env.len() ==> (#[trigger] env[i]).uid < ut.v@.len() && nm(ut.u@, ut.v@, env[i].uid as int) == env[i].uri@
+}
+
+/// The values the attributes declare are in the table `ut`.
+pub open spec fn vals_ok(ut: &Names, a: Seq<RawAttribute>) -> bool {
+    forall|k: int| 0 <= k < a.len() && crate::nsptab::dn(#[trigger] a[k].name) ==> in_list(ut.u@, ut.v@, a[k].value)
 }
 
 /// The attributes `a[..k+1]` declare what `a[..k]` do, and `a[k]`'s binding if it is one.
@@ -69,21 +81,26 @@ proof fn lemma_decls_step(a: Seq<RawAttribute>, k: int)
 /// spec's `env + decls_of(atts)`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub fn declare(tb: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, atts: &[AttX]) -> (r: Ghost<nat>)
+pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, atts: &[AttX]) -> (r: Ghost<nat>)
     requires
         tab_ok(tb),
         env_ok(old(env)@, old(cur)@, tb.v@.len()),
         atts_ok(tb, attxs(atts@)),
+        tab_ok(ut),
+        vals_ok(ut, attxs(atts@)),
+        uids_ok(ut, old(env)@),
         old(env)@.len() + atts@.len() + 1 < NONE,
     ensures
+        uids_ok(ut, final(env)@),
         env_ok(final(env)@, final(cur)@, tb.v@.len()),
         final(env)@.subrange(0, old(env)@.len() as int) == old(env)@,
         envv(tb.u@, tb.v@, final(env)@) == envv(tb.u@, tb.v@, old(env)@) + decls_of(attxs(atts@)),
         final(env)@.len() <= old(env)@.len() + atts@.len(),
-        r@ <= decl_cost(tb.v@.len() as nat, attxs(atts@), atts@.len() as int) + 1,
+        r@ <= decl_cost(tb.v@.len() as nat, ut.v@.len() as nat, attxs(atts@), atts@.len() as int) + 1,
 {
     let ghost a = attxs(atts@);
     let ghost m = tb.v@.len() as nat;
+    let ghost mu = ut.v@.len() as nat;
     let ghost e0 = env@;
     let ghost u = tb.u@;
     let ghost v = tb.v@;
@@ -103,13 +120,17 @@ pub fn declare(tb: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, atts: &[AttX
             v == tb.v@,
             tab_ok(tb),
             atts_ok(tb, a),
+            mu == ut.v@.len(),
+            tab_ok(ut),
+            vals_ok(ut, a),
+            uids_ok(ut, env@),
             k <= atts@.len(),
             e0.len() <= env@.len() <= e0.len() + k,
             e0.len() + atts@.len() + 1 < NONE,
             env_ok(env@, cur@, m),
             env@.subrange(0, e0.len() as int) == e0,
             envv(u, v, env@) == envv(u, v, e0) + decls_of(a.subrange(0, k as int)),
-            cost <= decl_cost(m, a, k as int) + 1,
+            cost <= decl_cost(m, mu, a, k as int) + 1,
         decreases atts@.len() - k,
     {
         let n = &atts[k].0;
@@ -159,8 +180,37 @@ pub fn declare(tb: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, atts: &[AttX
             let (copy, Ghost(c2)) = crate::rtext::copy_span(val.as_slice(), 0, val.len());
             proof {
                 assert(copy@ =~= val@);
+                assert(crate::nsptab::dn(n@));
+                assert(in_list(ut.u@, ut.v@, val@));
             }
-            let Ghost(c3) = bind(env, cur, pid, copy, Ghost(m));
+            let (fu, Ghost(c4)) = crate::entdecl::find_pos(ut.u.as_slice(), ut.v.as_slice(), ut.s.as_slice(), val.as_slice(), 0, val.len());
+            let uid = match fu {
+                Some(y) => y,
+                None => {
+                    proof {
+                        assert(val@.subrange(0, val@.len() as int) =~= val@);
+                        assert(false);
+                    }
+                    0
+                },
+            };
+            proof {
+                assert(val@.subrange(0, val@.len() as int) =~= val@);
+                assert(c4 <= (clog(mu) + 1) * (val@.len() + 4) + 1);
+            }
+            let ghost eb = env@;
+            let Ghost(c3) = bind(env, cur, pid, copy, uid, Ghost(m));
+            proof {
+                assert forall|i: int| 0 <= i < env@.len() implies (#[trigger] env@[i]).uid < ut.v@.len() && nm(
+                    ut.u@,
+                    ut.v@,
+                    env@[i].uid as int,
+                ) == env@[i].uri@ by {
+                    if i < eb.len() {
+                        assert(env@.subrange(0, eb.len() as int)[i] == env@[i]);
+                    }
+                }
+            }
             proof {
                 assert(env@ =~= ek.push(env@.last()));
                 assert(envv(u, v, env@) =~= envv(u, v, ek).push(bview(u, v, env@.last())));
@@ -173,7 +223,7 @@ pub fn declare(tb: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, atts: &[AttX
                 assert(envv(u, v, env@) =~= envv(u, v, e0) + decls_of(a.subrange(0, k + 1)));
                 assert(env@.subrange(0, e0.len() as int) =~= ek.subrange(0, e0.len() as int));
                 assert(c1 <= (clog(m) + 1) * (n@.len() + 4) + 1);
-                cost = cost + c1 + c2 + c3 + 2;
+                cost = cost + c1 + c2 + c3 + c4 + 2;
             }
         } else {
             proof {
@@ -182,8 +232,8 @@ pub fn declare(tb: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, atts: &[AttX
             }
         }
         proof {
-            assert(decl_cost(m, a, k + 1) == decl_cost(m, a, k as int) + (clog(m) + 1) * (a[k as int].name.len() + 4) + 4
-                * a[k as int].value.len() + 30);
+            assert(decl_cost(m, mu, a, k + 1) == decl_cost(m, mu, a, k as int) + (clog(m) + 1) * (a[k as int].name.len() + 4)
+                + (clog(mu) + 1) * (a[k as int].value.len() + 4) + 4 * a[k as int].value.len() + 31);
         }
         k += 1;
     }
