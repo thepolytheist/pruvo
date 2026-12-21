@@ -239,6 +239,7 @@ pub mod nstag;
 pub mod nstree;
 pub mod nsuniq;
 pub mod nswalk;
+pub mod nsx;
 pub mod oosa;
 pub mod oosb;
 pub mod oosbroot;

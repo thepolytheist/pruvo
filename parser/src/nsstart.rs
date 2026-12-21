@@ -52,7 +52,7 @@ pub open spec fn tag_cost(m: nat, mu: nat, n: Seq<u32>, a: Seq<RawAttribute>) ->
 }
 
 /// Sorting fewer or shorter names costs no more.
-proof fn lemma_sort_mono(w1: nat, m1: nat, w2: nat, m2: nat)
+pub proof fn lemma_sort_mono(w1: nat, m1: nat, w2: nat, m2: nat)
     requires
         w1 <= w2,
         m1 <= m2,
