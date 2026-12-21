@@ -144,6 +144,14 @@ Besides one checker module per spec module, a few files hold shared machinery:
   default they receive is normalized and its references are read (`lemma_tree_no_unread_b`).
   Together, `lemma_tree_not_out_of_scope`. This is the first step of building no over-budget tree
   in `document_result`.
+- `treeweight.rs`, `wsim.rs`, `dweight.rs`: how much a tree weighs (decision 0022, the first half
+  of T4c). A normalized attribute value is at most its text plus the size of its references'
+  measures (`treeweight.rs`, as T4a bounds an expansion). A simulation like `notree.rs`'s turns the
+  tree's trace into its element's references, with the weight of every event and specified
+  attribute at most three times the text and those measures (`wsim.rs`). The defaulted attributes
+  weigh at most what the budget charges for applying them (`dweight.rs`). Together, a document within
+  budget has a tree whose events weigh at most three times its text and its budget's size
+  (`dweight::lemma_tree_weight`), which the parser needs for its namespace stages.
 - `normexists.rs`, `attrsexist.rs`, `dfltlegal.rs`, `dfltnorm.rs`, `tagsexist.rs`, `ctrace.rs`,
   `tagsok.rs`, `treeexists.rs`: the other direction. A document that passes the XML 1.0 rules and
   does not break `OUT-OF-SCOPE-UNREAD-ENTITY` has a tree (`treeexists::lemma_tree_exists`). In
