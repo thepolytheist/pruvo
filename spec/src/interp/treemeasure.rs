@@ -925,20 +925,54 @@ pub(crate) proof fn lemma_zero_summ(p: spec_fn((nat, nat, nat)) -> bool, c: (nat
 }
 
 /// The measures of applying the default value `v` of the attribute `a`, bound at the `k`th root,
-/// are those of `dm_p` over that root's declarations.
+/// are those of `dm_p` over that root's declarations, with `a`'s length added to the size (ledger
+/// 0062).
 proof fn lemma_pa_dm(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>, k: int, v: Seq<u32>)
     requires
         att_default_of(sa, x0, n, a, k, v),
     ensures
-        forall|m: (nat, nat, nat)| #[trigger] dm_p(crate::params::dtd_roots(sa, x0)[k].0, v)(m) <==> pa(sa, x0, n)(a)(m),
+        forall|m: (nat, nat, nat)| #[trigger] size_shifted(dm_p(crate::params::dtd_roots(sa, x0)[k].0, v), a.len())(m) <==> pa(sa, x0, n)(a)(m),
 {
-    assert forall|m: (nat, nat, nat)| #[trigger] dm_p(crate::params::dtd_roots(sa, x0)[k].0, v)(m) <==> pa(sa, x0, n)(a)(m) by {
-        lemma_dm_p(crate::params::dtd_roots(sa, x0)[k], v, m);
-        if pa(sa, x0, n)(a)(m) {
-            let (k2, v2) = choose|k2: int, v2: Seq<u32>|
-                #[trigger] att_default_of(sa, x0, n, a, k2, v2) && default_measure(crate::params::dtd_roots(sa, x0)[k2], v2, m);
-            lemma_default_of_unique(sa, x0, n, a, k, v, k2, v2);
+    let y = crate::params::dtd_roots(sa, x0)[k].0;
+    assert forall|m: (nat, nat, nat)| #[trigger] size_shifted(dm_p(y, v), a.len())(m) <==> pa(sa, x0, n)(a)(m) by {
+        if size_shifted(dm_p(y, v), a.len())(m) {
+            let mm = choose|mm: (nat, nat, nat)| #[trigger] dm_p(y, v)(mm) && m == (mm.0, mm.1, mm.2 + a.len());
+            lemma_dm_p(crate::params::dtd_roots(sa, x0)[k], v, mm);
+            assert(default_measure(crate::params::dtd_roots(sa, x0)[k], v, mm));
         }
+        if pa(sa, x0, n)(a)(m) {
+            let (k2, v2, dm) = choose|k2: int, v2: Seq<u32>, dm: (nat, nat, nat)|
+                #![trigger att_default_of(sa, x0, n, a, k2, v2), default_measure(crate::params::dtd_roots(sa, x0)[k2], v2, dm)]
+                att_default_of(sa, x0, n, a, k2, v2) && default_measure(crate::params::dtd_roots(sa, x0)[k2], v2, dm) && m == (
+                    dm.0,
+                    dm.1,
+                    dm.2 + a.len(),
+                );
+            lemma_default_of_unique(sa, x0, n, a, k, v, k2, v2);
+            lemma_dm_p(crate::params::dtd_roots(sa, x0)[k], v, dm);
+            assert(dm_p(y, v)(dm));
+        }
+    }
+}
+
+/// A summary with `d` more characters, capped (`size_shift`).
+pub fn shift_sx(o: Sx, d: usize, c: (u128, u128, u128)) -> (r: Sx)
+    requires
+        caps_ok(c),
+        le_c(sv(o), cv(c)),
+    ensures
+        sv(r) == size_shift(sv(o), d as nat, cv(c)),
+{
+    match o {
+        None => None,
+        Some(u) => {
+            let z = u.2 + d as u128;
+            Some((u.0, u.1, if z < c.2 {
+                z
+            } else {
+                c.2
+            }))
+        },
     }
 }
 
@@ -1096,7 +1130,8 @@ fn fold_defaults(
         }
         let pre = slice_subrange(o, 0, roots[k].0);
         let v = defs[q].3.as_slice();
-        let sk = default_summary(pre, v, b);
+        let sk0 = default_summary(pre, v, b);
+        let sk = shift_sx(sk0, a.len(), c);
         let ghost a0 = acc;
         let ghost l0 = l;
         acc = join_sx(acc, sk, c);
@@ -1104,7 +1139,8 @@ fn fold_defaults(
             assert(pre@ == rs[k as int].0);
             assert(att_default_of(sa, x0, n, defs@[q as int].0@, defs@[q as int].1 as int, defs@[q as int].3@));
             lemma_pa_dm(sa, x0, n, a@, k as int, v@);
-            crate::interp::measure::lemma_summ_ext(dm_p(pre@, v@), pp(a@), sv(sk), cc);
+            lemma_size_shift(dm_p(pre@, v@), sv(sk0), a@.len(), cc);
+            crate::interp::measure::lemma_summ_ext(size_shifted(dm_p(pre@, v@), a@.len()), pp(a@), sv(sk), cc);
             lemma_ts_push(pp, l0, a@, sv(a0), sv(sk), cc);
             assert(!l0.contains(a@)) by {
                 if l0.contains(a@) {

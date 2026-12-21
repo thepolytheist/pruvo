@@ -79,3 +79,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0059](0059.md) | libxml2 checks the names of entities and notations it declares, not the names that refer to them | IMPL-BUG:libxml2 |
 | [0060](0060.md) | Xerces-C checks the names of entities and notations it declares, not the names that refer to them | IMPL-BUG:xerces-c |
 | [0061](0061.md) | An empty default value costs nothing in the tree's budget, so the budget does not bound the tree | SPEC-BUG |
+| [0062](0062.md) | A default's name costs nothing in the tree's budget, so the budget does not bound the tree's names | SPEC-BUG |
