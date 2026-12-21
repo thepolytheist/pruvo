@@ -15,7 +15,10 @@ Differential fuzzing (plan §5.2): documents the spec and the three reference pa
   units, then characters) while keeping its pattern and the spec's verdict, clusters it, and
   writes one candidate ledger entry per cluster under the output directory (`fuzz/out/` by
   default, not committed). Each run replaces that directory whole, once its results are complete,
-  so it never mixes candidates from two runs. A person triages candidates into `ledger/`; nothing is filed there
+  so it never mixes candidates from two runs. A document on which any tool times out or crashes
+  is clustered as such and reported without minimizing, whatever the spec's verdict; otherwise
+  one over the spec's expansion budget is only counted, as the spec gives no verdict to compare.
+  A person triages candidates into `ledger/`; nothing is filed there
   automatically.
 
 ```bash
