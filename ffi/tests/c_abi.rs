@@ -25,17 +25,57 @@ fn lib_dir() -> PathBuf {
         .output()
         .expect("cargo");
     assert!(out.status.success(), "building libpruvo_xml failed");
-    // The `filenames` of cargo's compiler-artifact message for the library; each is a JSON
-    // string, and the one wanted is the shared library.
+    // The `filenames` of cargo's compiler-artifact messages, each a JSON string, decoded; the one
+    // wanted is the shared library.
     let text = String::from_utf8_lossy(&out.stdout);
-    let lib = text
-        .split('"')
+    let lib = json_strings(&text)
+        .into_iter()
         .find(|s| {
             let n = Path::new(s).file_name().and_then(|n| n.to_str());
             n == Some("libpruvo_xml.so") || n == Some("libpruvo_xml.dylib")
         })
         .expect("cargo reports libpruvo_xml");
-    Path::new(lib).parent().unwrap().to_path_buf()
+    Path::new(&lib).parent().unwrap().to_path_buf()
+}
+
+/// Every JSON string literal in `text`, decoded: `\\`, `\"`, `\/` and the control escapes; a
+/// `\u` escape (cargo writes none in a path it can print) is kept as written.
+fn json_strings(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '"' {
+            continue;
+        }
+        let mut s = String::new();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => break,
+                '\\' => match chars.next() {
+                    Some('n') => s.push('\n'),
+                    Some('t') => s.push('\t'),
+                    Some('r') => s.push('\r'),
+                    Some('b') => s.push('\u{8}'),
+                    Some('f') => s.push('\u{c}'),
+                    Some('u') => s.push_str("\\u"),
+                    Some(e) => s.push(e),
+                    None => break,
+                },
+                c => s.push(c),
+            }
+        }
+        out.push(s);
+    }
+    out
+}
+
+#[test]
+fn json_strings_are_decoded() {
+    let t = r#"{"filenames":["C:\\t\\a\"b\\libpruvo_xml.so","x"]}"#;
+    assert_eq!(
+        json_strings(t),
+        ["filenames", "C:\\t\\a\"b\\libpruvo_xml.so", "x"]
+    );
 }
 
 #[test]
