@@ -1,7 +1,7 @@
 # 0024: The lxml demo
 
 - **Status:** Accepted. Amended 2026-12-22: item 3 adds the element handlers; item 2 exports
-  them.
+  them; item 5 corrects `xmlCtxtResetPush`'s failure return.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 3 (plan §7): "build lxml against the shim and run its test suite;
   publish pass/fail by category with explanations". Decision 0023 (item 11 and its last
@@ -61,11 +61,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **The crate.** A new crate `preload/` (`pruvo-preload`) builds a `cdylib` loaded with
      `LD_PRELOAD` ahead of a shared libxml2.
    - **What it exports:**
-     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO` (`xmlCtxtReadIO` planned, in
-       PR 3 of the plan below);
+     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO`;
      - for the push parser, `xmlCreatePushParserCtxt`, `xmlParseChunk`, `xmlCtxtResetPush`,
-       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4; planned, in PR 3). Until then, those calls
-       reach libxml2's own parser;
+       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4);
      - for other callers, the context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc`;
      - the element handlers `xmlSAX2StartElementNs` and `xmlSAX2EndElementNs` (item 3).
 
@@ -166,8 +164,8 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      - the functions that return a document return null, after freeing any partial document
        with libxml2's `xmlFreeDoc`;
      - `xmlParseChunk` returns the error code, which is non-zero, as libxml2's does;
-     - `xmlCtxtResetPush` returns -1 when its chunk is over the limit, as libxml2's does on
-       failure;
+     - `xmlCtxtResetPush` returns 1 when its chunk is over the limit, as libxml2 2.15.4's
+       returns 1 on failure (amended: this read -1);
      - on success, the functions that return a document return it (non-null), and
        `xmlParseChunk` and `xmlCtxtResetPush` return 0.
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which

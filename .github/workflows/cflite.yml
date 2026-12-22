@@ -10,6 +10,7 @@ on:
       - "spec/**"
       - "parser/**"
       - "ffi/**"
+      - "preload/**"
       - "fuzz/mutation/**"
       - ".clusterfuzzlite/**"
       - ".dockerignore"

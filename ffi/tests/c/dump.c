@@ -80,13 +80,63 @@ static void dump(xmlDocPtr d, xmlNodePtr n, int depth) {
     }
 }
 
+#ifdef DUMP_MODES
+/*
+ * Built against libxml2 only (ffi/tests/c_abi.rs, decision 0024, item 7): argv[2] reads each
+ * document another way, as lxml does, so the preload library's other entry points are compared
+ * too. "io": xmlCtxtReadIO over the open file. "push": a push context, the first 4 bytes passed
+ * to xmlCtxtResetPush, the rest to xmlParseChunk 7 bytes at a time.
+ */
+static int io_read(void *f, char *buf, int len) { return (int)fread(buf, 1, (size_t)len, f); }
+static int io_close(void *f) { return fclose(f); }
+
+static xmlDocPtr read_doc(const char *name, int options, const char *mode) {
+    if (!mode || !strcmp(mode, "file")) return xmlReadFile(name, NULL, options);
+    xmlDocPtr d = NULL;
+    if (!strcmp(mode, "io")) {
+        FILE *f = fopen(name, "rb");
+        if (!f) return NULL;
+        xmlParserCtxtPtr c = xmlNewParserCtxt();
+        d = xmlCtxtReadIO(c, io_read, io_close, f, name, NULL, options);
+        xmlFreeParserCtxt(c);
+        return d;
+    }
+    FILE *f = fopen(name, "rb");
+    if (!f) return NULL;
+    static char data[1 << 22];
+    size_t n = fread(data, 1, sizeof data, f);
+    fclose(f);
+    xmlParserCtxtPtr c = xmlCreatePushParserCtxt(NULL, NULL, NULL, 0, name);
+    xmlCtxtUseOptions(c, options);
+    size_t first = n < 4 ? n : 4;
+    if (xmlCtxtResetPush(c, data, (int)first, name, NULL) == 0) {
+        size_t at = first;
+        while (at < n) {
+            size_t k = n - at < 7 ? n - at : 7;
+            xmlParseChunk(c, data + at, (int)k, 0);
+            at += k;
+        }
+        xmlParseChunk(c, NULL, 0, 1);
+        d = c->myDoc;
+        c->myDoc = NULL;
+        if (d && !c->wellFormed) { xmlFreeDoc(d); d = NULL; }
+    }
+    xmlFreeParserCtxt(c);
+    return d;
+}
+#endif
+
 int main(int argc, char **argv) {
     int options = argc > 1 ? atoi(argv[1]) : 0;
     char name[4096];
     while (fgets(name, sizeof name, stdin)) {
         name[strcspn(name, "\n")] = 0;
         printf("== %s\n", name);
+#ifdef DUMP_MODES
+        xmlDocPtr d = read_doc(name, options, argc > 2 ? argv[2] : NULL);
+#else
         xmlDocPtr d = xmlReadFile(name, NULL, options);
+#endif
         if (!d) { printf("REJECT\n"); continue; }
         printf("D"); str("version", d->version); str("encoding", d->encoding);
         printf(" standalone=%d\n", d->standalone);

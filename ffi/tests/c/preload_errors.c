@@ -164,7 +164,54 @@ int main(void) {
     CHECK(d != NULL && registered == 4 && bad_lists == 0);
     xmlFreeDoc(d);
 
+    /* Forced encodings (item 5): converted, passed unchanged, or refused. */
+    const char u16[] = {'<', 0, 'a', 0, '>', 0, (char)0xE9, 0, '<', 0, '/', 0, 'a', 0, '>', 0};
+    d = xmlCtxtReadMemory(ctxt, u16, (int)sizeof u16, NULL, "UTF-16LE", 0);
+    CHECK(d != NULL);
+    xmlChar *t = xmlNodeGetContent(xmlDocGetRootElement(d));
+    CHECK(t != NULL && strcmp((const char *)t, "\xc3\xa9") == 0);
+    xmlFree(t);
+    xmlFreeDoc(d);
+    const char latin[] = "<a>\xe9</a>";
+    d = xmlCtxtReadMemory(ctxt, latin, (int)strlen(latin), NULL, "ISO-8859-1", 0);
+    CHECK(d != NULL);
+    xmlFreeDoc(d);
+    d = xmlCtxtReadMemory(ctxt, good, (int)strlen(good), NULL, "Shift_JIS", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_UNSUPPORTED_ENCODING);
+    const char decl16[] = {'<', 0, '?', 0, 'x', 0, 'm', 0, 'l', 0, ' ', 0, 'e', 0, 'n', 0, 'c', 0,
+                           'o', 0, 'd', 0, 'i', 0, 'n', 0, 'g', 0, '=', 0, '\'', 0, 'x', 0, '\'', 0,
+                           '?', 0, '>', 0, '<', 0, 'a', 0, '/', 0, '>', 0};
+    d = xmlCtxtReadMemory(ctxt, decl16, (int)sizeof decl16, NULL, "UTF-16LE", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_UNSUPPORTED_ENCODING);
+
     xmlFreeParserCtxt(ctxt);
+
+    /* The push parser (item 4): a document in pieces, a rejection, and the input limit. */
+    xmlParserCtxtPtr p = xmlCreatePushParserCtxt(NULL, NULL, "<a", 2, "p.xml");
+    CHECK(p != NULL);
+    CHECK(xmlParseChunk(p, "><b/>", 5, 0) == 0);
+    CHECK(xmlParseChunk(p, "</a>", 4, 1) == 0);
+    CHECK(p->wellFormed == 1 && p->myDoc != NULL);
+    CHECK(strcmp((const char *)xmlDocGetRootElement(p->myDoc)->children->name, "b") == 0);
+    CHECK(strcmp((const char *)p->myDoc->URL, "p.xml") == 0);
+    xmlFreeDoc(p->myDoc);
+    p->myDoc = NULL;
+    CHECK(xmlCtxtResetPush(p, "<a>", 3, NULL, NULL) == 0);
+    CHECK(xmlParseChunk(p, "</b>", 4, 1) == XML_ERR_TAG_NAME_MISMATCH);
+    CHECK(p->wellFormed == 0 && p->myDoc == NULL);
+    static char big[1 << 20];
+    memset(big, ' ', sizeof big);
+    CHECK(xmlCtxtResetPush(p, "<a>", 3, NULL, NULL) == 0);
+    int r = 0;
+    for (int i = 0; i < 17 && r == 0; i++) r = xmlParseChunk(p, big, (int)sizeof big, 0);
+    CHECK(r == XML_ERR_RESOURCE_LIMIT && p->errNo == XML_ERR_RESOURCE_LIMIT);
+    CHECK(xmlParseChunk(p, "</a>", 4, 1) == XML_ERR_RESOURCE_LIMIT);
+    CHECK(xmlCtxtResetPush(p, "<a/>", 4, NULL, NULL) == 0);
+    CHECK(xmlParseChunk(p, NULL, 0, 1) == 0 && p->myDoc != NULL);
+    xmlFreeDoc(p->myDoc);
+    p->myDoc = NULL;
+    xmlFreeParserCtxt(p);
+
     printf("ok\n");
     return 0;
 }

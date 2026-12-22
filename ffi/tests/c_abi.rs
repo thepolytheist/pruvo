@@ -199,6 +199,8 @@ fn dump_program(name: &str, dir: &Path, lib: &str) -> PathBuf {
         .arg("-o")
         .arg(&exe)
         .arg(ffi.join("tests/c/dump.c"))
+        // libxml2 has the context and push functions; the shim does not (decision 0023).
+        .args((lib == "xml2").then_some("-DDUMP_MODES"))
         .arg("-L")
         .arg(dir)
         .arg(format!("-Wl,-rpath,{}", dir.display()))
@@ -266,15 +268,15 @@ fn run_dump(
     exe: &Path,
     options: i32,
     files: &[PathBuf],
-    preload: Option<&Path>,
+    preload: Option<(&Path, &str)>,
 ) -> std::collections::BTreeMap<String, Vec<String>> {
     use std::io::Write;
     let mut cmd = Command::new(exe);
-    if let Some(p) = preload {
-        cmd.env("LD_PRELOAD", p);
+    cmd.arg(options.to_string());
+    if let Some((p, mode)) = preload {
+        cmd.env("LD_PRELOAD", p).arg(mode);
     }
     let mut child = cmd
-        .arg(options.to_string())
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -339,9 +341,10 @@ fn allowed(lib: &str, shim: &str) -> bool {
 /// DTD node's entity values; it is not compared (item 3). With `XML_PARSE_DTDATTR`, libxml2 also
 /// reads the external DTD subset, so that run is over standalone documents (`.../sa/...`).
 ///
-/// Decision 0024, item 7: the program built against libxml2 runs a third time with
-/// `libpruvo_preload` preloaded, so libxml2's tree is built from the verified parser's replay.
-/// Its dumps are held to the same comparison, and its verdicts must be the shim's: both come
+/// Decision 0024, item 7: the program built against libxml2 runs again with `libpruvo_preload`
+/// preloaded, so libxml2's tree is built from the verified parser's replay: reading each file,
+/// reading it through `xmlCtxtReadIO`, and feeding it to a push context in small chunks. Each
+/// run's dumps are held to the same comparison, and its verdicts must be the shim's: all come
 /// from the same verified parser.
 #[test]
 fn trees_and_accessors_match_libxml2() {
@@ -374,9 +377,16 @@ fn trees_and_accessors_match_libxml2() {
     for (options, set) in [(noent_nocdata, &files), (noent_nocdata | (1 << 3), &sa)] {
         let lib = run_dump(&lib_exe, options, set, None);
         let shim = run_dump(&shim_exe, options, set, None);
-        let pre = run_dump(&lib_exe, options, set, Some(&preload));
+        let pre = run_dump(&lib_exe, options, set, Some((&preload, "file")));
+        let pre_io = run_dump(&lib_exe, options, set, Some((&preload, "io")));
+        let pre_push = run_dump(&lib_exe, options, set, Some((&preload, "push")));
         let rejected = |d: &Vec<String>| d.first().is_some_and(|l| l == "REJECT");
-        for (who, other) in [("the shim", &shim), ("the preload", &pre)] {
+        for (who, other) in [
+            ("the shim", &shim),
+            ("the preload", &pre),
+            ("the preload through xmlCtxtReadIO", &pre_io),
+            ("the preload's push parser", &pre_push),
+        ] {
             for (name, a) in &lib {
                 let b = &other[name];
                 // The documents of our own are well-formed: both must give a tree to compare.
@@ -405,14 +415,16 @@ fn trees_and_accessors_match_libxml2() {
             }
         }
         for (name, s) in &shim {
-            if rejected(s) != rejected(&pre[name]) {
-                wrong.push(format!(
-                    "options {options}: {name}: the shim and the preload disagree on the verdict"
-                ));
+            for (how, p) in [("", &pre), (" (IO)", &pre_io), (" (push)", &pre_push)] {
+                if rejected(s) != rejected(&p[name]) {
+                    wrong.push(format!(
+                        "options {options}: {name}: the shim and the preload{how} disagree on the verdict"
+                    ));
+                }
             }
         }
     }
-    assert!(compared >= 3000, "only {compared} documents compared");
+    assert!(compared >= 6000, "only {compared} documents compared");
     let own = files
         .iter()
         .filter(|f| f.to_string_lossy().contains("/abi-sa/"))

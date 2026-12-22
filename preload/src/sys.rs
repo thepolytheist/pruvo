@@ -14,9 +14,15 @@
 //! those as the default SAX2 handlers, through its symbol table. During a replay on a context,
 //! they build the element with libxml2's tree functions and point it at the `xmlNs` the plan
 //! names. On any other context they call libxml2's own.
+//!
+//! The push parser (decision 0024, item 4). Each XML push context's bytes are kept in a table
+//! keyed by the context's address, within decision 0022's input limit, and parsed whole when the
+//! last chunk comes. `xmlCtxtReset` and `xmlFreeParserCtxt` drop a context's entry. An HTML
+//! context, one whose `html` field is set, goes to libxml2's own functions throughout.
 
 #![allow(non_snake_case)] // libxml2's parameter names, such as `URL`
 
+use crate::encoding::{self, EncodingError};
 use crate::plan::{self, Event, Plan, QName, Start};
 use pruvo_ffi_core::codes::{self, Options};
 use pruvo_ffi_core::entry::{MAX_INPUT_LEN, SizeError, parse_checked};
@@ -24,11 +30,12 @@ use pruvo_ffi_core::tree::{self, NsRef};
 use pruvo_ffi_core::types::*;
 use pruvo_spec::interp::outcome::OutcomeX;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::{null, null_mut};
-use std::sync::OnceLock;
+use std::sync::{LazyLock, Mutex, OnceLock};
 
 unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
@@ -46,6 +53,10 @@ type Realloc = unsafe extern "C" fn(*mut c_void, usize) -> *mut c_void;
 type Free = unsafe extern "C" fn(*mut c_void);
 type EntityLoader =
     unsafe extern "C" fn(*const c_char, *const c_char, *mut xmlParserCtxt) -> *mut xmlParserInput;
+/// `xmlInputReadCallback`.
+type InputRead = unsafe extern "C" fn(*mut c_void, *mut c_char, c_int) -> c_int;
+/// `xmlInputCloseCallback`.
+type InputClose = unsafe extern "C" fn(*mut c_void) -> c_int;
 type GenericErrorFunc = unsafe extern "C" fn(*mut c_void, *const c_char, ...);
 
 /// The libxml2 functions and variables this library uses.
@@ -112,6 +123,31 @@ struct Lib {
         *const c_char,
         c_int,
     ) -> *mut xmlDoc,
+    orig_ctxt_read_io: unsafe extern "C" fn(
+        *mut xmlParserCtxt,
+        Option<InputRead>,
+        Option<InputClose>,
+        *mut c_void,
+        *const c_char,
+        *const c_char,
+        c_int,
+    ) -> *mut xmlDoc,
+    orig_create_push: unsafe extern "C" fn(
+        *mut xmlSAXHandler,
+        *mut c_void,
+        *const c_char,
+        c_int,
+        *const c_char,
+    ) -> *mut xmlParserCtxt,
+    orig_parse_chunk:
+        unsafe extern "C" fn(*mut xmlParserCtxt, *const c_char, c_int, c_int) -> c_int,
+    orig_reset_push: unsafe extern "C" fn(
+        *mut xmlParserCtxt,
+        *const c_char,
+        c_int,
+        *const c_char,
+        *const c_char,
+    ) -> c_int,
 }
 
 // SAFETY: every field is a function or the address of a process-wide variable of libxml2;
@@ -163,11 +199,11 @@ fn load() -> Option<Lib> {
         push_input: f!(d, c"xmlCtxtPushInput"),
         pop_input: f!(d, c"xmlCtxtPopInput"),
         free_input: f!(d, c"xmlFreeInputStream"),
-        ctxt_reset: f!(d, c"xmlCtxtReset"),
+        ctxt_reset: f!(n, c"xmlCtxtReset"),
         use_options: f!(d, c"xmlCtxtUseOptions"),
         get_document: f!(d, c"xmlCtxtGetDocument"),
         new_ctxt: f!(d, c"xmlNewParserCtxt"),
-        free_ctxt: f!(d, c"xmlFreeParserCtxt"),
+        free_ctxt: f!(n, c"xmlFreeParserCtxt"),
         copy_error: f!(d, c"xmlCopyError"),
         last_error: f!(d, c"__xmlLastError"),
         structured_error: f!(d, c"__xmlStructuredError"),
@@ -184,6 +220,10 @@ fn load() -> Option<Lib> {
         orig_end: f!(n, c"xmlSAX2EndElementNs"),
         orig_ctxt_read_memory: f!(n, c"xmlCtxtReadMemory"),
         orig_ctxt_read_file: f!(n, c"xmlCtxtReadFile"),
+        orig_ctxt_read_io: f!(n, c"xmlCtxtReadIO"),
+        orig_create_push: f!(n, c"xmlCreatePushParserCtxt"),
+        orig_parse_chunk: f!(n, c"xmlParseChunk"),
+        orig_reset_push: f!(n, c"xmlCtxtResetPush"),
     })
 }
 
@@ -833,18 +873,15 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
             format!("unsupported option {}", codes::option_name(bit)),
         )
     })?;
-    if let Some(name) = req.encoding
-        && !name.to_bytes().eq_ignore_ascii_case(b"UTF-8")
-    {
-        return Err(failure(
-            XML_ERR_UNSUPPORTED_ENCODING,
-            format!(
-                "the encoding {} is not supported yet",
-                name.to_string_lossy()
-            ),
-        ));
-    }
-    let doc = match parse_checked(req.bytes, o.budget) {
+    let name = req.encoding.map(|n| n.to_string_lossy());
+    let bytes = encoding::prepare(req.bytes, name.as_deref()).map_err(|e| {
+        let code = match e {
+            EncodingError::Invalid(_) => XML_ERR_INVALID_ENCODING,
+            _ => XML_ERR_UNSUPPORTED_ENCODING,
+        };
+        failure(code, e.to_string())
+    })?;
+    let doc = match parse_checked(&bytes, o.budget) {
         Err(e @ SizeError::UnsupportedPlatform) => {
             return Err(failure(XML_ERR_SYSTEM, e.to_string()));
         }
@@ -1204,4 +1241,331 @@ pub unsafe extern "C" fn xmlParseDoc(cur: *const xmlChar) -> *mut xmlDoc {
     };
     // SAFETY: `n` bytes are readable.
     unsafe { xmlReadMemory(cur.cast(), size, null(), null(), 0) }
+}
+
+/// `xmlDocPtr xmlCtxtReadIO(xmlParserCtxtPtr ctxt, xmlInputReadCallback ioread,
+/// xmlInputCloseCallback ioclose, void *ioctx, const char *URL, const char *encoding, int
+/// options)`: reads at most `MAX_INPUT_LEN + 1` bytes through `ioread`, closes the input with
+/// `ioclose` as libxml2 does, then parses them as `xmlCtxtReadMemory` does. A read error sets
+/// `XML_IO_LOAD_ERROR`. An HTML context goes to libxml2's own.
+///
+/// # Safety
+/// As for libxml2's: `ioread` and `ioclose` are null or callbacks over `ioctx`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xmlCtxtReadIO(
+    ctxt: *mut xmlParserCtxt,
+    ioread: Option<InputRead>,
+    ioclose: Option<InputClose>,
+    ioctx: *mut c_void,
+    URL: *const c_char,
+    encoding: *const c_char,
+    options: c_int,
+) -> *mut xmlDoc {
+    let Some(l) = lib() else { return null_mut() };
+    // SAFETY: the caller's contract; `ioread` writes at most the length it is given into the
+    // buffer it is given.
+    unsafe {
+        if ctxt.is_null() {
+            return null_mut();
+        }
+        if (*ctxt).html != 0 {
+            return (l.orig_ctxt_read_io)(ctxt, ioread, ioclose, ioctx, URL, encoding, options);
+        }
+        let mut bytes = Vec::new();
+        let mut failed = ioread.is_none();
+        if let Some(read) = ioread {
+            let mut chunk = vec![0u8; 1 << 16];
+            while bytes.len() <= MAX_INPUT_LEN {
+                let n = read(ioctx, chunk.as_mut_ptr().cast(), chunk.len() as c_int);
+                let Ok(n) = usize::try_from(n) else {
+                    failed = true;
+                    break;
+                };
+                if n == 0 {
+                    break;
+                }
+                bytes.extend_from_slice(&chunk[..n.min(chunk.len())]);
+            }
+        }
+        if let Some(close) = ioclose {
+            close(ioctx);
+        }
+        if failed {
+            (l.ctxt_reset)(ctxt);
+            (l.use_options)(ctxt, options);
+            raise(
+                l,
+                ctxt,
+                XML_FROM_IO,
+                XML_IO_LOAD_ERROR,
+                "pruvo: the input could not be read",
+                None,
+            );
+            return null_mut();
+        }
+        read(
+            l,
+            ctxt,
+            Request {
+                bytes: &bytes,
+                url: URL,
+                encoding: (!encoding.is_null()).then(|| CStr::from_ptr(encoding)),
+                options,
+            },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The push parser (decision 0024, item 4)
+
+/// What a push context has been given since it was created or reset.
+#[derive(Default)]
+struct Push {
+    buf: Vec<u8>,
+    /// The file name given at creation or reset: the document's `URL`.
+    url: Option<CString>,
+    /// The encoding given at reset.
+    encoding: Option<CString>,
+    /// The buffer went over the input limit: every later chunk is refused until a reset.
+    over: bool,
+}
+
+/// What appending a chunk did.
+#[derive(PartialEq, Eq)]
+enum Append {
+    Ok,
+    /// This chunk took the buffer over the limit.
+    NowOver,
+    /// An earlier chunk did.
+    StillOver,
+}
+
+/// The buffers of the XML push contexts, by context address. A context can move between
+/// threads, so the table is shared.
+fn with_push<R>(f: impl FnOnce(&mut HashMap<usize, Push>) -> R) -> R {
+    static PUSH: LazyLock<Mutex<HashMap<usize, Push>>> = LazyLock::new(Default::default);
+    let mut g = PUSH.lock().unwrap_or_else(|e| e.into_inner());
+    f(&mut g)
+}
+
+/// Appends `chunk` to the buffer of `ctxt`, unless the two together are over decision 0022's
+/// input limit.
+fn append(ctxt: *mut xmlParserCtxt, chunk: &[u8]) -> Append {
+    with_push(|m| {
+        let p = m.entry(ctxt as usize).or_default();
+        if p.over {
+            return Append::StillOver;
+        }
+        if p.buf.len().saturating_add(chunk.len()) > MAX_INPUT_LEN {
+            p.over = true;
+            p.buf = Vec::new();
+            return Append::NowOver;
+        }
+        p.buf.extend_from_slice(chunk);
+        Append::Ok
+    })
+}
+
+/// Appends `chunk`, reporting `XML_ERR_RESOURCE_LIMIT` on the context the first time the buffer
+/// goes over the limit. `false` when over.
+///
+/// # Safety
+/// `ctxt` is a parser context.
+unsafe fn append_or_raise(l: &Lib, ctxt: *mut xmlParserCtxt, chunk: &[u8]) -> bool {
+    match append(ctxt, chunk) {
+        Append::Ok => true,
+        Append::StillOver => false,
+        Append::NowOver => {
+            let m = format!(
+                "pruvo: input of more than {MAX_INPUT_LEN} bytes; the verified parser takes at most that"
+            );
+            // SAFETY: the caller's contract.
+            unsafe { raise(l, ctxt, XML_FROM_PARSER, XML_ERR_RESOURCE_LIMIT, &m, None) };
+            false
+        }
+    }
+}
+
+/// A chunk as a slice: empty when null or of size 0 or less.
+///
+/// # Safety
+/// `chunk` is null or points at `size` readable bytes.
+unsafe fn chunk_bytes<'a>(chunk: *const c_char, size: c_int) -> &'a [u8] {
+    match usize::try_from(size) {
+        Ok(n) if n > 0 && !chunk.is_null() => {
+            // SAFETY: the caller's contract.
+            unsafe { std::slice::from_raw_parts(chunk.cast(), n) }
+        }
+        _ => &[],
+    }
+}
+
+/// A copy of a C string argument.
+///
+/// # Safety
+/// `p` is null or NUL-terminated.
+unsafe fn copy(p: *const c_char) -> Option<CString> {
+    // SAFETY: the caller's contract.
+    (!p.is_null()).then(|| unsafe { CStr::from_ptr(p) }.to_owned())
+}
+
+/// `xmlParserCtxtPtr xmlCreatePushParserCtxt(xmlSAXHandlerPtr sax, void *user_data, const char
+/// *chunk, int size, const char *filename)`: libxml2's, given no chunk; the chunk, if any, is
+/// the first of the context's buffer.
+///
+/// # Safety
+/// As for libxml2's.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xmlCreatePushParserCtxt(
+    sax: *mut xmlSAXHandler,
+    user_data: *mut c_void,
+    chunk: *const c_char,
+    size: c_int,
+    filename: *const c_char,
+) -> *mut xmlParserCtxt {
+    let Some(l) = lib() else { return null_mut() };
+    // SAFETY: the caller's contract.
+    unsafe {
+        let ctxt = (l.orig_create_push)(sax, user_data, null(), 0, filename);
+        if ctxt.is_null() {
+            return ctxt;
+        }
+        let url = copy(filename);
+        with_push(|m| {
+            m.insert(
+                ctxt as usize,
+                Push {
+                    url,
+                    ..Push::default()
+                },
+            )
+        });
+        append_or_raise(l, ctxt, chunk_bytes(chunk, size));
+        ctxt
+    }
+}
+
+/// `int xmlCtxtResetPush(xmlParserCtxtPtr ctxt, const char *chunk, int size, const char
+/// *filename, const char *encoding)`: resets the context and starts its buffer with `chunk`.
+/// Returns 0, or 1 when the chunk is over the input limit, as libxml2's returns 1 on failure. An
+/// HTML context goes to libxml2's own.
+///
+/// # Safety
+/// As for libxml2's.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xmlCtxtResetPush(
+    ctxt: *mut xmlParserCtxt,
+    chunk: *const c_char,
+    size: c_int,
+    filename: *const c_char,
+    encoding: *const c_char,
+) -> c_int {
+    let Some(l) = lib() else { return 1 };
+    // SAFETY: the caller's contract.
+    unsafe {
+        if ctxt.is_null() {
+            return 1;
+        }
+        if (*ctxt).html != 0 {
+            return (l.orig_reset_push)(ctxt, chunk, size, filename, encoding);
+        }
+        (l.ctxt_reset)(ctxt);
+        let (url, enc) = (copy(filename), copy(encoding));
+        with_push(|m| {
+            m.insert(
+                ctxt as usize,
+                Push {
+                    url,
+                    encoding: enc,
+                    ..Push::default()
+                },
+            )
+        });
+        if append_or_raise(l, ctxt, chunk_bytes(chunk, size)) {
+            0
+        } else {
+            1
+        }
+    }
+}
+
+/// `int xmlParseChunk(xmlParserCtxtPtr ctxt, const char *chunk, int size, int terminate)`:
+/// appends the chunk to the context's buffer; with `terminate`, parses the whole buffer as
+/// `xmlCtxtReadMemory` does, with the context's options, and leaves the document in
+/// `ctxt->myDoc`. Returns 0, or the error code. An HTML context goes to libxml2's own.
+///
+/// # Safety
+/// As for libxml2's.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xmlParseChunk(
+    ctxt: *mut xmlParserCtxt,
+    chunk: *const c_char,
+    size: c_int,
+    terminate: c_int,
+) -> c_int {
+    let Some(l) = lib() else {
+        return XML_ERR_INTERNAL_ERROR;
+    };
+    // SAFETY: the caller's contract.
+    unsafe {
+        if ctxt.is_null() {
+            return XML_ERR_ARGUMENT;
+        }
+        if (*ctxt).html != 0 {
+            return (l.orig_parse_chunk)(ctxt, chunk, size, terminate);
+        }
+        if !append_or_raise(l, ctxt, chunk_bytes(chunk, size)) {
+            return XML_ERR_RESOURCE_LIMIT;
+        }
+        if terminate == 0 {
+            return 0;
+        }
+        let Push {
+            buf, url, encoding, ..
+        } = with_push(|m| m.remove(&(ctxt as usize))).unwrap_or_default();
+        let options = (*ctxt).options;
+        let doc = read(
+            l,
+            ctxt,
+            Request {
+                bytes: &buf,
+                url: url.as_ref().map_or(null(), |u| u.as_ptr()),
+                encoding: encoding.as_deref(),
+                options,
+            },
+        );
+        (*ctxt).myDoc = doc;
+        if (*ctxt).wellFormed != 0 {
+            0
+        } else {
+            (*ctxt).errNo
+        }
+    }
+}
+
+/// `void xmlCtxtReset(xmlParserCtxtPtr ctxt)`: drops the context's push buffer, then calls
+/// libxml2's own.
+///
+/// # Safety
+/// As for libxml2's.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xmlCtxtReset(ctxt: *mut xmlParserCtxt) {
+    let Some(l) = lib() else { return };
+    with_push(|m| m.remove(&(ctxt as usize)));
+    // SAFETY: the caller's contract.
+    unsafe { (l.ctxt_reset)(ctxt) }
+}
+
+/// `void xmlFreeParserCtxt(xmlParserCtxtPtr ctxt)`: drops the context's push buffer, then calls
+/// libxml2's own.
+///
+/// # Safety
+/// As for libxml2's.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn xmlFreeParserCtxt(ctxt: *mut xmlParserCtxt) {
+    let Some(l) = lib() else { return };
+    with_push(|m| m.remove(&(ctxt as usize)));
+    // SAFETY: the caller's contract.
+    unsafe { (l.free_ctxt)(ctxt) }
 }
