@@ -36,6 +36,16 @@ static void on_node(xmlNodePtr n) {
     registered++;
 }
 
+/* A resource loader the file read must not bypass. */
+static int loads;
+static xmlParserErrors loader(void *data, const char *url, const char *publicId,
+                              xmlResourceType type, xmlParserInputFlags flags,
+                              xmlParserInputPtr *out) {
+    (void)data; (void)url; (void)publicId; (void)type; (void)flags; (void)out;
+    loads++;
+    return XML_IO_EACCES;
+}
+
 int main(void) {
     xmlParserCtxtPtr ctxt = xmlNewParserCtxt();
     CHECK(ctxt != NULL);
@@ -86,6 +96,21 @@ int main(void) {
     /* A file that cannot be read. */
     d = xmlCtxtReadFile(ctxt, "/nonexistent/pruvo.xml", NULL, 0);
     CHECK(d == NULL && ctxt->errNo == XML_IO_LOAD_ERROR);
+
+    /* A context with a resource loader: the file is not read behind the loader's back. */
+    const char *path = "/tmp/pruvo_preload_loader.xml";
+    FILE *f = fopen(path, "w");
+    CHECK(f != NULL);
+    fputs(good, f);
+    fclose(f);
+    xmlCtxtSetResourceLoader(ctxt, loader, NULL);
+    d = xmlCtxtReadFile(ctxt, path, NULL, 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_ARGUMENT);
+    xmlCtxtSetResourceLoader(ctxt, NULL, NULL);
+    d = xmlCtxtReadFile(ctxt, path, NULL, 0);
+    CHECK(d != NULL);
+    xmlFreeDoc(d);
+    remove(path);
 
     /* With a registration callback set, the attributes are appended without the shortcut. */
     const char *wide = "<a x='1' y='2' z='3' w='4'/>";

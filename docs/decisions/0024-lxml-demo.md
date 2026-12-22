@@ -171,6 +171,11 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which
      gets `XML_ERR_ARGUMENT`; lxml raises it as a parse error. That covers `load_dtd`,
      `dtd_validation`, `remove_blank_text`, `recover` and `decompress`.
+     `xmlCtxtReadFile` on a context with a resource loader (`xmlCtxtSetResourceLoader`) gets
+     `XML_ERR_ARGUMENT` too: the loader decides what the document is, and the shim's own read of
+     the file would bypass it. lxml 6.2.1 sets none. Input callbacks registered with
+     `xmlRegisterInputCallbacks` are not consulted for the document either; the shim opens the
+     file itself.
    - **Forced encodings.** The caller names an encoding for its bytes in three cases: lxml's
      `str` (fact 5), the caller's own `encoding` argument, and a context reused with one. All
      three follow one rule:

@@ -400,6 +400,26 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
         }) else {
             return;
         };
+        // `xmlSearchNs` gives null for the `xml` prefix only when it cannot allocate the
+        // document's `xml` namespace; the name would lose its namespace, so stop as for any
+        // other allocation that fails.
+        let is_xml = |n: &QName| matches!(n.ns, Some(NsRef::Xml));
+        if (is_xml(&s.name) && el_ns.is_null())
+            || attrs
+                .iter()
+                .zip(&att_ns)
+                .any(|(a, ns)| is_xml(&a.name) && ns.is_null())
+        {
+            raise(
+                l,
+                ctxt,
+                XML_FROM_PARSER,
+                XML_ERR_NO_MEMORY,
+                "out of memory",
+                None,
+            );
+            return;
+        }
         (*node).ns = el_ns;
         // `xmlNewNsProp` walks the whole list to append, so each call is shown the list from
         // its tail and the head is put back after: one step per attribute. A registration
@@ -925,6 +945,21 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
                 XML_FROM_PARSER,
                 XML_ERR_ARGUMENT,
                 "pruvo: the file name is null",
+                None,
+            );
+            return null_mut();
+        }
+        // A resource loader decides what the document is, refusing a name or supplying other
+        // bytes; reading the file here would bypass it, so the read is refused instead.
+        if !(*ctxt).resourceLoader.is_null() {
+            (l.ctxt_reset)(ctxt);
+            (l.use_options)(ctxt, options);
+            raise(
+                l,
+                ctxt,
+                XML_FROM_PARSER,
+                XML_ERR_ARGUMENT,
+                "pruvo: the context has a resource loader, which reading a file would bypass",
                 None,
             );
             return null_mut();
