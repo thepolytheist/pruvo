@@ -139,7 +139,8 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      - `xmlParseChunk` returns the error code, which is non-zero, as libxml2's does;
      - `xmlCtxtResetPush` returns -1 when its chunk is over the limit, as libxml2's does on
        failure;
-     - every one of them returns 0 on success.
+     - on success, the functions that return a document return it (non-null), and
+       `xmlParseChunk` and `xmlCtxtResetPush` return 0.
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which
      gets `XML_ERR_ARGUMENT`; lxml raises it as a parse error. That covers `load_dtd`,
      `dtd_validation`, `remove_blank_text`, `recover` and `decompress`.
