@@ -107,11 +107,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-ffi"
+version = "0.0.0"
+dependencies = [
+ "pruvo-parser",
+ "pruvo-spec",
+]
+
+[[package]]
 name = "pruvo-fuzz-mutation"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
+ "pruvo-ffi",
  "pruvo-spec",
+]
+
+[[package]]
+name = "pruvo-parser"
+version = "0.0.0"
+dependencies = [
+ "pruvo-spec",
+ "vstd",
 ]
 
 [[package]]

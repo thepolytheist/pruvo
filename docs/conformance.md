@@ -228,6 +228,18 @@ The other three repeat ledger entries too:
 
 No `SPEC-BUG`, and no untriaged entry.
 
+## Fuzzing the C entry points (2026-12-22)
+
+`fuzz/mutation`'s target `capi` (decision 0023; plan §7 step 6), under AddressSanitizer and
+LeakSanitizer, seeded with the `bytes` corpus (18,689 inputs) twice, once under
+`XML_PARSE_NOENT | XML_PARSE_NOCDATA` and once adding `XML_PARSE_DTDATTR` and
+`XML_PARSE_NOERROR`: one 1,201 s run, 9,701,912 executions (about 8,000 a second), no crash, no
+leak, no failed assertion, no timeout at 10 s. The corpus ended at 5,121 inputs. Each input's
+first byte picks the options (`XML_PARSE_RECOVER`, refused, among them), and every node of each
+tree was read through the C structs and the six accessors, and freed. To check the target can
+fail, a leak (`xmlFreeDoc` not freeing a node's content) and a one-byte heap overflow (a string's
+terminating NUL written past its block) were each planted in the shim and found within seconds.
+
 ## Rule coverage (2026-12-08)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule

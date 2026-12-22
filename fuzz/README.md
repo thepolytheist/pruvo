@@ -73,6 +73,28 @@ would stop at. `--limit` sets aside the seeds the checker is slow on (11 of 1,72
 A crash or timeout is written to `mutation/artifacts/bytes/`; `cargo fuzz run --fuzz-dir .
 bytes <file>` reproduces it.
 
+### The C entry points (`capi`)
+
+The target `capi` (`mutation/fuzz_targets/capi.rs`) fuzzes the FFI shim (`ffi/`, decision 0023),
+the trusted `unsafe` code the proofs do not reach (plan §7, step 6). Each input's first byte picks
+parser options (one of them refused), the rest is the document: `xmlReadMemory` parses it, every
+node of the tree is read through the C structs and the accessors, whose strings are freed with
+`xmlFree`, and `xmlFreeDoc` frees the tree. It runs under AddressSanitizer (cargo-fuzz's default),
+which is the point here: a crash is a memory error in the shim, a leak a tree or string not freed.
+The target also asserts the error contract: a null document always comes with a last error, never
+`XML_ERR_INTERNAL_ERROR`, and a refused option is `XML_ERR_ARGUMENT`.
+
+Seed it from the `bytes` corpus with an options byte in front of each input
+(`corpus/capi`), then:
+
+```bash
+cd fuzz/mutation
+cargo fuzz run --fuzz-dir . -O capi corpus/capi -- -dict=xml.dict -max_len=4096 -timeout=10 \
+    -max_total_time=3600
+```
+
+A crash, leak or timeout is written to `mutation/artifacts/capi/`.
+
 ### Known limits
 
 The checker is slow on some documents. Its content-particle tables ([48]) are now built window
