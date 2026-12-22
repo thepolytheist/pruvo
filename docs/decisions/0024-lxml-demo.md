@@ -59,12 +59,23 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
 2. **A second library, `libpruvo_preload`, interposes the XML parse entry points.**
    - **The crate.** A new crate `preload/` (`pruvo-preload`) builds a `cdylib` loaded with
      `LD_PRELOAD` ahead of a shared libxml2.
-   - **What it exports:** `xmlCtxtReadMemory`, `xmlCtxtReadFile`, `xmlCtxtReadIO`,
-     `xmlParseChunk`, `xmlCtxtResetPush`, `xmlCtxtReset` and `xmlFreeParserCtxt`, plus the
-     context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc` for other callers. It exports
-     nothing else.
-   - **What stays libxml2's:** context creation (`xmlNewParserCtxt`, `xmlCreatePushParserCtxt`),
-     the HTML parser and everything else.
+   - **What it exports:**
+     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO`;
+     - for the push parser, `xmlCreatePushParserCtxt`, `xmlParseChunk`, `xmlCtxtResetPush`,
+       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4);
+     - for other callers, the context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc`.
+
+     It exports nothing else.
+   - **What stays libxml2's:**
+     - context creation: `xmlNewParserCtxt`, and `xmlCreatePushParserCtxt`, which the shim calls
+       with no initial chunk (item 4);
+     - the HTML parser and everything else.
+   - **HTML contexts are passed through.** lxml's HTML feed parser calls the same
+     `xmlCtxtResetPush`, `xmlParseChunk` and `xmlFreeParserCtxt` on an HTML context. A context is
+     HTML when its `html` field is non-zero on entry. libxml2 2.15.4's HTML context constructors
+     set it, and `xmlCtxtReset` keeps it. On such a context, every interposed function calls
+     libxml2's own (found with `dlsym(RTLD_NEXT, ...)`) and does nothing else. The HTML parser is
+     out of scope (fact 2), so this is not a fallback for XML.
    - **What it reuses from `pruvo-ffi`:** the size gate (`entry::parse_checked`), the option
      classes and the rule-to-code table. Its `unsafe` code is confined to one module, as `capi/`
      is.
@@ -95,28 +106,59 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    of the other callbacks are settled by the first implementation PR's tests against the pinned
    headers. The context struct's layout is checked against them like decision 0023's structs.
 
-4. **The push parser buffers.** `xmlParseChunk` appends the chunk to a buffer held for its
-   context, in a table keyed by the context pointer. It parses and replays only when `terminate`
-   is set. `xmlCtxtResetPush`, `xmlCtxtReset` and `xmlFreeParserCtxt` drop the buffer, and the
-   last also calls libxml2's own function. `parse` needs the whole document, so `iterparse` and
-   the feed parser give their events at the end of input rather than as it arrives. The order and
-   content are the same; only timing and memory differ. Tests that depend on events arriving
-   before the input ends are counted under item 6's "model" category.
+4. **The push parser buffers.** Each XML context the push parser uses has a buffer, in a table
+   keyed by the context pointer.
+   - **What fills it:**
+     - `xmlParseChunk` appends its chunk;
+     - `xmlCtxtResetPush` empties the buffer, then appends its own chunk. lxml passes the first
+       bytes of a feed there (`parser.pxi`, `_FeedParser.feed`).
+     - `xmlCreatePushParserCtxt` creates the context with libxml2's function and no chunk, then
+       puts its initial chunk, if any, in the new buffer. lxml passes none.
+   - **The input limit holds while buffering.** Before each append, the shim checks that the
+     buffer and the chunk together are within decision 0022's input limit
+     (`entry::MAX_INPUT_LEN`). If they are not, it appends nothing and reports
+     `XML_ERR_RESOURCE_LIMIT` (item 5). Every later `xmlParseChunk` on that context then returns
+     that code until it is reset.
+   - **When it parses:** only when `xmlParseChunk` is called with `terminate` set.
+   - **What empties it:** `xmlCtxtReset` and `xmlFreeParserCtxt` drop the buffer, then call
+     libxml2's own function.
+   - **The cost:** `parse` needs the whole document, so `iterparse` and the feed parser give their
+     events at the end of input rather than as it arrives. The order and content are the same;
+     only timing and memory differ. Tests that depend on events arriving before the input ends
+     are counted under item 6's "model" category.
 
 5. **Errors and refusals go where lxml looks.**
    - **What a rejection sets:** the context's `wellFormed` (0), `errNo` and `lastError`. The code
      comes from decision 0023's rule table, the message is `pruvo: <RULE-ID>`, and `str1` is the
      rule ID.
    - **Where it is reported:** `sax->serror` if set, else the structured handler set by
-     `xmlCtxtSetErrorHandler` or `xmlSetStructuredErrorFunc`. The entry point returns null and
-     frees any partial document with libxml2's `xmlFreeDoc`.
+     `xmlCtxtSetErrorHandler` or `xmlSetStructuredErrorFunc`.
+   - **What the entry point returns:**
+     - the functions that return a document return null, after freeing any partial document
+       with libxml2's `xmlFreeDoc`;
+     - `xmlParseChunk` returns the error code, which is non-zero, as libxml2's does;
+     - `xmlCtxtResetPush` returns -1 when its chunk is over the limit, as libxml2's does on
+       failure;
+     - every one of them returns 0 on success.
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which
      gets `XML_ERR_ARGUMENT`; lxml raises it as a parse error. That covers `load_dtd`,
      `dtd_validation`, `remove_blank_text`, `recover` and `decompress`.
-   - **Forced encodings:** UTF-8 and UTF-16 inputs go straight to `parse`. The other forms lxml
-     uses for `str` (fact 5), `ISO-8859-1` and `UTF-32LE`/`BE`, are converted to UTF-8 first. lxml
-     never gives a `str` with an encoding declaration, so the converted text cannot contradict
-     one. Any other forced encoding gets `XML_ERR_UNSUPPORTED_ENCODING`.
+   - **Forced encodings.** The caller names an encoding for its bytes in three cases: lxml's
+     `str` (fact 5), the caller's own `encoding` argument, and a context reused with one. All
+     three follow one rule:
+     - **Passed unchanged:** `UTF-8`, and `UTF-16`, `UTF-16LE` or `UTF-16BE` when the bytes start
+       with the matching byte order mark. The verified parser detects these itself, and checks
+       any encoding declaration against them.
+     - **Converted to UTF-8 first:**
+       - `UTF-16LE` or `UTF-16BE` without a byte order mark, which is how lxml passes a `str` of
+         two-byte characters. Without the mark, the verified parser would read `<` followed by
+         a NUL as UTF-8 and reject a valid document.
+       - `ISO-8859-1`, `UTF-32LE` and `UTF-32BE`.
+     - **Refused after conversion:** a converted text that begins with an XML declaration
+       carrying an encoding declaration gets `XML_ERR_UNSUPPORTED_ENCODING`. After conversion,
+       the declaration no longer describes the bytes the verified parser reads. lxml never passes
+       such a `str`, so only callers who name an encoding for such bytes see this.
+     - **Refused outright:** any other named encoding gets `XML_ERR_UNSUPPORTED_ENCODING`.
    - **The cost:** the conversion is trusted code outside the proof (plan §6.4). The record adds
      it to the shim's trusted base and to the fuzz target of item 7.
 
