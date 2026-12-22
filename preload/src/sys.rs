@@ -61,6 +61,7 @@ struct Lib {
         *const xmlChar,
     ) -> *mut xmlAttr,
     add_child: unsafe extern "C" fn(*mut xmlNode, *mut xmlNode) -> *mut xmlNode,
+    free_node: unsafe extern "C" fn(*mut xmlNode),
     search_ns: unsafe extern "C" fn(*mut xmlDoc, *mut xmlNode, *const xmlChar) -> *mut xmlNs,
     strdup: unsafe extern "C" fn(*const xmlChar) -> *mut xmlChar,
     dict_lookup: unsafe extern "C" fn(*mut c_void, *const xmlChar, c_int) -> *const xmlChar,
@@ -143,6 +144,7 @@ fn load() -> Option<Lib> {
         new_ns: f!(d, c"xmlNewNs"),
         new_ns_prop: f!(d, c"xmlNewNsProp"),
         add_child: f!(d, c"xmlAddChild"),
+        free_node: f!(d, c"xmlFreeNode"),
         search_ns: f!(d, c"xmlSearchNs"),
         strdup: f!(d, c"xmlStrdup"),
         dict_lookup: f!(d, c"xmlDictLookup"),
@@ -316,10 +318,34 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
             );
             return;
         }
-        let mut defs = Vec::with_capacity(s.decls.len());
+        // `xmlNewNs` and `xmlNewNsProp` append by walking the node's whole list, so for each call
+        // the list's head is pointed at its tail and restored after: one step each, not a walk,
+        // so a wide element costs linear time. Neither reads the list for anything else; the
+        // duplicate prefix `xmlNewNs` looks for cannot occur (WFC Unique Att Spec).
+        let mut defs: Vec<*mut xmlNs> = Vec::with_capacity(s.decls.len());
         for (p, h) in &s.decls {
             let p = p.as_ref().map_or(null(), |p| p.as_ptr().cast());
-            defs.push((l.new_ns)(node, h.as_ptr().cast(), p));
+            let head = (*node).nsDef;
+            if let Some(&tail) = defs.last() {
+                (*node).nsDef = tail;
+            }
+            let ns = (l.new_ns)(node, h.as_ptr().cast(), p);
+            if !head.is_null() {
+                (*node).nsDef = head;
+            }
+            if ns.is_null() {
+                (l.free_node)(node);
+                raise(
+                    l,
+                    ctxt,
+                    XML_FROM_PARSER,
+                    XML_ERR_NO_MEMORY,
+                    "out of memory",
+                    None,
+                );
+                return;
+            }
+            defs.push(ns);
         }
         let parent = if (*ctxt).node.is_null() {
             doc.cast::<xmlNode>()
@@ -372,13 +398,35 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
             return;
         };
         (*node).ns = el_ns;
+        let mut tail: *mut xmlAttr = null_mut();
         for (a, ns) in attrs.iter().zip(att_ns) {
-            (l.new_ns_prop)(
+            let head = (*node).properties;
+            if !tail.is_null() {
+                (*node).properties = tail;
+            }
+            let at = (l.new_ns_prop)(
                 node,
                 ns,
                 a.name.local.as_ptr().cast(),
                 a.value.as_ptr().cast(),
             );
+            if !head.is_null() {
+                (*node).properties = head;
+            }
+            if at.is_null() {
+                // The node is in the tree: `xmlCtxtGetDocument` frees it with the document,
+                // which the error leaves not well-formed.
+                raise(
+                    l,
+                    ctxt,
+                    XML_FROM_PARSER,
+                    XML_ERR_NO_MEMORY,
+                    "out of memory",
+                    None,
+                );
+                return;
+            }
+            tail = at;
         }
     }
 }
@@ -699,6 +747,11 @@ unsafe fn read(l: &Lib, ctxt: *mut xmlParserCtxt, req: Request<'_>) -> *mut xmlD
                 None,
             ),
         }
+        // A replay stopped early (an error, or a handler that stopped the parser) leaves elements
+        // on the node stack; they belong to the document, which is now the caller's or freed.
+        for _ in 0..(*ctxt).nodeNr.max(0) {
+            node_pop(ctxt);
+        }
         let doc = (l.get_document)(ctxt);
         // Each pop lowers `inputNr` by one.
         for _ in 0..(*ctxt).inputNr.max(0) {
@@ -857,6 +910,7 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
         }
         if filename.is_null() {
             (l.ctxt_reset)(ctxt);
+            (l.use_options)(ctxt, options);
             raise(
                 l,
                 ctxt,
@@ -881,6 +935,7 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
             ),
             Err(e) => {
                 (l.ctxt_reset)(ctxt);
+                (l.use_options)(ctxt, options);
                 let m = format!("pruvo: cannot read {}: {e}", name.to_string_lossy());
                 raise(l, ctxt, XML_FROM_IO, XML_IO_LOAD_ERROR, &m, None);
                 null_mut()

@@ -161,8 +161,11 @@ The project is built in layers, and today only the first one has real code:
   (`scripts/fetch-libxml2.sh`) and check that they see the same trees as with libxml2, but for the
   documented differences: no DTD node, entities always expanded. `preload/` is the other way in,
   for programs that need all of libxml2, such as lxml (decision 0024): loaded with `LD_PRELOAD`,
-  it takes over libxml2's XML parse functions, so every document is parsed by the verified parser
-  and libxml2 builds its tree from the verified parser's answer, replayed as SAX events.
+  it takes over libxml2's functions that read a whole document from memory or a file
+  (`xmlCtxtReadMemory`, `xmlCtxtReadFile`, `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`), so
+  each document read that way is parsed by the verified parser and libxml2 builds its tree from the
+  verified parser's answer, replayed as SAX events. Reading through IO callbacks and the push parser
+  come next.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource

@@ -137,7 +137,7 @@ pub struct xmlError {
     pub message: *mut c_char,
     pub level: xmlErrorLevel,
     pub file: *mut c_char,
-    pub line: c_ushort,
+    pub line: c_int,
     pub str1: *mut c_char,
     pub str2: *mut c_char,
     pub str3: *mut c_char,
