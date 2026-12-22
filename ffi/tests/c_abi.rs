@@ -38,8 +38,9 @@ fn lib_dir() -> PathBuf {
     Path::new(&lib).parent().unwrap().to_path_buf()
 }
 
-/// Every JSON string literal in `text`, decoded: `\\`, `\"`, `\/` and the control escapes; a
-/// `\u` escape (cargo writes none in a path it can print) is kept as written.
+/// Every JSON string literal in `text`, decoded: `\\`, `\"`, `\/`, the control escapes and `\u`
+/// escapes, surrogate pairs included (serde_json, which cargo uses, writes control characters as
+/// `\u00XX`).
 fn json_strings(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut chars = text.chars();
@@ -57,7 +58,24 @@ fn json_strings(text: &str) -> Vec<String> {
                     Some('r') => s.push('\r'),
                     Some('b') => s.push('\u{8}'),
                     Some('f') => s.push('\u{c}'),
-                    Some('u') => s.push_str("\\u"),
+                    Some('u') => {
+                        let hex = |chars: &mut std::str::Chars| -> u32 {
+                            let h: String = chars.by_ref().take(4).collect();
+                            u32::from_str_radix(&h, 16).unwrap_or(0xFFFD)
+                        };
+                        let mut u = hex(&mut chars);
+                        if (0xD800..0xDC00).contains(&u) {
+                            // A high surrogate, then `\u` and the low one.
+                            let rest: String = chars.by_ref().take(2).collect();
+                            let lo = if rest == "\\u" { hex(&mut chars) } else { 0 };
+                            u = if (0xDC00..0xE000).contains(&lo) {
+                                0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00)
+                            } else {
+                                0xFFFD
+                            };
+                        }
+                        s.push(char::from_u32(u).unwrap_or('\u{FFFD}'));
+                    }
                     Some(e) => s.push(e),
                     None => break,
                 },
@@ -75,6 +93,11 @@ fn json_strings_are_decoded() {
     assert_eq!(
         json_strings(t),
         ["filenames", "C:\\t\\a\"b\\libpruvo_xml.so", "x"]
+    );
+    let u = r#"["/t\u0001d/a\u00e9\ud83d\ude00/libpruvo_xml.so"]"#;
+    assert_eq!(
+        json_strings(u),
+        ["/t\u{1}d/a\u{e9}\u{1f600}/libpruvo_xml.so"]
     );
 }
 
