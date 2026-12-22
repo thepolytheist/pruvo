@@ -57,7 +57,8 @@ options:
   nodes; this tree never has them.
 
 Running out of memory: a failed C allocation (a libxml2 struct or string) is reported as
-`XML_ERR_NO_MEMORY`, after the partial document is freed without allocating. A failed Rust
+`XML_ERR_NO_MEMORY`, after the partial document is freed without allocating. That recovery still
+needs the Rust side's cleanup to succeed: dropping the safe tree can allocate. A failed Rust
 allocation, while the safe tree is built or dropped, aborts the process, as in any Rust code;
 making those recoverable would need fallible allocation throughout `src/tree.rs`.
 
