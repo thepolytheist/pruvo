@@ -8,5 +8,5 @@
 __pycache__/
 # Differential fuzzing output (fuzz/grammar/run.py)
 /fuzz/out*/
-# libxml2 headers fetched by scripts/fetch-libxml2-headers.sh (the FFI layout test)
+# libxml2 fetched and built by scripts/fetch-libxml2.sh (the FFI tests)
 /ffi/libxml2/

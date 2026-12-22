@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+# decision 0023, item 10: a C library of its own name, `libpruvo_xml`.
+[lib]
+name = "pruvo_xml"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
 [dependencies]
 pruvo-parser.workspace = true
 pruvo-spec.workspace = true
