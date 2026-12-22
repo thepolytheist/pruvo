@@ -56,5 +56,10 @@ options:
 - **Without `XML_PARSE_NOENT` or `XML_PARSE_NOCDATA`**, libxml2 keeps entity reference and CDATA
   nodes; this tree never has them.
 
+Running out of memory: a failed C allocation (a libxml2 struct or string) is reported as
+`XML_ERR_NO_MEMORY`, after the partial document is freed without allocating. A failed Rust
+allocation, while the safe tree is built or dropped, aborts the process, as in any Rust code;
+making those recoverable would need fallible allocation throughout `src/tree.rs`.
+
 Errors differ too: libxml2 reports namespace errors and keeps the document, where the spec
 rejects it; the shim reports the libxml2 code with the spec's rule ID in `message` and `str1`.
