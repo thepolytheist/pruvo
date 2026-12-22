@@ -1,0 +1,12 @@
+# The ClusterFuzzLite image (.clusterfuzzlite/Dockerfile) copies the repository; build output,
+# fetched dependencies and fuzzing state stay out of it.
+.git
+target
+.verus
+.verus-solver-log
+fuzz/mutation/target
+fuzz/mutation/corpus
+fuzz/mutation/artifacts
+fuzz/out*
+ffi/libxml2
+oracle/xmlts

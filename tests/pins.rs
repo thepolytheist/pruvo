@@ -20,7 +20,11 @@ fn pins() -> String {
 
 /// Files that carry pins, relative to the repository root.
 fn pinned_files() -> Vec<String> {
-    let mut files = vec!["Cargo.toml".to_string(), "rust-toolchain.toml".to_string()];
+    let mut files = vec![
+        "Cargo.toml".to_string(),
+        "rust-toolchain.toml".to_string(),
+        ".clusterfuzzlite/Dockerfile".to_string(),
+    ];
     for dir in ["scripts", ".github/workflows"] {
         files.extend(list(dir, |p| p.is_file()));
     }

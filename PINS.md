@@ -80,4 +80,6 @@ GitHub Actions are pinned to full commit SHAs.
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
 | `actions/cache` | `v6.1.0` | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
 | `Swatinem/rust-cache` | `v2.9.3` | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` |
+| `google/clusterfuzzlite` actions (`build_fuzzers`, `run_fuzzers`) | `v1` | `884713a6c30a92e5e8544c39945cd7cb630abcd1` |
+| ClusterFuzzLite build image (`.clusterfuzzlite/Dockerfile`) | `gcr.io/oss-fuzz-base/base-builder-rust` | `sha256:541705229a909aa61d989856bd20f69229b593ab1d8cf298dddb02e1f7a8ba13` |
 | agent-ready (readiness grader) | `0.1.0` | `39aa15ed33ba028d31f200dfea65f2df444b55f57e6589ed6b0d0badac520a6e` (`agent-ready-0.1.0.tgz`) |
