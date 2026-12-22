@@ -61,9 +61,11 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **The crate.** A new crate `preload/` (`pruvo-preload`) builds a `cdylib` loaded with
      `LD_PRELOAD` ahead of a shared libxml2.
    - **What it exports:**
-     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO`;
+     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO` (`xmlCtxtReadIO` planned, in
+       PR 3 of the plan below);
      - for the push parser, `xmlCreatePushParserCtxt`, `xmlParseChunk`, `xmlCtxtResetPush`,
-       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4);
+       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4; planned, in PR 3). Until then, those calls
+       reach libxml2's own parser;
      - for other callers, the context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc`;
      - the element handlers `xmlSAX2StartElementNs` and `xmlSAX2EndElementNs` (item 3).
 
@@ -172,10 +174,18 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      gets `XML_ERR_ARGUMENT`; lxml raises it as a parse error. That covers `load_dtd`,
      `dtd_validation`, `remove_blank_text`, `recover` and `decompress`.
      `xmlCtxtReadFile` on a context with a resource loader (`xmlCtxtSetResourceLoader`) gets
-     `XML_ERR_ARGUMENT` too: the loader decides what the document is, and the shim's own read of
-     the file would bypass it. lxml 6.2.1 sets none. Input callbacks registered with
-     `xmlRegisterInputCallbacks` are not consulted for the document either; the shim opens the
-     file itself.
+     `XML_ERR_ARGUMENT` too: that loader decides what the document is, and the shim does not
+     reproduce how libxml2 calls it. lxml 6.2.1 sets none.
+   - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does without a resource loader:
+     the shim asks the process's external entity loader (`xmlGetExternalEntityLoader`) for the
+     name, so a loader set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes,
+     and the default loader opens the file through the registered input callbacks. lxml 6.2.1
+     sets one around its parses. The shim reads the input it gets to its end, up to the input
+     limit, and parses those bytes. An input whose buffer converts an encoding is refused with
+     `XML_ERR_UNSUPPORTED_ENCODING`. `xmlReadFile` reads standard input for the name `-`, as
+     libxml2's does.
+   - **IDs.** With `XML_PARSE_SKIP_IDS` (lxml's `collect_ids=False`), no ID is registered, as
+     with libxml2's own parser.
    - **Forced encodings.** The caller names an encoding for its bytes in three cases: lxml's
      `str` (fact 5), the caller's own `encoding` argument, and a context reused with one. All
      three follow one rule:

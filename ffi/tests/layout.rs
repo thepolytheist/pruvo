@@ -88,6 +88,9 @@ layouts! {
             cur => cur, end => end, length => length, line => line, col => col,
             consumed => consumed, free => free, encoding => encoding, version => version,
             flags => flags, id => id, parentConsumed => parentConsumed, entity => entity }
+    xmlParserInputBuffer { context => context, readcallback => readcallback,
+            closecallback => closecallback, encoder => encoder, buffer => buffer, raw => raw,
+            compressed => compressed, error => error, rawconsumed => rawconsumed }
     xmlValidCtxt { userData => userData, error => error, warning => warning, node => node,
             nodeNr => nodeNr, nodeMax => nodeMax, nodeTab => nodeTab, flags => flags, doc => doc,
             valid => valid, vstate => vstate, vstateNr => vstateNr, vstateMax => vstateMax,
@@ -164,6 +167,7 @@ constants! {
     XML_ERR_INT_SUBSET_NOT_FINISHED, XML_NS_ERR_XML_NAMESPACE, XML_NS_ERR_UNDEFINED_NAMESPACE,
     XML_NS_ERR_QNAME, XML_NS_ERR_ATTRIBUTE_REDEFINED, XML_NS_ERR_COLON,
     XML_IO_LOAD_ERROR, XML_FROM_IO, XML_SAX2_MAGIC, XML_COMPLETE_ATTRS, XML_INPUT_BUF_STATIC,
+    XML_SKIP_IDS, XML_ATTRIBUTE_ID,
 }
 
 fn headers() -> Option<PathBuf> {

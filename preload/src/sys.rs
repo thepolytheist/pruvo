@@ -43,6 +43,9 @@ fn rtld_next() -> *mut c_void {
 const RTLD_DEFAULT: *mut c_void = null_mut();
 
 type Realloc = unsafe extern "C" fn(*mut c_void, usize) -> *mut c_void;
+type Free = unsafe extern "C" fn(*mut c_void);
+type EntityLoader =
+    unsafe extern "C" fn(*const c_char, *const c_char, *mut xmlParserCtxt) -> *mut xmlParserInput;
 type GenericErrorFunc = unsafe extern "C" fn(*mut c_void, *const c_char, ...);
 
 /// The libxml2 functions and variables this library uses.
@@ -87,6 +90,11 @@ struct Lib {
     /// The `xmlRealloc` variable: libxml2 frees the context's node table with its own
     /// allocator, so this library grows it with the same one.
     realloc: *const Realloc,
+    /// The `xmlFree` variable, for the strings libxml2 hands over.
+    free: *const Free,
+    canonic_path: unsafe extern "C" fn(*const xmlChar) -> *mut xmlChar,
+    get_entity_loader: unsafe extern "C" fn() -> Option<EntityLoader>,
+    remove_id: unsafe extern "C" fn(*mut xmlDoc, *mut xmlAttr) -> c_int,
     /// libxml2's own versions of the functions this library replaces.
     orig_start: startElementNsSAX2Func,
     orig_end: endElementNsSAX2Func,
@@ -168,6 +176,10 @@ fn load() -> Option<Lib> {
         generic_error_ctx: f!(d, c"__xmlGenericErrorContext"),
         format_error: f!(d, c"xmlFormatError"),
         realloc: sym(d, c"xmlRealloc")?.cast(),
+        free: sym(d, c"xmlFree")?.cast(),
+        canonic_path: f!(d, c"xmlCanonicPath"),
+        get_entity_loader: f!(d, c"xmlGetExternalEntityLoader"),
+        remove_id: f!(d, c"xmlRemoveID"),
         orig_start: f!(n, c"xmlSAX2StartElementNs"),
         orig_end: f!(n, c"xmlSAX2EndElementNs"),
         orig_ctxt_read_memory: f!(n, c"xmlCtxtReadMemory"),
@@ -426,6 +438,7 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
         // callback is called with the new attribute before that, and may read the list, so
         // with one set every call is shown the whole list instead.
         let shortcut = (*(l.register_node)()).is_none();
+        let skip_ids = (*ctxt).loadsubset & XML_SKIP_IDS != 0;
         let mut tail: *mut xmlAttr = null_mut();
         for (a, ns) in attrs.iter().zip(att_ns) {
             let head = (*node).properties;
@@ -453,6 +466,11 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
                     None,
                 );
                 return;
+            }
+            // libxml2's `xmlNewNsProp` registers an ID whatever the context says; its own
+            // parser does not when the caller asked it not to (lxml's `collect_ids=False`).
+            if skip_ids && (*at).atype == XML_ATTRIBUTE_ID {
+                (l.remove_id)(doc, at);
             }
             tail = at;
         }
@@ -856,14 +874,118 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
     Ok((p, o))
 }
 
-/// At most `MAX_INPUT_LEN + 1` bytes of the file `name`, so an oversized file is refused
-/// without being read to its end.
-fn read_file(name: &CStr) -> std::io::Result<Vec<u8>> {
+/// Why a document could not be loaded: an error to report, or `None` when the loader has
+/// already reported one on the context.
+type LoadError = Option<(c_int, c_int, String)>;
+
+/// At most `MAX_INPUT_LEN + 1` bytes of the document `filename`, from the process's current
+/// external entity loader, as libxml2's own `xmlCtxtReadFile` gets them when the context has
+/// no resource loader: the loader may refuse the name or supply other bytes, and the default
+/// one opens the file through the registered input callbacks.
+///
+/// # Safety
+/// `ctxt` is a parser context, its options applied, and `filename` is NUL-terminated.
+unsafe fn load_document(
+    l: &Lib,
+    ctxt: *mut xmlParserCtxt,
+    filename: *const c_char,
+) -> Result<Vec<u8>, LoadError> {
+    let oom = || {
+        Some((
+            XML_FROM_PARSER,
+            XML_ERR_NO_MEMORY,
+            "out of memory".to_string(),
+        ))
+    };
+    // SAFETY: the caller's contract; the canonical name and the input are each freed once.
+    unsafe {
+        let Some(loader) = (l.get_entity_loader)() else {
+            return Err(Some((
+                XML_FROM_IO,
+                XML_IO_LOAD_ERROR,
+                "pruvo: no external entity loader".to_string(),
+            )));
+        };
+        let canon = (l.canonic_path)(filename.cast());
+        if canon.is_null() {
+            return Err(oom());
+        }
+        let input = loader(canon.cast(), null(), ctxt);
+        (*l.free)(canon.cast());
+        if input.is_null() {
+            return Err(if (*ctxt).errNo != 0 {
+                None
+            } else {
+                let name = CStr::from_ptr(filename).to_string_lossy();
+                Some((
+                    XML_FROM_IO,
+                    XML_IO_LOAD_ERROR,
+                    format!("pruvo: cannot load {name}"),
+                ))
+            });
+        }
+        let bytes = drain(input);
+        (l.free_input)(input);
+        bytes
+    }
+}
+
+/// The bytes of `input`: those already in its buffer, then those its read callback gives, up to
+/// `MAX_INPUT_LEN + 1` in all.
+///
+/// # Safety
+/// `input` is a parser input not yet read from.
+unsafe fn drain(input: *mut xmlParserInput) -> Result<Vec<u8>, LoadError> {
+    // SAFETY: the caller's contract: `cur..end` is the input's buffered text, and the buffer's
+    // callback reads into the memory it is given.
+    unsafe {
+        let mut v = Vec::new();
+        let (cur, end) = ((*input).cur, (*input).end);
+        if !cur.is_null() && end > cur {
+            let n = usize::try_from(end.offset_from(cur)).unwrap_or(0);
+            v.extend_from_slice(std::slice::from_raw_parts(cur, n.min(MAX_INPUT_LEN + 1)));
+        }
+        let buf = (*input).buf.cast::<xmlParserInputBuffer>();
+        if buf.is_null() {
+            return Ok(v);
+        }
+        if !(*buf).encoder.is_null() {
+            // The buffer would hold converted text and the callback raw bytes.
+            return Err(Some((
+                XML_FROM_PARSER,
+                XML_ERR_UNSUPPORTED_ENCODING,
+                "pruvo: the loader's input converts its encoding".to_string(),
+            )));
+        }
+        if let Some(read) = (*buf).readcallback {
+            let mut chunk = vec![0u8; 1 << 16];
+            let len = c_int::try_from(chunk.len()).unwrap_or(c_int::MAX);
+            while v.len() <= MAX_INPUT_LEN {
+                let n = read((*buf).context, chunk.as_mut_ptr().cast(), len);
+                if n < 0 {
+                    return Err(Some((
+                        XML_FROM_IO,
+                        XML_IO_LOAD_ERROR,
+                        "pruvo: the document could not be read".to_string(),
+                    )));
+                }
+                let n = usize::try_from(n).unwrap_or(0).min(chunk.len());
+                if n == 0 {
+                    break;
+                }
+                v.extend_from_slice(&chunk[..n]);
+            }
+        }
+        Ok(v)
+    }
+}
+
+/// At most `MAX_INPUT_LEN + 1` bytes of standard input.
+fn read_stdin() -> std::io::Result<Vec<u8>> {
     use std::io::Read;
-    use std::os::unix::ffi::OsStrExt;
-    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(name.to_bytes()));
     let mut v = Vec::new();
-    std::fs::File::open(path)?
+    std::io::stdin()
+        .lock()
         .take(MAX_INPUT_LEN as u64 + 1)
         .read_to_end(&mut v)?;
     Ok(v)
@@ -964,8 +1086,9 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
             );
             return null_mut();
         }
-        let name = CStr::from_ptr(filename);
-        match read_file(name) {
+        (l.ctxt_reset)(ctxt);
+        (l.use_options)(ctxt, options);
+        match load_document(l, ctxt, filename) {
             Ok(bytes) => read(
                 l,
                 ctxt,
@@ -976,11 +1099,9 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
                     options,
                 },
             ),
-            Err(e) => {
-                (l.ctxt_reset)(ctxt);
-                (l.use_options)(ctxt, options);
-                let m = format!("pruvo: cannot read {}: {e}", name.to_string_lossy());
-                raise(l, ctxt, XML_FROM_IO, XML_IO_LOAD_ERROR, &m, None);
+            Err(None) => null_mut(),
+            Err(Some((domain, code, m))) => {
+                raise(l, ctxt, domain, code, &m, None);
                 null_mut()
             }
         }
@@ -1032,8 +1153,34 @@ pub unsafe extern "C" fn xmlReadFile(
     encoding: *const c_char,
     options: c_int,
 ) -> *mut xmlDoc {
-    // SAFETY: the caller's contract, passed on.
-    unsafe { with_ctxt(|_, c| xmlCtxtReadFile(c, filename, encoding, options)) }
+    // libxml2 reads standard input for the name `-`, before any loader is asked.
+    // SAFETY: `filename` is null or NUL-terminated (the caller's contract).
+    let stdin = !filename.is_null() && unsafe { CStr::from_ptr(filename) }.to_bytes() == b"-";
+    if !stdin {
+        // SAFETY: the caller's contract, passed on.
+        return unsafe { with_ctxt(|_, c| xmlCtxtReadFile(c, filename, encoding, options)) };
+    }
+    // SAFETY: the caller's contract; `c` is a new XML context.
+    unsafe {
+        with_ctxt(|l, c| match read_stdin() {
+            Ok(bytes) => read(
+                l,
+                c,
+                Request {
+                    bytes: &bytes,
+                    url: filename,
+                    encoding: (!encoding.is_null()).then(|| CStr::from_ptr(encoding)),
+                    options,
+                },
+            ),
+            Err(e) => {
+                (l.use_options)(c, options);
+                let m = format!("pruvo: cannot read standard input: {e}");
+                raise(l, c, XML_FROM_IO, XML_IO_LOAD_ERROR, &m, None);
+                null_mut()
+            }
+        })
+    }
 }
 
 /// `xmlDocPtr xmlParseDoc(const xmlChar *cur)`: a NUL-terminated string with options `0`. The

@@ -223,6 +223,10 @@ pub const XML_SAX2_MAGIC: u32 = 0xDEED_BEAF;
 pub const XML_COMPLETE_ATTRS: c_int = 4;
 /// `XML_INPUT_BUF_STATIC` (`parser.h`): the input's memory outlives the input.
 pub const XML_INPUT_BUF_STATIC: c_int = 1 << 1;
+/// `XML_SKIP_IDS` (`parser.h`): `xmlParserCtxt.loadsubset` when IDs are not registered.
+pub const XML_SKIP_IDS: c_int = 8;
+/// `XML_ATTRIBUTE_ID` (`tree.h`): `xmlAttr.atype` of an attribute registered as an ID.
+pub const XML_ATTRIBUTE_ID: c_int = 2;
 
 /// `startElementNsSAX2Func`.
 pub type startElementNsSAX2Func = unsafe extern "C" fn(
@@ -313,6 +317,20 @@ pub struct xmlParserInput {
     pub id: c_int,
     pub parentConsumed: c_ulong,
     pub entity: *mut c_void,
+}
+
+/// `struct _xmlParserInputBuffer` (`xmlIO.h`): where a parser input's bytes come from.
+#[repr(C)]
+pub struct xmlParserInputBuffer {
+    pub context: *mut c_void,
+    pub readcallback: Option<unsafe extern "C" fn(*mut c_void, *mut c_char, c_int) -> c_int>,
+    pub closecallback: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
+    pub encoder: *mut c_void,
+    pub buffer: *mut c_void,
+    pub raw: *mut c_void,
+    pub compressed: c_int,
+    pub error: c_int,
+    pub rawconsumed: c_ulong,
 }
 
 /// `struct _xmlValidCtxt` (`valid.h`), held by value in the parser context.

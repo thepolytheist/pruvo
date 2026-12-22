@@ -3,9 +3,14 @@
  * libxml2 and run with libpruvo_preload preloaded (ffi/tests/c_abi.rs). Prints "ok" or the first
  * check that fails.
  */
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <libxml/parser.h>
+#include <libxml/parserInternals.h>
+#include <libxml/valid.h>
 #include <libxml/xmlerror.h>
 
 static int calls;
@@ -44,6 +49,16 @@ static xmlParserErrors loader(void *data, const char *url, const char *publicId,
     (void)data; (void)url; (void)publicId; (void)type; (void)flags; (void)out;
     loads++;
     return XML_IO_EACCES;
+}
+
+/* A global entity loader: substitutes a document, or refuses. */
+static int substitute = 1;
+static xmlParserInputPtr global_loader(const char *url, const char *id, xmlParserCtxtPtr c) {
+    (void)id;
+    if (!substitute)
+        return NULL;
+    (void)c;
+    return xmlNewInputFromString(url, "<sub/>", 0);
 }
 
 int main(void) {
@@ -93,24 +108,53 @@ int main(void) {
     d = xmlCtxtReadMemory(ctxt, bad, (int)strlen(bad), NULL, NULL, XML_PARSE_NOERROR);
     CHECK(d == NULL && calls == before && ctxt->errNo == XML_ERR_TAG_NAME_MISMATCH);
 
-    /* A file that cannot be read. */
+    /* A file that cannot be read: libxml2's loader reports it, as an I/O error. */
     d = xmlCtxtReadFile(ctxt, "/nonexistent/pruvo.xml", NULL, 0);
-    CHECK(d == NULL && ctxt->errNo == XML_IO_LOAD_ERROR);
+    CHECK(d == NULL && ctxt->errNo != 0 && xmlCtxtGetLastError(ctxt)->domain == XML_FROM_IO);
 
     /* A context with a resource loader: the file is not read behind the loader's back. */
-    const char *path = "/tmp/pruvo_preload_loader.xml";
-    FILE *f = fopen(path, "w");
+    char path[] = "/tmp/pruvo_preload_XXXXXX";
+    int fd = mkstemp(path);
+    CHECK(fd >= 0);
+    FILE *f = fdopen(fd, "w");
     CHECK(f != NULL);
     fputs(good, f);
     fclose(f);
     xmlCtxtSetResourceLoader(ctxt, loader, NULL);
     d = xmlCtxtReadFile(ctxt, path, NULL, 0);
     CHECK(d == NULL && ctxt->errNo == XML_ERR_ARGUMENT);
+    CHECK(loads == 0);
     xmlCtxtSetResourceLoader(ctxt, NULL, NULL);
     d = xmlCtxtReadFile(ctxt, path, NULL, 0);
     CHECK(d != NULL);
     xmlFreeDoc(d);
+
+    /* The global entity loader decides what the document is: it substitutes one, or refuses. */
+    xmlExternalEntityLoader orig_loader = xmlGetExternalEntityLoader();
+    xmlSetExternalEntityLoader(global_loader);
+    d = xmlReadFile(path, NULL, 0);
+    CHECK(d != NULL && strcmp((const char *)xmlDocGetRootElement(d)->name, "sub") == 0);
+    xmlFreeDoc(d);
+    substitute = 0;
+    d = xmlReadFile(path, NULL, 0);
+    CHECK(d == NULL);
+    xmlSetExternalEntityLoader(orig_loader);
+
+    /* The name "-" is standard input. */
+    CHECK(freopen(path, "r", stdin) != NULL);
+    d = xmlReadFile("-", NULL, 0);
+    CHECK(d != NULL && strcmp((const char *)xmlDocGetRootElement(d)->name, "a") == 0);
+    xmlFreeDoc(d);
     remove(path);
+
+    /* XML_PARSE_SKIP_IDS: no ID is registered; without it, xml:id is. */
+    const char *ided = "<a xml:id='x'/>";
+    d = xmlReadMemory(ided, (int)strlen(ided), NULL, NULL, XML_PARSE_SKIP_IDS);
+    CHECK(d != NULL && xmlGetID(d, BAD_CAST "x") == NULL);
+    xmlFreeDoc(d);
+    d = xmlReadMemory(ided, (int)strlen(ided), NULL, NULL, 0);
+    CHECK(d != NULL && xmlGetID(d, BAD_CAST "x") != NULL);
+    xmlFreeDoc(d);
 
     /* With a registration callback set, the attributes are appended without the shortcut. */
     const char *wide = "<a x='1' y='2' z='3' w='4'/>";
