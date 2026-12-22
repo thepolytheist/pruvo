@@ -62,6 +62,8 @@ struct Lib {
     ) -> *mut xmlAttr,
     add_child: unsafe extern "C" fn(*mut xmlNode, *mut xmlNode) -> *mut xmlNode,
     free_node: unsafe extern "C" fn(*mut xmlNode),
+    /// The thread's node-registration callback, which libxml2 calls on each new node.
+    register_node: unsafe extern "C" fn() -> *mut Option<unsafe extern "C" fn(*mut xmlNode)>,
     search_ns: unsafe extern "C" fn(*mut xmlDoc, *mut xmlNode, *const xmlChar) -> *mut xmlNs,
     strdup: unsafe extern "C" fn(*const xmlChar) -> *mut xmlChar,
     dict_lookup: unsafe extern "C" fn(*mut c_void, *const xmlChar, c_int) -> *const xmlChar,
@@ -145,6 +147,7 @@ fn load() -> Option<Lib> {
         new_ns_prop: f!(d, c"xmlNewNsProp"),
         add_child: f!(d, c"xmlAddChild"),
         free_node: f!(d, c"xmlFreeNode"),
+        register_node: f!(d, c"__xmlRegisterNodeDefaultValue"),
         search_ns: f!(d, c"xmlSearchNs"),
         strdup: f!(d, c"xmlStrdup"),
         dict_lookup: f!(d, c"xmlDictLookup"),
@@ -318,10 +321,10 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
             );
             return;
         }
-        // `xmlNewNs` and `xmlNewNsProp` append by walking the node's whole list, so for each call
-        // the list's head is pointed at its tail and restored after: one step each, not a walk,
-        // so a wide element costs linear time. Neither reads the list for anything else; the
-        // duplicate prefix `xmlNewNs` looks for cannot occur (WFC Unique Att Spec).
+        // `xmlNewNs` appends by walking the node's whole list, so for each call the list's head
+        // is pointed at its tail and restored after: one step each, not a walk, so a wide
+        // element costs linear time. It reads the list for nothing else, and calls no callback;
+        // the duplicate prefix it looks for cannot occur (WFC Unique Att Spec).
         let mut defs: Vec<*mut xmlNs> = Vec::with_capacity(s.decls.len());
         for (p, h) in &s.decls {
             let p = p.as_ref().map_or(null(), |p| p.as_ptr().cast());
@@ -398,10 +401,15 @@ unsafe fn build_element(l: &Lib, ctxt: *mut xmlParserCtxt, s: &Start) {
             return;
         };
         (*node).ns = el_ns;
+        // `xmlNewNsProp` walks the whole list to append, so each call is shown the list from
+        // its tail and the head is put back after: one step per attribute. A registration
+        // callback is called with the new attribute before that, and may read the list, so
+        // with one set every call is shown the whole list instead.
+        let shortcut = (*(l.register_node)()).is_none();
         let mut tail: *mut xmlAttr = null_mut();
         for (a, ns) in attrs.iter().zip(att_ns) {
             let head = (*node).properties;
-            if !tail.is_null() {
+            if shortcut && !tail.is_null() {
                 (*node).properties = tail;
             }
             let at = (l.new_ns_prop)(

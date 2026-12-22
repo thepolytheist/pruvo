@@ -20,6 +20,22 @@ static void on_error(void *data, const xmlError *e) {
 
 #define CHECK(c) do { if (!(c)) { printf("failed: %s (line %d)\n", #c, __LINE__); return 1; } } while (0)
 
+/* A registration callback sees each attribute in its element's whole list. */
+static int registered, bad_lists;
+static void on_node(xmlNodePtr n) {
+    if (n->type != XML_ATTRIBUTE_NODE || n->parent == NULL)
+        return;
+    int seen = 0, found = 0;
+    for (xmlAttrPtr a = n->parent->properties; a != NULL; a = a->next) {
+        seen++;
+        if ((xmlNodePtr)a == n)
+            found = 1;
+    }
+    if (!found || seen != registered + 1)
+        bad_lists++;
+    registered++;
+}
+
 int main(void) {
     xmlParserCtxtPtr ctxt = xmlNewParserCtxt();
     CHECK(ctxt != NULL);
@@ -70,6 +86,14 @@ int main(void) {
     /* A file that cannot be read. */
     d = xmlCtxtReadFile(ctxt, "/nonexistent/pruvo.xml", NULL, 0);
     CHECK(d == NULL && ctxt->errNo == XML_IO_LOAD_ERROR);
+
+    /* With a registration callback set, the attributes are appended without the shortcut. */
+    const char *wide = "<a x='1' y='2' z='3' w='4'/>";
+    xmlRegisterNodeFunc old = xmlRegisterNodeDefault(on_node);
+    d = xmlCtxtReadMemory(ctxt, wide, (int)strlen(wide), NULL, NULL, 0);
+    xmlRegisterNodeDefault(old);
+    CHECK(d != NULL && registered == 4 && bad_lists == 0);
+    xmlFreeDoc(d);
 
     xmlFreeParserCtxt(ctxt);
     printf("ok\n");
