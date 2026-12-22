@@ -97,9 +97,10 @@ jobs:
       # `test-suite` job shows the failure.
       - run: scripts/fetch-xmlts.sh
         continue-on-error: true
-      # The pinned libxml2 headers, for the FFI layout test (decision 0023); likewise, a failed
-      # download skips that test and the `libxml2-headers` job shows the failure.
-      - run: scripts/fetch-libxml2-headers.sh
+      # The pinned libxml2, built, for the FFI tests against its headers and library (decision
+      # 0023); likewise, a failed download or build skips those tests and the `libxml2` job shows
+      # the failure.
+      - run: scripts/fetch-libxml2.sh
         continue-on-error: true
       - run: cargo test --workspace --locked
 
@@ -130,13 +131,13 @@ jobs:
       - run: scripts/fetch-xmlts.sh
       - run: test -f oracle/xmlts/xmlconf.xml
 
-  libxml2-headers:
-    name: libxml2 header pin
+  libxml2:
+    name: libxml2 pin
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: scripts/fetch-libxml2-headers.sh
-      - run: test -f ffi/libxml2/include/libxml/tree.h
+      - run: scripts/fetch-libxml2.sh
+      - run: test -f ffi/libxml2/include/libxml/tree.h && test -f ffi/libxml2/lib/libxml2.so
 
   agent-ready:
     name: Agent readiness (must be 100/100)

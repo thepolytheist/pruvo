@@ -153,12 +153,13 @@ The project is built in layers, and today only the first one has real code:
   Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
-  they stop. `ffi/` will hold a C interface that looks like libxml2's. So far it has the gate every
-  C function will go through (`ffi/src/entry.rs`): the verified `parse` takes inputs and budget
-  fields of at most 2^24 on a 64-bit platform (decision 0022), and the gate refuses anything else
-  with an error of its own before calling it. Decision 0023 fixes what the C functions look like;
-  so far `ffi/src/capi/` has libxml2's structs and constants, which `ffi/tests/layout.rs` checks
-  field by field against the pinned libxml2's headers (`scripts/fetch-libxml2-headers.sh`).
+  they stop. `ffi/` is a C interface that looks like libxml2's ([`ffi/README.md`](ffi/README.md),
+  decision 0023): C programs call `xmlReadMemory` and get libxml2's own structs back, built from
+  the verified parser's answer. Every call goes through a gate (`ffi/src/entry.rs`): the verified
+  `parse` takes inputs and budget fields of at most 2^24 on a 64-bit platform (decision 0022), and
+  the gate refuses anything else first. The tests compile C programs against the pinned libxml2
+  (`scripts/fetch-libxml2.sh`) and check that they see the same trees as with libxml2, but for the
+  documented differences: no DTD node, entities always expanded.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
@@ -180,7 +181,7 @@ so there a document with, for example, an undeclared prefix is still reported as
   encodes it.
 - `src/lib.rs`: the `pruvo` crate, which only re-exports the spec for now.
 - `tests/pins.rs`: fails if a pinned version or checksum differs from [`PINS.md`](PINS.md).
-- `scripts/`: installers for the pinned Verus, W3C test suite and libxml2 headers, the agent-readiness check, and
+- `scripts/`: installers for the pinned Verus, W3C test suite and libxml2, the agent-readiness check, and
   the parser's crate checks for T1 to T3 (`check-parser.sh`).
 - `fuzz/`: differential fuzzing. A generator writes random documents from the XML grammar, the
   spec and the three reference parsers each answer, and every disagreement is shrunk and
@@ -189,8 +190,7 @@ so there a document with, for example, an undeclared prefix is still reported as
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison.
 - `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize), the
-  recognizers of the third and the reading of the internal subset in Bind. `ffi/`: the size-checking gate in front of `parse` and libxml2's structs; the C functions are
-  still to come.
+  recognizers of the third and the reading of the internal subset in Bind. `ffi/`: the C interface (`libpruvo_xml`).
 
 ## Gotchas
 

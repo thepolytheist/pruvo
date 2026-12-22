@@ -1,11 +1,11 @@
 //! The checked entry point refuses exactly what decision 0022 puts outside `parse`, and otherwise
 //! gives `parse`'s outcome.
 
-use pruvo_ffi::entry::{
-    BudgetField, MAX_BUDGET, MAX_INPUT_LEN, SizeError, check_sizes, parse_checked,
-};
 use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
 use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml::entry::{
+    BudgetField, MAX_BUDGET, MAX_INPUT_LEN, SizeError, check_sizes, parse_checked,
+};
 
 fn kind(r: &OutcomeX) -> String {
     match r {

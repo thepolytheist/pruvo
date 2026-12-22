@@ -3,7 +3,7 @@
 //! The names are libxml2's, so each item can be read against `include/libxml/tree.h` and
 //! `xmlerror.h`. Enumerations are `c_int` fields with the values as constants, so no value
 //! written by C can make a Rust enum invalid. `ffi/tests/layout.rs` compiles a C program against
-//! the pinned headers (`scripts/fetch-libxml2-headers.sh`) and checks every field's offset, every
+//! the pinned headers (`scripts/fetch-libxml2.sh`) and checks every field's offset, every
 //! struct's size and every constant here.
 
 #![allow(non_camel_case_types, non_snake_case, non_upper_case_globals)]
@@ -177,3 +177,34 @@ pub const XML_PARSE_UNZIP: c_int = 1 << 24;
 pub const XML_PARSE_NO_SYS_CATALOG: c_int = 1 << 25;
 pub const XML_PARSE_CATALOG_PI: c_int = 1 << 26;
 pub const XML_PARSE_SKIP_IDS: c_int = 1 << 27;
+
+/// `xmlParserErrors` values the shim reports (`xmlerror.h`).
+pub const XML_ERR_OK: c_int = 0;
+pub const XML_ERR_INTERNAL_ERROR: c_int = 1;
+pub const XML_ERR_NO_MEMORY: c_int = 2;
+pub const XML_ERR_DOCUMENT_EMPTY: c_int = 4;
+pub const XML_ERR_DOCUMENT_END: c_int = 5;
+pub const XML_ERR_INVALID_CHAR: c_int = 9;
+pub const XML_ERR_ENTITYREF_SEMICOL_MISSING: c_int = 23;
+pub const XML_ERR_UNDECLARED_ENTITY: c_int = 26;
+pub const XML_ERR_UNPARSED_ENTITY: c_int = 28;
+pub const XML_ERR_ENTITY_IS_EXTERNAL: c_int = 29;
+pub const XML_ERR_UNSUPPORTED_ENCODING: c_int = 32;
+pub const XML_ERR_LT_IN_ATTRIBUTE: c_int = 38;
+pub const XML_ERR_ATTRIBUTE_REDEFINED: c_int = 42;
+pub const XML_ERR_XMLDECL_NOT_FINISHED: c_int = 57;
+pub const XML_ERR_GT_REQUIRED: c_int = 73;
+pub const XML_ERR_TAG_NAME_MISMATCH: c_int = 76;
+pub const XML_ERR_TAG_NOT_FINISHED: c_int = 77;
+pub const XML_ERR_INVALID_ENCODING: c_int = 81;
+pub const XML_ERR_ENTITY_PE_INTERNAL: c_int = 88;
+pub const XML_ERR_ENTITY_LOOP: c_int = 89;
+pub const XML_ERR_RESOURCE_LIMIT: c_int = 114;
+pub const XML_ERR_ARGUMENT: c_int = 115;
+pub const XML_ERR_SYSTEM: c_int = 116;
+pub const XML_ERR_INT_SUBSET_NOT_FINISHED: c_int = 118;
+pub const XML_NS_ERR_XML_NAMESPACE: c_int = 200;
+pub const XML_NS_ERR_UNDEFINED_NAMESPACE: c_int = 201;
+pub const XML_NS_ERR_QNAME: c_int = 202;
+pub const XML_NS_ERR_ATTRIBUTE_REDEFINED: c_int = 203;
+pub const XML_NS_ERR_COLON: c_int = 205;

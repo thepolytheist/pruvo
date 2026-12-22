@@ -1,6 +1,6 @@
 //! Decision 0023, item 1: the shim's `#[repr(C)]` structs and constants are libxml2 2.15.4's.
 //!
-//! A C program compiled against the pinned headers (`scripts/fetch-libxml2-headers.sh`, into
+//! A C program compiled against the pinned headers (`scripts/fetch-libxml2.sh`, into
 //! `ffi/libxml2/include`) prints every struct's size, every field's offset and every constant;
 //! the test compares each with the Rust side. The field lists are checked complete on the Rust
 //! side: each struct is destructured with every listed field and no `..`, so a field added to a
@@ -12,7 +12,7 @@ use std::mem::{offset_of, size_of};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use pruvo_ffi::capi::types::*;
+use pruvo_xml::capi::types::*;
 
 /// For each struct: its C name, then each field as `rust_name => c_name`.
 macro_rules! layouts {
@@ -98,6 +98,15 @@ constants! {
     XML_PARSE_COMPACT, XML_PARSE_OLD10, XML_PARSE_NOBASEFIX, XML_PARSE_HUGE,
     XML_PARSE_OLDSAX, XML_PARSE_IGNORE_ENC, XML_PARSE_BIG_LINES, XML_PARSE_NO_XXE,
     XML_PARSE_UNZIP, XML_PARSE_NO_SYS_CATALOG, XML_PARSE_CATALOG_PI, XML_PARSE_SKIP_IDS,
+    XML_ERR_OK, XML_ERR_INTERNAL_ERROR, XML_ERR_NO_MEMORY, XML_ERR_DOCUMENT_EMPTY,
+    XML_ERR_DOCUMENT_END, XML_ERR_INVALID_CHAR, XML_ERR_ENTITYREF_SEMICOL_MISSING,
+    XML_ERR_UNDECLARED_ENTITY, XML_ERR_UNPARSED_ENTITY, XML_ERR_ENTITY_IS_EXTERNAL,
+    XML_ERR_UNSUPPORTED_ENCODING, XML_ERR_LT_IN_ATTRIBUTE, XML_ERR_ATTRIBUTE_REDEFINED,
+    XML_ERR_XMLDECL_NOT_FINISHED, XML_ERR_GT_REQUIRED, XML_ERR_TAG_NAME_MISMATCH,
+    XML_ERR_TAG_NOT_FINISHED, XML_ERR_INVALID_ENCODING, XML_ERR_ENTITY_PE_INTERNAL,
+    XML_ERR_ENTITY_LOOP, XML_ERR_RESOURCE_LIMIT, XML_ERR_ARGUMENT, XML_ERR_SYSTEM,
+    XML_ERR_INT_SUBSET_NOT_FINISHED, XML_NS_ERR_XML_NAMESPACE, XML_NS_ERR_UNDEFINED_NAMESPACE,
+    XML_NS_ERR_QNAME, XML_NS_ERR_ATTRIBUTE_REDEFINED, XML_NS_ERR_COLON,
 }
 
 fn headers() -> Option<PathBuf> {
@@ -153,7 +162,7 @@ fn c_values(inc: &Path) -> BTreeMap<String, u64> {
 #[test]
 fn structs_and_constants_are_libxml2s() {
     let Some(inc) = headers() else {
-        eprintln!("libxml2 headers not fetched (scripts/fetch-libxml2-headers.sh); skipped");
+        eprintln!("libxml2 headers not fetched (scripts/fetch-libxml2.sh); skipped");
         return;
     };
     let c = c_values(&inc);
