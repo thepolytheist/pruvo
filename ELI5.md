@@ -145,8 +145,11 @@ The project is built in layers, and today only the first one has real code:
   parent's (`nsscope.rs`), so shadowed bindings are never looked at again. With the XML declaration's
   values (`declvals.rs`) and the comments and PIs around the document element (`docparts.rs`), that
   makes the document's model (`docmodelx.rs`). `docresult.rs` joins it all into the parser's
-  outcome for a whole document, proven to be the spec's, given sizes the entry point is still to
-  establish (`stage_sizes_ok`); the entry point that decodes bytes and checks them is still to come.
+  outcome for a whole document, proven to be the spec's, given sizes (`stage_sizes_ok`) that hold
+  for every input and budget within decision 0022's limits (`sizes.rs`). The entry point,
+  `parse` (`parse.rs`), decodes the bytes, normalizes line ends and runs the document stage; it is
+  proven to give the spec's outcome of the bytes and to take no more steps than T4b's work bound
+  (`wcost.rs` adds up each stage's cost).
   Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where

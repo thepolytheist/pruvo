@@ -1150,4 +1150,275 @@ pub proof fn lemma_walk_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_s
     ;
 }
 
+
+/// **The stages after the cascade are within `2000000 · (n0 + bind_work + ref_work + rs) ·
+/// (lg n0 + 1)`** (T4b), `rs` the model's size: the walk's tables (`lemma_tables_le`), the walk
+/// (`lemma_walk_le`) and the namespace stages (`nswork::lemma_ns_le`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_tail_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, d: crate::docresult::Tail)
+    requires
+        crate::cascade::upto_limits(s0, b) is None,
+        crate::docresult::tail_ok(pruvo_spec::normalize::le_norm(s0), s0, d),
+        d.ran,
+        d.skel is Some,
+        d.st is Some,
+        d.bud == b,
+        crate::skeleton::skeleton_ok(pruvo_spec::normalize::le_norm(s0), d.skel->Some_0),
+        pruvo_spec::dtd::wfc_pes_in_internal_subset()(
+            crate::skeleton::sub_x(pruvo_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(d.skel->Some_0)),
+        ),
+        crate::xoutcome::xstate_ok(pruvo_spec::normalize::le_norm(s0), d.skel->Some_0, b, d.st->Some_0),
+    ensures
+        ({
+            let t = pruvo_spec::normalize::le_norm(s0);
+            let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(d.skel->Some_0));
+            let sa = pruvo_spec::params::doc_standalone(t);
+            let n = n0_of(t, b);
+            crate::docresult::tail_cost(t, d) <= 2000000 * ((n + crate::theorems::bind_work_of(sa, xx) + crate::theorems::ref_work_of(
+                sa,
+                xx,
+                b,
+            ) + d.rs) * (lg(n) + 1))
+        }),
+{
+    hide(crate::ptstage::ts_cost);
+    hide(crate::ptstage::walk_term);
+    hide(crate::nsx::setup_cost);
+    hide(crate::nsx::wk);
+    hide(crate::nsproc::pk);
+    hide(crate::docmodelx::model_cost);
+    hide(crate::cascade::upto_limits);
+    hide(crate::xoutcome::xstate_ok);
+    hide(crate::skeleton::skeleton_ok);
+    let t = pruvo_spec::normalize::le_norm(s0);
+    let sk = d.skel->Some_0;
+    let x = d.st->Some_0;
+    let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(sk));
+    let sa = pruvo_spec::params::doc_standalone(t);
+    let n = n0_of(t, b);
+    let bw = crate::theorems::bind_work_of(sa, xx) as int;
+    let rw = crate::theorems::ref_work_of(sa, xx, b) as int;
+    let l = lg(n) as int;
+    let rs = d.rs as int;
+    lemma_ssz_le(s0, b, sk, x, d.ssz);
+    lemma_tables_le(t, sk, b, x, d.ssz);
+    lemma_walk_le(t, sk, b, x);
+    crate::nswork::lemma_ns_le(s0, b, d);
+    let wb = 3 * t.len() + 3 * b.max_size;
+    assert(wb + 41 <= 64 * n * n) by (nonlinear_arith)
+        requires
+            wb + 41 <= 3 * n + 41,
+            n >= 1,
+    ;
+    lemma_clog_poly((wb + 41) as nat, n);
+    let c = clog((wb + 41) as nat) as int;
+    let ns = crate::nswork::ns_cost(t, d);
+    assert(tail_cost_split(t, d)) by {
+        reveal(crate::docresult::tail_cost);
+    }
+    assert(ns <= 3000 * ((wb + t.len() + rs + 41) * (c + 1)));
+    assert(3000 * ((wb + t.len() + rs + 41) * (c + 1)) <= 1215000 * ((n + rs) * (l + 1))) by (nonlinear_arith)
+        requires
+            0 <= c <= 2 * l + 8,
+            0 <= wb + t.len() + 41 <= 45 * n,
+            rs >= 0,
+            l >= 0,
+            n >= 1,
+    ;
+    assert(n * (l + 1) <= (n + bw + rw + rs) * (l + 1) && (n + rs) * (l + 1) <= (n + bw + rw + rs) * (l + 1)
+        && (n + bw + rw) * (l + 1) <= (n + bw + rw + rs) * (l + 1)) by (nonlinear_arith)
+        requires
+            bw >= 0,
+            rw >= 0,
+            rs >= 0,
+            l >= 0,
+            n >= 0,
+    ;
+}
+
+/// The tail's cost, when it ran, is the walk's tables, the walk, and the namespace stages'.
+pub open spec fn tail_cost_split(t: Seq<u32>, d: crate::docresult::Tail) -> bool {
+    (d.ran && d.skel is Some && d.st is Some) ==> crate::docresult::tail_cost(t, d) == crate::ptstage::ts_cost(
+        t,
+        d.skel->Some_0,
+        d.st->Some_0,
+        d.ssz,
+    ) + crate::ptstage::walk_term(t, d.skel->Some_0, d.bud, d.st->Some_0) + crate::nswork::ns_cost(t, d)
+}
+
+
+/// **A cascade that stops before or at expansion is within T4b's shape**: recognizing the document,
+/// Check A and expansion (`cascade::upto_cost` with no expansion state).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_early_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget)
+    requires
+        crate::skeleton::skeleton_ok(t, s),
+    ensures
+        ({
+            let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+            let sa = pruvo_spec::params::doc_standalone(t);
+            let n = n0_of(t, b);
+            crate::cascade::upto_cost(t, b, Some(s), None) <= 2000000 * ((n + crate::theorems::bind_work_of(sa, xx)
+                + crate::theorems::ref_work_of(sa, xx, b)) * (lg(n) + 1))
+        }),
+{
+    hide(crate::cascade::check_a_cost);
+    hide(crate::xcost::xr_bound);
+    hide(crate::skeleton::skeleton_ok);
+    let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    let sa = pruvo_spec::params::doc_standalone(t);
+    let n = n0_of(t, b);
+    let g = 2 * lg(n) + 8;
+    crate::xcost::lemma_skel_sizes(t, s);
+    crate::dtree::lemma_sum_square(xx);
+    let tt = crate::theorems::tree_sum(xx, true) as int;
+    let tl = t.len() as int;
+    let ni = n as int;
+    assert(tt <= 64 * ni * ni) by (nonlinear_arith)
+        requires
+            tt <= xx.len() * xx.len(),
+            xx.len() <= tl,
+            tl < ni,
+    ;
+    assert(tl <= 64 * ni * ni) by (nonlinear_arith)
+        requires
+            0 <= tl < ni,
+    ;
+    lemma_clog_poly(t.len() as nat, n);
+    lemma_clog_poly(tt as nat, n);
+    lemma_check_a_le(t, s, g);
+    let bw = crate::theorems::bind_work_of(sa, xx) as int;
+    let rw = crate::theorems::ref_work_of(sa, xx, b) as int;
+    let li = lg(n) as int + 1;
+    let gi = g as int;
+    let m = ni + bw + rw;
+    assert(bw >= 2 * tt);
+    let ca = crate::cascade::check_a_cost(t, s);
+    assert(ca <= 4000 * bw + 8000 * ((tl + tt + 1) * (gi + 1)));
+    assert((tl + tt + 1) * (gi + 1) <= 9 * (m * li)) by (nonlinear_arith)
+        requires
+            0 <= tl + tt + 1 <= m,
+            0 <= gi + 1 <= 9 * li,
+            m >= 0,
+    ;
+    assert(bw <= m * li && ni <= m * li) by (nonlinear_arith)
+        requires
+            m == ni + bw + rw,
+            ni >= 1,
+            bw >= 0,
+            rw >= 0,
+            li >= 1,
+    ;
+    reveal(crate::xcost::xr_bound);
+    let xb = crate::xcost::xr_bound(t, s, b) as int;
+    assert(xb == 32768 * m * li);
+    assert(32768 * m * li == 32768 * (m * li)) by (nonlinear_arith);
+}
+
+
+/// Bind's work on the internal subset of the skeleton `sk`, if the cascade got one.
+pub open spec fn bw_of(t: Seq<u32>, sk: Option<crate::skeleton::Skeleton>) -> nat {
+    match sk {
+        Some(s) => crate::theorems::bind_work_of(
+            pruvo_spec::params::doc_standalone(t),
+            crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)),
+        ),
+        None => 0,
+    }
+}
+
+/// The reference graph's work on the internal subset of the skeleton `sk`, if the cascade got one.
+pub open spec fn rw_of(t: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: Option<crate::skeleton::Skeleton>) -> nat {
+    match sk {
+        Some(s) => crate::theorems::ref_work_of(
+            pruvo_spec::params::doc_standalone(t),
+            crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)),
+            b,
+        ),
+        None => 0,
+    }
+}
+
+/// **The document stage is within T4b's shape** (`docresult::document_x`): the cascade, wherever
+/// it stops, and the stages after it, within `4000000 · (n0 + bind_work + ref_work + rs) ·
+/// (lg n0 + 1)`, `rs` the model's size.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_doc_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, up: crate::cascade::Upto, tl: crate::docresult::Tail)
+    requires
+        up.st is Some ==> up.skel is Some,
+        up.skel is Some ==> crate::cascade::skel_facts(pruvo_spec::normalize::le_norm(s0), b, up.skel->Some_0, up.st),
+        tl.skel == up.skel,
+        tl.st == up.st,
+        tl.bud == b,
+        crate::docresult::tail_ok(pruvo_spec::normalize::le_norm(s0), s0, tl),
+        tl.ran ==> crate::cascade::upto_limits(s0, b) is None,
+    ensures
+        ({
+            let t = pruvo_spec::normalize::le_norm(s0);
+            let n = n0_of(t, b);
+            crate::cascade::limits_cost(t, b, up.skel, up.st) + crate::docresult::tail_cost(t, tl) <= 4000000 * ((n + bw_of(t, up.skel)
+                + rw_of(t, b, up.skel) + tl.rs) * (lg(n) + 1))
+        }),
+{
+    hide(crate::cascade::upto_cost);
+    hide(crate::tlimits::tl_cost);
+    hide(crate::docresult::tail_cost);
+    hide(crate::docresult::tail_ok);
+    hide(crate::cascade::upto_limits);
+    hide(crate::skeleton::skeleton_ok);
+    hide(crate::xoutcome::xstate_ok);
+    let t = pruvo_spec::normalize::le_norm(s0);
+    let n = n0_of(t, b);
+    let ni = n as int;
+    let li = lg(n) as int + 1;
+    let bw = bw_of(t, up.skel) as int;
+    let rw = rw_of(t, b, up.skel) as int;
+    let rs = tl.rs as int;
+    let m = ni + bw + rw;
+    assert(m * li <= (m + rs) * li && ni <= m * li) by (nonlinear_arith)
+        requires
+            m == ni + bw + rw,
+            ni >= 1,
+            bw >= 0,
+            rw >= 0,
+            rs >= 0,
+            li >= 1,
+    ;
+    let lc = crate::cascade::limits_cost(t, b, up.skel, up.st);
+    let tc = crate::docresult::tail_cost(t, tl);
+    match up.skel {
+        None => {
+            assert(lc == 510 * t.len() + 321) by {
+                reveal(crate::cascade::upto_cost);
+            }
+            assert(tc == 0) by {
+                reveal(crate::docresult::tail_cost);
+            }
+        },
+        Some(s) => {
+            match up.st {
+                None => {
+                    lemma_early_le(t, s, b);
+                    assert(tc == 0) by {
+                        reveal(crate::docresult::tail_cost);
+                    }
+                },
+                Some(x) => {
+                    lemma_cascade_le(t, s, b, x);
+                    if tl.ran {
+                        lemma_tail_le(s0, b, tl);
+                    } else {
+                        assert(tc == 0) by {
+                            reveal(crate::docresult::tail_cost);
+                        }
+                    }
+                },
+            }
+        },
+    }
+}
+
 } // verus!
