@@ -106,18 +106,27 @@ version's, read from its headers.
 6. **Every entry point goes through `entry::parse_checked`.** `xmlReadMemory` (whose `size` is an
    `int`), `xmlParseDoc` (NUL-terminated) and `xmlReadFile` (which reads at most
    `MAX_INPUT_LEN + 1` bytes, so an oversized file is refused without reading it all) pass their
-   bytes and budget to the gate. A `SizeError` sets `XML_ERR_RESOURCE_LIMIT`. Null `buffer`, a
-   negative `size` or a null `URL` where one is required set `XML_ERR_ARGUMENT`. Each returns null
+   bytes and budget to the gate. `xmlParseDoc` looks for its terminating NUL in at most
+   `MAX_INPUT_LEN + 1` bytes and refuses the input if none is there, so an oversized string is never
+   read to its end. `SizeError::InputTooLong` and `BudgetTooLarge` set `XML_ERR_RESOURCE_LIMIT`
+   naming the size or the budget field; `SizeError::UnsupportedPlatform`, which is not a limit,
+   sets `XML_ERR_SYSTEM` with the message `"pruvo: a 64-bit platform is required\n"`. Null
+   `buffer`, a negative `size` or a null `URL` where one is required set `XML_ERR_ARGUMENT`. Each returns null
    on any refusal, rejection or limit.
 
 7. **Errors are libxml2 errors naming the spec's rule.** `xmlGetLastError` returns a pointer to a
    thread-local `xmlError`, as libxml2's does, overwritten by the next call on the thread and
-   cleared by `xmlResetLastError`. For a rejection, `domain` is `XML_FROM_PARSER`, `level` is
-   `XML_ERR_FATAL`, and `code` is the code libxml2 reports for the same violation, as the ABI tests
+   cleared by `xmlResetLastError`. For a rejection, `domain` is `XML_FROM_PARSER`
+   (`XML_FROM_NAMESPACE` for a namespace rule), `level` is `XML_ERR_FATAL`, and `code` is the code libxml2 reports for the same violation, as the ABI tests
    observe it (for example `WFC-ELEMENT-TYPE-MATCH` and `XML_ERR_TAG_NAME_MISMATCH`,
    `WFC-ENTITY-DECLARED` and `XML_ERR_UNDECLARED_ENTITY`, `WFC-NO-RECURSION` and
-   `XML_ERR_ENTITY_LOOP`). `message` is `"pruvo: <RULE-ID>\n"` and `str1` the rule ID
-   (`Rule::id()`), so the spec's exact rule (T7) reaches the caller whatever the code. A resource
+   `XML_ERR_ENTITY_LOOP`). Some rules the spec checks are accepted by libxml2, so there is no code
+   to observe (for example `NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES` on
+   `<!DOCTYPE a [<!ATTLIST a xmlns:xml CDATA 'u'>]><a/>`). Those get the closest code of the rule's
+   family, chosen in the table and marked there as chosen rather than observed: a namespace rule an
+   `XML_NS_ERR_` code with `domain` `XML_FROM_NAMESPACE` (here `XML_NS_ERR_XML_NAMESPACE`), any
+   other rule an `XML_ERR_` code of the same production or constraint. `message` is
+   `"pruvo: <RULE-ID>\n"` and `str1` the rule ID (`Rule::id()`), so the spec's exact rule (T7) reaches the caller whatever the code. A resource
    limit is `XML_ERR_RESOURCE_LIMIT` with the limit's name. The rule-to-code table is one
    function with an entry for every `Rule` variant, chosen explicitly, never by a default arm; a
    test fails when a variant is added without one.
@@ -148,7 +157,11 @@ version's, read from its headers.
     `xmlParseDoc`, `xmlFreeDoc`, `xmlDocGetRootElement`, `xmlGetLastError`, `xmlResetLastError`,
     the allocator variables, and the accessors whose result is a field the tree already holds
     (`xmlGetNsProp`, `xmlGetProp`, `xmlHasProp`, `xmlNodeGetContent`, `xmlSearchNsByHref`,
-    `xmlSearchNs`). lxml needs much more (dictionaries, XPath, serialization, SAX, tree editing);
+    `xmlSearchNs`). With no DTD node (item 3), `xmlGetProp`, `xmlGetNsProp` and `xmlHasProp`
+    return null for an attribute that is not on the element even when an `ATTLIST` declares a
+    default for it; libxml2 2.15.4 falls back to that declaration through `doc->intSubset`. With
+    `XML_PARSE_DTDATTR` the default is on the element (item 2), and the results agree. The ABI tests
+    include such a document, so the difference is checked, not assumed. lxml needs much more (dictionaries, XPath, serialization, SAX, tree editing);
     the functions it needs are listed, and each class decided, in a later record before step 3.
 
 ## Alternatives considered
