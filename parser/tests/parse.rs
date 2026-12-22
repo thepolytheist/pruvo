@@ -1,11 +1,12 @@
 //! The whole parser, exact (`parse::parse_exact`): the decode stage, line-end normalization and
 //! the document stage, from bytes, agree with the spec's checker of the bytes
-//! (`interp::outcome::bytes_result`) in every case. On hand-picked inputs and the W3C suite once it
-//! has been fetched (`scripts/fetch-xmlts.sh`).
+//! (`interp::outcome::bytes_result`) in every case, and the entry point with T4b's bound
+//! (`parse::parse`), which repeats those steps, gives the same outcome. On hand-picked inputs and
+//! the W3C suite once it has been fetched (`scripts/fetch-xmlts.sh`).
 
 mod common;
 
-use pruvo_parser::parse::parse_exact;
+use pruvo_parser::parse::{parse, parse_exact};
 use pruvo_spec::expansion::Budget;
 use pruvo_spec::interp::docmodel::{DocumentX, MiscX};
 use pruvo_spec::interp::namespaces::MEventX;
@@ -107,7 +108,8 @@ fn outcome(r: &OutcomeX) -> String {
     }
 }
 
-/// The parser's outcome of the bytes `x`, checked against the spec's checker.
+/// The parser's outcome of the bytes `x`, checked against the spec's checker, and the entry
+/// point's (`parse`) checked against it.
 fn agree(x: &[u8], b: Budget) -> String {
     let (got, _) = parse_exact(x, b);
     let want = bytes_result(x, b);
@@ -115,6 +117,13 @@ fn agree(x: &[u8], b: Budget) -> String {
         outcome(&got),
         outcome(&want),
         "input {:?}",
+        String::from_utf8_lossy(x)
+    );
+    let (entry, _) = parse(x, b);
+    assert_eq!(
+        outcome(&entry),
+        outcome(&got),
+        "parse and parse_exact differ on input {:?}",
         String::from_utf8_lossy(x)
     );
     outcome(&got)
