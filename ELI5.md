@@ -153,7 +153,10 @@ The project is built in layers, and today only the first one has real code:
   Most of the recognizers are proven to find exactly where the
   spec's production ends. A few pieces that can end at more than one place (white space, a name,
   character data) are proven to find the longest run instead, and what follows them decides where
-  they stop. `ffi/` will hold a C interface that looks like libxml2's.
+  they stop. `ffi/` will hold a C interface that looks like libxml2's. So far it has the gate every
+  C function will go through (`ffi/src/entry.rs`): the verified `parse` takes inputs and budget
+  fields of at most 2^24 on a 64-bit platform (decision 0022), and the gate refuses anything else
+  with an error of its own before calling it.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
@@ -184,7 +187,7 @@ so there a document with, for example, an undeclared prefix is still reported as
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison.
 - `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize), the
-  recognizers of the third and the reading of the internal subset in Bind. `ffi/`: a placeholder.
+  recognizers of the third and the reading of the internal subset in Bind. `ffi/`: the size-checking gate in front of `parse`; the C functions are still to come.
 
 ## Gotchas
 
