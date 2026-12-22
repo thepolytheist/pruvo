@@ -1,6 +1,6 @@
 # 0024: The lxml demo
 
-- **Status:** Proposed.
+- **Status:** Accepted.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 3 (plan §7): "build lxml against the shim and run its test suite;
   publish pass/fail by category with explanations". Decision 0023 (item 11 and its last
