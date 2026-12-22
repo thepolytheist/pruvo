@@ -49,14 +49,13 @@ pub open spec fn stage_sizes_ok(t: Seq<u32>, b: Budget, s0: Seq<u32>) -> bool {
 }
 
 /// What the stages after the cascade went through: the skeleton and the expansion stage's state
-/// the cascade handed on, the walk's work, the tree's events, and the sizes of the namespace
-/// stages' tables.
+/// the cascade handed on, the budget, the tree's events, and the sizes of the namespace stages'
+/// tables.
 pub struct Tail {
     pub skel: Option<Skeleton>,
     pub st: Option<XState>,
     pub ssz: int,
-    pub work: nat,
-    pub tw: nat,
+    pub bud: Budget,
     pub evs: Seq<TEvent>,
     pub m1: nat,
     pub mu1: nat,
@@ -67,14 +66,14 @@ pub struct Tail {
     pub rs: nat,
 }
 
-/// What the stages after the cascade may cost, when they ran: the walk (`ptstage::ts_cost` and its
-/// work) and the namespace constraints (`nsx`), and, when it ran, the document's model
-/// (`docmodelx`).
+/// What the stages after the cascade may cost, when they ran: the walk (`ptstage::ts_cost` and
+/// `ptstage::walk_term`, under the budget `bud`) and the namespace constraints (`nsx`), and, when
+/// it ran, the document's model (`docmodelx`).
 pub open spec fn tail_cost(t: Seq<u32>, d: Tail) -> int {
     if d.ran && d.skel is Some && d.st is Some {
         let x = d.st->Some_0;
         let w = crate::nsptab::vsz(d.evs, d.evs.len() as int);
-        crate::ptstage::ts_cost(t, d.skel->Some_0, x, d.ssz) + crate::pwalk::rate(x.xg.gn.names.v@.len() as nat) * d.work + d.tw
+        crate::ptstage::ts_cost(t, d.skel->Some_0, x, d.ssz) + crate::ptstage::walk_term(t, d.skel->Some_0, d.bud, x)
             + crate::nsx::setup_cost(w) + crate::nsx::wk(d.m1, d.mu1, d.evs, d.evs.len() as int) + 1 + if d.model {
             crate::docmodelx::model_cost(t.len()) + crate::nsx::setup_cost(w) + crate::nsproc::pk(d.m2, d.mu2, d.evs, d.evs.len() as int)
                 + 50 * d.rs + 3
@@ -137,6 +136,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         outcome_ok(s0, r.0, after_outcome(s0)),
         r.1@ <= tail_cost(t@, r.2@),
         r.2@.skel == Some(sk) && r.2@.st == Some(x),
+        r.2@.bud == b,
         tail_ok(t@, s0, r.2@),
 {
     hide(skeleton_ok);
@@ -151,6 +151,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
     hide(stage_sizes_ok);
     hide(le_norm);
     hide(crate::ptstage::ts_cost);
+    hide(crate::ptstage::walk_term);
     hide(crate::nsx::setup_cost);
     hide(crate::nsx::wk);
     hide(crate::nsproc::pk);
@@ -165,8 +166,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         skel: Some(sk),
         st: Some(x),
         ssz: 0,
-        work: 0,
-        tw: 0,
+        bud: b,
         evs: Seq::empty(),
         m1: 0,
         mu1: 0,
@@ -183,7 +183,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
             reveal(stage_sizes_ok);
         }
     }
-    let (w, Ghost(c1), Ghost(work), Ghost(tw), Ghost(ssz)) = crate::ptstage::tree_x(t, &sk, b, x, Ghost(s0));
+    let (w, Ghost(c1), Ghost(_work), Ghost(_tw), Ghost(ssz)) = crate::ptstage::tree_x(t, &sk, b, x, Ghost(s0));
     let (evs, Ghost(e)) = match w.out {
         Some(p) => p,
         None => {
@@ -208,12 +208,12 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         lemma_nsc_rule(s0, e);
     }
     if let Some(rule) = v {
-        let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, work, tw, evs: ev, m1, mu1, m2: 0, mu2: 0, ran: true, model: false, rs: 0 };
+        let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2: 0, mu2: 0, ran: true, model: false, rs: 0 };
         return (OutcomeX::NotWellFormed(rule), Ghost(c1 + c2), Ghost(tl));
     }
     let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs.as_slice(), Ghost(e), Ghost(s0));
     let ghost rs = crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(d.root@));
-    let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, work, tw, evs: ev, m1, mu1, m2, mu2, ran: true, model: true, rs };
+    let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2, mu2, ran: true, model: true, rs };
     proof {
         reveal(document_of);
         let dm = choose|dd: pruvo_spec::model::Document| #[trigger] pruvo_spec::docmodel::doc_model(s0, dd);
@@ -236,6 +236,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
         outcome_ok(s0, r.0, spec_document_result(s0, b)),
         r.1@ <= limits_cost(t@, b, r.2@.skel, r.2@.st) + tail_cost(t@, r.3@),
         r.3@.skel == r.2@.skel && r.3@.st == r.2@.st,
+        r.3@.bud == b,
         tail_ok(t@, s0, r.3@),
 {
     hide(upto_limits);
@@ -265,8 +266,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
         skel: upv.skel,
         st: upv.st,
         ssz: 0,
-        work: 0,
-        tw: 0,
+        bud: b,
         evs: Seq::empty(),
         m1: 0,
         mu1: 0,

@@ -127,6 +127,7 @@ pub fn step_ref(
         p_entity_ref()(cur_text(g, fr, q as int)) && exists|o: Seq<RawNode>|
             #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, fr.last().f)(ref_name(cur_text(g, fr, q as int)), o))
             ==> !(r.0 is Fail),
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     hide(winv);
     hide(wbase);
@@ -373,6 +374,7 @@ pub fn push_ref(
             p.1@,
             p.0 as int,
         )),
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     hide(winv);
     hide(wbase);

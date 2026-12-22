@@ -67,6 +67,33 @@ pub proof fn lemma_in_sp(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, a: Seq<u32>
     }
 }
 
+/// The entries `mk` marks.
+pub open spec fn mset(mk: Seq<bool>) -> vstd::set::Set<int> {
+    vstd::set_lib::set_int_range(0, mk.len() as int).filter(|i: int| mk[i])
+}
+
+/// The marked entries are finitely many, at most all.
+pub proof fn lemma_mset_finite(mk: Seq<bool>)
+    ensures
+        mset(mk).len() <= mk.len(),
+{
+    vstd::set_lib::lemma_int_range(0, mk.len() as int);
+    assert(mset(mk).subset_of(vstd::set_lib::set_int_range(0, mk.len() as int)));
+    vstd::set_lib::lemma_len_subset(mset(mk), vstd::set_lib::set_int_range(0, mk.len() as int));
+}
+
+/// Marking one more entry marks at most one more.
+proof fn lemma_mset_mark(mk: Seq<bool>, i: int)
+    requires
+        0 <= i < mk.len(),
+    ensures
+        mset(mk.update(i, true)).len() <= mset(mk).len() + 1,
+{
+    lemma_mset_finite(mk);
+    assert(mset(mk.update(i, true)) =~= mset(mk).insert(i));
+    lemma_mset_finite(mk.update(i, true));
+}
+
 /// **Which entries of the group `ga` the tag specifies**: `r[x]` when some attribute of
 /// `v[lo..hi]` has entry `x`'s name. At most `2 * |ga| + 1` steps (a step and a push per entry)
 /// plus a lookup per attribute.
@@ -83,6 +110,7 @@ pub fn marks(o: &[u32], ga: &[Att], t: &[u32], v: &[Att], lo: usize, hi: usize, 
         r.0@.len() == ga@.len(),
         forall|x: int| 0 <= x < ga@.len() ==> #[trigger] r.0@[x] == in_sp(t@, v@, lo as int, hi as int, att_name(o@, ga@[x])),
         r.1@ <= 2 * ga@.len() + 2 + (hi - lo) * (1 + find_cost(k, 0)) + (clog(k) + 1) * (bd(v@, lo as int, m, hi as int) - m),
+        mset(r.0@).len() <= hi - lo,
 {
     hide(atts_tile);
     let n = ga.len();
@@ -105,6 +133,7 @@ pub fn marks(o: &[u32], ga: &[Att], t: &[u32], v: &[Att], lo: usize, hi: usize, 
             reveal(atts_tile);
         }
         assert forall|y: int| 0 <= y < n implies #[trigger] mk@[y] == in_sp(t@, v@, lo as int, lo as int, att_name(o@, ga@[y])) by {}
+        assert(mset(mk@) =~= vstd::set::Set::<int>::empty());
     }
     let mut z = lo;
     let ghost mut cost: int = c0;
@@ -120,6 +149,7 @@ pub fn marks(o: &[u32], ga: &[Att], t: &[u32], v: &[Att], lo: usize, hi: usize, 
             forall|y: int| 0 <= y < n ==> #[trigger] mk@[y] == in_sp(t@, v@, lo as int, z as int, att_name(o@, ga@[y])),
             m <= bd(v@, lo as int, m, z as int),
             0 <= cost <= c0 + (z - lo) * (1 + find_cost(k, 0)) + (clog(k) + 1) * (bd(v@, lo as int, m, z as int) - m),
+            mset(mk@).len() <= z - lo,
         decreases hi - z,
     {
         let a = v[z];
@@ -133,6 +163,9 @@ pub fn marks(o: &[u32], ga: &[Att], t: &[u32], v: &[Att], lo: usize, hi: usize, 
         let (fx, Ghost(c)) = crate::oosbtag::find_att(o, ga, t, a.start, a.name_end);
         let ghost mk0 = mk@;
         if let Some(fx) = fx {
+            proof {
+                lemma_mset_mark(mk@, fx as int);
+            }
             mk.set(fx, true);
         }
         proof {
@@ -239,6 +272,7 @@ pub open spec fn dl_part(ctx: TreeCtx, n: Seq<u32>, sp: Seq<Seq<u32>>, ds: Seq<R
 }
 
 /// One more default.
+#[verifier::spinoff_prover]
 proof fn lemma_dl_push(ctx: TreeCtx, n: Seq<u32>, sp: Seq<Seq<u32>>, ds: Seq<RawAttribute>, ks: Seq<int>, pos: Seq<int>, d: RawAttribute, k: int, p: int)
     requires
         dl_part(ctx, n, sp, ds, ks, pos),
@@ -366,6 +400,7 @@ pub fn dflt_list(
         r.0 is None ==> forall|ds: Seq<RawAttribute>, ks: Seq<int>, pos: Seq<int>| !#[trigger] dlist_ok(ctx, n, sp, ds, ks, pos),
         r.1@.len() <= ordl@.len(),
         r.4@ <= 2 * ordl@.len() + 1 + 4 * alen(r.1@) + 34 * r.1@.len(),
+        r.0 is Some ==> ordl@.len() <= r.1@.len() + mset(mk@).len(),
 {
     hide(defaulted_att);
     hide(default_at);
@@ -377,7 +412,9 @@ pub fn dflt_list(
     let ghost mut pos: Seq<int> = Seq::empty();
     let ghost mut fs: Seq<int> = Seq::empty();
     let ghost mut cost: int = 1;
+    let ghost mut ms: vstd::set::Set<int> = vstd::set::Set::<int>::empty();
     proof {
+        lemma_mset_finite(mk@);
         assert(dl_part(ctx, n, sp, pruvo_spec::interp::attrs::attxs(out@), ks, pos)) by {
             reveal(dl_part);
         }
@@ -396,6 +433,9 @@ pub fn dflt_list(
                 0 <= r2 < r && !#[trigger] mk@[ordl@[r2] as int] ==> exists|i: int|
                     0 <= i < out@.len() && pruvo_spec::interp::attrs::attxs(out@)[i].name == att_name(o@, ga@[ordl@[r2] as int]),
             0 <= cost <= 2 * r + 1 + 4 * alen(out@) + 34 * out@.len(),
+            ms.subset_of(mset(mk@)),
+            forall|i: int| #[trigger] ms.contains(i) ==> exists|r2: int| 0 <= r2 < r && ordl@[r2] as int == i,
+            r <= out@.len() + ms.len(),
         decreases ordl@.len() - r,
     {
         let x = ordl[r];
@@ -468,6 +508,23 @@ pub fn dflt_list(
         } else {
             proof {
                 cost = cost + 2;
+                let i = ordl@[r as int] as int;
+                if ms.contains(i) {
+                    let r2 = choose|r2: int| 0 <= r2 < r && ordl@[r2] as int == i;
+                    assert(ga@[ordl@[r2] as int].end < ga@[ordl@[r as int] as int].end);
+                }
+                let ms0 = ms;
+                ms = ms.insert(i);
+                assert forall|j: int| #[trigger] ms.contains(j) implies exists|r2: int| 0 <= r2 < r + 1 && ordl@[r2] as int == j by {
+                    if j != i {
+                        assert(ms0.contains(j));
+                        let r2 = choose|r2: int| 0 <= r2 < r && ordl@[r2] as int == j;
+                        assert(0 <= r2 < r + 1 && ordl@[r2] as int == j);
+                    } else {
+                        assert(ordl@[r as int] as int == j);
+                    }
+                }
+                assert(ms.len() == ms0.len() + 1);
             }
         }
         r += 1;
@@ -482,6 +539,7 @@ pub fn dflt_list(
             let r2 = choose|r2: int| 0 <= r2 < ordl@.len() && ordl@[r2] == x as usize;
             assert(!mk@[ordl@[r2] as int]);
         }
+        vstd::set_lib::lemma_len_subset(ms, mset(mk@));
     }
     (Some(out), Ghost(out@), Ghost(ks), Ghost(pos), Ghost(cost as nat))
 }

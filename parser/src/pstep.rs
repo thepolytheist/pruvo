@@ -210,6 +210,7 @@ pub fn item_done(
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 6,
         crate::pcomp::hmid(g, st@, fr, q as int) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     hide(wbase);
     hide(item_l);
@@ -299,6 +300,7 @@ pub fn begin(
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 6,
         crate::pcomp::hbeg(g, st@, fr) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let ghost top = fr.last();
     let x = st[st.len() - 1];
@@ -364,6 +366,7 @@ pub fn step_leaf(
     ensures
         wmid(g, final(out)@, st@, fr, q + 1, r.0@),
         r.1@ <= 6 * elen(g, fr, q as int) + 41,
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let ghost top = fr.last();
     let ghost ec = ecf(g.ctx, top.f);

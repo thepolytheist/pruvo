@@ -141,7 +141,7 @@ pub fn emit_pi(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, Ghost(pre):
     ensures
         pi_leaf()(t@.subrange(s as int, e as int), seq![r.0@]),
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 6 * (e - s) + 40,
+        r.1@ <= 6 * (e - s) + 40,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let (i, j, Ghost(c0)) = pi_split(t, s, e);
     let (tg, Ghost(c1)) = crate::rtext::copy_span(t, s + 2, i);
@@ -167,7 +167,7 @@ pub fn emit_comment(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, Ghost(
     ensures
         comment_leaf()(t@.subrange(s as int, e as int)) == seq![r.0@],
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 4 * (e - s) + 20,
+        r.1@ <= 4 * (e - s) + 20,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let ghost x0 = t@.subrange(s as int, e as int);
     proof {
@@ -197,7 +197,7 @@ pub fn emit_cdata(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usiz
     ensures
         cdata_leaf()(t@.subrange(s as int, e as int)) == seq![r.0@],
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 2 * (e - s) + 4,
+        r.1@ <= 2 * (e - s) + 4,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let ghost x0 = t@.subrange(s as int, e as int);
     proof {
@@ -227,7 +227,7 @@ pub fn emit_charref(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: us
         r.0 is None ==> !legal_char_ref()(t@.subrange(s as int, e as int)) && final(out)@ == old(out)@,
         r.0 matches Some(x) ==> legal_char_ref()(t@.subrange(s as int, e as int)) && char_leaf()(t@.subrange(s as int, e as int)) == seq![x@]
             && crate::ptree::run_ok(final(out)@, pre, acc.push(x@)),
-        r.1@ <= 2 * (e - s) + 10,
+        r.1@ <= 2 * (e - s) + 10,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let p = vstd::slice::slice_subrange(t, s, e);
     let (_is, ch, Ghost(c0)) = crate::charref::char_ref(p);

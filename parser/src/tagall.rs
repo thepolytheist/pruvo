@@ -317,6 +317,75 @@ pub open spec fn ta_cost(k: nat, kn: nat, l: int, sz: int, nsp: int, al: int, nd
         + (crate::sortnames::clog(k) + 1) * l + 4 * al + 35 * nd + 4
 }
 
+/// A tag's cost when it has its attributes: `ta_cost` with its group of defaults within the
+/// defaults it receives and the attributes it specifies, in place of the table's bound `k`.
+pub open spec fn ta_cost_ok(k: nat, kn: nat, l: int, sz: int, nsp: int, al: int, nd: int) -> int {
+    ta_cost(k, kn, l, sz, nsp, al, nd) - 4 * k + 4 * (nd + nsp)
+}
+
+/// The parts of a tag's cost fit `ta_cost_ok` when its group is within its defaults and its
+/// specified attributes.
+#[verifier::spinoff_prover]
+proof fn lemma_ta_bound_ok(
+    k: nat,
+    kn: nat,
+    l: int,
+    dm: int,
+    ms: int,
+    sz: int,
+    nsp: int,
+    gal: int,
+    odl: int,
+    al: int,
+    nd: int,
+    c0: int,
+    c1: int,
+    c2: int,
+    c3: int,
+    c4: int,
+    tgl: nat,
+    dgl: nat,
+)
+    requires
+        0 <= dm <= l,
+        0 <= ms <= l,
+        0 <= sz,
+        0 <= nsp,
+        0 <= gal <= nd + nsp,
+        0 <= odl <= nd + nsp,
+        0 <= al,
+        0 <= nd,
+        tgl <= k,
+        dgl <= k,
+        0 <= c0 <= crate::tagatts::find_cost(tgl, ms),
+        0 <= c1 <= crate::tagatts::find_cost(dgl, ms),
+        0 <= c2 <= crate::tagatts::spa_cost(k, kn, dm, sz, nsp),
+        0 <= c3 <= 2 * gal + 2 + nsp * (1 + crate::tagatts::find_cost(k, 0)) + (crate::sortnames::clog(k) + 1) * dm,
+        0 <= c4 <= 2 * odl + 1 + 4 * al + 34 * nd,
+    ensures
+        c0 + c1 + c2 + c3 + c4 + nd + 1 <= ta_cost_ok(k, kn, l, sz, nsp, al, nd),
+{
+    crate::tagatts::lemma_spa_mono(k, kn, dm, l, sz, nsp, nsp);
+    crate::sortnames::lemma_clog_mono(tgl, k);
+    crate::sortnames::lemma_clog_mono(dgl, k);
+    let ck = crate::sortnames::clog(k) + 1;
+    assert(crate::tagatts::find_cost(tgl, ms) <= crate::tagatts::find_cost(k, l)) by (nonlinear_arith)
+        requires
+            crate::sortnames::clog(tgl) <= crate::sortnames::clog(k),
+            0 <= ms <= l,
+    ;
+    assert(crate::tagatts::find_cost(dgl, ms) <= crate::tagatts::find_cost(k, l)) by (nonlinear_arith)
+        requires
+            crate::sortnames::clog(dgl) <= crate::sortnames::clog(k),
+            0 <= ms <= l,
+    ;
+    assert(ck * dm <= ck * l) by (nonlinear_arith)
+        requires
+            ck >= 0,
+            dm <= l,
+    ;
+}
+
 /// The parts of a tag's cost fit `ta_cost`.
 #[verifier::spinoff_prover]
 proof fn lemma_ta_bound(
@@ -387,6 +456,27 @@ proof fn lemma_alen_nonneg(out: Seq<AttX>)
 {
     if out.len() > 0 {
         lemma_alen_nonneg(out.drop_last());
+    }
+}
+
+/// Lengths add up to no less than zero.
+pub proof fn lemma_alen_nonneg_pub(out: Seq<AttX>)
+    ensures
+        crate::tagdflt::alen(out) >= 0,
+{
+    lemma_alen_nonneg(out);
+}
+
+/// The attributes' lengths add up over a concatenation.
+pub proof fn lemma_alen_cat(a: Seq<AttX>, b: Seq<AttX>)
+    ensures
+        crate::tagdflt::alen(a + b) == crate::tagdflt::alen(a) + crate::tagdflt::alen(b),
+    decreases b.len(),
+{
+    if b.len() > 0 {
+        lemma_alen_cat(a, b.drop_last());
+        assert((a + b).drop_last() =~= a + b.drop_last());
+        assert((a + b).last() == b.last());
     }
 }
 
@@ -467,6 +557,9 @@ pub fn tag_atts(
         r.0 matches Some(a) ==> tag_attributes(ctx, t@.subrange(i as int, j), t@.subrange(i + 1, m as int), attxs(a@)),
         r.0 is None ==> forall|ats: Seq<RawAttribute>| !#[trigger] tag_attributes(ctx, t@.subrange(i as int, j), t@.subrange(i + 1, m as int), ats),
         r.3@ <= ta_cost(k, nl.v@.len() as nat, j - i, r.1@ as int, hi - lo, crate::tagdflt::alen(r.2@), r.2@.len() as int),
+        crate::readle::le_meas(ctx.x, crate::wpot::avals(t@, v@, lo as int, hi as int), r.1@),
+        r.0 matches Some(a) ==> crate::tagdflt::alen(r.2@) + r.2@.len() <= crate::tagdflt::alen(a@) + a@.len(),
+        r.0 is Some ==> r.3@ <= ta_cost_ok(k, nl.v@.len() as nat, j - i, r.1@ as int, hi - lo, crate::tagdflt::alen(r.2@), r.2@.len() as int),
 {
     hide(tag_attributes);
     hide(crate::dntab::dtab_ok);
@@ -534,6 +627,13 @@ pub fn tag_atts(
         Ghost(k),
     );
     let ghost sz = crate::firstdef::frange(szs, szs.len() as int);
+    proof {
+        assert(lo <= hi) by {
+            reveal(crate::tags::tag_parts);
+            reveal(crate::atts::atts_tile);
+        }
+        crate::wpot::lemma_avals_le(ctx.x, t@, v@, lo as int, hi as int, szs);
+    }
     let ghost dm = crate::atts::bd(v@, lo as int, m as int, hi as int) - m;
     proof {
         assert(0 <= dm <= l);
@@ -564,6 +664,22 @@ pub fn tag_atts(
             proof {
                 lemma_ta_early(k, kn, l, dm, m - i - 1, sz as int, hi - lo, c0 as int, c1 as int, c2 as int, tg@.len() as nat, dg@.len() as nat);
                 assert(crate::tagdflt::alen(Seq::<AttX>::empty()) == 0);
+                assert(hi - lo >= 0);
+                assert(crate::tagatts::find_cost(k, 0) >= 0) by {
+                    reveal(crate::tagatts::find_cost);
+                    assert((crate::sortnames::clog(k) + 1) * (0 + 3) >= 0) by (nonlinear_arith);
+                }
+                assert((hi - lo) * (1 + crate::tagatts::find_cost(k, 0)) >= 0) by (nonlinear_arith)
+                    requires
+                        hi - lo >= 0,
+                        crate::tagatts::find_cost(k, 0) >= 0,
+                ;
+                assert((crate::sortnames::clog(k) + 1) * dm >= 0) by (nonlinear_arith)
+                    requires
+                        dm >= 0,
+                ;
+                lemma_ta_bound_ok(k, kn, l, dm, m - i - 1, sz as int, hi - lo, 0, 0, 0, 0, c0 as int, c1 as int, c2 as int, 0, 0, tg@.len() as nat, dg@.len() as nat);
+                lemma_alen_nonneg(so@);
             }
             return (Some(so), Ghost(sz), Ghost(Seq::empty()), Ghost(c0 + c1 + c2 + 1));
         },
@@ -608,6 +724,29 @@ pub fn tag_atts(
             proof {
                 lemma_tag_ok(ctx, t@, i as int, m as int, v@, lo as int, hi as int, cl, j, so0, dl0, ks, pos);
                 assert(so@ == so0 + dl0);
+                lemma_alen_cat(so0, dl0);
+                lemma_alen_nonneg(so0);
+                assert(ord@[gi as int]@.len() <= part.len() + (hi - lo));
+                lemma_ta_bound_ok(
+                    k,
+                    kn,
+                    l,
+                    dm,
+                    m - i - 1,
+                    sz as int,
+                    hi - lo,
+                    ga@.len() as int,
+                    ord@[gi as int]@.len() as int,
+                    crate::tagdflt::alen(part),
+                    part.len() as int,
+                    c0 as int,
+                    c1 as int,
+                    c2 as int,
+                    c3 as int,
+                    c4 as int,
+                    tg@.len() as nat,
+                    dg@.len() as nat,
+                );
                 lemma_ta_bound(
                     k,
                     kn,
