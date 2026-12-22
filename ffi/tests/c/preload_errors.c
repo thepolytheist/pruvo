@@ -10,10 +10,12 @@
 
 static int calls;
 static int last_code;
+static int last_line = -1;
 static void on_error(void *data, const xmlError *e) {
     (void)data;
     calls++;
     last_code = e->code;
+    last_line = e->line;
 }
 
 #define CHECK(c) do { if (!(c)) { printf("failed: %s (line %d)\n", #c, __LINE__); return 1; } } while (0)
@@ -46,6 +48,8 @@ int main(void) {
     CHECK(e != NULL && e->code == XML_ERR_TAG_NAME_MISMATCH && e->level == XML_ERR_FATAL);
     CHECK(e->message != NULL && strncmp(e->message, "pruvo: ", 7) == 0);
     CHECK(e->str1 != NULL && strcmp(e->str1, "WFC-ELEMENT-TYPE-MATCH") == 0);
+    /* The model has no positions: line 0, whole (an int, not a short in an int's place). */
+    CHECK(e->line == 0 && last_line == 0);
     const xmlError *g = xmlGetLastError();
     CHECK(g != NULL && g->code == XML_ERR_TAG_NAME_MISMATCH);
 
