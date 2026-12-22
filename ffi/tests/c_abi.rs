@@ -243,13 +243,31 @@ fn run_dump(
     m
 }
 
-/// Documents where libxml2's tree differs from the spec's for reasons in the ledger, not the
-/// shim's.
-const LEDGER: &[(&str, &str)] = &[
+/// A difference the ledger records in libxml2's tree, not the shim's: the document, the entry,
+/// and the one change that turns the shim's line into libxml2's. Only that change is allowed in
+/// that document; any other difference there still fails.
+struct LedgerDiff {
+    file: &'static str,
+    entry: &'static str,
+    shim: &'static str,
+    lib: &'static str,
+}
+
+const LEDGER: &[LedgerDiff] = &[
     // libxml2 turns a CR from a character reference into a LF.
-    ("xmltest/valid/sa/068.xml", "ledger 0035"),
-    // libxml2 keeps a CR LF in an entity value as two line ends.
-    ("xmltest/valid/sa/108.xml", "ledger 0039"),
+    LedgerDiff {
+        file: "xmltest/valid/sa/068.xml",
+        entry: "ledger 0035",
+        shim: "\\x0d",
+        lib: "\\x0a",
+    },
+    // libxml2 keeps a CR LF in an entity value as two line ends, so two spaces.
+    LedgerDiff {
+        file: "xmltest/valid/sa/108.xml",
+        entry: "ledger 0039",
+        shim: "[x y]",
+        lib: "[x  y]",
+    },
 ];
 
 /// A line pair that differs only as decision 0023 and `ffi/README.md` allow: a PI with empty data
@@ -306,16 +324,19 @@ fn trees_and_accessors_match_libxml2() {
                 continue;
             }
             compared += 1;
-            if LEDGER.iter().any(|(f, _)| name.ends_with(f)) {
-                continue;
-            }
+            let ledger = LEDGER.iter().find(|d| name.ends_with(d.file));
             let same = a.len() == b.len()
-                && a.iter()
-                    .zip(b)
-                    .enumerate()
-                    .all(|(i, (x, y))| i == 1 || x == y || allowed(x, y));
+                && a.iter().zip(b).enumerate().all(|(i, (x, y))| {
+                    i == 1
+                        || x == y
+                        || allowed(x, y)
+                        || ledger.is_some_and(|d| *x == y.replace(d.shim, d.lib))
+                });
             if !same {
-                wrong.push(format!("options {options}: {name}"));
+                let why = ledger.map_or(String::new(), |d| {
+                    format!(" (beyond the difference of {})", d.entry)
+                });
+                wrong.push(format!("options {options}: {name}{why}"));
             }
         }
     }

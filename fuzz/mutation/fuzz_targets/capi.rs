@@ -42,17 +42,22 @@ unsafe fn take(s: *mut xmlChar) {
     }
 }
 
-/// Reads every node of the tree under `first` the way a C caller does, without recursion.
+/// Reads every node of the tree under `first` the way a C caller does, without recursion, and
+/// checks each node's `doc`, `parent` and `prev` links.
 ///
 /// # Safety
 /// `doc` is a document the shim returned, and `first` its first child.
 unsafe fn walk(doc: *mut xmlDoc, first: *mut xmlNode) {
-    let mut stack = vec![first];
+    // Each entry: a first child and the parent every one of its siblings must point at.
+    let mut stack = vec![(first, doc.cast::<xmlNode>())];
     // SAFETY: every pointer followed is a link of the shim's tree.
     unsafe {
-        while let Some(mut n) = stack.pop() {
+        while let Some((mut n, parent)) = stack.pop() {
+            let mut prev: *mut xmlNode = std::ptr::null_mut();
             while !n.is_null() {
                 assert_eq!((*n).doc, doc);
+                assert_eq!((*n).parent, parent);
+                assert_eq!((*n).prev, prev);
                 take(xmlNodeGetContent(n));
                 if (*n).type_ == XML_ELEMENT_NODE {
                     let mut a = (*n).properties;
@@ -82,10 +87,10 @@ unsafe fn walk(doc: *mut xmlDoc, first: *mut xmlNode) {
                         assert!(!xmlSearchNs(doc, n, (*(*n).ns).prefix).is_null());
                     }
                     if !(*n).children.is_null() {
-                        assert_eq!((*(*n).children).parent, n);
-                        stack.push((*n).children);
+                        stack.push(((*n).children, n));
                     }
                 }
+                prev = n;
                 n = (*n).next;
             }
         }
@@ -122,6 +127,12 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
     assert!(err.is_null());
+    // A refused option never gives a document.
+    assert_eq!(
+        options & XML_PARSE_RECOVER,
+        0,
+        "a refused option was accepted"
+    );
     // SAFETY: `d` is the shim's document, walked once and freed once.
     unsafe {
         assert!(!xmlDocGetRootElement(d).is_null());
