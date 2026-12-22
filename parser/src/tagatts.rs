@@ -332,6 +332,7 @@ pub fn spec_att(
         r.0 is None ==> forall|at: RawAttribute|
             !#[trigger] specified_att(ctx, n, att_name(t@, x), aval(t@, x), at),
         r.2@ <= sa_cost(k, nl.v@.len() as nat, x.end - x.start, r.1@ as int),
+        crate::readle::le_meas(ctx.x, pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, x)).1, r.1@),
 {
     let ghost a = att_name(t@, x);
     proof {
@@ -346,6 +347,10 @@ pub fn spec_att(
         crate::entdecl::lemma_value_in(|s: Seq<u32>| true, v@);
     }
     let (w, Ghost(sz), Ghost(c2), Ghost(_m)) = crate::anorm::att_norm_x(!ty_not_cdata, v, nl, ids, g, rts, Ghost(ty), Ghost(ctx.x), Ghost(bs));
+    proof {
+        crate::tagparts::lemma_att_parts(t@, b, x);
+        crate::readle::lemma_value_arefs(v@);
+    }
     let (name, Ghost(c3)) = crate::rtext::copy_span(t, x.start, x.name_end);
     proof {
         let l = x.end - x.start;
@@ -535,6 +540,12 @@ pub fn spec_atts(
         r.0 matches Some(out) ==> specs_ok(ctx, t@, n, v@, lo as int, hi as int, out@),
         r.0 is None ==> exists|z: int| lo <= z < hi && #[trigger] no_spec(ctx, t@, n, v@[z]),
         r.1@.len() == hi - lo,
+        forall|i: int|
+            0 <= i < hi - lo ==> crate::readle::le_meas(
+                ctx.x,
+                pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                #[trigger] r.1@[i],
+            ),
         r.2@ <= spa_cost(
             k,
             nl.v@.len() as nat,
@@ -580,6 +591,12 @@ pub fn spec_atts(
             crate::anorm::nctx(nl, ids@, g, rts@, ctx.x, bs),
             specs_ok(ctx, t@, n, v@, lo as int, z as int, out@),
             szs.len() == z - lo,
+            forall|i: int|
+                0 <= i < z - lo ==> crate::readle::le_meas(
+                    ctx.x,
+                    pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                    #[trigger] szs[i],
+                ),
             m <= bd(v@, lo as int, m, z as int),
             0 <= cost <= spa_cost(k, kn, bd(v@, lo as int, m, z as int) - m, crate::firstdef::frange(szs, szs.len() as int) as int, z - lo),
         decreases hi - z,
@@ -611,6 +628,19 @@ pub fn spec_atts(
                 z + 1 - lo,
             );
             cost = cost + c + 2;
+            assert forall|i: int|
+                0 <= i < z + 1 - lo implies crate::readle::le_meas(
+                    ctx.x,
+                    pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                    #[trigger] s2[i],
+                ) by {
+                if i < z - lo {
+                    assert(s2[i] == szs[i]);
+                } else {
+                    assert(s2[i] == sz);
+                    assert(lo + i == z);
+                }
+            }
             szs = s2;
         }
         match ra {
@@ -639,6 +669,25 @@ pub fn spec_atts(
                         z + 1 - lo,
                         hi - lo,
                     );
+                }
+                proof {
+                    let s3 = szs + zs;
+                    assert forall|i: int|
+                        0 <= i < hi - lo implies crate::readle::le_meas(
+                            ctx.x,
+                            pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                            #[trigger] s3[i],
+                        ) by {
+                        if i < szs.len() {
+                            assert(s3[i] == szs[i]);
+                        } else {
+                            crate::readle::lemma_le_meas_zero(
+                                ctx.x,
+                                pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                            );
+                            assert(s3[i] == zs[i - szs.len()]);
+                        }
+                    }
                 }
                 return (None, Ghost(szs + zs), Ghost(cost as nat));
             },

@@ -46,6 +46,216 @@ pub open spec fn tag_cost(k: nat, kn: nat, l: int, sz: nat, nsp: int, part: Seq<
     }
 }
 
+/// What a tag's attributes cost, `tc`, is paid for: `tag_cost` of a read `sz` within the measures
+/// of the tag's references, and of defaults `part` within the attributes it gives.
+pub open spec fn tag_paid(x: Seq<u32>, w: Seq<u32>, ev: Event, k: nat, kn: nat, tc: nat, out: Option<(Vec<u32>, Vec<AttX>)>) -> bool {
+    &&& 1 <= ev.end - ev.start
+    &&& 0 <= ev.att_hi - ev.att_lo <= ev.end - ev.start
+    &&& exists|sz: nat, part: Seq<AttX>|
+        #![trigger tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        #![trigger tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        (out is None ==> tc == tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)) && crate::readle::le_meas(
+            x,
+            crate::wpot::erefs(w, ev),
+            sz,
+        ) && (out matches Some(p) ==> tc == tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part) && crate::tagdflt::alen(part)
+            + part.len() <= crate::tagdflt::alen(p.1@) + p.1@.len())
+}
+
+/// A step's tag cost `tc` is paid for: `tag_cost` of a read within the measures of the tag's
+/// references, and, when the step opened its element (`ok`), of defaults within `dw`, what the
+/// step added to the output's attribute weight (`ptree::svw`).
+pub open spec fn step_paid(x: Seq<u32>, w: Seq<u32>, ev: Event, k: nat, kn: nat, tc: nat, dw: int, ok: bool) -> bool {
+    &&& 1 <= ev.end - ev.start
+    &&& 0 <= ev.att_hi - ev.att_lo <= ev.end - ev.start
+    &&& exists|sz: nat, part: Seq<AttX>|
+        #![trigger tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        #![trigger tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        (!ok ==> tc == tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)) && crate::readle::le_meas(
+            x,
+            crate::wpot::erefs(w, ev),
+            sz,
+        ) && (ok ==> tc == tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part) && crate::tagdflt::alen(part) + part.len()
+            <= dw)
+}
+
+/// Attributes weigh their names, values and one each (`nsptab::avsz`).
+pub proof fn lemma_avsz_attxs(a: Seq<AttX>)
+    ensures
+        crate::nsptab::avsz(attxs(a), a.len() as int) == crate::tagdflt::alen(a) + a.len(),
+    decreases a.len(),
+{
+    if a.len() > 0 {
+        let b = a.drop_last();
+        lemma_avsz_attxs(b);
+        assert forall|i: int| 0 <= i < b.len() implies attxs(a)[i] == attxs(b)[i] by {}
+        lemma_avsz_prefix(attxs(a), attxs(b), b.len() as int);
+    }
+}
+
+/// The weight of a prefix the two lists share.
+proof fn lemma_avsz_prefix(a: Seq<RawAttribute>, b: Seq<RawAttribute>, k: int)
+    requires
+        0 <= k <= a.len(),
+        k <= b.len(),
+        forall|i: int| 0 <= i < k ==> a[i] == b[i],
+    ensures
+        crate::nsptab::avsz(a, k) == crate::nsptab::avsz(b, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_avsz_prefix(a, b, k - 1);
+    }
+}
+
+/// The attributes `v[lo..x]` from `m` start at least one character apart.
+proof fn lemma_bd_count(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int)
+    requires
+        crate::atts::atts_tile(t, v, lo, hi, m),
+        lo <= x <= hi,
+    ensures
+        crate::atts::bd(v, lo, m, x) >= m + (x - lo),
+    decreases x - lo,
+{
+    if x > lo {
+        lemma_bd_count(t, v, lo, hi, m, x - 1);
+        assert(crate::atts::att_ok(t, crate::atts::bd(v, lo, m, x - 1), v[x - 1]));
+    }
+}
+
+/// A tag has no more attributes than characters.
+pub proof fn lemma_nsp_le(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int)
+    requires
+        crate::tags::tag_parts(t, i, m, v, lo, hi, cl, j),
+    ensures
+        0 <= hi - lo <= j - i,
+{
+    reveal(crate::tags::tag_parts);
+    assert(lo <= hi) by {
+        reveal(crate::atts::atts_tile);
+    }
+    lemma_bd_count(t, v, lo, hi, m, hi);
+}
+
+/// A rate per character of a tag and of what it reads.
+pub open spec fn tag_rate(k: nat, kn: nat) -> int {
+    (10 * (crate::sortnames::clog(k) + 1) + crate::anorm::nrate(kn) + 50) as int
+}
+
+/// **A tag's cost when it has its attributes**: within twice `tag_rate` per character of the tag
+/// and of what it reads, and 39 per unit of the defaults it receives.
+pub proof fn lemma_tag_cost_le(k: nat, kn: nat, l: int, sz: nat, nsp: int, part: Seq<AttX>)
+    requires
+        1 <= l,
+        0 <= nsp <= l,
+    ensures
+        tag_cost_ok(k, kn, l, sz, nsp, part) <= 2 * tag_rate(k, kn) * (l + sz) + 39 * (crate::tagdflt::alen(part) + part.len()),
+{
+    let ck = crate::sortnames::clog(k) as int + 1;
+    let nr = crate::anorm::nrate(kn) as int;
+    let al = crate::tagdflt::alen(part);
+    let nd = part.len() as int;
+    let z = sz as int;
+    crate::tagall::lemma_alen_nonneg_pub(part);
+    let c = crate::tagall::ta_cost_ok(k, kn, l, z, nsp, al, nd);
+    assert(c == 2 * (ck * (l + 3) + 1) + (ck * (l + 3 * nsp) + (nr + 4) * (l + z) + 5 * l + 27 * nsp + 1) + 4 * (k as int) + 3 + nsp * (1 + (
+        ck * (0 + 3) + 1)) + ck * l + 4 * al + 35 * nd + 4 - 4 * (k as int) + 4 * (nd + nsp)) by {
+        reveal(crate::tagatts::find_cost);
+        reveal(crate::tagatts::spa_cost);
+    }
+    assert(c <= 2 * (10 * ck + nr + 50) * (l + z) + 39 * (al + nd)) by (nonlinear_arith)
+        requires
+            c == 2 * (ck * (l + 3) + 1) + (ck * (l + 3 * nsp) + (nr + 4) * (l + z) + 5 * l + 27 * nsp + 1) + 4 * (k as int) + 3 + nsp * (1
+                + (ck * (0 + 3) + 1)) + ck * l + 4 * al + 35 * nd + 4 - 4 * (k as int) + 4 * (nd + nsp),
+            1 <= l,
+            0 <= nsp <= l,
+            ck >= 1,
+            nr >= 0,
+            z >= 0,
+            al >= 0,
+            nd >= 0,
+    ;
+}
+
+/// **A step that opened its element paid within `tag_rate`** per character of the tag and per unit
+/// of its references' weight, twice, and 39 per unit it added to the output's attribute weight.
+pub proof fn lemma_step_paid_le(x: Seq<u32>, w: Seq<u32>, ev: Event, k: nat, kn: nat, tc: nat, dw: int, ok: bool)
+    requires
+        step_paid(x, w, ev, k, kn, tc, dw, ok),
+        ok,
+        forall|i: int|
+            0 <= i < crate::wpot::erefs(w, ev).len() ==> #[trigger] crate::readle::has_meas(
+                x,
+                crate::wpot::erefs(w, ev)[i].0,
+                crate::wpot::erefs(w, ev)[i].1,
+            ),
+    ensures
+        tc <= 2 * tag_rate(k, kn) * ((ev.end - ev.start) + crate::readle::msum(x, crate::wpot::erefs(w, ev))) + 39 * dw,
+{
+    let (sz, part) = choose|sz: nat, part: Seq<AttX>|
+        #![trigger tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        #![trigger tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        (!ok ==> tc == tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)) && crate::readle::le_meas(
+            x,
+            crate::wpot::erefs(w, ev),
+            sz,
+        ) && (ok ==> tc == tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part) && crate::tagdflt::alen(part) + part.len()
+            <= dw);
+    crate::readle::lemma_le_msum(x, crate::wpot::erefs(w, ev), sz);
+    lemma_tag_cost_le(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part);
+    let r = tag_rate(k, kn);
+    let l = ev.end - ev.start;
+    let m = crate::readle::msum(x, crate::wpot::erefs(w, ev)) as int;
+    assert(r >= 0);
+    assert(2 * r * (l + sz) <= 2 * r * (l + m)) by (nonlinear_arith)
+        requires
+            r >= 0,
+            sz <= m,
+    ;
+}
+
+/// **The document element's start tag paid within `tag_rate`**, as a step that opened its element
+/// does (`lemma_step_paid_le`), with the attributes it gives.
+pub proof fn lemma_tag_paid_le(x: Seq<u32>, w: Seq<u32>, ev: Event, k: nat, kn: nat, tc: nat, out: Option<(Vec<u32>, Vec<AttX>)>)
+    requires
+        tag_paid(x, w, ev, k, kn, tc, out),
+        out is Some,
+        forall|i: int|
+            0 <= i < crate::wpot::erefs(w, ev).len() ==> #[trigger] crate::readle::has_meas(
+                x,
+                crate::wpot::erefs(w, ev)[i].0,
+                crate::wpot::erefs(w, ev)[i].1,
+            ),
+    ensures
+        tc <= 2 * tag_rate(k, kn) * ((ev.end - ev.start) + crate::readle::msum(x, crate::wpot::erefs(w, ev))) + 39 * (
+        crate::tagdflt::alen(out->Some_0.1@) + out->Some_0.1@.len()),
+{
+    let (sz, part) = choose|sz: nat, part: Seq<AttX>|
+        #![trigger tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        #![trigger tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)]
+        (out is None ==> tc == tag_cost(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)) && crate::readle::le_meas(
+            x,
+            crate::wpot::erefs(w, ev),
+            sz,
+        ) && (out matches Some(p) ==> tc == tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part) && crate::tagdflt::alen(part)
+            + part.len() <= crate::tagdflt::alen(p.1@) + p.1@.len());
+    let dw = crate::tagdflt::alen(out->Some_0.1@) + out->Some_0.1@.len();
+    assert(step_paid(x, w, ev, k, kn, tc, dw, true)) by {
+        assert(tc == tag_cost_ok(k, kn, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part));
+    }
+    lemma_step_paid_le(x, w, ev, k, kn, tc, dw, true);
+}
+
+/// A tag's cost when it has its attributes (`tagall::ta_cost_ok`), as a natural number.
+pub open spec fn tag_cost_ok(k: nat, kn: nat, l: int, sz: nat, nsp: int, part: Seq<AttX>) -> nat {
+    let c = crate::tagall::ta_cost_ok(k, kn, l, sz as int, nsp, crate::tagdflt::alen(part), part.len() as int);
+    if c >= 0 {
+        c as nat
+    } else {
+        0
+    }
+}
+
 /// The element type a start tag's attributes are read for is the tag's name.
 pub proof fn lemma_ta_name(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int, n: Seq<u32>, ats: Seq<RawAttribute>)
     requires
@@ -92,6 +302,7 @@ pub fn tag_node(
         r.1@ <= 4 * (evs@[q as int].end - evs@[q as int].start) + 20 + r.2@,
         r.0 is None ==> forall|n: Seq<u32>, a: Seq<RawAttribute>|
             !#[trigger] tag_attributes(ctx, w@.subrange(evs@[q as int].start as int, evs@[q as int].end as int), n, a),
+        tag_paid(ctx.x, w@, evs@[q as int], k, tb.nl.v@.len() as nat, r.2@, r.0),
 {
     hide(tags_atts);
     hide(tabs_ok);
@@ -155,7 +366,34 @@ pub fn tag_node(
         Ghost(kp),
         Ghost(k),
     );
-    let ghost tc = tag_cost(k, tb.nl.v@.len() as nat, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part);
+    let ghost tc = if ra is Some {
+        tag_cost_ok(k, tb.nl.v@.len() as nat, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)
+    } else {
+        tag_cost(k, tb.nl.v@.len() as nat, ev.end - ev.start, sz, ev.att_hi - ev.att_lo, part)
+    };
+    proof {
+        crate::wpot::lemma_tag_scan(
+            w@,
+            ev.start as int,
+            ev.name_end as int,
+            atts@,
+            ev.att_lo as int,
+            ev.att_hi as int,
+            crate::tags::cl_of(ev.kind is EmptyTag),
+            ev.end as int,
+        );
+        assert(crate::wpot::erefs(w@, ev) == crate::wpot::avals(w@, atts@, ev.att_lo as int, ev.att_hi as int));
+        lemma_nsp_le(
+            w@,
+            ev.start as int,
+            ev.name_end as int,
+            atts@,
+            ev.att_lo as int,
+            ev.att_hi as int,
+            crate::tags::cl_of(ev.kind is EmptyTag),
+            ev.end as int,
+        );
+    }
     match ra {
         Some(a) => {
             let (n, Ghost(c2)) = crate::rtext::copy_span(w, ev.start + 1, ev.name_end);
@@ -292,6 +530,8 @@ pub fn push_elem(
         ) && !final(st)@.last().rf && final(st)@.last().ti == old(st)@.last().ti && final(st)@.last().f == old(st)@.last().f,
         r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + 2 * (pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end) + 30 + r.2@,
         r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)), r.0 is Some),
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::full_at(
             g.ctx,
             g.fa,
@@ -361,6 +601,9 @@ pub fn push_elem(
         Some((n, a)) => {
             let ghost top = fr.last();
             let ghost nf = elem_frame(top, evs@[q as int], n@, attxs(a@), hk);
+            proof {
+                lemma_avsz_attxs(a@);
+            }
             crate::ptree::open_element(out, n, a, Ghost(top.rpre), Ghost(run(top)));
             let pl = out.len();
             proof {
@@ -466,6 +709,8 @@ pub fn empty_elem(
     ensures
         r.0 matches Some(oi) ==> wmid(g, final(out)@, st@, fr, q + 1, oi@),
         r.1@ <= 4 * elen(g, fr, q as int) + 24 + r.2@,
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)), r.0 is Some),
         (exists|n: Seq<u32>, a: Seq<RawAttribute>|
             #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
                 g.ctx,
@@ -527,6 +772,9 @@ pub fn empty_elem(
             let ghost nn = n@;
             let ghost ats = attxs(a@);
             let ghost out0 = out@;
+            proof {
+                lemma_avsz_attxs(a@);
+            }
             crate::ptree::open_element(out, n, a, Ghost(top.rpre), Ghost(run(top)));
             crate::ptree::close_element(out, Ghost(top.rpre), Ghost(run(top)), Ghost(nn), Ghost(ats), Ghost(Seq::empty()));
             proof {
@@ -632,6 +880,7 @@ pub fn pop_elem(out: &mut Vec<EventX>, st: &mut Vec<XF>, q: usize, Ghost(g): Gho
     ensures
         wmid(g, final(out)@, final(st)@, fr.drop_last(), q + 1, r@),
         final(st)@ == old(st)@.drop_last(),
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && cur(g, fr, q as int).end == fr.last().ke ==> crate::pcomp::hmid(
             g,
             final(st)@,

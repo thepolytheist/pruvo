@@ -536,6 +536,12 @@ pub fn tree_walk(
             #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(p.1@)]),
         r.1@ <= rate(tb.nl.v@.len() as nat) * r.2@ + r.3@,
         crate::pcomp::tree_hyp(g) ==> r.0.out is Some,
+        r.0.out is Some && crate::mpot::hroot(g) ==> r.1@ <= crate::mpot::walk_bound(
+            g,
+            k,
+            tb.nl.v@.len() as nat,
+            crate::ptree::svw(evv(r.0.out->Some_0.0@)) as int,
+        ),
 {
     hide(winv);
     hide(wbase);
@@ -550,9 +556,17 @@ pub fn tree_walk(
     hide(rem);
     hide(accs);
     hide(ew);
+    hide(crate::mpot::mrem);
+    hide(crate::mpot::hrefs);
+    hide(crate::readle::msum);
+    hide(crate::wpot::erefs);
     let ghost kn = tb.nl.v@.len() as nat;
     let ghost rt = rate(kn);
     let ghost hyp = crate::pcomp::tree_hyp(g);
+    let ghost hr = crate::mpot::hroot(g);
+    let ghost rr: int = crate::ptag::tag_rate(k, kn);
+    let ghost m0: int = crate::mpot::mroot(g);
+    let ghost x0g = crate::mpot::x00();
     let ghost mut hre: int = 0;
     proof {
         if hyp {
@@ -584,9 +598,24 @@ pub fn tree_walk(
     let (tn, Ghost(c1), Ghost(tc1)) = crate::ptag::tag_node(t, evs0, atts0, 0, tb, Ghost(g.ctx), Ghost(bs), Ghost(kp), Ghost(k));
     let ghost l0: nat = (ev0.end - ev0.start) as nat;
     let ghost w0: nat = l0 + 5;
+    let ghost em: int = crate::readle::msum(g.ctx.x, crate::wpot::erefs(g.t, g.evs0[0])) as int;
+    let ghost adw: int = if tn is Some {
+        crate::tagdflt::alen(tn->Some_0.1@) + tn->Some_0.1@.len()
+    } else {
+        0
+    };
     proof {
         assert(c1 + 3 <= 60 * w0 + tc1);
         lemma_within(rt, 60, c1 + 3, w0, tc1);
+        if hr {
+            assert(tx(g, 0) == g.t && tev(g, 0) == g.evs0);
+            assert(g.evs0[0] == ev0);
+            crate::mpot::lemma_mrem_adv(g, x0g, 0, 1);
+            crate::mpot::lemma_mrem_mono(g, x0g, 1, 1);
+            if tn is Some {
+                crate::ptag::lemma_tag_paid_le(g.ctx.x, t@, evs0@[0], k, kn, tc1, tn);
+            }
+        }
     }
     let (n, a) = match tn {
         None => {
@@ -651,6 +680,12 @@ pub fn tree_walk(
         proof {
             assert(evv(out@) == ser_node(RawNode::Element(e)));
             assert(exists|d: nat| #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(e)]));
+            if hr {
+                crate::ptag::lemma_avsz_attxs(a@);
+                assert(adw == crate::tagdflt::alen(a@) + a@.len());
+                assert(crate::ptree::svw(evv(out@)) == adw);
+                crate::mpot::lemma_within_bound(rt as int, rr, (c1 + 3) as int, w0 as int, tc1 as int, l0 + em, m0, adw);
+            }
         }
         let res = Walked { out: Some((out, Ghost(e))) };
         proof {
@@ -687,7 +722,20 @@ pub fn tree_walk(
     let ghost mut cost: nat = c1 + c2 + 4;
     let ghost mut work: nat = w0 + d0 + 6;
     let ghost mut tw: nat = tc1;
+    let ghost mut twn: int = l0 + em;
     proof {
+        if hr {
+            crate::ptag::lemma_avsz_attxs(a@);
+            assert(adw == crate::tagdflt::alen(a@) + a@.len());
+            assert(crate::ptree::svw(evv(out@)) == adw);
+            lemma_winv(g, out@, st@, fr, q as int);
+            lemma_top_x(g, st@, fr);
+            crate::mpot::lemma_mrem_adv(g, x0g, 0, q as int);
+            crate::mpot::lemma_same_ti(g, x0, x0g, q as int);
+            assert(st@.last() == x0);
+            assert(crate::mpot::maccs(g, st@) == 0);
+            assert(crate::mpot::hacc(g, st@));
+        }
         assert(c2 + 1 <= 60 * (d0 + 6));
         lemma_within(rt, 60, c2 + 1, d0 + 6, 0);
         lemma_add(rt, c1 + 3, w0, tc1, c2 + 1, d0 + 6, 0);
@@ -703,6 +751,15 @@ pub fn tree_walk(
             kn == tb.nl.v@.len(),
             rt == rate(kn),
             rt >= 60,
+            g_ok(g),
+            hr == crate::mpot::hroot(g),
+            rr == crate::ptag::tag_rate(k, kn),
+            rr >= 0,
+            m0 == crate::mpot::mroot(g),
+            twn >= 0,
+            hr ==> crate::mpot::hpot(g, st@, q as int),
+            hr ==> work + twn + crate::mpot::mpot(g, st@, q as int) <= m0 + 6,
+            hr ==> tw <= 2 * rr * twn + 39 * crate::ptree::svw(evv(out@)),
         decreases pot(g, st@, q as int),
     {
         proof {
@@ -711,9 +768,12 @@ pub fn tree_walk(
         let ghost st0 = st@;
         let ghost q0 = q as int;
         let ghost fr0 = fr;
+        let ghost ob = out@;
+        let ghost mut tni: int = 0;
         proof {
             lemma_winv(g, out@, st@, fr, q as int);
             lemma_top_x(g, st@, fr);
+            crate::mpot::lemma_tvs(g, st@, fr);
         }
         let x = st[st.len() - 1];
         let (w, evs, _a) = text_at(t, evs0, atts0, rw, x.ti, Ghost(g));
@@ -774,6 +834,13 @@ pub fn tree_walk(
                     q = q2;
 proof {
  lemma_pot_pop_ref(g, st0, q0, st@, q as int);
+ if hr {
+     lemma_winv(g, out@, st@, fr, q as int);
+     lemma_top_x(g, st@, fr);
+     crate::mpot::lemma_tvs(g, st@, fr);
+     assert(st@.last() == st0[st0.len() - 2]);
+     crate::mpot::lemma_mstep_pop_ref(g, st0, q0, st@, q1 as int, q as int);
+ }
 }
                 } else if st.len() == 1 {
                     proof {
@@ -815,6 +882,12 @@ proof {
                         assert(evv(out@) == ser_node(RawNode::Element(e)));
                         assert(exists|d: nat| #[trigger] elf(g.ctx, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![RawNode::Element(e)]));
                     }
+                    proof {
+                        if hr {
+                            crate::mpot::lemma_mpot_nonneg(g, st@, q as int);
+                            crate::mpot::lemma_within_bound(rt as int, rr, (cost + 2) as int, (work + 1) as int, tw as int, twn, m0, crate::ptree::svw(evv(out@)) as int);
+                        }
+                    }
                     let res = Walked { out: Some((out, Ghost(e))) };
                     proof {
                         let p = res.out->Some_0;
@@ -846,6 +919,12 @@ proof {
 proof {
  lemma_elem_below(g, st0, fr0);
  lemma_pot_pop_elem(g, st0, q0, st@, q as int);
+ if hr {
+     lemma_winv(g, out@, st@, fr, q as int);
+     lemma_top_x(g, st@, fr);
+     crate::mpot::lemma_mpot_pop_elem(g, st0, st@, q as int);
+     crate::mpot::lemma_mrem_adv(g, st0.last(), q0, q as int);
+ }
 }
                 }
             },
@@ -889,6 +968,14 @@ proof {
                         q = q2;
 proof {
  lemma_pot_push_elem(g, st0, q0, st@, q as int);
+ tni = (elen(g, fr0, q0) + crate::readle::msum(g.ctx.x, crate::wpot::erefs(tx(g, ti), tev(g, ti)[q0]))) as int;
+ if hr {
+     lemma_winv(g, out@, st@, fr, q as int);
+     lemma_top_x(g, st@, fr);
+     crate::mpot::lemma_mpot_push_elem(g, st0, q0, st@, q as int);
+     crate::mpot::lemma_mrem_adv(g, st0.last(), q0, q as int);
+     crate::ptag::lemma_step_paid_le(g.ctx.x, tx(g, ti), cur(g, fr0, q0), k, kn, tc, crate::ptree::svw(evv(out@)) - crate::ptree::svw(evv(ob)), true);
+ }
 }
                     },
                 }
@@ -932,6 +1019,13 @@ proof {
                         q = q2;
 proof {
     lemma_pot_same(g, st0, q0, q as int);
+    tni = (elen(g, fr0, q0) + crate::readle::msum(g.ctx.x, crate::wpot::erefs(tx(g, ti), tev(g, ti)[q0]))) as int;
+    if hr {
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+        crate::mpot::lemma_mrem_adv(g, st0.last(), q0, q as int);
+        crate::ptag::lemma_step_paid_le(g.ctx.x, tx(g, ti), cur(g, fr0, q0), k, kn, tc, crate::ptree::svw(evv(out@)) - crate::ptree::svw(evv(ob)), true);
+    }
 }
                     },
                 }
@@ -964,6 +1058,11 @@ proof {
                         q = q2;
 proof {
     lemma_pot_same(g, st0, q0, q as int);
+    if hr {
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+        crate::mpot::lemma_mrem_adv(g, st0.last(), q0, q as int);
+    }
 }
                     },
                     RefR::Push(j) => {
@@ -1001,6 +1100,11 @@ proof {
  lemma_winv(g, out@, st@, fr, q as int);
  lemma_top_x(g, st@, fr);
  lemma_pot_push_ref(g, st0, q0, st@, q as int);
+ if hr {
+     crate::mpot::lemma_tvs(g, st@, fr);
+     assert(tv(g, st@[st@.len() - 1].ti as int));
+     crate::mpot::lemma_mstep_push_ref(g, st0, q0, st@, q as int);
+ }
 }
                             },
                         }
@@ -1024,14 +1128,36 @@ proof {
                 q = q2;
 proof {
     lemma_pot_same(g, st0, q0, q as int);
+    if hr {
+        lemma_winv(g, out@, st@, fr, q as int);
+        lemma_top_x(g, st@, fr);
+        crate::mpot::lemma_mrem_adv(g, st0.last(), q0, q as int);
+    }
 }
             },
         }
         proof {
+            if hr {
+                crate::mpot::lemma_acc(
+                    rr,
+                    work as int,
+                    twn,
+                    tw as int,
+                    crate::mpot::mpot(g, st0, q0),
+                    m0,
+                    crate::ptree::svw(evv(ob)) as int,
+                    wi as int,
+                    tni,
+                    tci as int,
+                    crate::mpot::mpot(g, st@, q as int),
+                    crate::ptree::svw(evv(out@)) as int,
+                );
+            }
             lemma_add(rt, cost, work, tw, ci, wi, tci);
             cost = cost + ci;
             work = work + wi;
             tw = tw + tci;
+            twn = twn + tni;
         }
     }
 }

@@ -27,6 +27,47 @@ pub open spec fn run_ok(out: Seq<EventX>, pre: Seq<Event>, acc: Seq<RawNode>) ->
     evs(out) == pre + ser_list(merge_text(acc))
 }
 
+/// The weight of the start events' attributes among the events `e` (`nsptab::avsz`), which only an
+/// element's start adds to (T4b: what a tag's defaults cost is within it).
+pub open spec fn svw(e: Seq<Event>) -> nat
+    decreases e.len(),
+{
+    if e.len() == 0 {
+        0
+    } else {
+        svw(e.drop_last()) + match e.last() {
+            Event::Start(_, a) => crate::nsptab::avsz(a, a.len() as int),
+            _ => 0nat,
+        }
+    }
+}
+
+/// The output's attribute weight is within the namespace stages' weight of its events.
+pub proof fn lemma_svw_vsz(e: Seq<Event>, i: int)
+    requires
+        0 <= i <= e.len(),
+    ensures
+        svw(e.subrange(0, i)) <= crate::nsptab::vsz(e, i),
+    decreases i,
+{
+    if i > 0 {
+        lemma_svw_vsz(e, i - 1);
+        assert(e.subrange(0, i).drop_last() =~= e.subrange(0, i - 1));
+        assert(e.subrange(0, i).last() == e[i - 1]);
+    }
+}
+
+/// One more event adds its attributes' weight, if it is a start.
+pub proof fn lemma_svw_push(e: Seq<Event>, x: Event)
+    ensures
+        svw(e.push(x)) == svw(e) + match x {
+            Event::Start(_, a) => crate::nsptab::avsz(a, a.len() as int),
+            _ => 0nat,
+        },
+{
+    assert(e.push(x).drop_last() =~= e);
+}
+
 /// Merging one more node joins it after the merged nodes before it.
 proof fn lemma_mt_push(acc: Seq<RawNode>, x: RawNode)
     ensures
@@ -54,6 +95,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
     ensures
         run_ok(final(out)@, pre, acc.push(RawNode::Text(src@.subrange(a as int, b as int)))),
         r@ <= 2 * (b - a) + 4,
+        svw(evs(final(out)@)) == svw(evs(old(out)@)),
 {
     let ghost s = src@.subrange(a as int, b as int);
     let ghost x = RawNode::Text(s);
@@ -114,6 +156,10 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         out.push(EventX::Text(v));
         proof {
             lemma_evs_push(o1, EventX::Text(v));
+            assert(o0 =~= o1.push(o0[n - 1]));
+            lemma_evs_push(o1, o0[n - 1]);
+            lemma_svw_push(evs(o1), ev_view(o0[n - 1]));
+            lemma_svw_push(evs(o1), ev_view(EventX::Text(v)));
             let ml = m.subrange(0, m.len() - 1);
             let y = RawNode::Text(v0 + s);
             assert(mt_join(m, seq![x]) == ml + seq![y]);
@@ -142,6 +188,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         out.push(EventX::Text(v));
         proof {
             lemma_evs_push(o0, EventX::Text(v));
+            lemma_svw_push(evs(o0), ev_view(EventX::Text(v)));
             if ser_list(m).len() > 0 {
                 pruvo_spec::interp::build::lemma_ser_last(m);
                 assert(evs(o0)[n - 1] == ev_view(o0[n - 1]));
@@ -167,6 +214,7 @@ pub fn emit_leaf(out: &mut Vec<EventX>, e: EventX, Ghost(pre): Ghost<Seq<Event>>
         ser_node(x) == seq![ev_view(e)],
     ensures
         run_ok(final(out)@, pre, acc.push(x)),
+        svw(evs(final(out)@)) == svw(evs(old(out)@)),
 {
     let ghost o0 = out@;
     let ghost m = merge_text(acc);
@@ -180,6 +228,12 @@ pub fn emit_leaf(out: &mut Vec<EventX>, e: EventX, Ghost(pre): Ghost<Seq<Event>>
     out.push(e);
     proof {
         lemma_evs_push(o0, e);
+        lemma_svw_push(evs(o0), ev_view(e));
+        if let RawNode::Element(el) = x {
+            pruvo_spec::interp::build::lemma_ser_element(el);
+            assert(ser_node(x).len() >= 2);
+        }
+        assert(!(ev_view(e) is Start));
         assert(evs(out@) =~= pre + ser_list(m + seq![x]));
     }
 }
@@ -194,12 +248,17 @@ pub fn open_element(out: &mut Vec<EventX>, name: Vec<u32>, atts: Vec<AttX>, Ghos
             pre + ser_list(merge_text(acc)) + seq![Event::Start(name@, pruvo_spec::interp::attrs::attxs(atts@))],
             Seq::empty(),
         ),
+        svw(evs(final(out)@)) == svw(evs(old(out)@)) + crate::nsptab::avsz(
+            pruvo_spec::interp::attrs::attxs(atts@),
+            atts@.len() as int,
+        ),
 {
     let ghost o0 = out@;
     let ghost ev = EventX::Start(name, atts);
     out.push(EventX::Start(name, atts));
     proof {
         lemma_evs_push(o0, ev);
+        lemma_svw_push(evs(o0), ev_view(ev));
         assert(merge_text(Seq::<RawNode>::empty()) == Seq::<RawNode>::empty());
         assert(ser_list(Seq::<RawNode>::empty()) == Seq::<Event>::empty());
         assert(evs(out@) =~= pre + ser_list(merge_text(acc)) + seq![Event::Start(name@, pruvo_spec::interp::attrs::attxs(atts@))]
@@ -220,6 +279,7 @@ pub fn close_element(
         run_ok(old(out)@, pre + ser_list(merge_text(acc)) + seq![Event::Start(name, ats)], inner),
     ensures
         run_ok(final(out)@, pre, acc.push(RawNode::Element(RawElement { name, attributes: ats, children: merge_text(inner) }))),
+        svw(evs(final(out)@)) == svw(evs(old(out)@)),
 {
     let ghost o0 = out@;
     let ghost e = RawElement { name, attributes: ats, children: merge_text(inner) };
@@ -228,6 +288,7 @@ pub fn close_element(
     out.push(EventX::End);
     proof {
         lemma_evs_push(o0, EventX::End);
+        lemma_svw_push(evs(o0), ev_view(EventX::End));
         lemma_mt_push(acc, x);
         pruvo_spec::interp::build::lemma_mt_one(x);
         assert(mt_join(m, seq![x]) == m + seq![x]);

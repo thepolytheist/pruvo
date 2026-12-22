@@ -705,6 +705,7 @@ pub proof fn lemma_h_push_elem(g: G, st: Seq<XF>, fr: Seq<Fr>, q: usize, x: XF, 
 
 /// **An end tag closing the top frame's element**: the frame below reads on after it.
 #[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 pub proof fn lemma_h_pop_elem(g: G, st: Seq<XF>, fr: Seq<Fr>, q: int)
     requires
         wbase(g, st, fr),

@@ -308,4 +308,312 @@ pub proof fn lemma_roots_le(rs: Seq<pruvo_spec::params::DefaultRoot>, sums: Seq<
     }
 }
 
+
+/// **Measures are deterministic**: a reference has at most one measure, whatever the depth it is
+/// measured at.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+pub proof fn lemma_measure_det(x: Seq<u32>, f1: nat, f2: nat, a: bool, n: Seq<u32>, m1: (nat, nat, nat), m2: (nat, nat, nat))
+    requires
+        measure_at(x, f1)(a, n, m1),
+        measure_at(x, f2)(a, n, m2),
+    ensures
+        m1 == m2,
+    decreases f1,
+{
+    if f1 == 0 {
+        assert(!measure_at(x, 0)(a, n, m1));
+    } else if f2 == 0 {
+        assert(!measure_at(x, 0)(a, n, m2));
+    } else {
+        let g1 = (f1 - 1) as nat;
+        let g2 = (f2 - 1) as nat;
+        assert(measure_at(x, f1) == measure_with(x, measure_at(x, g1)));
+        assert(measure_at(x, f2) == measure_with(x, measure_at(x, g2)));
+        if exists|r: Seq<u32>| rt_of(x, n, r) {
+            let (r1, ns1, mm1) = choose|r: Seq<u32>, ns: Seq<RefT>, mm: (nat, nat, nat)|
+                rt_of(x, n, r) && rt_refs(a, r, ns) && measures_of(measure_at(x, g1), ns, mm) && m1 == (mm.0 + 1, mm.1 + 1, mm.2 + r.len());
+            let (r2, ns2, mm2) = choose|r: Seq<u32>, ns: Seq<RefT>, mm: (nat, nat, nat)|
+                rt_of(x, n, r) && rt_refs(a, r, ns) && measures_of(measure_at(x, g2), ns, mm) && m2 == (mm.0 + 1, mm.1 + 1, mm.2 + r.len());
+            pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r1, r2);
+            pruvo_spec::interp::refscan::lemma_refs_scan();
+            assert(ns1 == ns2);
+            let ms1 = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger combine_measures(ms)]
+                ms.len() == ns1.len() && (forall|i: int| 0 <= i < ns1.len() ==> measure_at(x, g1)(ns1[i].0, ns1[i].1, #[trigger] ms[i]))
+                    && mm1 == combine_measures(ms);
+            let ms2 = choose|ms: Seq<(nat, nat, nat)>|
+                #![trigger combine_measures(ms)]
+                ms.len() == ns2.len() && (forall|i: int| 0 <= i < ns2.len() ==> measure_at(x, g2)(ns2[i].0, ns2[i].1, #[trigger] ms[i]))
+                    && mm2 == combine_measures(ms);
+            assert forall|i: int| 0 <= i < ms1.len() implies ms1[i] == ms2[i] by {
+                assert(measure_at(x, g1)(ns1[i].0, ns1[i].1, ms1[i]));
+                assert(measure_at(x, g2)(ns1[i].0, ns1[i].1, ms2[i]));
+                lemma_measure_det(x, g1, g2, ns1[i].0, ns1[i].1, ms1[i], ms2[i]);
+            }
+            assert(ms1 =~= ms2);
+        }
+    }
+}
+
+
+/// The reference `(a, n)` has a measure over `x` at some depth.
+pub open spec fn has_meas(x: Seq<u32>, a: bool, n: Seq<u32>) -> bool {
+    exists|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(a, n, m)
+}
+
+/// **A reference's weight**: its measure's count and size (`expansion::measure_at`, the same at
+/// every depth, `lemma_measure_det`), or nothing when it has none.
+pub open spec fn mw(x: Seq<u32>, a: bool, n: Seq<u32>) -> nat {
+    if has_meas(x, a, n) {
+        let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(a, n, m);
+        m.1 + m.2
+    } else {
+        0
+    }
+}
+
+/// The references `ns`' weights, summed.
+pub open spec fn msum(x: Seq<u32>, ns: Seq<RefT>) -> nat
+    decreases ns.len(),
+{
+    if ns.len() == 0 {
+        0
+    } else {
+        msum(x, ns.drop_last()) + mw(x, ns.last().0, ns.last().1)
+    }
+}
+
+/// A reference's weight is its measure's count and size.
+pub proof fn lemma_mw(x: Seq<u32>, f: nat, a: bool, n: Seq<u32>, m: (nat, nat, nat))
+    requires
+        measure_at(x, f)(a, n, m),
+    ensures
+        mw(x, a, n) == m.1 + m.2,
+{
+    assert(has_meas(x, a, n));
+    let (f2, m2) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(a, n, m);
+    lemma_measure_det(x, f, f2, a, n, m, m2);
+}
+
+/// The weights of references side by side add up.
+pub proof fn lemma_msum_cat(x: Seq<u32>, a: Seq<RefT>, b: Seq<RefT>)
+    ensures
+        msum(x, a + b) == msum(x, a) + msum(x, b),
+    decreases b.len(),
+{
+    if b.len() == 0 {
+        assert(a + b =~= a);
+    } else {
+        lemma_msum_cat(x, a, b.drop_last());
+        assert((a + b).drop_last() =~= a + b.drop_last());
+        assert((a + b).last() == b.last());
+    }
+}
+
+/// Combined measures count and weigh what their parts do.
+pub proof fn lemma_combine_cs(ms: Seq<(nat, nat, nat)>)
+    ensures
+        combine_measures(ms).1 + combine_measures(ms).2 == csum(ms, ms.len() as int),
+    decreases ms.len(),
+{
+    if ms.len() > 0 {
+        lemma_combine_cs(ms.subrange(1, ms.len() as int));
+        lemma_csum_first(ms, ms.len() as int);
+    }
+}
+
+/// The measures `ms[..k]`' counts and sizes, summed.
+pub open spec fn csum(ms: Seq<(nat, nat, nat)>, k: int) -> nat
+    decreases k,
+{
+    if k <= 0 {
+        0
+    } else {
+        csum(ms, k - 1) + ms[k - 1].1 + ms[k - 1].2
+    }
+}
+
+/// `csum` from the front.
+proof fn lemma_csum_first(ms: Seq<(nat, nat, nat)>, k: int)
+    requires
+        1 <= k <= ms.len(),
+    ensures
+        csum(ms, k) == ms[0].1 + ms[0].2 + csum(ms.subrange(1, ms.len() as int), k - 1),
+    decreases k,
+{
+    let sub = ms.subrange(1, ms.len() as int);
+    if k > 1 {
+        lemma_csum_first(ms, k - 1);
+        assert(sub[k - 2] == ms[k - 1]);
+        assert(csum(sub, k - 1) == csum(sub, k - 2) + sub[k - 2].1 + sub[k - 2].2);
+        assert(csum(ms, k) == csum(ms, k - 1) + ms[k - 1].1 + ms[k - 1].2);
+    } else {
+        assert(csum(ms, 0) == 0);
+        assert(csum(sub, 0) == 0);
+        assert(csum(ms, 1) == csum(ms, 0) + ms[0].1 + ms[0].2);
+    }
+}
+
+/// Measures of each of the references `ns`, summed, are their weights.
+pub proof fn lemma_msum_meas(x: Seq<u32>, f: nat, ns: Seq<RefT>, ms: Seq<(nat, nat, nat)>, k: int)
+    requires
+        mfor(x, f, ns, ms),
+        0 <= k <= ns.len(),
+    ensures
+        msum(x, ns.subrange(0, k)) == csum(ms, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_msum_meas(x, f, ns, ms, k - 1);
+        assert(ns.subrange(0, k).drop_last() =~= ns.subrange(0, k - 1));
+        assert(measure_at(x, f)(ns[k - 1].0, ns[k - 1].1, ms[k - 1]));
+        lemma_mw(x, f, ns[k - 1].0, ns[k - 1].1, ms[k - 1]);
+    }
+}
+
+/// **A reference's weight unfolds**: one, its replacement text `r`, and the weights of the
+/// references in `r`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_mw_unfold(x: Seq<u32>, f: nat, a: bool, n: Seq<u32>, m: (nat, nat, nat), r: Seq<u32>) -> (ns: Seq<RefT>)
+    requires
+        measure_at(x, f)(a, n, m),
+        rt_of(x, n, r),
+    ensures
+        rt_refs(a, r, ns),
+        f >= 1,
+        forall|i: int| 0 <= i < ns.len() ==> #[trigger] has_meas(x, ns[i].0, ns[i].1),
+        mw(x, a, n) == 1 + r.len() + msum(x, ns),
+{
+    hide(mw);
+    hide(msum);
+    hide(csum);
+    hide(has_meas);
+    lemma_mw(x, f, a, n, m);
+    if f == 0 {
+        assert(!measure_at(x, 0)(a, n, m));
+    }
+    let f1 = (f - 1) as nat;
+    assert(measure_at(x, f) == measure_with(x, measure_at(x, f1)));
+    let (r2, ns, mm) = choose|r2: Seq<u32>, ns: Seq<RefT>, mm: (nat, nat, nat)|
+        rt_of(x, n, r2) && rt_refs(a, r2, ns) && measures_of(measure_at(x, f1), ns, mm) && m == (mm.0 + 1, mm.1 + 1, mm.2 + r2.len());
+    pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r, r2);
+    let ms = choose|ms: Seq<(nat, nat, nat)>|
+        #![trigger combine_measures(ms)]
+        ms.len() == ns.len() && (forall|i: int| 0 <= i < ns.len() ==> measure_at(x, f1)(ns[i].0, ns[i].1, #[trigger] ms[i])) && mm
+            == combine_measures(ms);
+    assert(mfor(x, f1, ns, ms));
+    assert forall|i: int| 0 <= i < ns.len() implies #[trigger] has_meas(x, ns[i].0, ns[i].1) by {
+        reveal(has_meas);
+        assert(measure_at(x, f1)(ns[i].0, ns[i].1, ms[i]));
+    }
+    lemma_msum_meas(x, f1, ns, ms, ns.len() as int);
+    assert(ns.subrange(0, ns.len() as int) =~= ns);
+    lemma_combine_cs(ms);
+    ns
+}
+
+
+/// **References that each have a measure have measures at one depth**, whose counts and sizes are
+/// their weights.
+#[verifier::spinoff_prover]
+pub proof fn lemma_mfor_exists(x: Seq<u32>, ns: Seq<RefT>) -> (r: (nat, Seq<(nat, nat, nat)>))
+    requires
+        forall|i: int| 0 <= i < ns.len() ==> #[trigger] has_meas(x, ns[i].0, ns[i].1),
+    ensures
+        mfor(x, r.0, ns, r.1),
+        csum(r.1, ns.len() as int) == msum(x, ns),
+    decreases ns.len(),
+{
+    if ns.len() == 0 {
+        (0, Seq::empty())
+    } else {
+        let p = ns.drop_last();
+        assert forall|i: int| 0 <= i < p.len() implies #[trigger] has_meas(x, p[i].0, p[i].1) by {
+            assert(p[i] == ns[i]);
+            assert(has_meas(x, ns[i].0, ns[i].1));
+        }
+        let (f0, ms0) = lemma_mfor_exists(x, p);
+        let l = ns.last();
+        assert(has_meas(x, ns[ns.len() - 1].0, ns[ns.len() - 1].1));
+        let (f1, m1) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(l.0, l.1, m);
+        let f = if f0 >= f1 { f0 } else { f1 };
+        pruvo_spec::interp::measure::lemma_measure_at_mono(x, f0, f);
+        pruvo_spec::interp::measure::lemma_measure_at_mono(x, f1, f);
+        let ms = ms0.push(m1);
+        assert forall|k: int| 0 <= k < ns.len() implies measure_at(x, f)(ns[k].0, ns[k].1, #[trigger] ms[k]) by {
+            if k < p.len() {
+                assert(ms[k] == ms0[k]);
+                assert(p[k] == ns[k]);
+                assert(measure_at(x, f0)(p[k].0, p[k].1, ms0[k]));
+            } else {
+                assert(ms[k] == m1);
+                assert(ns[k] == l);
+            }
+        }
+        lemma_mw(x, f1, l.0, l.1, m1);
+        assert(csum(ms, ns.len() as int) == csum(ms, p.len() as int) + m1.1 + m1.2);
+        lemma_csum_prefix(ms0, ms, p.len() as int);
+        (f, ms)
+    }
+}
+
+/// `csum` reads only the first `k` measures.
+proof fn lemma_csum_prefix(a: Seq<(nat, nat, nat)>, b: Seq<(nat, nat, nat)>, k: int)
+    requires
+        0 <= k <= a.len(),
+        k <= b.len(),
+        forall|i: int| 0 <= i < k ==> a[i] == b[i],
+    ensures
+        csum(a, k) == csum(b, k),
+    decreases k,
+{
+    if k > 0 {
+        lemma_csum_prefix(a, b, k - 1);
+    }
+}
+
+/// **A read within every measure of references that have measures is within their weight.**
+pub proof fn lemma_le_msum(x: Seq<u32>, ns: Seq<RefT>, sz: nat)
+    requires
+        le_meas(x, ns, sz),
+        forall|i: int| 0 <= i < ns.len() ==> #[trigger] has_meas(x, ns[i].0, ns[i].1),
+    ensures
+        sz <= msum(x, ns),
+{
+    let (f, ms) = lemma_mfor_exists(x, ns);
+    lemma_combine_cs(ms);
+}
+
+
+/// **A measured reference in content to an entity with replacement text `rt` weighs one, the text
+/// and its references'**, which have measures.
+#[verifier::spinoff_prover]
+pub proof fn lemma_mw_rt(x: Seq<u32>, n: Seq<u32>, rt: Seq<u32>)
+    requires
+        has_meas(x, false, n),
+        rt_of(x, n, rt),
+    ensures
+        ({
+            let ns = scan(false, Sc::Content, rt).1;
+            &&& mw(x, false, n) == 1 + rt.len() + msum(x, ns)
+            &&& forall|i: int| 0 <= i < ns.len() ==> #[trigger] has_meas(x, ns[i].0, ns[i].1)
+        }),
+{
+    let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(false, n, m);
+    let ns = lemma_mw_unfold(x, f, false, n, m, rt);
+    pruvo_spec::interp::refscan::lemma_refs_scan();
+    assert(ns == scan(false, Sc::Content, rt).1);
+}
+
+/// One reference weighs its weight.
+pub proof fn lemma_msum_one(x: Seq<u32>, a: bool, n: Seq<u32>)
+    ensures
+        msum(x, seq![(a, n)]) == mw(x, a, n),
+{
+    reveal_with_fuel(msum, 2);
+    assert(seq![(a, n)].drop_last() =~= Seq::<RefT>::empty());
+    assert(seq![(a, n)].last() == (a, n));
+}
+
 } // verus!

@@ -567,6 +567,7 @@ pub fn take_cd(
         r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 5,
         r.0 == q + 1 ==> evs@[q as int].kind == crate::element::Kind::CharData,
         r.0 == q && q < evs@.len() ==> evs@[q as int].kind != crate::element::Kind::CharData,
+        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     hide(tiles);
     proof {

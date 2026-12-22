@@ -144,6 +144,94 @@ proof fn lemma_nctx(t: Seq<u32>, s: Skeleton, b: Budget, x: &XState)
     reveal(crate::anorm::nctx);
 }
 
+/// **What the tree walk may cost** on the document `t` with the skeleton `s`, budget `b` and the
+/// expansion stage's state `x` (T4b): `pwalk::rate` and twice `ptag::tag_rate`, at the walk's
+/// tables' sizes, per unit of the walk's measure potential at the start (`mpot::mroot`), and 39
+/// per unit of the tree's attribute weight.
+pub open spec fn walk_term(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> int {
+    let kn = x.xg.gn.names.v@.len() as nat;
+    let k = (pruvo_spec::params::dtd_roots(x.d.sa, sub_x(t, skel_subset(s))).len() + 4 * x.o@.len()) as nat;
+    (crate::pwalk::rate(kn) + 2 * crate::ptag::tag_rate(k, kn)) * (12 * t.len() + 100 * (b.max_count + b.max_size) + 7) + 39 * (3
+        * t.len() + 3 * b.max_size)
+}
+
+/// The walk's bound within `walk_term`: the potential at the start within twelve per character
+/// and 100 per unit of the budget's count and size, and the output's attribute weight within the
+/// tree's.
+proof fn lemma_walk_term(a: int, m: int, n: int, w: int, sv: int, svb: int)
+    requires
+        a >= 0,
+        m <= 12 * n + 100 * w,
+        sv <= svb,
+    ensures
+        a * (m + 7) + 39 * sv <= a * (12 * n + 100 * w + 7) + 39 * svb,
+{
+    assert(a * (m + 7) <= a * (12 * n + 100 * w + 7)) by (nonlinear_arith)
+        requires
+            a >= 0,
+            m <= 12 * n + 100 * w,
+    ;
+}
+
+/// **The walk's cost within `walk_term`**, from its bound (`pwalk::tree_walk`), given the
+/// document element's references within the budget (`wcost::lemma_root_weight`) and the tree's
+/// weight (`sizes::lemma_ev_weight`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+proof fn lemma_walk_cost(
+    g: crate::pframe::G,
+    s0: Seq<u32>,
+    b: Budget,
+    t: Seq<u32>,
+    s: Skeleton,
+    x: XState,
+    k: nat,
+    cw: nat,
+    out: Seq<pruvo_spec::interp::build::EventX>,
+    e1: pruvo_spec::tree::RawElement,
+)
+    requires
+        crate::pframe::g_ok(g),
+        t == le_norm(s0),
+        crate::cascade::upto_limits(s0, b) is None,
+        skeleton_ok(t, s),
+        wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
+        xstate_ok(t, s, b, x),
+        g.t == t,
+        g.i0 == s.body.el_start,
+        g.e0 == s.body.el_end,
+        g.ctx.x == pruvo_spec::params::dtd_text(t, sub_x(t, skel_subset(s))),
+        k == pruvo_spec::params::dtd_roots(x.d.sa, sub_x(t, skel_subset(s))).len() + 4 * x.o@.len(),
+        crate::mpot::hroot(g) ==> cw <= crate::mpot::walk_bound(g, k, x.xg.gn.names.v@.len() as nat, crate::ptree::svw(evv(out)) as int),
+        doc_tree(s0, e1),
+        evv(out) == ser_node(RawNode::Element(e1)),
+    ensures
+        cw <= walk_term(t, s, b, x),
+{
+    hide(crate::mpot::mrem);
+    hide(crate::readle::msum);
+    hide(crate::wpot::ersum);
+    hide(xstate_ok);
+    hide(skeleton_ok);
+    hide(doc_tree);
+    hide(le_norm);
+    let kn = x.xg.gn.names.v@.len() as nat;
+    let ev = evv(out);
+    crate::wcost::lemma_root_weight(s0, b, s, x);
+    crate::mpot::lemma_mroot_le(g);
+    assert(crate::mpot::hroot(g)) by {
+        reveal(crate::mpot::hrefs);
+    }
+    crate::ptree::lemma_svw_vsz(ev, ev.len() as int);
+    assert(ev.subrange(0, ev.len() as int) =~= ev);
+    crate::sizes::lemma_ev_weight(s0, b, e1, ev);
+    let a = crate::pwalk::rate(kn) + 2 * crate::ptag::tag_rate(k, kn);
+    assert(a >= 0);
+    let mw = crate::readle::msum(g.ctx.x, crate::wpot::ersum(g.t, g.evs0, 0)) as int;
+    assert(100 * mw <= 100 * (b.max_count + b.max_size));
+    lemma_walk_term(a, crate::mpot::mroot(g), t.len() as int, b.max_count + b.max_size, crate::ptree::svw(ev) as int, 3 * t.len() + 3 * b.max_size);
+}
+
 /// What building the walk's tables may cost on the document `t` with the skeleton `s` and the
 /// expansion stage's state `x`, the default values reading `ssz` of replacement texts: the
 /// default-value roots, the type table, the default table (`dntab::dnt_cost`), the groups' element
@@ -279,6 +367,7 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         r.1@ <= ts_cost(t@, *s, x, r.4@) + crate::pwalk::rate(x.xg.gn.names.v@.len() as nat) * r.2@ + r.3@,
         r.4@ >= 0,
         forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::dflt_measures(t@, sub_x(t@, skel_subset(*s)), m) ==> r.4@ <= m.2,
+        crate::cascade::upto_limits(s0, b) is None ==> r.1@ <= ts_cost(t@, *s, x, r.4@) + walk_term(t@, *s, b, x),
 {
     hide(xstate_ok);
     hide(skeleton_ok);
@@ -299,6 +388,8 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     hide(pruvo_spec::element::p_element);
     hide(le_norm);
     hide(doc_tree);
+    hide(walk_term);
+    hide(crate::cascade::upto_limits);
     let ghost xs = sub_x(t@, skel_subset(*s));
     let ghost lim = budget_lim(b);
     let ghost bs = x.bs@;
@@ -306,9 +397,14 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     let ghost d_sa = x.d.sa;
     let ghost i0 = s.body.el_start as int;
     let ghost e0 = s.body.el_end as int;
+    let ghost lim_ok = crate::cascade::upto_limits(s0, b) is None;
     proof {
         lemma_stage_ctx(t@, *s, b, &x);
+        if lim_ok {
+            crate::wcost::lemma_root_weight(s0, b, *s, x);
+        }
     }
+    let ghost xx = x;
     let ghost ctx = tree_ctx(t@, xs);
     let XState { o, d, xg, bs: _, dm: _ } = x;
     let (ss, es, Ghost(c0)) = crate::atroots::dtd_roots_of(o.as_slice(), Ghost(d.sa), Ghost(lim), Ghost(xs));
@@ -404,6 +500,10 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         lemma_att_x(g, &tb, bs);
         crate::anorm::lemma_covers(&tb.nl, tb.ids@, &tb.g, tb.rts@, tb.o@, bs);
         crate::ptdoc::lemma_tree_hyp(g, s0, xs, e, crate::anorm::all_names(&tb.g));
+        if lim_ok {
+            assert(g.ctx.x == pruvo_spec::params::dtd_text(t@, xs));
+            lemma_walk_cost(g, s0, b, t@, *s, xx, k, cw, w.out->Some_0.0@, w.out->Some_0.1@);
+        }
     }
     let ghost ssz = crate::firstdef::frange(szs, szs.len() as int) as int;
     proof {
