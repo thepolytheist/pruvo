@@ -28,6 +28,7 @@ publish = false
 # Verus standard library. The rev MUST equal the Verus commit in PINS.md.
 vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf236937175f2acd69ba9219096" }
 pruvo-spec = { path = "spec" }
+pruvo-parser = { path = "parser" }
 
 [workspace.lints.rust]
 # Verus turns on `verus_only` during verification; it guards ghost-only imports.
