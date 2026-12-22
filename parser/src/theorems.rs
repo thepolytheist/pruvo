@@ -402,7 +402,7 @@ pub open spec fn ref_work(x: Seq<u8>, b: Budget) -> nat {
 
 /// The constant of the work bound: fixed with the first proof of T4b, then part of the frozen
 /// statement.
-pub const WORK_C: u64 = 64;
+pub const WORK_C: u64 = 4194304;
 
 /// The work the parser may spend on the input `x` under the budget `b`, when the output the spec
 /// requires has size `out`: `WORK_C · N · (lg N + 1)` with
@@ -437,6 +437,10 @@ pub open spec fn t4b_work(x: Seq<u8>, b: Budget, steps: nat) -> bool {
 ///
 /// ```text
 /// pub fn parse(x: &[u8], b: Budget) -> (res: (OutcomeX, Ghost<nat>))
+///     requires
+///         x.len() <= MAX_INPUT,
+///         b.max_depth <= MAX_BUDGET && b.max_count <= MAX_BUDGET && b.max_size <= MAX_BUDGET,
+///         usize::MAX == u64::MAX,
 ///     ensures parse_contract(x@, b, res.0, res.1@)
 /// ```
 pub open spec fn parse_contract(x: Seq<u8>, b: Budget, r: OutcomeX, steps: nat) -> bool {

@@ -153,6 +153,15 @@ pub open spec fn pass_ok(t: Seq<u32>, b: Budget, u: Upto) -> bool {
     &&& pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(u.skel->Some_0)))
 }
 
+/// What the cascade knows of the skeleton `s` it hands on: the document's, its internal subset
+/// without a parameter-entity reference inside a markup declaration, and, with the expansion
+/// stage's state `st`, that state's facts.
+pub open spec fn skel_facts(t: Seq<u32>, b: Budget, s: Skeleton, st: Option<XState>) -> bool {
+    &&& skeleton_ok(t, s)
+    &&& pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s)))
+    &&& st matches Some(x) ==> xstate_ok(t, s, b, x)
+}
+
 /// The cost of Check A on the document `t` with the skeleton `s`.
 pub open spec fn check_a_cost(t: Seq<u32>, s: Skeleton) -> int {
     9 * t.len() + 22 + crate::uniqueatt::ua_rate(t.len()) * t.len() + 21 + 46 * t.len() + crate::sortnames::sort_bound(
@@ -228,6 +237,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
         r.0.stop is None ==> upto_oos(s0, b) is None,
         r.0.stop is None ==> pass_ok(t@, b, r.0),
         r.0.st is Some ==> r.0.skel is Some,
+        r.0.skel is Some ==> skel_facts(t@, b, r.0.skel->Some_0, r.0.st),
         r.1@ <= upto_cost(t@, b, r.0.skel, r.0.st),
 {
     hide(p_document);
@@ -406,6 +416,7 @@ pub fn upto_limits_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (U
         r.0.stop is None ==> upto_limits(s0, b) is None,
         r.0.stop is None ==> pass_ok(t@, b, r.0),
         r.0.st is Some ==> r.0.skel is Some,
+        r.0.skel is Some ==> skel_facts(t@, b, r.0.skel->Some_0, r.0.st),
         r.1@ <= limits_cost(t@, b, r.0.skel, r.0.st),
 {
     hide(upto_oos);

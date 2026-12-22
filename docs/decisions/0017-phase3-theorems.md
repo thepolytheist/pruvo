@@ -7,7 +7,8 @@
   from then on it is frozen like the rest. Decision 0019 amends `work_bound` with a term for
   Bind (`bind_work`), and `work_bound` now takes the input itself rather than its length.
   Decision 0020 adds a term for the reference graph's default-value roots and No Recursion
-  across contexts (`ref_work`). Decision 0021 adds the budget's count to `N`.
+  across contexts (`ref_work`). Decision 0021 adds the budget's count to `N`. The first T4b
+  proof sets `WORK_C` to 2^22 (4,194,304); it is frozen from then on.
 - **Date:** 2026-12-09
 - **Plan step:** Phase 3, step 1 of plan §6.3: write the theorem statements first, review them
   (with the advisor, Phase 0 step 0.5), freeze them, then prove them.
@@ -118,9 +119,13 @@ not the spec's outcome (found in review of the first draft). `doc_size` counts e
 output owns and one per item, so it is, up to a constant, what any `OutcomeX` that `doc_ok`
 accepts must allocate. The `lg N` factor leaves room for sorted lookups (attribute
 uniqueness, entity and attribute-list tables) without hashing, whose worst case is not linear.
-`WORK_C` is 64 for now. The PR with the first T4b proof sets its value once, by amending this
-record (the exception in the status line); the form of the bound does not change, and the value
-is frozen from then on.
+`WORK_C` was 64 until the PR with the first T4b proof set its value once, by amending this
+record (the exception in the status line): `WORK_C = 2^22 = 4,194,304`. The proof
+(`parser/src/parse.rs`, `parse`) bounds the decode stage by `25 · |x| + 200`, line-end
+normalization by `2 · |x| + 1`, and the document stage by
+`4,000,000 · (n0 + bind_work + ref_work + out) · (lg n0 + 1)` with `n0 = |t| + max_size +
+max_count + 1` (`parser/src/wcost.rs`, `lemma_doc_le`); 2^22 is the first power of two above
+their sum. The form of the bound does not change, and the value is frozen from then on.
 
 **T7 is exact.** The parser returns the spec's rule, not just a rejection. The spec's rule is
 the first violated rule in the fixed order of `spec_document_result` (and of `bytes_chars` for

@@ -137,6 +137,9 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         r.1@ <= tail_cost(t@, r.2@),
         r.2@.skel == Some(sk) && r.2@.st == Some(x),
         r.2@.bud == b,
+        r.2@.ran,
+        r.2@.model ==> r.0 is Accepted && r.2@.rs == crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r.0->Accepted_0.root@)),
+        !r.2@.model ==> r.2@.rs == 0,
         tail_ok(t@, s0, r.2@),
 {
     hide(skeleton_ok);
@@ -236,8 +239,13 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
         outcome_ok(s0, r.0, spec_document_result(s0, b)),
         r.1@ <= limits_cost(t@, b, r.2@.skel, r.2@.st) + tail_cost(t@, r.3@),
         r.3@.skel == r.2@.skel && r.3@.st == r.2@.st,
+        r.2@.st is Some ==> r.2@.skel is Some,
         r.3@.bud == b,
         tail_ok(t@, s0, r.3@),
+        r.2@.skel is Some ==> crate::cascade::skel_facts(t@, b, r.2@.skel->Some_0, r.2@.st),
+        r.3@.ran ==> upto_limits(s0, b) is None,
+        r.3@.model ==> r.0 is Accepted && r.3@.rs == crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r.0->Accepted_0.root@)),
+        !r.3@.model ==> r.3@.rs == 0,
 {
     hide(upto_limits);
     hide(spec_document_result);
