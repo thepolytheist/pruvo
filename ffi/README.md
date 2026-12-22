@@ -35,7 +35,8 @@ compile against the pinned libxml2 2.15.4 headers and `include/pruvo_xml.h`, and
   the suite (ledgers 0034 and 0039).
 
 `scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `ffi/libxml2/`, and
-`scripts/fetch-xmlts.sh` the W3C suite; without them those tests are skipped.
+`scripts/fetch-xmlts.sh` the W3C suite; without them those tests are skipped, unless
+`PRUVO_REQUIRE_FFI_DEPS` is set, as CI sets it, and then they fail.
 
 ## How the tree differs from libxml2's
 

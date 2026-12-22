@@ -5,7 +5,8 @@
 //! the test compares each with the Rust side. The field lists are checked complete on the Rust
 //! side: each struct is destructured with every listed field and no `..`, so a field added to a
 //! Rust struct without a line here does not compile. Skipped, like the W3C suite tests, when the
-//! headers have not been fetched; CI fetches them.
+//! headers have not been fetched (`scripts/fetch-libxml2.sh`), unless `PRUVO_REQUIRE_FFI_DEPS` is
+//! set, as in CI, where their absence fails the test.
 
 use std::collections::BTreeMap;
 use std::mem::{offset_of, size_of};
@@ -162,7 +163,12 @@ fn c_values(inc: &Path) -> BTreeMap<String, u64> {
 #[test]
 fn structs_and_constants_are_libxml2s() {
     let Some(inc) = headers() else {
-        eprintln!("libxml2 headers not fetched (scripts/fetch-libxml2.sh); skipped");
+        let why = "libxml2 headers not fetched (scripts/fetch-libxml2.sh)";
+        assert!(
+            std::env::var_os("PRUVO_REQUIRE_FFI_DEPS").is_none(),
+            "{why}, and PRUVO_REQUIRE_FFI_DEPS is set"
+        );
+        eprintln!("{why}; skipped");
         return;
     };
     let c = c_values(&inc);

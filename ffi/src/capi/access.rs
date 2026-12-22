@@ -171,7 +171,12 @@ unsafe fn child_text(tree: *const xmlNode, first: *mut xmlNode) -> *mut xmlChar 
             match (*cur).type_ {
                 XML_TEXT_NODE | XML_CDATA_SECTION_NODE => {
                     if !(*cur).content.is_null() {
-                        out.extend_from_slice(CStr::from_ptr((*cur).content.cast()).to_bytes());
+                        let b = CStr::from_ptr((*cur).content.cast()).to_bytes();
+                        // As libxml2 returns null when its buffer cannot grow, rather than abort.
+                        if out.try_reserve(b.len()).is_err() {
+                            return null_mut();
+                        }
+                        out.extend_from_slice(b);
                     }
                 }
                 _ => {

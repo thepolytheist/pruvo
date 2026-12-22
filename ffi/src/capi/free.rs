@@ -1,9 +1,11 @@
 //! `xmlFreeDoc` (decision 0023, item 8): frees a document the shim returned, and everything in
-//! it, with an explicit stack, so a deep document cannot overflow the call stack.
+//! it, by a walk over the tree's own links: no recursion, so a deep document cannot overflow the
+//! call stack, and no allocation, so freeing works when memory is exhausted.
 
 use super::libc;
 use super::types::*;
 use std::os::raw::c_void;
+use std::ptr::null_mut;
 
 /// Frees `p` if it is not null.
 ///
@@ -73,22 +75,34 @@ pub unsafe extern "C" fn xmlFreeDoc(cur: *mut xmlDoc) {
     if cur.is_null() {
         return;
     }
-    let mut stack: Vec<*mut xmlNode> = Vec::new();
-    // SAFETY: the caller's contract: `cur` and every node reachable from it are the shim's, and
-    // each is freed once, after its children are taken onto the stack.
+    // SAFETY: the caller's contract: `cur` and every node reachable from it are the shim's. The
+    // walk uses the tree's own links and allocates nothing: it goes down first children,
+    // detaching each from its parent on the way, frees a node once it has no children left, then
+    // moves to its next sibling or back up to its parent, whose children are by then all freed.
+    // The document element's parent is the document, where the walk stops. Each node is freed
+    // once, and no freed node is read.
     unsafe {
-        let mut c = (*cur).children;
-        while !c.is_null() {
-            stack.push(c);
-            c = (*c).next;
-        }
-        while let Some(n) = stack.pop() {
-            let mut c = (*n).children;
-            while !c.is_null() {
-                stack.push(c);
-                c = (*c).next;
+        let top: *mut xmlNode = cur.cast();
+        let mut n = (*cur).children;
+        (*cur).children = null_mut();
+        (*cur).last = null_mut();
+        while !n.is_null() {
+            let c = (*n).children;
+            if !c.is_null() {
+                (*n).children = null_mut();
+                n = c;
+                continue;
             }
+            let next = (*n).next;
+            let parent = (*n).parent;
             free_node_only(n);
+            n = if !next.is_null() {
+                next
+            } else if parent == top {
+                null_mut()
+            } else {
+                parent
+            };
         }
         free_ns_list((*cur).oldNs);
         release((*cur).version);

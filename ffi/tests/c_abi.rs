@@ -1,23 +1,41 @@
-//! A C program using the shim as a C caller would (decision 0023, item 10): compiled against the
+//! C programs using the shim as a C caller would (decision 0023, item 10): compiled against the
 //! pinned libxml2 headers and `ffi/include/pruvo_xml.h`, linked against `libpruvo_xml`. Skipped,
-//! like the layout test, when the headers have not been fetched.
+//! like the layout test, when the pinned libxml2 or the W3C suite has not been fetched, unless
+//! `PRUVO_REQUIRE_FFI_DEPS` is set, as in CI, where a missing one fails the test.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The directory of `libpruvo_xml`, built here: `cargo test` builds only the Rust library. A dev
-/// build goes in the target directory's `debug/`, which is `CARGO_TARGET_TMPDIR`'s sibling.
+/// Skips the test with `why`, or fails it when `PRUVO_REQUIRE_FFI_DEPS` is set.
+fn skip(why: &str) {
+    assert!(
+        std::env::var_os("PRUVO_REQUIRE_FFI_DEPS").is_none(),
+        "{why}, and PRUVO_REQUIRE_FFI_DEPS is set"
+    );
+    eprintln!("{why}; skipped");
+}
+
+/// The directory of `libpruvo_xml`, built here (`cargo test` builds only the Rust library), as
+/// cargo reports the artifact, so the path is right whatever the target directory and target.
 fn lib_dir() -> PathBuf {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let st = Command::new(cargo)
-        .args(["build", "--quiet", "-p", "pruvo-ffi", "--lib"])
-        .status()
+    let out = Command::new(cargo)
+        .args(["build", "-p", "pruvo-ffi", "--lib", "--message-format=json"])
+        .stderr(std::process::Stdio::inherit())
+        .output()
         .expect("cargo");
-    assert!(st.success(), "building libpruvo_xml failed");
-    Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .parent()
-        .unwrap()
-        .join("debug")
+    assert!(out.status.success(), "building libpruvo_xml failed");
+    // The `filenames` of cargo's compiler-artifact message for the library; each is a JSON
+    // string, and the one wanted is the shared library.
+    let text = String::from_utf8_lossy(&out.stdout);
+    let lib = text
+        .split('"')
+        .find(|s| {
+            let n = Path::new(s).file_name().and_then(|n| n.to_str());
+            n == Some("libpruvo_xml.so") || n == Some("libpruvo_xml.dylib")
+        })
+        .expect("cargo reports libpruvo_xml");
+    Path::new(lib).parent().unwrap().to_path_buf()
 }
 
 #[test]
@@ -25,7 +43,7 @@ fn a_c_program_links_and_runs() {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
     let inc = ffi.join("libxml2/include");
     if !inc.join("libxml/tree.h").is_file() {
-        eprintln!("libxml2 headers not fetched (scripts/fetch-libxml2.sh); skipped");
+        skip("libxml2 headers not fetched (scripts/fetch-libxml2.sh)");
         return;
     }
     let lib = lib_dir();
@@ -188,12 +206,12 @@ fn trees_and_accessors_match_libxml2() {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
     let libxml2 = ffi.join("libxml2/lib");
     if !libxml2.join("libxml2.so").is_file() {
-        eprintln!("libxml2 not built (scripts/fetch-libxml2.sh); skipped");
+        skip("libxml2 not built (scripts/fetch-libxml2.sh)");
         return;
     }
     let mut files = suite_files();
     if files.is_empty() {
-        eprintln!("W3C suite not fetched (scripts/fetch-xmlts.sh); skipped");
+        skip("W3C suite not fetched (scripts/fetch-xmlts.sh)");
         return;
     }
     files.extend(own_documents());
@@ -215,8 +233,13 @@ fn trees_and_accessors_match_libxml2() {
         let shim = run_dump(&shim_exe, options, set);
         for (name, a) in &lib {
             let b = &shim[name];
-            if a.first().is_some_and(|l| l == "REJECT") || b.first().is_some_and(|l| l == "REJECT")
-            {
+            let rejected = |d: &Vec<String>| d.first().is_some_and(|l| l == "REJECT");
+            // The documents of our own are well-formed: both must give a tree to compare.
+            if name.contains("/abi-sa/") && (rejected(a) || rejected(b)) {
+                wrong.push(format!("options {options}: {name} rejected"));
+                continue;
+            }
+            if rejected(a) || rejected(b) {
                 continue;
             }
             compared += 1;

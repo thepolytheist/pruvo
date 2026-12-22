@@ -98,11 +98,14 @@ jobs:
       - run: scripts/fetch-xmlts.sh
         continue-on-error: true
       # The pinned libxml2, built, for the FFI tests against its headers and library (decision
-      # 0023); likewise, a failed download or build skips those tests and the `libxml2` job shows
-      # the failure.
+      # 0023). A failed download or build does not stop the other tests, but the FFI tests then
+      # fail rather than skip (`PRUVO_REQUIRE_FFI_DEPS`), as does the comparison if the suite is
+      # missing: CI never passes them without running them.
       - run: scripts/fetch-libxml2.sh
         continue-on-error: true
       - run: cargo test --workspace --locked
+        env:
+          PRUVO_REQUIRE_FFI_DEPS: "1"
 
   verify:
     name: Verify (Verus)

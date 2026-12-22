@@ -321,3 +321,44 @@ fn a_declaration_two_levels_up() {
          \x20     1 c ns={p|urn:1} @d ans={q|urn:q}=\"1\"\n",
     );
 }
+
+/// A deep document of prefixed names declared once at the root: each name's lookup is one step
+/// (a scan of the ancestors would take 5·10^9 steps here).
+#[test]
+fn deep_prefixed_names_are_looked_up_in_one_step() {
+    let n = 100_000;
+    let x = format!(
+        "<p:a xmlns:p='urn:x'>{}{}</p:a>",
+        "<p:a p:b='1'>".repeat(n - 1),
+        "</p:a>".repeat(n - 1)
+    );
+    let Ok(OutcomeX::Accepted(d)) = parse_checked(x.as_bytes(), DEFAULT_BUDGET) else {
+        panic!("not accepted")
+    };
+    let start = std::time::Instant::now();
+    let t = build(&d, false).expect("a tree");
+    assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+    let mut cur = &t.children[..];
+    let mut depth = 0;
+    while let [Node::Element(e)] = cur {
+        assert_eq!(
+            e.ns,
+            Some(NsRef::Decl {
+                up: depth,
+                index: 0
+            })
+        );
+        if depth > 0 {
+            assert_eq!(
+                e.attributes[0].ns,
+                Some(NsRef::Decl {
+                    up: depth,
+                    index: 0
+                })
+            );
+        }
+        depth += 1;
+        cur = &e.children;
+    }
+    assert_eq!(depth, n);
+}

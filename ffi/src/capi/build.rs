@@ -31,25 +31,25 @@ fn zeroed<T>() -> *mut T {
     unsafe { libc::calloc(1, size_of::<T>()) }.cast()
 }
 
-/// A `malloc`ed, NUL-terminated copy of `s`, or null.
-fn c_str(s: &str) -> *mut xmlChar {
-    let b = s.as_bytes();
-    // SAFETY: `malloc` has no preconditions.
-    let p: *mut u8 = unsafe { libc::malloc(b.len() + 1) }.cast();
-    if !p.is_null() {
-        // SAFETY: `p` is a fresh block of `b.len() + 1` bytes, which does not overlap `b`.
-        unsafe {
-            std::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len());
-            p.add(b.len()).write(0);
-        }
-    }
-    p
+/// A `malloc`ed, NUL-terminated copy of `s`, failing on null.
+fn c_str_or(s: &str) -> Result<*mut xmlChar, OutOfMemory> {
+    c_bytes_or(s.as_bytes())
 }
 
-/// `c_str`, failing on null.
-fn c_str_or(s: &str) -> Result<*mut xmlChar, OutOfMemory> {
-    let p = c_str(s);
-    if p.is_null() { Err(OutOfMemory) } else { Ok(p) }
+/// A `malloc`ed, NUL-terminated copy of `b`, which holds no NUL, failing on null. The caller's
+/// URL is copied this way, byte for byte, whatever its encoding.
+fn c_bytes_or(b: &[u8]) -> Result<*mut xmlChar, OutOfMemory> {
+    // SAFETY: `malloc` has no preconditions.
+    let p: *mut u8 = unsafe { libc::malloc(b.len() + 1) }.cast();
+    if p.is_null() {
+        return Err(OutOfMemory);
+    }
+    // SAFETY: `p` is a fresh block of `b.len() + 1` bytes, which does not overlap `b`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len());
+        p.add(b.len()).write(0);
+    }
+    Ok(p)
 }
 
 /// Where children are appended.
@@ -165,7 +165,7 @@ fn fill(
             (*doc).encoding = c_str_or(e)?;
         }
         if let Some(u) = url {
-            (*doc).URL = c_str_or(&u.to_string_lossy())?;
+            (*doc).URL = c_bytes_or(u.to_bytes())?;
         }
         if t.uses_xml_ns {
             let ns: *mut xmlNs = zeroed();

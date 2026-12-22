@@ -16,6 +16,7 @@
 
 use pruvo_spec::interp::docmodel::{DocumentX, MiscX, XmlDeclX};
 use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX};
+use std::collections::HashMap;
 use std::fmt;
 
 /// The namespace name of the `xml` prefix (Namespaces in XML 1.0, §3).
@@ -191,6 +192,7 @@ fn pi(target: &[u32], data: &[u32]) -> Result<Node, TreeError> {
 /// cannot overflow the call stack.
 fn element(evs: &[MEventX], dtdattr: bool, uses_xml: &mut bool) -> Result<Element, TreeError> {
     let mut stack: Vec<Element> = Vec::new();
+    let mut scope = Scope::default();
     let mut done: Option<Element> = None;
     for e in evs {
         if done.is_some() {
@@ -209,9 +211,11 @@ fn element(evs: &[MEventX], dtdattr: bool, uses_xml: &mut bool) -> Result<Elemen
                     attributes: Vec::with_capacity(atts.len()),
                     children: Vec::new(),
                 };
-                el.ns = ns_ref(name, true, &el, &stack, uses_xml)?;
+                let depth = stack.len();
+                scope.open(&el.ns_defs, depth);
+                el.ns = ns_ref(name, true, &scope, depth, uses_xml)?;
                 for a in atts.iter().filter(|a| dtdattr || a.specified) {
-                    let ns = ns_ref(&a.name, false, &el, &stack, uses_xml)?;
+                    let ns = ns_ref(&a.name, false, &scope, depth, uses_xml)?;
                     el.attributes.push(Attr {
                         name: chars(&a.name.local)?,
                         ns,
@@ -222,6 +226,7 @@ fn element(evs: &[MEventX], dtdattr: bool, uses_xml: &mut bool) -> Result<Elemen
             }
             MEventX::End => {
                 let el = stack.pop().ok_or(TreeError::Unbalanced)?;
+                scope.close(&el.ns_defs);
                 match stack.last_mut() {
                     Some(parent) => parent.children.push(Node::Element(el)),
                     None => done = Some(el),
@@ -260,13 +265,43 @@ fn ns_def(a: &AttributeX) -> Result<Option<NsDef>, TreeError> {
     }))
 }
 
-/// The `xmlNs` a name refers to. An element in a default namespace refers to the innermost
-/// default declaration; an unprefixed attribute never has one.
+/// The namespace declarations in scope: for each prefix, the elements that declare it, innermost
+/// last, each as its depth and the declaration's index in its `ns_defs`. A lookup is one step, so
+/// a deep document's names cost no more than its shallow ones.
+#[derive(Default)]
+struct Scope {
+    by_prefix: HashMap<Option<String>, Vec<(usize, usize)>>,
+}
+
+impl Scope {
+    /// The declarations of the element at `depth`.
+    fn open(&mut self, defs: &[NsDef], depth: usize) {
+        for (index, d) in defs.iter().enumerate() {
+            self.by_prefix
+                .entry(d.prefix.clone())
+                .or_default()
+                .push((depth, index));
+        }
+    }
+
+    /// The end of the element whose declarations are `defs`: each prefix's innermost binding is
+    /// the one it shadowed again.
+    fn close(&mut self, defs: &[NsDef]) {
+        for d in defs {
+            if let Some(v) = self.by_prefix.get_mut(&d.prefix) {
+                v.pop();
+            }
+        }
+    }
+}
+
+/// The `xmlNs` a name of the element at `depth` refers to. An element in a default namespace
+/// refers to the innermost default declaration; an unprefixed attribute never has one.
 fn ns_ref(
     n: &NameX,
     is_element: bool,
-    el: &Element,
-    stack: &[Element],
+    scope: &Scope,
+    depth: usize,
     uses_xml: &mut bool,
 ) -> Result<Option<NsRef>, TreeError> {
     let prefix = opt_chars(&n.prefix)?;
@@ -277,11 +312,11 @@ fn ns_ref(
         *uses_xml = true;
         return Ok(Some(NsRef::Xml));
     }
-    let scopes = std::iter::once(el).chain(stack.iter().rev());
-    for (up, e) in scopes.enumerate() {
-        if let Some(index) = e.ns_defs.iter().position(|d| d.prefix == prefix) {
-            return Ok(Some(NsRef::Decl { up, index }));
-        }
+    match scope.by_prefix.get(&prefix).and_then(|v| v.last()) {
+        Some(&(at, index)) => Ok(Some(NsRef::Decl {
+            up: depth - at,
+            index,
+        })),
+        None => Err(TreeError::Undeclared),
     }
-    Err(TreeError::Undeclared)
 }

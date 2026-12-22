@@ -12,7 +12,9 @@ LIBXML2_SHA256=98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dest="$root/ffi/libxml2"
 
-if [[ -f "$dest/.pinned-$LIBXML2_VERSION" ]]; then
+# The marker is written last, after the build; the headers-only installer's `.pinned-*` marker does
+# not count.
+if [[ -f "$dest/.built-$LIBXML2_VERSION" && -f "$dest/lib/libxml2.so" ]]; then
   echo "libxml2 $LIBXML2_VERSION already in $dest"
   exit 0
 fi
@@ -33,5 +35,5 @@ cp -r "$tmp/src/include/libxml" "$dest/include/"
 rm -f "$dest/include/libxml/"*.in "$dest/include/libxml/Makefile"* "$dest/include/libxml/meson.build"
 mkdir "$dest/lib"
 cp -P "$tmp/src/.libs/"libxml2.so* "$dest/lib/"
-touch "$dest/.pinned-$LIBXML2_VERSION"
+touch "$dest/.built-$LIBXML2_VERSION"
 echo "Fetched and built libxml2 $LIBXML2_VERSION into $dest"
