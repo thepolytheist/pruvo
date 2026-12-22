@@ -32,7 +32,7 @@ compile against the pinned libxml2 2.15.4 headers and `include/pruvo_xml.h`, and
   is built twice, against libxml2 and against the shim, and dumps each document's tree and the
   accessors' results for the W3C suite in scope and a few namespace documents of its own; the
   dumps must agree but for the differences below and two documents where libxml2 disagrees with
-  the suite (ledgers 0034 and 0039).
+  the suite (ledgers 0035 and 0039).
 
 `scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `ffi/libxml2/`, and
 `scripts/fetch-xmlts.sh` the W3C suite; without them those tests are skipped, unless

@@ -1,4 +1,5 @@
-# Mutation-based fuzzing of the spec (plan §5.2): a libFuzzer target over `bytes_result`.
+# Mutation-based fuzzing (plan §5.2, §7 step 6): libFuzzer targets over the spec's `bytes_result`
+# (`bytes`) and over the FFI shim's C entry points (`capi`, decision 0023).
 # Outside the workspace (the empty `[workspace]` below), with its own nightly toolchain.
 [package]
 name = "pruvo-fuzz-mutation"
@@ -12,10 +13,18 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "=0.4.10"
 pruvo-spec = { path = "../../spec" }
+pruvo-ffi = { path = "../../ffi" }
 
 [[bin]]
 name = "bytes"
 path = "fuzz_targets/bytes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "capi"
+path = "fuzz_targets/capi.rs"
 test = false
 doc = false
 bench = false

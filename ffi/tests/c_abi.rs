@@ -247,7 +247,7 @@ fn run_dump(
 /// shim's.
 const LEDGER: &[(&str, &str)] = &[
     // libxml2 turns a CR from a character reference into a LF.
-    ("xmltest/valid/sa/068.xml", "ledger 0034"),
+    ("xmltest/valid/sa/068.xml", "ledger 0035"),
     // libxml2 keeps a CR LF in an entity value as two line ends.
     ("xmltest/valid/sa/108.xml", "ledger 0039"),
 ];

@@ -61,7 +61,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
-| `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly | n/a |
+| `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) and one over the FFI shim's C entry points under AddressSanitizer (`capi`) | n/a |
 | `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
 
