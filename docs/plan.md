@@ -159,7 +159,7 @@ Verus, the Rust compiler, the spec itself (mitigated by the ledger), the FFI shi
 
 1. **C ABI subset** (`ffi/`): `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`, `xmlFreeDoc`, core tree traversal (`xmlDocGetRootElement`, node/attribute/namespace accessors), error reporting (`xmlGetLastError`), and the parser options relevant to v1. Unsupported options return a defined error. The interface, the tree it returns and how options and errors map: [decision 0023](decisions/0023-c-interface.md).
 2. **ABI tests**: compile and run C programs against both libxml2 and this library; diff results.
-3. **Downstream demo**: build lxml against the shim and run its test suite; publish pass/fail by category with explanations (most failures will be out-of-scope features — that's fine if documented).
+3. **Downstream demo**: build lxml against the shim and run its test suite; publish pass/fail by category with explanations (most failures will be out-of-scope features — that's fine if documented). How lxml reaches the verified parser, unmodified and on the pinned libxml2, and how failures are categorized: [decision 0024](decisions/0024-lxml-demo.md).
 4. **xmllint-compatible CLI** for the in-scope flags, so people can try it in one command.
 5. **Performance**: benchmark against libxml2 on a standard corpus (large documents, many small documents, entity-heavy, namespace-heavy). Target: within 2× of libxml2 throughput for v1; publish the methodology and raw numbers.
 6. **Continuous fuzzing**: apply to OSS-Fuzz (or run ClusterFuzzLite) covering the FFI boundary, where proofs don't reach.
