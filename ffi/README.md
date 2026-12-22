@@ -7,15 +7,20 @@ compile against the pinned libxml2 2.15.4 headers and `include/pruvo_xml.h`, and
 
 ## What is here
 
-- `src/entry.rs`: the gate every entry point goes through. It refuses inputs and budgets beyond
+The safe parts are in `core/` (`pruvo-ffi-core`), which exports no C function, so that
+`libpruvo_preload` ([decision 0024](../docs/decisions/0024-lxml-demo.md), `../preload/`) can use
+them without exporting this library's functions over libxml2's. This crate re-exports them.
+
+- `core/src/entry.rs`: the gate every entry point goes through. It refuses inputs and budgets beyond
   [decision 0022](../docs/decisions/0022-parse-sizes.md)'s limits, then calls the verified
   `parse`.
-- `src/tree.rs`: the tree the C functions return, built in safe Rust from the parser's model.
-- `src/codes.rs`: the libxml2 error code of each spec rule (observed from libxml2, or chosen
+- `core/src/tree.rs`: the tree the C functions return, built in safe Rust from the parser's model.
+- `core/src/codes.rs`: the libxml2 error code of each spec rule (observed from libxml2, or chosen
   where libxml2 accepts the document or its code depends on where the grammar fails), and what
   each parser option means here: honored, accepted with nothing to do, or refused.
-- `src/capi/`: everything that touches C memory, and the only module allowed `unsafe` code:
-  libxml2's structs and constants (`types.rs`), the entry points `xmlReadMemory`, `xmlReadFile`,
+- `core/src/types.rs`: libxml2 2.15.4's structs and constants, the parser context's included.
+- `src/capi/`: everything that touches C memory, and the only module allowed `unsafe` code: the
+  entry points `xmlReadMemory`, `xmlReadFile`,
   `xmlParseDoc`, `pruvoReadMemoryBudget` and `xmlDocGetRootElement` (`read.rs`), the tree copied
   into `malloc`ed structs (`build.rs`), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
   `xmlResetLastError` (`error.rs`), the allocator variables `xmlMalloc`, `xmlFree` and the rest
@@ -32,7 +37,10 @@ compile against the pinned libxml2 2.15.4 headers and `include/pruvo_xml.h`, and
   is built twice, against libxml2 and against the shim, and dumps each document's tree and the
   accessors' results for the W3C suite in scope and a few namespace documents of its own; the
   dumps must agree but for the differences below and two documents where libxml2 disagrees with
-  the suite (ledgers 0035 and 0039).
+  the suite (ledgers 0035 and 0039). The libxml2 build runs a third time with
+  `libpruvo_preload` preloaded (decision 0024, item 7) and is held to the same comparison; its
+  verdicts must be the shim's. `tests/c/preload_errors.c` checks what a rejection and a refusal
+  leave on a parser context with the preload loaded.
 
 `scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `ffi/libxml2/`, and
 `scripts/fetch-xmlts.sh` the W3C suite; without them those tests are skipped, unless
@@ -60,7 +68,7 @@ Running out of memory: a failed C allocation (a libxml2 struct or string) is rep
 `XML_ERR_NO_MEMORY`, after the partial document is freed without allocating. That recovery still
 needs the Rust side's cleanup to succeed: dropping the safe tree can allocate. A failed Rust
 allocation, while the safe tree is built or dropped, aborts the process, as in any Rust code;
-making those recoverable would need fallible allocation throughout `src/tree.rs`.
+making those recoverable would need fallible allocation throughout `core/src/tree.rs`.
 
 Errors differ too: libxml2 reports namespace errors and keeps the document, where the spec
 rejects it; the shim reports the libxml2 code with the spec's rule ID in `message` and `str1`.

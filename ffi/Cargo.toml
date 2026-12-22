@@ -13,6 +13,7 @@ name = "pruvo_xml"
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+pruvo-ffi-core.workspace = true
 pruvo-parser.workspace = true
 pruvo-spec.workspace = true
 

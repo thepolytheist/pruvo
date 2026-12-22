@@ -50,6 +50,15 @@ dependencies = [
 name = "pruvo-ffi"
 version = "0.0.0"
 dependencies = [
+ "pruvo-ffi-core",
+ "pruvo-parser",
+ "pruvo-spec",
+]
+
+[[package]]
+name = "pruvo-ffi-core"
+version = "0.0.0"
+dependencies = [
  "pruvo-parser",
  "pruvo-spec",
 ]
@@ -67,6 +76,15 @@ version = "0.0.0"
 dependencies = [
  "pruvo-spec",
  "vstd",
+]
+
+[[package]]
+name = "pruvo-preload"
+version = "0.0.0"
+dependencies = [
+ "pruvo-ffi-core",
+ "pruvo-parser",
+ "pruvo-spec",
 ]
 
 [[package]]

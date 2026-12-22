@@ -14,7 +14,7 @@ pruvo-spec.workspace = true
 workspace = true
 
 [workspace]
-members = ["spec", "parser", "ffi", "oracle"]
+members = ["spec", "parser", "ffi", "ffi/core", "preload", "oracle"]
 resolver = "3"
 
 [workspace.package]
@@ -29,6 +29,7 @@ publish = false
 vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf236937175f2acd69ba9219096" }
 pruvo-spec = { path = "spec" }
 pruvo-parser = { path = "parser" }
+pruvo-ffi-core = { path = "ffi/core" }
 
 [workspace.lints.rust]
 # Verus turns on `verus_only` during verification; it guards ghost-only imports.
