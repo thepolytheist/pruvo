@@ -21,6 +21,16 @@ fn limits_are_decision_0022s() {
     assert_eq!(MAX_BUDGET, 1 << 24);
 }
 
+/// What `check_sizes` gives an input and budget within the limits: `Ok` on a 64-bit platform,
+/// where `parse` runs, and `UnsupportedPlatform` elsewhere.
+fn within() -> Result<(), SizeError> {
+    if usize::BITS == 64 {
+        Ok(())
+    } else {
+        Err(SizeError::UnsupportedPlatform)
+    }
+}
+
 #[test]
 fn boundaries() {
     let max = Budget {
@@ -28,8 +38,8 @@ fn boundaries() {
         max_count: MAX_BUDGET,
         max_size: MAX_BUDGET,
     };
-    assert_eq!(check_sizes(MAX_INPUT_LEN, max), Ok(()));
-    assert_eq!(check_sizes(0, DEFAULT_BUDGET), Ok(()));
+    assert_eq!(check_sizes(MAX_INPUT_LEN, max), within());
+    assert_eq!(check_sizes(0, DEFAULT_BUDGET), within());
     assert_eq!(
         check_sizes(MAX_INPUT_LEN + 1, DEFAULT_BUDGET),
         Err(SizeError::InputTooLong {
@@ -84,6 +94,23 @@ fn boundaries() {
 }
 
 #[test]
+fn budget_fields_are_checked_in_order() {
+    let over = MAX_BUDGET + 1;
+    let b = Budget {
+        max_depth: MAX_BUDGET,
+        max_count: over,
+        max_size: over,
+    };
+    assert_eq!(
+        check_sizes(0, b),
+        Err(SizeError::BudgetTooLarge {
+            field: BudgetField::MaxCount,
+            value: over
+        })
+    );
+}
+
+#[test]
 fn the_input_is_checked_before_the_budget() {
     let b = Budget {
         max_size: MAX_BUDGET + 1,
@@ -97,6 +124,7 @@ fn the_input_is_checked_before_the_budget() {
     );
 }
 
+#[cfg(target_pointer_width = "64")]
 #[test]
 fn within_limits_it_is_parse() {
     for (x, want) in [
@@ -144,5 +172,14 @@ fn errors_say_what_was_refused() {
         SizeError::InputTooLong { len: 9 }
             .to_string()
             .contains("9 bytes")
+    );
+}
+
+#[cfg(not(target_pointer_width = "64"))]
+#[test]
+fn other_platforms_are_refused() {
+    assert_eq!(
+        parse_checked(b"<a/>", DEFAULT_BUDGET).err(),
+        Some(SizeError::UnsupportedPlatform)
     );
 }
