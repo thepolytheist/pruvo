@@ -6,8 +6,10 @@
 //!
 //! So far it has the gate every one of them goes through, [`entry::parse_checked`]: the
 //! verified parser's entry point, `pruvo_parser::parse::parse`, behind the size checks its
-//! precondition asks for (decision 0022).
+//! precondition asks for (decision 0022), and in [`capi`] libxml2's public structs and
+//! constants (decision 0023).
 
 #![forbid(unsafe_code)]
 
+pub mod capi;
 pub mod entry;
