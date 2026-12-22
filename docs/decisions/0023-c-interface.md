@@ -1,6 +1,6 @@
 # 0023: The C interface of the FFI shim
 
-- **Status:** Proposed.
+- **Status:** Accepted.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 1 (plan §7): the C ABI subset in `ffi/`. Its first part, the
   size-checking gate in front of `parse` (`ffi/src/entry.rs`, decision 0022), is merged; this
