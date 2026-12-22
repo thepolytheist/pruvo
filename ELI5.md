@@ -189,7 +189,9 @@ so there a document with, for example, an undeclared prefix is still reported as
   second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison. The same fuzzer also feeds documents to the C interface under AddressSanitizer,
-  looking for memory errors in the one part of the code no proof covers.
+  looking for memory errors in the one part of the code no proof covers; ClusterFuzzLite runs
+  that one in CI, on each pull request that touches code it reaches and for an hour every day
+  (`.clusterfuzzlite/`).
 - `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize), the
   recognizers of the third and the reading of the internal subset in Bind. `ffi/`: the C interface (`libpruvo_xml`).
 

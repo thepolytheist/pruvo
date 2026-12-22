@@ -99,7 +99,9 @@ documentation changed (Markdown, `docs/`, `ledger/`; `PINS.md` and the directori
 `tests/pins.rs` scans still run them), and Verus unless a workspace crate's Rust source, a
 manifest, Cargo configuration, the toolchain file (either name), the Verus installer or
 `ci.yml` changed (the `changes` job in `.github/workflows/ci.yml`; a moved file counts on both
-sides).
+sides). ClusterFuzzLite (`.github/workflows/cflite.yml`, built by `.clusterfuzzlite/`) fuzzes the
+`capi` target for ten minutes on a pull request that touches `spec/`, `parser/`, `ffi/` or
+`fuzz/mutation/`, and for an hour every day.
 
 Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
 

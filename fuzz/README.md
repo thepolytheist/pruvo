@@ -95,6 +95,29 @@ cargo fuzz run --fuzz-dir . -O capi corpus/capi -- -dict=xml.dict -max_len=4096 
 
 A crash, leak or timeout is written to `mutation/artifacts/capi/`.
 
+#### In CI: ClusterFuzzLite
+
+ClusterFuzzLite runs `capi` in CI (`.github/workflows/cflite.yml`). `.clusterfuzzlite/Dockerfile`
+starts from the OSS-Fuzz Rust builder, pinned by digest in `PINS.md`, and fetches the pinned W3C
+suite; `.clusterfuzzlite/build.sh` installs this crate's pinned nightly, builds the target under
+AddressSanitizer, and makes its seed corpus from the suite's documents up to 4 KiB outside XML
+1.1, each behind the options bytes 0x06 and 0x0f, with `xml.dict` as its dictionary.
+
+- On a pull request that changes `spec/`, `parser/`, `ffi/`, `fuzz/mutation/` or the build, it
+  fuzzes for ten minutes (`code-change` mode); a crash, leak or timeout fails the check, and the
+  input is attached to the run as an artifact.
+- Every day at 03:43 UTC, and on demand (`workflow_dispatch`), it fuzzes for an hour (`batch`
+  mode), and keeps the corpus between runs as a workflow artifact.
+
+The `bytes` target is not run there: some inputs take seconds on the checker's slow paths (below),
+which ClusterFuzzLite would report as timeouts. To try the build locally, with Docker:
+
+```bash
+docker build -t pruvo-cflite -f .clusterfuzzlite/Dockerfile .
+docker run --rm -e SANITIZER=address -e FUZZING_ENGINE=libfuzzer -e FUZZING_LANGUAGE=rust \
+    -e ARCHITECTURE=x86_64 -v "$PWD/out:/out" pruvo-cflite compile
+```
+
 ### Known limits
 
 The checker is slow on some documents. Its content-particle tables ([48]) are now built window
