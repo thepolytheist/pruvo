@@ -183,9 +183,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      handler that is not a SAX2 one, or SAX1 element callbacks and no SAX2 ones) gets
      `XML_ERR_ARGUMENT`: the replay calls only the SAX2 element callbacks, and would otherwise
      skip the elements without a word. libxml2's own SAX1 tree builders are the exception when the
-     handler also has a SAX2 start callback (as `xmlSAXVersion(h, 2)` sets it), since the replay
-     then builds the same tree; with only the SAX1 builders (`xmlSAXVersion(h, 1)`) the handler
-     is refused too. lxml's handlers are SAX2 ones.
+     handler's SAX2 element callbacks are this library's own tree builders (as `xmlSAXVersion(h,
+     2)` sets them), since the replay then builds the same tree; beside only the SAX1 builders
+     (`xmlSAXVersion(h, 1)`) or a caller's own SAX2 callbacks the handler is refused too. lxml's handlers are SAX2 ones.
    - **A stop requested while reading.** A read callback of `xmlCtxtReadIO`, or of a loader, that
      calls `xmlStopParser` stops the call with that error and no document, as libxml2's parser
      would, even when the load then fails. An IO callback that stopped is not called again.
@@ -204,7 +204,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      three follow one rule:
      - **Passed unchanged:** `UTF-8`, and `UTF-16`, `UTF-16LE` or `UTF-16BE` when the bytes start
        with the matching byte order mark. The verified parser detects these itself, and checks
-       any encoding declaration against them.
+       any encoding declaration against them. Bytes named `UTF-8` that it would detect as
+       another encoding (a UTF-16 byte order mark, or a NUL in the first four bytes) get
+       `XML_ERR_INVALID_ENCODING`.
      - **Converted to UTF-8 first:**
        - `UTF-16LE` or `UTF-16BE` without a byte order mark, which is how lxml passes a `str` of
          two-byte characters. Without the mark, the verified parser would read `<` followed by

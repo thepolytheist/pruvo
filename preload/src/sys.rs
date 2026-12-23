@@ -941,8 +941,8 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
 /// Whether libxml2's parser would deliver this context's elements to SAX1 handlers the replay
 /// cannot call: it uses SAX1 when the options ask for it, the handler is not a SAX2 one, or it
 /// has SAX1 element handlers and no SAX2 ones (libxml2's `xmlDetectSAX2`). libxml2's own SAX1
-/// tree builders are not counted when the handler also has a SAX2 start callback: the replay's
-/// SAX2 events then build the same tree.
+/// tree builders are not counted when the handler's SAX2 element callbacks are this library's
+/// own: the replay's SAX2 events then build the same tree.
 ///
 /// # Safety
 /// `ctxt` is a parser context with its options applied.
@@ -965,7 +965,16 @@ unsafe fn sax1_elements(l: &Lib, ctxt: *mut xmlParserCtxt) -> bool {
         let own = |p: *mut c_void, builder: *mut c_void| p.is_null() || p == builder;
         let builders = own(h.startElement, l.sax1_start) && own(h.endElement, l.sax1_end);
         let none = h.startElement.is_null() && h.endElement.is_null();
-        !sax2 && !(builders && (h.startElementNs.is_some() || none))
+        // The SAX2 callbacks must be this library's own tree builders (what
+        // `xmlSAXVersion(h, 2)` installs, through libxml2's relocations), or absent beside no
+        // SAX1 handlers at all: a caller's own SAX2 callbacks would not build the tree libxml2's
+        // SAX1 builders would.
+        let ours_start = h.startElementNs.map(|f| f as usize)
+            == Some(xmlSAX2StartElementNs as *const () as usize);
+        let ours_end =
+            h.endElementNs.map(|f| f as usize) == Some(xmlSAX2EndElementNs as *const () as usize);
+        let ns_none = h.startElementNs.is_none() && h.endElementNs.is_none();
+        !sax2 && !((builders && ours_start && ours_end) || (none && ns_none))
     }
 }
 

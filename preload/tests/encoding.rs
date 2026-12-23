@@ -131,3 +131,34 @@ fn other_names_are_refused() {
         );
     }
 }
+
+#[test]
+fn utf8_named_is_not_detected_as_another() {
+    // A UTF-16 byte order mark is not UTF-8, and UTF-16 without one starts with `<` then NUL.
+    let bom16: &[u8] = b"\xFF\xFE<\0a\0/\0>\0";
+    let plain16: &[u8] = b"<\0?\0x\0m\0l\0 \0?\0>\0<\0a\0/\0>\0";
+    assert!(matches!(
+        prepare(b"\0\0\0<\0\0\0a", Some("UTF-8")),
+        Err(EncodingError::Invalid(_))
+    ));
+    for name in ["UTF-8", "UTF8", "utf-8"] {
+        assert!(matches!(
+            prepare(bom16, Some(name)),
+            Err(EncodingError::Invalid(_))
+        ));
+        assert!(matches!(
+            prepare(plain16, Some(name)),
+            Err(EncodingError::Invalid(_))
+        ));
+    }
+    assert_eq!(
+        prepare(b"<a>\xC3\xA9</a>", Some("UTF-8")).unwrap().as_ref(),
+        b"<a>\xC3\xA9</a>"
+    );
+    assert_eq!(
+        prepare(b"\xEF\xBB\xBF<a/>", Some("UTF-8"))
+            .unwrap()
+            .as_ref(),
+        b"\xEF\xBB\xBF<a/>"
+    );
+}

@@ -102,6 +102,14 @@ static int stop_close(void *ctx) {
     return 0;
 }
 
+/* A SAX2 start callback that builds nothing. */
+static void ns_start_noop(void *ctx, const xmlChar *localname, const xmlChar *prefix,
+                          const xmlChar *URI, int nb_namespaces, const xmlChar **namespaces,
+                          int nb_attributes, int nb_defaulted, const xmlChar **attributes) {
+    (void)ctx; (void)localname; (void)prefix; (void)URI; (void)nb_namespaces;
+    (void)namespaces; (void)nb_attributes; (void)nb_defaulted; (void)attributes;
+}
+
 /* A SAX1 element handler, which the replay cannot call. */
 static int sax1_calls;
 static void sax1_start(void *ctx, const xmlChar *name, const xmlChar **atts) {
@@ -235,6 +243,23 @@ int main(void) {
     if (c2->myDoc != NULL)
         xmlFreeDoc(c2->myDoc);
     xmlFreeParserCtxt(c2);
+    /* Under XML_PARSE_SAX1, libxml2's SAX1 builders beside a caller's own SAX2 callback: the
+     * replay would call only that callback, so the handler is refused. */
+    xmlSAXHandler h3;
+    memset(&h3, 0, sizeof h3);
+    xmlSAXVersion(&h3, 2);
+    h3.startElementNs = ns_start_noop;
+    xmlParserCtxtPtr c3 = xmlCreatePushParserCtxt(&h3, NULL, NULL, 0, NULL);
+    CHECK(c3 != NULL);
+    xmlCtxtUseOptions(c3, XML_PARSE_SAX1);
+    CHECK(xmlParseChunk(c3, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c3->myDoc != NULL)
+        xmlFreeDoc(c3->myDoc);
+    xmlFreeParserCtxt(c3);
+    /* A named UTF-8 is held to: UTF-16 bytes are not read as UTF-16. */
+    const char bom16[] = {(char)0xFF, (char)0xFE, '<', 0, 'a', 0, '/', 0, '>', 0};
+    d = xmlCtxtReadMemory(ctxt, bom16, (int)sizeof bom16, NULL, "UTF-8", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_INVALID_ENCODING);
     d = xmlReadMemory("<a><b/></a>", 11, NULL, NULL, XML_PARSE_SAX1);
     CHECK(d != NULL && xmlDocGetRootElement(d)->children != NULL);
     xmlFreeDoc(d);

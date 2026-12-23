@@ -83,7 +83,14 @@ pub fn prepare<'a>(bytes: &'a [u8], name: Option<&str>) -> Result<Cow<'a, [u8]>,
     let le_bom = bytes.starts_with(&[0xFF, 0xFE]);
     let be_bom = bytes.starts_with(&[0xFE, 0xFF]);
     let text = match enc {
-        Named::Utf8 => return Ok(Cow::Borrowed(bytes)),
+        // Passed on as given, so the verified parser's detection must find UTF-8 in them: it
+        // reads anything else only from a UTF-16 byte order mark or a NUL in the first four
+        // bytes (`spec::encoding::detect`), neither of which UTF-8 text starts with. Other bytes
+        // that are not UTF-8 the parser rejects itself.
+        Named::Utf8 if !(le_bom || be_bom || bytes.iter().take(4).any(|&b| b == 0)) => {
+            return Ok(Cow::Borrowed(bytes));
+        }
+        Named::Utf8 => return Err(EncodingError::Invalid(name.to_string())),
         Named::Utf16 if le_bom || be_bom => return Ok(Cow::Borrowed(bytes)),
         Named::Utf16Le if le_bom => return Ok(Cow::Borrowed(bytes)),
         Named::Utf16Be if be_bom => return Ok(Cow::Borrowed(bytes)),
