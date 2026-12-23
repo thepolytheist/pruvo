@@ -1,7 +1,7 @@
 # 0025: The xmllint-compatible command line
 
-- **Status:** Proposed. The native binary (item 1) was chosen over documenting only the preload
-  route on 2026-12-23.
+- **Status:** Accepted 2026-12-23. The native binary (item 1) was chosen over documenting only
+  the preload route.
 - **Date:** 2026-12-23
 - **Plan step:** Phase 4, step 4 (plan §7): "xmllint-compatible CLI for the in-scope flags, so
   people can try it in one command". Plan §10, step 5 asks for the same CLI next to the one-line
