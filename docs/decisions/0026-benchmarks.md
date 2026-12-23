@@ -78,20 +78,18 @@
      touches `spec/`.
    - In `ffi/core/`: build the C tree with fewer allocations.
 
-   The plan's 2× target is kept as the target. Whether G4 waits for it is the question below.
+   The plan's 2× target is kept, and G4 waits for it (below).
 7. **In what order.**
    - PR 1: this record.
    - PR 2: the generator, the harness, `scripts/bench.sh`, the first `docs/bench.md` and
      `docs/bench.tsv`, the weekly workflow and the pins it needs.
    - Then the speed PRs of item 6, each updating the report.
 
-## Open question
+## G4 waits for the target
 
-**Does gate G4 wait for the 2× target?** Either G4 closes once the benchmarks are published, with
-the gap stated and the speed work continuing after it, or it waits until pruvo is within 2× of
-libxml2 on every kind of document. The plan's wording ("benchmarks published") reads as the first;
-its target, as the second. Proposed: the first, so the G4 launch shows the honest numbers and the
-work under way.
+Asked on 2026-12-23, answered: gate G4 waits until pruvo is within 2× of libxml2. The baseline is
+published first (PR 2), and each speed PR of item 6 updates the report until every kind of
+document is within the target.
 
 ## Alternatives considered
 
@@ -107,7 +105,7 @@ work under way.
 
 ## Consequences
 
-- G4's benchmark item is met when PR 2 lands, if the open question is answered the proposed way.
+- G4's benchmark item is met when the report shows every kind of document within 2×.
 - The first published numbers show pruvo 5 to 9 times slower than libxml2. The report says so,
   with the profile, and the speed PRs are measured against it.
 - `bench/` is a new top-level directory, outside the workspace and the proofs. It needs a line in
