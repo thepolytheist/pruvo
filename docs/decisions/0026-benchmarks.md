@@ -103,7 +103,9 @@
 
 ## G4 waits for the target
 
-Asked on 2026-12-23, answered: gate G4 waits until pruvo is within 2× of libxml2. The baseline is
+Asked on 2026-12-23, answered: gate G4 waits until pruvo is within 2× of libxml2. "Within 2×"
+means every measurement, with no averaging across them: for each generated kind at each of its
+three sizes, and for the small-document batch, pruvo's median time is at most twice libxml2's. The baseline is
 published first (PR 2), and each speed PR of item 6 updates the report until every kind of
 document is within the target.
 
