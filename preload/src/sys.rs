@@ -106,6 +106,9 @@ struct Lib {
     canonic_path: unsafe extern "C" fn(*const xmlChar) -> *mut xmlChar,
     get_entity_loader: unsafe extern "C" fn() -> Option<EntityLoader>,
     remove_id: unsafe extern "C" fn(*mut xmlDoc, *mut xmlAttr) -> c_int,
+    /// libxml2's SAX1 tree builders, which build the same tree as the SAX2 ones.
+    sax1_start: *mut c_void,
+    sax1_end: *mut c_void,
     /// libxml2's own versions of the functions this library replaces.
     orig_start: startElementNsSAX2Func,
     orig_end: endElementNsSAX2Func,
@@ -216,6 +219,8 @@ fn load() -> Option<Lib> {
         canonic_path: f!(d, c"xmlCanonicPath"),
         get_entity_loader: f!(d, c"xmlGetExternalEntityLoader"),
         remove_id: f!(d, c"xmlRemoveID"),
+        sax1_start: sym(d, c"xmlSAX2StartElement")?,
+        sax1_end: sym(d, c"xmlSAX2EndElement")?,
         orig_start: f!(n, c"xmlSAX2StartElementNs"),
         orig_end: f!(n, c"xmlSAX2EndElementNs"),
         orig_ctxt_read_memory: f!(n, c"xmlCtxtReadMemory"),
@@ -800,6 +805,17 @@ unsafe fn read(l: &Lib, ctxt: *mut xmlParserCtxt, req: Request<'_>) -> *mut xmlD
     unsafe {
         reset(l, ctxt);
         (l.use_options)(ctxt, req.options);
+        if sax1_elements(l, ctxt) {
+            raise(
+                l,
+                ctxt,
+                XML_FROM_PARSER,
+                XML_ERR_ARGUMENT,
+                "pruvo: SAX1 element handlers are not supported; the preload replays SAX2 events",
+                None,
+            );
+            return null_mut();
+        }
         let input = (l.new_input_from_memory)(
             req.url,
             req.bytes.as_ptr().cast(),
@@ -922,6 +938,31 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
     Ok((p, o))
 }
 
+/// Whether libxml2's parser would deliver this context's elements to SAX1 handlers the replay
+/// cannot call: it uses SAX1 when the options ask for it, the handler is not a SAX2 one, or it
+/// has SAX1 element handlers and no SAX2 ones (libxml2's `xmlDetectSAX2`). libxml2's own SAX1
+/// tree builders are not counted: the replay's SAX2 events build the same tree.
+///
+/// # Safety
+/// `ctxt` is a parser context with its options applied.
+unsafe fn sax1_elements(l: &Lib, ctxt: *mut xmlParserCtxt) -> bool {
+    // SAFETY: the caller's contract; `sax` is null or the context's handler.
+    unsafe {
+        let sax = (*ctxt).sax;
+        if sax.is_null() {
+            return false;
+        }
+        let h = &*sax;
+        let sax2 = (*ctxt).options & XML_PARSE_SAX1 == 0
+            && h.initialized == XML_SAX2_MAGIC
+            && (h.startElementNs.is_some()
+                || h.endElementNs.is_some()
+                || (h.startElement.is_null() && h.endElement.is_null()));
+        let own = |p: *mut c_void, builder: *mut c_void| p.is_null() || p == builder;
+        !sax2 && !(own(h.startElement, l.sax1_start) && own(h.endElement, l.sax1_end))
+    }
+}
+
 /// Why a document could not be loaded: an error to report, or `None` when the loader has
 /// already reported one on the context.
 type LoadError = Option<(c_int, c_int, String)>;
@@ -1007,8 +1048,10 @@ unsafe fn drain(input: *mut xmlParserInput) -> Result<Vec<u8>, LoadError> {
         }
         if let Some(read) = (*buf).readcallback {
             let mut chunk = vec![0u8; 1 << 16];
-            let len = c_int::try_from(chunk.len()).unwrap_or(c_int::MAX);
             while v.len() <= MAX_INPUT_LEN {
+                // At most one byte past the limit is ever read from the source.
+                let want = (MAX_INPUT_LEN + 1 - v.len()).min(chunk.len());
+                let len = c_int::try_from(want).unwrap_or(c_int::MAX);
                 let n = read((*buf).context, chunk.as_mut_ptr().cast(), len);
                 if n < 0 {
                     return Err(Some((
@@ -1017,7 +1060,7 @@ unsafe fn drain(input: *mut xmlParserInput) -> Result<Vec<u8>, LoadError> {
                         "pruvo: the document could not be read".to_string(),
                     )));
                 }
-                let n = usize::try_from(n).unwrap_or(0).min(chunk.len());
+                let n = usize::try_from(n).unwrap_or(0).min(want);
                 if n == 0 {
                     break;
                 }
@@ -1137,6 +1180,8 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
         reset(l, ctxt);
         (l.use_options)(ctxt, options);
         match load_document(l, ctxt, filename) {
+            // A loader's callback stopped the parse (`xmlStopParser`): its error stands.
+            Ok(_) if (*ctxt).disableSAX != 0 => null_mut(),
             Ok(bytes) => read(
                 l,
                 ctxt,
@@ -1282,12 +1327,18 @@ pub unsafe extern "C" fn xmlCtxtReadIO(
         if (*ctxt).html != 0 {
             return (l.orig_ctxt_read_io)(ctxt, ioread, ioclose, ioctx, URL, encoding, options);
         }
+        // Reset first, as libxml2's does before reading: a stop a read callback requests
+        // (`xmlStopParser`) then survives to the end of the call.
+        reset(l, ctxt);
+        (l.use_options)(ctxt, options);
         let mut bytes = Vec::new();
         let mut failed = ioread.is_none();
         if let Some(read) = ioread {
             let mut chunk = vec![0u8; 1 << 16];
             while bytes.len() <= MAX_INPUT_LEN {
-                let n = read(ioctx, chunk.as_mut_ptr().cast(), chunk.len() as c_int);
+                // At most one byte past the limit is ever read from the source.
+                let want = (MAX_INPUT_LEN + 1 - bytes.len()).min(chunk.len());
+                let n = read(ioctx, chunk.as_mut_ptr().cast(), want as c_int);
                 let Ok(n) = usize::try_from(n) else {
                     failed = true;
                     break;
@@ -1295,11 +1346,14 @@ pub unsafe extern "C" fn xmlCtxtReadIO(
                 if n == 0 {
                     break;
                 }
-                bytes.extend_from_slice(&chunk[..n.min(chunk.len())]);
+                bytes.extend_from_slice(&chunk[..n.min(want)]);
             }
         }
         if let Some(close) = ioclose {
             close(ioctx);
+        }
+        if (*ctxt).disableSAX != 0 {
+            return null_mut();
         }
         if failed {
             reset(l, ctxt);

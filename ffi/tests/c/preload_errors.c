@@ -85,6 +85,28 @@ static int io_close(void *ctx) {
     return 0;
 }
 
+/* An IO source whose read callback stops the parse. */
+static int stop_read(void *ctx, char *buf, int len) {
+    static const char doc[] = "<a/>";
+    xmlStopParser((xmlParserCtxtPtr)ctx);
+    int n = (int)sizeof doc - 1;
+    if (len < n)
+        return -1;
+    memcpy(buf, doc, (size_t)n);
+    return n;
+}
+static int stop_close(void *ctx) {
+    (void)ctx;
+    return 0;
+}
+
+/* A SAX1 element handler, which the replay cannot call. */
+static int sax1_calls;
+static void sax1_start(void *ctx, const xmlChar *name, const xmlChar **atts) {
+    (void)ctx; (void)name; (void)atts;
+    sax1_calls++;
+}
+
 int main(void) {
     xmlParserCtxtPtr ctxt = xmlNewParserCtxt();
     CHECK(ctxt != NULL);
@@ -183,6 +205,24 @@ int main(void) {
     /* The limit is on the bytes as given: a read that stops there is refused, not converted. */
     d = xmlCtxtReadIO(ctxt, io_read, io_close, NULL, NULL, "UTF-16LE", 0);
     CHECK(d == NULL && ctxt->errNo == XML_ERR_RESOURCE_LIMIT);
+    /* At most one byte past the limit was read from the source. */
+    CHECK(io_pos == (size_t)16777216 + 1);
+
+    /* A stop requested by a read callback survives the read. */
+    d = xmlCtxtReadIO(ctxt, stop_read, stop_close, ctxt, NULL, NULL, 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_USER_STOP);
+
+    /* SAX1 element handlers are refused, not skipped; libxml2's own SAX1 tree builders are fine. */
+    xmlSAXHandler h1;
+    memset(&h1, 0, sizeof h1);
+    h1.startElement = sax1_start;
+    xmlParserCtxtPtr c1 = xmlCreatePushParserCtxt(&h1, NULL, NULL, 0, NULL);
+    CHECK(c1 != NULL);
+    CHECK(xmlParseChunk(c1, "<a/>", 4, 1) == XML_ERR_ARGUMENT && sax1_calls == 0);
+    xmlFreeParserCtxt(c1);
+    d = xmlReadMemory("<a><b/></a>", 11, NULL, NULL, XML_PARSE_SAX1);
+    CHECK(d != NULL && xmlDocGetRootElement(d)->children != NULL);
+    xmlFreeDoc(d);
 
     /* With a registration callback set, the attributes are appended without the shortcut. */
     const char *wide = "<a x='1' y='2' z='3' w='4'/>";

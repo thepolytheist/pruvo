@@ -179,6 +179,14 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      `xmlCtxtReadFile` on a context with a resource loader (`xmlCtxtSetResourceLoader`) gets
      `XML_ERR_ARGUMENT` too: that loader decides what the document is, and the shim does not
      reproduce how libxml2 calls it. lxml 6.2.1 sets none.
+     A handler that would get SAX1 element events from libxml2's parser (the `SAX1` option, a
+     handler that is not a SAX2 one, or SAX1 element callbacks and no SAX2 ones) gets
+     `XML_ERR_ARGUMENT`: the replay calls only the SAX2 element callbacks, and would otherwise
+     skip the elements without a word. libxml2's own SAX1 tree builders are the exception, since
+     the replay builds the same tree; lxml's handlers are SAX2 ones.
+   - **A stop requested while reading.** A read callback of `xmlCtxtReadIO`, or of a loader, that
+     calls `xmlStopParser` stops the call with that error and no document, as libxml2's parser
+     would.
    - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does without a resource loader:
      the shim asks the process's external entity loader (`xmlGetExternalEntityLoader`) for the
      name, so a loader set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes,
