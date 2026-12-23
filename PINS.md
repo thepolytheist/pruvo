@@ -71,6 +71,18 @@ parsing with no network access. Run them with `docker run --network none`.
 |---|---|
 | Base image for all three | `debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` (Debian 13.8) |
 
+## lxml demo
+
+Built from source by `scripts/lxml-demo.sh` (decision 0024, item 6) under `target/lxml-demo/`,
+against the libxml2 above built as a shared library. lxml is built from its sdist, whose
+generated C needs no Cython. Results in `docs/lxml.md`.
+
+| Item | Version | Source | SHA-256 |
+|---|---|---|---|
+| lxml | `6.2.1` | https://files.pythonhosted.org/packages/source/l/lxml/lxml-6.2.1.tar.gz | `6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6` |
+| libxslt | `1.1.45` | https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.45.tar.xz | `9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e` |
+| Python | `3.13` | the interpreter the script runs lxml's tests with (`$PYTHON`, default `python3`) | n/a |
+
 ## CI tooling
 
 GitHub Actions are pinned to full commit SHAs.

@@ -4,9 +4,13 @@
 //! over libxml2's, the libxml2 functions it calls, and every raw pointer.
 //!
 //! libxml2 is not linked: every function the library calls is looked up once, when first
-//! needed, with `dlsym`. libxml2's own versions of the functions this library replaces are found
-//! with `RTLD_NEXT`, the rest with `RTLD_DEFAULT`. So the library builds and links without
-//! libxml2, and in a process without libxml2 every entry point fails cleanly.
+//! needed, with `dlsym`, in the libxml2 the process has already loaded, found by its soname with
+//! `RTLD_NOLOAD`. A lookup in that handle searches libxml2 and its dependencies, not this library,
+//! so it finds libxml2's own versions of the functions this library replaces. It finds libxml2
+//! loaded with `RTLD_LOCAL` too, as Python loads an extension such as lxml's and its libraries;
+//! the global search order would not. Without that soname loaded, the lookups fall back to
+//! `RTLD_NEXT` and `RTLD_DEFAULT`, for a libxml2 linked under another name. So the library builds
+//! and links without libxml2, and in a process without libxml2 every entry point fails cleanly.
 //!
 //! The element handlers. libxml2's `xmlSAX2StartElementNs` finds the namespace of a prefix in a
 //! table only libxml2's own parser fills, so it cannot build the elements of a replay. This
@@ -39,7 +43,15 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 
 unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
 }
+
+/// glibc's `RTLD_LAZY`.
+const RTLD_LAZY: c_int = 1;
+/// glibc's `RTLD_NOLOAD`: return a handle only to an object already loaded.
+const RTLD_NOLOAD: c_int = 4;
+/// The soname of libxml2 2.15.
+const LIBXML2_SONAME: &CStr = c"libxml2.so.16";
 
 /// glibc's `RTLD_NEXT`: the next object after this one in the search order.
 fn rtld_next() -> *mut c_void {
@@ -186,8 +198,14 @@ macro_rules! f {
 }
 
 fn load() -> Option<Lib> {
-    let d = RTLD_DEFAULT;
-    let n = rtld_next();
+    // SAFETY: the name is NUL-terminated; with `RTLD_NOLOAD` nothing is loaded or initialized, and
+    // the handle, if any, keeps a library that was already loaded loaded.
+    let h = unsafe { dlopen(LIBXML2_SONAME.as_ptr(), RTLD_LAZY | RTLD_NOLOAD) };
+    let (d, n) = if h.is_null() {
+        (RTLD_DEFAULT, rtld_next())
+    } else {
+        (h, h)
+    };
     Some(Lib {
         new_doc_node: f!(d, c"xmlNewDocNode"),
         new_ns: f!(d, c"xmlNewNs"),

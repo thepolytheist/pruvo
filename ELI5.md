@@ -164,7 +164,9 @@ The project is built in layers, and today only the first one has real code:
   it takes over libxml2's functions that read an XML document, from memory, a file, IO callbacks
   or the push parser (which it buffers and parses whole at the end), so each such document is
   parsed by the verified parser and libxml2 builds its tree from the verified parser's answer,
-  replayed as SAX events. HTML still goes to libxml2's own parser.
+  replayed as SAX events. HTML still goes to libxml2's own parser. `scripts/lxml-demo.sh` runs
+  lxml's own test suite with and without it and sorts every test it makes fail into a category
+  (out of scope, model, shim gap, disagreement) in `docs/lxml.md`.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource

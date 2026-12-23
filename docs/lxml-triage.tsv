@@ -1,0 +1,25 @@
+# Triage of lxml's tests that pass in the baseline and fail with libpruvo_preload (decision 0024,
+# item 6), read by scripts/lxml_report.py to write docs/lxml.md. One rule per line, four fields
+# separated by tabs: kind (test: a regex on the test's id; message: a regex on the last line of
+# its failure), pattern, category (out-of-scope, model, shim-gap, disagreement), reason. The first
+# rule that matches a test decides its category. Message rules come first: a refusal names its
+# cause.
+message	unsupported option XML_PARSE_NOBLANKS	out-of-scope	`remove_blank_text=True` (`XML_PARSE_NOBLANKS`) is refused
+message	unsupported option XML_PARSE_(DTDLOAD|DTDVALID|DTDATTR)	out-of-scope	The DTD loaded or validated (`load_dtd`, `dtd_validation`, `attribute_defaults`, and `etree.canonicalize`, which loads it) is refused
+message	unsupported option XML_PARSE_RECOVER	out-of-scope	`recover=True` (`XML_PARSE_RECOVER`) is refused
+message	OUT-OF-SCOPE-ENCODING	out-of-scope	Bytes declaring an encoding other than UTF-8 and UTF-16 (`OUT-OF-SCOPE-ENCODING`)
+message	converted from \S+, has an encoding declaration of its own	out-of-scope	A Latin-1 or UTF-32 encoding named over bytes that declare an encoding of their own (decision 0024, item 5)
+message	OUT-OF-SCOPE-UNREAD-ENTITY	out-of-scope	A reference to an external entity (`OUT-OF-SCOPE-UNREAD-ENTITY`)
+message	input of more than \d+ bytes	out-of-scope	Input over decision 0022's limit of 16 MiB
+message	ENC-DECLARATION-MISMATCH	disagreement	UTF-16 without a byte order mark, declared as `utf-16`: the spec requires `UTF-16BE` or `UTF-16LE` there (decision 0014), libxml2 reads it; ledger [0053](../ledger/0053.md)
+test	test_entity_parse_no_external_default	out-of-scope	A reference to an external entity (`OUT-OF-SCOPE-UNREAD-ENTITY`)
+test	test_resolve_empty|test_dtd_parse_file_not_found|doc/resolvers\.txt	out-of-scope	The DTD loaded or validated (`load_dtd`, `dtd_validation`, `attribute_defaults`, and `etree.canonicalize`, which loads it) is refused
+test	test_parser_target_recover	out-of-scope	`recover=True` (`XML_PARSE_RECOVER`) is refused
+test	^lxml\.objectify$|doc/objectify\.txt	out-of-scope	`remove_blank_text=True` (`XML_PARSE_NOBLANKS`) is refused
+test	doc/parsing\.txt	shim-gap	`ns_clean=True` (`XML_PARSE_NSCLEAN`) is refused; the doctests also feed a parser and read its events before the end
+test	test_cdata	model	CDATA nodes (`strip_cdata=False`): the model has text only
+test	test_iterparse_keep_cdata	model	CDATA nodes (`strip_cdata=False`): the model has text only
+test	test_class_lookup_type_mismatch|test_entity_append_parsed|test_entity_restructure	model	Entity reference nodes (`resolve_entities=False`): the model expands every reference
+test	sourceline|test_xmlsyntaxerror_has_info|test_parse_error_logging|test_thread_error_log|doc/api\.txt|doc/validation\.txt	model	Line numbers and libxml2's error messages: a rejection names the rule that failed, at no line
+test	test_dtd|test_docinfo|test_doctype|test_declaration_|test_comment_before_dtd|test_deepcopy_\w*dtd|test_XMLDTDID|test_parseid|test_internal_dtds|test_entity_system_url|test_thread_pipeline|doc/tutorial\.txt	model	The DTD node and the `docinfo` fields read from it: the model has no DTD node, so the document type, its identifiers, its internal subset and the IDs it declares are not in the tree
+test	ETreePullTestCase|XMLPullParserTest|test_parser_target_(end_ns|start_end_ns|error_in_)|test_feed_while_iterating|EtreeEntityParseFailureTest	model	Events before the input ends: the push parser parses the whole document at its end

@@ -188,6 +188,53 @@ fn preload_errors_go_where_lxml_looks() {
     assert!(out.status.success() && text.trim() == "ok", "{text}");
 }
 
+/// Decision 0024: libxml2 loaded with `RTLD_LOCAL`, as Python loads lxml's extension and its
+/// libraries, is out of the global search order. The preload must still find it, and a parse in
+/// the locally loaded library must still go through the preload
+/// (`ffi/tests/c/preload_local_lib.c`, loaded by `ffi/tests/c/preload_local.c`).
+#[test]
+fn preload_finds_libxml2_loaded_locally() {
+    let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let libxml2 = ffi.join("libxml2/lib");
+    if !libxml2.join("libxml2.so").is_file() {
+        skip("libxml2 not built (scripts/fetch-libxml2.sh)");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c_abi");
+    std::fs::create_dir_all(&dir).unwrap();
+    let lib = dir.join("libpreload_local.so");
+    let exe = dir.join("preload-local");
+    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let st = Command::new(&cc)
+        .args(["-std=c99", "-Wall", "-Werror", "-shared", "-fPIC", "-I"])
+        .arg(ffi.join("libxml2/include"))
+        .arg("-o")
+        .arg(&lib)
+        .arg(ffi.join("tests/c/preload_local_lib.c"))
+        .arg("-L")
+        .arg(&libxml2)
+        .arg(format!("-Wl,-rpath,{}", libxml2.display()))
+        .arg("-lxml2")
+        .status()
+        .expect("a C compiler (cc, or $CC)");
+    assert!(st.success(), "compiling preload_local_lib.c failed");
+    let st = Command::new(&cc)
+        .args(["-std=c99", "-Wall", "-Werror", "-o"])
+        .arg(&exe)
+        .arg(ffi.join("tests/c/preload_local.c"))
+        .arg("-ldl")
+        .status()
+        .expect("a C compiler (cc, or $CC)");
+    assert!(st.success(), "compiling preload_local.c failed");
+    let out = Command::new(&exe)
+        .arg(&lib)
+        .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success() && text.trim() == "ok", "{text}");
+}
+
 /// Compiles `ffi/tests/c/dump.c` against the pinned headers, linked with `-l<lib>` from `dir`.
 fn dump_program(name: &str, dir: &Path, lib: &str) -> PathBuf {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
