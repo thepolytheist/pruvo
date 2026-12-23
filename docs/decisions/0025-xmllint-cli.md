@@ -69,7 +69,8 @@
        decision 0023's item 5 has it.
      - `--timing` and `--repeat`, as xmllint's.
      - `--version`: prints pruvo's version and the xmllint version it follows (2.15.4).
-     - `--stream`: read and check, write nothing, as xmllint's `--stream` without `--debug`.
+     - `--stream`: read and check, write nothing, as xmllint's `--stream` without `--debug`,
+       and exit with xmllint's status for a streamed document (item 5).
    - *Accepted, nothing to do,* because the output is already what they ask for, or because they
      govern something `pruvo-xmllint` does not have:
      - `--noent`, `--nocdata` and `--dropdtd`: the output never has entity references, CDATA
@@ -109,6 +110,18 @@
      libxml2's escaping, empty-element form and namespace declarations.
    - The output's encoding is the one xmllint chooses for that document, which is within v1's
      UTF-8 and UTF-16.
+   - **Where the output cannot be xmllint's.** Two kinds of document are excepted from the
+     byte-for-byte promise, because what xmllint writes depends on something `pruvo-xmllint`
+     does not have:
+     - A PI with white space after its target and no data. xmllint writes `<?x ?>`; the model,
+       like the Infoset, does not tell it from `<?x?>`, which both write as `<?x?>`.
+     - With `--dtdattr`, a document that refers to an external DTD or declares an external
+       parameter entity. xmllint's `--dtdattr` loads them and adds the attributes they default;
+       `pruvo-xmllint` loads nothing but the input, so its output has only the attributes the
+       internal subset defaults. It is not refused: the output is the document as the verified
+       parser reads it.
+     Where libxml2 itself disagrees with the W3C suite's expected output (ledgers 0035 and
+     0039), `pruvo-xmllint` writes what the spec says, not what libxml2 writes.
    - The check is the test of item 6, not a reading of libxml2's source. Where the two disagree,
      the test decides.
 5. **Errors and exit status.**
@@ -122,8 +135,9 @@
      message.
    - The exit status is xmllint's: 0 when every file is accepted and written; 4 for a file not
      well-formed, over a limit or unreadable; 6 when output cannot be written; 1 for a bad
-     invocation or a refused option. With several files, it is the status of the last file
-     that failed.
+     invocation or a refused option. With `--stream`, a file not well-formed or over a limit
+     gives 1, as xmllint's reader does, and an unreadable one still 4. With several files, it
+     is the status of the last file that failed.
 6. **How the serializer is checked.**
    - **Against libxml2.** A test runs the pinned xmllint (`scripts/fetch-libxml2.sh` keeps the
      `xmllint` it builds) and `pruvo-xmllint` over every W3C suite document that both accept,
@@ -133,10 +147,17 @@
      external DTD and declare no external parameter entity: xmllint's `--dtdattr` loads both,
      and `pruvo-xmllint` loads nothing but the input.
    - **Against the parser itself.** For every accepted document, the output parsed again by
-     `parse` gives the same `model::Document`, apart from defaulted attributes, which come back
-     as specified ones. The comparison uses decision 0013's canonical form. This runs over the
-     W3C suite in the test above and as a fuzz target, `cli`, beside `capi` and `preload` in
-     ClusterFuzzLite.
+     `parse` gives the same tree as the document written (`tree::build`, which holds the XML
+     declaration's values, the comments and PIs around the document element and every node of
+     it), up to what writing cannot keep:
+     - an XML declaration is always written, so a document without one comes back with one,
+       and with `standalone` left out;
+     - without `--dtdattr`, defaulted attributes are not written, and the expected tree is
+       built without them; with it, they are written, and come back as specified ones.
+     The tree is compared rather than decision 0013's canonical form, which leaves out comments
+     and the XML declaration. A writer that drops a comment, or an attribute, fails the check.
+     This runs over the W3C suite in the test above and as a fuzz target, `cli`, beside `capi`
+     and `preload` in ClusterFuzzLite.
    - **Escaping.** Unit tests cover each character libxml2 escapes in text and in attribute
      values.
 7. **The preload route is documented, not replaced.** `ffi/README.md` says how to run the
