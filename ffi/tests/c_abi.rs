@@ -240,6 +240,19 @@ fn preload_finds_libxml2_loaded_locally() {
 /// allocator libxml2 uses (`ffi/tests/c/preload_mem.c`).
 #[test]
 fn preload_uses_libxml2s_allocator() {
+    run_preload_program("preload_mem");
+}
+
+/// libxml2's streaming reader, which pushes data until the context has nothing left to parse,
+/// reads a document through the preload and stops (decision 0024).
+#[test]
+fn preload_reader_stops() {
+    run_preload_program("preload_reader");
+}
+
+/// Compiles `ffi/tests/c/<name>.c` against the pinned libxml2 and runs it with the preload; it
+/// must print `ok`.
+fn run_preload_program(name: &str) {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
     let libxml2 = ffi.join("libxml2/lib");
     if !libxml2.join("libxml2.so").is_file() {
@@ -248,21 +261,21 @@ fn preload_uses_libxml2s_allocator() {
     }
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c_abi");
     std::fs::create_dir_all(&dir).unwrap();
-    let exe = dir.join("preload-mem");
+    let exe = dir.join(name);
     let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
     let st = Command::new(cc)
-        .args(["-std=c99", "-Wall", "-Werror", "-I"])
+        .args(["-std=gnu99", "-Wall", "-Werror", "-I"])
         .arg(ffi.join("libxml2/include"))
         .arg("-o")
         .arg(&exe)
-        .arg(ffi.join("tests/c/preload_mem.c"))
+        .arg(ffi.join(format!("tests/c/{name}.c")))
         .arg("-L")
         .arg(&libxml2)
         .arg(format!("-Wl,-rpath,{}", libxml2.display()))
         .arg("-lxml2")
         .status()
         .expect("a C compiler (cc, or $CC)");
-    assert!(st.success(), "compiling preload_mem.c failed");
+    assert!(st.success(), "compiling {name}.c failed");
     let out = Command::new(&exe)
         .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
         .output()

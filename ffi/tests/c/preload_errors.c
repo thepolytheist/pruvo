@@ -41,14 +41,39 @@ static void on_node(xmlNodePtr n) {
     registered++;
 }
 
-/* A resource loader the file read must not bypass. */
+/* A resource loader, which the file read goes through as libxml2's does. It is given the
+ * context when it was set without data, as libxml2 gives it. With a text to supply, it supplies
+ * that as the main document, under the name "loader:doc"; with `stopping`, it supplies an input
+ * whose read callback stops the parse; otherwise it refuses. */
 static int loads;
+static void *loader_data;
+static const char *supply;
+static xmlParserCtxtPtr stopping;
+static int loader_reads;
+static int stop_and_read(void *ctx, char *buf, int len) {
+    (void)ctx;
+    loader_reads++;
+    xmlStopParser(stopping);
+    if (len < 4)
+        return -1;
+    memcpy(buf, "<a/>", 4);
+    return 4;
+}
 static xmlParserErrors loader(void *data, const char *url, const char *publicId,
                               xmlResourceType type, xmlParserInputFlags flags,
                               xmlParserInputPtr *out) {
-    (void)data; (void)url; (void)publicId; (void)type; (void)flags; (void)out;
+    (void)url; (void)publicId; (void)flags;
     loads++;
-    return XML_IO_EACCES;
+    loader_data = data;
+    if (type != XML_RESOURCE_MAIN_DOCUMENT)
+        return XML_IO_EACCES;
+    if (stopping != NULL)
+        *out = xmlNewInputFromIO("loader:io", stop_and_read, NULL, NULL, 0);
+    else if (supply != NULL)
+        *out = xmlNewInputFromString("loader:doc", supply, XML_INPUT_BUF_STATIC);
+    else
+        return XML_IO_EACCES;
+    return *out == NULL ? XML_ERR_NO_MEMORY : XML_ERR_OK;
 }
 
 /* A global entity loader: substitutes a document, or refuses. */
@@ -168,7 +193,8 @@ int main(void) {
     d = xmlCtxtReadFile(ctxt, "/nonexistent/pruvo.xml", NULL, 0);
     CHECK(d == NULL && ctxt->errNo != 0 && xmlCtxtGetLastError(ctxt)->domain == XML_FROM_IO);
 
-    /* A context with a resource loader: the file is not read behind the loader's back. */
+    /* A context with a resource loader: the loader decides what the document is, refusing it
+     * or supplying other bytes, and the file is not read behind its back. */
     char path[] = "/tmp/pruvo_preload_XXXXXX";
     int fd = mkstemp(path);
     CHECK(fd >= 0);
@@ -178,8 +204,26 @@ int main(void) {
     fclose(f);
     xmlCtxtSetResourceLoader(ctxt, loader, NULL);
     d = xmlCtxtReadFile(ctxt, path, NULL, 0);
-    CHECK(d == NULL && ctxt->errNo == XML_ERR_ARGUMENT);
-    CHECK(loads == 0);
+    CHECK(d == NULL && ctxt->errNo == XML_IO_EACCES && loads == 1 && loader_data == ctxt);
+    CHECK(xmlCtxtGetLastError(ctxt)->domain == XML_FROM_IO);
+    /* A refusal ends the parse: nothing is left to parse. */
+    CHECK(ctxt->instate == XML_PARSER_EOF);
+    static int marker;
+    supply = "<from-loader/>";
+    xmlCtxtSetResourceLoader(ctxt, loader, &marker);
+    d = xmlCtxtReadFile(ctxt, path, NULL, 0);
+    CHECK(d != NULL && loads == 2 && ctxt->errNo == 0 && loader_data == &marker);
+    CHECK(strcmp((const char *)xmlDocGetRootElement(d)->name, "from-loader") == 0);
+    /* The document's URL is the name of the input the loader supplied, as libxml2's is. */
+    CHECK(d->URL != NULL && strcmp((const char *)d->URL, "loader:doc") == 0);
+    xmlFreeDoc(d);
+    /* An input whose read callback stops the parse is not read again, and no document comes
+     * back. */
+    stopping = ctxt;
+    d = xmlCtxtReadFile(ctxt, path, NULL, 0);
+    CHECK(d == NULL && loader_reads == 1 && loads == 3);
+    CHECK(ctxt->instate == XML_PARSER_EOF);
+    stopping = NULL;
     xmlCtxtSetResourceLoader(ctxt, NULL, NULL);
     d = xmlCtxtReadFile(ctxt, path, NULL, 0);
     CHECK(d != NULL);
