@@ -14,7 +14,7 @@ pruvo-spec.workspace = true
 workspace = true
 
 [workspace]
-members = ["spec", "parser", "ffi", "ffi/core", "preload", "oracle"]
+members = ["spec", "parser", "ffi", "ffi/core", "preload", "cli", "oracle"]
 resolver = "3"
 
 [workspace.package]
