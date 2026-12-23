@@ -77,3 +77,31 @@ making those recoverable would need fallible allocation throughout `core/src/tre
 
 Errors differ too: libxml2 reports namespace errors and keeps the document, where the spec
 rejects it; the shim reports the libxml2 code with the spec's rule ID in `message` and `str1`.
+
+## xmllint with the preload
+
+`pruvo-xmllint` (`../cli/`, [decision 0025](../docs/decisions/0025-xmllint-cli.md)) is the
+command line that needs no libxml2. The pinned xmllint itself can also run on the verified
+parser, with `libpruvo_preload` loaded ahead of libxml2 (decision 0025, item 7):
+
+```bash
+scripts/fetch-libxml2.sh
+cargo build --release -p pruvo-preload
+LD_LIBRARY_PATH=ffi/libxml2/lib LD_PRELOAD=$PWD/target/release/libpruvo_preload.so \
+  ffi/libxml2/bin/xmllint doc.xml
+```
+
+What differs from xmllint on its own:
+
+- **The output is the model's, whatever the options.** The preload replays the verified
+  parser's document, so entity references are expanded, CDATA sections are text, the document
+  type declaration is not written, and a PI with no data is written `<?x?>`: plain `xmllint`
+  writes what `--noent --nocdata --dropdtd` would. `pruvo-xmllint` writes the same.
+- **A rejection names the spec's rule,** as `FILE:1: parser error : pruvo: RULE-ID`, with exit
+  status 4 (1 with `--stream`, as xmllint's reader reports it).
+- **Options the spec cannot honor are refused,** each with `pruvo: unsupported option` and the
+  libxml2 option, and status 4: `--format` (it sets `XML_PARSE_NOBLANKS`), `--c14n` and
+  `--dtdvalid` (`XML_PARSE_DTDLOAD`), `--valid` (`XML_PARSE_DTDVALID`), and the others
+  `core/src/codes.rs` lists as refused.
+- **`--stream`, `--noout`, `--output` and `--repeat`** work as in xmllint: they are xmllint's
+  own, on top of the parse.

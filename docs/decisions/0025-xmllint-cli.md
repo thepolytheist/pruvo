@@ -160,6 +160,11 @@
      and `preload` in ClusterFuzzLite.
    - **Escaping.** Unit tests cover each character libxml2 escapes in text and in attribute
      values.
+   - *Amended in PR 1, after review:* each allowance names its difference, which is undone on
+     one side before the outputs are compared byte for byte, so any other difference still
+     fails; and `cli/tests/xmllint-verdicts.txt` records, for each pass, what became of every
+     suite document (compared, accepted by one tool, by neither, or not compared because it
+     loads something), so a document that leaves the comparison is named.
 7. **The preload route is documented, not replaced.** `ffi/README.md` says how to run the
    pinned xmllint with the preload, and what differs. It is the route for xmllint's own output
    on the options the preload accepts, for those with libxml2 2.15.4.
@@ -167,8 +172,8 @@
    - PR 1: the crate, the gate, options, errors and exit status, the serializer, the comparison
      test and the round-trip check, with the README's "try it" section, the layout table and
      `ELI5.md`.
-   - PR 2: the `cli` fuzz target in ClusterFuzzLite, and `ffi/README.md`'s account of the
-     preload route (item 7).
+   - PR 2: the `cli` fuzz target in ClusterFuzzLite. (`ffi/README.md`'s account of the
+     preload route, item 7, moved into PR 1.)
 
 ## Alternatives considered
 
