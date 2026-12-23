@@ -61,6 +61,30 @@ static xmlParserInputPtr global_loader(const char *url, const char *id, xmlParse
     return xmlNewInputFromString(url, "<sub/>", 0);
 }
 
+/* An IO source of UTF-16LE "<a/>" followed by spaces past the input limit, then "<b": read
+ * only up to the limit, it would convert to a well-formed document under the limit. */
+static size_t io_pos;
+static const size_t io_len = 16842752 + 64;
+static int io_read(void *ctx, char *buf, int len) {
+    (void)ctx;
+    static const char head[] = {'<', 0, 'a', 0, '/', 0, '>', 0};
+    int n = 0;
+    while (n < len && io_pos < io_len) {
+        size_t i = io_pos++;
+        if (i < sizeof head)
+            buf[n++] = head[i];
+        else if (i >= io_len - 4)
+            buf[n++] = (i % 2 == 0) ? (i == io_len - 4 ? '<' : 'b') : 0;
+        else
+            buf[n++] = (i % 2 == 0) ? ' ' : 0;
+    }
+    return n;
+}
+static int io_close(void *ctx) {
+    (void)ctx;
+    return 0;
+}
+
 int main(void) {
     xmlParserCtxtPtr ctxt = xmlNewParserCtxt();
     CHECK(ctxt != NULL);
@@ -156,6 +180,10 @@ int main(void) {
     CHECK(d != NULL && xmlGetID(d, BAD_CAST "x") != NULL);
     xmlFreeDoc(d);
 
+    /* The limit is on the bytes as given: a read that stops there is refused, not converted. */
+    d = xmlCtxtReadIO(ctxt, io_read, io_close, NULL, NULL, "UTF-16LE", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_RESOURCE_LIMIT);
+
     /* With a registration callback set, the attributes are appended without the shortcut. */
     const char *wide = "<a x='1' y='2' z='3' w='4'/>";
     xmlRegisterNodeFunc old = xmlRegisterNodeDefault(on_node);
@@ -207,9 +235,20 @@ int main(void) {
     CHECK(r == XML_ERR_RESOURCE_LIMIT && p->errNo == XML_ERR_RESOURCE_LIMIT);
     CHECK(xmlParseChunk(p, "</a>", 4, 1) == XML_ERR_RESOURCE_LIMIT);
     CHECK(xmlCtxtResetPush(p, "<a/>", 4, NULL, NULL) == 0);
+    /* Bad arguments are refused before anything changes, as libxml2 does. */
+    CHECK(xmlParseChunk(p, NULL, 1, 1) == XML_ERR_ARGUMENT);
+    CHECK(xmlParseChunk(p, "x", -1, 1) == XML_ERR_ARGUMENT);
     CHECK(xmlParseChunk(p, NULL, 0, 1) == 0 && p->myDoc != NULL);
-    xmlFreeDoc(p->myDoc);
+    /* After the end: an empty terminating chunk keeps the document; more content is an error. */
+    xmlDocPtr kept = p->myDoc;
+    CHECK(xmlParseChunk(p, NULL, 0, 1) == 0 && p->myDoc == kept);
+    CHECK(xmlParseChunk(p, "<b/>", 4, 1) == XML_ERR_DOCUMENT_END);
+    xmlFreeDoc(kept);
     p->myDoc = NULL;
+    /* A parse stopped by xmlStopParser keeps its error until a reset. */
+    CHECK(xmlCtxtResetPush(p, "<a>", 3, NULL, NULL) == 0);
+    xmlStopParser(p);
+    CHECK(xmlParseChunk(p, "</a>", 4, 1) == XML_ERR_USER_STOP && p->myDoc == NULL);
     xmlFreeParserCtxt(p);
 
     printf("ok\n");

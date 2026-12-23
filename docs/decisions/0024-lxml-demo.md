@@ -147,6 +147,11 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      `XML_ERR_RESOURCE_LIMIT` (item 5). Every later `xmlParseChunk` on that context then returns
      that code until it is reset.
    - **When it parses:** only when `xmlParseChunk` is called with `terminate` set.
+   - **As libxml2's at its edges:** `xmlParseChunk` refuses a negative size, or a null chunk with
+     a positive size, with `XML_ERR_ARGUMENT` before anything changes. Once a parse has stopped
+     with an error, or by `xmlStopParser`, it returns that error until a reset. After the
+     document is parsed, an empty terminating chunk keeps it and returns as before, and more
+     content gets `XML_ERR_DOCUMENT_END`.
    - **What empties it:** `xmlCtxtReset` and `xmlFreeParserCtxt` drop the buffer, then call
      libxml2's own function.
    - **The cost:** `parse` needs the whole document, so `iterparse` and the feed parser give their
@@ -200,6 +205,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
        the declaration no longer describes the bytes the verified parser reads. lxml never passes
        such a `str`, so only callers who name an encoding for such bytes see this.
      - **Refused outright:** any other named encoding gets `XML_ERR_UNSUPPORTED_ENCODING`.
+     - **The input limit is on the bytes as given,** before any conversion. A file or IO read
+       stops one byte past the limit, and conversion must not shrink what it kept back under
+       it; and conversion of an input within the limit allocates at most twice the limit.
    - **The cost:** the conversion is trusted code outside the proof (plan §6.4). The record adds
      it to the shim's trusted base and to the fuzz target of item 7.
 

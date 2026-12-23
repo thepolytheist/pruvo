@@ -798,7 +798,7 @@ struct Request<'a> {
 unsafe fn read(l: &Lib, ctxt: *mut xmlParserCtxt, req: Request<'_>) -> *mut xmlDoc {
     // SAFETY: the caller's contract.
     unsafe {
-        (l.ctxt_reset)(ctxt);
+        reset(l, ctxt);
         (l.use_options)(ctxt, req.options);
         let input = (l.new_input_from_memory)(
             req.url,
@@ -873,6 +873,17 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
             format!("unsupported option {}", codes::option_name(bit)),
         )
     })?;
+    // The limit is on the bytes as given, before any conversion: a read that stopped at the
+    // limit must not pass because conversion shrank what it kept, and conversion of an input
+    // within the limit allocates at most twice the limit.
+    if req.bytes.len() > MAX_INPUT_LEN {
+        return Err(failure(
+            XML_ERR_RESOURCE_LIMIT,
+            format!(
+                "input of more than {MAX_INPUT_LEN} bytes; the verified parser takes at most that"
+            ),
+        ));
+    }
     let name = req.encoding.map(|n| n.to_string_lossy());
     let bytes = encoding::prepare(req.bytes, name.as_deref()).map_err(|e| {
         let code = match e {
@@ -1096,7 +1107,7 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
             return (l.orig_ctxt_read_file)(ctxt, filename, encoding, options);
         }
         if filename.is_null() {
-            (l.ctxt_reset)(ctxt);
+            reset(l, ctxt);
             (l.use_options)(ctxt, options);
             raise(
                 l,
@@ -1111,7 +1122,7 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
         // A resource loader decides what the document is, refusing a name or supplying other
         // bytes; reading the file here would bypass it, so the read is refused instead.
         if !(*ctxt).resourceLoader.is_null() {
-            (l.ctxt_reset)(ctxt);
+            reset(l, ctxt);
             (l.use_options)(ctxt, options);
             raise(
                 l,
@@ -1123,7 +1134,7 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
             );
             return null_mut();
         }
-        (l.ctxt_reset)(ctxt);
+        reset(l, ctxt);
         (l.use_options)(ctxt, options);
         match load_document(l, ctxt, filename) {
             Ok(bytes) => read(
@@ -1291,7 +1302,7 @@ pub unsafe extern "C" fn xmlCtxtReadIO(
             close(ioctx);
         }
         if failed {
-            (l.ctxt_reset)(ctxt);
+            reset(l, ctxt);
             (l.use_options)(ctxt, options);
             raise(
                 l,
@@ -1329,6 +1340,9 @@ struct Push {
     encoding: Option<CString>,
     /// The buffer went over the input limit: every later chunk is refused until a reset.
     over: bool,
+    /// The document was parsed: as libxml2's parser at its end, an empty terminating chunk
+    /// changes nothing and any more content is an error, until a reset.
+    done: bool,
 }
 
 /// What appending a chunk did.
@@ -1339,6 +1353,18 @@ enum Append {
     NowOver,
     /// An earlier chunk did.
     StillOver,
+}
+
+/// Drops the context's push state, then resets it with libxml2's own `xmlCtxtReset`: every
+/// reset in this library goes through here, so a context reused for another read keeps no
+/// buffer.
+///
+/// # Safety
+/// `ctxt` is a parser context.
+unsafe fn reset(l: &Lib, ctxt: *mut xmlParserCtxt) {
+    with_push(|m| m.remove(&(ctxt as usize)));
+    // SAFETY: the caller's contract.
+    unsafe { (l.ctxt_reset)(ctxt) }
 }
 
 /// The buffers of the XML push contexts, by context address. A context can move between
@@ -1470,7 +1496,7 @@ pub unsafe extern "C" fn xmlCtxtResetPush(
         if (*ctxt).html != 0 {
             return (l.orig_reset_push)(ctxt, chunk, size, filename, encoding);
         }
-        (l.ctxt_reset)(ctxt);
+        reset(l, ctxt);
         let (url, enc) = (copy(filename), copy(encoding));
         with_push(|m| {
             m.insert(
@@ -1515,6 +1541,32 @@ pub unsafe extern "C" fn xmlParseChunk(
         if (*ctxt).html != 0 {
             return (l.orig_parse_chunk)(ctxt, chunk, size, terminate);
         }
+        // As libxml2's: the arguments first, then a parse stopped by an error or by
+        // `xmlStopParser` keeps its error until a reset.
+        if size < 0 || (chunk.is_null() && size > 0) {
+            return XML_ERR_ARGUMENT;
+        }
+        if (*ctxt).disableSAX != 0 {
+            return (*ctxt).errNo;
+        }
+        if with_push(|m| m.get(&(ctxt as usize)).is_some_and(|p| p.done)) {
+            if size > 0 {
+                raise(
+                    l,
+                    ctxt,
+                    XML_FROM_PARSER,
+                    XML_ERR_DOCUMENT_END,
+                    "pruvo: content after the end of the document",
+                    None,
+                );
+                return (*ctxt).errNo;
+            }
+            return if (*ctxt).wellFormed != 0 {
+                0
+            } else {
+                (*ctxt).errNo
+            };
+        }
         if !append_or_raise(l, ctxt, chunk_bytes(chunk, size)) {
             return XML_ERR_RESOURCE_LIMIT;
         }
@@ -1536,6 +1588,15 @@ pub unsafe extern "C" fn xmlParseChunk(
             },
         );
         (*ctxt).myDoc = doc;
+        with_push(|m| {
+            m.insert(
+                ctxt as usize,
+                Push {
+                    done: true,
+                    ..Push::default()
+                },
+            )
+        });
         if (*ctxt).wellFormed != 0 {
             0
         } else {
@@ -1552,9 +1613,8 @@ pub unsafe extern "C" fn xmlParseChunk(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmlCtxtReset(ctxt: *mut xmlParserCtxt) {
     let Some(l) = lib() else { return };
-    with_push(|m| m.remove(&(ctxt as usize)));
     // SAFETY: the caller's contract.
-    unsafe { (l.ctxt_reset)(ctxt) }
+    unsafe { reset(l, ctxt) }
 }
 
 /// `void xmlFreeParserCtxt(xmlParserCtxtPtr ctxt)`: drops the context's push buffer, then calls

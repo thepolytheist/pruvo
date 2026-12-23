@@ -327,7 +327,8 @@ fuzz_target!(|data: &[u8]| {
             );
             walk(doc, (*doc).children);
             let lib_ctxt = xmlNewParserCtxt();
-            let flags = options | XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NONET;
+            let flags =
+                options | XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NONET | XML_PARSE_NO_XXE;
             let theirs = libxml2_read()(lib_ctxt, ptr, size, null(), encoding, flags);
             if !theirs.is_null() {
                 if !doc_bytes.contains(&b'%') {
