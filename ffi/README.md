@@ -43,7 +43,9 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   same comparison, and its verdicts must be the shim's. `tests/c/preload_errors.c` checks what a rejection and a refusal
   leave on a parser context with the preload loaded, and `tests/c/preload_local.c` loads a library
   linked with libxml2 with `RTLD_LOCAL`, as Python loads lxml's extension, and checks that its
-  parses still go through the preload.
+  parses still go through the preload. `tests/c/preload_mem.c` sets libxml2's allocator with
+  `xmlMemSetup` and refers to `xmlFree`, and checks that the preload frees and grows libxml2's
+  blocks with that allocator.
 
 `scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `ffi/libxml2/`, and
 `scripts/fetch-xmlts.sh` the W3C suite; without them those tests are skipped, unless

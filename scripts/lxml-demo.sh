@@ -26,6 +26,10 @@ if [[ "$(uname -s)" != Linux ]]; then
   exit 1
 fi
 python="${PYTHON:-python3}"
+# A path, not a command name, is taken from here: the builds below run in other directories.
+if [[ "$python" == */* ]]; then
+  python="$(cd "$(dirname "$python")" && pwd)/$(basename "$python")"
+fi
 have="$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
 if [[ "$have" != "$PYTHON_VERSION" ]]; then
   echo "the lxml demo is pinned to Python $PYTHON_VERSION; $python is $have" >&2
@@ -33,8 +37,17 @@ if [[ "$have" != "$PYTHON_VERSION" ]]; then
 fi
 
 work="${PRUVO_LXML_WORK:-$root/target/lxml-demo}"
-prefix="$work/prefix"
 mkdir -p "$work"
+work="$(cd "$work" && pwd)"
+prefix="$work/prefix"
+lxml="$work/lxml"
+
+# What is built here depends on all three pins: a change to any of them, back and forth
+# included, starts the libraries and lxml over.
+stamp="libxml2 $LIBXML2_VERSION $LIBXML2_SHA256 libxslt $LIBXSLT_VERSION $LIBXSLT_SHA256 lxml $LXML_VERSION $LXML_SHA256 python $PYTHON_VERSION"
+if [[ "$(cat "$work/.pins" 2>/dev/null)" != "$stamp" ]]; then
+  rm -rf "$prefix" "$lxml" "$work/.pins"
+fi
 
 # fetch URL SHA256 FILE: download once, check the pin every time.
 fetch() {
@@ -72,7 +85,6 @@ if [[ ! -f "$prefix/.built-libxslt-$LIBXSLT_VERSION" ]]; then
   touch "$prefix/.built-libxslt-$LIBXSLT_VERSION"
 fi
 
-lxml="$work/lxml"
 if [[ ! -f "$lxml/.built-$LXML_VERSION" ]]; then
   fetch "https://files.pythonhosted.org/packages/source/l/lxml/lxml-$LXML_VERSION.tar.gz" \
     "$LXML_SHA256" "$work/lxml-$LXML_VERSION.tar.gz"
@@ -84,20 +96,61 @@ if [[ ! -f "$lxml/.built-$LXML_VERSION" ]]; then
   touch "$lxml/.built-$LXML_VERSION"
 fi
 
-# The library lxml loads must be the pinned one, or the comparison says nothing.
+echo "$stamp" >"$work/.pins"
+
+# The libraries lxml loads must be the pinned ones, or the comparison says nothing.
 etree="$(ls "$lxml"/src/lxml/etree*.so)"
 if ! ldd "$etree" | grep -q "$prefix/lib/libxml2.so"; then
   echo "$etree does not load $prefix/lib/libxml2.so" >&2
   exit 1
 fi
+want="$LIBXML2_VERSION $LIBXSLT_VERSION $LXML_VERSION"
+got="$(cd "$lxml/src" && env -u LD_PRELOAD "$python" -c '
+from lxml import etree
+v = lambda t: ".".join(map(str, t))
+print(v(etree.LIBXML_VERSION), v(etree.LIBXSLT_VERSION), v(etree.LXML_VERSION[:3]))')"
+if [[ "$got" != "$want" ]]; then
+  echo "lxml runs with libxml2, libxslt and lxml $got, not the pinned $want" >&2
+  exit 1
+fi
 
-(cd "$root" && cargo build -q --release -p pruvo-preload)
-preload="$root/target/release/libpruvo_preload.so"
+# The library Cargo built, wherever its target directory is.
+preload="$(cd "$root" && cargo build --release -p pruvo-preload --message-format=json-render-diagnostics \
+  | "$python" -I -c '
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m["target"]["name"] == "pruvo_preload":
+        for f in m["filenames"]:
+            if f.endswith(".so"):
+                print(f)')"
+if [[ ! -f "$preload" ]]; then
+  echo "cargo built no libpruvo_preload.so" >&2
+  exit 1
+fi
 
 [[ "${1:-}" == --build ]] && exit 0
 
+# Each run must be the parser it claims to be: the baseline with libxml2's, the other with the
+# verified parser's, which names the rule a document breaks. A preload the loader cannot open is
+# only a warning, so it is checked here, not assumed.
+probe='
+from lxml import etree
+try:
+    etree.XML("<a>")
+except etree.XMLSyntaxError as e:
+    print("pruvo" if str(e).startswith("pruvo: ") else "libxml2")'
+base_parser="$(cd "$lxml/src" && env -u LD_PRELOAD "$python" -c "$probe" 2>&1)"
+pre_parser="$(cd "$lxml/src" && LD_PRELOAD="$preload" "$python" -c "$probe" 2>&1)"
+if [[ "$base_parser" != libxml2 || "$pre_parser" != pruvo ]]; then
+  echo "the runs would not compare libxml2 with the verified parser:" >&2
+  echo "  without the preload: $base_parser" >&2
+  echo "  with $preload: $pre_parser" >&2
+  exit 1
+fi
+
 # test.py exits non-zero when any test fails, in either run; the report is what counts.
-(cd "$lxml" && "$python" test.py -vv) >"$work/baseline.log" 2>&1 || true
+(cd "$lxml" && env -u LD_PRELOAD "$python" test.py -vv) >"$work/baseline.log" 2>&1 || true
 (cd "$lxml" && LD_PRELOAD="$preload" "$python" test.py -vv) >"$work/preload.log" 2>&1 || true
 
 "$python" -I "$root/scripts/lxml_report.py" \

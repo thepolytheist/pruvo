@@ -26,6 +26,7 @@ CATEGORIES = {
 SEP = re.compile(r"^(?:=){60,}$", re.M)
 DASHES = re.compile(r"^(?:-){60,}$", re.M)
 HEAD = re.compile(r"^(FAIL|ERROR): (.+)$")
+FOOTER = re.compile(r"^(?:-){60,}\n+Ran \d+ tests? in ", re.M)
 RAN = re.compile(r"^Ran (\d+) tests? in ([\d.]+)s$", re.M)
 
 
@@ -48,7 +49,11 @@ def failures(log):
         m = HEAD.match(head)
         if not m:
             continue
+        # The traceback follows the dashes under the header. After the last failure come the
+        # runner's footer, dashes then `Ran N tests` and `FAILED (...)`, cut off here; a
+        # doctest's report has dashes of its own, so only the footer's are a boundary.
         body = DASHES.split(rest, 1)[-1]
+        body = FOOTER.split(body, 1)[0]
         lines = [line.strip() for line in body.splitlines() if line.strip()]
         last = lines[-1] if lines else ""
         tid = test_id(m.group(2))

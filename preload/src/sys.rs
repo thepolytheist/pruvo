@@ -110,11 +110,17 @@ struct Lib {
     generic_error: unsafe extern "C" fn() -> *mut Option<GenericErrorFunc>,
     generic_error_ctx: unsafe extern "C" fn() -> *mut *mut c_void,
     format_error: unsafe extern "C" fn(*const xmlError, Option<GenericErrorFunc>, *mut c_void),
-    /// The `xmlRealloc` variable: libxml2 frees the context's node table with its own
-    /// allocator, so this library grows it with the same one.
-    realloc: *const Realloc,
-    /// The `xmlFree` variable, for the strings libxml2 hands over.
-    free: *const Free,
+    /// `xmlMemGet`: libxml2's allocator as `xmlMemSetup` last set it. libxml2 frees the
+    /// context's node table and the strings it hands over with its own allocator, so this library
+    /// grows and frees them with the same one. Read at each use, through the function rather than
+    /// the `xmlFree` and `xmlRealloc` variables: in an executable that refers to those variables,
+    /// they are copied into the executable, and only libxml2's own code sees which copy is live.
+    mem_get: unsafe extern "C" fn(
+        *mut Option<Free>,
+        *mut *mut c_void,
+        *mut Option<Realloc>,
+        *mut *mut c_void,
+    ) -> c_int,
     canonic_path: unsafe extern "C" fn(*const xmlChar) -> *mut xmlChar,
     get_entity_loader: unsafe extern "C" fn() -> Option<EntityLoader>,
     remove_id: unsafe extern "C" fn(*mut xmlDoc, *mut xmlAttr) -> c_int,
@@ -232,8 +238,7 @@ fn load() -> Option<Lib> {
         generic_error: f!(d, c"__xmlGenericError"),
         generic_error_ctx: f!(d, c"__xmlGenericErrorContext"),
         format_error: f!(d, c"xmlFormatError"),
-        realloc: sym(d, c"xmlRealloc")?.cast(),
-        free: sym(d, c"xmlFree")?.cast(),
+        mem_get: f!(d, c"xmlMemGet"),
         canonic_path: f!(d, c"xmlCanonicPath"),
         get_entity_loader: f!(d, c"xmlGetExternalEntityLoader"),
         remove_id: f!(d, c"xmlRemoveID"),
@@ -248,6 +253,38 @@ fn load() -> Option<Lib> {
         orig_parse_chunk: f!(n, c"xmlParseChunk"),
         orig_reset_push: f!(n, c"xmlCtxtResetPush"),
     })
+}
+
+impl Lib {
+    /// libxml2's `xmlRealloc` as `xmlMemSetup` last set it.
+    ///
+    /// # Safety
+    /// As `realloc`: `p` is null or a block of libxml2's allocator.
+    unsafe fn realloc(&self, p: *mut c_void, size: usize) -> *mut c_void {
+        let mut r: Option<Realloc> = None;
+        // SAFETY: `xmlMemGet` writes the hooks it is given non-null pointers for; the others
+        // may be null.
+        unsafe { (self.mem_get)(null_mut(), null_mut(), &mut r, null_mut()) };
+        match r {
+            // SAFETY: the caller's contract.
+            Some(r) => unsafe { r(p, size) },
+            None => null_mut(),
+        }
+    }
+
+    /// libxml2's `xmlFree` as `xmlMemSetup` last set it.
+    ///
+    /// # Safety
+    /// As `free`: `p` is null or a block of libxml2's allocator, not used again.
+    unsafe fn free(&self, p: *mut c_void) {
+        let mut f: Option<Free> = None;
+        // SAFETY: as in `realloc`.
+        unsafe { (self.mem_get)(&mut f, null_mut(), null_mut(), null_mut()) };
+        if let Some(f) = f {
+            // SAFETY: the caller's contract.
+            unsafe { f(p) }
+        }
+    }
 }
 
 /// libxml2, or `None` in a process without it.
@@ -558,7 +595,7 @@ unsafe fn node_push(l: &Lib, ctxt: *mut xmlParserCtxt, node: *mut xmlNode) -> bo
             let Ok(bytes) = usize::try_from(max).map(|m| m * size_of::<*mut xmlNode>()) else {
                 return false;
             };
-            let p = (*l.realloc)(c.nodeTab.cast(), bytes);
+            let p = l.realloc(c.nodeTab.cast(), bytes);
             if p.is_null() {
                 return false;
             }
@@ -878,7 +915,7 @@ unsafe fn read(l: &Lib, ctxt: *mut xmlParserCtxt, req: Request<'_>) -> *mut xmlD
                         );
                     } else {
                         if !(*d).encoding.is_null() {
-                            (*l.free)((*d).encoding.cast());
+                            l.free((*d).encoding.cast());
                         }
                         (*d).encoding = e;
                     }
@@ -1064,7 +1101,7 @@ unsafe fn load_document(
             return Err(oom());
         }
         let input = loader(canon.cast(), null(), ctxt);
-        (*l.free)(canon.cast());
+        l.free(canon.cast());
         if input.is_null() {
             return Err(if (*ctxt).errNo != 0 {
                 None

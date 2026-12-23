@@ -8,7 +8,7 @@ Built from: libxml2 2.15.4, libxslt 1.1.45, lxml 6.2.1, Python 3.13.
 
 | | Tests run | Failures and errors | Time |
 |---|---|---|---|
-| Baseline | 2047 | 0 | 5 s |
+| Baseline | 2047 | 0 | 6 s |
 | Preloaded | 2047 | 278 | 124 s |
 
 278 failures and errors, in 274 tests, pass in the baseline and fail with the preload. Each has one category, with its reason, from `docs/lxml-triage.tsv`:

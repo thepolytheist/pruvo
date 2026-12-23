@@ -235,6 +235,46 @@ fn preload_finds_libxml2_loaded_locally() {
     assert!(out.status.success() && text.trim() == "ok", "{text}");
 }
 
+/// Decision 0024: a program that sets libxml2's allocator and refers to the `xmlFree` variable,
+/// which copies it into the executable; the preload must free and grow libxml2's blocks with the
+/// allocator libxml2 uses (`ffi/tests/c/preload_mem.c`).
+#[test]
+fn preload_uses_libxml2s_allocator() {
+    let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let libxml2 = ffi.join("libxml2/lib");
+    if !libxml2.join("libxml2.so").is_file() {
+        skip("libxml2 not built (scripts/fetch-libxml2.sh)");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c_abi");
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("preload-mem");
+    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let st = Command::new(cc)
+        .args(["-std=c99", "-Wall", "-Werror", "-I"])
+        .arg(ffi.join("libxml2/include"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(ffi.join("tests/c/preload_mem.c"))
+        .arg("-L")
+        .arg(&libxml2)
+        .arg(format!("-Wl,-rpath,{}", libxml2.display()))
+        .arg("-lxml2")
+        .status()
+        .expect("a C compiler (cc, or $CC)");
+    assert!(st.success(), "compiling preload_mem.c failed");
+    let out = Command::new(&exe)
+        .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && text.trim() == "ok",
+        "{text} {:?}",
+        out.status
+    );
+}
+
 /// Compiles `ffi/tests/c/dump.c` against the pinned headers, linked with `-l<lib>` from `dir`.
 fn dump_program(name: &str, dir: &Path, lib: &str) -> PathBuf {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
