@@ -1,6 +1,7 @@
 # 0024: The lxml demo
 
-- **Status:** Accepted.
+- **Status:** Accepted. Amended 2026-12-22: item 3 adds the element handlers; item 2 exports
+  them.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 3 (plan §7): "build lxml against the shim and run its test suite;
   publish pass/fail by category with explanations". Decision 0023 (item 11 and its last
@@ -60,10 +61,13 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **The crate.** A new crate `preload/` (`pruvo-preload`) builds a `cdylib` loaded with
      `LD_PRELOAD` ahead of a shared libxml2.
    - **What it exports:**
-     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO`;
+     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO` (`xmlCtxtReadIO` planned, in
+       PR 3 of the plan below);
      - for the push parser, `xmlCreatePushParserCtxt`, `xmlParseChunk`, `xmlCtxtResetPush`,
-       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4);
-     - for other callers, the context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc`.
+       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4; planned, in PR 3). Until then, those calls
+       reach libxml2's own parser;
+     - for other callers, the context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc`;
+     - the element handlers `xmlSAX2StartElementNs` and `xmlSAX2EndElementNs` (item 3).
 
      It exports nothing else.
    - **What stays libxml2's:**
@@ -99,6 +103,31 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
 
    Whatever handler is installed sees these events: libxml2's SAX2 tree builder, or lxml's
    wrappers around it. So target parsers, `iterparse` and events work without a second path.
+
+   **The element handlers (amendment).** libxml2's own `xmlSAX2StartElementNs` cannot build the
+   elements of a replay. It finds the namespace of a prefix, including the default namespace, in
+   a table that only libxml2's parser fills, through functions libxml2 does not export. Fed a
+   replay, it would give every element whose prefix an ancestor declares a namespace with no URI,
+   and warn that the prefix is undeclared. So the library also exports `xmlSAX2StartElementNs` and
+   `xmlSAX2EndElementNs`:
+   - **How they are reached.** libxml2 2.15.4 refers to its own SAX2 functions through its
+     symbol table (`R_X86_64_GLOB_DAT` relocations), so with the library preloaded the default
+     SAX2 handler of every context points at these, and lxml's wrappers call them.
+   - **During a replay on a context,** the start handler builds the element as libxml2's does:
+     - the node, with `xmlNewDocNode`;
+     - its namespace declarations, with `xmlNewNs`;
+     - its place under the context's current node;
+     - the context's node stack, which lxml reads as `ctxt->node`, grown with libxml2's
+       allocator.
+
+     It then points the element and its attributes at the `xmlNs` the replay names: a
+     declaration counted from the element towards the root, or the document's `xml` namespace.
+     It creates the attributes with `xmlNewNsProp`. The end handler pops the node stack.
+   - **On any other context** both call libxml2's own, found with `dlsym(RTLD_NEXT, ...)`. So
+     libxml2's parser, which still parses HTML and whatever else lxml or libxslt hands it, is
+     unaffected.
+   - **What stays libxml2's:** text, comments, PIs, the document node and the tree functions
+     themselves.
 
    The context is set up as for `NOENT | NOCDATA` (decision 0023 item 3), so values are taken as
    already expanded. Entity reference nodes, CDATA nodes and the DTD node never appear, and
@@ -144,6 +173,19 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which
      gets `XML_ERR_ARGUMENT`; lxml raises it as a parse error. That covers `load_dtd`,
      `dtd_validation`, `remove_blank_text`, `recover` and `decompress`.
+     `xmlCtxtReadFile` on a context with a resource loader (`xmlCtxtSetResourceLoader`) gets
+     `XML_ERR_ARGUMENT` too: that loader decides what the document is, and the shim does not
+     reproduce how libxml2 calls it. lxml 6.2.1 sets none.
+   - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does without a resource loader:
+     the shim asks the process's external entity loader (`xmlGetExternalEntityLoader`) for the
+     name, so a loader set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes,
+     and the default loader opens the file through the registered input callbacks. lxml 6.2.1
+     sets one around its parses. The shim reads the input it gets to its end, up to the input
+     limit, and parses those bytes. An input whose buffer converts an encoding is refused with
+     `XML_ERR_UNSUPPORTED_ENCODING`. `xmlReadFile` reads standard input for the name `-`, as
+     libxml2's does.
+   - **IDs.** With `XML_PARSE_SKIP_IDS` (lxml's `collect_ids=False`), no ID is registered, as
+     with libxml2's own parser.
    - **Forced encodings.** The caller names an encoding for its bytes in three cases: lxml's
      `str` (fact 5), the caller's own `encoding` argument, and a context reused with one. All
      three follow one rule:
@@ -219,6 +261,13 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
   0018). An incremental verified parser is a separate project.
 
 ## Consequences
+
+- The safe parts of `pruvo-ffi` move to a crate of their own, `pruvo-ffi-core` (`ffi/core/`): the
+  size gate, the option classes and rule codes, the tree and libxml2's structs. `pruvo-ffi`
+  re-exports them. A `cdylib` exports every `#[no_mangle]` function of the crates it is built
+  from, and Cargo unifies features across a workspace build, so a feature could not keep
+  `libpruvo_xml`'s `xmlFreeDoc` out of `libpruvo_preload`. Only a crate without those functions
+  can.
 
 - A new workspace crate, `preload/`, with its own `unsafe` module, in the same place in the
   trusted computing base as `ffi/src/capi/`. `AGENTS.md`'s layout table and the root `ELI5.md`

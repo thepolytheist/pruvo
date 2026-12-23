@@ -2,7 +2,7 @@
 //! code of each rule, and what each parser option means here. Safe code; `capi` turns these into
 //! `xmlError`s.
 
-use crate::capi::types::*;
+use crate::types::*;
 use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
 use pruvo_spec::model::Limit;
 use pruvo_spec::rules::Rule;

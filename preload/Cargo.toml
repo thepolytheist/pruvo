@@ -1,0 +1,22 @@
+[package]
+name = "pruvo-preload"
+description = "Unverified LD_PRELOAD library: libxml2's XML parse entry points over pruvo-parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# decision 0024, item 2: loaded with LD_PRELOAD ahead of a shared libxml2. It depends on
+# `pruvo-ffi-core`, not `pruvo-ffi`, so it exports only its own C functions.
+[lib]
+name = "pruvo_preload"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+pruvo-ffi-core.workspace = true
+pruvo-parser.workspace = true
+pruvo-spec.workspace = true
+
+[lints]
+workspace = true

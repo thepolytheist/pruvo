@@ -1,4 +1,5 @@
-//! Decision 0023, item 1: the shim's `#[repr(C)]` structs and constants are libxml2 2.15.4's.
+//! Decision 0023, item 1, and decision 0024, item 3: the `#[repr(C)]` structs and constants of
+//! `pruvo_ffi_core::types` are libxml2 2.15.4's.
 //!
 //! A C program compiled against the pinned headers (`scripts/fetch-libxml2.sh`, into
 //! `ffi/libxml2/include`) prints every struct's size, every field's offset and every constant;
@@ -43,7 +44,7 @@ macro_rules! layouts {
             c
         }
         /// Never called: does not compile unless every field of each struct is listed above.
-        #[allow(dead_code, non_snake_case)]
+        #[allow(dead_code, non_snake_case, clippy::too_many_arguments)]
         fn every_field_is_listed($($s: $s),*) {
             $(let $s { $($f: _),* } = $s;)*
         }
@@ -69,6 +70,63 @@ layouts! {
     xmlError { domain => domain, code => code, message => message, level => level,
                file => file, line => line, str1 => str1, str2 => str2, str3 => str3,
                int1 => int1, int2 => int2, ctxt => ctxt, node => node }
+    xmlSAXHandler { internalSubset => internalSubset, isStandalone => isStandalone,
+            hasInternalSubset => hasInternalSubset, hasExternalSubset => hasExternalSubset,
+            resolveEntity => resolveEntity, getEntity => getEntity, entityDecl => entityDecl,
+            notationDecl => notationDecl, attributeDecl => attributeDecl,
+            elementDecl => elementDecl, unparsedEntityDecl => unparsedEntityDecl,
+            setDocumentLocator => setDocumentLocator, startDocument => startDocument,
+            endDocument => endDocument, startElement => startElement, endElement => endElement,
+            reference => reference, characters => characters,
+            ignorableWhitespace => ignorableWhitespace,
+            processingInstruction => processingInstruction, comment => comment,
+            warning => warning, error => error, fatalError => fatalError,
+            getParameterEntity => getParameterEntity, cdataBlock => cdataBlock,
+            externalSubset => externalSubset, initialized => initialized, _private => _private,
+            startElementNs => startElementNs, endElementNs => endElementNs, serror => serror }
+    xmlParserInput { buf => buf, filename => filename, directory => directory, base => base,
+            cur => cur, end => end, length => length, line => line, col => col,
+            consumed => consumed, free => free, encoding => encoding, version => version,
+            flags => flags, id => id, parentConsumed => parentConsumed, entity => entity }
+    xmlParserInputBuffer { context => context, readcallback => readcallback,
+            closecallback => closecallback, encoder => encoder, buffer => buffer, raw => raw,
+            compressed => compressed, error => error, rawconsumed => rawconsumed }
+    xmlValidCtxt { userData => userData, error => error, warning => warning, node => node,
+            nodeNr => nodeNr, nodeMax => nodeMax, nodeTab => nodeTab, flags => flags, doc => doc,
+            valid => valid, vstate => vstate, vstateNr => vstateNr, vstateMax => vstateMax,
+            vstateTab => vstateTab, am => am, state => state }
+    xmlParserNodeInfoSeq { maximum => maximum, length => length, buffer => buffer }
+    xmlParserCtxt { sax => sax, userData => userData, myDoc => myDoc, wellFormed => wellFormed,
+            replaceEntities => replaceEntities, version => version, encoding => encoding,
+            standalone => standalone, html => html, input => input, inputNr => inputNr,
+            inputMax => inputMax, inputTab => inputTab, node => node, nodeNr => nodeNr,
+            nodeMax => nodeMax, nodeTab => nodeTab, record_info => record_info,
+            node_seq => node_seq, errNo => errNo, hasExternalSubset => hasExternalSubset,
+            hasPErefs => hasPErefs, external => external, valid => valid, validate => validate,
+            vctxt => vctxt, instate => instate, token => token, directory => directory,
+            name => name, nameNr => nameNr, nameMax => nameMax, nameTab => nameTab,
+            nbChars => nbChars, checkIndex => checkIndex, keepBlanks => keepBlanks,
+            disableSAX => disableSAX, inSubset => inSubset, intSubName => intSubName,
+            extSubURI => extSubURI, extSubSystem => extSubSystem, space => space,
+            spaceNr => spaceNr, spaceMax => spaceMax, spaceTab => spaceTab, depth => depth,
+            entity => entity, charset => charset, nodelen => nodelen, nodemem => nodemem,
+            pedantic => pedantic, _private => _private, loadsubset => loadsubset,
+            linenumbers => linenumbers, catalogs => catalogs, recovery => recovery,
+            progressive => progressive, dict => dict, atts => atts, maxatts => maxatts,
+            docdict => docdict, str_xml => str_xml, str_xmlns => str_xmlns,
+            str_xml_ns => str_xml_ns, sax2 => sax2, nsNr => nsNr, nsMax => nsMax, nsTab => nsTab,
+            attallocs => attallocs, pushTab => pushTab, attsDefault => attsDefault,
+            attsSpecial => attsSpecial, nsWellFormed => nsWellFormed, options => options,
+            dictNames => dictNames, freeElemsNr => freeElemsNr, freeElems => freeElems,
+            freeAttrsNr => freeAttrsNr, freeAttrs => freeAttrs, lastError => lastError,
+            parseMode => parseMode, nbentities => nbentities, sizeentities => sizeentities,
+            nodeInfo => nodeInfo, nodeInfoNr => nodeInfoNr, nodeInfoMax => nodeInfoMax,
+            nodeInfoTab => nodeInfoTab, input_id => input_id, sizeentcopy => sizeentcopy,
+            endCheckState => endCheckState, nbErrors => nbErrors, nbWarnings => nbWarnings,
+            maxAmpl => maxAmpl, nsdb => nsdb, attrHashMax => attrHashMax, attrHash => attrHash,
+            errorHandler => errorHandler, errorCtxt => errorCtxt,
+            resourceLoader => resourceLoader, resourceCtxt => resourceCtxt, convImpl => convImpl,
+            convCtxt => convCtxt }
 }
 
 macro_rules! constants {
@@ -108,6 +166,8 @@ constants! {
     XML_ERR_ENTITY_LOOP, XML_ERR_RESOURCE_LIMIT, XML_ERR_ARGUMENT, XML_ERR_SYSTEM,
     XML_ERR_INT_SUBSET_NOT_FINISHED, XML_NS_ERR_XML_NAMESPACE, XML_NS_ERR_UNDEFINED_NAMESPACE,
     XML_NS_ERR_QNAME, XML_NS_ERR_ATTRIBUTE_REDEFINED, XML_NS_ERR_COLON,
+    XML_IO_LOAD_ERROR, XML_FROM_IO, XML_SAX2_MAGIC, XML_COMPLETE_ATTRS, XML_INPUT_BUF_STATIC,
+    XML_SKIP_IDS, XML_ATTRIBUTE_ID,
 }
 
 fn headers() -> Option<PathBuf> {

@@ -155,11 +155,17 @@ The project is built in layers, and today only the first one has real code:
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` is a C interface that looks like libxml2's ([`ffi/README.md`](ffi/README.md),
   decision 0023): C programs call `xmlReadMemory` and get libxml2's own structs back, built from
-  the verified parser's answer. Every call goes through a gate (`ffi/src/entry.rs`): the verified
+  the verified parser's answer. Every call goes through a gate (`ffi/core/src/entry.rs`): the verified
   `parse` takes inputs and budget fields of at most 2^24 on a 64-bit platform (decision 0022), and
   the gate refuses anything else first. The tests compile C programs against the pinned libxml2
   (`scripts/fetch-libxml2.sh`) and check that they see the same trees as with libxml2, but for the
-  documented differences: no DTD node, entities always expanded.
+  documented differences: no DTD node, entities always expanded. `preload/` is the other way in,
+  for programs that need all of libxml2, such as lxml (decision 0024): loaded with `LD_PRELOAD`,
+  it takes over libxml2's functions that read a whole document from memory or a file
+  (`xmlCtxtReadMemory`, `xmlCtxtReadFile`, `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`), so
+  each document read that way is parsed by the verified parser and libxml2 builds its tree from the
+  verified parser's answer, replayed as SAX events. Reading through IO callbacks and the push parser
+  come next.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource

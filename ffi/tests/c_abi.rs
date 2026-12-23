@@ -15,16 +15,17 @@ fn skip(why: &str) {
     eprintln!("{why}; skipped");
 }
 
-/// The directory of `libpruvo_xml`, built here (`cargo test` builds only the Rust library), as
-/// cargo reports the artifact, so the path is right whatever the target directory and target.
-fn lib_dir() -> PathBuf {
+/// The shared library `lib<name>` of `package`, built here (`cargo test` builds only the Rust
+/// library), as cargo reports the artifact, so the path is right whatever the target directory
+/// and target.
+fn shared_lib(package: &str, name: &str) -> PathBuf {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let out = Command::new(cargo)
-        .args(["build", "-p", "pruvo-ffi", "--lib", "--message-format=json"])
+        .args(["build", "-p", package, "--lib", "--message-format=json"])
         .stderr(std::process::Stdio::inherit())
         .output()
         .expect("cargo");
-    assert!(out.status.success(), "building libpruvo_xml failed");
+    assert!(out.status.success(), "building lib{name} failed");
     // The `filenames` of cargo's compiler-artifact messages, each a JSON string, decoded; the one
     // wanted is the shared library.
     let text = String::from_utf8_lossy(&out.stdout);
@@ -32,10 +33,18 @@ fn lib_dir() -> PathBuf {
         .into_iter()
         .find(|s| {
             let n = Path::new(s).file_name().and_then(|n| n.to_str());
-            n == Some("libpruvo_xml.so") || n == Some("libpruvo_xml.dylib")
+            n == Some(&format!("lib{name}.so")) || n == Some(&format!("lib{name}.dylib"))
         })
-        .expect("cargo reports libpruvo_xml");
-    Path::new(&lib).parent().unwrap().to_path_buf()
+        .unwrap_or_else(|| panic!("cargo reports lib{name}"));
+    PathBuf::from(lib)
+}
+
+/// The directory of `libpruvo_xml`.
+fn lib_dir() -> PathBuf {
+    shared_lib("pruvo-ffi", "pruvo_xml")
+        .parent()
+        .unwrap()
+        .to_path_buf()
 }
 
 /// Every JSON string literal in `text`, decoded: `\\`, `\"`, `\/`, the control escapes and `\u`
@@ -137,6 +146,48 @@ fn a_c_program_links_and_runs() {
     assert!(out.status.success() && text.trim() == "ok", "{text}");
 }
 
+/// Decision 0024, item 5: a rejection and a refusal set the context's `wellFormed`, `errNo` and
+/// `lastError`, call its error handler, and set the thread's last error, as lxml reads them
+/// (`ffi/tests/c/preload_errors.c`, built against libxml2 and run with the preload loaded).
+#[test]
+fn preload_errors_go_where_lxml_looks() {
+    let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let libxml2 = ffi.join("libxml2/lib");
+    if !libxml2.join("libxml2.so").is_file() {
+        skip("libxml2 not built (scripts/fetch-libxml2.sh)");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c_abi");
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("preload-errors");
+    let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let st = Command::new(cc)
+        .args([
+            "-std=c99",
+            "-Wall",
+            "-Werror",
+            "-Wno-deprecated-declarations",
+            "-I",
+        ])
+        .arg(ffi.join("libxml2/include"))
+        .arg("-o")
+        .arg(&exe)
+        .arg(ffi.join("tests/c/preload_errors.c"))
+        .arg("-L")
+        .arg(&libxml2)
+        .arg(format!("-Wl,-rpath,{}", libxml2.display()))
+        .arg("-lxml2")
+        .status()
+        .expect("a C compiler (cc, or $CC)");
+    assert!(st.success(), "compiling preload_errors.c failed");
+    let out = Command::new(&exe)
+        .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success() && text.trim() == "ok", "{text}");
+}
+
 /// Compiles `ffi/tests/c/dump.c` against the pinned headers, linked with `-l<lib>` from `dir`.
 fn dump_program(name: &str, dir: &Path, lib: &str) -> PathBuf {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -215,9 +266,14 @@ fn run_dump(
     exe: &Path,
     options: i32,
     files: &[PathBuf],
+    preload: Option<&Path>,
 ) -> std::collections::BTreeMap<String, Vec<String>> {
     use std::io::Write;
-    let mut child = Command::new(exe)
+    let mut cmd = Command::new(exe);
+    if let Some(p) = preload {
+        cmd.env("LD_PRELOAD", p);
+    }
+    let mut child = cmd
         .arg(options.to_string())
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -282,6 +338,11 @@ fn allowed(lib: &str, shim: &str) -> bool {
 /// lists. The second line of a dump is the whole document's text, which in libxml2 includes the
 /// DTD node's entity values; it is not compared (item 3). With `XML_PARSE_DTDATTR`, libxml2 also
 /// reads the external DTD subset, so that run is over standalone documents (`.../sa/...`).
+///
+/// Decision 0024, item 7: the program built against libxml2 runs a third time with
+/// `libpruvo_preload` preloaded, so libxml2's tree is built from the verified parser's replay.
+/// Its dumps are held to the same comparison, and its verdicts must be the shim's: both come
+/// from the same verified parser.
 #[test]
 fn trees_and_accessors_match_libxml2() {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -298,6 +359,7 @@ fn trees_and_accessors_match_libxml2() {
     files.extend(own_documents());
     let lib_exe = dump_program("dump-libxml2", &libxml2, "xml2");
     let shim_exe = dump_program("dump-pruvo", &lib_dir(), "pruvo_xml");
+    let preload = shared_lib("pruvo-preload", "pruvo_preload");
     let sa: Vec<PathBuf> = files
         .iter()
         .filter(|f| {
@@ -310,37 +372,47 @@ fn trees_and_accessors_match_libxml2() {
     let mut compared = 0;
     let mut wrong = Vec::new();
     for (options, set) in [(noent_nocdata, &files), (noent_nocdata | (1 << 3), &sa)] {
-        let lib = run_dump(&lib_exe, options, set);
-        let shim = run_dump(&shim_exe, options, set);
-        for (name, a) in &lib {
-            let b = &shim[name];
-            let rejected = |d: &Vec<String>| d.first().is_some_and(|l| l == "REJECT");
-            // The documents of our own are well-formed: both must give a tree to compare.
-            if name.contains("/abi-sa/") && (rejected(a) || rejected(b)) {
-                wrong.push(format!("options {options}: {name} rejected"));
-                continue;
+        let lib = run_dump(&lib_exe, options, set, None);
+        let shim = run_dump(&shim_exe, options, set, None);
+        let pre = run_dump(&lib_exe, options, set, Some(&preload));
+        let rejected = |d: &Vec<String>| d.first().is_some_and(|l| l == "REJECT");
+        for (who, other) in [("the shim", &shim), ("the preload", &pre)] {
+            for (name, a) in &lib {
+                let b = &other[name];
+                // The documents of our own are well-formed: both must give a tree to compare.
+                if name.contains("/abi-sa/") && (rejected(a) || rejected(b)) {
+                    wrong.push(format!("{who}, options {options}: {name} rejected"));
+                    continue;
+                }
+                if rejected(a) || rejected(b) {
+                    continue;
+                }
+                compared += 1;
+                let ledger = LEDGER.iter().find(|d| name.ends_with(d.file));
+                let same = a.len() == b.len()
+                    && a.iter().zip(b).enumerate().all(|(i, (x, y))| {
+                        i == 1
+                            || x == y
+                            || allowed(x, y)
+                            || ledger.is_some_and(|d| *x == y.replace(d.shim, d.lib))
+                    });
+                if !same {
+                    let why = ledger.map_or(String::new(), |d| {
+                        format!(" (beyond the difference of {})", d.entry)
+                    });
+                    wrong.push(format!("{who}, options {options}: {name}{why}"));
+                }
             }
-            if rejected(a) || rejected(b) {
-                continue;
-            }
-            compared += 1;
-            let ledger = LEDGER.iter().find(|d| name.ends_with(d.file));
-            let same = a.len() == b.len()
-                && a.iter().zip(b).enumerate().all(|(i, (x, y))| {
-                    i == 1
-                        || x == y
-                        || allowed(x, y)
-                        || ledger.is_some_and(|d| *x == y.replace(d.shim, d.lib))
-                });
-            if !same {
-                let why = ledger.map_or(String::new(), |d| {
-                    format!(" (beyond the difference of {})", d.entry)
-                });
-                wrong.push(format!("options {options}: {name}{why}"));
+        }
+        for (name, s) in &shim {
+            if rejected(s) != rejected(&pre[name]) {
+                wrong.push(format!(
+                    "options {options}: {name}: the shim and the preload disagree on the verdict"
+                ));
             }
         }
     }
-    assert!(compared >= 1500, "only {compared} documents compared");
+    assert!(compared >= 3000, "only {compared} documents compared");
     let own = files
         .iter()
         .filter(|f| f.to_string_lossy().contains("/abi-sa/"))
@@ -348,7 +420,7 @@ fn trees_and_accessors_match_libxml2() {
     assert_eq!(own, own_documents().len());
     assert!(
         wrong.is_empty(),
-        "the shim differs from libxml2:\n{}",
+        "differs from libxml2:\n{}",
         wrong.join("\n")
     );
 }

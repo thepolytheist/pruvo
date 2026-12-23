@@ -95,6 +95,10 @@ pub struct Attr {
     pub name: String,
     pub ns: Option<NsRef>,
     pub value: String,
+    /// Whether the start tag specifies it, rather than a DTD default supplying it. Defaulted
+    /// attributes come after the specified ones; libxml2's SAX2 interface counts them as
+    /// `nb_defaulted` (decision 0024).
+    pub specified: bool,
 }
 
 /// Why a model could not be turned into a tree. Every case is a broken invariant of the
@@ -220,6 +224,7 @@ fn element(evs: &[MEventX], dtdattr: bool, uses_xml: &mut bool) -> Result<Elemen
                         name: chars(&a.name.local)?,
                         ns,
                         value: chars(&a.value)?,
+                        specified: a.specified,
                     });
                 }
                 stack.push(el);
