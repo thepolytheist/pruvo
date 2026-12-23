@@ -47,6 +47,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-cli"
+version = "0.0.0"
+dependencies = [
+ "pruvo-ffi-core",
+ "pruvo-spec",
+]
+
+[[package]]
 name = "pruvo-ffi"
 version = "0.0.0"
 dependencies = [

@@ -15,9 +15,9 @@
 > [ledger 0026](ledger/0026.md) is closed. Phase 2 has started: on the W3C conformance
 > suite, every in-scope verdict and canonical output agrees or is explained in the
 > [ledger](ledger/README.md) ([docs/conformance.md](docs/conformance.md)). The verified parser
-> (Phase 3) has its first two stages, decoding and line-end normalization, proven equal to the
-> spec with a linear cost ([decision 0018](docs/decisions/0018-parser-architecture.md)); nothing
-> here is a usable parser yet. The full plan is in
+> (Phase 3, [decision 0018](docs/decisions/0018-parser-architecture.md)) is proven to give the
+> spec's outcome for any input within its size limits, with its work bounded, and it can be
+> tried from the command line ([Try it](#try-it)). The full plan is in
 > [docs/plan.md](docs/plan.md).
 
 ## Why
@@ -56,6 +56,8 @@ Anything out of scope produces a **defined, spec-level rejection**, never undefi
 | `spec/` | Verus spec + executable reference interpreter |
 | `parser/` | Verified implementation (`#![forbid(unsafe_code)]`) |
 | `ffi/` | Unverified C ABI shim (libxml2-compatible subset) |
+| `preload/` | `LD_PRELOAD` library that puts the verified parser under a stock libxml2 (the lxml demo) |
+| `cli/` | `pruvo-xmllint`, an xmllint-compatible command line |
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | Classified disagreement records |
 | `fuzz/` | Grammar- and mutation-based differential fuzzing |
@@ -64,6 +66,17 @@ Anything out of scope produces a **defined, spec-level rejection**, never undefi
 
 Every external version and checksum (W3C documents, test suite, Verus, Rust, reference
 libraries, CI actions) is pinned in [PINS.md](PINS.md).
+
+## Try it
+
+`pruvo-xmllint` parses with the verified parser and takes xmllint's options; those out of
+v1's scope are refused ([decision 0025](docs/decisions/0025-xmllint-cli.md)).
+
+```bash
+cargo install --git https://github.com/thepolytheist/pruvo pruvo-cli
+pruvo-xmllint doc.xml            # writes doc.xml back as xmllint --noent --nocdata --dropdtd does
+pruvo-xmllint --noout doc.xml    # only checks it; a rejection names the rule it breaks
+```
 
 ## Development
 

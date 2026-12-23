@@ -1,0 +1,21 @@
+[package]
+name = "pruvo-cli"
+description = "pruvo-xmllint: an xmllint-compatible command line over the verified parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Decision 0025. Safe Rust, outside the proofs: it reads through `pruvo-ffi-core`'s size gate and
+# writes from the model.
+[[bin]]
+name = "pruvo-xmllint"
+path = "src/main.rs"
+
+[dependencies]
+pruvo-ffi-core.workspace = true
+pruvo-spec.workspace = true
+
+[lints]
+workspace = true
