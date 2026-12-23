@@ -43,12 +43,14 @@ jobs:
             target/lxml-demo/.pins
           key: lxml-demo-${{ runner.os }}-${{ hashFiles('scripts/lxml-demo.sh', 'scripts/fetch-libxml2.sh') }}
       # The committed report is set aside and removed, so the artifact and the comparison
-      # below only ever see a report this run wrote.
-      - run: mv docs/lxml.md "$RUNNER_TEMP/lxml.committed.md"
+      # below only ever see a report this run wrote; if a step before this one fails, the
+      # committed report is still in place, so nothing is uploaded.
+      - id: set-aside
+        run: mv docs/lxml.md "$RUNNER_TEMP/lxml.committed.md"
       - name: Run the demo
         run: scripts/lxml-demo.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.set-aside.outcome == 'success'
         with:
           name: lxml-demo
           if-no-files-found: warn
