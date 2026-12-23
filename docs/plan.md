@@ -164,7 +164,7 @@ Verus, the Rust compiler, the spec itself (mitigated by the ledger), the FFI shi
 5. **Performance**: benchmark against libxml2 on a standard corpus (large documents, many small documents, entity-heavy, namespace-heavy). Target: within 2× of libxml2 throughput for v1; publish the methodology and raw numbers.
 6. **Continuous fuzzing**: apply to OSS-Fuzz (or run ClusterFuzzLite) covering the FFI boundary, where proofs don't reach.
 
-**Gate G4 (week ~26):** lxml demo runs with documented results; benchmarks published; fuzzing running continuously.
+**Gate G4 (week ~26):** lxml demo runs with documented results; benchmarks published, with every kind of document within 2× of libxml2 ([decision 0026](decisions/0026-benchmarks.md)); fuzzing running continuously.
 
 ---
 
