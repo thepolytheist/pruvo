@@ -154,6 +154,9 @@
        and with `standalone` left out;
      - without `--dtdattr`, defaulted attributes are not written, and the expected tree is
        built without them; with it, they are written, and come back as specified ones.
+     The output can be longer than the input (character references for non-ASCII text when no
+     encoding is declared, expanded entities), so the promise holds for an output within
+     decision 0022's input limit; a longer one is refused, as `SizeError`, when read back.
      The tree is compared rather than decision 0013's canonical form, which leaves out comments
      and the XML declaration. A writer that drops a comment, or an attribute, fails the check.
      This runs over the W3C suite in the test above and as a fuzz target, `cli`, beside `capi`

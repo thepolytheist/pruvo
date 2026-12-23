@@ -93,6 +93,10 @@ LD_LIBRARY_PATH=ffi/libxml2/lib LD_PRELOAD=$PWD/target/release/libpruvo_preload.
 
 What differs from xmllint on its own:
 
+- **Only files go through it.** xmllint reads standard input (`-`) with `xmlCtxtReadFd` and
+  `--memory` with `xmlCtxtParseDocument`, which the preload does not replace: those two run on
+  libxml2's own parser, silently, with libxml2's output and messages. Use a file name, or
+  `pruvo-xmllint`, which reads standard input with the verified parser.
 - **The output is the model's, whatever the options.** The preload replays the verified
   parser's document, so entity references are expanded, CDATA sections are text, the document
   type declaration is not written, and a PI with no data is written `<?x?>`: plain `xmllint`
