@@ -81,6 +81,7 @@ generated C needs no Cython. Results in `docs/lxml.md`.
 |---|---|---|---|
 | lxml | `6.2.1` | https://files.pythonhosted.org/packages/source/l/lxml/lxml-6.2.1.tar.gz | `6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6` |
 | libxslt | `1.1.45` | https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.45.tar.xz | `9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e` |
+| setuptools (to build lxml; installed by `.github/workflows/lxml.yml`) | `84.2.1` | https://files.pythonhosted.org/packages/py3/s/setuptools/setuptools-84.2.1-py3-none-any.whl | `ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2` |
 | Python | `3.13` | the interpreter the script runs lxml's tests with (`$PYTHON`, default `python3`) | n/a |
 
 ## CI tooling
