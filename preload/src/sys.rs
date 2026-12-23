@@ -848,7 +848,17 @@ unsafe fn read(l: &Lib, ctxt: *mut xmlParserCtxt, req: Request<'_>) -> *mut xmlD
                     && let Ok(n) = CString::new(encoding::document_name(&n.to_string_lossy()))
                 {
                     let e = (l.strdup)(n.as_ptr().cast());
-                    if !e.is_null() {
+                    if e.is_null() {
+                        // Marks the context not well-formed, so the document is freed below.
+                        raise(
+                            l,
+                            ctxt,
+                            XML_FROM_PARSER,
+                            XML_ERR_NO_MEMORY,
+                            "out of memory",
+                            None,
+                        );
+                    } else {
                         if !(*d).encoding.is_null() {
                             (*l.free)((*d).encoding.cast());
                         }
