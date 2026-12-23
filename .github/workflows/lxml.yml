@@ -1,0 +1,67 @@
+name: lxml demo
+
+# Decision 0024, item 6: lxml's own test suite, once plainly and once with libpruvo_preload,
+# compared by scripts/lxml-demo.sh. Scheduled and on demand, not on every pull request: it builds
+# libxml2, libxslt and lxml and runs the suite twice (about 10 minutes from a cold cache).
+#
+# It fails when a test the preload makes fail has no category in docs/lxml-triage.tsv, or when the
+# report it writes differs from the committed docs/lxml.md (the run times aside), and uploads the
+# report it wrote either way.
+on:
+  schedule:
+    - cron: "41 7 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # lxml's setup.py needs setuptools; the pinned one, checked by its hash.
+      - name: Install setuptools
+        env:
+          SETUPTOOLS_VERSION: "84.2.1"
+          SETUPTOOLS_SHA256: ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+        run: |
+          echo "setuptools==$SETUPTOOLS_VERSION --hash=sha256:$SETUPTOOLS_SHA256" > "$RUNNER_TEMP/req.txt"
+          python -m pip install --require-hashes -r "$RUNNER_TEMP/req.txt"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The libraries and lxml, keyed on the script that pins them; the script rebuilds
+      # whatever its pins no longer match.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/lxml-demo/prefix
+            target/lxml-demo/lxml
+            target/lxml-demo/.pins
+          key: lxml-demo-${{ runner.os }}-${{ hashFiles('scripts/lxml-demo.sh', 'scripts/fetch-libxml2.sh') }}
+      # The committed report is set aside and removed, so the artifact and the comparison
+      # below only ever see a report this run wrote; if a step before this one fails, the
+      # committed report is still in place, so nothing is uploaded.
+      - id: set-aside
+        run: mv docs/lxml.md "$RUNNER_TEMP/lxml.committed.md"
+      - name: Run the demo
+        run: scripts/lxml-demo.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.set-aside.outcome == 'success'
+        with:
+          name: lxml-demo
+          if-no-files-found: warn
+          path: |
+            docs/lxml.md
+            target/lxml-demo/baseline.log
+            target/lxml-demo/preload.log
+      - name: The report matches the committed one
+        run: |
+          strip() { sed -E 's/\| [0-9]+ s \|$/| |/' "$1"; }
+          if ! diff -u <(strip "$RUNNER_TEMP/lxml.committed.md") <(strip docs/lxml.md); then
+            echo "lxml's results changed; run scripts/lxml-demo.sh and commit docs/lxml.md" >&2
+            exit 1
+          fi

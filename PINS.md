@@ -81,6 +81,7 @@ generated C needs no Cython. Results in `docs/lxml.md`.
 |---|---|---|---|
 | lxml | `6.2.1` | https://files.pythonhosted.org/packages/source/l/lxml/lxml-6.2.1.tar.gz | `6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6` |
 | libxslt | `1.1.45` | https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.45.tar.xz | `9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e` |
+| setuptools (to build lxml; installed by `.github/workflows/lxml.yml`) | `84.2.1` | https://files.pythonhosted.org/packages/py3/s/setuptools/setuptools-84.2.1-py3-none-any.whl | `ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2` |
 | Python | `3.13` | the interpreter the script runs lxml's tests with (`$PYTHON`, default `python3`) | n/a |
 
 ## CI tooling
@@ -91,6 +92,8 @@ GitHub Actions are pinned to full commit SHAs.
 |---|---|---|
 | `actions/checkout` | `v7.0.1` | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
 | `actions/cache` | `v6.1.0` | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| `actions/setup-python` | `v7.1.0` | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` |
+| `actions/upload-artifact` | `v7.0.2` | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `Swatinem/rust-cache` | `v2.9.3` | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` |
 | `google/clusterfuzzlite` actions (`build_fuzzers`, `run_fuzzers`) | `v1` | `884713a6c30a92e5e8544c39945cd7cb630abcd1` |
 | ClusterFuzzLite build image (`.clusterfuzzlite/Dockerfile`) | `gcr.io/oss-fuzz-base/base-builder-rust` | `sha256:541705229a909aa61d989856bd20f69229b593ab1d8cf298dddb02e1f7a8ba13` |
