@@ -5,9 +5,9 @@
 //!   xmllint run as `--noent --nocdata --dropdtd --nonet`. Every allowance is listed below with
 //!   its reason, and only its difference is excused. A second pass adds `--dtdattr` to both, over
 //!   the documents that load nothing external: xmllint's `--dtdattr` also loads the external DTD
-//!   and external parameter entities, which `pruvo-xmllint` never does. The documents only one
-//!   of them accepts are listed in `tests/xmllint-verdicts.txt`, so none leaves the comparison
-//!   unnoticed.
+//!   and external parameter entities, which `pruvo-xmllint` never does. What became of every
+//!   document in each pass is listed in `tests/xmllint-verdicts.txt`, so none leaves the
+//!   comparison unnoticed.
 //! - **Against the parser:** every output, parsed again, gives the same tree (`tree::build`), up
 //!   to what writing cannot keep: an XML declaration is always written, and defaulted
 //!   attributes written with `--dtdattr` come back as specified ones.
@@ -60,10 +60,12 @@ const ALLOWED: &[(&str, Fix)] = &[
     ),
 ];
 
-/// The documents that one tool accepts and the other does not, one per line as `PASS PATH WHO`:
-/// `plain` or `dtdattr`, the path relative to the suite, `xmllint` or `pruvo` for the one that
-/// accepts. Their verdicts are the conformance ledger's business, not this test's; the list
-/// keeps a document from leaving the comparison unnoticed. `PRUVO_BLESS_VERDICTS=1` rewrites it.
+/// What became of every document of the suite in each pass, one per line as `PASS PATH WHAT`:
+/// `plain` or `dtdattr`, the path relative to the suite, and `both` (compared), `pruvo` or
+/// `xmllint` (only that one accepts), `neither`, or `external` (not compared in the `--dtdattr`
+/// pass, as it loads something). The verdicts are the conformance ledger's business, not this
+/// test's; the list keeps a document from leaving the comparison, or the suite, unnoticed.
+/// `PRUVO_BLESS_VERDICTS=1` rewrites it.
 const VERDICTS: &str = "tests/xmllint-verdicts.txt";
 
 /// `<?x ?>` as `<?x?>`, for a PI with no data.
@@ -215,10 +217,8 @@ fn tree_of(bytes: &[u8], dtdattr: bool) -> Doc {
     }
 }
 
-/// The two checks over one pass, `--dtdattr` or not: the number of documents compared with
-/// xmllint, and the differences not allowed.
-/// One pass, `--dtdattr` or not: the documents compared with xmllint, the documents only one
-/// tool accepts (`PATH WHO`), and the differences not allowed.
+/// One pass, `--dtdattr` or not: the number of documents compared with xmllint, what became of
+/// each document (`PATH WHAT`, as in [`VERDICTS`]), and the differences not allowed.
 fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<String>, Vec<String>) {
     let files = xml_files(suite);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -229,7 +229,7 @@ fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<Stri
             .map(|chunk| {
                 s.spawn(move || {
                     let mut compared = 0;
-                    let mut one_sided = Vec::new();
+                    let mut outcomes = Vec::new();
                     let mut bad = Vec::new();
                     for f in *chunk {
                         let rel = f
@@ -249,17 +249,19 @@ fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<Stri
                         // Against libxml2. xmllint's `--dtdattr` loads what the document refers
                         // to, which `pruvo-xmllint` does not.
                         if dtdattr && loads_something(&bytes) {
+                            outcomes.push(format!("{rel} external"));
                             continue;
                         }
                         let (xc, xout) = xmllint(bin, lib, f, dtdattr);
-                        match (pc == status::OK, xc == 0) {
-                            (true, true) => {}
-                            (false, false) => continue,
-                            (p, _) => {
-                                let who = if p { "pruvo" } else { "xmllint" };
-                                one_sided.push(format!("{rel} {who}"));
-                                continue;
-                            }
+                        let what = match (pc == status::OK, xc == 0) {
+                            (true, true) => "both",
+                            (true, false) => "pruvo",
+                            (false, true) => "xmllint",
+                            (false, false) => "neither",
+                        };
+                        outcomes.push(format!("{rel} {what}"));
+                        if what != "both" {
+                            continue;
                         }
                         compared += 1;
                         match ALLOWED.iter().find(|(p, _)| *p == rel) {
@@ -284,7 +286,7 @@ fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<Stri
                             }
                         }
                     }
-                    (compared, one_sided, bad)
+                    (compared, outcomes, bad)
                 })
             })
             .collect();
@@ -315,7 +317,7 @@ fn output_is_xmllints() {
     }
     let mut verdicts = Vec::new();
     for dtdattr in [false, true] {
-        let (compared, one_sided, bad) = pass(&suite, &bin, &lib, dtdattr);
+        let (compared, outcomes, bad) = pass(&suite, &bin, &lib, dtdattr);
         eprintln!("dtdattr {dtdattr}: {compared} documents compared with xmllint");
         assert!(
             bad.is_empty(),
@@ -330,9 +332,9 @@ fn output_is_xmllints() {
             "only {compared} compared, dtdattr {dtdattr}"
         );
         let name = if dtdattr { "dtdattr" } else { "plain" };
-        verdicts.extend(one_sided.into_iter().map(|v| format!("{name} {v}")));
+        verdicts.extend(outcomes.into_iter().map(|v| format!("{name} {v}")));
     }
-    // A document that leaves or joins the comparison is named, so none leaves it unnoticed.
+    // A document that leaves or joins the comparison, or the suite, is named.
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(VERDICTS);
     let found = verdicts.join("\n") + "\n";
     if std::env::var_os("PRUVO_BLESS_VERDICTS").is_some() {
@@ -347,7 +349,7 @@ fn output_is_xmllints() {
     let new: Vec<_> = got.difference(&want).collect();
     assert!(
         gone.is_empty() && new.is_empty(),
-        "documents only one tool accepts changed ({VERDICTS}; PRUVO_BLESS_VERDICTS=1 rewrites \
+        "outcomes changed ({VERDICTS}; PRUVO_BLESS_VERDICTS=1 rewrites \
          it):\nno longer: {gone:?}\nnow: {new:?}"
     );
 }
