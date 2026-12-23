@@ -256,6 +256,19 @@ int main(void) {
     if (c3->myDoc != NULL)
         xmlFreeDoc(c3->myDoc);
     xmlFreeParserCtxt(c3);
+    /* Under XML_PARSE_SAX1, half of libxml2's SAX1 builder pair: libxml2 would build no
+     * elements, so the handler is refused. */
+    xmlSAXHandler h4;
+    memset(&h4, 0, sizeof h4);
+    xmlSAXVersion(&h4, 2);
+    h4.startElement = NULL;
+    xmlParserCtxtPtr c4 = xmlCreatePushParserCtxt(&h4, NULL, NULL, 0, NULL);
+    CHECK(c4 != NULL);
+    xmlCtxtUseOptions(c4, XML_PARSE_SAX1);
+    CHECK(xmlParseChunk(c4, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c4->myDoc != NULL)
+        xmlFreeDoc(c4->myDoc);
+    xmlFreeParserCtxt(c4);
     /* A named UTF-8 is held to: UTF-16 bytes are not read as UTF-16. */
     const char bom16[] = {(char)0xFF, (char)0xFE, '<', 0, 'a', 0, '/', 0, '>', 0};
     d = xmlCtxtReadMemory(ctxt, bom16, (int)sizeof bom16, NULL, "UTF-8", 0);

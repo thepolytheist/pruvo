@@ -182,7 +182,7 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      A handler that would get SAX1 element events from libxml2's parser (the `SAX1` option, a
      handler that is not a SAX2 one, or SAX1 element callbacks and no SAX2 ones) gets
      `XML_ERR_ARGUMENT`: the replay calls only the SAX2 element callbacks, and would otherwise
-     skip the elements without a word. libxml2's own SAX1 tree builders are the exception when the
+     skip the elements without a word. libxml2's own SAX1 tree builders, both of them, are the exception when the
      handler's SAX2 element callbacks are this library's own tree builders (as `xmlSAXVersion(h,
      2)` sets them), since the replay then builds the same tree; beside only the SAX1 builders
      (`xmlSAXVersion(h, 1)`) or a caller's own SAX2 callbacks the handler is refused too. lxml's handlers are SAX2 ones.

@@ -960,10 +960,14 @@ unsafe fn sax1_elements(l: &Lib, ctxt: *mut xmlParserCtxt) -> bool {
                 || h.endElementNs.is_some()
                 || (h.startElement.is_null() && h.endElement.is_null()));
         // The replay calls `startElementNs`: libxml2's own SAX1 builders are let through only
-        // beside one (as `xmlSAXVersion(h, 2)` sets them), or when there are no element
-        // handlers at all, so that the replay builds the elements libxml2's parser would.
-        let own = |p: *mut c_void, builder: *mut c_void| p.is_null() || p == builder;
-        let builders = own(h.startElement, l.sax1_start) && own(h.endElement, l.sax1_end);
+        // as a pair beside this library's SAX2 ones (as `xmlSAXVersion(h, 2)` sets them), or
+        // when there are no element handlers at all, so that the replay builds the elements
+        // libxml2's parser would. A pair with a null half is refused: libxml2 would skip that
+        // half's calls.
+        let builders = !l.sax1_start.is_null()
+            && !l.sax1_end.is_null()
+            && h.startElement == l.sax1_start
+            && h.endElement == l.sax1_end;
         let none = h.startElement.is_null() && h.endElement.is_null();
         // The SAX2 callbacks must be this library's own tree builders (what
         // `xmlSAXVersion(h, 2)` installs, through libxml2's relocations), or absent beside no
