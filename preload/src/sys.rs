@@ -941,7 +941,8 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
 /// Whether libxml2's parser would deliver this context's elements to SAX1 handlers the replay
 /// cannot call: it uses SAX1 when the options ask for it, the handler is not a SAX2 one, or it
 /// has SAX1 element handlers and no SAX2 ones (libxml2's `xmlDetectSAX2`). libxml2's own SAX1
-/// tree builders are not counted: the replay's SAX2 events build the same tree.
+/// tree builders are not counted when the handler also has a SAX2 start callback: the replay's
+/// SAX2 events then build the same tree.
 ///
 /// # Safety
 /// `ctxt` is a parser context with its options applied.
@@ -958,8 +959,13 @@ unsafe fn sax1_elements(l: &Lib, ctxt: *mut xmlParserCtxt) -> bool {
             && (h.startElementNs.is_some()
                 || h.endElementNs.is_some()
                 || (h.startElement.is_null() && h.endElement.is_null()));
+        // The replay calls `startElementNs`: libxml2's own SAX1 builders are let through only
+        // beside one (as `xmlSAXVersion(h, 2)` sets them), or when there are no element
+        // handlers at all, so that the replay builds the elements libxml2's parser would.
         let own = |p: *mut c_void, builder: *mut c_void| p.is_null() || p == builder;
-        !sax2 && !(own(h.startElement, l.sax1_start) && own(h.endElement, l.sax1_end))
+        let builders = own(h.startElement, l.sax1_start) && own(h.endElement, l.sax1_end);
+        let none = h.startElement.is_null() && h.endElement.is_null();
+        !sax2 && !(builders && (h.startElementNs.is_some() || none))
     }
 }
 
@@ -1179,9 +1185,13 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
         }
         reset(l, ctxt);
         (l.use_options)(ctxt, options);
-        match load_document(l, ctxt, filename) {
-            // A loader's callback stopped the parse (`xmlStopParser`): its error stands.
-            Ok(_) if (*ctxt).disableSAX != 0 => null_mut(),
+        let loaded = load_document(l, ctxt, filename);
+        // A loader's callback stopped the parse (`xmlStopParser`): its error stands, whether
+        // the load then succeeded or failed.
+        if (*ctxt).disableSAX != 0 {
+            return null_mut();
+        }
+        match loaded {
             Ok(bytes) => read(
                 l,
                 ctxt,
@@ -1347,6 +1357,10 @@ pub unsafe extern "C" fn xmlCtxtReadIO(
                     break;
                 }
                 bytes.extend_from_slice(&chunk[..n.min(want)]);
+                // A callback that stopped the parse is not called again.
+                if (*ctxt).disableSAX != 0 {
+                    break;
+                }
             }
         }
         if let Some(close) = ioclose {

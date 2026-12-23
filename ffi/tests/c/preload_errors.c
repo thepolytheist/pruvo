@@ -86,8 +86,10 @@ static int io_close(void *ctx) {
 }
 
 /* An IO source whose read callback stops the parse. */
+static int stop_reads;
 static int stop_read(void *ctx, char *buf, int len) {
     static const char doc[] = "<a/>";
+    stop_reads++;
     xmlStopParser((xmlParserCtxtPtr)ctx);
     int n = (int)sizeof doc - 1;
     if (len < n)
@@ -211,6 +213,8 @@ int main(void) {
     /* A stop requested by a read callback survives the read. */
     d = xmlCtxtReadIO(ctxt, stop_read, stop_close, ctxt, NULL, NULL, 0);
     CHECK(d == NULL && ctxt->errNo == XML_ERR_USER_STOP);
+    /* ...and the callback that stopped it is not called again. */
+    CHECK(stop_reads == 1);
 
     /* SAX1 element handlers are refused, not skipped; libxml2's own SAX1 tree builders are fine. */
     xmlSAXHandler h1;
@@ -220,6 +224,17 @@ int main(void) {
     CHECK(c1 != NULL);
     CHECK(xmlParseChunk(c1, "<a/>", 4, 1) == XML_ERR_ARGUMENT && sax1_calls == 0);
     xmlFreeParserCtxt(c1);
+    /* libxml2's SAX1 builders with no SAX2 start callback (xmlSAXVersion(h, 1)): the replay
+     * could build no element, so they are refused too. */
+    xmlSAXHandler h2;
+    memset(&h2, 0, sizeof h2);
+    xmlSAXVersion(&h2, 1);
+    xmlParserCtxtPtr c2 = xmlCreatePushParserCtxt(&h2, NULL, NULL, 0, NULL);
+    CHECK(c2 != NULL);
+    CHECK(xmlParseChunk(c2, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c2->myDoc != NULL)
+        xmlFreeDoc(c2->myDoc);
+    xmlFreeParserCtxt(c2);
     d = xmlReadMemory("<a><b/></a>", 11, NULL, NULL, XML_PARSE_SAX1);
     CHECK(d != NULL && xmlDocGetRootElement(d)->children != NULL);
     xmlFreeDoc(d);
