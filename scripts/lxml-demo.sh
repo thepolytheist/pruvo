@@ -39,6 +39,13 @@ fi
 work="${PRUVO_LXML_WORK:-$root/target/lxml-demo}"
 mkdir -p "$work"
 work="$(cd "$work" && pwd)"
+# One run at a time per work directory: a second would rebuild under the first, or overwrite its
+# logs, and the report would then describe neither.
+exec 9>"$work/.lock"
+if ! flock -n 9; then
+  echo "another lxml demo is running in $work" >&2
+  exit 1
+fi
 prefix="$work/prefix"
 lxml="$work/lxml"
 

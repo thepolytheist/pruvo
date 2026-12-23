@@ -104,7 +104,8 @@ manifest, Cargo configuration, the toolchain file (either name), the Verus insta
 `ci.yml` changed (the `changes` job in `.github/workflows/ci.yml`; a moved file counts on both
 sides). ClusterFuzzLite (`.github/workflows/cflite.yml`, built by `.clusterfuzzlite/`) fuzzes the
 `capi` and `preload` targets for ten minutes on a pull request that touches `spec/`, `parser/`,
-`ffi/`, `preload/` or `fuzz/mutation/`, and for an hour every day.
+`ffi/`, `preload/` or `fuzz/mutation/`, and for an hour every day. The lxml demo (`.github/workflows/lxml.yml`) runs `scripts/lxml-demo.sh` every Wednesday
+and on demand, and fails when a new failure is untriaged or `docs/lxml.md` is out of date.
 
 Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
 
