@@ -95,15 +95,48 @@ cargo fuzz run --fuzz-dir . -O capi corpus/capi -- -dict=xml.dict -max_len=4096 
 
 A crash, leak or timeout is written to `mutation/artifacts/capi/`.
 
+### The preload library (`preload`)
+
+The target `preload` (`mutation/fuzz_targets/preload.rs`) fuzzes `libpruvo_preload` (`preload/`,
+decision 0024): the replay into libxml2, the element handlers, the push buffer and the encoding
+conversion.
+- **How it is built.** It links `pruvo-preload` into the fuzzer and the pinned shared libxml2
+  after it, with the fuzzer's functions exported (`mutation/build.rs`), so libxml2 calls the
+  preload's `xmlSAX2StartElementNs` as it would under `LD_PRELOAD`. It needs
+  `scripts/fetch-libxml2.sh` first, or `PRUVO_LIBXML2_LIB` naming another build.
+- **The input.** The first byte picks how the document is read: from memory, through
+  `xmlCtxtReadIO`, or pushed in chunks of a size it also picks. The second picks the options and
+  a caller-named encoding (UTF-16LE, ISO-8859-1 or UTF-32BE).
+- **What it checks:**
+  - the tree's links;
+  - every `ns` is the innermost declaration of its prefix;
+  - the context's node stack is empty afterwards;
+  - where libxml2's own parser also accepts the bytes, every element's and attribute's name,
+    prefix and namespace name are the same as libxml2's. Inputs with a `%` byte are left out:
+    after an unread external parameter entity the verified parser applies no further
+    declarations (XML 1.0 §5.1), and libxml2 does.
+
+Seed it like `capi`, with two bytes in front of each input (`corpus/preload`), then:
+
+```bash
+cd fuzz/mutation
+cargo fuzz run --fuzz-dir . -O preload corpus/preload -- -dict=xml.dict -max_len=4096 \
+    -timeout=10 -max_total_time=600
+```
+
 #### In CI: ClusterFuzzLite
 
-ClusterFuzzLite runs `capi` in CI (`.github/workflows/cflite.yml`). `.clusterfuzzlite/Dockerfile`
-starts from the OSS-Fuzz Rust builder, pinned by digest in `PINS.md`, and fetches the pinned W3C
-suite; `.clusterfuzzlite/build.sh` installs this crate's pinned nightly, builds the target under
-AddressSanitizer, and makes its seed corpus from the suite's documents up to 4 KiB outside XML
-1.1, each behind the options bytes 0x06 and 0x0f, with `xml.dict` as its dictionary.
+ClusterFuzzLite runs `capi` and `preload` in CI (`.github/workflows/cflite.yml`).
+- **The image.** `.clusterfuzzlite/Dockerfile` starts from the OSS-Fuzz Rust builder, pinned by
+  digest in `PINS.md`. It fetches the pinned W3C suite and builds the pinned libxml2.
+- **The build.** `.clusterfuzzlite/build.sh` installs this crate's pinned nightly and builds the
+  targets under AddressSanitizer, with `xml.dict` as their dictionary. It copies libxml2 next to
+  `preload`, which finds it there at run time.
+- **The seed corpora** come from the suite's documents up to 4 KiB outside XML 1.1. For `capi`,
+  each is behind the options bytes 0x06 and 0x0f. For `preload`, each is behind four pairs of
+  bytes for reading mode, options and encoding.
 
-- On a pull request that changes `spec/`, `parser/`, `ffi/`, `fuzz/mutation/` or the build, it
+- On a pull request that changes `spec/`, `parser/`, `ffi/`, `preload/`, `fuzz/mutation/` or the build, it
   fuzzes for ten minutes (`code-change` mode); a crash, leak or timeout fails the check, and the
   input is attached to the run as an artifact.
 - Every day at 03:43 UTC, and on demand (`workflow_dispatch`), it fuzzes for an hour (`batch`

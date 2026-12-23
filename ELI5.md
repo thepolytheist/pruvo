@@ -161,11 +161,10 @@ The project is built in layers, and today only the first one has real code:
   (`scripts/fetch-libxml2.sh`) and check that they see the same trees as with libxml2, but for the
   documented differences: no DTD node, entities always expanded. `preload/` is the other way in,
   for programs that need all of libxml2, such as lxml (decision 0024): loaded with `LD_PRELOAD`,
-  it takes over libxml2's functions that read a whole document from memory or a file
-  (`xmlCtxtReadMemory`, `xmlCtxtReadFile`, `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`), so
-  each document read that way is parsed by the verified parser and libxml2 builds its tree from the
-  verified parser's answer, replayed as SAX events. Reading through IO callbacks and the push parser
-  come next.
+  it takes over libxml2's functions that read an XML document, from memory, a file, IO callbacks
+  or the push parser (which it buffers and parses whole at the end), so each such document is
+  parsed by the verified parser and libxml2 builds its tree from the verified parser's answer,
+  replayed as SAX events. HTML still goes to libxml2's own parser.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource
@@ -195,8 +194,8 @@ so there a document with, for example, an undeclared prefix is still reported as
   second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
   in the spec's checker (and any that crash it or take too long); those inputs then go through
   the same comparison. The same fuzzer also feeds documents to the C interface under AddressSanitizer,
-  looking for memory errors in the one part of the code no proof covers; ClusterFuzzLite runs
-  that one in CI, on each pull request that touches code it reaches and for an hour every day
+  looking for memory errors in the one part of the code no proof covers, and does the same for the
+  preload library, checking its trees' names against libxml2's own; ClusterFuzzLite runs both in CI, on each pull request that touches code it reaches and for an hour every day
   (`.clusterfuzzlite/`).
 - `parser/`: the theorem statements for Phase 3, its first stages (decode and normalize), the
   recognizers of the third and the reading of the internal subset in Bind. `ffi/`: the C interface (`libpruvo_xml`).

@@ -1,7 +1,7 @@
 # 0024: The lxml demo
 
 - **Status:** Accepted. Amended 2026-12-22: item 3 adds the element handlers; item 2 exports
-  them.
+  them; item 5 corrects `xmlCtxtResetPush`'s failure return.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 3 (plan §7): "build lxml against the shim and run its test suite;
   publish pass/fail by category with explanations". Decision 0023 (item 11 and its last
@@ -61,11 +61,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **The crate.** A new crate `preload/` (`pruvo-preload`) builds a `cdylib` loaded with
      `LD_PRELOAD` ahead of a shared libxml2.
    - **What it exports:**
-     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO` (`xmlCtxtReadIO` planned, in
-       PR 3 of the plan below);
+     - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO`;
      - for the push parser, `xmlCreatePushParserCtxt`, `xmlParseChunk`, `xmlCtxtResetPush`,
-       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4; planned, in PR 3). Until then, those calls
-       reach libxml2's own parser;
+       `xmlCtxtReset` and `xmlFreeParserCtxt` (item 4);
      - for other callers, the context-free `xmlReadMemory`, `xmlReadFile` and `xmlParseDoc`;
      - the element handlers `xmlSAX2StartElementNs` and `xmlSAX2EndElementNs` (item 3).
 
@@ -149,6 +147,11 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      `XML_ERR_RESOURCE_LIMIT` (item 5). Every later `xmlParseChunk` on that context then returns
      that code until it is reset.
    - **When it parses:** only when `xmlParseChunk` is called with `terminate` set.
+   - **As libxml2's at its edges:** `xmlParseChunk` refuses a negative size, or a null chunk with
+     a positive size, with `XML_ERR_ARGUMENT` before anything changes. Once a parse has stopped
+     with an error, or by `xmlStopParser`, it returns that error until a reset. After the
+     document is parsed, an empty terminating chunk keeps it and returns as before, and more
+     content gets `XML_ERR_DOCUMENT_END`.
    - **What empties it:** `xmlCtxtReset` and `xmlFreeParserCtxt` drop the buffer, then call
      libxml2's own function.
    - **The cost:** `parse` needs the whole document, so `iterparse` and the feed parser give their
@@ -166,8 +169,8 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      - the functions that return a document return null, after freeing any partial document
        with libxml2's `xmlFreeDoc`;
      - `xmlParseChunk` returns the error code, which is non-zero, as libxml2's does;
-     - `xmlCtxtResetPush` returns -1 when its chunk is over the limit, as libxml2's does on
-       failure;
+     - `xmlCtxtResetPush` returns 1 when its chunk is over the limit, as libxml2 2.15.4's
+       returns 1 on failure (amended: this read -1);
      - on success, the functions that return a document return it (non-null), and
        `xmlParseChunk` and `xmlCtxtResetPush` return 0.
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which
@@ -176,6 +179,16 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      `xmlCtxtReadFile` on a context with a resource loader (`xmlCtxtSetResourceLoader`) gets
      `XML_ERR_ARGUMENT` too: that loader decides what the document is, and the shim does not
      reproduce how libxml2 calls it. lxml 6.2.1 sets none.
+     A handler that would get SAX1 element events from libxml2's parser (the `SAX1` option, a
+     handler that is not a SAX2 one, or SAX1 element callbacks and no SAX2 ones) gets
+     `XML_ERR_ARGUMENT`: the replay calls only the SAX2 element callbacks, and would otherwise
+     skip the elements without a word. libxml2's own SAX1 tree builders, both of them, are the exception when the
+     handler's SAX2 element callbacks are this library's own tree builders (as `xmlSAXVersion(h,
+     2)` sets them), since the replay then builds the same tree; beside only the SAX1 builders
+     (`xmlSAXVersion(h, 1)`) or a caller's own SAX2 callbacks the handler is refused too. lxml's handlers are SAX2 ones.
+   - **A stop requested while reading.** A read callback of `xmlCtxtReadIO`, or of a loader, that
+     calls `xmlStopParser` stops the call with that error and no document, as libxml2's parser
+     would, even when the load then fails. An IO callback that stopped is not called again.
    - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does without a resource loader:
      the shim asks the process's external entity loader (`xmlGetExternalEntityLoader`) for the
      name, so a loader set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes,
@@ -191,7 +204,12 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      three follow one rule:
      - **Passed unchanged:** `UTF-8`, and `UTF-16`, `UTF-16LE` or `UTF-16BE` when the bytes start
        with the matching byte order mark. The verified parser detects these itself, and checks
-       any encoding declaration against them.
+       any encoding declaration against them. Bytes named `UTF-8` that it would detect as
+       another encoding (a UTF-16 byte order mark, or a NUL in the first four bytes) get
+       `XML_ERR_INVALID_ENCODING`.
+     - **The document's encoding:** a document read with a named encoding records that name as
+       libxml2 2.15.4 does, over any declaration's: `UTF-8` for any of UTF-8's names, otherwise
+       the name as given.
      - **Converted to UTF-8 first:**
        - `UTF-16LE` or `UTF-16BE` without a byte order mark, which is how lxml passes a `str` of
          two-byte characters. Without the mark, the verified parser would read `<` followed by
@@ -202,6 +220,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
        the declaration no longer describes the bytes the verified parser reads. lxml never passes
        such a `str`, so only callers who name an encoding for such bytes see this.
      - **Refused outright:** any other named encoding gets `XML_ERR_UNSUPPORTED_ENCODING`.
+     - **The input limit is on the bytes as given,** before any conversion. A file or IO read
+       stops one byte past the limit, and conversion must not shrink what it kept back under
+       it; and conversion of an input within the limit allocates at most twice the limit.
    - **The cost:** the conversion is trusted code outside the proof (plan §6.4). The record adds
      it to the shim's trusted base and to the fuzz target of item 7.
 

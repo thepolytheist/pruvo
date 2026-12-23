@@ -1,5 +1,6 @@
 # Mutation-based fuzzing (plan §5.2, §7 step 6): libFuzzer targets over the spec's `bytes_result`
-# (`bytes`) and over the FFI shim's C entry points (`capi`, decision 0023).
+# (`bytes`), over the FFI shim's C entry points (`capi`, decision 0023) and over the preload
+# library's (`preload`, decision 0024), which links the pinned libxml2 (`build.rs`).
 # Outside the workspace (the empty `[workspace]` below), with its own nightly toolchain.
 [package]
 name = "pruvo-fuzz-mutation"
@@ -14,6 +15,8 @@ cargo-fuzz = true
 libfuzzer-sys = "=0.4.10"
 pruvo-spec = { path = "../../spec" }
 pruvo-ffi = { path = "../../ffi" }
+pruvo-ffi-core = { path = "../../ffi/core" }
+pruvo-preload = { path = "../../preload" }
 
 [[bin]]
 name = "bytes"
@@ -25,6 +28,13 @@ bench = false
 [[bin]]
 name = "capi"
 path = "fuzz_targets/capi.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "preload"
+path = "fuzz_targets/preload.rs"
 test = false
 doc = false
 bench = false

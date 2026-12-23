@@ -37,9 +37,10 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   is built twice, against libxml2 and against the shim, and dumps each document's tree and the
   accessors' results for the W3C suite in scope and a few namespace documents of its own; the
   dumps must agree but for the differences below and two documents where libxml2 disagrees with
-  the suite (ledgers 0035 and 0039). The libxml2 build runs a third time with
-  `libpruvo_preload` preloaded (decision 0024, item 7) and is held to the same comparison; its
-  verdicts must be the shim's. `tests/c/preload_errors.c` checks what a rejection and a refusal
+  the suite (ledgers 0035 and 0039). The libxml2 build, compiled with `-DDUMP_MODES`, runs
+  again with `libpruvo_preload` preloaded (decision 0024, item 7), reading each document from its
+  file, through `xmlCtxtReadIO`, and by the push parser in small chunks; each run is held to the
+  same comparison, and its verdicts must be the shim's. `tests/c/preload_errors.c` checks what a rejection and a refusal
   leave on a parser context with the preload loaded.
 
 `scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `ffi/libxml2/`, and

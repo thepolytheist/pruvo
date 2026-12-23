@@ -61,6 +61,62 @@ static xmlParserInputPtr global_loader(const char *url, const char *id, xmlParse
     return xmlNewInputFromString(url, "<sub/>", 0);
 }
 
+/* An IO source of UTF-16LE "<a/>" followed by spaces past the input limit, then "<b": read
+ * only up to the limit, it would convert to a well-formed document under the limit. */
+static size_t io_pos;
+static const size_t io_len = 16842752 + 64;
+static int io_read(void *ctx, char *buf, int len) {
+    (void)ctx;
+    static const char head[] = {'<', 0, 'a', 0, '/', 0, '>', 0};
+    int n = 0;
+    while (n < len && io_pos < io_len) {
+        size_t i = io_pos++;
+        if (i < sizeof head)
+            buf[n++] = head[i];
+        else if (i >= io_len - 4)
+            buf[n++] = (i % 2 == 0) ? (i == io_len - 4 ? '<' : 'b') : 0;
+        else
+            buf[n++] = (i % 2 == 0) ? ' ' : 0;
+    }
+    return n;
+}
+static int io_close(void *ctx) {
+    (void)ctx;
+    return 0;
+}
+
+/* An IO source whose read callback stops the parse. */
+static int stop_reads;
+static int stop_read(void *ctx, char *buf, int len) {
+    static const char doc[] = "<a/>";
+    stop_reads++;
+    xmlStopParser((xmlParserCtxtPtr)ctx);
+    int n = (int)sizeof doc - 1;
+    if (len < n)
+        return -1;
+    memcpy(buf, doc, (size_t)n);
+    return n;
+}
+static int stop_close(void *ctx) {
+    (void)ctx;
+    return 0;
+}
+
+/* A SAX2 start callback that builds nothing. */
+static void ns_start_noop(void *ctx, const xmlChar *localname, const xmlChar *prefix,
+                          const xmlChar *URI, int nb_namespaces, const xmlChar **namespaces,
+                          int nb_attributes, int nb_defaulted, const xmlChar **attributes) {
+    (void)ctx; (void)localname; (void)prefix; (void)URI; (void)nb_namespaces;
+    (void)namespaces; (void)nb_attributes; (void)nb_defaulted; (void)attributes;
+}
+
+/* A SAX1 element handler, which the replay cannot call. */
+static int sax1_calls;
+static void sax1_start(void *ctx, const xmlChar *name, const xmlChar **atts) {
+    (void)ctx; (void)name; (void)atts;
+    sax1_calls++;
+}
+
 int main(void) {
     xmlParserCtxtPtr ctxt = xmlNewParserCtxt();
     CHECK(ctxt != NULL);
@@ -156,6 +212,83 @@ int main(void) {
     CHECK(d != NULL && xmlGetID(d, BAD_CAST "x") != NULL);
     xmlFreeDoc(d);
 
+    /* The limit is on the bytes as given: a read that stops there is refused, not converted. */
+    d = xmlCtxtReadIO(ctxt, io_read, io_close, NULL, NULL, "UTF-16LE", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_RESOURCE_LIMIT);
+    /* At most one byte past the limit was read from the source. */
+    CHECK(io_pos == (size_t)16777216 + 1);
+
+    /* A stop requested by a read callback survives the read. */
+    d = xmlCtxtReadIO(ctxt, stop_read, stop_close, ctxt, NULL, NULL, 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_USER_STOP);
+    /* ...and the callback that stopped it is not called again. */
+    CHECK(stop_reads == 1);
+
+    /* SAX1 element handlers are refused, not skipped; libxml2's own SAX1 tree builders are fine. */
+    xmlSAXHandler h1;
+    memset(&h1, 0, sizeof h1);
+    h1.startElement = sax1_start;
+    xmlParserCtxtPtr c1 = xmlCreatePushParserCtxt(&h1, NULL, NULL, 0, NULL);
+    CHECK(c1 != NULL);
+    CHECK(xmlParseChunk(c1, "<a/>", 4, 1) == XML_ERR_ARGUMENT && sax1_calls == 0);
+    xmlFreeParserCtxt(c1);
+    /* libxml2's SAX1 builders with no SAX2 start callback (xmlSAXVersion(h, 1)): the replay
+     * could build no element, so they are refused too. */
+    xmlSAXHandler h2;
+    memset(&h2, 0, sizeof h2);
+    xmlSAXVersion(&h2, 1);
+    xmlParserCtxtPtr c2 = xmlCreatePushParserCtxt(&h2, NULL, NULL, 0, NULL);
+    CHECK(c2 != NULL);
+    CHECK(xmlParseChunk(c2, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c2->myDoc != NULL)
+        xmlFreeDoc(c2->myDoc);
+    xmlFreeParserCtxt(c2);
+    /* Under XML_PARSE_SAX1, libxml2's SAX1 builders beside a caller's own SAX2 callback: the
+     * replay would call only that callback, so the handler is refused. */
+    xmlSAXHandler h3;
+    memset(&h3, 0, sizeof h3);
+    xmlSAXVersion(&h3, 2);
+    h3.startElementNs = ns_start_noop;
+    xmlParserCtxtPtr c3 = xmlCreatePushParserCtxt(&h3, NULL, NULL, 0, NULL);
+    CHECK(c3 != NULL);
+    xmlCtxtUseOptions(c3, XML_PARSE_SAX1);
+    CHECK(xmlParseChunk(c3, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c3->myDoc != NULL)
+        xmlFreeDoc(c3->myDoc);
+    xmlFreeParserCtxt(c3);
+    /* Under XML_PARSE_SAX1, half of libxml2's SAX1 builder pair: libxml2 would build no
+     * elements, so the handler is refused. */
+    xmlSAXHandler h4;
+    memset(&h4, 0, sizeof h4);
+    xmlSAXVersion(&h4, 2);
+    h4.startElement = NULL;
+    xmlParserCtxtPtr c4 = xmlCreatePushParserCtxt(&h4, NULL, NULL, 0, NULL);
+    CHECK(c4 != NULL);
+    xmlCtxtUseOptions(c4, XML_PARSE_SAX1);
+    CHECK(xmlParseChunk(c4, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c4->myDoc != NULL)
+        xmlFreeDoc(c4->myDoc);
+    xmlFreeParserCtxt(c4);
+    /* Under XML_PARSE_SAX1, the other half of the pair: libxml2 would skip the end calls. */
+    xmlSAXHandler h5;
+    memset(&h5, 0, sizeof h5);
+    xmlSAXVersion(&h5, 2);
+    h5.endElement = NULL;
+    xmlParserCtxtPtr c5 = xmlCreatePushParserCtxt(&h5, NULL, NULL, 0, NULL);
+    CHECK(c5 != NULL);
+    xmlCtxtUseOptions(c5, XML_PARSE_SAX1);
+    CHECK(xmlParseChunk(c5, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c5->myDoc != NULL)
+        xmlFreeDoc(c5->myDoc);
+    xmlFreeParserCtxt(c5);
+    /* A named UTF-8 is held to: UTF-16 bytes are not read as UTF-16. */
+    const char bom16[] = {(char)0xFF, (char)0xFE, '<', 0, 'a', 0, '/', 0, '>', 0};
+    d = xmlCtxtReadMemory(ctxt, bom16, (int)sizeof bom16, NULL, "UTF-8", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_INVALID_ENCODING);
+    d = xmlReadMemory("<a><b/></a>", 11, NULL, NULL, XML_PARSE_SAX1);
+    CHECK(d != NULL && xmlDocGetRootElement(d)->children != NULL);
+    xmlFreeDoc(d);
+
     /* With a registration callback set, the attributes are appended without the shortcut. */
     const char *wide = "<a x='1' y='2' z='3' w='4'/>";
     xmlRegisterNodeFunc old = xmlRegisterNodeDefault(on_node);
@@ -164,7 +297,72 @@ int main(void) {
     CHECK(d != NULL && registered == 4 && bad_lists == 0);
     xmlFreeDoc(d);
 
+    /* Forced encodings (item 5): converted, passed unchanged, or refused. */
+    const char u16[] = {'<', 0, 'a', 0, '>', 0, (char)0xE9, 0, '<', 0, '/', 0, 'a', 0, '>', 0};
+    d = xmlCtxtReadMemory(ctxt, u16, (int)sizeof u16, NULL, "UTF-16LE", 0);
+    CHECK(d != NULL);
+    xmlChar *t = xmlNodeGetContent(xmlDocGetRootElement(d));
+    CHECK(t != NULL && strcmp((const char *)t, "\xc3\xa9") == 0);
+    xmlFree(t);
+    /* The document records the caller's name, as libxml2 2.15.4's does. */
+    CHECK(d->encoding != NULL && strcmp((const char *)d->encoding, "UTF-16LE") == 0);
+    xmlFreeDoc(d);
+    const char latin[] = "<a>\xe9</a>";
+    d = xmlCtxtReadMemory(ctxt, latin, (int)strlen(latin), NULL, "latin1", 0);
+    CHECK(d != NULL && d->encoding != NULL && strcmp((const char *)d->encoding, "latin1") == 0);
+    xmlFreeDoc(d);
+    /* Any of UTF-8's names is recorded as UTF-8, over the declaration's spelling. */
+    const char decl8[] = "<?xml version='1.0' encoding='utf-8'?><a/>";
+    d = xmlCtxtReadMemory(ctxt, decl8, (int)strlen(decl8), NULL, "utf8", 0);
+    CHECK(d != NULL && d->encoding != NULL && strcmp((const char *)d->encoding, "UTF-8") == 0);
+    xmlFreeDoc(d);
+    d = xmlCtxtReadMemory(ctxt, good, (int)strlen(good), NULL, "Shift_JIS", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_UNSUPPORTED_ENCODING);
+    const char decl16[] = {'<', 0, '?', 0, 'x', 0, 'm', 0, 'l', 0, ' ', 0, 'e', 0, 'n', 0, 'c', 0,
+                           'o', 0, 'd', 0, 'i', 0, 'n', 0, 'g', 0, '=', 0, '\'', 0, 'x', 0, '\'', 0,
+                           '?', 0, '>', 0, '<', 0, 'a', 0, '/', 0, '>', 0};
+    d = xmlCtxtReadMemory(ctxt, decl16, (int)sizeof decl16, NULL, "UTF-16LE", 0);
+    CHECK(d == NULL && ctxt->errNo == XML_ERR_UNSUPPORTED_ENCODING);
+
     xmlFreeParserCtxt(ctxt);
+
+    /* The push parser (item 4): a document in pieces, a rejection, and the input limit. */
+    xmlParserCtxtPtr p = xmlCreatePushParserCtxt(NULL, NULL, "<a", 2, "p.xml");
+    CHECK(p != NULL);
+    CHECK(xmlParseChunk(p, "><b/>", 5, 0) == 0);
+    CHECK(xmlParseChunk(p, "</a>", 4, 1) == 0);
+    CHECK(p->wellFormed == 1 && p->myDoc != NULL);
+    CHECK(strcmp((const char *)xmlDocGetRootElement(p->myDoc)->children->name, "b") == 0);
+    CHECK(strcmp((const char *)p->myDoc->URL, "p.xml") == 0);
+    xmlFreeDoc(p->myDoc);
+    p->myDoc = NULL;
+    CHECK(xmlCtxtResetPush(p, "<a>", 3, NULL, NULL) == 0);
+    CHECK(xmlParseChunk(p, "</b>", 4, 1) == XML_ERR_TAG_NAME_MISMATCH);
+    CHECK(p->wellFormed == 0 && p->myDoc == NULL);
+    static char big[1 << 20];
+    memset(big, ' ', sizeof big);
+    CHECK(xmlCtxtResetPush(p, "<a>", 3, NULL, NULL) == 0);
+    int r = 0;
+    for (int i = 0; i < 17 && r == 0; i++) r = xmlParseChunk(p, big, (int)sizeof big, 0);
+    CHECK(r == XML_ERR_RESOURCE_LIMIT && p->errNo == XML_ERR_RESOURCE_LIMIT);
+    CHECK(xmlParseChunk(p, "</a>", 4, 1) == XML_ERR_RESOURCE_LIMIT);
+    CHECK(xmlCtxtResetPush(p, "<a/>", 4, NULL, NULL) == 0);
+    /* Bad arguments are refused before anything changes, as libxml2 does. */
+    CHECK(xmlParseChunk(p, NULL, 1, 1) == XML_ERR_ARGUMENT);
+    CHECK(xmlParseChunk(p, "x", -1, 1) == XML_ERR_ARGUMENT);
+    CHECK(xmlParseChunk(p, NULL, 0, 1) == 0 && p->myDoc != NULL);
+    /* After the end: an empty terminating chunk keeps the document; more content is an error. */
+    xmlDocPtr kept = p->myDoc;
+    CHECK(xmlParseChunk(p, NULL, 0, 1) == 0 && p->myDoc == kept);
+    CHECK(xmlParseChunk(p, "<b/>", 4, 1) == XML_ERR_DOCUMENT_END);
+    xmlFreeDoc(kept);
+    p->myDoc = NULL;
+    /* A parse stopped by xmlStopParser keeps its error until a reset. */
+    CHECK(xmlCtxtResetPush(p, "<a>", 3, NULL, NULL) == 0);
+    xmlStopParser(p);
+    CHECK(xmlParseChunk(p, "</a>", 4, 1) == XML_ERR_USER_STOP && p->myDoc == NULL);
+    xmlFreeParserCtxt(p);
+
     printf("ok\n");
     return 0;
 }

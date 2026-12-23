@@ -129,6 +129,8 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "pruvo-ffi",
+ "pruvo-ffi-core",
+ "pruvo-preload",
  "pruvo-spec",
 ]
 
@@ -138,6 +140,15 @@ version = "0.0.0"
 dependencies = [
  "pruvo-spec",
  "vstd",
+]
+
+[[package]]
+name = "pruvo-preload"
+version = "0.0.0"
+dependencies = [
+ "pruvo-ffi-core",
+ "pruvo-parser",
+ "pruvo-spec",
 ]
 
 [[package]]
