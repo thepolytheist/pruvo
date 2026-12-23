@@ -3,6 +3,7 @@
 
 use pruvo_ffi_core::entry::MAX_BUDGET;
 use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
+use std::ffi::OsString;
 
 /// What an option does here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,13 +140,15 @@ pub struct Settings {
     /// `--stream`: as `--noout`, and a document not well-formed or over a limit exits with
     /// status 1, as xmllint's reader does.
     pub stream: bool,
-    /// `--output FILE`: where the output goes, standard output otherwise.
-    pub output: Option<String>,
+    /// `--output FILE`: where the output goes, standard output otherwise or for `-`. Kept as the
+    /// operating system gave it, so a name that is not UTF-8 names the same file.
+    pub output: Option<OsString>,
     /// `--dtdattr`: also write defaulted attributes.
     pub dtdattr: bool,
     /// `--timing`: report how long each step took.
     pub timing: bool,
-    /// How many times each file is parsed: 100 with `--repeat`, as xmllint's.
+    /// How many times each file is parsed and written: 100 with `--repeat`, and ten times more
+    /// for each further `--repeat`, as xmllint's.
     pub repeat: u32,
     /// `--version`: print the version first.
     pub version: bool,
@@ -202,25 +205,30 @@ impl std::fmt::Display for UsageError {
 /// Reads a command line, without the program's name: the settings and the file names in order,
 /// or the first argument that cannot be run. As xmllint's, an option may start with one dash or
 /// two, and `-` alone is standard input. `--huge` and `--budget` both set the budget; the later
-/// one wins.
-pub fn parse_args(args: &[String]) -> Result<(Settings, Vec<String>), UsageError> {
+/// one wins. File names and `--output`'s are kept as the operating system gave them.
+pub fn parse_args(args: &[OsString]) -> Result<(Settings, Vec<OsString>), UsageError> {
     let mut s = Settings::default();
     let mut files = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        let arg = &args[i];
+        let raw = &args[i];
         i += 1;
-        if !arg.starts_with('-') || arg == "-" {
-            files.push(arg.clone());
+        let bytes = raw.as_encoded_bytes();
+        if bytes.first() != Some(&b'-') || bytes == b"-" {
+            files.push(raw.clone());
             continue;
         }
+        // Every option's name is ASCII; an argument that is not UTF-8 names none of them.
+        let Some(arg) = raw.to_str() else {
+            return Err(UsageError::Unknown(raw.to_string_lossy().into_owned()));
+        };
         let name = arg.strip_prefix("--").unwrap_or(&arg[1..]);
         let Some(spec) = OPTIONS.iter().find(|o| o.name == name) else {
-            return Err(UsageError::Unknown(arg.clone()));
+            return Err(UsageError::Unknown(arg.to_string()));
         };
         let value = if spec.value {
             let Some(v) = args.get(i) else {
-                return Err(UsageError::MissingValue(arg.clone()));
+                return Err(UsageError::MissingValue(arg.to_string()));
             };
             i += 1;
             Some(v.clone())
@@ -229,7 +237,7 @@ pub fn parse_args(args: &[String]) -> Result<(Settings, Vec<String>), UsageError
         };
         match spec.class {
             Class::Nothing => {}
-            Class::Refused => return Err(UsageError::Refused(arg.clone())),
+            Class::Refused => return Err(UsageError::Refused(arg.to_string())),
             Class::Honored(h) => match h {
                 Honored::Noout => s.noout = true,
                 Honored::Stream => {
@@ -246,9 +254,19 @@ pub fn parse_args(args: &[String]) -> Result<(Settings, Vec<String>), UsageError
                     }
                 }
                 Honored::Timing => s.timing = true,
-                Honored::Repeat => s.repeat = 100,
+                // xmllint's: 100, then ten times more for each further `--repeat`.
+                Honored::Repeat => {
+                    s.repeat = if s.repeat > 1 {
+                        s.repeat.saturating_mul(10)
+                    } else {
+                        100
+                    }
+                }
                 Honored::Version => s.version = true,
-                Honored::Budget => s.budget = parse_budget(value.as_deref().unwrap_or(""))?,
+                Honored::Budget => {
+                    let v = value.unwrap_or_default();
+                    s.budget = parse_budget(&v.to_string_lossy())?
+                }
             },
         }
     }
@@ -273,8 +291,8 @@ fn parse_budget(v: &str) -> Result<Budget, UsageError> {
 mod tests {
     use super::*;
 
-    fn args(a: &[&str]) -> Vec<String> {
-        a.iter().map(|s| s.to_string()).collect()
+    fn args(a: &[&str]) -> Vec<OsString> {
+        a.iter().map(OsString::from).collect()
     }
 
     #[test]
@@ -318,12 +336,34 @@ mod tests {
     #[test]
     fn values_are_consumed() {
         let (s, f) = parse_args(&args(&["-o", "out.xml", "--budget", "8,100,1000", "a"])).unwrap();
-        assert_eq!(s.output.as_deref(), Some("out.xml"));
+        assert_eq!(s.output, Some(OsString::from("out.xml")));
         assert_eq!(
             (s.budget.max_depth, s.budget.max_count, s.budget.max_size),
             (8, 100, 1000)
         );
         assert_eq!(f, args(&["a"]));
+    }
+
+    #[test]
+    fn repeats_multiply() {
+        assert_eq!(parse_args(&args(&["--repeat"])).unwrap().0.repeat, 100);
+        assert_eq!(
+            parse_args(&args(&["--repeat", "-repeat"]))
+                .unwrap()
+                .0
+                .repeat,
+            1000
+        );
+    }
+
+    /// A file name that is not UTF-8 is kept as it is.
+    #[cfg(unix)]
+    #[test]
+    fn file_names_keep_their_bytes() {
+        use std::os::unix::ffi::OsStringExt;
+        let name = OsString::from_vec(b"doc-\xFF.xml".to_vec());
+        let (_, f) = parse_args(std::slice::from_ref(&name)).unwrap();
+        assert_eq!(f, vec![name]);
     }
 
     #[test]

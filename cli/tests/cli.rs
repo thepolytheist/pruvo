@@ -1,11 +1,12 @@
 //! `pruvo-xmllint`'s verdicts, messages and exit statuses (decision 0025, item 5).
 
 use pruvo_cli::{run, status};
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 /// Runs with `args`, standard input `stdin`: the exit status, standard output and standard error.
 fn lint(args: &[&str], stdin: &[u8]) -> (i32, String, String) {
-    let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = run(&args, &mut &stdin[..], &mut out, &mut err);
     (
@@ -173,7 +174,7 @@ fn utf16_out() {
     for u in text.encode_utf16() {
         input.extend_from_slice(&u.to_le_bytes());
     }
-    let args = vec!["-".to_string()];
+    let args = vec![OsString::from("-")];
     let (mut out, mut err) = (Vec::new(), Vec::new());
     assert_eq!(run(&args, &mut &input[..], &mut out, &mut err), status::OK);
     let expected = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<a>\u{e9}</a>\n";
@@ -203,4 +204,60 @@ fn stream_statuses() {
         lint(&["--stream", "/nonexistent/pruvo.xml"], b"").0,
         status::RDFILE
     );
+}
+
+/// A document that declares UTF-16LE or UTF-16BE is written in that byte order, without a byte
+/// order mark, as xmllint writes it.
+#[test]
+fn utf16le_and_be_out() {
+    for (name, big) in [("UTF-16LE", false), ("utf-16be", true)] {
+        let text = format!("<?xml version=\"1.0\" encoding=\"{name}\"?><a>\u{e9}</a>");
+        let enc = |t: &str| -> Vec<u8> {
+            t.encode_utf16()
+                .flat_map(|u| {
+                    if big {
+                        u.to_be_bytes()
+                    } else {
+                        u.to_le_bytes()
+                    }
+                })
+                .collect()
+        };
+        let input = enc(&text);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let args = vec![OsString::from("-")];
+        assert_eq!(
+            run(&args, &mut &input[..], &mut out, &mut err),
+            status::OK,
+            "{name}"
+        );
+        let expected = format!("<?xml version=\"1.0\" encoding=\"{name}\"?>\n<a>\u{e9}</a>\n");
+        assert_eq!(out, enc(&expected), "{name}");
+    }
+}
+
+/// `--output -` is standard output, as xmllint's.
+#[test]
+fn output_dash_is_stdout() {
+    let f = file("dash.xml", "<a/>");
+    assert_eq!(
+        lint(&["--output", "-", &f], b""),
+        (
+            status::OK,
+            "<?xml version=\"1.0\"?>\n<a/>\n".into(),
+            "".into()
+        )
+    );
+    assert!(!std::path::Path::new("-").exists());
+}
+
+/// `--repeat` parses and writes the document 100 times, as xmllint's.
+#[test]
+fn repeat_writes_each_time() {
+    let f = file("rep.xml", "<a/>");
+    let (code, out, _) = lint(&["--repeat", &f], b"");
+    assert_eq!(code, status::OK);
+    assert_eq!(out.matches("<a/>").count(), 100);
+    let (code, out, _) = lint(&["--repeat", "--noout", &f], b"");
+    assert_eq!((code, out.as_str()), (status::OK, ""));
 }

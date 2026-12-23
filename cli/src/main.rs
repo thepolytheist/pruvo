@@ -5,10 +5,9 @@
 use std::io::Write;
 
 fn main() {
-    let args: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
+    // Kept as the operating system gave them, so a file name that is not UTF-8 names the same
+    // file.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let mut stdout = std::io::stdout().lock();
     let mut stderr = std::io::stderr().lock();
     let code = pruvo_cli::run(

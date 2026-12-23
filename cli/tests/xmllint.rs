@@ -3,9 +3,11 @@
 //! - **Against libxml2:** where the pinned xmllint (`scripts/fetch-libxml2.sh`) and
 //!   `pruvo-xmllint` both accept a document, their output is the same, byte for byte, with
 //!   xmllint run as `--noent --nocdata --dropdtd --nonet`. Every allowance is listed below with
-//!   its reason. A second pass adds `--dtdattr` to both, over the documents that load nothing
-//!   external: xmllint's `--dtdattr` also loads the external DTD and external parameter
-//!   entities, which `pruvo-xmllint` never does.
+//!   its reason, and only its difference is excused. A second pass adds `--dtdattr` to both, over
+//!   the documents that load nothing external: xmllint's `--dtdattr` also loads the external DTD
+//!   and external parameter entities, which `pruvo-xmllint` never does. The documents only one
+//!   of them accepts are listed in `tests/xmllint-verdicts.txt`, so none leaves the comparison
+//!   unnoticed.
 //! - **Against the parser:** every output, parsed again, gives the same tree (`tree::build`), up
 //!   to what writing cannot keep: an XML declaration is always written, and defaulted
 //!   attributes written with `--dtdattr` come back as specified ones.
@@ -21,24 +23,75 @@ use pruvo_spec::interp::outcome::OutcomeX;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Documents whose output differs from xmllint's, and why. The paths are relative to the suite.
-const ALLOWED: &[(&str, &str)] = &[
-    // The model, like the Infoset, does not keep the white space between a PI's target and its
-    // empty data: `<?x ?>` is written `<?x?>`. xmllint keeps a space.
-    ("ibm/valid/P16/ibm16v02.xml", "PI"),
-    ("ibm/valid/P16/out/ibm16v01.xml", "PI"),
-    ("ibm/valid/P16/out/ibm16v02.xml", "PI"),
-    ("oasis/p16pass1.xml", "PI"),
-    ("xmltest/valid/sa/out/016.xml", "PI"),
-    ("xmltest/valid/sa/out/017.xml", "PI"),
+/// How an allowed document's output differs from xmllint's: each difference is undone on one
+/// side before the outputs are compared, so any other difference still fails.
+#[derive(Clone, Copy)]
+enum Fix {
+    /// The model, like the Infoset, does not keep the white space between a PI's target and its
+    /// empty data: `<?x ?>` is written `<?x?>`, where xmllint keeps the space. Undone in
+    /// xmllint's output.
+    PiSpace,
+    /// A text to replace by another in xmllint's output.
+    Xmllint(&'static str, &'static str),
+    /// A text to replace by another in `pruvo-xmllint`'s output.
+    Pruvo(&'static str, &'static str),
+}
+
+/// Documents whose output differs from xmllint's, and how. The paths are relative to the suite.
+const ALLOWED: &[(&str, Fix)] = &[
+    ("ibm/valid/P16/ibm16v02.xml", Fix::PiSpace),
+    ("ibm/valid/P16/out/ibm16v01.xml", Fix::PiSpace),
+    ("ibm/valid/P16/out/ibm16v02.xml", Fix::PiSpace),
+    ("oasis/p16pass1.xml", Fix::PiSpace),
+    ("xmltest/valid/sa/out/016.xml", Fix::PiSpace),
+    ("xmltest/valid/sa/out/017.xml", Fix::PiSpace),
     // libxml2 turns a CR from an entity into LF; the spec keeps it, as the suite's output does
     // (ledger 0035).
-    ("xmltest/valid/sa/068.xml", "ledger 0035"),
-    ("ibm/xml-1.1/valid/P02/ibm02v04.xml", "ledger 0035"),
+    ("xmltest/valid/sa/068.xml", Fix::Pruvo("&#13;", "\n")),
+    (
+        "ibm/xml-1.1/valid/P02/ibm02v04.xml",
+        Fix::Pruvo("&#13;", "\n"),
+    ),
     // libxml2 counts CR LF in an entity value as two characters in an attribute value (ledger
     // 0039).
-    ("xmltest/valid/sa/108.xml", "ledger 0039"),
+    (
+        "xmltest/valid/sa/108.xml",
+        Fix::Xmllint("a=\"x  y\"", "a=\"x y\""),
+    ),
 ];
+
+/// The documents that one tool accepts and the other does not, one per line as `PASS PATH WHO`:
+/// `plain` or `dtdattr`, the path relative to the suite, `xmllint` or `pruvo` for the one that
+/// accepts. Their verdicts are the conformance ledger's business, not this test's; the list
+/// keeps a document from leaving the comparison unnoticed. `PRUVO_BLESS_VERDICTS=1` rewrites it.
+const VERDICTS: &str = "tests/xmllint-verdicts.txt";
+
+/// `<?x ?>` as `<?x?>`, for a PI with no data.
+fn pi_space(s: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut i = 0;
+    while i < s.len() {
+        if s[i..].starts_with(b"<?") {
+            let t = s[i + 2..]
+                .iter()
+                .position(|&c| c == b' ' || c == b'?')
+                .map_or(s.len(), |n| i + 2 + n);
+            if s[t..].starts_with(b" ?>") {
+                out.extend_from_slice(&s[i..t]);
+                out.extend_from_slice(b"?>");
+                i = t + 3;
+                continue;
+            }
+        }
+        out.push(s[i]);
+        i += 1;
+    }
+    out
+}
+
+fn replace(s: &[u8], from: &str, to: &str) -> Vec<u8> {
+    String::from_utf8_lossy(s).replace(from, to).into_bytes()
+}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -72,7 +125,7 @@ fn xml_files(dir: &Path) -> Vec<PathBuf> {
 
 /// `pruvo-xmllint`'s status and output for `file`.
 fn pruvo(file: &Path, dtdattr: bool) -> (i32, Vec<u8>) {
-    let mut args = vec![file.to_string_lossy().into_owned()];
+    let mut args = vec![file.as_os_str().to_owned()];
     if dtdattr {
         args.insert(0, "--dtdattr".into());
     }
@@ -164,16 +217,19 @@ fn tree_of(bytes: &[u8], dtdattr: bool) -> Doc {
 
 /// The two checks over one pass, `--dtdattr` or not: the number of documents compared with
 /// xmllint, and the differences not allowed.
-fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<String>) {
+/// One pass, `--dtdattr` or not: the documents compared with xmllint, the documents only one
+/// tool accepts (`PATH WHO`), and the differences not allowed.
+fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<String>, Vec<String>) {
     let files = xml_files(suite);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let chunks: Vec<&[PathBuf]> = files.chunks(files.len().div_ceil(threads)).collect();
-    let results: Vec<(usize, Vec<String>)> = std::thread::scope(|s| {
+    let results: Vec<(usize, Vec<String>, Vec<String>)> = std::thread::scope(|s| {
         let handles: Vec<_> = chunks
             .iter()
             .map(|chunk| {
                 s.spawn(move || {
                     let mut compared = 0;
+                    let mut one_sided = Vec::new();
                     let mut bad = Vec::new();
                     for f in *chunk {
                         let rel = f
@@ -182,44 +238,66 @@ fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<Stri
                             .to_string_lossy()
                             .into_owned();
                         let bytes = std::fs::read(f).unwrap();
+                        let (pc, pout) = pruvo(f, dtdattr);
+                        // Against the parser, for every document `pruvo-xmllint` writes: the
+                        // output reads back as the same tree.
+                        if pc == status::OK
+                            && uniform(tree_of(&pout, true)) != uniform(tree_of(&bytes, dtdattr))
+                        {
+                            bad.push(format!("{rel}: reads back as another tree"));
+                        }
+                        // Against libxml2. xmllint's `--dtdattr` loads what the document refers
+                        // to, which `pruvo-xmllint` does not.
                         if dtdattr && loads_something(&bytes) {
                             continue;
                         }
-                        let (pc, pout) = pruvo(f, dtdattr);
-                        if pc != status::OK {
-                            continue;
-                        }
-                        // Against the parser: the output reads back as the same tree.
-                        if uniform(tree_of(&pout, true)) != uniform(tree_of(&bytes, dtdattr)) {
-                            bad.push(format!("{rel}: reads back as another tree"));
-                        }
-                        // Against libxml2, where it accepts the document too.
                         let (xc, xout) = xmllint(bin, lib, f, dtdattr);
-                        if xc != 0 {
-                            continue;
+                        match (pc == status::OK, xc == 0) {
+                            (true, true) => {}
+                            (false, false) => continue,
+                            (p, _) => {
+                                let who = if p { "pruvo" } else { "xmllint" };
+                                one_sided.push(format!("{rel} {who}"));
+                                continue;
+                            }
                         }
                         compared += 1;
-                        let allowed = ALLOWED.iter().any(|(p, _)| *p == rel);
-                        if (xout == pout) == allowed {
-                            bad.push(if allowed {
-                                format!("{rel}: allowed to differ, but now the same")
-                            } else {
-                                format!("{rel}: differs from xmllint")
-                            });
+                        match ALLOWED.iter().find(|(p, _)| *p == rel) {
+                            None if xout != pout => {
+                                bad.push(format!("{rel}: differs from xmllint"))
+                            }
+                            None => {}
+                            Some(_) if xout == pout => {
+                                bad.push(format!("{rel}: allowed to differ, but now the same"))
+                            }
+                            Some((_, fix)) => {
+                                let (x, p) = match *fix {
+                                    Fix::PiSpace => (pi_space(&xout), pout.clone()),
+                                    Fix::Xmllint(a, b) => (replace(&xout, a, b), pout.clone()),
+                                    Fix::Pruvo(a, b) => (xout.clone(), replace(&pout, a, b)),
+                                };
+                                if x != p {
+                                    bad.push(format!(
+                                        "{rel}: differs from xmllint beyond its allowance"
+                                    ));
+                                }
+                            }
                         }
                     }
-                    (compared, bad)
+                    (compared, one_sided, bad)
                 })
             })
             .collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
     });
-    results
-        .into_iter()
-        .fold((0, Vec::new()), |(n, mut b), (m, mut c)| {
-            b.append(&mut c);
-            (n + m, b)
-        })
+    let mut out = (0, Vec::new(), Vec::new());
+    for (n, mut o, mut b) in results {
+        out.0 += n;
+        out.1.append(&mut o);
+        out.2.append(&mut b);
+    }
+    out.1.sort();
+    out
 }
 
 #[test]
@@ -235,8 +313,9 @@ fn output_is_xmllints() {
         skip("xmllint is not built (scripts/fetch-libxml2.sh)");
         return;
     }
+    let mut verdicts = Vec::new();
     for dtdattr in [false, true] {
-        let (compared, bad) = pass(&suite, &bin, &lib, dtdattr);
+        let (compared, one_sided, bad) = pass(&suite, &bin, &lib, dtdattr);
         eprintln!("dtdattr {dtdattr}: {compared} documents compared with xmllint");
         assert!(
             bad.is_empty(),
@@ -250,7 +329,33 @@ fn output_is_xmllints() {
             compared > 1500,
             "only {compared} compared, dtdattr {dtdattr}"
         );
+        let name = if dtdattr { "dtdattr" } else { "plain" };
+        verdicts.extend(one_sided.into_iter().map(|v| format!("{name} {v}")));
     }
+    // A document that leaves or joins the comparison is named, so none leaves it unnoticed.
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(VERDICTS);
+    let found = verdicts.join("\n") + "\n";
+    if std::env::var_os("PRUVO_BLESS_VERDICTS").is_some() {
+        std::fs::write(&path, &found).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path).unwrap_or_default();
+    let lines =
+        |t: &str| -> std::collections::BTreeSet<String> { t.lines().map(str::to_string).collect() };
+    let (want, got) = (lines(&expected), lines(&found));
+    let gone: Vec<_> = want.difference(&got).collect();
+    let new: Vec<_> = got.difference(&want).collect();
+    assert!(
+        gone.is_empty() && new.is_empty(),
+        "documents only one tool accepts changed ({VERDICTS}; PRUVO_BLESS_VERDICTS=1 rewrites \
+         it):\nno longer: {gone:?}\nnow: {new:?}"
+    );
+}
+
+#[test]
+fn pi_space_undoes_only_an_empty_pi() {
+    assert_eq!(pi_space(b"<a><?x ?><?y d?></a>"), b"<a><?x?><?y d?></a>");
+    assert_eq!(pi_space(b"<?x ?>"), b"<?x?>");
 }
 
 #[test]

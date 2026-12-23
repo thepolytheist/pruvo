@@ -12,7 +12,8 @@
 //!   an attribute value is written as a hexadecimal character reference; names, comments and PIs
 //!   are written as they are.
 //! - A document that declares UTF-16 is written in UTF-16, little-endian, after a byte order
-//!   mark; any other is written in UTF-8.
+//!   mark; one that declares UTF-16LE or UTF-16BE in that byte order, without a mark; any other in
+//!   UTF-8. Encoding names are compared without regard to case.
 
 use pruvo_ffi_core::tree::{Doc, Element, Node, NsRef};
 use std::fmt::Write as _;
@@ -44,17 +45,28 @@ pub fn document(doc: &Doc) -> Vec<u8> {
         w.node(n);
         out.push('\n');
     }
-    match &doc.encoding {
-        Some(e) if e.eq_ignore_ascii_case("UTF-16") => utf16le_with_bom(&out),
+    match doc.encoding.as_deref() {
+        Some(e) if e.eq_ignore_ascii_case("UTF-16") => utf16(&out, false, true),
+        Some(e) if e.eq_ignore_ascii_case("UTF-16LE") => utf16(&out, false, false),
+        Some(e) if e.eq_ignore_ascii_case("UTF-16BE") => utf16(&out, true, false),
         _ => out.into_bytes(),
     }
 }
 
-fn utf16le_with_bom(s: &str) -> Vec<u8> {
-    let mut v = vec![0xFF, 0xFE];
-    for u in s.encode_utf16() {
-        v.extend_from_slice(&u.to_le_bytes());
+/// `s` in UTF-16, big-endian or little-endian, after a byte order mark if `bom`.
+fn utf16(s: &str, big_endian: bool, bom: bool) -> Vec<u8> {
+    let mut v = Vec::with_capacity(2 * s.len() + 2);
+    let mut unit = |u: u16| {
+        v.extend_from_slice(&if big_endian {
+            u.to_be_bytes()
+        } else {
+            u.to_le_bytes()
+        })
+    };
+    if bom {
+        unit(0xFEFF);
     }
+    s.encode_utf16().for_each(unit);
     v
 }
 

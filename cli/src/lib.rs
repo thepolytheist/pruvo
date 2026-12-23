@@ -13,6 +13,7 @@ use pruvo_ffi_core::codes::limit_name;
 use pruvo_ffi_core::entry::{MAX_INPUT_LEN, parse_checked};
 use pruvo_ffi_core::tree;
 use pruvo_spec::interp::outcome::OutcomeX;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
 use std::time::Instant;
 
@@ -31,10 +32,10 @@ pub mod status {
 /// The version `--version` prints, and the xmllint it follows.
 pub const XMLLINT_VERSION: &str = "2.15.4";
 
-/// Runs `pruvo-xmllint` with `args` (without the program's name), reading `-` from `stdin` and
-/// writing to `stdout` and `stderr`. Returns the exit status.
+/// Runs `pruvo-xmllint` with `args` (without the program's name, as the operating system gave
+/// them), reading `-` from `stdin` and writing to `stdout` and `stderr`. Returns the exit status.
 pub fn run(
-    args: &[String],
+    args: &[OsString],
     stdin: &mut dyn Read,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
@@ -72,37 +73,58 @@ pub fn run(
     result
 }
 
-/// Parses `file` and reports on it. Returns the exit status of a failure, or `None`.
+/// Reads `file`, then parses and reports on it `s.repeat` times, as xmllint's `--repeat` does.
+/// Returns the exit status of the last failure, or `None`.
 fn one_file(
-    file: &str,
+    file: &OsStr,
     s: &Settings,
     stdin: &mut dyn Read,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> Option<i32> {
+    let name = file.to_string_lossy();
     let bytes = match read_input(file, stdin) {
         Ok(b) => b,
         Err(e) => {
             let _ = writeln!(
                 stderr,
-                "I/O error : failed to load \"{file}\": {}",
+                "I/O error : failed to load \"{name}\": {}",
                 io_message(&e)
             );
             return Some(status::RDFILE);
         }
     };
+    // As xmllint's: each step is timed when the file is parsed once, the whole run when it is
+    // repeated.
+    let step_timing = s.timing && s.repeat <= 1;
     let start = Instant::now();
-    let mut outcome = parse_checked(&bytes, s.budget);
-    for _ in 1..s.repeat {
-        outcome = parse_checked(&bytes, s.budget);
-    }
-    if s.timing {
-        let ms = start.elapsed().as_millis();
-        if s.repeat > 1 {
-            let _ = writeln!(stderr, "{} iterations took {ms} ms", s.repeat);
-        } else {
-            let _ = writeln!(stderr, "Parsing took {ms} ms");
+    let mut result = None;
+    for _ in 0..s.repeat.max(1) {
+        if let Some(code) = parse_and_write(&name, &bytes, s, step_timing, stdout, stderr) {
+            result = Some(code);
         }
+    }
+    if s.timing && s.repeat > 1 {
+        let ms = start.elapsed().as_millis();
+        let _ = writeln!(stderr, "{} iterations took {ms} ms", s.repeat);
+    }
+    result
+}
+
+/// Parses `bytes` once, then writes the document or reports why there is none. Returns the exit
+/// status of a failure, or `None`.
+fn parse_and_write(
+    name: &str,
+    bytes: &[u8],
+    s: &Settings,
+    step_timing: bool,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> Option<i32> {
+    let start = Instant::now();
+    let outcome = parse_checked(bytes, s.budget);
+    if step_timing {
+        let _ = writeln!(stderr, "Parsing took {} ms", start.elapsed().as_millis());
     }
     let message = match outcome {
         Ok(OutcomeX::Accepted(d)) => {
@@ -118,17 +140,21 @@ fn one_file(
                 }
             };
             let start = Instant::now();
-            let bytes = write::document(&doc);
-            let written = match &s.output {
-                Some(path) => std::fs::write(path, &bytes),
-                None => stdout.write_all(&bytes),
+            let out = write::document(&doc);
+            // `-` is standard output, as libxml2's output callbacks take it.
+            let written = match s.output.as_deref() {
+                Some(path) if path != "-" => std::fs::write(path, &out),
+                _ => stdout.write_all(&out).and_then(|()| stdout.flush()),
             };
-            if s.timing {
+            if step_timing {
                 let _ = writeln!(stderr, "Saving took {} ms", start.elapsed().as_millis());
             }
             if let Err(e) = written {
-                let name = s.output.as_deref().unwrap_or("-");
-                let _ = writeln!(stderr, "failed to save to {name}: {}", io_message(&e));
+                let to = s
+                    .output
+                    .as_deref()
+                    .map_or("-".into(), |p| p.to_string_lossy());
+                let _ = writeln!(stderr, "failed to save to {to}: {}", io_message(&e));
                 return Some(status::OUT);
             }
             return None;
@@ -137,7 +163,7 @@ fn one_file(
         Ok(OutcomeX::ResourceLimit(l)) => format!("resource limit: {}", limit_name(l)),
         Err(e) => e.to_string(),
     };
-    let _ = writeln!(stderr, "{file}: parser error : pruvo: {message}");
+    let _ = writeln!(stderr, "{name}: parser error : pruvo: {message}");
     // xmllint's reader (`--stream`) reports a document it cannot read through as an
     // unclassified error, not as `XMLLINT_ERR_RDFILE`.
     Some(if s.stream {
@@ -149,7 +175,7 @@ fn one_file(
 
 /// At most `MAX_INPUT_LEN + 1` bytes of `file`, or of standard input for `-`: enough for the gate
 /// to refuse an oversized input without it being read to its end.
-fn read_input(file: &str, stdin: &mut dyn Read) -> io::Result<Vec<u8>> {
+fn read_input(file: &OsStr, stdin: &mut dyn Read) -> io::Result<Vec<u8>> {
     let limit = u64::try_from(MAX_INPUT_LEN).map_or(u64::MAX, |n| n.saturating_add(1));
     let mut bytes = Vec::new();
     if file == "-" {
