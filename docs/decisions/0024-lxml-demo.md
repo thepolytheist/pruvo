@@ -207,6 +207,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
        any encoding declaration against them. Bytes named `UTF-8` that it would detect as
        another encoding (a UTF-16 byte order mark, or a NUL in the first four bytes) get
        `XML_ERR_INVALID_ENCODING`.
+     - **The document's encoding:** a document read with a named encoding records that name as
+       libxml2 2.15.4 does, over any declaration's: `UTF-8` for any of UTF-8's names, otherwise
+       the name as given.
      - **Converted to UTF-8 first:**
        - `UTF-16LE` or `UTF-16BE` without a byte order mark, which is how lxml passes a `str` of
          two-byte characters. Without the mark, the verified parser would read `<` followed by

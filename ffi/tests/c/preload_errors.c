@@ -269,6 +269,18 @@ int main(void) {
     if (c4->myDoc != NULL)
         xmlFreeDoc(c4->myDoc);
     xmlFreeParserCtxt(c4);
+    /* Under XML_PARSE_SAX1, the other half of the pair: libxml2 would skip the end calls. */
+    xmlSAXHandler h5;
+    memset(&h5, 0, sizeof h5);
+    xmlSAXVersion(&h5, 2);
+    h5.endElement = NULL;
+    xmlParserCtxtPtr c5 = xmlCreatePushParserCtxt(&h5, NULL, NULL, 0, NULL);
+    CHECK(c5 != NULL);
+    xmlCtxtUseOptions(c5, XML_PARSE_SAX1);
+    CHECK(xmlParseChunk(c5, "<a/>", 4, 1) == XML_ERR_ARGUMENT);
+    if (c5->myDoc != NULL)
+        xmlFreeDoc(c5->myDoc);
+    xmlFreeParserCtxt(c5);
     /* A named UTF-8 is held to: UTF-16 bytes are not read as UTF-16. */
     const char bom16[] = {(char)0xFF, (char)0xFE, '<', 0, 'a', 0, '/', 0, '>', 0};
     d = xmlCtxtReadMemory(ctxt, bom16, (int)sizeof bom16, NULL, "UTF-8", 0);
@@ -292,10 +304,17 @@ int main(void) {
     xmlChar *t = xmlNodeGetContent(xmlDocGetRootElement(d));
     CHECK(t != NULL && strcmp((const char *)t, "\xc3\xa9") == 0);
     xmlFree(t);
+    /* The document records the caller's name, as libxml2 2.15.4's does. */
+    CHECK(d->encoding != NULL && strcmp((const char *)d->encoding, "UTF-16LE") == 0);
     xmlFreeDoc(d);
     const char latin[] = "<a>\xe9</a>";
-    d = xmlCtxtReadMemory(ctxt, latin, (int)strlen(latin), NULL, "ISO-8859-1", 0);
-    CHECK(d != NULL);
+    d = xmlCtxtReadMemory(ctxt, latin, (int)strlen(latin), NULL, "latin1", 0);
+    CHECK(d != NULL && d->encoding != NULL && strcmp((const char *)d->encoding, "latin1") == 0);
+    xmlFreeDoc(d);
+    /* Any of UTF-8's names is recorded as UTF-8, over the declaration's spelling. */
+    const char decl8[] = "<?xml version='1.0' encoding='utf-8'?><a/>";
+    d = xmlCtxtReadMemory(ctxt, decl8, (int)strlen(decl8), NULL, "utf8", 0);
+    CHECK(d != NULL && d->encoding != NULL && strcmp((const char *)d->encoding, "UTF-8") == 0);
     xmlFreeDoc(d);
     d = xmlCtxtReadMemory(ctxt, good, (int)strlen(good), NULL, "Shift_JIS", 0);
     CHECK(d == NULL && ctxt->errNo == XML_ERR_UNSUPPORTED_ENCODING);

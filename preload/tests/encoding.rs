@@ -1,6 +1,6 @@
 //! Decision 0024, item 5: what each caller-named encoding gives the verified parser.
 
-use pruvo_preload::encoding::{EncodingError, prepare};
+use pruvo_preload::encoding::{EncodingError, document_name, prepare};
 
 fn utf16le(s: &str) -> Vec<u8> {
     s.encode_utf16().flat_map(u16::to_le_bytes).collect()
@@ -161,4 +161,14 @@ fn utf8_named_is_not_detected_as_another() {
             .as_ref(),
         b"\xEF\xBB\xBF<a/>"
     );
+}
+
+#[test]
+fn document_name_is_libxml2s() {
+    for n in ["UTF-8", "utf8", "Utf-8"] {
+        assert_eq!(document_name(n), "UTF-8");
+    }
+    for n in ["latin1", "UTF-16LE", "utf-16", "UTF-32BE"] {
+        assert_eq!(document_name(n), n);
+    }
 }

@@ -838,7 +838,24 @@ unsafe fn read(l: &Lib, ctxt: *mut xmlParserCtxt, req: Request<'_>) -> *mut xmlD
         }
         let outcome = catch_unwind(AssertUnwindSafe(|| decide(&req)));
         match outcome {
-            Ok(Ok((plan, _))) => replay(l, ctxt, &plan),
+            Ok(Ok((plan, _))) => {
+                replay(l, ctxt, &plan);
+                // A caller-named encoding is the one libxml2 records on the document, over any
+                // declaration's.
+                let d = (*ctxt).myDoc;
+                if !d.is_null()
+                    && let Some(n) = req.encoding
+                    && let Ok(n) = CString::new(encoding::document_name(&n.to_string_lossy()))
+                {
+                    let e = (l.strdup)(n.as_ptr().cast());
+                    if !e.is_null() {
+                        if !(*d).encoding.is_null() {
+                            (*l.free)((*d).encoding.cast());
+                        }
+                        (*d).encoding = e;
+                    }
+                }
+            }
             Ok(Err(f)) => raise(l, ctxt, f.domain, f.code, &f.message, f.str1.as_deref()),
             Err(_) => raise(
                 l,

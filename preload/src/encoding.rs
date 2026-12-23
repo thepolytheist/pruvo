@@ -72,6 +72,16 @@ fn named(name: &str) -> Option<Named> {
     })
 }
 
+/// The encoding name libxml2 2.15.4 records on a document read with the caller's `name`:
+/// `UTF-8` for any of UTF-8's names, otherwise `name` as given.
+pub fn document_name(name: &str) -> &str {
+    if named(name) == Some(Named::Utf8) {
+        "UTF-8"
+    } else {
+        name
+    }
+}
+
 /// The bytes the verified parser reads for `bytes` in the encoding `name`, if any.
 pub fn prepare<'a>(bytes: &'a [u8], name: Option<&str>) -> Result<Cow<'a, [u8]>, EncodingError> {
     let Some(name) = name else {
