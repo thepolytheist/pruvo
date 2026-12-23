@@ -154,8 +154,8 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      with an error, or by `xmlStopParser`, it returns that error until a reset. After the
      document is parsed, an empty terminating chunk keeps it and returns as before, and more
      content gets `XML_ERR_DOCUMENT_END`.
-   - **The end of a parse.** Every parse, pushed or whole, leaves the context's state
-     (`instate`) at `XML_PARSER_EOF`, as libxml2's does. libxml2's streaming reader
+   - **The end of a parse.** Every parse, pushed or whole, accepted or refused, leaves the
+     context's state (`instate`) at `XML_PARSER_EOF`, as libxml2's does at the end of a parse. libxml2's streaming reader
      (`xmlTextReader`, xmllint's `--stream`) pushes data until it sees that state. (Amended: the
      state was left as it was, and the reader never stopped.)
    - **What empties it:** `xmlCtxtReset` and `xmlFreeParserCtxt` drop the buffer, then call
@@ -189,9 +189,10 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      handler's SAX2 element callbacks are this library's own tree builders (as `xmlSAXVersion(h,
      2)` sets them), since the replay then builds the same tree; beside only the SAX1 builders
      (`xmlSAXVersion(h, 1)`) or a caller's own SAX2 callbacks the handler is refused too. lxml's handlers are SAX2 ones.
-   - **A stop requested while reading.** A read callback of `xmlCtxtReadIO`, or of a loader, that
-     calls `xmlStopParser` stops the call with that error and no document, as libxml2's parser
-     would, even when the load then fails. An IO callback that stopped is not called again.
+   - **A stop requested while reading.** A read callback of `xmlCtxtReadIO`, or of a loader's
+     input, that calls `xmlStopParser` stops the call with that error and no document, as
+     libxml2's parser would, even when the load then fails. A read callback that stopped is not
+     called again.
    - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does. On a context with a
      resource loader (`xmlCtxtSetResourceLoader`), the shim calls that loader for the main
      document, with the context's resource data (or the context itself) and the flags libxml2
@@ -205,7 +206,9 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes, and the default
      loader opens the file through the registered input callbacks. lxml 6.2.1 sets one around
      its parses. The shim reads the input it gets to its end, up to the input
-     limit, and parses those bytes. An input whose buffer converts an encoding is refused with
+     limit, and parses those bytes, under the input's own name as the document's URL, as
+     libxml2 records it: a loader may resolve the name it was given to another. An input whose
+     buffer converts an encoding is refused with
      `XML_ERR_UNSUPPORTED_ENCODING`. `xmlReadFile` reads standard input for the name `-`, as
      libxml2's does.
    - **IDs.** With `XML_PARSE_SKIP_IDS` (lxml's `collect_ids=False`), no ID is registered, as

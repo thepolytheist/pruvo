@@ -664,6 +664,8 @@ unsafe fn raise(
         let c = &mut *ctxt;
         c.wellFormed = 0;
         c.errNo = code;
+        // A refusal ends the parse, which leaves nothing to parse.
+        c.instate = XML_PARSER_EOF;
         c.nbErrors = c.nbErrors.saturating_add(1);
         c.disableSAX = if code == XML_ERR_RESOURCE_LIMIT { 2 } else { 1 };
         let file = if c.input.is_null() {
@@ -1081,7 +1083,8 @@ unsafe fn sax1_elements(l: &Lib, ctxt: *mut xmlParserCtxt) -> bool {
 /// already reported one on the context.
 type LoadError = Option<(c_int, c_int, String)>;
 
-/// At most `MAX_INPUT_LEN + 1` bytes of the document `filename`, loaded as libxml2's own
+/// At most `MAX_INPUT_LEN + 1` bytes of the document `filename`, and the name of the input
+/// they came from, loaded as libxml2's own
 /// `xmlCtxtReadFile` loads it (`xmlLoadResource` for the main document): by the context's
 /// resource loader if it has one, otherwise by the process's current external entity loader.
 /// Either may refuse the name or supply other bytes; the default entity loader opens the file
@@ -1094,7 +1097,7 @@ unsafe fn load_document(
     l: &Lib,
     ctxt: *mut xmlParserCtxt,
     filename: *const c_char,
-) -> Result<Vec<u8>, LoadError> {
+) -> Result<(Vec<u8>, Option<CString>), LoadError> {
     let oom = || {
         Some((
             XML_FROM_PARSER,
@@ -1169,9 +1172,13 @@ unsafe fn load_document(
                 ))
             });
         }
-        let bytes = drain(input);
+        // The document's URL is the input's own name, as libxml2's is: a loader may resolve the
+        // name it was given to another.
+        let name =
+            (!(*input).filename.is_null()).then(|| CStr::from_ptr((*input).filename).to_owned());
+        let bytes = drain(ctxt, input);
         (l.free_input)(input);
-        bytes
+        bytes.map(|b| (b, name))
     }
 }
 
@@ -1192,9 +1199,14 @@ fn io_error_text(code: c_int) -> String {
 /// The bytes of `input`: those already in its buffer, then those its read callback gives, up to
 /// `MAX_INPUT_LEN + 1` in all.
 ///
+/// A read callback that stops the parse (`xmlStopParser`) is not called again.
+///
 /// # Safety
-/// `input` is a parser input not yet read from.
-unsafe fn drain(input: *mut xmlParserInput) -> Result<Vec<u8>, LoadError> {
+/// `ctxt` is a parser context, and `input` is a parser input not yet read from.
+unsafe fn drain(
+    ctxt: *mut xmlParserCtxt,
+    input: *mut xmlParserInput,
+) -> Result<Vec<u8>, LoadError> {
     // SAFETY: the caller's contract: `cur..end` is the input's buffered text, and the buffer's
     // callback reads into the memory it is given.
     unsafe {
@@ -1218,7 +1230,7 @@ unsafe fn drain(input: *mut xmlParserInput) -> Result<Vec<u8>, LoadError> {
         }
         if let Some(read) = (*buf).readcallback {
             let mut chunk = vec![0u8; 1 << 16];
-            while v.len() <= MAX_INPUT_LEN {
+            while v.len() <= MAX_INPUT_LEN && (*ctxt).disableSAX == 0 {
                 // At most one byte past the limit is ever read from the source.
                 let want = (MAX_INPUT_LEN + 1 - v.len()).min(chunk.len());
                 let len = c_int::try_from(want).unwrap_or(c_int::MAX);
@@ -1338,20 +1350,25 @@ pub unsafe extern "C" fn xmlCtxtReadFile(
         // A loader's callback stopped the parse (`xmlStopParser`): its error stands, whether
         // the load then succeeded or failed.
         if (*ctxt).disableSAX != 0 {
+            (*ctxt).instate = XML_PARSER_EOF;
             return null_mut();
         }
         match loaded {
-            Ok(bytes) => read(
+            Ok((bytes, name)) => read(
                 l,
                 ctxt,
                 Request {
                     bytes: &bytes,
-                    url: filename,
+                    url: name.as_ref().map_or(filename, |n| n.as_ptr()),
                     encoding: (!encoding.is_null()).then(|| CStr::from_ptr(encoding)),
                     options,
                 },
             ),
-            Err(None) => null_mut(),
+            Err(None) => {
+                // libxml2 reported the failure on the context.
+                (*ctxt).instate = XML_PARSER_EOF;
+                null_mut()
+            }
             Err(Some((domain, code, m))) => {
                 raise(l, ctxt, domain, code, &m, None);
                 null_mut()
@@ -1516,6 +1533,7 @@ pub unsafe extern "C" fn xmlCtxtReadIO(
             close(ioctx);
         }
         if (*ctxt).disableSAX != 0 {
+            (*ctxt).instate = XML_PARSER_EOF;
             return null_mut();
         }
         if failed {
