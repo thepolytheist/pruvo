@@ -78,7 +78,12 @@
      touches `spec/`.
    - In `ffi/core/`: build the C tree with fewer allocations.
 
-   The plan's 2× target is kept, and G4 waits for it (below).
+   The plan's 2× target is kept, and G4 waits for it (below). By the profile, these fixes take
+   pruvo to about 3 to 4 times libxml2's time, not 2: pruvo runs 5.2 times libxml2's instructions
+   on the first document and 6.0 on the third, in a dozen linear passes over text held as 32-bit
+   code points. Closing the rest likely needs a fused single pass, proven equal to the spec, for
+   documents with no general entities. That is a parser design change, with its own decision
+   record, once these fixes have been measured.
 7. **In what order.**
    - PR 1: this record.
    - PR 2: the generator, the harness, `scripts/bench.sh`, the first `docs/bench.md` and
