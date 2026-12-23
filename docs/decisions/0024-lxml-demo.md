@@ -1,7 +1,9 @@
 # 0024: The lxml demo
 
 - **Status:** Accepted. Amended 2026-12-22: item 3 adds the element handlers; item 2 exports
-  them; item 5 corrects `xmlCtxtResetPush`'s failure return.
+  them; item 5 corrects `xmlCtxtResetPush`'s failure return. Amended 2026-12-23: item 4 ends
+  every parse in `XML_PARSER_EOF`; item 5 reads a file through a context's resource loader
+  instead of refusing it.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 3 (plan §7): "build lxml against the shim and run its test suite;
   publish pass/fail by category with explanations". Decision 0023 (item 11 and its last
@@ -152,6 +154,10 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      with an error, or by `xmlStopParser`, it returns that error until a reset. After the
      document is parsed, an empty terminating chunk keeps it and returns as before, and more
      content gets `XML_ERR_DOCUMENT_END`.
+   - **The end of a parse.** Every parse, pushed or whole, leaves the context's state
+     (`instate`) at `XML_PARSER_EOF`, as libxml2's does. libxml2's streaming reader
+     (`xmlTextReader`, xmllint's `--stream`) pushes data until it sees that state. (Amended: the
+     state was left as it was, and the reader never stopped.)
    - **What empties it:** `xmlCtxtReset` and `xmlFreeParserCtxt` drop the buffer, then call
      libxml2's own function.
    - **The cost:** `parse` needs the whole document, so `iterparse` and the feed parser give their
@@ -176,9 +182,6 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **What is refused:** an option outside decision 0023's honored and accepted classes, which
      gets `XML_ERR_ARGUMENT`; lxml raises it as a parse error. That covers `load_dtd`,
      `dtd_validation`, `remove_blank_text`, `recover` and `decompress`.
-     `xmlCtxtReadFile` on a context with a resource loader (`xmlCtxtSetResourceLoader`) gets
-     `XML_ERR_ARGUMENT` too: that loader decides what the document is, and the shim does not
-     reproduce how libxml2 calls it. lxml 6.2.1 sets none.
      A handler that would get SAX1 element events from libxml2's parser (the `SAX1` option, a
      handler that is not a SAX2 one, or SAX1 element callbacks and no SAX2 ones) gets
      `XML_ERR_ARGUMENT`: the replay calls only the SAX2 element callbacks, and would otherwise
@@ -189,11 +192,19 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    - **A stop requested while reading.** A read callback of `xmlCtxtReadIO`, or of a loader, that
      calls `xmlStopParser` stops the call with that error and no document, as libxml2's parser
      would, even when the load then fails. An IO callback that stopped is not called again.
-   - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does without a resource loader:
-     the shim asks the process's external entity loader (`xmlGetExternalEntityLoader`) for the
-     name, so a loader set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes,
-     and the default loader opens the file through the registered input callbacks. lxml 6.2.1
-     sets one around its parses. The shim reads the input it gets to its end, up to the input
+   - **How a file is read.** As libxml2's own `xmlCtxtReadFile` does. On a context with a
+     resource loader (`xmlCtxtSetResourceLoader`), the shim calls that loader for the main
+     document, with the context's resource data (or the context itself) and the flags libxml2
+     passes (`XML_INPUT_UNZIP`, and `XML_INPUT_NETWORK` unless `XML_PARSE_NONET`); a loader's
+     refusal is reported as libxml2 reports it, an I/O error `failed to load "…": …` with the
+     loader's code. libxml2 first looks the name up in the XML catalogs, which the shim does
+     not, and it reports a file not found as a warning, which the shim reports as an error; the
+     call returns no document either way. xmllint 2.15.4 sets such a loader. (Amended: a context
+     with a resource loader was refused with `XML_ERR_ARGUMENT`.) Without one, the shim asks the
+     process's external entity loader (`xmlGetExternalEntityLoader`) for the name, so a loader
+     set with `xmlSetExternalEntityLoader` may refuse it or supply other bytes, and the default
+     loader opens the file through the registered input callbacks. lxml 6.2.1 sets one around
+     its parses. The shim reads the input it gets to its end, up to the input
      limit, and parses those bytes. An input whose buffer converts an encoding is refused with
      `XML_ERR_UNSUPPORTED_ENCODING`. `xmlReadFile` reads standard input for the name `-`, as
      libxml2's does.

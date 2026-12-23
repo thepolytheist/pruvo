@@ -179,6 +179,9 @@ pub const XML_PARSE_CATALOG_PI: c_int = 1 << 26;
 pub const XML_PARSE_SKIP_IDS: c_int = 1 << 27;
 
 /// `xmlParserErrors` values the shim reports (`xmlerror.h`).
+/// `xmlParserInputState`'s `XML_PARSER_EOF`: nothing is left to parse.
+pub const XML_PARSER_EOF: c_int = -1;
+
 pub const XML_ERR_OK: c_int = 0;
 pub const XML_ERR_INTERNAL_ERROR: c_int = 1;
 pub const XML_ERR_NO_MEMORY: c_int = 2;
@@ -209,6 +212,19 @@ pub const XML_NS_ERR_QNAME: c_int = 202;
 pub const XML_NS_ERR_ATTRIBUTE_REDEFINED: c_int = 203;
 pub const XML_NS_ERR_COLON: c_int = 205;
 pub const XML_IO_LOAD_ERROR: c_int = 1549;
+/// The `xmlParserErrors` codes for I/O errors that a loader gives for a file (`xmlerror.h`).
+pub const XML_IO_UNKNOWN: c_int = 1500;
+pub const XML_IO_EACCES: c_int = 1501;
+pub const XML_IO_EISDIR: c_int = 1517;
+pub const XML_IO_ENAMETOOLONG: c_int = 1521;
+pub const XML_IO_ENOENT: c_int = 1524;
+pub const XML_IO_ENOTDIR: c_int = 1530;
+pub const XML_IO_NETWORK_ATTEMPT: c_int = 1543;
+/// `xmlResourceType` `XML_RESOURCE_MAIN_DOCUMENT` (`parser.h`).
+pub const XML_RESOURCE_MAIN_DOCUMENT: c_int = 1;
+/// `xmlParserInputFlags` (`parser.h`).
+pub const XML_INPUT_UNZIP: c_int = 1 << 3;
+pub const XML_INPUT_NETWORK: c_int = 1 << 4;
 /// `xmlErrorDomain` `XML_FROM_IO` (`xmlerror.h`).
 pub const XML_FROM_IO: c_int = 8;
 

@@ -41,14 +41,22 @@ static void on_node(xmlNodePtr n) {
     registered++;
 }
 
-/* A resource loader the file read must not bypass. */
+/* A resource loader, which the file read goes through as libxml2's does. It is given the
+ * context when it was set without data, as libxml2 gives it. With a text to supply, it supplies
+ * that as the main document; without, it refuses. */
 static int loads;
+static void *loader_data;
+static const char *supply;
 static xmlParserErrors loader(void *data, const char *url, const char *publicId,
                               xmlResourceType type, xmlParserInputFlags flags,
                               xmlParserInputPtr *out) {
-    (void)data; (void)url; (void)publicId; (void)type; (void)flags; (void)out;
+    (void)publicId; (void)flags;
     loads++;
-    return XML_IO_EACCES;
+    loader_data = data;
+    if (supply == NULL || type != XML_RESOURCE_MAIN_DOCUMENT)
+        return XML_IO_EACCES;
+    *out = xmlNewInputFromString(url, supply, XML_INPUT_BUF_STATIC);
+    return *out == NULL ? XML_ERR_NO_MEMORY : XML_ERR_OK;
 }
 
 /* A global entity loader: substitutes a document, or refuses. */
@@ -168,7 +176,8 @@ int main(void) {
     d = xmlCtxtReadFile(ctxt, "/nonexistent/pruvo.xml", NULL, 0);
     CHECK(d == NULL && ctxt->errNo != 0 && xmlCtxtGetLastError(ctxt)->domain == XML_FROM_IO);
 
-    /* A context with a resource loader: the file is not read behind the loader's back. */
+    /* A context with a resource loader: the loader decides what the document is, refusing it
+     * or supplying other bytes, and the file is not read behind its back. */
     char path[] = "/tmp/pruvo_preload_XXXXXX";
     int fd = mkstemp(path);
     CHECK(fd >= 0);
@@ -178,8 +187,15 @@ int main(void) {
     fclose(f);
     xmlCtxtSetResourceLoader(ctxt, loader, NULL);
     d = xmlCtxtReadFile(ctxt, path, NULL, 0);
-    CHECK(d == NULL && ctxt->errNo == XML_ERR_ARGUMENT);
-    CHECK(loads == 0);
+    CHECK(d == NULL && ctxt->errNo == XML_IO_EACCES && loads == 1 && loader_data == ctxt);
+    CHECK(xmlCtxtGetLastError(ctxt)->domain == XML_FROM_IO);
+    static int marker;
+    supply = "<from-loader/>";
+    xmlCtxtSetResourceLoader(ctxt, loader, &marker);
+    d = xmlCtxtReadFile(ctxt, path, NULL, 0);
+    CHECK(d != NULL && loads == 2 && ctxt->errNo == 0 && loader_data == &marker);
+    CHECK(strcmp((const char *)xmlDocGetRootElement(d)->name, "from-loader") == 0);
+    xmlFreeDoc(d);
     xmlCtxtSetResourceLoader(ctxt, NULL, NULL);
     d = xmlCtxtReadFile(ctxt, path, NULL, 0);
     CHECK(d != NULL);
