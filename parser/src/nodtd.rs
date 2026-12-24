@@ -27,11 +27,18 @@ use pruvo_spec::expansion::{
     measures_of, over, rt_of,
 };
 #[cfg(verus_only)]
+use pruvo_spec::expansion::{element_refs, ref_edge, ref_path};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
+use pruvo_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
 use pruvo_spec::interp::split::lemma_doc_split_unique;
 #[cfg(verus_only)]
+use pruvo_spec::interp::unread::{unread_a, unread_b};
+#[cfg(verus_only)]
 use pruvo_spec::model::Limit;
+#[cfg(verus_only)]
+use pruvo_spec::normalize::le_norm;
 #[cfg(verus_only)]
 use pruvo_spec::outcome::split_at;
 #[cfg(verus_only)]
@@ -45,6 +52,8 @@ use pruvo_spec::params::{dtd_roots, roots_text};
 #[cfg(verus_only)]
 use pruvo_spec::rules::Rule;
 use pruvo_spec::rules::WfResult;
+#[cfg(verus_only)]
+use pruvo_spec::tree::{out_of_scope_unread, reaches, unread_ref};
 use vstd::prelude::*;
 
 verus! {
@@ -323,6 +332,78 @@ pub proof fn lemma_no_exceeds(t: Seq<u32>, s: Skeleton, b: Budget)
         lemma_md_zero(t, md);
         lemma_mdf_zero(t, mdf);
         lemma_refs_measure_zero(f, ns, me);
+    }
+}
+
+/// Over an empty DTD no reference leads to another: every edge reads a replacement text.
+proof fn lemma_no_path(a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, k: nat)
+    ensures
+        !ref_path(Seq::<u32>::empty(), a, n, b, m, k),
+        reaches(Seq::<u32>::empty(), a, n, b, m) == ((a, n) == (b, m)),
+    decreases k,
+{
+    let e = Seq::<u32>::empty();
+    assert forall|a2: bool, n2: Seq<u32>| !ref_edge(e, a, n, a2, n2) by {}
+    if k > 1 {
+        assert forall|a2: bool, n2: Seq<u32>| !(ref_edge(e, a, n, a2, n2) && ref_path(e, a2, n2, b, m, (k - 1) as nat)) by {}
+    }
+    assert forall|k2: nat| !#[trigger] ref_path(e, a, n, b, m, k2) by {
+        if k2 > 1 {
+            assert forall|a2: bool, n2: Seq<u32>| !(ref_edge(e, a, n, a2, n2) && ref_path(e, a2, n2, b, m, (k2 - 1) as nat)) by {}
+        }
+    }
+}
+
+/// An empty internal subset has no default values (`params::dtd_roots`).
+proof fn lemma_no_roots(sa: bool)
+    ensures
+        dtd_roots(sa, Seq::<u32>::empty()).len() == 0,
+{
+    let e = Seq::<u32>::empty();
+    lemma_dtd_read_empty(sa);
+    let fr = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, e) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, e) is Fuel;
+    assert(roots_text(fr, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), e) =~= Seq::<pruvo_spec::params::DefaultRoot>::empty());
+}
+
+/// **Rule `OUT-OF-SCOPE-UNREAD-ENTITY` without a document type declaration**: it holds exactly
+/// when a reference of the document element `ns` names no predefined entity. Over an empty DTD
+/// nothing else is unread, nothing is reached through a replacement text, and no default value
+/// applies. Entity Declared, earlier in the cascade, fails on exactly those documents.
+pub proof fn lemma_oos_nodtd(s0: Seq<u32>, s: Skeleton, ns: Seq<RefT>)
+    requires
+        no_doctype(le_norm(s0), s),
+        element_refs()(le_norm(s0).subrange(s.body.el_start as int, s.body.el_end as int), ns),
+    ensures
+        out_of_scope_unread(s0) == exists|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1),
+{
+    let t = le_norm(s0);
+    let e = Seq::<u32>::empty();
+    let i = s.body.el_start as int;
+    let j = s.body.el_end as int;
+    let sa = doc_standalone(t);
+    lemma_subset_of(t, s);
+    assert(split_at(t, e, i, j));
+    crate::oosb::lemma_oos_split(s0, e, i, j);
+    lemma_dtd_text_empty(t);
+    lemma_no_roots(sa);
+    assert(!unread_b(t, e, i, j));
+    pruvo_spec::interp::refscan::lemma_refs_scan();
+    if unread_a(t, e, i, j) {
+        let (ns2, k, a, n) = choose|ns2: Seq<RefT>, k: int, a: bool, n: Seq<u32>|
+            #![trigger element_refs()(t.subrange(i, j), ns2), ns2[k], reaches(e, ns2[k].0, ns2[k].1, a, n)]
+            element_refs()(t.subrange(i, j), ns2) && 0 <= k < ns2.len() && reaches(e, ns2[k].0, ns2[k].1, a, n) && unread_ref(e, n);
+        crate::docroots::lemma_element_refs_unique(t.subrange(i, j), ns, ns2);
+        lemma_no_path(ns2[k].0, ns2[k].1, a, n, 0);
+        lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+        assert(0 <= k < ns.len() && !predefined_entity(ns[k].1));
+    }
+    if exists|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1) {
+        let k = choose|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1);
+        lemma_no_path(ns[k].0, ns[k].1, ns[k].0, ns[k].1, 0);
+        lemma_empty_declares_none(ns[k].1, pruvo_spec::entities::unparsed_def());
+        assert(unread_ref(e, ns[k].1));
+        assert(reaches(e, ns[k].0, ns[k].1, ns[k].0, ns[k].1));
+        assert(unread_a(t, e, i, j));
     }
 }
 
