@@ -34,20 +34,8 @@ pub fn copy_span(t: &[u32], a: usize, b: usize) -> (r: (Vec<u32>, Ghost<nat>))
         r.0@ == t@.subrange(a as int, b as int),
         r.1@ <= 4 * (b - a) + 16,
 {
-    let mut v: Vec<u32> = Vec::new();
-    let mut i = a;
-    while i < b
-        invariant
-            a <= i <= b <= t@.len(),
-            v@ == t@.subrange(a as int, i as int),
-        decreases b - i,
-    {
-        v.push(t[i]);
-        i += 1;
-        proof {
-            assert(v@ =~= t@.subrange(a as int, i as int));
-        }
-    }
+    // One allocation and one copy of the `b - a` characters, within the cost.
+    let v = vstd::slice::slice_to_vec(vstd::slice::slice_subrange(t, a, b));
     (v, Ghost((4 * (b - a) + 16) as nat))
 }
 

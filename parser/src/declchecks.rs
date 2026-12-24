@@ -39,7 +39,6 @@ use crate::rgraph::esum;
 use crate::rgraph::{build_graph, span_nodes};
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, graph_at, lemma_refs_unique, lemma_rt_of, node, path_ctx, rw};
-use crate::rtrefs::scan_p;
 use crate::rtrefs::{Spans, refs_of};
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
@@ -62,7 +61,6 @@ use pruvo_spec::interp::bind::atoms;
 #[cfg(verus_only)]
 use pruvo_spec::interp::refgraph::{graph_ok, reach_from};
 use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
@@ -661,8 +659,8 @@ pub fn raw_graph(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv
 /// whose size bounds the cost. The graph, the search from the element's references, and the two checks.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
-#[allow(clippy::type_complexity)]
-pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+pub fn doc_declared(t: &[u32], i: usize, j: usize, sp: &Spans, tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
     bool,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
@@ -671,6 +669,7 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gn
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
+        crate::rtrefs::el_spans(t@.subrange(i as int, j as int), sp@),
         tree_in(tr, gnm, tv),
         n == gnm.len(),
     ensures
@@ -692,20 +691,21 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, tr: &Tree, n: usize, Ghost(gn
         }
     }
     let el = slice_subrange(t, i, j);
-    let (sp, Ghost(c1)) = scan_p(el, ScX::Content, false);
+    // The element's spans, as `docroots::doc_roots` found them.
+    let ghost c1: nat = 0;
     let ghost ns = spans_view(el@, sp@);
     proof {
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    let (roots, Ghost(c2)) = span_nodes(el, &sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1));
+    let (roots, Ghost(c2)) = span_nodes(el, sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < rg.gr.adj@.len() by {
             reveal(path_ctx);
         }
     }
     let (marks, Ghost(c3)) = reach_marks(rg.gr.adj.as_slice(), roots.as_slice());
-    let (r0, Ghost(c4)) = refs_declared(el, &sp, &rg.gn.names);
+    let (r0, Ghost(c4)) = refs_declared(el, sp, &rg.gn.names);
     let (r1, Ghost(c5)) = nodes_declared_x(rg.rts.as_slice(), marks.as_slice(), &rg.gn.names);
     proof {
         lemma_all_declared(&rg.gr, rg.rts@, &rg.g, x1, bs, ns, roots@, marks@, &rg.gn.names);

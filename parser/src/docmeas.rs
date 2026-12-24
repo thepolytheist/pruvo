@@ -15,7 +15,6 @@ use crate::norec::norec_all;
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::{esum, graph_at, names_ok, path_ctx, rw};
-use crate::rtrefs::scan_p;
 #[cfg(verus_only)]
 use crate::rtrefs::spans_view;
 #[cfg(verus_only)]
@@ -39,7 +38,6 @@ use pruvo_spec::interp::measure::{
     caps_of, caps_ok, comb, cv, le_c, lemma_comb_summ, lemma_summ_over, msr, summ_ok, sv,
 };
 use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
@@ -63,6 +61,7 @@ pub fn elem_meas(
     t: &[u32],
     i: usize,
     j: usize,
+    sp: &crate::rtrefs::Spans,
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &Names,
@@ -75,6 +74,7 @@ pub fn elem_meas(
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
+        crate::rtrefs::el_spans(t@.subrange(i as int, j as int), sp@),
         path_ctx(gr, rts@, g, o, bs),
         esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
         names_ok(nl, ids@, g, o),
@@ -91,7 +91,8 @@ pub fn elem_meas(
         ),
 {
     let el = slice_subrange(t, i, j);
-    let (sp, Ghost(c0)) = scan_p(el, ScX::Content, false);
+    // The element's spans, as `docroots::doc_roots` found them.
+    let ghost c0: nat = 0;
     let ghost ns = spans_view(el@, sp@);
     proof {
         lemma_refs_scan();
@@ -104,7 +105,7 @@ pub fn elem_meas(
             reveal(graph_at);
         }
     }
-    let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_roots(el, &sp, gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
+    let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_roots(el, sp, gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
     proof {
         if m is None {
             assert(crate::norec::nr_ctx(gr, rts@, g, o, bs, ns, roots, marks)) by {

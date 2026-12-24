@@ -555,7 +555,7 @@ pub fn doc_checks(
     ext: &Names,
     Ghost(o): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (res: (Vec<bool>, bool, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>, Vec<usize>))
+) -> (res: (Vec<bool>, bool, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>, Vec<usize>, Vec<(bool, usize, usize)>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
@@ -569,6 +569,9 @@ pub fn doc_checks(
         // The element's roots (`docroots::doc_roots`), handed back for the stages after expansion.
         crate::rgraph::edges_ok(res.6@, res.4@, g),
         res.6@.len() <= j - i,
+        // And its spans, which the stages after it read in place of scanning the element again.
+        crate::rtrefs::el_spans(t@.subrange(i as int, j as int), res.7@),
+        res.4@ == crate::rtrefs::spans_view(t@.subrange(i as int, j as int), res.7@),
         res.0@.len() == 4,
         forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.4@),
         res.1 == none_bound(o, res.4@, unparsed_def(), false),
@@ -583,7 +586,7 @@ pub fn doc_checks(
             rts@.len() as int,
         ) * (20 * rts@.len() + 10 * rw(rts@, rts@.len() as int) + 5),
 {
-    let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
+    let (roots, Ghost(ns), Ghost(c0), sp) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
     proof {
         crate::docroots::lemma_graph_ok(gr, rts@, g);
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {
@@ -618,7 +621,7 @@ pub fn doc_checks(
             by (nonlinear_arith);
     }
     let (nr, Ghost(c7)) = nr_check(gr, rts, marks.as_slice(), g, Ghost(o), Ghost(bs), Ghost(ns), Ghost(roots@));
-    (ok, pe, ne, nr, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + 1) as nat), roots)
+    (ok, pe, ne, nr, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + 1) as nat), roots, sp)
 }
 
 } // verus!

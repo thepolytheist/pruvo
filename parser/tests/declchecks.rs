@@ -11,7 +11,7 @@ mod common;
 use pruvo_parser::bind::bind_read;
 use pruvo_parser::declchecks::doc_declared;
 use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
-use pruvo_spec::interp::refscan::{element_refs_of, rt_refs_of};
+use pruvo_spec::interp::refscan::{ScX, element_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
@@ -34,10 +34,13 @@ fn both(t: &[u32]) -> Option<(bool, bool)> {
         return None;
     }
     let (i, j) = (s.body.el_start, s.body.el_end);
+    // The element's spans, which `docroots::doc_roots` hands on in the parser.
+    let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
     let (ours, _, _, _) = doc_declared(
         t,
         i,
         j,
+        &sp,
         &out.tr,
         out.ge.gk.len(),
         Ghost::assume_new(),

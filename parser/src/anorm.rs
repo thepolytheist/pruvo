@@ -825,7 +825,8 @@ pub fn att_norm_x(
         lemma_covers(nl, ids@, g, rts@, x, bs);
     }
     let inside = slice_subrange(v, 1, v.len() - 1);
-    let mut u: Vec<u32> = Vec::new();
+    // Room for the value as written, which it is unless its references expand it.
+    let mut u: Vec<u32> = Vec::with_capacity(inside.len());
     let (ok, Ghost(sz), Ghost(c1), Ghost(nm)) = norm_into(inside, fa, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
     proof {
         assert(inside@ =~= v@.subrange(1, v@.len() - 1));
@@ -1110,7 +1111,8 @@ pub fn att_norm_plain(
         assert forall|n: Seq<u32>, t: Seq<u32>| !#[trigger] e(n, t) by {}
     }
     let inside = slice_subrange(v, 1, v.len() - 1);
-    let mut u: Vec<u32> = Vec::new();
+    // Room for the value as written, which it is unless its references expand it.
+    let mut u: Vec<u32> = Vec::with_capacity(inside.len());
     let (ok, Ghost(sz), Ghost(c1), Ghost(_nm)) = norm_into(inside, 0, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
     proof {
         assert(inside@ =~= v@.subrange(1, v@.len() - 1));

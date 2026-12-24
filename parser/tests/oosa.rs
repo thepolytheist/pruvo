@@ -35,13 +35,26 @@ fn agree(t: &[u32]) -> Option<bool> {
     if e.is_some() || !matches!(rb, ReadBX::Ok(..)) {
         return None;
     }
-    let (xg, _, _) = doc_graph(
+    let (mut xg, _, _) = doc_graph(
         &d,
         Ghost::assume_new(),
         Ghost::assume_new(),
         Ghost::assume_new(),
         Ghost::assume_new(),
     );
+    // The document element's roots and spans, as `xresult::ref_checks` puts them in the graph.
+    let (roots, rns, _, spans) = pruvo_parser::docroots::doc_roots(
+        t,
+        s.body.el_start,
+        s.body.el_end,
+        &xg.gn.names,
+        xg.gn.ids.as_slice(),
+        &d.ge,
+        Ghost::assume_new(),
+    );
+    xg.roots = roots;
+    xg.rns = rns;
+    xg.spans = spans;
     let (ours, _) = unread_a_x(
         t,
         &s,

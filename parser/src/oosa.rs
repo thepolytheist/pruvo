@@ -33,7 +33,6 @@ use crate::rgraph::rw;
 use crate::rgraph::span_nodes;
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, lemma_rt_of, node, path_ctx, tab_ok};
-use crate::rtrefs::scan_p;
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
 use crate::skeleton::Skeleton;
@@ -68,7 +67,6 @@ use pruvo_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use pruvo_spec::interp::refgraph::reach_from;
 use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
 use pruvo_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
@@ -429,6 +427,7 @@ pub open spec fn unread_a_cost(l: int, n: int, w: int, lg: int) -> int {
 #[allow(clippy::too_many_arguments)]
 pub fn unread_reach(
     el: &[u32],
+    sp: &crate::rtrefs::Spans,
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &Names,
@@ -439,6 +438,7 @@ pub fn unread_reach(
 ) -> (r: (bool, Ghost<Seq<RefT>>, Ghost<nat>))
     requires
         p_element()(el@),
+        crate::rtrefs::el_spans(el@, sp@),
         path_ctx(gr, rts@, g, o, bs),
         crate::rgraph::names_ok(nl, ids@, g, o),
         crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
@@ -457,18 +457,19 @@ pub fn unread_reach(
             reveal(crate::rgraph::graph_at);
         }
     }
-    let (sp, Ghost(c1)) = scan_p(el, ScX::Content, false);
+    // The element's spans, as `docroots::doc_roots` found them.
+    let ghost c1: nat = 0;
     let ghost ns = spans_view(el@, sp@);
     proof {
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    let (roots, Ghost(c2)) = span_nodes(el, &sp, nl, ids, g, Ghost(o));
+    let (roots, Ghost(c2)) = span_nodes(el, sp, nl, ids, g, Ghost(o));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {}
     }
     let (marks, Ghost(c3)) = reach_marks(gr.adj.as_slice(), roots.as_slice());
-    let (r0, Ghost(c4)) = refs_declared(el, &sp, nl);
+    let (r0, Ghost(c4)) = refs_declared(el, sp, nl);
     let (r1, Ghost(c5)) = nodes_declared_x(rts, marks.as_slice(), nl);
     let (r2, Ghost(c6)) = all_rt_x(rts, marks.as_slice());
     proof {
@@ -478,6 +479,7 @@ pub fn unread_reach(
         crate::declchecks::lemma_all_declared(gr, rts@, g, o, bs, ns, roots@, marks@, nl);
         lemma_unread_a_checks(gr, rts@, g, o, bs, ns, roots@, marks@, nl, ids@);
         assert(ns.len() == sp@.len());
+        assert(r0 == forall|k: int| 0 <= k < ns.len() ==> crate::declchecks::dn(nl, #[trigger] ns[k].1));
         crate::declchecks::lemma_rw_mono(rts@, 0, rts@.len() as int);
         lemma_unread_cost(
             el@.len() as int,
@@ -495,7 +497,14 @@ pub fn unread_reach(
             crate::rgraph::esum(gr.adj@, gr.adj@.len() as int),
         );
     }
-    (!(r0 && r1 && r2), Ghost(ns), Ghost(c1 + c2 + c3 + c4 + c5 + c6 + 1))
+    // The postcondition, stated of the tuple returned: the solver does not find it on its own.
+    let out = (!(r0 && r1 && r2), Ghost(ns), Ghost(c1 + c2 + c3 + c4 + c5 + c6 + 1));
+    proof {
+        assert(out.1@ == ns);
+        assert(out.0 == exists|a: bool, n: Seq<u32>| #[trigger] root_reach(o, out.1@, a, n) && unread_ref(o, n));
+        assert(element_refs()(el@, out.1@));
+    }
+    out
 }
 
 /// **Part (A) of `OUT-OF-SCOPE-UNREAD-ENTITY`** (`interp::unread::unread_a`) at the document's split,
@@ -511,6 +520,7 @@ pub fn unread_a_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): Gh
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o, d),
         xgraph_ok(d, o, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
     ensures
         r.0 == unread_a(t@, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int),
         r.1@ <= unread_a_cost(
@@ -528,7 +538,10 @@ pub fn unread_a_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): Gh
         lemma_unread_ctx(t@, *s, b, o, d, xg, bs);
     }
     let el = slice_subrange(t, s.body.el_start, s.body.el_end);
-    let (r, Ghost(ns), Ghost(c)) = unread_reach(el, &xg.gr, xg.rts.as_slice(), &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o), Ghost(bs));
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
+    let (r, Ghost(ns), Ghost(c)) = unread_reach(el, &xg.spans, &xg.gr, xg.rts.as_slice(), &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o), Ghost(bs));
     proof {
         reveal(unread_a);
         lemma_unread_a_reach(t@, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int, ns);

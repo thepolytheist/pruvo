@@ -189,6 +189,16 @@ pub open spec fn spans_view(s: Seq<u32>, v: Seq<(bool, usize, usize)>) -> Seq<Re
     v.map_values(|p: (bool, usize, usize)| (p.0, s.subrange(p.1 as int, p.2 as int)))
 }
 
+/// `v` is what `scan_p` returns for the document element `s` (from `Content`, character
+/// references not read as references): the spans whose view is the scan's references, each within
+/// `s`, at most one per character and no longer in all than `s`.
+pub open spec fn el_spans(s: Seq<u32>, v: Seq<(bool, usize, usize)>) -> bool {
+    &&& spans_view(s, v) == scan(false, sc_view(ScX::Content, s, 0), s).1
+    &&& forall|k: int| 0 <= k < v.len() ==> (#[trigger] v[k]).1 <= v[k].2 <= s.len()
+    &&& v.len() <= s.len()
+    &&& ssum(v) <= s.len()
+}
+
 /// The machine's state `q` at `i` in `s` is one `step_p` reads: its counts are small, and a
 /// reference being read follows its `&`.
 pub open spec fn sc_okp(q: ScX, s: Seq<u32>, i: int) -> bool {
