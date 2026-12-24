@@ -74,7 +74,9 @@ def main():
             case, timer = label.rsplit("/", 1)
             times[(case, timer)].append(int(ns))
             rows.append((case, timer, int(run), int(ns)))
-    with open(tsv_path, "w", encoding="utf-8") as f:
+    # Both files are written beside their destinations and moved into place last, so the summary
+    # and its raw times always come from the same run.
+    with open(tsv_path + ".tmp", "w", encoding="utf-8") as f:
         f.write("case\ttimer\trun\tnanoseconds\n")
         for case, timer, run, ns in rows:
             f.write(f"{case}\t{timer}\t{run}\t{ns}\n")
@@ -176,8 +178,10 @@ def main():
             p = os.path.join(corpus, f"{kind}-{size}.xml")
             md.append(f"| `{kind}-{size}.xml` | {os.path.getsize(p)} | `{sha256(p)}` |")
     md.append("")
-    with open(md_path, "w", encoding="utf-8") as f:
+    with open(md_path + ".tmp", "w", encoding="utf-8") as f:
         f.write("\n".join(md))
+    os.replace(tsv_path + ".tmp", tsv_path)
+    os.replace(md_path + ".tmp", md_path)
 
 
 if __name__ == "__main__":

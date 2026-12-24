@@ -38,7 +38,9 @@ if [[ "${1:-}" == --manifest ]]; then
     "$work/readmem-libxml2" check "${all[@]}" > "$work/rejected-libxml2" 2>/dev/null
     "$work/readmem-pruvo" check "${all[@]}" > "$work/rejected-pruvo" 2>/dev/null )
   printf '%s\n' "${all[@]}" | LC_ALL=C sort \
-    | comm -23 - <(LC_ALL=C sort -u "$work/rejected-libxml2" "$work/rejected-pruvo") > bench/small.txt
+    | comm -23 - <(LC_ALL=C sort -u "$work/rejected-libxml2" "$work/rejected-pruvo") > "$work/small.txt"
+  # Replaced whole, so an interrupted refresh leaves the reviewed manifest as it was.
+  mv "$work/small.txt" bench/small.txt
   echo "bench/small.txt: $(wc -l < bench/small.txt) suite documents both accept"
   exit 0
 fi
