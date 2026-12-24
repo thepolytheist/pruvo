@@ -547,7 +547,13 @@ fn merge(t: &[u32], v: &[Att], sa: Vec<usize>, sb: Vec<usize>, Ghost(a): Ghost<i
         sorted_perm(t@, v@, r.0@, a, b),
         r.1@ <= wsum(v@, sa@) + wsum(v@, sb@) + 8 * (b - a) + 16,
 {
-    let mut out: Vec<usize> = Vec::new();
+    // Room for both lists at once: the pushes below never grow it. They hold `b - a` indices of `v`.
+    #[allow(unused_variables)] // read by the proof below: the indices fit
+    let n = v.len();
+    proof {
+        assert(sa@.len() + sb@.len() == b - a && b <= n);
+    }
+    let mut out: Vec<usize> = Vec::with_capacity(sa.len() + sb.len());
     let mut i: usize = 0;
     let mut j: usize = 0;
     let ghost mut cost: nat = 16;

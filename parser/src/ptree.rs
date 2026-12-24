@@ -139,6 +139,8 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         proof {
             assert(v0 == m[m.len() - 1]->Text_0);
         }
+        // Room for the characters added: the pushes below never grow it.
+        v.reserve(b - a);
         let mut q = a;
         while q < b
             invariant
@@ -171,7 +173,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         }
         Ghost((2 * (b - a) + 4) as nat)
     } else {
-        let mut v: Vec<u32> = Vec::new();
+        let mut v: Vec<u32> = Vec::with_capacity(b - a);
         let mut q = a;
         while q < b
             invariant
