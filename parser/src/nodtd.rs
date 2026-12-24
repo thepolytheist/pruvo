@@ -20,6 +20,8 @@ use pruvo_spec::dtd::{p_int_subset, spec_int_subset_result, wfc_pes_in_internal_
 #[cfg(verus_only)]
 use pruvo_spec::element::p_element;
 #[cfg(verus_only)]
+use pruvo_spec::entities::element_in;
+#[cfg(verus_only)]
 use pruvo_spec::entities::{
     declared_names, ge_binds, ge_decl_def, ge_decl_named, ge_declared_in, int_subset_without_ge,
     not_bound, predefined_entity,
@@ -43,7 +45,11 @@ use pruvo_spec::interp::unread::{unread_a, unread_b};
 #[cfg(verus_only)]
 use pruvo_spec::model::Limit;
 #[cfg(verus_only)]
+use pruvo_spec::namespaces::{ns_p_nc_name, ns_p_qname};
+#[cfg(verus_only)]
 use pruvo_spec::normalize::le_norm;
+#[cfg(verus_only)]
+use pruvo_spec::nsnames::{decls_n, dtd_ncnames, dtd_qnames, names_of};
 #[cfg(verus_only)]
 use pruvo_spec::outcome::split_at;
 #[cfg(verus_only)]
@@ -500,6 +506,34 @@ pub proof fn lemma_oos_nodtd(s0: Seq<u32>, s: Skeleton, ns: Seq<RefT>)
         assert(unread_ref(e, ns[k].1));
         assert(reaches(e, ns[k].0, ns[k].1, ns[k].0, ns[k].1));
         assert(unread_a(t, e, i, j));
+    }
+}
+
+/// **The DTD side of `NS-P-7-QNAME` and `NS-P-4-NCNAME` without a document type declaration**
+/// (`nsnames::dtd_qnames`, `dtd_ncnames`): with no `doctypedecl` and an empty internal subset,
+/// the first always holds, and the second is that the names of the document element's entity
+/// references match [4] `NCName`.
+pub proof fn lemma_ns_dtd_nodtd(t: Seq<u32>, s: Skeleton)
+    requires
+        no_doctype(t, s),
+    ensures
+        forall|x: Seq<u32>, i: int, j: int| #[trigger] split_at(t, x, i, j) ==> dtd_qnames(t, x, i),
+        forall|x: Seq<u32>, i: int, j: int| #[trigger] split_at(t, x, i, j) ==> dtd_ncnames(t, x, i, j) == element_in(
+            names_of(ns_p_nc_name()),
+        )(t.subrange(s.body.el_start as int, s.body.el_end as int)),
+{
+    let e = Seq::<u32>::empty();
+    let x1 = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    lemma_subset_of(t, s);
+    assert(split_at(t, x1, s.body.el_start as int, s.body.el_end as int));
+    lemma_split_nodtd(t, s, x1, s.body.el_start as int, s.body.el_end as int);
+    crate::nsstage::lemma_prolog_qname(t, s, 0, 0);
+    lemma_dtd_text_empty(t);
+    assert(decls_n(ns_p_qname(), pruvo_spec::names::p_name_grammar())(e));
+    assert(decls_n(pruvo_spec::names::p_name_grammar(), ns_p_nc_name())(e));
+    assert forall|x: Seq<u32>, i: int, j: int| #[trigger] split_at(t, x, i, j) implies dtd_qnames(t, x, i) && dtd_ncnames(t, x, i, j)
+        == element_in(names_of(ns_p_nc_name()))(t.subrange(s.body.el_start as int, s.body.el_end as int)) by {
+        lemma_split_nodtd(t, s, x, i, j);
     }
 }
 
