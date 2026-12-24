@@ -727,6 +727,16 @@ proof fn lemma_constraint_names(t: Seq<u32>)
     reveal(pruvo_spec::interp::entities::constraint);
 }
 
+/// A document without a document type declaration splits at its skeleton, with an empty subset.
+proof fn lemma_split_exists(t: Seq<u32>, sk: Skeleton)
+    requires
+        no_doctype(t, sk),
+    ensures
+        split_at(t, Seq::<u32>::empty(), sk.body.el_start as int, sk.body.el_end as int),
+{
+    lemma_subset_of(t, sk);
+}
+
 /// A document without a document type declaration is a [1] `document`.
 proof fn lemma_p_document(t: Seq<u32>, s: Skeleton)
     requires
@@ -735,6 +745,98 @@ proof fn lemma_p_document(t: Seq<u32>, s: Skeleton)
         pruvo_spec::document::p_document()(t),
 {
     lemma_subset_of(t, s);
+}
+
+/// **The outcome of a document without a document type declaration**: the cascade of
+/// `outcome::spec_document_result` with what an empty DTD settles taken out. No internal-subset
+/// rule fails, expansion can fail only by Legal Character or Entity Declared on the document
+/// element's own references `ns`, Element Type Match in replacement texts holds, the DTD side of
+/// the namespace name rules is the element's reference names, and no limit of the tree is
+/// reached. The skeleton `sk` is the document's (`no_doctype(le_norm(s), sk)`).
+pub open spec fn nodtd_result(s: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq<RefT>) -> pruvo_spec::model::Outcome {
+    use pruvo_spec::model::Outcome;
+    use pruvo_spec::entities::*;
+    let t = le_norm(s);
+    let el = t.subrange(sk.body.el_start as int, sk.body.el_end as int);
+    if !cat(pruvo_spec::prolog::p_prolog(), cat(pruvo_spec::element::wfc_element_type_match(), star(pruvo_spec::prolog::p_misc())))(t) {
+        Outcome::NotWellFormed(Rule::WfcElementTypeMatch)
+    } else if !cat(pruvo_spec::prolog::p_prolog(), cat(pruvo_spec::element::wfc_unique_att_spec(), star(pruvo_spec::prolog::p_misc())))(t) {
+        Outcome::NotWellFormed(Rule::WfcUniqueAttSpec)
+    } else if !wfc_entity_declared()(t) {
+        Outcome::NotWellFormed(Rule::WfcEntityDeclared)
+    } else if !wfc_parsed_entity()(t) {
+        Outcome::NotWellFormed(Rule::WfcParsedEntity)
+    } else if !wfc_no_external_entity_references()(t) {
+        Outcome::NotWellFormed(Rule::WfcNoExternalEntityReferences)
+    } else if !wfc_no_lt_in_attribute_values()(t) {
+        Outcome::NotWellFormed(Rule::WfcNoLtInAttributeValues)
+    } else if !nd_ok(1, t, sk, ns) {
+        Outcome::NotWellFormed(Rule::WfcLegalCharacter)
+    } else if !nd_ok(5, t, sk, ns) {
+        Outcome::NotWellFormed(Rule::WfcEntityDeclared)
+    } else if !(forall|e: pruvo_spec::tree::RawElement| #[trigger] pruvo_spec::tree::doc_tree(s, e) ==> pruvo_spec::namespaces::tree_qnames(e)) {
+        Outcome::NotWellFormed(Rule::NsP7QName)
+    } else if !(element_in(names_of(ns_p_nc_name()))(el) && (forall|e: pruvo_spec::tree::RawElement|
+        #[trigger] pruvo_spec::tree::doc_tree(s, e) ==> pruvo_spec::namespaces::tree_pi_targets(e)) && (forall|d: pruvo_spec::model::Document|
+        #[trigger] pruvo_spec::docmodel::doc_model(s, d) ==> pruvo_spec::namespaces::misc_pi_targets(d.misc_before_root)
+            && pruvo_spec::namespaces::misc_pi_targets(d.misc_after_root))) {
+        Outcome::NotWellFormed(Rule::NsP4NcName)
+    } else if exists|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1) {
+        Outcome::NotWellFormed(Rule::OutOfScopeUnreadEntity)
+    } else if pruvo_spec::outcome::nsc_rule_of(s) is Some {
+        Outcome::NotWellFormed(pruvo_spec::outcome::nsc_rule_of(s)->Some_0)
+    } else {
+        Outcome::Accepted(pruvo_spec::outcome::document_of(s))
+    }
+}
+
+/// **`nodtd_result` is the spec's outcome** (`outcome::spec_document_result`) for a document
+/// without a document type declaration.
+#[verifier::spinoff_prover]
+pub proof fn lemma_document_nodtd(s0: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq<RefT>)
+    requires
+        no_doctype(le_norm(s0), sk),
+        element_refs()(le_norm(s0).subrange(sk.body.el_start as int, sk.body.el_end as int), ns),
+    ensures
+        pruvo_spec::outcome::spec_document_result(s0, b) == nodtd_result(s0, sk, b, ns),
+{
+    hide(no_doctype);
+    hide(element_refs);
+    hide(nd_ok);
+    hide(pruvo_spec::expansion::spec_expansion_result);
+    hide(pruvo_spec::tree::entities_element_type_match);
+    hide(out_of_scope_unread);
+    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(dtd_qnames);
+    hide(dtd_ncnames);
+    hide(pruvo_spec::outcome::nsc_rule_of);
+    hide(pruvo_spec::outcome::document_of);
+    hide(pruvo_spec::dtd::spec_int_subset_result);
+    hide(pruvo_spec::outcome::subset_of);
+    hide(pruvo_spec::document::p_document);
+    hide(cat);
+    hide(star);
+    hide(pruvo_spec::entities::wfc_entity_declared);
+    hide(pruvo_spec::entities::wfc_parsed_entity);
+    hide(pruvo_spec::entities::wfc_no_external_entity_references);
+    hide(pruvo_spec::entities::wfc_no_lt_in_attribute_values);
+    hide(pruvo_spec::tree::doc_tree);
+    hide(pruvo_spec::docmodel::doc_model);
+    hide(pruvo_spec::namespaces::tree_qnames);
+    hide(pruvo_spec::namespaces::tree_pi_targets);
+    hide(pruvo_spec::namespaces::misc_pi_targets);
+    hide(element_in);
+    hide(split_at);
+    hide(le_norm);
+    let t = le_norm(s0);
+    lemma_p_document(t, sk);
+    lemma_subset_empty(t, sk);
+    lemma_expansion_nodtd(t, sk, b, ns);
+    lemma_etm_nodtd(s0, sk);
+    lemma_ns_dtd_nodtd(t, sk);
+    lemma_oos_nodtd(s0, sk, ns);
+    lemma_no_tree_exceeds(t, sk, b);
+    lemma_split_exists(t, sk);
 }
 
 } // verus!
