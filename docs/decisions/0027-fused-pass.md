@@ -1,7 +1,10 @@
 # 0027: A fused pass for documents without a document type declaration
 
 - **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#238). Amended 2026-12-24: item 1's dispatch
-  is made by the fused pass itself, and item 7's PR 2 carries only the lemma (see item 7).
+  is made by the fused pass itself, and item 7's PR 2 carries only the lemma (see item 7). Amended
+  again in PR 3: the dispatch is in the staged cascade, after the recognizer, and PR 3 leaves out
+  the checks a document without a `doctypedecl` cannot fail instead of writing a new grammar
+  pass (see item 7).
 - **Date:** 2026-12-24
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md), item 6: "Closing the rest likely needs a fused single pass, proven
@@ -133,7 +136,18 @@
      dispatch made by the fused pass, a fused entry that returned the staged result would only call
      the staged path, so the dispatch lands in PR 3 with the pass. Behavior is unchanged.)
    - PR 3: the pass's grammar and the XML 1.0 constraints, proven against the simplified cascade
-     through the tree's limits.
+     through the tree's limits. (Amended: the recognizer of decision 0018 stays, since its
+     skeleton is what the stages after the cascade read. The cascade branches on the skeleton's
+     `doctypedecl`. Without one it leaves out the kind walk, the checks of replacement texts,
+     Element Type Match in replacement texts and the tree's limits, each proven to hold by the
+     lemmas of `nodtd.rs`, and checks expansion with `ndx::nodtd_expansion`: Legal Character and
+     Entity Declared on the document element's own references, with the same state and cost bound
+     as `expansion_state`. Two exec speedups come with it: the reference scan skips the runs its
+     state stays in (`rtrefs::skip_quiet`), and two attribute names are compared without
+     sorting. On the large benchmark document the parse goes from 1.045 G to 0.889 G instructions,
+     against libxml2's 0.42 G. The rest of the gap is after the cascade: the tree walk, namespace
+     processing and the model, about 0.5 G, which PR 4 takes up. A single fused loop is still the
+     route if those stages cannot be made fast enough apart.)
    - PR 4: the namespace constraints in the same loop, then the model built from its events after
      acceptance, and the switch-over, with `docs/bench.md` regenerated.
 
