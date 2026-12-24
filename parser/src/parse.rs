@@ -120,6 +120,8 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
     ensures
         crate::theorems::parse_contract(x@, b, r.0, r.1@),
 {
+    // The expansion stage's state is only handed through here: its facts stay folded.
+    hide(crate::xoutcome::xstate_ok);
     let ghost big = x@.len() + b.max_size + b.max_count + 1;
     proof {
         crate::xcost::lemma_lg_mono(1, big as nat);

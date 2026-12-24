@@ -17,6 +17,7 @@ use pruvo_parser::rgraph::build_graph;
 use pruvo_spec::expansion::Budget;
 use pruvo_spec::interp::entities::{doc_summary, flags_of};
 use pruvo_spec::interp::params::ReadBX;
+use pruvo_spec::interp::refscan::ScX;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -64,10 +65,13 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
             b.max_count as u128 + 1,
             b.max_size as u128 + 1,
         );
+        // The element's spans, which `docroots::doc_roots` hands on in the parser.
+        let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
         let (se, _, _) = elem_meas(
             t,
             i,
             j,
+            &sp,
             &gr,
             &rts,
             &gn.names,

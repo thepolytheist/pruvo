@@ -309,6 +309,7 @@ pub fn limits_of(
         dtd_read_b(doc_standalone(t@), budget_lim(b), sub_x(t@, skel_subset(*s))) matches ReadB::Ok(_, _, u2) && u2
             == pruvo_spec::interp::params::mv(um),
         xgraph_ok(d, o@, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), ns),
         constraint(0)(t@),
     ensures
@@ -328,11 +329,13 @@ pub fn limits_of(
     proof {
         lemma_skel_parts(t@, *s);
         reveal(xgraph_ok);
+        reveal(crate::xresult::xroots_ok);
     }
     let (se, Ghost(ns3), Ghost(c2)) = elem_meas(
         t,
         i,
         j,
+        &xg.spans,
         &xg.gr,
         xg.rts.as_slice(),
         &xg.gn.names,

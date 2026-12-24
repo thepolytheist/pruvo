@@ -21,7 +21,7 @@ use crate::rgraph::{
 };
 use crate::rtrefs::scan_p;
 #[cfg(verus_only)]
-use crate::rtrefs::{spans_view, ssum};
+use crate::rtrefs::{el_spans, spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
@@ -60,7 +60,8 @@ pub proof fn lemma_element_refs_unique(el: Seq<u32>, ns1: Seq<RefT>, ns2: Seq<Re
 }
 
 /// The nodes of the document element `t[i..j]`'s references to bound entities (`edges_ok`), and its
-/// references: a scan of the element, and a lookup per reference.
+/// references: a scan of the element, and a lookup per reference. The scan's spans are handed back
+/// for the stages that read the element's references again.
 #[allow(unused_variables)]
 pub fn doc_roots(
     t: &[u32],
@@ -70,7 +71,7 @@ pub fn doc_roots(
     ids: &[usize],
     g: &GeTab,
     Ghost(pre): Ghost<Seq<u32>>,
-) -> (res: (Vec<usize>, Ghost<Seq<RefT>>, Ghost<nat>))
+) -> (res: (Vec<usize>, Ghost<Seq<RefT>>, Ghost<nat>, crate::rtrefs::Spans))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
@@ -79,6 +80,8 @@ pub fn doc_roots(
         g.gnm@.len() < usize::MAX / 2,
     ensures
         element_refs()(t@.subrange(i as int, j as int), res.1@),
+        el_spans(t@.subrange(i as int, j as int), res.3@),
+        res.1@ == spans_view(t@.subrange(i as int, j as int), res.3@),
         edges_ok(res.0@, res.1@, g),
         res.0@.len() <= j - i,
         res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 6 * (j - i) + 3,
@@ -102,7 +105,7 @@ pub fn doc_roots(
                 lg >= 0,
         ;
     }
-    (roots, Ghost(ns), Ghost((c0 + c1 + 1) as nat))
+    (roots, Ghost(ns), Ghost((c0 + c1 + 1) as nat), sp)
 }
 
 /// The graph's edges end at its nodes.
