@@ -429,15 +429,16 @@ proof fn lemma_quiet_run(cr: bool, q: ScX, s: Seq<u32>, i: int, r: Seq<u32>)
     }
 }
 
-/// The end of the run of characters of `s` from `i` that are quiet in `q`: no step of the scan's
-/// state machine is taken over them. One step per character.
-fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (j: usize)
+/// The end of the run of characters of `s` from `i` that are quiet in `q` (`r.0`): no step of the
+/// scan's state machine is taken over them. One step per character skipped (`r.1`).
+fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     requires
         i <= s@.len(),
     ensures
-        i <= j <= s@.len(),
-        forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
-        j < s@.len() ==> !quiet(q, s@[j as int]),
+        i <= r.0 <= s@.len(),
+        forall|k: int| i <= k < r.0 ==> quiet(q, #[trigger] s@[k]),
+        r.0 < s@.len() ==> !quiet(q, s@[r.0 as int]),
+        r.1@ == r.0 - i,
 {
     let mut j = i;
     match q {
@@ -509,7 +510,7 @@ fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (j: usize)
         },
         _ => {},
     }
-    j
+    (j, Ghost((j - i) as nat))
 }
 
 /// The machine run over `s` from `q0`: the references it emits, as spans. Per character, the
@@ -556,7 +557,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
         decreases s@.len() - i,
     {
         // A run the state stays in is skipped without a step of the state machine.
-        let j = skip_quiet(q, s, i);
+        let (j, Ghost(cq)) = skip_quiet(q, s, i);
         proof {
             let a = s@.subrange(0, i as int);
             let r = s@.subrange(i as int, j as int);
@@ -572,7 +573,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             assert(sc_view(q, s@, j as int) == sc_view(q, s@, i as int));
             assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
             assert(spans_view(s@, out@) + Seq::<RefT>::empty() =~= spans_view(s@, out@));
-            cost = cost + (j - i) as nat;
+            cost = cost + cq;
         }
         i = j;
         if i == s.len() {
