@@ -431,6 +431,7 @@ pub struct XState {
 pub open spec fn xstate_ok(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> bool {
     &&& rest_ok(t, s, b, x.o@, &x.d)
     &&& xgraph_ok(&x.d, x.o@, &x.xg, x.bs@)
+    &&& crate::xresult::xroots_ok(t, s, &x.d, &x.xg)
     &&& summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(t, m), sv(x.dm), caps_of(b))
     &&& le_c(sv(x.dm), caps_of(b))
 }

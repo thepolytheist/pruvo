@@ -531,9 +531,13 @@ pub open spec fn rt_content(o: Seq<u32>) -> spec_fn(Seq<u32>) -> bool {
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
 #[allow(clippy::too_many_arguments)]
+// Some parameters are read only by the proof, which normal builds erase.
+#[allow(unused_variables)]
 pub fn tree_names_x(
     t: &[u32],
     b: &crate::skeleton::Body,
+    roots: &[usize],
+    Ghost(ns): Ghost<Seq<RefT>>,
     gr: &crate::rgraph::RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &crate::badnames::Names,
@@ -549,6 +553,10 @@ pub fn tree_names_x(
         crate::rgraph::names_ok(nl, ids@, g, o),
         forall|ns: Seq<RefT>, n: Seq<u32>|
             #[trigger] element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) && #[trigger] content_reach(o, ns, n) ==> rt_content(o)(n),
+        // The element's roots, found once by `xresult::ref_checks`.
+        element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns),
+        crate::rgraph::edges_ok(roots@, ns, g),
+        roots@.len() <= b.el_end - b.el_start,
     ensures
         element_refs()(t@.subrange(b.el_start as int, b.el_end as int), res.2@),
         forall|n: Seq<u32>| #[trigger] content_reach(o, res.2@, n) ==> has_nt(o, n),
@@ -575,14 +583,14 @@ pub fn tree_names_x(
     hide(p_element);
     let i = b.el_start;
     let j = b.el_end;
-    let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
+    let ghost c0: nat = 0;
     proof {
         crate::docroots::lemma_graph_ok(gr, rts@, g);
         assert(gr.adj@.len() == 2 * rts@.len()) by {
             reveal(crate::rgraph::graph_at);
         }
     }
-    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots.as_slice());
+    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots);
     proof {
         lemma_marks_reach(gr, rts@, g, o, bs, ns, roots@, marks@, rt_content(o));
         assert forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) implies rt_content(o)(n) by {}

@@ -404,6 +404,9 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
     hide(crate::dvtab::dt_cost);
     hide(crate::dfltmeas::dmeas_bound);
     hide(crate::theorems::roots_with_refs);
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
     let o = x.o.as_slice();
     let d = &x.d;
     let xg = &x.xg;
@@ -480,6 +483,8 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
         &xg.gn.names,
         xg.gn.ids.as_slice(),
         &d.ge,
+        xg.roots.as_slice(),
+        Ghost(xg.rns@),
         Ghost(d.sa),
         Ghost(xs),
         Ghost(k),

@@ -308,6 +308,8 @@ proof fn lemma_b_cost(
 /// gives).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
+// Some parameters are read only by the proof, which normal builds erase.
+#[allow(unused_variables)]
 pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d: &DtdRest, xg: &XGraph, Ghost(bs): Ghost<Seq<int>>) -> (r: (
     bool,
     Ghost<nat>,
@@ -317,6 +319,7 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o@, d),
         xgraph_ok(d, o@, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
     ensures
         r.0 == unread_b(t@, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int),
@@ -349,6 +352,9 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     hide(crate::oosbroot::mark_extra);
     hide(crate::theorems::roots_with_refs);
     hide(crate::oosbwalk::cb_rate);
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
     let ghost xs = sub_x(t@, skel_subset(*s));
     let ghost lim = budget_lim(b);
     let ghost tv = d.tv@;
@@ -385,8 +391,10 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     proof {
         assert(gctx(o@, groups@, ge@, k, d.sa, xs));
     }
-    let (roots, Ghost(ns), Ghost(c3)) = crate::docroots::doc_roots(t, i, j, &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o@));
-    let (marks, Ghost(c4)) = crate::reach::reach_marks(xg.gr.adj.as_slice(), roots.as_slice());
+    let ghost c3: nat = 0;
+    let roots = xg.roots.as_slice();
+    let ghost ns = xg.rns@;
+    let (marks, Ghost(c4)) = crate::reach::reach_marks(xg.gr.adj.as_slice(), roots);
     proof {
         assert forall|n: Seq<u32>| #[trigger] content_reach(o@, ns, n) implies crate::nstree::rt_content(o@)(n) by {
             lemma_rt_content(t@, xs, i as int, j as int, ns, n);
@@ -489,6 +497,7 @@ pub fn oos_x(
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o@, d),
         xgraph_ok(d, o@, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
     ensures
         r.0 == pruvo_spec::tree::out_of_scope_unread(src),
