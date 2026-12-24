@@ -11,6 +11,11 @@ use crate::check::lemma_subset_of;
 #[cfg(verus_only)]
 use crate::skeleton::{Skeleton, skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
+use pruvo_spec::defaults::{
+    att_default_measure, has_default, ref_tags, tag_default_measure, tag_element_t, tag_names_t,
+    tags_at, tags_measure, tree_measures,
+};
+#[cfg(verus_only)]
 use pruvo_spec::dtd::{p_int_subset, spec_int_subset_result, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
 use pruvo_spec::element::p_element;
@@ -43,6 +48,8 @@ use pruvo_spec::normalize::le_norm;
 use pruvo_spec::outcome::split_at;
 #[cfg(verus_only)]
 use pruvo_spec::outcome::subset_of;
+#[cfg(verus_only)]
+use pruvo_spec::outcome::tree_exceeds;
 #[cfg(verus_only)]
 use pruvo_spec::params::{
     Read, ReadB, doc_standalone, dtd_read, dtd_read_at, dtd_read_b, dtd_text, read_text,
@@ -297,14 +304,13 @@ proof fn lemma_split_refs(t: Seq<u32>, s: Skeleton, x0: Seq<u32>, i: int, j: int
     lemma_split_nodtd(t, s, x0, i, j);
 }
 
-/// Without a document type declaration the document's measures are zero, so it exceeds no limit
-/// of any budget (`expansion::exceeds`, decision 0008).
+/// Without a document type declaration the document's measures are zero (`expansion::doc_measures`).
 #[verifier::spinoff_prover]
-pub proof fn lemma_no_exceeds(t: Seq<u32>, s: Skeleton, b: Budget)
+pub proof fn lemma_doc_measures_zero(t: Seq<u32>, s: Skeleton)
     requires
         no_doctype(t, s),
     ensures
-        forall|l: Limit| !#[trigger] exceeds(t, b, l),
+        forall|m: (nat, nat, nat)| #[trigger] doc_measures(t, m) ==> m == (0nat, 0nat, 0nat),
 {
     hide(pruvo_spec::expansion::element_refs);
     hide(doc_split_raw);
@@ -333,6 +339,96 @@ pub proof fn lemma_no_exceeds(t: Seq<u32>, s: Skeleton, b: Budget)
         lemma_mdf_zero(t, mdf);
         lemma_refs_measure_zero(f, ns, me);
     }
+}
+
+/// Without a document type declaration the document exceeds no limit of any budget
+/// (`expansion::exceeds`, decision 0008).
+pub proof fn lemma_no_exceeds(t: Seq<u32>, s: Skeleton, b: Budget)
+    requires
+        no_doctype(t, s),
+    ensures
+        forall|l: Limit| !#[trigger] exceeds(t, b, l),
+{
+    lemma_doc_measures_zero(t, s);
+    assert forall|l: Limit| !#[trigger] exceeds(t, b, l) by {
+        assert forall|m: (nat, nat, nat)| #[trigger] doc_measures(t, m) implies !over(l, m, b) by {}
+    }
+}
+
+/// An empty internal subset gives no start tag a default value, so each adds nothing to the
+/// tree's measures (`defaults::tag_default_measure`).
+proof fn lemma_tag_zero(sa: bool, tag: Seq<u32>, m: (nat, nat, nat))
+    requires
+        tag_default_measure(sa, Seq::<u32>::empty(), tag, m),
+    ensures
+        m == (0nat, 0nat, 0nat),
+{
+    let e = Seq::<u32>::empty();
+    lemma_no_roots(sa);
+    let (names, as_, ms) = choose|names: Seq<Seq<u32>>, as_: Seq<Seq<u32>>, ms: Seq<(nat, nat, nat)>|
+        #![trigger tag_names_t()(tag, names), combine_measures(ms), as_.len()]
+        {
+            let n = names[0];
+            let specified = names.subrange(1, names.len() as int);
+            &&& tag_names_t()(tag, names)
+            &&& names.len() >= 1
+            &&& as_.no_duplicates()
+            &&& forall|a: Seq<u32>| #[trigger] as_.contains(a) <==> (has_default(sa, e, n, a) && !specified.contains(a))
+            &&& ms.len() == as_.len()
+            &&& forall|i: int| 0 <= i < as_.len() ==> #[trigger] att_default_measure(sa, e, n, as_[i], ms[i])
+            &&& m == combine_measures(ms)
+        };
+    if as_.len() > 0 {
+        assert(as_.contains(as_[0]));
+        assert(!has_default(sa, e, names[0], as_[0]));
+    }
+    assert(ms.len() == 0);
+}
+
+/// Without a document type declaration the tree's measures are zero, so it exceeds no limit of
+/// any budget (`outcome::tree_exceeds`, decision 0012).
+pub proof fn lemma_no_tree_exceeds(t: Seq<u32>, s: Skeleton, b: Budget)
+    requires
+        no_doctype(t, s),
+    ensures
+        forall|l: Limit| !#[trigger] tree_exceeds(t, b, l),
+{
+    lemma_doc_measures_zero(t, s);
+    let sa = doc_standalone(t);
+    assert forall|m: (nat, nat, nat)| #[trigger] tree_measures(t, m) implies m == (0nat, 0nat, 0nat) by {
+        let (x0, i, j, f, ts, md, mt) = choose|x0: Seq<u32>, i: int, j: int, f: nat, ts: Seq<Seq<u32>>, md: (nat, nat, nat), mt: (nat, nat, nat)|
+            #![trigger doc_split_raw(t, x0, i, j), tags_at(dtd_text(t, x0), f), tags_measure(doc_standalone(t), x0, ts, mt), doc_measures(t, md)]
+            doc_split_raw(t, x0, i, j) && doc_measures(t, md) && tag_element_t(ref_tags(tags_at(dtd_text(t, x0), f)))(t.subrange(i, j), ts)
+                && tags_measure(doc_standalone(t), x0, ts, mt) && m == combine_doc(md, mt);
+        lemma_split_tags(t, s, x0, i, j, f, ts);
+        let ms = choose|ms: Seq<(nat, nat, nat)>|
+            #![trigger combine_measures(ms)]
+            ms.len() == ts.len() && (forall|k: int| 0 <= k < ts.len() ==> tag_default_measure(sa, x0, ts[k], #[trigger] ms[k])) && mt
+                == combine_measures(ms);
+        assert forall|k: int| 0 <= k < ms.len() implies #[trigger] ms[k] == (0nat, 0nat, 0nat) by {
+            lemma_tag_zero(sa, ts[k], ms[k]);
+        }
+        lemma_combine_zero(ms);
+    }
+    assert forall|l: Limit| !#[trigger] tree_exceeds(t, b, l) by {
+        assert forall|m: (nat, nat, nat)| #[trigger] tree_measures(t, m) implies !over(l, m, b) by {}
+    }
+}
+
+/// A split of a document without a document type declaration whose element has start tags `ts`
+/// has an empty internal subset.
+proof fn lemma_split_tags(t: Seq<u32>, s: Skeleton, x0: Seq<u32>, i: int, j: int, f: nat, ts: Seq<Seq<u32>>)
+    requires
+        no_doctype(t, s),
+        doc_split_raw(t, x0, i, j),
+        tag_element_t(ref_tags(tags_at(dtd_text(t, x0), f)))(t.subrange(i, j), ts),
+    ensures
+        x0 == Seq::<u32>::empty(),
+{
+    let ec = ref_tags(tags_at(dtd_text(t, x0), f));
+    let d = choose|d: nat| #[trigger] pruvo_spec::defaults::tag_element_t_at(ec, d)(t.subrange(i, j), ts);
+    pruvo_spec::interp::treetags::lemma_tl_tag_at(ec, d);
+    lemma_split_nodtd(t, s, x0, i, j);
 }
 
 /// Over an empty DTD no reference leads to another: every edge reads a replacement text.
