@@ -100,6 +100,7 @@ def main():
     l, good = line("small", f"Small documents ({nbatch}), one batch", 0)
     lines.append(l)
     ok &= good
+    spread = max(statistics.median(v) / min(v) for v in times.values())
     with open(rejected, encoding="utf-8") as f:
         dropped = sorted({x.strip() for x in f if x.strip()})
 
@@ -128,6 +129,10 @@ def main():
         *lines,
         "",
         f"Every row within {TARGET:g}×: **{'yes' if ok else 'no'}**.",
+        "",
+        f"The runs of one case spread by up to {spread:.1f}× (a median over its minimum), so a ratio",
+        "moves by some tens of percent between runs of the script on a shared machine; compare",
+        "reports from the same machine, and read the ratios, not the times.",
         "",
         "libxml2 also builds a DTD node, with a node per declaration, for a document with a document",
         "type declaration; pruvo's tree has none (decision 0023). That favors pruvo on the entity-heavy",
