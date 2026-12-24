@@ -803,6 +803,19 @@ pub fn distinct_names(t: &[u32], v: &[Att], lo: usize, hi: usize) -> (r: (bool, 
     if hi - lo < 2 {
         return (true, Ghost(1));
     }
+    // Two names, the commonest case after one: compared directly, without sorting.
+    if hi - lo == 2 {
+        let x = lo;
+        let y = lo + 1;
+        let (_le, eq, Ghost(cc)) = cmp_text(t, v[x].start, v[x].name_end, v[y].start, v[y].name_end);
+        proof {
+            assert(wrange(v@, lo as int, hi as int) == w1(v@, x as int) + w1(v@, y as int)) by {
+                reveal_with_fuel(wrange, 3);
+            }
+            assert(cc <= w1(v@, x as int));
+        }
+        return (!eq, Ghost(cc + 1));
+    }
     let (s, Ghost(c0)) = sort_atts(t, v, lo, hi);
     proof {
         lemma_wsum_le(v@, s@, lo as int, hi as int);
