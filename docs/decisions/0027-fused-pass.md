@@ -43,12 +43,14 @@
    - Legal Character on the document element's character references;
    - Element Type Match and Unique Att Spec;
    - Entity Declared, for any reference to a name other than the five;
-   - the tree side of the namespace name rules;
+   - the tree side of the namespace name rules, which also reads the targets of the processing
+     instructions before and after the document element;
    - the tree's limits;
    - the four namespace constraints;
    - the model.
    
-   Every one of these reads the document element once, from start to end.
+   Every one of these reads the document once, from start to end: the `Misc` before the document
+   element, the element, and the `Misc` after it.
 
 ## Decision
 
@@ -59,18 +61,22 @@
    - **Theorems.** The dispatch is part of `parse`, so T5, T6 and T7 keep their statements: `parse`
      still returns `outcome::spec_bytes_result`. T4b's work bound keeps its statement as well, and
      the fused pass must fit within it.
-2. **The fused pass reads the document element once.** It runs as one loop with an explicit stack,
-   like the recognizer of decision 0018. In that loop it does all of the following:
+2. **The fused pass reads the document once.** It runs as one loop with an explicit stack, like the
+   recognizer of decision 0018. The loop covers the `Misc` before the document element, the
+   element, and the `Misc` after it. In that loop it does all of the following:
    - It recognizes the grammar.
    - It checks Element Type Match and Unique Att Spec, and Legal Character on character
      references.
    - It looks up every entity reference among the five predefined names.
-   - It checks the names against `QName` and `NCName`.
+   - It checks the names against `QName` and `NCName`. That includes the target of every
+     processing instruction, in the `Misc` around the element as well as inside it (`<?p:q?><a/>`
+     breaks `NS-P-4-NCNAME`).
    - It keeps the namespace scope and checks the four namespace constraints.
    - It counts the tree's measures.
-   - It builds the model's events.
+   - It records the document's events as spans of the text.
 
-   Text and attribute values are copied once, into the model.
+   The model is built from those events only after the last check passes (item 5). The text and
+   attribute values are copied once, into the model.
 3. **Verdicts in the spec's order, not the document's.** The spec reports the first rule of its
    cascade that the document breaks, wherever in the document that is. For example, a grammar error
    late in the document outranks an Element Type Match error early in it. So the pass works like
@@ -94,10 +100,21 @@
      recognizers and lemmas where they apply: the leaves, `tags.rs`, `nscheck.rs`, `nsproc.rs`
      and `docmodelx.rs`.
    - Nothing in `spec/` changes. The new spec-side lemmas, if any, go in `spec/src/interp/`.
-5. **Cost.** The pass is linear in the document's length, times the logarithm that the namespace
-   scope's lookups cost (decision 0018, section 5). Every loop counts its steps, and the ghost cost
-   is bounded the same way as elsewhere. Its bound fits inside T4b's, with `bind_work` and
-   `ref_work` both zero for such a document.
+5. **Cost.** T4b bounds the work by the input's size and, for an accepted document, the output's.
+   It counts a rejected document's output as zero. The pass meets that in two parts:
+   - **The loop is linear in the document's length**, times the logarithm that the namespace
+     scope's lookups cost (decision 0018, section 5). It copies nothing whose size could exceed
+     the input's. The events are spans, and the scope holds each declaration once, as `nsenv.rs`
+     does.
+   - **The model is built after acceptance.** Each element's model lists every binding in scope at
+     it. So the model can be much larger than the input: an element with `k` bindings in scope and
+     `m` children gives `m · k` copied bindings. That copying happens only after every flag is
+     clear, and its cost is within the accepted output's size, `out`, as the staged path's
+     namespace processing is. A document rejected late, after Element Type Match on its last tag,
+     say, never pays for it.
+
+   Every loop counts its steps, and the ghost cost is bounded the same way as elsewhere. The two
+   parts fit inside T4b's bound, with `bind_work` and `ref_work` both zero for such a document.
 6. **Not yet in scope.**
    - **Documents with a document type declaration** keep the staged path, entity-heavy ones
      included. A fused pass for those would also need expansion: reading each replacement text's
@@ -110,8 +127,8 @@
      pass at first returns the staged path's result, so behavior is unchanged.
    - PR 3: the pass's grammar and the XML 1.0 constraints, proven against the simplified cascade
      through the tree's limits.
-   - PR 4: namespace processing and the model in the same loop, then the switch-over, with
-     `docs/bench.md` regenerated.
+   - PR 4: the namespace constraints in the same loop, then the model built from its events after
+     acceptance, and the switch-over, with `docs/bench.md` regenerated.
 
 ## Alternatives considered
 
