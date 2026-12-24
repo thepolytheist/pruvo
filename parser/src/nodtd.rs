@@ -537,4 +537,25 @@ pub proof fn lemma_ns_dtd_nodtd(t: Seq<u32>, s: Skeleton)
     }
 }
 
+/// **Element Type Match in replacement texts without a document type declaration**
+/// (`tree::entities_element_type_match`): over an empty DTD no replacement text is read.
+pub proof fn lemma_etm_nodtd(s0: Seq<u32>, s: Skeleton)
+    requires
+        no_doctype(le_norm(s0), s),
+    ensures
+        pruvo_spec::tree::entities_element_type_match(s0),
+{
+    let t = le_norm(s0);
+    assert forall|x0: Seq<u32>, i: int, j: int, ns: Seq<RefT>, k: int, n: Seq<u32>, r: Seq<u32>|
+        #![trigger doc_split_raw(t, x0, i, j), element_refs()(t.subrange(i, j), ns), ns[k], reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n), rt_of(dtd_text(t, x0), n, r)]
+        doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) && element_refs()(t.subrange(i, j), ns) && 0 <= k < ns.len()
+            && reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n) && rt_of(dtd_text(t, x0), n, r) implies pruvo_spec::element::content_with(
+        pruvo_spec::element::wfc_element_type_match(),
+    )(r) by {
+        lemma_split_nodtd(t, s, x0, i, j);
+        lemma_dtd_text_empty(t);
+        lemma_empty_declares_none(n, |v: Seq<u32>| pruvo_spec::expansion::replacement_text(v, r));
+    }
+}
+
 } // verus!
