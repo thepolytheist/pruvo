@@ -646,4 +646,95 @@ pub proof fn lemma_constraints_nodtd(w: int, t: Seq<u32>, s: Skeleton, ns: Seq<R
     }
 }
 
+/// **The outcome of expansion without a document type declaration**
+/// (`expansion::spec_expansion_result`): Legal Character on the document element's character
+/// references, then Entity Declared on its entity references (only predefined entities are
+/// declared), else within budget. Nothing else can fail and no limit can be reached.
+#[verifier::spinoff_prover]
+pub proof fn lemma_expansion_nodtd(t: Seq<u32>, s: Skeleton, b: Budget, ns: Seq<RefT>)
+    requires
+        no_doctype(t, s),
+        element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
+    ensures
+        pruvo_spec::expansion::spec_expansion_result(t, b) == if !nd_ok(1, t, s, ns) {
+            pruvo_spec::expansion::ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter)
+        } else if !nd_ok(5, t, s, ns) {
+            pruvo_spec::expansion::ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
+        } else {
+            pruvo_spec::expansion::ExpansionResult::WithinBudget
+        },
+{
+    use pruvo_spec::expansion::*;
+    use pruvo_spec::interp::entities::constraint;
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
+    hide(entities_declared);
+    hide(entities_parsed);
+    hide(entities_att_no_external);
+    hide(dtd_fails);
+    hide(dtd_limit);
+    hide(exceeds);
+    hide(nd_ok);
+    hide(pruvo_spec::document::p_document);
+    hide(no_doctype);
+    hide(element_refs);
+    lemma_p_document(t, s);
+    lemma_no_read_events(t, s, b);
+    lemma_no_exceeds(t, s, b);
+    lemma_constraints_nodtd(0, t, s, ns);
+    lemma_constraints_nodtd(1, t, s, ns);
+    lemma_constraints_nodtd(2, t, s, ns);
+    lemma_constraints_nodtd(3, t, s, ns);
+    lemma_constraints_nodtd(4, t, s, ns);
+    lemma_constraints_nodtd(5, t, s, ns);
+    lemma_constraints_nodtd(6, t, s, ns);
+    lemma_constraints_nodtd(7, t, s, ns);
+    lemma_constraint_names(t);
+    lemma_nd_trivial(t, s, ns);
+}
+
+/// `nd_ok` asks nothing of the six constraints other than Legal Character and Entity Declared.
+proof fn lemma_nd_trivial(t: Seq<u32>, s: Skeleton, ns: Seq<RefT>)
+    ensures
+        forall|w: int| w != 1 && w != 5 ==> #[trigger] nd_ok(w, t, s, ns),
+{
+}
+
+/// The eight constraints of `interp::entities::constraint`, by name, at `t`.
+proof fn lemma_constraint_names(t: Seq<u32>)
+    ensures
+        pruvo_spec::interp::entities::constraint(0)(t) == pruvo_spec::expansion::wfc_no_recursion()(t),
+        pruvo_spec::interp::entities::constraint(1)(t) == pruvo_spec::expansion::entities_legal_characters()(t),
+        pruvo_spec::interp::entities::constraint(2)(t) == pruvo_spec::expansion::entities_content()(t),
+        pruvo_spec::interp::entities::constraint(3)(t) == pruvo_spec::expansion::entities_att_no_lt()(t),
+        pruvo_spec::interp::entities::constraint(4)(t) == pruvo_spec::expansion::entities_att_text()(t),
+        pruvo_spec::interp::entities::constraint(5)(t) == pruvo_spec::expansion::entities_declared()(t),
+        pruvo_spec::interp::entities::constraint(6)(t) == pruvo_spec::expansion::entities_parsed()(t),
+        pruvo_spec::interp::entities::constraint(7)(t) == pruvo_spec::expansion::entities_att_no_external()(t),
+{
+    use pruvo_spec::expansion::*;
+    hide(wfc_no_recursion);
+    hide(entities_legal_characters);
+    hide(entities_content);
+    hide(entities_att_no_lt);
+    hide(entities_att_text);
+    hide(entities_declared);
+    hide(entities_parsed);
+    hide(entities_att_no_external);
+    reveal(pruvo_spec::interp::entities::constraint);
+}
+
+/// A document without a document type declaration is a [1] `document`.
+proof fn lemma_p_document(t: Seq<u32>, s: Skeleton)
+    requires
+        no_doctype(t, s),
+    ensures
+        pruvo_spec::document::p_document()(t),
+{
+    lemma_subset_of(t, s);
+}
+
 } // verus!
