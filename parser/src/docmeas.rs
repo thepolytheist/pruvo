@@ -16,7 +16,7 @@ use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::{esum, graph_at, names_ok, path_ctx, rw};
 #[cfg(verus_only)]
-use crate::rtrefs::spans_view;
+use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
@@ -107,6 +107,15 @@ pub fn elem_meas(
         assert(gr.adj@.len() == 2 * rts@.len()) by {
             reveal(graph_at);
         }
+    }
+    proof {
+        // The lookups were paid for where the roots were found: none here, within any bound.
+        let lg = clog(nl.v@.len() as nat) as int;
+        assert((lg + 1) * (ssum(sp@) + 4 * sp@.len()) >= 0) by (nonlinear_arith)
+            requires
+                lg >= 0,
+                ssum(sp@) >= 0,
+        ;
     }
     let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_from(el, sp, roots, Ghost(0nat), gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
     proof {
