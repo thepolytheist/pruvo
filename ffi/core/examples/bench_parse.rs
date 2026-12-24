@@ -34,8 +34,12 @@ fn main() {
     let mut r = 0;
     while r < 30 || total < Duration::from_secs(1) {
         let t0 = Instant::now();
-        run(&docs);
+        let ok = run(&docs);
         let t = t0.elapsed();
+        if !ok {
+            eprintln!("{label}: a document was not accepted in run {r}");
+            std::process::exit(1);
+        }
         total += t;
         println!("{label}\t{r}\t{}", t.as_nanos());
         r += 1;

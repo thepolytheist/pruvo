@@ -13,7 +13,9 @@
 #include <time.h>
 #include <libxml/parser.h>
 
-#define OPTIONS (XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NONET)
+/* NOERROR and NOWARNING keep libxml2 from writing diagnostics while it is timed; libpruvo_xml
+ * accepts both and writes none. */
+#define OPTIONS (XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING)
 #define MIN_RUNS 30
 #define MIN_NS 1000000000LL
 
@@ -84,8 +86,12 @@ int main(int argc, char **argv) {
     long long total = 0;
     for (int r = 0; r < MIN_RUNS || total < MIN_NS; r++) {
         long long t0 = now_ns();
-        run(ds, n);
+        int ok = run(ds, n);
         long long t = now_ns() - t0;
+        if (!ok) {
+            fprintf(stderr, "%s: a document was not accepted in run %d\n", argv[2], r);
+            return 1;
+        }
         total += t;
         printf("%s\t%d\t%lld\n", argv[2], r, t);
     }

@@ -16,6 +16,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 work="${PRUVO_BENCH_WORK:-$root/target/bench}"
 mkdir -p "$work"
+# Absolute, since the manifest is taken from inside the suite's directory.
+work="$(cd "$work" && pwd)"
 
 scripts/fetch-libxml2.sh >/dev/null
 scripts/fetch-xmlts.sh >/dev/null
@@ -68,5 +70,5 @@ echo "timing small (${#batch[@]} documents)" >&2
 "$work/readmem-pruvo" time small/pruvo "${batch[@]}" >> "$raw"
 "$parse" small/pruvo-parse "${batch[@]}" >> "$raw"
 
-python3 -I scripts/bench_report.py "$raw" "$work/corpus" "$work/now-rejected" "${#batch[@]}" \
+BENCH_CC="$cc" python3 -I scripts/bench_report.py "$raw" "$work/corpus" "$work/now-rejected" "${#batch[@]}" \
   docs/bench.md docs/bench.tsv

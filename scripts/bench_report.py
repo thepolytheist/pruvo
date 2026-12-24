@@ -43,6 +43,13 @@ def cpu():
     return platform.processor() or "unknown"
 
 
+def compiler():
+    """The first line of `--version` of the compiler scripts/bench.sh used (`BENCH_CC`)."""
+    cc = os.environ.get("BENCH_CC", "cc")
+    v = out([cc, "--version"])
+    return f"`{cc}`: {v.splitlines()[0] if v != 'unknown' else 'unknown'}"
+
+
 def libxml2_version():
     with open("scripts/fetch-libxml2.sh", encoding="utf-8") as f:
         m = re.search(r"^LIBXML2_VERSION=(\S+)", f.read(), re.M)
@@ -113,7 +120,7 @@ def main():
         "## Machine",
         "",
         f"- CPU: {cpu()}, {os.cpu_count()} cores; {platform.system()} {platform.release()}",
-        f"- C compiler: {out(['cc', '--version']).splitlines()[0] if out(['cc', '--version']) != 'unknown' else 'unknown'}",
+        f"- C compiler: {compiler()}",
         f"- Rust: {out(['rustc', '--version'])}",
         f"- pruvo: {out(['git', 'rev-parse', 'HEAD'])}; libxml2 {libxml2_version()}, built with `-O2`",
         "",
