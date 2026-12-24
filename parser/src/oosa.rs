@@ -30,7 +30,6 @@ use crate::reach::reach_marks;
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::rw;
-use crate::rgraph::span_nodes;
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, lemma_rt_of, node, path_ctx, tab_ok};
 #[cfg(verus_only)]
@@ -425,9 +424,11 @@ pub open spec fn unread_a_cost(l: int, n: int, w: int, lg: int) -> int {
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(clippy::too_many_arguments)]
+#[allow(unused_variables)] // `ids` and `g` are read by the contract and the proofs only
 pub fn unread_reach(
     el: &[u32],
     sp: &crate::rtrefs::Spans,
+    roots: &[usize],
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &Names,
@@ -439,6 +440,8 @@ pub fn unread_reach(
     requires
         p_element()(el@),
         crate::rtrefs::el_spans(el@, sp@),
+        edges_ok(roots@, spans_view(el@, sp@), g),
+        roots@.len() <= sp@.len(),
         path_ctx(gr, rts@, g, o, bs),
         crate::rgraph::names_ok(nl, ids@, g, o),
         crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
@@ -464,11 +467,12 @@ pub fn unread_reach(
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    let (roots, Ghost(c2)) = span_nodes(el, sp, nl, ids, g, Ghost(o));
+    // The element's roots, as `docroots::doc_roots` found them.
+    let ghost c2: nat = 0;
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {}
     }
-    let (marks, Ghost(c3)) = reach_marks(gr.adj.as_slice(), roots.as_slice());
+    let (marks, Ghost(c3)) = reach_marks(gr.adj.as_slice(), roots);
     let (r0, Ghost(c4)) = refs_declared(el, sp, nl);
     let (r1, Ghost(c5)) = nodes_declared_x(rts, marks.as_slice(), nl);
     let (r2, Ghost(c6)) = all_rt_x(rts, marks.as_slice());
@@ -541,7 +545,7 @@ pub fn unread_a_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): Gh
     proof {
         reveal(crate::xresult::xroots_ok);
     }
-    let (r, Ghost(ns), Ghost(c)) = unread_reach(el, &xg.spans, &xg.gr, xg.rts.as_slice(), &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o), Ghost(bs));
+    let (r, Ghost(ns), Ghost(c)) = unread_reach(el, &xg.spans, xg.roots.as_slice(), &xg.gr, xg.rts.as_slice(), &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o), Ghost(bs));
     proof {
         reveal(unread_a);
         lemma_unread_a_reach(t@, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int, ns);
