@@ -998,8 +998,6 @@ pub open spec fn mr_cost(n: int, w: int, l: int, lg: int) -> int {
 /// on a cycle: their nodes, the search from them (`reach_marks`), a topological order of what it
 /// marks (`cycles::topo_order`), the nodes' summaries in that order (`summaries`), and the roots'
 /// (`roots_summ`).
-#[verifier::spinoff_prover]
-#[verifier::rlimit(200)]
 #[allow(clippy::too_many_arguments, clippy::type_complexity, clippy::ptr_arg)]
 pub fn measure_roots(
     r: &[u32],
@@ -1031,6 +1029,53 @@ pub fn measure_roots(
         res.0 matches Some(o) ==> summ_ok(msr(x, spans_view(r@, sp@)), sv(o), cv(c)) && le_c(sv(o), cv(c)),
         res.3@ <= mr_cost(rts@.len() as int, rw(rts@, rts@.len() as int), r@.len() as int, clog(nl.v@.len() as nat) as int),
 {
+    proof {
+        reveal(path_ctx);
+    }
+    let (roots, Ghost(c1)) = span_nodes(r, sp, nl, ids, g, Ghost(x));
+    measure_from(r, sp, roots.as_slice(), Ghost(c1), gr, rts, nl, ids, g, c, Ghost(x), Ghost(bs))
+}
+
+/// `measure_roots` from the nodes `roots` of the roots `sp`, found already at the cost `c1`
+/// (`rgraph::span_nodes`): the document element's, kept in the expansion stage's graph.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(200)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity, clippy::ptr_arg)]
+pub fn measure_from(
+    r: &[u32],
+    sp: &Spans,
+    roots: &[usize],
+    Ghost(c1): Ghost<nat>,
+    gr: &RGraph,
+    rts: &[Option<Vec<u32>>],
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    c: (u128, u128, u128),
+    Ghost(x): Ghost<Seq<u32>>,
+    Ghost(bs): Ghost<Seq<int>>,
+) -> (res: (Option<Sx>, Ghost<Seq<usize>>, Ghost<Seq<bool>>, Ghost<nat>))
+    requires
+        path_ctx(gr, rts@, g, x, bs),
+        names_ok(nl, ids@, g, x),
+        graph_ok(gr.adj@),
+        gr.adj@.len() == 2 * rts@.len(),
+        esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
+        caps_ok(c),
+        forall|t: int| 0 <= t < sp@.len() ==> (#[trigger] sp@[t]).1 <= sp@[t].2 <= r@.len(),
+        sp@.len() <= r@.len(),
+        ssum(sp@) <= r@.len(),
+        edges_ok(roots@, spans_view(r@, sp@), g),
+        roots@.len() <= sp@.len(),
+        c1 <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 3 * sp@.len() + 1,
+    ensures
+        edges_ok(res.1@, spans_view(r@, sp@), g),
+        res.2@.len() == gr.adj@.len(),
+        forall|v: int| 0 <= v < gr.adj@.len() ==> (#[trigger] res.2@[v] <==> reach_from(gr.adj@, res.1@, v)),
+        res.0 is None ==> marked_cycle(gr.adj@, res.2@),
+        res.0 matches Some(o) ==> summ_ok(msr(x, spans_view(r@, sp@)), sv(o), cv(c)) && le_c(sv(o), cv(c)),
+        res.3@ <= mr_cost(rts@.len() as int, rw(rts@, rts@.len() as int), r@.len() as int, clog(nl.v@.len() as nat) as int),
+{
     hide(path_ctx);
     hide(edges_ok);
     hide(mr_cost);
@@ -1042,13 +1087,12 @@ pub fn measure_roots(
         assert(tab_ok(g, x) && g.gnm@.len() < usize::MAX / 2 && rts@.len() == g.gnm@.len());
         crate::dfltall::lemma_rw_nonneg(rts@, n);
     }
-    let (roots, Ghost(c1)) = span_nodes(r, sp, nl, ids, g, Ghost(x));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {
             reveal(edges_ok);
         }
     }
-    let (marks, Ghost(c2)) = reach_marks(gr.adj.as_slice(), roots.as_slice());
+    let (marks, Ghost(c2)) = reach_marks(gr.adj.as_slice(), roots);
     proof {
         crate::norec::lemma_marks_closed(gr.adj@, roots@, marks@);
     }
