@@ -1,6 +1,7 @@
 # 0027: A fused pass for documents without a document type declaration
 
-- **Status:** Proposed
+- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#238). Amended 2026-12-24: item 1's dispatch
+  is made by the fused pass itself, and item 7's PR 2 carries only the lemma (see item 7).
 - **Date:** 2026-12-24
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md), item 6: "Closing the rest likely needs a fused single pass, proven
@@ -57,7 +58,10 @@
 1. **A second path for documents without a document type declaration.**
    - **Dispatch.** `parse` first decodes and normalizes the text as now. It then finds the prolog.
      If the prolog holds no `doctypedecl`, the document goes to the fused pass; otherwise it goes
-     to the staged path, unchanged.
+     to the staged path, unchanged. (Amended: the fused pass finds the prolog itself, as the first
+     part of its one loop, and hands the document to the staged path when it meets a
+     `doctypedecl`. The staged path finds the prolog inside its cascade, so a separate scan in
+     `parse` would read the prolog twice.)
    - **Theorems.** The dispatch is part of `parse`, so T5, T6 and T7 keep their statements: `parse`
      still returns `outcome::spec_bytes_result`. T4b's work bound keeps its statement as well, and
      the fused pass must fit within it.
@@ -124,7 +128,10 @@
 7. **In what order.**
    - PR 1: this record.
    - PR 2: the dispatch, and the lemma of item 4 for documents without a `doctypedecl`. The fused
-     pass at first returns the staged path's result, so behavior is unchanged.
+     pass at first returns the staged path's result, so behavior is unchanged. (Amended: PR 2 is
+     the lemma alone, `parser/src/nodtd.rs`: `nodtd_result` and `lemma_document_nodtd`. With the
+     dispatch made by the fused pass, a fused entry that returned the staged result would only call
+     the staged path, so the dispatch lands in PR 3 with the pass. Behavior is unchanged.)
    - PR 3: the pass's grammar and the XML 1.0 constraints, proven against the simplified cascade
      through the tree's limits.
    - PR 4: the namespace constraints in the same loop, then the model built from its events after
@@ -146,12 +153,15 @@
 
 ## Consequences
 
-- Two paths exist in `parser/`, both proven to give `spec_bytes_result`. A bug in the dispatch
-  cannot change the outcome, because the theorem covers `parse` whichever path it takes.
-- The differential fuzzers (`fuzz/`) and the W3C suite run already reach both paths.
-  - Of the suite's documents, those with no document type declaration take the new one.
+- From PR 3 on, two paths will exist in `parser/`, both proven to give `spec_bytes_result`. A bug
+  in the dispatch cannot change the outcome, because the theorem covers `parse` whichever path it
+  takes. Until then `parse` takes only the staged path.
+- Once the dispatch lands, the differential fuzzers (`fuzz/`) and the W3C suite run will reach
+  both paths with no change of their own.
+  - Of the suite's documents, those with no document type declaration will take the new one.
   - The mutation corpus needs seeds of both kinds. It already has them.
-- The benchmark's large and namespace-heavy kinds measure the new path, and the entity-heavy kind
-  measures the staged one. The report says which path each kind takes.
+- After the switch-over in PR 4, the benchmark's large and namespace-heavy kinds will measure the
+  new path, and the entity-heavy kind the staged one. The report will say which path each kind
+  takes.
 - AGENTS.md's layout row for `parser/` and the ELI5 guides gain the new path when it lands, in
   PR 2 to PR 4.
