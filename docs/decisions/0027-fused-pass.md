@@ -153,12 +153,15 @@
 
 ## Consequences
 
-- Two paths exist in `parser/`, both proven to give `spec_bytes_result`. A bug in the dispatch
-  cannot change the outcome, because the theorem covers `parse` whichever path it takes.
-- The differential fuzzers (`fuzz/`) and the W3C suite run already reach both paths.
-  - Of the suite's documents, those with no document type declaration take the new one.
+- From PR 3 on, two paths will exist in `parser/`, both proven to give `spec_bytes_result`. A bug
+  in the dispatch cannot change the outcome, because the theorem covers `parse` whichever path it
+  takes. Until then `parse` takes only the staged path.
+- Once the dispatch lands, the differential fuzzers (`fuzz/`) and the W3C suite run will reach
+  both paths with no change of their own.
+  - Of the suite's documents, those with no document type declaration will take the new one.
   - The mutation corpus needs seeds of both kinds. It already has them.
-- The benchmark's large and namespace-heavy kinds measure the new path, and the entity-heavy kind
-  measures the staged one. The report says which path each kind takes.
+- After the switch-over in PR 4, the benchmark's large and namespace-heavy kinds will measure the
+  new path, and the entity-heavy kind the staged one. The report will say which path each kind
+  takes.
 - AGENTS.md's layout row for `parser/` and the ELI5 guides gain the new path when it lands, in
   PR 2 to PR 4.
