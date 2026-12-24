@@ -7,7 +7,7 @@
 
 use crate::badnames::Names;
 use crate::getab::GeTab;
-use crate::measures::measure_roots;
+use crate::measures::measure_from;
 #[cfg(verus_only)]
 use crate::measures::mr_cost;
 #[cfg(verus_only)]
@@ -16,7 +16,7 @@ use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::{esum, graph_at, names_ok, path_ctx, rw};
 #[cfg(verus_only)]
-use crate::rtrefs::spans_view;
+use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
@@ -62,6 +62,7 @@ pub fn elem_meas(
     i: usize,
     j: usize,
     sp: &crate::rtrefs::Spans,
+    roots: &[usize],
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &Names,
@@ -75,6 +76,8 @@ pub fn elem_meas(
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
         crate::rtrefs::el_spans(t@.subrange(i as int, j as int), sp@),
+        crate::rgraph::edges_ok(roots@, crate::rtrefs::spans_view(t@.subrange(i as int, j as int), sp@), g),
+        roots@.len() <= sp@.len(),
         path_ctx(gr, rts@, g, o, bs),
         esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
         names_ok(nl, ids@, g, o),
@@ -105,7 +108,16 @@ pub fn elem_meas(
             reveal(graph_at);
         }
     }
-    let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_roots(el, sp, gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
+    proof {
+        // The lookups were paid for where the roots were found: none here, within any bound.
+        let lg = clog(nl.v@.len() as nat) as int;
+        assert((lg + 1) * (ssum(sp@) + 4 * sp@.len()) >= 0) by (nonlinear_arith)
+            requires
+                lg >= 0,
+                ssum(sp@) >= 0,
+        ;
+    }
+    let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_from(el, sp, roots, Ghost(0nat), gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
     proof {
         if m is None {
             assert(crate::norec::nr_ctx(gr, rts@, g, o, bs, ns, roots, marks)) by {

@@ -196,7 +196,7 @@ pub open spec fn el_spans(s: Seq<u32>, v: Seq<(bool, usize, usize)>) -> bool {
     &&& spans_view(s, v) == scan(false, sc_view(ScX::Content, s, 0), s).1
     &&& forall|k: int| 0 <= k < v.len() ==> (#[trigger] v[k]).1 <= v[k].2 <= s.len()
     &&& v.len() <= s.len()
-    &&& ssum(v) <= s.len()
+    &&& 0 <= ssum(v) <= s.len()
 }
 
 /// The machine's state `q` at `i` in `s` is one `step_p` reads: its counts are small, and a
@@ -405,7 +405,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
         spans_view(s@, out.0@) == scan(cr, sc_view(q0, s@, 0), s@).1,
         forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= s@.len(),
         out.0@.len() <= s@.len(),
-        ssum(out.0@) <= s@.len(),
+        0 <= ssum(out.0@) <= s@.len(),
         out.1@ <= 3 * s@.len() + 1,
 {
     let mut q = q0;
