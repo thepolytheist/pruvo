@@ -3,6 +3,14 @@
 //! The internal subset is empty, the DTD as read from it is empty, and so no general entity is
 //! declared or bound: only the five predefined names are declared (`entities::declared_names`),
 //! and no name is bound to an unparsed or external entity (`entities::not_bound`).
+//!
+//! From those facts, each step of the spec's cascade that reads the DTD is settled: the reading has
+//! no event, expansion fails only by Legal Character or Entity Declared on the document element's
+//! own references (`lemma_expansion_nodtd`), Element Type Match in replacement texts holds, the DTD
+//! side of the namespace name rules is the element's reference names, `OUT-OF-SCOPE-UNREAD-ENTITY`
+//! is a reference to a name other than the five, and no limit of expansion or of the tree is
+//! reached. `nodtd_result` is the cascade with those steps settled, and `lemma_document_nodtd`
+//! proves it equal to `spec_document_result`: the outcome the fused pass will be proven to give.
 
 #![allow(unused_imports)]
 

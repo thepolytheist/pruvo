@@ -1,6 +1,7 @@
 # 0027: A fused pass for documents without a document type declaration
 
-- **Status:** Proposed
+- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#238). Amended 2026-12-24: item 1's dispatch
+  is made by the fused pass itself, and item 7's PR 2 carries only the lemma (see item 7).
 - **Date:** 2026-12-24
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md), item 6: "Closing the rest likely needs a fused single pass, proven
@@ -57,7 +58,10 @@
 1. **A second path for documents without a document type declaration.**
    - **Dispatch.** `parse` first decodes and normalizes the text as now. It then finds the prolog.
      If the prolog holds no `doctypedecl`, the document goes to the fused pass; otherwise it goes
-     to the staged path, unchanged.
+     to the staged path, unchanged. (Amended: the fused pass finds the prolog itself, as the first
+     part of its one loop, and hands the document to the staged path when it meets a
+     `doctypedecl`. The staged path finds the prolog inside its cascade, so a separate scan in
+     `parse` would read the prolog twice.)
    - **Theorems.** The dispatch is part of `parse`, so T5, T6 and T7 keep their statements: `parse`
      still returns `outcome::spec_bytes_result`. T4b's work bound keeps its statement as well, and
      the fused pass must fit within it.
@@ -124,7 +128,10 @@
 7. **In what order.**
    - PR 1: this record.
    - PR 2: the dispatch, and the lemma of item 4 for documents without a `doctypedecl`. The fused
-     pass at first returns the staged path's result, so behavior is unchanged.
+     pass at first returns the staged path's result, so behavior is unchanged. (Amended: PR 2 is
+     the lemma alone, `parser/src/nodtd.rs`: `nodtd_result` and `lemma_document_nodtd`. With the
+     dispatch made by the fused pass, a fused entry that returned the staged result would only call
+     the staged path, so the dispatch lands in PR 3 with the pass. Behavior is unchanged.)
    - PR 3: the pass's grammar and the XML 1.0 constraints, proven against the simplified cascade
      through the tree's limits.
    - PR 4: the namespace constraints in the same loop, then the model built from its events after
