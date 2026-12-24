@@ -919,6 +919,7 @@ proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
 
 /// The document `t` splits as `cat(prolog_with(e), cat(el, star(p_misc())))` at its skeleton, for any
 /// `el` that holds of its document element.
+#[verifier::spinoff_prover]
 proof fn lemma_cat_at_skel(t: Seq<u32>, sk: Skeleton, el: Lang)
     requires
         no_doctype(t, sk),
@@ -929,11 +930,34 @@ proof fn lemma_cat_at_skel(t: Seq<u32>, sk: Skeleton, el: Lang)
     let i = sk.body.el_start as int;
     let j = sk.body.el_end as int;
     lemma_split_exists(t, sk);
+    lemma_cat_parts(t, i, j, el);
+}
+
+/// The cat of a prolog, an element and `Misc*`, from its three parts.
+#[verifier::spinoff_prover]
+proof fn lemma_cat_parts(t: Seq<u32>, i: int, j: int, el: Lang)
+    requires
+        split_at(t, Seq::<u32>::empty(), i, j),
+        el(t.subrange(i, j)),
+    ensures
+        cat(pruvo_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_spec::prolog::p_misc())))(t),
+{
+    hide(pruvo_spec::entities::prolog_with);
+    hide(star);
+    hide(pruvo_spec::document::p_document);
+    hide(p_element);
+    let m = star(pruvo_spec::prolog::p_misc());
     let r = t.subrange(i, t.len() as int);
     assert(r.subrange(0, j - i) =~= t.subrange(i, j));
     assert(r.subrange(j - i, r.len() as int) =~= t.subrange(j, t.len() as int));
-    assert(cat(el, star(pruvo_spec::prolog::p_misc()))(r));
-    assert(t.subrange(0, i) =~= t.subrange(0, i));
+    assert(m(t.subrange(j, t.len() as int)));
+    assert(cat(el, m)(r)) by {
+        assert(0 <= j - i <= r.len() && el(r.subrange(0, j - i)) && m(r.subrange(j - i, r.len() as int)));
+    }
+    assert(pruvo_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)));
+    assert(0 <= i <= t.len() && pruvo_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)) && cat(el, m)(
+        t.subrange(i, t.len() as int),
+    ));
 }
 
 /// **Parsed Entity, No External Entity References and No `<` in Attribute Values without a
