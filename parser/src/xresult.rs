@@ -336,6 +336,7 @@ pub open spec fn xroots_ok(t: Seq<u32>, s: Skeleton, d: &DtdRest, xg: &XGraph) -
     &&& xg.roots@.len() <= s.body.el_end - s.body.el_start
     &&& crate::rtrefs::el_spans(t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@)
     &&& xg.rns@ == crate::rtrefs::spans_view(t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@)
+    &&& xg.roots@.len() <= xg.spans@.len()
 }
 
 /// What `doc_graph` ensures of `xg` over the DTD as read `o`, with `bs` its split into
@@ -563,6 +564,7 @@ pub fn with_roots(
         roots@.len() <= s.body.el_end - s.body.el_start,
         crate::rtrefs::el_spans(t.subrange(s.body.el_start as int, s.body.el_end as int), spans@),
         ns == crate::rtrefs::spans_view(t.subrange(s.body.el_start as int, s.body.el_end as int), spans@),
+        roots@.len() <= spans@.len(),
     ensures
         r.rts == xg.rts,
         r.gn == xg.gn,

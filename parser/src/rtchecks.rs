@@ -572,6 +572,7 @@ pub fn doc_checks(
         // And its spans, which the stages after it read in place of scanning the element again.
         crate::rtrefs::el_spans(t@.subrange(i as int, j as int), res.7@),
         res.4@ == crate::rtrefs::spans_view(t@.subrange(i as int, j as int), res.7@),
+        res.6@.len() <= res.7@.len(),
         res.0@.len() == 4,
         forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.4@),
         res.1 == none_bound(o, res.4@, unparsed_def(), false),

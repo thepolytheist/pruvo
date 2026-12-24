@@ -84,6 +84,7 @@ pub fn doc_roots(
         res.1@ == spans_view(t@.subrange(i as int, j as int), res.3@),
         edges_ok(res.0@, res.1@, g),
         res.0@.len() <= j - i,
+        res.0@.len() <= res.3@.len(),
         res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 6 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
