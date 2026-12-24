@@ -465,7 +465,7 @@ proof fn lemma_no_path(a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, k: nat)
 }
 
 /// An empty internal subset has no default values (`params::dtd_roots`).
-proof fn lemma_no_roots(sa: bool)
+pub proof fn lemma_no_roots(sa: bool)
     ensures
         dtd_roots(sa, Seq::<u32>::empty()).len() == 0,
 {
@@ -968,6 +968,55 @@ pub proof fn lemma_kinds_nodtd(t: Seq<u32>, sk: Skeleton)
     lemma_cat_at_skel(t, sk, element_in(not_bound(o, unparsed_def())));
     lemma_cat_at_skel(t, sk, element_att_in(not_bound(o, external_def())));
     lemma_cat_at_skel(t, sk, element_att_in(not_bound(o, entity_value_lt())));
+}
+
+/// Entity Declared over an empty subset (`declchecks::declared_all`) is that every reference names
+/// a predefined entity (`nd_ok(5)`).
+pub proof fn lemma_declared_all_empty(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
+    ensures
+        crate::declchecks::declared_all(Seq::<u32>::empty(), ns) == nd_ok(5, t, sk, ns),
+{
+    let e = Seq::<u32>::empty();
+    assert forall|a: bool, n: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, n) == exists|k: int|
+        0 <= k < ns.len() && #[trigger] ns[k] == (a, n) by {
+        lemma_root_reach_empty(ns, a, n);
+    }
+    assert forall|n: Seq<u32>| #[trigger] declared_names(e)(n) == predefined_entity(n) by {
+        lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+    }
+    if nd_ok(5, t, sk, ns) {
+        assert forall|a: bool, m: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, m) implies declared_names(e)(m) by {
+            let k = choose|k: int| 0 <= k < ns.len() && #[trigger] ns[k] == (a, m);
+            assert(predefined_entity(ns[k].1));
+        }
+    }
+    if crate::declchecks::declared_all(e, ns) {
+        assert forall|k: int| 0 <= k < ns.len() implies predefined_entity(#[trigger] ns[k].1) by {
+            assert(crate::docroots::root_reach(e, ns, ns[k].0, ns[k].1));
+        }
+    }
+}
+
+/// Legal Character on the document element's character references, as `legal::elem_legal` states
+/// it, is `nd_ok(1)`.
+pub proof fn lemma_nd1(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
+    ensures
+        nd_ok(1, t, sk, ns) == forall|cs: Seq<RefT>, k: int|
+            #[trigger] pruvo_spec::expansion::element_char_refs()(t.subrange(sk.body.el_start as int, sk.body.el_end as int), cs) && 0 <= k
+                < cs.len() ==> pruvo_spec::references::wfc_legal_character(#[trigger] cs[k].1),
+{
+}
+
+/// Without a document type declaration the internal subset is empty.
+pub proof fn lemma_sub_x_empty(t: Seq<u32>, sk: Skeleton)
+    requires
+        no_doctype(t, sk),
+    ensures
+        sub_x(t, skel_subset(sk)) == Seq::<u32>::empty(),
+{
+    let x1 = sub_x(t, skel_subset(sk));
+    lemma_subset_of(t, sk);
+    lemma_split_nodtd(t, sk, x1, sk.body.el_start as int, sk.body.el_end as int);
 }
 
 } // verus!

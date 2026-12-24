@@ -369,6 +369,16 @@ pub fn limits_of(
 }
 
 /// `limits_cost` is not negative.
+/// `lemma_limits_cost_nonneg`, for the stages of other modules.
+pub proof fn lemma_limits_cost_nonneg_pub(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg: &XGraph)
+    requires
+        s.body.el_start <= s.body.el_end,
+    ensures
+        limits_cost(t, s, o, d, xg) >= 0,
+{
+    lemma_limits_cost_nonneg(t, s, o, d, xg);
+}
+
 proof fn lemma_limits_cost_nonneg(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg: &XGraph)
     requires
         s.body.el_start <= s.body.el_end,
