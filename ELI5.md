@@ -170,7 +170,10 @@ The project is built in layers, and today only the first one has real code:
   by hand (decision 0025): `pruvo-xmllint`, a command line that takes xmllint's options and
   writes what xmllint writes, with no libxml2 at all. It checks each file with the verified
   parser and either writes the document back out or names the rule it breaks. Its tests run it
-  and the pinned xmllint over the W3C suite and compare their output byte for byte.
+  and the pinned xmllint over the W3C suite and compare their output byte for byte. `bench/`
+  measures speed against libxml2 (decision 0026): `scripts/bench.sh` times one small C program,
+  linked once against each library, over a generated corpus and the suite's documents, and writes
+  `docs/bench.md`.
 
 Data flows one way: XML text goes into the checkers, and the answer comes out as "well-formed",
 the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource

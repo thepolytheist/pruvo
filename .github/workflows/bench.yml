@@ -1,0 +1,36 @@
+name: Benchmarks
+
+# Decision 0026, item 5: scripts/bench.sh, the pinned libxml2 against libpruvo_xml over the
+# generated corpus and the W3C suite's documents in bench/small.txt. Weekly and on demand, never on
+# a pull request: times on a shared runner vary too much to fail a change on. It uploads the
+# report it wrote; the published docs/bench.md comes from a stated machine.
+on:
+  schedule:
+    - cron: "17 9 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ffi/libxml2
+            oracle/xmlts
+          key: bench-${{ runner.os }}-${{ hashFiles('scripts/fetch-libxml2.sh', 'scripts/fetch-xmlts.sh') }}
+      - name: Run the benchmarks
+        run: scripts/bench.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench
+          path: |
+            docs/bench.md
+            docs/bench.tsv

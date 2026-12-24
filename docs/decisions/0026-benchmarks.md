@@ -1,6 +1,6 @@
 # 0026: Benchmarks against libxml2
 
-- **Status:** Proposed
+- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#232). Gate G4 waits for the 2× target.
 - **Date:** 2026-12-23
 - **Plan step:** Phase 4, step 5 (plan §7): "benchmark against libxml2 on a standard corpus (large
   documents, many small documents, entity-heavy, namespace-heavy). Target: within 2× of libxml2
