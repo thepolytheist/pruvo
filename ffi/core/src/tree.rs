@@ -130,9 +130,12 @@ impl std::error::Error for TreeError {}
 
 /// A string from the model's code points.
 pub fn chars(v: &[u32]) -> Result<String, TreeError> {
-    v.iter()
-        .map(|&c| char::from_u32(c).ok_or(TreeError::NotAChar(c)))
-        .collect()
+    // Sized up front: most text is ASCII, one byte per code point.
+    let mut s = String::with_capacity(v.len());
+    for &c in v {
+        s.push(char::from_u32(c).ok_or(TreeError::NotAChar(c))?);
+    }
+    Ok(s)
 }
 
 fn opt_chars(v: &Option<Vec<u32>>) -> Result<Option<String>, TreeError> {

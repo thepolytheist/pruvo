@@ -430,10 +430,14 @@ pub proof fn lemma_etm_all(
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
 #[allow(clippy::too_many_arguments)]
+// Some parameters are read only by the proof, which normal builds erase.
+#[allow(unused_variables)]
 pub fn doc_etm(
     t: &[u32],
     i: usize,
     j: usize,
+    roots: &[usize],
+    Ghost(ns): Ghost<Seq<RefT>>,
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &Names,
@@ -448,19 +452,23 @@ pub fn doc_etm(
         path_ctx(gr, rts@, g, o, bs),
         esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
         crate::rgraph::names_ok(nl, ids@, g, o),
+        // The element's roots, found once by `xresult::ref_checks`.
+        element_refs()(t@.subrange(i as int, j as int), ns),
+        crate::rgraph::edges_ok(roots@, ns, g),
+        roots@.len() <= j - i,
     ensures
         element_refs()(t@.subrange(i as int, j as int), res.1@),
         res.0 == etm_all(o, res.1@),
         res.2@ <= etm_cost(j - i, clog(nl.v@.len() as nat) as int, rw(rts@, rts@.len() as int), rts@.len() as int),
 {
-    let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
+    let ghost c0: nat = 0;
     proof {
         crate::docroots::lemma_graph_ok(gr, rts@, g);
         assert(gr.adj@.len() == 2 * rts@.len()) by {
             reveal(graph_at);
         }
     }
-    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots.as_slice());
+    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots);
     let (ok, Ghost(c2)) = etm_checks(rts, marks.as_slice(), g, Ghost(o), Ghost(bs));
     proof {
         lemma_etm_all(gr, rts@, g, o, bs, ns, roots@, marks@);
@@ -551,6 +559,7 @@ pub fn etm_stage(
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o, d),
         xgraph_ok(d, o, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
     ensures
         r.0 == entities_element_type_match(s0),
         r.1@ <= etm_cost(
@@ -561,6 +570,9 @@ pub fn etm_stage(
         ),
 {
     hide(rest_ok);
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
     let i = s.body.el_start;
     let j = s.body.el_end;
     proof {
@@ -571,6 +583,8 @@ pub fn etm_stage(
         t,
         i,
         j,
+        xg.roots.as_slice(),
+        Ghost(xg.rns@),
         &xg.gr,
         xg.rts.as_slice(),
         &xg.gn.names,

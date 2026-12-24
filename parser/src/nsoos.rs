@@ -414,6 +414,7 @@ pub fn ns_oos(
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o@, d),
         xgraph_ok(d, o@, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
     ensures
         r.0 == ns_qnames(src),
@@ -441,6 +442,9 @@ pub fn ns_oos(
     hide(crate::oosa::unread_a_cost);
     hide(crate::nstree::tree_names_cost);
     hide(crate::nsstage::ns_dtd_cost);
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
     let ghost xs = sub_x(t@, skel_subset(*s));
     let ghost i = s.body.el_start;
     let ghost j = s.body.el_end;
@@ -464,6 +468,8 @@ pub fn ns_oos(
     let (tq, tp, Ghost(ns), Ghost(c2)) = crate::nstree::tree_names_x(
         t,
         &s.body,
+        xg.roots.as_slice(),
+        Ghost(xg.rns@),
         &xg.gr,
         xg.rts.as_slice(),
         &xg.gn.names,

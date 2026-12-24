@@ -720,6 +720,8 @@ pub open spec fn ds_cost(rate: nat, lg: int, el: int, n: int, w: int) -> int {
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
 #[allow(clippy::too_many_arguments)]
+// Some parameters are read only by the proof, which normal builds erase.
+#[allow(unused_variables)]
 pub fn doc_summ(
     t: &[u32],
     b: &crate::skeleton::Body,
@@ -734,6 +736,8 @@ pub fn doc_summ(
     nl: &Names,
     ids: &[usize],
     g: &GeTab,
+    roots: &[usize],
+    Ghost(ns): Ghost<Seq<pruvo_spec::interp::refscan::RefT>>,
     Ghost(sa): Ghost<bool>,
     Ghost(x0): Ghost<Seq<u32>>,
     Ghost(k): Ghost<nat>,
@@ -756,6 +760,10 @@ pub fn doc_summ(
         forall|j: int| 0 <= j < rts@.len() && #[trigger] rts@[j] is Some ==> rts@[j]->Some_0@.len() + 9 <= l,
         t@.len() <= l,
         walk_base(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs),
+        // The element's roots, found once by `xresult::ref_checks`.
+        pruvo_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns),
+        crate::rgraph::edges_ok(roots@, ns, g),
+        roots@.len() <= b.el_end - b.el_start,
     ensures
         forall|f: nat, ts: Seq<Seq<u32>>|
             #[trigger] tag_element_t(ref_tags(tags_at(x, f)))(t@.subrange(b.el_start as int, b.el_end as int), ts) ==> summ_ok(
@@ -800,7 +808,7 @@ pub fn doc_summ(
         }
         crate::dfltall::lemma_rw_nonneg(rts@, n);
     }
-    let (roots, Ghost(ns), Ghost(c0)) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(x));
+    let ghost c0: nat = 0;
     proof {
         reveal(crate::rgraph::path_ctx);
         crate::docroots::lemma_graph_ok(gr, rts@, g);
@@ -811,7 +819,7 @@ pub fn doc_summ(
             reveal(crate::rgraph::edges_ok);
         }
     }
-    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots.as_slice());
+    let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots);
     proof {
         crate::norec::lemma_marks_closed(gr.adj@, roots@, marks@);
     }

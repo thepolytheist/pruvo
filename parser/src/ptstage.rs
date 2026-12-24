@@ -442,7 +442,7 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     let (ord, Ghost(c5)) = crate::dorder::group_orders(dg.as_slice());
     let (rw, Ghost(c6)) = crate::pframe::rt_texts(xg.rts.as_slice());
     let f0 = d.ge.gk.len() + 5;
-    let XGraph { rts, gn, gr: _, unp: _, ext: _ } = xg;
+    let XGraph { rts, gn, gr: _, unp: _, ext: _, roots: _, rns: _ } = xg;
     let GeNames { names, ids } = gn;
     let DtdRest { sa: _, tr: _, ge, gend: _, gs: _, tv: _ } = d;
     let tb = Tabs { o, tg, tge, dg, dge, vals, ord, nl: names, ids, g: ge, rts };

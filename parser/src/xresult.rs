@@ -316,6 +316,22 @@ pub struct XGraph {
     pub gr: RGraph,
     pub unp: Names,
     pub ext: Names,
+    /// The document element's roots in `gr` (`docroots::doc_roots`), with its references `rns`:
+    /// found once by `ref_checks` (`xroots_ok`) and read by every later stage, which would
+    /// otherwise scan the element again. Empty until then.
+    pub roots: Vec<usize>,
+    pub rns: Ghost<Seq<RefT>>,
+}
+
+/// What `ref_checks` ensures of `xg`'s roots: the references of the document element of `t` (with
+/// the skeleton `s`), and their nodes in the graph.
+// Opaque: unfolding it brings `element_refs` into every proof that sees `xstate_ok`; the stages that
+// read the roots reveal it.
+#[verifier::opaque]
+pub open spec fn xroots_ok(t: Seq<u32>, s: Skeleton, d: &DtdRest, xg: &XGraph) -> bool {
+    &&& element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), xg.rns@)
+    &&& crate::rgraph::edges_ok(xg.roots@, xg.rns@, &d.ge)
+    &&& xg.roots@.len() <= s.body.el_end - s.body.el_start
 }
 
 /// What `doc_graph` ensures of `xg` over the DTD as read `o`, with `bs` its split into
@@ -379,7 +395,7 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
         reveal(path_ctx);
         assert(path_ctx(&gr, rts@, &d.ge, o, bs));
     }
-    (XGraph { rts, gn, gr, unp, ext }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()) }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
 }
 
 // --- The checks ------------------------------------------------------------------------------------
@@ -452,6 +468,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     ensures
         ref_flags_ok(t@, *s, o@, d.sa, r.7@, r.0@, r.1, r.2, r.3, r.4@),
         xgraph_ok(d, o@, &r.5, r.6@),
+        xroots_ok(t@, *s, d, &r.5),
         r.8@ <= ref_cost(t@, *s, o@, d, &r.5),
 {
     hide(pruvo_spec::params::dtd_read_b);
@@ -464,6 +481,9 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     hide(none_bound);
     hide(norec_all);
     hide(roots_ok);
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
     let ghost xs = sub_x(t@, skel_subset(*s));
     let ghost tv = d.tv@;
     let ghost lim = budget_lim(b);
@@ -477,7 +497,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     proof {
         reveal(path_ctx);
     }
-    let (ok, pe, ne, nr, Ghost(ns), Ghost(c1)) = doc_checks(
+    let (ok, pe, ne, nr, Ghost(ns), Ghost(c1), roots) = doc_checks(
         t,
         i,
         j,
@@ -491,6 +511,9 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         Ghost(o@),
         Ghost(bs),
     );
+    // The element's roots, found once by `doc_checks` and kept in `xg` for the stages after
+    // expansion, which would otherwise scan the element again.
+    let xg = with_roots(xg, roots, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
     let (ss, es, Ghost(c2)) = dtd_roots_of(o, Ghost(d.sa), Ghost(lim), Ghost(xs));
     let (dok, Ghost(c3)) = dflt_all(
         o,
@@ -517,6 +540,34 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         reveal(rt_switch_count);
     }
     (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+}
+
+/// `xg` with the document element's roots `roots` and references `ns` put in (`xroots_ok`).
+pub fn with_roots(
+    xg: XGraph,
+    roots: Vec<usize>,
+    Ghost(ns): Ghost<Seq<RefT>>,
+    Ghost(t): Ghost<Seq<u32>>,
+    Ghost(s): Ghost<Skeleton>,
+    Ghost(g): Ghost<crate::getab::GeTab>,
+) -> (r: XGraph)
+    requires
+        element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
+        crate::rgraph::edges_ok(roots@, ns, &g),
+        roots@.len() <= s.body.el_end - s.body.el_start,
+    ensures
+        r.rts == xg.rts,
+        r.gn == xg.gn,
+        r.gr == xg.gr,
+        r.unp == xg.unp,
+        r.ext == xg.ext,
+        r.roots@ == roots@,
+        r.rns@ == ns,
+{
+    let mut xg = xg;
+    xg.roots = roots;
+    xg.rns = Ghost(ns);
+    xg
 }
 
 /// The cost of `decl_checks`: where Entity Declared applies, and Entity Declared over the subset's
@@ -834,6 +885,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         forall|w: int| 0 <= w < r.0 ==> #[trigger] constraint(w)(t@),
         r.0 < 8 ==> !constraint(r.0 as int)(t@),
         xgraph_ok(d, o@, &r.1, r.2@),
+        xroots_ok(t@, *s, d, &r.1),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), r.4@),
         r.5@ <= broken_cost(t@, *s, o@, d, &r.1, &r.3),
         raw_graph_ok(&d.tr, &r.3, r.6@.0, r.6@.1, d.ge.gnm@, d.tv@),

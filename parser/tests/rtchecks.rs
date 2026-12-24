@@ -41,7 +41,7 @@ fn both(t: &[u32]) -> Option<([bool; 7], [bool; 7])> {
     let (gr, _) = build_graph(&rts, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
     let (i, j) = (s.body.el_start, s.body.el_end);
     let (unp, ext, _, _) = bad_names(&out.tr, &out.ge, Ghost::assume_new(), Ghost::assume_new());
-    let (ok, pe, ne, nr, _, _) = doc_checks(
+    let (ok, pe, ne, nr, _, _, _) = doc_checks(
         t,
         i,
         j,

@@ -555,7 +555,7 @@ pub fn doc_checks(
     ext: &Names,
     Ghost(o): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
-) -> (res: (Vec<bool>, bool, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>))
+) -> (res: (Vec<bool>, bool, bool, bool, Ghost<Seq<RefT>>, Ghost<nat>, Vec<usize>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
@@ -566,6 +566,9 @@ pub fn doc_checks(
         crate::badnames::names_ok(ext, o, external_def()),
     ensures
         element_refs()(t@.subrange(i as int, j as int), res.4@),
+        // The element's roots (`docroots::doc_roots`), handed back for the stages after expansion.
+        crate::rgraph::edges_ok(res.6@, res.4@, g),
+        res.6@.len() <= j - i,
         res.0@.len() == 4,
         forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.4@),
         res.1 == none_bound(o, res.4@, unparsed_def(), false),
@@ -615,7 +618,7 @@ pub fn doc_checks(
             by (nonlinear_arith);
     }
     let (nr, Ghost(c7)) = nr_check(gr, rts, marks.as_slice(), g, Ghost(o), Ghost(bs), Ghost(ns), Ghost(roots@));
-    (ok, pe, ne, nr, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + 1) as nat))
+    (ok, pe, ne, nr, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + 1) as nat), roots)
 }
 
 } // verus!
