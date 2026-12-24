@@ -396,6 +396,122 @@ pub open spec fn ssum(v: Seq<(bool, usize, usize)>) -> int
     }
 }
 
+/// A character the state `q` stays in, emitting nothing: one that is not markup or a reference
+/// there. Only the states of content, of tags and of attribute values have such characters.
+pub open spec fn quiet(q: ScX, c: u32) -> bool {
+    match q {
+        ScX::Content => c != 0x3C && c != 0x26,
+        ScX::ETag => c != 0x3E,
+        ScX::Tag => c != 0x22 && c != 0x27 && c != 0x3E,
+        ScX::Adq => c != 0x22 && c != 0x26,
+        ScX::Asq => c != 0x27 && c != 0x26,
+        ScX::Atx => c != 0x26,
+        _ => false,
+    }
+}
+
+/// Over a run of characters quiet in `q`, the scan stays in `q` and finds nothing.
+proof fn lemma_quiet_run(cr: bool, q: ScX, s: Seq<u32>, i: int, r: Seq<u32>)
+    requires
+        forall|k: int| 0 <= k < r.len() ==> quiet(q, #[trigger] r[k]),
+    ensures
+        scan(cr, sc_view(q, s, i), r) == (sc_view(q, s, i), Seq::<RefT>::empty()),
+    decreases r.len(),
+{
+    if r.len() > 0 {
+        let p = r.drop_last();
+        assert forall|k: int| 0 <= k < p.len() implies quiet(q, #[trigger] p[k]) by {
+            assert(p[k] == r[k]);
+        }
+        lemma_quiet_run(cr, q, s, i, p);
+        assert(quiet(q, r[r.len() - 1]));
+        assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
+    }
+}
+
+/// The end of the run of characters of `s` from `i` that are quiet in `q`: no step of the scan's
+/// state machine is taken over them. One step per character.
+fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (j: usize)
+    requires
+        i <= s@.len(),
+    ensures
+        i <= j <= s@.len(),
+        forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+        j < s@.len() ==> !quiet(q, s@[j as int]),
+{
+    let mut j = i;
+    match q {
+        ScX::Content => {
+            while j < s.len() && s[j] != 0x3C && s[j] != 0x26
+                invariant
+                    q == ScX::Content,
+                    i <= j <= s@.len(),
+                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+                decreases s@.len() - j,
+            {
+                j += 1;
+            }
+        },
+        ScX::ETag => {
+            while j < s.len() && s[j] != 0x3E
+                invariant
+                    q == ScX::ETag,
+                    i <= j <= s@.len(),
+                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+                decreases s@.len() - j,
+            {
+                j += 1;
+            }
+        },
+        ScX::Tag => {
+            while j < s.len() && s[j] != 0x22 && s[j] != 0x27 && s[j] != 0x3E
+                invariant
+                    q == ScX::Tag,
+                    i <= j <= s@.len(),
+                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+                decreases s@.len() - j,
+            {
+                j += 1;
+            }
+        },
+        ScX::Adq => {
+            while j < s.len() && s[j] != 0x22 && s[j] != 0x26
+                invariant
+                    q == ScX::Adq,
+                    i <= j <= s@.len(),
+                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+                decreases s@.len() - j,
+            {
+                j += 1;
+            }
+        },
+        ScX::Asq => {
+            while j < s.len() && s[j] != 0x27 && s[j] != 0x26
+                invariant
+                    q == ScX::Asq,
+                    i <= j <= s@.len(),
+                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+                decreases s@.len() - j,
+            {
+                j += 1;
+            }
+        },
+        ScX::Atx => {
+            while j < s.len() && s[j] != 0x26
+                invariant
+                    q == ScX::Atx,
+                    i <= j <= s@.len(),
+                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
+                decreases s@.len() - j,
+            {
+                j += 1;
+            }
+        },
+        _ => {},
+    }
+    j
+}
+
 /// The machine run over `s` from `q0`: the references it emits, as spans. Per character, the
 /// iteration and its step, and one more when a span is pushed; and one.
 pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
@@ -429,8 +545,39 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             cost <= 3 * i,
             0 <= ssum(out@) <= last <= i,
             q matches ScX::Rf(_, st) ==> st >= last + 1,
+        ensures
+            i == s@.len(),
+            sc_view(q, s@, i as int) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).0,
+            spans_view(s@, out@) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).1,
+            out@.len() <= i,
+            cost <= 3 * i,
+            0 <= ssum(out@) <= i,
+            forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
         decreases s@.len() - i,
     {
+        // A run the state stays in is skipped without a step of the state machine.
+        let j = skip_quiet(q, s, i);
+        proof {
+            let a = s@.subrange(0, i as int);
+            let r = s@.subrange(i as int, j as int);
+            assert forall|k: int| 0 <= k < r.len() implies quiet(q, #[trigger] r[k]) by {
+                assert(r[k] == s@[i + k]);
+            }
+            lemma_quiet_run(cr, q, s@, i as int, r);
+            pruvo_spec::interp::refscan::lemma_scan_concat(cr, sc_view(q0, s@, 0), a, r);
+            assert(a + r =~= s@.subrange(0, j as int));
+            if !(q is Content || q is ETag || q is Tag || q is Adq || q is Asq || q is Atx) {
+                assert(j == i);
+            }
+            assert(sc_view(q, s@, j as int) == sc_view(q, s@, i as int));
+            assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
+            assert(spans_view(s@, out@) + Seq::<RefT>::empty() =~= spans_view(s@, out@));
+            cost = cost + (j - i) as nat;
+        }
+        i = j;
+        if i == s.len() {
+            break;
+        }
         let ghost out0 = out@;
         let (q2, e) = step_p(q, s, i, cr);
         proof {
