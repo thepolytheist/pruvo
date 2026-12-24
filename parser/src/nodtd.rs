@@ -13,16 +13,30 @@ use crate::skeleton::{Skeleton, skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
 use pruvo_spec::dtd::{p_int_subset, spec_int_subset_result, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
+use pruvo_spec::element::p_element;
+#[cfg(verus_only)]
 use pruvo_spec::entities::{
     declared_names, ge_binds, ge_decl_def, ge_decl_named, ge_declared_in, int_subset_without_ge,
     not_bound, predefined_entity,
 };
 #[cfg(verus_only)]
+use pruvo_spec::expansion::{Budget, budget_lim, doc_split_raw, dtd_fails, dtd_limit};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
+#[cfg(verus_only)]
+use pruvo_spec::interp::split::lemma_doc_split_unique;
+#[cfg(verus_only)]
+use pruvo_spec::model::Limit;
+#[cfg(verus_only)]
+use pruvo_spec::outcome::split_at;
 #[cfg(verus_only)]
 use pruvo_spec::outcome::subset_of;
 #[cfg(verus_only)]
-use pruvo_spec::params::{Read, dtd_read, dtd_read_at, dtd_text, read_text};
+use pruvo_spec::params::{
+    Read, ReadB, doc_standalone, dtd_read, dtd_read_at, dtd_read_b, dtd_text, read_text,
+};
+#[cfg(verus_only)]
+use pruvo_spec::rules::Rule;
 use pruvo_spec::rules::WfResult;
 use vstd::prelude::*;
 
@@ -114,6 +128,60 @@ pub proof fn lemma_empty_declares_none(n: Seq<u32>, def: Lang)
         assert(r =~= e);
         assert forall|j: int| 0 <= j <= r.len() implies !(ge_decl_def(n, def)(#[trigger] r.subrange(0, j)) && p_int_subset()(r.subrange(j, r.len() as int))) by {
             assert(r.subrange(0, j) =~= e);
+        }
+    }
+}
+
+/// Without a document type declaration the document splits one way, around the skeleton's
+/// document element, with an empty internal subset.
+pub proof fn lemma_split_nodtd(t: Seq<u32>, s: Skeleton, x0: Seq<u32>, i: int, j: int)
+    requires
+        no_doctype(t, s),
+        doc_split_raw(t, x0, i, j),
+        p_element()(t.subrange(i, j)),
+    ensures
+        x0 == Seq::<u32>::empty(),
+        i == s.body.el_start,
+        j == s.body.el_end,
+{
+    let x = sub_x(t, skel_subset(s));
+    assert(split_at(t, x, s.body.el_start as int, s.body.el_end as int));
+    lemma_doc_split_unique(t, x, s.body.el_start as int, s.body.el_end as int, x0, i, j);
+}
+
+/// The budgeted reading of an empty internal subset reads nothing and measures nothing
+/// (`params::dtd_read_b`, decision 0008).
+pub proof fn lemma_read_b_empty(sa: bool, lim: (nat, nat, nat))
+    ensures
+        dtd_read_b(sa, lim, Seq::<u32>::empty()) == ReadB::Ok(Seq::<u32>::empty(), false, (0nat, 0nat, 0nat)),
+{
+}
+
+/// Without a document type declaration the budgeted reading neither fails nor reaches a limit
+/// (`expansion::dtd_fails`, `dtd_limit`).
+pub proof fn lemma_no_read_events(t: Seq<u32>, s: Skeleton, b: Budget)
+    requires
+        no_doctype(t, s),
+    ensures
+        forall|r: Rule| !#[trigger] dtd_fails(t, b, r),
+        forall|l: Limit| !#[trigger] dtd_limit(t, b, l),
+{
+    let e = Seq::<u32>::empty();
+    lemma_read_b_empty(doc_standalone(t), budget_lim(b));
+    assert forall|r: Rule| !#[trigger] dtd_fails(t, b, r) by {
+        if dtd_fails(t, b, r) {
+            let (x0, i, j) = choose|x0: Seq<u32>, i: int, j: int|
+                #[trigger] doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) && dtd_read_b(doc_standalone(t), budget_lim(b), x0)
+                    == ReadB::Fail(r);
+            lemma_split_nodtd(t, s, x0, i, j);
+        }
+    }
+    assert forall|l: Limit| !#[trigger] dtd_limit(t, b, l) by {
+        if dtd_limit(t, b, l) {
+            let (x0, i, j) = choose|x0: Seq<u32>, i: int, j: int|
+                #[trigger] doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) && dtd_read_b(doc_standalone(t), budget_lim(b), x0)
+                    == ReadB::Limit(l);
+            lemma_split_nodtd(t, s, x0, i, j);
         }
     }
 }
