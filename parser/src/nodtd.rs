@@ -847,4 +847,127 @@ pub proof fn lemma_document_nodtd(s0: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq
     lemma_split_exists(t, sk);
 }
 
+// --- The document-level entity constraints without a DTD -----------------------------------------
+
+/// With every name allowed, an element whose entity references name entities in that set is an
+/// element, nested `d` deep, in content and attribute values alike.
+proof fn lemma_all_in_at(d: nat)
+    ensures
+        pruvo_spec::entities::element_in_at(crate::entwalk::all_names(), d) =~= pruvo_spec::element::element_at(d),
+        pruvo_spec::entities::element_att_in_at(crate::entwalk::all_names(), d) =~= pruvo_spec::element::element_at(d),
+    decreases d,
+{
+    use pruvo_spec::entities::*;
+    use pruvo_spec::element::*;
+    let a = crate::entwalk::all_names();
+    let named = |n: Seq<u32>| pruvo_spec::names::p_name_grammar()(n) && a(n);
+    assert(named =~= pruvo_spec::names::p_name_grammar());
+    assert(entity_ref_in(a) == pruvo_spec::references::p_entity_ref());
+    assert(reference_in(a) == pruvo_spec::references::p_reference());
+    assert(att_value_in(a) == pruvo_spec::common::p_att_value());
+    assert(attribute_in(a) == p_attribute());
+    assert(stag_in(a) == p_stag());
+    assert(empty_elem_tag_in(a) == p_empty_elem_tag());
+    if d > 0 {
+        lemma_all_in_at((d - 1) as nat);
+        let e = element_at((d - 1) as nat);
+        assert(element_in_at(a, (d - 1) as nat) == e);
+        assert(element_att_in_at(a, (d - 1) as nat) == e);
+        assert(content_in_with(a, e) == content_with(e));
+        assert(element_in_at(a, d) == element_in_with(a, e));
+        assert(element_att_in_at(a, d) == element_att_in_with(a, e));
+        assert(element_at(d) == element_with(e));
+    }
+}
+
+/// With every name allowed, `entities::element_in` and `element_att_in` are [39] `element`.
+proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
+    requires
+        forall|n: Seq<u32>| #[trigger] ok(n),
+    ensures
+        pruvo_spec::entities::element_in(ok) =~= p_element(),
+        pruvo_spec::entities::element_att_in(ok) =~= p_element(),
+{
+    use pruvo_spec::entities::{element_att_in_at, element_in_at};
+    use pruvo_spec::element::element_at;
+    assert(ok =~= crate::entwalk::all_names());
+    assert forall|w: Seq<u32>| #[trigger] pruvo_spec::entities::element_in(ok)(w) == p_element()(w) by {
+        if pruvo_spec::entities::element_in(ok)(w) {
+            let d = choose|d: nat| #[trigger] element_in_at(ok, d)(w);
+            lemma_all_in_at(d);
+            assert(element_at(d)(w));
+        }
+        if p_element()(w) {
+            let d = choose|d: nat| #[trigger] element_at(d)(w);
+            lemma_all_in_at(d);
+            assert(element_in_at(ok, d)(w));
+        }
+    }
+    assert forall|w: Seq<u32>| #[trigger] pruvo_spec::entities::element_att_in(ok)(w) == p_element()(w) by {
+        if pruvo_spec::entities::element_att_in(ok)(w) {
+            let d = choose|d: nat| #[trigger] element_att_in_at(ok, d)(w);
+            lemma_all_in_at(d);
+            assert(element_at(d)(w));
+        }
+        if p_element()(w) {
+            let d = choose|d: nat| #[trigger] element_at(d)(w);
+            lemma_all_in_at(d);
+            assert(element_att_in_at(ok, d)(w));
+        }
+    }
+}
+
+/// The document `t` splits as `cat(prolog_with(e), cat(el, star(p_misc())))` at its skeleton, for any
+/// `el` that holds of its document element.
+proof fn lemma_cat_at_skel(t: Seq<u32>, sk: Skeleton, el: Lang)
+    requires
+        no_doctype(t, sk),
+        el(t.subrange(sk.body.el_start as int, sk.body.el_end as int)),
+    ensures
+        cat(pruvo_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_spec::prolog::p_misc())))(t),
+{
+    let i = sk.body.el_start as int;
+    let j = sk.body.el_end as int;
+    lemma_split_exists(t, sk);
+    let r = t.subrange(i, t.len() as int);
+    assert(r.subrange(0, j - i) =~= t.subrange(i, j));
+    assert(r.subrange(j - i, r.len() as int) =~= t.subrange(j, t.len() as int));
+    assert(cat(el, star(pruvo_spec::prolog::p_misc()))(r));
+    assert(t.subrange(0, i) =~= t.subrange(0, i));
+}
+
+/// **Parsed Entity, No External Entity References and No `<` in Attribute Values without a
+/// document type declaration**: nothing is bound, so every element passes them.
+pub proof fn lemma_kinds_nodtd(t: Seq<u32>, sk: Skeleton)
+    requires
+        no_doctype(t, sk),
+    ensures
+        pruvo_spec::entities::wfc_parsed_entity()(t),
+        pruvo_spec::entities::wfc_no_external_entity_references()(t),
+        pruvo_spec::entities::wfc_no_lt_in_attribute_values()(t),
+{
+    use pruvo_spec::entities::*;
+    let e = Seq::<u32>::empty();
+    lemma_split_exists(t, sk);
+    lemma_dtd_text_empty(t);
+    let el = t.subrange(sk.body.el_start as int, sk.body.el_end as int);
+    assert(p_element()(el));
+    let o = dtd_text(t, e);
+    assert forall|n: Seq<u32>| #[trigger] not_bound(o, unparsed_def())(n) by {
+        lemma_empty_declares_none(n, unparsed_def());
+    }
+    assert forall|n: Seq<u32>| #[trigger] not_bound(o, external_def())(n) by {
+        lemma_empty_declares_none(n, external_def());
+    }
+    assert forall|n: Seq<u32>| #[trigger] not_bound(o, entity_value_lt())(n) by {
+        lemma_empty_declares_none(n, entity_value_lt());
+    }
+    lemma_all_in(not_bound(o, unparsed_def()));
+    lemma_all_in(not_bound(o, external_def()));
+    lemma_all_in(not_bound(o, entity_value_lt()));
+    lemma_cat_at_skel(t, sk, element_in(not_bound(o, unparsed_def())));
+    lemma_cat_at_skel(t, sk, element_att_in(not_bound(o, external_def())));
+    lemma_cat_at_skel(t, sk, element_att_in(not_bound(o, entity_value_lt())));
+}
+
 } // verus!
