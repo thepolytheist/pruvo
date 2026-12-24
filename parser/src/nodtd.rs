@@ -558,4 +558,92 @@ pub proof fn lemma_etm_nodtd(s0: Seq<u32>, s: Skeleton)
     }
 }
 
+/// What constraint `w` of expansion (`interp::entities::constraint`, 0 to 7) asks of a document
+/// without a document type declaration whose element has references `ns`: Legal Character (1)
+/// that the element's character references are legal, Entity Declared (5) that its entity
+/// references are predefined, and the others nothing.
+pub open spec fn nd_ok(w: int, t: Seq<u32>, s: Skeleton, ns: Seq<RefT>) -> bool {
+    if w == 1 {
+        forall|cs: Seq<RefT>| #[trigger] pruvo_spec::expansion::element_char_refs()(
+            t.subrange(s.body.el_start as int, s.body.el_end as int),
+            cs,
+        ) ==> pruvo_spec::interp::refgraph::cs_legal(cs)
+    } else if w == 5 {
+        forall|k: int| 0 <= k < ns.len() ==> predefined_entity(#[trigger] ns[k].1)
+    } else {
+        true
+    }
+}
+
+/// Over an empty DTD the references reached from `ns` are `ns`'s own.
+proof fn lemma_root_reach_empty(ns: Seq<RefT>, a: bool, n: Seq<u32>)
+    ensures
+        crate::docroots::root_reach(Seq::<u32>::empty(), ns, a, n) == exists|k: int| 0 <= k < ns.len() && #[trigger] ns[k] == (a, n),
+{
+    assert forall|k: int, kk: nat| !#[trigger] ref_path(Seq::<u32>::empty(), ns[k].0, ns[k].1, a, n, kk) by {
+        lemma_no_path(ns[k].0, ns[k].1, a, n, kk);
+    }
+}
+
+/// **The eight constraints of expansion without a document type declaration**: each is
+/// `nd_ok`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_constraints_nodtd(w: int, t: Seq<u32>, s: Skeleton, ns: Seq<RefT>)
+    requires
+        0 <= w < 8,
+        no_doctype(t, s),
+        element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
+    ensures
+        pruvo_spec::interp::entities::constraint(w)(t) == nd_ok(w, t, s, ns),
+{
+    let e = Seq::<u32>::empty();
+    let i = s.body.el_start as int;
+    let j = s.body.el_end as int;
+    let sa = doc_standalone(t);
+    let x1 = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
+    lemma_subset_of(t, s);
+    lemma_split_nodtd(t, s, x1, i, j);
+    assert(doc_split_raw(t, e, i, j));
+    crate::splitok::lemma_parts_ok(w, t, e, i, j, ns);
+    lemma_dtd_text_empty(t);
+    lemma_no_roots(sa);
+    let rs = dtd_roots(sa, e);
+    assert(crate::dfltall::roots_ok(crate::splitok::dflt_c(w), rs, rs.len() as int));
+    assert(crate::toproots::tops(rs) =~= Seq::<(Seq<u32>, Seq<u32>)>::empty());
+    assert(pruvo_spec::expansion::int_subset_legal_chars()(e));
+    assert forall|a: bool, n: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, n) == exists|k: int|
+        0 <= k < ns.len() && #[trigger] ns[k] == (a, n) by {
+        lemma_root_reach_empty(ns, a, n);
+    }
+    assert forall|n: Seq<u32>, def: Lang| !#[trigger] ge_binds(e, n, def) && (declared_names(e)(n) == predefined_entity(n)) by {
+        lemma_empty_declares_none(n, def);
+    }
+    if w == 0 {
+        assert forall|a: bool, n: Seq<u32>, b: bool, k: nat| #[trigger] crate::docroots::root_reach(e, ns, a, n) implies !#[trigger] ref_path(
+            e,
+            a,
+            n,
+            b,
+            n,
+            k,
+        ) by {
+            lemma_no_path(a, n, b, n, k);
+        }
+    }
+    if w == 5 {
+        if nd_ok(w, t, s, ns) {
+            assert forall|a: bool, m: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, m) implies declared_names(e)(m) by {
+                let k = choose|k: int| 0 <= k < ns.len() && #[trigger] ns[k] == (a, m);
+                assert(predefined_entity(ns[k].1));
+            }
+        }
+        if crate::declchecks::declared_all(e, ns) {
+            assert forall|k: int| 0 <= k < ns.len() implies predefined_entity(#[trigger] ns[k].1) by {
+                assert(crate::docroots::root_reach(e, ns, ns[k].0, ns[k].1));
+            }
+        }
+        crate::entexempt::lemma_prolog_decide(t, s);
+    }
+}
+
 } // verus!
