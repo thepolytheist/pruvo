@@ -285,7 +285,28 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     let (etm, Ghost(c1)) = type_match_result(t, &s);
     let (ua, Ghost(c2)) = unique_att_result(t, &s);
     let (ed, Ghost(c3)) = entity_declared_result(t, &s);
-    let (pe, ne, nl, Ghost(c4)) = kind_results(t, &s);
+    // Without a document type declaration nothing is bound, so the three kind constraints hold
+    // (decision 0027): the walk that checks them is left out.
+    let nd = s.doctype.is_none();
+    let (pe, ne, nl, Ghost(c4)) = if nd {
+        proof {
+            crate::nodtd::lemma_kinds_nodtd(t@, s);
+            let el = s.body.el_end - s.body.el_start;
+            assert(el >= 0) by {
+                reveal(skeleton_ok);
+            }
+            let a = crate::entwalk::wrate(tree_sum(xs, true));
+            assert(crate::uniqueatt::mulc(a, el) >= 0) by (nonlinear_arith)
+                requires
+                    el >= 0,
+                    crate::uniqueatt::mulc(a, el) == a * el,
+            ;
+            assert(crate::kindwalk::kind_cost(t@, s) >= 0);
+        }
+        (true, true, true, Ghost(0nat))
+    } else {
+        kind_results(t, &s)
+    };
     let ghost ca = c0 + c1 + c2 + c3 + c4 + 1;
     proof {
         lemma_ca(t@, s, c1, c2, c3, c4);
@@ -308,7 +329,11 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     if !nl {
         return (Upto { stop: Some(Stop::Rule(Rule::WfcNoLtInAttributeValues)), skel: Some(s), st: None }, Ghost(ca));
     }
-    let (e, st, Ghost(c5)) = expansion_state(t, &s, b);
+    let (e, st, Ghost(c5)) = if nd {
+        crate::ndx::nodtd_expansion(t, &s, b)
+    } else {
+        expansion_state(t, &s, b)
+    };
     match e {
         ExpansionResult::NotWellFormed(rule) => {
             return (Upto { stop: Some(Stop::Rule(rule)), skel: Some(s), st: None }, Ghost(ca + c5));
@@ -331,7 +356,28 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
         pruvo_spec::interp::t4a::lemma_within_not_exceeds(t@, b);
         assert(xstate_ok(t@, s, b, x));
     }
-    let (etm2, Ghost(c6)) = crate::rtetm::etm_stage(t, &s, Ghost(b), Ghost(x.o@), &x.d, &x.xg, x.bs, Ghost(s0));
+    // Without a document type declaration no replacement text is read (decision 0027).
+    let (etm2, Ghost(c6)) = if nd {
+        proof {
+            crate::nodtd::lemma_etm_nodtd(s0, s);
+            let el = s.body.el_end - s.body.el_start;
+            let lg = crate::sortnames::clog(x.xg.gn.names.v@.len() as nat) as int;
+            let w = crate::rgraph::rw(x.xg.rts@, x.xg.rts@.len() as int);
+            crate::dfltall::lemma_rw_nonneg(x.xg.rts@, x.xg.rts@.len() as int);
+            assert(el >= 0) by {
+                reveal(skeleton_ok);
+            }
+            assert((lg + 1) * (5 * el) >= 0) by (nonlinear_arith)
+                requires
+                    lg >= 0,
+                    el >= 0,
+            ;
+            assert(crate::rtetm::etm_cost(el, lg, w, x.xg.rts@.len() as int) >= 0);
+        }
+        (true, Ghost(0nat))
+    } else {
+        crate::rtetm::etm_stage(t, &s, Ghost(b), Ghost(x.o@), &x.d, &x.xg, x.bs, Ghost(s0))
+    };
     // Check B's second part runs even when the first fails: its cost is in the bound either way.
     let (qn, nc, oos, Ghost(c7)) = crate::nsoos::ns_oos(t, &s, Ghost(b), x.o.as_slice(), &x.d, &x.xg, x.bs, Ghost(s0));
     proof {
@@ -458,7 +504,20 @@ pub fn upto_limits_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (U
         reveal(pass_ok);
         lemma_oos_passed(s0, b);
     }
-    let (fl, Ghost(c1)) = crate::tlimits::tree_limits_x(t, s, b, x, Ghost(s0));
+    // Without a document type declaration no start tag gets a default and nothing is expanded,
+    // so the tree exceeds no limit (decision 0027): its measures are not summed.
+    let (fl, Ghost(c1)) = if s.doctype.is_none() {
+        proof {
+            assert(skeleton_ok(t@, *s)) by {
+                reveal(pass_ok);
+                reveal(skel_facts);
+            }
+            crate::nodtd::lemma_no_tree_exceeds(t@, *s, b);
+        }
+        ((false, false, false), Ghost(0nat))
+    } else {
+        crate::tlimits::tree_limits_x(t, s, b, x, Ghost(s0))
+    };
     let stop = if fl.0 {
         Some(Stop::Limit(Limit::EntityExpansionDepth))
     } else if fl.1 {
