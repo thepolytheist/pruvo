@@ -22,6 +22,11 @@ use pruvo_spec::entities::{
 #[cfg(verus_only)]
 use pruvo_spec::expansion::{Budget, budget_lim, doc_split_raw, dtd_fails, dtd_limit};
 #[cfg(verus_only)]
+use pruvo_spec::expansion::{
+    combine_doc, combine_measures, dflt_measures, doc_measures, dtd_measure, exceeds, measure_at,
+    measures_of, over, rt_of,
+};
+#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::split::lemma_doc_split_unique;
@@ -35,6 +40,8 @@ use pruvo_spec::outcome::subset_of;
 use pruvo_spec::params::{
     Read, ReadB, doc_standalone, dtd_read, dtd_read_at, dtd_read_b, dtd_text, read_text,
 };
+#[cfg(verus_only)]
+use pruvo_spec::params::{dtd_roots, roots_text};
 #[cfg(verus_only)]
 use pruvo_spec::rules::Rule;
 use pruvo_spec::rules::WfResult;
@@ -69,14 +76,12 @@ proof fn lemma_read_empty(f: nat, sa: bool)
 {
 }
 
-/// The DTD as read from an empty internal subset is empty (`params::dtd_text`).
-pub proof fn lemma_dtd_text_empty(t: Seq<u32>)
+/// Reading an empty internal subset succeeds and reads nothing (`params::dtd_read`).
+pub proof fn lemma_dtd_read_empty(sa: bool)
     ensures
-        dtd_text(t, Seq::<u32>::empty()) == Seq::<u32>::empty(),
+        dtd_read(sa, Seq::<u32>::empty()) == Read::Ok(Seq::<u32>::empty(), false),
 {
     let e = Seq::<u32>::empty();
-    let sa = pruvo_spec::params::doc_standalone(t);
-    assert(wfc_pes_in_internal_subset()(e));
     lemma_read_empty(0, sa);
     assert(!(dtd_read_at(0, sa, e) is Fuel));
     let f = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, e) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, e) is Fuel;
@@ -86,6 +91,15 @@ pub proof fn lemma_dtd_text_empty(t: Seq<u32>)
         assert(forall|g: nat| g < 0 ==> dtd_read_at(g, sa, e) is Fuel);
     }
     assert(dtd_read(sa, e) == Read::Ok(e, false));
+}
+
+/// The DTD as read from an empty internal subset is empty (`params::dtd_text`).
+pub proof fn lemma_dtd_text_empty(t: Seq<u32>)
+    ensures
+        dtd_text(t, Seq::<u32>::empty()) == Seq::<u32>::empty(),
+{
+    assert(wfc_pes_in_internal_subset()(Seq::<u32>::empty()));
+    lemma_dtd_read_empty(doc_standalone(t));
 }
 
 /// No declaration matches the empty text: a [71] `GEDecl` starts with `<!ENTITY`.
@@ -183,6 +197,132 @@ pub proof fn lemma_no_read_events(t: Seq<u32>, s: Skeleton, b: Budget)
                     == ReadB::Limit(l);
             lemma_split_nodtd(t, s, x0, i, j);
         }
+    }
+}
+
+/// Measures that are all zero combine to zero.
+proof fn lemma_combine_zero(ms: Seq<(nat, nat, nat)>)
+    requires
+        forall|k: int| 0 <= k < ms.len() ==> #[trigger] ms[k] == (0nat, 0nat, 0nat),
+    ensures
+        combine_measures(ms) == (0nat, 0nat, 0nat),
+    decreases ms.len(),
+{
+    if ms.len() > 0 {
+        let r = ms.subrange(1, ms.len() as int);
+        assert forall|k: int| 0 <= k < r.len() implies #[trigger] r[k] == (0nat, 0nat, 0nat) by {
+            assert(r[k] == ms[k + 1]);
+        }
+        lemma_combine_zero(r);
+    }
+}
+
+/// Over an empty DTD, every reference measures zero, and so do references in any number.
+proof fn lemma_refs_measure_zero(f: nat, ns: Seq<(bool, Seq<u32>)>, me: (nat, nat, nat))
+    requires
+        measures_of(measure_at(Seq::<u32>::empty(), f), ns, me),
+    ensures
+        me == (0nat, 0nat, 0nat),
+{
+    let e = Seq::<u32>::empty();
+    let ms = choose|ms: Seq<(nat, nat, nat)>|
+        #![trigger combine_measures(ms)]
+        ms.len() == ns.len() && (forall|i: int| 0 <= i < ns.len() ==> measure_at(e, f)(ns[i].0, ns[i].1, #[trigger] ms[i]))
+            && me == combine_measures(ms);
+    assert forall|k: int| 0 <= k < ms.len() implies #[trigger] ms[k] == (0nat, 0nat, 0nat) by {
+        assert(measure_at(e, f)(ns[k].0, ns[k].1, ms[k]));
+        assert(f > 0);
+        assert forall|r: Seq<u32>| !rt_of(e, ns[k].1, r) by {}
+    }
+    lemma_combine_zero(ms);
+}
+
+/// The reading of an empty internal subset measures zero (`expansion::dtd_measure`).
+proof fn lemma_md_zero(t: Seq<u32>, md: (nat, nat, nat))
+    requires
+        dtd_measure(t, Seq::<u32>::empty(), md),
+    ensures
+        md == (0nat, 0nat, 0nat),
+{
+    let sa = doc_standalone(t);
+    let lim = choose|lim: (nat, nat, nat)|
+        match #[trigger] dtd_read_b(sa, lim, Seq::<u32>::empty()) {
+            ReadB::Ok(_, _, u) => u == md,
+            _ => false,
+        };
+    lemma_read_b_empty(sa, lim);
+}
+
+/// An empty internal subset has no default values, so they measure zero
+/// (`expansion::dflt_measures`).
+proof fn lemma_mdf_zero(t: Seq<u32>, mdf: (nat, nat, nat))
+    requires
+        dflt_measures(t, Seq::<u32>::empty(), mdf),
+    ensures
+        mdf == (0nat, 0nat, 0nat),
+{
+    let e = Seq::<u32>::empty();
+    let sa = doc_standalone(t);
+    lemma_dtd_read_empty(sa);
+    let fr = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, e) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, e) is Fuel;
+    assert(roots_text(fr, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), e) =~= Seq::<pruvo_spec::params::DefaultRoot>::empty());
+    assert(dtd_roots(sa, e).len() == 0);
+    let msd = choose|ms: Seq<(nat, nat, nat)>|
+        #![trigger combine_measures(ms)]
+        ms.len() == dtd_roots(sa, e).len() && (forall|k: int|
+            0 <= k < ms.len() ==> pruvo_spec::expansion::root_measure(dtd_roots(sa, e)[k], #[trigger] ms[k])) && mdf == combine_measures(ms);
+    lemma_combine_zero(msd);
+}
+
+/// A split of a document without a document type declaration whose element has references `ns`
+/// has an empty internal subset.
+proof fn lemma_split_refs(t: Seq<u32>, s: Skeleton, x0: Seq<u32>, i: int, j: int, ns: Seq<(bool, Seq<u32>)>)
+    requires
+        no_doctype(t, s),
+        doc_split_raw(t, x0, i, j),
+        pruvo_spec::expansion::element_refs()(t.subrange(i, j), ns),
+    ensures
+        x0 == Seq::<u32>::empty(),
+{
+    pruvo_spec::interp::refscan::lemma_refs_scan();
+    lemma_split_nodtd(t, s, x0, i, j);
+}
+
+/// Without a document type declaration the document's measures are zero, so it exceeds no limit
+/// of any budget (`expansion::exceeds`, decision 0008).
+#[verifier::spinoff_prover]
+pub proof fn lemma_no_exceeds(t: Seq<u32>, s: Skeleton, b: Budget)
+    requires
+        no_doctype(t, s),
+    ensures
+        forall|l: Limit| !#[trigger] exceeds(t, b, l),
+{
+    hide(pruvo_spec::expansion::element_refs);
+    hide(doc_split_raw);
+    hide(dtd_measure);
+    hide(dflt_measures);
+    hide(measures_of);
+    lemma_dtd_text_empty(t);
+    assert forall|m: (nat, nat, nat)| #[trigger] doc_measures(t, m) implies m == (0nat, 0nat, 0nat) by {
+        let (x0, i, j, ns, f, md, mdf, me) = choose|
+            x0: Seq<u32>,
+            i: int,
+            j: int,
+            ns: Seq<(bool, Seq<u32>)>,
+            f: nat,
+            md: (nat, nat, nat),
+            mdf: (nat, nat, nat),
+            me: (nat, nat, nat),
+        |
+            #![trigger doc_split_raw(t, x0, i, j), measures_of(measure_at(dtd_text(t, x0), f), ns, me), dtd_measure(t, x0, md), dflt_measures(t, x0, mdf)]
+            doc_split_raw(t, x0, i, j) && dtd_measure(t, x0, md) && dflt_measures(t, x0, mdf) && pruvo_spec::expansion::element_refs()(
+                t.subrange(i, j),
+                ns,
+            ) && measures_of(measure_at(dtd_text(t, x0), f), ns, me) && m == combine_doc(combine_doc(md, mdf), me);
+        lemma_split_refs(t, s, x0, i, j, ns);
+        lemma_md_zero(t, md);
+        lemma_mdf_zero(t, mdf);
+        lemma_refs_measure_zero(f, ns, me);
     }
 }
 
