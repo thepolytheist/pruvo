@@ -482,4 +482,72 @@ pub proof fn lemma_element_in_refs(ok: spec_fn(Seq<u32>) -> bool, s: Seq<u32>, n
     }
 }
 
+/// A string of lowercase ASCII letters.
+pub open spec fn lower(s: Seq<u32>) -> bool {
+    forall|k: int| 0 <= k < s.len() ==> 0x61 <= #[trigger] s[k] && s[k] <= 0x7A
+}
+
+proof fn lemma_lower_star(s: Seq<u32>)
+    requires
+        lower(s),
+    ensures
+        in_star(class(pruvo_spec::names::name_char()), s),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let r = s.subrange(1, s.len() as int);
+        assert forall|k: int| 0 <= k < r.len() implies 0x61 <= #[trigger] r[k] && r[k] <= 0x7A by {
+            assert(r[k] == s[k + 1]);
+        }
+        lemma_lower_star(r);
+        assert(s.subrange(0, 1).len() == 1 && s.subrange(0, 1)[0] == s[0]);
+        assert(class(pruvo_spec::names::name_char())(s.subrange(0, 1)));
+    }
+}
+
+/// **A non-empty string of lowercase ASCII letters is an NS [4] `NCName`.**
+pub proof fn lemma_lower_nc_name(s: Seq<u32>)
+    requires
+        s.len() > 0,
+        lower(s),
+    ensures
+        pruvo_spec::namespaces::ns_p_nc_name()(s),
+{
+    reveal_strlit(":");
+    let r = s.subrange(1, s.len() as int);
+    assert forall|k: int| 0 <= k < r.len() implies 0x61 <= #[trigger] r[k] && r[k] <= 0x7A by {
+        assert(r[k] == s[k + 1]);
+    }
+    lemma_lower_star(r);
+    assert(s.subrange(0, 1).len() == 1 && s.subrange(0, 1)[0] == s[0]);
+    assert(class(pruvo_spec::names::name_start_char())(s.subrange(0, 1)));
+    assert(p_name_grammar()(s));
+    let anyc = star(class(pruvo_spec::cdata::any_char()));
+    let colon = cat(lit(str(":")), anyc);
+    if cat(anyc, colon)(s) {
+        let i = choose|i: int| 0 <= i <= s.len() && anyc(s.subrange(0, i)) && colon(s.subrange(i, s.len() as int));
+        let u = s.subrange(i, s.len() as int);
+        let k = choose|k: int| 0 <= k <= u.len() && lit(str(":"))(u.subrange(0, k)) && anyc(u.subrange(k, u.len() as int));
+        assert(u.subrange(0, k) == str(":"));
+        assert(str(":").len() == 1 && str(":")[0] == 0x3A);
+        assert(u[0] == u.subrange(0, k)[0]);
+        assert(u[0] == s[i]);
+    }
+}
+
+/// **The five predefined entities' names are NCNames.**
+pub proof fn lemma_predefined_nc_name(n: Seq<u32>)
+    requires
+        pruvo_spec::entities::predefined_entity(n),
+    ensures
+        pruvo_spec::namespaces::ns_p_nc_name()(n),
+{
+    reveal_strlit("amp");
+    reveal_strlit("lt");
+    reveal_strlit("gt");
+    reveal_strlit("apos");
+    reveal_strlit("quot");
+    lemma_lower_nc_name(n);
+}
+
 } // verus!

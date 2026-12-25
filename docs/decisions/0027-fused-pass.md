@@ -160,6 +160,11 @@
      document, Legal Character on the document element's character references first checks, in one
      pass, whether any `&` is followed by `#`, and runs the reference scan only if one is
      (`legal::lemma_scan_no_cr`).
+   - Then, without a document type declaration, Entity Declared is read off expansion's own check
+     of the document element's references, and the DTD side of the two namespace name rules is
+     known to hold: the references all name predefined entities, whose names are NCNames. Both
+     rest on `refsin::lemma_element_in_refs`: an element meets `entities::element_in(ok)` exactly
+     when every name in its references (`expansion::element_refs`) is in `ok`.
 
 ## Alternatives considered
 

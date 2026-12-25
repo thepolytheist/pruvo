@@ -404,6 +404,8 @@ proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq
         element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
     ensures
         !out_of_scope_unread(src),
+        forall|x: Seq<u32>, i: int, j: int| #[trigger] split_at(t, x, i, j) ==> dtd_qnames(t, x, i),
+        forall|x: Seq<u32>, i: int, j: int| #[trigger] split_at(t, x, i, j) ==> dtd_ncnames(t, x, i, j),
         crate::oosb::unread_b_cost(t, s, o, d, xg) >= 0,
         crate::oosa::unread_a_cost(
             s.body.el_end - s.body.el_start,
@@ -417,6 +419,14 @@ proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq
     crate::nodtd::lemma_oos_nodtd(src, s, ns);
     reveal(crate::nodtd::nd_ok);
     reveal(out_of_scope_unread);
+    crate::nodtd::lemma_ns_dtd_nodtd(t, s);
+    let ncn = pruvo_spec::nsnames::names_of(pruvo_spec::namespaces::ns_p_nc_name());
+    crate::refsin::lemma_element_in_refs(ncn, t.subrange(s.body.el_start as int, s.body.el_end as int), ns);
+    assert forall|k: int| 0 <= k < ns.len() implies #[trigger] ncn(ns[k].1) by {
+        assert(pruvo_spec::entities::predefined_entity(ns[k].1));
+        crate::refsin::lemma_predefined_nc_name(ns[k].1);
+    }
+    assert(crate::refsin::pok(ncn, ns));
     let el = s.body.el_end - s.body.el_start;
     assert(el >= 0) by {
         reveal(skeleton_ok);
@@ -479,6 +489,122 @@ proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq
     assert(crate::oosb::unread_b_cost(t, s, o, d, xg) >= 0);
 }
 
+/// `ns_oos` without a document type declaration, once expansion is within budget: every
+/// reference names a predefined entity (`lemma_nd_oos`), so neither the DTD side of the name
+/// rules nor the unread-entity check needs a walk.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(300)]
+#[allow(clippy::too_many_arguments, unused_variables)]
+fn ns_oos_nd(
+    t: &[u32],
+    s: &Skeleton,
+    Ghost(b): Ghost<Budget>,
+    o: &[u32],
+    d: &DtdRest,
+    xg: &XGraph,
+    Ghost(bs): Ghost<Seq<int>>,
+    Ghost(src): Ghost<Seq<u32>>,
+) -> (r: (bool, bool, bool, Ghost<nat>))
+    requires
+        t@ == le_norm(src),
+        skeleton_ok(t@, *s),
+        wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
+        rest_ok(t@, *s, b, o@, d),
+        xgraph_ok(d, o@, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
+        p_doc_ok(t@),
+        s.doctype is None,
+        pruvo_spec::expansion::spec_expansion_result(t@, b) is WithinBudget,
+    ensures
+        r.0 == ns_qnames(src),
+        r.1 == ns_ncnames(src),
+        r.2 == out_of_scope_unread(src),
+        r.3@ <= ns_oos_cost(t@, *s, o@, d, xg),
+{
+    hide(skeleton_ok);
+    hide(rest_ok);
+    hide(xgraph_ok);
+    hide(crate::rgraph::path_ctx);
+    hide(p_doc_ok);
+    hide(ns_qnames);
+    hide(ns_ncnames);
+    hide(out_of_scope_unread);
+    hide(own_all);
+    hide(own_at);
+    hide(content_reach);
+    hide(misc_pi_targets);
+    hide(in_t_star);
+    hide(dtd_qnames);
+    hide(dtd_ncnames);
+    hide(tree_ctx);
+    hide(crate::oosb::unread_b_cost);
+    hide(crate::oosa::unread_a_cost);
+    hide(crate::nstree::tree_names_cost);
+    hide(crate::nsstage::ns_dtd_cost);
+    proof {
+        reveal(crate::xresult::xroots_ok);
+    }
+    let ghost xs = sub_x(t@, skel_subset(*s));
+    let ghost i = s.body.el_start;
+    let ghost j = s.body.el_end;
+    proof {
+        crate::xresult::lemma_split_ctx(t@, *s, b, o@, d);
+        crate::oosa::lemma_unread_ctx(t@, *s, b, o@, d, xg, bs);
+        crate::oosb::lemma_body(t@, *s);
+        assert(crate::skeleton::body_ok(t@, s.body)) by {
+            reveal(skeleton_ok);
+        }
+        assert(crate::rgraph::path_ctx(&xg.gr, xg.rts@, &d.ge, o@, bs));
+    }
+    // Without a document type declaration, once expansion is within budget every reference
+    // names a predefined entity: the DTD side of the name rules holds, since those names are
+    // NCNames, and no reference is unread (decision 0027).
+    let (dq, dn, oos) = (true, true, false);
+    proof {
+        assert forall|ns: Seq<RefT>, n: Seq<u32>|
+            #[trigger] element_refs()(t@.subrange(i as int, j as int), ns) && #[trigger] content_reach(o@, ns, n) implies crate::nstree::rt_content(o@)(n) by {
+            crate::oosb::lemma_rt_content(t@, xs, i as int, j as int, ns, n);
+        }
+    }
+    let (tq, tp, Ghost(ns), Ghost(c2)) = crate::nstree::tree_names_x(
+        t,
+        &s.body,
+        xg.roots.as_slice(),
+        Ghost(xg.rns@),
+        &xg.gr,
+        xg.rts.as_slice(),
+        &xg.gn.names,
+        xg.gn.ids.as_slice(),
+        &d.ge,
+        Ghost(o@),
+        Ghost(bs),
+    );
+    let (m, Ghost(o1), Ghost(o2), Ghost(oa), Ghost(c3)) = misc_all(t, s);
+    proof {
+        assert(tree_ctx(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns)) by {
+            reveal(tree_ctx);
+        }
+        {
+            lemma_nd_oos(src, t@, *s, b, o@, d, xg, ns);
+            assert(dq == forall|x: Seq<u32>, i2: int, j2: int| #[trigger] split_at(t@, x, i2, j2) ==> dtd_qnames(t@, x, i2));
+            assert(dn == forall|x: Seq<u32>, i2: int, j2: int| #[trigger] split_at(t@, x, i2, j2) ==> dtd_ncnames(t@, x, i2, j2));
+        }
+        assert(tree_ctx(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns)) by {
+            reveal(tree_ctx);
+        }
+        lemma_qn(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns, dq, tq, oos);
+        lemma_nc(src, *s, xs, i as int, j as int, s.body.events@, s.body.atts@, ns, dn, tp, m, o1, o2, oa, oos);
+        reveal(ns_oos_cost);
+    }
+    proof {
+        assert(crate::nsstage::ns_dtd_cost(t@.len() as int, o@.len() as int) >= 0) by {
+            reveal(crate::nsstage::ns_dtd_cost);
+        }
+    }
+    (dq && (oos || tq), dn && (oos || (tp && m)), oos, Ghost(c2 + c3 + 1))
+}
+
+
 /// **The two namespace name rules and `OUT-OF-SCOPE-UNREAD-ENTITY`** of the document `src`, whose
 /// normalized text `t` is within budget: `r.0` is `outcome::ns_qnames`, `r.1` `outcome::ns_ncnames`
 /// and `r.2` `tree::out_of_scope_unread`.
@@ -530,6 +656,11 @@ pub fn ns_oos(
     hide(crate::oosa::unread_a_cost);
     hide(crate::nstree::tree_names_cost);
     hide(crate::nsstage::ns_dtd_cost);
+    // Without a document type declaration, see `ns_oos_nd` (decision 0027).
+    if s.doctype.is_none() {
+        let (q, n, u, Ghost(c)) = ns_oos_nd(t, s, Ghost(b), o, d, xg, Ghost(bs), Ghost(src));
+        return (q, n, u, Ghost(c));
+    }
     proof {
         reveal(crate::xresult::xroots_ok);
     }
@@ -546,14 +677,7 @@ pub fn ns_oos(
         assert(crate::rgraph::path_ctx(&xg.gr, xg.rts@, &d.ge, o@, bs));
     }
     let (dq, dn, Ghost(c0)) = crate::nsstage::ns_dtd_stage(t, s, Ghost(b), o, d);
-    // Without a document type declaration, once expansion is within budget every reference
-    // names a predefined entity, so no reference is unread (decision 0027).
-    let nd = s.doctype.is_none();
-    let (oos, Ghost(c1)) = if nd {
-        (false, Ghost(0nat))
-    } else {
-        crate::oosb::oos_x(t, s, Ghost(b), o, d, xg, Ghost(bs), Ghost(src))
-    };
+    let (oos, Ghost(c1)) = crate::oosb::oos_x(t, s, Ghost(b), o, d, xg, Ghost(bs), Ghost(src));
     proof {
         assert forall|ns: Seq<RefT>, n: Seq<u32>|
             #[trigger] element_refs()(t@.subrange(i as int, j as int), ns) && #[trigger] content_reach(o@, ns, n) implies crate::nstree::rt_content(o@)(n) by {
@@ -577,9 +701,6 @@ pub fn ns_oos(
     proof {
         assert(tree_ctx(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns)) by {
             reveal(tree_ctx);
-        }
-        if nd {
-            lemma_nd_oos(src, t@, *s, b, o@, d, xg, ns);
         }
         assert(tree_ctx(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns)) by {
             reveal(tree_ctx);

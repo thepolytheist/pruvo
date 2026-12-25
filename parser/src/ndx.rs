@@ -137,22 +137,68 @@ proof fn lemma_el(t: Seq<u32>, s: Skeleton)
     crate::check::lemma_subset_of(t, s);
 }
 
+/// **WFC Entity Declared without a document type declaration** (`entities::wfc_entity_declared`):
+/// the document is exempt (`ex`), or every reference of the document element `ns` names a
+/// predefined entity (`decl`), by `entexempt::lemma_wfc_ed` and `refsin::lemma_element_in_refs`.
+#[verifier::spinoff_prover]
+proof fn lemma_ed_nd(t: Seq<u32>, s: Skeleton, ns: Seq<pruvo_spec::interp::refscan::RefT>, ex: bool, decl: bool)
+    requires
+        no_doctype(t, s),
+        pruvo_spec::expansion::element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
+        ex == (!crate::entexempt::skel_sa(t, s) && !crate::entexempt::skel_dg(t, s)),
+        decl == nd_ok(5, t, s, ns),
+    ensures
+        (ex || decl) == pruvo_spec::entities::wfc_entity_declared()(t),
+{
+    hide(pruvo_spec::entities::element_in);
+    hide(pruvo_spec::entities::wfc_entity_declared);
+    hide(pruvo_spec::expansion::element_refs);
+    hide(pruvo_spec::grammar::cat);
+    hide(pruvo_spec::grammar::star);
+    hide(skeleton_ok);
+    let e = Seq::<u32>::empty();
+    assert(skeleton_ok(t, s)) by {
+        reveal(no_doctype);
+    }
+    crate::entexempt::lemma_wfc_ed(t, s);
+    crate::nodtd::lemma_sub_x_empty(t, s);
+    let dn = pruvo_spec::entities::declared_names(e);
+    crate::refsin::lemma_element_in_refs(dn, t.subrange(s.body.el_start as int, s.body.el_end as int), ns);
+    assert forall|n: Seq<u32>| #[trigger] dn(n) == pruvo_spec::entities::predefined_entity(n) by {
+        crate::nodtd::lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+    }
+    reveal(nd_ok);
+    if crate::refsin::pok(dn, ns) {
+        assert forall|k: int| 0 <= k < ns.len() implies pruvo_spec::entities::predefined_entity(#[trigger] ns[k].1) by {
+            assert(dn(ns[k].1));
+        }
+    }
+    if nd_ok(5, t, s, ns) {
+        assert forall|k: int| 0 <= k < ns.len() implies #[trigger] dn(ns[k].1) by {
+            assert(pruvo_spec::entities::predefined_entity(ns[k].1));
+        }
+    }
+    assert(crate::refsin::pok(dn, ns) == nd_ok(5, t, s, ns));
+}
+
 /// **The outcome of expansion of a document without a document type declaration**, with the
 /// expansion stage's state when it is within budget: `expansion::spec_expansion_result`, as
 /// `xoutcome::expansion_state` gives it, within the same bound.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
 #[allow(unused_variables)]
-pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<XState>, Ghost<nat>))
+pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<XState>, Option<bool>, Ghost<nat>))
     requires
         no_doctype(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
     ensures
         r.0 == spec_expansion_result(t@, b),
-        r.2@ <= crate::xcost::xr_bound(t@, *s, b),
+        r.3@ <= crate::xcost::xr_bound(t@, *s, b),
         r.0 is WithinBudget ==> r.1 is Some,
         r.1 matches Some(x) ==> xstate_ok(t@, *s, b, x),
+        r.2 matches Some(ed) ==> ed == pruvo_spec::entities::wfc_entity_declared()(t@),
+        r.0 is WithinBudget ==> r.2 is Some,
 {
     hide(spec_expansion_result);
     hide(dtd_read_b);
@@ -178,7 +224,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         proof {
             crate::xcost::lemma_dtdb_bound(t@, *s, b);
         }
-        return (e, None, Ghost(c0 + 1));
+        return (e, None, None, Ghost(c0 + 1));
     }
     let (mut o, um) = match rb {
         ReadBX::Ok(o, _, um) => (o, um),
@@ -186,7 +232,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
             proof {
                 assert(false);
             }
-            return (ExpansionResult::WithinBudget, None, Ghost(0nat));
+            return (ExpansionResult::WithinBudget, None, None, Ghost(0nat));
         },
     };
     proof {
@@ -200,7 +246,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         lemma_graph_facts(&d, o@, &xg0, bs);
     }
     let (roots, Ghost(ns), Ghost(cr), sp) = crate::docroots::doc_roots(t, i, j, &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
-    let (_ex, decl, _dd, rg, Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp);
+    let (ex, decl, _dd, rg, Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp);
     let ghost gc0 = crate::xresult::graph_cost(&d, &xg0);
     let xg = crate::xresult::with_roots(xg0, roots, sp, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
     proof {
@@ -221,7 +267,9 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         crate::nodtd::lemma_nd1(t@, *s, ns);
         crate::nodtd::lemma_expansion_nodtd(t@, *s, b, ns);
         crate::nodtd::lemma_constraints_nodtd(0, t@, *s, ns);
+        lemma_ed_nd(t@, *s, ns, ex, decl);
     }
+    let ed = ex || decl;
     let (le, Ghost(ce)) = crate::legal::elem_legal(t, i, j);
     if !le {
         proof {
@@ -229,7 +277,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
             lemma_cost(t@, *s, b, o@, &d, &xg, &rg, c0, cl, cg, cr, cd, ce, 0);
             crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
         }
-        return (ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter), None, Ghost(c0 + cl + cg + cr + cd + ce + 1));
+        return (ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter), None, Some(ed), Ghost(c0 + cl + cg + cr + cd + ce + 1));
     }
     if !decl {
         proof {
@@ -237,7 +285,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
             lemma_cost(t@, *s, b, o@, &d, &xg, &rg, c0, cl, cg, cr, cd, ce, 0);
             crate::xcost::lemma_xr_bound(t@, *s, b, o@, &d, &xg, bs, &rg);
         }
-        return (ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared), None, Ghost(c0 + cl + cg + cr + cd + ce + 1));
+        return (ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared), None, Some(ed), Ghost(c0 + cl + cg + cr + cd + ce + 1));
     }
     let (fl, dm, Ghost(c2)) = crate::xoutcome::limits_of(t, s, b, o.as_slice(), um, &d, &xg, Ghost(bs), Ghost(ns));
     let st = XState { o, d, xg, bs: Ghost(bs), dm };
@@ -248,7 +296,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         lemma_cost(t@, *s, b, st.o@, &st.d, &st.xg, &rg, c0, cl, cg, cr, cd, ce, c2);
         crate::xcost::lemma_xr_bound(t@, *s, b, st.o@, &st.d, &st.xg, bs, &rg);
     }
-    (ExpansionResult::WithinBudget, Some(st), Ghost(c0 + cl + cg + cr + cd + ce + c2 + 1))
+    (ExpansionResult::WithinBudget, Some(st), Some(ed), Ghost(c0 + cl + cg + cr + cd + ce + c2 + 1))
 }
 
 } // verus!
