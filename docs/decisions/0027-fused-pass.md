@@ -154,6 +154,12 @@
      model, not the number of passes, so the stages after the cascade keep their loops and the
      model shares its strings through `Rc`. There is no switch-over: the cascade's branch of PR 3
      is the dispatch. Decision 0028's own PRs regenerate `docs/bench.md`.)
+   - Follow-up after decision 0028: the cascade's branch also leaves out
+     `OUT-OF-SCOPE-UNREAD-ENTITY`. Without a document type declaration, once expansion is within
+     budget, every reference names a predefined entity (`nsoos::lemma_nd_oos`). For every
+     document, Legal Character on the document element's character references first checks, in one
+     pass, whether any `&` is followed by `#`, and runs the reference scan only if one is
+     (`legal::lemma_scan_no_cr`).
 
 ## Alternatives considered
 
