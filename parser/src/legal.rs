@@ -29,6 +29,82 @@ use vstd::slice::slice_subrange;
 
 verus! {
 
+/// No `&` in `s` is followed by `#`: `s` has no character reference.
+pub open spec fn no_amp_hash(s: Seq<u32>) -> bool {
+    forall|k: int| 0 <= k && k + 1 < s.len() ==> !(#[trigger] s[k] == 0x26 && s[k + 1] == 0x23)
+}
+
+/// What the scan for character references keeps while reading a reference over a text with no
+/// `&#`: the reference so far is empty right after its `&`, else does not start with `#`.
+pub open spec fn rf_inv(s: Seq<u32>, q: Sc) -> bool {
+    match q {
+        Sc::Rf(_, b) => (b.len() == 0 ==> s.len() > 0 && s.last() == 0x26) && (b.len() > 0 ==> b[0] != 0x23),
+        _ => true,
+    }
+}
+
+/// **Over a text with no `&#`, the scan for character references finds none.**
+pub proof fn lemma_scan_no_cr(s: Seq<u32>)
+    requires
+        no_amp_hash(s),
+    ensures
+        scan(true, Sc::Content, s).1 == Seq::<RefT>::empty(),
+        rf_inv(s, scan(true, Sc::Content, s).0),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let p = s.drop_last();
+        assert forall|k: int| 0 <= k && k + 1 < p.len() implies !(#[trigger] p[k] == 0x26 && p[k + 1] == 0x23) by {
+            assert(p[k] == s[k] && p[k + 1] == s[k + 1]);
+        }
+        lemma_scan_no_cr(p);
+        let q = scan(true, Sc::Content, p).0;
+        let c = s.last();
+        let st = pruvo_spec::interp::refscan::step(true, q, c);
+        assert(scan(true, Sc::Content, s) == (st.0, Seq::<RefT>::empty() + st.1));
+        match q {
+            Sc::Rf(r, b) => {
+                if c != 0x3B && b.len() == 0 {
+                    assert(p.last() == 0x26);
+                    assert(s[p.len() - 1] == 0x26 && s[p.len() as int] == c);
+                    assert(c != 0x23);
+                    assert(b.push(c)[0] == c);
+                } else if c != 0x3B {
+                    assert(b.push(c)[0] == b[0]);
+                }
+            },
+            _ => {},
+        }
+        assert(st.1 =~= Seq::<RefT>::empty());
+        assert(Seq::<RefT>::empty() + st.1 =~= Seq::<RefT>::empty());
+    }
+}
+
+/// Whether some `&` in `s` is followed by `#`, in at most `s.len() + 1` steps.
+fn amp_hash(s: &[u32]) -> (r: (bool, Ghost<nat>))
+    ensures
+        r.0 == !no_amp_hash(s@),
+        r.1@ <= s@.len() + 1,
+{
+    if s.is_empty() {
+        return (false, Ghost(1));
+    }
+    let mut i: usize = 0;
+    while i < s.len() - 1
+        invariant
+            s@.len() > 0,
+            i <= s@.len(),
+            forall|k: int| 0 <= k < i && k + 1 < s@.len() ==> !(#[trigger] s@[k] == 0x26 && s@[k + 1] == 0x23),
+        decreases s@.len() - i,
+    {
+        if s[i] == 0x26 && s[i + 1] == 0x23 {
+            return (true, Ghost((i + 1) as nat));
+        }
+        i += 1;
+    }
+    (false, Ghost((i + 1) as nat))
+}
+
 /// Every character reference of the document element `t[i..j]` is to a legal character
 /// (`element_char_refs`): its character references (`scan_p` with `cr`), then each one's value
 /// (`charref::char_ref`). At most `5 * (j - i) + 2` steps.
@@ -45,6 +121,16 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
         res.1@ <= 8 * (j - i) + 2,
 {
     let el = slice_subrange(t, i, j);
+    // A text with no `&#` has no character reference to check (the usual case).
+    let (h, Ghost(ch)) = amp_hash(el);
+    if !h {
+        proof {
+            assert(el@ == t@.subrange(i as int, j as int));
+            lemma_scan_no_cr(el@);
+            lemma_char_refs_scan();
+        }
+        return (true, Ghost(ch + 1));
+    }
     let (sp, Ghost(c0)) = scan_p(el, ScX::Content, true);
     let ghost cs = spans_view(el@, sp@);
     proof {

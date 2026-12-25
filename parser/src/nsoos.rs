@@ -392,6 +392,93 @@ pub open spec fn ns_oos_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest,
         + crate::nstree::tree_names_cost(el, lg, w, n) + 6 * t.len() + 6
 }
 
+/// Without a document type declaration, once expansion is within budget no reference is unread
+/// (`nodtd::lemma_oos_nodtd`), and the costs of the check left out are not negative.
+#[verifier::spinoff_prover]
+proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest, xg: &XGraph, ns: Seq<RefT>)
+    requires
+        t == le_norm(src),
+        skeleton_ok(t, s),
+        s.doctype is None,
+        pruvo_spec::expansion::spec_expansion_result(t, b) is WithinBudget,
+        element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
+    ensures
+        !out_of_scope_unread(src),
+        crate::oosb::unread_b_cost(t, s, o, d, xg) >= 0,
+        crate::oosa::unread_a_cost(
+            s.body.el_end - s.body.el_start,
+            xg.rts@.len() as int,
+            crate::rgraph::rw(xg.rts@, xg.rts@.len() as int),
+            crate::sortnames::clog(xg.gn.names.v@.len() as nat) as int,
+        ) >= 0,
+{
+    hide(out_of_scope_unread);
+    crate::nodtd::lemma_expansion_nodtd(t, s, b, ns);
+    crate::nodtd::lemma_oos_nodtd(src, s, ns);
+    reveal(crate::nodtd::nd_ok);
+    reveal(out_of_scope_unread);
+    let el = s.body.el_end - s.body.el_start;
+    assert(el >= 0) by {
+        reveal(skeleton_ok);
+    }
+    let n = xg.rts@.len() as int;
+    let r = crate::rgraph::rw(xg.rts@, n);
+    crate::dfltall::lemma_rw_nonneg(xg.rts@, n);
+    let lg = crate::sortnames::clog(xg.gn.names.v@.len() as nat) as int;
+    assert((lg + 1) * (10 * el) >= 0) by (nonlinear_arith)
+        requires
+            lg >= 0,
+            el >= 0,
+    ;
+    assert((10 * lg + 810) * r >= 0) by (nonlinear_arith)
+        requires
+            lg >= 0,
+            r >= 0,
+    ;
+    assert(crate::oosa::unread_a_cost(el, n, r, lg) >= 0);
+    let rs = pruvo_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
+    let lt = crate::dtree::lens(d.tv@);
+    let nn = d.ge.gnm@.len() as nat;
+    let ol = o.len() as int;
+    let cl = crate::sortnames::clog(lt) as int;
+    assert((10 * cl + 2004) * r >= 0 && (cl + 1) * (5 * ol + 12 * lt) >= 0) by (nonlinear_arith)
+        requires
+            cl >= 0,
+            r >= 0,
+            ol >= 0,
+    ;
+    assert(crate::sortnames::sort_bound(3 * lt, lt) >= 0);
+    assert((10 * cl + 811) * r >= 0 && (cl + 1) * (10 * ol) >= 0) by (nonlinear_arith)
+        requires
+            cl >= 0,
+            r >= 0,
+            ol >= 0,
+    ;
+    let ub = crate::dfltall::root_bound(nn, lt, d.tv@.len(), r, ol) + crate::oosbroot::mark_extra(lt, r, nn, ol);
+    assert(ub >= 0);
+    let dn = crate::theorems::roots_with_refs(rs, rs.len() as int);
+    assert(dn * ub >= 0) by (nonlinear_arith)
+        requires
+            dn >= 0,
+            ub >= 0,
+    ;
+    let k = crate::oosb::grp_cap(t, s, o, d);
+    let l = crate::oosb::len_cap(t, d);
+    let cr = crate::oosbwalk::cb_rate(l, k);
+    assert(cr * r >= 0 && (6 * cr + 58) * n >= 0) by (nonlinear_arith)
+        requires
+            r >= 0,
+            n >= 0,
+    ;
+    let bw = crate::oosbwalk::bw_rate(l, k);
+    assert(bw * el >= 0 && (lg + 1) * (5 * el) >= 0) by (nonlinear_arith)
+        requires
+            el >= 0,
+            lg >= 0,
+    ;
+    assert(crate::oosb::unread_b_cost(t, s, o, d, xg) >= 0);
+}
+
 /// **The two namespace name rules and `OUT-OF-SCOPE-UNREAD-ENTITY`** of the document `src`, whose
 /// normalized text `t` is within budget: `r.0` is `outcome::ns_qnames`, `r.1` `outcome::ns_ncnames`
 /// and `r.2` `tree::out_of_scope_unread`.
@@ -416,6 +503,7 @@ pub fn ns_oos(
         xgraph_ok(d, o@, xg, bs),
         crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
+        s.doctype is None ==> pruvo_spec::expansion::spec_expansion_result(t@, b) is WithinBudget,
     ensures
         r.0 == ns_qnames(src),
         r.1 == ns_ncnames(src),
@@ -458,7 +546,14 @@ pub fn ns_oos(
         assert(crate::rgraph::path_ctx(&xg.gr, xg.rts@, &d.ge, o@, bs));
     }
     let (dq, dn, Ghost(c0)) = crate::nsstage::ns_dtd_stage(t, s, Ghost(b), o, d);
-    let (oos, Ghost(c1)) = crate::oosb::oos_x(t, s, Ghost(b), o, d, xg, Ghost(bs), Ghost(src));
+    // Without a document type declaration, once expansion is within budget every reference
+    // names a predefined entity, so no reference is unread (decision 0027).
+    let nd = s.doctype.is_none();
+    let (oos, Ghost(c1)) = if nd {
+        (false, Ghost(0nat))
+    } else {
+        crate::oosb::oos_x(t, s, Ghost(b), o, d, xg, Ghost(bs), Ghost(src))
+    };
     proof {
         assert forall|ns: Seq<RefT>, n: Seq<u32>|
             #[trigger] element_refs()(t@.subrange(i as int, j as int), ns) && #[trigger] content_reach(o@, ns, n) implies crate::nstree::rt_content(o@)(n) by {
@@ -480,6 +575,12 @@ pub fn ns_oos(
     );
     let (m, Ghost(o1), Ghost(o2), Ghost(oa), Ghost(c3)) = misc_all(t, s);
     proof {
+        assert(tree_ctx(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns)) by {
+            reveal(tree_ctx);
+        }
+        if nd {
+            lemma_nd_oos(src, t@, *s, b, o@, d, xg, ns);
+        }
         assert(tree_ctx(src, xs, i as int, j as int, s.body.events@, s.body.atts@, ns)) by {
             reveal(tree_ctx);
         }
