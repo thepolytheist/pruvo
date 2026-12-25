@@ -110,3 +110,7 @@
   Under callgrind, the large document fell from 0.889 to 0.753 billion instructions, and
   namespace processing from 208 to 109 million. The ns document fell from 1.32 to 1.25 billion,
   and the entity document from 0.50 to 0.47 billion.
+- **PR 3 folded into PR 2.** `docs/bench.md` and `docs/bench.tsv` are regenerated in PR 2. Whether
+  local names and the tree walk's copies need the same treatment is left to a later profile: the
+  cascade (261 million instructions on the large document) and the tree walk (186 million) now
+  cost more than namespace processing.
