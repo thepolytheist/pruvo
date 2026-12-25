@@ -34,7 +34,12 @@ fn o(v: &Option<Vec<u32>>) -> String {
 }
 
 fn name(n: &NameX) -> String {
-    format!("{{{}}}{}:{}", o(&n.namespace), o(&n.prefix), s(&n.local))
+    format!(
+        "{{{}}}{}:{}",
+        o(&n.namespace.as_deref().cloned()),
+        o(&n.prefix),
+        s(&n.local)
+    )
 }
 
 fn atts(v: &[AttributeX]) -> String {

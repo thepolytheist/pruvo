@@ -199,7 +199,7 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
                 assert(c4 <= (clog(mu) + 1) * (val@.len() + 4) + 1);
             }
             let ghost eb = env@;
-            let Ghost(c3) = bind(env, cur, pid, copy, uid, Ghost(m));
+            let Ghost(c3) = bind(env, cur, pid, std::rc::Rc::new(copy), uid, Ghost(m));
             proof {
                 assert forall|i: int| 0 <= i < env@.len() implies (#[trigger] env@[i]).uid < ut.v@.len() && nm(
                     ut.u@,

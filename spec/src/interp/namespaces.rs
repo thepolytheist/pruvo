@@ -35,6 +35,7 @@ use crate::namespaces::*;
 use crate::rules::Rule;
 #[cfg(verus_only)]
 use crate::tree::{RawAttribute, RawElement, RawNode};
+use std::rc::Rc;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -813,8 +814,8 @@ pub type BX = (Option<Vec<u32>>, Vec<u32>);
 /// The executable parts of a qualified name: its prefix, if any, and its local part.
 pub type XN = (Option<Vec<u32>>, Vec<u32>);
 
-/// An optional string's view.
-pub open spec fn ov(o: Option<Vec<u32>>) -> Option<Seq<u32>> {
+/// An optional string's view, whether the string is held or shared (decision 0028).
+pub open spec fn ov<T: View<V = Seq<u32>>>(o: Option<T>) -> Option<Seq<u32>> {
     match o {
         Some(p) => Some(p@),
         None => None,
@@ -1705,9 +1706,9 @@ pub proof fn lemma_ns_out_children(env: Seq<Binding>, marks: Seq<nat>, e: RawEle
 
 // --- Executable namespace processing ------------------------------------------------------------
 
-/// An executable model name.
+/// An executable model name. Its namespace name may be shared with other names (decision 0028).
 pub struct NameX {
-    pub namespace: Option<Vec<u32>>,
+    pub namespace: Option<Rc<Vec<u32>>>,
     pub local: Vec<u32>,
     pub prefix: Option<Vec<u32>>,
 }
@@ -1739,9 +1740,10 @@ pub open spec fn nbs_v(v: Seq<BX>) -> Seq<NamespaceBinding> {
     v.map_values(|b: BX| NamespaceBinding { prefix: ov(b.0), namespace: b.1@ })
 }
 
-/// An executable model event.
+/// An executable model event. A start tag's bindings in scope may be shared with other start
+/// tags' (decision 0028).
 pub enum MEventX {
-    Start(NameX, Vec<AttributeX>, Vec<AttributeX>, Vec<BX>),
+    Start(NameX, Vec<AttributeX>, Vec<AttributeX>, Rc<Vec<BX>>),
     End,
     Text(Vec<u32>),
     Comment(Vec<u32>),
@@ -1834,7 +1836,7 @@ fn ns_name_x(env: &[BX], q: &[u32], elem: bool) -> (r: NameX)
     match qname_parts_of(q) {
         Some((Some(p), l)) => {
             let ns = match lookup_x(env, p.as_slice()) {
-                Some(i) => Some(copy_slice(env[i].1.as_slice())),
+                Some(i) => Some(Rc::new(copy_slice(env[i].1.as_slice()))),
                 None => None,
             };
             proof {
@@ -1857,7 +1859,7 @@ fn ns_name_x(env: &[BX], q: &[u32], elem: bool) -> (r: NameX)
             }
             let ns = if elem {
                 match lookup_default_x(env) {
-                    Some(i) => Some(copy_slice(env[i].1.as_slice())),
+                    Some(i) => Some(Rc::new(copy_slice(env[i].1.as_slice()))),
                     None => None,
                 }
             } else {
@@ -1874,8 +1876,8 @@ fn ns_attribute_x(env: &[BX], a: &AttX) -> (r: AttributeX)
         att_v(r) == ns_attribute(envv(env@), attx(*a)),
 {
     let name = match ns_decl_x(a.0.as_slice()) {
-        Some(None) => NameX { namespace: Some(xmlns_ns_x()), local: xmlns_x(), prefix: None },
-        Some(Some(p)) => NameX { namespace: Some(xmlns_ns_x()), local: p, prefix: Some(xmlns_x()) },
+        Some(None) => NameX { namespace: Some(Rc::new(xmlns_ns_x())), local: xmlns_x(), prefix: None },
+        Some(Some(p)) => NameX { namespace: Some(Rc::new(xmlns_ns_x())), local: p, prefix: Some(xmlns_x()) },
         None => ns_name_x(env, a.0.as_slice(), false),
     };
     AttributeX { name, value: copy_slice(a.1.as_slice()), specified: a.2 }
@@ -2085,7 +2087,7 @@ pub fn ns_events(v: &[EventX]) -> (r: Vec<MEventX>)
                 }
                 let name = ns_name_x(env.as_slice(), n.as_slice(), true);
                 let (pa, da) = ns_atts_x(env.as_slice(), a.as_slice());
-                let sc = in_scope_x(env.as_slice());
+                let sc = Rc::new(in_scope_x(env.as_slice()));
                 out.push(MEventX::Start(name, pa, da, sc));
                 marks.push(old);
                 proof {
