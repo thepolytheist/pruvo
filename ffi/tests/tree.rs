@@ -278,7 +278,7 @@ fn broken_models_are_errors() {
         local: vec![0x61],
         prefix: None,
     };
-    let start = || MEventX::Start(a(), vec![], vec![], vec![]);
+    let start = || MEventX::Start(a(), vec![], vec![], std::rc::Rc::new(vec![]));
     assert_eq!(
         build(
             &doc(vec![start(), MEventX::Text(vec![0xD800]), MEventX::End]),
@@ -294,14 +294,14 @@ fn broken_models_are_errors() {
         Err(TreeError::Unbalanced)
     );
     let undeclared = pruvo_spec::interp::namespaces::NameX {
-        namespace: Some(vec![0x75]),
+        namespace: Some(std::rc::Rc::new(vec![0x75])),
         local: vec![0x61],
         prefix: Some(vec![0x70]),
     };
     assert_eq!(
         build(
             &doc(vec![
-                MEventX::Start(undeclared, vec![], vec![], vec![]),
+                MEventX::Start(undeclared, vec![], vec![], std::rc::Rc::new(vec![])),
                 MEventX::End
             ]),
             false

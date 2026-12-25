@@ -40,6 +40,7 @@ use pruvo_spec::interp::build::EventX;
 use pruvo_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
 use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_spec::interp::namespaces::BX;
 use pruvo_spec::interp::namespaces::MEventX;
 use pruvo_spec::interp::namespaces::{AttributeX, NameX};
 #[cfg(verus_only)]
@@ -55,6 +56,7 @@ use pruvo_spec::namespaces::{
 };
 #[cfg(verus_only)]
 use pruvo_spec::tree::RawAttribute;
+use std::rc::Rc;
 use vstd::prelude::*;
 
 verus! {
@@ -68,18 +70,14 @@ pub open spec fn nm_cost(m: nat, q: Seq<u32>) -> nat {
 }
 
 /// The namespace name of the binding at `x` on the stack, if there is one.
-fn uri_at(env: &[Bx], x: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>))
+fn uri_at(env: &[Bx], x: usize) -> (r: (Option<Rc<Vec<u32>>>, Ghost<nat>))
     ensures
         x < env@.len() ==> ov(r.0) == Some(env@[x as int].uri@),
         x >= env@.len() ==> r.0 is None,
         r.1@ <= 4 * opt_len(ov(r.0)) + 17,
 {
     if x < env.len() {
-        let (w, Ghost(c)) = crate::rtext::copy_span(env[x].uri.as_slice(), 0, env[x].uri.len());
-        proof {
-            assert(w@ =~= env@[x as int].uri@);
-        }
-        (Some(w), Ghost(c + 1))
+        (Some(env[x].uri.clone()), Ghost(1))
     } else {
         (None, Ghost(1))
     }
@@ -251,10 +249,10 @@ fn decl_model(k: &NsK, n: &[u32], is_default: bool) -> (r: (NameX, Ghost<nat>))
         assert(x@ =~= k.xmlns@);
     }
     if is_default {
-        (NameX { namespace: Some(ns), local: x, prefix: None }, Ghost(c1 + c2 + 1))
+        (NameX { namespace: Some(Rc::new(ns)), local: x, prefix: None }, Ghost(c1 + c2 + 1))
     } else {
         let (p, Ghost(c3)) = crate::rtext::copy_span(n, 6, n.len());
-        (NameX { namespace: Some(ns), local: p, prefix: Some(x) }, Ghost(c1 + c2 + c3 + 1))
+        (NameX { namespace: Some(Rc::new(ns)), local: p, prefix: Some(x) }, Ghost(c1 + c2 + c3 + 1))
     }
 }
 
@@ -410,7 +408,7 @@ pub open spec fn send(marks: Seq<usize>, env: Seq<Bx>, i: int) -> int {
 
 /// The lists of places in scope, one for the root and one for each open element, are those of the
 /// stack as it stood for each.
-pub open spec fn scopes_ok(sc: Seq<Vec<usize>>, marks: Seq<usize>, env: Seq<Bx>, m: nat) -> bool {
+pub open spec fn scopes_ok(sc: Seq<Rc<Vec<usize>>>, marks: Seq<usize>, env: Seq<Bx>, m: nat) -> bool {
     &&& sc.len() == marks.len() + 1
     &&& forall|i: int| 0 <= i < marks.len() ==> #[trigger] marks[i] <= env.len()
     &&& forall|i: int|
@@ -418,7 +416,7 @@ pub open spec fn scopes_ok(sc: Seq<Vec<usize>>, marks: Seq<usize>, env: Seq<Bx>,
 }
 
 /// A start tag: its declarations bound from `mark`, its list pushed.
-proof fn lemma_scopes_push(sc: Seq<Vec<usize>>, marks: Seq<usize>, env: Seq<Bx>, env2: Seq<Bx>, m: nat, l2: Vec<usize>)
+proof fn lemma_scopes_push(sc: Seq<Rc<Vec<usize>>>, marks: Seq<usize>, env: Seq<Bx>, env2: Seq<Bx>, m: nat, l2: Rc<Vec<usize>>)
     requires
         scopes_ok(sc, marks, env, m),
         env.len() <= env2.len(),
@@ -455,7 +453,7 @@ proof fn lemma_scopes_push(sc: Seq<Vec<usize>>, marks: Seq<usize>, env: Seq<Bx>,
 }
 
 /// An end tag: the stack cut back to `top`, the last list popped.
-proof fn lemma_scopes_pop(sc: Seq<Vec<usize>>, marks: Seq<usize>, env: Seq<Bx>, m: nat)
+proof fn lemma_scopes_pop(sc: Seq<Rc<Vec<usize>>>, marks: Seq<usize>, env: Seq<Bx>, m: nat)
     requires
         scopes_ok(sc, marks, env, m),
         marks.len() > 0,
@@ -478,6 +476,74 @@ proof fn lemma_scopes_pop(sc: Seq<Vec<usize>>, marks: Seq<usize>, env: Seq<Bx>, 
             assert(marks[i] <= marks[marks.len() - 1]);
         }
         assert(send(mk3, env3, i) == k);
+        assert(k <= top);
+        assert(env3.subrange(0, k) =~= env.subrange(0, k));
+    }
+}
+
+/// The bindings in scope at each open element, shared with the start tag's event (decision 0028):
+/// the model's `in_scope` of the stack as it stood after the element's declarations, up to the next
+/// open element's mark or the whole stack for the last.
+pub open spec fn ins_ok(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>) -> bool {
+    &&& ins.len() == marks.len()
+    &&& forall|i: int|
+        0 <= i < ins.len() ==> nbs_v((#[trigger] ins[i])@) == in_scope(envv(u, v, env.subrange(0, send(marks, env, i + 1))))
+}
+
+/// A start tag: its declarations bound from `env.len()`, its bindings in scope pushed.
+proof fn lemma_ins_push(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, env2: Seq<Bx>, x: Rc<Vec<BX>>)
+    requires
+        ins_ok(ins, marks, u, v, env),
+        forall|q: int| 0 <= q < marks.len() ==> #[trigger] marks[q] <= env.len(),
+        env.len() <= env2.len(),
+        env2.subrange(0, env.len() as int) == env,
+        nbs_v(x@) == in_scope(envv(u, v, env2)),
+        env.len() <= usize::MAX,
+    ensures
+        ins_ok(ins.push(x), marks.push(env.len() as usize), u, v, env2),
+{
+    let in2 = ins.push(x);
+    let mk2 = marks.push(env.len() as usize);
+    assert forall|i: int| 0 <= i < in2.len() implies nbs_v((#[trigger] in2[i])@) == in_scope(envv(u, v, env2.subrange(0, send(mk2, env2, i + 1)))) by {
+        if i < ins.len() {
+            assert(in2[i] == ins[i]);
+            let k = send(mk2, env2, i + 1);
+            if i + 1 < marks.len() {
+                assert(mk2[i + 1] == marks[i + 1]);
+            } else {
+                assert(mk2[i + 1] == env.len());
+            }
+            assert(k == send(marks, env, i + 1));
+            assert(k <= env.len());
+            assert(env2.subrange(0, k) =~= env.subrange(0, k));
+        } else {
+            assert(env2.subrange(0, env2.len() as int) =~= env2);
+        }
+    }
+}
+
+/// An end tag: the stack cut back to the last mark, the last bindings in scope popped.
+proof fn lemma_ins_pop(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>)
+    requires
+        ins_ok(ins, marks, u, v, env),
+        marks.len() > 0,
+        forall|q: int| 0 <= q < marks.len() ==> #[trigger] marks[q] <= env.len(),
+        forall|q1: int, q2: int| 0 <= q1 < q2 < marks.len() ==> #[trigger] marks[q1] <= #[trigger] marks[q2],
+    ensures
+        ins_ok(ins.drop_last(), marks.drop_last(), u, v, env.subrange(0, marks.last() as int)),
+{
+    let top = marks.last() as int;
+    let env3 = env.subrange(0, top);
+    let in3 = ins.drop_last();
+    let mk3 = marks.drop_last();
+    assert forall|i: int| 0 <= i < in3.len() implies nbs_v((#[trigger] in3[i])@) == in_scope(envv(u, v, env3.subrange(0, send(mk3, env3, i + 1)))) by {
+        assert(in3[i] == ins[i]);
+        let k = send(marks, env, i + 1);
+        assert(marks[i + 1] <= marks[marks.len() - 1]);
+        if i + 1 < mk3.len() {
+            assert(mk3[i + 1] == marks[i + 1]);
+        }
+        assert(send(mk3, env3, i + 1) == k);
         assert(k <= top);
         assert(env3.subrange(0, k) =~= env.subrange(0, k));
     }
@@ -527,8 +593,9 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
     let ghost mu = ut.v@.len() as nat;
     let mut out: Vec<MEventX> = Vec::new();
     let mut marks: Vec<usize> = Vec::new();
-    let root: Vec<usize> = vec![0];
-    let mut scopes: Vec<Vec<usize>> = vec![root];
+    let root: Rc<Vec<usize>> = Rc::new(vec![0]);
+    let mut scopes: Vec<Rc<Vec<usize>>> = vec![root];
+    let mut ins: Vec<Rc<Vec<BX>>> = Vec::new();
     let mut i: usize = 0;
     let ghost mut cost: nat = c0 + 2;
     proof {
@@ -552,6 +619,7 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
         reveal(scopes_ok);
         assert(scopes@[0]@ =~= seq![0usize]);
         assert(scopes_ok(scopes@, marks@, env@, m));
+        assert(ins_ok(ins@, marks@, tb.u@, tb.v@, env@));
     }
     while i < v.len()
         invariant
@@ -576,6 +644,7 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
             forall|q: int| 0 <= q < marks@.len() ==> #[trigger] marks@[q] <= env@.len(),
             forall|q1: int, q2: int| 0 <= q1 < q2 < marks@.len() ==> #[trigger] marks@[q1] <= #[trigger] marks@[q2],
             scopes_ok(scopes@, marks@, env@, m),
+            ins_ok(ins@, marks@, tb.u@, tb.v@, env@),
             ns_out(root_env(), Seq::empty(), all) == mevs(out@) + ns_out(envv(tb.u@, tb.v@, env@), mv(marks@), all.subrange(i as int, len)),
             ev_ok(qnames_check(), envv(tb.u@, tb.v@, env@), mv(marks@), all.subrange(i as int, len)),
             cost + env@.len() <= c0 + 3 + pk(m, mu, all, i as int) + 50 * mevs_size(mevs(out@)),
@@ -637,13 +706,39 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                 }
                 let (name, Ghost(c2)) = qname_model(&tb, env.as_slice(), cur.as_slice(), n.as_slice(), true);
                 let (pa, da, Ghost(c3)) = att_models(&tb, &k, env.as_slice(), cur.as_slice(), a.as_slice());
-                let (l2, sc, Ghost(c4)) = crate::nsscope::scope_next(&tb, env.as_slice(), cur.as_slice(), scopes[scopes.len() - 1].as_slice(), mark);
+                // A tag that declares nothing shares its parent's lists (decision 0028). Either way
+                // the two lists cost two steps, two clones or two `Rc::new`, charged below.
+                let (l2, sc, Ghost(c4)) = if env.len() == mark && !ins.is_empty() {
+                    proof {
+                        reveal(scopes_ok);
+                        assert(env@ =~= env1);
+                        let tl = scopes@.len() - 1;
+                        assert(send(marks@, env1, tl) == env1.len());
+                        assert(env1.subrange(0, env1.len() as int) =~= env1);
+                        assert(send(marks@, env1, (ins@.len() - 1) + 1) == env1.len());
+                        assert(nbs_v(ins@[ins@.len() - 1]@) == in_scope(envv(tb.u@, tb.v@, env1)));
+                        assert(nbs_size(nbs_v(ins@[ins@.len() - 1]@)) >= 0);
+                    }
+                    (scopes[scopes.len() - 1].clone(), ins[ins.len() - 1].clone(), Ghost(0nat))
+                } else {
+                    let (l2, sc, Ghost(c4)) = crate::nsscope::scope_next(&tb, env.as_slice(), cur.as_slice(), scopes[scopes.len() - 1].as_slice(), mark);
+                    (Rc::new(l2), Rc::new(sc), Ghost(c4))
+                };
+                proof {
+                    assert(l2@ == crate::nsscope::wu(env@, m, env@.len() as int));
+                    assert(nbs_v(sc@) == in_scope(e2));
+                    assert(c4 <= 50 * nbs_size(nbs_v(sc@)) + 4 * (env@.len() - mark) + 3);
+                }
                 let ghost x = MEvent::Start(name_v(name), atts_v(pa@), atts_v(da@), nbs_v(sc@));
+                let ghost in0 = ins@;
+                ins.push(sc.clone());
                 out.push(MEventX::Start(name, pa, da, sc));
                 let ghost sc0 = scopes@;
                 scopes.push(l2);
                 marks.push(mark);
                 proof {
+                    lemma_ins_push(in0, marks@.drop_last(), tb.u@, tb.v@, env1, env@, ins@.last());
+                    assert(ins@ =~= in0.push(ins@.last()));
                     assert(mark as nat == e.len()) by {
                         reveal(envv);
                     }
@@ -667,7 +762,9 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                     assert(mev_size(x) == 1 + name_size(name_v(name)) + atts_size(atts_v(pa@)) + atts_size(atts_v(da@)) + nbs_size(nbs_v(sc@)));
                     assert(env@.len() <= mark + ra.len());
                     assert(env@.len() <= vsz(all, i + 1) + 1);
-                    cost = cost + c1 + c2 + c3 + c4 + 4;
+                    // The two lists (2), the clone of the bindings in scope and the four pushes (5),
+                    // and the event (1).
+                    cost = cost + c1 + c2 + c3 + c4 + 8;
                 }
             },
             EventX::End => {
@@ -686,6 +783,8 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                 let ghost sc0 = scopes@;
                 if let Some(top) = marks.pop() {
                     let _ = scopes.pop();
+                    let ghost in0 = ins@;
+                    let _ = ins.pop();
                     let ghost env0 = env@;
                     proof {
                         assert(forall|q: int| 0 <= q < mk0.len() - 1 ==> #[trigger] mk0[q] <= mk0[mk0.len() - 1]);
@@ -709,6 +808,8 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                         }
                         reveal(scopes_ok);
                         lemma_scopes_pop(sc0, mk0, env0, m);
+                        lemma_ins_pop(in0, mk0, tb.u@, tb.v@, env0);
+                        assert(ins@ =~= in0.drop_last());
                         assert(scopes@ =~= sc0.drop_last());
                         assert(scopes_ok(scopes@, marks@, env@, m));
                         assert(mv(marks@) =~= mk.drop_last());

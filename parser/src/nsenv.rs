@@ -13,6 +13,7 @@ use crate::nsptab::strict;
 use crate::sortnames::nm;
 #[cfg(verus_only)]
 use pruvo_spec::namespaces::{Binding, lookup};
+use std::rc::Rc;
 use vstd::prelude::*;
 
 verus! {
@@ -25,7 +26,7 @@ pub const NONE: usize = usize::MAX;
 /// namespace name's index in a table of them.
 pub struct Bx {
     pub pid: usize,
-    pub uri: Vec<u32>,
+    pub uri: Rc<Vec<u32>>,
     pub prev: usize,
     pub uid: usize,
 }
@@ -98,7 +99,7 @@ pub proof fn lemma_last_of_prefix(env: Seq<Bx>, env2: Seq<Bx>, id: usize, k: int
 }
 
 /// **Binds** the prefix of index `pid` (or the default namespace, `m`) to `uri`, innermost.
-pub fn bind(env: &mut Vec<Bx>, cur: &mut Vec<usize>, pid: usize, uri: Vec<u32>, uid: usize, Ghost(m): Ghost<nat>) -> (r: Ghost<nat>)
+pub fn bind(env: &mut Vec<Bx>, cur: &mut Vec<usize>, pid: usize, uri: Rc<Vec<u32>>, uid: usize, Ghost(m): Ghost<nat>) -> (r: Ghost<nat>)
     requires
         env_ok(old(env)@, old(cur)@, m),
         pid <= m,

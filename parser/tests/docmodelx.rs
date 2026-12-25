@@ -44,7 +44,12 @@ fn miscs(v: &[MiscX]) -> String {
 }
 
 fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
-    format!("{{{}}}{}:{}", o(&n.namespace), o(&n.prefix), s(&n.local))
+    format!(
+        "{{{}}}{}:{}",
+        o(&n.namespace.as_deref().cloned()),
+        o(&n.prefix),
+        s(&n.local)
+    )
 }
 
 fn ev(e: &MEventX) -> String {

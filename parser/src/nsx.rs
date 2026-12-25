@@ -220,7 +220,7 @@ pub fn ns_setup(v: &[EventX]) -> (r: (NsSetup, Ghost<nat>))
         assert(env_ok(env@, cur@, m as nat));
     }
     let (copy, Ghost(c9)) = crate::rtext::copy_span(k.xml_ns.as_slice(), 0, 36);
-    let Ghost(c10) = bind(&mut env, &mut cur, xid, copy, uid, Ghost(m as nat));
+    let Ghost(c10) = bind(&mut env, &mut cur, xid, std::rc::Rc::new(copy), uid, Ghost(m as nat));
     proof {
         assert(env@.len() == 1);
         assert(nm(tb.u@, tb.v@, xid as int) == pruvo_spec::grammar::str("xml"));

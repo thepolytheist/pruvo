@@ -98,7 +98,7 @@ fn prefixed_root() {
     match d.root.first() {
         Some(MEventX::Start(n, atts, decls, _)) => {
             assert_eq!(
-                n.namespace.as_deref().map(text).as_deref(),
+                n.namespace.as_deref().map(|u| text(u)).as_deref(),
                 Some("urn:test")
             );
             assert_eq!(n.prefix.as_deref().map(text).as_deref(), Some("p"));

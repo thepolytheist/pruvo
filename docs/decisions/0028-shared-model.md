@@ -1,6 +1,6 @@
 # 0028: Shared strings in the parser's model
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md)); the stages after the cascade, PR 4 of [decision
@@ -94,3 +94,23 @@
 - The model a caller holds is smaller, and freeing it is cheaper. Callers of `pruvo-ffi-core`
   read the same tree as before.
 - AGENTS.md's layout rows for `parser/` and `ffi/` describe the sharing when PR 2 lands.
+
+## Amendments
+
+- **PR 2.** As decided, with these details:
+  - `interp::namespaces::ov` takes any string with a `Seq<u32>` view, held or shared, so
+    `name_v` keeps its text.
+  - The stack's bindings (`nsenv::Bx`) hold their namespace name in an `Rc`, so a name takes a
+    clone of its binding's.
+  - `ns_pass` keeps a stack of the open elements' bindings in scope (`ins_ok`). A tag that declares
+    nothing clones its parent's, and its parent's places in scope, in place of `scope_next`.
+  - The spec crate and the namespace proofs verified unchanged, apart from those two stacks'
+    invariants.
+
+  Under callgrind, the large document fell from 0.889 to 0.753 billion instructions, and
+  namespace processing from 208 to 109 million. The ns document fell from 1.32 to 1.25 billion,
+  and the entity document from 0.50 to 0.47 billion.
+- **PR 3 folded into PR 2.** `docs/bench.md` and `docs/bench.tsv` are regenerated in PR 2. Whether
+  local names and the tree walk's copies need the same treatment is left to a later profile: the
+  cascade (261 million instructions on the large document) and the tree walk (186 million) now
+  cost more than namespace processing.

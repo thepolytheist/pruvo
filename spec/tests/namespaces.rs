@@ -184,7 +184,8 @@ fn namespace_constraints() {
 fn name_s(n: &NameX) -> String {
     let ns = n
         .namespace
-        .clone()
+        .as_deref()
+        .cloned()
         .map(text)
         .map(|u| format!("{{{u}}}"))
         .unwrap_or_default();
@@ -217,7 +218,7 @@ fn model(s: &str) -> String {
     for e in ns_events(&evs) {
         out.push(match e {
             MEventX::Start(n, a, d, b) => {
-                let scope: Vec<String> = b
+                let scope: Vec<String> = std::rc::Rc::unwrap_or_clone(b)
                     .into_iter()
                     .map(|(p, u)| format!("{}={}", p.map(text).unwrap_or_default(), text(u)))
                     .collect();
