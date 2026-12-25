@@ -4,7 +4,7 @@
   is made by the fused pass itself, and item 7's PR 2 carries only the lemma (see item 7). Amended
   again in PR 3: the dispatch is in the staged cascade, after the recognizer, and PR 3 leaves out
   the checks a document without a `doctypedecl` cannot fail instead of writing a new grammar
-  pass (see item 7).
+  pass (see item 7). Item 7's PR 4 is superseded by decision 0028.
 - **Date:** 2026-12-24
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md), item 6: "Closing the rest likely needs a fused single pass, proven
@@ -149,7 +149,11 @@
      processing and the model, about 0.5 G, which PR 4 takes up. A single fused loop is still the
      route if those stages cannot be made fast enough apart.)
    - PR 4: the namespace constraints in the same loop, then the model built from its events after
-     acceptance, and the switch-over, with `docs/bench.md` regenerated.
+     acceptance, and the switch-over, with `docs/bench.md` regenerated. (Amended: superseded by
+     [decision 0028](0028-shared-model.md). After PR 3 the cost left is mostly allocation in the
+     model, not the number of passes, so the stages after the cascade keep their loops and the
+     model shares its strings through `Rc`. There is no switch-over: the cascade's branch of PR 3
+     is the dispatch. Decision 0028's own PRs regenerate `docs/bench.md`.)
 
 ## Alternatives considered
 
