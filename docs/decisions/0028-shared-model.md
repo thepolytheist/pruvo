@@ -37,62 +37,60 @@
    The preload library and `pruvo-xmllint` read that tree, not `DocumentX`. The theorems read
    `DocumentX` through `interp::outcome::outcome_ok`, which holds when
    `interp::docmodel::doc_ok` says that `DocumentX` stands for the spec's `model::Document`.
+4. **`vstd` specifies `Rc`.** Its view of an `Rc<T>` is the view of the `T` it holds.
+   `Rc::new` and `clone` keep that view, and reading through the `Rc` gives the `T`. A probe
+   module verified this on the pinned Verus. So a shared value reads exactly as a copy does, in
+   every specification that views it.
 
 ## Decision
 
-1. **Tables of shared strings in `DocumentX`.** The model gains two tables, built during
-   namespace processing:
-   - `uris`: each namespace URI the document uses, once.
-   - `scopes`: each distinct list of bindings in scope, once, as indices into `uris` with their
-     prefixes.
-2. **Events refer to the tables.**
-   - A `NameX`'s namespace is an index into `uris`.
-   - A start tag's bindings in scope are an index into `scopes`.
-   - An element whose start tag declares no namespace has the scope of its parent, so the parser
-     pushes no new entry.
+1. **The model shares through `Rc`.** Two fields of the exec model change type:
+   - A start tag's bindings in scope, in `MEventX::Start`, become an `Rc<Vec<BX>>`.
+   - A `NameX`'s namespace URI becomes an `Option<Rc<Vec<u32>>>`.
+2. **The parser shares where it can.**
+   - An element whose start tag declares no namespace takes a clone of its parent's bindings,
+     with no new list.
+   - Each namespace URI the document uses is held once, as in `nsx::ns_setup`'s table of names.
+     Names take a clone of it.
 
-   Local names, prefixes, attribute values, text, comments and processing instructions stay as
-   they are. If a later profile shows their copies matter, a follow-up can share them the same
-   way.
-3. **The views follow the tables.** `name_v`, `mev_v`, `mevs` and `doc_ok` read through the
-   tables, so a `DocumentX` still stands for exactly one `model::Document`. That document is the
-   spec's.
-   - Only definitions in `spec/src/interp/` and `parser/` change. Nothing in the spec's
-     definitions does.
-   - The statements of T5, T6 and T7 keep their text: `outcome_ok(chars_of(x), r,
-     spec_bytes_result(x, b))`.
-   - What changes is `outcome_ok`'s definition beneath them, which this record approves. It still
-     says that `r` is the spec's outcome, now read through the tables.
-4. **The cost bound is unchanged.** T4b charges the accepted document's size, `out`, measured on
-   the spec's `model::Document`. The tables are no larger than that document, so the namespace
-   stage still fits in the same bound.
-5. **`pruvo-ffi-core` resolves the indices.** `tree.rs` looks names up in `uris` when it builds
-   libxml2's tree. The C ABI, the preload library and `pruvo-xmllint` see no change.
+   Local names, prefixes, attribute values, text, comments and processing instructions stay
+   copies. If a later profile shows that they matter, they can be shared the same way.
+3. **No view changes.** `name_v`, `nbs_v`, `mev_v`, `mevs`, `doc_ok` and `outcome_ok` keep their
+   definitions, because an `Rc` views as what it holds. The spec does not change, and neither do
+   T5, T6 and T7 or anything beneath them. The proofs about namespace processing state the same
+   things. They only gain the step that a clone views as the value it was cloned from.
+4. **The cost bound is unchanged.** A clone costs one step, where the copy it replaces cost its
+   length. T4b charges the accepted document's size, `out`, on the spec's `model::Document`, so the
+   namespace stage still fits in the same bound with room to spare.
+5. **The readers change little.** `tree.rs` and the tests that build models by hand
+   (`ffi/tests/tree.rs` and the parser's and spec's tests) read through the `Rc` or wrap values in
+   one. The model is not sent between threads: the preload library and `pruvo-xmllint` build
+   libxml2's tree from it on the thread that parsed. So `Rc` being `!Send` costs nothing.
 6. **In what order.**
    - PR 1: this record.
-   - PR 2: the tables and the views in `interp/`, namespace processing (`nsscope.rs`,
-     `nsproc.rs`) and the document's model (`docmodelx.rs`) building them, the proofs that
-     follow, and `tree.rs`.
-   - PR 3: `docs/bench.md` regenerated, and the profile measured again to decide whether local
-     names and the tree walk's copies need the same treatment.
+   - PR 2: the two fields, namespace processing (`nsscope.rs`, `nsproc.rs`) and the interp checker
+     that builds them, the proofs that follow, and the readers. Then the profile is measured
+     again.
+   - PR 3: `docs/bench.md` regenerated, and whether local names and the tree walk's copies need the
+     same treatment.
 
 ## Alternatives considered
 
+- **Tables of URIs and of scopes, indexed from the events.** These share as much, but the views
+  must then read through the tables. That changes `doc_ok` and `outcome_ok` beneath the frozen
+  statements of T5 to T7, and every proof about namespace processing. `Rc` shares without
+  touching any of them.
 - **Smaller allocation fixes alone.** Sizing vectors up front and dropping temporary event lists
   early keep the model's shape. They save tens of millions of instructions, not the 200 million
   or so that the copies and their frees cost.
-- **Reference-counted strings (`Rc<Vec<u32>>`).** These share without tables, but they still
-  allocate one list per element for its bindings in scope. They also need `vstd` specifications
-  for `Rc` in every function that touches the model.
 - **Leave the bindings in scope out of the parser's model.** The spec's `model::Element` has
   them, so the parser must produce them. Removing them from the spec is a spec change with its own
   ledger entry, and nothing in the spec is wrong.
 
 ## Consequences
 
-- `DocumentX` and `MEventX` change shape, and every function that builds or reads them changes
-  with it: in `parser/`, `spec/src/interp/` and `ffi/core/src/tree.rs`. The tests that build
-  models by hand (`ffi/tests/tree.rs`) change too.
+- `MEventX` and `NameX` change two field types. Code that builds them wraps values in an `Rc`;
+  code that reads them is mostly unchanged, since `Rc` dereferences to the value.
 - The model a caller holds is smaller, and freeing it is cheaper. Callers of `pruvo-ffi-core`
   read the same tree as before.
-- AGENTS.md's layout rows for `parser/` and `ffi/` describe the tables when PR 2 lands.
+- AGENTS.md's layout rows for `parser/` and `ffi/` describe the sharing when PR 2 lands.
