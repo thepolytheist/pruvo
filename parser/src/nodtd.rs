@@ -465,7 +465,7 @@ proof fn lemma_no_path(a: bool, n: Seq<u32>, b: bool, m: Seq<u32>, k: nat)
 }
 
 /// An empty internal subset has no default values (`params::dtd_roots`).
-proof fn lemma_no_roots(sa: bool)
+pub proof fn lemma_no_roots(sa: bool)
     ensures
         dtd_roots(sa, Seq::<u32>::empty()).len() == 0,
 {
@@ -845,6 +845,202 @@ pub proof fn lemma_document_nodtd(s0: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq
     lemma_oos_nodtd(s0, sk, ns);
     lemma_no_tree_exceeds(t, sk, b);
     lemma_split_exists(t, sk);
+}
+
+// --- The document-level entity constraints without a DTD -----------------------------------------
+
+/// With every name allowed, an element whose entity references name entities in that set is an
+/// element, nested `d` deep, in content and attribute values alike.
+proof fn lemma_all_in_at(d: nat)
+    ensures
+        pruvo_spec::entities::element_in_at(crate::entwalk::all_names(), d) =~= pruvo_spec::element::element_at(d),
+        pruvo_spec::entities::element_att_in_at(crate::entwalk::all_names(), d) =~= pruvo_spec::element::element_at(d),
+    decreases d,
+{
+    use pruvo_spec::entities::*;
+    use pruvo_spec::element::*;
+    let a = crate::entwalk::all_names();
+    let named = |n: Seq<u32>| pruvo_spec::names::p_name_grammar()(n) && a(n);
+    assert(named =~= pruvo_spec::names::p_name_grammar());
+    assert(entity_ref_in(a) == pruvo_spec::references::p_entity_ref());
+    assert(reference_in(a) == pruvo_spec::references::p_reference());
+    assert(att_value_in(a) == pruvo_spec::common::p_att_value());
+    assert(attribute_in(a) == p_attribute());
+    assert(stag_in(a) == p_stag());
+    assert(empty_elem_tag_in(a) == p_empty_elem_tag());
+    if d > 0 {
+        lemma_all_in_at((d - 1) as nat);
+        let e = element_at((d - 1) as nat);
+        assert(element_in_at(a, (d - 1) as nat) == e);
+        assert(element_att_in_at(a, (d - 1) as nat) == e);
+        assert(content_in_with(a, e) == content_with(e));
+        assert(element_in_at(a, d) == element_in_with(a, e));
+        assert(element_att_in_at(a, d) == element_att_in_with(a, e));
+        assert(element_at(d) == element_with(e));
+    }
+}
+
+/// With every name allowed, `entities::element_in` and `element_att_in` are [39] `element`.
+proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
+    requires
+        forall|n: Seq<u32>| #[trigger] ok(n),
+    ensures
+        pruvo_spec::entities::element_in(ok) =~= p_element(),
+        pruvo_spec::entities::element_att_in(ok) =~= p_element(),
+{
+    use pruvo_spec::entities::{element_att_in_at, element_in_at};
+    use pruvo_spec::element::element_at;
+    assert(ok =~= crate::entwalk::all_names());
+    assert forall|w: Seq<u32>| #[trigger] pruvo_spec::entities::element_in(ok)(w) == p_element()(w) by {
+        if pruvo_spec::entities::element_in(ok)(w) {
+            let d = choose|d: nat| #[trigger] element_in_at(ok, d)(w);
+            lemma_all_in_at(d);
+            assert(element_at(d)(w));
+        }
+        if p_element()(w) {
+            let d = choose|d: nat| #[trigger] element_at(d)(w);
+            lemma_all_in_at(d);
+            assert(element_in_at(ok, d)(w));
+        }
+    }
+    assert forall|w: Seq<u32>| #[trigger] pruvo_spec::entities::element_att_in(ok)(w) == p_element()(w) by {
+        if pruvo_spec::entities::element_att_in(ok)(w) {
+            let d = choose|d: nat| #[trigger] element_att_in_at(ok, d)(w);
+            lemma_all_in_at(d);
+            assert(element_at(d)(w));
+        }
+        if p_element()(w) {
+            let d = choose|d: nat| #[trigger] element_at(d)(w);
+            lemma_all_in_at(d);
+            assert(element_att_in_at(ok, d)(w));
+        }
+    }
+}
+
+/// The document `t` splits as `cat(prolog_with(e), cat(el, star(p_misc())))` at its skeleton, for any
+/// `el` that holds of its document element.
+#[verifier::spinoff_prover]
+proof fn lemma_cat_at_skel(t: Seq<u32>, sk: Skeleton, el: Lang)
+    requires
+        no_doctype(t, sk),
+        el(t.subrange(sk.body.el_start as int, sk.body.el_end as int)),
+    ensures
+        cat(pruvo_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_spec::prolog::p_misc())))(t),
+{
+    let i = sk.body.el_start as int;
+    let j = sk.body.el_end as int;
+    lemma_split_exists(t, sk);
+    lemma_cat_parts(t, i, j, el);
+}
+
+/// The cat of a prolog, an element and `Misc*`, from its three parts.
+#[verifier::spinoff_prover]
+proof fn lemma_cat_parts(t: Seq<u32>, i: int, j: int, el: Lang)
+    requires
+        split_at(t, Seq::<u32>::empty(), i, j),
+        el(t.subrange(i, j)),
+    ensures
+        cat(pruvo_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_spec::prolog::p_misc())))(t),
+{
+    hide(pruvo_spec::entities::prolog_with);
+    hide(star);
+    hide(pruvo_spec::document::p_document);
+    hide(p_element);
+    let m = star(pruvo_spec::prolog::p_misc());
+    let r = t.subrange(i, t.len() as int);
+    assert(r.subrange(0, j - i) =~= t.subrange(i, j));
+    assert(r.subrange(j - i, r.len() as int) =~= t.subrange(j, t.len() as int));
+    assert(m(t.subrange(j, t.len() as int)));
+    assert(cat(el, m)(r)) by {
+        assert(0 <= j - i <= r.len() && el(r.subrange(0, j - i)) && m(r.subrange(j - i, r.len() as int)));
+    }
+    assert(pruvo_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)));
+    assert(0 <= i <= t.len() && pruvo_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)) && cat(el, m)(
+        t.subrange(i, t.len() as int),
+    ));
+}
+
+/// **Parsed Entity, No External Entity References and No `<` in Attribute Values without a
+/// document type declaration**: nothing is bound, so every element passes them.
+pub proof fn lemma_kinds_nodtd(t: Seq<u32>, sk: Skeleton)
+    requires
+        no_doctype(t, sk),
+    ensures
+        pruvo_spec::entities::wfc_parsed_entity()(t),
+        pruvo_spec::entities::wfc_no_external_entity_references()(t),
+        pruvo_spec::entities::wfc_no_lt_in_attribute_values()(t),
+{
+    use pruvo_spec::entities::*;
+    let e = Seq::<u32>::empty();
+    lemma_split_exists(t, sk);
+    lemma_dtd_text_empty(t);
+    let el = t.subrange(sk.body.el_start as int, sk.body.el_end as int);
+    assert(p_element()(el));
+    let o = dtd_text(t, e);
+    assert forall|n: Seq<u32>| #[trigger] not_bound(o, unparsed_def())(n) by {
+        lemma_empty_declares_none(n, unparsed_def());
+    }
+    assert forall|n: Seq<u32>| #[trigger] not_bound(o, external_def())(n) by {
+        lemma_empty_declares_none(n, external_def());
+    }
+    assert forall|n: Seq<u32>| #[trigger] not_bound(o, entity_value_lt())(n) by {
+        lemma_empty_declares_none(n, entity_value_lt());
+    }
+    lemma_all_in(not_bound(o, unparsed_def()));
+    lemma_all_in(not_bound(o, external_def()));
+    lemma_all_in(not_bound(o, entity_value_lt()));
+    lemma_cat_at_skel(t, sk, element_in(not_bound(o, unparsed_def())));
+    lemma_cat_at_skel(t, sk, element_att_in(not_bound(o, external_def())));
+    lemma_cat_at_skel(t, sk, element_att_in(not_bound(o, entity_value_lt())));
+}
+
+/// Entity Declared over an empty subset (`declchecks::declared_all`) is that every reference names
+/// a predefined entity (`nd_ok(5)`).
+pub proof fn lemma_declared_all_empty(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
+    ensures
+        crate::declchecks::declared_all(Seq::<u32>::empty(), ns) == nd_ok(5, t, sk, ns),
+{
+    let e = Seq::<u32>::empty();
+    assert forall|a: bool, n: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, n) == exists|k: int|
+        0 <= k < ns.len() && #[trigger] ns[k] == (a, n) by {
+        lemma_root_reach_empty(ns, a, n);
+    }
+    assert forall|n: Seq<u32>| #[trigger] declared_names(e)(n) == predefined_entity(n) by {
+        lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+    }
+    if nd_ok(5, t, sk, ns) {
+        assert forall|a: bool, m: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, m) implies declared_names(e)(m) by {
+            let k = choose|k: int| 0 <= k < ns.len() && #[trigger] ns[k] == (a, m);
+            assert(predefined_entity(ns[k].1));
+        }
+    }
+    if crate::declchecks::declared_all(e, ns) {
+        assert forall|k: int| 0 <= k < ns.len() implies predefined_entity(#[trigger] ns[k].1) by {
+            assert(crate::docroots::root_reach(e, ns, ns[k].0, ns[k].1));
+        }
+    }
+}
+
+/// Legal Character on the document element's character references, as `legal::elem_legal` states
+/// it, is `nd_ok(1)`.
+pub proof fn lemma_nd1(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
+    ensures
+        nd_ok(1, t, sk, ns) == forall|cs: Seq<RefT>, k: int|
+            #[trigger] pruvo_spec::expansion::element_char_refs()(t.subrange(sk.body.el_start as int, sk.body.el_end as int), cs) && 0 <= k
+                < cs.len() ==> pruvo_spec::references::wfc_legal_character(#[trigger] cs[k].1),
+{
+}
+
+/// Without a document type declaration the internal subset is empty.
+pub proof fn lemma_sub_x_empty(t: Seq<u32>, sk: Skeleton)
+    requires
+        no_doctype(t, sk),
+    ensures
+        sub_x(t, skel_subset(sk)) == Seq::<u32>::empty(),
+{
+    let x1 = sub_x(t, skel_subset(sk));
+    lemma_subset_of(t, sk);
+    lemma_split_nodtd(t, sk, x1, sk.body.el_start as int, sk.body.el_end as int);
 }
 
 } // verus!
