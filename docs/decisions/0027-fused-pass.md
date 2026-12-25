@@ -154,6 +154,17 @@
      model, not the number of passes, so the stages after the cascade keep their loops and the
      model shares its strings through `Rc`. There is no switch-over: the cascade's branch of PR 3
      is the dispatch. Decision 0028's own PRs regenerate `docs/bench.md`.)
+   - Follow-up after decision 0028: the cascade's branch also leaves out
+     `OUT-OF-SCOPE-UNREAD-ENTITY`. Without a document type declaration, once expansion is within
+     budget, every reference names a predefined entity (`nsoos::lemma_nd_oos`). For every
+     document, Legal Character on the document element's character references first checks, in one
+     pass, whether any `&` is followed by `#`, and runs the reference scan only if one is
+     (`legal::lemma_scan_no_cr`).
+   - Then, without a document type declaration, Entity Declared is read off expansion's own check
+     of the document element's references, and the DTD side of the two namespace name rules is
+     known to hold: the references all name predefined entities, whose names are NCNames. Both
+     rest on `refsin::lemma_element_in_refs`: an element meets `entities::element_in(ok)` exactly
+     when every name in its references (`expansion::element_refs`) is in `ok`.
 
 ## Alternatives considered
 

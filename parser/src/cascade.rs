@@ -284,10 +284,28 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     // Check A's checks all run; the first that fails, in the spec's order, decides.
     let (etm, Ghost(c1)) = type_match_result(t, &s);
     let (ua, Ghost(c2)) = unique_att_result(t, &s);
-    let (ed, Ghost(c3)) = entity_declared_result(t, &s);
+    // Without a document type declaration, Entity Declared is read off expansion's own check of
+    // the document element's references, below.
+    let nd = s.doctype.is_none();
+    let (ed, Ghost(c3)) = if nd {
+        proof {
+            let el = s.body.el_end - s.body.el_start;
+            assert(el >= 0) by {
+                reveal(skeleton_ok);
+            }
+            let a = crate::entwalk::wrate(t@.len() as nat);
+            assert(crate::uniqueatt::mulc(a, el) >= 0) by (nonlinear_arith)
+                requires
+                    el >= 0,
+                    crate::uniqueatt::mulc(a, el) == a * el,
+            ;
+        }
+        (true, Ghost(0nat))
+    } else {
+        entity_declared_result(t, &s)
+    };
     // Without a document type declaration nothing is bound, so the three kind constraints hold
     // (decision 0027): the walk that checks them is left out.
-    let nd = s.doctype.is_none();
     let (pe, ne, nl, Ghost(c4)) = if nd {
         proof {
             crate::nodtd::lemma_kinds_nodtd(t@, s);
@@ -330,7 +348,20 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
         return (Upto { stop: Some(Stop::Rule(Rule::WfcNoLtInAttributeValues)), skel: Some(s), st: None }, Ghost(ca));
     }
     let (e, st, Ghost(c5)) = if nd {
-        crate::ndx::nodtd_expansion(t, &s, b)
+        let (e, st, edv, Ghost(c5)) = crate::ndx::nodtd_expansion(t, &s, b);
+        // Entity Declared comes before the three kind constraints, which hold here, and before
+        // expansion; expansion's check of the references gives it, or else the walk does.
+        let (edok, Ghost(cv)) = match edv {
+            Some(v) => (v, Ghost(0nat)),
+            None => entity_declared_result(t, &s),
+        };
+        proof {
+            lemma_ca(t@, s, c1, c2, cv, c4);
+        }
+        if !edok {
+            return (Upto { stop: Some(Stop::Rule(Rule::WfcEntityDeclared)), skel: Some(s), st: None }, Ghost(ca + cv + c5));
+        }
+        (e, st, Ghost(c5 + cv))
     } else {
         expansion_state(t, &s, b)
     };

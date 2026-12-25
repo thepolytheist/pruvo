@@ -281,6 +281,7 @@ pub mod readb;
 pub mod readbm;
 pub mod readle;
 pub mod readsplit;
+pub mod refsin;
 pub mod rgraph;
 pub mod rootmask;
 pub mod rreach;

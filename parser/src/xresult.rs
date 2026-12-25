@@ -695,7 +695,7 @@ pub fn decl_checks(
 
 /// The cost of `legal_checks`.
 pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton) -> int {
-    418 * sub_x(t, skel_subset(s)).len() + 8 * (s.body.el_end - s.body.el_start) + 904
+    418 * sub_x(t, skel_subset(s)).len() + 9 * (s.body.el_end - s.body.el_start) + 905
 }
 
 /// Legal Character on the internal subset (`r.0`) and on the document element's character
