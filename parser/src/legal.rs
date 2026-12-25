@@ -107,7 +107,7 @@ fn amp_hash(s: &[u32]) -> (r: (bool, Ghost<nat>))
 
 /// Every character reference of the document element `t[i..j]` is to a legal character
 /// (`element_char_refs`): its character references (`scan_p` with `cr`), then each one's value
-/// (`charref::char_ref`). At most `5 * (j - i) + 2` steps.
+/// (`charref::char_ref`). At most `9 * (j - i) + 3` steps.
 #[verifier::spinoff_prover]
 pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
     requires
@@ -118,7 +118,7 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
             #[trigger] element_char_refs()(t@.subrange(i as int, j as int), cs) && 0 <= k < cs.len() ==> wfc_legal_character(
                 #[trigger] cs[k].1,
             ),
-        res.1@ <= 8 * (j - i) + 2,
+        res.1@ <= 9 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
     // A text with no `&#` has no character reference to check (the usual case).
@@ -156,6 +156,7 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
             forall|q: int| 0 <= q < k ==> wfc_legal_character(#[trigger] cs[q].1),
             0 <= cost <= 2 * ssum(sp@.subrange(0, k as int)) + 3 * k,
             c0 <= 3 * el@.len() + 1,
+            ch <= el@.len() + 1,
         decreases sp@.len() - k,
     {
         let (_, s, e) = sp[k];
@@ -182,7 +183,7 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
                 assert(cost <= 5 * el@.len());
                 assert(element_char_refs()(t@.subrange(i as int, j as int), cs) && 0 <= k < cs.len() && !wfc_legal_character(cs[k as int].1));
             }
-            return (false, Ghost((c0 + cost + 1) as nat));
+            return (false, Ghost((ch + c0 + cost + 1) as nat));
         }
         k += 1;
     }
@@ -195,7 +196,7 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
             assert(cs2 == cs);
         }
     }
-    (true, Ghost((c0 + cost + 1) as nat))
+    (true, Ghost((ch + c0 + cost + 1) as nat))
 }
 
 

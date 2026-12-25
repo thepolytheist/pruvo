@@ -80,7 +80,7 @@ proof fn lemma_cost(
         cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 6 * (s.body.el_end
             - s.body.el_start) + 3,
         cd <= crate::xresult::decl_cost(t, s, d, rg),
-        ce <= 8 * (s.body.el_end - s.body.el_start) + 2,
+        ce <= 9 * (s.body.el_end - s.body.el_start) + 3,
         c2 <= crate::xoutcome::limits_cost(t, s, o, d, xg),
     ensures
         c0 + cl + cg + cr + cd + ce + c2 + 1 <= crate::xoutcome::xr_cost(t, s, b, o, d, xg, rg),
