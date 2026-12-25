@@ -706,7 +706,8 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                 }
                 let (name, Ghost(c2)) = qname_model(&tb, env.as_slice(), cur.as_slice(), n.as_slice(), true);
                 let (pa, da, Ghost(c3)) = att_models(&tb, &k, env.as_slice(), cur.as_slice(), a.as_slice());
-                // A tag that declares nothing shares its parent's lists (decision 0028).
+                // A tag that declares nothing shares its parent's lists (decision 0028). Either way
+                // the two lists cost two steps, two clones or two `Rc::new`, charged below.
                 let (l2, sc, Ghost(c4)) = if env.len() == mark && !ins.is_empty() {
                     proof {
                         reveal(scopes_ok);
@@ -718,7 +719,7 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                         assert(nbs_v(ins@[ins@.len() - 1]@) == in_scope(envv(tb.u@, tb.v@, env1)));
                         assert(nbs_size(nbs_v(ins@[ins@.len() - 1]@)) >= 0);
                     }
-                    (scopes[scopes.len() - 1].clone(), ins[ins.len() - 1].clone(), Ghost(2nat))
+                    (scopes[scopes.len() - 1].clone(), ins[ins.len() - 1].clone(), Ghost(0nat))
                 } else {
                     let (l2, sc, Ghost(c4)) = crate::nsscope::scope_next(&tb, env.as_slice(), cur.as_slice(), scopes[scopes.len() - 1].as_slice(), mark);
                     (Rc::new(l2), Rc::new(sc), Ghost(c4))
@@ -761,7 +762,9 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                     assert(mev_size(x) == 1 + name_size(name_v(name)) + atts_size(atts_v(pa@)) + atts_size(atts_v(da@)) + nbs_size(nbs_v(sc@)));
                     assert(env@.len() <= mark + ra.len());
                     assert(env@.len() <= vsz(all, i + 1) + 1);
-                    cost = cost + c1 + c2 + c3 + c4 + 4;
+                    // The two lists (2), the clone of the bindings in scope and the four pushes (5),
+                    // and the event (1).
+                    cost = cost + c1 + c2 + c3 + c4 + 8;
                 }
             },
             EventX::End => {
