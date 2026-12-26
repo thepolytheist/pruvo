@@ -36,9 +36,9 @@ use crate::rawtab::raw_table;
 use crate::rawtab::{lemma_raw_declared, lemma_raw_rt, lemma_same_paths, raw_ok, root_ok};
 use crate::reach::reach_marks;
 use crate::rgraph::RGraph;
+use crate::rgraph::build_graph;
 #[cfg(verus_only)]
 use crate::rgraph::esum;
-use crate::rgraph::{build_graph, span_nodes};
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, graph_at, lemma_refs_unique, lemma_rt_of, node, path_ctx, rw};
 use crate::rtrefs::{Spans, refs_of};
@@ -772,14 +772,15 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, sp: &Spans, tr: &Tree, n: usi
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    let (roots, Ghost(c2)) = span_nodes(el, sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1));
+    // Each reference looked up once, the lookups read again by `refs_declared_rs`.
+    let (roots, rs, Ghost(c2)) = crate::rgraph::span_nodes_rs(el, sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < rg.gr.adj@.len() by {
             reveal(path_ctx);
         }
     }
     let (marks, Ghost(c3)) = reach_marks(rg.gr.adj.as_slice(), roots.as_slice());
-    let (r0, Ghost(c4)) = refs_declared(el, sp, &rg.gn.names);
+    let (r0, Ghost(c4)) = refs_declared_rs(el, sp, &rg.gn.names, rs.as_slice());
     let (r1, Ghost(c5)) = nodes_declared_x(rg.rts.as_slice(), marks.as_slice(), &rg.gn.names);
     proof {
         lemma_all_declared(&rg.gr, rg.rts@, &rg.g, x1, bs, ns, roots@, marks@, &rg.gn.names);
