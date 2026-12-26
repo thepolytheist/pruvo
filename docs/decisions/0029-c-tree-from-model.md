@@ -1,6 +1,7 @@
 # 0029: The C tree built from the model, without a Rust tree between
 
-- **Status:** Proposed
+- **Status:** Accepted (thepolytheist/pruvo#245). PR 1, the walk with `tree::build` on it, is
+  carried out.
 - **Date:** 2026-12-26
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md)). Amends item 9 of [decision 0023](0023-c-interface.md).
