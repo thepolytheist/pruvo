@@ -13,7 +13,7 @@ use crate::gebinds::ge_declares;
 use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::rgraph::RGraph;
-use crate::rgraph::span_nodes;
+use crate::rgraph::span_nodes_rs;
 #[cfg(verus_only)]
 use crate::rgraph::{
     edges_ok, esum, graph_at, lemma_edge_declared, lemma_graph_path, lemma_node_inj, lemma_node_of,
@@ -63,6 +63,7 @@ pub proof fn lemma_element_refs_unique(el: Seq<u32>, ns1: Seq<RefT>, ns2: Seq<Re
 /// references: a scan of the element, and a lookup per reference. The scan's spans are handed back
 /// for the stages that read the element's references again.
 #[allow(unused_variables)]
+#[allow(clippy::type_complexity)]
 pub fn doc_roots(
     t: &[u32],
     i: usize,
@@ -71,7 +72,7 @@ pub fn doc_roots(
     ids: &[usize],
     g: &GeTab,
     Ghost(pre): Ghost<Seq<u32>>,
-) -> (res: (Vec<usize>, Ghost<Seq<RefT>>, Ghost<nat>, crate::rtrefs::Spans))
+) -> (res: (Vec<usize>, Ghost<Seq<RefT>>, Ghost<nat>, crate::rtrefs::Spans, Vec<Option<usize>>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
@@ -85,6 +86,7 @@ pub fn doc_roots(
         edges_ok(res.0@, res.1@, g),
         res.0@.len() <= j - i,
         res.0@.len() <= res.3@.len(),
+        crate::rgraph::rs_ok(nl, t@.subrange(i as int, j as int), res.3@, res.4@),
         res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 6 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
@@ -94,19 +96,20 @@ pub fn doc_roots(
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    let (roots, Ghost(c1)) = span_nodes(el, &sp, nl, ids, g, Ghost(pre));
+    let (roots, rs, Ghost(c1)) = span_nodes_rs(el, &sp, nl, ids, g, Ghost(pre));
     proof {
         let lg = clog(nl.v@.len() as nat);
         let k = sp@.len();
         let l = el@.len();
-        assert((lg + 1) * (ssum(sp@) + 4 * k) <= (lg + 1) * (5 * l)) by (nonlinear_arith)
+        // Each reference also takes its `&` (`scan_p`), which pays for its lookup's push.
+        assert((lg + 1) * (ssum(sp@) + 4 * k) + k <= (lg + 1) * (5 * l)) by (nonlinear_arith)
             requires
-                ssum(sp@) <= l,
+                ssum(sp@) + k <= l,
                 k <= l,
                 lg >= 0,
         ;
     }
-    (roots, Ghost(ns), Ghost((c0 + c1 + 1) as nat), sp)
+    (roots, Ghost(ns), Ghost((c0 + c1 + 1) as nat), sp, rs)
 }
 
 /// The graph's edges end at its nodes.

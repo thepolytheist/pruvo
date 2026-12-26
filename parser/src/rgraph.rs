@@ -243,6 +243,185 @@ pub fn span_nodes(
     (adj, Ghost((cost + 1) as nat))
 }
 
+/// Each reference of the spans `sp` of `r` looked up in `nl`, in order: the position of its name
+/// in `nl`, or `None` when `nl` does not hold it. Stages that read the same spans with the same
+/// list read this instead of searching again.
+pub open spec fn rs_ok(nl: &Names, r: Seq<u32>, sp: Seq<(bool, usize, usize)>, rs: Seq<Option<usize>>) -> bool {
+    &&& rs.len() == sp.len()
+    &&& forall|k: int|
+        0 <= k < rs.len() ==> match #[trigger] rs[k] {
+            Some(x) => x < nl.v@.len() && att_name(nl.u@, nl.v@[x as int]) == r.subrange(sp[k].1 as int, sp[k].2 as int),
+            None => !in_list(nl.u@, nl.v@, r.subrange(sp[k].1 as int, sp[k].2 as int)),
+        }
+}
+
+/// As `span_nodes`, with each reference's lookup kept (`rs_ok`): a push per reference more. The
+/// document element's references are looked up here once, and later stages read `rs`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+#[allow(unused_variables, clippy::single_match)]
+pub fn span_nodes_rs(
+    r: &[u32],
+    sp: &Spans,
+    nl: &Names,
+    ids: &[usize],
+    g: &GeTab,
+    Ghost(pre): Ghost<Seq<u32>>,
+) -> (res: (Vec<usize>, Vec<Option<usize>>, Ghost<nat>))
+    requires
+        tab_ok(g, pre),
+        names_ok(nl, ids@, g, pre),
+        g.gnm@.len() < usize::MAX / 2,
+        forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
+    ensures
+        edges_ok(res.0@, spans_view(r@, sp@), g),
+        res.0@.len() <= sp@.len(),
+        rs_ok(nl, r@, sp@, res.1@),
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 4 * sp@.len() + 1,
+{
+    let ghost ns = spans_view(r@, sp@);
+    let glen = g.gk.len();
+    let mut adj: Vec<usize> = Vec::new();
+    let mut rs: Vec<Option<usize>> = Vec::new();
+    let mut k: usize = 0;
+    let ghost mut cost: int = 0;
+    let ghost lg = clog(nl.v@.len() as nat);
+    proof {
+        assert(sp@.subrange(0, 0).len() == 0);
+    }
+    while k < sp.len()
+        invariant
+            tab_ok(g, pre),
+            names_ok(nl, ids@, g, pre),
+            glen == g.gk@.len() == g.gnm@.len(),
+            glen < usize::MAX / 2,
+            ns == spans_view(r@, sp@),
+            forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
+            k <= sp@.len(),
+            forall|t: int| 0 <= t < adj@.len() ==> (#[trigger] adj@[t]) < 2 * glen && g.gk@[(adj@[t] / 2) as int] != NONE,
+            forall|j: int, b: bool|
+                #![trigger g.gk@[j], node(j, b)]
+                0 <= j < glen && g.gk@[j] != NONE ==> (adj@.contains(node(j, b) as usize) <==> exists|q: int|
+                    0 <= q < k && #[trigger] ns[q] == (b, g.gnm@[j])),
+            lg == clog(nl.v@.len() as nat),
+            adj@.len() <= k,
+            rs@.len() == k,
+            forall|q: int|
+                0 <= q < k ==> match #[trigger] rs@[q] {
+                    Some(x) => x < nl.v@.len() && att_name(nl.u@, nl.v@[x as int]) == r@.subrange(sp@[q].1 as int, sp@[q].2 as int),
+                    None => !in_list(nl.u@, nl.v@, r@.subrange(sp@[q].1 as int, sp@[q].2 as int)),
+                },
+            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + 4 * k,
+        decreases sp@.len() - k,
+    {
+        let (b, s, e) = sp[k];
+        let ghost adj0 = adj@;
+        let ghost nm = r@.subrange(s as int, e as int);
+        proof {
+            assert(ns[k as int] == (b, nm));
+        }
+        let (p, Ghost(c1)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e);
+        let ghost rs0 = rs@;
+        rs.push(p);
+        proof {
+            assert(sp@[k as int] == (b, s, e));
+            assert forall|q: int|
+                0 <= q < k + 1 implies match #[trigger] rs@[q] {
+                    Some(x) => x < nl.v@.len() && att_name(nl.u@, nl.v@[x as int]) == r@.subrange(sp@[q].1 as int, sp@[q].2 as int),
+                    None => !in_list(nl.u@, nl.v@, r@.subrange(sp@[q].1 as int, sp@[q].2 as int)),
+                } by {
+                if q < k {
+                    assert(rs@[q] == rs0[q]);
+                }
+            }
+        }
+        // The lookup and the iteration, one more for its push, and one more when an edge is
+        // appended.
+        let ghost grow: int = if p is Some { 1 } else { 0 };
+        match p {
+            Some(x) => {
+                let j = ids[x];
+                proof {
+                    assert(ids@[x as int] < glen);
+                    assert(att_name(nl.u@, nl.v@[x as int]) == g.gnm@[j as int]);
+                    assert(j < usize::MAX / 2);
+                }
+                let t = 2 * j + if b { 1 } else { 0 };
+                proof {
+                    assert(t / 2 == j);
+                    assert(g.gk@[j as int] != NONE);
+                }
+                adj.push(t);
+                proof {
+                    assert forall|j2: int, b2: bool|
+                        #![trigger g.gk@[j2], node(j2, b2)]
+                        0 <= j2 < glen && g.gk@[j2] != NONE implies (adj@.contains(node(j2, b2) as usize) <==> exists|q: int|
+                            0 <= q < k + 1 && #[trigger] ns[q] == (b2, g.gnm@[j2])) by {
+                        if adj@.contains(node(j2, b2) as usize) {
+                            let t2 = choose|t2: int| 0 <= t2 < adj@.len() && adj@[t2] == node(j2, b2) as usize;
+                            if t2 < adj0.len() {
+                                assert(adj0.contains(node(j2, b2) as usize));
+                            } else {
+                                assert(node(j2, b2) == node(j as int, b));
+                                lemma_node_inj(j2, b2, j as int, b);
+                                assert(ns[k as int] == (b2, g.gnm@[j2]));
+                            }
+                        }
+                        if exists|q: int| 0 <= q < k + 1 && #[trigger] ns[q] == (b2, g.gnm@[j2]) {
+                            let q = choose|q: int| 0 <= q < k + 1 && #[trigger] ns[q] == (b2, g.gnm@[j2]);
+                            if q < k {
+                                let t2 = choose|t2: int| 0 <= t2 < adj0.len() && adj0[t2] == node(j2, b2) as usize;
+                                assert(adj@[t2] == adj0[t2]);
+                            } else {
+                                assert(g.gnm@[j2] == g.gnm@[j as int]);
+                                assert(j2 == j);
+                                assert(adj@[adj0.len() as int] == node(j2, b2) as usize);
+                            }
+                        }
+                    }
+                }
+            },
+            None => {
+                proof {
+                    assert forall|j2: int, b2: bool|
+                        #![trigger g.gk@[j2], node(j2, b2)]
+                        0 <= j2 < glen && g.gk@[j2] != NONE implies (adj@.contains(node(j2, b2) as usize) <==> exists|q: int|
+                            0 <= q < k + 1 && #[trigger] ns[q] == (b2, g.gnm@[j2])) by {
+                        if exists|q: int| 0 <= q < k + 1 && #[trigger] ns[q] == (b2, g.gnm@[j2]) {
+                            let q = choose|q: int| 0 <= q < k + 1 && #[trigger] ns[q] == (b2, g.gnm@[j2]);
+                            if q == k {
+                                assert(nm == g.gnm@[j2]);
+                                assert(ge_declares(pre, nm));
+                                assert(in_list(nl.u@, nl.v@, nm));
+                                assert(false);
+                            }
+                        }
+                    }
+                }
+            },
+        }
+        proof {
+            let p0 = sp@.subrange(0, k as int);
+            let p1 = sp@.subrange(0, k + 1);
+            assert(p1.drop_last() =~= p0);
+            assert(p1.last() == sp@[k as int]);
+            assert(ssum(p1) == ssum(p0) + (e - s));
+            assert(c1 <= (lg + 1) * (e - s + 4) + 1);
+            assert((lg + 1) * (ssum(p0) + 4 * k) + (lg + 1) * (e - s + 4) == (lg + 1) * (ssum(p1) + 4 * (k + 1))) by (nonlinear_arith)
+                requires
+                    ssum(p1) == ssum(p0) + (e - s),
+            ;
+            cost = cost + c1 + 2 + grow;
+        }
+        k += 1;
+    }
+    proof {
+        assert(edges_ok(adj@, ns, g));
+        assert(sp@.subrange(0, sp@.len() as int) =~= sp@);
+    }
+    (adj, rs, Ghost((cost + 1) as nat))
+}
+
 /// The edges of a node whose replacement text is `r`, read in an attribute value (`a`) or in
 /// content: `None` when `r` is not in that context's grammar.
 #[allow(unused_variables)]

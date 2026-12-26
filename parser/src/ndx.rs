@@ -245,10 +245,10 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
     proof {
         lemma_graph_facts(&d, o@, &xg0, bs);
     }
-    let (roots, Ghost(ns), Ghost(cr), sp) = crate::docroots::doc_roots(t, i, j, &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
+    let (roots, Ghost(ns), Ghost(cr), sp, rs) = crate::docroots::doc_roots(t, i, j, &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
     let (ex, decl, _dd, rg, Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp);
     let ghost gc0 = crate::xresult::graph_cost(&d, &xg0);
-    let xg = crate::xresult::with_roots(xg0, roots, sp, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
+    let xg = crate::xresult::with_roots(xg0, roots, sp, rs, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
     proof {
         assert(xgraph_ok(&d, o@, &xg, bs)) by {
             reveal(xgraph_ok);

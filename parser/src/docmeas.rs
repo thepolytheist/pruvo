@@ -62,6 +62,7 @@ pub fn elem_meas(
     i: usize,
     j: usize,
     sp: &crate::rtrefs::Spans,
+    rs: &[Option<usize>],
     roots: &[usize],
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
@@ -73,6 +74,7 @@ pub fn elem_meas(
     Ghost(bs): Ghost<Seq<int>>,
 ) -> (res: (Option<Sx>, Ghost<Seq<RefT>>, Ghost<nat>))
     requires
+        crate::rgraph::rs_ok(nl, t@.subrange(i as int, j as int), sp@, rs@),
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
         crate::rtrefs::el_spans(t@.subrange(i as int, j as int), sp@),
@@ -117,7 +119,7 @@ pub fn elem_meas(
                 ssum(sp@) >= 0,
         ;
     }
-    let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_from(el, sp, roots, Ghost(0nat), gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
+    let (m, Ghost(roots), Ghost(marks), Ghost(c1)) = measure_from(el, sp, Some(rs), roots, Ghost(0nat), gr, rts, nl, ids, g, c, Ghost(o), Ghost(bs));
     proof {
         if m is None {
             assert(crate::norec::nr_ctx(gr, rts@, g, o, bs, ns, roots, marks)) by {

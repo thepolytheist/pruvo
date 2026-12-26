@@ -323,6 +323,9 @@ pub struct XGraph {
     pub rns: Ghost<Seq<RefT>>,
     /// The spans of those references in the element (`rtrefs::el_spans`), likewise found once.
     pub spans: Vec<(bool, usize, usize)>,
+    /// Each of those references looked up in `gn.names` (`rgraph::rs_ok`), once, by
+    /// `docroots::doc_roots`: the stages after expansion read it instead of searching again.
+    pub rs: Vec<Option<usize>>,
 }
 
 /// What `ref_checks` ensures of `xg`'s roots: the references of the document element of `t` (with
@@ -337,6 +340,7 @@ pub open spec fn xroots_ok(t: Seq<u32>, s: Skeleton, d: &DtdRest, xg: &XGraph) -
     &&& crate::rtrefs::el_spans(t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@)
     &&& xg.rns@ == crate::rtrefs::spans_view(t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@)
     &&& xg.roots@.len() <= xg.spans@.len()
+    &&& crate::rgraph::rs_ok(&xg.gn.names, t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@, xg.rs@)
 }
 
 /// What `doc_graph` ensures of `xg` over the DTD as read `o`, with `bs` its split into
@@ -400,7 +404,7 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
         reveal(path_ctx);
         assert(path_ctx(&gr, rts@, &d.ge, o, bs));
     }
-    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()), spans: Vec::new() }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()), spans: Vec::new(), rs: Vec::new() }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
 }
 
 // --- The checks ------------------------------------------------------------------------------------
@@ -502,7 +506,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     proof {
         reveal(path_ctx);
     }
-    let (ok, pe, ne, nr, Ghost(ns), Ghost(c1), roots, spans) = doc_checks(
+    let (ok, pe, ne, nr, Ghost(ns), Ghost(c1), roots, spans, rs) = doc_checks(
         t,
         i,
         j,
@@ -518,7 +522,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     );
     // The element's roots, found once by `doc_checks` and kept in `xg` for the stages after
     // expansion, which would otherwise scan the element again.
-    let xg = with_roots(xg, roots, spans, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
+    let xg = with_roots(xg, roots, spans, rs, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
     let (ss, es, Ghost(c2)) = dtd_roots_of(o, Ghost(d.sa), Ghost(lim), Ghost(xs));
     let (dok, Ghost(c3)) = dflt_all(
         o,
@@ -549,10 +553,12 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
 
 /// `xg` with the document element's roots `roots`, references `ns` and their spans `spans` put
 /// in (`xroots_ok`).
+#[allow(clippy::too_many_arguments)]
 pub fn with_roots(
     xg: XGraph,
     roots: Vec<usize>,
     spans: Vec<(bool, usize, usize)>,
+    rs: Vec<Option<usize>>,
     Ghost(ns): Ghost<Seq<RefT>>,
     Ghost(t): Ghost<Seq<u32>>,
     Ghost(s): Ghost<Skeleton>,
@@ -565,6 +571,7 @@ pub fn with_roots(
         crate::rtrefs::el_spans(t.subrange(s.body.el_start as int, s.body.el_end as int), spans@),
         ns == crate::rtrefs::spans_view(t.subrange(s.body.el_start as int, s.body.el_end as int), spans@),
         roots@.len() <= spans@.len(),
+        crate::rgraph::rs_ok(&xg.gn.names, t.subrange(s.body.el_start as int, s.body.el_end as int), spans@, rs@),
     ensures
         r.rts == xg.rts,
         r.gn == xg.gn,
@@ -574,11 +581,13 @@ pub fn with_roots(
         r.roots@ == roots@,
         r.rns@ == ns,
         r.spans@ == spans@,
+        r.rs@ == rs@,
 {
     let mut xg = xg;
     xg.roots = roots;
     xg.rns = Ghost(ns);
     xg.spans = spans;
+    xg.rs = rs;
     xg
 }
 

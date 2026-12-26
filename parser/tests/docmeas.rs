@@ -68,7 +68,7 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
         // The element's spans, which `docroots::doc_roots` hands on in the parser.
         let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
         // And their nodes, which `docroots::doc_roots` hands on with them.
-        let (roots, _) = pruvo_parser::rgraph::span_nodes(
+        let (roots, rs, _) = pruvo_parser::rgraph::span_nodes_rs(
             &t[i..j],
             &sp,
             &gn.names,
@@ -81,6 +81,7 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
             i,
             j,
             &sp,
+            &rs,
             &roots,
             &gr,
             &rts,

@@ -336,6 +336,7 @@ pub fn limits_of(
         i,
         j,
         &xg.spans,
+        xg.rs.as_slice(),
         xg.roots.as_slice(),
         &xg.gr,
         xg.rts.as_slice(),

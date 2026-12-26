@@ -265,7 +265,7 @@ pub open spec fn summ_of(g: &GeTab, sm: Seq<Sx>, c: (u128, u128, u128), a: bool,
 #[verifier::spinoff_prover]
 #[verifier::rlimit(150)]
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-pub fn spans_summ(r: &[u32], sp: &[(bool, usize, usize)], sm: &[Sx], nl: &Names, ids: &[usize], g: &GeTab, c: (u128, u128, u128), Ghost(pre): Ghost<Seq<u32>>) -> (res: (
+pub fn spans_summ(r: &[u32], sp: &[(bool, usize, usize)], rs: Option<&[Option<usize>]>, sm: &[Sx], nl: &Names, ids: &[usize], g: &GeTab, c: (u128, u128, u128), Ghost(pre): Ghost<Seq<u32>>) -> (res: (
     Sx,
     Ghost<Seq<usize>>,
     Ghost<nat>,
@@ -278,6 +278,7 @@ pub fn spans_summ(r: &[u32], sp: &[(bool, usize, usize)], sm: &[Sx], nl: &Names,
         caps_ok(c),
         all_le_c(svs(sm@), cv(c)),
         forall|t: int| 0 <= t < sp@.len() ==> (#[trigger] sp@[t]).1 <= sp@[t].2 <= r@.len(),
+        rs matches Some(v) ==> crate::rgraph::rs_ok(nl, r@, sp@, v@),
     ensures
         res.1@.len() == sp@.len(),
         forall|t: int| 0 <= t < sp@.len() ==> (#[trigger] res.1@[t] as int) < sm@.len() && idx_of(g, spans_view(r@, sp@)[t], res.1@[t]),
@@ -312,6 +313,7 @@ pub fn spans_summ(r: &[u32], sp: &[(bool, usize, usize)], sm: &[Sx], nl: &Names,
             sv(acc) == seq_summ(svs(sm@), idxs, cv(c)),
             le_c(sv(acc), cv(c)),
             lg == clog(nl.v@.len() as nat),
+            rs matches Some(v) ==> crate::rgraph::rs_ok(nl, r@, sp@, v@),
             0 <= cost <= (lg + 1) * (ssum(sp@.subrange(k as int, sp@.len() as int)) + 4 * (sp@.len() - k)) + 3 * (sp@.len() - k),
         decreases k,
     {
@@ -322,7 +324,30 @@ pub fn spans_summ(r: &[u32], sp: &[(bool, usize, usize)], sm: &[Sx], nl: &Names,
         proof {
             assert(ns[k as int] == (b, nm));
         }
-        let (p, Ghost(c1)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e);
+        // The reference's lookup, made once by `docroots::doc_roots` when given (`rs`).
+        let (p, Ghost(c1)) = match rs {
+            Some(v) => {
+                proof {
+                    assert(sp@[k as int] == (b, s, e));
+                    assert(v@[k as int] == v@[k as int]);
+                }
+                (v[k], Ghost(0nat))
+            },
+            None => find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e),
+        };
+        proof {
+            assert(c1 <= (lg + 1) * (e - s + 4) + 1) by (nonlinear_arith)
+                requires
+                    c1 == 0 || c1 <= (clog(nl.v@.len() as nat) + 1) * (e - s + 4) + 1,
+                    lg == clog(nl.v@.len() as nat),
+                    lg >= 0,
+                    e >= s,
+            ;
+            match p {
+                Some(x) => assert(x < nl.v@.len() && crate::atts::att_name(nl.u@, nl.v@[x as int]) == nm),
+                None => assert(!in_list(nl.u@, nl.v@, nm)),
+            }
+        }
         let ci: usize = match p {
             Some(x) => {
                 let j = ids[x];
@@ -427,7 +452,7 @@ pub fn node_summ(r: &[u32], a: bool, sm: &[Sx], nl: &Names, ids: &[usize], g: &G
         },
         Some(sp) => {
             let ghost ns = spans_view(r@, sp@);
-            let (acc, Ghost(idxs), Ghost(cost)) = spans_summ(r, &sp, sm, nl, ids, g, c, Ghost(pre));
+            let (acc, Ghost(idxs), Ghost(cost)) = spans_summ(r, &sp, None, sm, nl, ids, g, c, Ghost(pre));
             proof {
                 assert(rt_refs(a, r@, ns));
             }
@@ -907,6 +932,7 @@ pub proof fn lemma_wsum_zero(rts: Seq<Option<Vec<u32>>>, done: Seq<bool>, m: int
 pub fn roots_summ(
     r: &[u32],
     sp: &[(bool, usize, usize)],
+    rs: Option<&[Option<usize>]>,
     sm: &[Sx],
     nl: &Names,
     ids: &[usize],
@@ -921,6 +947,7 @@ pub fn roots_summ(
     Ghost(roots): Ghost<Seq<usize>>,
 ) -> (res: (Sx, Ghost<nat>))
     requires
+        rs matches Some(v) ==> crate::rgraph::rs_ok(nl, r@, sp@, v@),
         tab_ok(g, x),
         atoms_ok(x, bs),
         names_ok(nl, ids@, g, x),
@@ -939,7 +966,7 @@ pub fn roots_summ(
         res.1@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 3 * sp@.len() + 1,
 {
     hide(topo_ok);
-    let (acc, Ghost(idxs), Ghost(cost)) = spans_summ(r, sp, sm, nl, ids, g, c, Ghost(x));
+    let (acc, Ghost(idxs), Ghost(cost)) = spans_summ(r, sp, rs, sm, nl, ids, g, c, Ghost(x));
     proof {
         let ns = spans_view(r@, sp@);
         let n = g.gnm@.len() as int;
@@ -1033,7 +1060,7 @@ pub fn measure_roots(
         reveal(path_ctx);
     }
     let (roots, Ghost(c1)) = span_nodes(r, sp, nl, ids, g, Ghost(x));
-    measure_from(r, sp, roots.as_slice(), Ghost(c1), gr, rts, nl, ids, g, c, Ghost(x), Ghost(bs))
+    measure_from(r, sp, None, roots.as_slice(), Ghost(c1), gr, rts, nl, ids, g, c, Ghost(x), Ghost(bs))
 }
 
 /// `measure_roots` from the nodes `roots` of the roots `sp`, found already at the cost `c1`
@@ -1044,6 +1071,7 @@ pub fn measure_roots(
 pub fn measure_from(
     r: &[u32],
     sp: &Spans,
+    rs: Option<&[Option<usize>]>,
     roots: &[usize],
     Ghost(c1): Ghost<nat>,
     gr: &RGraph,
@@ -1056,6 +1084,7 @@ pub fn measure_from(
     Ghost(bs): Ghost<Seq<int>>,
 ) -> (res: (Option<Sx>, Ghost<Seq<usize>>, Ghost<Seq<bool>>, Ghost<nat>))
     requires
+        rs matches Some(v) ==> crate::rgraph::rs_ok(nl, r@, sp@, v@),
         path_ctx(gr, rts@, g, x, bs),
         names_ok(nl, ids@, g, x),
         graph_ok(gr.adj@),
@@ -1116,7 +1145,7 @@ pub fn measure_from(
                     assert(reach_from(gr.adj@, roots@, roots@[t] as int));
                 }
             }
-            let (o, Ghost(c5)) = roots_summ(r, sp, sm.as_slice(), nl, ids, g, c, Ghost(x), Ghost(bs), Ghost(f), Ghost(gr.adj@), Ghost(mk), Ghost(ord@), Ghost(roots@));
+            let (o, Ghost(c5)) = roots_summ(r, sp, rs, sm.as_slice(), nl, ids, g, c, Ghost(x), Ghost(bs), Ghost(f), Ghost(gr.adj@), Ghost(mk), Ghost(ord@), Ghost(roots@));
             proof {
                 assert(c1 + c2 + c3 + c4 + c5 + 1 <= mr_cost(n, w, r@.len() as int, lg)) by {
                     reveal(mr_cost);

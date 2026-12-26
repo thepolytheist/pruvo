@@ -43,7 +43,7 @@ fn agree(t: &[u32]) -> Option<bool> {
         Ghost::assume_new(),
     );
     // The document element's roots and spans, as `xresult::ref_checks` puts them in the graph.
-    let (roots, rns, _, spans) = pruvo_parser::docroots::doc_roots(
+    let (roots, rns, _, spans, rs) = pruvo_parser::docroots::doc_roots(
         t,
         s.body.el_start,
         s.body.el_end,
@@ -55,6 +55,7 @@ fn agree(t: &[u32]) -> Option<bool> {
     xg.roots = roots;
     xg.rns = rns;
     xg.spans = spans;
+    xg.rs = rs;
     let (ours, _) = unread_a_x(
         t,
         &s,

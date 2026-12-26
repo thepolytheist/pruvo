@@ -239,7 +239,7 @@ fn step_p(q: ScX, s: &[u32], i: usize, cr: bool) -> (res: (ScX, Option<(bool, us
         },
         match res.1 {
             Some(x) => x.1 <= x.2 <= i + 1 && !(res.0 is Rf) && (q matches ScX::Rf(_, st) && x.1 + 1 >= st && x.2 - x.1 <= i
-                + 2 - st),
+                + 2 - st) && (!cr ==> (q matches ScX::Rf(_, st) && x.1 == st && x.2 == i)),
             None => true,
         },
         res.0 matches ScX::Rf(_, st2) ==> (st2 == i + 1 || (q matches ScX::Rf(_, st) && st2 == st)),
@@ -523,6 +523,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
         forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= s@.len(),
         out.0@.len() <= s@.len(),
         0 <= ssum(out.0@) <= s@.len(),
+        !cr ==> ssum(out.0@) + out.0@.len() <= s@.len(),
         out.1@ <= 3 * s@.len() + 1,
 {
     let mut q = q0;
@@ -545,6 +546,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             out@.len() <= i,
             cost <= 3 * i,
             0 <= ssum(out@) <= last <= i,
+            !cr ==> ssum(out@) + out@.len() <= last,
             q matches ScX::Rf(_, st) ==> st >= last + 1,
         ensures
             i == s@.len(),
@@ -553,6 +555,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             out@.len() <= i,
             cost <= 3 * i,
             0 <= ssum(out@) <= i,
+            !cr ==> ssum(out@) + out@.len() <= i,
             forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
         decreases s@.len() - i,
     {
