@@ -12,7 +12,13 @@ publish.workspace = true
 name = "pruvo_xml"
 crate-type = ["rlib", "cdylib", "staticlib"]
 
+# Decision 0030: mimalloc for Rust's allocations, on by default; the fuzz targets turn it off.
+[features]
+default = ["mimalloc"]
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+mimalloc = { workspace = true, optional = true }
 pruvo-ffi-core.workspace = true
 pruvo-parser.workspace = true
 pruvo-spec.workspace = true

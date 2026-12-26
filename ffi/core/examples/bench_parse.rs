@@ -9,6 +9,10 @@ use pruvo_spec::expansion::DEFAULT_BUDGET;
 use pruvo_spec::interp::outcome::OutcomeX;
 use std::time::{Duration, Instant};
 
+/// The allocator of `libpruvo_xml`, so this figure is its parse (decision 0030).
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn run(docs: &[Vec<u8>]) -> bool {
     docs.iter()
         .all(|d| matches!(parse_checked(d, DEFAULT_BUDGET), Ok(OutcomeX::Accepted(_))))

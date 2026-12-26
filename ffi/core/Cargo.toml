@@ -13,5 +13,9 @@ publish.workspace = true
 pruvo-parser.workspace = true
 pruvo-spec.workspace = true
 
+# The benchmark's parse alone runs on the shim's allocator (decision 0030).
+[dev-dependencies]
+mimalloc.workspace = true
+
 [lints]
 workspace = true

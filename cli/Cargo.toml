@@ -13,7 +13,13 @@ publish.workspace = true
 name = "pruvo-xmllint"
 path = "src/main.rs"
 
+# Decision 0030: mimalloc for Rust's allocations, on by default.
+[features]
+default = ["mimalloc"]
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+mimalloc = { workspace = true, optional = true }
 pruvo-ffi-core.workspace = true
 pruvo-spec.workspace = true
 

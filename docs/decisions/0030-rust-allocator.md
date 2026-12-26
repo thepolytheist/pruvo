@@ -1,6 +1,6 @@
 # 0030: mimalloc as the Rust allocator of the C interface and the command line
 
-- **Status:** Proposed.
+- **Status:** Accepted (thepolytheist/pruvo#251). Carried out in one PR (see the amendment below).
 - **Date:** 2026-12-26
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md)). Changes the allocator of the trusted base ([decision
