@@ -672,6 +672,32 @@ proof fn lemma_sort_bound(wa: nat, wb: nat, ma: nat, mb: nat, wsa: nat, wsb: nat
     assert(20 * (wa + wb + m) * (c + 1) == 20 * (wa + wb + m) * c + 20 * (wa + wb + m)) by (nonlinear_arith);
 }
 
+/// Three attributes `a..a+3`, listed once each with each name in order before the next: sorted.
+proof fn lemma_three(t: Seq<u32>, v: Seq<Att>, s: Seq<usize>, a: int)
+    requires
+        s.len() == 3,
+        s.contains(a as usize) && s.contains((a + 1) as usize) && s.contains((a + 2) as usize),
+        forall|k: int| 0 <= k < 3 ==> a <= #[trigger] s[k] < a + 3,
+        s[0] != s[1] && s[1] != s[2] && s[0] != s[2],
+        lex_le(nm(t, v, s[0] as int), nm(t, v, s[1] as int)),
+        lex_le(nm(t, v, s[1] as int), nm(t, v, s[2] as int)),
+    ensures
+        sorted_perm(t, v, s, a, a + 3),
+{
+    lemma_lex_trans(nm(t, v, s[0] as int), nm(t, v, s[1] as int), nm(t, v, s[2] as int));
+    assert forall|x: usize| a <= x < a + 3 implies #[trigger] s.contains(x) by {
+        if x == a {
+        } else if x == a + 1 {
+        } else {
+            assert(x == a + 2);
+        }
+    }
+    assert forall|p: int, q: int| 0 <= p < q < s.len() implies lex_le(nm(t, v, #[trigger] s[p] as int), nm(t, v, #[trigger] s[q] as int)) by {
+        if p == 0 && q == 2 {
+        }
+    }
+}
+
 /// Sorts the attributes `a..b`, at least one, by name: the merge sort, by halves.
 #[verifier::spinoff_prover]
 pub fn sort_atts(t: &[u32], v: &[Att], a: usize, b: usize) -> (r: (Vec<usize>, Ghost<nat>))
@@ -691,6 +717,82 @@ pub fn sort_atts(t: &[u32], v: &[Att], a: usize, b: usize) -> (r: (Vec<usize>, G
             }
         }
         return (out, Ghost(20));
+    }
+    // Two attributes: one comparison and one allocation, where the halves would take three.
+    if b - a == 2 {
+        let x = a;
+        let y = a + 1;
+        let (le, _eq, Ghost(cc)) = cmp_text(t, v[x].start, v[x].name_end, v[y].start, v[y].name_end);
+        let out: Vec<usize> = if le { vec![x, y] } else { vec![y, x] };
+        proof {
+            assert(nm(t@, v@, x as int) == t@.subrange(v@[x as int].start as int, v@[x as int].name_end as int));
+            assert(nm(t@, v@, y as int) == t@.subrange(v@[y as int].start as int, v@[y as int].name_end as int));
+            if !le {
+                lemma_lex_total(nm(t@, v@, x as int), nm(t@, v@, y as int));
+            }
+            assert forall|z: usize| a <= z < b implies #[trigger] out@.contains(z) by {
+                if z == x {
+                    if le { assert(out@[0] == z); } else { assert(out@[1] == z); }
+                } else {
+                    if le { assert(out@[1] == z); } else { assert(out@[0] == z); }
+                }
+            }
+            reveal_with_fuel(wrange, 3);
+            assert(cc <= w1(v@, x as int));
+            assert(sort_bound(wrange(v@, a as int, b as int), 2) >= 20 * 2 * 2) by (nonlinear_arith)
+                requires sort_bound(wrange(v@, a as int, b as int), 2) == 20 * (wrange(v@, a as int, b as int) + 2) * (clog(2) + 1) + 49, clog(2) + 1 >= 1;
+            assert(wrange(v@, a as int, b as int) == w1(v@, x as int) + w1(v@, y as int));
+            assert(sort_bound(wrange(v@, a as int, b as int), 2) >= wrange(v@, a as int, b as int) + 49) by (nonlinear_arith)
+                requires sort_bound(wrange(v@, a as int, b as int), 2) == 20 * (wrange(v@, a as int, b as int) + 2) * (clog(2) + 1) + 49, clog(2) + 1 >= 1;
+        }
+        return (out, Ghost(cc + 3));
+    }
+    // Three, the commonest case after: three comparisons and one allocation, where the halves
+    // would take three allocations.
+    if b - a == 3 {
+        let x0 = a;
+        let x1 = a + 1;
+        let x2 = a + 2;
+        let (l01, _e, Ghost(c01)) = cmp_text(t, v[x0].start, v[x0].name_end, v[x1].start, v[x1].name_end);
+        let (l12, _e, Ghost(c12)) = cmp_text(t, v[x1].start, v[x1].name_end, v[x2].start, v[x2].name_end);
+        let (l02, _e, Ghost(c02)) = cmp_text(t, v[x0].start, v[x0].name_end, v[x2].start, v[x2].name_end);
+        let ghost n0 = nm(t@, v@, x0 as int);
+        let ghost n1 = nm(t@, v@, x1 as int);
+        let ghost n2 = nm(t@, v@, x2 as int);
+        proof {
+            lemma_lex_total(n0, n1);
+            lemma_lex_total(n1, n2);
+            lemma_lex_total(n0, n2);
+        }
+        let out: Vec<usize> = if l01 {
+            if l12 {
+                vec![x0, x1, x2]
+            } else if l02 {
+                vec![x0, x2, x1]
+            } else {
+                vec![x2, x0, x1]
+            }
+        } else if l02 {
+            vec![x1, x0, x2]
+        } else if l12 {
+            vec![x1, x2, x0]
+        } else {
+            vec![x2, x1, x0]
+        };
+        proof {
+            assert(out@.contains(x0) && out@.contains(x1) && out@.contains(x2)) by {
+                assert(out@[0] == x0 || out@[1] == x0 || out@[2] == x0);
+                assert(out@[0] == x1 || out@[1] == x1 || out@[2] == x1);
+                assert(out@[0] == x2 || out@[1] == x2 || out@[2] == x2);
+            }
+            lemma_three(t@, v@, out@, a as int);
+            reveal_with_fuel(wrange, 4);
+            assert(c01 <= w1(v@, x0 as int) && c12 <= w1(v@, x1 as int) && c02 <= w1(v@, x2 as int));
+            assert(wrange(v@, a as int, b as int) == w1(v@, x0 as int) + w1(v@, x1 as int) + w1(v@, x2 as int));
+            assert(sort_bound(wrange(v@, a as int, b as int), 3) >= wrange(v@, a as int, b as int) + 50) by (nonlinear_arith)
+                requires sort_bound(wrange(v@, a as int, b as int), 3) == 20 * (wrange(v@, a as int, b as int) + 3) * (clog(3) + 1) + 73, clog(3) + 1 >= 1;
+        }
+        return (out, Ghost(c01 + c12 + c02 + 4));
     }
     let mid = a + (b - a) / 2;
     let (sa, Ghost(ca)) = sort_atts(t, v, a, mid);
