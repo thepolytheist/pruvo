@@ -15,7 +15,7 @@ use crate::nstag::tab_ok;
 use crate::sortnames::nm;
 #[cfg(verus_only)]
 use crate::theorems::{nbs_size, opt_len};
-use pruvo_spec::interp::namespaces::BX;
+use pruvo_spec::interp::namespaces::BS;
 #[cfg(verus_only)]
 use pruvo_spec::interp::namespaces::{nbs_v, ov};
 #[cfg(verus_only)]
@@ -422,7 +422,7 @@ pub fn prefix_of(tb: &Names, pid: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>))
 /// one each, so they are no more than those.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
-pub fn scope_next(tb: &Names, env: &[Bx], cur: &[usize], top: &[usize], mark: usize) -> (r: (Vec<usize>, Vec<BX>, Ghost<nat>))
+pub fn scope_next(tb: &Names, env: &[Bx], cur: &[usize], top: &[usize], mark: usize) -> (r: (Vec<usize>, Vec<BS>, Ghost<nat>))
     requires
         tab_ok(tb),
         env_ok(env@, cur@, tb.v@.len() as nat),
@@ -593,7 +593,7 @@ pub fn scope_next(tb: &Names, env: &[Bx], cur: &[usize], top: &[usize], mark: us
         lemma_in_scope_wu(u, v, env@);
     }
     // The model's bindings for them.
-    let mut out: Vec<BX> = Vec::new();
+    let mut out: Vec<BS> = Vec::new();
     let mut q: usize = 0;
     let ghost c1 = cost;
     proof {
@@ -621,7 +621,8 @@ pub fn scope_next(tb: &Names, env: &[Bx], cur: &[usize], top: &[usize], mark: us
             assert(env@[j as int].pid <= m);
         }
         let (p, Ghost(cp)) = prefix_of(tb, env[j].pid);
-        let (w, Ghost(cw)) = crate::rtext::copy_span(env[j].uri.as_slice(), 0, env[j].uri.len());
+        // The binding's namespace name, shared with the scope's (decision 0028).
+        let w = env[j].uri.clone();
         let ghost o0 = out@;
         out.push((p, w));
         proof {
@@ -632,7 +633,7 @@ pub fn scope_next(tb: &Names, env: &[Bx], cur: &[usize], top: &[usize], mark: us
             assert(nbs_of(u, v, env@, l2@.subrange(0, q + 1)) =~= nbs_of(u, v, env@, l2@.subrange(0, q as int)).push(nb));
             lemma_nbs_size_push(nbs_v(o0), nb);
             assert(opt_len(ov(p)) == opt_len(nb.prefix));
-            cost = cost + cp + cw + 2;
+            cost = cost + cp + 3;
         }
         q += 1;
     }

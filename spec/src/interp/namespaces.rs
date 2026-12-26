@@ -811,6 +811,11 @@ pub proof fn lemma_elem_all_iff(c: ElemCheck, env: Seq<Binding>, e: RawElement)
 /// An executable binding.
 pub type BX = (Option<Vec<u32>>, Vec<u32>);
 
+/// An executable binding in scope at a start tag of the model: its namespace name shared through
+/// `Rc` with the binding it was read from (decision 0028), so a tag's bindings in scope cost no copy
+/// of their names.
+pub type BS = (Option<Vec<u32>>, Rc<Vec<u32>>);
+
 /// The executable parts of a qualified name: its prefix, if any, and its local part.
 pub type XN = (Option<Vec<u32>>, Vec<u32>);
 
@@ -1736,14 +1741,14 @@ pub open spec fn atts_v(v: Seq<AttributeX>) -> Seq<Attribute> {
 }
 
 /// The in-scope namespaces executable bindings stand for.
-pub open spec fn nbs_v(v: Seq<BX>) -> Seq<NamespaceBinding> {
-    v.map_values(|b: BX| NamespaceBinding { prefix: ov(b.0), namespace: b.1@ })
+pub open spec fn nbs_v(v: Seq<BS>) -> Seq<NamespaceBinding> {
+    v.map_values(|b: BS| NamespaceBinding { prefix: ov(b.0), namespace: b.1@ })
 }
 
 /// An executable model event. A start tag's bindings in scope may be shared with other start
 /// tags' (decision 0028).
 pub enum MEventX {
-    Start(NameX, Vec<AttributeX>, Vec<AttributeX>, Rc<Vec<BX>>),
+    Start(NameX, Vec<AttributeX>, Vec<AttributeX>, Rc<Vec<BS>>),
     End,
     Text(Vec<u32>),
     Comment(Vec<u32>),
@@ -1937,12 +1942,12 @@ fn ns_atts_x(env: &[BX], atts: &[AttX]) -> (r: (Vec<AttributeX>, Vec<AttributeX>
 }
 
 /// Executable `in_scope`.
-fn in_scope_x(env: &[BX]) -> (r: Vec<BX>)
+fn in_scope_x(env: &[BX]) -> (r: Vec<BS>)
     ensures
         nbs_v(r@) == in_scope(envv(env@)),
 {
     let ghost ev = envv(env@);
-    let mut r: Vec<BX> = Vec::new();
+    let mut r: Vec<BS> = Vec::new();
     let mut i: usize = env.len();
     proof {
         assert(ev.subrange(i as int, ev.len() as int) =~= Seq::<Binding>::empty());
@@ -2009,7 +2014,7 @@ fn in_scope_x(env: &[BX]) -> (r: Vec<BX>)
         let skip = later || (b.0.is_none() && b.1.is_empty());
         if !skip {
             let ghost r0 = r@;
-            r.insert(0, (copy_opt(&b.0), copy_slice(b.1.as_slice())));
+            r.insert(0, (copy_opt(&b.0), Rc::new(copy_slice(b.1.as_slice()))));
             proof {
                 assert(nbs_v(r@) =~= seq![NamespaceBinding { prefix: sub[0].0, namespace: sub[0].1 }] + nbs_v(r0));
             }
