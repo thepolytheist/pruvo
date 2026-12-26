@@ -69,9 +69,12 @@ fn c_chars_or(c: Chars<'_>) -> Result<*mut xmlChar, OutOfMemory> {
     if p.is_null() {
         return Err(OutOfMemory);
     }
-    // SAFETY: `p` is a fresh block of `n + 1` bytes, of which the first `n` are made a slice
-    // that nothing else refers to while it lives.
-    let out = unsafe { std::slice::from_raw_parts_mut(p, n) };
+    // SAFETY: `p` is a fresh block of `n + 1` bytes; its first `n` are zeroed, so initialized,
+    // before they are made a slice that nothing else refers to while it lives.
+    let out = unsafe {
+        std::ptr::write_bytes(p, 0, n);
+        std::slice::from_raw_parts_mut(p, n)
+    };
     let written = c.encode_into(out);
     // SAFETY: `written <= n`, inside the block; `encode_into` wrote `n` bytes, since `out` is
     // `c.utf8_len()` long, so the string ends at the NUL.
