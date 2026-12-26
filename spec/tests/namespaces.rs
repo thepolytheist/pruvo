@@ -220,7 +220,13 @@ fn model(s: &str) -> String {
             MEventX::Start(n, a, d, b) => {
                 let scope: Vec<String> = std::rc::Rc::unwrap_or_clone(b)
                     .into_iter()
-                    .map(|(p, u)| format!("{}={}", p.map(text).unwrap_or_default(), text(u)))
+                    .map(|(p, u)| {
+                        format!(
+                            "{}={}",
+                            p.map(text).unwrap_or_default(),
+                            text(std::rc::Rc::unwrap_or_clone(u))
+                        )
+                    })
                     .collect();
                 format!(
                     "<{}{} |{} | {}>",

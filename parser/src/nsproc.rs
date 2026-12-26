@@ -41,7 +41,7 @@ use pruvo_spec::interp::build::EventX;
 use pruvo_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
 use pruvo_spec::interp::content::Event as TEvent;
-use pruvo_spec::interp::namespaces::BX;
+use pruvo_spec::interp::namespaces::BS;
 use pruvo_spec::interp::namespaces::MEventX;
 use pruvo_spec::interp::namespaces::{AttributeX, NameX};
 #[cfg(verus_only)]
@@ -485,14 +485,14 @@ proof fn lemma_scopes_pop(sc: Seq<Rc<Vec<usize>>>, marks: Seq<usize>, env: Seq<B
 /// The bindings in scope at each open element, shared with the start tag's event (decision 0028):
 /// the model's `in_scope` of the stack as it stood after the element's declarations, up to the next
 /// open element's mark or the whole stack for the last.
-pub open spec fn ins_ok(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>) -> bool {
+pub open spec fn ins_ok(ins: Seq<Rc<Vec<BS>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>) -> bool {
     &&& ins.len() == marks.len()
     &&& forall|i: int|
         0 <= i < ins.len() ==> nbs_v((#[trigger] ins[i])@) == in_scope(envv(u, v, env.subrange(0, send(marks, env, i + 1))))
 }
 
 /// A start tag: its declarations bound from `env.len()`, its bindings in scope pushed.
-proof fn lemma_ins_push(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, env2: Seq<Bx>, x: Rc<Vec<BX>>)
+proof fn lemma_ins_push(ins: Seq<Rc<Vec<BS>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, env2: Seq<Bx>, x: Rc<Vec<BS>>)
     requires
         ins_ok(ins, marks, u, v, env),
         forall|q: int| 0 <= q < marks.len() ==> #[trigger] marks[q] <= env.len(),
@@ -524,7 +524,7 @@ proof fn lemma_ins_push(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v
 }
 
 /// An end tag: the stack cut back to the last mark, the last bindings in scope popped.
-proof fn lemma_ins_pop(ins: Seq<Rc<Vec<BX>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>)
+proof fn lemma_ins_pop(ins: Seq<Rc<Vec<BS>>>, marks: Seq<usize>, u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>)
     requires
         ins_ok(ins, marks, u, v, env),
         marks.len() > 0,
@@ -601,7 +601,7 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
     let mut marks: Vec<usize> = Vec::new();
     let root: Rc<Vec<usize>> = Rc::new(vec![0]);
     let mut scopes: Vec<Rc<Vec<usize>>> = vec![root];
-    let mut ins: Vec<Rc<Vec<BX>>> = Vec::new();
+    let mut ins: Vec<Rc<Vec<BS>>> = Vec::new();
     let mut i: usize = 0;
     let ghost mut cost: nat = c0 + 2;
     proof {
