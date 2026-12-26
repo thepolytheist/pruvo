@@ -201,7 +201,25 @@ pub fn step_ref(
             reveal(tabs_ok);
         }
     }
-    let (lk, Ghost(c1)) = crate::pres::look(p, &tb.nl, tb.ids.as_slice(), &tb.g, tb.rts.as_slice(), Ghost(g.ctx.x), Ghost(bs));
+    // The lookup made for this event when the walk's tables were built (`pstep::lks_ok`).
+    proof {
+        assert(crate::pstep::lks_ok(g, tb));
+        assert(x.ti == top.ti);
+        assert(0 <= top.ti < tb.lks@.len());
+        assert(crate::evlk::lks_of(&tb.nl, tx(g, top.ti), tev(g, top.ti), tb.lks@[top.ti as int]@));
+    }
+    let row = &tb.lks[x.ti];
+    let pre = if q < row.len() {
+        row[q]
+    } else {
+        None
+    };
+    proof {
+        if pre is Some {
+            assert(p@.subrange(1, p@.len() - 1) =~= w@.subrange(s + 1, e - 1));
+        }
+    }
+    let (lk, Ghost(c1)) = crate::pres::look(p, pre, &tb.nl, tb.ids.as_slice(), &tb.g, tb.rts.as_slice(), Ghost(g.ctx.x), Ghost(bs));
     match lk {
         Look::Rt(j) => (RefR::Push(j), Ghost(c0 + c1 + 2)),
         Look::Pre(c) => {

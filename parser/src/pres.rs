@@ -41,15 +41,17 @@ pub open spec fn look_ok(r: Look, rts: Seq<Option<Vec<u32>>>, x: Seq<u32>, n: Se
 }
 
 /// **The entity the [68] `EntityRef` `t` reads** over the DTD as read `x`. At most
-/// `(clog(kn) + 2) * (|t| + 4) + 2` steps, with `kn` names bound.
-#[allow(unused_variables)]
-pub fn look(t: &[u32], nl: &Names, ids: &[usize], g: &GeTab, rts: &[Option<Vec<u32>>], Ghost(x): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (r: (
+/// `(clog(kn) + 2) * (|t| + 4) + 2` steps, with `kn` names bound; none for the search when `pre`
+/// holds the lookup of `t`'s name.
+#[allow(unused_variables, clippy::too_many_arguments)]
+pub fn look(t: &[u32], pre: Option<Option<usize>>, nl: &Names, ids: &[usize], g: &GeTab, rts: &[Option<Vec<u32>>], Ghost(x): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (r: (
     Look,
     Ghost<nat>,
 ))
     requires
         crate::anorm::nctx(nl, ids@, g, rts@, x, bs),
         p_entity_ref()(t@),
+        pre matches Some(v) ==> crate::dwalk::lk_ok(nl, t@.subrange(1, t@.len() - 1), v),
     ensures
         look_ok(r.0, rts@, x, ref_name(t@)),
         r.1@ <= (clog(nl.v@.len() as nat) + 2) * (t@.len() + 4) + 2,
@@ -64,7 +66,11 @@ pub fn look(t: &[u32], nl: &Names, ids: &[usize], g: &GeTab, rts: &[Option<Vec<u
         pruvo_spec::interp::grammar::lemma_delimited(str("&"), pruvo_spec::names::p_name_grammar(), str(";"), t@);
     }
     let n = t.len();
-    let (fp, Ghost(c1)) = crate::entdecl::find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, 1, n - 1);
+    // The lookup made for this event's text, where `pre` has it (`evlk::ev_lks`).
+    let (fp, Ghost(c1)) = match pre {
+        Some(v) => (v, Ghost(0nat)),
+        None => crate::entdecl::find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, 1, n - 1),
+    };
     proof {
         assert(t@.subrange(1, n - 1) == name);
         assert((lg + 1) * (n - 2 + 4) <= (lg + 1) * (n + 4)) by (nonlinear_arith)

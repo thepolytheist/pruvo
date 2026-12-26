@@ -39,6 +39,8 @@ fn empty_tabs() -> Tabs {
             gnm: Ghost::assume_new(),
         },
         rts: Vec::new(),
+        // The document's lookups, none made: the walk looks each reference up.
+        lks: vec![Vec::new()],
     }
 }
 
