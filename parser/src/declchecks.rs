@@ -202,7 +202,8 @@ pub fn refs_declared_rs(r: &[u32], sp: &Spans, nl: &Names, rs: &[Option<usize>])
                         lg >= 0,
                 ;
             }
-            return (false, Ghost((3 * k + 1) as nat));
+            // This iteration counted too.
+            return (false, Ghost((3 * (k + 1) + 1) as nat));
         }
         k += 1;
     }
