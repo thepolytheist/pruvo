@@ -1,7 +1,8 @@
 # 0029: The C tree built from the model, without a Rust tree between
 
-- **Status:** Accepted (thepolytheist/pruvo#245). PR 1, the walk with `tree::build` on it, is
-  carried out.
+- **Status:** Accepted (thepolytheist/pruvo#245). Carried out: PR 1, the walk with
+  `tree::build` on it (thepolytheist/pruvo#246), and PR 2, `capi`'s sink (see the amendment
+  below for what it measured).
 - **Date:** 2026-12-26
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md)). Amends item 9 of [decision 0023](0023-c-interface.md).
@@ -97,3 +98,22 @@
   sink in PR 2, and decision 0023's status line points here.
 - The trusted code is about as large as now: the sink replaces `doc_to_c`'s walk of the owned
   tree, and `tree::build` becomes the second sink.
+
+## Amendment (PR 2, measured)
+
+Measured as context item 2 was, one parse of each benchmark document through `bench/readmem.c`
+(`check`), in millions of instructions:
+
+| document | libxml2 | before (commit 39877e3) | after PR 1 | after PR 2 | after / libxml2 |
+|---|---|---|---|---|---|
+| large | 396.7 | 1085.3 | 1096.6 | 934.0 | 2.35 |
+| namespace-heavy | 429.2 | 1750.3 | 1724.8 | 1517.0 | 3.53 |
+| entity-heavy | 123.6 | 555.6 | 558.4 | 517.6 | 4.19 |
+
+The large document gains 151 M, not the 200 M estimated, because most of what is left
+(225 M) is the C structs' own allocations, which libxml2 makes too: a `calloc` per node and
+attribute, a `malloc` per string (each text node's and attribute value's `"text"` name among
+them, which libxml2 shares as a constant and this shim, by item 8 of decision 0023, does not).
+The encoding of ASCII strings into their allocations is a copy of the code points' low bytes.
+`docs/bench.md` is regenerated at this PR's commit; its earlier run was at db8f6bb, before
+thepolytheist/pruvo#242 to #246, so its change is not this record's alone.

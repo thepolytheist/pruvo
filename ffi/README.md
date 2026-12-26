@@ -24,8 +24,9 @@ them without exporting this library's functions over libxml2's. This crate re-ex
 - `core/src/types.rs`: libxml2 2.15.4's structs and constants, the parser context's included.
 - `src/capi/`: everything that touches C memory, and the only module allowed `unsafe` code: the
   entry points `xmlReadMemory`, `xmlReadFile`,
-  `xmlParseDoc`, `pruvoReadMemoryBudget` and `xmlDocGetRootElement` (`read.rs`), the tree copied
-  into `malloc`ed structs (`build.rs`), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
+  `xmlParseDoc`, `pruvoReadMemoryBudget` and `xmlDocGetRootElement` (`read.rs`), the C tree built
+  from the model by the sink of `tree::walk` that only allocates, encodes and links `malloc`ed
+  structs (`build.rs`, decision 0029), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
   `xmlResetLastError` (`error.rs`), the allocator variables `xmlMalloc`, `xmlFree` and the rest
   (`alloc.rs`), and the accessors `xmlHasProp`, `xmlGetProp`, `xmlGetNsProp`,
   `xmlNodeGetContent`, `xmlSearchNs` and `xmlSearchNsByHref` (`access.rs`).
