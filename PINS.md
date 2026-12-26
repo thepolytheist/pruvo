@@ -56,6 +56,21 @@ fuzzing:
 | cargo-fuzz | `0.13.2` | `cargo install cargo-fuzz --version 0.13.2 --locked` |
 | libfuzzer-sys | `0.4.10` | `fuzz/mutation/Cargo.toml`, locked in `fuzz/mutation/Cargo.lock` |
 
+## Allocator
+
+Rust's allocator in `libpruvo_xml` and `pruvo-xmllint`, and in the benchmark's `bench_parse`
+([decision 0030](docs/decisions/0030-rust-allocator.md)). The fuzz targets and the preload
+library use the system allocator. Built from source by `libmimalloc-sys` with the `cc` crate.
+
+| Item | Version | Where | Checksum (crates.io, in `Cargo.lock`) |
+|---|---|---|---|
+| mimalloc (Rust crate) | `0.1.52` | `Cargo.toml` (`=0.1.52`, default features off) | `2d4139bb28d14ad1facf21d5eb8825051b326e172d216b39f6d31df53cc97862` |
+| libmimalloc-sys | `0.1.49` | locked in `Cargo.lock` | `6a45a52f43e1c16f667ccfe4dd8c85b7f7c204fd5e3bf46c5b0db9a5c3c0b8e9` |
+| mimalloc (C library, bundled in libmimalloc-sys) | `3.3.2` | `c_src/mimalloc/v3` of libmimalloc-sys | covered by its crate checksum |
+| cc (builds the C library) | `1.16.0` | locked in `Cargo.lock` | `7739e4728d64ba8d226aaa7b43327ae0f9c96845bd55e846e2611132900b3be4` |
+| find-msvc-tools (a dependency of cc) | `0.1.18` | locked in `Cargo.lock` | `4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1` |
+| shlex (a dependency of cc) | `2.0.1` | locked in `Cargo.lock` | `f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba` |
+
 ## Reference implementations
 
 Built from source in `oracle/docker/<name>/Dockerfile`, configured for non-validating

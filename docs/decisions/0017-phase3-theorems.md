@@ -139,12 +139,14 @@ a decision record with the reason, and keeps T5 and T6 unchanged.
 
 ### The trusted base for Phase 3
 
-Plan §6.4, made concrete: Verus and Z3; rustc; vstd and the `assume_specification`s it ships;
-the spec (`spec/src/*.rs`, checked against the W3C text by review and against the reference
-parsers by the ledger); the view functions `outcome_ok` and `doc_ok`, which say what "the same
-tree" means; the honesty of the T4b step counter; the allocator, and the process abort on
-allocation failure (allocation size is bounded by T4b, availability is not); the FFI shim
-(Phase 4, unverified, fuzzed); and the harness and canonicalizer, for claims made from test runs.
+Plan §6.4, made concrete: Verus and Z3; rustc; vstd and the `assume_specification`s it ships; the
+spec (`spec/src/*.rs`, checked against the W3C text by review and against the reference parsers by
+the ledger); the view functions `outcome_ok` and `doc_ok`, which say what "the same tree" means;
+the honesty of the T4b step counter; the allocator (glibc's `malloc` for the parser's own tests and
+the preload library, mimalloc for `libpruvo_xml` and `pruvo-xmllint`, [decision
+0030](0030-rust-allocator.md)), and the process abort on allocation failure (allocation size is
+bounded by T4b, availability is not); the FFI shim (Phase 4, unverified, fuzzed); and the harness
+and canonicalizer, for claims made from test runs.
 
 ## Alternatives considered
 

@@ -13,6 +13,12 @@
 
 #![deny(unsafe_code)]
 
+/// Rust's allocations in this library are mimalloc's (decision 0030). The C tree it returns is
+/// `malloc`'s, as decision 0023 item 8 requires: `capi` calls `malloc` and `calloc` directly.
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[allow(unsafe_code)]
 pub mod capi;
 pub use pruvo_ffi_core::{codes, entry, tree};

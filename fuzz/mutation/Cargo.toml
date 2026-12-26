@@ -14,7 +14,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "=0.4.10"
 pruvo-spec = { path = "../../spec" }
-pruvo-ffi = { path = "../../ffi" }
+# The system allocator, so AddressSanitizer sees every allocation (decision 0030).
+pruvo-ffi = { path = "../../ffi", default-features = false }
 pruvo-ffi-core = { path = "../../ffi/core" }
 pruvo-preload = { path = "../../preload" }
 

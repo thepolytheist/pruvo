@@ -1,6 +1,6 @@
 # 0030: mimalloc as the Rust allocator of the C interface and the command line
 
-- **Status:** Proposed.
+- **Status:** Accepted (thepolytheist/pruvo#251). Carried out in one PR (see the amendment below).
 - **Date:** 2026-12-26
 - **Plan step:** Phase 4, step 5 (plan §7), the 2× target of gate G4 ([decision
   0026](0026-benchmarks.md)). Changes the allocator of the trusted base ([decision
@@ -107,3 +107,33 @@
   are exercised.
 - A caller that links `libpruvo_xml` into a program with its own allocator is unaffected: Rust's
   global allocator is private to the library, and the memory it returns is `malloc`'s.
+
+## Amendment (carried out, measured)
+
+Measured as context item 1 was, one parse of each benchmark document through `bench/readmem.c`
+(`check`) under callgrind, at the commit that carries out this record, in millions of
+instructions:
+
+| document | libxml2 | before (f5d48ab) | after | after / libxml2 |
+|---|---|---|---|---|
+| large | 396.7 | 933.7 | 810.4 | 2.04 |
+| namespace-heavy | 429.2 | 1328.8 | 1048.6 | 2.44 |
+| entity-heavy | 123.6 | 516.8 | 487.2 | 3.94 |
+
+These are the numbers context item 5 measured. One departure from the decision: the benchmark's
+`bench_parse` (`ffi/core/examples/`, the parse-alone column of `docs/bench.md`) also uses
+mimalloc, through a dev-dependency of `pruvo-ffi-core`, so that column stays the parse inside
+`libpruvo_xml`; `pruvo-ffi-core` itself and the preload library do not. `docs/bench.md` is
+regenerated at this commit.
+
+A correction to the consequences: Rust's global allocator is private to `libpruvo_xml` for a C
+program that links it, but not for a Rust crate that depends on `pruvo-ffi` as a Rust library. With
+its default features that crate's whole program gets mimalloc, and one that declares its own
+global allocator fails to link; it depends on `pruvo-ffi` with `default-features = false`, as the
+fuzz crate does (`ffi/README.md`).
+
+On the entity-heavy document, 39% of the parse is one function, `entdecl::find_pos`, a binary
+search of the entities' names called about 400,000 times for 40,000 references: each reference
+is looked up about ten times, by seven stages (the reference graph, the measures, the walk's
+summaries, Entity Declared twice, the unread-entity check and the tree walk). That, not allocation, is where the
+entity-heavy document's gap is.

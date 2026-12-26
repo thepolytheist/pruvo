@@ -30,6 +30,8 @@ vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf
 pruvo-spec = { path = "spec" }
 pruvo-parser = { path = "parser" }
 pruvo-ffi-core = { path = "ffi/core" }
+# Rust's allocator in libpruvo_xml and pruvo-xmllint (decision 0030); pinned in PINS.md.
+mimalloc = { version = "=0.1.52", default-features = false }
 
 [workspace.lints.rust]
 # Verus turns on `verus_only` during verification; it guards ghost-only imports.

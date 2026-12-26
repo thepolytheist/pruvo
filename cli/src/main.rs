@@ -4,6 +4,11 @@
 
 use std::io::Write;
 
+/// Rust's allocations in this binary are mimalloc's (decision 0030).
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() {
     // Kept as the operating system gave them, so a file name that is not UTF-8 names the same
     // file.
