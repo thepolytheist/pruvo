@@ -550,15 +550,39 @@ pub fn ev_summ(
     match ev.kind {
         Kind::STag | Kind::EmptyTag => {
             let (r, Ghost(ct)) = tag_ev_summ(t, evs, atts, q, o, gs, ge, tots, sums, c, Ghost(i), Ghost(j), Ghost(sa), Ghost(x0), Ghost(k), Ghost(l), Ghost(x));
+            // The cursor past the document element's references in this tag's attribute values, so
+            // that it stands at the next reference in content (`dr`): at most as many as the tag
+            // has characters, two steps each.
+            let mut n: usize = 0;
+            if let Some((sp, _rs, off)) = dr {
+                let tl = ev.end - ev.start;
+                while n < tl && *kc < sp.len()
+                    invariant
+                        forall|q2: int| 0 <= q2 < sp@.len() ==> (#[trigger] sp@[q2]).1 <= sp@[q2].2 && off + sp@[q2].2 <= t@.len(),
+                        n <= tl,
+                    decreases tl - n,
+                {
+                    let (att, _, e0) = sp[*kc];
+                    proof {
+                        assert(off + sp@[*kc as int].2 <= t@.len());
+                    }
+                    if !att || ev.end < off || e0 > ev.end - off {
+                        break;
+                    }
+                    *kc += 1;
+                    n += 1;
+                }
+            }
             proof {
                 let len = ev.end - ev.start;
-                assert((crate::oosbwalk::bw_rate(l, k) + 8) * len <= rate * len) by (nonlinear_arith)
+                assert(n <= len);
+                assert((crate::oosbwalk::bw_rate(l, k) + 8) * len + 2 * len + 1 <= rate * len) by (nonlinear_arith)
                     requires
-                        rate >= crate::oosbwalk::bw_rate(l, k) + 8,
-                        len >= 0,
+                        rate >= crate::oosbwalk::bw_rate(l, k) + 20,
+                        len >= 1,
                 ;
             }
-            (r, Ghost(ct))
+            (r, Ghost((ct + 2 * n + 1) as nat))
         },
         Kind::PI => {
             proof {
