@@ -537,7 +537,8 @@ pub proof fn lemma_pop(g: G, st: Seq<XF>, fr: Seq<Fr>)
 // --- The first text after an item ----------------------------------------------------------------
 
 /// **The character data at event `q`, if any**, appended to the run: `CharData?` from where event
-/// `q` starts. At most the data's length plus five steps.
+/// `q` starts. At most twice the data's length plus 21 steps, `emit_text`'s 16 spare places
+/// included.
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
 #[allow(unused_variables)]
