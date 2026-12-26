@@ -537,7 +537,8 @@ pub proof fn lemma_pop(g: G, st: Seq<XF>, fr: Seq<Fr>)
 // --- The first text after an item ----------------------------------------------------------------
 
 /// **The character data at event `q`, if any**, appended to the run: `CharData?` from where event
-/// `q` starts. At most the data's length plus five steps.
+/// `q` starts. At most twice the data's length plus 21 steps, `emit_text`'s 16 spare places
+/// included.
 #[verifier::spinoff_prover]
 #[allow(clippy::too_many_arguments)]
 #[allow(unused_variables)]
@@ -564,7 +565,7 @@ pub fn take_cd(
         ps(evs@, q as int, e) <= ps(evs@, r.0 as int, e) <= w@.len(),
         cdo()(w@.subrange(ps(evs@, q as int, e), ps(evs@, r.0 as int, e)), r.1@),
         run_ok(final(out)@, pre, acc + r.1@),
-        r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 5,
+        r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 21,
         r.0 == q + 1 ==> evs@[q as int].kind == crate::element::Kind::CharData,
         r.0 == q && q < evs@.len() ==> evs@[q as int].kind != crate::element::Kind::CharData,
         crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),

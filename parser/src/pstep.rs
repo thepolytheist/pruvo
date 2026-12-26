@@ -208,7 +208,7 @@ pub fn item_done(
         forall|i: int| 0 <= i < fr.len() - 1 ==> r.1@[i] == fr[i],
         q <= r.0 <= q + 1,
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
-        r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 6,
+        r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 22,
         crate::pcomp::hmid(g, st@, fr, q as int) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
         crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
@@ -298,7 +298,7 @@ pub fn begin(
         forall|i: int| 0 <= i < fr.len() - 1 ==> r.1@[i] == fr[i],
         q <= r.0 <= q + 1,
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
-        r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 6,
+        r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 22,
         crate::pcomp::hbeg(g, st@, fr) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
         crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {

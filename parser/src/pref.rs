@@ -215,9 +215,9 @@ pub fn step_ref(
                 }
                 return (RefR::Fail, Ghost(c0 + c1 + 2));
             }
-            let v = vec![c];
+            let v: [u32; 1] = [c];
             let ghost acc = run(top);
-            let c2 = crate::ptree::emit_text(out, v.as_slice(), 0, 1, x.pl, Ghost(top.rpre), Ghost(acc));
+            let c2 = crate::ptree::emit_text(out, &v, 0, 1, x.pl, Ghost(top.rpre), Ghost(acc));
             let ghost nd = RawNode::Text(seq![c]);
             proof {
                 assert(v@.subrange(0, 1) =~= seq![c]);
@@ -361,7 +361,7 @@ pub fn push_ref(
             old(st)@.len() - 1,
             XF { q: q as usize, ..old(st)@.last() },
         ) && final(st)@.last().rf && final(st)@.last().ti == j + 1 && final(st)@.last().f + 1 == old(st)@.last().f,
-        r.0 matches Some(p) ==> r.1@ <= 2 * (pos(g, j + 1, p.0 as int) - 3) + 9,
+        r.0 matches Some(p) ==> r.1@ <= 2 * (pos(g, j + 1, p.0 as int) - 3) + 25,
         r.0 is None ==> r.1@ <= 1,
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
             && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|

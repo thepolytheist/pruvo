@@ -528,7 +528,7 @@ pub fn push_elem(
             old(st)@.len() - 1,
             XF { q: q as usize, ..old(st)@.last() },
         ) && !final(st)@.last().rf && final(st)@.last().ti == old(st)@.last().ti && final(st)@.last().f == old(st)@.last().f,
-        r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + 2 * (pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end) + 30 + r.2@,
+        r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + 2 * (pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end) + 46 + r.2@,
         r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
         crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
         step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)), r.0 is Some),

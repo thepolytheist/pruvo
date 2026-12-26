@@ -213,7 +213,7 @@ pub fn emit_cdata(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usiz
 }
 
 /// **A [66] `CharRef`'s character**, when it refers to a legal one; `None` otherwise, when the
-/// reference stands for nothing in the tree. At most `2 * (e - s) + 10` steps.
+/// reference stands for nothing in the tree. At most `2 * (e - s) + 26` steps.
 #[allow(clippy::type_complexity)]
 pub fn emit_charref(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usize, Ghost(pre): Ghost<Seq<Event>>, Ghost(acc): Ghost<Seq<RawNode>>) -> (r: (
     Option<Ghost<RawNode>>,
@@ -227,13 +227,13 @@ pub fn emit_charref(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: us
         r.0 is None ==> !legal_char_ref()(t@.subrange(s as int, e as int)) && final(out)@ == old(out)@,
         r.0 matches Some(x) ==> legal_char_ref()(t@.subrange(s as int, e as int)) && char_leaf()(t@.subrange(s as int, e as int)) == seq![x@]
             && crate::ptree::run_ok(final(out)@, pre, acc.push(x@)),
-        r.1@ <= 2 * (e - s) + 10,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 2 * (e - s) + 26,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let p = vstd::slice::slice_subrange(t, s, e);
     let (_is, ch, Ghost(c0)) = crate::charref::char_ref(p);
     match ch {
         Some(c) => {
-            let v = vec![c];
+            let v: [u32; 1] = [c];
             let ghost x = RawNode::Text(seq![c]);
             proof {
                 assert(p@ == t@.subrange(s as int, e as int));
@@ -241,7 +241,7 @@ pub fn emit_charref(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: us
                 assert(v@.subrange(0, 1) =~= seq![c]);
                 assert(char_leaf()(p@) == seq![x]);
             }
-            let Ghost(c1) = crate::ptree::emit_text(out, v.as_slice(), 0, 1, pl, Ghost(pre), Ghost(acc));
+            let Ghost(c1) = crate::ptree::emit_text(out, &v, 0, 1, pl, Ghost(pre), Ghost(acc));
             (Some(Ghost(x)), Ghost(c0 + c1 + 2))
         },
         None => {

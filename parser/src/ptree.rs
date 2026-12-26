@@ -86,7 +86,9 @@ proof fn lemma_evs_push(out: Seq<EventX>, e: EventX)
 }
 
 /// **One more text node, `src[a..b]`**: extending the text event before it when the run ends in
-/// text, a new text event otherwise, nothing when it is empty. At most `2 * (b - a) + 4` steps: per character, a loop step and the copy's growth.
+/// text, a new text event otherwise, nothing when it is empty. At most `2 * (b - a) + 20` steps: per
+/// character, a loop step and the copy's growth, and the 16 spare places a new text event is
+/// allocated with, so that the text and references merged into it rarely grow it again.
 pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usize, Ghost(pre): Ghost<Seq<Event>>, Ghost(acc): Ghost<Seq<RawNode>>) -> (r: Ghost<nat>)
     requires
         a <= b <= src@.len(),
@@ -94,7 +96,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         pl == pre.len(),
     ensures
         run_ok(final(out)@, pre, acc.push(RawNode::Text(src@.subrange(a as int, b as int)))),
-        r@ <= 2 * (b - a) + 4,
+        r@ <= 2 * (b - a) + 20,
         svw(evs(final(out)@)) == svw(evs(old(out)@)),
 {
     let ghost s = src@.subrange(a as int, b as int);
@@ -173,7 +175,14 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         }
         Ghost((2 * (b - a) + 4) as nat)
     } else {
-        let mut v: Vec<u32> = Vec::with_capacity(b - a);
+        // Room for the text and references that may merge into this run (decision 0018,
+        // section 5: the 16 spare places are charged).
+        let spare = if b - a <= usize::MAX - 16 {
+            b - a + 16
+        } else {
+            b - a
+        };
+        let mut v: Vec<u32> = Vec::with_capacity(spare);
         let mut q = a;
         while q < b
             invariant
@@ -204,7 +213,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             pruvo_spec::interp::build::lemma_ser_one(x);
             assert(evs(out@) =~= pre + ser_list(m + seq![x]));
         }
-        Ghost((2 * (b - a) + 4) as nat)
+        Ghost((2 * (b - a) + 20) as nat)
     }
 }
 
