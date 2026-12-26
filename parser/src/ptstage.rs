@@ -259,7 +259,7 @@ pub open spec fn ts_cost(t: Seq<u32>, s: Skeleton, x: XState, ssz: int) -> int {
 pub open spec fn lk_cost(t: Seq<u32>, x: XState) -> int {
     let ro = x.xg.rts@;
     (5 * (crate::sortnames::clog(x.xg.gn.names.v@.len() as nat) + 3) * (t.len() + crate::pframe::rsum(ro, ro.len() as int) + 7
-        * ro.len()) + ro.len() + 2) as int
+        * ro.len()) + 3 * ro.len() + 2) as int
 }
 
 /// Sorting more groups, or longer ones, costs no less.

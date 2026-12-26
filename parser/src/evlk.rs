@@ -227,7 +227,8 @@ pub fn ev_lks(w: &[u32], evs: &[Event], nl: &Names, dr: Option<(&[(bool, usize, 
 
 /// **The lookups of the document element's events `evs0` over `t`, through those `dr` holds, then
 /// of each wrapped replacement text's that parsed** (`pframe::RtW`), each made once: at most
-/// `5 * (clog(kn) + 3) * (|t| + wsum) + |rw| + 2` steps, `wsum` the length of the texts that parsed.
+/// `5 * (clog(kn) + 3) * (|t| + wsum) + 3 * |rw| + 2` steps, `wsum` the length of the texts that
+/// parsed.
 #[verifier::rlimit(100)]
 #[allow(clippy::type_complexity)]
 pub fn all_lks(
@@ -248,7 +249,7 @@ pub fn all_lks(
         r.0@.len() == rw@.len() + 1,
         lks_of(nl, t@, evs0@, r.0@[0]@),
         forall|j: int| 0 <= j < rw@.len() && (#[trigger] rw@[j]).ok ==> lks_of(nl, rw@[j].w@, rw@[j].evs@, r.0@[j + 1]@),
-        r.1@ <= 5 * (clog(nl.v@.len() as nat) + 3) * (t@.len() + wsum(rw@, rw@.len() as int)) + rw@.len() + 2,
+        r.1@ <= 5 * (clog(nl.v@.len() as nat) + 3) * (t@.len() + wsum(rw@, rw@.len() as int)) + 3 * rw@.len() + 2,
 {
     let ghost lg = clog(nl.v@.len() as nat);
     let (l0, Ghost(c0)) = ev_lks(t, evs0, nl, Some(dr));
@@ -274,7 +275,7 @@ pub fn all_lks(
             out@.len() == j + 1,
             lks_of(nl, t@, evs0@, out@[0]@),
             forall|j2: int| 0 <= j2 < j && (#[trigger] rw@[j2]).ok ==> lks_of(nl, rw@[j2].w@, rw@[j2].evs@, out@[j2 + 1]@),
-            cost <= 5 * (lg + 3) * (t@.len() + wsum(rw@, j as int)) + j + 2,
+            cost <= 5 * (lg + 3) * (t@.len() + wsum(rw@, j as int)) + 3 * j + 2,
             cost >= 0,
         decreases rw@.len() - j,
     {
@@ -296,13 +297,15 @@ pub fn all_lks(
                     requires
                         wsum(rw@, j + 1) == wsum(rw@, j as int) + r.w@.len(),
                 ;
-                cost = cost + c1;
+                // The callee's steps, the iteration and the row.
+                cost = cost + c1 + 2;
             }
         } else {
             out.push(Vec::new());
             proof {
                 assert(wsum(rw@, j + 1) == wsum(rw@, j as int));
-                cost = cost + 1;
+                // The iteration and the row.
+                cost = cost + 2;
             }
         }
         proof {

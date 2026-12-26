@@ -999,7 +999,7 @@ pub proof fn lemma_ts_le(
     let cn = clog(xg.gn.names.v@.len() as nat) as int;
     let rsm = crate::pframe::rsum(ro, n) as int;
     assert(rsm <= tt && n <= tt);
-    assert(5 * (cn + 3) * (tl + rsm + 7 * n) + n + 2 <= 200 * q) by (nonlinear_arith)
+    assert(5 * (cn + 3) * (tl + rsm + 7 * n) + 3 * n + 2 <= 200 * q) by (nonlinear_arith)
         requires
             0 <= cn <= gi,
             0 <= rsm <= tt,
@@ -1009,7 +1009,7 @@ pub proof fn lemma_ts_le(
             sz == tl + tt + ol + 1,
             q == sz * (gi + 1),
     ;
-    assert(crate::ptstage::lk_cost(t, x) == 5 * (cn + 3) * (tl + rsm + 7 * n) + n + 2);
+    assert(crate::ptstage::lk_cost(t, x) == 5 * (cn + 3) * (tl + rsm + 7 * n) + 3 * n + 2);
 }
 
 
