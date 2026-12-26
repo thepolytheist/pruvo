@@ -564,7 +564,7 @@ pub fn take_cd(
         ps(evs@, q as int, e) <= ps(evs@, r.0 as int, e) <= w@.len(),
         cdo()(w@.subrange(ps(evs@, q as int, e), ps(evs@, r.0 as int, e)), r.1@),
         run_ok(final(out)@, pre, acc + r.1@),
-        r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 5,
+        r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 21,
         r.0 == q + 1 ==> evs@[q as int].kind == crate::element::Kind::CharData,
         r.0 == q && q < evs@.len() ==> evs@[q as int].kind != crate::element::Kind::CharData,
         crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),

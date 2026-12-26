@@ -94,7 +94,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         pl == pre.len(),
     ensures
         run_ok(final(out)@, pre, acc.push(RawNode::Text(src@.subrange(a as int, b as int)))),
-        r@ <= 2 * (b - a) + 4,
+        r@ <= 2 * (b - a) + 20,
         svw(evs(final(out)@)) == svw(evs(old(out)@)),
 {
     let ghost s = src@.subrange(a as int, b as int);
@@ -173,7 +173,14 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
         }
         Ghost((2 * (b - a) + 4) as nat)
     } else {
-        let mut v: Vec<u32> = Vec::with_capacity(b - a);
+        // Room for the text and references that may merge into this run (decision 0018,
+        // section 5: the 16 spare places are charged).
+        let spare = if b - a <= usize::MAX - 16 {
+            b - a + 16
+        } else {
+            b - a
+        };
+        let mut v: Vec<u32> = Vec::with_capacity(spare);
         let mut q = a;
         while q < b
             invariant
@@ -204,7 +211,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             pruvo_spec::interp::build::lemma_ser_one(x);
             assert(evs(out@) =~= pre + ser_list(m + seq![x]));
         }
-        Ghost((2 * (b - a) + 4) as nat)
+        Ghost((2 * (b - a) + 20) as nat)
     }
 }
 
