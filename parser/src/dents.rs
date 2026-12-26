@@ -126,6 +126,7 @@ pub fn ent_one(
         ids,
         g,
         sm,
+        None,
         Ghost(0),
         Ghost(len as int),
         Ghost(sa),
@@ -737,6 +738,8 @@ pub fn doc_summ(
     ids: &[usize],
     g: &GeTab,
     roots: &[usize],
+    sp: &[(bool, usize, usize)],
+    rs: &[Option<usize>],
     Ghost(ns): Ghost<Seq<pruvo_spec::interp::refscan::RefT>>,
     Ghost(sa): Ghost<bool>,
     Ghost(x0): Ghost<Seq<u32>>,
@@ -746,6 +749,9 @@ pub fn doc_summ(
     Ghost(bs): Ghost<Seq<int>>,
 ) -> (res: (Sx, Ghost<nat>))
     requires
+        b.el_start <= b.el_end <= t@.len(),
+        forall|q: int| 0 <= q < sp@.len() ==> (#[trigger] sp@[q]).1 <= sp@[q].2 <= b.el_end - b.el_start,
+        crate::rgraph::rs_ok(nl, t@.subrange(b.el_start as int, b.el_end as int), sp@, rs@),
         crate::skeleton::body_ok(t@, *b),
         crate::rgraph::path_ctx(gr, rts@, g, x, bs),
         crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * crate::rgraph::rw(rts@, rts@.len() as int),
@@ -878,6 +884,14 @@ pub fn doc_summ(
         }
         assert(walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok));
     }
+    proof {
+        // The element's lookups, made once by `docroots::doc_roots`, at their place in `t`.
+        let el = t@.subrange(i as int, j as int);
+        assert forall|q: int| 0 <= q < sp@.len() implies crate::dwalk::lk_ok(nl, t@.subrange(i + (#[trigger] sp@[q]).1, i + sp@[q].2), rs@[q]) by {
+            assert(t@.subrange(i + sp@[q].1, i + sp@[q].2) =~= el.subrange(sp@[q].1 as int, sp@[q].2 as int));
+        }
+        assert(crate::dwalk::dr_ok(nl, t@, sp@, rs@, i));
+    }
     let (acc, Ghost(c4)) = crate::dwalk::meas_walk(
         t,
         b.events.as_slice(),
@@ -893,6 +907,7 @@ pub fn doc_summ(
         ids,
         g,
         sm.as_slice(),
+        Some((sp, rs, i)),
         Ghost(i as int),
         Ghost(j as int),
         Ghost(sa),

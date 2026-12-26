@@ -484,6 +484,8 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
         xg.gn.ids.as_slice(),
         &d.ge,
         xg.roots.as_slice(),
+        xg.spans.as_slice(),
+        xg.rs.as_slice(),
         Ghost(xg.rns@),
         Ghost(d.sa),
         Ghost(xs),

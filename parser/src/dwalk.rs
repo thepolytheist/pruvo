@@ -174,6 +174,24 @@ pub open spec fn names_read(x: Seq<u32>, ok: spec_fn(Seq<u32>) -> bool, it: Seq<
     forall|y: int| 0 <= y < it.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] it[y]) ==> has_any(x, it[y]) && ok(it[y])
 }
 
+/// The lookup `v` of the name `n` in `nl`: the position of `n` there, or `None` when `nl` does not
+/// hold it, as `entdecl::find_pos` gives it.
+pub open spec fn lk_ok(nl: &Names, n: Seq<u32>, v: Option<usize>) -> bool {
+    match v {
+        Some(xi) => xi < nl.v@.len() && crate::atts::att_name(nl.u@, nl.v@[xi as int]) == n,
+        None => !crate::entdecl::in_list(nl.u@, nl.v@, n),
+    }
+}
+
+/// The document element's references `sp`, at `off` in `t`, with their lookups `rs` made once by
+/// `docroots::doc_roots` (`rgraph::rs_ok`), as `ev_summ` reads them.
+pub open spec fn dr_ok(nl: &Names, t: Seq<u32>, sp: Seq<(bool, usize, usize)>, rs: Seq<Option<usize>>, off: usize) -> bool {
+    &&& rs.len() == sp.len()
+    &&& forall|q: int| 0 <= q < sp.len() ==> (#[trigger] sp[q]).1 <= sp[q].2 && off + sp[q].2 <= t.len()
+    &&& forall|q: int|
+        0 <= q < sp.len() ==> lk_ok(nl, t.subrange(off + (#[trigger] sp[q]).1, off + sp[q].2), rs[q])
+}
+
 /// **The summary of what a reference to the name `t[a..b]` reads**, from the entities' summaries.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
@@ -188,6 +206,7 @@ pub fn ref_summ(
     g: &GeTab,
     sm: &[Sx],
     c: (u128, u128, u128),
+    pre: Option<Option<usize>>,
     Ghost(sa): Ghost<bool>,
     Ghost(x0): Ghost<Seq<u32>>,
     Ghost(x): Ghost<Seq<u32>>,
@@ -196,6 +215,7 @@ pub fn ref_summ(
 ) -> (r: (Sx, Ghost<nat>))
     requires
         a <= b <= t@.len(),
+        pre matches Some(v) ==> lk_ok(nl, t@.subrange(a as int, b as int), v),
         crate::rgraph::names_ok(nl, ids@, g, x),
         crate::rgraph::tab_ok(g, x),
         g.gnm@.len() < usize::MAX / 2,
@@ -217,7 +237,20 @@ pub fn ref_summ(
     proof {
         reveal(crate::rgraph::names_ok);
     }
-    let (fp, Ghost(cf)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, a, b);
+    // The name's lookup, made once already when given (`pre`).
+    let (fp, Ghost(cf)) = match pre {
+        Some(v) => (v, Ghost(0nat)),
+        None => find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, a, b),
+    };
+    proof {
+        assert(lk_ok(nl, n, fp));
+        assert(cf <= (crate::sortnames::clog(nl.v@.len() as nat) + 1) * (b - a + 4) + 1) by (nonlinear_arith)
+            requires
+                cf == 0 || cf <= (crate::sortnames::clog(nl.v@.len() as nat) + 1) * (b - a + 4) + 1,
+                crate::sortnames::clog(nl.v@.len() as nat) >= 0,
+                b >= a,
+        ;
+    }
     let r = match fp {
         Some(xi) => {
             proof {
@@ -448,7 +481,7 @@ pub fn tag_ev_summ(
 /// when it contributes nothing.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn ev_summ(
     t: &[u32],
     evs: &[Event],
@@ -464,6 +497,8 @@ pub fn ev_summ(
     ids: &[usize],
     g: &GeTab,
     sm: &[Sx],
+    dr: Option<(&[(bool, usize, usize)], &[Option<usize>], usize)>,
+    kc: &mut usize,
     Ghost(i): Ghost<int>,
     Ghost(j): Ghost<int>,
     Ghost(sa): Ghost<bool>,
@@ -475,6 +510,7 @@ pub fn ev_summ(
     Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>,
 ) -> (r: (Sx, Ghost<nat>))
     requires
+        dr matches Some(d) ==> dr_ok(nl, t@, d.0@, d.1@, d.2),
         crate::element::tiles(t@, evs@, i, j),
         crate::element::tags_atts(t@, evs@, atts@),
         q < evs@.len(),
@@ -562,12 +598,38 @@ pub fn ev_summ(
                 assert(it[0] == n);
                 pruvo_spec::interp::treeitems::lemma_ref_item(u);
             }
-            let (r, Ghost(cf)) = ref_summ(t, ev.start + 1, ev.end - 1, nl, ids, g, sm, c, Ghost(sa), Ghost(x0), Ghost(x), Ghost(bs), Ghost(ok));
+            // The document element's next reference, at the cursor `kc` past one in an attribute
+            // value, when its span is this event's name: its lookup made once already. Otherwise
+            // (`None`) the name is looked up here; either way the summary is the same.
+            let mut pre: Option<Option<usize>> = None;
+            if let Some((sp, rs, off)) = dr {
+                {
+                    if *kc < sp.len() && sp[*kc].0 {
+                        *kc += 1;
+                    }
+                    if *kc < sp.len() {
+                        let (_, s0, e0) = sp[*kc];
+                        proof {
+                            assert(sp@[*kc as int].1 <= sp@[*kc as int].2 && off + sp@[*kc as int].2 <= t@.len());
+                        }
+                        if off + s0 == ev.start + 1 && off + e0 == ev.end - 1 {
+                            proof {
+                                assert(lk_ok(nl, t@.subrange(off + sp@[*kc as int].1, off + sp@[*kc as int].2), rs@[*kc as int]));
+                            }
+                            pre = Some(rs[*kc]);
+                            *kc += 1;
+                        }
+                    }
+                }
+            }
+            let (r, Ghost(cf0)) = ref_summ(t, ev.start + 1, ev.end - 1, nl, ids, g, sm, c, pre, Ghost(sa), Ghost(x0), Ghost(x), Ghost(bs), Ghost(ok));
+            // The cursor's tests and moves, leaves: two steps.
+            let ghost cf = cf0 + 2;
             proof {
                 let len = ev.end - ev.start;
                 let lk = crate::sortnames::clog(nl.v@.len() as nat);
                 assert(len >= 3);
-                assert((lk + 1) * (len + 2) <= 3 * lk * len + 20 * len - 4) by (nonlinear_arith)
+                assert((lk + 1) * (len + 2) <= 3 * lk * len + 20 * len - 6) by (nonlinear_arith)
                     requires
                         lk >= 0,
                         len >= 3,
@@ -605,7 +667,7 @@ pub open spec fn all_read(x: Seq<u32>, ok: spec_fn(Seq<u32>) -> bool, o: Seq<Seq
 /// `qi`, when every name in it reads something. At most `dw_rate * (j - i) + 1` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(150)]
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn meas_walk(
     t: &[u32],
     evs: &[Event],
@@ -621,6 +683,7 @@ pub fn meas_walk(
     ids: &[usize],
     g: &GeTab,
     sm: &[Sx],
+    dr: Option<(&[(bool, usize, usize)], &[Option<usize>], usize)>,
     Ghost(i): Ghost<int>,
     Ghost(j): Ghost<int>,
     Ghost(sa): Ghost<bool>,
@@ -632,6 +695,7 @@ pub fn meas_walk(
     Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>,
 ) -> (r: (Sx, Ghost<nat>))
     requires
+        dr matches Some(d) ==> dr_ok(nl, t@, d.0@, d.1@, d.2),
         crate::element::tiles(t@, evs@, i, j),
         crate::element::tags_atts(t@, evs@, atts@),
         q0 <= evs@.len(),
@@ -663,6 +727,8 @@ pub fn meas_walk(
     let mut q = q0;
     let mut acc: Sx = Some((0, 0, 0));
     let ghost mut cost: nat = 0;
+    // The cursor into the document element's references (`dr`).
+    let mut kc: usize = 0;
     let ghost mut pos: int = if q0 == 0 { i } else {
         crate::typematch::lemma_ev_at(t@, evs@, i, j, q0 as int - 1);
         evs@[q0 as int - 1].end as int
@@ -683,6 +749,7 @@ pub fn meas_walk(
     }
     while q < n
         invariant
+            dr matches Some(d) ==> dr_ok(nl, t@, d.0@, d.1@, d.2),
             crate::element::tiles(t@, evs@, i, j),
             crate::element::tags_atts(t@, evs@, atts@),
             n == evs@.len(),
@@ -716,7 +783,7 @@ pub fn meas_walk(
                 lemma_seg_read(t@, evs@, q0 as int, q as int, evs@.len() as int, x, ok);
             }
         }
-        let (e, Ghost(ce)) = ev_summ(t, evs, atts, q, o, gs, ge, tots, sums, c, nl, ids, g, sm, Ghost(i), Ghost(j), Ghost(sa), Ghost(x0), Ghost(k), Ghost(l), Ghost(x), Ghost(bs), Ghost(ok));
+        let (e, Ghost(ce)) = ev_summ(t, evs, atts, q, o, gs, ge, tots, sums, c, nl, ids, g, sm, dr, &mut kc, Ghost(i), Ghost(j), Ghost(sa), Ghost(x0), Ghost(k), Ghost(l), Ghost(x), Ghost(bs), Ghost(ok));
         let ghost acc0 = acc;
         acc = pruvo_spec::interp::measure::join_sx(acc, e, tc);
         proof {
