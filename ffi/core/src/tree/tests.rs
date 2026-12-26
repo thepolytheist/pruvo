@@ -292,6 +292,24 @@ fn errors_match() {
             ),
             MEventX::End,
         ]),
+        // An empty prefix is not the default namespace's absent one.
+        doc(vec![
+            start(
+                NameX {
+                    namespace: Some(Default::default()),
+                    ..name(Some(""), "a")
+                },
+                vec![AttributeX {
+                    name: name(None, "xmlns"),
+                    value: vec![0x75],
+                    specified: true,
+                }],
+            ),
+            MEventX::End,
+        ]),
+        // A PI outside every element: its strings are checked first.
+        doc(vec![MEventX::Pi(vec![0xD800], vec![])]),
+        doc(vec![MEventX::Pi(vec![0x70], vec![0xD800])]),
     ];
     for d in &cases {
         for dtdattr in [false, true] {
@@ -320,13 +338,20 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// fetched (`scripts/fetch-xmlts.sh`).
 #[test]
 fn corpus() {
-    let dir = match std::env::var_os("PRUVO_TREE_CORPUS") {
+    let named = std::env::var_os("PRUVO_TREE_CORPUS");
+    let dir = match &named {
         Some(d) => PathBuf::from(d),
         None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../oracle/xmlts"),
     };
     let mut fs = Vec::new();
     files(&dir, &mut fs);
     if fs.is_empty() {
+        // A directory named on purpose must hold documents; only the default may be missing.
+        assert!(
+            named.is_none(),
+            "PRUVO_TREE_CORPUS: no documents under {}",
+            dir.display()
+        );
         eprintln!("skipped: no documents under {}", dir.display());
         return;
     }

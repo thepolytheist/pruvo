@@ -303,19 +303,29 @@ fn walk_misc<S: Sink>(m: &MiscX, sink: &mut S) -> Result<(), S::Error> {
 }
 
 fn walk_pi<S: Sink>(target: &[u32], data: &[u32], sink: &mut S) -> Result<(), S::Error> {
+    let (target, data) = pi_parts(target, data)?;
+    sink.pi(target, data)
+}
+
+/// A PI's target and data, `None` when the data is empty: the data checked first, then the target.
+fn pi_parts<'a>(
+    target: &'a [u32],
+    data: &'a [u32],
+) -> Result<(Chars<'a>, Option<Chars<'a>>), TreeError> {
     let data = if data.is_empty() {
         None
     } else {
         Some(Chars::new(data)?)
     };
-    sink.pi(Chars::new(target)?, data)
+    Ok((Chars::new(target)?, data))
 }
 
-/// The scope's key for a prefix: its code points, empty for the default namespace (a prefix is
-/// never empty).
-fn key(prefix: Option<&[u32]>) -> &[u32] {
-    prefix.unwrap_or(&[])
-}
+/// A prefix as the scope keys it: its code points, `None` for the default namespace.
+type Prefix<'a> = Option<&'a [u32]>;
+
+/// The namespace declarations in scope: for each prefix, the elements that declare it, innermost
+/// last, each as its depth and the declaration's index among its own. A lookup is one step.
+type Scope<'a> = HashMap<Prefix<'a>, Vec<(usize, usize)>>;
 
 /// The events of the document element: a balanced run, walked with an explicit stack of
 /// declarations, so a deep document cannot overflow the call stack.
@@ -325,10 +335,10 @@ fn walk_element<S: Sink>(
     uses_xml: &mut bool,
     sink: &mut S,
 ) -> Result<(), S::Error> {
-    let mut scope: HashMap<&[u32], Vec<(usize, usize)>> = HashMap::new();
+    let mut scope: Scope<'_> = HashMap::new();
     // For each open element, how many of `keys` are its declarations' prefixes.
     let mut open: Vec<usize> = Vec::new();
-    let mut keys: Vec<&[u32]> = Vec::new();
+    let mut keys: Vec<Prefix<'_>> = Vec::new();
     let mut defs: Vec<NsDecl<'_>> = Vec::new();
     let mut done = false;
     for e in evs {
@@ -364,7 +374,7 @@ fn walk_element<S: Sink>(
             MEventX::End => {
                 let n = open.pop().ok_or(TreeError::Unbalanced)?;
                 for _ in 0..n {
-                    if let Some(v) = keys.pop().and_then(|k| scope.get_mut(k)) {
+                    if let Some(v) = keys.pop().and_then(|k| scope.get_mut(&k)) {
                         v.pop();
                     }
                 }
@@ -380,8 +390,11 @@ fn walk_element<S: Sink>(
                 sink.comment(Chars::new(c)?)?;
             }
             MEventX::Pi(t, d) => {
+                // The PI's strings are checked before its place, as the builder before the walk
+                // did.
+                let (target, data) = pi_parts(t, d)?;
                 in_element(&open)?;
-                walk_pi(t, d, sink)?;
+                sink.pi(target, data)?;
             }
         }
     }
@@ -403,7 +416,7 @@ fn in_element(open: &[usize]) -> Result<(), TreeError> {
 
 /// The declaration a namespace attribute makes, with its scope key, or `None` for one of the
 /// `xml` prefix, which libxml2 leaves out of `nsDef`.
-fn ns_decl(a: &AttributeX) -> Result<Option<(&[u32], NsDecl<'_>)>, TreeError> {
+fn ns_decl(a: &AttributeX) -> Result<Option<(Prefix<'_>, NsDecl<'_>)>, TreeError> {
     let local = Chars::new(&a.name.local)?;
     let pre = a.name.prefix.as_deref().map(Chars::new).transpose()?;
     let prefix = match pre {
@@ -414,7 +427,7 @@ fn ns_decl(a: &AttributeX) -> Result<Option<(&[u32], NsDecl<'_>)>, TreeError> {
     if prefix.is_some_and(|p| p.is("xml")) {
         return Ok(None);
     }
-    let k = key(prefix.map(|p| p.code_points()));
+    let k = prefix.map(|p| p.code_points());
     Ok(Some((
         k,
         NsDecl {
@@ -429,7 +442,7 @@ fn ns_decl(a: &AttributeX) -> Result<Option<(&[u32], NsDecl<'_>)>, TreeError> {
 fn ns_ref<S: Sink>(
     n: &NameX,
     is_element: bool,
-    scope: &HashMap<&[u32], Vec<(usize, usize)>>,
+    scope: &Scope<'_>,
     depth: usize,
     uses_xml: &mut bool,
     sink: &mut S,
@@ -446,7 +459,7 @@ fn ns_ref<S: Sink>(
         return Ok(Some(NsRef::Xml));
     }
     match scope
-        .get(key(prefix.map(|p| p.code_points())))
+        .get(&prefix.map(|p| p.code_points()))
         .and_then(|v| v.last())
     {
         Some(&(at, index)) => Ok(Some(NsRef::Decl {
