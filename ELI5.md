@@ -157,7 +157,9 @@ The project is built in layers, and today only the first one has real code:
   character data) are proven to find the longest run instead, and what follows them decides where
   they stop. `ffi/` is a C interface that looks like libxml2's ([`ffi/README.md`](ffi/README.md),
   decision 0023): C programs call `xmlReadMemory` and get libxml2's own structs back, built from
-  the verified parser's answer. Every call goes through a gate (`ffi/core/src/entry.rs`): the verified
+  the verified parser's answer. One walk of that answer in safe Rust (`ffi/core/src/tree.rs`)
+  checks it and works out each name's namespace, handing each node to the C side, which only
+  allocates and links the structs (decision 0029). Every call goes through a gate (`ffi/core/src/entry.rs`): the verified
   `parse` takes inputs and budget fields of at most 2^24 on a 64-bit platform (decision 0022), and
   the gate refuses anything else first. The tests compile C programs against the pinned libxml2
   (`scripts/fetch-libxml2.sh`) and check that they see the same trees as with libxml2, but for the

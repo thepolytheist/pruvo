@@ -8,12 +8,11 @@
 
 #![allow(non_snake_case)] // libxml2's parameter names, such as `URL`
 
-use super::build::doc_to_c;
+use super::build::{BuildError, doc_to_c};
 use super::error;
 use super::types::*;
 use crate::codes::{self, Options};
 use crate::entry::{MAX_INPUT_LEN, SizeError, parse_checked};
-use crate::tree;
 use pruvo_spec::expansion::Budget;
 use pruvo_spec::interp::outcome::OutcomeX;
 use std::ffi::CStr;
@@ -79,14 +78,10 @@ fn parse_to_c(
         }
         Ok(OutcomeX::Accepted(d)) => d,
     };
-    let t = match tree::build(&doc, dtdattr) {
-        Ok(t) => t,
-        Err(e) => return fail(XML_ERR_INTERNAL_ERROR, &e.to_string()),
-    };
-    drop(doc);
-    match doc_to_c(t, url, options) {
+    match doc_to_c(&doc, dtdattr, url, options) {
         Ok(d) => d,
-        Err(_) => fail(XML_ERR_NO_MEMORY, "out of memory"),
+        Err(BuildError::Tree(e)) => fail(XML_ERR_INTERNAL_ERROR, &e.to_string()),
+        Err(BuildError::OutOfMemory) => fail(XML_ERR_NO_MEMORY, "out of memory"),
     }
 }
 

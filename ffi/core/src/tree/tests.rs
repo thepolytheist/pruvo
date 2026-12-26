@@ -364,3 +364,28 @@ fn corpus() {
     eprintln!("{accepted} of {} documents accepted and compared", fs.len());
     assert!(accepted > 0);
 }
+
+/// `encode_into` writes `to_owned_string`'s bytes, ASCII or not, and no more than fits.
+#[test]
+fn encoding() {
+    for s in ["", "abc", "é", "aé€𝄞z", "\u{7F}\u{80}"] {
+        let v: Vec<u32> = s.chars().map(u32::from).collect();
+        let c = Chars::new(&v).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(c.utf8_len(), s.len());
+        assert_eq!(c.to_owned_string(), s);
+        let mut out = vec![0u8; s.len() + 2];
+        assert_eq!(c.encode_into(&mut out), s.len());
+        assert_eq!(&out[..s.len()], s.as_bytes());
+        assert_eq!(&out[s.len()..], &[0, 0]);
+        if !s.is_empty() {
+            let mut short = vec![0u8; s.len() - 1];
+            let n = c.encode_into(&mut short);
+            assert!(n < s.len());
+            assert_eq!(&short[..n], &s.as_bytes()[..n]);
+        }
+    }
+    assert_eq!(
+        Chars::new(&[0x61, 0xD800]),
+        Err(TreeError::NotAChar(0xD800))
+    );
+}

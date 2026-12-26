@@ -163,6 +163,14 @@ impl<'a> Chars<'a> {
     /// Writes the UTF-8 encoding into the start of `out`, as much of it as fits, and returns the
     /// number of bytes written: [`Chars::utf8_len`] when `out` is that long or longer.
     pub fn encode_into(&self, out: &mut [u8]) -> usize {
+        if self.utf8_len == self.cps.len() {
+            // ASCII: one byte per code point, each below 0x80.
+            let n = self.cps.len().min(out.len());
+            for (o, &c) in out[..n].iter_mut().zip(self.cps) {
+                *o = c as u8;
+            }
+            return n;
+        }
         let mut at = 0;
         for &c in self.cps {
             // Checked in `new`; the replacement character is never written.
