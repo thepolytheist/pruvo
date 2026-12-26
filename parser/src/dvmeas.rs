@@ -248,6 +248,7 @@ pub fn value_meas(
     let (acc, Ghost(c2)) = roots_summ(
         v,
         &sp,
+        None,
         sm,
         nl,
         ids,

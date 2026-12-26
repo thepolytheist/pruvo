@@ -11,7 +11,7 @@ use crate::badnames::Names;
 use crate::bind::NONE;
 #[cfg(verus_only)]
 use crate::declchecks::{all_declared, dn};
-use crate::declchecks::{nodes_declared_x, refs_declared};
+use crate::declchecks::{nodes_declared_x, refs_declared_rs};
 #[cfg(verus_only)]
 use crate::docroots::{lemma_bound_entry, lemma_doc_reach, root_reach};
 use crate::dtdb::DtdRest;
@@ -428,6 +428,7 @@ pub open spec fn unread_a_cost(l: int, n: int, w: int, lg: int) -> int {
 pub fn unread_reach(
     el: &[u32],
     sp: &crate::rtrefs::Spans,
+    rs: &[Option<usize>],
     roots: &[usize],
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
@@ -440,6 +441,7 @@ pub fn unread_reach(
     requires
         p_element()(el@),
         crate::rtrefs::el_spans(el@, sp@),
+        crate::rgraph::rs_ok(nl, el@, sp@, rs@),
         edges_ok(roots@, spans_view(el@, sp@), g),
         roots@.len() <= sp@.len(),
         path_ctx(gr, rts@, g, o, bs),
@@ -473,7 +475,8 @@ pub fn unread_reach(
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {}
     }
     let (marks, Ghost(c3)) = reach_marks(gr.adj.as_slice(), roots);
-    let (r0, Ghost(c4)) = refs_declared(el, sp, nl);
+    // The element's references were looked up once, by `docroots::doc_roots` (`xg.rs`).
+    let (r0, Ghost(c4)) = refs_declared_rs(el, sp, nl, rs);
     let (r1, Ghost(c5)) = nodes_declared_x(rts, marks.as_slice(), nl);
     let (r2, Ghost(c6)) = all_rt_x(rts, marks.as_slice());
     proof {
@@ -545,7 +548,7 @@ pub fn unread_a_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, Ghost(o): Gh
     proof {
         reveal(crate::xresult::xroots_ok);
     }
-    let (r, Ghost(ns), Ghost(c)) = unread_reach(el, &xg.spans, xg.roots.as_slice(), &xg.gr, xg.rts.as_slice(), &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o), Ghost(bs));
+    let (r, Ghost(ns), Ghost(c)) = unread_reach(el, &xg.spans, xg.rs.as_slice(), xg.roots.as_slice(), &xg.gr, xg.rts.as_slice(), &xg.gn.names, xg.gn.ids.as_slice(), &d.ge, Ghost(o), Ghost(bs));
     proof {
         reveal(unread_a);
         lemma_unread_a_reach(t@, sub_x(t@, skel_subset(*s)), s.body.el_start as int, s.body.el_end as int, ns);

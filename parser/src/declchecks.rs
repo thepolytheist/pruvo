@@ -10,6 +10,8 @@
 //! `standalone='yes'`); that exemption is applied where the results are put together into the
 //! outcome of expansion, not here.
 
+#[cfg(verus_only)]
+use crate::atts::att_name;
 use crate::badnames::Names;
 #[cfg(verus_only)]
 use crate::bind::NONE;
@@ -144,6 +146,77 @@ pub fn refs_declared(r: &[u32], sp: &Spans, nl: &Names) -> (res: (bool, Ghost<na
         assert(sp@.subrange(0, sp@.len() as int) =~= sp@);
     }
     (true, Ghost((cost + 1) as nat))
+}
+
+/// As `refs_declared`, from the references' lookups `rs` (`rgraph::rs_ok`) already made: the test
+/// for a predefined name only, where a reference's name is not in `nl`.
+#[verifier::spinoff_prover]
+#[allow(unused_variables)] // `nl` is read by the contract and the proofs only
+pub fn refs_declared_rs(r: &[u32], sp: &Spans, nl: &Names, rs: &[Option<usize>]) -> (res: (bool, Ghost<nat>))
+    requires
+        forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
+        crate::rgraph::rs_ok(nl, r@, sp@, rs@),
+    ensures
+        res.0 == forall|k: int| 0 <= k < sp@.len() ==> dn(nl, #[trigger] spans_view(r@, sp@)[k].1),
+        res.1@ <= 3 * sp@.len() + 1,
+        res.1@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 3 * sp@.len() + 1,
+{
+    let ghost ns = spans_view(r@, sp@);
+    let mut k: usize = 0;
+    while k < sp.len()
+        invariant
+            forall|k2: int| 0 <= k2 < sp@.len() ==> (#[trigger] sp@[k2]).1 <= sp@[k2].2 <= r@.len(),
+            crate::rgraph::rs_ok(nl, r@, sp@, rs@),
+            ns == spans_view(r@, sp@),
+            k <= sp@.len(),
+            forall|q: int| 0 <= q < k ==> dn(nl, #[trigger] ns[q].1),
+        decreases sp@.len() - k,
+    {
+        let (_, s, e) = sp[k];
+        proof {
+            assert(sp@[k as int].1 <= sp@[k as int].2 <= r@.len());
+            assert(ns[k as int].1 == r@.subrange(s as int, e as int));
+        }
+        let found = rs[k].is_some();
+        let pd = is_predef(r, s, e);
+        proof {
+            match rs@[k as int] {
+                Some(x) => {
+                    assert(att_name(nl.u@, nl.v@[x as int]) == ns[k as int].1);
+                    assert(in_list(nl.u@, nl.v@, ns[k as int].1));
+                },
+                None => {},
+            }
+        }
+        if !found && !pd {
+            proof {
+                assert(!dn(nl, ns[k as int].1));
+            }
+            proof {
+                let lg = clog(nl.v@.len() as nat);
+                crate::rtchecks::lemma_ssum_prefix(sp@, 0);
+                assert(sp@.subrange(0, 0) =~= Seq::<(bool, usize, usize)>::empty());
+                assert((lg + 1) * (ssum(sp@) + 4 * sp@.len()) >= 0) by (nonlinear_arith)
+                    requires
+                        ssum(sp@) >= 0,
+                        lg >= 0,
+                ;
+            }
+            return (false, Ghost((3 * k + 1) as nat));
+        }
+        k += 1;
+    }
+    proof {
+        let lg = clog(nl.v@.len() as nat);
+        crate::rtchecks::lemma_ssum_prefix(sp@, 0);
+        assert(sp@.subrange(0, 0) =~= Seq::<(bool, usize, usize)>::empty());
+        assert((lg + 1) * (ssum(sp@) + 4 * sp@.len()) >= 0) by (nonlinear_arith)
+            requires
+                ssum(sp@) >= 0,
+                lg >= 0,
+        ;
+    }
+    (true, Ghost((3 * sp.len() + 1) as nat))
 }
 
 // --- Paths, at their last edge ------------------------------------------------------------------------

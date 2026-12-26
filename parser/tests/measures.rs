@@ -92,6 +92,7 @@ fn both(t: &[u32]) -> Option<Vec<(Sx, Sx)>> {
         let (ours, _) = roots_summ(
             el,
             &sp,
+            None,
             &sm,
             &gn.names,
             &gn.ids,
