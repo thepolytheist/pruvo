@@ -126,6 +126,12 @@ mimalloc, through a dev-dependency of `pruvo-ffi-core`, so that column stays the
 `libpruvo_xml`; `pruvo-ffi-core` itself and the preload library do not. `docs/bench.md` is
 regenerated at this commit.
 
+A correction to the consequences: Rust's global allocator is private to `libpruvo_xml` for a C
+program that links it, but not for a Rust crate that depends on `pruvo-ffi` as a Rust library. With
+its default features that crate's whole program gets mimalloc, and one that declares its own
+global allocator fails to link; it depends on `pruvo-ffi` with `default-features = false`, as the
+fuzz crate does (`ffi/README.md`).
+
 On the entity-heavy document, 39% of the parse is one function, `entdecl::find_pos`, a binary
 search of the entities' names called about 400,000 times for 40,000 references: each reference
 is looked up about ten times, by seven stages (the reference graph, the measures, the walk's

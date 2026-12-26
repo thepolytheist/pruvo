@@ -35,7 +35,9 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   0030](../docs/decisions/0030-rust-allocator.md)); the C tree it returns is still `malloc`'s, so a
   caller's `xmlFree` and `xmlFreeDoc` are right. The fuzz targets build it with
   `default-features = false`, on the system allocator, so AddressSanitizer sees every allocation;
-  `libpruvo_preload` does not use it.
+  `libpruvo_preload` does not use it. A Rust crate that depends on `pruvo-ffi` with its default
+  features gets mimalloc as its whole program's allocator, and one that declares its own global
+  allocator fails to link: such a crate depends on it with `default-features = false`.
 
 ## Tests
 
