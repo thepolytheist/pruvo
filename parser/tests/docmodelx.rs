@@ -8,6 +8,7 @@ mod common;
 
 use pruvo_parser::cascade::upto_limits_x;
 use pruvo_parser::docmodelx::doc_model_of;
+use pruvo_parser::nsx::ns_tables;
 use pruvo_parser::ptstage::tree_x;
 use pruvo_spec::expansion::Budget;
 use pruvo_spec::interp::docmodel::{DocumentX, MiscX};
@@ -106,7 +107,15 @@ fn agree(t: &[u32]) -> Option<String> {
     let (sk, x) = (up.skel?, up.st?);
     let (w, _, _, _, _) = tree_x(t, &sk, BUDGET, x, Ghost::assume_new());
     let (evs, _) = w.out?;
-    let (got, _, _, _) = doc_model_of(t, &sk, &evs, Ghost::assume_new(), Ghost::assume_new());
+    let (tabs, _) = ns_tables(&evs);
+    let (got, _, _, _) = doc_model_of(
+        t,
+        &sk,
+        &evs,
+        &tabs,
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+    );
     assert_eq!(key(&got), key(&want), "document {:?}", s(t));
     Some(key(&got))
 }

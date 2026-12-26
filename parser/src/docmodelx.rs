@@ -163,7 +163,7 @@ proof fn lemma_model_of(
 #[verifier::rlimit(200)]
 // The runs' bounds are read only by the contracts and proofs, which normal builds erase.
 #[allow(unused_variables)]
-pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: &[EventX], Ghost(e): Ghost<RawElement>, Ghost(s0): Ghost<Seq<u32>>) -> (r: (
+pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: &[EventX], tabs: &crate::nsx::NsTabs, Ghost(e): Ghost<RawElement>, Ghost(s0): Ghost<Seq<u32>>) -> (r: (
     DocumentX,
     Ghost<nat>,
     Ghost<nat>,
@@ -176,12 +176,15 @@ pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: &[EventX], Ghost(e): Ghost<RawE
         evv(v@) == ser_node(RawNode::Element(e)),
         pruvo_spec::namespaces::tree_qnames(e),
         crate::nsptab::vsz(evv(v@), v@.len() as int) + 64 < crate::nsuniq::UMAX,
+        crate::nsx::tabs_ok(tabs, evv(v@)),
+        tabs.tb.v@.len() <= crate::nsptab::vsz(evv(v@), v@.len() as int) + 1,
+        tabs.ut.v@.len() <= crate::nsptab::vsz(evv(v@), v@.len() as int) + 1,
     ensures
         exists|d: Document| #[trigger] doc_model(s0, d) && doc_ok(r.0, d),
         forall|d: Document| #[trigger] doc_model(s0, d) ==> doc_ok(r.0, d),
         r.2@ <= crate::nsptab::vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= crate::nsptab::vsz(evv(v@), v@.len() as int) + 1,
-        r.1@ <= model_cost(t@.len()) + crate::nsx::setup_cost(crate::nsptab::vsz(evv(v@), v@.len() as int)) + crate::nsproc::pk(
+        r.1@ <= model_cost(t@.len()) + crate::nsx::state_cost(crate::nsptab::vsz(evv(v@), v@.len() as int)) + crate::nsproc::pk(
             r.2@,
             r.3@,
             evv(v@),
@@ -225,7 +228,7 @@ pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: &[EventX], Ghost(e): Ghost<RawE
     };
     // The run after the document element.
     let (va, _, Ghost(c3)) = crate::docparts::misc_values(t, sk.body.misc.as_slice(), Ghost(j as int), Ghost(t@.len() as int));
-    let (root, Ghost(c4), Ghost(m), Ghost(mu)) = ns_root_of(v, Ghost(e));
+    let (root, Ghost(c4), Ghost(m), Ghost(mu)) = ns_root_of(v, tabs, Ghost(e));
     let ghost w1 = v1@;
     let ghost w2 = v2@;
     let ghost n2 = v2@.len();
