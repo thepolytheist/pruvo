@@ -1,6 +1,7 @@
 # 0023: The C interface of the FFI shim
 
-- **Status:** Accepted.
+- **Status:** Accepted. Item 9 amended by [decision 0029](0029-c-tree-from-model.md): the C
+  tree is built from one safe walk of the model, without the owned tree between.
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 1 (plan §7): the C ABI subset in `ffi/`. Its first part, the
   size-checking gate in front of `parse` (`ffi/src/entry.rs`, decision 0022), is merged; this

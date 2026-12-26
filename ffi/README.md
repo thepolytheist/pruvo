@@ -14,7 +14,10 @@ them without exporting this library's functions over libxml2's. This crate re-ex
 - `core/src/entry.rs`: the gate every entry point goes through. It refuses inputs and budgets beyond
   [decision 0022](../docs/decisions/0022-parse-sizes.md)'s limits, then calls the verified
   `parse`.
-- `core/src/tree.rs`: the tree the C functions return, built in safe Rust from the parser's model.
+- `core/src/tree.rs`: the tree the C functions return, built in safe Rust from the parser's model:
+  `walk` checks the model, resolves its namespace references and hands each node to a `Sink`
+  (decision 0029), and `build` is the walk with a sink that builds the owned tree.
+  `core/src/tree/tests.rs` checks that `build` gives the trees of the builder it replaced.
 - `core/src/codes.rs`: the libxml2 error code of each spec rule (observed from libxml2, or chosen
   where libxml2 accepts the document or its code depends on where the grammar fails), and what
   each parser option means here: honored, accepted with nothing to do, or refused.

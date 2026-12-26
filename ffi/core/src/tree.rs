@@ -128,203 +128,465 @@ impl fmt::Display for TreeError {
 
 impl std::error::Error for TreeError {}
 
+/// A string of the model, its code points checked to be characters, with its UTF-8 length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chars<'a> {
+    cps: &'a [u32],
+    utf8_len: usize,
+}
+
+impl<'a> Chars<'a> {
+    /// `v` as a string, or the first value in it that is not a Unicode scalar value.
+    pub fn new(v: &'a [u32]) -> Result<Chars<'a>, TreeError> {
+        let mut utf8_len = 0;
+        for &c in v {
+            utf8_len += char::from_u32(c).ok_or(TreeError::NotAChar(c))?.len_utf8();
+        }
+        Ok(Chars { cps: v, utf8_len })
+    }
+
+    /// The code points.
+    pub fn code_points(&self) -> &'a [u32] {
+        self.cps
+    }
+
+    /// The length of the UTF-8 encoding, in bytes.
+    pub fn utf8_len(&self) -> usize {
+        self.utf8_len
+    }
+
+    /// Whether the string is empty.
+    pub fn is_empty(&self) -> bool {
+        self.cps.is_empty()
+    }
+
+    /// Writes the UTF-8 encoding into the start of `out`, as much of it as fits, and returns the
+    /// number of bytes written: [`Chars::utf8_len`] when `out` is that long or longer.
+    pub fn encode_into(&self, out: &mut [u8]) -> usize {
+        let mut at = 0;
+        for &c in self.cps {
+            // Checked in `new`; the replacement character is never written.
+            let ch = char::from_u32(c).unwrap_or(char::REPLACEMENT_CHARACTER);
+            let n = ch.len_utf8();
+            let Some(dst) = out.get_mut(at..at + n) else {
+                break;
+            };
+            ch.encode_utf8(dst);
+            at += n;
+        }
+        at
+    }
+
+    /// The string as an owned `String`.
+    pub fn to_owned_string(&self) -> String {
+        if self.utf8_len == self.cps.len() {
+            // ASCII: one byte per code point, each below 0x80.
+            let b: Vec<u8> = self.cps.iter().map(|&c| c as u8).collect();
+            return String::from_utf8(b).unwrap_or_default();
+        }
+        let mut s = String::with_capacity(self.utf8_len);
+        for &c in self.cps {
+            s.push(char::from_u32(c).unwrap_or(char::REPLACEMENT_CHARACTER));
+        }
+        s
+    }
+
+    /// Whether the string is `lit`, which is ASCII.
+    fn is(&self, lit: &str) -> bool {
+        self.cps.len() == lit.len()
+            && self
+                .cps
+                .iter()
+                .zip(lit.bytes())
+                .all(|(&c, b)| c == u32::from(b))
+    }
+}
+
 /// A string from the model's code points.
 pub fn chars(v: &[u32]) -> Result<String, TreeError> {
-    // Sized up front: most text is ASCII, one byte per code point.
-    let mut s = String::with_capacity(v.len());
-    for &c in v {
-        s.push(char::from_u32(c).ok_or(TreeError::NotAChar(c))?);
-    }
-    Ok(s)
+    Ok(Chars::new(v)?.to_owned_string())
 }
 
-fn opt_chars(v: &Option<Vec<u32>>) -> Result<Option<String>, TreeError> {
-    v.as_deref().map(chars).transpose()
+/// The version libxml2 sets without an XML declaration.
+const VERSION_1_0: [u32; 3] = [0x31, 0x2E, 0x30];
+
+/// A namespace declaration as the walk hands it on: `prefix` is `None` for the default
+/// namespace; `href` is empty for `xmlns=""`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NsDecl<'a> {
+    pub prefix: Option<Chars<'a>>,
+    pub href: Chars<'a>,
 }
 
-/// The tree of a document, keeping defaulted attributes only when `dtdattr`
-/// (`XML_PARSE_DTDATTR`).
-pub fn build(d: &DocumentX, dtdattr: bool) -> Result<Doc, TreeError> {
-    let (version, encoding, standalone) = match &d.xml_declaration {
+/// What the walk hands on (decision 0029), in document order: the document's values first,
+/// then each node. An element's start comes with its namespace declarations, then each of its
+/// attributes kept, then its children, then its end. [`Sink::xml_namespace`] comes once, before
+/// the first start or attribute that refers to [`NsRef::Xml`]. Every string has been checked to
+/// be characters, and the starts and ends balance; a sink's error stops the walk.
+pub trait Sink {
+    type Error: From<TreeError>;
+
+    /// The XML declaration's version, or `"1.0"` without one; its encoding name; libxml2's
+    /// `standalone`: `1` yes, `0` no, `-2` a declaration without it, `-1` none.
+    fn document(
+        &mut self,
+        version: Chars<'_>,
+        encoding: Option<Chars<'_>>,
+        standalone: i32,
+    ) -> Result<(), Self::Error>;
+    /// The first use of the document's `xml` namespace.
+    fn xml_namespace(&mut self) -> Result<(), Self::Error>;
+    /// An element's start: its local name, the `xmlNs` it refers to, its namespace declarations,
+    /// and at most how many attributes follow.
+    fn start_element(
+        &mut self,
+        name: Chars<'_>,
+        ns: Option<NsRef>,
+        ns_defs: &[NsDecl<'_>],
+        atts: usize,
+    ) -> Result<(), Self::Error>;
+    /// An attribute of the element last started.
+    fn attribute(
+        &mut self,
+        name: Chars<'_>,
+        ns: Option<NsRef>,
+        value: Chars<'_>,
+        specified: bool,
+    ) -> Result<(), Self::Error>;
+    /// The end of the element last started and not yet ended.
+    fn end_element(&mut self) -> Result<(), Self::Error>;
+    /// A text node.
+    fn text(&mut self, t: Chars<'_>) -> Result<(), Self::Error>;
+    /// A comment.
+    fn comment(&mut self, c: Chars<'_>) -> Result<(), Self::Error>;
+    /// A processing instruction: its target and its data, `None` when the data is empty.
+    fn pi(&mut self, target: Chars<'_>, data: Option<Chars<'_>>) -> Result<(), Self::Error>;
+}
+
+/// Walks a document, keeping defaulted attributes only when `dtdattr` (`XML_PARSE_DTDATTR`),
+/// and hands each node to `sink` (decision 0029). The checks and the order are
+/// [`build`]'s: they are the same walk.
+pub fn walk<S: Sink>(d: &DocumentX, dtdattr: bool, sink: &mut S) -> Result<(), S::Error> {
+    match &d.xml_declaration {
         Some(XmlDeclX {
             version,
             encoding,
             standalone,
-        }) => (
-            chars(version)?,
-            opt_chars(encoding)?,
-            match standalone {
+        }) => {
+            let v = Chars::new(version)?;
+            let e = encoding.as_deref().map(Chars::new).transpose()?;
+            let st = match standalone {
                 Some(true) => 1,
                 Some(false) => 0,
                 None => -2,
-            },
-        ),
-        None => ("1.0".to_string(), None, -1),
-    };
-    let mut uses_xml_ns = false;
-    let mut children = Vec::with_capacity(d.misc_before.len() + 1 + d.misc_after.len());
+            };
+            sink.document(v, e, st)?;
+        }
+        None => sink.document(Chars::new(&VERSION_1_0)?, None, -1)?,
+    }
+    let mut uses_xml = false;
     for m in &d.misc_before {
-        children.push(misc(m)?);
+        walk_misc(m, sink)?;
     }
-    children.push(Node::Element(element(&d.root, dtdattr, &mut uses_xml_ns)?));
+    walk_element(&d.root, dtdattr, &mut uses_xml, sink)?;
     for m in &d.misc_after {
-        children.push(misc(m)?);
+        walk_misc(m, sink)?;
     }
-    Ok(Doc {
-        version,
-        encoding,
-        standalone,
-        uses_xml_ns,
-        children,
-    })
+    Ok(())
 }
 
-fn misc(m: &MiscX) -> Result<Node, TreeError> {
+fn walk_misc<S: Sink>(m: &MiscX, sink: &mut S) -> Result<(), S::Error> {
     match m {
-        MiscX::Comment(c) => Ok(Node::Comment(chars(c)?)),
-        MiscX::Pi(t, d) => pi(t, d),
+        MiscX::Comment(c) => sink.comment(Chars::new(c)?),
+        MiscX::Pi(t, d) => walk_pi(t, d, sink),
     }
 }
 
-fn pi(target: &[u32], data: &[u32]) -> Result<Node, TreeError> {
+fn walk_pi<S: Sink>(target: &[u32], data: &[u32], sink: &mut S) -> Result<(), S::Error> {
+    let (target, data) = pi_parts(target, data)?;
+    sink.pi(target, data)
+}
+
+/// A PI's target and data, `None` when the data is empty: the data checked first, then the target.
+fn pi_parts<'a>(
+    target: &'a [u32],
+    data: &'a [u32],
+) -> Result<(Chars<'a>, Option<Chars<'a>>), TreeError> {
     let data = if data.is_empty() {
         None
     } else {
-        Some(chars(data)?)
+        Some(Chars::new(data)?)
     };
-    Ok(Node::Pi(chars(target)?, data))
+    Ok((Chars::new(target)?, data))
 }
 
-/// The element of a balanced run of events, built with an explicit stack, so a deep document
-/// cannot overflow the call stack.
-fn element(evs: &[MEventX], dtdattr: bool, uses_xml: &mut bool) -> Result<Element, TreeError> {
-    let mut stack: Vec<Element> = Vec::new();
-    let mut scope = Scope::default();
-    let mut done: Option<Element> = None;
+/// A prefix as the scope keys it: its code points, `None` for the default namespace.
+type Prefix<'a> = Option<&'a [u32]>;
+
+/// The namespace declarations in scope: for each prefix, the elements that declare it, innermost
+/// last, each as its depth and the declaration's index among its own. A lookup is one step.
+type Scope<'a> = HashMap<Prefix<'a>, Vec<(usize, usize)>>;
+
+/// The events of the document element: a balanced run, walked with an explicit stack of
+/// declarations, so a deep document cannot overflow the call stack.
+fn walk_element<S: Sink>(
+    evs: &[MEventX],
+    dtdattr: bool,
+    uses_xml: &mut bool,
+    sink: &mut S,
+) -> Result<(), S::Error> {
+    let mut scope: Scope<'_> = HashMap::new();
+    // For each open element, how many of `keys` are its declarations' prefixes.
+    let mut open: Vec<usize> = Vec::new();
+    let mut keys: Vec<Prefix<'_>> = Vec::new();
+    let mut defs: Vec<NsDecl<'_>> = Vec::new();
+    let mut done = false;
     for e in evs {
-        if done.is_some() {
-            return Err(TreeError::Unbalanced);
+        if done {
+            return Err(TreeError::Unbalanced.into());
         }
         match e {
             MEventX::Start(name, atts, decls, _in_scope) => {
-                let ns_defs = decls
-                    .iter()
-                    .filter_map(|a| ns_def(a).transpose())
-                    .collect::<Result<Vec<_>, _>>()?;
-                let mut el = Element {
-                    name: chars(&name.local)?,
-                    ns: None,
-                    ns_defs,
-                    attributes: Vec::with_capacity(atts.len()),
-                    children: Vec::new(),
-                };
-                let depth = stack.len();
-                scope.open(&el.ns_defs, depth);
-                el.ns = ns_ref(name, true, &scope, depth, uses_xml)?;
-                for a in atts.iter().filter(|a| dtdattr || a.specified) {
-                    let ns = ns_ref(&a.name, false, &scope, depth, uses_xml)?;
-                    el.attributes.push(Attr {
-                        name: chars(&a.name.local)?,
-                        ns,
-                        value: chars(&a.value)?,
-                        specified: a.specified,
-                    });
+                defs.clear();
+                let depth = open.len();
+                for a in decls {
+                    if let Some((k, d)) = ns_decl(a)? {
+                        let index = defs.len();
+                        scope.entry(k).or_default().push((depth, index));
+                        keys.push(k);
+                        defs.push(d);
+                    }
                 }
-                stack.push(el);
+                open.push(defs.len());
+                let local = Chars::new(&name.local)?;
+                let ns = ns_ref(name, true, &scope, depth, uses_xml, sink)?;
+                sink.start_element(local, ns, &defs, atts.len())?;
+                for a in atts.iter().filter(|a| dtdattr || a.specified) {
+                    let ns = ns_ref(&a.name, false, &scope, depth, uses_xml, sink)?;
+                    sink.attribute(
+                        Chars::new(&a.name.local)?,
+                        ns,
+                        Chars::new(&a.value)?,
+                        a.specified,
+                    )?;
+                }
             }
             MEventX::End => {
-                let el = stack.pop().ok_or(TreeError::Unbalanced)?;
-                scope.close(&el.ns_defs);
-                match stack.last_mut() {
-                    Some(parent) => parent.children.push(Node::Element(el)),
-                    None => done = Some(el),
+                let n = open.pop().ok_or(TreeError::Unbalanced)?;
+                for _ in 0..n {
+                    if let Some(v) = keys.pop().and_then(|k| scope.get_mut(&k)) {
+                        v.pop();
+                    }
                 }
+                sink.end_element()?;
+                done = open.is_empty();
             }
-            MEventX::Text(t) => top(&mut stack)?.children.push(Node::Text(chars(t)?)),
-            MEventX::Comment(c) => top(&mut stack)?.children.push(Node::Comment(chars(c)?)),
+            MEventX::Text(t) => {
+                in_element(&open)?;
+                sink.text(Chars::new(t)?)?;
+            }
+            MEventX::Comment(c) => {
+                in_element(&open)?;
+                sink.comment(Chars::new(c)?)?;
+            }
             MEventX::Pi(t, d) => {
-                let n = pi(t, d)?;
-                top(&mut stack)?.children.push(n)
+                // The PI's strings are checked before its place, as the builder before the walk
+                // did.
+                let (target, data) = pi_parts(t, d)?;
+                in_element(&open)?;
+                sink.pi(target, data)?;
             }
         }
     }
-    done.ok_or(TreeError::Unbalanced)
+    if done {
+        Ok(())
+    } else {
+        Err(TreeError::Unbalanced.into())
+    }
 }
 
-fn top(stack: &mut [Element]) -> Result<&mut Element, TreeError> {
-    stack.last_mut().ok_or(TreeError::Unbalanced)
+/// A text, comment or PI of the document element is inside an element.
+fn in_element(open: &[usize]) -> Result<(), TreeError> {
+    if open.is_empty() {
+        Err(TreeError::Unbalanced)
+    } else {
+        Ok(())
+    }
 }
 
-/// The declaration a namespace attribute makes, or `None` for one of the `xml` prefix, which
-/// libxml2 leaves out of `nsDef`.
-fn ns_def(a: &AttributeX) -> Result<Option<NsDef>, TreeError> {
-    let local = chars(&a.name.local)?;
-    let prefix = match opt_chars(&a.name.prefix)?.as_deref() {
-        None if local == "xmlns" => None,
-        Some("xmlns") => Some(local),
+/// The declaration a namespace attribute makes, with its scope key, or `None` for one of the
+/// `xml` prefix, which libxml2 leaves out of `nsDef`.
+fn ns_decl(a: &AttributeX) -> Result<Option<(Prefix<'_>, NsDecl<'_>)>, TreeError> {
+    let local = Chars::new(&a.name.local)?;
+    let pre = a.name.prefix.as_deref().map(Chars::new).transpose()?;
+    let prefix = match pre {
+        None if local.is("xmlns") => None,
+        Some(p) if p.is("xmlns") => Some(local),
         _ => return Err(TreeError::BadDeclaration),
     };
-    if prefix.as_deref() == Some("xml") {
+    if prefix.is_some_and(|p| p.is("xml")) {
         return Ok(None);
     }
-    Ok(Some(NsDef {
-        prefix,
-        href: chars(&a.value)?,
-    }))
-}
-
-/// The namespace declarations in scope: for each prefix, the elements that declare it, innermost
-/// last, each as its depth and the declaration's index in its `ns_defs`. A lookup is one step, so
-/// a deep document's names cost no more than its shallow ones.
-#[derive(Default)]
-struct Scope {
-    by_prefix: HashMap<Option<String>, Vec<(usize, usize)>>,
-}
-
-impl Scope {
-    /// The declarations of the element at `depth`.
-    fn open(&mut self, defs: &[NsDef], depth: usize) {
-        for (index, d) in defs.iter().enumerate() {
-            self.by_prefix
-                .entry(d.prefix.clone())
-                .or_default()
-                .push((depth, index));
-        }
-    }
-
-    /// The end of the element whose declarations are `defs`: each prefix's innermost binding is
-    /// the one it shadowed again.
-    fn close(&mut self, defs: &[NsDef]) {
-        for d in defs {
-            if let Some(v) = self.by_prefix.get_mut(&d.prefix) {
-                v.pop();
-            }
-        }
-    }
+    let k = prefix.map(|p| p.code_points());
+    Ok(Some((
+        k,
+        NsDecl {
+            prefix,
+            href: Chars::new(&a.value)?,
+        },
+    )))
 }
 
 /// The `xmlNs` a name of the element at `depth` refers to. An element in a default namespace
 /// refers to the innermost default declaration; an unprefixed attribute never has one.
-fn ns_ref(
+fn ns_ref<S: Sink>(
     n: &NameX,
     is_element: bool,
-    scope: &Scope,
+    scope: &Scope<'_>,
     depth: usize,
     uses_xml: &mut bool,
-) -> Result<Option<NsRef>, TreeError> {
-    let prefix = opt_chars(&n.prefix)?;
+    sink: &mut S,
+) -> Result<Option<NsRef>, S::Error> {
+    let prefix = n.prefix.as_deref().map(Chars::new).transpose()?;
     if n.namespace.is_none() || (prefix.is_none() && !is_element) {
         return Ok(None);
     }
-    if prefix.as_deref() == Some("xml") {
-        *uses_xml = true;
+    if prefix.is_some_and(|p| p.is("xml")) {
+        if !*uses_xml {
+            *uses_xml = true;
+            sink.xml_namespace()?;
+        }
         return Ok(Some(NsRef::Xml));
     }
-    match scope.by_prefix.get(&prefix).and_then(|v| v.last()) {
+    match scope
+        .get(&prefix.map(|p| p.code_points()))
+        .and_then(|v| v.last())
+    {
         Some(&(at, index)) => Ok(Some(NsRef::Decl {
             up: depth - at,
             index,
         })),
-        None => Err(TreeError::Undeclared),
+        None => Err(TreeError::Undeclared.into()),
     }
 }
+
+/// The sink that builds the owned tree.
+#[derive(Default)]
+struct TreeSink {
+    doc: Option<Doc>,
+    stack: Vec<Element>,
+}
+
+impl TreeSink {
+    fn doc(&mut self) -> Result<&mut Doc, TreeError> {
+        self.doc.as_mut().ok_or(TreeError::Unbalanced)
+    }
+
+    /// Appends `n` to the open element, or to the document outside the document element.
+    fn push(&mut self, n: Node) -> Result<(), TreeError> {
+        match self.stack.last_mut() {
+            Some(e) => e.children.push(n),
+            None => self.doc()?.children.push(n),
+        }
+        Ok(())
+    }
+}
+
+impl Sink for TreeSink {
+    type Error = TreeError;
+
+    fn document(
+        &mut self,
+        version: Chars<'_>,
+        encoding: Option<Chars<'_>>,
+        standalone: i32,
+    ) -> Result<(), TreeError> {
+        self.doc = Some(Doc {
+            version: version.to_owned_string(),
+            encoding: encoding.map(|e| e.to_owned_string()),
+            standalone,
+            uses_xml_ns: false,
+            children: Vec::new(),
+        });
+        Ok(())
+    }
+
+    fn xml_namespace(&mut self) -> Result<(), TreeError> {
+        self.doc()?.uses_xml_ns = true;
+        Ok(())
+    }
+
+    fn start_element(
+        &mut self,
+        name: Chars<'_>,
+        ns: Option<NsRef>,
+        ns_defs: &[NsDecl<'_>],
+        atts: usize,
+    ) -> Result<(), TreeError> {
+        self.stack.push(Element {
+            name: name.to_owned_string(),
+            ns,
+            ns_defs: ns_defs
+                .iter()
+                .map(|d| NsDef {
+                    prefix: d.prefix.map(|p| p.to_owned_string()),
+                    href: d.href.to_owned_string(),
+                })
+                .collect(),
+            attributes: Vec::with_capacity(atts),
+            children: Vec::new(),
+        });
+        Ok(())
+    }
+
+    fn attribute(
+        &mut self,
+        name: Chars<'_>,
+        ns: Option<NsRef>,
+        value: Chars<'_>,
+        specified: bool,
+    ) -> Result<(), TreeError> {
+        let e = self.stack.last_mut().ok_or(TreeError::Unbalanced)?;
+        e.attributes.push(Attr {
+            name: name.to_owned_string(),
+            ns,
+            value: value.to_owned_string(),
+            specified,
+        });
+        Ok(())
+    }
+
+    fn end_element(&mut self) -> Result<(), TreeError> {
+        let e = self.stack.pop().ok_or(TreeError::Unbalanced)?;
+        self.push(Node::Element(e))
+    }
+
+    fn text(&mut self, t: Chars<'_>) -> Result<(), TreeError> {
+        self.push(Node::Text(t.to_owned_string()))
+    }
+
+    fn comment(&mut self, c: Chars<'_>) -> Result<(), TreeError> {
+        self.push(Node::Comment(c.to_owned_string()))
+    }
+
+    fn pi(&mut self, target: Chars<'_>, data: Option<Chars<'_>>) -> Result<(), TreeError> {
+        self.push(Node::Pi(
+            target.to_owned_string(),
+            data.map(|d| d.to_owned_string()),
+        ))
+    }
+}
+
+/// The tree of a document, keeping defaulted attributes only when `dtdattr`
+/// (`XML_PARSE_DTDATTR`): [`walk`] with a sink that builds it.
+pub fn build(d: &DocumentX, dtdattr: bool) -> Result<Doc, TreeError> {
+    let mut s = TreeSink::default();
+    walk(d, dtdattr, &mut s)?;
+    if !s.stack.is_empty() {
+        return Err(TreeError::Unbalanced);
+    }
+    s.doc.ok_or(TreeError::Unbalanced)
+}
+
+#[cfg(test)]
+mod tests;
