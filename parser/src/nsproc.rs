@@ -19,13 +19,14 @@ use crate::nsscope::{win, wu};
 use crate::nstag::{tab_ok, uids_ok};
 #[cfg(verus_only)]
 use crate::nsuniq::UMAX;
-use crate::nsx::NsSetup;
-use crate::nsx::ns_setup;
+use crate::nsx::{NsTabs, ns_state};
 #[cfg(verus_only)]
 use crate::nsx::{
     lemma_alen, lemma_envv_prefix, lemma_ev_end, lemma_ev_other, lemma_ev_start, lemma_ev_tree,
     lemma_vsz_mono, mv, setup_cost, tabs_have,
 };
+#[cfg(verus_only)]
+use crate::nsx::{state_cost, tabs_ok};
 #[cfg(verus_only)]
 use crate::sortnames::{clog, nm};
 #[cfg(verus_only)]
@@ -558,15 +559,18 @@ pub type NsOut = (Vec<MEventX>, Ghost<nat>, Ghost<nat>, Ghost<nat>);
 #[verifier::spinoff_prover]
 #[verifier::rlimit(400)]
 #[allow(non_shorthand_field_patterns)]
-pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
+pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
     requires
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
         ev_ok(qnames_check(), root_env(), Seq::empty(), evv(v@)),
+        tabs_ok(t, evv(v@)),
+        t.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
+        t.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
     ensures
         mevs(r.0@) == ns_out(root_env(), Seq::empty(), evv(v@)),
         r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
-        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)) + pk(r.2@, r.3@, evv(v@), v@.len() as int) + 50 * mevs_size(mevs(r.0@)) + 3,
+        r.1@ <= state_cost(vsz(evv(v@), v@.len() as int)) + pk(r.2@, r.3@, evv(v@), v@.len() as int) + 50 * mevs_size(mevs(r.0@)) + 3,
 {
     hide(env_ok);
     hide(tab_ok);
@@ -587,8 +591,10 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
     let ghost all = evv(v@);
     let ghost len = v@.len() as int;
     let ghost w = vsz(all, len);
-    let (st, Ghost(c0)) = ns_setup(v);
-    let NsSetup { tb, ut, k, mut env, mut cur } = st;
+    let tb = &t.tb;
+    let ut = &t.ut;
+    let k = &t.k;
+    let (mut env, mut cur, Ghost(c0)) = ns_state(t, Ghost(evv(v@)));
     let ghost m = tb.v@.len() as nat;
     let ghost mu = ut.v@.len() as nat;
     let mut out: Vec<MEventX> = Vec::new();
@@ -632,14 +638,14 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
             mu == ut.v@.len(),
             m <= w + 1,
             mu <= w + 1,
-            tab_ok(&tb),
-            tab_ok(&ut),
+            tab_ok(tb),
+            tab_ok(ut),
             ut.v@.len() < UMAX,
-            k_ok(&k),
-            tabs_have(&tb, &ut, all),
+            k_ok(k),
+            tabs_have(tb, ut, all),
             i <= len,
             env_ok(env@, cur@, m),
-            uids_ok(&ut, env@),
+            uids_ok(ut, env@),
             env@.len() <= vsz(all, i as int) + 1,
             forall|q: int| 0 <= q < marks@.len() ==> #[trigger] marks@[q] <= env@.len(),
             forall|q1: int, q2: int| 0 <= q1 < q2 < marks@.len() ==> #[trigger] marks@[q1] <= #[trigger] marks@[q2],
@@ -673,11 +679,11 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                     assert(s[0] == TEvent::Start(n@, ra));
                     lemma_ev_start(qnames_check(), e, mk, s, n@, ra);
                     assert(pruvo_spec::namespaces::qnames_at(e2, n@, ra));
-                    assert(crate::nstag::atts_ok(&tb, ra)) by {
+                    assert(crate::nstag::atts_ok(tb, ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
                     }
-                    assert(crate::nstag::vals_ok(&ut, ra)) by {
+                    assert(crate::nstag::vals_ok(ut, ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
                     }
@@ -688,7 +694,7 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                 }
                 let mark = env.len();
                 let ghost env1 = env@;
-                let Ghost(c1) = crate::nstag::declare(&tb, &ut, &mut env, &mut cur, a.as_slice());
+                let Ghost(c1) = crate::nstag::declare(tb, ut, &mut env, &mut cur, a.as_slice());
                 proof {
                     assert(envv(tb.u@, tb.v@, env@) == e2);
                     assert(e2.len() == env@.len()) by {
@@ -704,8 +710,8 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                     assert(env1.subrange(0, env1.len() as int) =~= env1);
                     assert(scopes@[tl]@ == wu(env@.subrange(0, mark as int), m, mark as int));
                 }
-                let (name, Ghost(c2)) = qname_model(&tb, env.as_slice(), cur.as_slice(), n.as_slice(), true);
-                let (pa, da, Ghost(c3)) = att_models(&tb, &k, env.as_slice(), cur.as_slice(), a.as_slice());
+                let (name, Ghost(c2)) = qname_model(tb, env.as_slice(), cur.as_slice(), n.as_slice(), true);
+                let (pa, da, Ghost(c3)) = att_models(tb, k, env.as_slice(), cur.as_slice(), a.as_slice());
                 // A tag that declares nothing shares its parent's lists (decision 0028). Either way
                 // the two lists cost two steps, two clones or two `Rc::new`, charged below.
                 let (l2, sc, Ghost(c4)) = if env.len() == mark && !ins.is_empty() {
@@ -721,7 +727,7 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                     }
                     (scopes[scopes.len() - 1].clone(), ins[ins.len() - 1].clone(), Ghost(0nat))
                 } else {
-                    let (l2, sc, Ghost(c4)) = crate::nsscope::scope_next(&tb, env.as_slice(), cur.as_slice(), scopes[scopes.len() - 1].as_slice(), mark);
+                    let (l2, sc, Ghost(c4)) = crate::nsscope::scope_next(tb, env.as_slice(), cur.as_slice(), scopes[scopes.len() - 1].as_slice(), mark);
                     (Rc::new(l2), Rc::new(sc), Ghost(c4))
                 };
                 proof {
@@ -792,7 +798,7 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
                     let Ghost(c1) = unbind_to(&mut env, &mut cur, top, Ghost(m));
                     proof {
                         assert(env@ == env0.subrange(0, top as int));
-                        assert(uids_ok(&ut, env@)) by {
+                        assert(uids_ok(ut, env@)) by {
                             reveal(uids_ok);
                             assert forall|q: int| 0 <= q < env@.len() implies env@[q] == env0[q] by {}
                         }
@@ -909,16 +915,19 @@ pub fn ns_pass(v: &[EventX]) -> (r: NsOut)
 
 /// **The model element of the tree `e`, as events** (`namespaces::ns_root`), from its events `v`,
 /// when its names are `QName`s (`namespaces::tree_qnames`).
-pub fn ns_root_of(v: &[EventX], Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: NsOut)
+pub fn ns_root_of(v: &[EventX], t: &NsTabs, Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: NsOut)
     requires
         evv(v@) == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
         pruvo_spec::namespaces::tree_qnames(e),
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
+        tabs_ok(t, evv(v@)),
+        t.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
+        t.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
     ensures
         mevs(r.0@) == ser_mnode(pruvo_spec::model::Node::Element(pruvo_spec::namespaces::ns_root(e))),
         r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
-        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)) + pk(r.2@, r.3@, evv(v@), v@.len() as int) + 50 * mevs_size(mevs(r.0@)) + 3,
+        r.1@ <= state_cost(vsz(evv(v@), v@.len() as int)) + pk(r.2@, r.3@, evv(v@), v@.len() as int) + 50 * mevs_size(mevs(r.0@)) + 3,
 {
     proof {
         lemma_ev_tree(qnames_check(), evv(v@), e);
@@ -929,7 +938,7 @@ pub fn ns_root_of(v: &[EventX], Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -
         let me = ser_mnode(pruvo_spec::model::Node::Element(pruvo_spec::namespaces::ns_root(e)));
         assert(me + Seq::<MEvent>::empty() =~= me);
     }
-    ns_pass(v)
+    ns_pass(v, t)
 }
 
 } // verus!

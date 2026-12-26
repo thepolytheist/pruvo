@@ -6,7 +6,7 @@
 mod common;
 
 use pruvo_parser::cascade::upto_limits_x;
-use pruvo_parser::nsx::nsc_violation_of;
+use pruvo_parser::nsx::{ns_tables, nsc_violation_of};
 use pruvo_parser::ptstage::tree_x;
 use pruvo_spec::expansion::Budget;
 use pruvo_spec::interp::namespaces::nsc_violation_x;
@@ -32,7 +32,8 @@ fn agree(t: &[u32]) -> Option<Option<&'static str>> {
     let (sk, x) = (up.skel?, up.st?);
     let (w, _, _, _, _) = tree_x(t, &sk, BUDGET, x, Ghost::assume_new());
     let (evs, _) = w.out?;
-    let (got, _, _, _) = nsc_violation_of(&evs, Ghost::assume_new());
+    let (tabs, _) = ns_tables(&evs);
+    let (got, _, _, _) = nsc_violation_of(&evs, &tabs, Ghost::assume_new());
     let want = nsc_violation_x(&evs);
     assert_eq!(
         got.map(|r| r.id()),

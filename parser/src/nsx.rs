@@ -32,13 +32,34 @@ use vstd::prelude::*;
 
 verus! {
 
-/// The tables and the scope the pass starts from.
-pub struct NsSetup {
+/// **The tables both namespace passes read**, built once for a document: the declared prefixes
+/// and `xml`, the namespace names bound and `xml`'s, the reserved names, and the indices of `xml`
+/// and of its namespace name.
+pub struct NsTabs {
     pub tb: Names,
     pub ut: Names,
     pub k: NsK,
-    pub env: Vec<Bx>,
-    pub cur: Vec<usize>,
+    pub xid: usize,
+    pub uid: usize,
+}
+
+/// The tables are those of the events `e`, and the indices `xml`'s.
+pub open spec fn tabs_ok(t: &NsTabs, e: Seq<TEvent>) -> bool {
+    &&& tab_ok(&t.tb)
+    &&& tab_ok(&t.ut)
+    &&& t.tb.v@.len() < UMAX
+    &&& t.ut.v@.len() < UMAX
+    &&& k_ok(&t.k)
+    &&& tabs_have(&t.tb, &t.ut, e)
+    &&& t.xid < t.tb.v@.len()
+    &&& nm(t.tb.u@, t.tb.v@, t.xid as int) == pruvo_spec::grammar::str("xml")
+    &&& t.uid < t.ut.v@.len()
+    &&& nm(t.ut.u@, t.ut.v@, t.uid as int) == t.k.xml_ns@
+}
+
+/// What starting a pass's scope from the tables may cost, on events that weigh `w`.
+pub open spec fn state_cost(w: nat) -> nat {
+    2 * w + 170
 }
 
 /// Every prefix and every namespace name a start tag among the events `e` declares is in its
@@ -55,19 +76,6 @@ pub open spec fn tabs_have(tb: &Names, ut: &Names, e: Seq<TEvent>) -> bool {
 pub open spec fn setup_cost(w: nat) -> nat {
     let n = w + 40;
     2 * crate::sortnames::sort_bound(3 * n, n) + 80 * n + 500
-}
-
-/// The setup is what the pass starts from.
-pub open spec fn setup_ok(s: &NsSetup, e: Seq<TEvent>) -> bool {
-    &&& tab_ok(&s.tb)
-    &&& tab_ok(&s.ut)
-    &&& s.ut.v@.len() < UMAX
-    &&& k_ok(&s.k)
-    &&& env_ok(s.env@, s.cur@, s.tb.v@.len())
-    &&& uids_ok(&s.ut, s.env@)
-    &&& envv(s.tb.u@, s.tb.v@, s.env@) == root_env()
-    &&& s.env@.len() == 1
-    &&& tabs_have(&s.tb, &s.ut, e)
 }
 
 /// The merge sort's depth is no more than the count.
@@ -118,18 +126,19 @@ proof fn lemma_dt_cost(sp: Seq<crate::atts::Att>, ul: nat, n: nat)
     crate::nsstart::lemma_sort_mono(crate::sortnames::wrange(sp, 0, sp.len() as int), sp.len(), 3 * n, n);
 }
 
-/// **The tables and the scope the pass starts from**: the declared prefixes and `xml`, the
-/// namespace names bound and `xml`'s, the reserved names, and `xml` bound.
+/// **The tables both passes read** (`NsTabs`): the declared prefixes and `xml`, the namespace
+/// names bound and `xml`'s, the reserved names, and where `xml` and its name are. Built once for a
+/// document; each pass then starts its scope from them with `ns_state`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
-pub fn ns_setup(v: &[EventX]) -> (r: (NsSetup, Ghost<nat>))
+pub fn ns_tables(v: &[EventX]) -> (r: (NsTabs, Ghost<nat>))
     requires
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
     ensures
-        setup_ok(&r.0, evv(v@)),
+        tabs_ok(&r.0, evv(v@)),
         r.0.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
         r.0.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
-        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)),
+        r.1@ + state_cost(vsz(evv(v@), v@.len() as int)) <= setup_cost(vsz(evv(v@), v@.len() as int)),
 {
     let ghost e = evv(v@);
     let ghost w = vsz(e, v@.len() as int);
@@ -200,34 +209,9 @@ pub fn ns_setup(v: &[EventX]) -> (r: (NsSetup, Ghost<nat>))
             (0, 0)
         },
     };
-    let m = tb.v.len();
-    let mut cur: Vec<usize> = Vec::new();
-    let mut i: usize = 0;
-    while i <= m
-        invariant
-            m == tb.v@.len(),
-            m < UMAX,
-            i <= m + 1,
-            cur@.len() == i,
-            forall|q: int| 0 <= q < i ==> cur@[q] == NONE,
-        decreases m + 1 - i,
-    {
-        cur.push(NONE);
-        i += 1;
-    }
-    let mut env: Vec<Bx> = Vec::new();
     proof {
-        assert(env_ok(env@, cur@, m as nat));
-    }
-    let (copy, Ghost(c9)) = crate::rtext::copy_span(k.xml_ns.as_slice(), 0, 36);
-    let Ghost(c10) = bind(&mut env, &mut cur, xid, std::rc::Rc::new(copy), uid, Ghost(m as nat));
-    proof {
-        assert(env@.len() == 1);
+        reveal_strlit("xml");
         assert(nm(tb.u@, tb.v@, xid as int) == pruvo_spec::grammar::str("xml"));
-        assert(envv(tb.u@, tb.v@, env@) =~= root_env());
-        assert(uids_ok(&ut, env@)) by {
-            assert(nm(ut.u@, ut.v@, uid as int) == env@[0].uri@);
-        }
         crate::sortnames::lemma_clog_mono(tb.v@.len() as nat, n);
         crate::sortnames::lemma_clog_mono(ut.v@.len() as nat, n);
         assert(c7 <= (crate::sortnames::clog(n) + 1) * 7 + 1) by (nonlinear_arith)
@@ -244,7 +228,51 @@ pub fn ns_setup(v: &[EventX]) -> (r: (NsSetup, Ghost<nat>))
             lemma_clog_le(n);
         }
     }
-    (NsSetup { tb, ut, k, env, cur }, Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + 2 * m + 4) as nat))
+    (NsTabs { tb, ut, k, xid, uid }, Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8) as nat))
+}
+
+/// **The scope a pass starts from**: `xml` bound at the root, every other prefix unbound.
+pub fn ns_state(t: &NsTabs, Ghost(e): Ghost<Seq<pruvo_spec::interp::content::Event>>) -> (r: (Vec<Bx>, Vec<usize>, Ghost<nat>))
+    requires
+        tabs_ok(t, e),
+    ensures
+        env_ok(r.0@, r.1@, t.tb.v@.len()),
+        uids_ok(&t.ut, r.0@),
+        envv(t.tb.u@, t.tb.v@, r.0@) == root_env(),
+        r.0@.len() == 1,
+        r.2@ <= 2 * t.tb.v@.len() + 168,
+{
+    let m = t.tb.v.len();
+    let mut cur: Vec<usize> = Vec::new();
+    let mut i: usize = 0;
+    while i <= m
+        invariant
+            m == t.tb.v@.len(),
+            m < UMAX,
+            i <= m + 1,
+            cur@.len() == i,
+            forall|q: int| 0 <= q < i ==> cur@[q] == NONE,
+        decreases m + 1 - i,
+    {
+        cur.push(NONE);
+        i += 1;
+    }
+    let mut env: Vec<Bx> = Vec::new();
+    proof {
+        assert(env_ok(env@, cur@, m as nat));
+        reveal_strlit("http://www.w3.org/XML/1998/namespace");
+    }
+    let (copy, Ghost(c9)) = crate::rtext::copy_span(t.k.xml_ns.as_slice(), 0, 36);
+    let Ghost(c10) = bind(&mut env, &mut cur, t.xid, std::rc::Rc::new(copy), t.uid, Ghost(m as nat));
+    proof {
+        assert(env@.len() == 1);
+        assert(t.k.xml_ns@.subrange(0, 36) =~= t.k.xml_ns@);
+        assert(envv(t.tb.u@, t.tb.v@, env@) =~= root_env());
+        assert(uids_ok(&t.ut, env@)) by {
+            assert(nm(t.ut.u@, t.ut.v@, t.uid as int) == env@[0].uri@);
+        }
+    }
+    (env, cur, Ghost((c9 + c10 + 2 * m + 4) as nat))
 }
 
 /// `ev_ok` at a start tag: the check of the tag in its scope, then the rest in that scope.
@@ -339,10 +367,13 @@ pub type NscOut = ((bool, bool, bool, bool), Ghost<nat>, Ghost<nat>, Ghost<nat>)
 #[verifier::spinoff_prover]
 #[verifier::rlimit(400)]
 #[allow(non_shorthand_field_patterns)]
-pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
+pub fn nsc_pass(v: &[EventX], t: &NsTabs) -> (r: NscOut)
     requires
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
         ev_ok(qnames_check(), root_env(), Seq::empty(), evv(v@)),
+        tabs_ok(t, evv(v@)),
+        t.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
+        t.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
     ensures
         r.0.0 == ev_ok(nsc_check(0), root_env(), Seq::empty(), evv(v@)),
         r.0.1 == ev_ok(nsc_check(1), root_env(), Seq::empty(), evv(v@)),
@@ -350,7 +381,7 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
         r.0.3 == ev_ok(nsc_check(3), root_env(), Seq::empty(), evv(v@)),
         r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
-        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,
+        r.1@ <= state_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,
 {
     hide(env_ok);
     hide(tab_ok);
@@ -363,8 +394,10 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
     let ghost all = evv(v@);
     let ghost len = v@.len() as int;
     let ghost w = vsz(all, len);
-    let (st, Ghost(c0)) = ns_setup(v);
-    let NsSetup { tb, ut, k, mut env, mut cur } = st;
+    let tb = &t.tb;
+    let ut = &t.ut;
+    let k = &t.k;
+    let (mut env, mut cur, Ghost(c0)) = ns_state(t, Ghost(evv(v@)));
     let ghost m = tb.v@.len() as nat;
     let ghost mu = ut.v@.len() as nat;
     let mut f: (bool, bool, bool, bool) = (true, true, true, true);
@@ -386,14 +419,14 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
             mu == ut.v@.len(),
             m <= w + 1,
             mu <= w + 1,
-            tab_ok(&tb),
-            tab_ok(&ut),
+            tab_ok(tb),
+            tab_ok(ut),
             ut.v@.len() < UMAX,
-            k_ok(&k),
-            tabs_have(&tb, &ut, all),
+            k_ok(k),
+            tabs_have(tb, ut, all),
             i <= len,
             env_ok(env@, cur@, m),
-            uids_ok(&ut, env@),
+            uids_ok(ut, env@),
             env@.len() <= vsz(all, i as int) + 1,
             forall|q: int| 0 <= q < marks@.len() ==> #[trigger] marks@[q] <= env@.len(),
             forall|q1: int, q2: int| 0 <= q1 < q2 < marks@.len() ==> #[trigger] marks@[q1] <= #[trigger] marks@[q2],
@@ -427,11 +460,11 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
                     lemma_ev_start(nsc_check(2), e, mk, s, n@, ra);
                     lemma_ev_start(nsc_check(3), e, mk, s, n@, ra);
                     assert(pruvo_spec::namespaces::qnames_at(e2, n@, ra));
-                    assert(crate::nstag::atts_ok(&tb, ra)) by {
+                    assert(crate::nstag::atts_ok(tb, ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
                     }
-                    assert(crate::nstag::vals_ok(&ut, ra)) by {
+                    assert(crate::nstag::vals_ok(ut, ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
                     }
@@ -440,7 +473,7 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
                     assert(wk(m, mu, all, i + 1) == wk(m, mu, all, i as int) + 8 + crate::nsstart::tag_cost(m, mu, n@, ra) + ra.len());
                 }
                 let mark = env.len();
-                let (g, Ghost(c1)) = crate::nsstart::start_tag(&tb, &ut, &k, &mut env, &mut cur, n.as_slice(), a.as_slice(), Ghost(e));
+                let (g, Ghost(c1)) = crate::nsstart::start_tag(tb, ut, k, &mut env, &mut cur, n.as_slice(), a.as_slice(), Ghost(e));
                 f = (f.0 && g.0, f.1 && g.1, f.2 && g.2, f.3 && g.3);
                 marks.push(mark);
                 proof {
@@ -476,7 +509,7 @@ pub fn nsc_pass(v: &[EventX]) -> (r: NscOut)
                 let Ghost(c1) = unbind_to(&mut env, &mut cur, top, Ghost(m));
                 proof {
                     assert(env@ == env0.subrange(0, top as int));
-                    assert(uids_ok(&ut, env@)) by {
+                    assert(uids_ok(ut, env@)) by {
                         reveal(uids_ok);
                         assert forall|q: int| 0 <= q < env@.len() implies env@[q] == env0[q] by {}
                     }
@@ -544,16 +577,19 @@ pub proof fn lemma_ev_tree(c: ElemCheck, all: Seq<TEvent>, e: pruvo_spec::tree::
 
 /// **The first namespace constraint the tree `e` breaks** (`namespaces::nsc_violation`), from its
 /// events `v`, when its names are `QName`s (`namespaces::tree_qnames`).
-pub fn nsc_violation_of(v: &[EventX], Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: (Option<Rule>, Ghost<nat>, Ghost<nat>, Ghost<nat>))
+pub fn nsc_violation_of(v: &[EventX], t: &NsTabs, Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: (Option<Rule>, Ghost<nat>, Ghost<nat>, Ghost<nat>))
     requires
         evv(v@) == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
         pruvo_spec::namespaces::tree_qnames(e),
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
+        tabs_ok(t, evv(v@)),
+        t.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
+        t.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
     ensures
         r.0 == pruvo_spec::namespaces::nsc_violation(e),
         r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
-        r.1@ <= setup_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,
+        r.1@ <= state_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,
 {
     proof {
         lemma_ev_tree(qnames_check(), evv(v@), e);
@@ -562,7 +598,7 @@ pub fn nsc_violation_of(v: &[EventX], Ghost(e): Ghost<pruvo_spec::tree::RawEleme
         lemma_ev_tree(nsc_check(2), evv(v@), e);
         lemma_ev_tree(nsc_check(3), evv(v@), e);
     }
-    let (f, c, m, mu) = nsc_pass(v);
+    let (f, c, m, mu) = nsc_pass(v, t);
     let r = if !f.0 {
         Some(Rule::NscReservedPrefixesAndNamespaceNames)
     } else if !f.1 {

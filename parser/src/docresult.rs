@@ -206,15 +206,17 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
             reveal(stage_sizes_ok);
         }
     }
-    let (v, Ghost(c2), Ghost(m1), Ghost(mu1)) = crate::nsx::nsc_violation_of(evs.as_slice(), Ghost(e));
+    // The namespace stages' tables, built once and read by both (decision 0029's follow-up).
+    let (tabs, Ghost(ct)) = crate::nsx::ns_tables(evs.as_slice());
+    let (v, Ghost(c2), Ghost(m1), Ghost(mu1)) = crate::nsx::nsc_violation_of(evs.as_slice(), &tabs, Ghost(e));
     proof {
         lemma_nsc_rule(s0, e);
     }
     if let Some(rule) = v {
         let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2: 0, mu2: 0, ran: true, model: false, rs: 0 };
-        return (OutcomeX::NotWellFormed(rule), Ghost(c1 + c2), Ghost(tl));
+        return (OutcomeX::NotWellFormed(rule), Ghost(c1 + ct + c2), Ghost(tl));
     }
-    let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs.as_slice(), Ghost(e), Ghost(s0));
+    let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs.as_slice(), &tabs, Ghost(e), Ghost(s0));
     let ghost rs = crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(d.root@));
     let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2, mu2, ran: true, model: true, rs };
     proof {
@@ -222,7 +224,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         let dm = choose|dd: pruvo_spec::model::Document| #[trigger] pruvo_spec::docmodel::doc_model(s0, dd);
         assert(pruvo_spec::docmodel::doc_model(s0, dm));
     }
-    (OutcomeX::Accepted(d), Ghost(c1 + c2 + c3), Ghost(tl))
+    (OutcomeX::Accepted(d), Ghost(c1 + ct + c2 + c3), Ghost(tl))
 }
 
 /// **The outcome of the document `s0`** under the budget `b`, from its line-end-normalized text

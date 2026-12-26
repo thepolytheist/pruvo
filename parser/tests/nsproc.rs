@@ -7,6 +7,7 @@ mod common;
 
 use pruvo_parser::cascade::upto_limits_x;
 use pruvo_parser::nsproc::ns_root_of;
+use pruvo_parser::nsx::ns_tables;
 use pruvo_parser::ptstage::tree_x;
 use pruvo_spec::expansion::Budget;
 use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX, ns_events};
@@ -86,7 +87,8 @@ fn agree(t: &[u32]) -> Option<Vec<String>> {
     let (sk, x) = (up.skel?, up.st?);
     let (w, _, _, _, _) = tree_x(t, &sk, BUDGET, x, Ghost::assume_new());
     let (evs, _) = w.out?;
-    let (got, _, _, _) = ns_root_of(&evs, Ghost::assume_new());
+    let (tabs, _) = ns_tables(&evs);
+    let (got, _, _, _) = ns_root_of(&evs, &tabs, Ghost::assume_new());
     let got: Vec<String> = got.iter().map(key).collect();
     let want: Vec<String> = ns_events(&evs).iter().map(key).collect();
     assert_eq!(got, want, "document {:?}", s(t));
