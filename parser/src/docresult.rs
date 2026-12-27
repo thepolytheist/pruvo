@@ -216,7 +216,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2: 0, mu2: 0, ran: true, model: false, rs: 0 };
         return (OutcomeX::NotWellFormed(rule), Ghost(c1 + ct + c2), Ghost(tl));
     }
-    let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs.as_slice(), &tabs, Ghost(e), Ghost(s0));
+    let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs, &tabs, Ghost(e), Ghost(s0));
     let ghost rs = crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(d.root@));
     let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2, mu2, ran: true, model: true, rs };
     proof {

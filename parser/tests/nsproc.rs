@@ -88,9 +88,9 @@ fn agree(t: &[u32]) -> Option<Vec<String>> {
     let (w, _, _, _, _) = tree_x(t, &sk, BUDGET, x, Ghost::assume_new());
     let (evs, _) = w.out?;
     let (tabs, _) = ns_tables(&evs);
-    let (got, _, _, _) = ns_root_of(&evs, &tabs, Ghost::assume_new());
-    let got: Vec<String> = got.iter().map(key).collect();
     let want: Vec<String> = ns_events(&evs).iter().map(key).collect();
+    let (got, _, _, _) = ns_root_of(evs, &tabs, Ghost::assume_new());
+    let got: Vec<String> = got.iter().map(key).collect();
     assert_eq!(got, want, "document {:?}", s(t));
     Some(got)
 }

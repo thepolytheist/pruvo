@@ -4,6 +4,9 @@
 //! values of an attribute-list declaration (`expansion::attlist_decl_legal`).
 
 use crate::charref::char_ref;
+use crate::element::{Event, Kind};
+#[cfg(verus_only)]
+use crate::element::{event_ok, tiles};
 #[cfg(verus_only)]
 use crate::rtchecks::lemma_ssum_prefix;
 use crate::rtrefs::scan_p;
@@ -11,6 +14,8 @@ use crate::rtrefs::scan_p;
 use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use pruvo_spec::attlist::p_attlist_decl;
+#[cfg(verus_only)]
+use pruvo_spec::chardata::not_lt_amp;
 #[cfg(verus_only)]
 use pruvo_spec::element::p_element;
 #[cfg(verus_only)]
@@ -117,24 +122,125 @@ fn amp_hash(s: &[u32]) -> (r: (bool, Ghost<nat>))
     (found, Ghost((i + 1) as nat))
 }
 
+/// Whether some `&` in `t[i..j]` may be followed by `#`: `amp_hash` of the text between its longer
+/// runs of character data, which have no `&` (`evs` are its events), with the character after it.
+/// The shorter runs are read with what surrounds them, which is faster than stopping at each. At
+/// most `4 * (j - i) + 1` steps, as each event has a character.
+#[verifier::spinoff_prover]
+fn ev_amp_hash(t: &[u32], evs: &[Event], i: usize, j: usize) -> (r: (bool, Ghost<nat>))
+    requires
+        i <= j <= t@.len(),
+        tiles(t@, evs@, i as int, j as int),
+    ensures
+        !r.0 ==> no_amp_hash(t@.subrange(i as int, j as int)),
+        r.1@ <= 4 * (j - i) + 1,
+{
+    let ghost el = t@.subrange(i as int, j as int);
+    let mut q: usize = 0;
+    // Everything before `a` is read or is character data.
+    let mut a: usize = i;
+    let ghost mut cost: nat = 0;
+    proof {
+        crate::rtrefs::lemma_ev_places(t@, evs@, i as int, j as int, 0);
+    }
+    while q < evs.len()
+        invariant
+            i <= a <= j <= t@.len(),
+            tiles(t@, evs@, i as int, j as int),
+            q <= evs@.len() <= j - i,
+            q < evs@.len() ==> a <= evs@[q as int].start,
+            clean_to(t@, i as int, a as int, j as int),
+            cost <= q + 2 * (a - i),
+        decreases evs@.len() - q,
+    {
+        let e = evs[q];
+        proof {
+            crate::rtrefs::lemma_ev_places(t@, evs@, i as int, j as int, q as int);
+            assert(event_ok(t@, evs@[q as int]));
+            if q + 1 < evs@.len() {
+                assert(evs@[q as int].end == evs@[q + 1].start);
+            }
+            cost = cost + 1;
+        }
+        if matches!(e.kind, Kind::CharData) && e.end - e.start >= 64 {
+            let x = slice_subrange(t, a, e.start + 1);
+            let (h, Ghost(c)) = amp_hash(x);
+            proof {
+                cost = cost + c;
+            }
+            if h {
+                return (true, Ghost(cost));
+            }
+            proof {
+                lemma_clean_step(t@, i as int, a as int, e.start as int, e.end as int, j as int);
+            }
+            a = e.end;
+        }
+        q += 1;
+    }
+    let x = slice_subrange(t, a, j);
+    let (h, Ghost(c)) = amp_hash(x);
+    proof {
+        cost = cost + c;
+        if !h {
+            assert forall|k: int| 0 <= k && k + 1 < el.len() implies !(#[trigger] el[k] == 0x26 && el[k + 1] == 0x23) by {
+                assert(el[k] == t@[i + k]);
+                assert(el[k + 1] == t@[i + k + 1]);
+                if i + k >= a {
+                    assert(x@[i + k - a] == t@[i + k]);
+                    assert(x@[i + k - a + 1] == t@[i + k + 1]);
+                }
+            }
+        }
+    }
+    (h, Ghost(cost))
+}
+
+/// No `&` of `t[i..j]` before `a` is followed by `#`.
+spec fn clean_to(t: Seq<u32>, i: int, a: int, j: int) -> bool {
+    forall|k: int| i <= k < a && k + 1 < j ==> !(#[trigger] t[k] == 0x26 && t[k + 1] == 0x23)
+}
+
+/// `clean_to` past a run of character data `[p, e)`, from the text before it.
+proof fn lemma_clean_step(t: Seq<u32>, i: int, a: int, p: int, e: int, j: int)
+    requires
+        0 <= i <= a <= p < e <= j <= t.len(),
+        clean_to(t, i, a, j),
+        no_amp_hash(t.subrange(a, p + 1)),
+        forall|k: int| p <= k < e ==> not_lt_amp()(#[trigger] t[k]),
+    ensures
+        clean_to(t, i, e, j),
+{
+    let x = t.subrange(a, p + 1);
+    assert forall|k: int| i <= k < e && k + 1 < j implies !(#[trigger] t[k] == 0x26 && t[k + 1] == 0x23) by {
+        if k >= p {
+            assert(not_lt_amp()(t[k]));
+        } else if k >= a {
+            assert(x[k - a] == t[k]);
+            assert(x[k - a + 1] == t[k + 1]);
+        }
+    }
+}
+
 /// Every character reference of the document element `t[i..j]` is to a legal character
 /// (`element_char_refs`): its character references (`scan_p` with `cr`), then each one's value
-/// (`charref::char_ref`). At most `9 * (j - i) + 3` steps.
+/// (`charref::char_ref`). At most `12 * (j - i) + 3` steps. `evs` are the element's events.
 #[verifier::spinoff_prover]
-pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
+pub fn elem_legal(t: &[u32], i: usize, j: usize, evs: &[Event]) -> (res: (bool, Ghost<nat>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
+        tiles(t@, evs@, i as int, j as int),
     ensures
         res.0 == forall|cs: Seq<RefT>, k: int|
             #[trigger] element_char_refs()(t@.subrange(i as int, j as int), cs) && 0 <= k < cs.len() ==> wfc_legal_character(
                 #[trigger] cs[k].1,
             ),
-        res.1@ <= 9 * (j - i) + 3,
+        res.1@ <= 12 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
     // A text with no `&#` has no character reference to check (the usual case).
-    let (h, Ghost(ch)) = amp_hash(el);
+    let (h, Ghost(ch)) = ev_amp_hash(t, evs, i, j);
     if !h {
         proof {
             assert(el@ == t@.subrange(i as int, j as int));
@@ -168,7 +274,7 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
             forall|q: int| 0 <= q < k ==> wfc_legal_character(#[trigger] cs[q].1),
             0 <= cost <= 2 * ssum(sp@.subrange(0, k as int)) + 3 * k,
             c0 <= 3 * el@.len() + 1,
-            ch <= el@.len() + 1,
+            ch <= 4 * el@.len() + 1,
         decreases sp@.len() - k,
     {
         let (_, s, e) = sp[k];

@@ -559,7 +559,7 @@ pub type NsOut = (Vec<MEventX>, Ghost<nat>, Ghost<nat>, Ghost<nat>);
 #[verifier::spinoff_prover]
 #[verifier::rlimit(400)]
 #[allow(non_shorthand_field_patterns)]
-pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
+pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
     requires
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
         ev_ok(qnames_check(), root_env(), Seq::empty(), evv(v@)),
@@ -603,6 +603,7 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
     let root: Rc<Vec<usize>> = Rc::new(vec![0]);
     let mut scopes: Vec<Rc<Vec<usize>>> = vec![root];
     let mut ins: Vec<Rc<Vec<BS>>> = Vec::new();
+    let mut rest = v;
     let mut i: usize = 0;
     let ghost mut cost: nat = c0 + 2 + v@.len();
     proof {
@@ -628,8 +629,10 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
         assert(scopes_ok(scopes@, marks@, env@, m));
         assert(ins_ok(ins@, marks@, tb.u@, tb.v@, env@));
     }
-    while i < v.len()
+    while i < rest.len()
         invariant
+            rest@.len() == v@.len(),
+            forall|q: int| i <= q < len ==> #[trigger] rest@[q] == v@[q],
             all == evv(v@),
             len == v@.len(),
             all.len() == len,
@@ -672,7 +675,11 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
             }
             reveal_with_fuel(ns_out, 1);
         }
-        match &v[i] {
+        // The event is taken out of the list, so its text moves to the model event.
+        let mut x0 = EventX::End;
+        core::mem::swap(&mut rest[i], &mut x0);
+        assert(x0 == v@[i as int]);
+        match x0 {
             EventX::Start(n, a) => {
                 let ghost ra = attxs(a@);
                 let ghost e2 = e + decls_of(ra);
@@ -843,17 +850,13 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
                     assert(pk(m, mu, all, i + 1) == pk(m, mu, all, i as int) + 8);
                 }
                 if !t.is_empty() {
-                    let (c, Ghost(c1)) = crate::rtext::copy_span(t.as_slice(), 0, t.len());
-                    proof {
-                        assert(c@ =~= t@);
-                    }
-                    out.push(MEventX::Text(c));
+                    out.push(MEventX::Text(t));
                     proof {
                         lemma_mevs_push(o0, out@.last());
                         assert(mevs(out@) + ns_out(e, mk, s1) =~= mevs(o0) + ns_out(e, mk, s));
                         lemma_mevs_size_push(mevs(o0), MEvent::Text(t@));
                         reveal(mev_size);
-                        cost = cost + c1 + 2;
+                        cost = cost + 2;
                     }
                 } else {
                     proof {
@@ -867,18 +870,14 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
                     lemma_ev_other(qnames_check(), e, mk, s);
                     assert(pk(m, mu, all, i + 1) == pk(m, mu, all, i as int) + 8);
                 }
-                let (x, Ghost(c1)) = crate::rtext::copy_span(c.as_slice(), 0, c.len());
-                proof {
-                    assert(x@ =~= c@);
-                }
-                out.push(MEventX::Comment(x));
+                out.push(MEventX::Comment(c));
                 proof {
                     lemma_mevs_push(o0, out@.last());
                     assert(mevs(out@) + ns_out(e, mk, s1) =~= mevs(o0) + ns_out(e, mk, s));
                     lemma_mevs_size_push(mevs(o0), MEvent::Misc(pruvo_spec::model::Misc::Comment(c@)));
                     reveal(mev_size);
                     reveal(crate::theorems::misc_size);
-                    cost = cost + c1 + 2;
+                    cost = cost + 2;
                 }
             },
             EventX::Pi(t, d) => {
@@ -887,20 +886,14 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
                     lemma_ev_other(qnames_check(), e, mk, s);
                     assert(pk(m, mu, all, i + 1) == pk(m, mu, all, i as int) + 8);
                 }
-                let (x, Ghost(c1)) = crate::rtext::copy_span(t.as_slice(), 0, t.len());
-                let (y, Ghost(c2)) = crate::rtext::copy_span(d.as_slice(), 0, d.len());
-                proof {
-                    assert(x@ =~= t@);
-                    assert(y@ =~= d@);
-                }
-                out.push(MEventX::Pi(x, y));
+                out.push(MEventX::Pi(t, d));
                 proof {
                     lemma_mevs_push(o0, out@.last());
                     assert(mevs(out@) + ns_out(e, mk, s1) =~= mevs(o0) + ns_out(e, mk, s));
                     lemma_mevs_size_push(mevs(o0), MEvent::Misc(pruvo_spec::model::Misc::ProcessingInstruction { target: t@, data: d@ }));
                     reveal(mev_size);
                     reveal(crate::theorems::misc_size);
-                    cost = cost + c1 + c2 + 2;
+                    cost = cost + 2;
                 }
             },
         }
@@ -916,7 +909,7 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
 
 /// **The model element of the tree `e`, as events** (`namespaces::ns_root`), from its events `v`,
 /// when its names are `QName`s (`namespaces::tree_qnames`).
-pub fn ns_root_of(v: &[EventX], t: &NsTabs, Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: NsOut)
+pub fn ns_root_of(v: Vec<EventX>, t: &NsTabs, Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: NsOut)
     requires
         evv(v@) == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
         pruvo_spec::namespaces::tree_qnames(e),

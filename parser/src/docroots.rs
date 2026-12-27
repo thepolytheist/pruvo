@@ -8,6 +8,7 @@
 use crate::badnames::Names;
 #[cfg(verus_only)]
 use crate::bind::NONE;
+use crate::element::Event;
 #[cfg(verus_only)]
 use crate::gebinds::ge_declares;
 use crate::getab::GeTab;
@@ -19,9 +20,9 @@ use crate::rgraph::{
     edges_ok, esum, graph_at, lemma_edge_declared, lemma_graph_path, lemma_node_inj, lemma_node_of,
     names_ok, node, node_ok, path_ctx, rw, tab_ok,
 };
-use crate::rtrefs::scan_p;
+use crate::rtrefs::scan_ev;
 #[cfg(verus_only)]
-use crate::rtrefs::{el_spans, spans_view, ssum};
+use crate::rtrefs::{cd_quiet, el_spans, spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
@@ -124,14 +125,19 @@ fn has_amp(s: &[u32]) -> (r: (bool, Ghost<nat>))
 }
 
 /// The document element's references, as spans (`scan_p`): none when it has no `&`, which a search
-/// for one that compares several characters at a time finds sooner than the scan.
-fn el_refs(el: &[u32]) -> (out: (crate::rtrefs::Spans, Ghost<nat>))
+/// for one that compares several characters at a time finds sooner than the scan. The scan passes over
+/// the character data among the element's events `evs`, whose text starts at place `i`.
+fn el_refs(el: &[u32], evs: &[Event], i: usize) -> (out: (crate::rtrefs::Spans, Ghost<nat>))
+    requires
+        cd_quiet(el@, evs@, i as int),
+        evs@.len() <= el@.len(),
+        i + el@.len() <= usize::MAX,
     ensures
         spans_view(el@, out.0@) == scan(false, Sc::Content, el@).1,
         forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= el@.len(),
         out.0@.len() <= el@.len(),
         0 <= ssum(out.0@) && ssum(out.0@) + out.0@.len() <= el@.len(),
-        out.1@ <= 5 * el@.len() + 1,
+        out.1@ <= 6 * el@.len() + 1,
 {
     let (amp, Ghost(c)) = has_amp(el);
     if !amp {
@@ -142,7 +148,7 @@ fn el_refs(el: &[u32]) -> (out: (crate::rtrefs::Spans, Ghost<nat>))
         }
         return (sp, Ghost(c + 1));
     }
-    let (sp, Ghost(c0)) = scan_p(el, ScX::Content, false);
+    let (sp, Ghost(c0)) = scan_ev(el, ScX::Content, false, evs, i);
     (sp, Ghost(c + c0))
 }
 
@@ -150,11 +156,12 @@ fn el_refs(el: &[u32]) -> (out: (crate::rtrefs::Spans, Ghost<nat>))
 /// references: a scan of the element, and a lookup per reference. The scan's spans are handed back
 /// for the stages that read the element's references again.
 #[allow(unused_variables)]
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn doc_roots(
     t: &[u32],
     i: usize,
     j: usize,
+    evs: &[Event],
     nl: &Names,
     ids: &[usize],
     g: &GeTab,
@@ -163,6 +170,7 @@ pub fn doc_roots(
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
+        crate::element::tiles(t@, evs@, i as int, j as int),
         tab_ok(g, pre),
         names_ok(nl, ids@, g, pre),
         g.gnm@.len() < usize::MAX / 2,
@@ -174,10 +182,13 @@ pub fn doc_roots(
         res.0@.len() <= j - i,
         res.0@.len() <= res.3@.len(),
         crate::rgraph::rs_ok(nl, t@.subrange(i as int, j as int), res.3@, res.4@),
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 8 * (j - i) + 3,
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 9 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
-    let (sp, Ghost(c0)) = el_refs(el);
+    proof {
+        crate::rtrefs::lemma_cd_quiet(t@, evs@, i as int, j as int);
+    }
+    let (sp, Ghost(c0)) = el_refs(el, evs, i);
     let ghost ns = spans_view(el@, sp@);
     proof {
         lemma_refs_scan();

@@ -108,14 +108,7 @@ fn agree(t: &[u32]) -> Option<String> {
     let (w, _, _, _, _) = tree_x(t, &sk, BUDGET, x, Ghost::assume_new());
     let (evs, _) = w.out?;
     let (tabs, _) = ns_tables(&evs);
-    let (got, _, _, _) = doc_model_of(
-        t,
-        &sk,
-        &evs,
-        &tabs,
-        Ghost::assume_new(),
-        Ghost::assume_new(),
-    );
+    let (got, _, _, _) = doc_model_of(t, &sk, evs, &tabs, Ghost::assume_new(), Ghost::assume_new());
     assert_eq!(key(&got), key(&want), "document {:?}", s(t));
     Some(key(&got))
 }

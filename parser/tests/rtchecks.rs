@@ -45,6 +45,7 @@ fn both(t: &[u32]) -> Option<([bool; 7], [bool; 7])> {
         t,
         i,
         j,
+        s.body.events.as_slice(),
         &gr,
         &rts,
         &gn.names,

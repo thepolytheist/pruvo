@@ -77,10 +77,10 @@ proof fn lemma_cost(
         c0 <= dtdb_cost(t, s, b),
         cl <= 414 * o.len() + 882,
         cg <= crate::xresult::graph_cost(d, xg),
-        cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 8 * (s.body.el_end
+        cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 9 * (s.body.el_end
             - s.body.el_start) + 3,
         cd <= crate::xresult::decl_cost(t, s, d, rg),
-        ce <= 9 * (s.body.el_end - s.body.el_start) + 3,
+        ce <= 12 * (s.body.el_end - s.body.el_start) + 3,
         c2 <= crate::xoutcome::limits_cost(t, s, o, d, xg),
     ensures
         c0 + cl + cg + cr + cd + ce + c2 + 1 <= crate::xoutcome::xr_cost(t, s, b, o, d, xg, rg),
@@ -132,6 +132,7 @@ proof fn lemma_el(t: Seq<u32>, s: Skeleton)
         s.body.el_start <= s.body.el_end <= t.len(),
         pruvo_spec::element::p_element()(t.subrange(s.body.el_start as int, s.body.el_end as int)),
         skeleton_ok(t, s),
+        crate::element::tiles(t, s.body.events@, s.body.el_start as int, s.body.el_end as int),
         s.doctype is None,
 {
     crate::check::lemma_subset_of(t, s);
@@ -245,7 +246,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
     proof {
         lemma_graph_facts(&d, o@, &xg0, bs);
     }
-    let (roots, Ghost(ns), Ghost(cr), sp, rs) = crate::docroots::doc_roots(t, i, j, &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
+    let (roots, Ghost(ns), Ghost(cr), sp, rs) = crate::docroots::doc_roots(t, i, j, s.body.events.as_slice(), &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
     let (ex, decl, _dd, rg, Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp, (&xg0.gn.names, rs.as_slice()));
     let ghost gc0 = crate::xresult::graph_cost(&d, &xg0);
     let xg = crate::xresult::with_roots(xg0, roots, sp, rs, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
@@ -270,7 +271,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         lemma_ed_nd(t@, *s, ns, ex, decl);
     }
     let ed = ex || decl;
-    let (le, Ghost(ce)) = crate::legal::elem_legal(t, i, j);
+    let (le, Ghost(ce)) = crate::legal::elem_legal(t, i, j, s.body.events.as_slice());
     if !le {
         proof {
             crate::xoutcome::lemma_limits_cost_nonneg_pub(t@, *s, o@, &d, &xg);

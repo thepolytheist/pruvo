@@ -448,7 +448,7 @@ pub open spec fn ref_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg
     let wu = wrange(xg.unp.v@, 0, xg.unp.v@.len() as int);
     let wx = wrange(xg.ext.v@, 0, xg.ext.v@.len() as int);
     let rs = dtd_roots(d.sa, sub_x(t, skel_subset(s)));
-    graph_cost(d, xg) + (lg + 1) * (5 * el + 2 * wu + 2 * wx) + 9 * el + 1008 * w + 32 * rts.len() + 2 * xg.unp.v@.len() + 2
+    graph_cost(d, xg) + (lg + 1) * (5 * el + 2 * wu + 2 * wx) + 10 * el + 1008 * w + 32 * rts.len() + 2 * xg.unp.v@.len() + 2
         * xg.ext.v@.len() + 23 + rt_switch_count(rts, rts.len() as int) * (20 * rts.len() + 10 * w + 5) + 405 * o.len() + 20
         * rs.len() + roots_with_refs(rs, rs.len() as int) * root_bound(n as nat, l, tv.len(), w, o.len() as int) + 18
 }
@@ -510,6 +510,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         t,
         i,
         j,
+        s.body.events.as_slice(),
         &xg.gr,
         xg.rts.as_slice(),
         &xg.gn.names,
@@ -710,7 +711,7 @@ pub fn decl_checks(
 
 /// The cost of `legal_checks`.
 pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton) -> int {
-    418 * sub_x(t, skel_subset(s)).len() + 9 * (s.body.el_end - s.body.el_start) + 905
+    418 * sub_x(t, skel_subset(s)).len() + 12 * (s.body.el_end - s.body.el_start) + 905
 }
 
 /// Legal Character on the internal subset (`r.0`) and on the document element's character
@@ -746,7 +747,7 @@ pub fn legal_checks(t: &[u32], s: &Skeleton) -> (r: (bool, bool, Ghost<nat>))
         assert(x@ =~= xs);
     }
     let (lx, Ghost(c0)) = text_legal(x);
-    let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end);
+    let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end, s.body.events.as_slice());
     (lx, le, Ghost((c0 + c2 + 1) as nat))
 }
 

@@ -11,11 +11,12 @@ mod common;
 use pruvo_parser::doctype::rec_markupdecl;
 use pruvo_parser::legal::elem_legal;
 use pruvo_parser::rtitems::{text_legal, text_legal_vec};
+use pruvo_parser::rtrefs::{scan_ev, scan_p};
 use pruvo_parser::skeleton::Part;
 use pruvo_spec::interp::expansion::is_int_subset_legal_chars;
 use pruvo_spec::interp::params::{ReadX, dtd_roots_x};
 use pruvo_spec::interp::refgraph::char_refs_ok;
-use pruvo_spec::interp::refscan::element_char_refs_of;
+use pruvo_spec::interp::refscan::{ScX, element_char_refs_of};
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -35,7 +36,7 @@ fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
     let (s, _) = pruvo_parser::document::rec_document(t);
     let s = s?;
     let (i, j) = (s.body.el_start, s.body.el_end);
-    let (ours_e, _) = elem_legal(t, i, j);
+    let (ours_e, _) = elem_legal(t, i, j, s.body.events.as_slice());
     let cs = element_char_refs_of(&t[i..j]).expect("an element has its character references");
     let want_e = char_refs_ok(&cs);
     let sub = s
@@ -87,6 +88,48 @@ fn agree(t: &[u32]) -> Option<(bool, Option<bool>)> {
         assert_eq!(os, ws, "subset of {}", show(t));
     }
     Some((oe, sub.map(|p| p.0)))
+}
+
+/// Pieces of content around runs of text shorter and longer than those the search for `&#` passes
+/// over: the references found, read ahead by the events or not, and the legality of the character
+/// references are the spec's.
+#[test]
+fn long_runs_of_text() {
+    let pieces = [
+        "",
+        "&#65;",
+        "&#0;",
+        "&amp;",
+        "<b a='&#0;'/>",
+        "<b a='x &lt; y'>&gt;</b>",
+        "<!-- &#0; -->",
+        "<![CDATA[&#0;&amp;<]]>",
+        "<?p &#0;?>",
+    ];
+    for n in [1, 15, 16, 17, 63, 64, 65, 200] {
+        let run = "x#;".repeat(n)[..n].to_string();
+        for a in pieces {
+            for b in pieces {
+                for doc in [
+                    format!("<r>{a}{run}{b}</r>"),
+                    format!("<r>{run}{a}{b}{run}</r>"),
+                ] {
+                    let t = u(&doc);
+                    assert!(agree(&t).is_some(), "a document: {doc}");
+                    let (s, _) = pruvo_parser::document::rec_document(&t);
+                    let b = s.expect("a document").body;
+                    let el = &t[b.el_start..b.el_end];
+                    for cr in [false, true] {
+                        assert_eq!(
+                            scan_ev(el, ScX::Content, cr, &b.events, b.el_start).0,
+                            scan_p(el, ScX::Content, cr).0,
+                            "references of {doc}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]

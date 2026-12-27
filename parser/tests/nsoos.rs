@@ -54,6 +54,7 @@ fn agree(t: &[u32]) -> Option<(bool, bool, bool)> {
         t,
         s.body.el_start,
         s.body.el_end,
+        s.body.events.as_slice(),
         &xg.gn.names,
         xg.gn.ids.as_slice(),
         &d.ge,
