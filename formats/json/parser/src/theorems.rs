@@ -1,7 +1,8 @@
 //! The theorem statements of the JSON parser (`formats/json/docs/0002-theorems.md`), written before
-//! any proof. Nothing here is proven yet.
+//! any proof. `parse::parse` is proven to meet `parse_contract`, and `unique::lemma_value_unique`
+//! proves `value_unique`. The strict profile's `strict_contract` is not proven yet.
 //!
-//! The entry points will be
+//! The entry points, of which `strict` is still to be written, are
 //!
 //! ```text
 //! pub fn parse(x: &[u8], max_depth: usize) -> (r: (OutcomeX, Ghost<nat>))
@@ -56,9 +57,9 @@ pub open spec fn value_unique() -> bool {
         pruvo_json_spec::value::json_text_of(v)(s) && #[trigger] pruvo_json_spec::value::json_text_of(w)(s) ==> v == w
 }
 
-/// The constant of `t4b_work`. The PR with its proof sets the value once, by amending the decision
-/// record, and it is frozen from then on.
-pub const PARSE_WORK_C: u64 = 64;
+/// The constant of `t4b_work`. Set once, by the PR with its proof (record 0002, section 4), and
+/// frozen from then on.
+pub const PARSE_WORK_C: u64 = 16;
 
 /// **T4b, bounded work.** The parser takes a number of steps linear in the input's length, whatever
 /// the outcome. A step is one loop iteration or one recursive call, and allocating or growing a

@@ -65,7 +65,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |
 | `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values and their texts (`value.rs`), the outcome of any input (`outcome.rs`), the profile (`strict.rs`) and the rule IDs (`rules.rs`). `interp/` holds the proofs that the grammar and the values agree, and worked examples. It has no checker: JSON has one implementation, its parser (decision 0016) | yes |
-| `formats/json/parser/` (`pruvo-json`) | JSON's parser. So far only its result type (`result.rs`) and theorem statements (`theorems.rs`, [record 0002](formats/json/docs/0002-theorems.md)); nothing in them is proven yet | yes |
+| `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)). `utf8.rs`, `string.rs` and `number.rs` read the tokens and `parse.rs` is one loop with an explicit stack; `pos.rs`, `cont.rs`, `state.rs` and `unique.rs` are the proof, by what is left to read. `result.rs` and `theorems.rs` hold the result type and the frozen statements. The strict profile's statement is not proven yet. `tests/suite.rs` runs JSONTestSuite (`scripts/fetch-jsontestsuite.sh`) | yes |
 | `formats/json/docs/`, `formats/json/ledger/` | JSON's records, traceability and ledger. Formats after XML have one directory each ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
 | `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) one over the FFI shim's C entry points under AddressSanitizer (`capi`), and one over the preload library's, linked with the pinned libxml2 and checked against libxml2's own parse (`preload`) | n/a |
@@ -87,6 +87,7 @@ export PATH="$PWD/.verus/verus-x86-linux:$PATH"
 cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps (~25 s)
 cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI runs)
 scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into oracle/xmlts/
+scripts/fetch-jsontestsuite.sh          # fetch the pinned JSONTestSuite into formats/json/JSONTestSuite/
 scripts/fetch-libxml2.sh                # pinned libxml2, built into ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,
                                         # ~10 min the first time); writes docs/lxml.md
