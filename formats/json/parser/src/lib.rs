@@ -3,7 +3,7 @@
 //! strict profile, I-JSON (RFC 7493), is a check on the parsed value ([`strict::strict`]), proven to name
 //! the first rule the value breaks; [`names`] finds repeated names by sorting.
 //!
-//! [`utf8`] decodes the bytes; [`string`] and [`number`] read the tokens; [`parse`] is the loop over
+//! [`pruvo_core::interp::decode`] decodes the bytes; [`string`] and [`number`] read the tokens; [`parse`] is the loop over
 //! the characters. The proof is in [`pos`] (the grammar by position), [`cont`] (what is left to read
 //! and the value it leads to), [`state`] (the loop's invariant and depth) and [`unique`] (no text has
 //! two values).
@@ -21,4 +21,3 @@ pub mod strict;
 pub mod string;
 pub mod theorems;
 pub mod unique;
-pub mod utf8;

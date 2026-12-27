@@ -4,9 +4,9 @@
 #[cfg(verus_only)]
 use pruvo_core::grammar::*;
 #[cfg(verus_only)]
-use pruvo_core::interp::ends::{cat_split, lemma_cat_at};
-#[cfg(verus_only)]
 use pruvo_core::interp::grammar::lemma_star_class;
+#[cfg(verus_only)]
+pub use pruvo_core::interp::pos::*;
 #[cfg(verus_only)]
 use pruvo_json_spec::syntax::*;
 #[cfg(verus_only)]
@@ -14,37 +14,6 @@ use pruvo_json_spec::value::*;
 use vstd::prelude::*;
 
 verus! {
-
-/// `s[i..j]` matches `l`.
-pub open spec fn at(l: Lang, s: Seq<u32>, i: int, j: int) -> bool {
-    0 <= i <= j <= s.len() && l(s.subrange(i, j))
-}
-
-/// Where a match of `A B` splits.
-pub proof fn lemma_cut(a: Lang, b: Lang, s: Seq<u32>, i: int, j: int) -> (m: int)
-    requires
-        at(cat(a, b), s, i, j),
-    ensures
-        i <= m <= j,
-        at(a, s, i, m),
-        at(b, s, m, j),
-{
-    lemma_cat_at(a, b, s, i, j);
-    let m = choose|m: int| #[trigger] cat_split(a, b, s, i, m, j);
-    m
-}
-
-/// Two matches in a row are a match of `A B`.
-pub proof fn lemma_glue(a: Lang, b: Lang, s: Seq<u32>, i: int, m: int, j: int)
-    requires
-        at(a, s, i, m),
-        at(b, s, m, j),
-    ensures
-        at(cat(a, b), s, i, j),
-{
-    lemma_cat_at(a, b, s, i, j);
-    assert(cat_split(a, b, s, i, m, j));
-}
 
 /// One character.
 pub proof fn lemma_ch(c: u32, s: Seq<u32>, i: int, j: int)
