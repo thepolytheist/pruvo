@@ -11,7 +11,7 @@
 #[cfg(verus_only)]
 use crate::sizes::MAX_INPUT;
 use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_spec::interp::outcome::{OutcomeX, rejected_x};
 #[cfg(verus_only)]
 use pruvo_spec::normalize::le_norm;
 use vstd::prelude::*;
@@ -48,7 +48,7 @@ pub fn parse_exact(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
 {
     let (d, Ghost(c0)) = crate::decl::decode(x);
     match d {
-        Err(rule) => (OutcomeX::NotWellFormed(rule), Ghost(c0)),
+        Err(rule) => (rejected_x(rule), Ghost(c0)),
         Ok(s) => {
             let ghost s0 = s@;
             let (t, Ghost(c1)) = crate::normalize::le_norm_in_place(s);
@@ -141,7 +141,7 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
                         crate::theorems::WORK_C == 4194304,
                 ;
             }
-            (OutcomeX::NotWellFormed(rule), Ghost(c0))
+            (rejected_x(rule), Ghost(c0))
         },
         Ok(s) => {
             let ghost s0 = s@;

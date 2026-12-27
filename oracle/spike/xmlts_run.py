@@ -11,13 +11,16 @@ For each TEST of `oracle/xmlts/xmlconf.xml` and the catalogs it includes:
     not read them may give either verdict.
 - Namespaces in XML 1.0 is not specified yet. Tests from the namespace catalogs
   (`RECOMMENDATION` NS1.0 or NS1.0-errata1e) are compared, but reported apart.
+- An `Unsupported` outcome (decision 0031: the spec stopped at something v1 does not read, an
+  `OUT-OF-SCOPE` rule) is no verdict. It is counted and listed apart, neither an agreement nor a
+  disagreement, for every type of test.
 - Expected verdicts for a non-validating processor: `not-wf` must be rejected; `valid` and
   `invalid` must be accepted (validity is out of scope); `error` may go either way and is only
   recorded.
 
 Each document goes to the spec as its bytes: the spec's encoding layer (decision 0014) detects
-and decodes them, checks the encoding declaration, and rejects an encoding v1 does not read with
-`OUT-OF-SCOPE-ENCODING`, so the harness decodes nothing itself.
+and decodes them, checks the encoding declaration, and stops at an encoding v1 does not read with
+`OUT-OF-SCOPE-ENCODING` (unsupported), so the harness decodes nothing itself.
 
 Output (decision 0013, point 6): for an accepted `valid` or `invalid` test with an output file
 (`OUTPUT`), the spec's canonical form, which `suite_check.rs` prints after the verdict, must equal
@@ -32,7 +35,7 @@ report still prints.
 
 Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `pruvo_spec::rules::Rule`
 (from the compiled crate, `oracle/examples/rule_ids.rs`) with the number of tests in scope whose
-verdict names it.
+outcome names it.
 
 Pruvo's verdict is `oracle/examples/suite_check.rs`.
 Usage: python3 oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
@@ -147,18 +150,26 @@ def main():
     assert len(out) == len(rows)
     verdicts = [None] * len(rows)
     forms = [None] * len(rows)
+    named = [None] * len(rows)  # the rule ID the outcome names, if it names one
     for k, line in enumerate(out):
-        verdicts[k], _, form = line.partition("\t")
+        verdicts[k], _, rest = line.partition("\t")
         if verdicts[k] == "ok":
-            forms[k] = "".join(chr(int(h, 16)) for h in form.split())
+            forms[k] = "".join(chr(int(h, 16)) for h in rest.split())
+        else:
+            named[k] = rest if verdicts[k] == "unsupported" else verdicts[k]
     tally = collections.Counter()
     wrong = collections.defaultdict(list)
+    unsupported = []
     outputs = collections.Counter()
     wrong_out = []
-    for (t, path, _, base), v, form in zip(rows, verdicts, forms):
+    for (t, path, _, base), v, form, rule in zip(rows, verdicts, forms, named):
         kind = t.get("TYPE")
         ns = t.get("RECOMMENDATION", "XML1.0").startswith("NS")
         group = "namespaces" if ns else "xml"
+        if v == "unsupported":
+            tally[(group, kind, "unsupported")] += 1
+            unsupported.append((t.get("ID"), kind, rule, path.relative_to(SUITE.resolve())))
+            continue
         accepted = v == "ok"
         if kind == "error":
             tally[(group, "error", "accepted" if accepted else "rejected")] += 1
@@ -198,7 +209,11 @@ def main():
             wrong[(group, kind)].append((t.get("ID"), v, path.relative_to(SUITE.resolve()), " ".join((t.text or "").split())))
     print(f"tests compared: {len(rows)}  out of scope: {sum(oos.values())} {dict(oos)}")
     for key in sorted(tally):
-        print(f"  {key[0]:10} {key[1]:8} {key[2]:9} {tally[key]}")
+        print(f"  {key[0]:10} {key[1]:8} {key[2]:11} {tally[key]}")
+    if unsupported:
+        print(f"\nunsupported (no verdict): {len(unsupported)}")
+        for tid, kind, rule, p in unsupported:
+            print(f"  {tid:28} {kind:8} {rule:28} {p}")
     for key in sorted(wrong):
         print(f"\n{key[0]} {key[1]}: {len(wrong[key])} disagreements")
         by_rule = collections.Counter(v for _, v, _, _ in wrong[key])
@@ -207,8 +222,8 @@ def main():
             print(f"  {tid:28} {v:28} {p}  {desc[:100]}")
     ids = rule_ids()
     if ids:
-        seen = collections.Counter(v for v in verdicts if v in ids)
-        print(f"\nrule IDs named by a rejection: {len(seen)} of {len(ids)}")
+        seen = collections.Counter(r for r in named if r in ids)
+        print(f"\nrule IDs named by a rejection or an unsupported outcome: {len(seen)} of {len(ids)}")
         for rid in ids:
             print(f"  {rid:44} {seen[rid]}")
     print("\noutputs compared (accepted valid and invalid tests with an output file):")

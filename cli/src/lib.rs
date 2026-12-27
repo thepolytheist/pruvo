@@ -159,7 +159,7 @@ fn parse_and_write(
             }
             return None;
         }
-        Ok(OutcomeX::NotWellFormed(rule)) => rule.id().to_string(),
+        Ok(OutcomeX::NotWellFormed(rule) | OutcomeX::Unsupported(rule)) => rule.id().to_string(),
         Ok(OutcomeX::ResourceLimit(l)) => format!("resource limit: {}", limit_name(l)),
         Err(e) => e.to_string(),
     };

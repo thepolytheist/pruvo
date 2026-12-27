@@ -12,8 +12,8 @@ tools (`workers.py`), and for every disagreement:
    the output directory, for a person to triage. Nothing is filed in `ledger/` automatically.
 
 A timeout or crash of any tool is reported, not minimized, whatever the spec's verdict. Otherwise
-a document over the spec's expansion budget (`L`) is counted apart: the spec gives no verdict,
-so it is not a disagreement.
+a document over the spec's expansion budget (`L`), or one the spec does not support (`U`,
+decision 0031), is counted apart: the spec gives no verdict, so it is not a disagreement.
 
 Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p pruvo-oracle
 --example suite_check`.
@@ -186,14 +186,17 @@ def main():
                 tally["agree"] += 1
                 continue
             pat = pattern(results)
-            # A worker's failure is recorded whatever the spec's verdict, a limit included:
-            # the budget exempts only the comparison of verdicts.
+            # A worker's failure is recorded whatever the spec's outcome, a limit or an
+            # unsupported document included: those exempt only the comparison of verdicts.
             if any(v in ("timeout", "crash") for v, _ in results):
                 tally["timeout or crash"] += 1
                 clusters[("TC", pat, "")].append((doc, results, where))
                 continue
             if "L" in pat.split():
                 tally["over the spec's budget"] += 1
+                continue
+            if "U" in pat.split():
+                tally["unsupported by the spec"] += 1
                 continue
             tally["disagree"] += 1
             sig = signature(results)

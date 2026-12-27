@@ -45,6 +45,8 @@ instance, `suite_check` takes the document's bytes in hexadecimal, so the spec's
 layer (decision 0014) decides what they encode. `pe_check` takes the text itself, with tabs and
 newlines written as `\t` and `\n`, then a tab and the internal subset, or `-` if there is none. The example replies with `ok`, the ID of the first
 rule broken, or `limit` when the document is over the expansion budget (`DEFAULT_BUDGET`).
+`suite_check` also has `unsupported`, a tab and a rule ID, for a document v1 does not read: the
+scripts count it apart, because it is no verdict (decision 0031).
 `suite_check` follows `ok` with a tab and the document's canonical form as hexadecimal code
 points, which `xmlts_run.py` compares with the test's output file (decision 0013).
 
@@ -71,4 +73,5 @@ disagreement there can come from it rather than from the spec.
   entities). Some disagreements are only defaults. The ledger classifies those as `CONFIG`.
 - Some W3C tests are skipped on purpose and reported separately: XML 1.1, other editions,
   external entities. The rules are in `spike/xmlts_run.py`'s header. A document in an encoding v1
-  does not read is not skipped: the spec rejects it as `OUT-OF-SCOPE-ENCODING`.
+  does not read is not skipped: the spec answers `unsupported`, with
+  `OUT-OF-SCOPE-ENCODING`, and the run counts it apart.

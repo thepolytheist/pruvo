@@ -113,6 +113,16 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
     choose|d: Document| #[trigger] doc_model(s, d)
 }
 
+/// The outcome of a document stopped by the rule `r`: `Unsupported` for the two `OUT-OF-SCOPE` rules,
+/// which are not well-formedness rules (decision 0031), and `NotWellFormed` for every other.
+pub open spec fn rejected(r: Rule) -> Outcome {
+    if r == Rule::OutOfScopeUnreadEntity || r == Rule::OutOfScopeEncoding {
+        Outcome::Unsupported(r)
+    } else {
+        Outcome::NotWellFormed(r)
+    }
+}
+
 /// The outcome of the document `s` with the budget `b` (decision 0012, point 7), read with its line
 /// ends normalized, `t = le_norm(s)` (§2.11, ledger 0029). In order:
 ///
@@ -126,7 +136,8 @@ pub open spec fn document_of(s: Seq<u32>) -> Document {
 ///    replacement texts read in content (`tree::entities_element_type_match`, ledger 0042);
 /// 2. Namespaces in XML 1.0 (Third Edition) §7: `NS-P-7-QNAME` (`ns_qnames`), then
 ///    `NS-P-4-NCNAME` (`ns_ncnames`), decision 0011, point 4;
-/// 3. `OUT-OF-SCOPE-UNREAD-ENTITY` (`tree::out_of_scope_unread`, decision 0012, point 5);
+/// 3. `OUT-OF-SCOPE-UNREAD-ENTITY` (`tree::out_of_scope_unread`, decision 0012, point 5), whose
+///    outcome is `Unsupported` (decision 0031);
 /// 4. the budget over the tree's measures on `t` (`tree_exceeds`): depth, count, size;
 /// 5. the namespace constraints (`nsc_rule_of`);
 /// 6. the document (`document_of`).
@@ -163,7 +174,7 @@ pub open spec fn spec_document_result(s: Seq<u32>, b: Budget) -> Outcome {
     } else if !ns_ncnames(s) {
         Outcome::NotWellFormed(Rule::NsP4NcName)
     } else if out_of_scope_unread(s) {
-        Outcome::NotWellFormed(Rule::OutOfScopeUnreadEntity)
+        Outcome::Unsupported(Rule::OutOfScopeUnreadEntity)
     } else if tree_exceeds(t, b, Limit::EntityExpansionDepth) {
         Outcome::ResourceLimit(Limit::EntityExpansionDepth)
     } else if tree_exceeds(t, b, Limit::EntityExpansionCount) {
@@ -178,11 +189,12 @@ pub open spec fn spec_document_result(s: Seq<u32>, b: Budget) -> Outcome {
 }
 
 /// The outcome of a document given as bytes, XML 1.0 (Fifth Edition) §4.3.3 (decision 0014,
-/// point 1): the rule of the encoding layer it breaks (`encoding::bytes_chars`), else the
-/// outcome of its characters (`spec_document_result`).
+/// point 1): the rule of the encoding layer it breaks (`encoding::bytes_chars`), `Unsupported` when
+/// that is `OUT-OF-SCOPE-ENCODING` (`rejected`, decision 0031), else the outcome of its characters
+/// (`spec_document_result`).
 pub open spec fn spec_bytes_result(x: Seq<u8>, b: Budget) -> Outcome {
     match bytes_chars(x) {
-        Err(rule) => Outcome::NotWellFormed(rule),
+        Err(rule) => rejected(rule),
         Ok(s) => spec_document_result(s, b),
     }
 }

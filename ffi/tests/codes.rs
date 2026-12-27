@@ -149,7 +149,7 @@ const NOT_OUTCOMES: [Rule; 3] = [Rule::P39Element, Rule::P66CharRef, Rule::P28bI
 
 fn rule_of(x: &[u8]) -> Rule {
     match parse_checked(x, DEFAULT_BUDGET) {
-        Ok(OutcomeX::NotWellFormed(r)) => r,
+        Ok(OutcomeX::NotWellFormed(r) | OutcomeX::Unsupported(r)) => r,
         _ => panic!("{} is not rejected", String::from_utf8_lossy(x)),
     }
 }

@@ -51,9 +51,10 @@ use vstd::prelude::*;
 
 verus! {
 
-/// Where the cascade stops: a rule broken or a limit exceeded.
+/// Where the cascade stops: a rule broken, something v1 does not read or a limit exceeded.
 pub enum Stop {
     Rule(Rule),
+    Unsupported(Rule),
     Limit(Limit),
 }
 
@@ -61,6 +62,7 @@ pub enum Stop {
 pub open spec fn stop_view(x: Stop) -> Outcome {
     match x {
         Stop::Rule(r) => Outcome::NotWellFormed(r),
+        Stop::Unsupported(r) => Outcome::Unsupported(r),
         Stop::Limit(l) => Outcome::ResourceLimit(l),
     }
 }
@@ -97,7 +99,7 @@ pub open spec fn upto_oos(s0: Seq<u32>, b: Budget) -> Option<Outcome> {
     } else if !ns_ncnames(s0) {
         Some(Outcome::NotWellFormed(Rule::NsP4NcName))
     } else if out_of_scope_unread(s0) {
-        Some(Outcome::NotWellFormed(Rule::OutOfScopeUnreadEntity))
+        Some(Outcome::Unsupported(Rule::OutOfScopeUnreadEntity))
     } else {
         None
     }
@@ -501,7 +503,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     } else if !nc {
         Some(Stop::Rule(Rule::NsP4NcName))
     } else if oos {
-        Some(Stop::Rule(Rule::OutOfScopeUnreadEntity))
+        Some(Stop::Unsupported(Rule::OutOfScopeUnreadEntity))
     } else {
         None
     };

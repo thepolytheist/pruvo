@@ -9,6 +9,8 @@
   Decision 0020 adds a term for the reference graph's default-value roots and No Recursion
   across contexts (`ref_work`). Decision 0021 adds the budget's count to `N`. The first T4b
   proof sets `WORK_C` to 2^22 (4,194,304); it is frozen from then on.
+  [Decision 0031](0031-unsupported-outcome.md) adds the outcome `Unsupported(Rule)`: an arm of
+  `outcome_ok`, which T5 to T7 use, and a conjunct of `t7_classes`.
 - **Date:** 2026-12-09
 - **Plan step:** Phase 3, step 1 of plan §6.3: write the theorem statements first, review them
   (with the advisor, Phase 0 step 0.5), freeze them, then prove them.

@@ -289,6 +289,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
     if let Some(stop) = up.stop {
         let r = match stop {
             Stop::Rule(rule) => OutcomeX::NotWellFormed(rule),
+            Stop::Unsupported(rule) => OutcomeX::Unsupported(rule),
             Stop::Limit(l) => OutcomeX::ResourceLimit(l),
         };
         return (r, Ghost(c0), Ghost(upv), Ghost(tl0));

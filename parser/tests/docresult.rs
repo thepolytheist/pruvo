@@ -106,6 +106,7 @@ fn outcome(r: &OutcomeX) -> String {
     match r {
         OutcomeX::Accepted(d) => format!("accept {}", key(d)),
         OutcomeX::NotWellFormed(rule) => format!("reject {}", rule.id()),
+        OutcomeX::Unsupported(rule) => format!("unsupported {}", rule.id()),
         OutcomeX::ResourceLimit(l) => format!(
             "limit {}",
             match l {

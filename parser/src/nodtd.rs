@@ -790,7 +790,7 @@ pub open spec fn nodtd_result(s: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq<RefT
             && pruvo_spec::namespaces::misc_pi_targets(d.misc_after_root))) {
         Outcome::NotWellFormed(Rule::NsP4NcName)
     } else if exists|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1) {
-        Outcome::NotWellFormed(Rule::OutOfScopeUnreadEntity)
+        Outcome::Unsupported(Rule::OutOfScopeUnreadEntity)
     } else if pruvo_spec::outcome::nsc_rule_of(s) is Some {
         Outcome::NotWellFormed(pruvo_spec::outcome::nsc_rule_of(s)->Some_0)
     } else {

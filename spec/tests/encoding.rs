@@ -338,6 +338,7 @@ fn outcome(x: &[u8]) -> String {
     match bytes_result(x, DEFAULT_BUDGET) {
         OutcomeX::Accepted(_) => "accepted".to_string(),
         OutcomeX::NotWellFormed(r) => r.id().to_string(),
+        OutcomeX::Unsupported(r) => format!("unsupported {}", r.id()),
         OutcomeX::ResourceLimit(_) => "limit".to_string(),
     }
 }
@@ -357,6 +358,11 @@ fn ledger_0026_and_outcomes() {
         &be("<?xml version='1.0' encoding='utf-8'?><x/>"),
     );
     assert_eq!(outcome(&lhs8), "ENC-DECLARATION-MISMATCH");
+    // An encoding v1 does not read gives no verdict (decision 0031).
+    assert_eq!(
+        outcome(b"<?xml version='1.0' encoding='iso-8859-1'?><x/>"),
+        "unsupported OUT-OF-SCOPE-ENCODING"
+    );
     // Through to the document's own rules.
     assert_eq!(outcome(b"<x/>"), "accepted");
     assert_eq!(

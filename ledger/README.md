@@ -84,3 +84,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0064](0064.md) | Xerces-C accepts, with `standalone='yes'`, a reference to an entity declared only inside a parameter entity | IMPL-BUG:xerces-c |
 | [0065](0065.md) | With `standalone='yes'`, libxml2, expat and Xerces-C reject an undeclared parameter-entity reference, which is only a validity error | IMPL-BUG:libxml2, IMPL-BUG:expat, IMPL-BUG:xerces-c |
 | [0066](0066.md) | A parameter-entity reference within a declaration of an included replacement text is reported as WFC PE Between Declarations instead of WFC PEs in Internal Subset | SPEC-BUG |
+| [0067](0067.md) | A document v1 does not read, for an unread entity or its encoding, is reported as not well-formed | SPEC-BUG |

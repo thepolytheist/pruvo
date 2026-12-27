@@ -1,7 +1,8 @@
 //! Reads one document per line on stdin, as hexadecimal bytes (two digits each, no separators),
 //! and prints the verified checker's verdict: `ok`, the rule ID of the first constraint the
-//! document breaks, or `limit` when it is over the expansion budget (`DEFAULT_BUDGET`, decisions
-//! 0006 and 0008). After `ok` come a tab and the document's canonical form
+//! document breaks, `unsupported`, a tab and the `OUT-OF-SCOPE` rule ID when v1 does not read the
+//! document (decision 0031: no verdict), or `limit` when it is over the expansion budget
+//! (`DEFAULT_BUDGET`, decisions 0006 and 0008). After `ok` come a tab and the document's canonical form
 //! (`interp::canonical::canonical_x`, decision 0013) as hexadecimal code points separated by
 //! spaces, one line per document.
 //!
@@ -36,6 +37,7 @@ fn verdict(x: &[u8]) -> String {
             format!("ok\t{}", form.join(" "))
         }
         OutcomeX::NotWellFormed(r) => r.id().to_string(),
+        OutcomeX::Unsupported(r) => format!("unsupported\t{}", r.id()),
         OutcomeX::ResourceLimit(_) => "limit".to_string(),
     }
 }

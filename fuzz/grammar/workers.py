@@ -7,7 +7,8 @@ reference parsers run their `pruvo-canon` program in their pinned image with no 
 limit; a worker that misses it is killed and restarted, and the document's result is `timeout`.
 
 A result is one of ("ok", canonical form), ("reject", reason), ("limit", "limit") for the
-spec's expansion budget, or ("timeout", "") and ("crash", message).
+spec's expansion budget, ("unsupported", rule ID) for a document v1 of the spec does not read
+(decision 0031), or ("timeout", "") and ("crash", message).
 """
 import os, pathlib, select, subprocess, sys, time, uuid
 
@@ -100,6 +101,8 @@ class Worker:
         if self.tool == "spec":
             if v == "ok":
                 return ("ok", "".join(chr(int(h, 16)) for h in x.split()))
+            if v == "unsupported":
+                return ("unsupported", x)
             return ("limit", "limit") if v == "limit" else ("reject", v)
         if v == "ok":
             return ("ok", bytes.fromhex(x).decode("utf-8", "replace"))
@@ -143,8 +146,8 @@ class Panel:
 
 
 def agree(results):
-    """All reject, or all accept with the same canonical form. A limit, timeout or crash is
-    never an agreement."""
+    """All reject, or all accept with the same canonical form. A limit, an unsupported
+    document, a timeout or a crash is never an agreement."""
     if all(v == "reject" for v, _ in results):
         return True
     return all(v == "ok" for v, _ in results) and len({x for _, x in results}) == 1
@@ -152,11 +155,11 @@ def agree(results):
 
 def pattern(results):
     """The shape of a disagreement, as `canon_diff.py` writes it: R reject, L the spec's
-    expansion budget, T timeout, C crash, and a letter per distinct accepted form."""
+    expansion budget, U unsupported by the spec, T timeout, C crash, and a letter per distinct accepted form."""
     forms, shape = {}, []
     for v, x in results:
         if v == "ok":
             shape.append(forms.setdefault(x, "ABCD"[len(forms)]))
         else:
-            shape.append({"reject": "R", "limit": "L", "timeout": "T", "crash": "C"}[v])
+            shape.append({"reject": "R", "limit": "L", "unsupported": "U", "timeout": "T", "crash": "C"}[v])
     return " ".join(shape)

@@ -10,7 +10,9 @@ in, as hexadecimal bytes; one line out, `ok<TAB><canonical form as hexadecimal U
 
 For each document the four results are compared. They agree when all reject, or all accept with
 the same canonical form. Responses are split on LF only. Otherwise the document is a disagreement, grouped by its pattern: which
-tools rejected, and which accepted forms are equal. Reasons for rejecting are not compared (the
+tools rejected, and which accepted forms are equal. A document the spec does not support (`U`,
+decision 0031) or whose expansion is over its budget (`L`) has no verdict from the spec: it is
+listed apart, neither an agreement nor a disagreement. Reasons for rejecting are not compared (the
 spec names a rule ID, the others a message).
 
 Documents: the W3C suite's tests in scope (`xmlts_run.py`'s rules) by default, or the files and
@@ -54,6 +56,8 @@ def run_spec(docs):
             res[k] = ("ok", "".join(chr(int(h, 16)) for h in form.split()))
         elif v == "limit":
             res[k] = ("limit", v)  # over the expansion budget: no verdict, never an agreement
+        elif v == "unsupported":
+            res[k] = ("unsupported", form)  # v1 does not read it (decision 0031): no verdict
         else:
             res[k] = ("reject", v)
     return res
@@ -65,6 +69,8 @@ def pattern(results):
     for v, x in results:
         if v == "limit":
             shape.append("L")
+        elif v == "unsupported":
+            shape.append("U")
         elif v == "reject":
             shape.append("R")
         else:
@@ -105,15 +111,19 @@ def main():
     names, docs = zip(*found)
     results = [run_spec(docs)] + [run_ref(lib, docs) for lib in LIBS]
     groups = collections.defaultdict(list)
-    agree = 0
+    agree = none = 0
     for k, name in enumerate(names):
         row = [r[k] for r in results]
-        if all(v == "reject" for v, _ in row) or len({(v, x) for v, x in row}) == 1:
+        if row[0][0] in ("limit", "unsupported"):
+            none += 1
+            groups[pattern(row)].append((name, row))
+        elif all(v == "reject" for v, _ in row) or len({(v, x) for v, x in row}) == 1:
             agree += 1
         else:
             groups[pattern(row)].append((name, row))
-    print(f"documents: {len(names)}  agree: {agree}  disagree: {len(names) - agree}")
-    print("pattern: spec libxml2 expat xerces-c (R = reject; L = over the spec's expansion budget; equal letters = equal forms)")
+    print(f"documents: {len(names)}  agree: {agree}  disagree: {len(names) - agree - none}  "
+          f"no verdict from the spec: {none}")
+    print("pattern: spec libxml2 expat xerces-c (R = reject; L = over the spec's expansion budget; U = unsupported by the spec; equal letters = equal forms)")
     for pat, rows in sorted(groups.items(), key=lambda g: -len(g[1])):
         print(f"\n{pat}: {len(rows)}")
         for name, row in (rows if listing else rows[:5]):
@@ -125,8 +135,8 @@ def main():
                 at = min(next((k for k, (a, b) in enumerate(zip(f, forms[0])) if a != b),
                               min(len(f), len(forms[0]))) for f in forms)
             for tool, (v, x) in zip(["spec"] + LIBS, row):
-                shown = x if v == "reject" else f"at {at}: " + repr(x[max(0, at - 30):at + 50])
-                print(f"    {tool:9} {v:6} {shown}")
+                shown = x if v in ("reject", "unsupported") else f"at {at}: " + repr(x[max(0, at - 30):at + 50])
+                print(f"    {tool:9} {v:11} {shown}")
     return 0
 
 

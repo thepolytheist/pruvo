@@ -11,6 +11,7 @@ fn kind(r: &OutcomeX) -> String {
     match r {
         OutcomeX::Accepted(_) => "accept".into(),
         OutcomeX::NotWellFormed(rule) => format!("reject {}", rule.id()),
+        OutcomeX::Unsupported(rule) => format!("unsupported {}", rule.id()),
         OutcomeX::ResourceLimit(_) => "limit".into(),
     }
 }

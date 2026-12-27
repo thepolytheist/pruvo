@@ -61,7 +61,7 @@ Scope rule: anything out of scope must produce a **defined, spec-level rejection
 1. **Define the data model.** A minimal Infoset: document, element (expanded name, ordered attributes, children), text (after normalization), PI, comment, namespace bindings. Write it as Verus `spec` types with no implementation concerns.
 2. **Encode the grammar.** One spec function per numbered production in XML 1.0 and Namespaces. Name them after the production (`p_element`, `p_att_value`, …) so the mapping is mechanical.
 3. **Encode every well-formedness constraint (WFC)** and namespace constraint as a separate predicate, tagged with a stable rule ID (e.g., `WFC-ELEMENT-TYPE-MATCH`, `NSC-PREFIX-DECLARED`). Reuse the rule-ID + traceability pattern: every rejection names the rule that failed.
-4. **Specify entity expansion semantically**, not operationally: replacement text, recursion prohibition (`WFC-NO-RECURSION`), and a parameterized **expansion budget** as part of the spec's result type (`Ok(tree) | NotWellFormed(rule_id) | ResourceLimit(kind)`). This is where billion-laughs safety becomes a theorem instead of a heuristic.
+4. **Specify entity expansion semantically**, not operationally: replacement text, recursion prohibition (`WFC-NO-RECURSION`), and a parameterized **expansion budget** as part of the spec's result type (`Ok(tree) | NotWellFormed(rule_id) | ResourceLimit(kind)`, with `Unsupported(rule_id)` since [decision 0031](decisions/0031-unsupported-outcome.md)). This is where billion-laughs safety becomes a theorem instead of a heuristic.
 5. **Specify normalization**: line-end normalization, attribute-value normalization, character reference handling.
 6. **Build the executable reference interpreter.** A straightforward, unoptimized `exec` implementation proven equal to the spec functions (or, if that's too slow to prove early, a direct executable transcription that is *tested* against the spec and proven later). This is the oracle for Phase 2.
 7. **Define the canonical output form** — compatible with the canonical form used by the W3C suite's output tests — so trees from all implementations can be compared byte-for-byte.
@@ -83,7 +83,7 @@ Scope rule: anything out of scope must produce a **defined, spec-level rejection
 ### 5.1 Conformance-suite run
 1. Write a harness that reads the W3C suite's test catalog and runs each test through the reference interpreter.
 2. Map test types to expected outcomes for a **non-validating** processor: `not-wf` → must reject; `valid` and `invalid` → must accept (validity is out of scope) and, where an output file exists, must match canonical output; `error` → record behavior, either outcome allowed.
-3. Tag tests that depend on out-of-scope features (external entities, XML 1.1, unsupported encodings) as `out-of-scope` with the reason — they are reported, not hidden.
+3. Tag tests that depend on out-of-scope features (external entities, XML 1.1, unsupported encodings) as `out-of-scope` with the reason — they are reported, not hidden. An `Unsupported` outcome ([decision 0031](decisions/0031-unsupported-outcome.md)) is counted apart, neither an agreement nor a disagreement.
 4. Target: **100% agreement on in-scope tests**, with every exception in the ledger.
 
 ### 5.2 Differential fuzzing

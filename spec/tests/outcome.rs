@@ -13,6 +13,7 @@ fn outcome(s: &str, b: Budget) -> String {
     match document_result(&cps(s), b) {
         OutcomeX::Accepted(_) => "accepted".to_string(),
         OutcomeX::NotWellFormed(r) => r.id().to_string(),
+        OutcomeX::Unsupported(r) => format!("unsupported {}", r.id()),
         OutcomeX::ResourceLimit(Limit::EntityExpansionDepth) => "limit: depth".to_string(),
         OutcomeX::ResourceLimit(Limit::EntityExpansionCount) => "limit: count".to_string(),
         OutcomeX::ResourceLimit(Limit::EntityExpansionSize) => "limit: size".to_string(),
@@ -64,7 +65,7 @@ fn out_of_scope() {
         "<!DOCTYPE a SYSTEM 'a.dtd' [<!ENTITY y 'z'>]><a>&u;</a>",
         "<!DOCTYPE a [<!ENTITY % p SYSTEM 'p.dtd'>%p;]><a>&u;</a>",
     ] {
-        assert_eq!(f(d), "OUT-OF-SCOPE-UNREAD-ENTITY", "{d}");
+        assert_eq!(f(d), "unsupported OUT-OF-SCOPE-UNREAD-ENTITY", "{d}");
     }
     // An external entity in an attribute value, a default one included: an earlier rule.
     assert_eq!(

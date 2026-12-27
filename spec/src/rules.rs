@@ -9,7 +9,9 @@ use vstd::prelude::*;
 
 verus! {
 
-/// A rule whose violation makes a document not well-formed.
+/// A rule that stops a document. Breaking one makes the document not well-formed, or not
+/// namespace-well-formed, except for the two `OUT-OF-SCOPE` rules: those say v1 does not read the
+/// document, and their outcome is `Unsupported` (`outcome::rejected`, decision 0031).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rule {
     /// The input does not match production [39] `element`.
