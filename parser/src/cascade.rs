@@ -227,14 +227,16 @@ proof fn lemma_cb(t: Seq<u32>, s: Skeleton, x: XState, c6: nat, c7: nat)
 /// **Expansion, with WFC Entity Declared** (`r.2`) on the document `t` with the skeleton `s`:
 /// expansion checks the document element's references too, so a document within budget meets the
 /// constraint (`xresult::lemma_declared_by_expansion`), and only one that expansion rejects, or
-/// stops at a limit, is walked for it. `r.3` is expansion's cost and `r.4` the walk's.
+/// stops at a limit, is walked for it. `pre` is what the kind constraints' reading of the subset
+/// left (`kindwalk::kind_results`), so that expansion need not read it again. `r.3` is expansion's cost and `r.4` the walk's.
 #[verifier::spinoff_prover]
 #[allow(clippy::type_complexity)]
-fn expand_x(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<XState>, bool, Ghost<nat>, Ghost<nat>))
+fn expand_x(t: &[u32], s: &Skeleton, b: Budget, pre: Option<crate::bind::BindOut>) -> (r: (ExpansionResult, Option<XState>, bool, Ghost<nat>, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
+        pre matches Some(p) ==> crate::bind::bout_ok(&p, pruvo_spec::params::doc_standalone(t@), sub_x(t@, skel_subset(*s))),
     ensures
         r.0 == spec_expansion_result(t@, b),
         r.0 is WithinBudget ==> r.1 is Some,
@@ -257,7 +259,7 @@ fn expand_x(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<
     let (e, st, edv, Ghost(c5)) = if s.doctype.is_none() {
         crate::ndx::nodtd_expansion(t, s, b)
     } else {
-        let (e, st, Ghost(c5)) = expansion_state(t, s, b);
+        let (e, st, Ghost(c5)) = expansion_state(t, s, b, pre);
         let edv = match &e {
             ExpansionResult::WithinBudget => {
                 proof {
@@ -384,7 +386,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     let nd = s.doctype.is_none();
     // Without a document type declaration nothing is bound, so the three kind constraints hold
     // (decision 0027): the walk that checks them is left out.
-    let (pe, ne, nl, Ghost(c4)) = if nd {
+    let (pe, ne, nl, Ghost(c4), pre) = if nd {
         proof {
             crate::nodtd::lemma_kinds_nodtd(t@, s);
             let el = s.body.el_end - s.body.el_start;
@@ -399,9 +401,10 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
             ;
             assert(crate::kindwalk::kind_cost(t@, s) >= 0);
         }
-        (true, true, true, Ghost(0nat))
+        (true, true, true, Ghost(0nat), None)
     } else {
-        kind_results(t, &s)
+        let (pe, ne, nl, c4, out) = kind_results(t, &s);
+        (pe, ne, nl, c4, Some(out))
     };
     // Entity Declared comes next in the order, but expansion checks the same references: when the
     // three kind constraints hold it is read off expansion below, and only a document expansion
@@ -439,7 +442,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     }
     // Entity Declared comes before the three kind constraints, which hold here, and before
     // expansion's own rules and limits.
-    let (e, st, edok, Ghost(c5), Ghost(cv)) = expand_x(t, &s, b);
+    let (e, st, edok, Ghost(c5), Ghost(cv)) = expand_x(t, &s, b, pre);
     proof {
         lemma_ca(t@, s, c1, c2, cv, c4);
     }

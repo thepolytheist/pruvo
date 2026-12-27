@@ -444,7 +444,7 @@ pub fn value_bad(
         pruvo_spec::interp::unread::lemma_bad_default(y, v@, ns);
     }
     let (rd, Ghost(c1)) = refs_declared(v, &sp, nl);
-    let (roots, Ghost(c2)) = span_nodes(v, &sp, nl, ids, g, Ghost(y));
+    let (roots, _, Ghost(c2)) = span_nodes(v, &sp, nl, ids, g, Ghost(y));
     proof {
         lemma_bad_value(gr, rts, g, y, bs, ns, roots@, nl, ids@, src);
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < co@.len() by {}

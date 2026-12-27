@@ -8,10 +8,13 @@
 
 mod common;
 
-use pruvo_parser::badnames::Names;
-use pruvo_parser::bind::bind_read;
-use pruvo_parser::declchecks::doc_declared;
+use pruvo_parser::bind::{NONE, Tree, bind_read};
+use pruvo_parser::declchecks::{GraphRef, doc_declared};
 use pruvo_parser::entdecl::find_pos;
+use pruvo_parser::gerts::{ge_names, ge_rts};
+use pruvo_parser::getab::GeTab;
+use pruvo_parser::rgraph::build_graph;
+use pruvo_parser::rtrefs::Spans;
 use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
 use pruvo_spec::interp::refscan::{ScX, element_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,6 +22,40 @@ use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
+}
+
+/// `doc_declared` on the element `t[at.0..at.1]`, handed the graph over the table `ge` and the
+/// element's lookups in its names.
+fn declared(t: &[u32], at: (usize, usize), sp: &Spans, tr: &Tree, ge: &GeTab) -> bool {
+    let (rts, _) = ge_rts(tr, ge, Ghost::assume_new(), Ghost::assume_new());
+    let (gn, _) = ge_names(tr, ge, Ghost::assume_new(), Ghost::assume_new());
+    let (gr, _) = build_graph(&rts, &gn.names, &gn.ids, ge, Ghost::assume_new());
+    let nl = &gn.names;
+    let el = &t[at.0..at.1];
+    let look: Vec<Option<usize>> = sp
+        .iter()
+        .map(|&(_, a, b)| find_pos(&nl.u, &nl.v, &nl.s, el, a, b).0)
+        .collect();
+    let pg = GraphRef {
+        g: ge,
+        gn: &gn,
+        rts: &rts,
+        gr: &gr,
+    };
+    doc_declared(
+        t,
+        at.0,
+        at.1,
+        sp,
+        pg,
+        &look,
+        Ghost::assume_new(),
+        tr,
+        ge.gk.len(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+    )
+    .0
 }
 
 /// Ours and the spec's, for the document `t`; `None` when it is not a document or its internal
@@ -38,41 +75,18 @@ fn both(t: &[u32]) -> Option<(bool, bool)> {
     let (i, j) = (s.body.el_start, s.body.el_end);
     // The element's spans, which `docroots::doc_roots` hands on in the parser.
     let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
-    // Lookups in no names at all, which `doc_declared` makes again in the subset's own.
-    let none = Names {
-        u: Vec::new(),
-        v: Vec::new(),
-        s: Vec::new(),
+    // With the graph over the DTD as read, as the parser hands it on: read again when Bind bound
+    // each entity to the subset's own declaration.
+    let ours = declared(t, (i, j), &sp, &out.tr, &out.ge);
+    // With a graph that binds nothing, so the subset's own graph is built whenever it binds a name.
+    let n = out.ge.gk.len();
+    let none = GeTab {
+        gk: vec![NONE; n],
+        gq: vec![0; n],
+        gnm: Ghost::assume_new(),
     };
-    let (ours, _, _, rg) = doc_declared(
-        t,
-        i,
-        j,
-        &sp,
-        (&none, &vec![None; sp.len()]),
-        &out.tr,
-        out.ge.gk.len(),
-        Ghost::assume_new(),
-        Ghost::assume_new(),
-    );
-    // Lookups in the subset's own names, which it reads again when they are few enough to compare.
-    let nl = &rg.gn.names;
-    let made: Vec<Option<usize>> = sp
-        .iter()
-        .map(|&(_, a, b)| find_pos(&nl.u, &nl.v, &nl.s, &t[i..j], a, b).0)
-        .collect();
-    let (again, _, _, _) = doc_declared(
-        t,
-        i,
-        j,
-        &sp,
-        (nl, &made),
-        &out.tr,
-        out.ge.gk.len(),
-        Ghost::assume_new(),
-        Ghost::assume_new(),
-    );
-    assert_eq!(ours, again, "the lookups handed on change the answer");
+    let own = declared(t, (i, j), &sp, &out.tr, &none);
+    assert_eq!(ours, own, "the graph handed on changes the answer");
 
     // The spec's side, over the subset as written.
     let (ns, rs) = internal_entities_of(x);

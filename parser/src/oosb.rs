@@ -368,7 +368,11 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         lemma_body(t@, *s);
         lemma_b_ctx(t@, *s, b, o@, d, xg, bs);
     }
-    let (ss, es, Ghost(c0)) = crate::atroots::dtd_roots_of(o, Ghost(d.sa), Ghost(lim), Ghost(xs));
+    let ghost c0: nat = 0;
+    proof {
+        crate::atroots::lemma_droots(xg.dss@, xg.des@, o@, d.sa, lim, xs);
+    }
+    let (ss, es) = (&xg.dss, &xg.des);
     let (groups, Ghost(c1)) = crate::oosbtab::oosb_table(
         o,
         ss.as_slice(),

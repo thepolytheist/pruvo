@@ -37,7 +37,7 @@ fn agree(t: &[u32]) -> Option<(bool, bool, bool)> {
     if !matches!(x, ExpansionResult::WithinBudget) {
         return None;
     }
-    let (e, rb, d, _) = dtd_b_state(t, &s, BUDGET);
+    let (e, rb, d, _) = dtd_b_state(t, &s, BUDGET, None);
     let o = match (e, rb) {
         (None, ReadBX::Ok(o, _, _)) => o,
         _ => return None,
@@ -49,7 +49,8 @@ fn agree(t: &[u32]) -> Option<(bool, bool, bool)> {
         Ghost::assume_new(),
         Ghost::assume_new(),
     );
-    // The document element's roots, as `xresult::ref_checks` puts them in the graph.
+    // The document element's roots and the default values', as `xresult::ref_checks` puts them in
+    // the graph.
     let (roots, rns, _, spans, rs) = pruvo_parser::docroots::doc_roots(
         t,
         s.body.el_start,
@@ -64,6 +65,14 @@ fn agree(t: &[u32]) -> Option<(bool, bool, bool)> {
     xg.rns = rns;
     xg.spans = spans;
     xg.rs = rs;
+    let (dss, des, _) = pruvo_parser::atroots::dtd_roots_of(
+        &o,
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+    );
+    xg.dss = dss;
+    xg.des = des;
     let (q, n, oos, _) = ns_oos(
         t,
         &s,

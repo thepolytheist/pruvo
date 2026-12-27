@@ -1059,7 +1059,7 @@ pub fn measure_roots(
     proof {
         reveal(path_ctx);
     }
-    let (roots, Ghost(c1)) = span_nodes(r, sp, nl, ids, g, Ghost(x));
+    let (roots, _, Ghost(c1)) = span_nodes(r, sp, nl, ids, g, Ghost(x));
     measure_from(r, sp, None, roots.as_slice(), Ghost(c1), gr, rts, nl, ids, g, c, Ghost(x), Ghost(bs))
 }
 

@@ -362,6 +362,7 @@ pub proof fn lemma_unread_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, 
         s.body.el_start <= s.body.el_end <= t.len(),
         o == dtd_text(t, sub_x(t, skel_subset(s))),
         path_ctx(&xg.gr, xg.rts@, &d.ge, o, bs),
+        crate::rgraph::miss_ok(xg.gr.miss@, xg.rts@, &xg.gn.names, xg.rts@.len() as int),
         tab_ok(&d.ge, o),
         d.ge.gnm@.len() < usize::MAX / 2,
         crate::rgraph::names_ok(&xg.gn.names, xg.gn.ids@, &d.ge, o),
@@ -394,7 +395,7 @@ proof fn lemma_unread_cost(l: int, n: int, w: int, lg: int, sp: Seq<(bool, usize
         c2 <= (lg + 1) * (ssum(sp) + 4 * sp.len()) + 3 * sp.len() + 1,
         c3 <= 4 * (2 * n) + nr + es + 1,
         c4 <= (lg + 1) * (ssum(sp) + 4 * sp.len()) + 3 * sp.len() + 1,
-        c5 <= (10 * lg + 805) * w + 3 * n + 1,
+        c5 <= 2 * w + 1,
         c6 <= n + 1,
     ensures
         c1 + c2 + c3 + c4 + c5 + c6 + 1 <= unread_a_cost(l, n, w, lg),
@@ -406,8 +407,9 @@ proof fn lemma_unread_cost(l: int, n: int, w: int, lg: int, sp: Seq<(bool, usize
             lg >= 0,
     ;
     assert((lg + 1) * (5 * l) + (lg + 1) * (5 * l) == (lg + 1) * (10 * l)) by (nonlinear_arith);
-    assert((10 * lg + 805) * w + 2 * w <= (10 * lg + 810) * w) by (nonlinear_arith)
+    assert(4 * w <= (10 * lg + 810) * w) by (nonlinear_arith)
         requires
+            lg >= 0,
             w >= 0,
     ;
 }
@@ -445,6 +447,7 @@ pub fn unread_reach(
         edges_ok(roots@, spans_view(el@, sp@), g),
         roots@.len() <= sp@.len(),
         path_ctx(gr, rts@, g, o, bs),
+        crate::rgraph::miss_ok(gr.miss@, rts@, nl, rts@.len() as int),
         crate::rgraph::names_ok(nl, ids@, g, o),
         crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
     ensures
@@ -477,7 +480,7 @@ pub fn unread_reach(
     let (marks, Ghost(c3)) = reach_marks(gr.adj.as_slice(), roots);
     // The element's references were looked up once, by `docroots::doc_roots` (`xg.rs`).
     let (r0, Ghost(c4)) = refs_declared_rs(el, sp, nl, rs);
-    let (r1, Ghost(c5)) = nodes_declared_x(rts, marks.as_slice(), nl);
+    let (r1, Ghost(c5)) = nodes_declared_x(gr.miss.as_slice(), rts, marks.as_slice(), nl);
     let (r2, Ghost(c6)) = all_rt_x(rts, marks.as_slice());
     proof {
         reveal(all_declared);

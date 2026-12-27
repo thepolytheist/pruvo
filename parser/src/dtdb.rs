@@ -7,6 +7,8 @@
 use crate::bind::Tree;
 use crate::bind::bind_read;
 #[cfg(verus_only)]
+use crate::bind::bout_ok;
+#[cfg(verus_only)]
 use crate::dtree::{info_ok, lens};
 #[cfg(verus_only)]
 use crate::entexempt::lemma_skel_parts;
@@ -185,13 +187,16 @@ pub open spec fn rest_ok(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
 /// budget `b` (`r.1`), and the outcome of expansion when the reading's first event decides it
 /// (`r.0`): a failure (`WFC-NO-RECURSION`, `WFC-PE-BETWEEN-DECLARATIONS`,
 /// `WFC-PES-IN-INTERNAL-SUBSET`) or a limit (depth, count, size). When the reading succeeds, `r.0`
-/// is `None` and the outcome is decided by the stages after it, from the tables in `r.2`.
+/// is `None` and the outcome is decided by the stages after it, from the tables in `r.2`. `pre` is
+/// what Bind's reading of the subset left, when it was read before (`kindwalk::kind_results`);
+/// without it the subset is read here.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn dtd_b_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionResult>, ReadBX, DtdRest, Ghost<nat>))
+pub fn dtd_b_state(t: &[u32], s: &Skeleton, b: Budget, pre: Option<crate::bind::BindOut>) -> (r: (Option<ExpansionResult>, ReadBX, DtdRest, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
+        pre matches Some(p) ==> bout_ok(&p, doc_standalone(t@), sub_x(t@, skel_subset(*s))),
     ensures
         rbx_view(r.1) == dtd_read_b(doc_standalone(t@), budget_lim(b), sub_x(t@, skel_subset(*s))),
         r.0 matches Some(e) ==> e == spec_expansion_result(t@, b) && !(e is WithinBudget),
@@ -231,7 +236,18 @@ pub fn dtd_b_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionR
         assert(x@ =~= xs);
         assert(sa == doc_standalone(t@));
     }
-    let (_rd, Ghost(_o), _cut, Ghost(c1), mut out) = bind_read(x, sa);
+    let (mut out, Ghost(c1)) = match pre {
+        Some(p) => {
+            proof {
+                reveal(bout_ok);
+            }
+            (p, Ghost(0nat))
+        },
+        None => {
+            let (_rd, Ghost(_o), _cut, Ghost(c1), out) = bind_read(x, sa);
+            (out, Ghost(c1))
+        },
+    };
     let lim = (b.max_depth, b.max_count, b.max_size);
     proof {
         assert(mv(lim) == budget_lim(b));
@@ -279,7 +295,7 @@ pub fn dtd_b_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<Expansion
             !#[trigger] dtd_limit(t@, b, l)),
         r.2@ <= dtdb_cost(t@, *s, b),
 {
-    let (e, rb, _d, c) = dtd_b_state(t, s, b);
+    let (e, rb, _d, c) = dtd_b_state(t, s, b, None);
     (e, rb, c)
 }
 

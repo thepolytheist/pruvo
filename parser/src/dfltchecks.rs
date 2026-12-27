@@ -334,7 +334,7 @@ pub fn root_checks(
         crate::attonly::lemma_attlist_att();
         assert(forall|k: int| 0 <= k < ns.len() ==> (#[trigger] ns[k]).0);
     }
-    let (roots, Ghost(c1)) = span_nodes(d, &sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(y));
+    let (roots, _, Ghost(c1)) = span_nodes(d, &sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(y));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < adj.len() by {
             reveal(crate::rgraph::edges_ok);

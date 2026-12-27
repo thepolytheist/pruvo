@@ -82,7 +82,8 @@
 //! after it ([`rawbind`]). A second table, read off the tree's root node without its
 //! parameter-entity references ([`rawtab`]), binds as the subset itself does, so the same graph and
 //! search serve; every reference reached must name a declared or a predefined entity
-//! ([`declchecks`]).
+//! ([`declchecks`]). When Bind bound every entity to the subset's own declaration, the two tables
+//! agree, and the graph over the DTD as read is that graph: it is built only once.
 //!
 //! WFC No Recursion is read off the same marks: no reference reached leads back to its own entity.
 //! In the same context that is a cycle through a marked node, found by one depth-first search

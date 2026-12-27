@@ -415,13 +415,24 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     let ghost xx = x;
     let ghost ctx = tree_ctx(t@, xs);
     let XState { o, d, xg, bs: _, dm: _ } = x;
-    let (ss, es, Ghost(c0)) = crate::atroots::dtd_roots_of(o.as_slice(), Ghost(d.sa), Ghost(lim), Ghost(xs));
-    let (tg, Ghost(c1)) = crate::ttab::type_table(o.as_slice(), ss.as_slice(), es.as_slice(), Ghost(d.sa), Ghost(lim), Ghost(xs));
+    let ghost c0: nat = 0;
+    proof {
+        assert(crate::atroots::droots_ok(xg.dss@, xg.des@, d.sa, xs)) by {
+            reveal(crate::xoutcome::xstate_ok);
+            reveal(crate::xresult::xroots_ok);
+            assert(xx.xg == xg && xx.d == d);
+            assert(crate::xresult::xroots_ok(t@, *s, &xx.d, &xx.xg));
+        }
+        crate::atroots::lemma_droots(xg.dss@, xg.des@, o@, d.sa, lim, xs);
+    }
+    let ghost ss = xg.dss;
+    let ghost es = xg.des;
+    let (tg, Ghost(c1)) = crate::ttab::type_table(o.as_slice(), xg.dss.as_slice(), xg.des.as_slice(), Ghost(d.sa), Ghost(lim), Ghost(xs));
     let (tge, Ghost(c2)) = crate::oosb::group_types(tg.as_slice());
     let (dg, vals, Ghost(kp), Ghost(szs), Ghost(c3)) = crate::dntab::dn_table(
         o.as_slice(),
-        ss.as_slice(),
-        es.as_slice(),
+        xg.dss.as_slice(),
+        xg.des.as_slice(),
         &d.tr,
         &d.ge,
         d.tr.gids.as_slice(),
@@ -488,7 +499,7 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         (xg.spans.as_slice(), xg.rs.as_slice(), s.body.el_start),
     );
     let f0 = d.ge.gk.len() + 5;
-    let XGraph { rts, gn, gr: _, unp: _, ext: _, roots: _, rns: _, spans: _, rs: _ } = xg;
+    let XGraph { rts, gn, gr: _, unp: _, ext: _, roots: _, rns: _, spans: _, rs: _, dss: _, des: _ } = xg;
     let GeNames { names, ids } = gn;
     let DtdRest { sa: _, tr: _, ge, gend: _, gs: _, tv: _ } = d;
     let tb = Tabs { o, tg, tge, dg, dge, vals, ord, nl: names, ids, g: ge, rts, lks };

@@ -31,7 +31,7 @@ fn agree(t: &[u32]) -> Option<Kinds> {
     {
         return None;
     }
-    let (a, b, c, _) = kind_results(t, &s);
+    let (a, b, c, _, _) = kind_results(t, &s);
     assert_eq!(a, is_parsed_entity(t), "Parsed Entity, document {t:02X?}");
     assert_eq!(
         b,
