@@ -8,10 +8,11 @@ line, both names of a moved file included. `.github/workflows/pr-review.yml` fet
 
 The rules (AGENTS.md, "Pull requests"):
 
-1. The checklist has one item `Human review: needed.` or `Human review: not needed.`, with the
-   reason after it. The reviewer ticks its box, so the box itself is not checked here.
-2. It says needed if the pull request touches a file of trusted definitions or theorem statements.
-   A change to a statement kept in another file, such as `interp/`, is not noticed here.
+1. The checklist has one item "Spec changes were reviewed by a human against the W3C text:", or
+   against another standard, such as "the RFC". It goes on to say "needs your review", or starts
+   with "no spec change". The reviewer ticks its box, so the box itself is not checked here.
+2. It says "needs your review" if the pull request touches a file of trusted definitions or theorem
+   statements. A change to a statement kept in another file, such as `interp/`, is not noticed here.
 3. No other checklist item speaks of human review, so none can say something else.
 
 Dependabot writes its own descriptions, so its pull requests need no item, but they may not touch
@@ -30,7 +31,7 @@ TRUSTED = re.compile(
     r"|formats/[^/]+/parser/src/(theorems|result)\.rs"
 )
 BOX = re.compile(r"^\s*[-*+] \[[ xX]\] (.*)$", re.M)
-ITEM = re.compile(r"Human review: (needed|not needed)\.(.*)")
+ITEM = re.compile(r"Spec changes were reviewed by a human against ([^:]+):(.*)")
 
 
 def problems(author, body, files):
@@ -50,16 +51,21 @@ def problems(author, body, files):
     ]
     if len(found) != 1:
         out.append(
-            f"The checklist has {len(found)} items `Human review: needed.` or "
-            "`Human review: not needed.`; it must have one."
+            f"The checklist has {len(found)} items `Spec changes were reviewed by a human against "
+            "the W3C text: ...` (or the RFC); it must have one."
         )
         return out
-    if not found[0][2].strip():
-        out.append("The `Human review` item gives no reason.")
-    if trusted and found[0][1] == "not needed":
+    status = found[0][2].strip()
+    needed = re.search(r"\bneeds? your review\b", status, re.I)
+    if not needed and not re.match(r"no spec changes?\b", status, re.I):
         out.append(
-            "The `Human review` item says not needed, but these files hold trusted definitions or "
-            "theorem statements: " + ", ".join(repr(f) for f in trusted)
+            'The human review item must go on with "no spec change", or say what "needs your '
+            f'review"; it says {status!r}.'
+        )
+    elif trusted and not needed:
+        out.append(
+            'The human review item does not say "needs your review", but these files hold trusted '
+            "definitions or theorem statements: " + ", ".join(repr(f) for f in trusted)
         )
     return out
 
