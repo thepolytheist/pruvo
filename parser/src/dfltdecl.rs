@@ -258,7 +258,7 @@ pub fn att_declared(tr: &Tree, q: usize, g: &GeTab, Ghost(gnm): Ghost<Seq<Seq<u3
             reveal(graph_at);
         }
     }
-    let (roots, Ghost(c4)) = span_nodes(d, &sp, &gn.names, gn.ids.as_slice(), g, Ghost(y));
+    let (roots, _, Ghost(c4)) = span_nodes(d, &sp, &gn.names, gn.ids.as_slice(), g, Ghost(y));
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {
             reveal(path_ctx);
@@ -266,7 +266,7 @@ pub fn att_declared(tr: &Tree, q: usize, g: &GeTab, Ghost(gnm): Ghost<Seq<Seq<u3
     }
     let (marks, Ghost(c5)) = reach_marks(gr.adj.as_slice(), roots.as_slice());
     let (r0, Ghost(c6)) = refs_declared(d, &sp, &gn.names);
-    let (r1, Ghost(c7)) = nodes_declared_x(rts.as_slice(), marks.as_slice(), &gn.names);
+    let (r1, Ghost(c7)) = nodes_declared_x(gr.miss.as_slice(), rts.as_slice(), marks.as_slice(), &gn.names);
     proof {
         lemma_all_declared(&gr, rts@, g, y, bs, ns, roots@, marks@, &gn.names);
         assert(ns.len() == sp@.len());
@@ -311,7 +311,7 @@ pub fn att_declared(tr: &Tree, q: usize, g: &GeTab, Ghost(gnm): Ghost<Seq<Seq<u3
                 0 <= lg <= cl,
                 l >= 0,
         ;
-        assert((10 * lg + 1000) * w + (10 * lg + 805) * w + 2 * w <= (20 * cl + 1807) * w) by (nonlinear_arith)
+        assert((10 * lg + 1000) * w + 4 * w <= (20 * cl + 1807) * w) by (nonlinear_arith)
             requires
                 0 <= lg <= cl,
                 w >= 0,
@@ -877,12 +877,12 @@ pub open spec fn dflt_declared_bound(tr: &Tree, n: nat, tv: Seq<Seq<u32>>, rr: i
 /// is checked against it when the loop reaches it: nothing is copied or kept.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(20)]
-// `rg` and `has` are read only by the proof, which normal builds erase.
+// `has` is read only by the proof, which normal builds erase.
 #[allow(unused_variables, clippy::single_match, clippy::collapsible_match)]
 pub fn dflt_declared(
     tr: &Tree,
     n: usize,
-    rg: &RawGraph,
+    Ghost(rg): Ghost<&RawGraph>,
     Ghost(x1): Ghost<Seq<u32>>,
     Ghost(bs): Ghost<Seq<int>>,
     Ghost(gnm): Ghost<Seq<Seq<u32>>>,

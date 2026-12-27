@@ -58,7 +58,7 @@ fn both(t: &[u32]) -> Option<Vec<(Sx, Sx)>> {
     let (gr, _) = build_graph(&rts, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
     let el = &t[s.body.el_start..s.body.el_end];
     let (sp, _) = scan_p(el, ScX::Content, false);
-    let (roots, _) = span_nodes(el, &sp, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
+    let (roots, _, _) = span_nodes(el, &sp, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
     let (marks, _) = reach_marks(&gr.adj, &roots);
     let (ord, _) = topo_order(&gr.adj, &marks);
     let ord = ord?;

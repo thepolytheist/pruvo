@@ -326,10 +326,14 @@ pub struct XGraph {
     /// Each of those references looked up in `gn.names` (`rgraph::rs_ok`), once, by
     /// `docroots::doc_roots`: the stages after expansion read it instead of searching again.
     pub rs: Vec<Option<usize>>,
+    /// Where the default values' roots start and end in the DTD as read
+    /// (`atroots::dtd_roots_of`), likewise found once by `ref_checks`.
+    pub dss: Vec<usize>,
+    pub des: Vec<usize>,
 }
 
 /// What `ref_checks` ensures of `xg`'s roots: the references of the document element of `t` (with
-/// the skeleton `s`), and their nodes in the graph.
+/// the skeleton `s`), and their nodes in the graph; and the default values' roots.
 // Opaque: unfolding it brings `element_refs` into every proof that sees `xstate_ok`; the stages that
 // read the roots reveal it.
 #[verifier::opaque]
@@ -341,6 +345,7 @@ pub open spec fn xroots_ok(t: Seq<u32>, s: Skeleton, d: &DtdRest, xg: &XGraph) -
     &&& xg.rns@ == crate::rtrefs::spans_view(t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@)
     &&& xg.roots@.len() <= xg.spans@.len()
     &&& crate::rgraph::rs_ok(&xg.gn.names, t.subrange(s.body.el_start as int, s.body.el_end as int), xg.spans@, xg.rs@)
+    &&& crate::atroots::droots_ok(xg.dss@, xg.des@, d.sa, sub_x(t, skel_subset(s)))
 }
 
 /// What `doc_graph` ensures of `xg` over the DTD as read `o`, with `bs` its split into
@@ -348,6 +353,7 @@ pub open spec fn xroots_ok(t: Seq<u32>, s: Skeleton, d: &DtdRest, xg: &XGraph) -
 pub open spec fn xgraph_ok(d: &DtdRest, o: Seq<u32>, xg: &XGraph, bs: Seq<int>) -> bool {
     &&& path_ctx(&xg.gr, xg.rts@, &d.ge, o, bs)
     &&& esum(xg.gr.adj@, xg.gr.adj@.len() as int) <= 2 * rw(xg.rts@, xg.rts@.len() as int)
+    &&& crate::rgraph::miss_ok(xg.gr.miss@, xg.rts@, &xg.gn.names, xg.rts@.len() as int)
     &&& crate::rgraph::names_ok(&xg.gn.names, xg.gn.ids@, &d.ge, o)
     &&& crate::badnames::names_ok(&xg.unp, o, unparsed_def())
     &&& crate::badnames::names_ok(&xg.ext, o, external_def())
@@ -383,6 +389,7 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
     ensures
         xgraph_ok(d, o, &r.0, r.1@),
         r.2@ <= graph_cost(d, &r.0),
+        r.0.dss@.len() == 0 && r.0.des@.len() == 0,
 {
     hide(pruvo_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
@@ -404,7 +411,7 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
         reveal(path_ctx);
         assert(path_ctx(&gr, rts@, &d.ge, o, bs));
     }
-    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()), spans: Vec::new(), rs: Vec::new() }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()), spans: Vec::new(), rs: Vec::new(), dss: Vec::new(), des: Vec::new() }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
 }
 
 // --- The checks ------------------------------------------------------------------------------------
@@ -549,6 +556,10 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         reveal(root_bound);
         reveal(rt_switch_count);
     }
+    // The default values' roots, kept as well for the stages that read them.
+    let mut xg = xg;
+    xg.dss = ss;
+    xg.des = es;
     (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
 }
 
@@ -583,6 +594,8 @@ pub fn with_roots(
         r.rns@ == ns,
         r.spans@ == spans@,
         r.rs@ == rs@,
+        r.dss == xg.dss,
+        r.des == xg.des,
 {
     let mut xg = xg;
     xg.roots = roots;
@@ -652,12 +665,36 @@ proof fn lemma_rest_tree_in(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d:
     assert(crate::rawtab::root_ok(&d.tr, d.ge.gnm@, d.tv@));
 }
 
+/// The graph over the DTD as read is one `doc_declared` takes.
+#[verifier::spinoff_prover]
+proof fn lemma_gref(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest, xg: &XGraph, bs: Seq<int>)
+    requires
+        rest_ok(t, s, b, o, d),
+        xgraph_ok(d, o, xg, bs),
+    ensures
+        crate::declchecks::gref_ok(
+            &d.tr,
+            crate::declchecks::GraphRef { g: &d.ge, gn: &xg.gn, rts: &xg.rts, gr: &xg.gr },
+            o,
+            bs,
+            d.ge.gnm@,
+            d.tv@,
+        ),
+{
+    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_spec::params::dtd_read);
+    hide(crate::gepos::gpos_ok);
+    hide(path_ctx);
+    hide(crate::dtree::info_ok);
+}
+
 /// Where WFC Entity Declared applies (`r.0` says it does not), and Entity Declared over the
 /// subset's own declarations, on the document element's references `r.4` (`r.1`) and on the
 /// subset's own default values (`r.2`), with the graph over the subset's own declarations (`r.3`).
-/// `look` is the element's references looked up before in the names of the DTD as read.
+/// `xg` is the graph over the DTD as read, and `look` the element's references looked up in its names.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn decl_checks(
     t: &[u32],
     s: &Skeleton,
@@ -665,12 +702,14 @@ pub fn decl_checks(
     Ghost(o): Ghost<Seq<u32>>,
     d: &DtdRest,
     sp: &crate::rtrefs::Spans,
-    look: (&Names, &[Option<usize>]),
+    xg: &XGraph,
+    look: &[Option<usize>],
+    Ghost(bs): Ghost<Seq<int>>,
 ) -> (r: (
     bool,
     bool,
     bool,
-    RawGraph,
+    Ghost<RawGraph>,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
 ))
@@ -680,16 +719,19 @@ pub fn decl_checks(
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
         rest_ok(t@, *s, b, o, d),
         crate::rtrefs::el_spans(t@.subrange(s.body.el_start as int, s.body.el_end as int), sp@),
-        crate::rgraph::rs_ok(look.0, t@.subrange(s.body.el_start as int, s.body.el_end as int), sp@, look.1@),
+        xgraph_ok(d, o, xg, bs),
+        crate::rgraph::rs_ok(&xg.gn.names, t@.subrange(s.body.el_start as int, s.body.el_end as int), sp@, look@),
     ensures
         r.0 == (!skel_sa(t@, *s) && !skel_dg(t@, *s)),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), r.4@),
         r.1 == declared_all(d.tv@[0], r.4@),
         !r.0 ==> r.2 == atts_ok(crate::toproots::att_from(d.tv@[0], d.tr.infos@[0].items@, 0)),
-        r.5@ <= decl_cost(t@, *s, d, &r.3),
-        exists|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &r.3, x1, bs1, d.ge.gnm@, d.tv@),
+        r.5@ <= decl_cost(t@, *s, d, &r.3@),
+        exists|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &r.3@, x1, bs1, d.ge.gnm@, d.tv@),
 {
     hide(rest_ok);
+    hide(xgraph_ok);
+    hide(crate::declchecks::gref_ok);
     hide(crate::declchecks::tree_in);
     hide(raw_graph_ok);
     hide(raw_cost);
@@ -707,20 +749,24 @@ pub fn decl_checks(
         lemma_skel_parts(t@, *s);
         lemma_rest_tree_in(t@, *s, b, o, d);
     }
+    let pg = crate::declchecks::GraphRef { g: &d.ge, gn: &xg.gn, rts: &xg.rts, gr: &xg.gr };
+    proof {
+        lemma_gref(t@, *s, b, o, d, xg, bs);
+    }
     let (pex, Ghost(c0)) = prolog_exempt_skel(t, s);
     let n = d.ge.gk.len();
-    let (decl, Ghost(ns2), Ghost(c1), rg) = doc_declared(t, i, j, sp, look, &d.tr, n, d.ge.gnm, d.tv);
+    let (decl, Ghost(ns2), Ghost(c1), Ghost(rg)) = doc_declared(t, i, j, sp, pg, look, Ghost((o, bs)), &d.tr, n, d.ge.gnm, d.tv);
     // Where the constraint does not apply, its default-value part decides nothing: skip it.
     let (dd, Ghost(c2)) = if pex {
         (true, Ghost(0nat))
     } else {
         let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, tv);
-        dflt_declared(&d.tr, n, &rg, Ghost(x1), Ghost(bs1), d.ge.gnm, d.tv)
+        dflt_declared(&d.tr, n, Ghost(&rg), Ghost(x1), Ghost(bs1), d.ge.gnm, d.tv)
     };
     proof {
         lemma_decl_cost(t@, *s, d, &rg, c0, c1, c2);
     }
-    (pex, decl, dd, rg, Ghost(ns2), Ghost((c0 + c1 + c2 + 1) as nat))
+    (pex, decl, dd, Ghost(rg), Ghost(ns2), Ghost((c0 + c1 + c2 + 1) as nat))
 }
 
 /// The cost of `legal_checks`.
@@ -956,7 +1002,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     u8,
     XGraph,
     Ghost<Seq<int>>,
-    RawGraph,
+    Ghost<RawGraph>,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
     Ghost<(Seq<u32>, Seq<int>)>,
@@ -974,8 +1020,8 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         xgraph_ok(d, o@, &r.1, r.2@),
         xroots_ok(t@, *s, d, &r.1),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), r.4@),
-        r.5@ <= broken_cost(t@, *s, o@, d, &r.1, &r.3),
-        raw_graph_ok(&d.tr, &r.3, r.6@.0, r.6@.1, d.ge.gnm@, d.tv@),
+        r.5@ <= broken_cost(t@, *s, o@, d, &r.1, &r.3@),
+        raw_graph_ok(&d.tr, &r.3@, r.6@.0, r.6@.1, d.ge.gnm@, d.tv@),
 {
     hide(rest_ok);
     hide(ref_flags_ok);
@@ -991,7 +1037,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     proof {
         reveal(xroots_ok);
     }
-    let (pex, decl, dd, rg, Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d, &xg.spans, (&xg.gn.names, xg.rs.as_slice()));
+    let (pex, decl, dd, Ghost(rg), Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d, &xg.spans, &xg, xg.rs.as_slice(), Ghost(bs));
     let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@);
     let (lx, le, Ghost(c2)) = legal_checks(t, s);
     proof {
@@ -1057,7 +1103,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         }
         assert(raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@));
     }
-    (w, xg, Ghost(bs), rg, Ghost(ns), Ghost((c0 + c1 + c2 + 1) as nat), Ghost((x1, bs1)))
+    (w, xg, Ghost(bs), Ghost(rg), Ghost(ns), Ghost((c0 + c1 + c2 + 1) as nat), Ghost((x1, bs1)))
 }
 
 } // verus!

@@ -9,7 +9,6 @@
 mod common;
 
 use pruvo_parser::bind::bind_read;
-use pruvo_parser::declchecks::raw_graph;
 use pruvo_parser::dfltdecl::dflt_declared;
 use pruvo_parser::skeleton::Part;
 use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
@@ -55,11 +54,10 @@ fn both(x: &[u32]) -> Option<(bool, bool, usize)> {
         return None;
     }
     let n = out.ge.gk.len();
-    let (rg, _, _, _) = raw_graph(&out.tr, n, Ghost::assume_new(), Ghost::assume_new());
     let (ours, _) = dflt_declared(
         &out.tr,
         n,
-        &rg,
+        Ghost::assume_new(),
         Ghost::assume_new(),
         Ghost::assume_new(),
         Ghost::assume_new(),

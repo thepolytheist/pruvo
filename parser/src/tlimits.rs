@@ -427,7 +427,11 @@ pub fn tree_limits_x(t: &[u32], s: &Skeleton, b: Budget, x: &XState, Ghost(s0): 
         lemma_tl_ctx(t@, *s, b, *x);
     }
     let c: (u128, u128, u128) = (b.max_depth as u128 + 1, b.max_count as u128 + 1, b.max_size as u128 + 1);
-    let (ss, es, Ghost(c0)) = crate::atroots::dtd_roots_of(o, Ghost(d.sa), Ghost(lim), Ghost(xs));
+    let ghost c0: nat = 0;
+    proof {
+        crate::atroots::lemma_droots(xg.dss@, xg.des@, o@, d.sa, lim, xs);
+    }
+    let (ss, es) = (&xg.dss, &xg.des);
     let (groups, sums, Ghost(c1)) = crate::dvtab::dflt_table(
         o,
         ss.as_slice(),

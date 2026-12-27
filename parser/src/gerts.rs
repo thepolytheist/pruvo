@@ -261,7 +261,7 @@ pub open spec fn rts_at(rts: Seq<Option<Vec<u32>>>, g: &GeTab, pre: Seq<u32>, k:
 }
 
 /// An entry whose binding declaration is not an entity value with a replacement text binds none.
-proof fn lemma_no_rt(g: &GeTab, pre: Seq<u32>, i: int, tr: &Tree, tv: Seq<Seq<u32>>)
+pub proof fn lemma_no_rt(g: &GeTab, pre: Seq<u32>, i: int, tr: &Tree, tv: Seq<Seq<u32>>)
     requires
         ge_ok(tr, g, pre, tv),
         0 <= i < g.gnm@.len(),

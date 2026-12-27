@@ -33,7 +33,7 @@ fn agree(t: &[u32]) -> Option<(bool, bool)> {
     if !sub.is_none_or(|sub| sub.pes_ok) {
         return None;
     }
-    let (e, rb, d, _) = dtd_b_state(t, &s, BUDGET);
+    let (e, rb, d, _) = dtd_b_state(t, &s, BUDGET, None);
     let o = match (e, rb) {
         (None, ReadBX::Ok(o, _, _)) => o,
         _ => return None,
