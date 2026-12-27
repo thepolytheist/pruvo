@@ -34,6 +34,13 @@ change over time; the hash records the copy reviewed on the date above.
 Fetched on demand into `oracle/xmlts/` (not committed) by `scripts/fetch-xmlts.sh`, which
 checks the hash.
 
+| Item | Commit | Source |
+|---|---|---|
+| JSONTestSuite | `1ef36fa01286573e846ac449e8683f8833c5b26a` | https://github.com/nst/JSONTestSuite |
+
+Fetched on demand into `formats/json/JSONTestSuite/` (not committed) by
+`scripts/fetch-jsontestsuite.sh`, by commit, so git checks the content.
+
 ## Toolchain
 
 | Item | Version | Commit / source | SHA-256 |

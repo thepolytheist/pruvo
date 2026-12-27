@@ -121,6 +121,7 @@ dependencies = [
 name = "pruvo-json"
 version = "0.0.0"
 dependencies = [
+ "pruvo-core",
  "pruvo-json-spec",
  "vstd",
 ]

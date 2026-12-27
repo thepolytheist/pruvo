@@ -199,7 +199,7 @@ so there a document with, for example, an undeclared prefix is still reported as
   parsers, each with exactly one classification.
 - `formats/`: the formats after XML. So far JSON: what it covers
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
-  `json/parser/` the statements its parser will have to prove. There is no JSON parser yet.
+  `json/parser/` a JSON parser proven to follow them.
 - `docs/`: [`plan.md`](docs/plan.md) (the roadmap and the theorems still to prove),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that

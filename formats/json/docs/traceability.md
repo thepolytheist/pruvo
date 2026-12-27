@@ -2,8 +2,13 @@
 
 Each rule of RFC 8259 and RFC 7493 in scope, the spec function that encodes it and its rule ID.
 Update this file in the same PR as any change to the spec. The modules are those of
-`formats/json/spec/src/`. No parser or test run checks them yet; the proofs about them are in
-`interp/value.rs`, and the worked examples in `interp/examples.rs`.
+`formats/json/spec/src/`. The proofs about them are in `interp/value.rs`, and the worked
+examples in `interp/examples.rs`.
+
+The parser (`formats/json/parser/`) is proven to give the outcome of `outcome::spec_result`, so it
+implements every row with a `JSON-` or `LIMIT-` rule ID. `parser/tests/parse.rs` has a test named
+after each of those IDs, and `parser/tests/suite.rs` runs JSONTestSuite. The `IJSON-` rows have no
+implementation or test yet.
 
 | Source | Rule | Spec function | Rule ID |
 |---|---|---|---|
