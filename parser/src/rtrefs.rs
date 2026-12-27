@@ -6,7 +6,10 @@
 //! `interp::refscan`, run here with a cost and emitting spans.
 
 use crate::element::rec_element;
+use crate::element::{Event, Kind};
 use crate::lex::value_body_c;
+#[cfg(verus_only)]
+use pruvo_spec::chardata::not_lt_amp;
 #[cfg(verus_only)]
 use pruvo_spec::common::p_s;
 #[cfg(verus_only)]
@@ -506,8 +509,83 @@ fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     (j, Ghost((j - i) as nat))
 }
 
-/// The machine run over `s` from `q0`: the references it emits, as spans. Per character, the
-/// iteration and its step, and one more when a span is pushed; and one.
+/// The character data among `evs`, the events of the text that `s` is from place `base` on, lies in
+/// `s` and holds no `&` and no `<`.
+pub open spec fn cd_quiet(s: Seq<u32>, evs: Seq<Event>, base: int) -> bool {
+    forall|q: int|
+        0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData ==> base <= evs[q].start <= evs[q].end <= base + s.len() && forall|k: int|
+            evs[q].start - base <= k < evs[q].end - base ==> quiet(ScX::Content, #[trigger] s[k])
+}
+
+/// The events of `t[i..j]` have quiet character data (`cd_quiet`): it is a run of `[^<&]`.
+pub proof fn lemma_cd_quiet(t: Seq<u32>, evs: Seq<Event>, i: int, j: int)
+    requires
+        0 <= i <= j <= t.len(),
+        crate::element::tiles(t, evs, i, j),
+    ensures
+        cd_quiet(t.subrange(i, j), evs, i),
+        evs.len() <= j - i,
+{
+    let s = t.subrange(i, j);
+    lemma_ev_places(t, evs, i, j, 0);
+    assert forall|q: int| 0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData implies i <= evs[q].start <= evs[q].end <= i
+        + s.len() && forall|k: int| evs[q].start - i <= k < evs[q].end - i ==> quiet(ScX::Content, #[trigger] s[k]) by {
+        lemma_ev_places(t, evs, i, j, q);
+        assert(crate::element::event_ok(t, evs[q]));
+        assert forall|k: int| evs[q].start - i <= k < evs[q].end - i implies quiet(ScX::Content, #[trigger] s[k]) by {
+            assert(s[k] == t[i + k]);
+            assert(not_lt_amp()(t[i + k]));
+        }
+    }
+}
+
+/// Event `q` starts at least `q` places after the first, and ends at least as many before the end
+/// as there are events after it: each has a character.
+pub proof fn lemma_ev_places(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
+    requires
+        crate::element::tiles(t, evs, i, j),
+        0 <= q < evs.len() || q == 0,
+    ensures
+        q < evs.len() ==> i + q <= evs[q].start < evs[q].end <= j - (evs.len() - 1 - q),
+        evs.len() <= j - i || evs.len() == 0,
+{
+    if evs.len() > 0 {
+        lemma_ev_from(t, evs, i, j, q);
+        lemma_ev_to(t, evs, i, j, q);
+    }
+}
+
+proof fn lemma_ev_from(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
+    requires
+        crate::element::tiles(t, evs, i, j),
+        0 <= q < evs.len(),
+    ensures
+        i + q <= evs[q].start < evs[q].end,
+    decreases q,
+{
+    assert(crate::element::event_ok(t, evs[q]));
+    if q > 0 {
+        lemma_ev_from(t, evs, i, j, q - 1);
+        assert(evs[q - 1].end == evs[q - 1 + 1].start);
+    }
+}
+
+proof fn lemma_ev_to(t: Seq<u32>, evs: Seq<Event>, i: int, j: int, q: int)
+    requires
+        crate::element::tiles(t, evs, i, j),
+        0 <= q < evs.len(),
+    ensures
+        evs[q].end <= j - (evs.len() - 1 - q),
+    decreases evs.len() - q,
+{
+    if q < evs.len() - 1 {
+        lemma_ev_to(t, evs, i, j, q + 1);
+        assert(crate::element::event_ok(t, evs[q + 1]));
+        assert(evs[q].end == evs[q + 1].start);
+    }
+}
+
+/// The machine run over `s` from `q0` (`scan_ev`), with no events to read ahead by.
 pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
     requires
         q0 is Content || q0 is Atx || q0 is Tag,
@@ -519,7 +597,30 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
         !cr ==> ssum(out.0@) + out.0@.len() <= s@.len(),
         out.1@ <= 3 * s@.len() + 1,
 {
+    let _n = s.len();
+    scan_ev(s, q0, cr, &[], 0)
+}
+
+/// The machine run over `s` from `q0`: the references it emits, as spans. Per character, the
+/// iteration and its step, and one more when a span is pushed; one per event of `evs`; and one.
+///
+/// `evs` are the events of the text that holds `s` from place `base` on, or none: in content, the
+/// character data that starts where the machine is has no reference and is passed over unread.
+pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
+    requires
+        q0 is Content || q0 is Atx || q0 is Tag,
+        cd_quiet(s@, evs@, base as int),
+        base + s@.len() <= usize::MAX,
+    ensures
+        spans_view(s@, out.0@) == scan(cr, sc_view(q0, s@, 0), s@).1,
+        forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= s@.len(),
+        out.0@.len() <= s@.len(),
+        0 <= ssum(out.0@) <= s@.len(),
+        !cr ==> ssum(out.0@) + out.0@.len() <= s@.len(),
+        out.1@ <= 3 * s@.len() + evs@.len() + 1,
+{
     let mut q = q0;
+    let mut c: usize = 0;
     let mut out: Vec<(bool, usize, usize)> = Vec::new();
     let mut i: usize = 0;
     let ghost mut cost: nat = 0;
@@ -537,7 +638,10 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             spans_view(s@, out@) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).1,
             forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
             out@.len() <= i,
-            cost <= 3 * i,
+            cd_quiet(s@, evs@, base as int),
+            base + s@.len() <= usize::MAX,
+            c <= evs@.len(),
+            cost <= 3 * i + c,
             0 <= ssum(out@) <= last <= i,
             !cr ==> ssum(out@) + out@.len() <= last,
             q matches ScX::Rf(_, st) ==> st >= last + 1,
@@ -546,14 +650,37 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             sc_view(q, s@, i as int) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).0,
             spans_view(s@, out@) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).1,
             out@.len() <= i,
-            cost <= 3 * i,
+            c <= evs@.len(),
+            cost <= 3 * i + c,
             0 <= ssum(out@) <= i,
             !cr ==> ssum(out@) + out@.len() <= i,
             forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
         decreases s@.len() - i,
     {
         // A run the state stays in is skipped without a step of the state machine.
-        let (j, Ghost(cq)) = skip_quiet(q, s, i);
+        let ghost c0 = c;
+        let mut cd = false;
+        if matches!(q, ScX::Content) {
+            while c < evs.len() && evs[c].start < base + i
+                invariant
+                    c0 <= c <= evs@.len(),
+                    i <= s@.len(),
+                    base + s@.len() <= usize::MAX,
+                decreases evs@.len() - c,
+            {
+                c += 1;
+            }
+            cd = c < evs.len() && evs[c].start == base + i && matches!(evs[c].kind, Kind::CharData);
+        }
+        let (j, Ghost(cq)) = if cd {
+            let e = evs[c].end - base;
+            proof {
+                assert(evs@[c as int].kind == Kind::CharData);
+            }
+            (e, Ghost(0nat))
+        } else {
+            skip_quiet(q, s, i)
+        };
         proof {
             let a = s@.subrange(0, i as int);
             let r = s@.subrange(i as int, j as int);
@@ -569,7 +696,7 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
             assert(sc_view(q, s@, j as int) == sc_view(q, s@, i as int));
             assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
             assert(spans_view(s@, out@) + Seq::<RefT>::empty() =~= spans_view(s@, out@));
-            cost = cost + cq;
+            cost = cost + cq + (c - c0) as nat;
         }
         i = j;
         if i == s.len() {

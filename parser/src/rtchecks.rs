@@ -546,6 +546,7 @@ pub fn doc_checks(
     t: &[u32],
     i: usize,
     j: usize,
+    evs: &[crate::element::Event],
     gr: &RGraph,
     rts: &[Option<Vec<u32>>],
     nl: &Names,
@@ -559,6 +560,7 @@ pub fn doc_checks(
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
+        crate::element::tiles(t@, evs@, i as int, j as int),
         path_ctx(gr, rts@, g, o, bs),
         esum(gr.adj@, gr.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
         crate::rgraph::names_ok(nl, ids@, g, o),
@@ -583,12 +585,12 @@ pub fn doc_checks(
             ext.v@,
             0,
             ext.v@.len() as int,
-        )) + 9 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 32 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
+        )) + 10 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 32 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
             rts@,
             rts@.len() as int,
         ) * (20 * rts@.len() + 10 * rw(rts@, rts@.len() as int) + 5),
 {
-    let (roots, Ghost(ns), Ghost(c0), sp, rs) = crate::docroots::doc_roots(t, i, j, nl, ids, g, Ghost(o));
+    let (roots, Ghost(ns), Ghost(c0), sp, rs) = crate::docroots::doc_roots(t, i, j, evs, nl, ids, g, Ghost(o));
     proof {
         crate::docroots::lemma_graph_ok(gr, rts@, g);
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < gr.adj@.len() by {

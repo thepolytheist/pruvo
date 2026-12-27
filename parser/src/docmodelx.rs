@@ -163,7 +163,7 @@ proof fn lemma_model_of(
 #[verifier::rlimit(200)]
 // The runs' bounds are read only by the contracts and proofs, which normal builds erase.
 #[allow(unused_variables)]
-pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: &[EventX], tabs: &crate::nsx::NsTabs, Ghost(e): Ghost<RawElement>, Ghost(s0): Ghost<Seq<u32>>) -> (r: (
+pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: Vec<EventX>, tabs: &crate::nsx::NsTabs, Ghost(e): Ghost<RawElement>, Ghost(s0): Ghost<Seq<u32>>) -> (r: (
     DocumentX,
     Ghost<nat>,
     Ghost<nat>,
