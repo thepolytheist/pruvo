@@ -88,7 +88,7 @@ fn uri_at(env: &[Bx], x: usize) -> (r: (Option<Rc<Vec<u32>>>, Ghost<nat>))
 /// prefix's binding found in the table and looked up on the stack, an unprefixed element name's the
 /// default namespace's.
 #[verifier::rlimit(100)]
-pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: &[u32], elem: bool) -> (r: (NameX, Ghost<nat>))
+pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: Vec<u32>, elem: bool) -> (r: (NameX, Ghost<nat>))
     requires
         tab_ok(tb),
         env_ok(env@, cur@, tb.v@.len()),
@@ -102,7 +102,7 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: &[u32], elem: bool)
     let ghost e = envv(u, v, env@);
     let ghost n = env@.len() as int;
     let m = tb.v.len();
-    let (c, Ghost(c0)) = crate::nsname::colon_from(q, 0, q.len());
+    let (c, Ghost(c0)) = crate::nsname::colon_from(q.as_slice(), 0, q.len());
     proof {
         assert(crate::nsq::first_colon_at(q@, c as int));
         crate::nsq::lemma_split(q@, c as int);
@@ -118,7 +118,6 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: &[u32], elem: bool)
                 }
             }
         }
-        let (local, Ghost(c1)) = crate::rtext::copy_span(q, 0, q.len());
         let (ns, Ghost(c2)) = if elem {
             let d = cur[m];
             proof {
@@ -134,10 +133,9 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: &[u32], elem: bool)
             (None, Ghost(1nat))
         };
         proof {
-            assert(local@ =~= q@);
             assert(c2 <= 4 * opt_len(ov(ns)) + 17);
         }
-        return (NameX { namespace: ns, local, prefix: None }, Ghost(c0 + c1 + c2 + 1));
+        return (NameX { namespace: ns, local: q, prefix: None }, Ghost(c0 + c2 + 1));
     }
     let ghost p = q@.subrange(0, c as int);
     let ghost l = q@.subrange(c + 1, q@.len() as int);
@@ -147,7 +145,7 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: &[u32], elem: bool)
         }
         assert(qname_parts(q@, Some(p), l));
     }
-    let (fp, Ghost(c3)) = crate::entdecl::find_pos(tb.u.as_slice(), tb.v.as_slice(), tb.s.as_slice(), q, 0, c);
+    let (fp, Ghost(c3)) = crate::entdecl::find_pos(tb.u.as_slice(), tb.v.as_slice(), tb.s.as_slice(), q.as_slice(), 0, c);
     let (ns, Ghost(c4)) = match fp {
         Some(x) => {
             let d = cur[x];
@@ -160,8 +158,12 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: &[u32], elem: bool)
         },
         None => (None, Ghost(1nat)),
     };
-    let (pre, Ghost(c5)) = crate::rtext::copy_span(q, 0, c);
-    let (local, Ghost(c6)) = crate::rtext::copy_span(q, c + 1, q.len());
+    let (local, Ghost(c6)) = crate::rtext::copy_span(q.as_slice(), c + 1, q.len());
+    // The prefix is what is left of the name.
+    let ghost q0 = q@;
+    let mut pre = q;
+    pre.truncate(c);
+    let ghost c5: nat = 1;
     proof {
         assert(ov(ns) == lookup(e, Some(p)));
         assert(c3 <= (clog(m as nat) + 1) * (q@.len() + 4) + 1) by (nonlinear_arith)
@@ -261,7 +263,7 @@ fn decl_model(k: &NsK, n: &[u32], is_default: bool) -> (r: (NameX, Ghost<nat>))
 /// namespace declarations as model attributes (`ns_decl_attributes`), in order, with the scope that
 /// already holds its declarations.
 #[verifier::rlimit(100)]
-pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: &[AttX]) -> (r: (Vec<AttributeX>, Vec<AttributeX>, Ghost<nat>))
+pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: Vec<AttX>) -> (r: (Vec<AttributeX>, Vec<AttributeX>, Ghost<nat>))
     requires
         tab_ok(tb),
         k_ok(k),
@@ -275,17 +277,21 @@ pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: &[AttX])
     let ghost e = envv(tb.u@, tb.v@, env@);
     let ghost a = attxs(atts@);
     let ghost m = tb.v@.len() as nat;
-    let mut pa: Vec<AttributeX> = Vec::new();
+    let mut pa: Vec<AttributeX> = Vec::with_capacity(atts.len());
     let mut da: Vec<AttributeX> = Vec::new();
+    let mut rest = atts;
     let mut i: usize = 0;
+    // The room for `pa` is charged as it is filled, one step an attribute.
     let ghost mut cost: nat = 1;
     proof {
         assert(a.subrange(0, 0) =~= Seq::<RawAttribute>::empty());
         assert(atts_v(pa@) =~= Seq::<pruvo_spec::model::Attribute>::empty());
         assert(atts_v(da@) =~= Seq::<pruvo_spec::model::Attribute>::empty());
     }
-    while i < atts.len()
+    while i < rest.len()
         invariant
+            rest@.len() == atts@.len(),
+            forall|q: int| i <= q < atts@.len() ==> #[trigger] rest@[q] == atts@[q],
             e == envv(tb.u@, tb.v@, env@),
             a == attxs(atts@),
             a.len() == atts@.len(),
@@ -300,14 +306,16 @@ pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: &[AttX])
             cost <= acost(m, a, i as int) + 4 * (atts_size(atts_v(pa@)) + atts_size(atts_v(da@))) + 1,
         decreases atts@.len() - i,
     {
-        let n = &atts[i].0;
-        let val = &atts[i].1;
-        let sp = atts[i].2;
+        // The attribute is taken out of the list, so its name and value move to the model.
+        let mut x0: AttX = (Vec::new(), Vec::new(), false);
+        core::mem::swap(&mut rest[i], &mut x0);
+        assert(x0 == atts@[i as int]);
+        let (n, value, sp) = x0;
         let ghost p0 = pa@;
         let ghost d0 = da@;
         proof {
             assert(a[i as int] == pruvo_spec::interp::attrs::attx(atts@[i as int]));
-            assert(a[i as int].name == n@ && a[i as int].value == val@ && a[i as int].specified == sp);
+            assert(a[i as int].name == n@ && a[i as int].value == value@ && a[i as int].specified == sp);
             assert(ns_p_qname()(a[i as int].name));
             lemma_atts_step(e, a, i as int);
             crate::nsq::lemma_ns_decl(n@);
@@ -324,10 +332,6 @@ pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: &[AttX])
             }
             assert(is_pref == xp(n@));
         }
-        let (value, Ghost(c1)) = crate::rtext::copy_span(val.as_slice(), 0, val.len());
-        proof {
-            assert(value@ =~= val@);
-        }
         if is_default || is_pref {
             let (name, Ghost(c2)) = decl_model(k, n.as_slice(), is_default);
             da.push(AttributeX { name, value, specified: sp });
@@ -335,15 +339,15 @@ pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: &[AttX])
                 assert(atts_v(da@) =~= atts_v(d0).push(ns_attribute(e, a[i as int])));
                 lemma_atts_size_push(atts_v(d0), ns_attribute(e, a[i as int]));
                 assert(c2 <= nm_cost(m, n@) + 200);
-                cost = cost + c1 + c2 + 2;
+                cost = cost + c2 + 3;
             }
         } else {
-            let (name, Ghost(c2)) = qname_model(tb, env, cur, n.as_slice(), false);
+            let (name, Ghost(c2)) = qname_model(tb, env, cur, n, false);
             pa.push(AttributeX { name, value, specified: sp });
             proof {
                 assert(atts_v(pa@) =~= atts_v(p0).push(ns_attribute(e, a[i as int])));
                 lemma_atts_size_push(atts_v(p0), ns_attribute(e, a[i as int]));
-                cost = cost + c1 + c2 + 2;
+                cost = cost + c2 + 3;
             }
         }
         i += 1;
@@ -718,8 +722,8 @@ pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
                     assert(env1.subrange(0, env1.len() as int) =~= env1);
                     assert(scopes@[tl]@ == wu(env@.subrange(0, mark as int), m, mark as int));
                 }
-                let (name, Ghost(c2)) = qname_model(tb, env.as_slice(), cur.as_slice(), n.as_slice(), true);
-                let (pa, da, Ghost(c3)) = att_models(tb, k, env.as_slice(), cur.as_slice(), a.as_slice());
+                let (name, Ghost(c2)) = qname_model(tb, env.as_slice(), cur.as_slice(), n, true);
+                let (pa, da, Ghost(c3)) = att_models(tb, k, env.as_slice(), cur.as_slice(), a);
                 // A tag that declares nothing shares its parent's lists (decision 0028). Either way
                 // the two lists cost two steps, two clones or two `Rc::new`, charged below.
                 let (l2, sc, Ghost(c4)) = if env.len() == mark && !ins.is_empty() {

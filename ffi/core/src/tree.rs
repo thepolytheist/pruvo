@@ -339,9 +339,55 @@ fn pi_parts<'a>(
 /// A prefix as the scope keys it: its code points, `None` for the default namespace.
 type Prefix<'a> = Option<&'a [u32]>;
 
-/// The namespace declarations in scope: for each prefix, the elements that declare it, innermost
-/// last, each as its depth and the declaration's index among its own. A lookup is one step.
-type Scope<'a> = HashMap<Prefix<'a>, Vec<(usize, usize)>>;
+/// A declaration in scope: the depth of the element that makes it, and its index among that
+/// element's own.
+type At = (usize, usize);
+
+/// How many declarations in scope are searched one by one.
+const FEW: usize = 16;
+
+/// The namespace declarations in scope. Documents seldom have more than a few at once, and then
+/// the innermost of a prefix is found by looking at each, faster than by hashing. From the first
+/// time there are more than [`FEW`], a map gives it in one step, so no document makes a lookup slow.
+#[derive(Default)]
+struct Scope<'a> {
+    /// Every declaration in scope, innermost last.
+    all: Vec<(Prefix<'a>, At)>,
+    /// For each prefix, its declarations in scope, innermost last.
+    map: Option<HashMap<Prefix<'a>, Vec<At>>>,
+}
+
+impl<'a> Scope<'a> {
+    fn push(&mut self, k: Prefix<'a>, at: At) {
+        self.all.push((k, at));
+        if let Some(m) = &mut self.map {
+            m.entry(k).or_default().push(at);
+        } else if self.all.len() > FEW {
+            let mut m: HashMap<Prefix<'a>, Vec<At>> = HashMap::new();
+            for &(k, at) in &self.all {
+                m.entry(k).or_default().push(at);
+            }
+            self.map = Some(m);
+        }
+    }
+
+    /// Takes the innermost declaration out of scope.
+    fn pop(&mut self) {
+        if let Some((k, _)) = self.all.pop()
+            && let Some(v) = self.map.as_mut().and_then(|m| m.get_mut(&k))
+        {
+            v.pop();
+        }
+    }
+
+    /// The innermost declaration of `k`.
+    fn get(&self, k: Prefix<'_>) -> Option<At> {
+        match &self.map {
+            Some(m) => m.get(&k)?.last().copied(),
+            None => self.all.iter().rev().find(|(p, _)| *p == k).map(|d| d.1),
+        }
+    }
+}
 
 /// The events of the document element: a balanced run, walked with an explicit stack of
 /// declarations, so a deep document cannot overflow the call stack.
@@ -351,10 +397,9 @@ fn walk_element<S: Sink>(
     uses_xml: &mut bool,
     sink: &mut S,
 ) -> Result<(), S::Error> {
-    let mut scope: Scope<'_> = HashMap::new();
-    // For each open element, how many of `keys` are its declarations' prefixes.
+    let mut scope = Scope::default();
+    // For each open element, how many declarations it has in `scope`.
     let mut open: Vec<usize> = Vec::new();
-    let mut keys: Vec<Prefix<'_>> = Vec::new();
     let mut defs: Vec<NsDecl<'_>> = Vec::new();
     let mut done = false;
     for e in evs {
@@ -368,8 +413,7 @@ fn walk_element<S: Sink>(
                 for a in decls {
                     if let Some((k, d)) = ns_decl(a)? {
                         let index = defs.len();
-                        scope.entry(k).or_default().push((depth, index));
-                        keys.push(k);
+                        scope.push(k, (depth, index));
                         defs.push(d);
                     }
                 }
@@ -390,9 +434,7 @@ fn walk_element<S: Sink>(
             MEventX::End => {
                 let n = open.pop().ok_or(TreeError::Unbalanced)?;
                 for _ in 0..n {
-                    if let Some(v) = keys.pop().and_then(|k| scope.get_mut(&k)) {
-                        v.pop();
-                    }
+                    scope.pop();
                 }
                 sink.end_element()?;
                 done = open.is_empty();
@@ -474,11 +516,8 @@ fn ns_ref<S: Sink>(
         }
         return Ok(Some(NsRef::Xml));
     }
-    match scope
-        .get(&prefix.map(|p| p.code_points()))
-        .and_then(|v| v.last())
-    {
-        Some(&(at, index)) => Ok(Some(NsRef::Decl {
+    match scope.get(prefix.map(|p| p.code_points())) {
+        Some((at, index)) => Ok(Some(NsRef::Decl {
             up: depth - at,
             index,
         })),
