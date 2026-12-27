@@ -74,8 +74,9 @@ tooling"). *Amended:* this record first had the whole split before JSON.
    went over their resource limit after the move and now have a solver run of their own, and one in
    the parser (`typematch::lemma_m_tag`) is split into smaller lemmas; expect more of these in
    part 2.
-   JSON starts in `formats/json/`, and what else it shares (UTF-8 decoding, the general lemmas of
-   `interp/unique.rs`) moves to the core when it uses it.
+   JSON starts in `formats/json/`, and what else it shares (the general lemmas of
+   `interp/unique.rs`) moves to the core when it uses it, as the definition of UTF-8 decoding did
+   (`core/src/utf8.rs`).
 2. **After gate G4: XML's own files**, to `formats/xml/`. The spec and the parser are about 197,000
    lines, and Phase 4's speed work changes them daily; moving them under it would only cause
    conflicts. Until then XML stays at the root of the repository.
@@ -101,8 +102,9 @@ second and third formats will show.
 
 *Amended:* where an item says *at the split*, JSON gets its own form of it from the start, in
 `formats/json/`, and XML's moves in the second part of the split. Item 1 is done (#141). The core
-also needs one change for JSON: `interp/depth.rs` counts nesting by one marker character (`<`),
-and JSON nests in two (`[` and `{`).
+was also expected to need one change for JSON, since `interp/depth.rs` counts nesting by one marker
+character (`<`) and JSON nests in two (`[` and `{`). It did not: JSON's nesting lemmas go through
+its values ([JSON 0002](../../formats/json/docs/0002-theorems.md)).
 
 These are the changes the later formats need. Each says when it has to happen; those marked
 *before the split* are cheap now and expensive later.

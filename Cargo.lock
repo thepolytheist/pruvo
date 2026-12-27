@@ -118,6 +118,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-json"
+version = "0.0.0"
+dependencies = [
+ "pruvo-json-spec",
+ "vstd",
+]
+
+[[package]]
+name = "pruvo-json-spec"
+version = "0.0.0"
+dependencies = [
+ "pruvo-core",
+ "vstd",
+]
+
+[[package]]
 name = "pruvo-oracle"
 version = "0.0.0"
 dependencies = [

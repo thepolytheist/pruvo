@@ -14,7 +14,7 @@ pruvo-spec.workspace = true
 workspace = true
 
 [workspace]
-members = ["core", "spec", "parser", "ffi", "ffi/core", "preload", "cli", "oracle"]
+members = ["core", "spec", "parser", "ffi", "ffi/core", "preload", "cli", "oracle", "formats/json/spec", "formats/json/parser"]
 resolver = "3"
 
 [workspace.package]
@@ -30,6 +30,7 @@ vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf
 pruvo-core = { path = "core" }
 pruvo-spec = { path = "spec" }
 pruvo-parser = { path = "parser" }
+pruvo-json-spec = { path = "formats/json/spec" }
 pruvo-ffi-core = { path = "ffi/core" }
 # Rust's allocator in libpruvo_xml and pruvo-xmllint (decision 0030); pinned in PINS.md.
 mimalloc = { version = "=3.7.3", default-features = false }
