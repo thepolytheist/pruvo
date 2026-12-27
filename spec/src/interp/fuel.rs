@@ -580,6 +580,7 @@ pub proof fn lemma_good_space(f: Set<Seq<u32>>)
 }
 
 /// Two outputs one after the other.
+#[verifier::spinoff_prover]
 pub proof fn lemma_good_cat(a: Seq<u32>, c: Seq<u32>, f: Set<Seq<u32>>)
     requires
         good(a, f),

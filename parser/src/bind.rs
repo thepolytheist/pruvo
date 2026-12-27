@@ -62,7 +62,7 @@ use pruvo_spec::params::pe_decl_def;
 #[cfg(verus_only)]
 use pruvo_spec::params::{Read, read_item, read_text};
 #[cfg(verus_only)]
-use pruvo_spec::params::{first_item, pe_rt};
+use pruvo_spec::params::{first_item, pe_rt, pe_text_rule};
 #[cfg(verus_only)]
 use pruvo_spec::references::p_pe_reference;
 use pruvo_spec::rules::Rule;
@@ -1427,7 +1427,7 @@ pub proof fn lemma_ref_cases(
         } else if stack.contains(nn) {
             Read::Fail(Rule::WfcNoRecursion)
         } else if !wfc_pes_in_internal_subset()(ires(pre, nn)->Some_0) {
-            Read::Fail(Rule::WfcPeBetweenDeclarations)
+            Read::Fail(pe_text_rule(ires(pre, nn)->Some_0))
         } else {
             wrap(read_text((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(nn), ires(pre, nn)->Some_0))
         }),

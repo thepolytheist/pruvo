@@ -1725,9 +1725,9 @@ pub(crate) fn m_ref(
     if !tr.infos[c].ok {
         proof {
             reveal(crate::dtree::info_ok);
-            pruvo_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_spec::rules::Rule::WfcPeBetweenDeclarations));
+            pruvo_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_spec::params::pe_text_rule(tv[c as int])));
         }
-        return (MR::Stop(RdX::Fail(pruvo_spec::rules::Rule::WfcPeBetweenDeclarations)), Ghost(g));
+        return (MR::Stop(RdX::Fail(crate::dtree::text_rule(&tr.infos[c], Ghost(tv[c as int]), Ghost(tv)))), Ghost(g));
     }
     proof {
         crate::bindcache::lemma_cache_at(tr, ca, c as int, g.pre, st.epoch as nat, st.cut, sa, tv, nm, fa);

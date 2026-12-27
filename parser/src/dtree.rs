@@ -18,7 +18,7 @@ use crate::theorems::{has_pe_ref, kids_sum, ref_sum, tree_sum};
 #[cfg(verus_only)]
 use pruvo_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_spec::dtd::{p_int_subset, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
 use pruvo_spec::interp::fuel::{
     ipd, ipd_name, ipd_of, ipd_rt, lemma_ipd_choose, lemma_short_not_ipd,
@@ -26,7 +26,8 @@ use pruvo_spec::interp::fuel::{
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::params::first_item;
+use pruvo_spec::params::{first_item, pe_text_rule};
+use pruvo_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -312,10 +313,12 @@ pub struct Link {
     pub node: usize,
 }
 
-/// A node: whether its text is `wfc_pes_in_internal_subset` (`ok`), its items when it is, and for
-/// each item its link to a kid, if it has one.
+/// A node: whether its text is `wfc_pes_in_internal_subset` (`ok`), whether it is [28b]
+/// `intSubset` (`gram`), its items when it is `ok`, and for each item its link to a kid, if it has
+/// one.
 pub struct Info {
     pub ok: bool,
+    pub gram: bool,
     pub items: Vec<Item>,
     pub links: Vec<Option<Link>>,
 }
@@ -336,12 +339,28 @@ pub open spec fn link_ok(t: Seq<u32>, it: Item, l: Link, texts: Seq<Seq<u32>>) -
 /// `inf` describes the node with text `t`, among the nodes' texts `texts`.
 pub open spec fn info_ok(t: Seq<u32>, inf: Info, texts: Seq<Seq<u32>>) -> bool {
     &&& inf.ok == wfc_pes_in_internal_subset()(t)
+    &&& inf.gram == p_int_subset()(t)
     &&& inf.ok ==> items_tile(t, inf.items@, 0, t.len() as int, subset_kind())
     &&& !inf.ok ==> inf.items@.len() == 0
     &&& inf.links@.len() == inf.items@.len()
     &&& forall|q: int| 0 <= q < inf.items@.len() ==> (#[trigger] inf.links@[q] is Some) == (inf.items@[q].kind == Part::Decl
         && ipd_of(sub(t, inf.items@[q])))
     &&& forall|q: int| 0 <= q < inf.items@.len() && #[trigger] inf.links@[q] is Some ==> link_ok(t, inf.items@[q], inf.links@[q]->Some_0, texts)
+}
+
+/// The constraint the text of the node `inf`, which is not `wfc_pes_in_internal_subset`, breaks where
+/// it is included (`params::pe_text_rule`).
+pub fn text_rule(inf: &Info, Ghost(t): Ghost<Seq<u32>>, Ghost(texts): Ghost<Seq<Seq<u32>>>) -> (r: Rule)
+    requires
+        info_ok(t, *inf, texts),
+    ensures
+        r == pe_text_rule(t),
+{
+    if inf.gram {
+        Rule::WfcPEsInInternalSubset
+    } else {
+        Rule::WfcPeBetweenDeclarations
+    }
 }
 
 /// The kids of a node's linked items come in increasing order of index.
@@ -411,7 +430,7 @@ pub fn expand(t: &[u32], base: usize) -> (res: Expanded)
 {
     let ghost pad = Seq::<Seq<u32>>::new(base as nat, |j: int| Seq::<u32>::empty());
     let ghost n: usize = t@.len() as usize;
-    let (ok, items, Ghost(c0)) = text_items(t);
+    let (ok, items, gram, Ghost(c0)) = text_items(t);
     let mut links: Vec<Option<Link>> = Vec::new();
     let mut kids: Vec<Vec<u32>> = Vec::new();
     let ghost mut ks: Seq<Seq<u32>> = Seq::empty();
@@ -421,7 +440,7 @@ pub fn expand(t: &[u32], base: usize) -> (res: Expanded)
             assert(kids_sum(t@, true) == 0);
             assert(kids_sum(t@, false) == 0);
         }
-        let inf = Info { ok: false, items: Vec::new(), links };
+        let inf = Info { ok: false, gram, items: Vec::new(), links };
         return (inf, kids, Ghost(ks), Ghost(cost + 16));
     }
     proof {
@@ -552,7 +571,7 @@ pub fn expand(t: &[u32], base: usize) -> (res: Expanded)
         assert(pos(items@, q as int, n as int) == n);
         assert(t@.subrange(n as int, n as int).len() == 0);
     }
-    let inf = Info { ok: true, items, links };
+    let inf = Info { ok: true, gram, items, links };
     (inf, kids, Ghost(ks), Ghost(cost))
 }
 

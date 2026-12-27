@@ -36,7 +36,7 @@ use pruvo_spec::interp::params::ReadBX;
 use pruvo_spec::interp::params::{lemma_prepend_b, mv, prepend_b, rbx_view};
 use pruvo_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, first_over, measure_inc, read_text_b};
+use pruvo_spec::params::{ReadB, first_over, measure_inc, pe_text_rule, read_text_b};
 use pruvo_spec::rules::Rule;
 use vstd::prelude::*;
 
@@ -749,7 +749,7 @@ proof fn lemma_ref_at(
                 &&& c < tv.len()
                 &&& (st.tb.on_st@[i as int] ==> whole_b(sa, lim, tv, e, gt, t) == ReadB::Fail(Rule::WfcNoRecursion))
                 &&& (!st.tb.on_st@[i as int] && !tr.infos@[c as int].ok ==> whole_b(sa, lim, tv, e, gt, t) == ReadB::Fail(
-                    Rule::WfcPeBetweenDeclarations,
+                    pe_text_rule(r),
                 ))
                 &&& (!st.tb.on_st@[i as int] && tr.infos@[c as int].ok) ==> {
                     let m1 = measure_inc(g.m, (t + 1) as nat, r);
@@ -811,7 +811,6 @@ proof fn lemma_ref_at(
     }
     crate::bind::lemma_tables_at(&st.tb, g.pre, g.own, g.stack, nm, tv, i as int);
     lemma_prepend_b(gt.acc, Seq::empty(), ReadB::Fail(Rule::WfcNoRecursion));
-    lemma_prepend_b(gt.acc, Seq::empty(), ReadB::Fail(Rule::WfcPeBetweenDeclarations));
     lemma_prepend_b(Seq::empty(), Seq::empty(), read_text_b(f, sa, lim, g.pre, g.own, st.cut || !sa, g.stack, g.m, tk.subrange(it.end as int, n)));
     assert(g.pre + Seq::<u32>::empty() =~= g.pre);
     let c = st.tb.pe_int@[i as int];
@@ -826,6 +825,7 @@ proof fn lemma_ref_at(
             }
         } else if !st.tb.on_st@[i as int] {
             reveal(crate::dtree::info_ok);
+            lemma_prepend_b(gt.acc, Seq::empty(), ReadB::Fail(pe_text_rule(tv[c as int])));
         }
     }
     i
@@ -1089,7 +1089,7 @@ pub fn mb_ref(
         crate::bind::lemma_tree_node(tr, tv, nm, c as int);
     }
     if !tr.infos[c].ok {
-        return (Some(ReadBX::Fail(Rule::WfcPeBetweenDeclarations)), Ghost(g));
+        return (Some(ReadBX::Fail(crate::dtree::text_rule(&tr.infos[c], Ghost(tv[c as int]), Ghost(tv)))), Ghost(g));
     }
     let rl = tr.texts[c].len();
     let d = t + 1;

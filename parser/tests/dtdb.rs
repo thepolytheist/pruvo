@@ -80,7 +80,7 @@ fn hand_picked() {
     use Limit::*;
     use pruvo_spec::rules::Rule::*;
     // Each document with the outcome under each of `BUDGETS`, `None` where the reading succeeds.
-    let cases: [(&str, [Option<ExpansionResult>; 5]); 7] = [
+    let cases: [(&str, [Option<ExpansionResult>; 5]); 8] = [
         ("<a/>", [None, None, None, None, None]),
         (
             "<!DOCTYPE a [<!ENTITY e 'x'>]><a>&e;</a>",
@@ -118,6 +118,16 @@ fn hand_picked() {
                 Some(NotWellFormed(WfcPeBetweenDeclarations)),
                 Some(NotWellFormed(WfcPeBetweenDeclarations)),
                 Some(NotWellFormed(WfcPeBetweenDeclarations)),
+            ],
+        ),
+        (
+            "<!DOCTYPE a [<!ENTITY % p '<!ENTITY e \"&#37;q;\">'>%p;]><a/>",
+            [
+                Some(NotWellFormed(WfcPEsInInternalSubset)),
+                Some(NotWellFormed(WfcPEsInInternalSubset)),
+                Some(NotWellFormed(WfcPEsInInternalSubset)),
+                Some(NotWellFormed(WfcPEsInInternalSubset)),
+                Some(NotWellFormed(WfcPEsInInternalSubset)),
             ],
         ),
         (

@@ -170,6 +170,18 @@ fn dtd_read() {
             "<!ENTITY % a '&#60;!ENTITY'>%a;",
             "fail WFC-PE-BETWEEN-DECLARATIONS",
         ),
+        // Whole declarations with a reference within one: WFC PEs in Internal Subset (ledger 0066);
+        // a reference outside an entity value does not match [28b], so PE Between Declarations.
+        (
+            false,
+            "<!ENTITY % a '<!ENTITY e \"&#37;q;\">'>%a;",
+            "fail WFC-PES-IN-INTERNAL-SUBSET",
+        ),
+        (
+            false,
+            "<!ENTITY % a '<!ELEMENT e &#37;q;>'>%a;",
+            "fail WFC-PE-BETWEEN-DECLARATIONS",
+        ),
         // Declared after the reference: not read.
         (false, "%a;<!ENTITY % a '<!-- x -->'>", "ok true "),
         // Not `wfc_pes_in_internal_subset`: reads as nothing.
@@ -234,6 +246,10 @@ fn dtd_read_budget() {
     assert_eq!(
         read_b(big, "<!ENTITY % a 'junk'>%a;"),
         "fail WFC-PE-BETWEEN-DECLARATIONS"
+    );
+    assert_eq!(
+        read_b(big, "<!ENTITY % a '<!ENTITY e \"&#37;q;\">'>%a;"),
+        "fail WFC-PES-IN-INTERNAL-SUBSET"
     );
     // A reference that is not read costs nothing, even with a zero budget: without
     // standalone='yes' it cuts off later declarations (§5.1); with it, it does not (ledger
