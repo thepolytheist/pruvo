@@ -57,7 +57,7 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0037](0037.md) | Xerces-C misses two namespace constraints: `xmlns` as an element prefix, and namespace names equal only after normalization | IMPL-BUG:xerces-c |
 | [0038](0038.md) | Xerces-C normalizes tokenized attribute values differently: enumerated values untrimmed, a tab from `&#9;` made a space | IMPL-BUG:xerces-c |
 | [0039](0039.md) | libxml2 keeps a CR LF in an entity value as two line ends, so an attribute value gets two spaces (`valid-sa-108`) | IMPL-BUG:libxml2 |
-| [0040](0040.md) | libxml2's tree drops a declaration of the `xml` prefix (`rmt-ns10-028`, `hst-bh-005`) | IMPL-BUG:libxml2 |
+| [0040](0040.md) | libxml2's tree drops a declaration of the `xml` prefix (`rmt-ns10-028`, `hst-bh-005`) | CONFIG |
 | [0041](0041.md) | libxml2 reports a repeated ID value as an error without validating; the harness counts it as a rejection | CONFIG |
 | [0042](0042.md) | Element Type Match is not checked in an entity's replacement text: `<c></d>` from an entity is accepted as `<c></c>` | SPEC-BUG |
 | [0043](0043.md) | libxml2 reports a namespace name that is not a URI reference as an error | CONFIG |
@@ -80,3 +80,5 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0060](0060.md) | Xerces-C checks the names of entities and notations it declares, not the names that refer to them | IMPL-BUG:xerces-c |
 | [0061](0061.md) | An empty default value costs nothing in the tree's budget, so the budget does not bound the tree | SPEC-BUG |
 | [0062](0062.md) | A default's name costs nothing in the tree's budget, so the budget does not bound the tree's names | SPEC-BUG |
+| [0063](0063.md) | With `standalone='yes'`, an undeclared parameter-entity reference is rejected as WFC Entity Declared, which covers only general entities (proposed) | SPEC-BUG |
+| [0064](0064.md) | Xerces-C accepts, with `standalone='yes'`, a reference to an entity declared only inside a parameter entity | IMPL-BUG:xerces-c |
