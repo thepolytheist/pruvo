@@ -240,6 +240,37 @@ fn small_documents() {
     }
 }
 
+/// Fewer and more declarations in scope than the walk searches one by one, with prefixes bound
+/// again and undone at the end of an element, before and after the walk turns to its map.
+#[test]
+fn many_namespaces() {
+    for n in [1, 14, 15, 16, 17, 40] {
+        let decls = |u: &str, step: usize| -> String {
+            (0..n)
+                .step_by(step)
+                .map(|k| format!(" xmlns:p{k}='{u}{k}'"))
+                .collect()
+        };
+        let uses = |tag: &str| -> String {
+            (0..n)
+                .map(|k| format!("<p{k}:{tag} p{k}:x='1' p{}:y='2'/>", n - 1 - k))
+                .collect()
+        };
+        let x = format!(
+            "<a xmlns='d'{}>{}<b xmlns='e'{}>{}<c xmlns=''{}>{}<d/></c>{}<d/></b>{}<d/></a>",
+            decls("u", 1),
+            uses("e"),
+            decls("v", 2),
+            uses("f"),
+            decls("w", 3),
+            uses("g"),
+            uses("h"),
+            uses("i"),
+        );
+        assert!(check(x.as_bytes()), "not accepted: {n} prefixes");
+    }
+}
+
 #[test]
 fn errors_match() {
     use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX};
