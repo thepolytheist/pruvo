@@ -75,8 +75,8 @@ them all.
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
   `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
-  TOML is next, and so far has only its proposed scope
-  ([`0001-scope.md`](formats/toml/docs/0001-scope.md)).
+  TOML is next. Its rules are written, in `toml/spec/`, and `toml/parser/` so far only states
+  what its parser will have to prove ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that

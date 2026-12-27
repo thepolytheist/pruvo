@@ -1,6 +1,6 @@
 # TOML 0001: Scope and first milestone
 
-- **Status:** Proposed. Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md),
+- **Status:** Accepted ([#279](https://github.com/thepolytheist/pruvo/pull/279)). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md),
   which asks each format for a scope record. The choice of TOML itself is made: Mason, 2026-12-27.
 - **Date:** 2026-12-27
 
@@ -80,7 +80,7 @@ The keys inside an inline table follow the last two while it is read, and then i
 
 The one step the text does not state is that an implied table may be extended by a dotted key
 (`[a.b.c]`, then `b.x = 1` under `[a]`). The text forbids that only for a table "already defined in
-`[table]` form". All four parsers below accept it.
+`[table]` form". All four parsers below accept it ([ledger 0001](../ledger/0001.md)).
 
 **This was tried before it was written down.** A short script of these rules read 400,000 random
 documents of headers, dotted keys, inline tables and arrays, and so did four parsers. It gave the

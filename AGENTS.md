@@ -24,7 +24,8 @@ line, the benchmarks and continuous fuzzing exist, and gate G4 waits for the 2×
 ([decision 0026](docs/decisions/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, and its parser and strict
 profile check, proven equal to it, and
-differential fuzzing; milestone 1 is done.
+differential fuzzing; milestone 1 is done. TOML has its spec and theorem
+statements.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -69,10 +70,11 @@ See [docs/traceability.md](docs/traceability.md).
 | `bench/` | The benchmarks against libxml2 (decision 0026): `gen.py` generates the corpus from a fixed seed, `readmem.c` times `xmlReadMemory` and `xmlFreeDoc` when linked against the pinned libxml2 and against `libpruvo_xml`, and `small.txt` fixes the W3C suite documents in the small batch. `ffi/core/examples/bench_parse.rs` times the verified parse alone. `scripts/bench.sh` runs them and writes `docs/bench.md` and `docs/bench.tsv` (`scripts/bench_report.py`), weekly in `.github/workflows/bench.yml`; not a CI gate | no |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests: `tests/pins.rs` (pins) and `tests/layout.rs` (the README's layout table and the root `ELI5.md` name every directory) | no |
-| `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values and their texts (`value.rs`), the outcome of any input (`outcome.rs`), the profile (`strict.rs`) and the rule IDs (`rules.rs`). `interp/` holds proofs and worked examples. It has no checker: JSON has one implementation, its parser | yes |
-| `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md), which has the frozen statements of `theorems.rs`), as one loop with an explicit stack; `pos.rs`, `cont.rs`, `state.rs` and `unique.rs` are the proof. `strict.rs` checks the strict profile on a parsed value, proven to give `strict::strict_violation`. `tests/suite.rs` runs JSONTestSuite | yes |
-| `formats/json/fuzz/` | JSON's differential fuzzing against yyjson, RapidJSON and Python's `json` ([README](formats/json/fuzz/README.md)): `run.py`, and the reference drivers in `refs/` | n/a |
-| `formats/json/docs/`, `formats/json/ledger/` | JSON's records, traceability and ledger. Formats after XML have one directory each ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
+| `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values (`value.rs`), the outcome of any input (`outcome.rs`) and the profile (`strict.rs`). `interp/` holds proofs and worked examples. It has no checker: its parser is the one implementation | yes |
+| `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)), as one loop with an explicit stack; `strict.rs` checks the strict profile on a parsed value | yes |
+| `formats/json/fuzz/` | JSON's differential fuzzing ([README](formats/json/fuzz/README.md)) | n/a |
+| `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0: the spec, **trusted**, with the table rule in `table.rs`; the parser crate has only the result type and theorem statements so far ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
+| `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
 | `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) one over the FFI shim's C entry points under AddressSanitizer (`capi`), and one over the preload library's, linked with the pinned libxml2 and checked against libxml2's own parse (`preload`) | n/a |
 | `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
@@ -107,7 +109,7 @@ cargo run -q -p pruvo-cli -- doc.xml    # pruvo-xmllint: parse doc.xml, write it
 scripts/bench.sh                        # benchmarks against libxml2 (~10 min); writes docs/bench.md
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 scripts/check-parser.sh                 # T1-T3 crate checks on parser/src (decision 0017);
-                                        # give it formats/json/parser/src for JSON's
+                                        # likewise formats/{json,toml}/parser/src
 docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
 ```
 
@@ -127,13 +129,13 @@ and on demand, and fails when a new failure is untriaged or `docs/lxml.md` is ou
 
 Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
 
-## Rules for the spec (`spec/`, `formats/json/spec/`, and `grammar.rs` and `utf8.rs` in `core/src/`)
+## Rules for the spec (`spec/`, `formats/*/spec/`, and `grammar.rs` and `utf8.rs` in `core/src/`)
 
 The spec is a security boundary. Treat every change to it as one. The grammar combinators in
 `core/src/grammar.rs` and the UTF-8 decoding in `core/src/utf8.rs` are part of every format's spec,
 so these rules cover them too; `core/src/interp/` is held to the rules for `spec/src/interp/`. They
-also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/ledger/` and
-`formats/json/docs/traceability.md` in place of XML's, and no checkers.
+also cover JSON's and TOML's specs, with their standard in place of the W3C text, their own
+`ledger/` and `docs/traceability.md` in place of XML's, and no checkers.
 
 - One `spec fn` per numbered W3C production, named after it: `p_char`, `p_element`,
   `p_att_value`. Each well-formedness or namespace constraint is its own predicate with a
@@ -182,12 +184,12 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
 
 ## Rules for proofs and code
 
-- `core/`, `spec/`, `parser/` and JSON's two crates are `#![forbid(unsafe_code)]`. Keep it that way.
-- In `parser/` and `formats/json/parser/` (T1 to T3, decision 0017): no `assume`, `admit`, `external_body`, `external` or
+- `core/`, `spec/`, `parser/` and the crates in `formats/` are `#![forbid(unsafe_code)]`. Keep it that way.
+- In `parser/` and `formats/*/parser/` (T1 to T3, decision 0017): no `assume`, `admit`, `external_body`, `external` or
   `assume_specification`, no `exec_allows_no_decreases_clause`, and no `unwrap`, `expect`,
   `panic!` or `unreachable!`. `scripts/check-parser.sh` enforces this in CI; its allowlist is
   kept in decision 0017 and is empty.
-- Every exec function in `parser/` or `formats/json/parser/` that loops, recurses or allocates, or calls one that does,
+- Every exec function in `parser/` or `formats/*/parser/` that loops, recurses or allocates, or calls one that does,
   returns a ghost cost with a bound in the sizes it reads (decision 0018, section 5): every loop
   iteration and recursive call adds at least one step, allocating or growing by `k` elements adds
   `k`, and a call adds its callee's cost. A leaf with no loop, recursion or allocation anywhere

@@ -83,6 +83,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: scripts/check-parser.sh
       - run: scripts/check-parser.sh formats/json/parser/src
+      - run: scripts/check-parser.sh formats/toml/parser/src
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
