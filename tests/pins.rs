@@ -118,6 +118,68 @@ fn every_version_is_recorded_in_pins() {
     );
 }
 
+/// `(name, version, checksum)` of every package of a `Cargo.lock` that comes from crates.io.
+fn locked_crates(lock: &str) -> Vec<(&str, &str, &str)> {
+    lock.split("[[package]]")
+        .filter_map(|package| {
+            let field = |key: &str| {
+                package.lines().find_map(|l| {
+                    l.strip_prefix(key)?
+                        .strip_prefix(" = \"")?
+                        .strip_suffix('"')
+                })
+            };
+            Some((field("name")?, field("version")?, field("checksum")?))
+        })
+        .collect()
+}
+
+/// The rows of PINS.md's tables about `name`: their first cell is the name, alone or followed by
+/// a note.
+fn pin_rows<'a>(pins: &'a str, name: &str) -> Vec<&'a str> {
+    pins.lines()
+        .filter(|l| {
+            l.strip_prefix("| ")
+                .and_then(|l| l.strip_prefix(name))
+                .is_some_and(|rest| rest.starts_with(" |") || rest.starts_with(" ("))
+        })
+        .collect()
+}
+
+/// A crate pinned with `=` in `Cargo.toml` is in PINS.md, and every crate of `Cargo.lock` that
+/// PINS.md names is there with its locked version and checksum.
+#[test]
+fn crates_match_pins() {
+    let pins = pins();
+    let manifest = read("Cargo.toml");
+    let lock = read("Cargo.lock");
+    let locked = locked_crates(&lock);
+    assert!(!locked.is_empty(), "no crates found in Cargo.lock");
+    let mut wrong = Vec::new();
+    for line in manifest.lines().filter(|l| l.contains("\"=")) {
+        let name = line.split('=').next().unwrap_or_default().trim();
+        if pin_rows(&pins, name).is_empty() || !locked.iter().any(|(n, ..)| *n == name) {
+            wrong.push(format!(
+                "Cargo.toml: {name} is not in PINS.md and Cargo.lock"
+            ));
+        }
+    }
+    for (name, version, checksum) in locked {
+        let rows = pin_rows(&pins, name);
+        let recorded = |row: &&str| {
+            row.contains(&format!("`{version}`")) && row.contains(&format!("`{checksum}`"))
+        };
+        if !rows.is_empty() && !rows.iter().any(recorded) {
+            wrong.push(format!("Cargo.lock: {name} {version} {checksum}"));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "crates that PINS.md does not match:\n{}",
+        wrong.join("\n")
+    );
+}
+
 #[test]
 fn rust_toolchain_matches_pins_and_cargo() {
     let toolchain = read("rust-toolchain.toml");
