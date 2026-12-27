@@ -737,10 +737,68 @@ pub open spec fn dtab_ok(o: Seq<u32>, ctx: TreeCtx, gs: Seq<crate::firstdef::BGr
     &&& ends_distinct(gs)
 }
 
-/// **The tables' groups are the table's results** (`dtab_ok`).
+/// The groups hold exactly the attributes with a default.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(200)]
-proof fn lemma_table_results(
+#[verifier::rlimit(100)]
+proof fn lemma_groups_have(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    vals: Seq<Option<Vec<u32>>>,
+    org: Seq<(int, int)>,
+    ctx: TreeCtx,
+    gs: Seq<crate::firstdef::BGroup>,
+)
+    requires
+        ntab_ok(o, ss, es, rs, ws, en, defs, mk, vals, org),
+        rs == dtd_roots(ctx.sa, ctx.x0),
+        crate::firstdef::groups_ok(o, en, defs, mk, gs),
+    ensures
+        forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a),
+{
+    hide(ntab_ok);
+    hide(crate::dvtab::mtab_ok);
+    hide(mfirst);
+    hide(key);
+    hide(dnm);
+    hide(att_default_of);
+    hide(crate::firstdef::strict);
+    assert(crate::dvtab::mtab_ok(o, ss, es, rs, ws, en, defs, mk) && org.len() == vals.len()) by {
+        reveal(ntab_ok);
+    }
+    assert forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == pruvo_spec::defaults::has_default(
+        ctx.sa,
+        ctx.x0,
+        n,
+        a,
+    ) by {
+        if crate::firstdef::in_groups(o, gs, n, a) {
+            let (i, x) = choose|i: int, x: int|
+                0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && crate::firstdef::gname(o, gs[i]) == n && crate::atts::att_name(
+                    o,
+                    #[trigger] gs[i].atts@[x],
+                ) == a;
+            assert(crate::firstdef::has_src(o, en, defs, mk, crate::firstdef::gname(o, gs[i]), crate::atts::att_name(o, gs[i].atts@[x])));
+            let (k, q) = choose|k: int, q: int| #[trigger] mfirst(o, en, defs, mk, k, q) && key(o, en, k) == n && dnm(o, defs, k, q) == a;
+            let vs = crate::dvtab::lemma_mfirst_val(o, ss, es, rs, ws, en, defs, mk, ctx.sa, ctx.x0, k, q);
+        }
+        if pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) {
+            let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] att_default_of(ctx.sa, ctx.x0, n, a, k, v);
+            let q = crate::dvtab::lemma_val_mfirst(o, ss, es, rs, ws, en, defs, mk, ctx.sa, ctx.x0, n, a, k, v);
+            assert(crate::firstdef::in_groups(o, gs, key(o, en, k), dnm(o, defs, k, q)));
+        }
+    }
+}
+
+/// The groups' entries have distinct places (`ends_distinct`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+proof fn lemma_groups_distinct(
     o: Seq<u32>,
     ss: Seq<usize>,
     es: Seq<usize>,
@@ -760,57 +818,12 @@ proof fn lemma_table_results(
         crate::firstdef::groups_ok(o, en, defs, mk, gs),
         crate::firstdef::groups_x(o, en, defs, mk, gs),
     ensures
-        dtab_ok(o, ctx, gs, vals, kps(ss, ws, org)),
+        ends_distinct(gs),
 {
-    hide(dentry_ok);
     hide(ntab_ok);
-    let kp = kps(ss, ws, org);
     assert(crate::dvtab::mtab_ok(o, ss, es, rs, ws, en, defs, mk) && org.len() == vals.len()) by {
         reveal(ntab_ok);
     }
-    assert forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == pruvo_spec::defaults::has_default(
-        ctx.sa,
-        ctx.x0,
-        n,
-        a,
-    ) by {
-        if crate::firstdef::in_groups(o, gs, n, a) {
-            let (i, x) = choose|i: int, x: int|
-                0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && crate::firstdef::gname(o, gs[i]) == n && crate::atts::att_name(
-                    o,
-                    #[trigger] gs[i].atts@[x],
-                ) == a;
-            assert(crate::firstdef::src_x(o, en, defs, mk, n, gs[i].atts@[x]));
-            let (k, q) = choose|k: int, q: int| #[trigger] mfirst(o, en, defs, mk, k, q) && key(o, en, k) == n && defs[k]@[q] == gs[i].atts@[x];
-            let vs = crate::dvtab::lemma_mfirst_val(o, ss, es, rs, ws, en, defs, mk, ctx.sa, ctx.x0, k, q);
-            assert(dnm(o, defs, k, q) == a);
-        }
-        if pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) {
-            let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] att_default_of(ctx.sa, ctx.x0, n, a, k, v);
-            let q = crate::dvtab::lemma_val_mfirst(o, ss, es, rs, ws, en, defs, mk, ctx.sa, ctx.x0, n, a, k, v);
-        }
-    }
-    assert forall|i: int, x: int| 0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() implies (#[trigger] gs[i].atts@[x]).end < vals.len()
-        && dentry_ok(
-        ctx,
-        crate::firstdef::gname(o, gs[i]),
-        crate::atts::att_name(o, gs[i].atts@[x]),
-        vals[gs[i].atts@[x].end as int],
-        kp[gs[i].atts@[x].end as int],
-    ) by {
-        let y = gs[i].atts@[x];
-        assert(crate::firstdef::src_x(o, en, defs, mk, crate::firstdef::gname(o, gs[i]), y));
-        let (k, q) = choose|k: int, q: int|
-            #[trigger] mfirst(o, en, defs, mk, k, q) && key(o, en, k) == crate::firstdef::gname(o, gs[i]) && defs[k]@[q] == y;
-        lemma_dentry(o, ss, es, rs, ws, en, defs, mk, vals, org, ctx, k, q);
-        assert(y.end < vals.len() && org[y.end as int] == (k, q)) by {
-            reveal(ntab_ok);
-            assert(ws[k] == ws[k]);
-            assert(defs[k]@[q] == defs[k]@[q]);
-        }
-        assert(kp[y.end as int] == (k, dplace(ss, ws, k, q)));
-    }
-    lemma_kps_sorted(o, ss, es, rs, ws, en, defs, mk, vals, org);
     assert forall|i: int, x: int, i2: int, x2: int|
         0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() && 0 <= i2 < gs.len() && 0 <= x2 < gs[i2].atts@.len() && (i != i2 || x != x2)
             implies (#[trigger] gs[i].atts@[x]).end != (#[trigger] gs[i2].atts@[x2]).end by {
@@ -845,6 +858,64 @@ proof fn lemma_table_results(
             }
         }
     }
+}
+
+/// **The tables' groups are the table's results** (`dtab_ok`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(200)]
+proof fn lemma_table_results(
+    o: Seq<u32>,
+    ss: Seq<usize>,
+    es: Seq<usize>,
+    rs: Seq<DefaultRoot>,
+    ws: Seq<RootWalk>,
+    en: Seq<Att>,
+    defs: Seq<Vec<Att>>,
+    mk: Seq<Vec<bool>>,
+    vals: Seq<Option<Vec<u32>>>,
+    org: Seq<(int, int)>,
+    ctx: TreeCtx,
+    gs: Seq<crate::firstdef::BGroup>,
+)
+    requires
+        ntab_ok(o, ss, es, rs, ws, en, defs, mk, vals, org),
+        rs == dtd_roots(ctx.sa, ctx.x0),
+        crate::firstdef::groups_ok(o, en, defs, mk, gs),
+        crate::firstdef::groups_x(o, en, defs, mk, gs),
+    ensures
+        dtab_ok(o, ctx, gs, vals, kps(ss, ws, org)),
+{
+    hide(dentry_ok);
+    hide(ntab_ok);
+    hide(ends_distinct);
+    hide(crate::firstdef::in_groups);
+    let kp = kps(ss, ws, org);
+    assert(crate::dvtab::mtab_ok(o, ss, es, rs, ws, en, defs, mk) && org.len() == vals.len()) by {
+        reveal(ntab_ok);
+    }
+    lemma_groups_have(o, ss, es, rs, ws, en, defs, mk, vals, org, ctx, gs);
+    assert forall|i: int, x: int| 0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() implies (#[trigger] gs[i].atts@[x]).end < vals.len()
+        && dentry_ok(
+        ctx,
+        crate::firstdef::gname(o, gs[i]),
+        crate::atts::att_name(o, gs[i].atts@[x]),
+        vals[gs[i].atts@[x].end as int],
+        kp[gs[i].atts@[x].end as int],
+    ) by {
+        let y = gs[i].atts@[x];
+        assert(crate::firstdef::src_x(o, en, defs, mk, crate::firstdef::gname(o, gs[i]), y));
+        let (k, q) = choose|k: int, q: int|
+            #[trigger] mfirst(o, en, defs, mk, k, q) && key(o, en, k) == crate::firstdef::gname(o, gs[i]) && defs[k]@[q] == y;
+        lemma_dentry(o, ss, es, rs, ws, en, defs, mk, vals, org, ctx, k, q);
+        assert(y.end < vals.len() && org[y.end as int] == (k, q)) by {
+            reveal(ntab_ok);
+            assert(ws[k] == ws[k]);
+            assert(defs[k]@[q] == defs[k]@[q]);
+        }
+        assert(kp[y.end as int] == (k, dplace(ss, ws, k, q)));
+    }
+    lemma_kps_sorted(o, ss, es, rs, ws, en, defs, mk, vals, org);
+    lemma_groups_distinct(o, ss, es, rs, ws, en, defs, mk, vals, org, ctx, gs);
 }
 
 /// **The table of the DTD's defaults for the tree**, grouped by element type, with their values

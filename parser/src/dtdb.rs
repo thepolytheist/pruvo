@@ -130,6 +130,7 @@ pub proof fn lemma_first_event(t: Seq<u32>, s: Skeleton, b: Budget)
             assert(dtd_limit(t, b, l));
             assert(!dtd_fails(t, b, Rule::WfcNoRecursion));
             assert(!dtd_fails(t, b, Rule::WfcPeBetweenDeclarations));
+            assert(!dtd_fails(t, b, Rule::WfcPEsInInternalSubset));
             assert(!dtd_limit(t, b, Limit::EntityExpansionDepth) || l == Limit::EntityExpansionDepth);
             assert(!dtd_limit(t, b, Limit::EntityExpansionCount) || l == Limit::EntityExpansionCount);
         },
@@ -182,9 +183,9 @@ pub open spec fn rest_ok(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
 
 /// The budgeted reading of the internal subset of the document `t` with the skeleton `s` and the
 /// budget `b` (`r.1`), and the outcome of expansion when the reading's first event decides it
-/// (`r.0`): a failure (`WFC-ENTITY-DECLARED`, `WFC-NO-RECURSION`, `WFC-PE-BETWEEN-DECLARATIONS`)
-/// or a limit (depth, count, size). When the reading succeeds, `r.0` is `None` and the outcome
-/// is decided by the stages after it, from the tables in `r.2`.
+/// (`r.0`): a failure (`WFC-NO-RECURSION`, `WFC-PE-BETWEEN-DECLARATIONS`,
+/// `WFC-PES-IN-INTERNAL-SUBSET`) or a limit (depth, count, size). When the reading succeeds, `r.0`
+/// is `None` and the outcome is decided by the stages after it, from the tables in `r.2`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
 pub fn dtd_b_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (Option<ExpansionResult>, ReadBX, DtdRest, Ghost<nat>))

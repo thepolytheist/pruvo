@@ -161,6 +161,7 @@ pub proof fn lemma_roots_item_le(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>,
             <= o.len(),
     decreases f, it.len(), 0nat,
 {
+    hide(pruvo_spec::params::pe_text_rule);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
         if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
@@ -958,7 +959,7 @@ pub proof fn lemma_dtdb_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_s
 
 /// The sizes of `xfacts` hold after a successful budgeted reading, with the graphs the checks build.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(60)]
+#[verifier::rlimit(120)]
 pub proof fn lemma_xfacts(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
@@ -980,6 +981,7 @@ pub proof fn lemma_xfacts(
     ensures
         xfacts(t, s, b, o, d, xg, rg, clog(crate::theorems::tree_sum(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)), true))),
 {
+    hide(pruvo_spec::dtd::p_int_subset);
     hide(dtd_read_b);
     hide(crate::gepos::gpos_ok);
     hide(crate::rgraph::path_ctx);

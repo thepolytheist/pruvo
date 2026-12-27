@@ -11,9 +11,9 @@ use crate::declchecks::{declared_all, raw_cost, raw_graph_ok};
 use crate::dfltall::dflt_all;
 #[cfg(verus_only)]
 use crate::dfltall::{root_bound, roots_ok};
-use crate::dfltdecl::dflt_declared;
 #[cfg(verus_only)]
-use crate::dfltdecl::{atts_ok, atts_with_refs, decl_bound};
+use crate::dfltdecl::atts_ok;
+use crate::dfltdecl::dflt_declared;
 #[cfg(verus_only)]
 use crate::docroots::lemma_element_refs_unique;
 use crate::dtdb::DtdRest;
@@ -616,6 +616,42 @@ pub open spec fn dflt_decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rr: int) 
     }
 }
 
+/// The parts of `decl_checks`' cost add up to `decl_cost`: a step it skips costs no less than none.
+#[verifier::spinoff_prover]
+proof fn lemma_decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rg: &RawGraph, c0: nat, c1: nat, c2: nat)
+    requires
+        d.tv@.len() > 0,
+        c0 <= 30 * t.len() + 130,
+        c1 <= raw_cost(&d.tr, d.ge.gnm@.len(), d.tv@, rg) + (clog(rg.gn.names.v@.len() as nat) + 1) * (10 * (s.body.el_end - s.body.el_start))
+            + 10 * (s.body.el_end - s.body.el_start) + (10 * clog(rg.gn.names.v@.len() as nat) + 807) * rw(rg.rts@, rg.rts@.len() as int) + 11
+            * d.ge.gnm@.len() + 10,
+        c2 <= dflt_decl_cost(t, s, d, rw(rg.rts@, rg.rts@.len() as int)),
+    ensures
+        c0 + c1 + c2 + 1 <= decl_cost(t, s, d, rg),
+{
+    hide(raw_cost);
+    hide(dflt_decl_cost);
+}
+
+/// The tree of the DTD as read is one `doc_declared` and `dflt_declared` take.
+#[verifier::spinoff_prover]
+proof fn lemma_rest_tree_in(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRest)
+    requires
+        skeleton_ok(t, s),
+        wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
+        crate::dtree::size_ok(tree_sum(sub_x(t, skel_subset(s)), true), tree_sum(sub_x(t, skel_subset(s)), false)),
+        rest_ok(t, s, b, o, d),
+    ensures
+        crate::declchecks::tree_in(&d.tr, d.ge.gnm@, d.tv@),
+        d.ge.gk@.len() == d.ge.gnm@.len(),
+        d.tv@.len() > 0,
+{
+    hide(pruvo_spec::params::dtd_read_b);
+    hide(crate::gepos::gpos_ok);
+    reveal(names_within);
+    assert(crate::rawtab::root_ok(&d.tr, d.ge.gnm@, d.tv@));
+}
+
 /// Where WFC Entity Declared applies (`r.0` says it does not), and Entity Declared over the
 /// subset's own declarations, on the document element's references `r.4` (`r.1`) and on the
 /// subset's own default values (`r.2`), with the graph over the subset's own declarations (`r.3`).
@@ -653,11 +689,12 @@ pub fn decl_checks(
         r.5@ <= decl_cost(t@, *s, d, &r.3),
         exists|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &r.3, x1, bs1, d.ge.gnm@, d.tv@),
 {
-    hide(pruvo_spec::params::dtd_read_b);
-    hide(crate::gepos::gpos_ok);
+    hide(rest_ok);
+    hide(crate::declchecks::tree_in);
+    hide(raw_graph_ok);
     hide(raw_cost);
-    hide(decl_bound);
-    hide(atts_with_refs);
+    hide(decl_cost);
+    hide(crate::dfltdecl::dflt_declared_bound);
     hide(declared_all);
     hide(atts_ok);
     hide(crate::rgraph::rs_ok);
@@ -668,13 +705,10 @@ pub fn decl_checks(
     let j = s.body.el_end;
     proof {
         lemma_skel_parts(t@, *s);
-        reveal(names_within);
+        lemma_rest_tree_in(t@, *s, b, o, d);
     }
     let (pex, Ghost(c0)) = prolog_exempt_skel(t, s);
     let n = d.ge.gk.len();
-    proof {
-        assert(crate::rawtab::root_ok(&d.tr, d.ge.gnm@, tv));
-    }
     let (decl, Ghost(ns2), Ghost(c1), rg) = doc_declared(t, i, j, sp, look, &d.tr, n, d.ge.gnm, d.tv);
     // Where the constraint does not apply, its default-value part decides nothing: skip it.
     let (dd, Ghost(c2)) = if pex {
@@ -684,27 +718,7 @@ pub fn decl_checks(
         dflt_declared(&d.tr, n, &rg, Ghost(x1), Ghost(bs1), d.ge.gnm, d.tv)
     };
     proof {
-        reveal(raw_cost);
-        reveal(decl_bound);
-        reveal(atts_with_refs);
-        let l = crate::dtree::lens(tv);
-        let af = crate::toproots::att_from(tv[0], d.tr.infos@[0].items@, 0);
-        let rr = rw(rg.rts@, rg.rts@.len() as int);
-        crate::dfltall::lemma_rw_nonneg(rg.rts@, rg.rts@.len() as int);
-        let db = decl_bound(n as int, l, tv.len() as int, rr, l as int);
-        let lg = clog(l);
-        assert((20 * lg + 1807) * rr >= 0 && (lg + 1) * (10 * l) >= 0) by (nonlinear_arith)
-            requires
-                lg >= 0,
-                rr >= 0,
-                l >= 0,
-        ;
-        assert(db >= 0);
-        assert(atts_with_refs(af, af.len() as int) * db >= 0) by (nonlinear_arith)
-            requires
-                db >= 0,
-                atts_with_refs(af, af.len() as int) >= 0,
-        ;
+        lemma_decl_cost(t@, *s, d, &rg, c0, c1, c2);
     }
     (pex, decl, dd, rg, Ghost(ns2), Ghost((c0 + c1 + c2 + 1) as nat))
 }

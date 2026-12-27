@@ -1,9 +1,10 @@
 //! Whether a replacement text is a sequence of internal-subset pieces (`rtitems::text_items`)
-//! agrees with the spec's checker (`interp::dtd::is_pes_in_internal_subset`), on hand-picked texts,
-//! and its pieces tile the text.
+//! and whether it is an internal subset agree with the spec's checkers
+//! (`interp::dtd::is_pes_in_internal_subset`, `is_int_subset`), on hand-picked texts, and its pieces
+//! tile the text.
 
 use pruvo_parser::rtitems::text_items;
-use pruvo_spec::interp::dtd::is_pes_in_internal_subset;
+use pruvo_spec::interp::dtd::{is_int_subset, is_pes_in_internal_subset};
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -33,7 +34,8 @@ fn agrees_with_spec() {
     ] {
         let v = u(s);
         let spec = is_pes_in_internal_subset(&v);
-        let (ok, items, _) = text_items(&v);
+        let (ok, items, gram, _) = text_items(&v);
+        assert_eq!(gram, is_int_subset(&v), "text {s:?}");
         assert_eq!(ok, spec, "text {s:?}");
         if ok {
             let mut at = 0;

@@ -574,6 +574,14 @@ fn dtd_as_read() {
         outcome(&pe("<!ENTITY e", "<d/>"), w),
         "WFC-PE-BETWEEN-DECLARATIONS"
     );
+    // Whole declarations, but with a reference within one (ledger 0066).
+    assert_eq!(
+        outcome(
+            "<!DOCTYPE d [<!ENTITY % p '<!ENTITY e \"&#37;q;\">'>%p;]><d/>",
+            w
+        ),
+        "WFC-PES-IN-INTERNAL-SUBSET"
+    );
     // A subset that breaks WFC PEs in Internal Subset is not read; its own declarations bind.
     assert_eq!(
         outcome(

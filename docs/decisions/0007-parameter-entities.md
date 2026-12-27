@@ -318,3 +318,10 @@ part of WFC Entity Declared. In the Fifth Edition it is part of the validity con
 only, and [69] `PEReference` carries no WFC Entity Declared. Rejecting an undeclared parameter
 entity in a `standalone='yes'` document was therefore a spec bug,
 [ledger 0063](../../ledger/0063.md), and the parts of this record that call for it no longer hold.
+
+## Note: the rule an included replacement text breaks (ledger 0066)
+
+This record reports every included replacement text that is not `wfc_pes_in_internal_subset` as PE
+Between Declarations. Since [ledger 0066](../../ledger/0066.md), a text that matches [28b]
+`intSubset`, and so fails only for a reference within an entity value, is reported as
+`WFC-PES-IN-INTERNAL-SUBSET` (`params::pe_text_rule`). The verdicts are the same.
