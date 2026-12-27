@@ -10,12 +10,12 @@ less simple than JSON, and whether the shared core carries more of it.
 
 ## The numbers
 
-TOML is counted when its fuzzing was added, at `cfe8f46` (#286). XML's and JSON's columns are those of
+TOML is counted at `cfe8f46`, the parser's commit in #286. XML's and JSON's columns are those of
 JSON's record.
 
 | | XML | JSON | TOML |
 |---|---|---|---|
-| Pull requests, spec and its validation | 131 | 2 | 2 (#283, and the one that adds this record) |
+| Pull requests, spec and its validation | 131 | 2 | 1 (#283); the fuzzing is in the parser's |
 | Pull requests, parser | 74 | 2 | 1 (#286) |
 | From the first of them opened to the parser's | 24 days | 9 hours, with JSON's fuzzing | 4 hours, 2.5 of them until the spec's merge |
 | Grammar rules (`p_` functions) | 73 | 22 | 74 |
