@@ -1,0 +1,32 @@
+# Every pull request says in its checklist whether it needs human review, and the files it changes
+# agree (AGENTS.md, "Pull requests"). On its own rather than in ci.yml, because it also runs when a
+# description is edited.
+name: Human review
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Human review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Fetched, not read from the event, so that a re-run sees the description as it is now.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          gh api "$PR" > "$RUNNER_TEMP/pr.json"
+          gh api --paginate "$PR/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
+          python3 scripts/check-pr-review.py "$RUNNER_TEMP/pr.json" "$RUNNER_TEMP/files.txt"

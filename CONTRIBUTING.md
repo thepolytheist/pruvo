@@ -24,7 +24,11 @@ cargo verus verify --workspace
 - Version and checksum bumps go in their own PR and update [PINS.md](PINS.md).
 - CI must be green: format, clippy, tests, Verus verification, and an agent-ready score of
   100/100 (`scripts/agent-ready.sh`).
-- Fill in the PR template, including whether any proof uses `assume`, `admit()` or
+- Always finish the PR template's last checklist item, "Spec changes were reviewed by a human
+  against the W3C text:" (or the RFC), with "no spec change", or "needs your review" and what to
+  check. New or changed spec definitions and theorem statements always need it. The reviewer ticks
+  the box. CI checks the item against the files changed (`scripts/check-pr-review.py`).
+- Fill in the rest of the PR template, including whether any proof uses `assume`, `admit()` or
   `external_body`.
 
 ## Decisions

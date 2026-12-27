@@ -222,12 +222,17 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
   loop, or add the fact (for a closure, `wends_fn_at(&f, s, l)`) to the invariant.
 - Verus checks overflow on every `+= 1`. In search loops bounded by `s.len() - t.len()`,
   stop at the last valid index rather than incrementing past it.
-- Run full verifications one at a time (for example during mutation checks): many in a row in
-  one shell can exhaust the container's memory.
-- After a proof passes, check that it can fail: break the checker on purpose and confirm
-  Verus rejects it. A proof that cannot fail is not checking anything.
+- Run full verifications one at a time (for example during mutation checks): many in one shell
+  can exhaust the container's memory.
+- After a proof passes, check that it can fail: Verus must reject a checker broken on purpose.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in
   verified code; that clippy lint is allowed workspace-wide for this reason.
+
+## Pull requests
+
+Use the PR template for every format. Finish its item "Spec changes were reviewed by a human
+against the W3C text:" (or the RFC) with "no spec change" or "needs your review" and what to check:
+the latter for any new or changed spec definition or theorem statement. The reviewer ticks it.
 
 ## Pins
 
@@ -249,7 +254,7 @@ behind, fix it in the same PR:
   - settles an open decision: the README's list and `docs/plan.md` §12;
   - breaks a command or a link it shows.
 
-  Keep it a summary: link to the generated reports instead of copying numbers that change.
+  Keep it a summary: link to the generated reports, don't copy their numbers.
 - `AGENTS.md`: the status paragraph under "What this project is", the layout table's row for
   the part you changed, and the commands.
 - `docs/traceability.md`, for every production or constraint added or changed (see the rules
@@ -272,19 +277,16 @@ were written by the [eli5 skill](https://github.com/thepolytheist/eli5). The fir
 each is a marker, `<!-- eli5:generated commit=<sha> -->`, that records the commit the guide
 describes.
 
-- **Keep them true in the same PR.** If a change makes a guide wrong, fix the guide in the
-  PR that makes the change. For example: a module's role, how parts connect, a command, the
-  oracle's input or verdict contract, or what is specified so far. A guide that is wrong is
-  worse than no guide.
+- **Keep them true in the same PR**, for example on a module's role, how parts connect, a
+  command, the oracle's input or verdict contract, or what is specified so far.
 - **Prefer the skill's `refresh` mode** to editing by hand. It rewrites only the guides whose
   code (or whose callers named under "Where it fits") changed since the commit in the marker.
   When you edit by hand, keep the marker line, and set its commit to `git rev-parse --short
   HEAD` only after rechecking the whole guide against the code.
-- **New subsystems.** A new top-level folder, or a new part of `spec/src/interp/` that a
-  newcomer would get lost in, needs a guide or at least a line in its parent's "What's
-  inside". Run the skill to add one.
-- **Same rules as the skill.** Claim only what the code shows. Link up to the parent guide
-  instead of restating it. Never overwrite an `ELI5.md` without the marker, because a human
+- **New subsystems.** A new top-level folder, or a confusing new part of `spec/src/interp/`,
+  needs a guide (run the skill) or at least a line in its parent's "What's inside".
+- **Same rules as the skill.** Claim only what the code shows. Link to the parent guide,
+  don't restate it. Never overwrite an `ELI5.md` without the marker, because a human
   wrote it. The skill's `scripts/check.sh --eli5-only <repo>` checks links and markers.
 
 ## Out of scope for v1

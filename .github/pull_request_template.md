@@ -18,4 +18,4 @@
 - [ ] `README.md` updated (if a directory or format was added, or the roadmap moved)
 - [ ] `ELI5.md` guides of the parts changed checked, and refreshed if out of date
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
-- [ ] Spec changes were reviewed by a human against the W3C text
+- [ ] Spec changes were reviewed by a human against the W3C text: <!-- Always finish this item: "no spec change", or "needs your review" with the files to check. For another format, name its standard, such as "the RFC". Anything else that needs a review goes here too: "no spec change; the amended statement needs your review". The reviewer ticks the box. -->
