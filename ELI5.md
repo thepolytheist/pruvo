@@ -73,7 +73,7 @@ them all.
   parsers, each with exactly one classification.
 - `formats/`: the formats after XML. So far JSON: what it covers
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
-  `json/parser/` a JSON parser proven to follow them.
+  `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
