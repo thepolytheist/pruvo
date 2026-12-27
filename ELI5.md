@@ -109,11 +109,12 @@ them all.
 - Proof-only items (`spec fn`, `proof fn`) disappear from normal builds. That is why so many
   imports carry `#[cfg(verus_only)]`.
 - A document can be well-formed XML and still be refused: the expansion budget and the size limits
-  are separate answers from "not well-formed".
+  are separate answers from "not well-formed". So is "unsupported": Pruvo met something it does
+  not read, and says nothing about whether the document is well-formed.
 - For where the plan stands, see the roadmap in [`README.md`](README.md).
 - Pruvo only checks well-formedness; it does not validate against a DTD. A document that
   breaks a DTD's validity rules but is well-formed is accepted. Some features are out of
   scope: external entities and XML 1.1, for example. For those, the plan is a defined
   rejection with a named rule rather than a guess. The rule for a reference the tree
   cannot read, such as one to an external entity, is already specified and checked
-  (`OUT-OF-SCOPE-UNREAD-ENTITY`).
+  (`OUT-OF-SCOPE-UNREAD-ENTITY`, an "unsupported" answer).

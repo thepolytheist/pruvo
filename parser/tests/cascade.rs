@@ -65,6 +65,10 @@ fn agree(t: &[u32], b: Budget) -> Option<String> {
             assert_eq!(x.id(), y.id(), "document {:?}", show(t));
             Some(x.id().to_string())
         }
+        (Some(Stop::Unsupported(x)), OutcomeX::Unsupported(y)) => {
+            assert_eq!(x.id(), y.id(), "document {:?}", show(t));
+            Some(format!("unsupported {}", x.id()))
+        }
         (Some(Stop::Limit(x)), OutcomeX::ResourceLimit(y)) => {
             assert_eq!(lim(x), lim(y), "document {:?}", show(t));
             Some(format!("limit {}", lim(x)))
@@ -95,7 +99,7 @@ fn hand_picked() {
         ("<r><?a:b x?></r>", Some("NS-P-4-NCNAME")),
         (
             "<!DOCTYPE r [<!ENTITY e SYSTEM 'e.xml'>]><r>&e;</r>",
-            Some("OUT-OF-SCOPE-UNREAD-ENTITY"),
+            Some("unsupported OUT-OF-SCOPE-UNREAD-ENTITY"),
         ),
         ("<p:r/>", None),
     ];

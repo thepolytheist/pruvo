@@ -63,7 +63,7 @@ fn parse_to_c(
     let doc = match parse_checked(bytes, budget) {
         Err(e @ SizeError::UnsupportedPlatform) => return fail(XML_ERR_SYSTEM, &e.to_string()),
         Err(e) => return fail(XML_ERR_RESOURCE_LIMIT, &e.to_string()),
-        Ok(OutcomeX::NotWellFormed(rule)) => {
+        Ok(OutcomeX::NotWellFormed(rule) | OutcomeX::Unsupported(rule)) => {
             let c = codes::rule_code(rule);
             let id = rule.id();
             error::set(c.domain, c.code, &format!("pruvo: {id}"), Some(id));

@@ -147,6 +147,9 @@ nothing here; the document grammar rejects it as it does now.
 `OUT-OF-SCOPE-ENCODING` is a `NotWellFormed` rule, as `OUT-OF-SCOPE-UNREAD-ENTITY` is
 (decision 0012, point 5). This keeps the existing `Outcome`.
 
+*Amended by [decision 0031](0031-unsupported-outcome.md):* its outcome is now
+`Unsupported(OUT-OF-SCOPE-ENCODING)`. The other two stay `NotWellFormed`.
+
 **7. Order.** The declaration is checked first (`OUT-OF-SCOPE-ENCODING`, then
 `ENC-DECLARATION-MISMATCH`), then the bytes (`ENC-ILLEGAL-BYTE-SEQUENCE`), then
 `spec_document_result`. A Latin-1 document is then reported as an encoding v1 does not read,

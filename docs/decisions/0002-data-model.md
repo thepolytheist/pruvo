@@ -27,7 +27,7 @@ The basis is the XML Information Set (Second Edition), pinned in `PINS.md`. The 
 | `NamespaceBinding` | Infoset §2.11 | `prefix: None` is the default namespace |
 | `Node` | children of an element | `Element`, `Text`, `Misc` |
 | `Misc` | Infoset §2.4, §2.7 | processing instruction (`target`, `data`) or comment |
-| `Outcome` | plan §4 step 4 | `Accepted(Document)`, `NotWellFormed(Rule)`, `ResourceLimit(Limit)` |
+| `Outcome` | plan §4 step 4 | `Accepted(Document)`, `NotWellFormed(Rule)`, `Unsupported(Rule)` (no verdict, [decision 0031](0031-unsupported-outcome.md)), `ResourceLimit(Limit)` |
 | `Limit` | plan §6.1 | entity expansion depth, total size, count |
 
 Design choices:

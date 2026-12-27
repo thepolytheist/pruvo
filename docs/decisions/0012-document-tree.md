@@ -224,6 +224,9 @@ The model's `Outcome` has no variant for "well-formed but outside v1". The rule 
 `NotWellFormed` until a decision adds one. That would be a change to `Outcome`, with a ledger
 entry, and it is left for review here (see Points to check).
 
+*Amended by [decision 0031](0031-unsupported-outcome.md):* the outcome is now
+`Unsupported(OUT-OF-SCOPE-UNREAD-ENTITY)`, at the same place in the order.
+
 **6. The document.** The raw tree becomes a `model::Document` by namespace processing (NS §6):
 
 - names split into prefix and local part;

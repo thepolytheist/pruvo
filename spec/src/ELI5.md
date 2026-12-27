@@ -77,5 +77,6 @@ the things its pieces emit. Pruvo uses traces whenever it needs more than yes or
   why, never to make a proof pass. The full rules are in [`AGENTS.md`](../../AGENTS.md).
 - **Two entry points.** `outcome::spec_bytes_result` is the result for a document given as
   bytes; `outcome::spec_document_result` is the same for characters already decoded. Both give
-  a `model::Outcome`: the document, the first broken rule, or a resource limit. Their checkers are
+  a `model::Outcome`: the document, the first broken rule, a resource limit, or `Unsupported`
+  when v1 met something it does not read, which is no verdict (decision 0031). Their checkers are
   `interp::outcome::bytes_result` and `document_result`.

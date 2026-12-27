@@ -191,10 +191,15 @@ pub enum Limit {
 }
 
 /// What the spec says about an input: plan §4 step 4,
-/// `Ok(tree) | NotWellFormed(rule_id) | ResourceLimit(kind)`.
+/// `Ok(tree) | NotWellFormed(rule_id) | Unsupported(rule_id) | ResourceLimit(kind)`.
+///
+/// `Unsupported` is no verdict (decision 0031): v1 stopped at something it does not read, named by
+/// an `OUT-OF-SCOPE` rule, and says neither that the document is well-formed nor that it is not.
+/// Later checks have not run.
 pub enum Outcome {
     Accepted(Document),
     NotWellFormed(Rule),
+    Unsupported(Rule),
     ResourceLimit(Limit),
 }
 

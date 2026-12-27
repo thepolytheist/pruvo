@@ -1010,7 +1010,7 @@ fn decide(req: &Request<'_>) -> Result<(Plan, Options), Failure> {
             return Err(failure(XML_ERR_SYSTEM, e.to_string()));
         }
         Err(e) => return Err(failure(XML_ERR_RESOURCE_LIMIT, e.to_string())),
-        Ok(OutcomeX::NotWellFormed(rule)) => {
+        Ok(OutcomeX::NotWellFormed(rule) | OutcomeX::Unsupported(rule)) => {
             let c = codes::rule_code(rule);
             let id = rule.id();
             return Err(Failure {

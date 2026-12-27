@@ -398,6 +398,7 @@ fn name_rules_x(s: &[u32], Ghost(b): Ghost<Budget>) -> (r: (bool, bool, bool))
 pub enum OutcomeX {
     Accepted(DocumentX),
     NotWellFormed(Rule),
+    Unsupported(Rule),
     ResourceLimit(Limit),
 }
 
@@ -407,7 +408,20 @@ pub open spec fn outcome_ok(s: Seq<u32>, r: OutcomeX, o: Outcome) -> bool {
     match r {
         OutcomeX::Accepted(dx) => o is Accepted && doc_ok(dx, o->Accepted_0),
         OutcomeX::NotWellFormed(rule) => o == Outcome::NotWellFormed(rule),
+        OutcomeX::Unsupported(rule) => o == Outcome::Unsupported(rule),
         OutcomeX::ResourceLimit(l) => o == Outcome::ResourceLimit(l),
+    }
+}
+
+/// Executable: the outcome of a document stopped by `rule` (`outcome::rejected`).
+pub fn rejected_x(rule: Rule) -> (r: OutcomeX)
+    ensures
+        !(r is Accepted),
+        forall|s: Seq<u32>| #[trigger] outcome_ok(s, r, rejected(rule)),
+{
+    match rule {
+        Rule::OutOfScopeUnreadEntity | Rule::OutOfScopeEncoding => OutcomeX::Unsupported(rule),
+        _ => OutcomeX::NotWellFormed(rule),
     }
 }
 
@@ -502,6 +516,7 @@ fn tree_steps(s: &[u32]) -> (r: OutcomeX)
             OutcomeX::NotWellFormed(rule) => nsc_rule_of(s@) == Some(rule),
             OutcomeX::Accepted(dx) => nsc_rule_of(s@) is None && (exists|dd: crate::model::Document| #[trigger] doc_model(s@, dd))
                 && forall|dd: crate::model::Document| #[trigger] doc_model(s@, dd) ==> doc_ok(dx, dd),
+            OutcomeX::Unsupported(_) => false,
             OutcomeX::ResourceLimit(_) => false,
         },
 {
@@ -552,6 +567,17 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
     ensures
         outcome_ok(s@, r, spec_document_result(s@, b)),
 {
+    hide(p_document);
+    hide(crate::grammar::cat);
+    hide(crate::grammar::star);
+    hide(crate::dtd::spec_int_subset_result);
+    hide(spec_expansion_result);
+    hide(crate::tree::entities_element_type_match);
+    hide(crate::tree::out_of_scope_unread);
+    hide(ns_qnames);
+    hide(ns_ncnames);
+    hide(tree_exceeds);
+    hide(nsc_rule_of);
     let t = le_norm_of(s);
     if !is_document(t.as_slice()) {
         return OutcomeX::NotWellFormed(Rule::P1Document);
@@ -598,7 +624,7 @@ pub fn document_result(s: &[u32], b: Budget) -> (r: OutcomeX)
         return OutcomeX::NotWellFormed(Rule::NsP4NcName);
     }
     if oos {
-        return OutcomeX::NotWellFormed(Rule::OutOfScopeUnreadEntity);
+        return OutcomeX::Unsupported(Rule::OutOfScopeUnreadEntity);
     }
     proof {
         crate::interp::t4a::lemma_within_not_exceeds(le_norm(s@), b);
@@ -640,7 +666,7 @@ pub fn bytes_result(x: &[u8], b: Budget) -> (r: OutcomeX)
         ),
 {
     match bytes_chars_x(x) {
-        Err(rule) => OutcomeX::NotWellFormed(rule),
+        Err(rule) => rejected_x(rule),
         Ok(s) => document_result(s.as_slice(), b),
     }
 }

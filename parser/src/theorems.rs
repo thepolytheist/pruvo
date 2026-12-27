@@ -72,10 +72,11 @@ pub open spec fn t6_complete(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {
 }
 
 /// **T7, error agreement (classes).** The parser rejects exactly when the spec does, and stops at
-/// a resource limit exactly when the spec does. A limit is not a rejection: it says nothing about
-/// whether the input is well-formed.
+/// something v1 does not read, or at a resource limit, exactly when the spec does. Neither of those
+/// says whether the input is well-formed (decision 0031).
 pub open spec fn t7_classes(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {
     &&& (spec_bytes_result(x, b) is NotWellFormed <==> r is NotWellFormed)
+    &&& (spec_bytes_result(x, b) is Unsupported <==> r is Unsupported)
     &&& (spec_bytes_result(x, b) is ResourceLimit <==> r is ResourceLimit)
 }
 

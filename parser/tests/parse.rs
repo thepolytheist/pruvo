@@ -102,6 +102,7 @@ fn outcome(r: &OutcomeX) -> String {
     match r {
         OutcomeX::Accepted(d) => format!("accept {}", key(d)),
         OutcomeX::NotWellFormed(rule) => format!("reject {}", rule.id()),
+        OutcomeX::Unsupported(rule) => format!("unsupported {}", rule.id()),
         OutcomeX::ResourceLimit(l) => format!(
             "limit {}",
             match l {
@@ -157,7 +158,7 @@ fn hand_picked() {
         (b"<a>\xFF</a>".to_vec(), "reject ENC-ILLEGAL-BYTE-SEQUENCE"),
         (
             b"<?xml version='1.0' encoding='latin1'?><a/>".to_vec(),
-            "reject OUT-OF-SCOPE-ENCODING",
+            "unsupported OUT-OF-SCOPE-ENCODING",
         ),
         (
             utf16le("<a/>"),
