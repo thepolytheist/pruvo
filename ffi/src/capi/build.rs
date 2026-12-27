@@ -9,6 +9,7 @@
 
 use super::free::xmlFreeDoc;
 use super::libc;
+use super::names::{Names, ShimDoc};
 use super::types::*;
 use crate::tree::{self, Chars, NsDecl, NsRef, Sink, TreeError, XML_NAMESPACE};
 use pruvo_spec::interp::docmodel::DocumentX;
@@ -62,7 +63,7 @@ fn c_str_or(s: &str) -> Result<*mut xmlChar, OutOfMemory> {
 
 /// A `malloc`ed, NUL-terminated UTF-8 encoding of `c`, failing on null. The model's strings hold
 /// no NUL (the spec's `Char` excludes it).
-fn c_chars_or(c: Chars<'_>) -> Result<*mut xmlChar, OutOfMemory> {
+pub(super) fn c_chars_or(c: Chars<'_>) -> Result<*mut xmlChar, OutOfMemory> {
     let n = c.utf8_len();
     // SAFETY: `malloc` has no preconditions.
     let p: *mut u8 = unsafe { libc::malloc(n + 1) }.cast();
@@ -84,7 +85,7 @@ fn c_chars_or(c: Chars<'_>) -> Result<*mut xmlChar, OutOfMemory> {
 
 /// A `malloc`ed, NUL-terminated copy of `b`, which holds no NUL, failing on null. The caller's
 /// URL is copied this way, byte for byte, whatever its encoding.
-fn c_bytes_or(b: &[u8]) -> Result<*mut xmlChar, OutOfMemory> {
+pub(super) fn c_bytes_or(b: &[u8]) -> Result<*mut xmlChar, OutOfMemory> {
     // SAFETY: `malloc` has no preconditions.
     let p: *mut u8 = unsafe { libc::malloc(b.len() + 1) }.cast();
     if p.is_null() {
@@ -140,7 +141,7 @@ unsafe fn append(parent: Parent, child: *mut xmlNode, doc: *mut xmlDoc) {
 /// A node's name: a fixed one (`"text"`, `"comment"`) or one of the model's.
 #[derive(Clone, Copy)]
 enum Name<'a> {
-    Fixed(&'static str),
+    Fixed(&'static CStr),
     Model(Chars<'a>),
 }
 
@@ -149,6 +150,7 @@ enum Name<'a> {
 /// # Safety
 /// As for [`append`].
 unsafe fn new_node(
+    names: &mut Names,
     parent: Parent,
     doc: *mut xmlDoc,
     type_: xmlElementType,
@@ -164,8 +166,8 @@ unsafe fn new_node(
         (*n).type_ = type_;
         append(parent, n, doc);
         (*n).name = match name {
-            Name::Fixed(s) => c_str_or(s)?,
-            Name::Model(c) => c_chars_or(c)?,
+            Name::Fixed(s) => names.fixed(s)?,
+            Name::Model(c) => names.model(c)?,
         };
         if let Some(c) = content {
             (*n).content = c_chars_or(c)?;
@@ -184,6 +186,7 @@ struct Frame {
 /// The sink that builds the C document (decision 0029, item 3).
 struct CSink {
     doc: *mut xmlDoc,
+    names: Names,
     /// The open elements, outermost first.
     stack: Vec<Frame>,
 }
@@ -258,8 +261,10 @@ impl Sink for CSink {
     ) -> Result<(), BuildError> {
         // SAFETY: the parent is the document or an open element of it; the node is fresh.
         let n = unsafe {
+            let parent = self.parent();
             new_node(
-                self.parent(),
+                &mut self.names,
+                parent,
                 self.doc,
                 XML_ELEMENT_NODE,
                 Name::Model(name),
@@ -325,7 +330,7 @@ impl Sink for CSink {
                 (*at).prev = f.last_attr;
             }
             f.last_attr = at;
-            (*at).name = c_chars_or(name)?;
+            (*at).name = self.names.model(name)?;
             (*at).ns = r;
             let text: *mut xmlNode = zeroed();
             if text.is_null() {
@@ -336,7 +341,7 @@ impl Sink for CSink {
             (*text).doc = doc;
             (*at).children = text;
             (*at).last = text;
-            (*text).name = c_str_or("text")?;
+            (*text).name = self.names.fixed(c"text")?;
             (*text).content = c_chars_or(value)?;
         }
         Ok(())
@@ -350,11 +355,13 @@ impl Sink for CSink {
     fn text(&mut self, t: Chars<'_>) -> Result<(), BuildError> {
         // SAFETY: the parent is the document or an open element of it; the node is fresh.
         unsafe {
+            let parent = self.parent();
             new_node(
-                self.parent(),
+                &mut self.names,
+                parent,
                 self.doc,
                 XML_TEXT_NODE,
-                Name::Fixed("text"),
+                Name::Fixed(c"text"),
                 Some(t),
             )?
         };
@@ -364,11 +371,13 @@ impl Sink for CSink {
     fn comment(&mut self, c: Chars<'_>) -> Result<(), BuildError> {
         // SAFETY: as for `text`.
         unsafe {
+            let parent = self.parent();
             new_node(
-                self.parent(),
+                &mut self.names,
+                parent,
                 self.doc,
                 XML_COMMENT_NODE,
-                Name::Fixed("comment"),
+                Name::Fixed(c"comment"),
                 Some(c),
             )?
         };
@@ -378,8 +387,10 @@ impl Sink for CSink {
     fn pi(&mut self, target: Chars<'_>, data: Option<Chars<'_>>) -> Result<(), BuildError> {
         // SAFETY: as for `text`.
         unsafe {
+            let parent = self.parent();
             new_node(
-                self.parent(),
+                &mut self.names,
+                parent,
                 self.doc,
                 XML_PI_NODE,
                 Name::Model(target),
@@ -398,10 +409,12 @@ pub(crate) fn doc_to_c(
     url: Option<&CStr>,
     options: c_int,
 ) -> Result<*mut xmlDoc, BuildError> {
-    let doc: *mut xmlDoc = zeroed();
-    if doc.is_null() {
+    let whole: *mut ShimDoc = zeroed();
+    if whole.is_null() {
         return Err(BuildError::OutOfMemory);
     }
+    // The document is the first field of its `ShimDoc`, so their addresses are the same.
+    let doc: *mut xmlDoc = whole.cast();
     let r = fill(doc, d, dtdattr, url, options);
     if r.is_err() {
         // SAFETY: `doc` is the partial document, every struct of it linked.
@@ -431,6 +444,9 @@ fn fill(
     }
     let mut sink = CSink {
         doc,
+        // SAFETY: `doc` is the first field of the `ShimDoc` that `doc_to_c` made, which outlives
+        // the sink, and nothing else touches its other fields meanwhile.
+        names: unsafe { Names::new(doc.cast(), options & XML_PARSE_NODICT == 0) },
         stack: Vec::new(),
     };
     tree::walk(d, dtdattr, &mut sink)

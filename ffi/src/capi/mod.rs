@@ -21,5 +21,6 @@ mod build;
 pub mod error;
 pub mod free;
 mod libc;
+mod names;
 pub mod read;
 pub use pruvo_ffi_core::types;

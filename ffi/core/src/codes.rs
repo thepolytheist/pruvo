@@ -102,9 +102,10 @@ pub struct Options {
 }
 
 /// Options the shim honors (decision 0023, item 4).
-pub const HONORED: c_int = XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_NOENT | XML_PARSE_NOCDATA;
+pub const HONORED: c_int =
+    XML_PARSE_DTDATTR | XML_PARSE_HUGE | XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NODICT;
 
-/// Options accepted with nothing to do: warnings, SAX, dictionaries, the network, XInclude nodes,
+/// Options accepted with nothing to do: warnings, SAX, the network, XInclude nodes,
 /// catalogs and ID tables, none of which the shim has.
 pub const ACCEPTED: c_int = XML_PARSE_NOERROR
     | XML_PARSE_NOWARNING
@@ -113,7 +114,6 @@ pub const ACCEPTED: c_int = XML_PARSE_NOERROR
     | XML_PARSE_OLDSAX
     | XML_PARSE_NONET
     | XML_PARSE_NO_XXE
-    | XML_PARSE_NODICT
     | XML_PARSE_COMPACT
     | XML_PARSE_NOXINCNODE
     | XML_PARSE_NOBASEFIX

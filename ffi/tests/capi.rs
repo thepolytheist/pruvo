@@ -47,6 +47,93 @@ fn s(p: *const xmlChar) -> Option<String> {
     })
 }
 
+/// The names of `n`, its siblings, their attributes and those attributes' text nodes, and the same
+/// of their children.
+///
+/// # Safety
+/// `n` is null or a node of a document the shim returned.
+unsafe fn names(mut n: *mut xmlNode, out: &mut Vec<*const xmlChar>) {
+    while !n.is_null() {
+        // SAFETY: the caller's contract; only elements have `properties`.
+        unsafe {
+            out.push((*n).name);
+            if (*n).type_ == XML_ELEMENT_NODE {
+                let mut a = (*n).properties;
+                while !a.is_null() {
+                    out.push((*a).name);
+                    names((*a).children, out);
+                    a = (*a).next;
+                }
+            }
+            names((*n).children, out);
+            n = (*n).next;
+        }
+    }
+}
+
+/// A repeated name is one string of the document's, and with `XML_PARSE_NODICT` each node has its
+/// own (decision 0023, item 8). The names read the same either way, also when there are more of them
+/// than the shim remembers at once.
+#[test]
+fn names_are_shared_without_nodict() {
+    let many: String = (0..500)
+        .map(|k| format!("<n{k} a{}='x'>t</n{k}><n{}/><é{k}/>", k % 70, k % 90))
+        .collect();
+    for x in [
+        "<p id='1'>t<p id='2'>t</p><!--c--><?p d?><é/><é/></p>".to_string(),
+        format!("<r>{many}</r>"),
+    ] {
+        let mut read_names = Vec::new();
+        for options in [0, XML_PARSE_NODICT] {
+            let d = read(&x, options);
+            assert!(!d.is_null());
+            let mut v = Vec::new();
+            // SAFETY: `d` is the shim's, and freed once, after its last use.
+            unsafe {
+                names((*d).children, &mut v);
+                read_names.push(v.iter().map(|&p| s(p)).collect::<Vec<_>>());
+            }
+            let mut distinct = v.clone();
+            distinct.sort();
+            distinct.dedup();
+            if options == 0 {
+                // Counted by kind, so that the static names cannot hide the loss of the others.
+                let shares = |fixed: bool| {
+                    let mut seen = std::collections::HashMap::new();
+                    v.iter().any(|&p| {
+                        let name = s(p).unwrap();
+                        (name == "text" || name == "comment") == fixed
+                            && seen.insert(name, p) == Some(p)
+                    })
+                };
+                assert!(shares(true), "the static names are shared");
+                assert!(shares(false), "the document's own names are shared");
+            } else {
+                assert_eq!(distinct.len(), v.len(), "every name is its node's own");
+            }
+            // SAFETY: as above.
+            unsafe { xmlFreeDoc(d) };
+        }
+        assert_eq!(read_names[0], read_names[1]);
+    }
+}
+
+/// With `XML_PARSE_NODICT` a caller may replace a node's name, freeing the old one.
+#[test]
+fn a_name_can_be_replaced_with_nodict() {
+    let d = read("<a><b/></a>", XML_PARSE_NODICT);
+    assert!(!d.is_null());
+    // SAFETY: `d` is the shim's; the name is a `malloc`ed string of the node's own, replaced by
+    // another, which `xmlFreeDoc` frees.
+    unsafe {
+        let root = (*d).children;
+        xmlFree((*root).name.cast_mut().cast());
+        (*root).name = xmlMemStrdup(c"new".as_ptr()).cast();
+        assert_eq!(s((*root).name).as_deref(), Some("new"));
+        xmlFreeDoc(d);
+    }
+}
+
 /// Every option bit is honored, accepted or refused as decision 0023, item 4, lists them.
 #[test]
 fn options_are_classified() {
@@ -55,6 +142,7 @@ fn options_are_classified() {
         XML_PARSE_HUGE,
         XML_PARSE_NOENT,
         XML_PARSE_NOCDATA,
+        XML_PARSE_NODICT,
     ];
     let accepted = [
         XML_PARSE_NOERROR,
@@ -64,7 +152,6 @@ fn options_are_classified() {
         XML_PARSE_OLDSAX,
         XML_PARSE_NONET,
         XML_PARSE_NO_XXE,
-        XML_PARSE_NODICT,
         XML_PARSE_COMPACT,
         XML_PARSE_NOXINCNODE,
         XML_PARSE_NOBASEFIX,
