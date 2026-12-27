@@ -107,6 +107,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-core"
+version = "0.0.0"
+dependencies = [
+ "vstd",
+]
+
+[[package]]
 name = "pruvo-ffi"
 version = "0.0.0"
 dependencies = [
@@ -155,6 +162,7 @@ dependencies = [
 name = "pruvo-spec"
 version = "0.0.0"
 dependencies = [
+ "pruvo-core",
  "vstd",
 ]
 

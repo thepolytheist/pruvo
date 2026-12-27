@@ -188,6 +188,9 @@ so there a document with, for example, an undeclared prefix is still reported as
 
 ## What's inside
 
+- `core/`: the `pruvo-core` crate, what every format shares: the grammar notation the rules are
+  written in (`src/grammar.rs`, trusted like the spec) and the generic matcher and lemmas that
+  checkers are built from (`src/interp/`). `pruvo-spec` passes them on under its own paths.
 - `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
   in `tests/`.
 - `oracle/`: the comparison harness and the Docker builds of the other parsers.

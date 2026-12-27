@@ -161,6 +161,6 @@ shape invariants, not grammar rules, so they have no rule IDs.
 | Infoset §2.11 | Namespace information items | `model::NamespaceBinding` | n/a |
 | Plan §4 step 4, §6.1 | Parse outcome and resource limits | `model::Outcome`, `model::Limit` | n/a |
 
-Productions are written with the grammar combinators in `spec/src/grammar.rs`
+Productions are written with the grammar combinators in `core/src/grammar.rs`
 (decision 0003). Rule IDs are defined in `spec/src/rules.rs`. Spec functions live in the top-level modules
 of `spec/src/`; checkers and proofs in `spec/src/interp/`.
