@@ -134,8 +134,11 @@ pub fn cmp2(t: &[u32], a0: usize, a1: usize, u: &[u32], b0: usize, b1: usize) ->
 {
     let ghost x = t@.subrange(a0 as int, a1 as int);
     let ghost y = u@.subrange(b0 as int, b1 as int);
-    let la = a1 - a0;
-    let lb = b1 - b0;
+    // Read as slices of their own, so that the compiler can leave out the checks of the indices.
+    let p = vstd::slice::slice_subrange(t, a0, a1);
+    let q = vstd::slice::slice_subrange(u, b0, b1);
+    let la = p.len();
+    let lb = q.len();
     let m = if la <= lb {
         la
     } else {
@@ -148,6 +151,10 @@ pub fn cmp2(t: &[u32], a0: usize, a1: usize, u: &[u32], b0: usize, b1: usize) ->
             y == u@.subrange(b0 as int, b1 as int),
             a0 <= a1 <= t@.len(),
             b0 <= b1 <= u@.len(),
+            x == p@,
+            y == q@,
+            la == p@.len(),
+            lb == q@.len(),
             la == a1 - a0,
             lb == b1 - b0,
             m <= la && m <= lb,
@@ -155,8 +162,8 @@ pub fn cmp2(t: &[u32], a0: usize, a1: usize, u: &[u32], b0: usize, b1: usize) ->
             x.subrange(0, i as int) == y.subrange(0, i as int),
         decreases m - i,
     {
-        let ca = t[a0 + i];
-        let cb = u[b0 + i];
+        let ca = p[i];
+        let cb = q[i];
         proof {
             assert(x[i as int] == ca);
             assert(y[i as int] == cb);

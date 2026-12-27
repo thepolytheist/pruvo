@@ -1833,6 +1833,7 @@ proof fn lemma_has_full(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, lo: int, hi:
 /// Executable: the events of the element node of `s[lo..hi]`, elements nested at most `hi - lo`
 /// deep, references read through references nested at most `f` deep.
 #[verifier::spinoff_prover]
+#[verifier::rlimit(30)]
 pub fn build_element(b: &TreeX, Ghost(ctx): Ghost<TreeCtx>, s: &[u32], tab: &Vec<Ends>, lo: usize, hi: usize, f: usize) -> (r: Option<
     Vec<EventX>,
 >)

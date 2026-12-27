@@ -35,9 +35,9 @@ use crate::grammar::*;
 use crate::interp::attlist::{is_attlist_decl, w_attlist_decl};
 use crate::interp::common::w_opt_s;
 use crate::interp::common::w_s;
-use crate::interp::dtd::is_pes_in_internal_subset;
 #[cfg(verus_only)]
 use crate::interp::dtd::lemma_dtd_gen;
+use crate::interp::dtd::{is_int_subset, is_pes_in_internal_subset};
 use crate::interp::dtd::{w_entity_value_without_pe, w_markupdecl_gen};
 use crate::interp::element_decl::cp_wtable;
 #[cfg(verus_only)]
@@ -1157,6 +1157,18 @@ pub proof fn lemma_ref_name(it: Seq<u32>)
     lemma_delimited(str("%"), p_name_grammar(), str(";"), it);
 }
 
+/// Executable: the constraint an included replacement text breaks (`pe_text_rule`).
+fn pe_text_rule_x(r: &[u32]) -> (rule: Rule)
+    ensures
+        rule == pe_text_rule(r@),
+{
+    if is_int_subset(r) {
+        Rule::WfcPEsInInternalSubset
+    } else {
+        Rule::WfcPeBetweenDeclarations
+    }
+}
+
 /// Executable: one item `it` read with fuel `f` (`read_item`).
 fn read_item_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &mut Vec<Vec<u32>>, it: &[u32]) -> (r: ReadX)
     ensures
@@ -1194,7 +1206,7 @@ fn read_item_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &
                     return ReadX::Fail(Rule::WfcNoRecursion);
                 }
                 if !is_pes_in_internal_subset(&r) {
-                    return ReadX::Fail(Rule::WfcPeBetweenDeclarations);
+                    return ReadX::Fail(pe_text_rule_x(&r));
                 }
                 let sp: [u32; 1] = [0x20];
                 let pre2 = concat(pre, &sp);
@@ -1731,7 +1743,7 @@ fn roots_item_x(
                     return (ReadX::Fail(Rule::WfcNoRecursion), Vec::new());
                 }
                 if !is_pes_in_internal_subset(&r) {
-                    return (ReadX::Fail(Rule::WfcPeBetweenDeclarations), Vec::new());
+                    return (ReadX::Fail(pe_text_rule_x(&r)), Vec::new());
                 }
                 let sp: [u32; 1] = [0x20];
                 let pre2 = concat(pre, &sp);
@@ -2347,7 +2359,7 @@ fn read_item_bx(
                     return ReadBX::Fail(Rule::WfcNoRecursion);
                 }
                 if !is_pes_in_internal_subset(&r) {
-                    return ReadBX::Fail(Rule::WfcPeBetweenDeclarations);
+                    return ReadBX::Fail(pe_text_rule_x(&r));
                 }
                 let ghost u1 = measure_inc(mv(u), (stack@.len() + 1) as nat, r@);
                 proof {
@@ -3018,9 +3030,9 @@ proof fn lemma_within_text(
     }
 }
 
-/// The rules a reading can fail with (decision 0007).
+/// The rules a reading can fail with (decision 0007, ledger 0066).
 pub open spec fn read_rule(r: Rule) -> bool {
-    r == Rule::WfcNoRecursion || r == Rule::WfcPeBetweenDeclarations
+    r == Rule::WfcNoRecursion || r == Rule::WfcPeBetweenDeclarations || r == Rule::WfcPEsInInternalSubset
 }
 
 /// A budgeted reading of an item fails only with the rules of the reading.

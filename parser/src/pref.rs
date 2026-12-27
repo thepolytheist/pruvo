@@ -122,7 +122,7 @@ pub fn step_ref(
         r.0 matches RefR::Push(j) ==> final(out)@ == old(out)@ && j < g.rts.len() && g.rts[j as int] is Some && p_entity_ref()(
             cur_text(g, fr, q as int),
         ) && rt_of(g.ctx.x, ref_name(cur_text(g, fr, q as int)), g.rts[j as int]->Some_0@),
-        r.1@ <= (clog(tb.nl.v@.len() as nat) + 6) * (elen(g, fr, q as int) + 4) + 20,
+        r.1@ <= (clog(tb.nl.v@.len() as nat) + 6) * (elen(g, fr, q as int) + 4) + 36,
         (p_char_ref()(cur_text(g, fr, q as int)) && pruvo_spec::references::wfc_legal_character(cur_text(g, fr, q as int))) || (
         p_entity_ref()(cur_text(g, fr, q as int)) && exists|o: Seq<RawNode>|
             #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, fr.last().f)(ref_name(cur_text(g, fr, q as int)), o))
@@ -349,6 +349,7 @@ proof fn lemma_enter(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: usize,
 /// **A reference to entity `j`**: its replacement text's frame on top, its first text read;
 /// `None` when it cannot be read (it reads as no content, or references nest too deep).
 #[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::type_complexity)]
 pub fn push_ref(
@@ -379,7 +380,7 @@ pub fn push_ref(
             old(st)@.len() - 1,
             XF { q: q as usize, ..old(st)@.last() },
         ) && final(st)@.last().rf && final(st)@.last().ti == j + 1 && final(st)@.last().f + 1 == old(st)@.last().f,
-        r.0 matches Some(p) ==> r.1@ <= 2 * (pos(g, j + 1, p.0 as int) - 3) + 25,
+        r.0 matches Some(p) ==> r.1@ <= 2 * (pos(g, j + 1, p.0 as int) - 3) + 41,
         r.0 is None ==> r.1@ <= 1,
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
             && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|

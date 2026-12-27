@@ -1033,7 +1033,7 @@ proof {
             Kind::Ref => {
                 let (r, Ghost(c)) = crate::pref::step_ref(&mut out, st.as_slice(), q, t, evs0, atts0, rw, tb, Ghost(g), Ghost(fr), Ghost(bs), Ghost(kp), Ghost(k));
                 proof {
-                    assert((clog(kn) + 6) * (el + 4) + 20 <= rt * (el + 5)) by (nonlinear_arith)
+                    assert((clog(kn) + 6) * (el + 4) + 36 <= rt * (el + 5)) by (nonlinear_arith)
                         requires
                             rt == clog(kn) + 60,
                     ;

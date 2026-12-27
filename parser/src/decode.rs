@@ -267,24 +267,105 @@ fn ascii16(x: &[u8], i: usize) -> (r: Option<[u32; 16]>)
     }
 }
 
+/// Whether the bytes `s` are all ASCII. It reads every one whatever it finds, so the compiler can
+/// test several at a time: a step per byte.
+#[inline(always)]
+fn all_ascii(s: &[u8]) -> (r: (bool, Ghost<nat>))
+    ensures
+        r.0 == forall|q: int| 0 <= q < s@.len() ==> #[trigger] s@[q] < 0x80,
+        r.1@ == s@.len(),
+{
+    let mut bits: u8 = 0;
+    let mut k: usize = 0;
+    while k < s.len()
+        invariant
+            k <= s@.len(),
+            bits < 0x80 <==> forall|q: int| 0 <= q < k ==> #[trigger] s@[q] < 0x80,
+        decreases s@.len() - k,
+    {
+        let b = s[k];
+        proof {
+            assert((bits | b) < 0x80 <==> bits < 0x80 && b < 0x80) by (bit_vector);
+            assert(b == s@[k as int]);
+        }
+        bits |= b;
+        k += 1;
+    }
+    (bits < 0x80, Ghost(s@.len()))
+}
+
+/// The sixteen bytes of `x` from `i` as characters. It does not loop, so it costs one step.
+#[inline(always)]
+fn wide16(x: &[u8], i: usize) -> (r: [u32; 16])
+    requires
+        i + 16 <= x@.len(),
+    ensures
+        r@ =~= Seq::new(16, |q: int| x@[i + q] as u32),
+{
+    let _n = x.len();
+    let s = vstd::slice::slice_subrange(x, i, i + 16);
+    [
+        s[0] as u32,
+        s[1] as u32,
+        s[2] as u32,
+        s[3] as u32,
+        s[4] as u32,
+        s[5] as u32,
+        s[6] as u32,
+        s[7] as u32,
+        s[8] as u32,
+        s[9] as u32,
+        s[10] as u32,
+        s[11] as u32,
+        s[12] as u32,
+        s[13] as u32,
+        s[14] as u32,
+        s[15] as u32,
+    ]
+}
+
+/// Appends the sixty-four ASCII bytes of `x` from `i` to `out`, as characters: two steps each and
+/// eight.
+#[inline(always)]
+fn push64(out: &mut Vec<u32>, x: &[u8], i: usize) -> (c: Ghost<nat>)
+    requires
+        i + 64 <= x@.len(),
+    ensures
+        final(out)@ =~= old(out)@ + Seq::new(64, |q: int| x@[i + q] as u32),
+        c@ <= 136,
+{
+    let _n = x.len();
+    let a0 = wide16(x, i);
+    let Ghost(c0) = crate::bulk::push_all(out, a0.as_slice());
+    let a1 = wide16(x, i + 16);
+    let Ghost(c1) = crate::bulk::push_all(out, a1.as_slice());
+    let a2 = wide16(x, i + 32);
+    let Ghost(c2) = crate::bulk::push_all(out, a2.as_slice());
+    let a3 = wide16(x, i + 48);
+    let Ghost(c3) = crate::bulk::push_all(out, a3.as_slice());
+    Ghost(c0 + c1 + c2 + c3 + 4)
+}
+
 /// The bytes of `x` from `start` decoded as UTF-8: the spec's `utf8_decode`, with its cost.
 /// The output buffer is allocated once, with room for one character per byte left, since no
 /// sequence is shorter than a byte: that costs one step per byte, and no push grows it. Each
-/// iteration reads sixteen ASCII bytes (`ascii16`), for the iteration, the test and two steps a
-/// character, or one character, for three steps (the iteration, `utf8_first_at`, and the character
+/// iteration reads sixty-four ASCII bytes, for a step a byte to test them (`all_ascii`), two to copy
+/// them and a few more, sixteen (`ascii16`), for the iteration, the test and two steps a character, or
+/// one character, for three steps (the iteration, `utf8_first_at`, and the character
 /// pushed) and a failed test; the last, failing one costs three.
 pub fn utf8_decode_bytes(x: &[u8], start: usize) -> (r: (Vec<u32>, bool, Ghost<nat>))
     requires
         start <= x@.len(),
     ensures
         (r.0@, r.1) == utf8_decode(x@.subrange(start as int, x@.len() as int)),
-        r.2@ <= 5 * (x@.len() - start) + 3,
+        r.2@ <= 6 * (x@.len() - start) + 3,
 {
     let ghost whole = utf8_decode(x@.subrange(start as int, x@.len() as int));
     let mut out: Vec<u32> = Vec::with_capacity(x.len() - start);
     let ghost mut cost: nat = (x@.len() - start) as nat;
     let mut i = start;
     let mut next = start;
+    let mut next64 = start;
     while i < x.len()
         invariant
             start <= i <= x@.len(),
@@ -292,9 +373,38 @@ pub fn utf8_decode_bytes(x: &[u8], start: usize) -> (r: (Vec<u32>, bool, Ghost<n
             whole == (out@ + utf8_decode(x@.subrange(i as int, x@.len() as int)).0, utf8_decode(
                 x@.subrange(i as int, x@.len() as int),
             ).1),
-            cost <= (x@.len() - start) + 4 * (i - start),
+            next64 <= x@.len(),
+            cost <= (x@.len() - start) + 4 * (i - start) + (if next64 > i { next64 as int } else { i as int }) - start,
         decreases x@.len() - i,
     {
+        // Sixty-four ASCII bytes at a time. After a test that fails, the next is sixty-four bytes on.
+        if i >= next64 && x.len() - i >= 64 {
+            let b = vstd::slice::slice_subrange(x, i, i + 64);
+            let (ok, Ghost(ct)) = all_ascii(b);
+            if ok {
+                let ghost t = x@.subrange(i as int, x@.len() as int);
+                let ghost o0 = out@;
+                let Ghost(cb) = push64(&mut out, x, i);
+                proof {
+                    assert forall|q: int| 0 <= q < 64 implies #[trigger] t[q] < 0x80 by {
+                        assert(b@[q] == x@[i + q]);
+                    }
+                    lemma_ascii_run(t, 64);
+                    assert(t.subrange(64, t.len() as int) =~= x@.subrange(i + 64, x@.len() as int));
+                    let m = Seq::new(64, |q: int| t[q] as u32);
+                    let r = utf8_decode(x@.subrange(i + 64, x@.len() as int));
+                    assert(out@ =~= o0 + m);
+                    assert(o0 + (m + r.0) =~= out@ + r.0);
+                    cost = cost + ct + cb + 2;
+                }
+                i += 64;
+                continue;
+            }
+            next64 = i + 64;
+            proof {
+                cost = cost + ct;
+            }
+        }
         // Sixteen ASCII bytes at a time: one step for the test, and two per character copied. After
         // a test that fails, the next is sixteen bytes on.
         if i >= next && x.len() - i >= 16 {

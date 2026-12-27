@@ -20,7 +20,7 @@ use pruvo_spec::interp::bind::{declares, ires};
 #[cfg(verus_only)]
 use pruvo_spec::interp::params::{lemma_prepend_b, lemma_text_step_b, prepend_b};
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, first_over, measure_inc, read_item_b, read_text_b};
+use pruvo_spec::params::{ReadB, first_over, measure_inc, pe_text_rule, read_item_b, read_text_b};
 #[cfg(verus_only)]
 use pruvo_spec::references::p_pe_reference;
 #[cfg(verus_only)]
@@ -213,7 +213,7 @@ pub proof fn lemma_ref_cases_b(
         } else if stack.contains(nn) {
             ReadB::Fail(Rule::WfcNoRecursion)
         } else if !wfc_pes_in_internal_subset()(ires(pre, nn)->Some_0) {
-            ReadB::Fail(Rule::WfcPeBetweenDeclarations)
+            ReadB::Fail(pe_text_rule(ires(pre, nn)->Some_0))
         } else {
             let r = ires(pre, nn)->Some_0;
             let m1 = measure_inc(m, stack.len() + 1, r);

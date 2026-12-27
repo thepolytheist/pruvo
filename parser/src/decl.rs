@@ -858,7 +858,7 @@ fn decode_as_c(d: Detected, x: &[u8], m: usize) -> (r: (Vec<u32>, bool, Ghost<na
         m <= x@.len(),
     ensures
         (r.0@, r.1) == decode_as(d, x@.subrange(m as int, x@.len() as int)),
-        r.2@ <= 5 * x@.len() + 4,
+        r.2@ <= 6 * x@.len() + 4,
 {
     match d {
         Detected::Utf8 => {
@@ -888,7 +888,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
             Err(e) => bytes_chars(x@) == Err::<Seq<u32>, Rule>(e),
         },
         r.0 matches Ok(v) ==> v@.len() <= x@.len(),
-        r.1@ <= 26 * x@.len() + 200,
+        r.1@ <= 27 * x@.len() + 200,
 {
     let (d, m) = detect_bytes(x);
     if matches!(d, Detected::Unread) {
@@ -911,7 +911,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
             requires
                 k <= n,
         ;
-        assert(base <= 26 * n + 106);
+        assert(base <= 27 * n + 106);
     }
     match dn {
         Some((i, j)) => {

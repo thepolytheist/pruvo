@@ -1601,6 +1601,7 @@ pub proof fn lemma_doc_reader(
 /// builder finds no tree within them. Like the tree's builder, it is for a document whose expansion
 /// is within budget (decision 0012, point 7).
 #[verifier::spinoff_prover]
+#[verifier::rlimit(30)]
 pub fn document_model(s: &[u32], f: usize, fa: usize) -> (r: Option<DocumentX>)
     ensures
         r is Some ==> exists|d: Document| #[trigger] doc_model(s@, d) && doc_ok(r->Some_0, d),
