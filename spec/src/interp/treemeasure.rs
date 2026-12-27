@@ -338,6 +338,7 @@ proof fn lemma_item_p(x: Seq<u32>, lo: int, hi: int, o: Seq<Seq<u32>>)
 }
 
 /// The names of one attribute give its parts.
+#[verifier::spinoff_prover]
 proof fn lemma_item_n(x: Seq<u32>, lo: int, hi: int, o: Seq<Seq<u32>>) -> (op: Seq<Seq<u32>>)
     requires
         0 <= lo <= hi <= x.len(),

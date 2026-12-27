@@ -4,7 +4,7 @@
 
 ## Kind of change
 
-- [ ] Spec change (existing definitions in `spec/src/`): links a ledger entry; other changes are only `spec/src/interp/` checkers following the new definition
+- [ ] Spec change (existing definitions in `spec/src/` or `core/src/grammar.rs`): links a ledger entry; other changes are only `spec/src/interp/` and `core/src/interp/` checkers and lemmas following the new definition
 - [ ] New spec items with their first checker and proof: changes no existing definition
 - [ ] Proofs / parser (`parser/`): changes no spec
 - [ ] Pin bump (`PINS.md` and every place the pin is used)
@@ -13,7 +13,7 @@
 ## Checklist
 
 - [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass
-- [ ] `cargo verus verify --workspace` passes (if `spec/` or `parser/` changed)
+- [ ] `cargo verus verify --workspace` passes (if `core/`, `spec/` or `parser/` changed)
 - [ ] `docs/traceability.md` updated (if a production or constraint changed)
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
 - [ ] Spec changes were reviewed by a human against the W3C text

@@ -597,10 +597,102 @@ proof fn lemma_items_at_tag(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, x
     }
 }
 
+/// `lemma_content_item` in the positions of `t`, where what follows the content does not span
+/// `t[k..e]`.
+proof fn lemma_content_item_at(cd: Lang, it: Lang, x: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, k: int, e: int)
+    requires
+        all_in_class(cd, c),
+        starts_outside(it, c),
+        0 <= k < e <= t.len(),
+        !c(t[k]),
+        !x(t.subrange(k, e)),
+    ensures
+        cat(content_of(cd, it), x)(t.subrange(k, e)) == exists|q: int|
+            k < q <= e && #[trigger] it(t.subrange(k, q)) && cat(content_of(cd, it), x)(t.subrange(q, e)),
+{
+    let z = t.subrange(k, e);
+    let r = cat(content_of(cd, it), x);
+    lemma_content_item(cd, it, x, c, z);
+    if r(z) {
+        let p = choose|p: int| 1 <= p <= z.len() && #[trigger] it(z.subrange(0, p)) && r(z.subrange(p, z.len() as int));
+        assert(z.subrange(0, p) =~= t.subrange(k, k + p));
+        assert(z.subrange(p, z.len() as int) =~= t.subrange(k + p, e));
+    }
+    if exists|q: int| k < q <= e && #[trigger] it(t.subrange(k, q)) && r(t.subrange(q, e)) {
+        let q = choose|q: int| k < q <= e && #[trigger] it(t.subrange(k, q)) && r(t.subrange(q, e));
+        assert(z.subrange(0, q - k) =~= t.subrange(k, q));
+        assert(z.subrange(q - k, z.len() as int) =~= t.subrange(q, e));
+    }
+}
+
+/// What is left inside `ns` from a tag at `k` up to `e` is an element there, then what is left
+/// after it.
+#[verifier::spinoff_prover]
+proof fn lemma_m_tag_item(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, ns: Seq<Seq<u32>>, e: int)
+    requires
+        ns.len() > 0,
+        tag_at(t, k, j, ne, empty),
+        k < e <= t.len(),
+    ensures
+        remm(ns)(t.subrange(k, e)) == exists|q: int|
+            k < q <= e && #[trigger] etm()(t.subrange(k, q)) && remm(ns)(t.subrange(q, e)),
+{
+    let it = item_with(etm());
+    let r = remm(ns);
+    let z = t.subrange(k, e);
+    lemma_items_at_tag(t, k, j, ne, empty, e);
+    assert(!not_lt_amp()(t[k]));
+    assert(all_in_class(p_char_data(), not_lt_amp()) && starts_outside(it, not_lt_amp()) && r == cat(content_of(p_char_data(), it), xm(ns)) && !xm(ns)(z)) by {
+        lemma_m_facts(ns);
+        if xm(ns)(z) {
+            assert(z[1] == t[k + 1]);
+        }
+    }
+    lemma_content_item_at(p_char_data(), it, xm(ns), not_lt_amp(), t, k, e);
+    if r(z) {
+        let q = choose|q: int| k < q <= e && #[trigger] it(t.subrange(k, q)) && r(t.subrange(q, e));
+        lemma_items_at_tag(t, k, j, ne, empty, q);
+        assert(etm()(t.subrange(k, q)));
+    }
+    if exists|q: int| k < q <= e && #[trigger] etm()(t.subrange(k, q)) && r(t.subrange(q, e)) {
+        let q = choose|q: int| k < q <= e && #[trigger] etm()(t.subrange(k, q)) && r(t.subrange(q, e));
+        lemma_items_at_tag(t, k, j, ne, empty, q);
+        assert(it(t.subrange(k, q)));
+    }
+}
+
+/// `lemma_m_tag` for a start tag, up to one end `e`: the element's content and end tag come before
+/// what is left inside `ns`.
+#[verifier::spinoff_prover]
+proof fn lemma_m_tag_open(t: Seq<u32>, k: int, j: int, ne: int, ns: Seq<Seq<u32>>, e: int)
+    requires
+        ns.len() > 0,
+        tag_at(t, k, j, ne, false),
+        k < e <= t.len(),
+    ensures
+        remm(ns)(t.subrange(k, e)) == (j <= e && remm(ns.push(t.subrange(k + 1, ne)))(t.subrange(j, e))),
+{
+    let nm = t.subrange(k + 1, ne);
+    let et = etag_named(nm);
+    lemma_m_tag_item(t, k, j, ne, false, ns, e);
+    lemma_etm_tag(t, k, j, ne, false);
+    lemma_remm_push(ns, nm);
+    if j <= e {
+        lemma_cat_assoc(cm(), et, remm(ns), t.subrange(j, e));
+    }
+    if remm(ns)(t.subrange(k, e)) {
+        let q = choose|q: int| k < q <= e && #[trigger] etm()(t.subrange(k, q)) && remm(ns)(t.subrange(q, e));
+        lemma_cat_at(cat(cm(), et), remm(ns), t, j, q, e);
+    }
+    if j <= e && remm(ns.push(nm))(t.subrange(j, e)) {
+        let q = lemma_mid(cat(cm(), et), remm(ns), t, j, e);
+        assert(etm()(t.subrange(k, q)));
+    }
+}
+
 /// A tag inside `ns` from `k` to `j`: an empty-element tag is an item, and a start tag opens one
 /// more element, with its name.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(60)]
 pub proof fn lemma_m_tag(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, ns: Seq<Seq<u32>>)
     requires
         ns.len() > 0,
@@ -609,55 +701,22 @@ pub proof fn lemma_m_tag(t: Seq<u32>, k: int, j: int, ne: int, empty: bool, ns: 
         empty ==> m_step(t, k, ns, j, ns),
         !empty ==> m_step(t, k, ns, j, ns.push(t.subrange(k + 1, ne))),
 {
-    lemma_m_facts(ns);
-    lemma_etm_tag(t, k, j, ne, empty);
     let nm = t.subrange(k + 1, ne);
-    let cd = p_char_data();
-    let it = item_with(etm());
-    let x = xm(ns);
-    let et = etag_named(nm);
-    lemma_remm_push(ns, nm);
     assert forall|e: int| k <= e <= t.len() implies #[trigger] remm(ns)(t.subrange(k, e)) == (j <= e && (if empty {
         remm(ns)
     } else {
         remm(ns.push(nm))
     })(t.subrange(j, e))) by {
-        let z = t.subrange(k, e);
-        lemma_items_at_tag(t, k, j, ne, empty, e);
         if e == k {
-            lemma_remm_empty(ns, z);
-        } else {
-            assert(z[0] == t[k]);
-            lemma_content_item(cd, it, x, not_lt_amp(), z);
-            if x(z) {
-                assert(z[1] == t[k + 1]);
-            }
-            assert forall|p2: int| 1 <= p2 <= z.len() implies #[trigger] it(z.subrange(0, p2)) == etm()(t.subrange(k, k + p2)) by {
-                assert(z.subrange(0, p2) =~= t.subrange(k, k + p2));
-                lemma_items_at_tag(t, k, j, ne, empty, k + p2);
-            }
-            if remm(ns)(z) && !x(z) {
-                let p2 = choose|p2: int| 1 <= p2 <= z.len() && #[trigger] it(z.subrange(0, p2)) && cat(content_of(cd, it), x)(z.subrange(p2, z.len() as int));
-                let q = k + p2;
-                assert(z.subrange(p2, z.len() as int) =~= t.subrange(q, e));
-                if !empty {
-                    lemma_cat_at(cat(cm(), et), remm(ns), t, j, q, e);
-                    lemma_cat_assoc(cm(), et, remm(ns), t.subrange(j, e));
-                }
-            }
+            lemma_remm_empty(ns, t.subrange(k, e));
+        } else if empty {
+            lemma_m_tag_item(t, k, j, ne, empty, ns, e);
+            lemma_etm_tag(t, k, j, ne, empty);
             if j <= e {
-                if empty && remm(ns)(t.subrange(j, e)) {
-                    assert(z.subrange(j - k, z.len() as int) =~= t.subrange(j, e));
-                    assert(it(z.subrange(0, j - k)));
-                }
-                if !empty && remm(ns.push(nm))(t.subrange(j, e)) {
-                    lemma_cat_assoc(cm(), et, remm(ns), t.subrange(j, e));
-                    let q = lemma_mid(cat(cm(), et), remm(ns), t, j, e);
-                    assert(etm()(t.subrange(k, q)));
-                    assert(z.subrange(q - k, z.len() as int) =~= t.subrange(q, e));
-                    assert(it(z.subrange(0, q - k)));
-                }
+                assert(etm()(t.subrange(k, j)));
             }
+        } else {
+            lemma_m_tag_open(t, k, j, ne, ns, e);
         }
     }
 }

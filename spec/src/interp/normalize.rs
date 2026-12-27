@@ -1957,6 +1957,7 @@ pub proof fn lemma_for_is_def(x: Seq<u32>, a: Seq<u32>, p: int, e: int)
 
 /// A binding definition of `a` in an `AttlistDecl` for `n`, in the terms of `pre_l` and
 /// `tail_l`, is at one place.
+#[verifier::spinoff_prover]
 pub proof fn lemma_pos_unique(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, p1: int, e1: int, p2: int, e2: int)
     requires
         p_name_grammar()(n),
