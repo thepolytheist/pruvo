@@ -1068,7 +1068,7 @@ plain ibm/not-wf/P69/ibm69n01.xml neither
 plain ibm/not-wf/P69/ibm69n02.xml neither
 plain ibm/not-wf/P69/ibm69n03.xml neither
 plain ibm/not-wf/P69/ibm69n04.xml neither
-plain ibm/not-wf/P69/ibm69n05.xml neither
+plain ibm/not-wf/P69/ibm69n05.xml pruvo
 plain ibm/not-wf/P69/ibm69n06.xml neither
 plain ibm/not-wf/P69/ibm69n07.xml neither
 plain ibm/not-wf/P71/ibm70n01.xml neither
@@ -4146,7 +4146,7 @@ dtdattr ibm/not-wf/P69/ibm69n01.xml neither
 dtdattr ibm/not-wf/P69/ibm69n02.xml neither
 dtdattr ibm/not-wf/P69/ibm69n03.xml neither
 dtdattr ibm/not-wf/P69/ibm69n04.xml neither
-dtdattr ibm/not-wf/P69/ibm69n05.xml neither
+dtdattr ibm/not-wf/P69/ibm69n05.xml pruvo
 dtdattr ibm/not-wf/P69/ibm69n06.xml neither
 dtdattr ibm/not-wf/P69/ibm69n07.xml neither
 dtdattr ibm/not-wf/P71/ibm70n01.xml neither
