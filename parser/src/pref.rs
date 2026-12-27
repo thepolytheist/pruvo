@@ -349,6 +349,7 @@ proof fn lemma_enter(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: usize,
 /// **A reference to entity `j`**: its replacement text's frame on top, its first text read;
 /// `None` when it cannot be read (it reads as no content, or references nest too deep).
 #[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::type_complexity)]
 pub fn push_ref(

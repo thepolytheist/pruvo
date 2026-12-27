@@ -281,6 +281,24 @@ pub proof fn lemma_vsz_esum(e: Seq<pruvo_spec::interp::content::Event>, i: int)
     }
 }
 
+/// A document the cascade passes is within budget, and its tree is within the size limit.
+proof fn lemma_passes(s0: Seq<u32>, b: pruvo_spec::expansion::Budget)
+    requires
+        crate::cascade::upto_limits(s0, b) is None,
+    ensures
+        pruvo_spec::expansion::spec_expansion_result(pruvo_spec::normalize::le_norm(s0), b)
+            == pruvo_spec::expansion::ExpansionResult::WithinBudget,
+        !pruvo_spec::outcome::tree_exceeds(
+            pruvo_spec::normalize::le_norm(s0),
+            b,
+            pruvo_spec::model::Limit::EntityExpansionSize,
+        ),
+{
+    hide(pruvo_spec::expansion::spec_expansion_result);
+    hide(pruvo_spec::outcome::tree_exceeds);
+    assert(crate::cascade::upto_oos(s0, b) is None);
+}
+
 /// **The tree's events fit the namespace stages' keys** (`nsuniq::UMAX`): for a text and a budget
 /// within `MAX_INPUT`, the tree of a document that passes every rule through the tree's limits weighs
 /// at most three times both (`interp::dweight::lemma_tree_weight`).
@@ -296,11 +314,10 @@ pub proof fn lemma_tree_light(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, e:
             pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)).len() as int,
         ) + 64 < crate::nsuniq::UMAX,
 {
-    let t = pruvo_spec::normalize::le_norm(s0);
+    hide(crate::cascade::upto_limits);
+    hide(pruvo_spec::expansion::spec_expansion_result);
     let ev = pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e));
-    assert(crate::cascade::upto_oos(s0, b) is None);
-    assert(!pruvo_spec::outcome::tree_exceeds(t, b, pruvo_spec::model::Limit::EntityExpansionSize));
-    assert(pruvo_spec::expansion::spec_expansion_result(t, b) == pruvo_spec::expansion::ExpansionResult::WithinBudget);
+    lemma_passes(s0, b);
     pruvo_spec::interp::dweight::lemma_tree_weight(s0, e, b);
     lemma_vsz_esum(ev, ev.len() as int);
     assert(ev.subrange(0, ev.len() as int) =~= ev);
@@ -317,10 +334,9 @@ pub proof fn lemma_ev_weight(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, e: 
         crate::nsptab::vsz(ev, ev.len() as int) <= pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), ev) + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), ev),
         pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), ev) + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), ev) <= 3 * pruvo_spec::normalize::le_norm(s0).len() + 3 * b.max_size,
 {
-    let t = pruvo_spec::normalize::le_norm(s0);
-    assert(crate::cascade::upto_oos(s0, b) is None);
-    assert(!pruvo_spec::outcome::tree_exceeds(t, b, pruvo_spec::model::Limit::EntityExpansionSize));
-    assert(pruvo_spec::expansion::spec_expansion_result(t, b) == pruvo_spec::expansion::ExpansionResult::WithinBudget);
+    hide(crate::cascade::upto_limits);
+    hide(pruvo_spec::expansion::spec_expansion_result);
+    lemma_passes(s0, b);
     pruvo_spec::interp::dweight::lemma_tree_weight(s0, e, b);
     assert(ev.subrange(0, ev.len() as int) =~= ev);
     crate::sizes::lemma_vsz_esum(ev, ev.len() as int);
