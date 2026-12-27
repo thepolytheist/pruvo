@@ -123,7 +123,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | In progress: the [lxml demo](docs/lxml.md), [benchmarks](docs/bench.md) and continuous fuzzing are running; the 2× speed target is not met |
-| ~30 | Method guide + second format | JSON in progress: spec, proven parser, strict profile, conformance suite and differential fuzzing done; the effort record to do. The method guide is not started |
+| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The method guide is not started |
 
 After JSON comes TOML or YAML, then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
