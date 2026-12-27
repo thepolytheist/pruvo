@@ -231,6 +231,7 @@ pub mod ndx;
 pub mod nodtd;
 pub mod norec;
 pub mod normalize;
+pub mod nsapart;
 pub mod nsatt;
 pub mod nscheck;
 pub mod nsdecl;

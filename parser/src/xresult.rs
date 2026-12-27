@@ -448,7 +448,7 @@ pub open spec fn ref_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg
     let wu = wrange(xg.unp.v@, 0, xg.unp.v@.len() as int);
     let wx = wrange(xg.ext.v@, 0, xg.ext.v@.len() as int);
     let rs = dtd_roots(d.sa, sub_x(t, skel_subset(s)));
-    graph_cost(d, xg) + (lg + 1) * (5 * el + 2 * wu + 2 * wx) + 7 * el + 1008 * w + 32 * rts.len() + 2 * xg.unp.v@.len() + 2
+    graph_cost(d, xg) + (lg + 1) * (5 * el + 2 * wu + 2 * wx) + 9 * el + 1008 * w + 32 * rts.len() + 2 * xg.unp.v@.len() + 2
         * xg.ext.v@.len() + 23 + rt_switch_count(rts, rts.len() as int) * (20 * rts.len() + 10 * w + 5) + 405 * o.len() + 20
         * rs.len() + roots_with_refs(rs, rs.len() as int) * root_bound(n as nat, l, tv.len(), w, o.len() as int) + 18
 }

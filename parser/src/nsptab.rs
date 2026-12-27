@@ -141,15 +141,66 @@ pub fn add_prefix(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32]) -> (r: Ghost<n
     add_tail(u, sp, n, 6)
 }
 
-/// **The prefixes the events `v` declare**, as the names of the spans `r.1` of the text `r.0`. At
-/// most three steps per character of an attribute's name, and per attribute and per event.
+/// **Whether `n[a..]` is among the last four names of the table**, so that adding it is no use.
+fn recent(u: &[u32], sp: &[Att], n: &[u32], a: usize) -> (r: (bool, Ghost<nat>))
+    requires
+        a <= n@.len(),
+        spans_ok(u@, sp@, 0, sp@.len() as int),
+    ensures
+        r.0 ==> in_list(u@, sp@, n@.subrange(a as int, n@.len() as int)),
+        r.1@ <= 4 * (n@.len() - a + 3) + 1,
+{
+    let l = sp.len();
+    let ghost d = (n@.len() - a + 3) as nat;
+    let ghost mut cost: nat = 1;
+    let mut i: usize = 0;
+    while i < 4 && i < l
+        invariant
+            l == sp@.len(),
+            i <= 4,
+            i <= l,
+            a <= n@.len(),
+            d == n@.len() - a + 3,
+            spans_ok(u@, sp@, 0, sp@.len() as int),
+            cost <= i * d + 1,
+        decreases 4 - i,
+    {
+        let s = sp[l - 1 - i];
+        let (_le, eq, Ghost(c)) = crate::sortnames::cmp2(u, s.start, s.name_end, n, a, n.len());
+        proof {
+            cost = cost + c + 1;
+            assert((i + 1) * d == i * d + d) by (nonlinear_arith);
+            assert((i + 1) * d <= 4 * d) by (nonlinear_arith)
+                requires
+                    i < 4,
+            ;
+        }
+        if eq {
+            proof {
+                assert(crate::atts::att_name(u@, sp@[l - 1 - i]) == n@.subrange(a as int, n@.len() as int));
+            }
+            return (true, Ghost(cost));
+        }
+        i += 1;
+    }
+    proof {
+        assert(i * d <= 4 * d) by (nonlinear_arith)
+            requires
+                i <= 4,
+        ;
+    }
+    (false, Ghost(cost))
+}
+
+/// **The prefixes the events `v` declare**, as the names of the spans `r.1` of the text `r.0`,
+/// without those that are among the last four before them. At most six steps per character of an attribute's name, and per attribute and per event.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
     ensures
         spans_ok(r.0@, r.1@, 0, r.1@.len() as int),
         pt_has(r.0@, r.1@, evv(v@), v@.len() as int),
-        r.2@ <= 3 * esz(evv(v@), v@.len() as int) + 1,
+        r.2@ <= 6 * esz(evv(v@), v@.len() as int) + 1,
         r.0@.len() <= esz(evv(v@), v@.len() as int),
         r.1@.len() <= esz(evv(v@), v@.len() as int),
         crate::sortnames::wrange(r.1@, 0, r.1@.len() as int) == r.0@.len() + 2 * r.1@.len(),
@@ -166,7 +217,7 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
             i <= v@.len(),
             spans_ok(u@, sp@, 0, sp@.len() as int),
             pt_has(u@, sp@, e, i as int),
-            cost <= 3 * esz(e, i as int) + 1,
+            cost <= 6 * esz(e, i as int) + 1,
             u@.len() <= esz(e, i as int),
             sp@.len() <= esz(e, i as int),
             crate::sortnames::wrange(sp@, 0, sp@.len() as int) == u@.len() + 2 * sp@.len(),
@@ -198,7 +249,7 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                         pt_has(u@, sp@, e, i as int),
                         forall|k2: int|
                             0 <= k2 < k && xp(#[trigger] ra[k2].name) ==> in_list(u@, sp@, ra[k2].name.subrange(6, ra[k2].name.len() as int)),
-                        cost <= cs + 3 * asz(ra, k as int),
+                        cost <= cs + 6 * asz(ra, k as int),
                         u@.len() <= esz(e, i as int) + asz(ra, k as int),
                         sp@.len() <= esz(e, i as int) + asz(ra, k as int),
                         crate::sortnames::wrange(sp@, 0, sp@.len() as int) == u@.len() + 2 * sp@.len(),
@@ -212,6 +263,12 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                     if n.len() >= 6 && n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && n[5] == 0x3A {
                         let ghost u0 = u@;
                         let ghost sp0 = sp@;
+                        let (old, Ghost(cr)) = recent(u.as_slice(), sp.as_slice(), n.as_slice(), 6);
+                        if old {
+                            proof {
+                                cost = cost + cr + 1;
+                            }
+                        } else {
                         let Ghost(c) = add_prefix(&mut u, &mut sp, n.as_slice());
                         proof {
                             assert(sp@.subrange(0, sp0.len() as int) =~= sp0);
@@ -232,7 +289,8 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                                     assert(crate::atts::att_name(u@, sp@[sp@.len() - 1]) == ra[k2].name.subrange(6, ra[k2].name.len() as int));
                                 }
                             }
-                            cost = cost + c + 1;
+                            cost = cost + cr + c + 1;
+                        }
                         }
                     } else {
                         proof {
