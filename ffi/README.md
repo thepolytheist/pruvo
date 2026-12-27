@@ -26,7 +26,8 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   entry points `xmlReadMemory`, `xmlReadFile`,
   `xmlParseDoc`, `pruvoReadMemoryBudget` and `xmlDocGetRootElement` (`read.rs`), the C tree built
   from the model by the sink of `tree::walk` that only allocates, encodes and links `malloc`ed
-  structs (`build.rs`, decision 0029), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
+  structs (`build.rs`, decision 0029), the names its nodes share (`names.rs`, decision 0023's
+  amendment), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
   `xmlResetLastError` (`error.rs`), the allocator variables `xmlMalloc`, `xmlFree` and the rest
   (`alloc.rs`), and the accessors `xmlHasProp`, `xmlGetProp`, `xmlGetNsProp`,
   `xmlNodeGetContent`, `xmlSearchNs` and `xmlSearchNsByHref` (`access.rs`).
@@ -78,6 +79,9 @@ options:
 - **No line numbers.** `line` is `0` on every node.
 - **Empty PI data.** libxml2 gives `<?p?>` no content and `<?p ?>` the content `""`; the model does
   not tell them apart, and both get none.
+- **Shared names, but no dictionary.** Nodes with the same name usually share one string, which
+  belongs to the document, but not always, so compare names as strings. `doc->dict` is null. With
+  `XML_PARSE_NODICT` each node has a name of its own, which a caller may free and replace.
 - **Without `XML_PARSE_NOENT` or `XML_PARSE_NOCDATA`**, libxml2 keeps entity reference and CDATA
   nodes; this tree never has them.
 

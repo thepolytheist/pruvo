@@ -1,7 +1,9 @@
 # 0023: The C interface of the FFI shim
 
 - **Status:** Accepted. Item 9 amended by [decision 0029](0029-c-tree-from-model.md): the C
-  tree is built from one safe walk of the model, without the owned tree between.
+  tree is built from one safe walk of the model, without the owned tree between. Items 4 and 8
+  amended on 2026-12-27: the names of nodes and attributes are shared, and `XML_PARSE_NODICT` is
+  honored (see [the amendment](#amendment-shared-names)).
 - **Date:** 2026-12-22
 - **Plan step:** Phase 4, step 1 (plan §7): the C ABI subset in `ffi/`. Its first part, the
   size-checking gate in front of `parse` (`ffi/src/entry.rs`, decision 0022), is merged; this
@@ -84,10 +86,11 @@ version's, read from its headers.
 4. **Options are honored, accepted as having nothing to do, or refused.** Every bit of the
    `options` argument falls in one class:
    - *Honored:* `XML_PARSE_DTDATTR` (defaulted attributes, item 2), `XML_PARSE_HUGE` (the budget,
-     item 5), `XML_PARSE_NOENT` and `XML_PARSE_NOCDATA` (what the tree always is).
-   - *Accepted, nothing to do:* options about warnings, SAX, dictionaries, the network, XInclude
+     item 5), `XML_PARSE_NOENT` and `XML_PARSE_NOCDATA` (what the tree always is), and, as amended,
+     `XML_PARSE_NODICT` (item 8).
+   - *Accepted, nothing to do:* options about warnings, SAX, the network, XInclude
      nodes, catalogs or ID tables, none of which the shim has: `NOERROR`, `NOWARNING`,
-     `PEDANTIC`, `SAX1`, `OLDSAX`, `NONET`, `NO_XXE`, `NODICT`, `COMPACT`, `NOXINCNODE`,
+     `PEDANTIC`, `SAX1`, `OLDSAX`, `NONET`, `NO_XXE`, `COMPACT`, `NOXINCNODE`,
      `NOBASEFIX`, `BIG_LINES`, `NO_SYS_CATALOG`, `SKIP_IDS`.
    - *Refused:* options that ask for behavior out of scope or a different tree: `RECOVER`,
      `DTDLOAD`, `DTDVALID`, `XINCLUDE`, `NOBLANKS`, `NSCLEAN`, `OLD10`, `IGNORE_ENC`, `UNZIP`,
@@ -138,8 +141,8 @@ version's, read from its headers.
    `LIBXML_THREAD_ALLOC_ENABLED` is off, holding `malloc`, `malloc`, `realloc`, `free` and
    `strdup`, so a caller's `xmlFree` of a string the
    shim returned is correct. `xmlFreeDoc` frees the whole tree, iteratively, so a deep document
-   cannot overflow the stack. No `xmlDict` is used: names are plain strings, as with
-   `XML_PARSE_NODICT`.
+   cannot overflow the stack. No `xmlDict` is used. As amended, the names of nodes and attributes
+   are the document's, each shared by the nodes that repeat it, unless `XML_PARSE_NODICT` is given.
 
 9. **`unsafe` lives in one module.** `ffi/src/capi/` holds every `extern "C"` function, every
    `#[repr(C)]` struct and every raw pointer. The crate stays `#![deny(unsafe_code)]`, with
@@ -197,3 +200,23 @@ version's, read from its headers.
   conversion and freeing code is fuzzed, under AddressSanitizer.
 - `AGENTS.md`'s `ffi/` row and the root `ELI5.md` describe the C interface when it lands.
 - A later record lists what lxml needs beyond item 11.
+
+## Amendment: shared names
+
+*2026-12-27.* Item 8 gave every node a name of its own, as libxml2 does with `XML_PARSE_NODICT`.
+Most of the tree's allocations were then copies of a few names: on the benchmarks' `large-1m`,
+about 99,000 of 148,000. By default libxml2 keeps each name once, in the document's dictionary, and
+now the shim shares names too:
+
+- The names of elements, attributes and PIs belong to the document. It keeps a list of them after
+  its `xmlDoc` (`ShimDoc` in `ffi/src/capi/names.rs`), and `xmlFreeDoc` frees the list. The names
+  `"text"` and `"comment"` are static, as in libxml2.
+- A name is looked for among the last ones seen, one in each of 64 slots, and allocated again when it
+  is not there. So two nodes with the same name may have different pointers, and a caller compares
+  names as strings. libxml2's guarantee that equal names have equal pointers is not given.
+- `doc->dict` stays null, as before, so a caller cannot ask whether a name is the document's.
+- With `XML_PARSE_NODICT`, now honored, each node has a `malloc`ed name of its own, as before. A
+  caller that frees or replaces a node's name must pass it, as it must with libxml2.
+- Every other string, and every node and `xmlNs`, is still a block of its own.
+
+The preload is not affected: its trees are libxml2's (decision 0024).
