@@ -102,6 +102,7 @@ proof fn lemma_after_reading(t: Seq<u32>, b: Budget)
     reveal(constraint);
     assert(!dtd_fails(t, b, Rule::WfcNoRecursion));
     assert(!dtd_fails(t, b, Rule::WfcPeBetweenDeclarations));
+    assert(!dtd_fails(t, b, Rule::WfcPEsInInternalSubset));
     assert(!dtd_limit(t, b, Limit::EntityExpansionDepth));
     assert(!dtd_limit(t, b, Limit::EntityExpansionCount));
     assert(!dtd_limit(t, b, Limit::EntityExpansionSize));

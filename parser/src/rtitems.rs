@@ -88,17 +88,18 @@ proof fn lemma_close_spaces(w: Seq<u32>, q: int)
     }
 }
 
-/// Whether `r` is `wfc_pes_in_internal_subset` (`res.0`), and then its pieces (`res.1`). At most
-/// `410 * r.len() + 900` steps.
+/// Whether `r` is `wfc_pes_in_internal_subset` (`res.0`), and then its pieces (`res.1`), and whether
+/// it is [28b] `intSubset` (`res.2`). At most `410 * r.len() + 900` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
+pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, bool, Ghost<nat>))
     requires
         r@.len() + 2 <= usize::MAX,
     ensures
         res.0 == wfc_pes_in_internal_subset()(r@),
         res.0 ==> items_tile(r@, res.1@, 0, r@.len() as int, subset_kind()),
-        res.2@ <= 410 * r@.len() + 900,
+        res.2 == p_int_subset()(r@),
+        res.3@ <= 410 * r@.len() + 900,
 {
     let n = r.len();
     let mut t: Vec<u32> = Vec::new();
@@ -111,15 +112,16 @@ pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
         assert(tt[n as int] == 0x5D && tt[n + 1] == 0x3E);
     }
     let (f, s, _sl, Ghost(c)) = rec_subset_close(&t, 0, false);
-    let ok = match f {
-        Some(_) => s.end == n && s.pes_ok,
-        None => false,
-    };
+    let gram = f.is_some() && s.end == n;
+    let ok = gram && s.pes_ok;
     proof {
         if wfc_pes_in_internal_subset()(r@) {
-            // `r ]>` is `intSubset ']' S? '>'`, so the recognizer finds it, and its `]` is at `n`.
             lemma_markupdecl_without_pe_sub();
             lemma_star_sub(alt(markupdecl_without_pe(), p_decl_sep()), piece(), r@);
+        }
+        assert(p_int_subset() == star(piece()));
+        if p_int_subset()(r@) {
+            // `r ]>` is `intSubset ']' S? '>'`, so the recognizer finds it, and its `]` is at `n`.
             reveal_strlit("]");
             reveal_strlit(">");
             assert(str("]") =~= seq![0x5Du32]);
@@ -145,12 +147,14 @@ pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
             assert(e == n);
             assert(tt.subrange(0, e) =~= r@);
         }
-        if ok {
+        if gram {
             assert(tt.subrange(0, n as int) =~= r@);
+        }
+        if ok {
             lemma_items_prefix(tt, r@, s.items@, n as int);
         }
     }
-    (ok, s.items, Ghost((4 * n + 24 + c) as nat))
+    (ok, s.items, gram, Ghost((4 * n + 24 + c) as nat))
 }
 
 /// Whether `t[..n]` is `int_subset_legal_chars` (§4.1, WFC: Legal Character on its entity values

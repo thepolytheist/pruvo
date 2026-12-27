@@ -490,6 +490,7 @@ pub fn dflt_all(
             dn == roots_with_refs(rs, j as int),
             dn <= j,
             0 <= sumd <= if j > 0 { es@[j - 1] as int } else { 0 },
+            sumd <= o@.len(),
             0 <= cost <= 15 + 5 * sumd + 20 * j + dn * ub,
         decreases n - j,
     {
@@ -558,11 +559,7 @@ pub fn dflt_all(
         j += 1;
     }
     proof {
-        assert(sumd <= o@.len()) by {
-            if n > 0 {
-                assert(ss@[n - 1] <= es@[n - 1] <= o@.len());
-            }
-        }
+        assert(sumd <= o@.len());
         assert(dn * ub == roots_with_refs(dtd_roots(sa, x0), n as int) * ub);
     }
     (flags, Ghost((cost + 1) as nat))

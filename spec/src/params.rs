@@ -25,7 +25,8 @@ use crate::attlist::p_attlist_decl;
 use crate::common::p_s;
 #[cfg(verus_only)]
 use crate::dtd::{
-    entity_value_without_pe, markupdecl_without_pe, p_markupdecl, wfc_pes_in_internal_subset,
+    entity_value_without_pe, markupdecl_without_pe, p_int_subset, p_markupdecl,
+    wfc_pes_in_internal_subset,
 };
 #[cfg(verus_only)]
 use crate::entities::xml_decl_standalone;
@@ -147,6 +148,19 @@ pub enum Read {
     Fuel,
 }
 
+/// The constraint of XML 1.0 (Fifth Edition) §2.8 that an included replacement text `r` breaks when
+/// it is not `wfc_pes_in_internal_subset`: WFC PEs in Internal Subset if it is declarations ([28b]
+/// `intSubset`), so that only a parameter-entity reference within one of them is at fault, as
+/// `dtd::spec_int_subset_result` reports it for the internal subset itself; else WFC PE Between
+/// Declarations (ledger 0066).
+pub open spec fn pe_text_rule(r: Seq<u32>) -> Rule {
+    if p_int_subset()(r) {
+        Rule::WfcPEsInInternalSubset
+    } else {
+        Rule::WfcPeBetweenDeclarations
+    }
+}
+
 /// One item `it` of [28b] `intSubset`, read with fuel `f` in the state `(pre, own, cut,
 /// stack)`, in a document whose `standalone` is `sa` (decision 0007, follow-up). `own` holds the
 /// declarations of the internal subset itself read so far, not those from parameter entities; it
@@ -154,8 +168,8 @@ pub enum Read {
 ///
 /// - §4.4.8, Included as PE: a reference whose binding declaration (§4.2) is internal is
 ///   replaced by its replacement text (§4.5), read the same way, with a space on each side;
-///   WFC No Recursion (§4.1) if the entity is already being included, WFC PE Between
-///   Declarations (§2.8) if its replacement text is not `wfc_pes_in_internal_subset`.
+///   WFC No Recursion (§4.1) if the entity is already being included, and if its replacement text
+///   is not `wfc_pes_in_internal_subset`, the constraint of §2.8 that `pe_text_rule` names.
 /// - §5.1: any other reference is not read, one to an undeclared parameter entity included
 ///   (Entity Declared is only a validity constraint on [69] `PEReference`, §4.1, ledger 0063);
 ///   without `standalone='yes'`, the entity and attribute-list declarations after it are not
@@ -180,7 +194,7 @@ pub open spec fn read_item(
             } else if stack.contains(n) {
                 Read::Fail(Rule::WfcNoRecursion)
             } else if !wfc_pes_in_internal_subset()(r) {
-                Read::Fail(Rule::WfcPeBetweenDeclarations)
+                Read::Fail(pe_text_rule(r))
             } else {
                 match read_text((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), r) {
                     Read::Ok(o, c) => Read::Ok(str(" ") + o + str(" "), c),
@@ -409,7 +423,7 @@ pub open spec fn read_item_b(
             } else if stack.contains(n) {
                 ReadB::Fail(Rule::WfcNoRecursion)
             } else if !wfc_pes_in_internal_subset()(r) {
-                ReadB::Fail(Rule::WfcPeBetweenDeclarations)
+                ReadB::Fail(pe_text_rule(r))
             } else {
                 let u1 = measure_inc(u, stack.len() + 1, r);
                 match first_over(u1, lim) {
