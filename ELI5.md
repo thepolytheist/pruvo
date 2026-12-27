@@ -193,6 +193,9 @@ so there a document with, for example, an undeclared prefix is still reported as
 - `oracle/`: the comparison harness and the Docker builds of the other parsers.
 - `ledger/`: one file per disagreement between the spec, the test suite and the other
   parsers, each with exactly one classification.
+- `formats/`: the formats after XML. So far only JSON's scope
+  ([`0001-scope.md`](formats/json/docs/0001-scope.md)): what will be specified and proven, with no
+  code yet.
 - `docs/`: [`plan.md`](docs/plan.md) (the roadmap and the theorems still to prove),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
