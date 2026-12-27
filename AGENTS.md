@@ -23,8 +23,7 @@ within decision 0022's limits. Phase 4 is under way: the C interface, the lxml d
 line, the benchmarks and continuous fuzzing exist, and gate G4 waits for the 2× speed target
 ([decision 0026](docs/decisions/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; milestone 1 is done. TOML has its spec and
-proven parser.
+profile check, and differential fuzzing; so has TOML, but no profile. Milestone 1 of both is done.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -71,7 +70,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests: `tests/pins.rs` (pins) and `tests/layout.rs` (the README's layout table and the root `ELI5.md` name every directory) | no |
 | `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values (`value.rs`), the outcome of any input (`outcome.rs`) and the profile (`strict.rs`). `interp/` holds proofs and worked examples. It has no checker: its parser is the one implementation | yes |
 | `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)), as one loop with an explicit stack; `strict.rs` checks the strict profile on a parsed value | yes |
-| `formats/json/fuzz/` | JSON's differential fuzzing ([README](formats/json/fuzz/README.md)) | n/a |
+| `formats/*/fuzz/` | Their differential fuzzing (each has a README) | n/a |
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0: the spec, **trusted**, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
@@ -96,7 +95,7 @@ cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI
 scripts/fetch-xmlts.sh                  # the W3C test suite, into oracle/xmlts/
 scripts/fetch-jsontestsuite.sh          # JSONTestSuite, into formats/json/JSONTestSuite/
 scripts/fetch-toml-test.sh              # toml-test, into formats/toml/toml-test/
-scripts/fetch-json-refs.sh              # JSON's reference parsers (yyjson, RapidJSON)
+scripts/fetch-json-refs.sh              # JSON's reference parsers; TOML's: fetch-toml-refs.sh
 scripts/fetch-libxml2.sh                # pinned libxml2, built into ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,
                                         # ~10 min the first time); writes docs/lxml.md
