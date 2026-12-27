@@ -38,13 +38,22 @@ checks the hash.
 
 | Item | Version | Commit / source | SHA-256 |
 |---|---|---|---|
-| Verus | `0.2026.11.27.bfffda9` (rolling release) | `bfffda99218c0bf236937175f2acd69ba9219096` | `0ad50c28ce0bc032b327f52e4df199395761cd907569a7eaa7ec967521e0e7ab` (`verus-0.2026.11.27.bfffda9-x86-linux.zip`) |
+| Verus | `0.2026.11.27.bfffda9` (rolling release) | `bfffda99218c0bf236937175f2acd69ba9219096` | `ecb3f50d1324d0beb00cb7b05d79f67e9993f7f1e7ca9fdd685f0d9382320bf4` (`verus-0.2026.11.27.bfffda9-x86-linux.tar.gz`, this repository's copy; see below) |
 | vstd (Verus standard library) | same commit as Verus | git dependency in `Cargo.toml` | locked in `Cargo.lock` |
-| Z3 (bundled with Verus) | `4.16.0` | inside the Verus release | covered by the Verus zip hash |
+| Z3 (bundled with Verus) | `4.16.0` | inside the Verus release | covered by the Verus archive hash |
 | Rust | `1.100.0` | required by the Verus release; `rust-toolchain.toml` | managed by rustup |
 
 Verus is installed into `.verus/` (not committed) by `scripts/install-verus.sh`, which checks
 the hash.
+
+The archive is a copy in [this repository's
+releases](https://github.com/thepolytheist/pruvo/releases/tag/verus-0.2026.11.27.bfffda9): on
+2026-12-27 upstream's `verus-0.2026.11.27.bfffda9-x86-linux.zip` (SHA-256
+`0ad50c28ce0bc032b327f52e4df199395761cd907569a7eaa7ec967521e0e7ab`) answered 404. The copy was
+packed from CI's cache, whose files `install-verus.sh` had unpacked from that zip after checking
+its hash. Upstream seems to
+remove older rolling releases (that of 2026-12-21 was gone too), so a Verus upgrade should save its
+own copy.
 
 The mutation fuzzer (`fuzz/mutation/`, plan §5.2) is its own crate outside the workspace, because
 cargo-fuzz needs a nightly toolchain. It does not build the spec for verification, only for
