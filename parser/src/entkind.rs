@@ -7,6 +7,7 @@
 
 use crate::charref::char_ref;
 use crate::decls::rec_external_id;
+use crate::lex::is_name_char;
 use crate::lex::{first_of, rec_entity_value, run_end};
 #[cfg(verus_only)]
 use crate::lex::{lemma_quoted_at, longest_run, one_end, quoted_value};
@@ -35,7 +36,6 @@ use pruvo_spec::interp::entities::lemma_mid;
 use pruvo_spec::interp::grammar::lemma_delimited;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_plus_class;
-use pruvo_spec::interp::names::is_name_char;
 #[cfg(verus_only)]
 use pruvo_spec::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
 #[cfg(verus_only)]

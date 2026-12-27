@@ -11,6 +11,7 @@ use crate::atts::Att;
 use crate::atts::att_name;
 #[cfg(verus_only)]
 use crate::entdecl::in_list;
+use crate::lex::is_name_char;
 use crate::skeleton::{Item, Part};
 #[cfg(verus_only)]
 use crate::skeleton::{item_ok, items_tile, part_lang, subset_kind};
@@ -37,7 +38,6 @@ use pruvo_spec::interp::entities::lemma_mid;
 use pruvo_spec::interp::grammar::lemma_cat_lit_left;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_plus_class;
-use pruvo_spec::interp::names::is_name_char;
 #[cfg(verus_only)]
 use pruvo_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]

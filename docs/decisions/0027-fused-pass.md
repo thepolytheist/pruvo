@@ -165,6 +165,10 @@
      known to hold: the references all name predefined entities, whose names are NCNames. Both
      rest on `refsin::lemma_element_in_refs`: an element meets `entities::element_in(ok)` exactly
      when every name in its references (`expansion::element_refs`) is in `ok`.
+   - Later, for every document: Entity Declared is read off expansion when the document is within
+     budget, since expansion checks the same references (`xresult::lemma_declared_by_expansion`).
+     A document that expansion rejects, or stops at a limit, is still walked for it, as the
+     constraint comes first in the spec's order (`cascade::expand_x`).
 
 ## Alternatives considered
 

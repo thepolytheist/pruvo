@@ -96,7 +96,7 @@ pub fn doc_roots(
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    let (roots, rs, Ghost(c1)) = span_nodes_rs(el, &sp, nl, ids, g, Ghost(pre));
+    let (roots, rs, Ghost(c1)) = span_nodes_rs(el, &sp, nl, ids, g, Ghost(pre), None);
     proof {
         let lg = clog(nl.v@.len() as nat);
         let k = sp@.len();

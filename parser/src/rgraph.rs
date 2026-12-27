@@ -255,8 +255,83 @@ pub open spec fn rs_ok(nl: &Names, r: Seq<u32>, sp: Seq<(bool, usize, usize)>, r
         }
 }
 
+/// Whether `a` and `b` are the same list of names, span by span, when `a` has at most `lim`
+/// characters and spans; a longer list is not compared. At most `lim + 1` steps.
+pub fn same_names(a: &Names, b: &Names, lim: usize) -> (r: (bool, Ghost<nat>))
+    ensures
+        r.0 ==> a.u@ == b.u@ && a.v@.len() == b.v@.len() && forall|x: int|
+            0 <= x < a.v@.len() ==> (#[trigger] a.v@[x]).start == b.v@[x].start && a.v@[x].name_end == b.v@[x].name_end,
+        r.1@ <= lim + 1,
+{
+    let n = a.u.len();
+    let m = a.v.len();
+    if n != b.u.len() || m != b.v.len() || n > lim || m > lim - n {
+        return (false, Ghost(1));
+    }
+    let mut i: usize = 0;
+    while i < m
+        invariant
+            m == a.v@.len() == b.v@.len(),
+            i <= m,
+            m <= lim - n,
+            forall|x: int| 0 <= x < i ==> (#[trigger] a.v@[x]).start == b.v@[x].start && a.v@[x].name_end == b.v@[x].name_end,
+        decreases m - i,
+    {
+        if a.v[i].start != b.v[i].start || a.v[i].name_end != b.v[i].name_end {
+            return (false, Ghost((i + 1) as nat));
+        }
+        i += 1;
+    }
+    let mut k: usize = 0;
+    while k < n
+        invariant
+            n == a.u@.len() == b.u@.len(),
+            k <= n,
+            m + n <= lim,
+            forall|x: int| 0 <= x < k ==> a.u@[x] == b.u@[x],
+        decreases n - k,
+    {
+        if a.u[k] != b.u[k] {
+            return (false, Ghost((m + k + 1) as nat));
+        }
+        k += 1;
+    }
+    proof {
+        assert(a.u@ =~= b.u@);
+    }
+    (true, Ghost((m + n + 1) as nat))
+}
+
+/// Lookups in one list of names are lookups in the same list held elsewhere (`same_names`).
+pub proof fn lemma_rs_same(a: &Names, b: &Names, r: Seq<u32>, sp: Seq<(bool, usize, usize)>, rs: Seq<Option<usize>>)
+    requires
+        rs_ok(a, r, sp, rs),
+        a.u@ == b.u@,
+        a.v@.len() == b.v@.len(),
+        forall|x: int| 0 <= x < a.v@.len() ==> (#[trigger] a.v@[x]).start == b.v@[x].start && a.v@[x].name_end == b.v@[x].name_end,
+    ensures
+        rs_ok(b, r, sp, rs),
+{
+    assert forall|x: int| 0 <= x < b.v@.len() implies att_name(a.u@, a.v@[x]) == #[trigger] att_name(b.u@, b.v@[x]) by {
+        assert(a.v@[x].start == b.v@[x].start);
+    }
+    assert forall|n: Seq<u32>| in_list(b.u@, b.v@, n) implies #[trigger] in_list(a.u@, a.v@, n) by {
+        let x = choose|x: int| 0 <= x < b.v@.len() && #[trigger] att_name(b.u@, b.v@[x]) == n;
+        assert(att_name(a.u@, a.v@[x]) == n);
+    }
+    assert forall|k: int| 0 <= k < rs.len() implies match #[trigger] rs[k] {
+        Some(x) => x < b.v@.len() && att_name(b.u@, b.v@[x as int]) == r.subrange(sp[k].1 as int, sp[k].2 as int),
+        None => !in_list(b.u@, b.v@, r.subrange(sp[k].1 as int, sp[k].2 as int)),
+    } by {
+        if let Some(x) = rs[k] {
+            assert(att_name(b.u@, b.v@[x as int]) == att_name(a.u@, a.v@[x as int]));
+        }
+    }
+}
+
 /// As `span_nodes`, with each reference's lookup kept (`rs_ok`): a push per reference more. The
-/// document element's references are looked up here once, and later stages read `rs`.
+/// document element's references are looked up here once, and later stages read `rs`. With `made`,
+/// the lookups were made before in the same list, and none is made here.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(unused_variables, clippy::single_match)]
@@ -267,12 +342,14 @@ pub fn span_nodes_rs(
     ids: &[usize],
     g: &GeTab,
     Ghost(pre): Ghost<Seq<u32>>,
+    made: Option<&[Option<usize>]>,
 ) -> (res: (Vec<usize>, Vec<Option<usize>>, Ghost<nat>))
     requires
         tab_ok(g, pre),
         names_ok(nl, ids@, g, pre),
         g.gnm@.len() < usize::MAX / 2,
         forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
+        made matches Some(d) ==> rs_ok(nl, r@, sp@, d@),
     ensures
         edges_ok(res.0@, spans_view(r@, sp@), g),
         res.0@.len() <= sp@.len(),
@@ -296,6 +373,7 @@ pub fn span_nodes_rs(
             glen == g.gk@.len() == g.gnm@.len(),
             glen < usize::MAX / 2,
             ns == spans_view(r@, sp@),
+            made matches Some(d) ==> rs_ok(nl, r@, sp@, d@),
             forall|k: int| 0 <= k < sp@.len() ==> (#[trigger] sp@[k]).1 <= sp@[k].2 <= r@.len(),
             k <= sp@.len(),
             forall|t: int| 0 <= t < adj@.len() ==> (#[trigger] adj@[t]) < 2 * glen && g.gk@[(adj@[t] / 2) as int] != NONE,
@@ -320,7 +398,10 @@ pub fn span_nodes_rs(
         proof {
             assert(ns[k as int] == (b, nm));
         }
-        let (p, Ghost(c1)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e);
+        let (p, Ghost(c1)) = match made {
+            Some(d) => (d[k], Ghost(0nat)),
+            None => find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e),
+        };
         let ghost rs0 = rs@;
         rs.push(p);
         proof {

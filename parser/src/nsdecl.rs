@@ -3,6 +3,7 @@
 //! where its name slots are, and whether the names there are [4] `NCName`s or [7] `QName`s. The
 //! slots of the `NCName` rule and of the `QName` rule are read in one pass.
 
+use crate::lex::is_name_char;
 #[cfg(verus_only)]
 use crate::lex::longest_run;
 use crate::lex::run_end;
@@ -29,7 +30,6 @@ use pruvo_spec::interp::common::is_space;
 use pruvo_spec::interp::common::{starter, value_piece};
 #[cfg(verus_only)]
 use pruvo_spec::interp::entities::lemma_mid;
-use pruvo_spec::interp::names::is_name_char;
 #[cfg(verus_only)]
 use pruvo_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
