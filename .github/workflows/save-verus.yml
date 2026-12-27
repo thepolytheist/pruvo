@@ -1,0 +1,54 @@
+name: Save Verus
+
+# The Verus release pinned in PINS.md is no longer on GitHub (its zip answers 404 since
+# 2026-12-27), so scripts/install-verus.sh works only where CI's cache still holds it. This job
+# copies the unpacked Verus from that cache into a release of this repository. Run it once, by
+# hand, from main. The archive is not the original zip, so its SHA-256 is new: the job prints it,
+# and the pull request that points install-verus.sh at the copy records it in PINS.md.
+#
+# Until then, do not change scripts/install-verus.sh: its hash is the cache's key, so a change
+# would make every job miss the cache and fail to download Verus.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  save:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERUS_VERSION: 0.2026.11.27.bfffda9
+      VERUS_COMMIT: bfffda99218c0bf236937175f2acd69ba9219096
+      Z3_VERSION: 4.16.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The path and key of ci.yml's Verify job. install-verus.sh checked the original zip's
+      # SHA-256 before it unpacked what this cache holds.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .verus
+          key: verus-${{ hashFiles('scripts/install-verus.sh') }}
+          fail-on-cache-miss: true
+      - name: Check the version and pack it
+        run: |
+          grep -q "\"$VERUS_VERSION\"" .verus/verus-x86-linux/version.json
+          mkdir out
+          tar --sort=name --mtime='2026-11-27 00:00Z' --owner=0 --group=0 --numeric-owner \
+            -C .verus -cf - verus-x86-linux | gzip -n > "out/verus-$VERUS_VERSION-x86-linux.tar.gz"
+          curl -fsSLo out/LICENSE-verus \
+            "https://raw.githubusercontent.com/verus-lang/verus/$VERUS_COMMIT/LICENSE"
+          curl -fsSLo out/LICENSE-z3 \
+            "https://raw.githubusercontent.com/Z3Prover/z3/z3-$Z3_VERSION/LICENSE.txt"
+          (cd out && sha256sum -- * | tee -a "$GITHUB_STEP_SUMMARY")
+      - name: Publish it as a release of this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "verus-$VERUS_VERSION" out/* --target "$GITHUB_SHA" --latest=false \
+            --title "Verus $VERUS_VERSION (copy)" \
+            --notes "An unmodified copy, repacked, of the Verus release this repository pins (commit $VERUS_COMMIT, with Z3 $Z3_VERSION). Upstream no longer serves it. Not a release of Pruvo."
