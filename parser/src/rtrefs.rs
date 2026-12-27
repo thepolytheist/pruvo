@@ -624,7 +624,11 @@ pub fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
         w.0@ == wrap(r@),
         w.1@ <= 2 * r@.len() + 8,
 {
-    let mut w: Vec<u32> = Vec::new();
+    let mut w: Vec<u32> = Vec::with_capacity(if r.len() <= usize::MAX - 7 {
+        r.len() + 7
+    } else {
+        r.len()
+    });
     w.push(0x3C);
     w.push(0x61);
     w.push(0x3E);
@@ -636,7 +640,7 @@ pub fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
     proof {
         assert(w@ =~= wrap(r@));
     }
-    // A copy and its growth per character, and the seven pushes of the tags.
+    // A copy and its room per character, and the seven places of the tags.
     (w, Ghost(2 * r@.len() + 8))
 }
 

@@ -440,10 +440,43 @@ pub fn ref_into(
     }
 }
 
+/// One reference `u[i..=j]` read, `st` long with its replacement texts, keeps `norm_into`'s cost
+/// within its rate: the `;` searched for, the copy of the reference, its read and one more.
+proof fn lemma_norm_cost(rate: int, n: int, i: int, j: int, sz: int, st: int, cr: int, cost: int)
+    requires
+        rate >= 20,
+        0 <= i < j < n,
+        0 <= sz,
+        0 <= st,
+        cost <= rate * (i + sz) + 1 + (n - i),
+        cr <= (rate - 6) * (j + 1 - i) + rate * st,
+    ensures
+        cost + (j - i) + (j + 1 - i) + cr + 1 <= rate * (j + 1 + (sz + st)) + 1 + (n - (j + 1)),
+        cost + (j - i) + (j + 1 - i) + cr + 1 <= rate * (n + (sz + st)) + 1,
+{
+    let l = j + 1 - i;
+    let r = n - (j + 1);
+    assert(rate * (j + 1 + (sz + st)) == rate * (i + sz) + rate * l + rate * st) by (nonlinear_arith)
+        requires
+            l == j + 1 - i,
+    ;
+    assert(rate * l == (rate - 6) * l + 6 * l) by (nonlinear_arith);
+    assert(rate * (n + (sz + st)) == rate * (j + 1 + (sz + st)) + rate * r) by (nonlinear_arith)
+        requires
+            r == n - (j + 1),
+    ;
+    assert(rate * r >= r) by (nonlinear_arith)
+        requires
+            rate >= 20,
+            r >= 0,
+    ;
+}
+
 /// **The text `u` read with `item_l(nl_at(x, f))`, appended to `out`**, if it has a trace
 /// (`interp::normalize::norm_text`): its characters as `att_char` appends them, and each
 /// reference as `ref_into` reads it. `r.1` is the length of the replacement texts read, at every
-/// depth; at most `nrate` steps per character of `u` and of those texts, and one.
+/// depth; at most `nrate` steps per character of `u` and of those texts, and one. Room for `u` is
+/// made at once, unless it starts with a reference: that text then makes its own.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(150)]
 #[allow(clippy::too_many_arguments)]
@@ -482,9 +515,13 @@ pub fn norm_into(
         lemma_t_scan_start(a, u@);
         assert(out@.subrange(pre.len() as int, out@.len() as int) =~= Seq::<u32>::empty());
     }
+    if !u.is_empty() && u[0] != 0x26 {
+        out.reserve(u.len());
+    }
     let mut i: usize = 0;
     let ghost mut sz: nat = 0;
-    let ghost mut cost: int = 1;
+    // The room made: a step per character.
+    let ghost mut cost: int = 1 + u@.len() as int;
     let ghost mut rns: Seq<RefT> = Seq::empty();
     let ghost mut rms: Seq<(nat, nat, nat)> = Seq::empty();
     proof {
@@ -505,7 +542,7 @@ pub fn norm_into(
             out@.subrange(0, pre.len() as int) == pre,
             out@.len() <= pre.len() + i + sz,
             t_scanned(a, u@, i as int, out@.subrange(pre.len() as int, out@.len() as int)),
-            0 <= cost <= rate * (i + sz) + 1,
+            0 <= cost <= rate * (i + sz) + 1 + (u@.len() - i),
             in_t_star(bpiece(), u@.subrange(0, i as int), rns),
             rmeas(x, f as nat, rns, rms, sz),
             f == 0 ==> sz == 0,
@@ -530,7 +567,7 @@ pub fn norm_into(
                 proof {
                     lemma_t_scan_stuck(a, u@, i as int, acc);
                     crate::readle::lemma_le_meas_upto(x, u@, i as int, sz);
-                    assert(rate * (i + sz) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
+                    assert(rate * (i + sz) + 1 + (u@.len() - i) <= rate * (u@.len() + sz)) by (nonlinear_arith)
                         requires
                             i < u@.len(),
                             rate >= 20,
@@ -581,7 +618,7 @@ pub fn norm_into(
                     lemma_no_semicolon(inner, u@, i as int);
                     lemma_t_scan_stuck(a, u@, i as int, acc);
                     crate::readle::lemma_le_meas_upto(x, u@, i as int, sz);
-                    assert(rate * (i + sz) + (j - i) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
+                    assert(rate * (i + sz) + 2 * (j - i) + 1 <= rate * (u@.len() + sz)) by (nonlinear_arith)
                         requires
                             i < j,
                             j == u@.len(),
@@ -608,19 +645,7 @@ pub fn norm_into(
                     crate::readle::lemma_arefs_ref(u@, i as int, j as int);
                     crate::readle::lemma_le_meas_cat(x, crate::readle::arefs(u@.subrange(0, i as int)), crate::readle::arefs(t@), sz, st);
                     crate::readle::lemma_le_meas_upto(x, u@, j + 1, sz + st);
-                    let l = j + 1 - i;
-                    assert(cr <= (rate - 6) * l + rate * st);
-                    assert(rate * (i + sz) + rate * l + rate * st <= rate * (u@.len() + sz + st)) by (nonlinear_arith)
-                        requires
-                            l == j + 1 - i,
-                            j < u@.len(),
-                            rate >= 20,
-                    ;
-                    assert((rate - 6) * l + 2 * l <= rate * l) by (nonlinear_arith)
-                        requires
-                            rate >= 20,
-                            l >= 1,
-                    ;
+                    lemma_norm_cost(rate, u@.len() as int, i as int, j as int, sz as int, st as int, cr as int, cost);
                 }
                 return (false, Ghost(sz + st), Ghost((cost + (j - i) + (j + 1 - i) + cr + 1) as nat), Ghost((rns, rms)));
             }
@@ -634,17 +659,8 @@ pub fn norm_into(
                 lemma_t_scan_step(a, u@, i as int, j + 1, acc, o);
                 assert(out@.subrange(pre.len() as int, out@.len() as int) =~= acc + o);
                 assert(out@.subrange(0, pre.len() as int) =~= pre);
+                lemma_norm_cost(rate, u@.len() as int, i as int, j as int, sz as int, st as int, cr as int, cost);
                 let l = j + 1 - i;
-                assert(cr <= (rate - 6) * l + rate * st);
-                assert(rate * (j + 1 + sz + st) == rate * (i + sz) + rate * l + rate * st) by (nonlinear_arith)
-                    requires
-                        l == j + 1 - i,
-                ;
-                assert((rate - 6) * l + 2 * l <= rate * l) by (nonlinear_arith)
-                    requires
-                        rate >= 20,
-                        l >= 1,
-                ;
                 cost = cost + (j - i) + l + cr + 1;
                 pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, t@, tm.0);
                 crate::readle::lemma_arefs_ref(u@, i as int, j as int);
@@ -825,8 +841,8 @@ pub fn att_norm_x(
         lemma_covers(nl, ids@, g, rts@, x, bs);
     }
     let inside = slice_subrange(v, 1, v.len() - 1);
-    // Room for the value as written, which it is unless its references expand it.
-    let mut u: Vec<u32> = Vec::with_capacity(inside.len());
+    // `norm_into` makes the room.
+    let mut u: Vec<u32> = Vec::new();
     let (ok, Ghost(sz), Ghost(c1), Ghost(nm)) = norm_into(inside, fa, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
     proof {
         assert(inside@ =~= v@.subrange(1, v@.len() - 1));
@@ -1111,8 +1127,8 @@ pub fn att_norm_plain(
         assert forall|n: Seq<u32>, t: Seq<u32>| !#[trigger] e(n, t) by {}
     }
     let inside = slice_subrange(v, 1, v.len() - 1);
-    // Room for the value as written, which it is unless its references expand it.
-    let mut u: Vec<u32> = Vec::with_capacity(inside.len());
+    // `norm_into` makes the room.
+    let mut u: Vec<u32> = Vec::new();
     let (ok, Ghost(sz), Ghost(c1), Ghost(_nm)) = norm_into(inside, 0, &mut u, nl, ids, g, rts, Ghost(x), Ghost(bs));
     proof {
         assert(inside@ =~= v@.subrange(1, v@.len() - 1));
