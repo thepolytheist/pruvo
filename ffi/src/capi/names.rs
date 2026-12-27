@@ -38,7 +38,8 @@ const SLOTS: usize = 64;
 pub(super) struct Names {
     doc: *mut ShimDoc,
     shared: bool,
-    /// A name last seen for each slot: its code points and the shared copy.
+    /// A name last seen for each slot: its code points and the shared copy. Its memory is asked for
+    /// fallibly: without it, names are only allocated again, so it is empty when there was none.
     recent: Vec<(Vec<u32>, *mut xmlChar)>,
 }
 
@@ -51,10 +52,14 @@ impl Names {
     pub(super) unsafe fn new(doc: *mut ShimDoc, shared: bool) -> Names {
         // SAFETY: the caller's contract.
         unsafe { (*doc).shared = shared };
+        let mut recent = Vec::new();
+        if shared && recent.try_reserve_exact(SLOTS).is_ok() {
+            recent.resize_with(SLOTS, || (Vec::new(), null_mut()));
+        }
         Names {
             doc,
             shared,
-            recent: vec![(Vec::new(), null_mut()); if shared { SLOTS } else { 0 }],
+            recent,
         }
     }
 
@@ -81,11 +86,20 @@ impl Names {
             .wrapping_add((last as usize).wrapping_mul(5))
             .wrapping_add(cps.len().wrapping_mul(17))
             % SLOTS;
-        if self.recent[slot].0 == cps {
-            return Ok(self.recent[slot].1);
+        if let Some((seen, p)) = self.recent.get(slot)
+            && seen == cps
+        {
+            return Ok(*p);
         }
         let p = self.keep(c)?;
-        self.recent[slot] = (cps.to_vec(), p);
+        if let Some((seen, q)) = self.recent.get_mut(slot) {
+            // Left empty, a slot matches no name.
+            seen.clear();
+            if seen.try_reserve(cps.len()).is_ok() {
+                seen.extend_from_slice(cps);
+                *q = p;
+            }
+        }
         Ok(p)
     }
 

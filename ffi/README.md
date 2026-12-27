@@ -89,7 +89,8 @@ Running out of memory: a failed C allocation (a libxml2 struct or string) is rep
 `XML_ERR_NO_MEMORY`, after the partial document is freed with `xmlFreeDoc`, which allocates
 nothing. The C path builds no Rust tree (decision 0029). The walk's own bookkeeping (its
 namespace scope and the sink's stack of open elements) is in Rust, and a failed Rust allocation
-there aborts the process, as in any Rust code; making those recoverable would need fallible
+there aborts the process, as in any Rust code (the cache of recent names is the exception: without
+memory for it, names are only shared less); making those recoverable would need fallible
 allocation in `core/src/tree.rs` and `src/capi/build.rs`.
 
 Errors differ too: libxml2 reports namespace errors and keeps the document, where the spec

@@ -97,7 +97,17 @@ fn names_are_shared_without_nodict() {
             distinct.sort();
             distinct.dedup();
             if options == 0 {
-                assert!(distinct.len() < v.len(), "some names are shared");
+                // Counted by kind, so that the static names cannot hide the loss of the others.
+                let shares = |fixed: bool| {
+                    let mut seen = std::collections::HashMap::new();
+                    v.iter().any(|&p| {
+                        let name = s(p).unwrap();
+                        (name == "text" || name == "comment") == fixed
+                            && seen.insert(name, p) == Some(p)
+                    })
+                };
+                assert!(shares(true), "the static names are shared");
+                assert!(shares(false), "the document's own names are shared");
             } else {
                 assert_eq!(distinct.len(), v.len(), "every name is its node's own");
             }
