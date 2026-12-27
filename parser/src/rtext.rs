@@ -222,20 +222,7 @@ pub fn rt_at(t: &[u32], a: usize, b: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>
                 }
                 lemma_rt_step(u@, i as int, j + 1, out@, o@);
             }
-            let mut q: usize = 0;
-            let ghost out0 = out@;
-            while q < o.len()
-                invariant
-                    q <= o@.len(),
-                    out@ == out0 + o@.subrange(0, q as int),
-                decreases o@.len() - q,
-            {
-                out.push(o[q]);
-                q += 1;
-                proof {
-                    assert(out0 + o@.subrange(0, q as int) =~= (out0 + o@.subrange(0, q - 1)).push(o@[q - 1]));
-                }
-            }
+            crate::bulk::push_all(&mut out, o.as_slice());
             proof {
                 assert(o@.subrange(0, o@.len() as int) =~= o@);
                 assert(o@.len() <= j + 1 - i);

@@ -852,6 +852,20 @@ pub fn rec_cd_sect(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
 
 // --- Character data -----------------------------------------------------------------------------
 
+/// Whether `c` is a character of `[^<&]`: most characters of a text are above `&` and `<` and below
+/// the surrogates, which one range decides.
+#[inline(always)]
+fn char_data_char(c: u32) -> (r: bool)
+    ensures
+        r == not_lt_amp()(c),
+{
+    if 0x3D <= c && c <= 0xD7FF {
+        true
+    } else {
+        is_char(c) && c != 0x3C && c != 0x26
+    }
+}
+
 /// Production [14] `CharData` from `i`. In content it is followed by markup (`<` or `&`) or the
 /// end, so only its longest run can be used: `Some(j)` when that run is character data, `None`
 /// when it holds `]]>`.
@@ -870,11 +884,13 @@ pub fn rec_char_data(t: &[u32], i: usize) -> (r: (Option<usize>, Ghost<nat>))
         cost_ok(r.0, r.1@, t@, i as int, 2, 1),
 {
     let n = t.len();
-    let mut k = i;
+    // Blocks of characters that neither end the run nor start a `]]>`, then one at a time.
+    let (k0, Ghost(c0)) = crate::bulk::skip_plain(t, i);
+    let mut k = k0;
     let mut found = false;
     let ghost mut at: int = 0;
-    let ghost mut cost: nat = 0;
-    while k < n && is_char(t[k]) && t[k] != 0x3C && t[k] != 0x26
+    let ghost mut cost: nat = c0;
+    while k < n && char_data_char(t[k])
         invariant
             n == t@.len(),
             i <= k <= n,

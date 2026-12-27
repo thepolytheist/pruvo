@@ -218,29 +218,10 @@ pub fn add_key(kt: &mut Vec<u32>, ks: &mut Vec<Att>, mark: u32, n: &[u32], a: us
     let ghost k0 = kt@;
     let st = kt.len();
     kt.push(mark);
-    let mut x: usize = a;
-    while x < n.len()
-        invariant
-            a <= x <= n@.len(),
-            st == k0.len(),
-            kt@.len() == st + 1 + (x - a),
-            kt@.subrange(0, st as int) == k0,
-            kt@.subrange(st as int, kt@.len() as int) == seq![mark] + n@.subrange(a as int, x as int),
-        decreases n@.len() - x,
-    {
-        let ghost kb = kt@;
-        kt.push(n[x]);
-        proof {
-            assert(kb.subrange(st as int, kb.len() as int) == seq![mark] + n@.subrange(a as int, x as int));
-        }
-        proof {
-            assert(kt@.subrange(0, st as int) =~= kb.subrange(0, st as int));
-            assert(kt@ =~= kb.push(n@[x as int]));
-            assert(kt@.subrange(st as int, kt@.len() as int) =~= kb.subrange(st as int, kb.len() as int).push(n@[x as int]));
-            assert(n@.subrange(a as int, x + 1) =~= n@.subrange(a as int, x as int).push(n@[x as int]));
-            assert(kt@.subrange(st as int, kt@.len() as int) =~= seq![mark] + n@.subrange(a as int, x + 1));
-        }
-        x += 1;
+    crate::bulk::push_range(kt, n, a, n.len());
+    proof {
+        assert(kt@.subrange(0, st as int) =~= k0);
+        assert(kt@.subrange(st as int, kt@.len() as int) =~= seq![mark] + n@.subrange(a as int, n@.len() as int));
     }
     let s = Att { start: st, name_end: kt.len(), end: kt.len() };
     let ghost ks0 = ks@;
