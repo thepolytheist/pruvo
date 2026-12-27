@@ -105,6 +105,7 @@ Each ledger entry gets exactly one classification:
 | `SUITE-BUG` | The test suite's expectation is wrong | Document with justification |
 | `CONFIG` | Difference from a library option/default, not semantics | Normalize harness config |
 | `OUT-OF-SCOPE` | Involves an excluded feature | Record, defer |
+| `SUPERSEDED` | A spec item is replaced by a fuller one (not a disagreement; ledger 0007) | Remove it in its own PR, keeping or retiring its rule IDs explicitly |
 
 **Ledger entry schema** (`ledger/NNNN.md` or YAML): ID, minimized input (hex + escaped), each implementation's result, rule IDs involved, classification, W3C citation, rationale, reviewer, date, linked fix/upstream report.
 
