@@ -67,7 +67,8 @@
 //! wrapped in an element, the references by the scanning machine of `interp::refscan`). Over these, the
 //! reference graph ([`rgraph`]): a node for each bound entity in each context, content or attribute
 //! value, and an edge for each reference of its replacement text to a bound entity, proven to be
-//! the spec's `expansion::ref_edge`, its paths the spec's `ref_path`. The document element's
+//! the spec's `expansion::ref_edge`, its paths the spec's `ref_path`. The graph keeps each text's
+//! events ([`pframe::RtW`]), which the later stages read as content. The document element's
 //! references are the search's starting points ([`docroots`]); a search of the graph ([`reach`])
 //! marks exactly the bound entities the spec reaches from them, and four constraints are checked
 //! on the replacement texts of the marked nodes ([`rtchecks`]): Legal Character, `content`, No `<`
@@ -134,7 +135,7 @@
 //! text read as an internal subset, with every declaration legal (`expansion::int_subset_legal_chars`,
 //! [`doctype::rec_subset_close`] with its legal flag, [`rtitems::closed_legal`]): the internal
 //! subset as written ([`rtitems::text_legal`], on a copy) and the DTD as read
-//! ([`rtitems::text_legal_vec`], in place).
+//! ([`rtitems::text_legal_vec`], in place), which alone is read when the two are the same text.
 //!
 //! The spec's eight entity constraints at the document's one split, in the parser's terms
 //! ([`splitok`]): `constraint(w)(s)` is `parts_ok`, a conjunction of the predicates the

@@ -22,6 +22,9 @@ use crate::gebinds::{ge_bound, ge_declares};
 #[cfg(verus_only)]
 use crate::gerts::{rt_def, rt_ok};
 use crate::getab::GeTab;
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::rtw_at;
 use crate::reach::reach_marks;
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
@@ -423,13 +426,13 @@ pub fn spans_summ(r: &[u32], sp: &[(bool, usize, usize)], rs: Option<&[Option<us
 }
 
 /// **The summary of a node with the replacement text `r`, read in the context `a`**, from the
-/// summaries `sm` of the nodes its references name (`summ_of`): the references read once, then each
+/// summaries `sm` of the nodes its references name (`summ_of`), given it wrapped, `x`: the references read once, then each
 /// looked up, last first, and its summary joined to those after it; then the shift. At most
 /// `48 * |r| + 400` steps for the reading, and a lookup and two steps per reference.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(150)]
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-pub fn node_summ(r: &[u32], a: bool, sm: &[Sx], nl: &Names, ids: &[usize], g: &GeTab, c: (u128, u128, u128), Ghost(pre): Ghost<Seq<u32>>) -> (res: (
+pub fn node_summ(r: &[u32], a: bool, x: &RtW, sm: &[Sx], nl: &Names, ids: &[usize], g: &GeTab, c: (u128, u128, u128), Ghost(pre): Ghost<Seq<u32>>) -> (res: (
     Sx,
     Ghost<Option<(Seq<RefT>, Seq<usize>)>>,
     Ghost<nat>,
@@ -441,11 +444,12 @@ pub fn node_summ(r: &[u32], a: bool, sm: &[Sx], nl: &Names, ids: &[usize], g: &G
         sm@.len() == 2 * g.gnm@.len() + 1,
         caps_ok(c),
         all_le_c(svs(sm@), cv(c)),
+        rtw_at(*x, r@),
     ensures
         summ_of(g, sm@, c, a, r@, res.0, res.1@),
         res.2@ <= 48 * r@.len() + 400 + (clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) + 3 * r@.len() + 2,
 {
-    let (sp, Ghost(c0)) = refs_of(a, false, r);
+    let (sp, Ghost(c0)) = refs_of(a, false, r, x);
     match sp {
         None => {
             (None, Ghost(None), Ghost((c0 + 1) as nat))
@@ -817,7 +821,11 @@ pub fn summaries(
                 (Some((0u128, 0u128, 0u128)), Ghost(1nat))
             },
             Some(r) => {
-                let (o, Ghost(w), Ghost(cn)) = node_summ(r.as_slice(), a, sm.as_slice(), nl, ids, g, c, Ghost(x));
+                proof {
+                    reveal(path_ctx);
+                    crate::pframe::lemma_rtx(gr.rw@, rts@, j as int);
+                }
+                let (o, Ghost(w), Ghost(cn)) = node_summ(r.as_slice(), a, &gr.rw[j], sm.as_slice(), nl, ids, g, c, Ghost(x));
                 proof {
                     reveal(path_ctx);
                     match w {

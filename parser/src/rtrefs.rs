@@ -5,9 +5,11 @@
 //! `</a>` (`lemma_wrap`); the references are found by the scanning machine of
 //! `interp::refscan`, run here with a cost and emitting spans.
 
-use crate::element::rec_element;
 use crate::element::{Event, Kind};
 use crate::lex::value_body_c;
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::rtw_at;
 #[cfg(verus_only)]
 use pruvo_spec::chardata::not_lt_amp;
 #[cfg(verus_only)]
@@ -509,12 +511,12 @@ fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     (j, Ghost((j - i) as nat))
 }
 
-/// The character data among `evs`, the events of the text that `s` is from place `base` on, lies in
-/// `s` and holds no `&` and no `<`.
+/// The character data among `evs`, the events of the text that `s` is from place `base` on, holds no
+/// `&` and no `<` within `s`.
 pub open spec fn cd_quiet(s: Seq<u32>, evs: Seq<Event>, base: int) -> bool {
     forall|q: int|
-        0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData ==> base <= evs[q].start <= evs[q].end <= base + s.len() && forall|k: int|
-            evs[q].start - base <= k < evs[q].end - base ==> quiet(ScX::Content, #[trigger] s[k])
+        0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData ==> evs[q].start <= evs[q].end && forall|k: int|
+            0 <= k < s.len() && evs[q].start - base <= k < evs[q].end - base ==> quiet(ScX::Content, #[trigger] s[k])
 }
 
 /// The events of `t[i..j]` have quiet character data (`cd_quiet`): it is a run of `[^<&]`.
@@ -528,13 +530,33 @@ pub proof fn lemma_cd_quiet(t: Seq<u32>, evs: Seq<Event>, i: int, j: int)
 {
     let s = t.subrange(i, j);
     lemma_ev_places(t, evs, i, j, 0);
-    assert forall|q: int| 0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData implies i <= evs[q].start <= evs[q].end <= i
-        + s.len() && forall|k: int| evs[q].start - i <= k < evs[q].end - i ==> quiet(ScX::Content, #[trigger] s[k]) by {
+    assert forall|q: int| 0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData implies evs[q].start <= evs[q].end && forall|k: int|
+        0 <= k < s.len() && evs[q].start - i <= k < evs[q].end - i ==> quiet(ScX::Content, #[trigger] s[k]) by {
         lemma_ev_places(t, evs, i, j, q);
         assert(crate::element::event_ok(t, evs[q]));
-        assert forall|k: int| evs[q].start - i <= k < evs[q].end - i implies quiet(ScX::Content, #[trigger] s[k]) by {
+        assert forall|k: int| 0 <= k < s.len() && evs[q].start - i <= k < evs[q].end - i implies quiet(ScX::Content, #[trigger] s[k]) by {
             assert(s[k] == t[i + k]);
             assert(not_lt_amp()(t[i + k]));
+        }
+    }
+}
+
+/// The events of a wrapped text have quiet character data within the text, which starts after `<a>`.
+proof fn lemma_cd_quiet_wrap(r: Seq<u32>, evs: Seq<Event>)
+    requires
+        crate::element::tiles(wrap(r), evs, 0, wrap(r).len() as int),
+    ensures
+        cd_quiet(r, evs, 3),
+        evs.len() <= r.len() + 7,
+{
+    let w = wrap(r);
+    assert(w.len() == r.len() + 7);
+    assert(w.subrange(0, w.len() as int) =~= w);
+    lemma_cd_quiet(w, evs, 0, w.len() as int);
+    assert forall|q: int| 0 <= q < evs.len() && (#[trigger] evs[q]).kind == Kind::CharData implies evs[q].start <= evs[q].end && forall|k: int|
+        0 <= k < r.len() && evs[q].start - 3 <= k < evs[q].end - 3 ==> quiet(ScX::Content, #[trigger] r[k]) by {
+        assert forall|k: int| 0 <= k < r.len() && evs[q].start - 3 <= k < evs[q].end - 3 implies quiet(ScX::Content, #[trigger] r[k]) by {
+            assert(w[k + 3] == r[k]);
         }
     }
 }
@@ -670,7 +692,7 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
             {
                 c += 1;
             }
-            cd = c < evs.len() && evs[c].start == base + i && matches!(evs[c].kind, Kind::CharData);
+            cd = c < evs.len() && evs[c].start == base + i && matches!(evs[c].kind, Kind::CharData) && evs[c].end <= base + s.len();
         }
         let (j, Ghost(cq)) = if cd {
             let e = evs[c].end - base;
@@ -776,9 +798,12 @@ pub type Spans = Vec<(bool, usize, usize)>;
 
 /// The references of the replacement text `r` read in an attribute value (`in_att`) or in
 /// content, as spans of `r`, when it is in that context's grammar: its entity references
-/// (`rt_refs`), or with `cr` its character references (`rt_char_refs`). At most
-/// `48 * r.len() + 400` steps.
-pub fn refs_of(in_att: bool, cr: bool, r: &[u32]) -> (res: (Option<Spans>, Ghost<nat>))
+/// (`rt_refs`), or with `cr` its character references (`rt_char_refs`). `x` is `r` wrapped and read
+/// as an element, made once (`pframe::rt_one`), which decides `content` and passes over character
+/// data. At most `10 * r.len() + 20` steps.
+pub fn refs_of(in_att: bool, cr: bool, r: &[u32], x: &RtW) -> (res: (Option<Spans>, Ghost<nat>))
+    requires
+        rtw_at(*x, r@),
     ensures
         forall|ns: Seq<RefT>|
             #[trigger] rt_refs(in_att, r@, ns) == (!cr && res.0 is Some && spans_view(r@, res.0->Some_0@) == ns) || cr,
@@ -786,7 +811,7 @@ pub fn refs_of(in_att: bool, cr: bool, r: &[u32]) -> (res: (Option<Spans>, Ghost
             #[trigger] rt_char_refs(in_att, r@, ns) == (cr && res.0 is Some && spans_view(r@, res.0->Some_0@) == ns) || !cr,
         res.0 matches Some(v) ==> v@.len() <= r@.len() && ssum(v@) <= r@.len() && forall|k: int|
             0 <= k < v@.len() ==> (#[trigger] v@[k]).1 <= v@[k].2 <= r@.len(),
-        res.1@ <= 48 * r@.len() + 400,
+        res.1@ <= 10 * r@.len() + 20,
 {
     proof {
         lemma_refs_scan();
@@ -803,24 +828,19 @@ pub fn refs_of(in_att: bool, cr: bool, r: &[u32]) -> (res: (Option<Spans>, Ghost
         let (v, Ghost(c1)) = scan_p(r, ScX::Atx, cr);
         (Some(v), Ghost(c0 + c1 + 1))
     } else {
-        let (w, Ghost(c0)) = wrap_x(r);
-        let (e, _evs, _atts, Ghost(c1)) = rec_element(w.as_slice(), 0);
         proof {
             lemma_wrap(r@);
-            assert(w@.subrange(0, w@.len() as int) =~= w@);
+            assert(x.ok == p_content()(r@));
         }
-        let ok = match e {
-            Some(j) => j == w.len(),
-            None => false,
-        };
+        if !x.ok {
+            return (None, Ghost(1));
+        }
+        let _w = x.w.len();
         proof {
-            assert(ok == p_content()(r@));
+            lemma_cd_quiet_wrap(r@, x.evs@);
         }
-        if !ok {
-            return (None, Ghost(c0 + c1 + 1));
-        }
-        let (v, Ghost(c2)) = scan_p(r, ScX::Content, cr);
-        (Some(v), Ghost(c0 + c1 + c2 + 1))
+        let (v, Ghost(c2)) = scan_ev(r, ScX::Content, cr, x.evs.as_slice(), 3);
+        (Some(v), Ghost(c2 + 1))
     }
 }
 

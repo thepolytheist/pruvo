@@ -4,7 +4,6 @@
 use pruvo_parser::badnames::Names;
 use pruvo_parser::element::rec_element;
 use pruvo_parser::getab::GeTab;
-use pruvo_parser::pframe::rt_texts;
 use pruvo_parser::pstep::Tabs;
 use pruvo_parser::pwalk::tree_walk;
 use pruvo_spec::interp::build::EventX;
@@ -50,12 +49,11 @@ fn walk(doc: &str) -> Option<Vec<String>> {
     let (end, evs, atts, _) = rec_element(&t, 0);
     assert_eq!(end, Some(t.len()), "not an element: {doc}");
     let tb = empty_tabs();
-    let (rw, _) = rt_texts(&tb.rts);
     let (w, _, _, _) = tree_walk(
         &t,
         &evs,
         &atts,
-        &rw,
+        &[],
         &tb,
         1,
         Ghost::assume_new(),

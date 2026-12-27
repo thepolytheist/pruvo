@@ -3,7 +3,6 @@
 //! ones of the document element and of every replacement text it reaches in content
 //! (`interp::treeitems`, `interp::itemreach`); each is read once, from its events (`ownitems`).
 
-use crate::element::rec_element;
 #[cfg(verus_only)]
 use crate::element::tiles;
 #[cfg(verus_only)]
@@ -14,11 +13,13 @@ use crate::nametrace::{ev_seg, lemma_rt_names};
 use crate::ownitems::own_walk;
 #[cfg(verus_only)]
 use crate::ownitems::{dflt_q, pi_ok_f, tag_qn_f, tag_qs_f};
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::{rtw_at, rtx_ok};
 #[cfg(verus_only)]
 use crate::rgraph::{lemma_rt_of, node, rw};
 #[cfg(verus_only)]
 use crate::rtrefs::wrap;
-use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
 use pruvo_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
 #[cfg(verus_only)]
@@ -92,49 +93,44 @@ pub proof fn lemma_names_of_wrap(r: Seq<u32>, evs: Seq<crate::element::Event>)
 }
 
 /// **The own start tags and PIs of a replacement text read in content**: whether every start tag's
-/// names are `QName`s and every PI's target an `NCName`, over its names trace. The text wrapped in
-/// `<a>` and `</a>`, its events, and `own_walk` after the first. At most `50 * r.len() + 400`
+/// names are `QName`s and every PI's target an `NCName`, over its names trace. `x` is the text
+/// wrapped in `<a>` and `</a>` with its events (`pframe::rt_one`): `own_walk` after the first. At most `50 * r.len() + 400`
 /// steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn content_own(r: &[u32]) -> (res: (bool, bool, Ghost<nat>))
+pub fn content_own(Ghost(r): Ghost<Seq<u32>>, x: &RtW) -> (res: (bool, bool, Ghost<nat>))
+    requires
+        rtw_at(*x, r),
     ensures
-        p_content()(r@) ==> is_names_content(r@, names_of_content(r@)),
-        p_content()(r@) ==> res.0 == own_all(true, tag_qn_f(), names_of_content(r@)),
-        p_content()(r@) ==> res.1 == own_all(false, pi_ok_f(), names_of_content(r@)),
-        p_content()(r@) ==> qs_eq(r@),
-        res.2@ <= 50 * r@.len() + 400,
+        p_content()(r) ==> is_names_content(r, names_of_content(r)),
+        p_content()(r) ==> res.0 == own_all(true, tag_qn_f(), names_of_content(r)),
+        p_content()(r) ==> res.1 == own_all(false, pi_ok_f(), names_of_content(r)),
+        p_content()(r) ==> qs_eq(r),
+        res.2@ <= 50 * r.len() + 400,
 {
-    let (w, Ghost(c0)) = wrap_x(r);
-    let (e, evs, atts, Ghost(c1)) = rec_element(w.as_slice(), 0);
-    let len = w.len();
-    let ok = match e {
-        Some(j) => j == len,
-        None => false,
-    };
+    let (w, evs, atts, ok) = (&x.w, &x.evs, &x.atts, x.ok);
     proof {
-        crate::rtrefs::lemma_wrap(r@);
-        assert(w@.subrange(0, w@.len() as int) =~= w@);
-        assert(ok == p_element()(w@));
+        crate::rtrefs::lemma_wrap(r);
     }
     if !ok {
-        return (false, false, Ghost(c0 + c1 + 1));
+        return (false, false, Ghost(1));
     }
+    let ghost len = w@.len();
     proof {
-        lemma_rt_names(r@, evs@);
+        lemma_rt_names(r, evs@);
     }
     let (tq, tp, Ghost(c2)) = own_walk(w.as_slice(), evs.as_slice(), atts.as_slice(), 1, Ghost(0), Ghost(len as int));
     proof {
-        lemma_names_of_wrap(r@, evs@);
-        assert forall|sa: bool, x0: Seq<u32>| #[trigger] dflt_q(sa, x0) implies own_all(true, tag_qs_f(sa, x0), names_of_content(r@)) == own_all(
+        lemma_names_of_wrap(r, evs@);
+        assert forall|sa: bool, x0: Seq<u32>| #[trigger] dflt_q(sa, x0) implies own_all(true, tag_qs_f(sa, x0), names_of_content(r)) == own_all(
             true,
             tag_qn_f(),
-            names_of_content(r@),
+            names_of_content(r),
         ) by {
             crate::ownitems::lemma_qs_seg(sa, x0, w@, evs@, atts@, 0, len as int, 1, evs@.len() as int);
         }
     }
-    (tq, tp, Ghost(c0 + c1 + c2 + 1))
+    (tq, tp, Ghost(c2 + 1))
 }
 
 // --- Every replacement text reached in content -------------------------------------------------------
@@ -156,7 +152,7 @@ pub open spec fn has_nt(o: Seq<u32>, n: Seq<u32>) -> bool {
 #[verifier::rlimit(80)]
 // `g`, `o` and `bs` are read only by the proof; normal builds erase it.
 #[allow(unused_variables, clippy::single_match)]
-pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (res: (
+pub fn own_checks(rts: &[Option<Vec<u32>>], tx: &[RtW], marks: &[bool], g: &GeTab, Ghost(o): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (res: (
     bool,
     bool,
     Ghost<nat>,
@@ -164,6 +160,7 @@ pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
     requires
         atoms_ok(o, bs),
         rts@.len() == g.gnm@.len(),
+        rtx_ok(tx@, rts@),
         forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
         marks@.len() == 2 * rts@.len(),
         forall|j: int|
@@ -185,6 +182,7 @@ pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
             ml == marks@.len(),
             atoms_ok(o, bs),
             n == rts@.len() == g.gnm@.len(),
+            rtx_ok(tx@, rts@),
             forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
             marks@.len() == 2 * n,
             forall|j2: int|
@@ -211,8 +209,9 @@ pub fn own_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
                         assert(rts@[j as int] is Some && rts@[j as int]->Some_0@ == r@);
                         assert(marks@[node(j as int, false)]);
                         assert(p_content()(r@));
+                        crate::pframe::lemma_rtx(tx@, rts@, j as int);
                     }
-                    let (a, b, Ghost(c)) = content_own(r.as_slice());
+                    let (a, b, Ghost(c)) = content_own(Ghost(r@), &tx[j]);
                     proof {
                         assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) == (r2 == r@) by {
                             lemma_rt_of(rts@, g, o, bs, j as int, r2);
@@ -601,7 +600,7 @@ pub fn tree_names_x(
             crate::rgraph::lemma_rt_of(rts@, g, o, bs, jj, rts@[jj]->Some_0@);
         }
     }
-    let (aq, ap, Ghost(c2)) = own_checks(rts, marks.as_slice(), g, Ghost(o), Ghost(bs));
+    let (aq, ap, Ghost(c2)) = own_checks(rts, gr.rw.as_slice(), marks.as_slice(), g, Ghost(o), Ghost(bs));
     let (eq, ep, Ghost(c3)) = own_walk(t, b.events.as_slice(), b.atts.as_slice(), 0, Ghost(i as int), Ghost(j as int));
     proof {
         lemma_marks_three(gr, rts@, g, o, bs, ns, roots@, marks@);

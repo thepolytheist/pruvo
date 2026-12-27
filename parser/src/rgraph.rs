@@ -4,6 +4,8 @@
 //! (`expansion::ref_edge`). Node `2 * i + a` is entry `i` of Bind's table (`getab::GeTab`) in
 //! context `a`, 1 for an attribute value. A reference to a name the DTD does not bind has no node:
 //! such a reference reads nothing, so it breaks none of the constraints the graph serves.
+//! The graph keeps each replacement text wrapped and read as an element (`pframe::RtW`), which every
+//! later stage that reads the text as content reads instead of parsing it again.
 
 #[cfg(verus_only)]
 use crate::atts::att_name;
@@ -20,6 +22,9 @@ use crate::gerts::ids_ok;
 #[cfg(verus_only)]
 use crate::gerts::{rt_def, rt_ok};
 use crate::getab::GeTab;
+use crate::pframe::{RtW, rt_one};
+#[cfg(verus_only)]
+use crate::pframe::{lemma_rtx_push, rtw_at, rtx_ok};
 use crate::rtrefs::{Spans, refs_of};
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
@@ -453,11 +458,13 @@ pub open spec fn refs_dn(a: bool, r: Seq<u32>, nl: &Names) -> bool {
 }
 
 /// The edges of a node whose replacement text is `r`, read in an attribute value (`a`) or in
-/// content: `None` when `r` is not in that context's grammar. `res.1` is `refs_dn` there.
+/// content: `None` when `r` is not in that context's grammar. `res.1` is `refs_dn` there. `x` is `r`
+/// wrapped (`pframe::rt_one`).
 #[allow(unused_variables)]
 pub fn node_edges(
     r: &[u32],
     a: bool,
+    x: &RtW,
     nl: &Names,
     ids: &[usize],
     g: &GeTab,
@@ -467,15 +474,16 @@ pub fn node_edges(
         tab_ok(g, pre),
         names_ok(nl, ids@, g, pre),
         g.gnm@.len() < usize::MAX / 2,
+        rtw_at(*x, r@),
     ensures
         match res.0 {
             None => forall|ns: Seq<RefT>| !#[trigger] rt_refs(a, r@, ns),
             Some(adj) => adj@.len() <= r@.len() && exists|ns: Seq<RefT>| #[trigger] rt_refs(a, r@, ns) && edges_ok(adj@, ns, g),
         },
         res.1 == refs_dn(a, r@, nl),
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) + 51 * r@.len() + 402,
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * r@.len()) + 13 * r@.len() + 22,
 {
-    let (sp, Ghost(c0)) = refs_of(a, false, r);
+    let (sp, Ghost(c0)) = refs_of(a, false, r, x);
     let sp = match sp {
         None => {
             proof {
@@ -560,12 +568,14 @@ pub proof fn lemma_esum_prefix(a: Seq<Vec<usize>>, b: Seq<Vec<usize>>, n: int)
 }
 
 /// The reference graph: the edges of each node, and whether its replacement text, read in its
-/// context, is in that context's grammar. `miss` lists the nodes whose text has a reference that names
+/// context, is in that context's grammar. `rw` holds each text wrapped and read as an element, once
+/// for the stages that read it as content (`pframe::rtx_ok`). `miss` lists the nodes whose text has a reference that names
 /// neither a declared nor a predefined entity (`miss_ok`), which building the graph finds out.
 pub struct RGraph {
     pub adj: Vec<Vec<usize>>,
     pub ok: Vec<bool>,
     pub miss: Vec<usize>,
+    pub rw: Vec<RtW>,
 }
 
 /// The node of the entry `i` in the context `a` is listed in `miss` exactly when a reference of its
@@ -645,8 +655,8 @@ pub open spec fn graph_at(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, n:
 }
 
 /// The reference graph of the replacement texts `rts`, entry by entry: at most
-/// `(10 * clog(|names|) + 1000) * rw(rts) + 5 * |rts| + 2` steps: per entry, the iteration and
-/// its four pushes, and the two readings of its replacement text, with a push for each listed node.
+/// `(10 * clog(|names|) + 1000) * rw(rts) + 6 * |rts| + 2` steps: per entry, the iteration and
+/// its five pushes, its replacement text wrapped and read as an element, and the two readings of its replacement text, with a push for each listed node.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTab, Ghost(pre): Ghost<Seq<u32>>) -> (res: (
@@ -661,14 +671,18 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
     ensures
         graph_at(&res.0, rts@, g, rts@.len() as int),
         miss_ok(res.0.miss@, rts@, nl, rts@.len() as int),
+        rtx_ok(res.0.rw@, rts@),
         esum(res.0.adj@, res.0.adj@.len() as int) <= 2 * rw(rts@, rts@.len() as int),
-        res.1@ <= (10 * clog(nl.v@.len() as nat) + 1000) * rw(rts@, rts@.len() as int) + 5 * rts@.len() + 2,
+        res.1@ <= (10 * clog(nl.v@.len() as nat) + 1000) * rw(rts@, rts@.len() as int) + 6 * rts@.len() + 2,
 {
     let n = rts.len();
-    let mut gr = RGraph { adj: Vec::new(), ok: Vec::new(), miss: Vec::new() };
+    let mut gr = RGraph { adj: Vec::new(), ok: Vec::new(), miss: Vec::new(), rw: Vec::new() };
     proof {
         assert(miss_ok(gr.miss@, rts@, nl, 0)) by {
             reveal(miss_ok);
+        }
+        assert(rtx_ok(gr.rw@, rts@.subrange(0, 0))) by {
+            reveal(rtx_ok);
         }
     }
     let ghost lg = clog(nl.v@.len() as nat);
@@ -684,8 +698,9 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
             i <= n,
             graph_at(&gr, rts@, g, i as int),
             miss_ok(gr.miss@, rts@, nl, i as int),
+            rtx_ok(gr.rw@, rts@.subrange(0, i as int)),
             esum(gr.adj@, 2 * i) <= 2 * rw(rts@, i as int),
-            0 <= cost <= (10 * lg + 1000) * rw(rts@, i as int) + 5 * i,
+            0 <= cost <= (10 * lg + 1000) * rw(rts@, i as int) + 6 * i,
         decreases n - i,
     {
         let ghost gr0 = gr;
@@ -696,14 +711,24 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
                 gr.ok.push(true);
                 gr.adj.push(Vec::new());
                 gr.ok.push(true);
+                let x = RtW { w: Vec::new(), evs: Vec::new(), atts: Vec::new(), ok: false };
+                proof {
+                    lemma_rtx_push(gr.rw@, x, rts@, i as int);
+                }
+                gr.rw.push(x);
                 proof {
                     assert(rw(rts@, i + 1) == w0);
-                    cost = cost + 5;
+                    cost = cost + 6;
                 }
             },
             Some(r) => {
-                let (e0, d0, Ghost(c0)) = node_edges(r.as_slice(), false, nl, ids, g, Ghost(pre));
-                let (e1, d1, Ghost(c1)) = node_edges(r.as_slice(), true, nl, ids, g, Ghost(pre));
+                let (x, Ghost(cx)) = rt_one(r.as_slice());
+                let (e0, d0, Ghost(c0)) = node_edges(r.as_slice(), false, &x, nl, ids, g, Ghost(pre));
+                let (e1, d1, Ghost(c1)) = node_edges(r.as_slice(), true, &x, nl, ids, g, Ghost(pre));
+                proof {
+                    lemma_rtx_push(gr.rw@, x, rts@, i as int);
+                }
+                gr.rw.push(x);
                 if !d0 {
                     gr.miss.push(2 * i);
                 }
@@ -733,16 +758,17 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
                 proof {
                     let l = r@.len();
                     assert(rw(rts@, i + 1) == w0 + l + 1);
-                    // The two readings and the pushes onto `miss`.
-                    assert(c0 + c1 + 2 <= (10 * lg + 1000) * (l + 1)) by (nonlinear_arith)
+                    // The wrapped text, the two readings and the pushes onto `miss`.
+                    assert(cx + c0 + c1 + 2 <= (10 * lg + 1000) * (l + 1)) by (nonlinear_arith)
                         requires
-                            c0 <= (lg + 1) * (5 * l) + 51 * l + 402,
-                            c1 <= (lg + 1) * (5 * l) + 51 * l + 402,
+                            cx <= 42 * l + 360,
+                            c0 <= (lg + 1) * (5 * l) + 13 * l + 22,
+                            c1 <= (lg + 1) * (5 * l) + 13 * l + 22,
                             lg >= 0,
                             l >= 0,
                     ;
                     assert((10 * lg + 1000) * w0 + (10 * lg + 1000) * (l + 1) == (10 * lg + 1000) * (w0 + l + 1)) by (nonlinear_arith);
-                    cost = cost + c0 + c1 + 7;
+                    cost = cost + cx + c0 + c1 + 8;
                 }
             },
         }
@@ -769,6 +795,9 @@ pub fn build_graph(rts: &[Option<Vec<u32>>], nl: &Names, ids: &[usize], g: &GeTa
             }
         }
         i += 1;
+    }
+    proof {
+        assert(rts@.subrange(0, n as int) =~= rts@);
     }
     (gr, Ghost((cost + 2) as nat))
 }
@@ -881,6 +910,7 @@ pub open spec fn path_ctx(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, o:
     &&& rts.len() == g.gnm@.len()
     &&& g.gnm@.len() < usize::MAX / 2
     &&& graph_at(gr, rts, g, rts.len() as int)
+    &&& rtx_ok(gr.rw@, rts)
     &&& forall|i2: int| 0 <= i2 < rts.len() ==> #[trigger] rt_ok(rts, g, o, i2)
 }
 

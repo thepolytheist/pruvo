@@ -1,7 +1,7 @@
 //! WFC Element Type Match in the replacement texts read in content (`tree::entities_element_type_match`,
 //! ledger 0042): one replacement text is `content` whose elements match the constraint
 //! (`typematch::cm`) exactly when it, wrapped in `<a>` and `</a>`, is an element of the constraint,
-//! which `typematch::type_match` reads off the wrapped text's events.
+//! which `typematch::events_match` reads off the wrapped text's events.
 
 use crate::badnames::Names;
 #[cfg(verus_only)]
@@ -15,23 +15,23 @@ use crate::dtdb::rest_ok;
 use crate::element::Event;
 #[cfg(verus_only)]
 use crate::element::event_ok;
-use crate::element::rec_element;
 #[cfg(verus_only)]
 use crate::gerts::rt_ok;
 use crate::getab::GeTab;
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::{rtw_at, rtx_ok};
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, esum, graph_at, lemma_rt_of, node, path_ctx, rw};
-use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
 use crate::rtrefs::{close_a, open_a, wrap};
-use crate::skeleton::Body;
 use crate::skeleton::Skeleton;
 #[cfg(verus_only)]
 use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
-use crate::typematch::type_match;
+use crate::typematch::events_match;
 #[cfg(verus_only)]
 use crate::typematch::{cm, etm, remm};
 use crate::xresult::XGraph;
@@ -220,27 +220,21 @@ pub proof fn lemma_wrap_etm(r: Seq<u32>, ev: Event)
 // --- One replacement text ------------------------------------------------------------------------------
 
 /// **WFC Element Type Match on a replacement text read in content**: whether `r` is `content` whose
-/// elements match the constraint (`cm`). The text wrapped in `<a>` and `</a>` (`rtrefs::wrap_x`),
-/// its events (`element::rec_element`), and the walk of `typematch::type_match`. At most
+/// elements match the constraint (`cm`). `x` is the text wrapped in `<a>` and `</a>` with its
+/// events (`pframe::rt_one`), for the walk of `typematch::events_match`. At most
 /// `51 * r.len() + 450` steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
-pub fn content_etm(r: &[u32]) -> (res: (bool, Ghost<nat>))
+pub fn content_etm(Ghost(r): Ghost<Seq<u32>>, x: &RtW) -> (res: (bool, Ghost<nat>))
+    requires
+        rtw_at(*x, r),
     ensures
-        res.0 == cm()(r@),
-        res.1@ <= 51 * r@.len() + 450,
+        res.0 == cm()(r),
+        res.1@ <= 51 * r.len() + 450,
 {
-    let (w, Ghost(c0)) = wrap_x(r);
-    let (e, evs, atts, Ghost(c1)) = rec_element(w.as_slice(), 0);
-    let len = w.len();
-    let ok = match e {
-        Some(j) => j == len,
-        None => false,
-    };
+    let (w, evs, ok) = (&x.w, &x.evs, x.ok);
     proof {
-        crate::rtrefs::lemma_wrap(r@);
-        assert(w@.subrange(0, w@.len() as int) =~= w@);
-        assert(ok == p_element()(w@));
+        crate::rtrefs::lemma_wrap(r);
     }
     if !ok {
         proof {
@@ -248,20 +242,18 @@ pub fn content_etm(r: &[u32]) -> (res: (bool, Ghost<nat>))
             crate::seq::lemma_content_with_sub(etm(), p_element());
             assert(pruvo_spec::element::p_content() == pruvo_spec::element::content_with(p_element()));
         }
-        return (false, Ghost(c0 + c1 + 1));
+        return (false, Ghost(1));
     }
-    let b = Body { el_start: 0, el_end: len, events: evs, atts, misc: Vec::new() };
+    let ghost len = w@.len();
     proof {
-        assert(w@.subrange(len as int, len as int) =~= Seq::<u32>::empty());
-        assert(star(pruvo_spec::prolog::p_misc())(w@.subrange(len as int, len as int)));
-        assert(crate::skeleton::body_ok(w@, b));
+        assert(w@.subrange(0, len as int) =~= w@);
     }
-    let (tm, Ghost(c2)) = type_match(w.as_slice(), &b);
+    let (tm, Ghost(c2)) = events_match(w.as_slice(), evs.as_slice(), Ghost(0), Ghost(len as int));
     proof {
-        crate::typematch::lemma_tiles_nonempty(w@, b.events@, 0, len as int);
-        lemma_wrap_etm(r@, b.events@[0]);
+        crate::typematch::lemma_tiles_nonempty(w@, evs@, 0, len as int);
+        lemma_wrap_etm(r, evs@[0]);
     }
-    (tm, Ghost(c0 + c1 + c2 + 1))
+    (tm, Ghost(c2 + 1))
 }
 
 // --- Every replacement text reached in content -------------------------------------------------------
@@ -286,13 +278,14 @@ pub open spec fn etm_all(o: Seq<u32>, ns: Seq<RefT>) -> bool {
 // `g`, `o` and `bs` are read only by the proof, and the `None` arm holds only proof; normal builds
 // erase both.
 #[allow(unused_variables, clippy::single_match)]
-pub fn etm_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (res: (
+pub fn etm_checks(rts: &[Option<Vec<u32>>], tx: &[RtW], marks: &[bool], g: &GeTab, Ghost(o): Ghost<Seq<u32>>, Ghost(bs): Ghost<Seq<int>>) -> (res: (
     bool,
     Ghost<nat>,
 ))
     requires
         atoms_ok(o, bs),
         rts@.len() == g.gnm@.len(),
+        rtx_ok(tx@, rts@),
         forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
         marks@.len() == 2 * rts@.len(),
     ensures
@@ -309,6 +302,7 @@ pub fn etm_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
             ml == marks@.len(),
             atoms_ok(o, bs),
             n == rts@.len() == g.gnm@.len(),
+            rtx_ok(tx@, rts@),
             forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
             marks@.len() == 2 * n,
             j <= n,
@@ -325,7 +319,10 @@ pub fn etm_checks(rts: &[Option<Vec<u32>>], marks: &[bool], g: &GeTab, Ghost(o):
         if marks[j + j] {
             match &rts[j] {
                 Some(r) => {
-                    let (e, Ghost(c)) = content_etm(r.as_slice());
+                    proof {
+                        crate::pframe::lemma_rtx(tx@, rts@, j as int);
+                    }
+                    let (e, Ghost(c)) = content_etm(Ghost(r@), &tx[j]);
                     proof {
                         assert(rts@[j as int] is Some && rts@[j as int]->Some_0@ == r@);
                         assert(rt_of(o, g.gnm@[j as int], r@)) by {
@@ -469,7 +466,7 @@ pub fn doc_etm(
         }
     }
     let (marks, Ghost(c1)) = crate::reach::reach_marks(gr.adj.as_slice(), roots);
-    let (ok, Ghost(c2)) = etm_checks(rts, marks.as_slice(), g, Ghost(o), Ghost(bs));
+    let (ok, Ghost(c2)) = etm_checks(rts, gr.rw.as_slice(), marks.as_slice(), g, Ghost(o), Ghost(bs));
     proof {
         lemma_etm_all(gr, rts@, g, o, bs, ns, roots@, marks@);
         let lg = clog(nl.v@.len() as nat) as int;

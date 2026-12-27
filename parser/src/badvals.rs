@@ -13,6 +13,9 @@ use crate::declchecks::{all_declared, dn, nodes_declared};
 use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::oosa::all_rt;
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::rtx_ok;
 use crate::rgraph::{RGraph, span_nodes};
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, esum, node, path_ctx, rw};
@@ -52,14 +55,15 @@ pub open spec fn src_ok(rts: Seq<Option<Vec<u32>>>, nl: &Names, src: Seq<bool>) 
 }
 
 /// **The sources of the graph**: per entry, its two nodes; per node with a replacement text, its
-/// references (`refs_of`) and a lookup per reference.
+/// references (`refs_of`, of the text wrapped, in `tx`) and a lookup per reference.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub fn node_src(rts: &[Option<Vec<u32>>], nl: &Names) -> (res: (Vec<bool>, Ghost<nat>))
+pub fn node_src(rts: &[Option<Vec<u32>>], tx: &[RtW], nl: &Names) -> (res: (Vec<bool>, Ghost<nat>))
     requires
         crate::sortnames::sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
         crate::sortnames::spans_ok(nl.u@, nl.v@, 0, nl.v@.len() as int),
         rts@.len() < usize::MAX / 2,
+        rtx_ok(tx@, rts@),
     ensures
         src_ok(rts@, nl, res.0@),
         res.1@ <= (10 * clog(nl.v@.len() as nat) + 805) * rw(rts@, rts@.len() as int) + 3 * rts@.len() + 1,
@@ -75,6 +79,7 @@ pub fn node_src(rts: &[Option<Vec<u32>>], nl: &Names) -> (res: (Vec<bool>, Ghost
     while j < n
         invariant
             n == rts@.len(),
+            rtx_ok(tx@, rts@),
             n < usize::MAX / 2,
             crate::sortnames::sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
             crate::sortnames::spans_ok(nl.u@, nl.v@, 0, nl.v@.len() as int),
@@ -106,6 +111,7 @@ pub fn node_src(rts: &[Option<Vec<u32>>], nl: &Names) -> (res: (Vec<bool>, Ghost
                 while b2 < 2
                     invariant
                         n == rts@.len(),
+                        rtx_ok(tx@, rts@),
                         j < n,
                         rts@[j as int] == Some(*r),
                         crate::sortnames::sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
@@ -119,7 +125,10 @@ pub fn node_src(rts: &[Option<Vec<u32>>], nl: &Names) -> (res: (Vec<bool>, Ghost
                     decreases 2 - b2,
                 {
                     let b = b2 == 1;
-                    let (sp, Ghost(c0)) = refs_of(b, false, r.as_slice());
+                    proof {
+                        crate::pframe::lemma_rtx(tx@, rts@, j as int);
+                    }
+                    let (sp, Ghost(c0)) = refs_of(b, false, r.as_slice(), &tx[j]);
                     let ghost s1 = src@;
                     match sp {
                         Some(sp) => {

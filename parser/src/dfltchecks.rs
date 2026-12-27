@@ -174,7 +174,7 @@ pub open spec fn root_graph_ok(tr: &Tree, rg: &RootGraph, y: Seq<u32>, bs: Seq<i
 /// The cost of `root_graph`: the mask, the names and their sort, the replacement texts, the graph,
 /// and the names of the unparsed and external entities.
 pub open spec fn root_graph_cost(n: nat, tv: Seq<Seq<u32>>, rg: &RootGraph) -> int {
-    11 * n + 209 * lens(tv) + 3 * tv.len() + 4 * sort_bound(3 * lens(tv), lens(tv)) + (10 * clog(rg.gn.names.v@.len() as nat) + 1000)
+    12 * n + 209 * lens(tv) + 3 * tv.len() + 4 * sort_bound(3 * lens(tv), lens(tv)) + (10 * clog(rg.gn.names.v@.len() as nat) + 1000)
         * rw(rg.rts@, rg.rts@.len() as int) + 12
 }
 

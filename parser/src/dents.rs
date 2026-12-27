@@ -1,6 +1,6 @@
 //! The defaults of the start tags each entity reads, measured (decision 0018, step 7: the budget
 //! over the tree): each replacement text the document element reaches in content is read once,
-//! as an element wrapped around it (`rtrefs::wrap_x`, `element::rec_element`), and its names trace
+//! as an element wrapped around it (`pframe::rt_one`, made once with the graph), and its names trace
 //! summarized (`dwalk::meas_walk`) after those of the entities it references in content, in a
 //! topological order of the reference graph. What a reference reads is its replacement text's names
 //! trace measured (`treesum::lemma_tm_rt`), so each entity's summary is that of `treesum::tm`.
@@ -17,6 +17,9 @@ use crate::firstdef::BGroup;
 use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::nametrace::ev_seg;
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::{rtw_at, rtx_ok};
 #[cfg(verus_only)]
 use crate::treesum::{fold_ms, has_any, tm};
 #[cfg(verus_only)]
@@ -40,12 +43,14 @@ pub open spec fn ent_cost(rate: nat, len: int) -> int {
 }
 
 /// **The summary of the names trace of the replacement text `r`** (`dwalk::qi`), when it is [43]
-/// `content`: read as an element wrapped around it, then walked from its first event.
+/// `content`: `xw` is it wrapped and read as an element (`pframe::rt_one`), walked from its first
+/// event.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 #[allow(clippy::too_many_arguments)]
 pub fn ent_one(
-    r: &[u32],
+    Ghost(r): Ghost<Seq<u32>>,
+    xw: &RtW,
     o: &[u32],
     gs: &[BGroup],
     ge: &[Att],
@@ -65,17 +70,18 @@ pub fn ent_one(
     Ghost(ok): Ghost<spec_fn(Seq<u32>) -> bool>,
 ) -> (res: (Sx, Ghost<nat>))
     requires
-        r@.len() + 9 <= l,
+        r.len() + 9 <= l,
+        rtw_at(*xw, r),
         walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok),
     ensures
-        pruvo_spec::element::p_content()(r@) ==> is_names_content(r@, names_of_content(r@)),
-        pruvo_spec::element::p_content()(r@) && all_read(x, ok, names_of_content(r@)) ==> summ_ok(
-            fold_ms(qi(sa, x0, x, c.0 as nat), names_of_content(r@)),
+        pruvo_spec::element::p_content()(r) ==> is_names_content(r, names_of_content(r)),
+        pruvo_spec::element::p_content()(r) && all_read(x, ok, names_of_content(r)) ==> summ_ok(
+            fold_ms(qi(sa, x0, x, c.0 as nat), names_of_content(r)),
             sv(res.0),
             tcap(c),
         ),
         le_c(sv(res.0), tcap(c)),
-        res.1@ <= ent_cost(dw_rate(l, k, nl.v@.len() as nat), r@.len() as int),
+        res.1@ <= ent_cost(dw_rate(l, k, nl.v@.len() as nat), r.len() as int),
 {
     hide(walk_ctx);
     hide(dw_rate);
@@ -86,30 +92,21 @@ pub fn ent_one(
     hide(fold_ms);
     hide(qi);
     let ghost rate = dw_rate(l, k, nl.v@.len() as nat);
-    let (w, Ghost(c0)) = crate::rtrefs::wrap_x(r);
-    let (e, evs, atts, Ghost(c1)) = crate::element::rec_element(w.as_slice(), 0);
-    let len = w.len();
-    let ok_el = match e {
-        Some(j) => j == len,
-        None => false,
-    };
+    let (w, evs, atts, ok_el) = (&xw.w, &xw.evs, &xw.atts, xw.ok);
+    let ghost len = w@.len();
     proof {
-        crate::rtrefs::lemma_wrap(r@);
-        assert(w@.subrange(0, w@.len() as int) =~= w@);
-        assert(ok_el == pruvo_spec::element::p_element()(w@));
-        assert(w@.len() == r@.len() + 7);
-        assert(c1 <= 40 * (len as int) + 56);
-        assert((rate + 42) * (r@.len() + 9) >= 42 * (r@.len() + 9)) by (nonlinear_arith);
+        crate::rtrefs::lemma_wrap(r);
+        assert((rate + 42) * (r.len() + 9) >= 42 * (r.len() + 9)) by (nonlinear_arith);
     }
     if !ok_el {
         proof {
             assert(le_c(Some((0nat, 0nat, 0nat)), tcap(c)));
         }
-        return (Some((0, 0, 0)), Ghost(c0 + c1 + 1));
+        return (Some((0, 0, 0)), Ghost(1));
     }
     proof {
-        crate::nametrace::lemma_rt_names(r@, evs@);
-        crate::nstree::lemma_names_of_wrap(r@, evs@);
+        crate::nametrace::lemma_rt_names(r, evs@);
+        crate::nstree::lemma_names_of_wrap(r, evs@);
     }
     let (acc, Ghost(c2)) = crate::dwalk::meas_walk(
         w.as_slice(),
@@ -139,15 +136,15 @@ pub fn ent_one(
     );
     proof {
         assert(c2 <= rate * (len as int) + 1);
-        assert(rate * (len as int) + 42 * (len as int) + 2 * rate + 84 <= (rate + 42) * (r@.len() + 9)) by (nonlinear_arith)
+        assert(rate * (len as int) + 42 * (len as int) + 2 * rate + 84 <= (rate + 42) * (r.len() + 9)) by (nonlinear_arith)
             requires
-                len == r@.len() + 7,
+                len == r.len() + 7,
         ;
         assert(rate >= 1) by {
             reveal(dw_rate);
         }
     }
-    (acc, Ghost(c0 + c1 + c2 + 1))
+    (acc, Ghost(c2 + 1))
 }
 
 /// Whether `m` is declared with a replacement text in the DTD as read `x`.
@@ -568,10 +565,15 @@ pub fn ent_summs(
                     proof {
                         assert(marks[crate::rgraph::node(j as int, false)]);
                         assert(pruvo_spec::element::p_content()(r@));
+                        assert(rtx_ok(gr.rw@, rts@)) by {
+                            reveal(crate::rgraph::path_ctx);
+                        }
+                        crate::pframe::lemma_rtx(gr.rw@, rts@, j as int);
                         assert(walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok));
                     }
                     let (e, Ghost(ce)) = ent_one(
-                        r.as_slice(),
+                        Ghost(r@),
+                        &gr.rw[j],
                         o,
                         gs,
                         ge,

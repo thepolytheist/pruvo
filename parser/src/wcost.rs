@@ -326,9 +326,9 @@ pub proof fn lemma_ub_le(nn: nat, tt: nat, tvl: nat, rr: int, ol: int, g: nat)
     ;
     assert(crate::dfltall::root_bound(nn, tt, tvl, rr, ol) >= 0 && crate::dfltmeas::dmeas_bound(nn, tt, tvl, rr, ol) >= 0) by (nonlinear_arith)
         requires
-            crate::dfltall::root_bound(nn, tt, tvl, rr, ol) == 41 * nn + 213 * tt + 3 * tvl + 4 * crate::sortnames::sort_bound(3 * tt, tt) + (10
+            crate::dfltall::root_bound(nn, tt, tvl, rr, ol) == 42 * nn + 213 * tt + 3 * tvl + 4 * crate::sortnames::sort_bound(3 * tt, tt) + (10
                 * c + 2004) * rr + (c + 1) * (5 * ol + 12 * tt) + 7 * ol + 32,
-            crate::dfltmeas::dmeas_bound(nn, tt, tvl, rr, ol) == 845 * nn + 209 * tt + 3 * tvl + 4 * crate::sortnames::sort_bound(3 * tt, tt)
+            crate::dfltmeas::dmeas_bound(nn, tt, tvl, rr, ol) == 846 * nn + 209 * tt + 3 * tvl + 4 * crate::sortnames::sort_bound(3 * tt, tt)
                 + (20 * c + 1128) * rr + 2 * (c + 1) * (5 * ol) + 7 * ol + 22,
             c >= 0,
             rr >= 0,
