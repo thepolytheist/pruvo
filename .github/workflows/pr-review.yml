@@ -1,7 +1,7 @@
-# Every pull request says whether it needs human review, and its checklist and the files it changes
+# Every pull request says in its checklist whether it needs human review, and the files it changes
 # agree (AGENTS.md, "Pull requests"). On its own rather than in ci.yml, because it also runs when a
 # description is edited.
-name: Human review line
+name: Human review
 
 on:
   pull_request:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   check:
-    name: Human review line
+    name: Human review
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

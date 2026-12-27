@@ -1,5 +1,3 @@
-**Needs human review: yes / no.** <!-- Keep one, and say why in a sentence. Always "yes" for new or changed spec definitions (any format) or theorem statements: name the files to check and the text to check them against. -->
-
 ## What and why
 
 <!-- What does this change, and why? Link issues, ledger entries or decision records. -->
@@ -20,5 +18,4 @@
 - [ ] `README.md` updated (if a directory or format was added, or the roadmap moved)
 - [ ] `ELI5.md` guides of the parts changed checked, and refreshed if out of date
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
-- [ ] Human review is needed before merging (tick exactly when the first line says yes)
-- [ ] Human review is done: checked against the format's standard (W3C text, RFC) (for the reviewer to tick)
+- [ ] Human review: needed / not needed. <!-- Keep one, and say why. Always "needed" for new or changed spec definitions or theorem statements: name the files to check and the text to check them against. The reviewer ticks the box. -->

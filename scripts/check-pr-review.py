@@ -8,16 +8,14 @@ line, both names of a moved file included. `.github/workflows/pr-review.yml` fet
 
 The rules (AGENTS.md, "Pull requests"):
 
-1. The description opens, before its first heading, with one line `**Needs human review: yes.**` or
-   `**Needs human review: no.**` and the reason.
-2. The checklist's box "Human review is needed before merging" is ticked exactly when it says yes.
-3. The box "Human review is done", which the reviewer ticks, is there, and unticked when it says no.
-4. It says yes if the pull request touches a file of trusted definitions or theorem statements.
+1. The checklist has one item `Human review: needed.` or `Human review: not needed.`, with the
+   reason after it. The reviewer ticks its box, so the box itself is not checked here.
+2. It says needed if the pull request touches a file of trusted definitions or theorem statements.
    A change to a statement kept in another file, such as `interp/`, is not noticed here.
-5. No other checkbox speaks of human review, so none can say something else.
+3. No other checklist item speaks of human review, so none can say something else.
 
-Dependabot writes its own descriptions, so only rule 4 applies to its pull requests, as if they said
-no.
+Dependabot writes its own descriptions, so its pull requests need no item, but they may not touch
+those files.
 """
 
 import json
@@ -31,49 +29,37 @@ TRUSTED = re.compile(
     r"|parser/src/theorems\.rs"
     r"|formats/[^/]+/parser/src/(theorems|result)\.rs"
 )
-LINE = re.compile(r"^\*\*Needs human review: (yes|no)\.\*\*(.*)$", re.M)
-BOX = re.compile(r"^\s*[-*+] \[([ xX])\] (.*)$", re.M)
-NEEDED = "Human review is needed before merging"
-DONE = "Human review is done"
+BOX = re.compile(r"^\s*[-*+] \[[ xX]\] (.*)$", re.M)
+ITEM = re.compile(r"Human review: (needed|not needed)\.(.*)")
 
 
 def problems(author, body, files):
     """What is wrong with the description, one message for each problem."""
-    out = []
     trusted = sorted(f for f in files if TRUSTED.fullmatch(f))
     if author == "dependabot[bot]":
         return [f"Dependabot changes a trusted file: {f}" for f in trusted]
 
     text = re.sub(r"<!--.*?-->", "", body.replace("\r\n", "\n"), flags=re.S)
     text = re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)
-    found = LINE.findall(text)
+    items = [label.replace("*", "").strip() for label in BOX.findall(text)]
+    found = [m for m in map(ITEM.fullmatch, items) if m]
+    out = [
+        f"Another checklist item speaks of human review; reword or remove it: {i!r}"
+        for i in items
+        if re.search(r"human", i, re.I) and not ITEM.fullmatch(i)
+    ]
     if len(found) != 1:
-        return [
-            f"The description has {len(found)} lines `**Needs human review: yes.**` or `no.`; "
-            "it must have one."
-        ]
-    needed = found[0][0] == "yes"
-    if not found[0][1].strip():
-        out.append("The `Needs human review` line gives no reason.")
-    if not LINE.search(re.split(r"^#", text, maxsplit=1, flags=re.M)[0]):
-        out.append("The `Needs human review` line must come before the first heading.")
-
-    boxes = [(mark != " ", label.replace("*", "")) for mark, label in BOX.findall(text)]
-    for name, wrong in ((NEEDED, lambda t: t != needed), (DONE, lambda t: t and not needed)):
-        ticks = [t for t, label in boxes if label.startswith(name)]
-        if len(ticks) != 1:
-            out.append(f'The checklist has {len(ticks)} boxes "{name}"; it must have one.')
-        elif wrong(ticks[0]):
-            state = "ticked" if ticks[0] else "not ticked"
-            out.append(f'The box "{name}" is {state}, but the first line says {found[0][0]}.')
-    for _, label in boxes:
-        if re.search(r"human", label, re.I) and not label.startswith((NEEDED, DONE)):
-            out.append(f"Another checkbox speaks of human review; remove it: {label!r}")
-
-    if trusted and not needed:
         out.append(
-            "The first line says no, but these files hold trusted definitions or theorem "
-            "statements: " + ", ".join(repr(f) for f in trusted)
+            f"The checklist has {len(found)} items `Human review: needed.` or "
+            "`Human review: not needed.`; it must have one."
+        )
+        return out
+    if not found[0][2].strip():
+        out.append("The `Human review` item gives no reason.")
+    if trusted and found[0][1] == "not needed":
+        out.append(
+            "The `Human review` item says not needed, but these files hold trusted definitions or "
+            "theorem statements: " + ", ".join(repr(f) for f in trusted)
         )
     return out
 

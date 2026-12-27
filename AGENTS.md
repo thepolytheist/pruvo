@@ -230,9 +230,9 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
 
 ## Pull requests
 
-Use the PR template, whatever the format. Every PR opens with its `**Needs human review: yes.**`
-or `no.` line and the reason: `yes` for any new or changed spec definition or theorem statement.
-Tick "needed" to match; the reviewer ticks "done" (CI: `scripts/check-pr-review.py`).
+Use the PR template, whatever the format. Its last checklist item says `Human review: needed.` or
+`Human review: not needed.` and why: `needed` for any new or changed spec definition or theorem
+statement. Only the reviewer ticks it. CI checks the item (`scripts/check-pr-review.py`).
 
 ## Pins
 
