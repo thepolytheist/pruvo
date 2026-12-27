@@ -15,5 +15,6 @@
 - [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass
 - [ ] `cargo verus verify --workspace` passes (if `core/`, `spec/`, `parser/` or `formats/` changed)
 - [ ] `docs/traceability.md` updated (if a production or constraint changed)
+- [ ] `README.md` updated (if a directory or format was added, or the roadmap moved)
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
 - [ ] Spec changes were reviewed by a human against the W3C text
