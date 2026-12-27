@@ -1,0 +1,19 @@
+[package]
+name = "pruvo-toml"
+description = "A TOML 1.1.0 parser, to be verified against pruvo-toml-spec, in Verus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pruvo-core.workspace = true
+pruvo-toml-spec.workspace = true
+vstd.workspace = true
+
+[package.metadata.verus]
+verify = true
+
+[lints]
+workspace = true
