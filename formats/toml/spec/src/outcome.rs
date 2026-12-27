@@ -31,8 +31,8 @@ pub enum Outcome {
 }
 
 /// The document that the text `s` writes. `interp::document::lemma_toml_has_document` proves that
-/// every `toml` text has one. That none has two is a statement of the parser's theorems
-/// (`formats/toml/docs/0002-theorems.md`), not proven yet.
+/// every `toml` text has one. That none has two is proven with the parser, `document_unique`
+/// (`formats/toml/docs/0002-theorems.md`).
 pub open spec fn document_of(s: Seq<u32>) -> Seq<Expression> {
     choose|es: Seq<Expression>| #[trigger] document_text(es)(s)
 }

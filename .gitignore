@@ -14,3 +14,5 @@ __pycache__/
 /formats/json/JSONTestSuite/
 # The JSON reference parsers fetched and built by scripts/fetch-json-refs.sh
 /formats/json/fuzz/build/
+# toml-test fetched by scripts/fetch-toml-test.sh
+/formats/toml/toml-test/

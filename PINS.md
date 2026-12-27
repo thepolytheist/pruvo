@@ -37,9 +37,10 @@ checks the hash.
 | Item | Commit | Source |
 |---|---|---|
 | JSONTestSuite | `1ef36fa01286573e846ac449e8683f8833c5b26a` | https://github.com/nst/JSONTestSuite |
+| toml-test | `96fd088448ec0f4d9f061c730ed7854399c46faf` | https://github.com/toml-lang/toml-test |
 
-Fetched on demand into `formats/json/JSONTestSuite/` (not committed) by
-`scripts/fetch-jsontestsuite.sh`, by commit, so git checks the content.
+Fetched on demand into `formats/json/JSONTestSuite/` and `formats/toml/toml-test/` (not committed) by
+`scripts/fetch-jsontestsuite.sh` and `scripts/fetch-toml-test.sh`, by commit, so git checks the content.
 
 ## Toolchain
 
