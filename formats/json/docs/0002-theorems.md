@@ -1,6 +1,6 @@
 # JSON 0002: The spec's shape and the theorem statements
 
-- **Status:** Proposed. Once accepted, the statements in `formats/json/parser/src/theorems.rs` are
+- **Status:** Accepted 2026-12-27 (#266). The statements in `formats/json/parser/src/theorems.rs` are
   frozen, and changing one needs a new record. One exception: `PARSE_WORK_C` and `STRICT_WORK_C` are
   set once, by the PRs with the proofs that need them, as decision 0017 did with `WORK_C`.
 - **Date:** 2026-12-27
@@ -32,8 +32,8 @@ how the spec is written and states the theorems exactly, before any parser code 
 - **A number is its text.** `decimal` defines its exact value.
 - **UTF-8 decoding** is XML's, moved unchanged to `pruvo_core::utf8`.
 - **There is no separate checker** (decision 0016, section 3, item 11). `interp::examples` holds
-  worked examples that Verus checks. Until the parser exists, the spec cannot be run, so
-  JSONTestSuite has not tested it yet.
+  worked examples that Verus checks. The spec itself cannot be run. The
+  parser, proven equal to it, is how JSONTestSuite tests it.
 
 ### 2. The parser's result: `formats/json/parser` (`pruvo-json`)
 
@@ -55,9 +55,22 @@ spec outcome that is, by plain recursion, so "the same value" is an equality.
 - **There is no size limit.** `parse` requires a length of at most `usize::MAX / 2`, which every Rust
   byte slice meets.
 - **`value_unique` is needed.** The spec picks *a* value of an accepted text. It is well defined only
-  if there is one to pick, which is not proven yet. T7 cannot be proven without it.
+  if there is one to pick, which was not proven when this record was written.
 - **The trusted base** is that of decision 0017 with this spec and `parser/src/result.rs` in place of
   XML's, and the same gap: that every loop counts its steps is checked by review.
+
+### 4. The proof (added with the parser)
+
+- `parse::parse` meets `parse_contract`: T5, T6, T7 and T4b, for every input and depth limit.
+  `unique::lemma_value_unique` proves `value_unique`. `strict_contract` is still to be proven.
+- **`PARSE_WORK_C` is 16**, now frozen. The proof gives at most `10 * length + 5` steps.
+- **How it goes.** One loop reads the characters with the open arrays and objects on its own stack. Its
+  invariant (`state::exact`) says that the values the rest of the text can still complete are exactly
+  those the whole text stands for. So one invariant gives soundness and completeness, and at the
+  end the only value left is the one built. `parse` therefore meets T7 without `value_unique`, which
+  has its own proof by the same steps.
+- **Past the depth limit** the parser reads on, because text that is not JSON is reported as that
+  first, but it stores nothing more. No value deeper than the limit is ever built.
 
 ## Alternatives considered
 
@@ -70,5 +83,6 @@ spec outcome that is, by plain recursion, so "the same value" is an equality.
 
 ## Consequences
 
-- The parser starts once these statements are accepted. Its first run is JSONTestSuite.
+- The parser agrees with JSONTestSuite: `formats/json/parser/tests/suite.rs`, with the 35 open cases
+  recorded in `suite-open-cases.txt`.
 - JSON's rules and where they are encoded are in [traceability.md](traceability.md).

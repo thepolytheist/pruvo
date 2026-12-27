@@ -1,7 +1,21 @@
-//! The JSON parser. So far only what it has to prove: its result type and the theorem statements
-//! ([`theorems`], `formats/json/docs/0002-theorems.md`), written and reviewed before the parser.
+//! A JSON (RFC 8259) parser proven to give the outcome of its spec, `pruvo-json-spec`, for every input
+//! ([`parse::parse`]; the statements are in [`theorems`], `formats/json/docs/0002-theorems.md`). The
+//! strict profile (RFC 7493) is specified but has no implementation yet.
+//!
+//! [`utf8`] decodes the bytes; [`string`] and [`number`] read the tokens; [`parse`] is the loop over
+//! the characters. The proof is in [`pos`] (the grammar by position), [`cont`] (what is left to read
+//! and the value it leads to), [`state`] (the loop's invariant and depth) and [`unique`] (no text has
+//! two values).
 
 #![forbid(unsafe_code)]
 
+pub mod cont;
+pub mod number;
+pub mod parse;
+pub mod pos;
 pub mod result;
+pub mod state;
+pub mod string;
 pub mod theorems;
+pub mod unique;
+pub mod utf8;

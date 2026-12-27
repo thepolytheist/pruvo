@@ -104,9 +104,14 @@ jobs:
       # missing: CI never passes them without running them.
       - run: scripts/fetch-libxml2.sh
         continue-on-error: true
+      # JSONTestSuite, for the JSON parser's suite test, which fails rather than skips without it
+      # (`PRUVO_REQUIRE_JSON_SUITE`).
+      - run: scripts/fetch-jsontestsuite.sh
+        continue-on-error: true
       - run: cargo test --workspace --locked
         env:
           PRUVO_REQUIRE_FFI_DEPS: "1"
+          PRUVO_REQUIRE_JSON_SUITE: "1"
 
   verify:
     name: Verify (Verus)
