@@ -77,7 +77,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
 | `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) one over the FFI shim's C entry points under AddressSanitizer (`capi`), and one over the preload library's, linked with the pinned libxml2 and checked against libxml2's own parse (`preload`) | n/a |
-| `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
+| `docs/` | Plan, method guide, decision records (`docs/decisions/`), traceability matrix | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
 
 ## Commands

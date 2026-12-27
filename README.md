@@ -37,7 +37,7 @@ The project is proven out when all four of these exist and hold together:
 3. **A Rust parser with machine-checked proofs** of memory safety, no panics, termination, bounded resource use, and functional equivalence to the spec.
 4. **A drop-in demo**: a libxml2-compatible C API subset that runs a real downstream test suite (target: lxml).
 
-The method itself (workflow + tooling) will be documented and applied to a second format, JSON, to show it generalizes.
+The method itself (workflow + tooling) is being written up in the [method guide](docs/method/README.md) and applied to a second format, JSON, to show it generalizes.
 
 ## Scope (v1)
 
@@ -74,7 +74,7 @@ XML's files are at the root for now. Each later format has its own directory und
 | `ledger/` | XML's classified disagreement records |
 | `fuzz/` | XML's grammar- and mutation-based differential fuzzing |
 | `bench/` | Benchmarks against libxml2 |
-| `docs/` | Plan, traceability matrix, decision records, and the conformance, lxml and benchmark reports |
+| `docs/` | Plan, method guide, traceability matrix, decision records, and the conformance, lxml and benchmark reports |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C and JSON test suites, and JSON's reference parsers; the lxml demo, benchmarks and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
@@ -124,7 +124,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | In progress: the [lxml demo](docs/lxml.md), [benchmarks](docs/bench.md) and continuous fuzzing are running; the 2× speed target is not met |
-| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The method guide is not started |
+| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The [method guide](docs/method/README.md) is started: chapters 1 to 5 of 10 are drafted |
 
 After JSON come TOML (under way: its [spec and theorem statements](formats/toml/docs/0002-theorems.md)
 are written, its parser is not), then YAML, then HTML

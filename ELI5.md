@@ -78,6 +78,7 @@ them all.
   TOML is next. Its rules are written, in `toml/spec/`, and `toml/parser/` so far only states
   what its parser will have to prove ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
+  [`method/`](docs/method/README.md) (a guide to doing this for another standard, half drafted),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
   encodes it.
