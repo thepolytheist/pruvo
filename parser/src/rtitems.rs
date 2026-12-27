@@ -102,19 +102,7 @@ pub fn text_items(r: &[u32]) -> (res: (bool, Vec<Item>, Ghost<nat>))
 {
     let n = r.len();
     let mut t: Vec<u32> = Vec::new();
-    let mut i: usize = 0;
-    while i < n
-        invariant
-            i <= n == r@.len(),
-            t@ == r@.subrange(0, i as int),
-        decreases n - i,
-    {
-        t.push(r[i]);
-        i += 1;
-        proof {
-            assert(t@ =~= r@.subrange(0, i as int));
-        }
-    }
+    crate::bulk::push_all(&mut t, r);
     t.push(0x5D);
     t.push(0x3E);
     let ghost tt = t@;
@@ -232,19 +220,7 @@ pub fn text_legal(r: &[u32]) -> (res: (bool, Ghost<nat>))
 {
     let n = r.len();
     let mut t: Vec<u32> = Vec::new();
-    let mut i: usize = 0;
-    while i < n
-        invariant
-            i <= n == r@.len(),
-            t@ == r@.subrange(0, i as int),
-        decreases n - i,
-    {
-        t.push(r[i]);
-        i += 1;
-        proof {
-            assert(t@ =~= r@.subrange(0, i as int));
-        }
-    }
+    crate::bulk::push_all(&mut t, r);
     t.push(0x5D);
     t.push(0x3E);
     proof {

@@ -135,7 +135,7 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
                 crate::xcost::lemma_lg_mono(big as nat, nn);
                 assert(c0 <= crate::theorems::WORK_C as nat * nn * (crate::theorems::lg(nn) + 1)) by (nonlinear_arith)
                     requires
-                        c0 <= 25 * x@.len() + 200,
+                        c0 <= 26 * x@.len() + 200,
                         nn >= x@.len() + 1,
                         crate::theorems::lg(nn) >= 0,
                         crate::theorems::WORK_C == 4194304,
@@ -172,8 +172,8 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
                 assert(c0 + c1 + 4000000 * ((nn + bw + rw) * l) <= crate::theorems::WORK_C as nat * nn * l + crate::theorems::WORK_C as nat
                     * bw * l + crate::theorems::WORK_C as nat * rw * l) by (nonlinear_arith)
                     requires
-                        c0 <= 25 * x@.len() + 200,
-                        c1 <= 2 * x@.len() + 1,
+                        c0 <= 26 * x@.len() + 200,
+                        c1 <= 3 * x@.len() + 1,
                         nn >= x@.len() + 1,
                         bw >= 0,
                         rw >= 0,

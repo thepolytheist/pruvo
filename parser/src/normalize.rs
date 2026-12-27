@@ -13,16 +13,46 @@ use vstd::prelude::*;
 
 verus! {
 
+/// A text with no carriage return is its own normal form.
+proof fn lemma_no_cr(s: Seq<u32>)
+    requires
+        forall|k: int| 0 <= k < s.len() ==> #[trigger] s[k] != 0x0D,
+    ensures
+        le_norm(s) == s,
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let r = s.subrange(1, s.len() as int);
+        assert forall|k: int| 0 <= k < r.len() implies #[trigger] r[k] != 0x0D by {
+            assert(r[k] == s[k + 1]);
+        }
+        lemma_no_cr(r);
+        assert(s[0] != 0x0D);
+        assert(le_norm(s) =~= s);
+    } else {
+        assert(le_norm(s) =~= s);
+    }
+}
+
 /// The text `s` with its line ends normalized: `le_norm(s)`, computed in place. Each character of
 /// `s` is read once, and each iteration reads one or two, writes one and costs two steps (the
-/// iteration and the write); cutting the buffer at the end costs one.
+/// iteration and the write); the search for a carriage return before costs one per character, and
+/// cutting the buffer at the end one.
 pub fn le_norm_in_place(s: Vec<u32>) -> (r: (Vec<u32>, Ghost<nat>))
     ensures
         r.0@ == le_norm(s@),
-        r.1@ <= 2 * s@.len() + 1,
+        r.1@ <= 3 * s@.len() + 1,
 {
     let ghost s0 = s@;
     let n = s.len();
+    // A text with no carriage return, the usual case, is its own normal form.
+    let (cr, Ghost(ch)) = crate::bulk::has_char(s.as_slice(), 0x0D);
+    if !cr {
+        proof {
+            lemma_no_cr(s0);
+        }
+        return (s, Ghost(ch));
+    }
     let mut v = s;
     let mut i: usize = 0;
     let mut w: usize = 0;
@@ -94,7 +124,7 @@ pub fn le_norm_in_place(s: Vec<u32>) -> (r: (Vec<u32>, Ghost<nat>))
         assert(s0.subrange(n as int, n as int) =~= Seq::<u32>::empty());
         assert(v@ =~= v@ + le_norm(Seq::<u32>::empty()));
     }
-    (v, Ghost(cost))
+    (v, Ghost(cost + ch))
 }
 
 } // verus!

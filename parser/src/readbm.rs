@@ -277,20 +277,7 @@ pub fn emit(out: &mut Vec<u32>, t: &[u32], a: usize, b: usize) -> (c: Ghost<nat>
         final(out)@ == old(out)@ + t@.subrange(a as int, b as int),
         c@ <= 2 * (b - a) + 1,
 {
-    let ghost o0 = out@;
-    let mut j = a;
-    while j < b
-        invariant
-            a <= j <= b <= t@.len(),
-            out@ == o0 + t@.subrange(a as int, j as int),
-        decreases b - j,
-    {
-        out.push(t[j]);
-        proof {
-            assert(t@.subrange(a as int, j + 1) =~= t@.subrange(a as int, j as int).push(t@[j as int]));
-        }
-        j += 1;
-    }
+    crate::bulk::push_range(out, t, a, b);
     Ghost((2 * (b - a) + 1) as nat)
 }
 

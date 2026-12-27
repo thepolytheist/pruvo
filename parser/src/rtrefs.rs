@@ -443,15 +443,8 @@ fn skip_quiet(q: ScX, s: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     let mut j = i;
     match q {
         ScX::Content => {
-            while j < s.len() && s[j] != 0x3C && s[j] != 0x26
-                invariant
-                    q == ScX::Content,
-                    i <= j <= s@.len(),
-                    forall|k: int| i <= k < j ==> quiet(q, #[trigger] s@[k]),
-                decreases s@.len() - j,
-            {
-                j += 1;
-            }
+            let (j0, Ghost(c)) = crate::bulk::skip_no_markup(s, i);
+            return (j0, Ghost(c));
         },
         ScX::ETag => {
             while j < s.len() && s[j] != 0x3E
@@ -624,7 +617,7 @@ proof fn lemma_att_text_value()
     assert(value_piece(false, value_char(false, 0)) =~= alt(class(att_text_char()), pruvo_spec::references::p_reference()));
 }
 
-/// `r` wrapped in `<a>` and `</a>`: two steps per character, a copy and a push, and the seven
+/// `r` wrapped in `<a>` and `</a>`: two steps per character, a copy and its growth, and the seven
 /// pushes of the tags and one more.
 pub fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
     ensures
@@ -635,28 +628,15 @@ pub fn wrap_x(r: &[u32]) -> (w: (Vec<u32>, Ghost<nat>))
     w.push(0x3C);
     w.push(0x61);
     w.push(0x3E);
-    let mut i: usize = 0;
-    while i < r.len()
-        invariant
-            i <= r@.len(),
-            w@ == open_a() + r@.subrange(0, i as int),
-        decreases r@.len() - i,
-    {
-        w.push(r[i]);
-        proof {
-            assert(open_a() + r@.subrange(0, i + 1) =~= (open_a() + r@.subrange(0, i as int)).push(r@[i as int]));
-        }
-        i += 1;
-    }
+    crate::bulk::push_all(&mut w, r);
     w.push(0x3C);
     w.push(0x2F);
     w.push(0x61);
     w.push(0x3E);
     proof {
-        assert(r@.subrange(0, r@.len() as int) =~= r@);
         assert(w@ =~= wrap(r@));
     }
-    // A step and a push per character, and the seven pushes of the tags.
+    // A copy and its growth per character, and the seven pushes of the tags.
     (w, Ghost(2 * r@.len() + 8))
 }
 

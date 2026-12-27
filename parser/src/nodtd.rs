@@ -881,7 +881,7 @@ proof fn lemma_all_in_at(d: nat)
 }
 
 /// With every name allowed, `entities::element_in` and `element_att_in` are [39] `element`.
-proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
+pub proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
     requires
         forall|n: Seq<u32>| #[trigger] ok(n),
     ensures
