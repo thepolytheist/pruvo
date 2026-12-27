@@ -16,10 +16,11 @@ be unique.
 
 ### 1. The standard
 
-RFC 8259, with its verified errata, except **erratum 5318**. As corrected by it, the `unescaped`
-rule leaves out U+002F, so a bare `/` in a string would not be JSON. The published grammar allows
-it, and JSONTestSuite requires it (`y_string_comments.json`). This is JSON's first ledger entry,
-`STD-AMBIGUITY`: the published rule is kept.
+RFC 8259 as published. No erratum has been verified, so none changes the rules. *Amended
+2026-12-27:* this record first called erratum 5318 verified; it is only reported. It would leave
+U+002F out of the `unescaped` rule, so a bare `/` in a string would not be JSON. The published
+grammar allows it, and JSONTestSuite requires it (`y_string_comments.json`). This is JSON's first
+[ledger entry](../ledger/0001.md), `STD-AMBIGUITY`: the published rule is kept.
 
 ### 2. The base spec
 
@@ -27,13 +28,18 @@ The input is bytes and the result is a value, a rule, or a limit, as for XML.
 
 | Input | Outcome |
 |---|---|
-| Ill-formed UTF-8, UTF-16 included | Rejected, `JSON-ILLEGAL-BYTE-SEQUENCE` |
+| Ill-formed UTF-8 | Rejected, `JSON-ILLEGAL-BYTE-SEQUENCE` |
 | A leading byte order mark | Rejected, `JSON-BYTE-ORDER-MARK`. §8.1 lets a parser ignore one, but the grammar has none |
 | Not a `JSON-text` | Rejected, `JSON-TEXT` |
 | Nested deeper than the caller's limit | `ResourceLimit`: it says nothing about whether the text is JSON |
 | Duplicate names | Accepted; every member is kept, in order |
 | A lone surrogate (`"\uD800"`) | Accepted; the string holds that code point. A high and a low surrogate escaped in turn are one character |
-| Any number of the grammar | Accepted; its exact decimal value is kept. No floating point |
+| Any number of the grammar | Accepted; its text is kept, and with it its exact decimal value. No floating point |
+
+*Amended 2026-12-27:* the table first counted UTF-16 as ill-formed UTF-8. That holds with a UTF-16
+byte order mark. Without one, UTF-16 can be well-formed UTF-8 full of U+0000, and is then rejected
+as `JSON-TEXT`. It also first kept a number's value only; keeping the text is stronger, and spares
+the parser arithmetic on exponents of any length.
 
 The rules are checked in the table's order, and the grammar before the depth limit, so a text that
 is both malformed and too deep is malformed.
@@ -49,6 +55,9 @@ the MUST rules of I-JSON (RFC 7493) on contents:
 | `IJSON-NO-SURROGATES`: no lone surrogate in a name or a string | §2.1 |
 | `IJSON-NO-NONCHARACTERS`: no noncharacter, such as U+FFFF, in a name or a string | §2.1 |
 
+§2.1 names member names and the strings in arrays and objects. It does not mention a string that is
+the whole text; the profile applies the last two rules to it as well.
+
 I-JSON's advice on numbers (§2.2) is a SHOULD NOT for senders and is left out.
 
 ### 4. What is proven
@@ -56,13 +65,14 @@ I-JSON's advice on numbers (§2.2) is a SHOULD NOT for senders and is left out.
 One implementation (decision 0016, item 11), under the crate checks of `scripts/check-parser.sh`:
 
 - T1 to T3: memory safety, no panics, termination.
-- T5 to T7, exact: for every input and depth limit within a stated size, the outcome is the
-  spec's, with the same value, rule or limit.
+- T5 to T7, exact: for every input and depth limit, the outcome is the spec's, with the same value,
+  rule or limit.
 - T4b: the steps are linear in the input's length for the base parser, and within
   `N · (lg N + 1)` for the strict profile, which has to find equal names.
 - The strict profile rejects exactly the values that break one of its rules, and names the first.
 
-The statements are written and reviewed before the proofs, then frozen, as decision 0017 did.
+The statements are in [record 0002](0002-theorems.md). They are written and reviewed before the
+proofs, then frozen, as decision 0017 did.
 The nesting is kept on an explicit stack, and no tree deeper than the limit is built. The
 implementation is meant to read the bytes in one pass; if that proof costs too much, it decodes
 first, as XML's does.

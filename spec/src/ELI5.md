@@ -32,7 +32,7 @@ numbered production, such as `p_element` for production [39]:
   rule IDs. Every rejection names exactly one rule ID.
 - **Input:** `encoding.rs` turns a document's bytes into characters (decision 0014): which
   encoding the first bytes name (a byte order mark, or the start of `<?` in UTF-16 without one),
-  UTF-8 and UTF-16 decoding, the encoding the XML declaration names, and the three rules of
+  UTF-8 decoding (now in [`core/`](../../core/src/utf8.rs)) and UTF-16 decoding, the encoding the XML declaration names, and the three rules of
   `bytes_chars`: an encoding v1 does not read, a declaration that disagrees with the bytes (or is
   missing where UTF-16 without a byte order mark needs one), and bytes that do not decode in the
   detected encoding. It also holds the
