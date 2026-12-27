@@ -8,12 +8,11 @@
 //! declarations read so far (`pre`), the §5.1 cutoff flag (`cut`), and the stack of parameter
 //! entities being included (`stack`). A reference to a parameter entity whose binding
 //! declaration in `pre` is internal is replaced by its replacement text, read the same way,
-//! with a space on each side (§4.4.8). The reading fails with `WFC-NO-RECURSION`,
-//! `WFC-PE-BETWEEN-DECLARATIONS`, or, in a `standalone='yes'` document, `WFC-ENTITY-DECLARED`
-//! for a reference in the internal subset itself to a parameter entity the internal subset
-//! itself does not declare before it (a declaration inside a parameter entity does not
-//! count). These are new definitions; the entity definitions of `entities.rs` and
-//! `expansion.rs` move to the DTD as read in a later step (decision 0007).
+//! with a space on each side (§4.4.8). The reading fails with `WFC-NO-RECURSION` or
+//! `WFC-PE-BETWEEN-DECLARATIONS`. A reference to a parameter entity that is not declared is not
+//! read; it is no failure, since production [69] carries Entity Declared only as a validity
+//! constraint (§4.1, ledger 0063). These are new definitions; the entity definitions of
+//! `entities.rs` and `expansion.rs` move to the DTD as read in a later step (decision 0007).
 //!
 //! Two choices make the reading a function, and the checker proves they lose nothing: a text
 //! is split at the shortest item whose remainder is still `wfc_pes_in_internal_subset`
@@ -150,18 +149,17 @@ pub enum Read {
 
 /// One item `it` of [28b] `intSubset`, read with fuel `f` in the state `(pre, own, cut,
 /// stack)`, in a document whose `standalone` is `sa` (decision 0007, follow-up). `own` holds the
-/// declarations of the internal subset itself read so far, not those from parameter entities.
+/// declarations of the internal subset itself read so far, not those from parameter entities; it
+/// does not affect what is read, and is the state `roots_item` records.
 ///
-/// - WFC Entity Declared, XML 1.0 (Fifth Edition) §4.1: in a `standalone='yes'` document, a
-///   [69] `PEReference` in the internal subset itself names a parameter entity declared before
-///   it in the internal subset itself; a declaration inside a parameter entity does not count
-///   (§2.9), and a reference inside one is exempt.
 /// - §4.4.8, Included as PE: a reference whose binding declaration (§4.2) is internal is
 ///   replaced by its replacement text (§4.5), read the same way, with a space on each side;
 ///   WFC No Recursion (§4.1) if the entity is already being included, WFC PE Between
 ///   Declarations (§2.8) if its replacement text is not `wfc_pes_in_internal_subset`.
-/// - §5.1: any other reference is not read; without `standalone='yes'`, the entity and
-///   attribute-list declarations after it are not processed.
+/// - §5.1: any other reference is not read, one to an undeclared parameter entity included
+///   (Entity Declared is only a validity constraint on [69] `PEReference`, §4.1, ledger 0063);
+///   without `standalone='yes'`, the entity and attribute-list declarations after it are not
+///   processed.
 pub open spec fn read_item(
     f: nat,
     sa: bool,
@@ -175,9 +173,7 @@ pub open spec fn read_item(
 {
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-            Read::Fail(Rule::WfcEntityDeclared)
-        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f == 0 {
                 Read::Fuel
@@ -286,9 +282,7 @@ pub open spec fn roots_item(
 {
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-            Seq::empty()
-        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f == 0 || stack.contains(n) || !wfc_pes_in_internal_subset()(r) {
                 Seq::empty()
@@ -408,9 +402,7 @@ pub open spec fn read_item_b(
 {
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-            ReadB::Fail(Rule::WfcEntityDeclared)
-        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f == 0 {
                 ReadB::Fuel

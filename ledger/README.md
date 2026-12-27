@@ -82,3 +82,4 @@ Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEM
 | [0062](0062.md) | A default's name costs nothing in the tree's budget, so the budget does not bound the tree's names | SPEC-BUG |
 | [0063](0063.md) | With `standalone='yes'`, an undeclared parameter-entity reference is rejected as WFC Entity Declared, which covers only general entities | SPEC-BUG |
 | [0064](0064.md) | Xerces-C accepts, with `standalone='yes'`, a reference to an entity declared only inside a parameter entity | IMPL-BUG:xerces-c |
+| [0065](0065.md) | With `standalone='yes'`, libxml2, expat and Xerces-C reject an undeclared parameter-entity reference, which is only a validity error | IMPL-BUG:libxml2, IMPL-BUG:expat, IMPL-BUG:xerces-c |

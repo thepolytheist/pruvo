@@ -431,7 +431,7 @@ pub proof fn lemma_legal_x(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
 #[verifier::spinoff_prover]
 pub proof fn lemma_constraint_at(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int)
     requires
-        0 <= w < 11,
+        0 <= w < 10,
         doc_split_raw(s, x, i, j),
         p_element()(s.subrange(i, j)),
     ensures
@@ -468,7 +468,7 @@ pub proof fn lemma_constraint_at(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: in
 /// **The constraint `w` at the document's one split, in the parser's terms**: for the internal
 /// subset `x` of the split, the document element `s[i..j]` with references `ns`, and the DTD as
 /// read `dtd_text(s, x)` with its default roots. Defined for `w` in 0 to 7 (the DTD-reading
-/// failures, 8 to 10, are decided elsewhere), and equal to `constraint(w)` only under the split
+/// failures, 8 and 9, are decided elsewhere), and equal to `constraint(w)` only under the split
 /// and reference preconditions of `lemma_parts_ok`.
 pub open spec fn parts_ok(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>) -> bool {
     let o = dtd_text(s, x);

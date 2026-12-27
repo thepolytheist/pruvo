@@ -149,8 +149,7 @@ pub proof fn lemma_read_item_b_len(
     use pruvo_spec::params::*;
     if pruvo_spec::references::p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pe_binds(own, n, pruvo_spec::entity_decl::p_pe_def()) {
-        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f == 0 {
             } else if stack.contains(n) {

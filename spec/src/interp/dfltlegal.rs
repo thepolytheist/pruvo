@@ -200,7 +200,7 @@ proof fn lemma_item_roots(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: b
     let rs = roots_item(f, sa, pre, own, cut, stack, it);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, crate::entity_decl::p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let g = (f - 1) as nat;

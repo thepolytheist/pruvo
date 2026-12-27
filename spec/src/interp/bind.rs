@@ -509,8 +509,7 @@ pub proof fn lemma_item_atoms(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cu
     lemma_atoms_space();
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 lemma_text_atoms((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), r);
@@ -598,22 +597,20 @@ pub open spec fn frame_item(
     &&& (st1.len() == 0) == (st2.len() == 0)
     &&& p_pe_reference()(it) && it.len() >= 2 ==> {
         let n = it.subrange(1, it.len() - 1);
-        sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) || {
-            &&& ires(pre1, n) == ires(pre2, n)
-            &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r)) ==> st1.contains(n) == st2.contains(n)
-            &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r)) && f > 0 && !st1.contains(n)
-                && wfc_pes_in_internal_subset()(pe_rt(pre1, n)) ==> frame_text(
-                (f - 1) as nat,
-                sa,
-                pre1 + str(" "),
-                pre2 + str(" "),
-                own,
-                cut,
-                st1.push(n),
-                st2.push(n),
-                pe_rt(pre1, n),
-            )
-        }
+        &&& ires(pre1, n) == ires(pre2, n)
+        &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r)) ==> st1.contains(n) == st2.contains(n)
+        &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r)) && f > 0 && !st1.contains(n)
+            && wfc_pes_in_internal_subset()(pe_rt(pre1, n)) ==> frame_text(
+            (f - 1) as nat,
+            sa,
+            pre1 + str(" "),
+            pre2 + str(" "),
+            own,
+            cut,
+            st1.push(n),
+            st2.push(n),
+            pe_rt(pre1, n),
+        )
     }
 }
 
@@ -691,18 +688,15 @@ pub proof fn lemma_frame_item(
     hide(res);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else {
-            lemma_ires_of(pre1, n);
-            lemma_ires_of(pre2, n);
-            if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r) {
-                let r = pe_rt(pre1, n);
-                if f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r) {
-                    lemma_atoms_space();
-                    lemma_atoms_cat2(pre1, str(" "));
-                    lemma_atoms_cat2(pre2, str(" "));
-                    lemma_frame_text((f - 1) as nat, sa, pre1 + str(" "), pre2 + str(" "), own, cut, st1.push(n), st2.push(n), r);
-                }
+        lemma_ires_of(pre1, n);
+        lemma_ires_of(pre2, n);
+        if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre1, n, r) {
+            let r = pe_rt(pre1, n);
+            if f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r) {
+                lemma_atoms_space();
+                lemma_atoms_cat2(pre1, str(" "));
+                lemma_atoms_cat2(pre2, str(" "));
+                lemma_frame_text((f - 1) as nat, sa, pre1 + str(" "), pre2 + str(" "), own, cut, st1.push(n), st2.push(n), r);
             }
         }
     }
@@ -785,22 +779,20 @@ pub open spec fn clean_item(
 {
     p_pe_reference()(it) && it.len() >= 2 ==> {
         let n = it.subrange(1, it.len() - 1);
-        sa && st.len() == 0 && !pe_binds(own, n, p_pe_def()) || {
-            &&& strict ==> res(pre, n) != PeRes::Undeclared
-            &&& !avoid.contains(n)
-            &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r)) && f > 0 && !st.contains(n)
-                && wfc_pes_in_internal_subset()(pe_rt(pre, n)) ==> clean_text(
-                (f - 1) as nat,
-                sa,
-                pre + str(" "),
-                own,
-                cut,
-                st.push(n),
-                pe_rt(pre, n),
-                avoid,
-                strict,
-            )
-        }
+        &&& strict ==> res(pre, n) != PeRes::Undeclared
+        &&& !avoid.contains(n)
+        &&& (exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r)) && f > 0 && !st.contains(n)
+            && wfc_pes_in_internal_subset()(pe_rt(pre, n)) ==> clean_text(
+            (f - 1) as nat,
+            sa,
+            pre + str(" "),
+            own,
+            cut,
+            st.push(n),
+            pe_rt(pre, n),
+            avoid,
+            strict,
+        )
     }
 }
 
@@ -916,27 +908,24 @@ pub proof fn lemma_cache_item(
     assert(p2 == p1 + (o + e));
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else {
-            lemma_res_after(p1, o + e, n);
-            if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
-                let r = pe_rt(p1, n);
-                assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
-                assert(!st2.contains(n));
-                let st1n = st1.push(n);
-                let st2n = st2.push(n);
-                lemma_stacks_push(st1, st2, avoid, n);
-                let rd = read_text((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
-                assert(rd is Ok);
-                let oi = rd->Ok_0;
-                lemma_atoms_space();
-                lemma_atoms_cat2(p1, str(" "));
-                lemma_atoms_cat2(str(" "), e);
-                lemma_atoms_cat2(str(" ") + e, str(" "));
-                assert(o == str(" ") + oi + str(" "));
-                assert(p2 + str(" ") =~= (p1 + str(" ")) + oi + (str(" ") + e + str(" ")));
-                lemma_cache_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1n, st2n, r, avoid, str(" ") + e + str(" "));
-            }
+        lemma_res_after(p1, o + e, n);
+        if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
+            let r = pe_rt(p1, n);
+            assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
+            assert(!st2.contains(n));
+            let st1n = st1.push(n);
+            let st2n = st2.push(n);
+            lemma_stacks_push(st1, st2, avoid, n);
+            let rd = read_text((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
+            assert(rd is Ok);
+            let oi = rd->Ok_0;
+            lemma_atoms_space();
+            lemma_atoms_cat2(p1, str(" "));
+            lemma_atoms_cat2(str(" "), e);
+            lemma_atoms_cat2(str(" ") + e, str(" "));
+            assert(o == str(" ") + oi + str(" "));
+            assert(p2 + str(" ") =~= (p1 + str(" ")) + oi + (str(" ") + e + str(" ")));
+            lemma_cache_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1n, st2n, r, avoid, str(" ") + e + str(" "));
         }
     }
 }
@@ -1066,20 +1055,17 @@ pub proof fn lemma_agree_item(
     hide(res);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else {
-            assert(res(p1, n) == res(p2, n));
-            if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
-                let r = pe_rt(p1, n);
-                assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
-                assert(!st2.contains(n));
-                lemma_stacks_push(st1, st2, avoid, n);
-                lemma_atoms_space();
-                lemma_atoms_cat2(p1, str(" "));
-                lemma_atoms_cat2(p2, str(" "));
-                lemma_agree_cat(p1, p2, str(" "));
-                lemma_agree_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1.push(n), st2.push(n), r, avoid);
-            }
+        assert(res(p1, n) == res(p2, n));
+        if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
+            let r = pe_rt(p1, n);
+            assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
+            assert(!st2.contains(n));
+            lemma_stacks_push(st1, st2, avoid, n);
+            lemma_atoms_space();
+            lemma_atoms_cat2(p1, str(" "));
+            lemma_atoms_cat2(p2, str(" "));
+            lemma_agree_cat(p1, p2, str(" "));
+            lemma_agree_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1.push(n), st2.push(n), r, avoid);
         }
     }
 }
@@ -1276,34 +1262,31 @@ pub proof fn lemma_int_agree_item(
     hide(dom_le);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else {
+        reveal(int_agree);
+        assert(ires(p1, n) == ires(p2, n));
+        if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
+            let r = pe_rt(p1, n);
+            assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
+            assert(!st2.contains(n));
+            lemma_stacks_push(st1, st2, avoid, n);
+            let st1n = st1.push(n);
+            let rd = read_text((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
+            assert(rd is Ok);
+            let oi = rd->Ok_0;
+            lemma_atoms_space();
+            lemma_atoms_cat2(p1, str(" "));
+            lemma_atoms_cat2(p2, str(" "));
+            lemma_text_atoms((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
+            lemma_atoms_cat2(oi, str(" "));
+            let o = read_item(f, sa, p1, own, cut, st1, it)->Ok_0;
+            assert(o == str(" ") + oi + str(" "));
+            assert(o =~= str(" ") + (oi + str(" ")));
+            lemma_keeps_split(p1, str(" "), oi + str(" "));
+            lemma_keeps_split(p1 + str(" "), oi, str(" "));
             reveal(int_agree);
-            assert(ires(p1, n) == ires(p2, n));
-            if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
-                let r = pe_rt(p1, n);
-                assert(f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r));
-                assert(!st2.contains(n));
-                lemma_stacks_push(st1, st2, avoid, n);
-                let st1n = st1.push(n);
-                let rd = read_text((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
-                assert(rd is Ok);
-                let oi = rd->Ok_0;
-                lemma_atoms_space();
-                lemma_atoms_cat2(p1, str(" "));
-                lemma_atoms_cat2(p2, str(" "));
-                lemma_text_atoms((f - 1) as nat, sa, p1 + str(" "), own, cut, st1n, r);
-                lemma_atoms_cat2(oi, str(" "));
-                let o = read_item(f, sa, p1, own, cut, st1, it)->Ok_0;
-                assert(o == str(" ") + oi + str(" "));
-                assert(o =~= str(" ") + (oi + str(" ")));
-                lemma_keeps_split(p1, str(" "), oi + str(" "));
-                lemma_keeps_split(p1 + str(" "), oi, str(" "));
-                reveal(int_agree);
-                reveal(dom_le);
-                lemma_int_step(p1, p2, str(" "));
-                lemma_int_agree_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1n, st2.push(n), r, avoid);
-            }
+            reveal(dom_le);
+            lemma_int_step(p1, p2, str(" "));
+            lemma_int_agree_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1n, st2.push(n), r, avoid);
         }
     }
 }
@@ -1690,42 +1673,39 @@ pub proof fn lemma_clean_avoid_gen_item(
     hide(sees);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else {
+        if avoid.contains(n) {
+            reveal(leads);
+            reveal(sees);
+            lemma_sees_internal(pre, now, n);
+        }
+        if internal(pre, n) {
+            let r = pe_rt(pre, n);
+            assert(f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r));
+            let st2 = st.push(n);
+            assert(clean_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, Set::empty(), false));
+            let rd = read_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r);
+            assert(rd is Ok);
+            lemma_atoms_space();
+            lemma_atoms_cat2(pre, str(" "));
+            lemma_sees_cat(pre, str(" "), now);
             if avoid.contains(n) {
                 reveal(leads);
                 reveal(sees);
                 lemma_sees_internal(pre, now, n);
-            }
-            if internal(pre, n) {
-                let r = pe_rt(pre, n);
-                assert(f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r));
-                let st2 = st.push(n);
-                assert(clean_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, Set::empty(), false));
-                let rd = read_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r);
-                assert(rd is Ok);
-                lemma_atoms_space();
-                lemma_atoms_cat2(pre, str(" "));
-                lemma_sees_cat(pre, str(" "), now);
-                if avoid.contains(n) {
-                    reveal(leads);
-                    reveal(sees);
-                    lemma_sees_internal(pre, now, n);
-                    let k = choose|k: nat| chain(k, now, pe_rt(now, n), st);
-                    reveal(chain);
-                    let b = choose|b: Seq<u32>|
-                        #[trigger] refers(r, b) && internal(now, b) && (st.contains(b) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, b), st));
-                    if st.contains(b) {
-                        let j = choose|j: int| 0 <= j < st.len() && st[j] == b;
-                        assert(st2[j] == b);
-                    } else {
-                        lemma_chain_push((k - 1) as nat, now, pe_rt(now, b), st, n);
-                    }
-                    lemma_no_chain_gen(k, (f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, b);
+                let k = choose|k: nat| chain(k, now, pe_rt(now, n), st);
+                reveal(chain);
+                let b = choose|b: Seq<u32>|
+                    #[trigger] refers(r, b) && internal(now, b) && (st.contains(b) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, b), st));
+                if st.contains(b) {
+                    let j = choose|j: int| 0 <= j < st.len() && st[j] == b;
+                    assert(st2[j] == b);
+                } else {
+                    lemma_chain_push((k - 1) as nat, now, pe_rt(now, b), st, n);
                 }
-                lemma_leads_push(now, avoid, st, n);
-                lemma_clean_avoid_gen_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, avoid);
+                lemma_no_chain_gen(k, (f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, b);
             }
+            lemma_leads_push(now, avoid, st, n);
+            lemma_clean_avoid_gen_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, avoid);
         }
     }
 }
@@ -1838,8 +1818,7 @@ pub proof fn lemma_clean_fuel_item(
     hide(res);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| #[trigger] pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if !st.contains(n) && wfc_pes_in_internal_subset()(r) {
                 assert(f > 0 && g > 0);
@@ -1997,24 +1976,21 @@ pub proof fn lemma_clean_frame_item(
     hide(dom_le);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st1.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else {
-            lemma_ires_of(p1, n);
-            lemma_ires_of(p2, n);
-            if strict {
-                reveal(res);
-                reveal(dom_le);
-                assert(declares(p1, n));
-            }
-            if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
-                let r = pe_rt(p1, n);
-                if f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r) {
-                    lemma_atoms_space();
-                    lemma_atoms_cat2(p1, str(" "));
-                    lemma_atoms_cat2(p2, str(" "));
-                    lemma_dom_le_cat(p1, p2, str(" "));
-                    lemma_clean_frame_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1.push(n), st2.push(n), r, avoid, strict);
-                }
+        lemma_ires_of(p1, n);
+        lemma_ires_of(p2, n);
+        if strict {
+            reveal(res);
+            reveal(dom_le);
+            assert(declares(p1, n));
+        }
+        if exists|r: Seq<u32>| #[trigger] pe_rt_of(p1, n, r) {
+            let r = pe_rt(p1, n);
+            if f > 0 && !st1.contains(n) && wfc_pes_in_internal_subset()(r) {
+                lemma_atoms_space();
+                lemma_atoms_cat2(p1, str(" "));
+                lemma_atoms_cat2(p2, str(" "));
+                lemma_dom_le_cat(p1, p2, str(" "));
+                lemma_clean_frame_text((f - 1) as nat, sa, p1 + str(" "), p2 + str(" "), own, cut, st1.push(n), st2.push(n), r, avoid, strict);
             }
         }
     }
@@ -2419,46 +2395,43 @@ pub proof fn lemma_clean_avoid_item(
     assert(now == pre + (o1 + e));
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && st.len() == 0 && !pe_binds(own, n, p_pe_def()) {
+        assert(res(pre, n) != PeRes::Undeclared);
+        lemma_res_after(pre, o1 + e, n);
+        lemma_res_reads(pre, now, n);
+        reveal(res);
+        if internal(pre, n) {
+            let r = pe_rt(pre, n);
+            assert(pe_rt(now, n) == r);
+            assert(f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r));
+            let st2 = st.push(n);
+            assert(clean_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, Set::empty(), true));
+            let rd = read_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r);
+            assert(rd is Ok);
+            let oi = rd->Ok_0;
+            assert(o1 == str(" ") + oi + str(" "));
+            lemma_atoms_space();
+            lemma_atoms_cat2(pre, str(" "));
+            lemma_atoms_cat2(str(" "), e);
+            assert(now =~= (pre + str(" ")) + oi + (str(" ") + e));
+            if avoid.contains(n) {
+                reveal(leads);
+                let k = choose|k: nat| chain(k, now, pe_rt(now, n), st);
+                reveal(chain);
+                let b = choose|b: Seq<u32>|
+                    #[trigger] refers(r, b) && internal(now, b) && (st.contains(b) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, b), st));
+                if st.contains(b) {
+                    let j = choose|j: int| 0 <= j < st.len() && st[j] == b;
+                    assert(st2[j] == b);
+                } else {
+                    lemma_chain_push((k - 1) as nat, now, pe_rt(now, b), st, n);
+                }
+                lemma_no_chain(k, (f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, str(" ") + e, b);
+            }
+            lemma_leads_push(now, avoid, st, n);
+            lemma_clean_avoid_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, str(" ") + e, avoid);
         } else {
-            assert(res(pre, n) != PeRes::Undeclared);
-            lemma_res_after(pre, o1 + e, n);
-            lemma_res_reads(pre, now, n);
-            reveal(res);
-            if internal(pre, n) {
-                let r = pe_rt(pre, n);
-                assert(pe_rt(now, n) == r);
-                assert(f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r));
-                let st2 = st.push(n);
-                assert(clean_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, Set::empty(), true));
-                let rd = read_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r);
-                assert(rd is Ok);
-                let oi = rd->Ok_0;
-                assert(o1 == str(" ") + oi + str(" "));
-                lemma_atoms_space();
-                lemma_atoms_cat2(pre, str(" "));
-                lemma_atoms_cat2(str(" "), e);
-                assert(now =~= (pre + str(" ")) + oi + (str(" ") + e));
-                if avoid.contains(n) {
-                    reveal(leads);
-                    let k = choose|k: nat| chain(k, now, pe_rt(now, n), st);
-                    reveal(chain);
-                    let b = choose|b: Seq<u32>|
-                        #[trigger] refers(r, b) && internal(now, b) && (st.contains(b) || k > 0 && chain((k - 1) as nat, now, pe_rt(now, b), st));
-                    if st.contains(b) {
-                        let j = choose|j: int| 0 <= j < st.len() && st[j] == b;
-                        assert(st2[j] == b);
-                    } else {
-                        lemma_chain_push((k - 1) as nat, now, pe_rt(now, b), st, n);
-                    }
-                    lemma_no_chain(k, (f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, str(" ") + e, b);
-                }
-                lemma_leads_push(now, avoid, st, n);
-                lemma_clean_avoid_text((f - 1) as nat, sa, pre + str(" "), own, cut, st2, r, now, str(" ") + e, avoid);
-            } else {
-                if avoid.contains(n) {
-                    reveal(leads);
-                }
+            if avoid.contains(n) {
+                reveal(leads);
             }
         }
     }

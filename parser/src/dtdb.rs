@@ -124,12 +124,10 @@ pub proof fn lemma_first_event(t: Seq<u32>, s: Skeleton, b: Budget)
         ReadB::Fail(rule) => {
             assert(read_rule(rule));
             assert(dtd_fails(t, b, rule));
-            assert(!dtd_fails(t, b, Rule::WfcEntityDeclared) || rule == Rule::WfcEntityDeclared);
             assert(!dtd_fails(t, b, Rule::WfcNoRecursion) || rule == Rule::WfcNoRecursion);
         },
         ReadB::Limit(l) => {
             assert(dtd_limit(t, b, l));
-            assert(!dtd_fails(t, b, Rule::WfcEntityDeclared));
             assert(!dtd_fails(t, b, Rule::WfcNoRecursion));
             assert(!dtd_fails(t, b, Rule::WfcPeBetweenDeclarations));
             assert(!dtd_limit(t, b, Limit::EntityExpansionDepth) || l == Limit::EntityExpansionDepth);

@@ -100,7 +100,6 @@ proof fn lemma_after_reading(t: Seq<u32>, b: Budget)
         spec_expansion_result(t, b) == after_reading(t, b),
 {
     reveal(constraint);
-    assert(!dtd_fails(t, b, Rule::WfcEntityDeclared));
     assert(!dtd_fails(t, b, Rule::WfcNoRecursion));
     assert(!dtd_fails(t, b, Rule::WfcPeBetweenDeclarations));
     assert(!dtd_limit(t, b, Limit::EntityExpansionDepth));

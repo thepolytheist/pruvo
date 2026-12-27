@@ -623,6 +623,18 @@ pub open spec fn tt_cost(d: nat, rn: nat) -> int {
     185 * d + 209 * rn + 20 + crate::firstdef::bg_cost(d + 2 * rn, rn, 4 * d) as int
 }
 
+/// Root `j`'s declaration is a span of the DTD as read, `o`.
+proof fn lemma_root_span(o: Seq<u32>, ss: Seq<usize>, es: Seq<usize>, rs: Seq<DefaultRoot>, j: int)
+    requires
+        0 <= j < ss.len(),
+        forall|j2: int|
+            0 <= j2 < ss.len() ==> (#[trigger] ss[j2]) <= es[j2] <= o.len() && rs[j2].0 == o.subrange(0, ss[j2] as int) && rs[j2].3
+                == o.subrange(ss[j2] as int, es[j2] as int),
+    ensures
+        ss[j] <= es[j] <= o.len(),
+{
+}
+
 /// **The table of declared types**, grouped by element type: a row per default-value root
 /// (`type_row`), then the groups of its first bindings whose type is not `CDATA`
 /// (`firstdef::bad_groups`).
@@ -653,15 +665,11 @@ pub fn type_table(o: &[u32], ss: &[usize], es: &[usize], Ghost(sa): Ghost<bool>,
     hide(tt_ok);
     hide(crate::oosbtab::tab_shape);
     hide(tmark);
+    hide(dtd_roots);
+    hide(pruvo_spec::params::dtd_read_b);
     let ghost rs = dtd_roots(sa, x0);
     proof {
         pruvo_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
-        assert forall|j2: int| 0 <= j2 < ss@.len() implies (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(
-            0,
-            ss@[j2] as int,
-        ) && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int) by {
-            assert(ss@[j2] <= es@[j2] <= o@.len() && dtd_roots(sa, x0)[j2].0 == o@.subrange(0, ss@[j2] as int));
-        }
         assert(ss@.subrange(0, 0) =~= Seq::<usize>::empty());
         assert(es@.subrange(0, 0) =~= Seq::<usize>::empty());
         assert(rs.subrange(0, 0) =~= Seq::<DefaultRoot>::empty());
@@ -739,7 +747,7 @@ pub fn type_table(o: &[u32], ss: &[usize], es: &[usize], Ghost(sa): Ghost<bool>,
         assert(rs.subrange(0, n as int) =~= rs);
         assert(sumd <= o@.len()) by {
             if n > 0 {
-                assert(ss@[n - 1] <= es@[n - 1] <= o@.len());
+                lemma_root_span(o@, ss@, es@, rs, n - 1);
             }
         }
         assert forall|k2: int| 0 <= k2 < en@.len() implies (#[trigger] mk@[k2])@.len() == defs@[k2]@.len() by {

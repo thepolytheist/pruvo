@@ -77,9 +77,9 @@ pub proof fn lemma_within_not_exceeds(s: Seq<u32>, b: Budget)
     hide(entities_parsed);
     hide(entities_att_no_external);
     hide(p_document);
-    assert(!doc_event(s, b, 0) && !doc_event(s, b, 1) && !doc_event(s, b, 2));
-    assert(!doc_event(s, b, 3) && !doc_event(s, b, 4) && !doc_event(s, b, 5));
-    assert(forall|k: int| 0 <= k < 6 ==> !#[trigger] doc_event(s, b, k));
+    assert(!doc_event(s, b, 0) && !doc_event(s, b, 1));
+    assert(!doc_event(s, b, 2) && !doc_event(s, b, 3) && !doc_event(s, b, 4));
+    assert(forall|k: int| 0 <= k < 5 ==> !#[trigger] doc_event(s, b, k));
     lemma_no_event(s, b);
 }
 
