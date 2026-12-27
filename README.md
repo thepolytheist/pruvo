@@ -18,8 +18,8 @@
 > every benchmark, and it is not there yet ([docs/bench.md](docs/bench.md)).
 >
 > JSON, the second format, has a spec and a parser proven to give the spec's outcome for every
-> input, in linear work ([theorems](formats/json/docs/0002-theorems.md)). Its strict profile and
-> differential fuzzing are still to come. See the [roadmap](#roadmap) for what is done and what
+> input, in linear work, and a proven check for its strict profile, I-JSON
+> ([theorems](formats/json/docs/0002-theorems.md)). Its differential fuzzing is still to come. See the [roadmap](#roadmap) for what is done and what
 > is left.
 
 ## Why
@@ -121,7 +121,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | In progress: the [lxml demo](docs/lxml.md), [benchmarks](docs/bench.md) and continuous fuzzing are running; the 2× speed target is not met |
-| ~30 | Method guide + second format | JSON in progress: spec, proven parser and conformance suite done; strict profile, differential fuzzing and the effort record to do. The method guide is not started |
+| ~30 | Method guide + second format | JSON in progress: spec, proven parser, strict profile and conformance suite done; differential fuzzing and the effort record to do. The method guide is not started |
 
 After JSON comes TOML or YAML, then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).

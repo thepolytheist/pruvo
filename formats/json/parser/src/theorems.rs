@@ -1,8 +1,8 @@
 //! The theorem statements of the JSON parser (`formats/json/docs/0002-theorems.md`), written before
-//! any proof. `parse::parse` is proven to meet `parse_contract`, and `unique::lemma_value_unique`
-//! proves `value_unique`. The strict profile's `strict_contract` is not proven yet.
+//! any proof. `parse::parse` is proven to meet `parse_contract`, `unique::lemma_value_unique` proves
+//! `value_unique`, and `strict::strict` meets `strict_contract`.
 //!
-//! The entry points, of which `strict` is still to be written, are
+//! The entry points are
 //!
 //! ```text
 //! pub fn parse(x: &[u8], max_depth: usize) -> (r: (OutcomeX, Ghost<nat>))
@@ -126,7 +126,7 @@ pub open spec fn lg(n: nat) -> nat
 }
 
 /// The constant of `strict_work`, set once as `PARSE_WORK_C` is.
-pub const STRICT_WORK_C: u64 = 64;
+pub const STRICT_WORK_C: u64 = 16;
 
 /// **The strict profile's work.** Within a constant times `N * (lg N + 1)` for a value of size `N`:
 /// finding equal names sorts them, which needs no hashing.
