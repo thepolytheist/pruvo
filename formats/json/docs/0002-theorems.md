@@ -62,7 +62,7 @@ spec outcome that is, by plain recursion, so "the same value" is an equality.
 ### 4. The proof (added with the parser)
 
 - `parse::parse` meets `parse_contract`: T5, T6, T7 and T4b, for every input and depth limit.
-  `unique::lemma_value_unique` proves `value_unique`. `strict_contract` is still to be proven.
+  `unique::lemma_value_unique` proves `value_unique`. `strict::strict` meets `strict_contract`.
 - **`PARSE_WORK_C` is 16**, now frozen. The proof gives at most `10 * length + 5` steps.
 - **How it goes.** One loop reads the characters with the open arrays and objects on its own stack. Its
   invariant (`state::exact`) says that the values the rest of the text can still complete are exactly
@@ -71,6 +71,10 @@ spec outcome that is, by plain recursion, so "the same value" is an equality.
   has its own proof by the same steps.
 - **Past the depth limit** the parser reads on, because text that is not JSON is reported as that
   first, but it stores nothing more. No value deeper than the limit is ever built.
+- **`STRICT_WORK_C` is 16** too, now frozen.
+- **The strict profile** walks the value with a list of what is left to check, so nesting uses no call
+  stack here either. Repeated names are found by merge sorting each object's names: two equal names
+  meet in some merge, and if none do, the names are in strictly increasing order.
 
 ## Alternatives considered
 

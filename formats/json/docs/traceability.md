@@ -6,9 +6,9 @@ Update this file in the same PR as any change to the spec. The modules are those
 examples in `interp/examples.rs`.
 
 The parser (`formats/json/parser/`) is proven to give the outcome of `outcome::spec_result`, so it
-implements every row with a `JSON-` or `LIMIT-` rule ID. `parser/tests/parse.rs` has a test named
-after each of those IDs, and `parser/tests/suite.rs` runs JSONTestSuite. The `IJSON-` rows have no
-implementation or test yet.
+implements every row with a `JSON-` or `LIMIT-` rule ID, and its `strict::strict` to give
+`strict::strict_violation`, the `IJSON-` rows. `parser/tests/parse.rs` and `parser/tests/strict.rs`
+have a test named after each ID, and `parser/tests/suite.rs` runs JSONTestSuite.
 
 | Source | Rule | Spec function | Rule ID |
 |---|---|---|---|
