@@ -59,6 +59,9 @@
    tree a caller can misuse stays in glibc's `malloc`.
 3. **The C tree stays in `malloc`.** Nothing of item 8 of decision 0023 changes: `capi` keeps
    calling `malloc`, `calloc` and `free`, and the exported `xmlMalloc` and `xmlFree` stay glibc's.
+   (Since decision 0023's amendment of 2026-12-27 on the document's blocks, the tree lives in blocks
+   of Rust's allocator unless `XML_PARSE_NODICT` is given. What a caller may `xmlFree` stays
+   glibc's.)
 4. **Fuzzing builds keep the system allocator.** The `capi` and `preload` targets
    (`fuzz/mutation/`, `.clusterfuzzlite/`) build `pruvo-ffi` with `default-features = false`, so
    AddressSanitizer still sees every allocation. The spec, the parser and `pruvo-ffi-core` do

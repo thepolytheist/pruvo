@@ -25,16 +25,17 @@ them without exporting this library's functions over libxml2's. This crate re-ex
 - `src/capi/`: everything that touches C memory, and the only module allowed `unsafe` code: the
   entry points `xmlReadMemory`, `xmlReadFile`,
   `xmlParseDoc`, `pruvoReadMemoryBudget` and `xmlDocGetRootElement` (`read.rs`), the C tree built
-  from the model by the sink of `tree::walk` that only allocates, encodes and links `malloc`ed
-  structs (`build.rs`, decision 0029), the names its nodes share (`names.rs`, decision 0023's
-  amendment), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
+  from the model by the sink of `tree::walk` that only allocates, encodes and links
+  structs (`build.rs`, decision 0029), the blocks it lives in and the names its nodes share
+  (`store.rs`, decision 0023's amendments), `xmlFreeDoc` (`free.rs`), `xmlGetLastError` and
   `xmlResetLastError` (`error.rs`), the allocator variables `xmlMalloc`, `xmlFree` and the rest
   (`alloc.rs`), and the accessors `xmlHasProp`, `xmlGetProp`, `xmlGetNsProp`,
   `xmlNodeGetContent`, `xmlSearchNs` and `xmlSearchNsByHref` (`access.rs`).
 - `src/lib.rs`: Rust's allocator. With the default feature `mimalloc`, Rust's allocations in this
   library (the parser's and the walk's) are mimalloc's ([decision
-  0030](../docs/decisions/0030-rust-allocator.md)); the C tree it returns is still `malloc`'s, so a
-  caller's `xmlFree` and `xmlFreeDoc` are right. The fuzz targets build it with
+  0030](../docs/decisions/0030-rust-allocator.md)); so are the blocks a C tree lives in,
+  which only `xmlFreeDoc` frees, while every string an accessor returns is `malloc`'s, so a caller's
+  `xmlFree` is right. The fuzz targets build it with
   `default-features = false`, on the system allocator, so AddressSanitizer sees every allocation;
   `libpruvo_preload` does not use it. A Rust crate that depends on `pruvo-ffi` with its default
   features gets mimalloc as its whole program's allocator, and one that declares its own global
@@ -79,9 +80,11 @@ options:
 - **No line numbers.** `line` is `0` on every node.
 - **Empty PI data.** libxml2 gives `<?p?>` no content and `<?p ?>` the content `""`; the model does
   not tell them apart, and both get none.
-- **Shared names, but no dictionary.** Nodes with the same name usually share one string, which
-  belongs to the document, but not always, so compare names as strings. `doc->dict` is null. With
-  `XML_PARSE_NODICT` each node has a name of its own, which a caller may free and replace.
+- **The tree's memory is the document's.** Nodes, attributes and their strings live in large blocks
+  that only `xmlFreeDoc` frees, so never pass one to `xmlFree`. With `XML_PARSE_NODICT` each is a
+  `malloc`ed block of its own, which a caller may free and replace.
+- **Shared names, but no dictionary.** Without `XML_PARSE_NODICT`, nodes with the same name usually
+  share one string, but not always, so compare names as strings. `doc->dict` is null.
 - **Without `XML_PARSE_NOENT` or `XML_PARSE_NOCDATA`**, libxml2 keeps entity reference and CDATA
   nodes; this tree never has them.
 

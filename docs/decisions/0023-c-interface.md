@@ -141,8 +141,8 @@ version's, read from its headers.
    `LIBXML_THREAD_ALLOC_ENABLED` is off, holding `malloc`, `malloc`, `realloc`, `free` and
    `strdup`, so a caller's `xmlFree` of a string the
    shim returned is correct. `xmlFreeDoc` frees the whole tree, iteratively, so a deep document
-   cannot overflow the stack. No `xmlDict` is used. As amended, the names of nodes and attributes
-   are the document's, each shared by the nodes that repeat it, unless `XML_PARSE_NODICT` is given.
+   cannot overflow the stack. No `xmlDict` is used. As amended, the tree lives in blocks that are the
+   document's, with each name shared by the nodes that repeat it, unless `XML_PARSE_NODICT` is given.
 
 9. **`unsafe` lives in one module.** `ffi/src/capi/` holds every `extern "C"` function, every
    `#[repr(C)]` struct and every raw pointer. The crate stays `#![deny(unsafe_code)]`, with
@@ -209,7 +209,7 @@ about 99,000 of 148,000. By default libxml2 keeps each name once, in the documen
 now the shim shares names too:
 
 - The names of elements, attributes and PIs belong to the document. It keeps a list of them after
-  its `xmlDoc` (`ShimDoc` in `ffi/src/capi/names.rs`), and `xmlFreeDoc` frees the list. The names
+  its `xmlDoc` (`ShimDoc` in `ffi/src/capi/store.rs`), and `xmlFreeDoc` frees the list. The names
   `"text"` and `"comment"` are static, as in libxml2.
 - A name is looked for among the last ones seen, one in each of 64 slots, and allocated again when it
   is not there. So two nodes with the same name may have different pointers, and a caller compares
@@ -220,3 +220,30 @@ now the shim shares names too:
 - Every other string, and every node and `xmlNs`, is still a block of its own.
 
 The preload is not affected: its trees are libxml2's (decision 0024).
+
+## Amendment: the tree in the document's blocks
+
+*2026-12-27.* Item 8 made every node and string a `malloc`ed block. On the benchmarks' `large-10m`
+that was the largest cost left: `malloc` and `free` took 38% of the time, and the time swung by a
+third with the order in which `free` had left the blocks (sharing a few more strings made `large-10m` 30% faster and
+`ns-10m` 35% slower, with the same number of instructions). So, by default:
+
+- The tree's nodes, attributes, `xmlNs` and strings are carved in order out of a few blocks listed
+  after the `xmlDoc` (`ShimDoc` and `Store` in `ffi/src/capi/store.rs`). The first block is 2 KB,
+  each further one twice the size of the one before, up to 1 MB, and a long string has a block of its
+  own. `xmlFreeDoc` frees the blocks and does not visit the tree.
+- The blocks come from Rust's allocator (decision 0030), since only the shim frees them.
+- A caller must not pass a node, or a string of one, to `xmlFree`. libxml2 already forbids it for
+  names and some contents, which are its dictionary's; here it holds for the whole tree. The shim
+  exports no function that unlinks, frees or edits a node.
+- With `XML_PARSE_NODICT` every struct and string of the tree is a `malloc`ed block of its own, as
+  before, and `xmlFreeDoc` walks the tree. A caller that frees or replaces one must pass it.
+- The document, its `version`, `encoding` and `URL`, its `oldNs`, and every string an accessor
+  returns are `malloc`ed blocks in both cases.
+- Names are shared as in the amendment above, but a name's slot now depends on every character. The
+  first and last characters and the length gave `name` and `note` one slot, and a document that
+  alternates them allocated both every time.
+
+AddressSanitizer does not see a write past one struct into the next inside a block. The `capi` fuzz
+target passes `XML_PARSE_NODICT` in half of its runs, which writes the same structs and strings with
+the same code, each in a block of its own.
