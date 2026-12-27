@@ -222,8 +222,8 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
   loop, or add the fact (for a closure, `wends_fn_at(&f, s, l)`) to the invariant.
 - Verus checks overflow on every `+= 1`. In search loops bounded by `s.len() - t.len()`,
   stop at the last valid index rather than incrementing past it.
-- Run full verifications one at a time (for example during mutation checks): many in a row in
-  one shell can exhaust the container's memory.
+- Run full verifications one at a time (for example during mutation checks): many in one shell
+  can exhaust the container's memory.
 - After a proof passes, check that it can fail: Verus must reject a checker broken on purpose.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in
   verified code; that clippy lint is allowed workspace-wide for this reason.
@@ -254,7 +254,7 @@ behind, fix it in the same PR:
   - settles an open decision: the README's list and `docs/plan.md` §12;
   - breaks a command or a link it shows.
 
-  Keep it a summary: link to the generated reports instead of copying numbers that change.
+  Keep it a summary: link to the generated reports, don't copy their numbers.
 - `AGENTS.md`: the status paragraph under "What this project is", the layout table's row for
   the part you changed, and the commands.
 - `docs/traceability.md`, for every production or constraint added or changed (see the rules
