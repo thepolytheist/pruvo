@@ -65,6 +65,36 @@ pub fn has_char(s: &[u32], c: u32) -> (r: (bool, Ghost<nat>))
     (found, Ghost(s@.len()))
 }
 
+/// Whether two texts are the same: one step per character and one more. No early exit and no branch,
+/// so that the compiler compares several characters at a time.
+pub fn same_chars(a: &[u32], b: &[u32]) -> (r: (bool, Ghost<nat>))
+    ensures
+        r.0 == (a@ == b@),
+        r.1@ <= a@.len() + 1,
+{
+    let n = a.len();
+    if n != b.len() {
+        return (false, Ghost(1));
+    }
+    let mut same = true;
+    let mut i: usize = 0;
+    while i < n
+        invariant
+            i <= n == a@.len() == b@.len(),
+            same == forall|k: int| 0 <= k < i ==> #[trigger] a@[k] == b@[k],
+        decreases n - i,
+    {
+        same &= a[i] == b[i];
+        i += 1;
+    }
+    proof {
+        if same {
+            assert(a@ =~= b@);
+        }
+    }
+    (same, Ghost(n as nat + 1))
+}
+
 /// A character of a text that no stage stops at: a `Char` from the space up to the surrogates that
 /// is no `&`, `<` or `]`. Most characters of a text are.
 pub open spec fn plain(c: u32) -> bool {

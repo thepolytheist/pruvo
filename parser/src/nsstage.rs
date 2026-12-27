@@ -320,9 +320,17 @@ pub fn ns_dtd_stage(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     }
     let (q0, Ghost(c0)) = dt_qname(t, s);
     let (q1, Ghost(c1)) = subset_names(t, s, true);
-    let (q2, Ghost(c2)) = dtd_names(o, true);
     let (n1, Ghost(c3)) = subset_names(t, s, false);
-    let (n2, Ghost(c4)) = dtd_names(o, false);
+    // With no parameter entity read, the DTD as read is the subset as written, whose names were
+    // just checked.
+    let (same, Ghost(cs)) = crate::bulk::same_chars(crate::xresult::subset_text(t, s), o);
+    let (q2, n2, Ghost(c24)) = if same {
+        (q1, n1, Ghost(0nat))
+    } else {
+        let (q2, Ghost(c2)) = dtd_names(o, true);
+        let (n2, Ghost(c4)) = dtd_names(o, false);
+        (q2, n2, Ghost(c2 + c4))
+    };
     let (n3, Ghost(c5)) = nc_walk(t, &s.body);
     proof {
         assert forall|x0: Seq<u32>, i0: int, j0: int| #[trigger] split_at(t@, x0, i0, j0) implies x0 == x && i0 == i && j0
@@ -334,7 +342,7 @@ pub fn ns_dtd_stage(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         reveal(crate::uniqueatt::mulc);
         assert(c5 <= 20 * t@.len() + 21);
     }
-    (q0 && q1 && q2, n1 && n2 && n3, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + 1))
+    (q0 && q1 && q2, n1 && n2 && n3, Ghost(c0 + c1 + c3 + cs + c24 + c5 + 1))
 }
 
 } // verus!

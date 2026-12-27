@@ -8,6 +8,7 @@ use crate::dtdb::DtdRest;
 use crate::gerts::GeNames;
 use crate::pstep::Tabs;
 use crate::pwalk::Walked;
+use crate::rgraph::RGraph;
 use crate::skeleton::Skeleton;
 #[cfg(verus_only)]
 use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
@@ -235,7 +236,8 @@ proof fn lemma_walk_cost(
 /// What building the walk's tables may cost on the document `t` with the skeleton `s` and the
 /// expansion stage's state `x`, the default values reading `ssz` of replacement texts: the
 /// default-value roots, the type table, the default table (`dntab::dnt_cost`), the groups' element
-/// types and orders, and the replacement texts' events.
+/// types and orders, and the lookups of the texts' references. The replacement texts' events come with
+/// the graph (`rgraph::build_graph`).
 pub open spec fn ts_cost(t: Seq<u32>, s: Skeleton, x: XState, ssz: int) -> int {
     let o = x.o@;
     let d = x.d;
@@ -250,8 +252,7 @@ pub open spec fn ts_cost(t: Seq<u32>, s: Skeleton, x: XState, ssz: int) -> int {
         crate::dfltmeas::dmeas_bound(d.ge.gnm@.len() as nat, lt, tv.len(), crate::rgraph::rw(ro, ro.len() as int), o.len() as int),
         lt,
         ssz,
-    ) + 2 * rs.len() + 1 + crate::dorder::orders_cost(4 * o.len(), rs.len()) + 100 * crate::pframe::rsum(ro, ro.len() as int)
-        + 400 * ro.len() + 1 + lk_cost(t, x)
+    ) + 2 * rs.len() + 1 + crate::dorder::orders_cost(4 * o.len(), rs.len()) + lk_cost(t, x)
 }
 
 /// The lookups of the texts' references (`evlk::all_lks`): the document's and each wrapped
@@ -346,7 +347,7 @@ proof fn lemma_g_ok(g: crate::pframe::G)
 
 /// **The document's tree** (`tree::doc_tree`), for a document the cascade passes through the tree's
 /// limits: the tables of the start tags' attributes (`ttab`, `dntab`, `dorder`) and of the
-/// replacement texts (`pframe::rt_texts`), then the tree walk (`pwalk::tree_walk`) at a depth of
+/// replacement texts (`RGraph`'s `rw`), then the tree walk (`pwalk::tree_walk`) at a depth of
 /// references that every name the DTD reads fits in. The document has a tree, and the walk finds
 /// it. The DTD as read must be short enough for the tables' indices, which the entry point's
 /// input-size check is to establish (decision 0018, step 7).
@@ -459,7 +460,14 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
             #[trigger] dg@[i].atts@[y1]).end by {}
     }
     let (ord, Ghost(c5)) = crate::dorder::group_orders(dg.as_slice());
-    let (rw, Ghost(c6)) = crate::pframe::rt_texts(xg.rts.as_slice());
+    let rw = &xg.gr.rw;
+    proof {
+        assert(crate::pframe::rtw_ok(rw@, xg.rts@)) by {
+            reveal(crate::xoutcome::xstate_ok);
+            reveal(crate::rgraph::path_ctx);
+            reveal(crate::pframe::rtx_ok);
+        }
+    }
     // Each text's lookups of its references, made once: the document element's through those
     // `docroots::doc_roots` made (`XGraph`'s `spans` and `rs`).
     proof {
@@ -499,7 +507,7 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         (xg.spans.as_slice(), xg.rs.as_slice(), s.body.el_start),
     );
     let f0 = d.ge.gk.len() + 5;
-    let XGraph { rts, gn, gr: _, unp: _, ext: _, roots: _, rns: _, spans: _, rs: _, dss: _, des: _ } = xg;
+    let XGraph { rts, gn, gr: RGraph { adj: _, ok: _, miss: _, rw }, unp: _, ext: _, roots: _, rns: _, spans: _, rs: _, dss: _, des: _ } = xg;
     let GeNames { names, ids } = gn;
     let DtdRest { sa: _, tr: _, ge, gend: _, gs: _, tv: _ } = d;
     let tb = Tabs { o, tg, tge, dg, dge, vals, ord, nl: names, ids, g: ge, rts, lks };
@@ -598,6 +606,6 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         ;
         assert(c7 <= lk_cost(t@, xx));
     }
-    (w, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + cw), Ghost(work), Ghost(tw), Ghost(ssz))
+    (w, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c7 + cw), Ghost(work), Ghost(tw), Ghost(ssz))
 }
 } // verus!

@@ -371,7 +371,7 @@ pub open spec fn graph_cost(d: &DtdRest, xg: &XGraph) -> int {
     let l = lens(tv);
     let w = rw(xg.rts@, xg.rts@.len() as int);
     210 * l + 3 * tv.len() + 2 * d.ge.gnm@.len() + 4 * sort_bound(3 * l, l) + (10 * clog(xg.gn.names.v@.len() as nat) + 1000) * w
-        + 5 * xg.rts@.len() + 11
+        + 6 * xg.rts@.len() + 11
 }
 
 /// The reference graph over the DTD as read `o` (`XGraph`), from the tables of the budgeted
@@ -769,25 +769,13 @@ pub fn decl_checks(
     (pex, decl, dd, Ghost(rg), Ghost(ns2), Ghost((c0 + c1 + c2 + 1) as nat))
 }
 
-/// The cost of `legal_checks`.
-pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton) -> int {
-    418 * sub_x(t, skel_subset(s)).len() + 12 * (s.body.el_end - s.body.el_start) + 905
-}
-
-/// Legal Character on the internal subset (`r.0`) and on the document element's character
-/// references (`r.1`). The DTD as read is checked where it is held (`rtitems::text_legal_vec`).
-#[verifier::spinoff_prover]
-pub fn legal_checks(t: &[u32], s: &Skeleton) -> (r: (bool, bool, Ghost<nat>))
+/// The internal subset as written, or no text when there is none.
+pub fn subset_text<'a>(t: &'a [u32], s: &Skeleton) -> (r: &'a [u32])
     requires
         skeleton_ok(t@, *s),
     ensures
-        r.0 == int_subset_legal_chars()(sub_x(t@, skel_subset(*s))),
-        r.1 == forall|cs: Seq<RefT>, k: int|
-            #[trigger] element_char_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), cs) && 0 <= k < cs.len()
-                ==> wfc_legal_character(#[trigger] cs[k].1),
-        r.2@ <= legal_cost(t@, *s),
+        r@ == sub_x(t@, skel_subset(*s)),
 {
-    let ghost xs = sub_x(t@, skel_subset(*s));
     proof {
         lemma_skel_parts(t@, *s);
     }
@@ -804,11 +792,44 @@ pub fn legal_checks(t: &[u32], s: &Skeleton) -> (r: (bool, bool, Ghost<nat>))
         None => slice_subrange(t, 0, 0),
     };
     proof {
-        assert(x@ =~= xs);
+        assert(x@ =~= sub_x(t@, skel_subset(*s)));
     }
-    let (lx, Ghost(c0)) = text_legal(x);
+    x
+}
+
+/// The cost of `legal_checks`.
+pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton) -> int {
+    419 * sub_x(t, skel_subset(s)).len() + 12 * (s.body.el_end - s.body.el_start) + 906
+}
+
+/// Legal Character on the internal subset (`r.0`) and on the document element's character
+/// references (`r.1`). The DTD as read `o` is checked where it is held (`rtitems::text_legal_vec`),
+/// which gave `lo`: the subset is not read again when it is the same text, as it is when no
+/// parameter entity is read.
+#[verifier::spinoff_prover]
+pub fn legal_checks(t: &[u32], s: &Skeleton, o: &[u32], lo: bool) -> (r: (bool, bool, Ghost<nat>))
+    requires
+        skeleton_ok(t@, *s),
+        lo == int_subset_legal_chars()(o@),
+    ensures
+        r.0 == int_subset_legal_chars()(sub_x(t@, skel_subset(*s))),
+        r.1 == forall|cs: Seq<RefT>, k: int|
+            #[trigger] element_char_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), cs) && 0 <= k < cs.len()
+                ==> wfc_legal_character(#[trigger] cs[k].1),
+        r.2@ <= legal_cost(t@, *s),
+{
+    proof {
+        lemma_skel_parts(t@, *s);
+    }
+    let x = subset_text(t, s);
+    let (same, Ghost(cs)) = crate::bulk::same_chars(x, o);
+    let (lx, Ghost(c0)) = if same {
+        (lo, Ghost(0nat))
+    } else {
+        text_legal(x)
+    };
     let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end, s.body.events.as_slice());
-    (lx, le, Ghost((c0 + c2 + 1) as nat))
+    (lx, le, Ghost((cs + c0 + c2 + 1) as nat))
 }
 
 /// **A document that meets Entity Declared in expansion meets WFC Entity Declared**: the
@@ -1039,7 +1060,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     }
     let (pex, decl, dd, Ghost(rg), Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d, &xg.spans, &xg, xg.rs.as_slice(), Ghost(bs));
     let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@);
-    let (lx, le, Ghost(c2)) = legal_checks(t, s);
+    let (lx, le, Ghost(c2)) = legal_checks(t, s, o, lo);
     proof {
         reveal(ref_flags_ok);
     }

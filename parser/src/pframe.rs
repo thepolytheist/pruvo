@@ -48,6 +48,7 @@ pub struct RtW {
 /// `r` holds the replacement text `rt` wrapped.
 pub open spec fn rt_text_ok(r: RtW, rt: Seq<u32>) -> bool {
     &&& r.w@ == crate::rtrefs::wrap(rt)
+    &&& pruvo_spec::element::p_element()(r.w@)
     &&& tiles(r.w@, r.evs@, 0, r.w@.len() as int)
     &&& tags_atts(r.w@, r.evs@, r.atts@)
     &&& r.evs@.len() >= 2
@@ -60,6 +61,61 @@ pub open spec fn rtw_ok(rw: Seq<RtW>, rts: Seq<Option<Vec<u32>>>) -> bool {
     &&& forall|j: int| 0 <= j < rw.len() && (#[trigger] rw[j]).ok ==> rts[j] is Some && rt_text_ok(rw[j], rts[j]->Some_0@)
     &&& forall|j: int|
         0 <= j < rw.len() && rts[j] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(rts[j]->Some_0@)) ==> (#[trigger] rw[j]).ok
+}
+
+/// `x` is the replacement text `r` wrapped, read as an element exactly when `r` is [43] `content`.
+pub open spec fn rtw_at(x: RtW, r: Seq<u32>) -> bool {
+    &&& x.ok ==> rt_text_ok(x, r)
+    &&& x.ok == pruvo_spec::element::p_element()(crate::rtrefs::wrap(r))
+}
+
+/// `rtw_ok`, for the contracts of the stages that read the texts one at a time (`lemma_rtx`).
+#[verifier::opaque]
+pub open spec fn rtx_ok(rw: Seq<RtW>, rts: Seq<Option<Vec<u32>>>) -> bool {
+    rtw_ok(rw, rts)
+}
+
+/// The wrapped text of entry `j`.
+pub proof fn lemma_rtx(rw: Seq<RtW>, rts: Seq<Option<Vec<u32>>>, j: int)
+    requires
+        rtx_ok(rw, rts),
+        0 <= j < rts.len(),
+        rts[j] is Some,
+    ensures
+        rw.len() == rts.len(),
+        rtw_at(rw[j], rts[j]->Some_0@),
+{
+    reveal(rtx_ok);
+    assert(rw[j].ok ==> rt_text_ok(rw[j], rts[j]->Some_0@));
+}
+
+/// One more entry's wrapped text.
+pub proof fn lemma_rtx_push(rw: Seq<RtW>, x: RtW, rts: Seq<Option<Vec<u32>>>, j: int)
+    requires
+        0 <= j < rts.len(),
+        rtx_ok(rw, rts.subrange(0, j)),
+        match rts[j] {
+            Some(r) => rtw_at(x, r@),
+            None => !x.ok,
+        },
+    ensures
+        rtx_ok(rw.push(x), rts.subrange(0, j + 1)),
+{
+    reveal(rtx_ok);
+    let a = rts.subrange(0, j);
+    let b = rts.subrange(0, j + 1);
+    let v = rw.push(x);
+    assert forall|i: int| 0 <= i < v.len() && (#[trigger] v[i]).ok implies b[i] is Some && rt_text_ok(v[i], b[i]->Some_0@) by {
+        if i < j {
+            assert(v[i] == rw[i] && a[i] == b[i]);
+        }
+    }
+    assert forall|i: int|
+        0 <= i < v.len() && b[i] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(b[i]->Some_0@)) implies (#[trigger] v[i]).ok by {
+        if i < j {
+            assert(v[i] == rw[i] && a[i] == b[i]);
+        }
+    }
 }
 
 /// What the walk reads: the tree's context, the document text `t` with the document element's
@@ -599,7 +655,7 @@ pub fn take_cd(
     }
 }
 
-// --- The replacement texts, wrapped --------------------------------------------------------------
+// --- A replacement text, wrapped -----------------------------------------------------------------
 
 /// The sum of the lengths of the replacement texts `rts[..n]`.
 pub open spec fn rsum(rts: Seq<Option<Vec<u32>>>, n: int) -> nat
@@ -618,10 +674,9 @@ pub open spec fn rsum(rts: Seq<Option<Vec<u32>>>, n: int) -> nat
 /// **The replacement text `r`, wrapped and read as an element**, kept when it reads as one
 /// whose first event ends after `<a>`; always when `<a>r</a>` is an element. At most
 /// `42 * |r| + 360` steps.
-fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
+pub fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
     ensures
-        res.0.ok ==> rt_text_ok(res.0, r@),
-        pruvo_spec::element::p_element()(crate::rtrefs::wrap(r@)) ==> res.0.ok,
+        rtw_at(res.0, r@),
         res.1@ <= 42 * r@.len() + 360,
 {
     let (w, Ghost(c1)) = crate::rtrefs::wrap_x(r);
@@ -635,6 +690,10 @@ fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
         assert(w@.len() == r@.len() + 7);
         if let Some(k) = e {
             assert(k <= len);
+            if k == len {
+                assert(w@.subrange(0, len as int) =~= w@);
+                assert(pruvo_spec::element::p_element()(w@));
+            }
         }
         assert(c2 <= 40 * len + 56);
         if pruvo_spec::element::p_element()(w@) {
@@ -657,53 +716,6 @@ fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
         }
     }
     (RtW { w, evs, atts, ok }, Ghost(c1 + c2 + 1))
-}
-
-/// **Each replacement text, wrapped and read as an element** (`rt_one`). At most
-/// `100 * rsum + 400 * |rts| + 1` steps.
-pub fn rt_texts(rts: &[Option<Vec<u32>>]) -> (r: (Vec<RtW>, Ghost<nat>))
-    ensures
-        rtw_ok(r.0@, rts@),
-        r.1@ <= 100 * rsum(rts@, rts@.len() as int) + 400 * rts@.len() + 1,
-{
-    let mut rw: Vec<RtW> = Vec::new();
-    let mut j: usize = 0;
-    let ghost mut cost: nat = 1;
-    while j < rts.len()
-        invariant
-            j <= rts@.len(),
-            rw@.len() == j,
-            forall|i: int| 0 <= i < j && (#[trigger] rw@[i]).ok ==> rts@[i] is Some && rt_text_ok(rw@[i], rts@[i]->Some_0@),
-            forall|i: int|
-                0 <= i < j && rts@[i] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(rts@[i]->Some_0@)) ==> (#[trigger] rw@[i]).ok,
-            cost <= 100 * rsum(rts@, j as int) + 400 * j + 1,
-        decreases rts@.len() - j,
-    {
-        let ghost c0 = cost;
-        match &rts[j] {
-            Some(r) => {
-                let (x, Ghost(c1)) = rt_one(r.as_slice());
-                proof {
-                    assert(rsum(rts@, j + 1) == rsum(rts@, j as int) + r@.len());
-                }
-                rw.push(x);
-                proof {
-                    cost = c0 + c1 + 2;
-                }
-            },
-            None => {
-                proof {
-                    assert(rsum(rts@, j + 1) == rsum(rts@, j as int));
-                }
-                rw.push(RtW { w: Vec::new(), evs: Vec::new(), atts: Vec::new(), ok: false });
-                proof {
-                    cost = c0 + 2;
-                }
-            },
-        }
-        j += 1;
-    }
-    (rw, Ghost(cost))
 }
 
 } // verus!

@@ -183,11 +183,11 @@ pub fn root_marks(
     proof {
         reveal(crate::dfltchecks::root_graph_ok);
         assert(path_ctx(&rg.gr, rg.rts@, &rg.g, y, bs));
-        assert(rg.rts@.len() == rg.g.gnm@.len() && rg.g.gnm@.len() < usize::MAX / 2) by {
+        assert(rg.rts@.len() == rg.g.gnm@.len() && rg.g.gnm@.len() < usize::MAX / 2 && crate::pframe::rtx_ok(rg.gr.rw@, rg.rts@)) by {
             reveal(path_ctx);
         }
     }
-    let (src, Ghost(c2)) = node_src(rg.rts.as_slice(), &rg.gn.names);
+    let (src, Ghost(c2)) = node_src(rg.rts.as_slice(), rg.gr.rw.as_slice(), &rg.gn.names);
     let (co, Ghost(c3)) = co_reach_marks(rg.gr.adj.as_slice(), src.as_slice());
     let ghost lg = clog(rg.gn.names.v@.len() as nat);
     let ghost mut cost: int = 0;

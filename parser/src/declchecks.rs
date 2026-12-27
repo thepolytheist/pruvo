@@ -565,7 +565,7 @@ pub open spec fn raw_graph_ok(tr: &Tree, rg: &RawGraph, x1: Seq<u32>, bs: Seq<in
 
 /// The cost of `raw_graph`: the table, the names and their sort, the replacement texts, and the graph.
 pub open spec fn raw_cost(tr: &Tree, n: nat, tv: Seq<Seq<u32>>, rg: &RawGraph) -> int {
-    10 * n + tr.infos@[0].items@.len() + 148 * lens(tv) + 2 * tv.len() + sort_bound(3 * lens(tv), lens(tv)) + (10 * clog(
+    11 * n + tr.infos@[0].items@.len() + 148 * lens(tv) + 2 * tv.len() + sort_bound(3 * lens(tv), lens(tv)) + (10 * clog(
         rg.gn.names.v@.len() as nat,
     ) + 1000) * rw(rg.rts@, rg.rts@.len() as int) + 10
 }
