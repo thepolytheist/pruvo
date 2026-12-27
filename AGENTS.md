@@ -215,7 +215,7 @@ The spec is a security boundary. Treat every change to it as one.
 ## Pins
 
 Every external version, commit and checksum must appear in `PINS.md`. `tests/pins.rs` fails
-if a pin in `Cargo.toml`, `rust-toolchain.toml`, `scripts/`, `oracle/docker/` or
+if a pin in `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `scripts/`, `oracle/docker/` or
 `.github/workflows/` is missing from `PINS.md`. Bump a pin in its own commit, everywhere it
 appears, and upgrade Verus and Rust together.
 
