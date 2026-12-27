@@ -225,9 +225,14 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
 - Run full verifications one at a time (for example during mutation checks): many in a row in
   one shell can exhaust the container's memory.
 - After a proof passes, check that it can fail: break the checker on purpose and confirm
-  Verus rejects it. A proof that cannot fail is not checking anything.
+  Verus rejects it.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in
   verified code; that clippy lint is allowed workspace-wide for this reason.
+
+## Pull requests
+
+Use the PR template, whatever the format. Every PR opens with its `**Needs human review: yes.**`
+or `no.` line and the reason: `yes` for any new or changed spec definition or theorem statement.
 
 ## Pins
 
@@ -272,10 +277,8 @@ were written by the [eli5 skill](https://github.com/thepolytheist/eli5). The fir
 each is a marker, `<!-- eli5:generated commit=<sha> -->`, that records the commit the guide
 describes.
 
-- **Keep them true in the same PR.** If a change makes a guide wrong, fix the guide in the
-  PR that makes the change. For example: a module's role, how parts connect, a command, the
-  oracle's input or verdict contract, or what is specified so far. A guide that is wrong is
-  worse than no guide.
+- **Keep them true in the same PR**, for example on a module's role, how parts connect, a
+  command, the oracle's input or verdict contract, or what is specified so far.
 - **Prefer the skill's `refresh` mode** to editing by hand. It rewrites only the guides whose
   code (or whose callers named under "Where it fits") changed since the commit in the marker.
   When you edit by hand, keep the marker line, and set its commit to `git rev-parse --short

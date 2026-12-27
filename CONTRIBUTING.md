@@ -24,7 +24,10 @@ cargo verus verify --workspace
 - Version and checksum bumps go in their own PR and update [PINS.md](PINS.md).
 - CI must be green: format, clippy, tests, Verus verification, and an agent-ready score of
   100/100 (`scripts/agent-ready.sh`).
-- Fill in the PR template, including whether any proof uses `assume`, `admit()` or
+- Start every PR description with the template's `**Needs human review: yes.**` or `no.` line and
+  its reason, whatever the format. New or changed spec definitions and theorem statements are
+  always `yes`.
+- Fill in the rest of the PR template, including whether any proof uses `assume`, `admit()` or
   `external_body`.
 
 ## Decisions

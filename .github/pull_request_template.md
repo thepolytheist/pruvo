@@ -1,3 +1,5 @@
+**Needs human review: yes / no.** <!-- Keep one, and say why in a sentence. Always "yes" for new or changed spec definitions (any format) or theorem statements: name the files to check and the text to check them against. -->
+
 ## What and why
 
 <!-- What does this change, and why? Link issues, ledger entries or decision records. -->
@@ -18,4 +20,4 @@
 - [ ] `README.md` updated (if a directory or format was added, or the roadmap moved)
 - [ ] `ELI5.md` guides of the parts changed checked, and refreshed if out of date
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
-- [ ] Spec changes were reviewed by a human against the W3C text
+- [ ] New or changed spec definitions were reviewed by a human against the format's standard (W3C text, RFC), or there are none
