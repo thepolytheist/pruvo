@@ -10,8 +10,8 @@ These are the runnable versions of the spec: functions that take real text and a
   `element.rs`, and so on.
 - Called by the [oracle](../../../oracle/ELI5.md) examples (for example `check_expansion`,
   `check_int_subset`, `is_document`) and by the tests in `spec/tests/`.
-- The future verified parser (`parser/`) will be proven equal to the spec, not to these
-  checkers. These are the slow, obviously-correct reference.
+- The verified parser (`parser/`) is proven equal to the spec, not to these checkers, though it
+  reuses their lemmas and result types. These are the slow, obviously-correct reference.
 
 ## What's inside
 
@@ -66,7 +66,7 @@ so that later formats can use them too, and appear here under the same names:
 - `measure.rs`, `t4a.rs`: the proof of theorem T4a, which says that staying within the budget
   really bounds how much expansion can produce.
 - `normalize.rs`, `defaults.rs`, `tags.rs`, `attrs.rs`, `content.rs`, `tree.rs`: the document
-  tree, which is in progress: attribute values, defaults, start tags, an element's
+  tree: attribute values, defaults, start tags, an element's
   attributes, and proofs that each document has only one tree.
 - `treel.rs`, `build.rs`: the tree builder. `treel.rs` restates the tree grammar the way the
   builder reads it (attributes within a fuel bound, only legal character references) and proves
@@ -236,7 +236,7 @@ connecting the limited version to the full one. Search for names ending in `_l` 
 
 - **The proofs only count under Verus.** `cargo test` runs the checkers but doesn't check
   any proof. Run `cargo verus verify` for that.
-- **Size is uneven.** `entities.rs` alone is about 8,600 lines. Read a file's top-of-file
+- **Size is uneven.** `entities.rs` alone is more than 9,000 lines. Read a file's top-of-file
   comment and its `pub fn` signatures before diving in.
 - **Some top-of-file comments lag behind.** For example, `attrs.rs` says it holds only the
   defaults so far, but it also builds an element's whole attribute list (`tag_attributes_of`).

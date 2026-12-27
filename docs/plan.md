@@ -245,8 +245,9 @@ Assumes part-time work (~10–15 hrs/week). Weeks overlap deliberately: ledger w
 
 ## 12. Open decisions
 
-- [ ] Verus vs. Lean (decide end of week 1 spike)
-- [ ] Error-agreement strength for v1 (T7): same rule ID, or reject-only?
-- [ ] Second format for Phase 5
-- [ ] License (suggest MIT OR Apache-2.0 for ecosystem compatibility)
-- [ ] Project name
+- [x] Verus vs. Lean: Verus ([decision 0001](decisions/0001-proof-stack.md))
+- [x] Error-agreement strength for v1 (T7): exact, the same rule ID ([decision 0017](decisions/0017-phase3-theorems.md))
+- [x] Second format for Phase 5: JSON ([decision 0016](decisions/0016-format-roadmap.md))
+- [ ] Third format: TOML 1.1.0 or YAML 1.2.2, decided when JSON is done
+- [x] License: MIT
+- [x] Project name: Pruvo
