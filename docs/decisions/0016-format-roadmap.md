@@ -47,7 +47,8 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
    XML's, is the evidence the plan asks for. *Amended:* JSON is much smaller than XML, so a lower
    total alone shows little. What is recorded is pull requests, proof lines per grammar rule, and
    how much of the core was reused unchanged. XML's baseline is 131 merged pull requests for the
-   spec and its validation (#3 to #133) and 74 for the parser (#144 to #217).
+   spec and its validation (#3 to #133) and 74 for the parser (#144 to #217). The result is
+   [JSON 0003](../../formats/json/docs/0003-effort.md).
 3. **TOML 1.1.0 or YAML 1.2.2** as the third, chosen by a decision record at the end of JSON
    with these criteria: TOML is small and gives a third effort measurement; YAML is larger and of
    more use to the people who rely on Pruvo's ledger, and it tests the parameterized grammars of

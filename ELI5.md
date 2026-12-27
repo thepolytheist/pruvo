@@ -86,7 +86,8 @@ them all.
 - `scripts/`: installers for the pinned Verus, test suites (W3C and JSON), libxml2 and
   JSON's reference parsers; the lxml demo, which
   runs lxml's own tests on the verified parser and writes [`docs/lxml.md`](docs/lxml.md); the
-  benchmarks; the agent-readiness check; and the parser's crate checks (`check-parser.sh`).
+  benchmarks; the agent-readiness check; the parser's crate checks (`check-parser.sh`);
+  and a count of spec and proof lines (`proof-lines.py`).
 - `bench/`: the documents and the small C program that `scripts/bench.sh` uses to time Pruvo
   against libxml2. The results are in [`docs/bench.md`](docs/bench.md).
 - `fuzz/`: differential fuzzing. A generator writes random documents from the XML grammar, the

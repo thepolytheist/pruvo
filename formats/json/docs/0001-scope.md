@@ -94,6 +94,9 @@ first, as XML's does.
 
 ### 6. The milestone is reached when
 
+*Reached 2026-12-27:* the proofs with #273, the campaign with #276, and the effort in
+[record 0003](0003-effort.md).
+
 - the proofs pass in CI, with an empty allowlist;
 - the suite agrees, with its 35 open cases recorded;
 - one fuzzing campaign ends with no untriaged disagreement;
