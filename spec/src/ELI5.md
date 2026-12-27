@@ -11,6 +11,7 @@ This is the XML 1.0 standard rewritten as precise definitions a computer can che
   cannot change what the spec says, so reviewers can concentrate on the files here.
 - The [`oracle`](../../oracle/ELI5.md) runs the checkers, never these definitions directly.
   The definitions are "spec functions", which describe answers but don't run.
+- The parser (`parser/`) is proven to give these definitions' answer too.
 - `spec/tests/` holds example-based tests that call the checkers (for instance
   `tests/tree.rs`). [`docs/traceability.md`](../../docs/traceability.md) maps each W3C
   production and constraint to the definition here that encodes it.
