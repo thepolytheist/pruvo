@@ -16,5 +16,6 @@
 - [ ] `cargo verus verify --workspace` passes (if `core/`, `spec/`, `parser/` or `formats/` changed)
 - [ ] `docs/traceability.md` updated (if a production or constraint changed)
 - [ ] `README.md` updated (if a directory or format was added, or the roadmap moved)
+- [ ] `ELI5.md` guides of the parts changed checked, and refreshed if out of date
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
 - [ ] Spec changes were reviewed by a human against the W3C text

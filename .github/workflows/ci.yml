@@ -51,10 +51,10 @@ jobs:
           # of the log that starts with `::` is a runner command.
           while IFS= read -r -d '' f; do
             # Format, lint and test: anything but documentation. PINS.md and every file in a
-            # directory that tests/pins.rs scans still count, whatever their extension, and so does
-            # README.md, whose layout table tests/readme.rs checks.
+            # directory that tests/pins.rs scans still count, whatever their extension, and so do
+            # README.md and the root ELI5.md, which tests/layout.rs checks.
             case "$f" in
-              PINS.md | README.md | scripts/* | .github/* | oracle/docker/*) rust=true ;;
+              PINS.md | README.md | ELI5.md | scripts/* | .github/* | oracle/docker/*) rust=true ;;
               docs/* | ledger/* | *.md | LICENSE) ;;
               *) rust=true ;;
             esac

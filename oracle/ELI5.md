@@ -49,7 +49,7 @@ rule broken, or `limit` when the document is over the expansion budget (`DEFAULT
 points, which `xmlts_run.py` compares with the test's output file (decision 0013).
 
 **Python scripts → reference parsers:** documents go into `docker run --network none`
-containers (`xmllint` for libxml2, `xmlwf` for expat, `SAX2Count` for Xerces-C). The answer
+containers (`xmllint` for libxml2, `xmlwf` for expat). The answer
 is "rejected" when the exit status is non-zero or the output contains an `error` diagnostic,
 and "accepted" otherwise. Ledger entries 0001 and 0002 explain why diagnostics count.
 `canon_diff.py` instead talks to each image's `pruvo-canon`: hexadecimal bytes in, one line per

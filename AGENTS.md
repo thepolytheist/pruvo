@@ -22,7 +22,8 @@ to give `spec_bytes_result`'s outcome (T5 to T7) within T4b's work bound, for in
 within decision 0022's limits. Phase 4 is under way: the C interface, the lxml demo, the command
 line, the benchmarks and continuous fuzzing exist, and gate G4 waits for the 2× speed target
 ([decision 0026](docs/decisions/0026-benchmarks.md)). Phase 5 has started with JSON
-([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec and theorem statements.
+([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec and its parser, proven equal to
+it; the strict profile, differential fuzzing and the effort record are left.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -66,7 +67,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `cli/` (`pruvo-cli`) | `pruvo-xmllint` (decision 0025): an xmllint-compatible command line in safe Rust, with no libxml2. It reads each file through `pruvo-ffi-core`'s gate and writes `tree::build`'s tree as xmllint 2.15.4 writes it with `--noent --nocdata --dropdtd`; xmllint's options are honored, accepted with nothing to do, or refused (`options.rs`). Its allocator is mimalloc, behind the default feature `mimalloc` (decision 0030). `tests/xmllint.rs` compares its output with the pinned xmllint over the W3C suite, byte for byte once each listed allowance's own difference is undone, records what became of every suite document in `tests/xmllint-verdicts.txt`, and reads every output back as the same tree. The pinned xmllint can also run on the verified parser with the preload (`ffi/README.md`) | no (trusted, tested against xmllint) |
 | `bench/` | The benchmarks against libxml2 (decision 0026): `gen.py` generates the corpus from a fixed seed, `readmem.c` times `xmlReadMemory` and `xmlFreeDoc` when linked against the pinned libxml2 and against `libpruvo_xml`, and `small.txt` fixes the W3C suite documents in the small batch. `ffi/core/examples/bench_parse.rs` times the verified parse alone. `scripts/bench.sh` runs them and writes `docs/bench.md` and `docs/bench.tsv` (`scripts/bench_report.py`), weekly in `.github/workflows/bench.yml`; not a CI gate | no |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
-| `src/`, `tests/` | `pruvo` facade crate; repo-wide tests: `tests/pins.rs` (pins) and `tests/readme.rs` (the README's layout table) | no |
+| `src/`, `tests/` | `pruvo` facade crate; repo-wide tests: `tests/pins.rs` (pins) and `tests/layout.rs` (the README's layout table and the root `ELI5.md` name every directory) | no |
 | `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values and their texts (`value.rs`), the outcome of any input (`outcome.rs`), the profile (`strict.rs`) and the rule IDs (`rules.rs`). `interp/` holds the proofs that the grammar and the values agree, and worked examples. It has no checker: JSON has one implementation, its parser (decision 0016) | yes |
 | `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)). `utf8.rs`, `string.rs` and `number.rs` read the tokens and `parse.rs` is one loop with an explicit stack; `pos.rs`, `cont.rs`, `state.rs` and `unique.rs` are the proof, by what is left to read. `result.rs` and `theorems.rs` hold the result type and the frozen statements. The strict profile's statement is not proven yet. `tests/suite.rs` runs JSONTestSuite (`scripts/fetch-jsontestsuite.sh`) | yes |
 | `formats/json/docs/`, `formats/json/ledger/` | JSON's records, traceability and ledger. Formats after XML have one directory each ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
@@ -112,7 +113,7 @@ Before you say a change is done, run `cargo fmt --all --check`, `cargo clippy` a
 --workspace` (and, for `parser/`, `scripts/check-parser.sh`), and update the docs the change
 makes wrong ([Keeping the docs current](#keeping-the-docs-current)). CI runs all of these plus `scripts/agent-ready.sh` on every push to `main`. On a
 pull request it skips what the change cannot affect: format, lint and tests when only
-documentation changed (Markdown, `docs/`, `ledger/`; `PINS.md`, `README.md` and the directories
+documentation changed (Markdown, `docs/`, `ledger/`; `PINS.md`, `README.md`, the root `ELI5.md` and the directories
 `tests/pins.rs` scans still run them), and Verus unless a workspace crate's Rust source, a
 manifest, Cargo configuration, the toolchain file (either name), the Verus installer or
 `ci.yml` changed (the `changes` job in `.github/workflows/ci.yml`; a moved file counts on both
@@ -239,7 +240,7 @@ behind, fix it in the same PR:
 
 - `README.md`, the project's public summary, whenever a PR:
   - adds, removes or renames a top-level directory or a format under `formats/`: the layout table
-    (`tests/readme.rs` fails if a directory is missing from it or a row has no directory);
+    (`tests/layout.rs` fails if a directory is missing from it or a row has no directory);
   - makes roadmap progress, that is, finishes or starts a gate, a phase step of `docs/plan.md` or
     a format's milestone: the status note and the roadmap's status column;
   - settles an open decision: the README's list and `docs/plan.md` §12;
@@ -253,7 +254,10 @@ behind, fix it in the same PR:
 - The decision record the change carries out: its status, and an amendment where the work
   departed from it.
 - The guides of the part changed: `ffi/README.md`, `fuzz/README.md`, `oracle/README.md`,
-  `ledger/README.md`, and the `ELI5.md` guides (below).
+  `ledger/README.md`.
+- The `ELI5.md` guides. In every PR, check whether one needs a refresh: read the guide of each
+  part the PR touches, and the root guide when a directory, a stage or the roadmap changes
+  ([ELI5 guides](#eli5-guides)).
 - Generated docs: `docs/conformance.md`, `docs/lxml.md` and `docs/bench.md` (with
   `docs/bench.tsv`) are regenerated by their scripts, never edited by hand.
 

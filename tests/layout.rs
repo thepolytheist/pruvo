@@ -1,8 +1,9 @@
-//! Keeps README.md's "Repository layout" table in sync with the directories in the repository.
+//! Keeps README.md's "Repository layout" table and the root ELI5.md in sync with the directories
+//! in the repository.
 //!
-//! If this fails, a directory was added, removed or renamed without its row. Fix the table in
-//! the same PR, and check whether the status note and the roadmap need an update too (AGENTS.md,
-//! "Keeping the docs current").
+//! If one of these fails, a directory was added, removed or renamed without its row or its line.
+//! Fix the doc in the same PR, and check whether the README's status note and roadmap, and the
+//! rest of the guide, need an update too (AGENTS.md, "Keeping the docs current").
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -60,4 +61,16 @@ fn layout_table_lists_every_directory() {
         missing.is_empty() && stale.is_empty(),
         "README.md's layout table: directories without a row {missing:?}, rows without a directory {stale:?}"
     );
+}
+
+/// The guide may name a format's directory as `formats/` and the format: only the top level counts.
+#[test]
+fn root_guide_names_every_directory() {
+    let guide = fs::read_to_string(root().join("ELI5.md")).expect("reading ELI5.md");
+    let missing: Vec<_> = directories()
+        .into_iter()
+        .filter_map(|d| d.split('/').next().map(|top| format!("`{top}/`")))
+        .filter(|name| !guide.contains(name.as_str()))
+        .collect();
+    assert!(missing.is_empty(), "ELI5.md does not name {missing:?}");
 }

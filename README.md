@@ -17,9 +17,10 @@
 > ([docs/lxml.md](docs/lxml.md)). Current work is speed: the target is within 2× of libxml2 on
 > every benchmark, and it is not there yet ([docs/bench.md](docs/bench.md)).
 >
-> JSON, the second format, has started: its spec and the theorem statements for its parser are
-> written ([scope](formats/json/docs/0001-scope.md)). See the [roadmap](#roadmap) for what is
-> done and what is left.
+> JSON, the second format, has a spec and a parser proven to give the spec's outcome for every
+> input, in linear work ([theorems](formats/json/docs/0002-theorems.md)). Its strict profile and
+> differential fuzzing are still to come. See the [roadmap](#roadmap) for what is done and what
+> is left.
 
 ## Why
 
@@ -65,13 +66,13 @@ XML's files are at the root for now. Each later format has its own directory und
 | `ffi/` | Unverified C ABI shim (libxml2-compatible subset) |
 | `preload/` | `LD_PRELOAD` library that puts the verified parser under a stock libxml2 (the lxml demo) |
 | `cli/` | `pruvo-xmllint`, an xmllint-compatible command line |
-| `formats/json/` | JSON (RFC 8259): its spec, parser crate, decision records and ledger |
+| `formats/json/` | JSON (RFC 8259): its spec, verified parser, decision records and ledger |
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | XML's classified disagreement records |
 | `fuzz/` | Grammar- and mutation-based differential fuzzing |
 | `bench/` | Benchmarks against libxml2 |
 | `docs/` | Plan, traceability matrix, decision records, and the conformance, lxml and benchmark reports |
-| `scripts/` | Pinned installers for Verus, libxml2 and the W3C test suite; the lxml demo, benchmarks and repository checks |
+| `scripts/` | Pinned installers for Verus, libxml2 and the W3C and JSON test suites; the lxml demo, benchmarks and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
 
@@ -120,7 +121,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | In progress: the [lxml demo](docs/lxml.md), [benchmarks](docs/bench.md) and continuous fuzzing are running; the 2× speed target is not met |
-| ~30 | Method guide + second format | JSON in progress: spec and theorem statements done, parser under way. The method guide is not started |
+| ~30 | Method guide + second format | JSON in progress: spec, proven parser and conformance suite done; strict profile, differential fuzzing and the effort record to do. The method guide is not started |
 
 After JSON comes TOML or YAML, then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
