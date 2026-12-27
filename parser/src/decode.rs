@@ -194,22 +194,97 @@ fn utf8_first_at(x: &[u8], i: usize) -> (r: Option<(u32, usize)>)
     None
 }
 
+/// A run of `k` ASCII bytes decodes to those bytes, then the rest.
+proof fn lemma_ascii_run(t: Seq<u8>, k: int)
+    requires
+        0 <= k <= t.len(),
+        forall|q: int| 0 <= q < k ==> #[trigger] t[q] < 0x80,
+    ensures
+        utf8_decode(t) == (Seq::new(k as nat, |q: int| t[q] as u32) + utf8_decode(t.subrange(k, t.len() as int)).0, utf8_decode(
+            t.subrange(k, t.len() as int),
+        ).1),
+    decreases k,
+{
+    let r = utf8_decode(t.subrange(k, t.len() as int));
+    let m = Seq::new(k as nat, |q: int| t[q] as u32);
+    if k == 0 {
+        assert(t.subrange(0, t.len() as int) =~= t);
+        assert(m + r.0 =~= r.0);
+    } else {
+        let t1 = t.subrange(1, t.len() as int);
+        assert forall|q: int| 0 <= q < k - 1 implies #[trigger] t1[q] < 0x80 by {
+            assert(t1[q] == t[q + 1]);
+        }
+        lemma_ascii_run(t1, k - 1);
+        assert(t1.subrange(k - 1, t1.len() as int) =~= t.subrange(k, t.len() as int));
+        assert(t[0] < 0x80);
+        assert(utf8_first(t) == Some((t[0] as u32, 1int)));
+        let m1 = Seq::new((k - 1) as nat, |q: int| t1[q] as u32);
+        assert(seq![t[0] as u32] + (m1 + r.0) =~= m + r.0);
+    }
+}
+
+/// The sixteen bytes of `x` from `i`, if they are all ASCII. It does not loop, so it costs one
+/// step; the compiler reads and widens them together.
+#[inline(always)]
+fn ascii16(x: &[u8], i: usize) -> (r: Option<[u32; 16]>)
+    requires
+        i + 16 <= x@.len(),
+    ensures
+        r matches Some(a) ==> a@.len() == 16 && forall|q: int| 0 <= q < 16 ==> x@[i + q] < 0x80 && #[trigger] a@[q] == x@[i + q] as u32,
+{
+    let _n = x.len();
+    let s = vstd::slice::slice_subrange(x, i, i + 16);
+    let ok = (s[0] < 0x80) & (s[1] < 0x80) & (s[2] < 0x80) & (s[3] < 0x80) & (s[4] < 0x80) & (s[5] < 0x80) & (s[6] < 0x80) & (s[7]
+        < 0x80) & (s[8] < 0x80) & (s[9] < 0x80) & (s[10] < 0x80) & (s[11] < 0x80) & (s[12] < 0x80) & (s[13] < 0x80) & (s[14] < 0x80)
+        & (s[15] < 0x80);
+    if ok {
+        proof {
+            assert forall|q: int| 0 <= q < 16 implies s@[q] == #[trigger] x@[i + q] by {}
+        }
+        Some(
+            [
+                s[0] as u32,
+                s[1] as u32,
+                s[2] as u32,
+                s[3] as u32,
+                s[4] as u32,
+                s[5] as u32,
+                s[6] as u32,
+                s[7] as u32,
+                s[8] as u32,
+                s[9] as u32,
+                s[10] as u32,
+                s[11] as u32,
+                s[12] as u32,
+                s[13] as u32,
+                s[14] as u32,
+                s[15] as u32,
+            ],
+        )
+    } else {
+        None
+    }
+}
+
 /// The bytes of `x` from `start` decoded as UTF-8: the spec's `utf8_decode`, with its cost.
 /// The output buffer is allocated once, with room for one character per byte left, since no
 /// sequence is shorter than a byte: that costs one step per byte, and no push grows it. Each
-/// iteration then costs three steps (the iteration, `utf8_first_at`, and the character pushed)
-/// and reads at least one byte; the last, failing one costs two.
+/// iteration reads sixteen ASCII bytes (`ascii16`), for the iteration, the test and two steps a
+/// character, or one character, for three steps (the iteration, `utf8_first_at`, and the character
+/// pushed) and a failed test; the last, failing one costs three.
 pub fn utf8_decode_bytes(x: &[u8], start: usize) -> (r: (Vec<u32>, bool, Ghost<nat>))
     requires
         start <= x@.len(),
     ensures
         (r.0@, r.1) == utf8_decode(x@.subrange(start as int, x@.len() as int)),
-        r.2@ <= 4 * (x@.len() - start) + 2,
+        r.2@ <= 5 * (x@.len() - start) + 3,
 {
     let ghost whole = utf8_decode(x@.subrange(start as int, x@.len() as int));
     let mut out: Vec<u32> = Vec::with_capacity(x.len() - start);
     let ghost mut cost: nat = (x@.len() - start) as nat;
     let mut i = start;
+    let mut next = start;
     while i < x.len()
         invariant
             start <= i <= x@.len(),
@@ -217,13 +292,38 @@ pub fn utf8_decode_bytes(x: &[u8], start: usize) -> (r: (Vec<u32>, bool, Ghost<n
             whole == (out@ + utf8_decode(x@.subrange(i as int, x@.len() as int)).0, utf8_decode(
                 x@.subrange(i as int, x@.len() as int),
             ).1),
-            cost <= (x@.len() - start) + 3 * (i - start),
+            cost <= (x@.len() - start) + 4 * (i - start),
         decreases x@.len() - i,
     {
+        // Sixteen ASCII bytes at a time: one step for the test, and two per character copied. After
+        // a test that fails, the next is sixteen bytes on.
+        if i >= next && x.len() - i >= 16 {
+            if let Some(b) = ascii16(x, i) {
+                let ghost t = x@.subrange(i as int, x@.len() as int);
+                let ghost o0 = out@;
+                let Ghost(cb) = crate::bulk::push_all(&mut out, b.as_slice());
+                proof {
+                    assert forall|q: int| 0 <= q < 16 implies #[trigger] t[q] < 0x80 by {
+                        assert(b@[q] == x@[i + q] as u32);
+                    }
+                    lemma_ascii_run(t, 16);
+                    assert(t.subrange(16, t.len() as int) =~= x@.subrange(i + 16, x@.len() as int));
+                    let m = Seq::new(16, |q: int| t[q] as u32);
+                    assert(b@ =~= m);
+                    let r = utf8_decode(x@.subrange(i + 16, x@.len() as int));
+                    assert(o0 + (m + r.0) =~= out@ + r.0);
+                    cost = cost + cb + 2;
+                }
+                i += 16;
+                continue;
+            }
+            next = i + 16;
+        }
         let ghost t = x@.subrange(i as int, x@.len() as int);
         let first = utf8_first_at(x, i);
         proof {
-            cost = cost + 2;
+            // The iteration, the test above and `utf8_first_at`.
+            cost = cost + 3;
         }
         match first {
             None => {

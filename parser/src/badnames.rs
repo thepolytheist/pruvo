@@ -75,21 +75,7 @@ pub fn push_name(u: &mut Vec<u32>, v: &mut Vec<Att>, t: &[u32], a: usize, b: usi
         c@ <= 2 * (b - a) + 2,
 {
     let start = u.len();
-    let mut j = a;
-    let ghost u0 = u@;
-    while j < b
-        invariant
-            a <= j <= b <= t@.len(),
-            start == u0.len(),
-            u@ == u0 + t@.subrange(a as int, j as int),
-        decreases b - j,
-    {
-        u.push(t[j]);
-        proof {
-            assert(t@.subrange(a as int, j + 1) =~= t@.subrange(a as int, j as int).push(t@[j as int]));
-        }
-        j += 1;
-    }
+    crate::bulk::push_range(u, t, a, b);
     let e = u.len();
     v.push(Att { start, name_end: e, end: e });
     Ghost((2 * (b - a) + 2) as nat)

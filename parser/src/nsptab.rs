@@ -98,23 +98,10 @@ pub fn add_tail(u: &mut Vec<u32>, sp: &mut Vec<Att>, n: &[u32], a: usize) -> (r:
 {
     let ghost u0 = u@;
     let st = u.len();
-    let mut x: usize = a;
-    while x < n.len()
-        invariant
-            a <= x <= n@.len(),
-            st == u0.len(),
-            u@.len() == st + (x - a),
-            u@.subrange(0, st as int) == u0,
-            u@.subrange(st as int, u@.len() as int) == n@.subrange(a as int, x as int),
-        decreases n@.len() - x,
-    {
-        let ghost ub = u@;
-        u.push(n[x]);
-        proof {
-            assert(u@.subrange(0, st as int) =~= ub.subrange(0, st as int));
-            assert(u@.subrange(st as int, u@.len() as int) =~= n@.subrange(a as int, x + 1));
-        }
-        x += 1;
+    crate::bulk::push_range(u, n, a, n.len());
+    proof {
+        assert(u@.subrange(0, st as int) =~= u0);
+        assert(u@.subrange(st as int, u@.len() as int) =~= n@.subrange(a as int, n@.len() as int));
     }
     let s = Att { start: st, name_end: u.len(), end: u.len() };
     let ghost sp0 = sp@;

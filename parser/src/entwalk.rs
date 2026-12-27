@@ -921,6 +921,25 @@ pub fn names_walk(t: &[u32], b: &Body, u: &[u32], v: &[Att], s: &[usize], neg: b
     hide(attribute_in);
     hide(lk);
     hide(lkc);
+    // No name is forbidden: every element meets the constraint.
+    if neg && v.is_empty() {
+        proof {
+            reveal(mulc);
+            reveal(ein);
+            reveal(lk);
+            reveal(lkc);
+            assert(lk(u@, v@, neg) =~= all_names());
+            assert(lkc(u@, v@, neg, att) =~= all_names());
+            lemma_ein_element_in(all_names());
+            crate::nodtd::lemma_all_in(all_names());
+            assert(mulc(wrate(v@.len() as nat), b.el_end - b.el_start) >= 0) by (nonlinear_arith)
+                requires
+                    b.el_end >= b.el_start,
+                    mulc(wrate(v@.len() as nat), b.el_end - b.el_start) == wrate(v@.len() as nat) * (b.el_end - b.el_start),
+            ;
+        }
+        return (true, Ghost(1));
+    }
     let ghost okc = lkc(u@, v@, neg, att);
     let ghost oka = lk(u@, v@, neg);
     let ghost i = b.el_start;

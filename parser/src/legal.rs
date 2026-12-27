@@ -80,7 +80,9 @@ pub proof fn lemma_scan_no_cr(s: Seq<u32>)
     }
 }
 
-/// Whether some `&` in `s` is followed by `#`, in at most `s.len() + 1` steps.
+/// Whether some `&` in `s` is followed by `#`, in at most `s.len() + 1` steps. It
+/// reads the whole text whatever it finds, so the compiler can compare several characters at a
+/// time.
 fn amp_hash(s: &[u32]) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == !no_amp_hash(s@),
@@ -89,20 +91,30 @@ fn amp_hash(s: &[u32]) -> (r: (bool, Ghost<nat>))
     if s.is_empty() {
         return (false, Ghost(1));
     }
+    let mut found = false;
     let mut i: usize = 0;
     while i < s.len() - 1
         invariant
             s@.len() > 0,
-            i <= s@.len(),
-            forall|k: int| 0 <= k < i && k + 1 < s@.len() ==> !(#[trigger] s@[k] == 0x26 && s@[k + 1] == 0x23),
+            i <= s@.len() - 1,
+            found == exists|k: int| 0 <= k < i && k + 1 < s@.len() && #[trigger] s@[k] == 0x26 && s@[k + 1] == 0x23,
         decreases s@.len() - i,
     {
-        if s[i] == 0x26 && s[i + 1] == 0x23 {
-            return (true, Ghost((i + 1) as nat));
+        let hit = (s[i] == 0x26) & (s[i + 1] == 0x23);
+        let ghost f0 = found;
+        found |= hit;
+        proof {
+            if f0 {
+                let k = choose|k: int| 0 <= k < i && k + 1 < s@.len() && #[trigger] s@[k] == 0x26 && s@[k + 1] == 0x23;
+                assert(0 <= k < i + 1 && s@[k] == 0x26 && s@[k + 1] == 0x23);
+            }
+            if hit {
+                assert(s@[i as int] == 0x26 && s@[i + 1] == 0x23);
+            }
         }
         i += 1;
     }
-    (false, Ghost((i + 1) as nat))
+    (found, Ghost((i + 1) as nat))
 }
 
 /// Every character reference of the document element `t[i..j]` is to a legal character
