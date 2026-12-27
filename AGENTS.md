@@ -224,8 +224,7 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
   stop at the last valid index rather than incrementing past it.
 - Run full verifications one at a time (for example during mutation checks): many in a row in
   one shell can exhaust the container's memory.
-- After a proof passes, check that it can fail: break the checker on purpose and confirm
-  Verus rejects it.
+- After a proof passes, check that it can fail: Verus must reject a checker broken on purpose.
 - Explicit `a <= c && c <= b` comparisons are preferred over `RangeInclusive::contains` in
   verified code; that clippy lint is allowed workspace-wide for this reason.
 
@@ -233,6 +232,7 @@ also cover JSON's spec, with the RFC in place of the W3C text, `formats/json/led
 
 Use the PR template, whatever the format. Every PR opens with its `**Needs human review: yes.**`
 or `no.` line and the reason: `yes` for any new or changed spec definition or theorem statement.
+Tick "needed" to match; the reviewer ticks "done" (CI: `scripts/check-pr-review.py`).
 
 ## Pins
 
@@ -283,11 +283,10 @@ describes.
   code (or whose callers named under "Where it fits") changed since the commit in the marker.
   When you edit by hand, keep the marker line, and set its commit to `git rev-parse --short
   HEAD` only after rechecking the whole guide against the code.
-- **New subsystems.** A new top-level folder, or a new part of `spec/src/interp/` that a
-  newcomer would get lost in, needs a guide or at least a line in its parent's "What's
-  inside". Run the skill to add one.
-- **Same rules as the skill.** Claim only what the code shows. Link up to the parent guide
-  instead of restating it. Never overwrite an `ELI5.md` without the marker, because a human
+- **New subsystems.** A new top-level folder, or a confusing new part of `spec/src/interp/`,
+  needs a guide (run the skill) or at least a line in its parent's "What's inside".
+- **Same rules as the skill.** Claim only what the code shows. Link to the parent guide,
+  don't restate it. Never overwrite an `ELI5.md` without the marker, because a human
   wrote it. The skill's `scripts/check.sh --eli5-only <repo>` checks links and markers.
 
 ## Out of scope for v1

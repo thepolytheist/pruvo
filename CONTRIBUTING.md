@@ -26,7 +26,8 @@ cargo verus verify --workspace
   100/100 (`scripts/agent-ready.sh`).
 - Start every PR description with the template's `**Needs human review: yes.**` or `no.` line and
   its reason, whatever the format. New or changed spec definitions and theorem statements are
-  always `yes`.
+  always `yes`. Tick "Human review is needed" to match the line, and leave "Human review is done"
+  to the reviewer. CI checks this (`scripts/check-pr-review.py`), also against the files changed.
 - Fill in the rest of the PR template, including whether any proof uses `assume`, `admit()` or
   `external_body`.
 

@@ -20,4 +20,5 @@
 - [ ] `README.md` updated (if a directory or format was added, or the roadmap moved)
 - [ ] `ELI5.md` guides of the parts changed checked, and refreshed if out of date
 - [ ] No new `assume`, `admit()` or `#[verifier::external_body]`, or each one is listed and justified below
-- [ ] New or changed spec definitions were reviewed by a human against the format's standard (W3C text, RFC), or there are none
+- [ ] Human review is needed before merging (tick exactly when the first line says yes)
+- [ ] Human review is done: checked against the format's standard (W3C text, RFC) (for the reviewer to tick)
