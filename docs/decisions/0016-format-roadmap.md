@@ -1,6 +1,9 @@
 # 0016: The format roadmap after XML
 
-- **Status:** Proposed
+- **Status:** Accepted 2026-12-27, amended the same day: the split is done in two parts, with JSON
+  between them (section 2), JSON has one verified implementation, JSON's edges are settled by its
+  scope record ([formats/json 0001](../../formats/json/docs/0001-scope.md)), and the third
+  format's candidates are updated (section 1). The amendments are marked in the text.
 - **Date:** 2026-12-09
 - **Plan step:** Phase 5 (plan §8): package the method and apply it to more formats. Recorded
   now, while the XML spec is still being validated (Phase 2), so that the work before and during
@@ -36,15 +39,22 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
 
 ### 1. Order
 
-1. **XML** to the end of Phase 3: gate G2, then the verified parser (T1–T7).
+1. **XML** to the end of Phase 3: the verified parser (T1–T7). Reached with #216. *Amended:* JSON
+   starts now, beside the rest of Phase 4 (gate G4's 2× target), and does not wait for it.
 2. **JSON** (RFC 8259) as the measured second format (plan §8.3): small, with a known suite
    (JSONTestSuite) and many reference parsers that disagree on the edges the RFC leaves open
    (duplicate names, number range, lone surrogates, a leading BOM). Its effort, measured against
-   XML's, is the evidence the plan asks for.
-3. **TOML 1.0.0 or YAML 1.2.2** as the third, chosen by a decision record at the end of JSON
+   XML's, is the evidence the plan asks for. *Amended:* JSON is much smaller than XML, so a lower
+   total alone shows little. What is recorded is pull requests, proof lines per grammar rule, and
+   how much of the core was reused unchanged. XML's baseline is 131 merged pull requests for the
+   spec and its validation (#3 to #133) and 74 for the parser (#144 to #217).
+3. **TOML 1.1.0 or YAML 1.2.2** as the third, chosen by a decision record at the end of JSON
    with these criteria: TOML is small and gives a third effort measurement; YAML is larger and of
    more use to the people who rely on Pruvo's ledger, and it tests the parameterized grammars of
    section 3.3. Whichever is not chosen stays on the roadmap.
+   *Amended:* TOML 1.1.0 has replaced 1.0.0. The record also weighs what others have verified
+   since: NASA JPL's [L4YAML](https://nasa-jpl.github.io/L4YAML/) states soundness and
+   completeness for a YAML 1.2.2 parser in Lean.
 4. **HTML** after that, as its own decision, once the algorithm layer of section 3.2 exists. It
    is the strongest test of the claim that Pruvo is a discipline and not a grammar toolkit,
    because it reuses the method and tooling more than the spec machinery.
@@ -54,9 +64,20 @@ when one is needed.
 
 ### 2. Repository layout
 
-One repository (a monorepo), reorganized when XML's Phase 3 is done and before JSON starts
-(plan §8.2, "extract the reusable tooling"), not earlier: the Phase 3 proofs build on
-`spec/` as it is, and moving it under them would churn the proofs for no gain.
+One repository (a monorepo), reorganized in two parts (plan §8.2, "extract the reusable
+tooling"). *Amended:* this record first had the whole split before JSON.
+
+1. **Before JSON: the shared core only.** `spec/src/grammar.rs` and `spec/src/interp/`'s `ends.rs`,
+   `wends.rs`, `grammar.rs` and `depth.rs` (2,958 lines) move to `pruvo-core`. `pruvo-spec`
+   re-exports them under their old paths, so no other XML file changes. In a trial on
+   2026-12-27 the workspace compiled this way; its proofs are checked by the PR that does it.
+   JSON starts in `formats/json/`, and what else it shares (UTF-8 decoding, the general lemmas of
+   `interp/unique.rs`) moves to the core when it uses it.
+2. **After gate G4: XML's own files**, to `formats/xml/`. The spec and the parser are about 197,000
+   lines, and Phase 4's speed work changes them daily; moving them under it would only cause
+   conflicts. Until then XML stays at the root of the repository.
+
+The layout both parts lead to:
 
 ```
 crates/pruvo-core/        combinators, Ends and the matchers, fixpoint/depth, budget patterns
@@ -74,6 +95,11 @@ proofs green. `pruvo-core` may be published as its own crate once it stops chang
 second and third formats will show.
 
 ### 3. Refactoring required, and when
+
+*Amended:* where an item says *at the split*, JSON gets its own form of it from the start, in
+`formats/json/`, and XML's moves in the second part of the split. Item 1 is done (#141). The core
+also needs one change for JSON: `interp/depth.rs` counts nesting by one marker character (`<`),
+and JSON nests in two (`[` and `{`).
 
 These are the changes the later formats need. Each says when it has to happen; those marked
 *before the split* are cheap now and expensive later.
@@ -111,7 +137,9 @@ These are the changes the later formats need. Each says when it has to happen; t
    names and lone surrogates (not I-JSON) are rejected with a rule ID or kept by an extended
    canonical form (duplicates in input order, lone surrogates as `\uXXXX`); numbers that are not
    exactly binary64 are rejected with a rule ID or written in a lossless canonical form
-   (normalized decimal text) instead of JCS's.
+   (normalized decimal text) instead of JCS's. *Amended:* settled by JSON's scope record: the base
+   spec keeps duplicates, lone surrogates and exact numbers, since RFC 8259 §9 requires a parser to
+   accept every text of the grammar, and a strict profile rejects the first two.
 6. **Input layer**, *at the split*: decision 0014's detection and decoding become a
    format-neutral stage with per-format policy: XML's declaration agreement, YAML's UTF-8/16/32
    detection, JSON's UTF-8 only, HTML's input stream preprocessing (newline normalization, NUL
@@ -131,6 +159,10 @@ These are the changes the later formats need. Each says when it has to happen; t
     format adds its own. "One `spec fn` per numbered production" is a grammar rule; HTML's is
     "one function per tokenizer state and insertion mode, transcribed step for step".
 
+11. **One implementation per format** (*added by the amendment*). XML has a reference checker and a
+    parser, each proven equal to the spec. The checker came first, as the oracle of Phase 2. A
+    format small enough to be proven directly, JSON first, has one implementation that is both.
+
 ### 4. Names
 
 The crates take the format in their names (`pruvo-xml-spec`, `pruvo-xml`, `pruvo-json-spec`,
@@ -143,6 +175,8 @@ stays Pruvo; the XML parser is `pruvo-xml` ("pruvoxml" in prose).
   every Verus and Rust upgrade has to move in lockstep across repositories, and a change to the
   core cannot be checked against every format in one CI run. Reconsidered once the core is
   stable and published.
+- **The whole split before JSON**, as this record first had it. The layout would be even from the
+  start, but it moves the files the speed work of gate G4 is changing.
 - **Split now**, before the XML parser. The structure would be right earlier, but it moves the
   code the Phase 3 proofs are about to build on, and the core's real boundary is not known until
   a second format uses it.
@@ -157,7 +191,7 @@ stays Pruvo; the XML parser is `pruvo-xml` ("pruvoxml" in prose).
 
 - Until XML's Phase 3 ends, new code in `spec/src/interp/` keeps XML out of the matcher and its
   lemmas, as it mostly does now, so that the split moves files rather than rewrites them.
-- The split is its own set of PRs after Phase 3: moves first, behaviour unchanged, every proof
+- Each part of the split is its own set of PRs: moves first, behaviour unchanged, every proof
   and the W3C suite output identical, then the generic outcome, oracle and ledger changes.
 - Each later format starts with its own scope decision record, like plan §2 for XML: the
   standard's version or snapshot, what is in scope, and the defined rejection (or, for HTML, the

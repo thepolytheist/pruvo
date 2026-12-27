@@ -63,6 +63,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `bench/` | The benchmarks against libxml2 (decision 0026): `gen.py` generates the corpus from a fixed seed, `readmem.c` times `xmlReadMemory` and `xmlFreeDoc` when linked against the pinned libxml2 and against `libpruvo_xml`, and `small.txt` fixes the W3C suite documents in the small batch. `ffi/core/examples/bench_parse.rs` times the verified parse alone. `scripts/bench.sh` runs them and writes `docs/bench.md` and `docs/bench.tsv` (`scripts/bench_report.py`), weekly in `.github/workflows/bench.yml`; not a CI gate | no |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests such as `tests/pins.rs` | no |
+| `formats/` | Formats after XML, one directory each ([decision 0016](docs/decisions/0016-format-roadmap.md)). So far `formats/json/docs/`, JSON's scope record; XML stays at the root until gate G4 | no code yet |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
 | `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) one over the FFI shim's C entry points under AddressSanitizer (`capi`), and one over the preload library's, linked with the pinned libxml2 and checked against libxml2's own parse (`preload`) | n/a |
 | `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
