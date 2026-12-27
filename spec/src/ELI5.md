@@ -20,7 +20,8 @@ This is the XML 1.0 standard rewritten as precise definitions a computer can che
 Most files are named after a section of the XML standard and hold one definition per
 numbered production, such as `p_element` for production [39]:
 
-- **Building blocks:** `grammar.rs` and `traced.rs` (below), `chars.rs` and `names.rs` (the
+- **Building blocks:** `grammar.rs` (now in [`core/`](../../core/src/grammar.rs), shared with
+  later formats) and `traced.rs` (below), `chars.rs` and `names.rs` (the
   allowed characters and names), `namespaces.rs` (the names of the Namespaces standard: a
   name without a colon, and a name split into prefix and local part; and its four rules about
   which prefixes are declared where, checked over the document tree; which names must be

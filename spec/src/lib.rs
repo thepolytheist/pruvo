@@ -32,7 +32,7 @@ pub mod encoding;
 pub mod entities;
 pub mod entity_decl;
 pub mod expansion;
-pub mod grammar;
+pub use pruvo_core::grammar;
 pub mod interp;
 pub mod model;
 pub mod names;

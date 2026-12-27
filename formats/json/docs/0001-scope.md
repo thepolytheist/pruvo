@@ -1,8 +1,7 @@
 # JSON 0001: Scope and first milestone
 
-- **Status:** Proposed. Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md),
-  which asks each format for a scope record. Keeping duplicate names and lone surrogates, with a
-  separate strict profile, was agreed on 2026-12-27; the rest is for review.
+- **Status:** Accepted 2026-12-27 (#260). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md),
+  which asks each format for a scope record.
 - **Date:** 2026-12-27
 
 ## Context

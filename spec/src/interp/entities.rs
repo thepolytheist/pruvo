@@ -4549,6 +4549,8 @@ pub fn kind_names(x: &[u32], kind: u8) -> (names: Vec<Vec<u32>>)
 }
 
 /// Executable check for `doc_ok(kind, s, x)`.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(30)]
 fn doc_ok_with(s: &[u32], x: &[u32], kind: u8, sa: bool) -> (r: bool)
     requires
         s@.len() < usize::MAX,

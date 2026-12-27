@@ -69,8 +69,8 @@ tooling"). *Amended:* this record first had the whole split before JSON.
 
 1. **Before JSON: the shared core only.** `spec/src/grammar.rs` and `spec/src/interp/`'s `ends.rs`,
    `wends.rs`, `grammar.rs` and `depth.rs` (2,958 lines) move to `pruvo-core`. `pruvo-spec`
-   re-exports them under their old paths, so no other XML file changes. In a trial on
-   2026-12-27 the workspace compiled this way; its proofs are checked by the PR that does it.
+   re-exports them under their old paths, so no other XML file changes. Done on
+   2026-12-27, in `core/` at the root for now; it moves to `crates/` with part 2.
    JSON starts in `formats/json/`, and what else it shares (UTF-8 decoding, the general lemmas of
    `interp/unique.rs`) moves to the core when it uses it.
 2. **After gate G4: XML's own files**, to `formats/xml/`. The spec and the parser are about 197,000

@@ -15,7 +15,9 @@ These are the runnable versions of the spec: functions that take real text and a
 
 ## What's inside
 
-Besides one checker module per spec module, a few files hold shared machinery:
+Besides one checker module per spec module, a few files hold shared machinery. Four of them
+(`wends.rs`, `ends.rs`, `grammar.rs` and `depth.rs`) live in [`core/src/interp/`](../../../core/src/interp/mod.rs),
+so that later formats can use them too, and appear here under the same names:
 
 - `wends.rs`: a generic matcher. For each grammar combinator it computes every place a match
   can end. A checker for a production is then just the production rewritten with these
