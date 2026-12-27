@@ -8,7 +8,8 @@ examples in `interp/examples.rs`.
 The parser (`formats/json/parser/`) is proven to give the outcome of `outcome::spec_result`, so it
 implements every row with a `JSON-` or `LIMIT-` rule ID, and its `strict::strict` to give
 `strict::strict_violation`, the `IJSON-` rows. `parser/tests/parse.rs` and `parser/tests/strict.rs`
-have a test named after each ID, and `parser/tests/suite.rs` runs JSONTestSuite.
+have a test named after each ID, `parser/tests/suite.rs` runs JSONTestSuite, and
+`fuzz/run.py` compares the parser and the strict profile with independent ones.
 
 | Source | Rule | Spec function | Rule ID |
 |---|---|---|---|

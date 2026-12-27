@@ -103,6 +103,18 @@ parsing with no network access. Run them with `docker run --network none`.
 |---|---|
 | Base image for all three | `debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0` (Debian 13.8) |
 
+## JSON reference parsers
+
+What JSON's parser is compared with (`formats/json/fuzz/`). The first two are fetched by commit and
+built by `scripts/fetch-json-refs.sh` into `formats/json/fuzz/build/` (not committed), so git checks
+the content.
+
+| Item | Version | Commit | Source |
+|---|---|---|---|
+| yyjson | `0.13.0` | `6447536015f3d600f3d65323b10976103b337ca7` | https://github.com/ibireme/yyjson |
+| RapidJSON | `master` on 2026-10-29 (its last release, 1.1.0, is from 2016) | `297637bc0a0f00dc504dbc1a47ebdaa577f8ae19` | https://github.com/Tencent/rapidjson |
+| Python's `json` | `3.13` | the interpreter that runs `run.py`, which prints its full version | n/a |
+
 ## lxml demo
 
 Built from source by `scripts/lxml-demo.sh` (decision 0024, item 6) under `target/lxml-demo/`,

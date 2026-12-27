@@ -86,7 +86,9 @@ first, as XML's does.
 2. **Differential fuzzing** against three independent parsers that can report a number's text and
    every duplicate member. The candidates are yyjson, RapidJSON and Python's `json`; each is
    confirmed before it is pinned. The outputs are compared in a lossless form: members in order,
-   normalized decimal numbers, lone surrogates as `\uXXXX`.
+   normalized decimal numbers, lone surrogates as `\uXXXX`. *Amended 2026-12-27:* numbers are
+   compared as written, since all three can report that, and strings as code points. The runner,
+   the contract and the campaigns are in [`fuzz/`](../fuzz/README.md).
 3. **Every short text** over a small alphabet of JSON characters, against the same parsers.
 4. **Mutation checks**: each proof is seen to fail on a checker broken on purpose.
 
