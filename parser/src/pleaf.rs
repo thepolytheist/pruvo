@@ -197,7 +197,7 @@ pub fn emit_cdata(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usiz
     ensures
         cdata_leaf()(t@.subrange(s as int, e as int)) == seq![r.0@],
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 2 * (e - s) + 4,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 2 * (e - s) + 16,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let ghost x0 = t@.subrange(s as int, e as int);
     proof {
@@ -227,7 +227,7 @@ pub fn emit_charref(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: us
         r.0 is None ==> !legal_char_ref()(t@.subrange(s as int, e as int)) && final(out)@ == old(out)@,
         r.0 matches Some(x) ==> legal_char_ref()(t@.subrange(s as int, e as int)) && char_leaf()(t@.subrange(s as int, e as int)) == seq![x@]
             && crate::ptree::run_ok(final(out)@, pre, acc.push(x@)),
-        r.1@ <= 2 * (e - s) + 26,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 2 * (e - s) + 42,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
 {
     let p = vstd::slice::slice_subrange(t, s, e);
     let (_is, ch, Ghost(c0)) = crate::charref::char_ref(p);

@@ -86,6 +86,22 @@ fn generated() {
     }
 }
 
+/// Runs of ASCII longer than the blocks the decoder reads at a time, with something else at each
+/// place in them, valid UTF-8 or not.
+#[test]
+fn long_ascii_runs() {
+    let odd: [&[u8]; 4] = [&[], &[0xC3, 0xA9], &[0xF0, 0x9F, 0x98, 0x80], &[0x80]];
+    for len in [15, 16, 17, 63, 64, 65, 127, 128, 129, 200] {
+        for at in 0..=len {
+            for o in odd {
+                let mut x: Vec<u8> = (0..len).map(|k| 0x20 + (k % 0x5F) as u8).collect();
+                x.splice(at..at, o.iter().copied());
+                agree(&x);
+            }
+        }
+    }
+}
+
 // --- The whole stage: `decl::decode` against `bytes_chars_x` -----------------------------------
 
 use pruvo_parser::decl::decode;

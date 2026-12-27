@@ -138,6 +138,14 @@ pub struct Chars<'a> {
 impl<'a> Chars<'a> {
     /// `v` as a string, or the first value in it that is not a Unicode scalar value.
     pub fn new(v: &'a [u32]) -> Result<Chars<'a>, TreeError> {
+        // Without a branch per character, so the compiler checks several at a time. Most strings
+        // are ASCII: no code point has a bit above the seventh.
+        if v.iter().fold(0, |bits, &c| bits | c) < 0x80 {
+            return Ok(Chars {
+                cps: v,
+                utf8_len: v.len(),
+            });
+        }
         let mut utf8_len = 0;
         for &c in v {
             utf8_len += char::from_u32(c).ok_or(TreeError::NotAChar(c))?.len_utf8();
