@@ -71,10 +71,12 @@ them all.
 - `oracle/`: the comparison harness and the Docker builds of the other parsers.
 - `ledger/`: one file per disagreement between the spec, the test suite and the other
   parsers, each with exactly one classification.
-- `formats/`: the formats after XML. So far JSON: what it covers
+- `formats/`: the formats after XML. First JSON: what it covers
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
   `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
+  TOML is next, and so far has only its proposed scope
+  ([`0001-scope.md`](formats/toml/docs/0001-scope.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that

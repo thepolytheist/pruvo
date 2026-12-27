@@ -69,6 +69,7 @@ XML's files are at the root for now. Each later format has its own directory und
 | `preload/` | `LD_PRELOAD` library that puts the verified parser under a stock libxml2 (the lxml demo) |
 | `cli/` | `pruvo-xmllint`, an xmllint-compatible command line |
 | `formats/json/` | JSON (RFC 8259): its spec, verified parser, differential fuzzing, decision records and ledger |
+| `formats/toml/` | TOML 1.1.0, the third format: its proposed scope, no code yet |
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | XML's classified disagreement records |
 | `fuzz/` | XML's grammar- and mutation-based differential fuzzing |
@@ -125,7 +126,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | In progress: the [lxml demo](docs/lxml.md), [benchmarks](docs/bench.md) and continuous fuzzing are running; the 2× speed target is not met |
 | ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The method guide is not started |
 
-After JSON comes TOML or YAML, then HTML
+After JSON come TOML ([proposed scope](formats/toml/docs/0001-scope.md)), then YAML, then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
@@ -133,7 +134,7 @@ After JSON comes TOML or YAML, then HTML
 - [x] Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md))
 - [x] Error agreement for v1: exact, the same rule ID as the spec ([decision 0017](docs/decisions/0017-phase3-theorems.md))
 - [x] Second format: JSON ([decision 0016](docs/decisions/0016-format-roadmap.md))
-- [ ] Third format: TOML 1.1.0 or YAML 1.2.2, decided when JSON is done
+- [x] Third format: TOML 1.1.0, then YAML 1.2.2 ([decision 0016](docs/decisions/0016-format-roadmap.md))
 - [x] License: MIT
 
 ## License

@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-27, amended the same day: the split is done in two parts, with JSON
   between them (section 2), JSON has one verified implementation, JSON's edges are settled by its
   scope record ([formats/json 0001](../../formats/json/docs/0001-scope.md)), and the third
-  format's candidates are updated (section 1). The amendments are marked in the text.
+  format is TOML 1.1.0, with YAML 1.2.2 after it (section 1). The amendments are marked in the text.
 - **Date:** 2026-12-09
 - **Plan step:** Phase 5 (plan §8): package the method and apply it to more formats. Recorded
   now, while the XML spec is still being validated (Phase 2), so that the work before and during
@@ -56,6 +56,10 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
    *Amended:* TOML 1.1.0 has replaced 1.0.0. The record also weighs what others have verified
    since: NASA JPL's [L4YAML](https://nasa-jpl.github.io/L4YAML/) states soundness and
    completeness for a YAML 1.2.2 parser in Lean.
+   *Decided 2026-12-27 by Mason:* TOML first, then YAML. TOML can start on the core as it is, and
+   its 107 grammar rules, against JSON's 22, test whether the lower effort holds for a larger
+   format. YAML first needs section 3's items 3 and 9. TOML's scope is in
+   [formats/toml 0001](../../formats/toml/docs/0001-scope.md).
 4. **HTML** after that, as its own decision, once the algorithm layer of section 3.2 exists. It
    is the strongest test of the claim that Pruvo is a discipline and not a grammar toolkit,
    because it reuses the method and tooling more than the spec machinery.
