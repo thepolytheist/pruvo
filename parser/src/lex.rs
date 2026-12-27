@@ -46,9 +46,9 @@ use pruvo_spec::interp::grammar::{
     lemma_delimited, lemma_minus_class_lit, lemma_plus_class, lemma_quoted, lemma_star_class,
     lemma_star_without,
 };
+use pruvo_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
 use pruvo_spec::interp::names::lemma_name_grammar;
-use pruvo_spec::interp::names::{is_name_char, is_name_start_char};
 #[cfg(verus_only)]
 use pruvo_spec::interp::pi::{lemma_pi_content, lemma_pi_middle, lemma_xml_any_case};
 #[cfg(verus_only)]
@@ -130,6 +130,20 @@ pub(crate) fn run_end<C: Fn(u32) -> bool>(t: &[u32], i: usize, c: &C, Ghost(p): 
         j += 1;
     }
     (j, Ghost(cost + 1))
+}
+
+/// Production [4a] `NameChar`, by `interp::names::is_name_char`, with the ASCII characters decided
+/// first: the characters that end a name (`>`, `=`, `;`, a space) and the digits fail most of that
+/// function's comparisons.
+pub fn is_name_char(c: u32) -> (r: bool)
+    ensures
+        r == p_name_char(c),
+{
+    if c < 0x80 {
+        (0x61 <= c && c <= 0x7A) || (0x30 <= c && c <= 0x3A) || (0x41 <= c && c <= 0x5A) || c == 0x2D || c == 0x2E || c == 0x5F
+    } else {
+        pruvo_spec::interp::names::is_name_char(c)
+    }
 }
 
 /// Production [3] `S` from `i`: the longest run of white space, if there is one.

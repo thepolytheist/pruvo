@@ -46,7 +46,7 @@ pub fn pi_split(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Ghost<nat>)
     }
     let end = e - 2;
     let mut i = s + 2;
-    while i < end && pruvo_spec::interp::names::is_name_char(t[i])
+    while i < end && crate::lex::is_name_char(t[i])
         invariant
             s + 2 <= i <= end,
             end == e - 2,

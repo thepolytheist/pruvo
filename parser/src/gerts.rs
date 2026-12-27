@@ -25,6 +25,7 @@ use crate::gebinds::{ge_bound, ge_declares};
 use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::getab::{ge_ok, item_text};
+use crate::lex::is_name_char;
 use crate::lex::{rec_entity_value, run_end};
 use crate::rtext::rt_at;
 #[cfg(verus_only)]
@@ -40,7 +41,6 @@ use pruvo_spec::expansion::{replacement_text, rt_item};
 #[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 use pruvo_spec::interp::common::is_space;
-use pruvo_spec::interp::names::is_name_char;
 #[cfg(verus_only)]
 use pruvo_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]

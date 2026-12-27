@@ -8,8 +8,10 @@
 
 mod common;
 
+use pruvo_parser::badnames::Names;
 use pruvo_parser::bind::bind_read;
 use pruvo_parser::declchecks::doc_declared;
+use pruvo_parser::entdecl::find_pos;
 use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
 use pruvo_spec::interp::refscan::{ScX, element_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,16 +38,41 @@ fn both(t: &[u32]) -> Option<(bool, bool)> {
     let (i, j) = (s.body.el_start, s.body.el_end);
     // The element's spans, which `docroots::doc_roots` hands on in the parser.
     let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
-    let (ours, _, _, _) = doc_declared(
+    // Lookups in no names at all, which `doc_declared` makes again in the subset's own.
+    let none = Names {
+        u: Vec::new(),
+        v: Vec::new(),
+        s: Vec::new(),
+    };
+    let (ours, _, _, rg) = doc_declared(
         t,
         i,
         j,
         &sp,
+        (&none, &vec![None; sp.len()]),
         &out.tr,
         out.ge.gk.len(),
         Ghost::assume_new(),
         Ghost::assume_new(),
     );
+    // Lookups in the subset's own names, which it reads again when they are few enough to compare.
+    let nl = &rg.gn.names;
+    let made: Vec<Option<usize>> = sp
+        .iter()
+        .map(|&(_, a, b)| find_pos(&nl.u, &nl.v, &nl.s, &t[i..j], a, b).0)
+        .collect();
+    let (again, _, _, _) = doc_declared(
+        t,
+        i,
+        j,
+        &sp,
+        (nl, &made),
+        &out.tr,
+        out.ge.gk.len(),
+        Ghost::assume_new(),
+        Ghost::assume_new(),
+    );
+    assert_eq!(ours, again, "the lookups handed on change the answer");
 
     // The spec's side, over the subset as written.
     let (ns, rs) = internal_entities_of(x);

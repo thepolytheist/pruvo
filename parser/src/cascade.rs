@@ -222,6 +222,101 @@ proof fn lemma_cb(t: Seq<u32>, s: Skeleton, x: XState, c6: nat, c7: nat)
 {
 }
 
+/// **Expansion, with WFC Entity Declared** (`r.2`) on the document `t` with the skeleton `s`:
+/// expansion checks the document element's references too, so a document within budget meets the
+/// constraint (`xresult::lemma_declared_by_expansion`), and only one that expansion rejects, or
+/// stops at a limit, is walked for it. `r.3` is expansion's cost and `r.4` the walk's.
+#[verifier::spinoff_prover]
+#[allow(clippy::type_complexity)]
+fn expand_x(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<XState>, bool, Ghost<nat>, Ghost<nat>))
+    requires
+        skeleton_ok(t@, *s),
+        pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
+        crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
+    ensures
+        r.0 == spec_expansion_result(t@, b),
+        r.0 is WithinBudget ==> r.1 is Some,
+        r.1 matches Some(x) ==> xstate_ok(t@, *s, b, x),
+        r.2 == wfc_entity_declared()(t@),
+        r.3@ <= crate::xcost::xr_bound(t@, *s, b),
+        r.4@ <= 46 * t@.len() + crate::sortnames::sort_bound(3 * t@.len(), t@.len() as nat) + crate::uniqueatt::mulc(
+            crate::entwalk::wrate(t@.len() as nat),
+            s.body.el_end - s.body.el_start,
+        ) + 156,
+{
+    hide(spec_expansion_result);
+    hide(skeleton_ok);
+    hide(xstate_ok);
+    hide(wfc_entity_declared);
+    hide(pruvo_spec::dtd::wfc_pes_in_internal_subset);
+    hide(crate::dtree::size_ok);
+    hide(crate::xcost::xr_bound);
+    // Entity Declared, when expansion gives it.
+    let (e, st, edv, Ghost(c5)) = if s.doctype.is_none() {
+        crate::ndx::nodtd_expansion(t, s, b)
+    } else {
+        let (e, st, Ghost(c5)) = expansion_state(t, s, b);
+        let edv = match &e {
+            ExpansionResult::WithinBudget => {
+                proof {
+                    lemma_within_declared(t@, *s, b);
+                }
+                Some(true)
+            },
+            _ => None,
+        };
+        (e, st, edv, Ghost(c5))
+    };
+    let (ed, Ghost(cv)) = match edv {
+        Some(v) => {
+            proof {
+                lemma_walk_bound_nonneg(t@, *s);
+            }
+            (v, Ghost(0nat))
+        },
+        None => entity_declared_result(t, s),
+    };
+    (e, st, ed, Ghost(c5), Ghost(cv))
+}
+
+/// A document within budget meets WFC Entity Declared: expansion checks that constraint too.
+#[verifier::spinoff_prover]
+proof fn lemma_within_declared(t: Seq<u32>, s: Skeleton, b: Budget)
+    requires
+        skeleton_ok(t, s),
+        pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
+        spec_expansion_result(t, b) is WithinBudget,
+    ensures
+        wfc_entity_declared()(t),
+{
+    hide(skeleton_ok);
+    hide(wfc_entity_declared);
+    hide(p_document);
+    hide(pruvo_spec::expansion::entities_declared);
+    hide(pruvo_spec::dtd::wfc_pes_in_internal_subset);
+    assert(pruvo_spec::expansion::entities_declared()(t));
+    assert(pruvo_spec::interp::entities::constraint(5) == pruvo_spec::expansion::entities_declared()) by {
+        reveal(pruvo_spec::interp::entities::constraint);
+    }
+    crate::xresult::lemma_declared_by_expansion(t, s);
+}
+
+/// Entity Declared's walk has a bound that is not negative, so leaving it out is within it.
+proof fn lemma_walk_bound_nonneg(t: Seq<u32>, s: Skeleton)
+    requires
+        skeleton_ok(t, s),
+    ensures
+        crate::uniqueatt::mulc(crate::entwalk::wrate(t.len() as nat), s.body.el_end - s.body.el_start) >= 0,
+{
+    let el = s.body.el_end - s.body.el_start;
+    let a = crate::entwalk::wrate(t.len() as nat);
+    assert(crate::uniqueatt::mulc(a, el) >= 0) by (nonlinear_arith)
+        requires
+            el >= 0,
+            crate::uniqueatt::mulc(a, el) == a * el,
+    ;
+}
+
 /// **The cascade through `OUT-OF-SCOPE-UNREAD-ENTITY`** on the document `s0`, whose line ends are
 /// normalized in `t`, under the budget `b`: where it stops is `upto_oos`. When it does not stop, it
 /// hands on the skeleton and the expansion stage's state, and the document passes the XML 1.0
@@ -284,26 +379,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     // Check A's checks all run; the first that fails, in the spec's order, decides.
     let (etm, Ghost(c1)) = type_match_result(t, &s);
     let (ua, Ghost(c2)) = unique_att_result(t, &s);
-    // Without a document type declaration, Entity Declared is read off expansion's own check of
-    // the document element's references, below.
     let nd = s.doctype.is_none();
-    let (ed, Ghost(c3)) = if nd {
-        proof {
-            let el = s.body.el_end - s.body.el_start;
-            assert(el >= 0) by {
-                reveal(skeleton_ok);
-            }
-            let a = crate::entwalk::wrate(t@.len() as nat);
-            assert(crate::uniqueatt::mulc(a, el) >= 0) by (nonlinear_arith)
-                requires
-                    el >= 0,
-                    crate::uniqueatt::mulc(a, el) == a * el,
-            ;
-        }
-        (true, Ghost(0nat))
-    } else {
-        entity_declared_result(t, &s)
-    };
     // Without a document type declaration nothing is bound, so the three kind constraints hold
     // (decision 0027): the walk that checks them is left out.
     let (pe, ne, nl, Ghost(c4)) = if nd {
@@ -324,6 +400,18 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
         (true, true, true, Ghost(0nat))
     } else {
         kind_results(t, &s)
+    };
+    // Entity Declared comes next in the order, but expansion checks the same references: when the
+    // three kind constraints hold it is read off expansion below, and only a document expansion
+    // rejects is walked for it.
+    let later = pe && ne && nl;
+    let (ed, Ghost(c3)) = if later {
+        proof {
+            lemma_walk_bound_nonneg(t@, s);
+        }
+        (true, Ghost(0nat))
+    } else {
+        entity_declared_result(t, &s)
     };
     let ghost ca = c0 + c1 + c2 + c3 + c4 + 1;
     proof {
@@ -347,24 +435,16 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     if !nl {
         return (Upto { stop: Some(Stop::Rule(Rule::WfcNoLtInAttributeValues)), skel: Some(s), st: None }, Ghost(ca));
     }
-    let (e, st, Ghost(c5)) = if nd {
-        let (e, st, edv, Ghost(c5)) = crate::ndx::nodtd_expansion(t, &s, b);
-        // Entity Declared comes before the three kind constraints, which hold here, and before
-        // expansion; expansion's check of the references gives it, or else the walk does.
-        let (edok, Ghost(cv)) = match edv {
-            Some(v) => (v, Ghost(0nat)),
-            None => entity_declared_result(t, &s),
-        };
-        proof {
-            lemma_ca(t@, s, c1, c2, cv, c4);
-        }
-        if !edok {
-            return (Upto { stop: Some(Stop::Rule(Rule::WfcEntityDeclared)), skel: Some(s), st: None }, Ghost(ca + cv + c5));
-        }
-        (e, st, Ghost(c5 + cv))
-    } else {
-        expansion_state(t, &s, b)
-    };
+    // Entity Declared comes before the three kind constraints, which hold here, and before
+    // expansion's own rules and limits.
+    let (e, st, edok, Ghost(c5), Ghost(cv)) = expand_x(t, &s, b);
+    proof {
+        lemma_ca(t@, s, c1, c2, cv, c4);
+    }
+    if !edok {
+        return (Upto { stop: Some(Stop::Rule(Rule::WfcEntityDeclared)), skel: Some(s), st: None }, Ghost(ca + cv + c5));
+    }
+    let ghost c5 = c5 + cv;
     match e {
         ExpansionResult::NotWellFormed(rule) => {
             return (Upto { stop: Some(Stop::Rule(rule)), skel: Some(s), st: None }, Ghost(ca + c5));

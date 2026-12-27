@@ -75,6 +75,7 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
             &gn.ids,
             &out.ge,
             Ghost::assume_new(),
+            None,
         );
         let (se, _, _) = elem_meas(
             t,

@@ -19,6 +19,7 @@ use crate::decls::{lemma_name_starts, lemma_s_then};
 use crate::decls::{lemma_name_then, lemma_s_span, ws_to};
 #[cfg(verus_only)]
 use crate::element::starts_outside;
+use crate::lex::is_name_char;
 #[cfg(verus_only)]
 use crate::lex::longest_run;
 use crate::lex::run_end;
@@ -41,9 +42,9 @@ use pruvo_spec::interp::common::is_space;
 use pruvo_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
 use pruvo_spec::interp::names::lemma_name_grammar;
-use pruvo_spec::interp::names::{is_name_char, is_name_start_char};
 #[cfg(verus_only)]
 use pruvo_spec::interp::nsnames::{lemma_cp_n_fixpoint, lemma_cp_name};
 #[cfg(verus_only)]

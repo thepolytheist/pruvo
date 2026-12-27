@@ -618,6 +618,7 @@ pub open spec fn dflt_decl_cost(t: Seq<u32>, s: Skeleton, d: &DtdRest, rr: int) 
 /// Where WFC Entity Declared applies (`r.0` says it does not), and Entity Declared over the
 /// subset's own declarations, on the document element's references `r.4` (`r.1`) and on the
 /// subset's own default values (`r.2`), with the graph over the subset's own declarations (`r.3`).
+/// `look` is the element's references looked up before in the names of the DTD as read.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
 pub fn decl_checks(
@@ -627,6 +628,7 @@ pub fn decl_checks(
     Ghost(o): Ghost<Seq<u32>>,
     d: &DtdRest,
     sp: &crate::rtrefs::Spans,
+    look: (&Names, &[Option<usize>]),
 ) -> (r: (
     bool,
     bool,
@@ -641,6 +643,7 @@ pub fn decl_checks(
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
         rest_ok(t@, *s, b, o, d),
         crate::rtrefs::el_spans(t@.subrange(s.body.el_start as int, s.body.el_end as int), sp@),
+        crate::rgraph::rs_ok(look.0, t@.subrange(s.body.el_start as int, s.body.el_end as int), sp@, look.1@),
     ensures
         r.0 == (!skel_sa(t@, *s) && !skel_dg(t@, *s)),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), r.4@),
@@ -656,6 +659,9 @@ pub fn decl_checks(
     hide(atts_with_refs);
     hide(declared_all);
     hide(atts_ok);
+    hide(crate::rgraph::rs_ok);
+    hide(crate::rtrefs::el_spans);
+    hide(element_refs);
     let ghost tv = d.tv@;
     let i = s.body.el_start;
     let j = s.body.el_end;
@@ -668,7 +674,7 @@ pub fn decl_checks(
     proof {
         assert(crate::rawtab::root_ok(&d.tr, d.ge.gnm@, tv));
     }
-    let (decl, Ghost(ns2), Ghost(c1), rg) = doc_declared(t, i, j, sp, &d.tr, n, d.ge.gnm, d.tv);
+    let (decl, Ghost(ns2), Ghost(c1), rg) = doc_declared(t, i, j, sp, look, &d.tr, n, d.ge.gnm, d.tv);
     // Where the constraint does not apply, its default-value part decides nothing: skip it.
     let (dd, Ghost(c2)) = if pex {
         (true, Ghost(0nat))
@@ -742,6 +748,43 @@ pub fn legal_checks(t: &[u32], s: &Skeleton) -> (r: (bool, bool, Ghost<nat>))
     let (lx, Ghost(c0)) = text_legal(x);
     let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end);
     (lx, le, Ghost((c0 + c2 + 1) as nat))
+}
+
+/// **A document that meets Entity Declared in expansion meets WFC Entity Declared**: the
+/// document element's own references are among those expansion reaches (`declared_all`).
+#[verifier::spinoff_prover]
+pub proof fn lemma_declared_by_expansion(t: Seq<u32>, s: Skeleton)
+    requires
+        skeleton_ok(t, s),
+        wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
+        constraint(5)(t),
+    ensures
+        pruvo_spec::entities::wfc_entity_declared()(t),
+{
+    hide(declared_all);
+    hide(skel_sa);
+    hide(skel_dg);
+    hide(pruvo_spec::entities::wfc_entity_declared);
+    hide(pruvo_spec::entities::element_in);
+    let x = sub_x(t, skel_subset(s));
+    let i = s.body.el_start as int;
+    let j = s.body.el_end as int;
+    lemma_skel_parts(t, s);
+    assert(doc_split_raw(t, x, i, j));
+    crate::entexempt::lemma_wfc_ed(t, s);
+    lemma_declaring_skel(t, s);
+    pruvo_spec::interp::refscan::lemma_refs_scan();
+    let ns = pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, t.subrange(i, j)).1;
+    assert(element_refs()(t.subrange(i, j), ns));
+    lemma_parts_ok(5, t, x, i, j, ns);
+    if skel_sa(t, s) || skel_dg(t, s) {
+        let dn = pruvo_spec::entities::declared_names(x);
+        assert forall|k: int| 0 <= k < ns.len() implies dn(#[trigger] ns[k].1) by {
+            reveal(declared_all);
+            assert(crate::docroots::root_reach(x, ns, ns[k].0, ns[k].1));
+        }
+        crate::refsin::lemma_element_in_refs(dn, t.subrange(i, j), ns);
+    }
 }
 
 // --- The eight constraints -------------------------------------------------------------------------
@@ -933,7 +976,7 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     proof {
         reveal(xroots_ok);
     }
-    let (pex, decl, dd, rg, Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d, &xg.spans);
+    let (pex, decl, dd, rg, Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d, &xg.spans, (&xg.gn.names, xg.rs.as_slice()));
     let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@);
     let (lx, le, Ghost(c2)) = legal_checks(t, s);
     proof {

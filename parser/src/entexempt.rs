@@ -10,6 +10,7 @@ use crate::entnames::isw_piece;
 #[cfg(verus_only)]
 use crate::entnames::lemma_isw_iff;
 use crate::entnames::no_peref;
+use crate::lex::is_name_char;
 use crate::lex::run_end;
 #[cfg(verus_only)]
 use crate::lex::{longest_run, one_end};
@@ -56,7 +57,6 @@ use pruvo_spec::interp::common::is_space;
 use pruvo_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
 use pruvo_spec::interp::grammar::lemma_delimited;
-use pruvo_spec::interp::names::is_name_char;
 #[cfg(verus_only)]
 use pruvo_spec::interp::prolog_layout::{kv, quoted};
 #[cfg(verus_only)]

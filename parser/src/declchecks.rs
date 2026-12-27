@@ -731,10 +731,23 @@ pub fn raw_graph(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv
 /// replacement texts of the internal subset's own declarations `tv[0]`** (`declared_all`), with
 /// `res.1` the element's references and `res.3` the graph over the subset as written (`raw_graph`),
 /// whose size bounds the cost. The graph, the search from the element's references, and the two checks.
+/// `look` holds the element's references looked up before in another list of names, the DTD as
+/// read's: when the subset's own is the same list, as it is when no parameter entity declares
+/// one, those lookups are read again.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
-pub fn doc_declared(t: &[u32], i: usize, j: usize, sp: &Spans, tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+pub fn doc_declared(
+    t: &[u32],
+    i: usize,
+    j: usize,
+    sp: &Spans,
+    look: (&crate::badnames::Names, &[Option<usize>]),
+    tr: &Tree,
+    n: usize,
+    Ghost(gnm): Ghost<Seq<Seq<u32>>>,
+    Ghost(tv): Ghost<Seq<Seq<u32>>>,
+) -> (res: (
     bool,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
@@ -744,6 +757,7 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, sp: &Spans, tr: &Tree, n: usi
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
         crate::rtrefs::el_spans(t@.subrange(i as int, j as int), sp@),
+        crate::rgraph::rs_ok(look.0, t@.subrange(i as int, j as int), sp@, look.1@),
         tree_in(tr, gnm, tv),
         n == gnm.len(),
     ensures
@@ -772,8 +786,19 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, sp: &Spans, tr: &Tree, n: usi
         lemma_refs_scan();
         assert(element_refs()(el@, ns));
     }
-    // Each reference looked up once, the lookups read again by `refs_declared_rs`.
-    let (roots, rs, Ghost(c2)) = crate::rgraph::span_nodes_rs(el, sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1));
+    // Each reference looked up at most once, the lookups read again by `refs_declared_rs`.
+    let (same, Ghost(cs)) = crate::rgraph::same_names(look.0, &rg.gn.names, el.len());
+    proof {
+        if same {
+            crate::rgraph::lemma_rs_same(look.0, &rg.gn.names, el@, sp@, look.1@);
+        }
+    }
+    let made = if same {
+        Some(look.1)
+    } else {
+        None
+    };
+    let (roots, rs, Ghost(c2)) = crate::rgraph::span_nodes_rs(el, sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1), made);
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < rg.gr.adj@.len() by {
             reveal(path_ctx);
@@ -819,10 +844,10 @@ pub fn doc_declared(t: &[u32], i: usize, j: usize, sp: &Spans, tr: &Tree, n: usi
         assert(roots@.len() <= l);
         let w = rw(rg.rts@, rg.rts@.len() as int);
         assert((10 * lg + 805) * w + 2 * w == (10 * lg + 807) * w) by (nonlinear_arith);
-        assert(c0 + c1 + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 10 * l + (10 * lg + 807) * w + 11
+        assert(c0 + c1 + cs + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 10 * l + (10 * lg + 807) * w + 11
             * n + 10);
     }
-    let res = (ok, Ghost(ns), Ghost((c0 + c1 + c2 + c3 + c4 + c5 + 1) as nat), rg);
+    let res = (ok, Ghost(ns), Ghost((c0 + c1 + cs + c2 + c3 + c4 + c5 + 1) as nat), rg);
     proof {
         assert(raw_graph_ok(tr, &res.3, x1, bs, gnm, tv));
     }

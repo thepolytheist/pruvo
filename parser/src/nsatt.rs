@@ -13,6 +13,7 @@ use crate::attlist::{
 use crate::decls::{lemma_s_class, ws_to};
 #[cfg(verus_only)]
 use crate::element::starts_outside;
+use crate::lex::is_name_char;
 #[cfg(verus_only)]
 use crate::lex::one_end;
 use crate::lex::{has_at, run_end};
@@ -41,7 +42,6 @@ use pruvo_spec::interp::common::is_space;
 use pruvo_spec::interp::common::value_piece;
 #[cfg(verus_only)]
 use pruvo_spec::interp::entities::lemma_mid;
-use pruvo_spec::interp::names::is_name_char;
 #[cfg(verus_only)]
 use pruvo_spec::interp::nsnames::{lemma_reference_name, ncm, qm};
 #[cfg(verus_only)]
