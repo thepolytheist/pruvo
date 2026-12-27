@@ -69,6 +69,60 @@ pub proof fn lemma_sort_mono(w1: nat, m1: nat, w2: nat, m2: nat)
     ;
 }
 
+/// **Attributes Unique at a tag** (NS §6.3) with the attributes `atts`, in the scope `(env, cur)`
+/// that stands for `e`: no two keys of expanded names are the same (`nsuniq`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+fn unique_at(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX], Ghost(n): Ghost<Seq<u32>>, Ghost(e): Ghost<Seq<Binding>>) -> (r: (
+    bool,
+    Ghost<nat>,
+))
+    requires
+        tab_ok(tb),
+        tab_ok(ut),
+        ut.v@.len() < UMAX,
+        env_ok(env@, cur@, tb.v@.len()),
+        uids_ok(ut, env@),
+        e == envv(tb.u@, tb.v@, env@),
+        atts_ok(tb, attxs(atts@)),
+    ensures
+        r.0 == pruvo_spec::namespaces::nsc_attributes_unique_at(e, n, attxs(atts@)),
+        r.1@ <= key_cost(tb.v@.len() as nat, attxs(atts@), atts@.len() as int) + sort_bound(
+            (ksz(attxs(atts@), atts@.len() as int) + 2 * atts@.len()) as nat,
+            atts@.len(),
+        ) + ksz(attxs(atts@), atts@.len() as int) + 4 * atts@.len() + 3,
+{
+    hide(env_ok);
+    hide(tab_ok);
+    hide(atts_ok);
+    hide(uids_ok);
+    hide(crate::nsuniq::keys_ok);
+    hide(crate::atts::names_distinct);
+    hide(pruvo_spec::namespaces::nsc_attributes_unique_at);
+    hide(key_cost);
+    hide(ksz);
+    hide(sort_bound);
+    hide(wrange);
+    hide(envv);
+    let ghost a = attxs(atts@);
+    let ghost l = atts@.len() as int;
+    let (kt, ks, Ghost(idx), Ghost(c3)) = crate::nsuniq::att_keys(tb, ut, env, cur, atts, Ghost(e));
+    proof {
+        assert(crate::sortnames::spans_ok(kt@, ks@, 0, ks@.len() as int)) by {
+            reveal(crate::nsuniq::keys_ok);
+        }
+        assert(crate::nsptab::strict(ut.u@, ut.v@)) by {
+            reveal(tab_ok);
+        }
+    }
+    let (ok, Ghost(c4)) = crate::sortnames::distinct_names(kt.as_slice(), ks.as_slice(), 0, ks.len());
+    proof {
+        crate::nsuniq::lemma_keys_unique(ut.u@, ut.v@, e, n, a, kt@, ks@, idx);
+        lemma_sort_mono(wrange(ks@, 0, ks@.len() as int), ks@.len(), (ksz(a, l) + 2 * a.len()) as nat, a.len());
+    }
+    (ok, Ghost(c3 + c4))
+}
+
 /// **The four namespace constraints at a start tag** named `n` with the attributes `atts`, in the
 /// scope `(env, cur)` that stands for `e0`: the tag's declarations are bound, so that the scope
 /// stands for `e0 + decls_of(atts)`, and `r.0` is whether each constraint holds at the tag in it.
@@ -114,8 +168,6 @@ pub fn start_tag(
     hide(atts_ok);
     hide(vals_ok);
     hide(uids_ok);
-    hide(crate::nsuniq::keys_ok);
-    hide(crate::atts::names_distinct);
     hide(decls_of);
     hide(prefix_declared);
     hide(pruvo_spec::namespaces::nsc_reserved_at);
@@ -126,7 +178,6 @@ pub fn start_tag(
     hide(ksz);
     hide(dsum);
     hide(sort_bound);
-    hide(wrange);
     hide(k_ok);
     hide(envv);
     let ghost a = attxs(atts@);
@@ -191,19 +242,16 @@ pub fn start_tag(
         }
         i += 1;
     }
-    // Attributes Unique by sorted keys.
-    let (kt, ks, Ghost(idx), Ghost(c3)) = crate::nsuniq::att_keys(tb, ut, env.as_slice(), cur.as_slice(), atts, Ghost(e2));
-    proof {
-        assert(crate::sortnames::spans_ok(kt@, ks@, 0, ks@.len() as int)) by {
-            reveal(crate::nsuniq::keys_ok);
+    // Attributes Unique by sorted keys, of two attributes or more.
+    let (ok3, Ghost(c3)) = if atts.len() < 2 {
+        proof {
+            reveal(pruvo_spec::namespaces::nsc_attributes_unique_at);
         }
-        assert(crate::nsptab::strict(ut.u@, ut.v@)) by {
-            reveal(tab_ok);
-        }
-    }
-    let (ok3, Ghost(c4)) = crate::sortnames::distinct_names(kt.as_slice(), ks.as_slice(), 0, ks.len());
+        (true, Ghost(0nat))
+    } else {
+        unique_at(tb, ut, env.as_slice(), cur.as_slice(), atts, Ghost(n@), Ghost(e2))
+    };
     proof {
-        crate::nsuniq::lemma_keys_unique(ut.u@, ut.v@, e2, n@, a, kt@, ks@, idx);
         assert(nsc_check(0)(e2, n@, a) == pruvo_spec::namespaces::nsc_reserved_at(e2, n@, a));
         assert(nsc_check(1)(e2, n@, a) == pruvo_spec::namespaces::nsc_prefix_declared_at(e2, n@, a));
         assert(nsc_check(2)(e2, n@, a) == pruvo_spec::namespaces::nsc_no_prefix_undeclaring_at(e2, n@, a));
@@ -211,9 +259,8 @@ pub fn start_tag(
         assert(ok0 == (r0 && !crate::nsptab::xp(n@)));
         assert(env@.len() - mark <= l);
         reveal(tag_cost);
-        lemma_sort_mono(wrange(ks@, 0, ks@.len() as int), ks@.len(), (ksz(a, l) + 2 * a.len()) as nat, a.len());
     }
-    ((ok0, ok1, r2, ok3), Ghost(c0 + c1 + c2 + cd + c3 + c4 + 6))
+    ((ok0, ok1, r2, ok3), Ghost(c0 + c1 + c2 + cd + c3 + 6))
 }
 
 } // verus!

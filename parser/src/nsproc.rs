@@ -597,13 +597,14 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
     let (mut env, mut cur, Ghost(c0)) = ns_state(t, Ghost(evv(v@)));
     let ghost m = tb.v@.len() as nat;
     let ghost mu = ut.v@.len() as nat;
-    let mut out: Vec<MEventX> = Vec::new();
+    // An event in, at most one out.
+    let mut out: Vec<MEventX> = Vec::with_capacity(v.len());
     let mut marks: Vec<usize> = Vec::new();
     let root: Rc<Vec<usize>> = Rc::new(vec![0]);
     let mut scopes: Vec<Rc<Vec<usize>>> = vec![root];
     let mut ins: Vec<Rc<Vec<BS>>> = Vec::new();
     let mut i: usize = 0;
-    let ghost mut cost: nat = c0 + 2;
+    let ghost mut cost: nat = c0 + 2 + v@.len();
     proof {
         assert(all.subrange(0, len) =~= all);
         assert(mv(marks@) =~= Seq::<nat>::empty());
@@ -653,7 +654,7 @@ pub fn ns_pass(v: &[EventX], t: &NsTabs) -> (r: NsOut)
             ins_ok(ins@, marks@, tb.u@, tb.v@, env@),
             ns_out(root_env(), Seq::empty(), all) == mevs(out@) + ns_out(envv(tb.u@, tb.v@, env@), mv(marks@), all.subrange(i as int, len)),
             ev_ok(qnames_check(), envv(tb.u@, tb.v@, env@), mv(marks@), all.subrange(i as int, len)),
-            cost + env@.len() <= c0 + 3 + pk(m, mu, all, i as int) + 50 * mevs_size(mevs(out@)),
+            cost + env@.len() <= c0 + 3 + (len - i) + pk(m, mu, all, i as int) + 50 * mevs_size(mevs(out@)),
         decreases len - i,
     {
         let ghost e = envv(tb.u@, tb.v@, env@);
