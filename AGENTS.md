@@ -23,7 +23,8 @@ within decision 0022's limits. Phase 4 is under way: the C interface, the lxml d
 line, the benchmarks and continuous fuzzing exist, and gate G4 waits for the 2× speed target
 ([decision 0026](docs/decisions/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, and its parser and strict
-profile check, proven equal to it; differential fuzzing and the effort record are left.
+profile check, proven equal to it, and differential fuzzing; the effort
+record is left.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
@@ -68,8 +69,9 @@ See [docs/traceability.md](docs/traceability.md).
 | `bench/` | The benchmarks against libxml2 (decision 0026): `gen.py` generates the corpus from a fixed seed, `readmem.c` times `xmlReadMemory` and `xmlFreeDoc` when linked against the pinned libxml2 and against `libpruvo_xml`, and `small.txt` fixes the W3C suite documents in the small batch. `ffi/core/examples/bench_parse.rs` times the verified parse alone. `scripts/bench.sh` runs them and writes `docs/bench.md` and `docs/bench.tsv` (`scripts/bench_report.py`), weekly in `.github/workflows/bench.yml`; not a CI gate | no |
 | `oracle/` (`pruvo-oracle`) | Conformance harness; `oracle/docker/` builds libxml2, expat, Xerces-C | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests: `tests/pins.rs` (pins) and `tests/layout.rs` (the README's layout table and the root `ELI5.md` name every directory) | no |
-| `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values and their texts (`value.rs`), the outcome of any input (`outcome.rs`), the profile (`strict.rs`) and the rule IDs (`rules.rs`). `interp/` holds the proofs that the grammar and the values agree, and worked examples. It has no checker: JSON has one implementation, its parser (decision 0016) | yes |
-| `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)). `utf8.rs`, `string.rs` and `number.rs` read the tokens and `parse.rs` is one loop with an explicit stack; `pos.rs`, `cont.rs`, `state.rs` and `unique.rs` are the proof, by what is left to read. `result.rs` and `theorems.rs` hold the result type and the frozen statements. `strict.rs` checks the strict profile on a parsed value, proven to give `strict::strict_violation`, with repeated names found by sorting (`names.rs`). `tests/suite.rs` runs JSONTestSuite (`scripts/fetch-jsontestsuite.sh`) | yes |
+| `formats/json/spec/` (`pruvo-json-spec`) | The specification of JSON, RFC 8259, with a strict profile (RFC 7493). **Trusted**, like `spec/`: the grammar (`syntax.rs`), the values and their texts (`value.rs`), the outcome of any input (`outcome.rs`), the profile (`strict.rs`) and the rule IDs (`rules.rs`). `interp/` holds proofs and worked examples. It has no checker: JSON has one implementation, its parser | yes |
+| `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md), which has the frozen statements of `theorems.rs`), as one loop with an explicit stack; `pos.rs`, `cont.rs`, `state.rs` and `unique.rs` are the proof. `strict.rs` checks the strict profile on a parsed value, proven to give `strict::strict_violation`. `tests/suite.rs` runs JSONTestSuite | yes |
+| `formats/json/fuzz/` | JSON's differential fuzzing against yyjson, RapidJSON and Python's `json` ([README](formats/json/fuzz/README.md)): `run.py`, and the reference drivers in `refs/` | n/a |
 | `formats/json/docs/`, `formats/json/ledger/` | JSON's records, traceability and ledger. Formats after XML have one directory each ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
 | `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) one over the FFI shim's C entry points under AddressSanitizer (`capi`), and one over the preload library's, linked with the pinned libxml2 and checked against libxml2's own parse (`preload`) | n/a |
@@ -92,6 +94,7 @@ cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps
 cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI runs)
 scripts/fetch-xmlts.sh                  # fetch the pinned W3C test suite into oracle/xmlts/
 scripts/fetch-jsontestsuite.sh          # fetch the pinned JSONTestSuite into formats/json/JSONTestSuite/
+scripts/fetch-json-refs.sh              # JSON's reference parsers (yyjson, RapidJSON)
 scripts/fetch-libxml2.sh                # pinned libxml2, built into ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,
                                         # ~10 min the first time); writes docs/lxml.md

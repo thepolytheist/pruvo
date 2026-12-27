@@ -12,3 +12,5 @@ __pycache__/
 /ffi/libxml2/
 # JSONTestSuite fetched by scripts/fetch-jsontestsuite.sh
 /formats/json/JSONTestSuite/
+# The JSON reference parsers fetched and built by scripts/fetch-json-refs.sh
+/formats/json/fuzz/build/
