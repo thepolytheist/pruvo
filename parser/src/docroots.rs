@@ -33,7 +33,7 @@ use pruvo_spec::interp::refgraph::{graph_ok, ipath, reach_from};
 use pruvo_spec::interp::refscan::RefT;
 use pruvo_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::lemma_refs_scan;
+use pruvo_spec::interp::refscan::{Sc, lemma_refs_scan, scan};
 #[cfg(verus_only)]
 use pruvo_spec::interp::unique::atoms_ok;
 use vstd::prelude::*;
@@ -57,6 +57,93 @@ pub proof fn lemma_element_refs_unique(el: Seq<u32>, ns1: Seq<RefT>, ns2: Seq<Re
         ns1 == ns2,
 {
     lemma_refs_scan();
+}
+
+/// Over a text with no `&`, the scan for references finds none, and is never inside one.
+proof fn lemma_scan_no_amp(s: Seq<u32>)
+    requires
+        forall|k: int| 0 <= k < s.len() ==> #[trigger] s[k] != 0x26,
+    ensures
+        scan(false, Sc::Content, s).1 == Seq::<RefT>::empty(),
+        !(scan(false, Sc::Content, s).0 is Rf),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let p = s.drop_last();
+        assert forall|k: int| 0 <= k < p.len() implies #[trigger] p[k] != 0x26 by {
+            assert(p[k] == s[k]);
+        }
+        lemma_scan_no_amp(p);
+        let st = pruvo_spec::interp::refscan::step(false, scan(false, Sc::Content, p).0, s.last());
+        assert(scan(false, Sc::Content, s) == (st.0, Seq::<RefT>::empty() + st.1));
+        assert(st.1 =~= Seq::<RefT>::empty());
+        assert(Seq::<RefT>::empty() + st.1 =~= Seq::<RefT>::empty());
+    }
+}
+
+/// Whether `s` has a `&`, read a thousand characters at a time up to the first run with one.
+fn has_amp(s: &[u32]) -> (r: (bool, Ghost<nat>))
+    ensures
+        !r.0 ==> forall|k: int| 0 <= k < s@.len() ==> #[trigger] s@[k] != 0x26,
+        r.1@ <= 2 * s@.len(),
+{
+    let n = s.len();
+    let mut i: usize = 0;
+    let ghost mut cost: nat = 0;
+    while i < n
+        invariant
+            n == s@.len(),
+            i <= n,
+            forall|k: int| 0 <= k < i ==> #[trigger] s@[k] != 0x26,
+            cost <= 2 * i,
+        decreases n - i,
+    {
+        let e = if n - i > 1024 {
+            i + 1024
+        } else {
+            n
+        };
+        let b = slice_subrange(s, i, e);
+        let (h, Ghost(c)) = crate::bulk::has_char(b, 0x26);
+        proof {
+            cost = cost + c + 1;
+        }
+        if h {
+            return (true, Ghost(cost));
+        }
+        proof {
+            assert forall|k: int| 0 <= k < e implies #[trigger] s@[k] != 0x26 by {
+                if k >= i {
+                    assert(b@[k - i] == s@[k]);
+                }
+            }
+        }
+        i = e;
+    }
+    (false, Ghost(cost))
+}
+
+/// The document element's references, as spans (`scan_p`): none when it has no `&`, which a search
+/// for one that compares several characters at a time finds sooner than the scan.
+fn el_refs(el: &[u32]) -> (out: (crate::rtrefs::Spans, Ghost<nat>))
+    ensures
+        spans_view(el@, out.0@) == scan(false, Sc::Content, el@).1,
+        forall|k: int| 0 <= k < out.0@.len() ==> (#[trigger] out.0@[k]).1 <= out.0@[k].2 <= el@.len(),
+        out.0@.len() <= el@.len(),
+        0 <= ssum(out.0@) && ssum(out.0@) + out.0@.len() <= el@.len(),
+        out.1@ <= 5 * el@.len() + 1,
+{
+    let (amp, Ghost(c)) = has_amp(el);
+    if !amp {
+        let sp: crate::rtrefs::Spans = Vec::new();
+        proof {
+            lemma_scan_no_amp(el@);
+            assert(spans_view(el@, sp@) =~= Seq::<RefT>::empty());
+        }
+        return (sp, Ghost(c + 1));
+    }
+    let (sp, Ghost(c0)) = scan_p(el, ScX::Content, false);
+    (sp, Ghost(c + c0))
 }
 
 /// The nodes of the document element `t[i..j]`'s references to bound entities (`edges_ok`), and its
@@ -87,10 +174,10 @@ pub fn doc_roots(
         res.0@.len() <= j - i,
         res.0@.len() <= res.3@.len(),
         crate::rgraph::rs_ok(nl, t@.subrange(i as int, j as int), res.3@, res.4@),
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 6 * (j - i) + 3,
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 8 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
-    let (sp, Ghost(c0)) = scan_p(el, ScX::Content, false);
+    let (sp, Ghost(c0)) = el_refs(el);
     let ghost ns = spans_view(el@, sp@);
     proof {
         lemma_refs_scan();

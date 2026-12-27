@@ -365,7 +365,7 @@ pub proof fn lemma_setup_le(w: nat)
     let n = (w + 40) as int;
     let c = clog((w + 40) as nat) as int;
     assert(crate::sortnames::sort_bound((3 * n) as nat, n as nat) == 20 * (3 * n + n) * (c + 1) + 24 * n + 1);
-    assert(2 * (20 * (3 * n + n) * (c + 1) + 24 * n + 1) + 80 * n + 500 <= 400 * (n * (c + 1))) by (nonlinear_arith)
+    assert(2 * (20 * (3 * n + n) * (c + 1) + 24 * n + 1) + 140 * n + 500 <= 400 * (n * (c + 1))) by (nonlinear_arith)
         requires
             n >= 40,
             c >= 0,

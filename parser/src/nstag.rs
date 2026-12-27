@@ -53,14 +53,15 @@ pub open spec fn decl_cost(m: nat, mu: nat, a: Seq<RawAttribute>, k: int) -> nat
     }
 }
 
-/// Each binding's namespace name is the name of its index in the table `ut`.
+/// Each binding's namespace name is the name of its index in the table `ut`, unless the table was
+/// not built and is empty (`nsx::ns_tables`).
 pub open spec fn uids_ok(ut: &Names, env: Seq<Bx>) -> bool {
-    forall|i: int| 0 <= i < env.len() ==> (#[trigger] env[i]).uid < ut.v@.len() && nm(ut.u@, ut.v@, env[i].uid as int) == env[i].uri@
+    ut.v@.len() > 0 ==> forall|i: int| 0 <= i < env.len() ==> (#[trigger] env[i]).uid < ut.v@.len() && nm(ut.u@, ut.v@, env[i].uid as int) == env[i].uri@
 }
 
-/// The values the attributes declare are in the table `ut`.
+/// The values the attributes declare are in the table `ut`, unless it was not built.
 pub open spec fn vals_ok(ut: &Names, a: Seq<RawAttribute>) -> bool {
-    forall|k: int| 0 <= k < a.len() && crate::nsptab::dn(#[trigger] a[k].name) ==> in_list(ut.u@, ut.v@, a[k].value)
+    ut.v@.len() > 0 ==> forall|k: int| 0 <= k < a.len() && crate::nsptab::dn(#[trigger] a[k].name) ==> in_list(ut.u@, ut.v@, a[k].value)
 }
 
 /// The attributes `a[..k+1]` declare what `a[..k]` do, and `a[k]`'s binding if it is one.
@@ -181,7 +182,7 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
             proof {
                 assert(copy@ =~= val@);
                 assert(crate::nsptab::dn(n@));
-                assert(in_list(ut.u@, ut.v@, val@));
+                assert(ut.v@.len() > 0 ==> in_list(ut.u@, ut.v@, val@));
             }
             let (fu, Ghost(c4)) = crate::entdecl::find_pos(ut.u.as_slice(), ut.v.as_slice(), ut.s.as_slice(), val.as_slice(), 0, val.len());
             let uid = match fu {
@@ -189,7 +190,7 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
                 None => {
                     proof {
                         assert(val@.subrange(0, val@.len() as int) =~= val@);
-                        assert(false);
+                        assert(ut.v@.len() == 0);
                     }
                     0
                 },
@@ -201,7 +202,7 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
             let ghost eb = env@;
             let Ghost(c3) = bind(env, cur, pid, std::rc::Rc::new(copy), uid, Ghost(m));
             proof {
-                assert forall|i: int| 0 <= i < env@.len() implies (#[trigger] env@[i]).uid < ut.v@.len() && nm(
+                assert forall|i: int| ut.v@.len() > 0 && 0 <= i < env@.len() implies (#[trigger] env@[i]).uid < ut.v@.len() && nm(
                     ut.u@,
                     ut.v@,
                     env@[i].uid as int,

@@ -34,7 +34,8 @@ verus! {
 
 /// **The tables both namespace passes read**, built once for a document: the declared prefixes
 /// and `xml`, the namespace names bound and `xml`'s, the reserved names, and the indices of `xml`
-/// and of its namespace name.
+/// and of its namespace name. Only Attributes Unique reads the namespace names, so their table `ut`
+/// is left empty when no start tag's names could break it (`nsapart`).
 pub struct NsTabs {
     pub tb: Names,
     pub ut: Names,
@@ -53,8 +54,7 @@ pub open spec fn tabs_ok(t: &NsTabs, e: Seq<TEvent>) -> bool {
     &&& tabs_have(&t.tb, &t.ut, e)
     &&& t.xid < t.tb.v@.len()
     &&& nm(t.tb.u@, t.tb.v@, t.xid as int) == pruvo_spec::grammar::str("xml")
-    &&& t.uid < t.ut.v@.len()
-    &&& nm(t.ut.u@, t.ut.v@, t.uid as int) == t.k.xml_ns@
+    &&& t.ut.v@.len() > 0 ==> t.uid < t.ut.v@.len() && nm(t.ut.u@, t.ut.v@, t.uid as int) == t.k.xml_ns@
 }
 
 /// What starting a pass's scope from the tables may cost, on events that weigh `w`.
@@ -63,19 +63,20 @@ pub open spec fn state_cost(w: nat) -> nat {
 }
 
 /// Every prefix and every namespace name a start tag among the events `e` declares is in its
-/// table.
+/// table, or the table of namespace names is empty and no start tag needs it.
 pub open spec fn tabs_have(tb: &Names, ut: &Names, e: Seq<TEvent>) -> bool {
-    forall|j: int, a: int|
+    &&& ut.v@.len() == 0 ==> crate::nsapart::evs_free(e, e.len() as int)
+    &&& forall|j: int, a: int|
         0 <= j < e.len() && #[trigger] e[j] is Start && 0 <= a < e[j]->Start_1.len() ==> (xp(#[trigger] e[j]->Start_1[a].name)
             ==> in_list(tb.u@, tb.v@, e[j]->Start_1[a].name.subrange(6, e[j]->Start_1[a].name.len() as int))) && (dn(
             e[j]->Start_1[a].name,
-        ) ==> in_list(ut.u@, ut.v@, e[j]->Start_1[a].value))
+        ) && ut.v@.len() > 0 ==> in_list(ut.u@, ut.v@, e[j]->Start_1[a].value))
 }
 
 /// What the setup may cost on events that weigh `w` with their values.
 pub open spec fn setup_cost(w: nat) -> nat {
     let n = w + 40;
-    2 * crate::sortnames::sort_bound(3 * n, n) + 80 * n + 500
+    2 * crate::sortnames::sort_bound(3 * n, n) + 140 * n + 500
 }
 
 /// The merge sort's depth is no more than the count.
@@ -126,9 +127,89 @@ proof fn lemma_dt_cost(sp: Seq<crate::atts::Att>, ul: nat, n: nat)
     crate::nsstart::lemma_sort_mono(crate::sortnames::wrange(sp, 0, sp.len() as int), sp.len(), 3 * n, n);
 }
 
+/// **The table of the namespace names bound and `xml`'s**, and where `xml`'s is, or an empty table when
+/// every start tag's names are sure to pass Attributes Unique (`nsapart::all_apart`).
+#[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
+fn uri_table(v: &[EventX], k: &NsK) -> (r: (Names, usize, Ghost<nat>))
+    requires
+        k_ok(k),
+        vsz(evv(v@), v@.len() as int) + 64 < UMAX,
+    ensures
+        tab_ok(&r.0),
+        r.0.v@.len() == 0 ==> crate::nsapart::evs_free(evv(v@), v@.len() as int),
+        r.0.v@.len() > 0 ==> r.1 < r.0.v@.len() && nm(r.0.u@, r.0.v@, r.1 as int) == k.xml_ns@ && crate::nsptab::vt_has(
+            r.0.u@,
+            r.0.v@,
+            evv(v@),
+            v@.len() as int,
+        ),
+        r.0.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
+        ({
+            let n = (vsz(evv(v@), v@.len() as int) + 40) as nat;
+            r.2@ <= crate::sortnames::sort_bound(3 * n, n) + 101 * n + 82
+        }),
+{
+    let ghost e = evv(v@);
+    let ghost n = (vsz(e, v@.len() as int) + 40) as nat;
+    proof {
+        lemma_esz_vsz(e, v@.len() as int);
+    }
+    let (free, Ghost(c9)) = crate::nsapart::all_apart(v);
+    if free {
+        return (Names { u: Vec::new(), v: Vec::new(), s: Vec::new() }, 0, Ghost(c9));
+    }
+    let (mut uu, mut usp, Ghost(c4)) = crate::nsptab::value_spans(v);
+    let ghost uu0 = uu@;
+    let ghost usp0 = usp@;
+    let Ghost(c5) = crate::nsptab::add_tail(&mut uu, &mut usp, k.xml_ns.as_slice(), 0);
+    proof {
+        reveal_strlit("http://www.w3.org/XML/1998/namespace");
+        assert(k.xml_ns@.subrange(0, 36) =~= k.xml_ns@);
+        assert(usp@.subrange(0, usp0.len() as int) =~= usp0);
+        lemma_dt_cost(usp@, uu@.len() as nat, n);
+    }
+    let ghost uu1 = uu@;
+    let ghost usp1 = usp@;
+    let (ut, Ghost(c6)) = crate::nsptab::dedup_table(uu, usp.as_slice());
+    proof {
+        assert forall|j: int, a: int|
+            0 <= j < e.len() && #[trigger] e[j] is Start && 0 <= a < e[j]->Start_1.len() && dn(#[trigger] e[j]->Start_1[a].name) implies in_list(
+            ut.u@,
+            ut.v@,
+            e[j]->Start_1[a].value,
+        ) by {
+            crate::nsptab::lemma_grow(uu0, uu1, usp0, usp1, e[j]->Start_1[a].value);
+        }
+        assert(in_list(uu1, usp1, k.xml_ns@)) by {
+            assert(crate::atts::att_name(uu1, usp1[usp1.len() - 1]) == k.xml_ns@);
+        }
+    }
+    let (fu, Ghost(c8)) = crate::entdecl::find_pos(ut.u.as_slice(), ut.v.as_slice(), ut.s.as_slice(), k.xml_ns.as_slice(), 0, 36);
+    let uid = match fu {
+        Some(b) => b,
+        None => {
+            proof {
+                assert(false);
+            }
+            0
+        },
+    };
+    proof {
+        crate::sortnames::lemma_clog_mono(ut.v@.len() as nat, n);
+        assert(c8 <= (crate::sortnames::clog(n) + 1) * 40 + 1) by (nonlinear_arith)
+            requires
+                c8 <= (crate::sortnames::clog(ut.v@.len() as nat) + 1) * (36 - 0 + 4) + 1,
+                crate::sortnames::clog(ut.v@.len() as nat) <= crate::sortnames::clog(n),
+        ;
+        lemma_clog_le(n);
+    }
+    (ut, uid, Ghost((c9 + c4 + c5 + c6 + c8) as nat))
+}
+
 /// **The tables both passes read** (`NsTabs`): the declared prefixes and `xml`, the namespace
-/// names bound and `xml`'s, the reserved names, and where `xml` and its name are. Built once for a
-/// document; each pass then starts its scope from them with `ns_state`.
+/// names bound and `xml`'s (`uri_table`), the reserved names, and where `xml` and its name are. Built
+/// once for a document; each pass then starts its scope from them with `ns_state`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
 pub fn ns_tables(v: &[EventX]) -> (r: (NsTabs, Ghost<nat>))
@@ -161,74 +242,49 @@ pub fn ns_tables(v: &[EventX]) -> (r: (NsTabs, Ghost<nat>))
     let ghost u1 = u@;
     let ghost sp1 = sp@;
     let (tb, Ghost(c3)) = crate::nsptab::dedup_table(u, sp.as_slice());
-    // The namespace names, and `xml`'s.
-    let (mut uu, mut usp, Ghost(c4)) = crate::nsptab::value_spans(v);
-    let ghost uu0 = uu@;
-    let ghost usp0 = usp@;
-    let Ghost(c5) = crate::nsptab::add_tail(&mut uu, &mut usp, k.xml_ns.as_slice(), 0);
-    proof {
-        reveal_strlit("http://www.w3.org/XML/1998/namespace");
-        assert(k.xml_ns@.subrange(0, 36) =~= k.xml_ns@);
-        assert(usp@.subrange(0, usp0.len() as int) =~= usp0);
-        lemma_dt_cost(usp@, uu@.len() as nat, n);
-    }
-    let ghost uu1 = uu@;
-    let ghost usp1 = usp@;
-    let (ut, Ghost(c6)) = crate::nsptab::dedup_table(uu, usp.as_slice());
+    // The namespace names, and `xml`'s, when Attributes Unique needs them.
+    let (ut, uid, Ghost(c4)) = uri_table(v, &k);
     proof {
         // What the events declare is in the tables.
         assert forall|j: int, a: int|
             0 <= j < e.len() && #[trigger] e[j] is Start && 0 <= a < e[j]->Start_1.len() implies (xp(#[trigger] e[j]->Start_1[a].name)
             ==> in_list(tb.u@, tb.v@, e[j]->Start_1[a].name.subrange(6, e[j]->Start_1[a].name.len() as int))) && (dn(
             e[j]->Start_1[a].name,
-        ) ==> in_list(ut.u@, ut.v@, e[j]->Start_1[a].value)) by {
+        ) && ut.v@.len() > 0 ==> in_list(ut.u@, ut.v@, e[j]->Start_1[a].value)) by {
             let nm0 = e[j]->Start_1[a].name;
             if xp(nm0) {
                 crate::nsptab::lemma_grow(u0, u1, sp0, sp1, nm0.subrange(6, nm0.len() as int));
-            }
-            if dn(nm0) {
-                crate::nsptab::lemma_grow(uu0, uu1, usp0, usp1, e[j]->Start_1[a].value);
             }
         }
         assert(in_list(u1, sp1, k.xml@)) by {
             assert(crate::atts::att_name(u1, sp1[sp1.len() - 1]) == k.xml@);
         }
-        assert(in_list(uu1, usp1, k.xml_ns@)) by {
-            assert(crate::atts::att_name(uu1, usp1[usp1.len() - 1]) == k.xml_ns@);
-        }
     }
     // `xml` bound at the root.
     let (fx, Ghost(c7)) = crate::entdecl::find_pos(tb.u.as_slice(), tb.v.as_slice(), tb.s.as_slice(), k.xml.as_slice(), 0, 3);
-    let (fu, Ghost(c8)) = crate::entdecl::find_pos(ut.u.as_slice(), ut.v.as_slice(), ut.s.as_slice(), k.xml_ns.as_slice(), 0, 36);
-    let (xid, uid) = match (fx, fu) {
-        (Some(a), Some(b)) => (a, b),
-        _ => {
+    let xid = match fx {
+        Some(a) => a,
+        None => {
             proof {
                 assert(false);
             }
-            (0, 0)
+            0
         },
     };
     proof {
         reveal_strlit("xml");
         assert(nm(tb.u@, tb.v@, xid as int) == pruvo_spec::grammar::str("xml"));
         crate::sortnames::lemma_clog_mono(tb.v@.len() as nat, n);
-        crate::sortnames::lemma_clog_mono(ut.v@.len() as nat, n);
         assert(c7 <= (crate::sortnames::clog(n) + 1) * 7 + 1) by (nonlinear_arith)
             requires
                 c7 <= (crate::sortnames::clog(tb.v@.len() as nat) + 1) * (3 - 0 + 4) + 1,
                 crate::sortnames::clog(tb.v@.len() as nat) <= crate::sortnames::clog(n),
         ;
-        assert(c8 <= (crate::sortnames::clog(n) + 1) * 40 + 1) by (nonlinear_arith)
-            requires
-                c8 <= (crate::sortnames::clog(ut.v@.len() as nat) + 1) * (36 - 0 + 4) + 1,
-                crate::sortnames::clog(ut.v@.len() as nat) <= crate::sortnames::clog(n),
-        ;
         assert(crate::sortnames::clog(n) <= n) by {
             lemma_clog_le(n);
         }
     }
-    (NsTabs { tb, ut, k, xid, uid }, Ghost((c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8) as nat))
+    (NsTabs { tb, ut, k, xid, uid }, Ghost((c0 + c1 + c2 + c3 + c4 + c7) as nat))
 }
 
 /// **The scope a pass starts from**: `xml` bound at the root, every other prefix unbound.
@@ -269,7 +325,7 @@ pub fn ns_state(t: &NsTabs, Ghost(e): Ghost<Seq<pruvo_spec::interp::content::Eve
         assert(t.k.xml_ns@.subrange(0, 36) =~= t.k.xml_ns@);
         assert(envv(t.tb.u@, t.tb.v@, env@) =~= root_env());
         assert(uids_ok(&t.ut, env@)) by {
-            assert(nm(t.ut.u@, t.ut.v@, t.uid as int) == env@[0].uri@);
+            assert(t.ut.v@.len() > 0 ==> nm(t.ut.u@, t.ut.v@, t.uid as int) == env@[0].uri@);
         }
     }
     (env, cur, Ghost((c9 + c10 + 2 * m + 4) as nat))
@@ -390,6 +446,7 @@ pub fn nsc_pass(v: &[EventX], t: &NsTabs) -> (r: NscOut)
     hide(tabs_have);
     hide(envv);
     hide(crate::nsstart::tag_cost);
+    hide(crate::nsapart::tag_free);
     hide(ev_ok);
     let ghost all = evv(v@);
     let ghost len = v@.len() as int;
@@ -465,6 +522,10 @@ pub fn nsc_pass(v: &[EventX], t: &NsTabs) -> (r: NscOut)
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
                     }
                     assert(crate::nstag::vals_ok(ut, ra)) by {
+                        reveal(tabs_have);
+                        assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
+                    }
+                    assert(ut.v@.len() == 0 ==> crate::nsapart::tag_free(ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
                     }

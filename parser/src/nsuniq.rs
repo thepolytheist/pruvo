@@ -313,7 +313,7 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
     requires
         tab_ok(tb),
         tab_ok(ut),
-        ut.v@.len() < UMAX,
+        0 < ut.v@.len() < UMAX,
         env_ok(env@, cur@, tb.v@.len()),
         uids_ok(ut, env@),
         e == envv(tb.u@, tb.v@, env@),
@@ -351,7 +351,7 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
             uv == ut.v@,
             tab_ok(tb),
             tab_ok(ut),
-            uv.len() < UMAX,
+            0 < uv.len() < UMAX,
             env_ok(env@, cur@, m),
             uids_ok(ut, env@),
             e == envv(u, v, env@),

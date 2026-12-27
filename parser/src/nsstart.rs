@@ -80,7 +80,7 @@ fn unique_at(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX], G
     requires
         tab_ok(tb),
         tab_ok(ut),
-        ut.v@.len() < UMAX,
+        0 < ut.v@.len() < UMAX,
         env_ok(env@, cur@, tb.v@.len()),
         uids_ok(ut, env@),
         e == envv(tb.u@, tb.v@, env@),
@@ -150,6 +150,7 @@ pub fn start_tag(
         ns_p_qname()(n@),
         atts_ok(tb, attxs(atts@)),
         vals_ok(ut, attxs(atts@)),
+        ut.v@.len() == 0 ==> crate::nsapart::tag_free(attxs(atts@)),
         old(env)@.len() + atts@.len() + 1 < NONE,
     ensures
         env_ok(final(env)@, final(cur)@, tb.v@.len()),
@@ -180,6 +181,7 @@ pub fn start_tag(
     hide(sort_bound);
     hide(k_ok);
     hide(envv);
+    hide(crate::nsapart::tag_free);
     let ghost a = attxs(atts@);
     let ghost m = tb.v@.len() as nat;
     let ghost mu = ut.v@.len() as nat;
@@ -242,10 +244,19 @@ pub fn start_tag(
         }
         i += 1;
     }
-    // Attributes Unique by sorted keys, of two attributes or more.
+    // Attributes Unique by sorted keys, of two attributes or more; without the table of namespace
+    // names, no two of the tag's names can have the same expanded name.
     let (ok3, Ghost(c3)) = if atts.len() < 2 {
         proof {
             reveal(pruvo_spec::namespaces::nsc_attributes_unique_at);
+        }
+        (true, Ghost(0nat))
+    } else if ut.v.is_empty() {
+        proof {
+            assert(forall|j: int| 0 <= j < a.len() ==> ns_p_qname()(#[trigger] a[j].name)) by {
+                reveal(atts_ok);
+            }
+            crate::nsapart::lemma_free_unique(e2, n@, a);
         }
         (true, Ghost(0nat))
     } else {
