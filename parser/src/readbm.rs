@@ -731,9 +731,8 @@ proof fn lemma_ref_at(
             &&& wfc_pes_in_internal_subset()(af)
             &&& af == after_of(tr, tv, k, q)
             &&& crate::dtree::pos(itm(tr, k), q + 1, tv[k].len() as int) == itm(tr, k)[q].end
-            &&& st.tb.pe_int@.len() == nm.len() && st.tb.own_dec@.len() == nm.len() && st.tb.on_st@.len() == nm.len()
-            &&& (sa && t == 0 && !st.tb.own_dec@[i as int]) ==> whole_b(sa, lim, tv, e, gt, t) == ReadB::Fail(Rule::WfcEntityDeclared)
-            &&& !(sa && t == 0 && !st.tb.own_dec@[i as int]) && st.tb.pe_int@[i as int] == NONE ==> read_text_b(
+            &&& st.tb.pe_int@.len() == nm.len() && st.tb.on_st@.len() == nm.len()
+            &&& st.tb.pe_int@[i as int] == NONE ==> read_text_b(
                 f,
                 sa,
                 lim,
@@ -744,7 +743,7 @@ proof fn lemma_ref_at(
                 g.m,
                 rest,
             ) == read_text_b(f, sa, lim, g.pre, g.own, st.cut || !sa, g.stack, g.m, af)
-            &&& !(sa && t == 0 && !st.tb.own_dec@[i as int]) && st.tb.pe_int@[i as int] != NONE ==> {
+            &&& st.tb.pe_int@[i as int] != NONE ==> {
                 let c = st.tb.pe_int@[i as int];
                 let r = tv[c as int];
                 &&& c < tv.len()
@@ -811,13 +810,12 @@ proof fn lemma_ref_at(
         reveal(st_ok);
     }
     crate::bind::lemma_tables_at(&st.tb, g.pre, g.own, g.stack, nm, tv, i as int);
-    lemma_prepend_b(gt.acc, Seq::empty(), ReadB::Fail(Rule::WfcEntityDeclared));
     lemma_prepend_b(gt.acc, Seq::empty(), ReadB::Fail(Rule::WfcNoRecursion));
     lemma_prepend_b(gt.acc, Seq::empty(), ReadB::Fail(Rule::WfcPeBetweenDeclarations));
     lemma_prepend_b(Seq::empty(), Seq::empty(), read_text_b(f, sa, lim, g.pre, g.own, st.cut || !sa, g.stack, g.m, tk.subrange(it.end as int, n)));
     assert(g.pre + Seq::<u32>::empty() =~= g.pre);
     let c = st.tb.pe_int@[i as int];
-    if !(sa && t == 0 && !st.tb.own_dec@[i as int]) && c != NONE {
+    if c != NONE {
         crate::bind::lemma_tree_node(tr, tv, nm, c as int);
         if !st.tb.on_st@[i as int] && tr.infos@[c as int].ok {
             reveal(crate::dtree::info_ok);
@@ -1057,9 +1055,6 @@ pub fn mb_ref(
             return (Some(ReadBX::Fuel), Ghost(g));
         },
     };
-    if sa && t == 0 && !st.tb.own_dec[i] {
-        return (Some(ReadBX::Fail(Rule::WfcEntityDeclared)), Ghost(g));
-    }
     let c = st.tb.pe_int[i];
     let ni = tr.infos[e.k].items.len();
     if c == NONE {

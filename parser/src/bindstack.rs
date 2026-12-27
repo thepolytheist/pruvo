@@ -1320,7 +1320,6 @@ pub open spec fn ready(tr: &Tree, st: &St, fv: Seq<Frame>, g: GS, i: usize, c: u
     &&& e.f > 0
     &&& !g.stack.contains(nm[i as int])
     &&& tr.infos@[c as int].ok
-    &&& !(sa && fv.len() == 1 && !st.tb.own_dec@[i as int])
 }
 
 /// **A reference to a name not bound to an internal entity**, the top frame's next item: not read
@@ -1351,7 +1350,6 @@ pub(crate) fn m_unbound(
         i < nm.len(),
         old(st).tb.pe_int@.len() == nm.len(),
         old(st).tb.pe_int@[i as int] == crate::bind::NONE,
-        !(sa && old(frames)@.len() == 1 && !old(st).tb.own_dec@[i as int]),
     ensures
         mach_ok(tr, final(st), ca, final(frames)@, r@, ff, sa, tv, nm, fa),
         final(frames)@.len() == old(frames)@.len(),
@@ -1586,10 +1584,9 @@ pub(crate) fn m_hit(
     Ghost(g2)
 }
 
-/// **A reference** at the top frame, as `params::read_item` reads it: WFC Entity Declared at the
-/// top level of a standalone document; a name not bound to an internal entity, which is not read
-/// (and sets the cutoff without `standalone='yes'`); fuel; WFC No Recursion; WFC PE Between
-/// Declarations. A reference that passes them is `Ready`.
+/// **A reference** at the top frame, as `params::read_item` reads it: a name not bound to an
+/// internal entity, which is not read (and sets the cutoff without `standalone='yes'`); fuel; WFC
+/// No Recursion; WFC PE Between Declarations. A reference that passes them is `Ready`.
 #[allow(clippy::too_many_arguments)]
 #[verifier::spinoff_prover]
 #[verifier::rlimit(400)]
@@ -1704,12 +1701,6 @@ pub(crate) fn m_ref(
         assert(nn == d.subrange(1, d.len() - 1));
         crate::bind::lemma_ref_cases(e.f as nat, sa, g.pre, g.own, st.cut, g.stack, d, nn);
         crate::bind::lemma_tables_at(&st.tb, g.pre, g.own, g.stack, nm, tv, i as int);
-    }
-    if sa && t == 0 && !st.tb.own_dec[i] {
-        proof {
-            pruvo_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_spec::rules::Rule::WfcEntityDeclared));
-        }
-        return (MR::Stop(RdX::Fail(pruvo_spec::rules::Rule::WfcEntityDeclared)), Ghost(g));
     }
     let c = st.tb.pe_int[i];
     if c == crate::bind::NONE {
@@ -1939,6 +1930,33 @@ pub proof fn lemma_push_parent(
     }
 }
 
+/// Pushing a frame for node `c` adds `c` to the nodes of the stack.
+#[verifier::spinoff_prover]
+proof fn lemma_kset_push(tv: Seq<Seq<u32>>, fv: Seq<Frame>, fv2: Seq<Frame>, c: usize)
+    requires
+        fv.len() >= 1,
+        fv2.len() == fv.len() + 1,
+        forall|j: int| 0 <= j < fv.len() ==> (#[trigger] fv2[j]).k == fv[j].k,
+        fv2.last().k == c,
+    ensures
+        xsum(tv, kset(fv2), tv.len() as int) == xsum(tv, with(kset(fv), c as int), tv.len() as int),
+{
+    assert(fv2[fv.len() as int].k == c);
+    assert forall|x: int| 0 <= x < tv.len() implies #[trigger] kset(fv2)(x) == with(kset(fv), c as int)(x) by {
+        if kset(fv2)(x) {
+            let j = choose|j: int| 1 <= j < fv2.len() && fv2[j].k as int == x;
+            if j < fv.len() {
+                assert(fv2[j].k == fv[j].k);
+            }
+        }
+        if kset(fv)(x) {
+            let j = choose|j: int| 1 <= j < fv.len() && fv[j].k as int == x;
+            assert(fv2[j].k == fv[j].k);
+        }
+    }
+    lemma_xsum_same(tv, kset(fv2), with(kset(fv), c as int), tv.len() as int);
+}
+
 /// **The state after a push** is right.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(800)]
@@ -2116,19 +2134,7 @@ pub proof fn lemma_push_done(
         }
     }
     lemma_xsum_insert(tv, kset(fv), c as int, tv.len() as int);
-    assert forall|x: int| 0 <= x < tv.len() implies #[trigger] kset(fv2)(x) == with(kset(fv), c as int)(x) by {
-        if kset(fv2)(x) {
-            let j = choose|j: int| 1 <= j < fv2.len() && fv2[j].k as int == x;
-            if j < fv.len() {
-                assert(fv2[j].k == fv[j].k);
-            }
-        }
-        if kset(fv)(x) {
-            let j = choose|j: int| 1 <= j < fv.len() && fv[j].k as int == x;
-            assert(fv2[j].k == fv[j].k);
-        }
-    }
-    lemma_xsum_same(tv, kset(fv2), with(kset(fv), c as int), tv.len() as int);
+    lemma_kset_push(tv, fv, fv2, c);
     reveal(mach_ok);
 }
 

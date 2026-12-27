@@ -23,8 +23,6 @@ use pruvo_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
 use pruvo_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_pe_def;
-#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::bind::atoms;
@@ -366,7 +364,7 @@ pub proof fn lemma_item_list(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
     }
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let g = (f - 1) as nat;

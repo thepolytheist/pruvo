@@ -453,7 +453,7 @@ pub open spec fn budget_lim(b: Budget) -> (nat, nat, nat) {
 
 /// The reading of the internal subset of the document `s` with the budget `b` fails with `rule`
 /// before any limit is exceeded (decision 0007: `WFC-PE-BETWEEN-DECLARATIONS`,
-/// `WFC-NO-RECURSION`, `WFC-ENTITY-DECLARED`; decision 0008: the first event in document order).
+/// `WFC-NO-RECURSION`; decision 0008: the first event in document order).
 pub open spec fn dtd_fails(s: Seq<u32>, b: Budget, rule: Rule) -> bool {
     exists|x0: Seq<u32>, i: int, j: int|
         #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read_b(doc_standalone(s), budget_lim(b), x0)
@@ -883,8 +883,6 @@ pub open spec fn exceeds(s: Seq<u32>, b: Budget, l: Limit) -> bool {
 pub open spec fn spec_expansion_result(s: Seq<u32>, b: Budget) -> ExpansionResult {
     if !p_document()(s) {
         ExpansionResult::NotWellFormed(Rule::P1Document)
-    } else if dtd_fails(s, b, Rule::WfcEntityDeclared) {
-        ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
     } else if dtd_fails(s, b, Rule::WfcNoRecursion) {
         ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
     } else if dtd_fails(s, b, Rule::WfcPeBetweenDeclarations) {

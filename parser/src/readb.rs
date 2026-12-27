@@ -205,12 +205,9 @@ pub proof fn lemma_ref_cases_b(
         d.len() >= 2,
         nn == d.subrange(1, d.len() - 1),
     ensures
-        sa && stack.len() == 0 && !declares(own, nn) ==> read_item_b(f, sa, lim, pre, own, cut, stack, m, d) == ReadB::Fail(
-            Rule::WfcEntityDeclared,
-        ),
-        !(sa && stack.len() == 0 && !declares(own, nn)) && ires(pre, nn) is None ==> read_item_b(f, sa, lim, pre, own, cut, stack, m, d)
+        ires(pre, nn) is None ==> read_item_b(f, sa, lim, pre, own, cut, stack, m, d)
             == ReadB::Ok(Seq::empty(), cut || !sa, m),
-        !(sa && stack.len() == 0 && !declares(own, nn)) && ires(pre, nn) is Some ==> read_item_b(f, sa, lim, pre, own, cut, stack, m, d)
+        ires(pre, nn) is Some ==> read_item_b(f, sa, lim, pre, own, cut, stack, m, d)
             == (if f == 0 {
             ReadB::Fuel
         } else if stack.contains(nn) {
@@ -226,7 +223,6 @@ pub proof fn lemma_ref_cases_b(
             }
         }),
 {
-    crate::bind::lemma_binds_declares(own, nn);
     pruvo_spec::interp::bind::lemma_ires_of(pre, nn);
 }
 

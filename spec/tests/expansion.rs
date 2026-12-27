@@ -548,16 +548,24 @@ fn dtd_as_read() {
         outcome("<!DOCTYPE d [<!ENTITY % p ''>%p;]><d>&e;</d>", w),
         "within"
     );
-    // Reading failures name their rule: an undeclared parameter entity in a standalone
-    // document, a recursive one (its text names it through a character reference), and one
-    // whose text is not whole declarations.
+    // An undeclared parameter entity is not a well-formedness error, in a standalone document
+    // either (ledger 0063): it is not read, and the declarations after it still bind. A general
+    // entity must still be declared there.
+    let sa = "<?xml version='1.0' standalone='yes'?>";
+    assert_eq!(outcome(&format!("{sa}<!DOCTYPE d [%q;]><d/>"), w), "within");
     assert_eq!(
         outcome(
-            "<?xml version='1.0' standalone='yes'?><!DOCTYPE d [%q;]><d/>",
+            &format!("{sa}<!DOCTYPE d [%q;<!ENTITY e 'x'>]><d>&e;</d>"),
             w
         ),
+        "within"
+    );
+    assert_eq!(
+        outcome(&format!("{sa}<!DOCTYPE d [%q;]><d>&e;</d>"), w),
         "WFC-ENTITY-DECLARED"
     );
+    // Reading failures name their rule: a recursive parameter entity (its text names it through
+    // a character reference), and one whose text is not whole declarations.
     assert_eq!(
         outcome("<!DOCTYPE d [<!ENTITY % p '&#37;p;'>%p;]><d/>", w),
         "WFC-NO-RECURSION"

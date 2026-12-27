@@ -1181,12 +1181,6 @@ fn read_item_x(f: usize, sa: bool, pre: &[u32], own: &[u32], cut: bool, stack: &
             lemma_ref_name(it@);
             assert(n@ == it@.subrange(1, it@.len() - 1));
         }
-        if sa && stack.is_empty() {
-            let (d, _) = pe_lookup(own, n);
-            if !d {
-                return ReadX::Fail(Rule::WfcEntityDeclared);
-            }
-        }
         let (_, rt) = pe_lookup(pre, n);
         match rt {
             Some(r) => {
@@ -1427,7 +1421,7 @@ pub proof fn lemma_mono_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq<u
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(pe_rt(pre, n)) {
                 lemma_mono_text((f - 1) as nat, (g - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n));
             }
@@ -1724,12 +1718,6 @@ fn roots_item_x(
             lemma_ref_name(it@);
             assert(n@ == it@.subrange(1, it@.len() - 1));
         }
-        if sa && stack.is_empty() {
-            let (d, _) = pe_lookup(own, n);
-            if !d {
-                return (ReadX::Fail(Rule::WfcEntityDeclared), Vec::new());
-            }
-        }
         let (_, rt) = pe_lookup(pre, n);
         match rt {
             Some(r) => {
@@ -1988,7 +1976,7 @@ proof fn lemma_mono_roots_item(f: nat, g: nat, sa: bool, pre: Seq<u32>, own: Seq
     hide(p_attlist_decl);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(pe_rt(pre, n)) {
                 lemma_mono_roots_text((f - 1) as nat, (g - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n));
             }
@@ -2068,7 +2056,7 @@ proof fn lemma_roots_item_attlist(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>
     hide(p_attlist_decl);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(pe_rt(pre, n)) {
                 lemma_roots_text_attlist((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n));
                 assert(roots_item(f, sa, pre, own, cut, stack, it) == roots_text((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), pe_rt(pre, n)));
@@ -2346,12 +2334,6 @@ fn read_item_bx(
             lemma_ref_name(it@);
             assert(n@ == it@.subrange(1, it@.len() - 1));
         }
-        if sa && stack.is_empty() {
-            let (d, _) = pe_lookup(own, n);
-            if !d {
-                return ReadBX::Fail(Rule::WfcEntityDeclared);
-            }
-        }
         let (_, rt) = pe_lookup(pre, n);
         match rt {
             Some(r) => {
@@ -2598,7 +2580,7 @@ pub proof fn lemma_agree_item(
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);
@@ -2678,7 +2660,7 @@ proof fn lemma_mono_item_b(
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);
@@ -2760,7 +2742,7 @@ proof fn lemma_depth_item_b(
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);
@@ -2872,7 +2854,7 @@ proof fn lemma_budget_item(
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);
@@ -2980,7 +2962,7 @@ proof fn lemma_within_item(
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);
@@ -3038,7 +3020,7 @@ proof fn lemma_within_text(
 
 /// The rules a reading can fail with (decision 0007).
 pub open spec fn read_rule(r: Rule) -> bool {
-    r == Rule::WfcEntityDeclared || r == Rule::WfcNoRecursion || r == Rule::WfcPeBetweenDeclarations
+    r == Rule::WfcNoRecursion || r == Rule::WfcPeBetweenDeclarations
 }
 
 /// A budgeted reading of an item fails only with the rules of the reading.
@@ -3065,7 +3047,7 @@ proof fn lemma_fail_item_b(
     hide(pe_binds);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);

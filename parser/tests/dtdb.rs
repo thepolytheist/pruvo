@@ -108,13 +108,7 @@ fn hand_picked() {
         ),
         (
             "<?xml version='1.0' standalone='yes'?><!DOCTYPE a [%p;]><a/>",
-            [
-                Some(NotWellFormed(WfcEntityDeclared)),
-                Some(NotWellFormed(WfcEntityDeclared)),
-                Some(NotWellFormed(WfcEntityDeclared)),
-                Some(NotWellFormed(WfcEntityDeclared)),
-                Some(NotWellFormed(WfcEntityDeclared)),
-            ],
+            [None, None, None, None, None],
         ),
         (
             "<!DOCTYPE a [<!ENTITY % p '<!--'>%p;]><a/>",

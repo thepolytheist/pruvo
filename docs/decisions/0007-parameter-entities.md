@@ -311,9 +311,10 @@ the other harnesses. With `-p`, expat tries to load external entities, so docume
 are compared with libxml2 only. Apart from the disagreements recorded in ledger entries 0017 to
 0020, every document agrees with both parsers.
 
-## Note: Entity Declared for parameter entities is under review (ledger 0063)
+## Note: Entity Declared does not cover parameter entities (ledger 0063)
 
 The context above quotes "The declaration of a parameter entity MUST precede any reference to it" as
 part of WFC Entity Declared. In the Fifth Edition it is part of the validity constraint of that name
-only, and [69] `PEReference` carries no WFC Entity Declared. Whether to keep rejecting an undeclared
-parameter entity in a `standalone='yes'` document is [ledger 0063](../../ledger/0063.md).
+only, and [69] `PEReference` carries no WFC Entity Declared. Rejecting an undeclared parameter
+entity in a `standalone='yes'` document was therefore a spec bug,
+[ledger 0063](../../ledger/0063.md), and the parts of this record that call for it no longer hold.

@@ -27,8 +27,6 @@ use pruvo_spec::common::{p_s, space};
 #[cfg(verus_only)]
 use pruvo_spec::dtd::{p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_pe_def;
-#[cfg(verus_only)]
 use pruvo_spec::grammar::*;
 #[cfg(verus_only)]
 use pruvo_spec::interp::params::prepend;
@@ -139,7 +137,7 @@ pub proof fn lemma_nest_item(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
     let rs = roots_item(f, sa, pre, own, cut, st, it);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if !(sa && st.len() == 0 && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r) {
                 lemma_nest_text((f - 1) as nat, sa, pre + str(" "), own, cut, st.push(n), r);
@@ -403,7 +401,7 @@ pub proof fn lemma_top_peref(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
     pruvo_spec::interp::references::lemma_pe_reference_shape(it);
     let st = Seq::<Seq<u32>>::empty();
     let n = it.subrange(1, it.len() - 1);
-    if !(sa && !pe_binds(own, n, p_pe_def())) && exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+    if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
         let r = pe_rt(pre, n);
         if f > 0 && !st.contains(n) && wfc_pes_in_internal_subset()(r) {
             assert(st.push(n).len() > 0);

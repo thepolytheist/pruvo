@@ -84,6 +84,11 @@ pub proof fn lemma_item_out(
             + 2 * u2.1 + u2.2,
     decreases f, it.len(), 0nat,
 {
+    hide(p_pe_reference);
+    hide(wfc_pes_in_internal_subset);
+    hide(pruvo_spec::params::pe_rt);
+    hide(pruvo_spec::params::pe_rt_of);
+    hide(pruvo_spec::params::entity_or_attlist_decl);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
         if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
@@ -158,8 +163,7 @@ pub proof fn lemma_roots_item_le(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>,
 {
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pruvo_spec::params::pe_binds(own, n, pruvo_spec::entity_decl::p_pe_def()) {
-        } else if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
             let r = pruvo_spec::params::pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 lemma_roots_text_le((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), r);

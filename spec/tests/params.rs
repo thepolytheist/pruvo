@@ -128,14 +128,31 @@ fn dtd_read() {
             "<!ENTITY % a SYSTEM 'f'>%a;<!ENTITY b 'x'>",
             "ok true <!ENTITY % a SYSTEM 'f'>",
         ),
-        // With standalone='yes', processing goes on, and a reference to a parameter entity the
-        // internal subset does not declare is WFC Entity Declared (§4.1).
+        // With standalone='yes', processing goes on, whether the entity is external or not
+        // declared: [69] PEReference carries Entity Declared only as a validity constraint
+        // (§4.1, ledger 0063).
         (
             true,
             "<!ENTITY % a SYSTEM 'f'>%a;<!ENTITY b 'x'>",
             "ok false <!ENTITY % a SYSTEM 'f'><!ENTITY b 'x'>",
         ),
-        (true, "%a;", "fail WFC-ENTITY-DECLARED"),
+        (true, "%a;", "ok false "),
+        (
+            true,
+            "%a;<!ENTITY % a '<!-- x -->'>",
+            "ok false <!ENTITY % a '<!-- x -->'>",
+        ),
+        (
+            true,
+            "%a;<!ENTITY b 'x'><!ATTLIST e a CDATA #IMPLIED>",
+            "ok false <!ENTITY b 'x'><!ATTLIST e a CDATA #IMPLIED>",
+        ),
+        // Declared only inside a parameter entity: read.
+        (
+            true,
+            "<!ENTITY % p '<!ENTITY &#37; q \"<?p?>\">'>%p;%q;",
+            "ok false <!ENTITY % p '<!ENTITY &#37; q \"<?p?>\">'> <!ENTITY % q \"<?p?>\">  <?p?> ",
+        ),
         (
             true,
             "<!ENTITY % a '&#37;b;'><!ENTITY % b '<!-- x -->'>%a;",
@@ -219,13 +236,10 @@ fn dtd_read_budget() {
         "fail WFC-PE-BETWEEN-DECLARATIONS"
     );
     // A reference that is not read costs nothing, even with a zero budget: without
-    // standalone='yes' it cuts off later declarations (§5.1); with it, it is WFC Entity
-    // Declared (§4.1).
+    // standalone='yes' it cuts off later declarations (§5.1); with it, it does not (ledger
+    // 0063).
     assert_eq!(read_b_sa(false, (0, 0, 0), "%a;"), "ok true 0 0 0 ");
-    assert_eq!(
-        read_b_sa(true, (0, 0, 0), "%a;"),
-        "fail WFC-ENTITY-DECLARED"
-    );
+    assert_eq!(read_b_sa(true, (0, 0, 0), "%a;"), "ok false 0 0 0 ");
     // A doubling chain stops at the limit instead of reading 2^k declarations.
     let mut chain = String::from("<!ENTITY % a0 '<!ENTITY e \"x\">'>");
     for k in 1..40 {
@@ -297,7 +311,10 @@ fn default_roots() {
     // After an unread reference, attribute-list declarations are not processed (§5.1), unless
     // the document is standalone.
     assert_eq!(roots(false, &format!("%u;{a}")), Some(vec![]));
-    assert_eq!(roots(true, &format!("%u;{a}")), None);
+    assert_eq!(
+        roots(true, &format!("%u;{a}")),
+        Some(vec![root("", "", true, a)])
+    );
     assert_eq!(
         roots(false, "<!-- <!ATTLIST d a CDATA 'x'> -->"),
         Some(vec![])

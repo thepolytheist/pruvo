@@ -135,6 +135,7 @@ pub proof fn lemma_tag_ok(
 
 /// **A specified attribute without a normalized value leaves the tag no attributes.**
 #[verifier::spinoff_prover]
+#[verifier::rlimit(100)]
 pub proof fn lemma_tag_none_spec(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, hi: int, cl: Seq<u32>, j: int, z: int)
     requires
         crate::tags::tag_parts(t, i, m, v, lo, hi, cl, j),
@@ -143,6 +144,10 @@ pub proof fn lemma_tag_none_spec(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: S
     ensures
         forall|ats: Seq<RawAttribute>| !#[trigger] tag_attributes(ctx, t.subrange(i, j), t.subrange(i + 1, m), ats),
 {
+    hide(tag_parts_t);
+    hide(pruvo_spec::tree::defaulted_att);
+    hide(pruvo_spec::tree::default_at);
+    hide(pruvo_spec::defaults::has_default);
     let n = t.subrange(i + 1, m);
     crate::tagparts::lemma_tag_parts(t, i, m, v, lo, hi, cl, j);
     lemma_specified(t, i, m, v, lo, hi);

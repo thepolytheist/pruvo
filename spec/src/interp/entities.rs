@@ -5405,20 +5405,18 @@ pub open spec fn constraint(w: int) -> Lang {
 }
 
 /// The reading of the internal subset of `s` without a budget fails with `rule` (decision
-/// 0007): what `spec_expansion_result` checked before decision 0008, kept for constraints 8 to
-/// 10 of the search. Where the budgeted reading succeeds, this one does too
+/// 0007): what `spec_expansion_result` checked before decision 0008, kept for constraints 8 and
+/// 9 of the search. Where the budgeted reading succeeds, this one does too
 /// (`interp::params::lemma_dtd_read_b`).
 pub open spec fn dtd_fails_u(s: Seq<u32>, rule: Rule) -> bool {
     exists|x0: Seq<u32>, i: int, j: int|
         #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read(doc_standalone(s), x0) == Read::Fail(rule)
 }
 
-/// The rule of a failed reading of the internal subset that constraint `w` (8 to 10) excludes,
+/// The rule of a failed reading of the internal subset that constraint `w` (8 and 9) excludes,
 /// in the order of `spec_expansion_result` (ledger 0015).
 pub open spec fn dtd_rule(w: int) -> Rule {
     if w == 8 {
-        Rule::WfcEntityDeclared
-    } else if w == 9 {
         Rule::WfcNoRecursion
     } else {
         Rule::WfcPeBetweenDeclarations
@@ -6049,11 +6047,11 @@ proof fn lemma_constraint_x_refs(w: int, s: Seq<u32>)
     }
 }
 
-/// The reading of the internal subset fails with the rule of `w` (8 to 10) exactly when it
+/// The reading of the internal subset fails with the rule of `w` (8 and 9) exactly when it
 /// does for some internal subset.
 proof fn lemma_constraint_x_dtd(w: int, s: Seq<u32>)
     requires
-        8 <= w < 11,
+        8 <= w < 10,
     ensures
         constraint(w)(s) <==> forall|x: Seq<u32>| #[trigger] x_ok(w, s, x),
 {
@@ -6081,7 +6079,7 @@ proof fn lemma_constraint_x_dtd(w: int, s: Seq<u32>)
 /// Each step-3 constraint holds exactly when it holds for every internal subset.
 pub proof fn lemma_constraint_x(w: int, s: Seq<u32>)
     requires
-        0 <= w < 11,
+        0 <= w < 10,
     ensures
         constraint(w)(s) <==> forall|x: Seq<u32>| #[trigger] x_ok(w, s, x),
 {
@@ -6772,20 +6770,20 @@ fn dflt_first_broken(s: &[u32], x: &[u32], sa: bool, ps: &[(usize, usize)], pd: 
     best
 }
 
-/// Executable: the first constraint from `lo` (0 to 10) that some split of `s` with the
-/// internal subset `x` breaks, or 11: 0 to 7 at the references (`x_first_broken_refs`), 8 to 10
+/// Executable: the first constraint from `lo` (0 to 9) that some split of `s` with the
+/// internal subset `x` breaks, or 10: 0 to 7 at the references (`x_first_broken_refs`), 8 and 9
 /// for the reading of `x` (`dtd_rule`).
 fn x_first_broken(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, lo: u8) -> (r: u8)
     requires
-        lo <= 11,
+        lo <= 10,
         sa == doc_standalone(s@),
         p_document()(s@),
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
-        lo <= r <= 11,
+        lo <= r <= 10,
         forall|w: int| lo <= w < r ==> #[trigger] x_ok(w, s@, x@),
-        r < 11 ==> !x_ok(r as int, s@, x@),
+        r < 10 ==> !x_ok(r as int, s@, x@),
 {
     if lo < 8 {
         let r0 = x_first_broken_refs(s, tel, x, sa, lo);
@@ -6801,19 +6799,18 @@ fn x_first_broken(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, lo: u8) -> (r: u
     let ps = splits_with(s, tel, x);
     // Without a split, no reading failure counts: skip the read.
     let w: u8 = if ps.is_empty() {
-        11
+        10
     } else {
         match dtd_read_x(sa, x) {
-            ReadX::Fail(Rule::WfcEntityDeclared) => 8,
-            ReadX::Fail(Rule::WfcNoRecursion) => 9,
-            ReadX::Fail(Rule::WfcPeBetweenDeclarations) => 10,
-            _ => 11,
+            ReadX::Fail(Rule::WfcNoRecursion) => 8,
+            ReadX::Fail(Rule::WfcPeBetweenDeclarations) => 9,
+            _ => 10,
         }
     };
     let r = if !ps.is_empty() && lo2 <= w {
         w
     } else {
-        11
+        10
     };
     proof {
         reveal(x_ok);
@@ -6824,7 +6821,7 @@ fn x_first_broken(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, lo: u8) -> (r: u
                 assert(dsplit(s@, x@, i, j));
             }
         }
-        if r < 11 {
+        if r < 10 {
             let (i, j) = ps@[0];
             lemma_dsplit(s@, x@, i as int, j as int);
             assert(doc_split_raw(s@, x@, i as int, j as int));
@@ -7199,21 +7196,21 @@ fn take_min(best: u8, r: u8) -> (nb: u8)
 }
 
 /// Executable: the first of the step-3 constraints (`constraint`) from `lo` that the document
-/// `s` breaks, or 11 when it breaks none. Constraints 0 to 7 are those of `x_refs_ok` and
-/// Legal Character; 8, 9 and 10 are the unbudgeted reading's failures (`dtd_fails_u`) for
-/// `WFC-ENTITY-DECLARED`, `WFC-NO-RECURSION` and `WFC-PE-BETWEEN-DECLARATIONS`.
+/// `s` breaks, or 10 when it breaks none. Constraints 0 to 7 are those of `x_refs_ok` and
+/// Legal Character; 8 and 9 are the unbudgeted reading's failures (`dtd_fails_u`) for
+/// `WFC-NO-RECURSION` and `WFC-PE-BETWEEN-DECLARATIONS`.
 pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
     requires
-        lo <= 11,
+        lo <= 10,
     ensures
-        lo <= r <= 11,
+        lo <= r <= 10,
         forall|w: int| lo <= w < r ==> #[trigger] constraint(w)(s@),
-        r < 11 ==> !constraint(r as int)(s@),
+        r < 10 ==> !constraint(r as int)(s@),
 {
     let tel = element_table(s);
     if !document_ends(s, tel.as_slice(), Ghost(p_element())) {
         proof {
-            assert forall|w: int| lo <= w < 11 implies #[trigger] constraint(w)(s@) by {
+            assert forall|w: int| lo <= w < 10 implies #[trigger] constraint(w)(s@) by {
                 assert forall|x: Seq<u32>| #[trigger] x_ok(w, s@, x) by {
                     reveal(x_ok);
                     reveal(x_refs_ok);
@@ -7222,7 +7219,7 @@ pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
                 lemma_constraint_x(w, s@);
             }
         }
-        return 11;
+        return 10;
     }
     first_broken_with(s, tel.as_slice(), lo)
 }
@@ -7230,14 +7227,14 @@ pub fn expansion_first_broken(s: &[u32], lo: u8) -> (r: u8)
 /// `expansion_first_broken` for a document, with its element table `tel`.
 fn first_broken_with(s: &[u32], tel: &[Ends], lo: u8) -> (r: u8)
     requires
-        lo <= 11,
+        lo <= 10,
         p_document()(s@),
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
-        lo <= r <= 11,
+        lo <= r <= 10,
         forall|w: int| lo <= w < r ==> #[trigger] constraint(w)(s@),
-        r < 11 ==> !constraint(r as int)(s@),
+        r < 10 ==> !constraint(r as int)(s@),
 {
     let sa = is_doc_standalone(s);
     let empty: &[u32] = &[];
@@ -7273,8 +7270,8 @@ fn first_broken_with(s: &[u32], tel: &[Ends], lo: u8) -> (r: u8)
             i <= s@.len(),
             s@.len() < usize::MAX,
             wends_fn_at(&cp, s, p_cp()),
-            lo <= best <= 11,
-            best < 11 ==> !x_ok(best as int, s@, bx),
+            lo <= best <= 10,
+            best < 10 ==> !x_ok(best as int, s@, bx),
             forall|w: int| lo <= w < best ==> #[trigger] x_ok(w, s@, Seq::<u32>::empty()),
             forall|w: int, a2: int, b2: int| lo <= w < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a2, b2)),
         decreases s@.len() - i,
@@ -7302,8 +7299,8 @@ fn first_broken_with(s: &[u32], tel: &[Ends], lo: u8) -> (r: u8)
                     wends_fn_at(&cp, s, p_cp()),
                     is_ends(s@, a as int, p_int_subset(), e1@),
                     is_ends(s@, a as int, int_subset_without_pe(), e2@),
-                    lo <= best <= 11,
-                    best < 11 ==> !x_ok(best as int, s@, bx),
+                    lo <= best <= 10,
+                    best < 10 ==> !x_ok(best as int, s@, bx),
                     forall|w: int| lo <= w < best ==> #[trigger] x_ok(w, s@, Seq::<u32>::empty()),
                     forall|w: int, a2: int, b2: int| lo <= w < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a2, b2)),
                     forall|w: int, b2: int| lo <= w < best && b2 < b && #[trigger] subset_at(s@, a as int, b2) ==> #[trigger] x_ok(w, s@, s@.subrange(a as int, b2)),
@@ -7364,7 +7361,7 @@ fn first_broken_with(s: &[u32], tel: &[Ends], lo: u8) -> (r: u8)
             }
             lemma_constraint_x(w, s@);
         }
-        if best < 11 {
+        if best < 10 {
             lemma_constraint_x(best as int, s@);
         }
     }
@@ -7398,7 +7395,7 @@ pub open spec fn constraint_rule(w: int) -> Rule {
 /// stays bounded; `check_expansion` reports the limit.
 pub open spec fn dtd_stops(s: Seq<u32>) -> bool {
     &&& p_document()(s)
-    &&& exists|k: int| 3 <= k < 6 && #[trigger] doc_event(s, DEFAULT_BUDGET, k) && forall|k2: int| 0 <= k2 < k ==> !doc_event(s, DEFAULT_BUDGET, k2)
+    &&& exists|k: int| 2 <= k < 5 && #[trigger] doc_event(s, DEFAULT_BUDGET, k) && forall|k2: int| 0 <= k2 < k ==> !doc_event(s, DEFAULT_BUDGET, k2)
 }
 
 /// Executable: `dtd_stops`: whether `check_expansion_constraints` and `check_entity_refs`
@@ -7415,16 +7412,16 @@ pub fn stops_default(s: &[u32]) -> (r: bool)
     let ev = dtd_events(s, tel.as_slice(), DEFAULT_BUDGET);
     proof {
         if dtd_stops(s@) {
-            let k = choose|k: int| 3 <= k < 6 && #[trigger] doc_event(s@, DEFAULT_BUDGET, k) && forall|k2: int| 0 <= k2 < k ==> !doc_event(s@, DEFAULT_BUDGET, k2);
+            let k = choose|k: int| 2 <= k < 5 && #[trigger] doc_event(s@, DEFAULT_BUDGET, k) && forall|k2: int| 0 <= k2 < k ==> !doc_event(s@, DEFAULT_BUDGET, k2);
             if ev < k {
                 assert(doc_event(s@, DEFAULT_BUDGET, ev as int));
             }
         }
-        if 3 <= ev && ev < 6 {
+        if 2 <= ev && ev < 5 {
             assert(doc_event(s@, DEFAULT_BUDGET, ev as int));
         }
     }
-    3 <= ev && ev < 6
+    2 <= ev && ev < 5
 }
 
 /// Executable: the first of the five step-3 constraints (`constraint` 0 to 4) that the document
@@ -7502,32 +7499,30 @@ pub fn check_entity_refs(s: &[u32]) -> (r: Option<Rule>)
 
 // --- Step 3: the budgeted reading of the internal subset (decision 0008) --------------------
 
-/// The rule of the reading's failure `k` (0 to 2), in the order of `spec_expansion_result`.
+/// The rule of the reading's failure `k` (0 and 1), in the order of `spec_expansion_result`.
 pub open spec fn ev_rule(k: int) -> Rule {
     if k == 0 {
-        Rule::WfcEntityDeclared
-    } else if k == 1 {
         Rule::WfcNoRecursion
     } else {
         Rule::WfcPeBetweenDeclarations
     }
 }
 
-/// The limit of the reading's event `k` (3 to 5), in the order of `spec_expansion_result`.
+/// The limit of the reading's event `k` (2 to 4), in the order of `spec_expansion_result`.
 pub open spec fn ev_limit(k: int) -> Limit {
-    if k == 3 {
+    if k == 2 {
         Limit::EntityExpansionDepth
-    } else if k == 4 {
+    } else if k == 3 {
         Limit::EntityExpansionCount
     } else {
         Limit::EntityExpansionSize
     }
 }
 
-/// The outcome `r` of a budgeted reading is its event `k`: a failure (0 to 2) or a limit (3
-/// to 5).
+/// The outcome `r` of a budgeted reading is its event `k`: a failure (0 and 1) or a limit (2
+/// to 4).
 pub open spec fn read_event(r: ReadB, k: int) -> bool {
-    if k < 3 {
+    if k < 2 {
         r == ReadB::Fail(ev_rule(k))
     } else {
         r == ReadB::Limit(ev_limit(k))
@@ -7536,7 +7531,7 @@ pub open spec fn read_event(r: ReadB, k: int) -> bool {
 
 /// The document `s` has the reading event `k` with the budget `b` (`dtd_fails`, `dtd_limit`).
 pub open spec fn doc_event(s: Seq<u32>, b: Budget, k: int) -> bool {
-    if k < 3 {
+    if k < 2 {
         dtd_fails(s, b, ev_rule(k))
     } else {
         dtd_limit(s, b, ev_limit(k))
@@ -7555,7 +7550,7 @@ pub open spec fn x_event(s: Seq<u32>, b: Budget, x: Seq<u32>, k: int) -> bool {
 /// A reading event of the document is one of some internal subset.
 proof fn lemma_doc_event_x(s: Seq<u32>, b: Budget, k: int)
     requires
-        0 <= k < 6,
+        0 <= k < 5,
     ensures
         doc_event(s, b, k) <==> exists|x: Seq<u32>| #[trigger] x_event(s, b, x, k),
 {
@@ -7593,7 +7588,7 @@ proof fn lemma_split_position(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
     lemma_subset_position_with(s, x, any_str());
 }
 
-/// Executable: the first reading event of the splits of `s` with the internal subset `x`, or 6.
+/// Executable: the first reading event of the splits of `s` with the internal subset `x`, or 5.
 fn x_events(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: u8)
     requires
         p_document()(s@),
@@ -7601,14 +7596,14 @@ fn x_events(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: u8)
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
-        r <= 6,
+        r <= 5,
         forall|k: int| 0 <= k < r ==> !#[trigger] x_event(s@, b, x@, k),
-        r < 6 ==> x_event(s@, b, x@, r as int),
+        r < 5 ==> x_event(s@, b, x@, r as int),
 {
     let ps = splits_with(s, tel, x);
     if ps.is_empty() {
         proof {
-            assert forall|k: int| 0 <= k < 6 implies !#[trigger] x_event(s@, b, x@, k) by {
+            assert forall|k: int| 0 <= k < 5 implies !#[trigger] x_event(s@, b, x@, k) by {
                 if x_event(s@, b, x@, k) {
                     let (i, j) = choose|i: int, j: int|
                         #[trigger] doc_split_raw(s@, x@, i, j) && p_element()(s@.subrange(i, j)) && read_event(
@@ -7620,7 +7615,7 @@ fn x_events(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: u8)
                 }
             }
         }
-        return 6;
+        return 5;
     }
     let lim = (b.max_depth, b.max_count, b.max_size);
     let rd = dtd_read_bx(sa, lim, x);
@@ -7629,19 +7624,18 @@ fn x_events(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: u8)
         assert(mv(lim) == budget_lim(b));
     }
     let r: u8 = match rd {
-        ReadBX::Fail(Rule::WfcEntityDeclared) => 0,
-        ReadBX::Fail(Rule::WfcNoRecursion) => 1,
-        ReadBX::Fail(Rule::WfcPeBetweenDeclarations) => 2,
-        ReadBX::Limit(Limit::EntityExpansionDepth) => 3,
-        ReadBX::Limit(Limit::EntityExpansionCount) => 4,
-        ReadBX::Limit(Limit::EntityExpansionSize) => 5,
-        _ => 6,
+        ReadBX::Fail(Rule::WfcNoRecursion) => 0,
+        ReadBX::Fail(Rule::WfcPeBetweenDeclarations) => 1,
+        ReadBX::Limit(Limit::EntityExpansionDepth) => 2,
+        ReadBX::Limit(Limit::EntityExpansionCount) => 3,
+        ReadBX::Limit(Limit::EntityExpansionSize) => 4,
+        _ => 5,
     };
     proof {
         assert forall|k: int| 0 <= k < r implies !#[trigger] x_event(s@, b, x@, k) by {
             assert(!read_event(r0, k));
         }
-        if r < 6 {
+        if r < 5 {
             let (i, j) = ps@[0];
             lemma_dsplit(s@, x@, i as int, j as int);
             assert(doc_split_raw(s@, x@, i as int, j as int));
@@ -7652,7 +7646,7 @@ fn x_events(s: &[u32], tel: &[Ends], x: &[u32], sa: bool, b: Budget) -> (r: u8)
 }
 
 /// Executable: the first reading event of the document `s` with the budget `b`
-/// (`doc_event`, 0 to 5), or 6 when the reading of every internal subset succeeds.
+/// (`doc_event`, 0 to 4), or 5 when the reading of every internal subset succeeds.
 #[verifier::spinoff_prover]
 fn dtd_events(s: &[u32], tel: &[Ends], b: Budget) -> (r: u8)
     requires
@@ -7660,9 +7654,9 @@ fn dtd_events(s: &[u32], tel: &[Ends], b: Budget) -> (r: u8)
         tel@.len() == s@.len() + 1,
         forall|k: int| 0 <= k <= s@.len() ==> (#[trigger] tel@[k]).wf() && is_ends(s@, k, p_element(), tel@[k]@),
     ensures
-        r <= 6,
+        r <= 5,
         forall|k: int| 0 <= k < r ==> !#[trigger] doc_event(s@, b, k),
-        r < 6 ==> doc_event(s@, b, r as int),
+        r < 5 ==> doc_event(s@, b, r as int),
 {
     let sa = is_doc_standalone(s);
     let empty: &[u32] = &[];
@@ -7705,8 +7699,8 @@ fn dtd_events(s: &[u32], tel: &[Ends], b: Budget) -> (r: u8)
             i <= s@.len(),
             s@.len() < usize::MAX,
             wends_fn_at(&cp, s, p_cp()),
-            best <= 6,
-            best < 6 ==> x_event(s@, b, bx, best as int),
+            best <= 5,
+            best < 5 ==> x_event(s@, b, bx, best as int),
             forall|k: int| 0 <= k < best ==> !#[trigger] x_event(s@, b, Seq::<u32>::empty(), k),
             forall|k: int, a2: int, b2: int| 0 <= k < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> !#[trigger] x_event(s@, b, s@.subrange(a2, b2), k),
         decreases s@.len() - i,
@@ -7739,8 +7733,8 @@ fn dtd_events(s: &[u32], tel: &[Ends], b: Budget) -> (r: u8)
                     wends_fn_at(&cp, s, p_cp()),
                     is_ends(s@, a as int, p_int_subset(), e1@),
                     is_ends(s@, a as int, int_subset_without_pe(), e2@),
-                    best <= 6,
-                    best < 6 ==> x_event(s@, b, bx, best as int),
+                    best <= 5,
+                    best < 5 ==> x_event(s@, b, bx, best as int),
                     forall|k: int| 0 <= k < best ==> !#[trigger] x_event(s@, b, Seq::<u32>::empty(), k),
                     forall|k: int, a2: int, b2: int| 0 <= k < best && a2 <= i && #[trigger] subset_at(s@, a2, b2) ==> !#[trigger] x_event(s@, b, s@.subrange(a2, b2), k),
                     forall|k: int, b2: int| 0 <= k < best && b2 < bb && #[trigger] subset_at(s@, a as int, b2) ==> !#[trigger] x_event(s@, b, s@.subrange(a as int, b2), k),
@@ -7820,7 +7814,7 @@ fn dtd_events(s: &[u32], tel: &[Ends], b: Budget) -> (r: u8)
                 }
             }
         }
-        if best < 6 {
+        if best < 5 {
             lemma_doc_event_x(s@, b, best as int);
         }
     }
@@ -7835,13 +7829,13 @@ pub open spec fn all_ok(s: Seq<u32>, b: Budget) -> bool {
 }
 
 /// Without a reading event, every reading succeeds; and then the reading without a budget
-/// fails nowhere (constraints 8 to 10 hold).
+/// fails nowhere (constraints 8 and 9 hold).
 pub proof fn lemma_no_event(s: Seq<u32>, b: Budget)
     requires
-        forall|k: int| 0 <= k < 6 ==> !#[trigger] doc_event(s, b, k),
+        forall|k: int| 0 <= k < 5 ==> !#[trigger] doc_event(s, b, k),
     ensures
         all_ok(s, b),
-        constraint(8)(s) && constraint(9)(s) && constraint(10)(s),
+        constraint(8)(s) && constraint(9)(s),
 {
     reveal(all_ok);
     assert forall|x: Seq<u32>, i: int, j: int| #[trigger] doc_split_raw(s, x, i, j) && p_element()(s.subrange(i, j)) implies dtd_read_b(
@@ -7854,27 +7848,25 @@ pub proof fn lemma_no_event(s: Seq<u32>, b: Budget)
         if r is Limit {
             let l = r->Limit_0;
             let k: int = match l {
-                Limit::EntityExpansionDepth => 3,
-                Limit::EntityExpansionCount => 4,
-                Limit::EntityExpansionSize => 5,
+                Limit::EntityExpansionDepth => 2,
+                Limit::EntityExpansionCount => 3,
+                Limit::EntityExpansionSize => 4,
             };
             assert(read_event(r, k));
             assert(doc_event(s, b, k));
         } else if r is Fail {
             let rule = r->Fail_0;
-            let k: int = if rule == Rule::WfcEntityDeclared {
+            let k: int = if rule == Rule::WfcNoRecursion {
                 0
-            } else if rule == Rule::WfcNoRecursion {
-                1
             } else {
-                2
+                1
             };
             assert(read_event(r, k));
             assert(doc_event(s, b, k));
         }
     }
     reveal(constraint);
-    assert forall|w: int| 8 <= w < 11 implies !#[trigger] dtd_fails_u(s, dtd_rule(w)) by {
+    assert forall|w: int| 8 <= w < 10 implies !#[trigger] dtd_fails_u(s, dtd_rule(w)) by {
         if dtd_fails_u(s, dtd_rule(w)) {
             let (x, i, j) = choose|x0: Seq<u32>, i: int, j: int|
                 #[trigger] doc_split_raw(s, x0, i, j) && p_element()(s.subrange(i, j)) && dtd_read(doc_standalone(s), x0) == Read::Fail(
@@ -7885,7 +7877,6 @@ pub proof fn lemma_no_event(s: Seq<u32>, b: Budget)
     }
     assert(!dtd_fails_u(s, dtd_rule(8)));
     assert(!dtd_fails_u(s, dtd_rule(9)));
-    assert(!dtd_fails_u(s, dtd_rule(10)));
 }
 
 // --- Step 3: the expansion budget -------------------------------------------------------------
@@ -8855,16 +8846,14 @@ proof fn lemma_result_shape(s: Seq<u32>, b: Budget)
         spec_expansion_result(s, b) == if !p_document()(s) {
             ExpansionResult::NotWellFormed(Rule::P1Document)
         } else if doc_event(s, b, 0) {
-            ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
-        } else if doc_event(s, b, 1) {
             ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
-        } else if doc_event(s, b, 2) {
+        } else if doc_event(s, b, 1) {
             ExpansionResult::NotWellFormed(Rule::WfcPeBetweenDeclarations)
-        } else if doc_event(s, b, 3) {
+        } else if doc_event(s, b, 2) {
             ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth)
-        } else if doc_event(s, b, 4) {
+        } else if doc_event(s, b, 3) {
             ExpansionResult::ResourceLimit(Limit::EntityExpansionCount)
-        } else if doc_event(s, b, 5) {
+        } else if doc_event(s, b, 4) {
             ExpansionResult::ResourceLimit(Limit::EntityExpansionSize)
         } else if !constraint(0)(s) {
             ExpansionResult::NotWellFormed(Rule::WfcNoRecursion)
@@ -8912,16 +8901,14 @@ pub fn check_expansion(s: &[u32], b: Budget) -> (r: ExpansionResult)
     }
     let ev = dtd_events(s, tel.as_slice(), b);
     if ev == 0 {
-        return ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared);
-    } else if ev == 1 {
         return ExpansionResult::NotWellFormed(Rule::WfcNoRecursion);
-    } else if ev == 2 {
+    } else if ev == 1 {
         return ExpansionResult::NotWellFormed(Rule::WfcPeBetweenDeclarations);
-    } else if ev == 3 {
+    } else if ev == 2 {
         return ExpansionResult::ResourceLimit(Limit::EntityExpansionDepth);
-    } else if ev == 4 {
+    } else if ev == 3 {
         return ExpansionResult::ResourceLimit(Limit::EntityExpansionCount);
-    } else if ev == 5 {
+    } else if ev == 4 {
         return ExpansionResult::ResourceLimit(Limit::EntityExpansionSize);
     }
     proof {

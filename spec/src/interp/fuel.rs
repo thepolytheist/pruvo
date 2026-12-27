@@ -769,8 +769,7 @@ pub proof fn lemma_item_fuel(fuel: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, 
     lemma_good_empty(f);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if sa && stack.len() == 0 && !pe_binds(own, n, p_pe_def()) {
-        } else if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             assert(pe_rt_of(pre, n, r));
             let d = lemma_binding_in(pre, n, r, f);
@@ -824,6 +823,7 @@ pub proof fn lemma_item_fuel(fuel: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, 
 }
 
 /// Reading a text does not run out of fuel, and emits a good output.
+#[verifier::spinoff_prover]
 pub proof fn lemma_text_fuel(fuel: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut: bool, stack: Seq<Seq<u32>>, t: Seq<u32>, f: Set<Seq<u32>>)
     requires
         st_ok(f, pre, stack, fuel),

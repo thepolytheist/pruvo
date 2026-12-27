@@ -246,6 +246,8 @@ proof fn lemma_decl_list(ctx: TreeCtx, n: Seq<u32>, sp: Seq<Seq<u32>>, k: int, p
 }
 
 /// The defaults of the declarations from the `k`th on, ordered by declaration, then place.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 proof fn lemma_dflt_list(ctx: TreeCtx, n: Seq<u32>, sp: Seq<Seq<u32>>, k: int) -> (l: Seq<(Seq<u32>, int, int)>)
     requires
         0 <= k,

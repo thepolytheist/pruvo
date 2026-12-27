@@ -129,9 +129,9 @@ fn hand_picked() {
             }
         }
     }
-    // Two readings fail with WFC Entity Declared: standalone, a top-level `%p;` or `%q;` whose
-    // entity the subset itself does not declare.
-    assert_eq!(read, 2 * cases.len() - 2);
+    // Every reading succeeds: a reference to an entity not declared is not read, in a standalone
+    // document too (ledger 0063).
+    assert_eq!(read, 2 * cases.len());
 }
 
 /// The internal subsets of the W3C suite documents up to 2 KiB that the recognizer accepts.

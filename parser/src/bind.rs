@@ -30,8 +30,6 @@ use pruvo_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
 use pruvo_spec::dtd::{markupdecl_without_pe, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_pe_def;
-#[cfg(verus_only)]
 use pruvo_spec::entity_decl::{entity_decl_with, p_entity_decl};
 #[cfg(verus_only)]
 use pruvo_spec::grammar::str;
@@ -64,7 +62,7 @@ use pruvo_spec::params::pe_decl_def;
 #[cfg(verus_only)]
 use pruvo_spec::params::{Read, read_item, read_text};
 #[cfg(verus_only)]
-use pruvo_spec::params::{first_item, pe_binds, pe_decl_at, pe_rt};
+use pruvo_spec::params::{first_item, pe_rt};
 #[cfg(verus_only)]
 use pruvo_spec::references::p_pe_reference;
 use pruvo_spec::rules::Rule;
@@ -952,17 +950,6 @@ pub open spec fn rd_matches(r: RdX, o: Seq<u32>, cut: bool, rd: Read) -> bool {
     }
 }
 
-/// `pe_binds` with any `PEDef` is declaring.
-pub proof fn lemma_binds_declares(own: Seq<u32>, n: Seq<u32>)
-    ensures
-        pe_binds(own, n, p_pe_def()) == declares(own, n),
-{
-    if declares(own, n) {
-        let i = choose|i: int| #[trigger] pe_decl_at(own, n, i, p_pe_def());
-        let m = pruvo_spec::interp::bind::lemma_least_decl(own, n, i);
-    }
-}
-
 /// Pushing name number `i` on the stack, or popping it, keeps the tables right.
 pub proof fn lemma_tables_stack(
     pi: Seq<usize>,
@@ -1432,12 +1419,9 @@ pub proof fn lemma_ref_cases(
         d.len() >= 2,
         nn == d.subrange(1, d.len() - 1),
     ensures
-        sa && stack.len() == 0 && !declares(own, nn) ==> read_item(f, sa, pre, own, cut, stack, d) == Read::Fail(
-            Rule::WfcEntityDeclared,
-        ),
-        !(sa && stack.len() == 0 && !declares(own, nn)) && ires(pre, nn) is None ==> read_item(f, sa, pre, own, cut, stack, d)
+        ires(pre, nn) is None ==> read_item(f, sa, pre, own, cut, stack, d)
             == Read::Ok(Seq::empty(), cut || !sa),
-        !(sa && stack.len() == 0 && !declares(own, nn)) && ires(pre, nn) is Some ==> read_item(f, sa, pre, own, cut, stack, d)
+        ires(pre, nn) is Some ==> read_item(f, sa, pre, own, cut, stack, d)
             == (if f == 0 {
             Read::Fuel
         } else if stack.contains(nn) {
@@ -1448,7 +1432,6 @@ pub proof fn lemma_ref_cases(
             wrap(read_text((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(nn), ires(pre, nn)->Some_0))
         }),
 {
-    lemma_binds_declares(own, nn);
     lemma_ires_of(pre, nn);
 }
 
