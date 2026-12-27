@@ -60,6 +60,9 @@ pub struct Tabs {
     pub ids: Vec<usize>,
     pub g: GeTab,
     pub rts: Vec<Option<Vec<u32>>>,
+    /// Each text's lookups of its references (`evlk::ev_lks`): the document's, then each
+    /// replacement text's (`lks_ok`).
+    pub lks: Vec<Vec<Option<Option<usize>>>>,
 }
 
 /// The tables are as `tag_atts` needs them.
@@ -77,11 +80,19 @@ pub open spec fn tabs_ok(tb: &Tabs, ctx: TreeCtx, bs: Seq<int>, kp: Seq<(int, in
     &&& crate::anorm::nctx(&tb.nl, tb.ids@, &tb.g, tb.rts@, ctx.x, bs)
 }
 
+/// `tb.lks` holds the lookups of each text's references (`evlk::lks_of`) in `tb.nl`: the
+/// document's, then each replacement text the walk can read (`tv`).
+pub open spec fn lks_ok(g: G, tb: &Tabs) -> bool {
+    &&& tb.lks@.len() == g.rw.len() + 1
+    &&& forall|ti: int| 0 <= ti < tb.lks@.len() && tv(g, ti) ==> crate::evlk::lks_of(&tb.nl, tx(g, ti), tev(g, ti), (#[trigger] tb.lks@[ti])@)
+}
+
 /// What every step reads.
 pub open spec fn wctx(g: G, t: Seq<u32>, evs0: Seq<Event>, atts0: Seq<Att>, rw: Seq<RtW>, tb: &Tabs, bs: Seq<int>, kp: Seq<(int, int)>, k: nat) -> bool {
     &&& g_is(g, t, evs0, atts0, rw)
     &&& tabs_ok(tb, g.ctx, bs, kp, k)
     &&& g.rts == tb.rts@
+    &&& lks_ok(g, tb)
 }
 
 /// The rate of a step, per character of the events it reads, with `kn` names bound.

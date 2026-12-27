@@ -912,7 +912,7 @@ pub proof fn lemma_rsum_le(ro: Seq<Option<Vec<u32>>>, n: int)
 }
 
 /// **The walk's tables** (`ptstage::ts_cost`), the default values reading `ssz` of replacement
-/// texts: within `4000` times the roots' term, `10000` times the size term, and `27 (G + 1)` per
+/// texts: within `4000` times the roots' term, `10200` times the size term, and `27 (G + 1)` per
 /// character read.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
@@ -929,7 +929,7 @@ pub proof fn lemma_ts_le(
         logs_ok(t, s, x.o@, &x.d, &x.xg, g),
         ssz >= 0,
     ensures
-        crate::ptstage::ts_cost(t, s, x, ssz) <= 4000 * root_term(t, s, x.o@, &x.d, g) + 10000 * size_term(t, s, x.o@, g) + 27 * (ssz * (g
+        crate::ptstage::ts_cost(t, s, x, ssz) <= 4000 * root_term(t, s, x.o@, &x.d, g) + 10200 * size_term(t, s, x.o@, g) + 27 * (ssz * (g
             + 1)),
 {
     hide(crate::dfltmeas::dmeas_bound);
@@ -995,6 +995,21 @@ pub proof fn lemma_ts_le(
             ssz >= 0,
             gi >= 0,
     ;
+    // The lookups of the texts' references (`ptstage::lk_cost`): within 200 times the size term.
+    let cn = clog(xg.gn.names.v@.len() as nat) as int;
+    let rsm = crate::pframe::rsum(ro, n) as int;
+    assert(rsm <= tt && n <= tt);
+    assert(5 * (cn + 3) * (tl + rsm + 7 * n) + 3 * n + 2 <= 200 * q) by (nonlinear_arith)
+        requires
+            0 <= cn <= gi,
+            0 <= rsm <= tt,
+            0 <= n <= tt,
+            tl >= 0,
+            ol >= 0,
+            sz == tl + tt + ol + 1,
+            q == sz * (gi + 1),
+    ;
+    assert(crate::ptstage::lk_cost(t, x) == 5 * (cn + 3) * (tl + rsm + 7 * n) + 3 * n + 2);
 }
 
 

@@ -251,7 +251,15 @@ pub open spec fn ts_cost(t: Seq<u32>, s: Skeleton, x: XState, ssz: int) -> int {
         lt,
         ssz,
     ) + 2 * rs.len() + 1 + crate::dorder::orders_cost(4 * o.len(), rs.len()) + 100 * crate::pframe::rsum(ro, ro.len() as int)
-        + 400 * ro.len() + 1
+        + 400 * ro.len() + 1 + lk_cost(t, x)
+}
+
+/// The lookups of the texts' references (`evlk::all_lks`): the document's and each wrapped
+/// replacement text's characters, at a rate in the log of the names bound.
+pub open spec fn lk_cost(t: Seq<u32>, x: XState) -> int {
+    let ro = x.xg.rts@;
+    (5 * (crate::sortnames::clog(x.xg.gn.names.v@.len() as nat) + 3) * (t.len() + crate::pframe::rsum(ro, ro.len() as int) + 7
+        * ro.len()) + 3 * ro.len() + 2) as int
 }
 
 /// Sorting more groups, or longer ones, costs no less.
@@ -441,11 +449,49 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     }
     let (ord, Ghost(c5)) = crate::dorder::group_orders(dg.as_slice());
     let (rw, Ghost(c6)) = crate::pframe::rt_texts(xg.rts.as_slice());
+    // Each text's lookups of its references, made once: the document element's through those
+    // `docroots::doc_roots` made (`XGraph`'s `spans` and `rs`).
+    proof {
+        reveal(crate::anorm::nctx);
+        reveal(crate::rgraph::names_ok);
+        reveal(crate::element::tiles);
+        reveal(crate::pframe::rtw_ok);
+        reveal(crate::xoutcome::xstate_ok);
+        reveal(crate::xresult::xroots_ok);
+        assert(xx.xg == xg);
+        let el = t@.subrange(i0, e0);
+        let sp = xg.spans@;
+        assert(crate::rtrefs::el_spans(el, sp));
+        assert(crate::rgraph::rs_ok(&xg.gn.names, el, sp, xg.rs@));
+        assert forall|q: int| 0 <= q < sp.len() implies crate::dwalk::lk_ok(
+            &xg.gn.names,
+            t@.subrange(i0 + (#[trigger] sp[q]).1, i0 + sp[q].2),
+            xg.rs@[q],
+        ) by {
+            assert(t@.subrange(i0 + sp[q].1, i0 + sp[q].2) =~= el.subrange(sp[q].1 as int, sp[q].2 as int));
+        }
+        assert(crate::dwalk::dr_ok(&xg.gn.names, t@, sp, xg.rs@, s.body.el_start));
+        assert forall|j: int| 0 <= j < rw@.len() && (#[trigger] rw@[j]).ok implies crate::element::tiles(
+            rw@[j].w@,
+            rw@[j].evs@,
+            0,
+            rw@[j].w@.len() as int,
+        ) by {
+            assert(crate::pframe::rt_text_ok(rw@[j], xg.rts@[j]->Some_0@));
+        }
+    }
+    let (lks, Ghost(c7)) = crate::evlk::all_lks(
+        t,
+        s.body.events.as_slice(),
+        rw.as_slice(),
+        &xg.gn.names,
+        (xg.spans.as_slice(), xg.rs.as_slice(), s.body.el_start),
+    );
     let f0 = d.ge.gk.len() + 5;
     let XGraph { rts, gn, gr: _, unp: _, ext: _, roots: _, rns: _, spans: _, rs: _ } = xg;
     let GeNames { names, ids } = gn;
     let DtdRest { sa: _, tr: _, ge, gend: _, gs: _, tv: _ } = d;
-    let tb = Tabs { o, tg, tge, dg, dge, vals, ord, nl: names, ids, g: ge, rts };
+    let tb = Tabs { o, tg, tge, dg, dge, vals, ord, nl: names, ids, g: ge, rts, lks };
     let ghost k: nat = (ss@.len() + 4 * tb.o@.len()) as nat;
     let ghost g = crate::pframe::G {
         ctx,
@@ -473,6 +519,18 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         assert(forall|q: int| 0 <= q < tb.dg@.len() ==> (#[trigger] tb.dg@[q]).atts@.len() <= k);
         assert(crate::anorm::nctx(&tb.nl, tb.ids@, &tb.g, tb.rts@, g.ctx.x, bs));
         assert(crate::pstep::tabs_ok(&tb, g.ctx, bs, kp, k));
+        assert(crate::pstep::lks_ok(g, &tb)) by {
+            assert forall|ti: int| 0 <= ti < tb.lks@.len() && crate::pframe::tv(g, ti) implies crate::evlk::lks_of(
+                &tb.nl,
+                crate::pframe::tx(g, ti),
+                crate::pframe::tev(g, ti),
+                (#[trigger] tb.lks@[ti])@,
+            ) by {
+                if ti > 0 {
+                    assert(rw@[ti - 1].ok);
+                }
+            }
+        }
         assert(crate::pstep::wctx(g, t@, s.body.events@, s.body.atts@, rw@, &tb, bs, kp, k));
     }
     let (w, Ghost(cw), Ghost(work), Ghost(tw)) = crate::pwalk::tree_walk(
@@ -516,7 +574,19 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
             assert(ctx.sa == pruvo_spec::params::doc_standalone(t@) && ctx.x0 == xs);
         }
         lemma_orders_mono(crate::dtag::gsize(tb.dg@, tb.dg@.len() as int), tb.dg@.len() as nat, 4 * tb.o@.len(), ss@.len() as nat);
+        crate::evlk::lemma_wsum_le(rw@, tb.rts@, rw@.len() as int);
+        let lg = crate::sortnames::clog(tb.nl.v@.len() as nat) as int;
+        assert(5 * (lg + 3) * (t@.len() + crate::evlk::wsum(rw@, rw@.len() as int)) <= 5 * (lg + 3) * (t@.len() + crate::pframe::rsum(
+            tb.rts@,
+            tb.rts@.len() as int,
+        ) + 7 * tb.rts@.len())) by (nonlinear_arith)
+            requires
+                lg >= 0,
+                crate::evlk::wsum(rw@, rw@.len() as int) <= crate::pframe::rsum(tb.rts@, rw@.len() as int) + 7 * rw@.len(),
+                rw@.len() == tb.rts@.len(),
+        ;
+        assert(c7 <= lk_cost(t@, xx));
     }
-    (w, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c6 + cw), Ghost(work), Ghost(tw), Ghost(ssz))
+    (w, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + cw), Ghost(work), Ghost(tw), Ghost(ssz))
 }
 } // verus!
