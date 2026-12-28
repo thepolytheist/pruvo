@@ -1,7 +1,6 @@
 # 0026: Benchmarks against libxml2
 
-- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#232). The 2× target was met on
-  2026-12-28 (amendment at the end).
+- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#232). Gate G4 waits for the 2× target.
 - **Date:** 2026-12-23
 - **Plan step:** Phase 4, step 5 (plan §7): "benchmark against libxml2 on a standard corpus (large
   documents, many small documents, entity-heavy, namespace-heavy). Target: within 2× of libxml2
@@ -129,19 +128,3 @@ document is within the target.
   with the profile, and the speed PRs are measured against it.
 - `bench/` is a new top-level directory, outside the workspace and the proofs. It needs a line in
   `AGENTS.md`'s layout table and in the root `ELI5.md`.
-
-## Amendment (2026-12-28): the target is met
-
-In the [benchmark run at a2e54fe](https://github.com/thepolytheist/pruvo/actions/runs/52202335545)
-every measurement is within 2×: each generated kind at each of its three sizes, and the
-small-document batch. The highest ratio is 1.68, the entity-heavy document at 10 MB. That was G4's
-last open item: the lxml demo has its results ([docs/lxml.md](../lxml.md)), and ClusterFuzzLite
-fuzzes the C interface daily. So gate G4 is met.
-
-- **How it got there.** The fused pass for documents without a DTD (decision 0027), the shared
-  model (0028), the C tree built straight from it (0029), mimalloc (0030), the C tree in blocks the
-  document owns (decision 0023's last amendment), and fewer lookups of entity names.
-- **What the ratios leave out.** They come from shared runners, whose processor differs from run
-  to run, and pruvo's tree has no DTD node (item 1), which favors it on the entity-heavy documents.
-- **Afterwards.** The weekly run goes on. It is still not a CI gate, so a change that slows the
-  parser shows there and not on its pull request.
