@@ -25,6 +25,9 @@ use crate::namechecks::{lemma_none_bound, none_bound};
 use crate::norec::nr_check;
 #[cfg(verus_only)]
 use crate::norec::{norec_all, rt_switch_count};
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::rtw_at;
 use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::esum;
@@ -105,15 +108,17 @@ pub open spec fn all_ok(c: int, o: Seq<u32>, ns: Seq<RefT>) -> bool {
 // --- One replacement text ---------------------------------------------------------------------------
 
 /// Every character reference of `r`, read in context `a`, is to a legal character: its references
-/// (`refs_of`), then each one's value (`charref::char_ref`). At most `53 * r.len() + 402` steps.
+/// (`refs_of`, of the text wrapped, `x`), then each one's value (`charref::char_ref`). At most `53 * r.len() + 402` steps.
 #[verifier::spinoff_prover]
-pub fn legal_refs(r: &[u32], a: bool) -> (res: (bool, Ghost<nat>))
+pub fn legal_refs(r: &[u32], a: bool, x: &RtW) -> (res: (bool, Ghost<nat>))
+    requires
+        rtw_at(*x, r@),
     ensures
         res.0 == forall|cs: Seq<RefT>, k: int|
             #[trigger] rt_char_refs(a, r@, cs) && 0 <= k < cs.len() ==> wfc_legal_character(#[trigger] cs[k].1),
         res.1@ <= 53 * r@.len() + 402,
 {
-    let (sp, Ghost(c0)) = refs_of(a, true, r);
+    let (sp, Ghost(c0)) = refs_of(a, true, r, x);
     let sp = match sp {
         None => {
             return (true, Ghost(c0 + 1));
@@ -394,7 +399,10 @@ pub fn text_checks(gr: &RGraph, rts: &[Option<Vec<u32>>], marks: &[bool], g: &Ge
                         assert(v == node(j as int, b));
                     }
                     if marks[v] {
-                        let (lg, Ghost(c0)) = legal_refs(r.as_slice(), b);
+                        proof {
+                            crate::pframe::lemma_rtx(gr.rw@, rts@, j as int);
+                        }
+                        let (lg, Ghost(c0)) = legal_refs(r.as_slice(), b, &gr.rw[j]);
                         let (nl, Ghost(c1)) = if b {
                             no_lt(r.as_slice())
                         } else {
@@ -585,7 +593,7 @@ pub fn doc_checks(
             ext.v@,
             0,
             ext.v@.len() as int,
-        )) + 10 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 32 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
+        )) + 15 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 32 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
             rts@,
             rts@.len() as int,
         ) * (20 * rts@.len() + 10 * rw(rts@, rts@.len() as int) + 5),

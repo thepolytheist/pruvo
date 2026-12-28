@@ -64,7 +64,7 @@ verus! {
 
 /// What one root with references may cost: its graph (`root_graph_cost`), and `measure_roots`'.
 pub open spec fn dmeas_bound(n: nat, l: nat, t: nat, r: int, d: int) -> int {
-    845 * n + 209 * l + 3 * t + 4 * sort_bound(3 * l, l) + (20 * clog(l) + 1128) * r + 2 * (clog(l) + 1) * (5 * d) + 7 * d + 22
+    846 * n + 209 * l + 3 * t + 4 * sort_bound(3 * l, l) + (20 * clog(l) + 1128) * r + 2 * (clog(l) + 1) * (5 * d) + 7 * d + 22
 }
 
 /// One root's graph and summary are within `dmeas_bound`.

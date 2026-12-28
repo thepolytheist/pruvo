@@ -1,6 +1,6 @@
 # TOML 0002: The spec and the theorem statements
 
-- **Status:** Proposed. The statements are frozen when this merges. Changing one after that needs a new
+- **Status:** Accepted (merged with #283), so the statements are frozen. Changing one needs a new
   record.
 - **Date:** 2026-12-27
 
@@ -61,12 +61,34 @@ every digit of a fraction is kept.
 - **There is no size limit.** `parse` requires a length of at most `usize::MAX / 2`, which every Rust
   byte slice meets.
 - **`document_unique` is needed.** The spec picks *a* document that the text writes. It is well defined
-  only if there is one to pick, which is not proven yet.
-- **`PARSE_WORK_C`** is a placeholder, 64. The PR with the proof sets it once, as JSON's did.
+  only if there is one to pick, which was not proven when this record was written.
 - **The trusted base** is that of decision 0017 with this spec and `parser/src/result.rs` in place of
   XML's, and the same gap: that every loop counts its steps is checked by review.
 
-### 4. What was tried before the review
+### 4. The proof (added with the parser)
+
+- `parse::parse` meets `parse_contract`: T5, T6, T7 and T4b, for every input and depth limit.
+  `line::lemma_document_unique` proves `document_unique`.
+- **`PARSE_WORK_C` is 600**, now frozen (it was a placeholder, 64). It counts the worst case of every
+  stage at once, and most of it is the table rule's: each name in a key may make a table, an entry and a
+  copy of the name.
+- **Reading and meaning are apart**, as in the spec. The reader writes the document as a flat list of
+  steps, each value after the ones it holds, so neither stage recurses. The spec's rules on escapes and
+  dates are then checked over that list, before the table rule, in the spec's order.
+- **How one document per text goes.** `line::doc_at` reads a text in the only way it can be read.
+  `line::lemma_doc` proves that a text writes a document exactly when `doc_at` gives it, and the reader is
+  proven to follow `doc_at`.
+- **How the table rule goes.** The spec goes down from the document's table at every line and rebuilds
+  it on the way back. The parser keeps all tables in one list, stays in the table the last header
+  named, and changes one table at a time. `arena::lemma_change` proves that such a change is the spec's
+  to the whole document: the tables form a tree, so no other table holds the changed one.
+- **The logarithm** is from looking names up. All names are sorted once, equal names get equal numbers, and
+  each table finds a name by its number's bits. So no choice of names makes a lookup slow, and nothing
+  hashes.
+- **Past the depth limit** a value is dropped as it closes, and only the fact that it is too deep is kept.
+  Lines are still read, because a rule is reported before the limit.
+
+### 5. What was tried before the review
 
 A script translated the grammar from `syntax.rs` by program, and the other modules by hand, into Python.
 The Verus text itself cannot be run, so a slip in the translation by hand could hide one in the spec.
@@ -89,5 +111,6 @@ The Verus text itself cannot be run, so a slip in the translation by hand could 
 
 ## Consequences
 
-- Merging this freezes the statements and leaves the parser to write.
+- The parser agrees with toml-test's list for 1.1.0, values and all, with no exception:
+  `formats/toml/parser/tests/suite.rs`.
 - TOML's rules and where they are encoded are in [traceability.md](traceability.md).

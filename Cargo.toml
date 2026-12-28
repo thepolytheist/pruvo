@@ -30,6 +30,7 @@ vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf
 pruvo-core = { path = "core" }
 pruvo-spec = { path = "spec" }
 pruvo-parser = { path = "parser" }
+pruvo-json = { path = "formats/json/parser" }
 pruvo-json-spec = { path = "formats/json/spec" }
 pruvo-toml-spec = { path = "formats/toml/spec" }
 pruvo-ffi-core = { path = "ffi/core" }

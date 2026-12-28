@@ -6,7 +6,6 @@
 //! `oosbtab::oosb_table` (`oosbtag::tag_bad_x`).
 
 use crate::atts::Att;
-use crate::element::rec_element;
 use crate::element::{Event, Kind};
 #[cfg(verus_only)]
 use crate::element::{event_ok, tags_atts, tiles};
@@ -31,9 +30,11 @@ use crate::oosbtag::tag_bad_x;
 use crate::oosbtag::{gnames, tag_bad_g, tb_cost, tnames};
 #[cfg(verus_only)]
 use crate::ownitems::{dflt_q, tag_qn_f, tag_qs_f};
+use crate::pframe::RtW;
+#[cfg(verus_only)]
+use crate::pframe::{rtw_at, rtx_ok};
 #[cfg(verus_only)]
 use crate::rgraph::{lemma_rt_of, node, rw};
-use crate::rtrefs::wrap_x;
 #[cfg(verus_only)]
 use crate::sortnames::{clog, lemma_clog_mono, sort_bound, wrange};
 #[cfg(verus_only)]
@@ -472,14 +473,15 @@ pub open spec fn cb_rate(l: nat, k: nat) -> nat {
 }
 
 /// **The own start tags of a replacement text read in content**: whether none receives a default
-/// value that reads an unread reference, over its names trace. The text wrapped in `<a>` and
-/// `</a>`, its events, and `bad_walk` after the first. At most `cb_rate(l, k) * (r.len() + 7) + 52`
+/// value that reads an unread reference, over its names trace. `x` is the text wrapped
+/// in `<a>` and `</a>` with its events (`pframe::rt_one`): `bad_walk` after the first. At most `cb_rate(l, k) * (r.len() + 7) + 52`
 /// steps.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(60)]
 #[allow(clippy::too_many_arguments)]
 pub fn content_bad(
-    r: &[u32],
+    Ghost(r): Ghost<Seq<u32>>,
+    x: &RtW,
     o: &[u32],
     gs: &[BGroup],
     ge: &[Att],
@@ -489,58 +491,51 @@ pub fn content_bad(
     Ghost(x0): Ghost<Seq<u32>>,
 ) -> (res: (bool, Ghost<nat>))
     requires
-        r@.len() + 7 <= l,
+        r.len() + 7 <= l,
+        rtw_at(*x, r),
         gctx(o@, gs@, ge@, k, sa, x0),
     ensures
-        p_content()(r@) ==> res.0 == own_all(true, tag_ok_b(sa, x0), names_of_content(r@)),
-        p_content()(r@) ==> is_names_content(r@, names_of_content(r@)) && qs_eq(r@),
-        res.1@ <= cb_rate(l, k) * (r@.len() + 7) + 52,
+        p_content()(r) ==> res.0 == own_all(true, tag_ok_b(sa, x0), names_of_content(r)),
+        p_content()(r) ==> is_names_content(r, names_of_content(r)) && qs_eq(r),
+        res.1@ <= cb_rate(l, k) * (r.len() + 7) + 52,
 {
     hide(gctx);
     hide(own_all);
     hide(tag_ok_b);
-    let (w, Ghost(c0)) = wrap_x(r);
-    let (e, evs, atts, Ghost(c1)) = rec_element(w.as_slice(), 0);
-    let len = w.len();
-    let ok = match e {
-        Some(j) => j == len,
-        None => false,
-    };
+    let (w, evs, atts, ok) = (&x.w, &x.evs, &x.atts, x.ok);
+    let ghost len = w@.len();
     proof {
-        crate::rtrefs::lemma_wrap(r@);
-        assert(w@.subrange(0, w@.len() as int) =~= w@);
-        assert(ok == p_element()(w@));
-        assert(w@.len() == r@.len() + 7);
+        crate::rtrefs::lemma_wrap(r);
         let rate = cb_rate(l, k);
         assert(rate >= 42);
-        assert(42 * (r@.len() + 7) <= rate * (r@.len() + 7)) by (nonlinear_arith)
+        assert(42 * (r.len() + 7) <= rate * (r.len() + 7)) by (nonlinear_arith)
             requires
                 rate >= 42,
         ;
     }
     if !ok {
-        return (false, Ghost(c0 + c1 + 1));
+        return (false, Ghost(1));
     }
     proof {
-        lemma_rt_names(r@, evs@);
+        lemma_rt_names(r, evs@);
     }
     let (b, Ghost(c2)) = bad_walk(w.as_slice(), evs.as_slice(), atts.as_slice(), 1, o, gs, ge, Ghost(0), Ghost(len as int), Ghost(k), Ghost(l), Ghost(sa), Ghost(x0));
     proof {
-        crate::nstree::lemma_names_of_wrap(r@, evs@);
-        assert forall|sa2: bool, x2: Seq<u32>| #[trigger] dflt_q(sa2, x2) implies own_all(true, tag_qs_f(sa2, x2), names_of_content(r@)) == own_all(
+        crate::nstree::lemma_names_of_wrap(r, evs@);
+        assert forall|sa2: bool, x2: Seq<u32>| #[trigger] dflt_q(sa2, x2) implies own_all(true, tag_qs_f(sa2, x2), names_of_content(r)) == own_all(
             true,
             tag_qn_f(),
-            names_of_content(r@),
+            names_of_content(r),
         ) by {
             crate::ownitems::lemma_qs_seg(sa2, x2, w@, evs@, atts@, 0, len as int, 1, evs@.len() as int);
         }
-        assert(qs_eq(r@));
-        assert(bw_rate(l, k) * (r@.len() + 7) + 42 * (r@.len() + 7) == cb_rate(l, k) * (r@.len() + 7)) by (nonlinear_arith)
+        assert(qs_eq(r));
+        assert(bw_rate(l, k) * (r.len() + 7) + 42 * (r.len() + 7) == cb_rate(l, k) * (r.len() + 7)) by (nonlinear_arith)
             requires
                 cb_rate(l, k) == bw_rate(l, k) + 42,
         ;
     }
-    (b, Ghost(c0 + c1 + c2 + 1))
+    (b, Ghost(c2 + 1))
 }
 
 /// The cost of `bad_checks` over `n` entries whose texts total `w`, at the rate `r`.
@@ -557,6 +552,7 @@ pub open spec fn bc_cost(r: nat, w: int, n: int) -> int {
 #[allow(unused_variables, clippy::single_match, clippy::too_many_arguments)]
 pub fn bad_checks(
     rts: &[Option<Vec<u32>>],
+    tx: &[RtW],
     marks: &[bool],
     g: &GeTab,
     od: &[u32],
@@ -572,6 +568,7 @@ pub fn bad_checks(
     requires
         atoms_ok(o, bs),
         rts@.len() == g.gnm@.len(),
+        rtx_ok(tx@, rts@),
         forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
         marks@.len() == 2 * rts@.len(),
         forall|j: int|
@@ -601,6 +598,7 @@ pub fn bad_checks(
             marks@.len() == 2 * n,
             atoms_ok(o, bs),
             n == rts@.len() == g.gnm@.len(),
+            rtx_ok(tx@, rts@),
             forall|i: int| 0 <= i < rts@.len() ==> #[trigger] rt_ok(rts@, g, o, i),
             forall|j2: int|
                 0 <= j2 < rts@.len() && #[trigger] marks@[node(j2, false)] && rts@[j2] is Some ==> p_content()(rts@[j2]->Some_0@),
@@ -628,8 +626,9 @@ pub fn bad_checks(
                         assert(rts@[j as int] is Some && rts@[j as int]->Some_0@ == r@);
                         assert(marks@[node(j as int, false)]);
                         assert(p_content()(r@));
+                        crate::pframe::lemma_rtx(tx@, rts@, j as int);
                     }
-                    let (a, Ghost(c)) = content_bad(r.as_slice(), od, gs, ge, Ghost(k), Ghost(l), Ghost(sa), Ghost(x0));
+                    let (a, Ghost(c)) = content_bad(Ghost(r@), &tx[j], od, gs, ge, Ghost(k), Ghost(l), Ghost(sa), Ghost(x0));
                     proof {
                         assert forall|r2: Seq<u32>| #[trigger] rt_of(o, nm, r2) == (r2 == r@) by {
                             lemma_rt_of(rts@, g, o, bs, j as int, r2);

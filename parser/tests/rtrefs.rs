@@ -5,6 +5,7 @@
 
 mod common;
 
+use pruvo_parser::pframe::rt_one;
 use pruvo_parser::rtrefs::refs_of;
 use pruvo_spec::interp::refscan::{rt_char_refs_of, rt_refs_of};
 
@@ -15,7 +16,8 @@ fn u(s: &str) -> Vec<u32> {
 type Refs = Option<Vec<(bool, Vec<u32>)>>;
 
 fn ours(in_att: bool, cr: bool, r: &[u32]) -> Refs {
-    let (v, _) = refs_of(in_att, cr, r);
+    let (x, _) = rt_one(r);
+    let (v, _) = refs_of(in_att, cr, r, &x);
     v.map(|v| {
         v.into_iter()
             .map(|(a, s, e)| (a, r[s..e].to_vec()))

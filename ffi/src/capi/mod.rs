@@ -8,10 +8,11 @@
 //!   and `xmlSearchNsByHref`.
 //! - [`alloc`]: `xmlMalloc`, `xmlMallocAtomic`, `xmlRealloc`, `xmlFree` and `xmlMemStrdup`.
 //! - [`error`]: the thread's last error, `xmlGetLastError` and `xmlResetLastError`.
-//! - `build`: the safe tree (`crate::tree`) copied into `malloc`ed structs.
+//! - `build`: the C tree built from the model, in the memory `store` gives.
 //! - [`free`]: frees a document (`xmlFreeDoc`).
 //! - [`read`]: `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`, `pruvoReadMemoryBudget` and
 //!   `xmlDocGetRootElement`.
+//! - `store`: the memory of a document's nodes and strings.
 
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
@@ -21,6 +22,6 @@ mod build;
 pub mod error;
 pub mod free;
 mod libc;
-mod names;
 pub mod read;
+mod store;
 pub use pruvo_ffi_core::types;

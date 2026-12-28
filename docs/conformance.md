@@ -24,7 +24,11 @@ For a non-validating processor (plan §5.1 step 2):
 - `valid` and `invalid` must be accepted, since validity is out of scope;
 - `error` may go either way, and the verdict is only recorded.
 
-## Results (2026-12-08, through `bytes_result`)
+A document that stops at something v1 does not read is `Unsupported` ([decision
+0031](decisions/0031-unsupported-outcome.md)): no verdict, so it counts as neither agreement nor
+disagreement, whatever the type of its test.
+
+## Results (2026-12-27, through `bytes_result`)
 
 2,585 tests. 1,736 compared; 849 out of scope and not compared:
 
@@ -34,21 +38,27 @@ For a non-validating processor (plan §5.1 step 2):
 | XML 1.1 | 274 | `RECOMMENDATION` XML1.1 or NS1.1, or `VERSION` without 1.0 |
 | external entities | 265 | `ENTITIES` is not `none`: a processor that does not read them may give either verdict |
 
-| Catalogs | Type | Agree | Disagree |
-|---|---|---|---|
-| XML 1.0 | not-wf | 927 | 0 |
-| XML 1.0 | valid | 588 | 6 ([ledger 0031](../ledger/0031.md)) |
-| XML 1.0 | invalid | 155 | 3 (2: [ledger 0031](../ledger/0031.md); 1: [ledger 0032](../ledger/0032.md)) |
-| Namespaces 1.0 | not-wf | 24 | 0 |
-| Namespaces 1.0 | valid | 7 | 0 |
-| Namespaces 1.0 | invalid | 17 | 0 |
+| Catalogs | Type | Agree | Disagree | Unsupported |
+|---|---|---|---|---|
+| XML 1.0 | not-wf | 927 | 0 | 0 |
+| XML 1.0 | valid | 588 | 6 ([ledger 0031](../ledger/0031.md)) | 0 |
+| XML 1.0 | invalid | 155 | 2 ([ledger 0031](../ledger/0031.md)) | 1 ([ledger 0032](../ledger/0032.md)) |
+| Namespaces 1.0 | not-wf | 24 | 0 | 0 |
+| Namespaces 1.0 | valid | 7 | 0 | 0 |
+| Namespaces 1.0 | invalid | 17 | 0 | 0 |
 
-`error` tests: 7 accepted, 2 rejected (recorded, not compared). The second rejection is
-`rmt-ns10-006`, in ISO-8859-1, which v1 does not read (`OUT-OF-SCOPE-ENCODING`).
+`error` tests: 8 accepted, none rejected, 1 unsupported (recorded, not compared). The unsupported
+one is `rmt-ns10-006`, in ISO-8859-1, which v1 does not read (`OUT-OF-SCOPE-ENCODING`).
+
+Three tests moved since the run of 2026-12-08. `rmt-e3e-13` was a disagreement and `rmt-ns10-006` a
+rejection, and both are now unsupported ([ledger 0067](../ledger/0067.md)).
+`ibm-not-wf-P69-ibm69n05`, an `error` test, was rejected and is now accepted: an undeclared
+parameter entity in a standalone document is not a well-formedness error ([ledger
+0063](../ledger/0063.md)).
 
 Before the encoding layer (decision 0014), the runner decoded documents itself and set aside 9
 in other encodings. Those 9 are now run: 8 not-wf tests with malformed declarations, rejected by
-the grammar, and `rmt-ns10-006`. The 3 not-wf tests of [ledger 0026](../ledger/0026.md), whose
+the grammar, and `rmt-ns10-006`, unsupported. The 3 not-wf tests of [ledger 0026](../ledger/0026.md), whose
 encoding declarations contradict their bytes, are now rejected as `ENC-DECLARATION-MISMATCH`, and
 15 not-wf tests with bytes that do not decode, which the runner used to reject itself, are
 rejected as `ENC-ILLEGAL-BYTE-SEQUENCE`.
@@ -57,11 +67,12 @@ Every disagreement is in the ledger:
 
 - **[0031](../ledger/0031.md), 8 tests:** names with a colon that XML 1.0 allows break the
   namespace rules. Pruvo is namespace-aware by design (plan §2), as libxml2 is by default.
-- **[0032](../ledger/0032.md), 1 test:** an undeclared entity that is only a validity error has
-  no replacement text, so it is rejected as out of scope (`OUT-OF-SCOPE-UNREAD-ENTITY`, decision
-  0012).
 
-## Outputs (2026-12-07)
+The unsupported `invalid` test, `rmt-e3e-13`, is in the ledger too: an undeclared entity that is
+only a validity error has no replacement text, so v1 stops there (`OUT-OF-SCOPE-UNREAD-ENTITY`,
+decision 0012, [ledger 0032](../ledger/0032.md)).
+
+## Outputs (2026-12-27)
 
 For an accepted `valid` or `invalid` test with an output file (`OUTPUT`), the spec's canonical
 form (`canonical::canonical`, written by `interp::canonical::canonical_x`; decision 0013) must
@@ -84,12 +95,12 @@ they record that a CR from `&#13;` in an entity's replacement text is written as
 data, and by libxml2 in text and PI data. The spec keeps the CR, as the suite's `valid-sa-068`
 does for text.
 
-## Against the reference parsers (2026-12-08)
+## Against the reference parsers (2026-12-27)
 
 `oracle/spike/canon_diff.py` gives each in-scope test's bytes to the spec and to libxml2,
 expat and Xerces-C through their `pruvo-canon` programs (plan §5.2, step 1), and compares
 verdicts and, where all accept, canonical forms. Of 1,736 documents (the tests in scope, as
-above), 1,718 agree four ways. The 18 others:
+above), 1,717 agree four ways, 17 disagree, and the spec gives no verdict on 2. Those 19:
 
 | Pattern (spec, libxml2, expat, Xerces-C) | Tests | Why |
 |---|---|---|
@@ -97,14 +108,16 @@ above), 1,718 agree four ways. The 18 others:
 | libxml2's form differs | 4 | a CR from an entity becomes LF ([0035](../ledger/0035.md), `valid-sa-068`); CR LF in an entity value counted twice ([0039](../ledger/0039.md)); `xmlns:xml` dropped ([0040](../ledger/0040.md), 2) |
 | Xerces-C's form differs | 2 | tokenized attribute values normalized differently ([0038](../ledger/0038.md)) |
 | libxml2 alone rejects | 2 | a repeated ID reported as an error without validating ([0041](../ledger/0041.md)); `uri01`, an `error` test |
-| spec and libxml2 reject, expat and Xerces-C accept | 2 | `rmt-e3e-13` ([0032](../ledger/0032.md)); `rmt-ns10-006`, an `error` test in ISO-8859-1 |
+| spec unsupported (no verdict), libxml2 rejects, expat and Xerces-C accept | 2 | `rmt-e3e-13` ([0032](../ledger/0032.md)); `rmt-ns10-006`, an `error` test in ISO-8859-1 |
+| spec alone accepts | 1 | `ibm-not-wf-P69-ibm69n05`, an `error` test: an undeclared parameter-entity reference in a standalone document ([0063](../ledger/0063.md), [0065](../ledger/0065.md)) |
 | spec alone rejects | 1 | `hst-lhs-007`: a UTF-8 byte order mark with `iso-8859-1` declared, a fatal error of §4.3.3 that libxml2 only warns about ([0050](../ledger/0050.md)) and expat and Xerces-C accept ([0051](../ledger/0051.md), [0049](../ledger/0049.md)) |
 | libxml2 alone accepts | 1 | `hst-lhs-008`: a UTF-16BE byte order mark with `utf-8` declared, a warning for libxml2 ([0050](../ledger/0050.md)) |
 
-The spec disagrees with all three parsers on one test, `hst-lhs-007`, which the suite expects to be
-rejected, as the spec does. Where the spec disagrees with a reference parser, the W3C text and,
-where there is one, the suite's expectation agree with the spec, with one exception already in the
-ledger: an unread entity the spec rejects as out of scope (0032). `error` tests allow either verdict and have no ledger entry.
+The spec disagrees with all three parsers on two tests: `hst-lhs-007`, which the suite expects to be
+rejected, as the spec does, and `ibm-not-wf-P69-ibm69n05`, where the suite allows either verdict.
+Where the spec disagrees with a reference parser, the W3C text and, where there is one, the suite's
+expectation agree with the spec. An `error` test allows either verdict, so a difference on one is
+not a suite disagreement; `uri01` has no ledger entry for that reason.
 
 ## Differential fuzzing (2026-12-07)
 
@@ -240,10 +253,10 @@ tree was read through the C structs and the six accessors, and freed. To check t
 fail, a leak (`xmlFreeDoc` not freeing a node's content) and a one-byte heap overflow (a string's
 terminating NUL written past its block) were each planted in the shim and found within seconds.
 
-## Rule coverage (2026-12-08)
+## Rule coverage (2026-12-27)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
-ID of `spec/src/rules.rs` with the number of tests in scope whose verdict names it: 22 of 26. With
+ID of `spec/src/rules.rs` with the number of tests in scope whose outcome names it: 22 of 26. With
 the mutation fuzzer's corpus, every rule ID a whole-document verdict can name has been met against
 the reference parsers (23 of 26; the other three are named only by component checkers, below).
 
@@ -252,7 +265,7 @@ the reference parsers (23 of 26; the other three are named only by component che
 | `P-1-DOCUMENT` | 847 | `WFC-NO-RECURSION` | 6 |
 | `WFC-LEGAL-CHARACTER` | 15 | `WFC-PES-IN-INTERNAL-SUBSET` | 5 |
 | `ENC-ILLEGAL-BYTE-SEQUENCE` | 15 | `ENC-DECLARATION-MISMATCH` | 3 |
-| `WFC-ENTITY-DECLARED` | 10 | `WFC-UNIQUE-ATT-SPEC` | 5 |
+| `WFC-ENTITY-DECLARED` | 9 | `WFC-UNIQUE-ATT-SPEC` | 5 |
 | `P-43-CONTENT` | 10 | `NSC-ATTRIBUTES-UNIQUE` | 5 |
 | `NS-P-7-QNAME` | 10 | `NS-P-4-NCNAME` | 5 |
 | `NSC-RESERVED-PREFIXES-AND-NAMESPACE-NAMES` | 8 | `WFC-PARSED-ENTITY` | 4 |
@@ -276,4 +289,5 @@ Not named by any test in scope:
   rejected with it, and all three reference parsers reject them too.
 
 The namespace `not-wf` tests of [ledger 0027](../ledger/0027.md) now all agree. Every test in scope
-that should be accepted and is rejected is in ledger 0031 or 0032.
+that should be accepted and is rejected is in ledger 0031; the one that is unsupported is in
+ledger 0032.

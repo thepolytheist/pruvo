@@ -118,6 +118,80 @@ fn names_are_shared_without_nodict() {
     }
 }
 
+/// The nodes from `n` on and what they hold, in document order, as text: each struct checked to be
+/// aligned, and its links checked.
+///
+/// # Safety
+/// `n` is null or a first child in a document the shim returned.
+unsafe fn dump(mut n: *mut xmlNode, parent: *mut xmlNode, out: &mut Vec<String>) {
+    let mut prev = null_mut();
+    while !n.is_null() {
+        assert!(n.is_aligned());
+        // SAFETY: the caller's contract; only elements have `nsDef` and `properties`.
+        unsafe {
+            assert_eq!(((*n).parent, (*n).prev), (parent, prev));
+            out.push(format!(
+                "{} {:?} {:?}",
+                (*n).type_,
+                s((*n).name),
+                s((*n).content)
+            ));
+            if (*n).type_ == XML_ELEMENT_NODE {
+                let mut d = (*n).nsDef;
+                while !d.is_null() {
+                    assert!(d.is_aligned());
+                    out.push(format!("ns {:?} {:?}", s((*d).prefix), s((*d).href)));
+                    d = (*d).next;
+                }
+                let mut a = (*n).properties;
+                while !a.is_null() {
+                    assert!(a.is_aligned());
+                    out.push(format!("att {:?}", s((*a).name)));
+                    dump((*a).children, a.cast(), out);
+                    a = (*a).next;
+                }
+            }
+            dump((*n).children, n, out);
+            prev = n;
+            n = (*n).next;
+        }
+    }
+}
+
+/// The tree reads the same whether it lives in the document's blocks or, with `XML_PARSE_NODICT`,
+/// in one block per struct and string (decision 0023, item 8): for strings of every length around
+/// the first blocks' sizes, longer than any shared block, and between many small nodes.
+#[test]
+fn the_tree_is_the_same_in_shared_blocks() {
+    let mut docs: Vec<String> = [0, 1, 400, 511, 512, 2015, 2016, 2047, 2048, 5000, 2 << 20]
+        .iter()
+        .map(|&n| {
+            let t = "é".repeat(n / 2) + &"x".repeat(n % 2);
+            format!("<a b='{t}'><c/>{t}<d xmlns:p='u{t}' p:q='1'>{t}</d><!--{t}--><?p {t}?></a>")
+        })
+        .collect();
+    docs.push(format!(
+        "<r xmlns='v'>{}</r>",
+        (0..40_000)
+            .map(|k| format!("<n i='{k}'>{}</n>", "y".repeat(k % 13)))
+            .collect::<String>()
+    ));
+    for x in docs {
+        let [shared, own] = [0, XML_PARSE_NODICT].map(|options| {
+            let d = read(&x, options | XML_PARSE_HUGE);
+            assert!(!d.is_null(), "{} bytes: {:?}", x.len(), last());
+            let mut out = Vec::new();
+            // SAFETY: `d` is the shim's, and freed once, after its last use.
+            unsafe {
+                dump((*d).children, d.cast(), &mut out);
+                xmlFreeDoc(d);
+            }
+            out
+        });
+        assert!(shared == own, "the trees differ for {} bytes", x.len());
+    }
+}
+
 /// With `XML_PARSE_NODICT` a caller may replace a node's name, freeing the old one.
 #[test]
 fn a_name_can_be_replaced_with_nodict() {

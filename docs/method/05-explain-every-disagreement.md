@@ -28,7 +28,11 @@ These are its [67 entries](../../ledger/README.md):
 | `SUPERSEDED` | 1 |
 
 A ledger with no `SPEC-BUG` entries is a warning sign. Either the specification was right the first
-time, or nobody looked hard.
+time, or nobody looked hard. Pruvo's two newer ledgers have none so far. TOML's first fuzzing campaign
+read 6.8 million texts and left no difference unexplained: of the ledger's 13 entries, eight are faults
+in other parsers and five are ambiguities ([TOML's ledger](../../formats/toml/ledger/README.md)). For XML,
+the last five faults in the specification were found by review after the fuzzing had gone quiet, so a
+clean campaign alone should not settle the question.
 
 ## The text decides, not the majority
 
@@ -90,3 +94,5 @@ led to three new faults in the specification: 0063, 0066 and 0067.
 - Decide early how you will report other projects' bugs, and handle anything security-relevant
   privately first.
 - Publish the ledger with its unflattering entries included.
+
+Next: [Freeze the theorems, then prove](06-freeze-the-theorems-then-prove.md)

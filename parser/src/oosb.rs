@@ -110,6 +110,7 @@ pub proof fn lemma_b_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
         forall|jj: int| 0 <= jj < xg.rts@.len() && #[trigger] xg.rts@[jj] is Some ==> xg.rts@[jj]->Some_0@.len() + 7 <= len_cap(t, d),
         crate::dtree::lens(d.tv@) >= 0,
         pruvo_spec::interp::unique::atoms_ok(o, bs),
+        crate::pframe::rtx_ok(xg.gr.rw@, xg.rts@),
 {
     hide(pruvo_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
@@ -368,7 +369,11 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         lemma_body(t@, *s);
         lemma_b_ctx(t@, *s, b, o@, d, xg, bs);
     }
-    let (ss, es, Ghost(c0)) = crate::atroots::dtd_roots_of(o, Ghost(d.sa), Ghost(lim), Ghost(xs));
+    let ghost c0: nat = 0;
+    proof {
+        crate::atroots::lemma_droots(xg.dss@, xg.des@, o@, d.sa, lim, xs);
+    }
+    let (ss, es) = (&xg.dss, &xg.des);
     let (groups, Ghost(c1)) = crate::oosbtab::oosb_table(
         o,
         ss.as_slice(),
@@ -403,6 +408,7 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     }
     let (okc, Ghost(c5)) = bad_checks(
         xg.rts.as_slice(),
+        xg.gr.rw.as_slice(),
         marks.as_slice(),
         &d.ge,
         o,

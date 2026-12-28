@@ -171,6 +171,7 @@ name = "pruvo-toml"
 version = "0.0.0"
 dependencies = [
  "pruvo-core",
+ "pruvo-json",
  "pruvo-toml-spec",
  "vstd",
 ]

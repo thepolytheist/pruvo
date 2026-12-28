@@ -1,7 +1,7 @@
 //! The C tree built from the model (decision 0029): the sink of `crate::tree::walk` that
-//! allocates libxml2's structs with `malloc` and links them (decision 0023, items 2 and 8). The
-//! walk does all of the tree's logic in safe Rust; this sink only allocates, encodes into its
-//! allocations and links, with an explicit stack, so a deep document cannot overflow the call
+//! allocates libxml2's structs in the document's [`Store`] and links them (decision 0023, items 2
+//! and 8). The walk does all of the tree's logic in safe Rust; this sink only allocates, encodes
+//! into its allocations and links, with an explicit stack, so a deep document cannot overflow the call
 //! stack.
 //!
 //! Every struct is linked into the document as soon as it is allocated, so when an allocation
@@ -9,7 +9,7 @@
 
 use super::free::xmlFreeDoc;
 use super::libc;
-use super::names::{Names, ShimDoc};
+use super::store::{ShimDoc, Store, write_chars};
 use super::types::*;
 use crate::tree::{self, Chars, NsDecl, NsRef, Sink, TreeError, XML_NAMESPACE};
 use pruvo_spec::interp::docmodel::DocumentX;
@@ -48,8 +48,8 @@ const DOC_PROPERTIES: c_int = 1 | 2 | 8;
 /// `XML_CHAR_ENCODING_UTF8`, libxml2's `doc->charset` for every parsed document.
 const CHARSET_UTF8: c_int = 1;
 
-/// A zeroed `T`, or null. Zero is a valid value of every libxml2 struct here: null pointers and
-/// zero integers.
+/// A `malloc`ed, zeroed `T`, or null. Zero is a valid value of every libxml2 struct here: null
+/// pointers and zero integers.
 fn zeroed<T>() -> *mut T {
     // SAFETY: `calloc` has no preconditions; it returns null or a zeroed block of the size of `T`,
     // aligned for any type.
@@ -63,23 +63,15 @@ fn c_str_or(s: &str) -> Result<*mut xmlChar, OutOfMemory> {
 
 /// A `malloc`ed, NUL-terminated UTF-8 encoding of `c`, failing on null. The model's strings hold
 /// no NUL (the spec's `Char` excludes it).
-pub(super) fn c_chars_or(c: Chars<'_>) -> Result<*mut xmlChar, OutOfMemory> {
+fn c_chars_or(c: Chars<'_>) -> Result<*mut xmlChar, OutOfMemory> {
     let n = c.utf8_len();
     // SAFETY: `malloc` has no preconditions.
     let p: *mut u8 = unsafe { libc::malloc(n + 1) }.cast();
     if p.is_null() {
         return Err(OutOfMemory);
     }
-    // SAFETY: `p` is a fresh block of `n + 1` bytes; its first `n` are zeroed, so initialized,
-    // before they are made a slice that nothing else refers to while it lives.
-    let out = unsafe {
-        std::ptr::write_bytes(p, 0, n);
-        std::slice::from_raw_parts_mut(p, n)
-    };
-    let written = c.encode_into(out);
-    // SAFETY: `written <= n`, inside the block; `encode_into` wrote `n` bytes, since `out` is
-    // `c.utf8_len()` long, so the string ends at the NUL.
-    unsafe { p.add(written).write(0) };
+    // SAFETY: `p` is a fresh block of `n + 1` bytes.
+    unsafe { write_chars(p, c) };
     Ok(p)
 }
 
@@ -150,27 +142,24 @@ enum Name<'a> {
 /// # Safety
 /// As for [`append`].
 unsafe fn new_node(
-    names: &mut Names,
+    store: &mut Store,
     parent: Parent,
     doc: *mut xmlDoc,
     type_: xmlElementType,
     name: Name<'_>,
     content: Option<Chars<'_>>,
 ) -> Result<*mut xmlNode, OutOfMemory> {
-    let n: *mut xmlNode = zeroed();
-    if n.is_null() {
-        return Err(OutOfMemory);
-    }
+    let n: *mut xmlNode = store.zeroed()?;
     // SAFETY: `n` is a fresh, zeroed node; the caller's contract covers `parent` and `doc`.
     unsafe {
         (*n).type_ = type_;
         append(parent, n, doc);
         (*n).name = match name {
-            Name::Fixed(s) => names.fixed(s)?,
-            Name::Model(c) => names.model(c)?,
+            Name::Fixed(s) => store.fixed(s)?,
+            Name::Model(c) => store.name(c)?,
         };
         if let Some(c) = content {
-            (*n).content = c_chars_or(c)?;
+            (*n).content = store.chars(c)?;
         }
     }
     Ok(n)
@@ -186,7 +175,7 @@ struct Frame {
 /// The sink that builds the C document (decision 0029, item 3).
 struct CSink {
     doc: *mut xmlDoc,
-    names: Names,
+    store: Store,
     /// The open elements, outermost first.
     stack: Vec<Frame>,
 }
@@ -263,7 +252,7 @@ impl Sink for CSink {
         let n = unsafe {
             let parent = self.parent();
             new_node(
-                &mut self.names,
+                &mut self.store,
                 parent,
                 self.doc,
                 XML_ELEMENT_NODE,
@@ -273,10 +262,7 @@ impl Sink for CSink {
         };
         let mut own: Vec<*mut xmlNs> = Vec::with_capacity(ns_defs.len());
         for d in ns_defs {
-            let x: *mut xmlNs = zeroed();
-            if x.is_null() {
-                return Err(BuildError::OutOfMemory);
-            }
+            let x: *mut xmlNs = self.store.zeroed()?;
             // SAFETY: `n` is the new element; `x` is fresh and linked at the end of its `nsDef`.
             unsafe {
                 match own.last() {
@@ -284,9 +270,9 @@ impl Sink for CSink {
                     None => (*n).nsDef = x,
                 }
                 (*x).type_ = XML_LOCAL_NAMESPACE;
-                (*x).href = c_chars_or(d.href)?;
+                (*x).href = self.store.chars(d.href)?;
                 if let Some(p) = d.prefix {
-                    (*x).prefix = c_chars_or(p)?;
+                    (*x).prefix = self.store.chars(p)?;
                 }
             }
             own.push(x);
@@ -313,10 +299,7 @@ impl Sink for CSink {
         let r = self.resolve(ns);
         let doc = self.doc;
         let f = self.stack.last_mut().ok_or(TreeError::Unbalanced)?;
-        let at: *mut xmlAttr = zeroed();
-        if at.is_null() {
-            return Err(BuildError::OutOfMemory);
-        }
+        let at: *mut xmlAttr = self.store.zeroed()?;
         // SAFETY: `f.node` is the element last started; `at` is fresh and linked at the end of its
         // properties, after `f.last_attr`, the last one linked.
         unsafe {
@@ -330,19 +313,16 @@ impl Sink for CSink {
                 (*at).prev = f.last_attr;
             }
             f.last_attr = at;
-            (*at).name = self.names.model(name)?;
+            (*at).name = self.store.name(name)?;
             (*at).ns = r;
-            let text: *mut xmlNode = zeroed();
-            if text.is_null() {
-                return Err(BuildError::OutOfMemory);
-            }
+            let text: *mut xmlNode = self.store.zeroed()?;
             (*text).type_ = XML_TEXT_NODE;
             (*text).parent = at.cast();
             (*text).doc = doc;
             (*at).children = text;
             (*at).last = text;
-            (*text).name = self.names.fixed(c"text")?;
-            (*text).content = c_chars_or(value)?;
+            (*text).name = self.store.fixed(c"text")?;
+            (*text).content = self.store.chars(value)?;
         }
         Ok(())
     }
@@ -357,7 +337,7 @@ impl Sink for CSink {
         unsafe {
             let parent = self.parent();
             new_node(
-                &mut self.names,
+                &mut self.store,
                 parent,
                 self.doc,
                 XML_TEXT_NODE,
@@ -373,7 +353,7 @@ impl Sink for CSink {
         unsafe {
             let parent = self.parent();
             new_node(
-                &mut self.names,
+                &mut self.store,
                 parent,
                 self.doc,
                 XML_COMMENT_NODE,
@@ -389,7 +369,7 @@ impl Sink for CSink {
         unsafe {
             let parent = self.parent();
             new_node(
-                &mut self.names,
+                &mut self.store,
                 parent,
                 self.doc,
                 XML_PI_NODE,
@@ -446,7 +426,7 @@ fn fill(
         doc,
         // SAFETY: `doc` is the first field of the `ShimDoc` that `doc_to_c` made, which outlives
         // the sink, and nothing else touches its other fields meanwhile.
-        names: unsafe { Names::new(doc.cast(), options & XML_PARSE_NODICT == 0) },
+        store: unsafe { Store::new(doc.cast(), options & XML_PARSE_NODICT == 0) },
         stack: Vec::new(),
     };
     tree::walk(d, dtdattr, &mut sink)

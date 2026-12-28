@@ -26,7 +26,7 @@ import sys
 TRUSTED = re.compile(
     r"spec/src/[^/]+\.rs"
     r"|formats/[^/]+/spec/src/(?!interp/).+\.rs"
-    r"|core/src/(grammar|utf8)\.rs"
+    r"|core/src/(grammar|utf8|context)\.rs"
     r"|parser/src/theorems\.rs"
     r"|formats/[^/]+/parser/src/(theorems|result)\.rs"
 )

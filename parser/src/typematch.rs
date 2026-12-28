@@ -7,7 +7,6 @@
 //! `remm(ns)` spans `t[k..e]`, where `remm(ns)` is what is left: the rest of the innermost
 //! content, an end tag with the innermost name, and so on out.
 
-#[cfg(verus_only)]
 use crate::element::Event;
 use crate::element::Kind;
 #[cfg(verus_only)]
@@ -1129,24 +1128,25 @@ proof fn lemma_walk_end(t: Seq<u32>, i: int, j: int, ns: Seq<Seq<u32>>)
     lemma_remm_empty(ns, t.subrange(j, j));
 }
 
-/// WFC Element Type Match on the document element of `b`, read off its events: start tags push
+/// WFC Element Type Match on the element `t[el_start..el_end]`, read off its events: start tags push
 /// their names, end tags pop them after comparing. At most nine steps per character plus 22.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(80)]
-pub fn type_match(t: &[u32], b: &Body) -> (r: (bool, Ghost<nat>))
+pub fn events_match(t: &[u32], evs: &[Event], Ghost(el_start): Ghost<int>, Ghost(el_end): Ghost<int>) -> (r: (bool, Ghost<nat>))
     requires
-        body_ok(t@, *b),
+        0 <= el_start <= el_end <= t@.len(),
+        p_element()(t@.subrange(el_start, el_end)),
+        tiles(t@, evs@, el_start, el_end),
     ensures
-        r.0 == etm()(t@.subrange(b.el_start as int, b.el_end as int)),
-        r.1@ <= 9 * (b.el_end - b.el_start) + 22,
+        r.0 == etm()(t@.subrange(el_start, el_end)),
+        r.1@ <= 9 * (el_end - el_start) + 22,
 {
     hide(at_m);
     hide(tiles);
     hide(event_ok);
     hide(etm);
-    let ghost i = b.el_start;
-    let ghost j = b.el_end;
-    let evs = &b.events;
+    let ghost i = el_start;
+    let ghost j = el_end;
     let n = evs.len();
     proof {
         crate::document::lemma_element_head(t@.subrange(i as int, j as int));
@@ -1176,10 +1176,9 @@ pub fn type_match(t: &[u32], b: &Body) -> (r: (bool, Ghost<nat>))
     let ghost mut k = e0.end;
     loop
         invariant
-            evs@ == b.events@,
             n == evs@.len(),
-            i == b.el_start,
-            j == b.el_end,
+            0 <= i == el_start,
+            j == el_end,
             j <= t@.len(),
             tiles(t@, evs@, i as int, j as int),
             1 <= q <= n,
@@ -1254,4 +1253,16 @@ pub fn type_match(t: &[u32], b: &Body) -> (r: (bool, Ghost<nat>))
         q += 1;
     }
 }
+
+/// WFC Element Type Match on the document element of `b` (`events_match`).
+pub fn type_match(t: &[u32], b: &Body) -> (r: (bool, Ghost<nat>))
+    requires
+        body_ok(t@, *b),
+    ensures
+        r.0 == etm()(t@.subrange(b.el_start as int, b.el_end as int)),
+        r.1@ <= 9 * (b.el_end - b.el_start) + 22,
+{
+    events_match(t, b.events.as_slice(), Ghost(b.el_start as int), Ghost(b.el_end as int))
+}
+
 } // verus!

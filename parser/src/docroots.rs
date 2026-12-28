@@ -182,7 +182,7 @@ pub fn doc_roots(
         res.0@.len() <= j - i,
         res.0@.len() <= res.3@.len(),
         crate::rgraph::rs_ok(nl, t@.subrange(i as int, j as int), res.3@, res.4@),
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 9 * (j - i) + 3,
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (5 * (j - i)) + 14 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
     proof {

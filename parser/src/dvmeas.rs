@@ -228,7 +228,7 @@ pub fn value_meas(
     proof {
         assert(sc_view(ScX::Tag, v@, 0) == Sc::Tag);
     }
-    let (vr, Ghost(c1)) = span_nodes(v, &sp, nl, ids, g, Ghost(y));
+    let (vr, _, Ghost(c1)) = span_nodes(v, &sp, nl, ids, g, Ghost(y));
     proof {
         let (a, b) = choose|a: Seq<RefT>, b: Seq<RefT>| ns == a + scan(false, Sc::Tag, v@).1 + b;
         assert forall|t: int| 0 <= t < vr@.len() implies marks[#[trigger] vr@[t] as int] by {
@@ -651,7 +651,7 @@ pub fn dv_root(
     proof {
         reveal(root_graph_ok);
     }
-    let (roots, Ghost(c2)) = span_nodes(d, &sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(y));
+    let (roots, _, Ghost(c2)) = span_nodes(d, &sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(y));
     proof {
         reveal(path_ctx);
         assert forall|t: int| 0 <= t < roots@.len() implies (#[trigger] roots@[t] as int) < rg.gr.adj@.len() by {}

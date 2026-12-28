@@ -77,7 +77,7 @@ proof fn lemma_cost(
         c0 <= dtdb_cost(t, s, b),
         cl <= 414 * o.len() + 882,
         cg <= crate::xresult::graph_cost(d, xg),
-        cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 9 * (s.body.el_end
+        cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 14 * (s.body.el_end
             - s.body.el_start) + 3,
         cd <= crate::xresult::decl_cost(t, s, d, rg),
         ce <= 12 * (s.body.el_end - s.body.el_start) + 3,
@@ -220,7 +220,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
     proof {
         lemma_el(t@, *s);
     }
-    let (e, rb, d, Ghost(c0)) = dtd_b_state(t, s, b);
+    let (e, rb, d, Ghost(c0)) = dtd_b_state(t, s, b, None);
     if let Some(e) = e {
         proof {
             crate::xcost::lemma_dtdb_bound(t@, *s, b);
@@ -247,7 +247,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         lemma_graph_facts(&d, o@, &xg0, bs);
     }
     let (roots, Ghost(ns), Ghost(cr), sp, rs) = crate::docroots::doc_roots(t, i, j, s.body.events.as_slice(), &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
-    let (ex, decl, _dd, rg, Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp, (&xg0.gn.names, rs.as_slice()));
+    let (ex, decl, _dd, Ghost(rg), Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp, &xg0, rs.as_slice(), Ghost(bs));
     let ghost gc0 = crate::xresult::graph_cost(&d, &xg0);
     let xg = crate::xresult::with_roots(xg0, roots, sp, rs, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
     proof {
@@ -263,6 +263,9 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         crate::docroots::lemma_element_refs_unique(t@.subrange(i as int, j as int), ns, ns2);
         assert(crate::xresult::xroots_ok(t@, *s, &d, &xg)) by {
             reveal(crate::xresult::xroots_ok);
+            reveal(crate::atroots::droots_ok);
+            crate::nodtd::lemma_no_roots(d.sa);
+            assert(sub_x(t@, skel_subset(*s)) =~= Seq::<u32>::empty());
         }
         crate::nodtd::lemma_declared_all_empty(t@, *s, ns);
         crate::nodtd::lemma_nd1(t@, *s, ns);

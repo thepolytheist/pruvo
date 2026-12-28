@@ -21,7 +21,7 @@ use crate::state::*;
 use crate::string::read_string;
 #[cfg(verus_only)]
 use crate::theorems::parse_contract;
-use crate::utf8::decode;
+use pruvo_core::interp::decode::decode;
 #[cfg(verus_only)]
 use pruvo_json_spec::interp::value::lemma_json_text_has_value;
 #[cfg(verus_only)]

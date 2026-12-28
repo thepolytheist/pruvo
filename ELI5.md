@@ -63,7 +63,8 @@ them all.
 ## What's inside
 
 - `core/`: the `pruvo-core` crate, what every format shares: the grammar notation the rules are
-  written in (`src/grammar.rs`), how UTF-8 bytes become characters (`src/utf8.rs`), both trusted
+  written in (`src/grammar.rs`), a second form of it whose rules can also look at the text around them, for
+  YAML (`src/context.rs`), how UTF-8 bytes become characters (`src/utf8.rs`), all trusted
   like the spec, and the generic matcher and lemmas that
   checkers are built from (`src/interp/`). `pruvo-spec` passes them on under its own paths.
 - `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
@@ -75,10 +76,11 @@ them all.
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
   `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
-  TOML is next. Its rules are written, in `toml/spec/`, and `toml/parser/` so far only states
-  what its parser will have to prove ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)).
+  Then TOML: its rules in `toml/spec/`, and in `toml/parser/` a parser proven to follow them
+  ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)). `toml/fuzz/` compares it with four other parsers.
+  YAML is next, and so far has only its scope ([`0001-scope.md`](formats/yaml/docs/0001-scope.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
-  [`method/`](docs/method/README.md) (a guide to doing this for another standard, half drafted),
+  [`method/`](docs/method/README.md) (a guide to doing this for another standard, in draft),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
   encodes it.
@@ -86,8 +88,8 @@ them all.
 - `tests/`: checks on the repository itself. `pins.rs` fails if a pinned version or
   checksum differs from [`PINS.md`](PINS.md). `layout.rs` fails if a directory is missing
   from the README's layout table or from this guide.
-- `scripts/`: installers for the pinned Verus, test suites (W3C and JSON), libxml2 and
-  JSON's reference parsers; the lxml demo, which
+- `scripts/`: installers for the pinned Verus, test suites (W3C, JSON and TOML), libxml2 and
+  JSON's and TOML's reference parsers; the lxml demo, which
   runs lxml's own tests on the verified parser and writes [`docs/lxml.md`](docs/lxml.md); the
   benchmarks; the agent-readiness check; the parser's crate checks (`check-parser.sh`);
   and a count of spec and proof lines (`proof-lines.py`).

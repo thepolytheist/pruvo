@@ -67,7 +67,8 @@
 //! wrapped in an element, the references by the scanning machine of `interp::refscan`). Over these, the
 //! reference graph ([`rgraph`]): a node for each bound entity in each context, content or attribute
 //! value, and an edge for each reference of its replacement text to a bound entity, proven to be
-//! the spec's `expansion::ref_edge`, its paths the spec's `ref_path`. The document element's
+//! the spec's `expansion::ref_edge`, its paths the spec's `ref_path`. The graph keeps each text's
+//! events ([`pframe::RtW`]), which the later stages read as content. The document element's
 //! references are the search's starting points ([`docroots`]); a search of the graph ([`reach`])
 //! marks exactly the bound entities the spec reaches from them, and four constraints are checked
 //! on the replacement texts of the marked nodes ([`rtchecks`]): Legal Character, `content`, No `<`
@@ -82,7 +83,8 @@
 //! after it ([`rawbind`]). A second table, read off the tree's root node without its
 //! parameter-entity references ([`rawtab`]), binds as the subset itself does, so the same graph and
 //! search serve; every reference reached must name a declared or a predefined entity
-//! ([`declchecks`]).
+//! ([`declchecks`]). When Bind bound every entity to the subset's own declaration, the two tables
+//! agree, and the graph over the DTD as read is that graph: it is built only once.
 //!
 //! WFC No Recursion is read off the same marks: no reference reached leads back to its own entity.
 //! In the same context that is a cycle through a marked node, found by one depth-first search
@@ -133,7 +135,7 @@
 //! text read as an internal subset, with every declaration legal (`expansion::int_subset_legal_chars`,
 //! [`doctype::rec_subset_close`] with its legal flag, [`rtitems::closed_legal`]): the internal
 //! subset as written ([`rtitems::text_legal`], on a copy) and the DTD as read
-//! ([`rtitems::text_legal_vec`], in place).
+//! ([`rtitems::text_legal_vec`], in place), which alone is read when the two are the same text.
 //!
 //! The spec's eight entity constraints at the document's one split, in the parser's terms
 //! ([`splitok`]): `constraint(w)(s)` is `parts_ok`, a conjunction of the predicates the

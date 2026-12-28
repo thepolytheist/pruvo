@@ -1,6 +1,6 @@
 [package]
 name = "pruvo-toml"
-description = "A TOML 1.1.0 parser, to be verified against pruvo-toml-spec, in Verus"
+description = "A TOML 1.1.0 parser, verified against pruvo-toml-spec, in Verus"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,10 @@ publish.workspace = true
 pruvo-core.workspace = true
 pruvo-toml-spec.workspace = true
 vstd.workspace = true
+
+# Reads the expected values of toml-test, which are JSON.
+[dev-dependencies]
+pruvo-json.workspace = true
 
 [package.metadata.verus]
 verify = true

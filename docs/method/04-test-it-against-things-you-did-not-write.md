@@ -9,8 +9,10 @@ You can only test what runs. There are two ways to get there:
 
 - **XML:** a simple checker, proven equal to the specification, ran the tests before the real parser
   existed.
-- **JSON:** the format is small enough that the proven parser is the only implementation, so testing
-  the parser tests the specification.
+- **JSON and TOML:** the proven parser is the only implementation, so testing the parser tests the
+  specification. For TOML, a script also carried the specification over to Python, so that it could run
+  on the official suite before the parser was written
+  ([TOML's record 0002, section 5](../../formats/toml/docs/0002-theorems.md)).
 
 The first costs much more, but it tells you about the specification before you build on it. The
 second is reasonable when the parser follows within days.
@@ -18,9 +20,10 @@ second is reasonable when the parser follows within days.
 ## Run the official suite
 
 Compare every verdict, and the output where the suite gives one. Report what you leave out and why.
-Of the W3C suite's 2,585 tests, Pruvo's run of December 8, 2026 compared 1,736 and set aside 849 as
-out of scope, each group with its reason. Nine of those compared disagreed, and each is explained in
-the ledger ([conformance report](../conformance.md)).
+Of the W3C suite's 2,585 tests, Pruvo's run of December 27, 2026 compared 1,736 and set aside 849 as
+out of scope, each group with its reason. Eight of those compared disagreed, all for one reason, which
+is explained in the ledger ([conformance report](../conformance.md),
+[ledger 0031](../../ledger/0031.md)).
 
 A suite often leaves cases open as well. JSONTestSuite has 35 files that a parser may accept or
 reject. Record your answer for each, so that a later change to one is noticed.
@@ -50,8 +53,9 @@ The harness reduces each disagreement to a small input and groups the ones that 
 first XML run, 61 of 2,000 documents disagreed somewhere, and they came down to 38 groups. One of them was the
 fault that opens [chapter 1](01-the-specification-is-the-weak-point.md).
 
-Check that the fuzzer itself can fail. Three faults were put into the JSON parser on purpose, and each
-was found and reduced ([JSON fuzzing](../../formats/json/fuzz/README.md)).
+Check that the fuzzer itself can fail. Three faults were put into the JSON parser on purpose and four
+into TOML's. Each was found and reduced ([JSON fuzzing](../../formats/json/fuzz/README.md),
+[TOML fuzzing](../../formats/toml/fuzz/README.md)).
 
 ## What testing did not find
 

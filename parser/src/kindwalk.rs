@@ -387,10 +387,11 @@ proof fn lemma_cost(t: Seq<u32>, s: Skeleton, c0: nat, c1: nat, c2: nat, c3: nat
 /// (`r.2`) on the document `t` with the skeleton `s`, when its internal subset meets WFC PEs in
 /// Internal Subset (the spec rejects the document before these constraints otherwise). The subset is
 /// read as the spec reads it, standalone as the document says (`bind::bind_read`); when the reading
-/// fails, the DTD as read is empty and binds nothing.
+/// fails, the DTD as read is empty and binds nothing. What the reading leaves is handed on (`r.4`), for
+/// expansion's budgeted reading of the same subset (`dtdb::dtd_b_state`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
-pub fn kind_results(t: &[u32], s: &Skeleton) -> (r: (bool, bool, bool, Ghost<nat>))
+pub fn kind_results(t: &[u32], s: &Skeleton) -> (r: (bool, bool, bool, Ghost<nat>, crate::bind::BindOut))
     requires
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
@@ -400,6 +401,7 @@ pub fn kind_results(t: &[u32], s: &Skeleton) -> (r: (bool, bool, bool, Ghost<nat
         r.1 == wfc_kind(1)(t@),
         r.2 == wfc_kind(2)(t@),
         r.3@ <= kind_cost(t@, *s),
+        crate::bind::bout_ok(&r.4, doc_standalone(t@), sub_x(t@, skel_subset(*s))),
 {
     hide(wfc_kind);
     hide(kind_elem);
@@ -454,7 +456,12 @@ pub fn kind_results(t: &[u32], s: &Skeleton) -> (r: (bool, bool, bool, Ghost<nat
     proof {
         lemma_cost(t@, *s, c0, c1, c2, c3, c4, c5, l0.v@.len() as nat, l1.v@.len() as nat, l2.v@.len() as nat);
     }
-    (r0, r1, r2, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + 4))
+    proof {
+        assert(crate::bind::bout_ok(&out, sa, xs)) by {
+            reveal(crate::bind::bout_ok);
+        }
+    }
+    (r0, r1, r2, Ghost(c0 + c1 + c2 + c3 + c4 + c5 + 4), out)
 }
 
 } // verus!

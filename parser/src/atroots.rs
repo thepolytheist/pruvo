@@ -1046,6 +1046,39 @@ proof fn lemma_att_lt_not(w: Seq<u32>)
     }
 }
 
+/// `ss` and `es` place the default values' roots of the internal subset `x0` in its DTD as read
+/// `o`, as `dtd_roots_of` finds them: entry `j` is the declaration `o[ss[j]..es[j]]`.
+#[verifier::opaque]
+pub open spec fn droots_ok(ss: Seq<usize>, es: Seq<usize>, sa: bool, x0: Seq<u32>) -> bool {
+    let o = dtd_read(sa, x0)->Ok_0;
+    &&& ss.len() == es.len()
+    &&& ss.len() == dtd_roots(sa, x0).len()
+    &&& forall|j: int|
+        0 <= j < ss.len() ==> (#[trigger] ss[j]) <= es[j] <= o.len() && dtd_roots(sa, x0)[j].0 == o.subrange(0, ss[j] as int)
+            && dtd_roots(sa, x0)[j].3 == o.subrange(ss[j] as int, es[j] as int)
+    &&& forall|j: int, k: int| 0 <= j < k < ss.len() ==> #[trigger] es[j] <= #[trigger] ss[k]
+}
+
+/// What `droots_ok` says of the budgeted reading's output `o`.
+pub proof fn lemma_droots(ss: Seq<usize>, es: Seq<usize>, o: Seq<u32>, sa: bool, lim: (nat, nat, nat), x0: Seq<u32>)
+    requires
+        droots_ok(ss, es, sa, x0),
+        dtd_read_b(sa, lim, x0) matches ReadB::Ok(o2, _, _) && o2 == o,
+    ensures
+        ss.len() == es.len(),
+        ss.len() == dtd_roots(sa, x0).len(),
+        forall|j: int|
+            0 <= j < ss.len() ==> (#[trigger] ss[j]) <= es[j] <= o.len() && dtd_roots(sa, x0)[j].0 == o.subrange(0, ss[j] as int)
+                && dtd_roots(sa, x0)[j].3 == o.subrange(ss[j] as int, es[j] as int),
+        forall|j: int, k: int| 0 <= j < k < ss.len() ==> #[trigger] es[j] <= #[trigger] ss[k],
+{
+    hide(dtd_roots);
+    hide(dtd_read);
+    hide(dtd_read_b);
+    reveal(droots_ok);
+    pruvo_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+}
+
 /// **The default values' roots of the internal subset `x0`** (`dtd_roots`), from its budgeted
 /// reading's output `o`: entry `j` is the declaration `o[ss[j]..es[j]]`, read after `o[..ss[j]]`. At
 /// most `400 · |o| + 1` steps.
@@ -1061,6 +1094,7 @@ pub fn dtd_roots_of(o: &[u32], Ghost(sa): Ghost<bool>, Ghost(lim): Ghost<(nat, n
                 && dtd_roots(sa, x0)[j].3 == o@.subrange(r.0@[j] as int, r.1@[j] as int),
         r.2@ <= 400 * o@.len() + 1,
         forall|j: int, k: int| 0 <= j < k < r.0@.len() ==> #[trigger] r.1@[j] <= #[trigger] r.0@[k],
+        droots_ok(r.0@, r.1@, sa, x0),
 {
     hide(roots_list);
     hide(dtd_roots);
@@ -1080,6 +1114,21 @@ pub fn dtd_roots_of(o: &[u32], Ghost(sa): Ghost<bool>, Ghost(lim): Ghost<(nat, n
         ) && dtd_roots(sa, x0)[j].3 == o@.subrange(ss@[j] as int, es@[j] as int) by {
             assert(v[j].0 == o@.subrange(0, ss@[j] as int));
             assert(v[j].3 == o@.subrange(ss@[j] as int, es@[j] as int));
+        }
+        assert(droots_ok(ss@, es@, sa, x0)) by {
+            reveal(droots_ok);
+            assert(dtd_read(sa, x0)->Ok_0 == o@);
+            let oo = dtd_read(sa, x0)->Ok_0;
+            assert(oo == o@);
+            assert(ss@.len() == es@.len());
+            assert(ss@.len() == dtd_roots(sa, x0).len());
+            assert forall|j: int| 0 <= j < ss@.len() implies (#[trigger] ss@[j]) <= es@[j] <= oo.len() && dtd_roots(sa, x0)[j].0 == oo.subrange(
+                0,
+                ss@[j] as int,
+            ) && dtd_roots(sa, x0)[j].3 == oo.subrange(ss@[j] as int, es@[j] as int) by {
+                assert(scan_view(o@, ss@, es@)[j].0 == o@.subrange(0, ss@[j] as int));
+            }
+            assert forall|j: int, k: int| 0 <= j < k < ss@.len() implies #[trigger] es@[j] <= #[trigger] ss@[k] by {}
         }
     }
     (ss, es, Ghost(c))

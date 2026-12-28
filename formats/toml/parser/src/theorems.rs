@@ -1,7 +1,8 @@
 //! The theorem statements of the TOML parser (`formats/toml/docs/0002-theorems.md`), written before
-//! any proof. Nothing here is proven yet.
+//! any proof. `parse::parse` meets [`parse_contract`], and `line::lemma_document_unique` proves
+//! [`document_unique`].
 //!
-//! The entry point will be
+//! The entry point is
 //!
 //! ```text
 //! pub fn parse(x: &[u8], max_depth: usize) -> (r: (OutcomeX, Ghost<nat>))
@@ -60,9 +61,9 @@ pub open spec fn lg(n: nat) -> nat
     }
 }
 
-/// The constant of `t4b_work`. The PR with its proof sets the value once, by amending the decision
-/// record, and it is frozen from then on.
-pub const PARSE_WORK_C: u64 = 64;
+/// The constant of `t4b_work`. Set once, by the PR with its proof (record 0002, section 4), and
+/// frozen from then on.
+pub const PARSE_WORK_C: u64 = 600;
 
 /// **T4b, bounded work.** The parser takes a number of steps within a constant times
 /// `(n + 1) * (lg n + 1)` for an input of `n` bytes, whatever the outcome. The logarithm leaves room

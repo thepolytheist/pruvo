@@ -2627,6 +2627,21 @@ pub struct BindOut {
     pub npe: usize,
 }
 
+/// What Bind's reading of the internal subset `x` leaves in `out`, whatever its outcome, as
+/// `bind_read` ensures it: what the budgeted reading of the same subset starts from.
+#[verifier::opaque]
+pub open spec fn bout_ok(out: &BindOut, sa: bool, x: Seq<u32>) -> bool {
+    &&& out.tr.texts@.len() == out.tv@.len()
+    &&& forall|k: int| 0 <= k < out.tv@.len() ==> #[trigger] out.tr.texts@[k]@ == out.tv@[k]
+    &&& tree_ok(&out.tr, out.tv@, out.nm@)
+    &&& out.npe as nat == out.nm@.len()
+    &&& out.tv@.len() > 0 && out.tv@[0] == x
+    &&& forall|k: int| 0 <= k < out.tv@.len() ==> info_ok(out.tv@[k], #[trigger] out.tr.infos@[k], out.tv@)
+    &&& crate::dtree::lens(out.tv@) == tree_sum(x, true)
+    &&& out.tv@.len() == tree_sum(x, false)
+    &&& 5 * out.npe <= bind_bound(sa, x)
+}
+
 /// The name of item `q` of node `k` does not start with 0 (`lemma_name_head`).
 proof fn lemma_name_head_at(tr: &Tree, tv: Seq<Seq<u32>>, k: int, q: int)
     requires

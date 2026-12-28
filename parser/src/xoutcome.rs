@@ -4,7 +4,6 @@
 //! limit its expansions exceed (`docmeas::doc_limits`, over the measures of the document element
 //! and of the default values). Proven to be `expansion::spec_expansion_result`.
 
-use crate::atroots::dtd_roots_of;
 #[cfg(verus_only)]
 use crate::declchecks::RawGraph;
 #[cfg(verus_only)]
@@ -233,6 +232,7 @@ pub fn dflt_meas_of(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     requires
         rest_ok(t@, *s, b, o@, d),
         xgraph_ok(d, o@, xg, bs),
+        crate::xresult::xroots_ok(t@, *s, d, xg),
         caps_ok(c),
     ensures
         r.0 is None ==> !roots_ok(6, dtd_roots(d.sa, sub_x(t@, skel_subset(*s))), dtd_roots(d.sa, sub_x(t@, skel_subset(*s))).len() as int),
@@ -256,7 +256,12 @@ pub fn dflt_meas_of(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
         reveal(path_ctx);
         reveal(crate::gepos::gpos_ok);
     }
-    let (ss, es, Ghost(c0)) = dtd_roots_of(o, Ghost(d.sa), Ghost(lim), Ghost(xs));
+    let ghost c0: nat = 0;
+    proof {
+        reveal(crate::xresult::xroots_ok);
+        crate::atroots::lemma_droots(xg.dss@, xg.des@, o@, d.sa, lim, xs);
+    }
+    let (ss, es) = (&xg.dss, &xg.des);
     let (sd, Ghost(c1)) = dmeas_all(
         o,
         ss.as_slice(),
@@ -456,16 +461,17 @@ pub open spec fn xstate_ok(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> bo
 /// (the spec rejects the document before expansion otherwise): the budgeted reading's first event
 /// (`dtdb::dtd_b_state`), then the first broken constraint (`xresult::first_broken`, with Legal
 /// Character on the DTD as read checked in place, `rtitems::text_legal_vec`), then the limits
-/// exceeded (`limits_of`).
+/// exceeded (`limits_of`). `pre` is what an earlier reading of the subset left, as in
+/// `dtdb::dtd_b_state`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(300)]
-// `rg` is read only by the proof, which normal builds erase.
 #[allow(unused_variables)]
-pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResult, Option<XState>, Ghost<nat>))
+pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget, pre: Option<crate::bind::BindOut>) -> (r: (ExpansionResult, Option<XState>, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
+        pre matches Some(p) ==> crate::bind::bout_ok(&p, doc_standalone(t@), sub_x(t@, skel_subset(*s))),
     ensures
         r.0 == spec_expansion_result(t@, b),
         r.2@ <= crate::xcost::xr_bound(t@, *s, b),
@@ -481,7 +487,7 @@ pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
     hide(dtdb_cost);
     hide(limits_cost);
     hide(xr_cost);
-    let (e, rb, d, Ghost(c0)) = dtd_b_state(t, s, b);
+    let (e, rb, d, Ghost(c0)) = dtd_b_state(t, s, b, pre);
     if let Some(e) = e {
         proof {
             crate::xcost::lemma_dtdb_bound(t@, *s, b);
@@ -501,7 +507,7 @@ pub fn expansion_state(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         lemma_skel_parts(t@, *s);
     }
     let (lo, Ghost(cl)) = text_legal_vec(&mut o);
-    let (w, xg, Ghost(bs), rg, Ghost(ns), Ghost(c1), Ghost(xw)) = first_broken(t, s, Ghost(b), o.as_slice(), &d, lo);
+    let (w, xg, Ghost(bs), Ghost(rg), Ghost(ns), Ghost(c1), Ghost(xw)) = first_broken(t, s, Ghost(b), o.as_slice(), &d, lo);
     if w < 8 {
         let rule = rule_at(w);
         proof {
@@ -551,7 +557,7 @@ pub fn expansion_result(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionRes
         r.0 == spec_expansion_result(t@, b),
         r.1@ <= crate::xcost::xr_bound(t@, *s, b),
 {
-    let (e, _st, c) = expansion_state(t, s, b);
+    let (e, _st, c) = expansion_state(t, s, b, None);
     (e, c)
 }
 

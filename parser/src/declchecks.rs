@@ -26,6 +26,8 @@ use crate::dtree::lens;
 use crate::entdecl::in_list;
 use crate::entdecl::{find_pos, is_predef};
 #[cfg(verus_only)]
+use crate::gebinds::{ge_bound, ge_declares};
+#[cfg(verus_only)]
 use crate::gerts::rt_ok;
 use crate::gerts::{GeNames, ge_names, ge_rts};
 use crate::getab::GeTab;
@@ -38,10 +40,14 @@ use crate::reach::reach_marks;
 use crate::rgraph::RGraph;
 use crate::rgraph::build_graph;
 #[cfg(verus_only)]
+pub use crate::rgraph::dn;
+#[cfg(verus_only)]
 use crate::rgraph::esum;
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, graph_at, lemma_refs_unique, lemma_rt_of, node, path_ctx, rw};
-use crate::rtrefs::{Spans, refs_of};
+#[cfg(verus_only)]
+use crate::rgraph::{miss_ok, refs_dn};
+use crate::rtrefs::Spans;
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
@@ -52,6 +58,8 @@ use crate::sortnames::{clog, sorted_perm, spans_ok};
 use pruvo_spec::element::p_element;
 #[cfg(verus_only)]
 use pruvo_spec::entities::declared_names;
+#[cfg(verus_only)]
+use pruvo_spec::entities::ge_decl_def;
 #[cfg(verus_only)]
 use pruvo_spec::entities::predefined_entity;
 #[cfg(verus_only)]
@@ -71,11 +79,6 @@ use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
 verus! {
-
-/// The name `n` is one the list `nl` holds, or a predefined one.
-pub open spec fn dn(nl: &Names, n: Seq<u32>) -> bool {
-    in_list(nl.u@, nl.v@, n) || predefined_entity(n)
-}
 
 /// Every reference of the spans `sp` of `r` names a declared or predefined entity: a lookup per
 /// reference, and the test for a predefined name.
@@ -297,195 +300,72 @@ pub open spec fn nodes_declared(rts: Seq<Option<Vec<u32>>>, marks: Seq<bool>, nl
             < ns.len() ==> dn(nl, #[trigger] ns[k].1)
 }
 
-/// Whether `nodes_declared`: per entry, its two nodes; per marked node with a replacement text, its
-/// references (`refs_of`) and a lookup per reference.
+/// Whether `nodes_declared`: whether no marked node is one that building the graph listed for a name
+/// neither declared nor predefined (`RGraph::miss`). A step per listed node.
 #[verifier::spinoff_prover]
-#[verifier::rlimit(100)]
-#[allow(clippy::single_match)]
-pub fn nodes_declared_x(rts: &[Option<Vec<u32>>], marks: &[bool], nl: &Names) -> (res: (bool, Ghost<nat>))
+#[allow(unused_variables)] // `rts` and `nl` are read by the contract and the proofs only
+pub fn nodes_declared_x(miss: &[usize], rts: &[Option<Vec<u32>>], marks: &[bool], nl: &Names) -> (res: (bool, Ghost<nat>))
     requires
         marks@.len() == 2 * rts@.len(),
-        sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
-        spans_ok(nl.u@, nl.v@, 0, nl.v@.len() as int),
+        miss_ok(miss@, rts@, nl, rts@.len() as int),
     ensures
         res.0 == nodes_declared(rts@, marks@, nl),
-        res.1@ <= (10 * clog(nl.v@.len() as nat) + 805) * rw(rts@, rts@.len() as int) + 3 * rts@.len() + 1,
+        res.1@ <= 2 * rw(rts@, rts@.len() as int) + 1,
 {
-    let n = rts.len();
-    let ghost lg = clog(nl.v@.len() as nat);
-    let ghost mut cost: int = 0;
-    let mut j: usize = 0;
+    let m = miss.len();
+    // So that the proof knows that a node's number fits.
+    let _nodes = marks.len();
     proof {
-        lemma_refs_scan();
+        reveal(miss_ok);
     }
-    while j < n
+    let mut t: usize = 0;
+    while t < m
         invariant
-            n == rts@.len(),
-            marks@.len() == 2 * n,
-            sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
-            spans_ok(nl.u@, nl.v@, 0, nl.v@.len() as int),
-            lg == clog(nl.v@.len() as nat),
-            j <= n,
-            forall|j2: int, b: bool, ns: Seq<RefT>, k: int|
-                0 <= j2 < j && #[trigger] marks@[node(j2, b)] && rts@[j2] is Some && #[trigger] rt_refs(b, rts@[j2]->Some_0@, ns) && 0
-                    <= k < ns.len() ==> dn(nl, #[trigger] ns[k].1),
-            0 <= cost <= (10 * lg + 805) * rw(rts@, j as int) + 3 * j,
-        decreases n - j,
+            m == miss@.len(),
+            m <= 2 * rw(rts@, rts@.len() as int),
+            t <= m,
+            marks@.len() == 2 * rts@.len(),
+            marks@.len() <= usize::MAX,
+            miss_ok(miss@, rts@, nl, rts@.len() as int),
+            forall|u: int| 0 <= u < m ==> (#[trigger] miss@[u]) < 2 * rts@.len(),
+            forall|u: int| 0 <= u < t ==> !marks@[#[trigger] miss@[u] as int],
+        decreases m - t,
     {
-        proof {
-            crate::rtchecks::lemma_rw_step(rts@, j as int);
-        }
-        match &rts[j] {
-            None => {
-                proof {
-                    cost = cost + 1;
+        let v = miss[t];
+        if marks[v] {
+            proof {
+                let j = (v / 2) as int;
+                let b = v % 2 == 1;
+                assert(node(j, b) == v);
+                assert(miss@.contains(node(j, b) as usize));
+                assert(crate::rgraph::miss_node(miss@, rts@, nl, j, b)) by {
+                    reveal(miss_ok);
                 }
-            },
-            Some(r) => {
-                let mut b2: usize = 0;
-                let ghost mut cj: int = 0;
-                while b2 < 2
-                    invariant
-                        n == rts@.len(),
-                        marks@.len() == 2 * n,
-                        j < n,
-                        rts@[j as int] == Some(*r),
-                        sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
-                        spans_ok(nl.u@, nl.v@, 0, nl.v@.len() as int),
-                        lg == clog(nl.v@.len() as nat),
-                        b2 <= 2,
-                        forall|j2: int, b: bool, ns: Seq<RefT>, k: int|
-                            0 <= j2 < j && #[trigger] marks@[node(j2, b)] && rts@[j2] is Some && #[trigger] rt_refs(b, rts@[j2]->Some_0@, ns)
-                                && 0 <= k < ns.len() ==> dn(nl, #[trigger] ns[k].1),
-                        forall|b: bool, ns: Seq<RefT>, k: int|
-                            #![trigger rt_refs(b, r@, ns), ns[k]]
-                            (if b { 1int } else { 0int }) < b2 && marks@[node(j as int, b)] && rt_refs(b, r@, ns) && 0 <= k < ns.len() ==> dn(
-                                nl,
-                                ns[k].1,
-                            ),
-                        0 <= cj <= b2 * ((5 * lg + 402) * (r@.len() + 1)),
-                        0 <= cost <= (10 * lg + 805) * rw(rts@, j as int) + 3 * j,
-                    decreases 2 - b2,
-                {
-                    let b = b2 == 1;
-                    let v = 2 * j + b2;
-                    proof {
-                        assert(v == node(j as int, b));
-                    }
-                    if marks[v] {
-                        let (sp, Ghost(c0)) = refs_of(b, false, r.as_slice());
-                        match sp {
-                            Some(sp) => {
-                                let (ok, Ghost(c1)) = refs_declared(r.as_slice(), &sp, nl);
-                                proof {
-                                    let l = r@.len();
-                                    assert((lg + 1) * (ssum(sp@) + 4 * sp@.len()) <= (lg + 1) * (5 * l)) by (nonlinear_arith)
-                                        requires
-                                            ssum(sp@) <= l,
-                                            sp@.len() <= l,
-                                            lg >= 0,
-                                    ;
-                                    assert(c0 + c1 + 1 <= (5 * lg + 402) * (l + 1)) by (nonlinear_arith)
-                                        requires
-                                            c0 <= 48 * l + 400,
-                                            c1 <= (lg + 1) * (5 * l) + 3 * l + 1,
-                                            lg >= 0,
-                                            l >= 0,
-                                    ;
-                                    cj = cj + c0 + c1 + 1;
-                                }
-                                if !ok {
-                                    proof {
-                                        let ns = spans_view(r@, sp@);
-                                        let k = choose|k: int| 0 <= k < sp@.len() && !dn(nl, #[trigger] spans_view(r@, sp@)[k].1);
-                                        assert(rt_refs(b, rts@[j as int]->Some_0@, ns));
-                                        assert(marks@[node(j as int, b)]);
-                                        let l = r@.len();
-                                        assert(b2 * ((5 * lg + 402) * (l + 1)) + (5 * lg + 402) * (l + 1) == (b2 + 1) * ((5 * lg + 402) * (l
-                                            + 1))) by (nonlinear_arith);
-                                        assert(cj + 1 <= (10 * lg + 805) * (l + 1)) by (nonlinear_arith)
-                                            requires
-                                                cj <= (b2 + 1) * ((5 * lg + 402) * (l + 1)),
-                                                b2 <= 1,
-                                                lg >= 0,
-                                        ;
-                                        assert((10 * lg + 805) * rw(rts@, j as int) + (10 * lg + 805) * (l + 1) == (10 * lg + 805) * (rw(
-                                            rts@,
-                                            j as int,
-                                        ) + l + 1)) by (nonlinear_arith);
-                                        crate::rtchecks::lemma_rw_step(rts@, j as int);
-                                        lemma_rw_mono(rts@, j + 1, n as int);
-                                        assert((10 * lg + 805) * rw(rts@, j + 1) <= (10 * lg + 805) * rw(rts@, n as int)) by (nonlinear_arith)
-                                            requires
-                                                rw(rts@, j + 1) <= rw(rts@, n as int),
-                                                lg >= 0,
-                                        ;
-                                    }
-                                    return (false, Ghost((cost + cj + 1) as nat));
-                                }
-                                proof {
-                                    assert forall|ns: Seq<RefT>, k: int|
-                                        #![trigger rt_refs(b, r@, ns), ns[k]]
-                                        rt_refs(b, r@, ns) && 0 <= k < ns.len() implies dn(nl, ns[k].1) by {
-                                        assert(ns == spans_view(r@, sp@));
-                                    }
-                                }
-                            },
-                            None => {
-                                proof {
-                                    cj = cj + c0 + 1;
-                                    assert(c0 + 1 <= (5 * lg + 402) * (r@.len() + 1)) by (nonlinear_arith)
-                                        requires
-                                            c0 <= 48 * r@.len() + 400,
-                                            lg >= 0,
-                                    ;
-                                }
-                            },
-                        }
-                    } else {
-                        proof {
-                            cj = cj + 1;
-                            assert(1 <= (5 * lg + 402) * (r@.len() + 1)) by (nonlinear_arith)
-                                requires
-                                    lg >= 0,
-                            ;
-                        }
-                    }
-                    proof {
-                        assert(cj <= (b2 + 1) * ((5 * lg + 402) * (r@.len() + 1))) by (nonlinear_arith)
-                            requires
-                                cj <= b2 * ((5 * lg + 402) * (r@.len() + 1)) + (5 * lg + 402) * (r@.len() + 1),
-                                lg >= 0,
-                                b2 >= 0,
-                        ;
-                    }
-                    b2 += 1;
-                }
-                proof {
-                    let l = r@.len();
-                    assert(cj + 1 <= (10 * lg + 805) * (l + 1)) by (nonlinear_arith)
-                        requires
-                            cj <= 2 * ((5 * lg + 402) * (l + 1)),
-                            lg >= 0,
-                    ;
-                    assert((10 * lg + 805) * rw(rts@, j as int) + (10 * lg + 805) * (l + 1) == (10 * lg + 805) * (rw(rts@, j as int) + l + 1))
-                        by (nonlinear_arith);
-                    cost = cost + cj + 1;
-                }
-            },
-        }
-        proof {
-            assert forall|j2: int, b: bool, ns: Seq<RefT>, k: int|
-                0 <= j2 < j + 1 && #[trigger] marks@[node(j2, b)] && rts@[j2] is Some && #[trigger] rt_refs(b, rts@[j2]->Some_0@, ns) && 0 <= k
-                    < ns.len() implies dn(nl, #[trigger] ns[k].1) by {
-                if j2 == j {
-                    assert(node(j2, b) == node(j as int, b));
-                }
+                assert(!refs_dn(b, rts@[j]->Some_0@, nl));
+                assert(!nodes_declared(rts@, marks@, nl));
             }
+            return (false, Ghost((t + 1) as nat));
         }
-        j += 1;
+        t += 1;
     }
-    (true, Ghost((cost + 1) as nat))
+    proof {
+        assert forall|j: int, b: bool, ns: Seq<RefT>, k: int|
+            0 <= j < rts@.len() && #[trigger] marks@[node(j, b)] && rts@[j] is Some && #[trigger] rt_refs(b, rts@[j]->Some_0@, ns) && 0 <= k
+                < ns.len() implies dn(nl, #[trigger] ns[k].1) by {
+            assert(crate::rgraph::miss_node(miss@, rts@, nl, j, b)) by {
+                reveal(miss_ok);
+            }
+            if miss@.contains(node(j, b) as usize) {
+                let u = choose|u: int| 0 <= u < miss@.len() && miss@[u] == node(j, b) as usize;
+                assert(0 <= node(j, b) < marks@.len() <= usize::MAX);
+                assert(miss@[u] as int == node(j, b));
+                assert(!marks@[miss@[u] as int]);
+                assert(false);
+            }
+            assert(refs_dn(b, rts@[j]->Some_0@, nl));
+        }
+    }
+    (true, Ghost((m + 1) as nat))
 }
 
 /// Every reference the document element reaches names a declared or predefined entity.
@@ -644,6 +524,22 @@ pub open spec fn declared_all(x0: Seq<u32>, ns: Seq<RefT>) -> bool {
     forall|a: bool, m: Seq<u32>| #[trigger] root_reach(x0, ns, a, m) ==> declared_names(x0)(m)
 }
 
+/// `raw_cost` covers the table alone, and the comparison with the table of the DTD as read.
+proof fn lemma_raw_cost_floor(tr: &Tree, n: nat, tv: Seq<Seq<u32>>, rg: &RawGraph)
+    requires
+        rw(rg.rts@, rg.rts@.len() as int) >= 0,
+    ensures
+        3 * n + tr.infos@[0].items@.len() + 1 <= raw_cost(tr, n, tv, rg),
+{
+    let w = rw(rg.rts@, rg.rts@.len() as int);
+    let lg = clog(rg.gn.names.v@.len() as nat);
+    assert((10 * lg + 1000) * w >= 0) by (nonlinear_arith)
+        requires
+            lg >= 0,
+            w >= 0,
+    ;
+}
+
 /// The graph over the subset as written: its table, its sorted names, its replacement texts and
 /// the graph (`rgraph::build_graph`).
 pub struct RawGraph {
@@ -669,54 +565,171 @@ pub open spec fn raw_graph_ok(tr: &Tree, rg: &RawGraph, x1: Seq<u32>, bs: Seq<in
 
 /// The cost of `raw_graph`: the table, the names and their sort, the replacement texts, and the graph.
 pub open spec fn raw_cost(tr: &Tree, n: nat, tv: Seq<Seq<u32>>, rg: &RawGraph) -> int {
-    10 * n + tr.infos@[0].items@.len() + 148 * lens(tv) + 2 * tv.len() + sort_bound(3 * lens(tv), lens(tv)) + (10 * clog(
+    11 * n + tr.infos@[0].items@.len() + 148 * lens(tv) + 2 * tv.len() + sort_bound(3 * lens(tv), lens(tv)) + (10 * clog(
         rg.gn.names.v@.len() as nat,
     ) + 1000) * rw(rg.rts@, rg.rts@.len() as int) + 10
 }
 
-/// The graph over the subset as written, from Bind's tree.
+/// Whether two tables over the same names hold the same declarations: at most `n + 1` steps.
+fn same_tab(a: &GeTab, b: &GeTab, n: usize) -> (r: (bool, Ghost<nat>))
+    requires
+        a.gk@.len() == n,
+        a.gq@.len() == n,
+        b.gk@.len() == n,
+        b.gq@.len() == n,
+    ensures
+        r.0 ==> a.gk@ == b.gk@ && a.gq@ == b.gq@,
+        r.1@ <= n + 1,
+{
+    let mut i: usize = 0;
+    while i < n
+        invariant
+            i <= n,
+            a.gk@.len() == n,
+            a.gq@.len() == n,
+            b.gk@.len() == n,
+            b.gq@.len() == n,
+            forall|k: int| 0 <= k < i ==> a.gk@[k] == b.gk@[k] && a.gq@[k] == b.gq@[k],
+        decreases n - i,
+    {
+        if a.gk[i] != b.gk[i] || a.gq[i] != b.gq[i] {
+            return (false, Ghost((i + 1) as nat));
+        }
+        i += 1;
+    }
+    proof {
+        assert(a.gk@ =~= b.gk@);
+        assert(a.gq@ =~= b.gq@);
+    }
+    (true, Ghost((n + 1) as nat))
+}
+
+/// The graph over the DTD as read, as the stage before this one built it (`xresult::doc_graph`):
+/// its table, names, replacement texts and graph.
+pub struct GraphRef<'a> {
+    pub g: &'a GeTab,
+    pub gn: &'a GeNames,
+    pub rts: &'a Vec<Option<Vec<u32>>>,
+    pub gr: &'a RGraph,
+}
+
+/// What `doc_declared` needs of the graph over the DTD as read `o`, with `bs` its split into
+/// declarations and white space.
+pub open spec fn gref_ok(tr: &Tree, x: GraphRef<'_>, o: Seq<u32>, bs: Seq<int>, gnm: Seq<Seq<u32>>, tv: Seq<Seq<u32>>) -> bool {
+    &&& crate::getab::ge_ok(tr, x.g, o, tv)
+    &&& x.g.gnm@ == gnm
+    &&& path_ctx(x.gr, x.rts@, x.g, o, bs)
+    &&& crate::rgraph::names_ok(&x.gn.names, x.gn.ids@, x.g, o)
+    &&& esum(x.gr.adj@, x.gr.adj@.len() as int) <= 2 * rw(x.rts@, x.rts@.len() as int)
+    &&& miss_ok(x.gr.miss@, x.rts@, &x.gn.names, x.rts@.len() as int)
+    &&& rw(x.rts@, x.rts@.len() as int) <= lens(tv)
+    &&& x.gn.names.v@.len() <= lens(tv)
+}
+
+/// **The graph over the DTD as read is the graph over the subset as written** when Bind bound every
+/// entity to the subset's own declaration of it, as it does when no parameter entity declares one
+/// first: a replacement text depends on the binding declaration alone, and the graph on those texts
+/// and the names bound.
+#[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
+proof fn lemma_same_graph(
+    tr: &Tree,
+    x: GraphRef<'_>,
+    g: &GeTab,
+    o: Seq<u32>,
+    bo: Seq<int>,
+    x1: Seq<u32>,
+    bs: Seq<int>,
+    gnm: Seq<Seq<u32>>,
+    tv: Seq<Seq<u32>>,
+)
+    requires
+        gref_ok(tr, x, o, bo, gnm, tv),
+        raw_ok(tr, g, x1, gnm, tv),
+        atoms_ok(x1, bs),
+        g.gk@ == x.g.gk@,
+        g.gq@ == x.g.gq@,
+    ensures
+        path_ctx(x.gr, x.rts@, g, x1, bs),
+        crate::rgraph::names_ok(&x.gn.names, x.gn.ids@, g, x1),
+{
+    hide(crate::gebinds::ge_bound);
+    hide(ge_declares);
+    hide(ge_decl_def);
+    let rts = x.rts@;
+    crate::rgraph::lemma_tab_ok(tr, g, x1, tv);
+    assert(crate::rgraph::tab_ok(x.g, o));
+    assert forall|i: int| 0 <= i < rts.len() implies #[trigger] rt_ok(rts, g, x1, i) by {
+        assert(rt_ok(rts, x.g, o, i));
+        assert forall|r: Seq<u32>| #[trigger] ge_bound(x1, gnm[i], crate::gerts::rt_def(r)) == (rts[i] is Some && rts[i]->Some_0@ == r) by {
+            assert(ge_bound(o, gnm[i], crate::gerts::rt_def(r)) == (rts[i] is Some && rts[i]->Some_0@ == r));
+            if g.gk@[i] == NONE {
+                crate::gerts::lemma_no_rt(g, x1, i, tr, tv);
+                crate::gerts::lemma_no_rt(x.g, o, i, tr, tv);
+            }
+        }
+    }
+    assert forall|i: int, a: bool| 0 <= i < rts.len() implies #[trigger] crate::rgraph::node_ok(x.gr, rts, g, i, a) by {
+        assert(crate::rgraph::node_ok(x.gr, rts, x.g, i, a));
+        assert forall|adj: Seq<usize>, ns: Seq<RefT>| edges_ok(adj, ns, x.g) implies #[trigger] edges_ok(adj, ns, g) by {}
+        if rts[i] is Some && x.gr.ok@[node(i, a)] {
+            let ns = choose|ns: Seq<RefT>| #[trigger] rt_refs(a, rts[i]->Some_0@, ns) && edges_ok(x.gr.adj@[node(i, a)]@, ns, x.g);
+            assert(rt_refs(a, rts[i]->Some_0@, ns) && edges_ok(x.gr.adj@[node(i, a)]@, ns, g));
+        }
+    }
+    let nl = &x.gn.names;
+    assert forall|n: Seq<u32>| #[trigger] in_list(nl.u@, nl.v@, n) == ge_declares(x1, n) by {
+        assert(in_list(nl.u@, nl.v@, n) == ge_declares(o, n));
+        if ge_declares(o, n) {
+            let j = choose|j: int| 0 <= j < gnm.len() && x.g.gnm@[j] == n;
+            assert(x.g.gk@[j] != NONE);
+            assert(g.gk@[j] != NONE);
+        }
+        if ge_declares(x1, n) {
+            let j = choose|j: int| 0 <= j < gnm.len() && g.gnm@[j] == n;
+            assert(g.gk@[j] != NONE);
+            assert(x.g.gk@[j] != NONE);
+        }
+    }
+}
+
+/// The graph over the subset as written, from Bind's tree and the subset's table `g`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
 #[allow(clippy::type_complexity)]
-pub fn raw_graph(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
-    RawGraph,
-    Ghost<Seq<u32>>,
-    Ghost<Seq<int>>,
+fn raw_graph(tr: &Tree, g: &GeTab, Ghost(x1): Ghost<Seq<u32>>, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv): Ghost<Seq<Seq<u32>>>) -> (res: (
+    (GeNames, Vec<Option<Vec<u32>>>, RGraph),
     Ghost<nat>,
 ))
     requires
         tree_in(tr, gnm, tv),
-        n == gnm.len(),
+        raw_ok(tr, g, x1, gnm, tv),
     ensures
-        raw_graph_ok(tr, &res.0, res.1@, res.2@, gnm, tv),
-        res.3@ <= raw_cost(tr, n as nat, tv, &res.0),
+        ({
+            let rg = RawGraph { g: *g, gn: res.0.0, rts: res.0.1, gr: res.0.2 };
+            &&& forall|bs: Seq<int>| #[trigger] atoms_ok(x1, bs) ==> raw_graph_ok(tr, &rg, x1, bs, gnm, tv)
+            &&& miss_ok(rg.gr.miss@, rg.rts@, &rg.gn.names, rg.rts@.len() as int)
+            &&& res.1@ + 3 * gnm.len() + tr.infos@[0].items@.len() + 1 <= raw_cost(tr, gnm.len(), tv, &rg)
+        }),
 {
     hide(info_ok);
     hide(graph_at);
     hide(rt_ok);
     hide(raw_ok);
     hide(ge_ok_s);
-    let (g, Ghost(x1), Ghost(c0)) = raw_table(tr, n, Ghost(gnm), Ghost(tv));
     proof {
-        assert(raw_ok(tr, &g, x1, gnm, tv)) by {
+        assert(g.gnm@ == gnm && crate::getab::ge_ok(tr, g, x1, tv)) by {
             reveal(raw_ok);
         }
-        assert(atoms(x1) && g.gnm@ == gnm) by {
-            reveal(raw_ok);
-        }
-        assert(crate::getab::ge_ok(tr, &g, x1, tv)) by {
-            reveal(raw_ok);
-        }
-        crate::rgraph::lemma_tab_ok(tr, &g, x1, tv);
+        crate::rgraph::lemma_tab_ok(tr, g, x1, tv);
     }
-    let (gn, Ghost(c1)) = ge_names(tr, &g, Ghost(x1), Ghost(tv));
-    let (rts, Ghost(c2)) = ge_rts(tr, &g, Ghost(x1), Ghost(tv));
-    let (gr, Ghost(c3)) = build_graph(rts.as_slice(), &gn.names, gn.ids.as_slice(), &g, Ghost(x1));
-    let ghost bs = choose|b: Seq<int>| #[trigger] atoms_ok(x1, b);
+    let (gn, Ghost(c1)) = ge_names(tr, g, Ghost(x1), Ghost(tv));
+    let (rts, Ghost(c2)) = ge_rts(tr, g, Ghost(x1), Ghost(tv));
+    let (gr, Ghost(c3)) = build_graph(rts.as_slice(), &gn.names, gn.ids.as_slice(), g, Ghost(x1));
     proof {
         reveal(rt_ok);
-        assert(path_ctx(&gr, rts@, &g, x1, bs));
-        crate::docroots::lemma_graph_ok(&gr, rts@, &g);
+        assert forall|bs: Seq<int>| #[trigger] atoms_ok(x1, bs) implies path_ctx(&gr, rts@, g, x1, bs) by {}
+        crate::docroots::lemma_graph_ok(&gr, rts@, g);
         assert(gr.adj@.len() == 2 * rts@.len()) by {
             reveal(graph_at);
         }
@@ -724,16 +737,16 @@ pub fn raw_graph(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, Ghost(tv
             reveal(raw_ok);
         }
     }
-    (RawGraph { g, gn, rts, gr }, Ghost(x1), Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+    ((gn, rts, gr), Ghost((c1 + c2 + c3 + 1) as nat))
 }
 
 /// **WFC Entity Declared on the references the document element `t[i..j]` reaches through the
 /// replacement texts of the internal subset's own declarations `tv[0]`** (`declared_all`), with
 /// `res.1` the element's references and `res.3` the graph over the subset as written (`raw_graph`),
 /// whose size bounds the cost. The graph, the search from the element's references, and the two checks.
-/// `look` holds the element's references looked up before in another list of names, the DTD as
-/// read's: when the subset's own is the same list, as it is when no parameter entity declares
-/// one, those lookups are read again.
+/// `pg` is the graph over the DTD as read, and `look` the element's references looked up in its
+/// names. When its table is the subset's own, as it is when no parameter entity declares an entity,
+/// that graph is the subset's own too (`lemma_same_graph`) and none is built.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(120)]
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -742,7 +755,9 @@ pub fn doc_declared(
     i: usize,
     j: usize,
     sp: &Spans,
-    look: (&crate::badnames::Names, &[Option<usize>]),
+    pg: GraphRef<'_>,
+    look: &[Option<usize>],
+    Ghost(go): Ghost<(Seq<u32>, Seq<int>)>,
     tr: &Tree,
     n: usize,
     Ghost(gnm): Ghost<Seq<Seq<u32>>>,
@@ -751,28 +766,70 @@ pub fn doc_declared(
     bool,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
-    RawGraph,
+    Ghost<RawGraph>,
 ))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
         crate::rtrefs::el_spans(t@.subrange(i as int, j as int), sp@),
-        crate::rgraph::rs_ok(look.0, t@.subrange(i as int, j as int), sp@, look.1@),
+        gref_ok(tr, pg, go.0, go.1, gnm, tv),
+        crate::rgraph::rs_ok(&pg.gn.names, t@.subrange(i as int, j as int), sp@, look@),
         tree_in(tr, gnm, tv),
         n == gnm.len(),
     ensures
         element_refs()(t@.subrange(i as int, j as int), res.1@),
         res.0 == declared_all(tv[0], res.1@),
-        exists|x1: Seq<u32>, bs: Seq<int>| #[trigger] raw_graph_ok(tr, &res.3, x1, bs, gnm, tv),
-        res.2@ <= raw_cost(tr, n as nat, tv, &res.3) + (clog(res.3.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 10 * (j - i) + (10
-            * clog(res.3.gn.names.v@.len() as nat) + 807) * rw(res.3.rts@, res.3.rts@.len() as int) + 11 * n + 10,
+        exists|x1: Seq<u32>, bs: Seq<int>| #[trigger] raw_graph_ok(tr, &res.3@, x1, bs, gnm, tv),
+        res.2@ <= raw_cost(tr, n as nat, tv, &res.3@) + (clog(res.3@.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 15 * (j - i) + (10
+            * clog(res.3@.gn.names.v@.len() as nat) + 807) * rw(res.3@.rts@, res.3@.rts@.len() as int) + 11 * n + 10,
 {
     hide(raw_graph_ok);
     hide(path_ctx);
     hide(raw_ok);
     hide(root_reach);
-    let (rg, Ghost(x1), Ghost(bs), Ghost(c0)) = raw_graph(tr, n, Ghost(gnm), Ghost(tv));
+    hide(ge_ok_s);
+    hide(gref_ok);
+    let (g, Ghost(x1), Ghost(ct)) = raw_table(tr, n, Ghost(gnm), Ghost(tv));
     proof {
+        assert(raw_ok(tr, &g, x1, gnm, tv)) by {
+            reveal(raw_ok);
+        }
+        assert(g.gk@.len() == n && g.gq@.len() == n && pg.g.gk@.len() == n && pg.g.gq@.len() == n) by {
+            reveal(ge_ok_s);
+            reveal(gref_ok);
+        }
+    }
+    let ghost bs = choose|b: Seq<int>| #[trigger] atoms_ok(x1, b);
+    let (shared, Ghost(cs)) = same_tab(&g, pg.g, n);
+    let (own, Ghost(cg)) = if shared {
+        (None, Ghost(0nat))
+    } else {
+        let (own, Ghost(cg)) = raw_graph(tr, &g, Ghost(x1), Ghost(gnm), Ghost(tv));
+        (Some(own), Ghost(cg))
+    };
+    let (gn, rts, gr) = match &own {
+        Some(w) => (&w.0, &w.1, &w.2),
+        None => (pg.gn, pg.rts, pg.gr),
+    };
+    let ghost rg = RawGraph { g, gn: *gn, rts: *rts, gr: *gr };
+    let ghost c0 = ct + cg;
+    proof {
+        crate::dfltall::lemma_rw_nonneg(rg.rts@, rg.rts@.len() as int);
+        if shared {
+            assert(raw_graph_ok(tr, &rg, x1, bs, gnm, tv)) by {
+                reveal(gref_ok);
+                reveal(raw_graph_ok);
+                lemma_same_graph(tr, pg, &g, go.0, go.1, x1, bs, gnm, tv);
+                reveal(path_ctx);
+                crate::docroots::lemma_graph_ok(&rg.gr, rg.rts@, &g);
+                reveal(graph_at);
+            }
+            assert(miss_ok(gr.miss@, rts@, &gn.names, rts@.len() as int)) by {
+                reveal(gref_ok);
+            }
+            lemma_raw_cost_floor(tr, n as nat, tv, &rg);
+        }
+        assert(c0 <= raw_cost(tr, n as nat, tv, &rg));
         reveal(raw_graph_ok);
         assert(crate::rgraph::tab_ok(&rg.g, x1) && rg.g.gnm@.len() < usize::MAX / 2) by {
             reveal(path_ctx);
@@ -787,26 +844,20 @@ pub fn doc_declared(
         assert(element_refs()(el@, ns));
     }
     // Each reference looked up at most once, the lookups read again by `refs_declared_rs`.
-    let (same, Ghost(cs)) = crate::rgraph::same_names(look.0, &rg.gn.names, el.len());
-    proof {
-        if same {
-            crate::rgraph::lemma_rs_same(look.0, &rg.gn.names, el@, sp@, look.1@);
-        }
-    }
-    let made = if same {
-        Some(look.1)
+    let made = if shared {
+        Some(look)
     } else {
         None
     };
-    let (roots, rs, Ghost(c2)) = crate::rgraph::span_nodes_rs(el, sp, &rg.gn.names, rg.gn.ids.as_slice(), &rg.g, Ghost(x1), made);
+    let (roots, rs, Ghost(c2)) = crate::rgraph::span_nodes_rs(el, sp, &gn.names, gn.ids.as_slice(), &g, Ghost(x1), made);
     proof {
         assert forall|q: int| 0 <= q < roots@.len() implies (#[trigger] roots@[q] as int) < rg.gr.adj@.len() by {
             reveal(path_ctx);
         }
     }
-    let (marks, Ghost(c3)) = reach_marks(rg.gr.adj.as_slice(), roots.as_slice());
-    let (r0, Ghost(c4)) = refs_declared_rs(el, sp, &rg.gn.names, rs.as_slice());
-    let (r1, Ghost(c5)) = nodes_declared_x(rg.rts.as_slice(), marks.as_slice(), &rg.gn.names);
+    let (marks, Ghost(c3)) = reach_marks(gr.adj.as_slice(), roots.as_slice());
+    let (r0, Ghost(c4)) = refs_declared_rs(el, sp, &gn.names, rs.as_slice());
+    let (r1, Ghost(c5)) = nodes_declared_x(gr.miss.as_slice(), rts.as_slice(), marks.as_slice(), &gn.names);
     proof {
         lemma_all_declared(&rg.gr, rg.rts@, &rg.g, x1, bs, ns, roots@, marks@, &rg.gn.names);
         lemma_reach_eq(tr, &rg.g, x1, gnm, tv, ns);
@@ -843,13 +894,17 @@ pub fn doc_declared(
         assert((lg + 1) * (5 * l) + (lg + 1) * (5 * l) == (lg + 1) * (10 * l)) by (nonlinear_arith);
         assert(roots@.len() <= l);
         let w = rw(rg.rts@, rg.rts@.len() as int);
-        assert((10 * lg + 805) * w + 2 * w == (10 * lg + 807) * w) by (nonlinear_arith);
-        assert(c0 + c1 + cs + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 10 * l + (10 * lg + 807) * w + 11
+        assert(4 * w <= (10 * lg + 807) * w) by (nonlinear_arith)
+            requires
+                lg >= 0,
+                w >= 0,
+        ;
+        assert(c0 + c1 + cs + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 15 * l + (10 * lg + 807) * w + 11
             * n + 10);
     }
-    let res = (ok, Ghost(ns), Ghost((c0 + c1 + cs + c2 + c3 + c4 + c5 + 1) as nat), rg);
+    let res = (ok, Ghost(ns), Ghost((c0 + c1 + cs + c2 + c3 + c4 + c5 + 1) as nat), Ghost(rg));
     proof {
-        assert(raw_graph_ok(tr, &res.3, x1, bs, gnm, tv));
+        assert(raw_graph_ok(tr, &res.3@, x1, bs, gnm, tv));
     }
     res
 }
