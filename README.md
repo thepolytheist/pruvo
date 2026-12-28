@@ -125,7 +125,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | Done: the [lxml demo](docs/lxml.md) has documented results, every [benchmark](docs/bench.md) is within 2× of libxml2, and fuzzing runs daily |
-| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The [method guide](docs/method/README.md) is drafted; its templates are not |
+| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The [method guide](docs/method/README.md) is written, with [templates](docs/method/templates/README.md) |
 
 After JSON came TOML, whose [first milestone](formats/toml/docs/0001-scope.md) is reached too: spec,
 proven parser, conformance suite, differential fuzzing and [effort](formats/toml/docs/0003-effort.md).

@@ -65,4 +65,6 @@ lesson is general: one run on one machine is not a result.
 - Measure on more than one kind of machine before you claim a speed.
 - Publish the caveats next to the numbers.
 
+Template: [checklist for a new format](templates/new-format-checklist.md)
+
 Back to [the method in one page](README.md)
