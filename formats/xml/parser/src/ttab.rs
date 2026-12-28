@@ -18,17 +18,17 @@ use crate::oosbtab::{RootWalk, lemma_firstkq_decl, lemma_tab_names, names_of, p_
 #[cfg(verus_only)]
 use crate::sortnames::spans_ok;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_att_type;
+use pruvo_xml_spec::attlist::p_att_type;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::{att_def_typed, att_type_of, attlist_binds, attlist_declares};
+use pruvo_xml_spec::normalize::{att_def_typed, att_type_of, attlist_binds, attlist_declares};
 #[cfg(verus_only)]
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::params::DefaultRoot;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_roots;
+use pruvo_xml_spec::params::dtd_roots;
 use vstd::prelude::*;
 
 verus! {
@@ -67,9 +67,9 @@ pub proof fn lemma_type_first(ty: Seq<u32>)
     reveal_strlit("NMTOKENS");
     reveal_strlit("NOTATION");
     reveal_strlit("(");
-    if pruvo_spec::attlist::p_string_type()(ty) {
+    if pruvo_xml_spec::attlist::p_string_type()(ty) {
         assert(ty == str("CDATA"));
-    } else if pruvo_spec::attlist::p_tokenized_type()(ty) {
+    } else if pruvo_xml_spec::attlist::p_tokenized_type()(ty) {
         assert(ty == str("ID") || ty == str("IDREF") || ty == str("IDREFS") || ty == str("ENTITY") || ty == str("ENTITIES") || ty == str(
             "NMTOKEN",
         ) || ty == str("NMTOKENS"));
@@ -80,12 +80,12 @@ pub proof fn lemma_type_first(ty: Seq<u32>)
             }
         }
     } else {
-        if pruvo_spec::attlist::p_notation_type()(ty) {
-            let rest = choose|r: Lang| pruvo_spec::attlist::p_notation_type() == cat(lit(str("NOTATION")), r);
+        if pruvo_xml_spec::attlist::p_notation_type()(ty) {
+            let rest = choose|r: Lang| pruvo_xml_spec::attlist::p_notation_type() == cat(lit(str("NOTATION")), r);
             lemma_cat_lit_first(str("NOTATION"), rest, ty);
         } else {
-            assert(pruvo_spec::attlist::p_enumeration()(ty));
-            let rest = choose|r: Lang| pruvo_spec::attlist::p_enumeration() == cat(lit(str("(")), r);
+            assert(pruvo_xml_spec::attlist::p_enumeration()(ty));
+            let rest = choose|r: Lang| pruvo_xml_spec::attlist::p_enumeration() == cat(lit(str("(")), r);
             lemma_cat_lit_first(str("("), rest, ty);
         }
         assert(ty[0] != 0x43);
@@ -116,11 +116,11 @@ proof fn lemma_type_at(o: Seq<u32>, x: ADef, k: int, ty: Seq<u32>)
         o[k] == ty[0],
 {
     let a = o.subrange(x.ns as int, x.ne as int);
-    let (s1, s3) = pruvo_spec::interp::normalize::lemma_typed_parts(o, a, ty, x.start as int, x.end as int);
+    let (s1, s3) = pruvo_xml_spec::interp::normalize::lemma_typed_parts(o, a, ty, x.start as int, x.end as int);
     lemma_type_first(ty);
-    pruvo_spec::interp::names::lemma_name_grammar(a);
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), o.subrange(x.start as int, s1));
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), o.subrange(s1 + a.len(), s3));
+    pruvo_xml_spec::interp::names::lemma_name_grammar(a);
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), o.subrange(x.start as int, s1));
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), o.subrange(s1 + a.len(), s3));
     assert(o.subrange(s1, s1 + a.len())[0] == o[s1]);
     assert(a[0] == o[x.ns as int]);
     // The name starts where the leading white space ends.
@@ -192,10 +192,10 @@ proof fn lemma_type_at_end(o: Seq<u32>, x: ADef, k: int, ty: Seq<u32>)
         false,
 {
     let a = o.subrange(x.ns as int, x.ne as int);
-    let (s1, s3) = pruvo_spec::interp::normalize::lemma_typed_parts(o, a, ty, x.start as int, x.end as int);
+    let (s1, s3) = pruvo_xml_spec::interp::normalize::lemma_typed_parts(o, a, ty, x.start as int, x.end as int);
     lemma_type_first(ty);
-    pruvo_spec::interp::names::lemma_name_grammar(a);
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), o.subrange(x.start as int, s1));
+    pruvo_xml_spec::interp::names::lemma_name_grammar(a);
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), o.subrange(x.start as int, s1));
     assert(o.subrange(s1, s1 + a.len())[0] == o[s1]);
     assert(a[0] == o[x.ns as int]);
     if s1 < x.ns {
@@ -222,28 +222,28 @@ pub proof fn lemma_binds_def(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c:
 {
     hide(decl_ok);
     hide(att_def_typed);
-    hide(pruvo_spec::attlist::p_att_def);
-    hide(pruvo_spec::normalize::att_def_for);
+    hide(pruvo_xml_spec::attlist::p_att_def);
+    hide(pruvo_xml_spec::normalize::att_def_for);
     hide(p_att_type);
     let d = t.subrange(s, e);
     assert(0 <= s <= e <= t.len()) by {
         reveal(decl_ok);
     }
     let len = d.len() as int;
-    let mm = minus(pruvo_spec::attlist::p_att_def(), pruvo_spec::normalize::att_def_for(a));
-    let tl = pruvo_spec::interp::normalize::tail_l();
+    let mm = minus(pruvo_xml_spec::attlist::p_att_def(), pruvo_xml_spec::normalize::att_def_for(a));
+    let tl = pruvo_xml_spec::interp::normalize::tail_l();
     let lt = lit(str("<!ATTLIST"));
     assert(d.subrange(0, len) =~= d);
-    let m1 = pruvo_spec::interp::entities::lemma_mid(lt, cat(p_s(), cat(lit(n), cat(star(mm), cat(att_def_typed(a, ty), tl)))), d, 0, len);
-    let m2 = pruvo_spec::interp::entities::lemma_mid(p_s(), cat(lit(n), cat(star(mm), cat(att_def_typed(a, ty), tl))), d, m1, len);
-    let m3 = pruvo_spec::interp::entities::lemma_mid(lit(n), cat(star(mm), cat(att_def_typed(a, ty), tl)), d, m2, len);
-    let m4 = pruvo_spec::interp::entities::lemma_mid(star(mm), cat(att_def_typed(a, ty), tl), d, m3, len);
-    let m5 = pruvo_spec::interp::entities::lemma_mid(att_def_typed(a, ty), tl, d, m4, len);
-    pruvo_spec::interp::entities::lemma_cat_in(lit(n), star(mm), d, m2, m3, m4);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(n), star(mm)), d, m1, m2, m4);
-    pruvo_spec::interp::entities::lemma_cat_in(lt, cat(p_s(), cat(lit(n), star(mm))), d, 0, m1, m4);
+    let m1 = pruvo_xml_spec::interp::entities::lemma_mid(lt, cat(p_s(), cat(lit(n), cat(star(mm), cat(att_def_typed(a, ty), tl)))), d, 0, len);
+    let m2 = pruvo_xml_spec::interp::entities::lemma_mid(p_s(), cat(lit(n), cat(star(mm), cat(att_def_typed(a, ty), tl))), d, m1, len);
+    let m3 = pruvo_xml_spec::interp::entities::lemma_mid(lit(n), cat(star(mm), cat(att_def_typed(a, ty), tl)), d, m2, len);
+    let m4 = pruvo_xml_spec::interp::entities::lemma_mid(star(mm), cat(att_def_typed(a, ty), tl), d, m3, len);
+    let m5 = pruvo_xml_spec::interp::entities::lemma_mid(att_def_typed(a, ty), tl, d, m4, len);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lit(n), star(mm), d, m2, m3, m4);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(n), star(mm)), d, m1, m2, m4);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lt, cat(p_s(), cat(lit(n), star(mm))), d, 0, m1, m4);
     assert(d.subrange(0, m4) == d.subrange(0, m4));
-    pruvo_spec::interp::normalize::lemma_typed_is_def(d, a, ty, m4, m5);
+    pruvo_xml_spec::interp::normalize::lemma_typed_is_def(d, a, ty, m4, m5);
     let q = crate::attdefs::lemma_binding_is(t, s, e, en0, en1, c, v, n, a, m4, m5);
     assert(texts(t, v)[q] == t.subrange(v[q].start as int, v[q].end as int));
     assert(d.subrange(m4, m5) =~= t.subrange(s + m4, s + m5));
@@ -265,7 +265,7 @@ pub open spec fn tmark(o: Seq<u32>, x: ADef) -> bool {
 pub fn type_row(o: &[u32], s: usize, e: usize) -> (res: (Att, Vec<Att>, Vec<bool>, Ghost<crate::oosbtab::RootWalk>, Ghost<nat>))
     requires
         s <= e <= o@.len(),
-        pruvo_spec::attlist::p_attlist_decl()(o@.subrange(s as int, e as int)),
+        pruvo_xml_spec::attlist::p_attlist_decl()(o@.subrange(s as int, e as int)),
     ensures
         ({
             let (en0, en1, c, v) = res.3@;
@@ -461,7 +461,7 @@ pub proof fn lemma_groups_type(
             let (b0, b1, bc, bv) = ws[k2];
             assert(decl_ok(o, ss[k2] as int, es[k2] as int, b0, b1, bc, bv) && rs[k2].3 == o.subrange(ss[k2] as int, es[k2] as int));
             crate::attdefs::lemma_declares(o, ss[k2] as int, es[k2] as int, b0, b1, bc, bv, n, a);
-            assert(pruvo_spec::names::p_name_grammar()(a)) by {
+            assert(pruvo_xml_spec::names::p_name_grammar()(a)) by {
                 assert(p_name_grammar_of(o, bv, q2));
             }
             assert(dname(o, bv, q2) == a);
@@ -645,7 +645,7 @@ pub fn type_table(o: &[u32], ss: &[usize], es: &[usize], Ghost(sa): Ghost<bool>,
     Ghost<nat>,
 ))
     requires
-        pruvo_spec::params::dtd_read_b(sa, lim, x0) matches pruvo_spec::params::ReadB::Ok(o2, _, _) && o2 == o@,
+        pruvo_xml_spec::params::dtd_read_b(sa, lim, x0) matches pruvo_xml_spec::params::ReadB::Ok(o2, _, _) && o2 == o@,
         ss@.len() == es@.len(),
         ss@.len() == dtd_roots(sa, x0).len(),
         forall|j: int|
@@ -666,10 +666,10 @@ pub fn type_table(o: &[u32], ss: &[usize], es: &[usize], Ghost(sa): Ghost<bool>,
     hide(crate::oosbtab::tab_shape);
     hide(tmark);
     hide(dtd_roots);
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     let ghost rs = dtd_roots(sa, x0);
     proof {
-        pruvo_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
         assert(ss@.subrange(0, 0) =~= Seq::<usize>::empty());
         assert(es@.subrange(0, 0) =~= Seq::<usize>::empty());
         assert(rs.subrange(0, 0) =~= Seq::<DefaultRoot>::empty());
@@ -691,7 +691,7 @@ pub fn type_table(o: &[u32], ss: &[usize], es: &[usize], Ghost(sa): Ghost<bool>,
             n == ss@.len() == es@.len() == rs.len(),
             j <= n,
             rs == dtd_roots(sa, x0),
-            forall|k: int| 0 <= k < rs.len() ==> pruvo_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
+            forall|k: int| 0 <= k < rs.len() ==> pruvo_xml_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
             forall|j2: int|
                 0 <= j2 < ss@.len() ==> (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(0, ss@[j2] as int)
                     && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int),

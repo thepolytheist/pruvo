@@ -1,6 +1,6 @@
 //! `pruvo-xmllint`'s verdicts, messages and exit statuses (decision 0025, item 5).
 
-use pruvo_cli::{run, status};
+use pruvo_xml_cli::{run, status};
 use std::ffi::OsString;
 use std::path::PathBuf;
 

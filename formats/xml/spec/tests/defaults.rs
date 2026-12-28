@@ -1,7 +1,7 @@
 //! Tests for attribute defaults (decision 0012, point 3): the default value of an attribute in
 //! the DTD as read, XML 1.0 (Fifth Edition) §3.3.2.
 
-use pruvo_spec::interp::defaults::att_default_in;
+use pruvo_xml_spec::interp::defaults::att_default_in;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -87,15 +87,19 @@ fn defaults() {
 }
 
 /// The capped summary of the defaults' charges for one start tag, as `(depth, count, size)`.
-fn tag_charge(x: &str, tag: &str, b: pruvo_spec::expansion::Budget) -> Option<(u128, u128, u128)> {
+fn tag_charge(
+    x: &str,
+    tag: &str,
+    b: pruvo_xml_spec::expansion::Budget,
+) -> Option<(u128, u128, u128)> {
     let x0 = cps(x);
-    let (o, roots) = pruvo_spec::interp::attrs::dtd_roots_full(false, &x0);
-    pruvo_spec::interp::treemeasure::tag_summary(false, &x0, &o, &roots, &cps(tag), b)
+    let (o, roots) = pruvo_xml_spec::interp::attrs::dtd_roots_full(false, &x0);
+    pruvo_xml_spec::interp::treemeasure::tag_summary(false, &x0, &o, &roots, &cps(tag), b)
 }
 
 #[test]
 fn defaults_charges() {
-    use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
+    use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET};
     let b = DEFAULT_BUDGET;
     // A literal default costs its length between the quotes, one for its application (ledger
     // 0061) and its name's length (ledger 0062), once per element that receives it.
@@ -155,7 +159,7 @@ fn defaults_charges() {
     // Several start tags.
     let tags = vec![cps("<a>"), cps("<a x='q'>"), cps("<a/>")];
     assert_eq!(
-        pruvo_spec::interp::treemeasure::tags_summary(
+        pruvo_xml_spec::interp::treemeasure::tags_summary(
             false,
             &cps("<!ATTLIST a x CDATA 'abc'>"),
             &tags,

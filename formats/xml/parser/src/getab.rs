@@ -20,25 +20,25 @@ use crate::gebinds::{
 #[cfg(verus_only)]
 use crate::peids::ge_name_of;
 #[cfg(verus_only)]
-use pruvo_spec::common::space;
+use pruvo_xml_spec::common::space;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_decl_def, ge_decl_named};
+use pruvo_xml_spec::entities::{ge_decl_def, ge_decl_named};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::atoms;
+use pruvo_xml_spec::interp::bind::atoms;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{atoms_ok, lemma_aligned, space_atom};
+use pruvo_xml_spec::interp::unique::{atoms_ok, lemma_aligned, space_atom};
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::params::any_text;
+use pruvo_xml_spec::params::any_text;
 use vstd::prelude::*;
 
 verus! {
@@ -113,7 +113,7 @@ pub proof fn lemma_one(w: Seq<u32>, n: Seq<u32>, def: Lang)
     hide(ge_decl_def);
     let l = w.len() as int;
     let b = seq![0int, l];
-    pruvo_spec::interp::unique::lemma_markupdecl_lt(w);
+    pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(w);
     assert(atoms_ok(w, b)) by {
         reveal(atoms_ok);
         assert(w.subrange(b[0], b[1]) =~= w);
@@ -371,7 +371,7 @@ pub proof fn lemma_not_both(w: Seq<u32>, m: Seq<u32>, nn: Seq<u32>)
     ensures
         false,
 {
-    hide(pruvo_spec::params::pe_def_and);
+    hide(pruvo_xml_spec::params::pe_def_and);
     hide(p_name_grammar);
     hide(ge_decl_named);
     crate::entnames::lemma_ge_named_markup(m, w);
@@ -380,18 +380,18 @@ pub proof fn lemma_not_both(w: Seq<u32>, m: Seq<u32>, nn: Seq<u32>)
     reveal_strlit("%");
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
-    let pd = pruvo_spec::params::pe_decl_def(nn, pruvo_spec::entity_decl::p_pe_def());
+    let pd = pruvo_xml_spec::params::pe_decl_def(nn, pruvo_xml_spec::entity_decl::p_pe_def());
     let l = lit(str("<!ENTITY"));
     let pc = lit(str("%"));
-    let r1 = cat(pc, cat(pruvo_spec::common::p_s(), cat(lit(nn), cat(pruvo_spec::common::p_s(), cat(pruvo_spec::params::pe_def_and(pruvo_spec::entity_decl::p_pe_def()), cat(opt(pruvo_spec::common::p_s()), lit(str(">"))))))));
-    let a0 = lemma_mid(l, cat(pruvo_spec::common::p_s(), r1), w, 0, n);
+    let r1 = cat(pc, cat(pruvo_xml_spec::common::p_s(), cat(lit(nn), cat(pruvo_xml_spec::common::p_s(), cat(pruvo_xml_spec::params::pe_def_and(pruvo_xml_spec::entity_decl::p_pe_def()), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">"))))))));
+    let a0 = lemma_mid(l, cat(pruvo_xml_spec::common::p_s(), r1), w, 0, n);
     assert(w.subrange(0, a0).len() == 8);
-    let a = lemma_mid(pruvo_spec::common::p_s(), r1, w, a0, n);
-    let a2 = lemma_mid(pc, cat(pruvo_spec::common::p_s(), cat(lit(nn), cat(pruvo_spec::common::p_s(), cat(pruvo_spec::params::pe_def_and(pruvo_spec::entity_decl::p_pe_def()), cat(opt(pruvo_spec::common::p_s()), lit(str(">"))))))), w, a, n);
+    let a = lemma_mid(pruvo_xml_spec::common::p_s(), r1, w, a0, n);
+    let a2 = lemma_mid(pc, cat(pruvo_xml_spec::common::p_s(), cat(lit(nn), cat(pruvo_xml_spec::common::p_s(), cat(pruvo_xml_spec::params::pe_def_and(pruvo_xml_spec::entity_decl::p_pe_def()), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">"))))))), w, a, n);
     assert(str("%") =~= seq![0x25u32]);
     assert(w.subrange(a, a2).len() == 1);
     assert(w.subrange(a, a2)[0] == w[a]);
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), w.subrange(a0, a));
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w.subrange(a0, a));
     assert forall|y: int| 8 <= y < a implies space()(#[trigger] w[y]) by {
         assert(w.subrange(a0, a)[y - 8] == w[y]);
     }
@@ -411,7 +411,7 @@ pub proof fn lemma_ge_declared_in(p1: Seq<u32>, o: Seq<u32>, ex: Seq<u32>)
     ensures
         forall|n: Seq<u32>| #[trigger] ge_declares(o, n) ==> ge_declares(p1 + o + ex, n),
 {
-    pruvo_spec::interp::bind::lemma_atoms_cat2(p1, o);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(p1, o);
     let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(p1, b);
     let b2 = choose|b: Seq<int>| #[trigger] atoms_ok(o, b);
     let b12 = choose|b: Seq<int>| #[trigger] atoms_ok(p1 + o, b);
@@ -436,8 +436,8 @@ pub proof fn lemma_ge_hit(pre: Seq<u32>, o: Seq<u32>)
     assert(sp =~= seq![0x20u32]);
     assert(sp[0] == 0x20);
     lemma_spaces(sp);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(sp, o);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(sp + o, sp);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(sp, o);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(sp + o, sp);
     let bs = choose|b: Seq<int>| #[trigger] atoms_ok(sp, b);
     let bo = choose|b: Seq<int>| #[trigger] atoms_ok(o, b);
     let bso = choose|b: Seq<int>| #[trigger] atoms_ok(sp + o, b);
@@ -475,7 +475,7 @@ proof fn lemma_gname_head(t: Seq<u32>, it: crate::skeleton::Item)
 {
     let d = sub(t, it);
     let n = choose|n: Seq<u32>| p_name_grammar()(n) && #[trigger] ge_decl_named(n)(d);
-    pruvo_spec::interp::names::lemma_name_grammar(n);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(n);
 }
 
 /// Nothing declares anything in the empty text.

@@ -6,16 +6,16 @@
 //! (decision 0005), then `check_expansion` (the reading of the internal subset, decision 0007;
 //! the step-3 constraints; the budget). Used by `formats/xml/oracle/spike/pe_diff.py`.
 
-use pruvo_spec::expansion::{DEFAULT_BUDGET, ExpansionResult};
-use pruvo_spec::interp::document::{
+use pruvo_xml_spec::expansion::{DEFAULT_BUDGET, ExpansionResult};
+use pruvo_xml_spec::interp::document::{
     is_document, is_document_type_match, is_document_unique_att_spec,
 };
-use pruvo_spec::interp::dtd::check_int_subset;
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::dtd::check_int_subset;
+use pruvo_xml_spec::interp::entities::{
     check_expansion, is_entity_declared, is_no_external_entity_references,
     is_no_lt_in_attribute_values, is_parsed_entity,
 };
-use pruvo_spec::rules::WfResult;
+use pruvo_xml_spec::rules::WfResult;
 use std::io::BufRead;
 
 /// A verified checker of a whole document, and the rule it checks.

@@ -34,31 +34,31 @@ use crate::theorems::tree_sum;
 #[cfg(verus_only)]
 use crate::uniqueatt::mulc;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     element_att_in, element_in, ge_binds, not_bound, prolog_with, sd_decl_yes, xml_decl_standalone,
 };
 #[cfg(verus_only)]
-use pruvo_spec::expansion::doc_split_raw;
+use pruvo_xml_spec::expansion::doc_split_raw;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{atoms, lemma_text_atoms};
+use pruvo_xml_spec::interp::bind::{atoms, lemma_text_atoms};
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::entities::{
     doc_ok, kind_def, kind_elem, lemma_mid, lemma_wfc_kind, wfc_kind,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::{lemma_doc_split_unique, lemma_prolog_decl_at};
+use pruvo_xml_spec::interp::split::{lemma_doc_split_unique, lemma_prolog_decl_at};
 #[cfg(verus_only)]
-use pruvo_spec::params::{Read, doc_standalone, dtd_read, dtd_read_at, dtd_text};
+use pruvo_xml_spec::params::{Read, doc_standalone, dtd_read, dtd_read_at, dtd_text};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_sd_decl, p_xml_decl};
+use pruvo_xml_spec::prolog::{p_misc, p_sd_decl, p_xml_decl};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -73,7 +73,7 @@ proof fn lemma_sa_sub()
 {
     let q1 = lit(str("'"));
     let q2 = lit(str("\""));
-    let yn = pruvo_spec::prolog::yes_no();
+    let yn = pruvo_xml_spec::prolog::yes_no();
     let y = lit(str("yes"));
     assert(sub_lang(y, yn));
     assert(sub_lang(q1, q1));
@@ -85,7 +85,7 @@ proof fn lemma_sa_sub()
     let a1 = alt(cat(q1, cat(y, q1)), cat(q2, cat(y, q2)));
     let a2 = alt(cat(q1, cat(yn, q1)), cat(q2, cat(yn, q2)));
     assert(sub_lang(a1, a2));
-    let eq = pruvo_spec::prolog::p_eq();
+    let eq = pruvo_xml_spec::prolog::p_eq();
     assert(sub_lang(eq, eq));
     lemma_cat_sub(eq, eq, a1, a2);
     let sl = lit(str("standalone"));
@@ -98,10 +98,10 @@ proof fn lemma_sa_sub()
     let tail = cat(opt(p_s()), lit(str("?>")));
     assert(sub_lang(tail, tail));
     lemma_cat_sub(sd_decl_yes(), opt(p_sd_decl()), tail, tail);
-    let enc = opt(pruvo_spec::encoding::p_encoding_decl());
+    let enc = opt(pruvo_xml_spec::encoding::p_encoding_decl());
     assert(sub_lang(enc, enc));
     lemma_cat_sub(enc, enc, cat(sd_decl_yes(), tail), cat(opt(p_sd_decl()), tail));
-    let ver = pruvo_spec::prolog::p_version_info();
+    let ver = pruvo_xml_spec::prolog::p_version_info();
     assert(sub_lang(ver, ver));
     lemma_cat_sub(ver, ver, cat(enc, cat(sd_decl_yes(), tail)), cat(enc, cat(opt(p_sd_decl()), tail)));
     let op = lit(str("<?xml"));
@@ -136,8 +136,8 @@ pub proof fn lemma_doc_sa(t: Seq<u32>, s: Skeleton)
             reveal_strlit("<?xml");
             let w = t.subrange(0, k);
             let rest = cat(
-                pruvo_spec::prolog::p_version_info(),
-                cat(opt(pruvo_spec::encoding::p_encoding_decl()), cat(opt(p_sd_decl()), cat(opt(p_s()), lit(str("?>"))))),
+                pruvo_xml_spec::prolog::p_version_info(),
+                cat(opt(pruvo_xml_spec::encoding::p_encoding_decl()), cat(opt(p_sd_decl()), cat(opt(p_s()), lit(str("?>"))))),
             );
             assert(w.subrange(0, 0) =~= w);
             let l = lemma_mid(lit(str("<?xml")), rest, w, 0, 0);
@@ -166,9 +166,9 @@ proof fn lemma_empty_binds(n: Seq<u32>, def: Lang)
         !ge_binds(Seq::<u32>::empty(), n, def),
 {
     let x = Seq::<u32>::empty();
-    let is = pruvo_spec::dtd::p_int_subset();
-    let isw = pruvo_spec::entities::int_subset_without_ge(n);
-    let gd = pruvo_spec::entities::ge_decl_def(n, def);
+    let is = pruvo_xml_spec::dtd::p_int_subset();
+    let isw = pruvo_xml_spec::entities::int_subset_without_ge(n);
+    let gd = pruvo_xml_spec::entities::ge_decl_def(n, def);
     if ge_binds(x, n, def) {
         let a = lemma_mid(isw, cat(gd, is), x, 0, 0);
         let b = lemma_mid(gd, is, x, a, 0);
@@ -308,11 +308,11 @@ proof fn lemma_lists(ok: bool, sa: bool, xs: Seq<u32>, t: Seq<u32>, o: Seq<u32>,
         wfc_pes_in_internal_subset()(xs),
         sa == doc_standalone(t),
         ok ==> (dtd_read(sa, xs) matches Read::Ok(o2, _) && o2 == o),
-        ok ==> crate::badnames::names_ok(l0, o, pruvo_spec::entities::unparsed_def()) && crate::badnames::names_ok(
+        ok ==> crate::badnames::names_ok(l0, o, pruvo_xml_spec::entities::unparsed_def()) && crate::badnames::names_ok(
             l1,
             o,
-            pruvo_spec::entities::external_def(),
-        ) && crate::badnames::names_ok(l2, o, pruvo_spec::entities::entity_value_lt()),
+            pruvo_xml_spec::entities::external_def(),
+        ) && crate::badnames::names_ok(l2, o, pruvo_xml_spec::entities::entity_value_lt()),
         !ok ==> !(dtd_read(sa, xs) is Ok),
         !ok ==> l0.v@.len() == 0 && l0.s@.len() == 0 && l1.v@.len() == 0 && l1.s@.len() == 0 && l2.v@.len() == 0
             && l2.s@.len() == 0,
@@ -324,9 +324,9 @@ proof fn lemma_lists(ok: bool, sa: bool, xs: Seq<u32>, t: Seq<u32>, o: Seq<u32>,
     hide(ge_binds);
     hide(crate::badnames::names_ok);
     let o2 = dtd_text(t, xs);
-    assert(kind_def(0) == pruvo_spec::entities::unparsed_def());
-    assert(kind_def(1) == pruvo_spec::entities::external_def());
-    assert(kind_def(2) == pruvo_spec::entities::entity_value_lt());
+    assert(kind_def(0) == pruvo_xml_spec::entities::unparsed_def());
+    assert(kind_def(1) == pruvo_xml_spec::entities::external_def());
+    assert(kind_def(2) == pruvo_xml_spec::entities::entity_value_lt());
     if ok {
         lemma_read_atoms(sa, xs);
         assert(o2 == o);
@@ -347,7 +347,7 @@ proof fn lemma_list_one(ok: bool, o: Seq<u32>, o2: Seq<u32>, nl: &Names, def: La
         list_ok(nl, o2, def),
 {
     if ok {
-        let b = choose|b: Seq<int>| #[trigger] pruvo_spec::interp::unique::atoms_ok(o, b);
+        let b = choose|b: Seq<int>| #[trigger] pruvo_xml_spec::interp::unique::atoms_ok(o, b);
         assert forall|n: Seq<u32>| #[trigger] in_list(nl.u@, nl.v@, n) == ge_binds(o2, n, def) by {
             lemma_ge_bridge(o, b, n, def);
         }

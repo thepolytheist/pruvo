@@ -14,15 +14,17 @@ use crate::bind::NONE;
 #[cfg(verus_only)]
 use crate::gebinds::{ge_declares, lemma_ge_cat};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::{decls, lemma_decls_atoms, lemma_decls_cat, lemma_decls_one};
+use pruvo_xml_spec::interp::dfltlegal::{
+    decls, lemma_decls_atoms, lemma_decls_cat, lemma_decls_one,
+};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{atoms_ok, lemma_aligned, lemma_atom, lemma_atom_bounds};
+use pruvo_xml_spec::interp::unique::{atoms_ok, lemma_aligned, lemma_atom, lemma_atom_bounds};
 use vstd::prelude::*;
 
 verus! {
@@ -111,10 +113,10 @@ pub proof fn lemma_decls_mid(x: Seq<u32>, b: Seq<int>, i: int, j: int)
         }
         let a = x.subrange(b[i], b[i + 1]);
         if !p_markupdecl()(a) {
-            assert forall|q: int| 0 <= q < a.len() implies pruvo_spec::common::space()(#[trigger] a[q]) by {
+            assert forall|q: int| 0 <= q < a.len() implies pruvo_xml_spec::common::space()(#[trigger] a[q]) by {
                 assert(a[q] == x[b[i] + q]);
             }
-            pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), a);
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), a);
         }
         lemma_decls_one(a);
         lemma_decls_cat(a, x.subrange(b[i + 1], b[j]));

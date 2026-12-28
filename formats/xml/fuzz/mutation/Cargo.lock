@@ -114,52 +114,52 @@ dependencies = [
 ]
 
 [[package]]
-name = "pruvo-ffi"
+name = "pruvo-xml-ffi"
 version = "0.0.0"
 dependencies = [
- "pruvo-ffi-core",
- "pruvo-parser",
- "pruvo-spec",
+ "pruvo-xml-ffi-core",
+ "pruvo-xml",
+ "pruvo-xml-spec",
 ]
 
 [[package]]
-name = "pruvo-ffi-core"
+name = "pruvo-xml-ffi-core"
 version = "0.0.0"
 dependencies = [
- "pruvo-parser",
- "pruvo-spec",
+ "pruvo-xml",
+ "pruvo-xml-spec",
 ]
 
 [[package]]
-name = "pruvo-fuzz-mutation"
+name = "pruvo-xml-fuzz-mutation"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "pruvo-ffi",
- "pruvo-ffi-core",
- "pruvo-preload",
- "pruvo-spec",
+ "pruvo-xml-ffi",
+ "pruvo-xml-ffi-core",
+ "pruvo-xml-preload",
+ "pruvo-xml-spec",
 ]
 
 [[package]]
-name = "pruvo-parser"
+name = "pruvo-xml"
 version = "0.0.0"
 dependencies = [
- "pruvo-spec",
+ "pruvo-xml-spec",
  "vstd",
 ]
 
 [[package]]
-name = "pruvo-preload"
+name = "pruvo-xml-preload"
 version = "0.0.0"
 dependencies = [
- "pruvo-ffi-core",
- "pruvo-parser",
- "pruvo-spec",
+ "pruvo-xml-ffi-core",
+ "pruvo-xml",
+ "pruvo-xml-spec",
 ]
 
 [[package]]
-name = "pruvo-spec"
+name = "pruvo-xml-spec"
 version = "0.0.0"
 dependencies = [
  "pruvo-core",

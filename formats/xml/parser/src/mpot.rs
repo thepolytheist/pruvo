@@ -132,12 +132,12 @@ pub proof fn lemma_mrem_enter(g: G, x2: XF, rt: Seq<u32>)
     ensures
         mrem(g, x2, 0) <= 12 * rt.len() + 84 + (KW as int) * msum(
             g.ctx.x,
-            pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, rt).1,
+            pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Content, rt).1,
         ),
 {
     hide(msum);
     hide(crate::wpot::ersum);
-    hide(pruvo_spec::interp::refscan::scan);
+    hide(pruvo_xml_spec::interp::refscan::scan);
     hide(crate::element::tiles);
     hide(crate::element::tags_atts);
     let ti = x2.ti as int;
@@ -358,20 +358,20 @@ proof fn lemma_rt_frame(g: G, x2: XF, rt: Seq<u32>)
         g.rw[x2.ti - 1].ok,
         g.rts[x2.ti - 1] matches Some(r) && r@ == rt,
     ensures
-        crate::wpot::ersum(tx(g, x2.ti as int), tev(g, x2.ti as int), 0) == pruvo_spec::interp::refscan::scan(
+        crate::wpot::ersum(tx(g, x2.ti as int), tev(g, x2.ti as int), 0) == pruvo_xml_spec::interp::refscan::scan(
             false,
-            pruvo_spec::interp::refscan::Sc::Content,
+            pruvo_xml_spec::interp::refscan::Sc::Content,
             rt,
         ).1,
         pos(g, x2.ti as int, 0) == 0,
         mrem(g, x2, 0) <= 12 * rt.len() + 84 + (KW as int) * msum(
             g.ctx.x,
-            pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, rt).1,
+            pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Content, rt).1,
         ),
 {
     hide(msum);
     hide(crate::wpot::ersum);
-    hide(pruvo_spec::interp::refscan::scan);
+    hide(pruvo_xml_spec::interp::refscan::scan);
     lemma_mrem_enter(g, x2, rt);
     let ti2 = x2.ti as int;
     assert(tv(g, ti2));
@@ -399,12 +399,12 @@ proof fn lemma_ref_event(g: G, x: XF, q0: int)
         0 <= q0 < tl(g, x.ti as int),
         hrefs(g, x, q0),
         tev(g, x.ti as int)[q0].kind == crate::element::Kind::Ref,
-        pruvo_spec::references::p_entity_ref()(
+        pruvo_xml_spec::references::p_entity_ref()(
             tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
         ),
     ensures
         ({
-            let name = pruvo_spec::expansion::ref_name(
+            let name = pruvo_xml_spec::expansion::ref_name(
                 tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
             );
             &&& crate::wpot::erefs(tx(g, x.ti as int), tev(g, x.ti as int)[q0]) == seq![(false, name)]
@@ -413,14 +413,14 @@ proof fn lemma_ref_event(g: G, x: XF, q0: int)
 {
     hide(crate::wpot::ersum);
     hide(crate::readle::has_meas);
-    hide(pruvo_spec::references::p_entity_ref);
+    hide(pruvo_xml_spec::references::p_entity_ref);
     hide(crate::element::event_ok);
     hide(crate::element::tags_atts);
     hide(crate::wpot::erefs);
     let ti = x.ti as int;
     let ev = tev(g, ti)[q0];
     let w = tx(g, ti);
-    let name = pruvo_spec::expansion::ref_name(w.subrange(ev.start as int, ev.end as int));
+    let name = pruvo_xml_spec::expansion::ref_name(w.subrange(ev.start as int, ev.end as int));
     lemma_text(g, ti);
     assert(crate::element::event_ok(w, ev)) by {
         reveal(crate::element::tiles);
@@ -443,24 +443,24 @@ proof fn lemma_ref_weight(g: G, x: XF, q0: int, rt: Seq<u32>)
         0 <= q0 < tl(g, x.ti as int),
         hrefs(g, x, q0),
         tev(g, x.ti as int)[q0].kind == crate::element::Kind::Ref,
-        pruvo_spec::references::p_entity_ref()(
+        pruvo_xml_spec::references::p_entity_ref()(
             tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
         ),
-        pruvo_spec::expansion::rt_of(
+        pruvo_xml_spec::expansion::rt_of(
             g.ctx.x,
-            pruvo_spec::expansion::ref_name(
+            pruvo_xml_spec::expansion::ref_name(
                 tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
             ),
             rt,
         ),
     ensures
         ({
-            let ns = pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, rt).1;
+            let ns = pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Content, rt).1;
             &&& msum(g.ctx.x, crate::wpot::erefs(tx(g, x.ti as int), tev(g, x.ti as int)[q0])) == 1 + rt.len() + msum(g.ctx.x, ns)
             &&& forall|i: int| 0 <= i < ns.len() ==> #[trigger] crate::readle::has_meas(g.ctx.x, ns[i].0, ns[i].1)
         }),
 {
-    let name = pruvo_spec::expansion::ref_name(
+    let name = pruvo_xml_spec::expansion::ref_name(
         tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
     );
     lemma_ref_event(g, x, q0);
@@ -483,12 +483,12 @@ pub proof fn lemma_mrem_pay(g: G, x: XF, q0: int, x2: XF)
         g.rw[x2.ti - 1].ok,
         g.rts[x2.ti - 1] is Some,
         tev(g, x.ti as int)[q0].kind == crate::element::Kind::Ref,
-        pruvo_spec::references::p_entity_ref()(
+        pruvo_xml_spec::references::p_entity_ref()(
             tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
         ),
-        pruvo_spec::expansion::rt_of(
+        pruvo_xml_spec::expansion::rt_of(
             g.ctx.x,
-            pruvo_spec::expansion::ref_name(
+            pruvo_xml_spec::expansion::ref_name(
                 tx(g, x.ti as int).subrange(tev(g, x.ti as int)[q0].start as int, tev(g, x.ti as int)[q0].end as int),
             ),
             g.rts[x2.ti - 1]->Some_0@,
@@ -501,10 +501,10 @@ pub proof fn lemma_mrem_pay(g: G, x: XF, q0: int, x2: XF)
     hide(msum);
     hide(crate::wpot::ersum);
     hide(crate::wpot::erefs);
-    hide(pruvo_spec::interp::refscan::scan);
+    hide(pruvo_xml_spec::interp::refscan::scan);
     hide(mrem);
     let rt = g.rts[x2.ti - 1]->Some_0@;
-    let ns = pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, rt).1;
+    let ns = pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Content, rt).1;
     lemma_ref_weight(g, x, q0, rt);
     lemma_mrem_step(g, x, q0);
     lemma_rt_frame(g, x2, rt);
@@ -676,15 +676,15 @@ pub proof fn lemma_mstep_push_ref(g: G, st0: Seq<XF>, q0: int, st1: Seq<XF>, q2:
         0 <= q2 <= tl(g, st1.last().ti as int),
         hpot(g, st0, q0),
         tev(g, st0.last().ti as int)[q0].kind == crate::element::Kind::Ref,
-        pruvo_spec::references::p_entity_ref()(
+        pruvo_xml_spec::references::p_entity_ref()(
             tx(g, st0.last().ti as int).subrange(
                 tev(g, st0.last().ti as int)[q0].start as int,
                 tev(g, st0.last().ti as int)[q0].end as int,
             ),
         ),
-        pruvo_spec::expansion::rt_of(
+        pruvo_xml_spec::expansion::rt_of(
             g.ctx.x,
-            pruvo_spec::expansion::ref_name(
+            pruvo_xml_spec::expansion::ref_name(
                 tx(g, st0.last().ti as int).subrange(
                     tev(g, st0.last().ti as int)[q0].start as int,
                     tev(g, st0.last().ti as int)[q0].end as int,
@@ -804,16 +804,16 @@ pub proof fn lemma_mroot_le(g: G)
     requires
         g_ok(g),
     ensures
-        crate::wpot::ersum(g.t, g.evs0, 0) == pruvo_spec::interp::refscan::scan(
+        crate::wpot::ersum(g.t, g.evs0, 0) == pruvo_xml_spec::interp::refscan::scan(
             false,
-            pruvo_spec::interp::refscan::Sc::Content,
+            pruvo_xml_spec::interp::refscan::Sc::Content,
             g.t.subrange(g.i0, g.e0),
         ).1,
         mroot(g) <= 12 * g.t.len() + (KW as int) * msum(g.ctx.x, crate::wpot::ersum(g.t, g.evs0, 0)),
 {
     hide(msum);
     hide(crate::wpot::ersum);
-    hide(pruvo_spec::interp::refscan::scan);
+    hide(pruvo_xml_spec::interp::refscan::scan);
     assert(tv(g, 0));
     lemma_text(g, 0);
     assert(tx(g, 0) == g.t && tev(g, 0) == g.evs0 && tbeg(g, 0) == g.i0 && te(g, 0) == g.e0);

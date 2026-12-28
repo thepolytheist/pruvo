@@ -6,14 +6,14 @@
 
 mod common;
 
-use pruvo_parser::cascade::upto_limits_x;
-use pruvo_parser::docmodelx::doc_model_of;
-use pruvo_parser::nsx::ns_tables;
-use pruvo_parser::ptstage::tree_x;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::docmodel::{DocumentX, MiscX};
-use pruvo_spec::interp::namespaces::MEventX;
-use pruvo_spec::interp::outcome::{OutcomeX, document_result};
+use pruvo_xml::cascade::upto_limits_x;
+use pruvo_xml::docmodelx::doc_model_of;
+use pruvo_xml::nsx::ns_tables;
+use pruvo_xml::ptstage::tree_x;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::docmodel::{DocumentX, MiscX};
+use pruvo_xml_spec::interp::namespaces::MEventX;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, document_result};
 use vstd::prelude::Ghost;
 
 const BUDGET: Budget = Budget {
@@ -44,7 +44,7 @@ fn miscs(v: &[MiscX]) -> String {
         .join(" ")
 }
 
-fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
+fn name(n: &pruvo_xml_spec::interp::namespaces::NameX) -> String {
     format!(
         "{{{}}}{}:{}",
         o(&n.namespace.as_deref().cloned()),
@@ -56,7 +56,7 @@ fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
 fn ev(e: &MEventX) -> String {
     match e {
         MEventX::Start(n, a, d, b) => {
-            let atts = |v: &[pruvo_spec::interp::namespaces::AttributeX]| {
+            let atts = |v: &[pruvo_xml_spec::interp::namespaces::AttributeX]| {
                 v.iter()
                     .map(|x| format!("{}={}{}", name(&x.name), s(&x.value), x.specified))
                     .collect::<Vec<_>>()
@@ -143,8 +143,8 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }

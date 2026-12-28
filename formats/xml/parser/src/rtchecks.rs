@@ -41,22 +41,22 @@ use crate::sortnames::clog;
 #[cfg(verus_only)]
 use crate::sortnames::wrange;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_content, p_element};
+use pruvo_xml_spec::element::{p_content, p_element};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{external_def, unparsed_def};
+use pruvo_xml_spec::entities::{external_def, unparsed_def};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::element_refs;
+use pruvo_xml_spec::expansion::element_refs;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{replacement_text, rt_char_refs, rt_of, rt_refs};
+use pruvo_xml_spec::expansion::{replacement_text, rt_char_refs, rt_of, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::reach_from;
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::reach_from;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{lemma_char_refs_are_char_refs, lemma_refs_scan};
+use pruvo_xml_spec::interp::refscan::{lemma_char_refs_are_char_refs, lemma_refs_scan};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, wfc_legal_character};
+use pruvo_xml_spec::references::{p_char_ref, wfc_legal_character};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -273,7 +273,7 @@ proof fn lemma_text_at(gr: &RGraph, rts: Seq<Option<Vec<u32>>>, g: &GeTab, o: Se
             let ns = choose|ns: Seq<RefT>| #[trigger] rt_refs(b, r, ns) && edges_ok(gr.adj@[node(j, b)]@, ns, g);
             assert(p_content()(r));
         } else {
-            let ns = pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, r).1;
+            let ns = pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Content, r).1;
             assert(!rt_refs(false, r, ns));
             assert(!p_content()(r));
         }
@@ -585,7 +585,7 @@ pub fn doc_checks(
         res.6@.len() <= res.7@.len(),
         crate::rgraph::rs_ok(nl, t@.subrange(i as int, j as int), res.7@, res.8@),
         // And whether it may have a character reference.
-        !res.9 ==> pruvo_spec::interp::refscan::scan(true, pruvo_spec::interp::refscan::Sc::Content, t@.subrange(i as int, j as int)).1
+        !res.9 ==> pruvo_xml_spec::interp::refscan::scan(true, pruvo_xml_spec::interp::refscan::Sc::Content, t@.subrange(i as int, j as int)).1
             == Seq::<RefT>::empty(),
         res.0@.len() == 4,
         forall|c: int| 0 <= c < 4 ==> #[trigger] res.0@[c] == all_ok(c, o, res.4@),

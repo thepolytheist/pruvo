@@ -4,16 +4,16 @@
 //! nodes in an attribute value, and its No Recursion is a cycle search (decision 0020).
 
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     att_def_t, att_value_t, attlist_decl_t, attlist_default_refs, default_decl_t, name_leaf,
     nothing, reference_t,
 };
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -131,16 +131,16 @@ pub proof fn lemma_attlist_att()
     let ea = name_leaf(true);
     lemma_att_leaf();
     let rf = reference_t(p, ea);
-    lemma_att_lang(pruvo_spec::references::p_char_ref());
-    lemma_att_alt(ea, t_lang(pruvo_spec::references::p_char_ref(), p));
-    assert(rf == t_alt(ea, t_lang(pruvo_spec::references::p_char_ref(), p)));
+    lemma_att_lang(pruvo_xml_spec::references::p_char_ref());
+    lemma_att_alt(ea, t_lang(pruvo_xml_spec::references::p_char_ref(), p));
+    assert(rf == t_alt(ea, t_lang(pruvo_xml_spec::references::p_char_ref(), p)));
     // [10] AttValue, both quotes.
-    let dq = t_alt(t_lang(class(pruvo_spec::common::att_value_char_dquote()), p), rf);
-    let sq = t_alt(t_lang(class(pruvo_spec::common::att_value_char_squote()), p), rf);
-    lemma_att_lang(class(pruvo_spec::common::att_value_char_dquote()));
-    lemma_att_lang(class(pruvo_spec::common::att_value_char_squote()));
-    lemma_att_alt(t_lang(class(pruvo_spec::common::att_value_char_dquote()), p), rf);
-    lemma_att_alt(t_lang(class(pruvo_spec::common::att_value_char_squote()), p), rf);
+    let dq = t_alt(t_lang(class(pruvo_xml_spec::common::att_value_char_dquote()), p), rf);
+    let sq = t_alt(t_lang(class(pruvo_xml_spec::common::att_value_char_squote()), p), rf);
+    lemma_att_lang(class(pruvo_xml_spec::common::att_value_char_dquote()));
+    lemma_att_lang(class(pruvo_xml_spec::common::att_value_char_squote()));
+    lemma_att_alt(t_lang(class(pruvo_xml_spec::common::att_value_char_dquote()), p), rf);
+    lemma_att_alt(t_lang(class(pruvo_xml_spec::common::att_value_char_squote()), p), rf);
     lemma_att_star(dq);
     lemma_att_star(sq);
     lemma_att_lang(lit(str("\"")));
@@ -159,9 +159,9 @@ pub proof fn lemma_attlist_att()
     lemma_att_lang(lit(str("#REQUIRED")));
     lemma_att_lang(lit(str("#IMPLIED")));
     lemma_att_lang(lit(str("#FIXED")));
-    lemma_att_lang(pruvo_spec::common::p_s());
-    let fx = t_cat(t_lang(lit(str("#FIXED")), p), t_lang(pruvo_spec::common::p_s(), p));
-    lemma_att_cat(t_lang(lit(str("#FIXED")), p), t_lang(pruvo_spec::common::p_s(), p));
+    lemma_att_lang(pruvo_xml_spec::common::p_s());
+    let fx = t_cat(t_lang(lit(str("#FIXED")), p), t_lang(pruvo_xml_spec::common::p_s(), p));
+    lemma_att_cat(t_lang(lit(str("#FIXED")), p), t_lang(pruvo_xml_spec::common::p_s(), p));
     lemma_att_opt(fx);
     lemma_att_cat(t_opt(fx), av);
     lemma_att_alt(t_lang(lit(str("#IMPLIED")), p), t_cat(t_opt(fx), av));
@@ -169,11 +169,11 @@ pub proof fn lemma_attlist_att()
     let dd = default_decl_t(p, p, ea);
     assert(all_att(dd));
     // [53] AttDef.
-    let s_ = t_lang(pruvo_spec::common::p_s(), p);
-    let nm = t_lang(pruvo_spec::names::p_name_grammar(), p);
-    let ty = t_lang(pruvo_spec::attlist::p_att_type(), p);
-    lemma_att_lang(pruvo_spec::names::p_name_grammar());
-    lemma_att_lang(pruvo_spec::attlist::p_att_type());
+    let s_ = t_lang(pruvo_xml_spec::common::p_s(), p);
+    let nm = t_lang(pruvo_xml_spec::names::p_name_grammar(), p);
+    let ty = t_lang(pruvo_xml_spec::attlist::p_att_type(), p);
+    lemma_att_lang(pruvo_xml_spec::names::p_name_grammar());
+    lemma_att_lang(pruvo_xml_spec::attlist::p_att_type());
     lemma_att_cat(s_, dd);
     lemma_att_cat(ty, t_cat(s_, dd));
     lemma_att_cat(s_, t_cat(ty, t_cat(s_, dd)));

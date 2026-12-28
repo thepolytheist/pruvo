@@ -1,12 +1,12 @@
-//! The parser's normalize stage agrees with the spec's checker (`pruvo_spec::interp::normalize`),
+//! The parser's normalize stage agrees with the spec's checker (`pruvo_xml_spec::interp::normalize`),
 //! which is proven equal to the same definition, on hand-picked texts, on generated ones and on
 //! the W3C suite after decoding (decision 0018, section 7).
 
 mod common;
 
-use pruvo_parser::decl::decode;
-use pruvo_parser::normalize::le_norm_in_place;
-use pruvo_spec::interp::normalize::le_norm_of;
+use pruvo_xml::decl::decode;
+use pruvo_xml::normalize::le_norm_in_place;
+use pruvo_xml_spec::interp::normalize::le_norm_of;
 
 fn agree(s: &[u32]) {
     let cr = s.contains(&0x0D);

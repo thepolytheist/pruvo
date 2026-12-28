@@ -11,13 +11,13 @@ use crate::rgraph::{names_ok, tab_ok};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_declared_in, predefined_entity};
+use pruvo_xml_spec::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{predefined_char, ref_name, rt_of};
+use pruvo_xml_spec::expansion::{predefined_char, ref_name, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::references::p_entity_ref;
+use pruvo_xml_spec::references::p_entity_ref;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -63,7 +63,7 @@ pub fn look(t: &[u32], pre: Option<Option<usize>>, nl: &Names, ids: &[usize], g:
         reveal(names_ok);
         reveal_strlit("&");
         reveal_strlit(";");
-        pruvo_spec::interp::grammar::lemma_delimited(str("&"), pruvo_spec::names::p_name_grammar(), str(";"), t@);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("&"), pruvo_xml_spec::names::p_name_grammar(), str(";"), t@);
     }
     let n = t.len();
     // The lookup made for this event's text, where `pre` has it (`evlk::ev_lks`).

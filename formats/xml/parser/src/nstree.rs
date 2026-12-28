@@ -21,42 +21,42 @@ use crate::rgraph::{lemma_rt_of, node, rw};
 #[cfg(verus_only)]
 use crate::rtrefs::wrap;
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
+use pruvo_xml_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_content, p_element};
+use pruvo_xml_spec::element::{p_content, p_element};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::rt_of;
+use pruvo_xml_spec::expansion::rt_of;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{doc_split_raw, element_refs};
+use pruvo_xml_spec::expansion::{doc_split_raw, element_refs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::itemreach::{
+use pruvo_xml_spec::interp::itemreach::{
     content_reach, cr, lemma_element_nref, lemma_nt_cl, lemma_reach_closed, nref,
 };
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::tracerel::{g_at, g_content, g_tags, lemma_g_tags_at};
+use pruvo_xml_spec::interp::tracerel::{g_at, g_content, g_tags, lemma_g_tags_at};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{
+use pruvo_xml_spec::interp::treeitems::{
     all_of, g_names, gk, is_nm, lemma_fam_tags, lemma_items_closed, nt_ok, rt_names,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{
+use pruvo_xml_spec::interp::treeitems::{
     is_names_content, lemma_names_content_unique, names_of_content, own_all,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{ns_p_qname, tree_qnames};
+use pruvo_xml_spec::namespaces::{ns_p_qname, tree_qnames};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::params::{doc_standalone, dtd_text};
+use pruvo_xml_spec::params::{doc_standalone, dtd_text};
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawElement;
+use pruvo_xml_spec::tree::RawElement;
 #[cfg(verus_only)]
-use pruvo_spec::tree::doc_tree;
+use pruvo_xml_spec::tree::doc_tree;
 use vstd::prelude::*;
 
 verus! {
@@ -85,9 +85,9 @@ pub proof fn lemma_names_of_wrap(r: Seq<u32>, evs: Seq<crate::element::Event>)
     let d = evs.len() as nat;
     assert(is_names_content(r, u));
     let u2 = names_of_content(r);
-    let d2 = choose|d2: nat| #[trigger] pruvo_spec::interp::tracerel::g_content(
-        pruvo_spec::interp::treeitems::g_names(),
-        pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d2),
+    let d2 = choose|d2: nat| #[trigger] pruvo_xml_spec::interp::tracerel::g_content(
+        pruvo_xml_spec::interp::treeitems::g_names(),
+        pruvo_xml_spec::interp::tracerel::g_at(pruvo_xml_spec::interp::treeitems::g_names(), d2),
     )(r, u2);
     lemma_names_content_unique(d, d2, r, u, u2);
 }
@@ -291,7 +291,7 @@ pub proof fn lemma_nt(o: Seq<u32>, ns: Seq<RefT>)
     assert forall|n: Seq<u32>, r: Seq<u32>| cr(o, ns)(n) && #[trigger] rt_of(o, n, r) implies exists|d: nat|
         #[trigger] g_content(g_names(), g_at(g_names(), d))(r, rt_names(o)(n)) by {
         let r2 = choose|r2: Seq<u32>| #[trigger] rt_of(o, n, r2);
-        pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+        pruvo_xml_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
         assert(has_nt(o, n));
         assert(rt_names(o)(n) == names_of_content(r2));
         assert(is_names_content(r, names_of_content(r)));
@@ -337,8 +337,8 @@ pub proof fn lemma_tree_qnames_own(
         tiles(le_norm(s), evs, i, j),
         crate::element::tags_atts(le_norm(s), evs, atts),
         element_refs()(le_norm(s).subrange(i, j), ns),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(x0),
-        pruvo_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(dtd_text(le_norm(s), x0)),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(x0),
+        pruvo_xml_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(dtd_text(le_norm(s), x0)),
         forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> has_nt(dtd_text(le_norm(s), x0), n),
     ensures
         tree_qnames(e) == (own_all(true, tag_qn_f(), ev_seg(le_norm(s), evs, 0, evs.len() as int)) && forall|n: Seq<u32>|
@@ -349,21 +349,21 @@ pub proof fn lemma_tree_qnames_own(
     let sa = doc_standalone(t);
     let w = t.subrange(i, j);
     // The defaults have `QName`s.
-    assert forall|n: Seq<u32>, a: Seq<u32>| #[trigger] pruvo_spec::defaults::has_default(sa, x0, n, a) implies ns_p_qname()(a) by {
+    assert forall|n: Seq<u32>, a: Seq<u32>| #[trigger] pruvo_xml_spec::defaults::has_default(sa, x0, n, a) implies ns_p_qname()(a) by {
         crate::attnames::lemma_defaults_qnames(t, x0, n, a);
     }
     assert(dflt_q(sa, x0));
     let p = tag_qs_f(sa, x0);
     // A reading of the start tags.
-    pruvo_spec::interp::treetags::lemma_tree_tags(s, e);
+    pruvo_xml_spec::interp::treetags::lemma_tree_tags(s, e);
     let (x1, i1, j1, f, ts) = choose|x1: Seq<u32>, i1: int, j1: int, f: nat, ts: Seq<Seq<u32>>|
         #![trigger doc_split_raw(t, x1, i1, j1), tags_at(dtd_text(t, x1), f), ts.len()]
         doc_split_raw(t, x1, i1, j1) && tag_element_t(ref_tags(tags_at(dtd_text(t, x1), f)))(t.subrange(i1, j1), ts);
     let ec = ref_tags(tags_at(dtd_text(t, x1), f));
     let d1 = choose|d: nat| #[trigger] tag_element_t_at(ec, d)(t.subrange(i1, j1), ts);
-    pruvo_spec::interp::treetags::lemma_tl_tag_at(ec, d1);
-    pruvo_spec::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
-    pruvo_spec::interp::treenames::lemma_tree_qnames_tags(s, e, x0, i, j, f, ts);
+    pruvo_xml_spec::interp::treetags::lemma_tl_tag_at(ec, d1);
+    pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
+    pruvo_xml_spec::interp::treenames::lemma_tree_qnames_tags(s, e, x0, i, j, f, ts);
     assert(tree_qnames(e) == all_of(p, ts));
     // The reading, as a grammar of the framework; the names trace of the element.
     let fam = |f: nat| tags_at(o, f);
@@ -390,7 +390,7 @@ pub proof fn lemma_tree_qnames_own(
             assert(qs_eq(r));
             assert(own_all(true, p, names_of_content(r)) == own_all(true, tag_qn_f(), names_of_content(r)));
             assert forall|r2: Seq<u32>| #[trigger] rt_of(o, n, r2) implies r2 == r by {
-                pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+                pruvo_xml_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
             }
         }
     }
@@ -419,30 +419,30 @@ pub proof fn lemma_tree_pis_own(
         element_refs()(le_norm(s).subrange(i, j), ns),
         forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> has_nt(dtd_text(le_norm(s), x0), n),
     ensures
-        pruvo_spec::namespaces::tree_pi_targets(e) == (own_all(false, pi_ok_f(), ev_seg(le_norm(s), evs, 0, evs.len() as int))
+        pruvo_xml_spec::namespaces::tree_pi_targets(e) == (own_all(false, pi_ok_f(), ev_seg(le_norm(s), evs, 0, evs.len() as int))
             && forall|n: Seq<u32>| #[trigger] content_reach(dtd_text(le_norm(s), x0), ns, n) ==> own_at(false, pi_ok_f(), dtd_text(le_norm(s), x0), n)),
 {
-    use pruvo_spec::interp::treepis::{pis_read, pis_at, ref_pis, pi_element_at, pis_ok};
+    use pruvo_xml_spec::interp::treepis::{pis_read, pis_at, ref_pis, pi_element_at, pis_ok};
     let t = le_norm(s);
     let o = dtd_text(t, x0);
     let w = t.subrange(i, j);
     let p = pi_ok_f();
     // A reading of the PIs.
-    pruvo_spec::interp::treepis::lemma_tree_pis(s, e);
+    pruvo_xml_spec::interp::treepis::lemma_tree_pis(s, e);
     let (x1, i1, j1, f, ps) = choose|x1: Seq<u32>, i1: int, j1: int, f: nat, ps: Seq<Seq<u32>>| #[trigger] pis_read(t, x1, i1, j1, f, ps);
-    assert(pruvo_spec::namespaces::tree_pi_targets(e) == pis_ok(ps));
+    assert(pruvo_xml_spec::namespaces::tree_pi_targets(e) == pis_ok(ps));
     reveal(pis_read);
     let ec = ref_pis(pis_at(dtd_text(t, x1), f));
     let d1 = choose|d: nat| #[trigger] pi_element_at(ec, d)(t.subrange(i1, j1), ps);
-    pruvo_spec::interp::treepis::lemma_tl_pi_at(ec, d1);
-    pruvo_spec::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
+    pruvo_xml_spec::interp::treepis::lemma_tl_pi_at(ec, d1);
+    pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, x0, i, j, x1, i1, j1);
     assert(pis_ok(ps) == all_of(p, ps));
     // The reading, as a grammar of the framework; the names trace of the element.
     let fam = |f: nat| pis_at(o, f);
-    pruvo_spec::interp::treeitems::lemma_fam_pis(o);
+    pruvo_xml_spec::interp::treeitems::lemma_fam_pis(o);
     assert(fam(f) == pis_at(o, f));
-    pruvo_spec::interp::tracerel::lemma_g_pis_at(ec, d1);
-    assert(gk(false, fam(f)) == pruvo_spec::interp::tracerel::g_pis(ec));
+    pruvo_xml_spec::interp::tracerel::lemma_g_pis_at(ec, d1);
+    assert(gk(false, fam(f)) == pruvo_xml_spec::interp::tracerel::g_pis(ec));
     crate::nametrace::lemma_events_names(t, i, j, evs);
     let u = ev_seg(t, evs, 0, evs.len() as int);
     let d2 = (evs.len() + 1) as nat;
@@ -458,7 +458,7 @@ pub proof fn lemma_tree_pis_own(
             let r = choose|r: Seq<u32>| #[trigger] rt_of(o, n, r);
             assert(rt_names(o)(n) == names_of_content(r));
             assert forall|r2: Seq<u32>| #[trigger] rt_of(o, n, r2) implies r2 == r by {
-                pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+                pruvo_xml_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
             }
         }
     }
@@ -485,7 +485,7 @@ pub proof fn lemma_marks_reach(
         crate::rgraph::path_ctx(gr, rts, g, o, bs),
         crate::rgraph::edges_ok(roots, ns, g),
         marks.len() == 2 * rts.len(),
-        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
+        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_xml_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
         forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] rt_of(o, n, r)) ==> #[trigger] q(n),
     ensures
         (forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> q(g.gnm@[j])) == (forall|n: Seq<u32>|
@@ -576,7 +576,7 @@ pub fn tree_names_x(
     hide(ev_seg);
     hide(own_all);
     hide(crate::skeleton::items_tile);
-    hide(pruvo_spec::grammar::star);
+    hide(pruvo_xml_spec::grammar::star);
     hide(tiles);
     hide(crate::element::tags_atts);
     hide(p_element);
@@ -646,7 +646,7 @@ proof fn lemma_marks_three(
         crate::rgraph::path_ctx(gr, rts, g, o, bs),
         crate::rgraph::edges_ok(roots, ns, g),
         marks.len() == 2 * rts.len(),
-        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
+        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_xml_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
     ensures
         (forall|j: int| 0 <= j < rts.len() && #[trigger] marks[node(j, false)] ==> own_at(true, tag_qn_f(), o, g.gnm@[j])) == (forall|n: Seq<u32>|
             #[trigger] content_reach(o, ns, n) ==> own_at(true, tag_qn_f(), o, n)),

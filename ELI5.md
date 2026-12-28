@@ -67,9 +67,9 @@ them all.
   written in (`src/grammar.rs`), a second form of it whose rules can also look at the text around them, for
   YAML (`src/context.rs`), how UTF-8 bytes become characters (`src/utf8.rs`), all trusted
   like the spec, and the generic matcher and lemmas that
-  checkers are built from (`src/interp/`). `pruvo-spec` passes them on under its own paths.
+  checkers are built from (`src/interp/`). `pruvo-xml-spec` passes them on under its own paths.
 - `formats/xml/`: XML, laid out like every other format, with more ways in:
-  - `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
+  - `spec/`: the `pruvo-xml-spec` crate. Definitions and checkers in `src/`, example-based tests
     in `tests/`.
   - `oracle/`: the comparison harness and the Docker builds of the other parsers.
   - `ledger/`: one file per disagreement between the spec, the test suite and the other

@@ -5,12 +5,12 @@
 
 mod common;
 
-use pruvo_parser::document::rec_document;
-use pruvo_parser::dtdb::dtd_b_state;
-use pruvo_parser::oosa::unread_a_x;
-use pruvo_parser::xresult::doc_graph;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::params::ReadBX;
+use pruvo_xml::document::rec_document;
+use pruvo_xml::dtdb::dtd_b_state;
+use pruvo_xml::oosa::unread_a_x;
+use pruvo_xml::xresult::doc_graph;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::params::ReadBX;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -43,7 +43,7 @@ fn agree(t: &[u32]) -> Option<bool> {
         Ghost::assume_new(),
     );
     // The document element's roots and spans, as `xresult::ref_checks` puts them in the graph.
-    let (roots, rns, _, spans, rs, _) = pruvo_parser::docroots::doc_roots(
+    let (roots, rns, _, spans, rs, _) = pruvo_xml::docroots::doc_roots(
         t,
         s.body.el_start,
         s.body.el_end,
@@ -67,7 +67,8 @@ fn agree(t: &[u32]) -> Option<bool> {
         Ghost::assume_new(),
     );
     let x: Vec<u32> = sub.map_or(Vec::new(), |sub| t[sub.start..sub.end].to_vec());
-    let want = pruvo_spec::interp::unread::unread_a_x(t, &x, s.body.el_start, s.body.el_end, d.sa);
+    let want =
+        pruvo_xml_spec::interp::unread::unread_a_x(t, &x, s.body.el_start, s.body.el_end, d.sa);
     assert_eq!(
         ours,
         want,
@@ -117,8 +118,8 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut yes = 0;
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(r) = agree(&t) {
                 seen += 1;
                 yes += r as usize;
@@ -139,8 +140,8 @@ fn mutation_corpus() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }

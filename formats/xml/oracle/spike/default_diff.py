@@ -93,7 +93,7 @@ def main():
     cases_ = sorted(set(cases()))
     esc = lambda s: s.replace("\t", "\\t").replace("\n", "\\n")
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "pe_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "pe_check"],
         cwd=ROOT, input="\n".join(esc(d) + "\t" + esc(x) for d, x, _ in cases_) + "\n", check=True,
         capture_output=True, text=True).stdout.split()
     assert len(out) == len(cases_)

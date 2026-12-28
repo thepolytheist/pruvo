@@ -22,25 +22,25 @@ use crate::skeleton::Body;
 #[cfg(verus_only)]
 use crate::skeleton::body_ok;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::{not_lt_amp, p_char_data};
+use pruvo_xml_spec::chardata::{not_lt_amp, p_char_data};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::element::*;
+use pruvo_xml_spec::element::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{item_with, lemma_item_starts};
+use pruvo_xml_spec::interp::content::{item_with, lemma_item_starts};
 #[cfg(verus_only)]
-use pruvo_spec::interp::element::lemma_element_match_fixpoint;
+use pruvo_xml_spec::interp::element::lemma_element_match_fixpoint;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_cat_assoc, lemma_cat_lit_left, lemma_plus_class};
+use pruvo_xml_spec::interp::grammar::{lemma_cat_assoc, lemma_cat_lit_left, lemma_plus_class};
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, name_start_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, name_start_char, p_name_grammar};
 use vstd::prelude::*;
 
 verus! {

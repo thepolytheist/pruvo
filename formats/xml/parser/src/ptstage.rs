@@ -17,22 +17,22 @@ use crate::xoutcome::XState;
 use crate::xoutcome::xstate_ok;
 use crate::xresult::XGraph;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::budget_lim;
+use pruvo_xml_spec::expansion::budget_lim;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
+use pruvo_xml_spec::interp::content::ser_node;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
+use pruvo_xml_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treefuel::{can_norm, covers_x};
+use pruvo_xml_spec::interp::treefuel::{can_norm, covers_x};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawNode, doc_tree, tree_ctx};
+use pruvo_xml_spec::tree::{RawNode, doc_tree, tree_ctx};
 use vstd::prelude::*;
 
 verus! {
@@ -60,7 +60,7 @@ proof fn lemma_prefix_covers(
     hide(crate::gebinds::ge_declares);
     hide(decls);
     hide(crate::atroots::att_at);
-    hide(pruvo_spec::expansion::rt_of);
+    hide(pruvo_xml_spec::expansion::rt_of);
     let y = o.subrange(0, s);
     let z = o.subrange(s, o.len() as int);
     crate::rootmask::lemma_split_at_root(o, s, e);
@@ -75,25 +75,25 @@ proof fn lemma_prefix_covers(
     crate::anorm::lemma_covers(nl, ids, g, rts, o, bs);
     let all = crate::anorm::all_names(g);
     assert forall|n: Seq<u32>| #[trigger] can_norm(y, n) implies all.contains(n) by {
-        if exists|r: Seq<u32>| pruvo_spec::expansion::rt_of(y, n, r) {
+        if exists|r: Seq<u32>| pruvo_xml_spec::expansion::rt_of(y, n, r) {
             if !crate::gebinds::ge_declares(y, n) {
                 crate::measures::lemma_no_rt(y, b1, n);
             }
-            crate::gebinds::lemma_ge_cat(y, b1, z, b2, n, pruvo_spec::entity_decl::p_entity_def());
+            crate::gebinds::lemma_ge_cat(y, b1, z, b2, n, pruvo_xml_spec::entity_decl::p_entity_def());
             assert(y + z == o);
             assert(crate::gebinds::ge_declares(o, n));
             let j = choose|j: int| 0 <= j < g.gnm@.len() && g.gnm@[j] == n;
             assert(all[j] == n);
         } else {
-            assert(pruvo_spec::entities::predefined_entity(n));
+            assert(pruvo_xml_spec::entities::predefined_entity(n));
             let k = g.gnm@.len() as int;
-            if n == pruvo_spec::grammar::str("amp") {
+            if n == pruvo_xml_spec::grammar::str("amp") {
                 assert(all[k] == n);
-            } else if n == pruvo_spec::grammar::str("lt") {
+            } else if n == pruvo_xml_spec::grammar::str("lt") {
                 assert(all[k + 1] == n);
-            } else if n == pruvo_spec::grammar::str("gt") {
+            } else if n == pruvo_xml_spec::grammar::str("gt") {
                 assert(all[k + 2] == n);
-            } else if n == pruvo_spec::grammar::str("apos") {
+            } else if n == pruvo_xml_spec::grammar::str("apos") {
                 assert(all[k + 3] == n);
             } else {
                 assert(all[k + 4] == n);
@@ -108,19 +108,19 @@ proof fn lemma_prefix_covers(
 proof fn lemma_att_x(g: crate::pframe::G, tb: &Tabs, bs: Seq<int>)
     requires
         crate::anorm::nctx(&tb.nl, tb.ids@, &tb.g, tb.rts@, g.ctx.x, bs),
-        pruvo_spec::params::dtd_read(g.ctx.sa, g.ctx.x0) is Ok,
-        pruvo_spec::params::dtd_read(g.ctx.sa, g.ctx.x0)->Ok_0 == g.ctx.x,
+        pruvo_xml_spec::params::dtd_read(g.ctx.sa, g.ctx.x0) is Ok,
+        pruvo_xml_spec::params::dtd_read(g.ctx.sa, g.ctx.x0)->Ok_0 == g.ctx.x,
         g.fa == crate::anorm::fa_of(&tb.g),
     ensures
         forall|x: Seq<u32>|
-            #[trigger] pruvo_spec::interp::treel::att_x(g.ctx, x) ==> exists|al: Seq<Seq<u32>>| covers_x(x, al) && al.len() <= g.fa,
+            #[trigger] pruvo_xml_spec::interp::treel::att_x(g.ctx, x) ==> exists|al: Seq<Seq<u32>>| covers_x(x, al) && al.len() <= g.fa,
 {
     let o = g.ctx.x;
     let all = crate::anorm::all_names(&tb.g);
     crate::anorm::lemma_covers(&tb.nl, tb.ids@, &tb.g, tb.rts@, o, bs);
     crate::atroots::lemma_dtd_roots_list(g.ctx.sa, g.ctx.x0);
-    let rs = pruvo_spec::params::dtd_roots(g.ctx.sa, g.ctx.x0);
-    assert forall|x: Seq<u32>| #[trigger] pruvo_spec::interp::treel::att_x(g.ctx, x) implies exists|al: Seq<Seq<u32>>|
+    let rs = pruvo_xml_spec::params::dtd_roots(g.ctx.sa, g.ctx.x0);
+    assert forall|x: Seq<u32>| #[trigger] pruvo_xml_spec::interp::treel::att_x(g.ctx, x) implies exists|al: Seq<Seq<u32>>|
         covers_x(x, al) && al.len() <= g.fa by {
         if x != o {
             let k = choose|k: int| 0 <= k < rs.len() && #[trigger] rs[k].0 == x;
@@ -151,7 +151,7 @@ proof fn lemma_nctx(t: Seq<u32>, s: Skeleton, b: Budget, x: &XState)
 /// per unit of the tree's attribute weight.
 pub open spec fn walk_term(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> int {
     let kn = x.xg.gn.names.v@.len() as nat;
-    let k = (pruvo_spec::params::dtd_roots(x.d.sa, sub_x(t, skel_subset(s))).len() + 4 * x.o@.len()) as nat;
+    let k = (pruvo_xml_spec::params::dtd_roots(x.d.sa, sub_x(t, skel_subset(s))).len() + 4 * x.o@.len()) as nat;
     (crate::pwalk::rate(kn) + 2 * crate::ptag::tag_rate(k, kn)) * (12 * t.len() + 100 * (b.max_count + b.max_size) + 7) + 39 * (3
         * t.len() + 3 * b.max_size)
 }
@@ -188,8 +188,8 @@ proof fn lemma_walk_cost(
     x: XState,
     k: nat,
     cw: nat,
-    out: Seq<pruvo_spec::interp::build::EventX>,
-    e1: pruvo_spec::tree::RawElement,
+    out: Seq<pruvo_xml_spec::interp::build::EventX>,
+    e1: pruvo_xml_spec::tree::RawElement,
 )
     requires
         crate::pframe::g_ok(g),
@@ -201,8 +201,8 @@ proof fn lemma_walk_cost(
         g.t == t,
         g.i0 == s.body.el_start,
         g.e0 == s.body.el_end,
-        g.ctx.x == pruvo_spec::params::dtd_text(t, sub_x(t, skel_subset(s))),
-        k == pruvo_spec::params::dtd_roots(x.d.sa, sub_x(t, skel_subset(s))).len() + 4 * x.o@.len(),
+        g.ctx.x == pruvo_xml_spec::params::dtd_text(t, sub_x(t, skel_subset(s))),
+        k == pruvo_xml_spec::params::dtd_roots(x.d.sa, sub_x(t, skel_subset(s))).len() + 4 * x.o@.len(),
         crate::mpot::hroot(g) ==> cw <= crate::mpot::walk_bound(g, k, x.xg.gn.names.v@.len() as nat, crate::ptree::svw(evv(out)) as int),
         doc_tree(s0, e1),
         evv(out) == ser_node(RawNode::Element(e1)),
@@ -242,7 +242,7 @@ pub open spec fn ts_cost(t: Seq<u32>, s: Skeleton, x: XState, ssz: int) -> int {
     let o = x.o@;
     let d = x.d;
     let tv = d.tv@;
-    let rs = pruvo_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
+    let rs = pruvo_xml_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
     let ro = x.xg.rts@;
     let lt = crate::dtree::lens(tv);
     400 * o.len() + 1 + crate::ttab::tt_cost(o.len(), rs.len()) + 2 * rs.len() + 1 + crate::dntab::dnt_cost(
@@ -294,12 +294,12 @@ proof fn lemma_stage_ctx(t: Seq<u32>, s: Skeleton, b: Budget, x: &XState)
             let lim = budget_lim(b);
             let o = x.o@;
             let d = &x.d;
-            &&& pruvo_spec::params::dtd_read_b(d.sa, lim, xs) matches pruvo_spec::params::ReadB::Ok(o2, _, _) && o2 == o
-            &&& pruvo_spec::params::dtd_read(d.sa, xs) is Ok
-            &&& pruvo_spec::params::dtd_read(d.sa, xs)->Ok_0 == o
-            &&& d.sa == pruvo_spec::params::doc_standalone(t)
-            &&& pruvo_spec::params::dtd_text(t, xs) == o
-            &&& pruvo_spec::expansion::doc_split_raw(t, xs, s.body.el_start as int, s.body.el_end as int)
+            &&& pruvo_xml_spec::params::dtd_read_b(d.sa, lim, xs) matches pruvo_xml_spec::params::ReadB::Ok(o2, _, _) && o2 == o
+            &&& pruvo_xml_spec::params::dtd_read(d.sa, xs) is Ok
+            &&& pruvo_xml_spec::params::dtd_read(d.sa, xs)->Ok_0 == o
+            &&& d.sa == pruvo_xml_spec::params::doc_standalone(t)
+            &&& pruvo_xml_spec::params::dtd_text(t, xs) == o
+            &&& pruvo_xml_spec::expansion::doc_split_raw(t, xs, s.body.el_start as int, s.body.el_end as int)
             &&& crate::dfltchecks::tree_at(&d.tr, d.tv@)
             &&& crate::getab::ge_ok(&d.tr, &d.ge, o, d.tv@)
             &&& crate::getab::ge_ok_s(d.tr.gids@, d.tr.infos@, d.ge.gk@, d.ge.gq@, d.ge.gnm@, o, d.tv@)
@@ -309,7 +309,7 @@ proof fn lemma_stage_ctx(t: Seq<u32>, s: Skeleton, b: Budget, x: &XState)
             &&& crate::anorm::nctx(&x.xg.gn.names, x.xg.gn.ids@, &d.ge, x.xg.rts@, o, x.bs@)
             &&& x.xg.gn.names.v@.len() <= crate::dtree::lens(d.tv@)
             &&& s.body.el_start + 1 < s.body.el_end <= t.len()
-            &&& pruvo_spec::element::p_element()(t.subrange(s.body.el_start as int, s.body.el_end as int))
+            &&& pruvo_xml_spec::element::p_element()(t.subrange(s.body.el_start as int, s.body.el_end as int))
             &&& crate::element::tiles(t, s.body.events@, s.body.el_start as int, s.body.el_end as int)
             &&& crate::element::tags_atts(t, s.body.events@, s.body.atts@)
         }),
@@ -320,11 +320,11 @@ proof fn lemma_stage_ctx(t: Seq<u32>, s: Skeleton, b: Budget, x: &XState)
     crate::oosb::lemma_body(t, s);
     crate::oosb::lemma_b_ctx(t, s, b, x.o@, &x.d, &x.xg, x.bs@);
     lemma_nctx(t, s, b, x);
-    pruvo_spec::interp::params::lemma_dtd_read_b(x.d.sa, budget_lim(b), xs);
+    pruvo_xml_spec::interp::params::lemma_dtd_read_b(x.d.sa, budget_lim(b), xs);
     assert(crate::skeleton::body_ok(t, s.body)) by {
         reveal(skeleton_ok);
     }
-    pruvo_spec::interp::split::lemma_elem_start(t, s.body.el_start as int, s.body.el_end as int);
+    pruvo_xml_spec::interp::split::lemma_elem_start(t, s.body.el_start as int, s.body.el_end as int);
     assert(crate::rgraph::tab_ok(&x.d.ge, x.o@)) by {
         reveal(crate::anorm::nctx);
     }
@@ -367,21 +367,21 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         xstate_ok(t@, *s, b, x),
-        pruvo_spec::interp::t4a::p_doc_ok(t@),
-        !pruvo_spec::tree::out_of_scope_unread(s0),
+        pruvo_xml_spec::interp::t4a::p_doc_ok(t@),
+        !pruvo_xml_spec::tree::out_of_scope_unread(s0),
         x.o@.len() < usize::MAX / 16,
     ensures
         r.0.out is Some,
         r.0.out matches Some(p) ==> doc_tree(s0, p.1@) && evv(p.0@) == ser_node(RawNode::Element(p.1@)),
         r.1@ <= ts_cost(t@, *s, x, r.4@) + crate::pwalk::rate(x.xg.gn.names.v@.len() as nat) * r.2@ + r.3@,
         r.4@ >= 0,
-        forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::dflt_measures(t@, sub_x(t@, skel_subset(*s)), m) ==> r.4@ <= m.2,
+        forall|m: (nat, nat, nat)| #[trigger] pruvo_xml_spec::expansion::dflt_measures(t@, sub_x(t@, skel_subset(*s)), m) ==> r.4@ <= m.2,
         crate::cascade::upto_limits(s0, b) is None ==> r.1@ <= ts_cost(t@, *s, x, r.4@) + walk_term(t@, *s, b, x),
 {
     hide(xstate_ok);
     hide(skeleton_ok);
-    hide(pruvo_spec::params::dtd_read_b);
-    hide(pruvo_spec::params::dtd_read);
+    hide(pruvo_xml_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read);
     hide(crate::dfltchecks::tree_at);
     hide(crate::getab::ge_ok);
     hide(crate::getab::ge_ok_s);
@@ -394,7 +394,7 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
     hide(crate::oosbtab::groups_sorted);
     hide(crate::pframe::g_ok);
     hide(crate::pframe::rtw_ok);
-    hide(pruvo_spec::element::p_element);
+    hide(pruvo_xml_spec::element::p_element);
     hide(le_norm);
     hide(doc_tree);
     hide(walk_term);
@@ -572,25 +572,25 @@ pub fn tree_x(t: &[u32], s: &Skeleton, b: Budget, x: XState, Ghost(s0): Ghost<Se
             crate::ptdoc::lemma_walk_tree(g, s0, xs, e1, d1);
         }
         reveal(le_norm);
-        pruvo_spec::interp::treeexists::lemma_tree_exists(s0);
-        let e = choose|e: pruvo_spec::tree::RawElement| #[trigger] doc_tree(s0, e);
+        pruvo_xml_spec::interp::treeexists::lemma_tree_exists(s0);
+        let e = choose|e: pruvo_xml_spec::tree::RawElement| #[trigger] doc_tree(s0, e);
         lemma_att_x(g, &tb, bs);
         crate::anorm::lemma_covers(&tb.nl, tb.ids@, &tb.g, tb.rts@, tb.o@, bs);
         crate::ptdoc::lemma_tree_hyp(g, s0, xs, e, crate::anorm::all_names(&tb.g));
         if lim_ok {
-            assert(g.ctx.x == pruvo_spec::params::dtd_text(t@, xs));
+            assert(g.ctx.x == pruvo_xml_spec::params::dtd_text(t@, xs));
             lemma_walk_cost(g, s0, b, t@, *s, xx, k, cw, w.out->Some_0.0@, w.out->Some_0.1@);
         }
     }
     let ghost ssz = crate::firstdef::frange(szs, szs.len() as int) as int;
     proof {
-        assert forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::dflt_measures(t@, xs, m) implies ssz <= m.2 by {
-            let rs = pruvo_spec::params::dtd_roots(pruvo_spec::params::doc_standalone(t@), xs);
+        assert forall|m: (nat, nat, nat)| #[trigger] pruvo_xml_spec::expansion::dflt_measures(t@, xs, m) implies ssz <= m.2 by {
+            let rs = pruvo_xml_spec::params::dtd_roots(pruvo_xml_spec::params::doc_standalone(t@), xs);
             let ms = choose|ms: Seq<(nat, nat, nat)>|
-                #![trigger pruvo_spec::expansion::combine_measures(ms)]
-                ms.len() == rs.len() && (forall|k: int| 0 <= k < ms.len() ==> pruvo_spec::expansion::root_measure(rs[k], #[trigger] ms[k]))
-                    && m == pruvo_spec::expansion::combine_measures(ms);
-            assert(ctx.sa == pruvo_spec::params::doc_standalone(t@) && ctx.x0 == xs);
+                #![trigger pruvo_xml_spec::expansion::combine_measures(ms)]
+                ms.len() == rs.len() && (forall|k: int| 0 <= k < ms.len() ==> pruvo_xml_spec::expansion::root_measure(rs[k], #[trigger] ms[k]))
+                    && m == pruvo_xml_spec::expansion::combine_measures(ms);
+            assert(ctx.sa == pruvo_xml_spec::params::doc_standalone(t@) && ctx.x0 == xs);
         }
         lemma_orders_mono(crate::dtag::gsize(tb.dg@, tb.dg@.len() as int), tb.dg@.len() as nat, 4 * tb.o@.len(), ss@.len() as nat);
         crate::evlk::lemma_wsum_le(rw@, tb.rts@, rw@.len() as int);

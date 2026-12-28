@@ -15,15 +15,15 @@ use crate::skeleton::{Item, Part};
 #[cfg(verus_only)]
 use crate::skeleton::{items_tile, part_lang, subset_kind};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
+use pruvo_xml_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_binds, ge_decl_def, ge_decl_named, int_subset_without_ge};
+use pruvo_xml_spec::entities::{ge_binds, ge_decl_def, ge_decl_named, int_subset_without_ge};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 use vstd::prelude::*;
 
 verus! {
@@ -109,7 +109,7 @@ pub proof fn lemma_sep_no_lt(w: Seq<u32>, z: int)
     ensures
         w[z] != 0x3C,
 {
-    if pruvo_spec::references::p_pe_reference()(w) {
+    if pruvo_xml_spec::references::p_pe_reference()(w) {
         reveal_strlit("%");
         reveal_strlit(";");
         let l = w.len() as int;
@@ -121,7 +121,7 @@ pub proof fn lemma_sep_no_lt(w: Seq<u32>, z: int)
         assert(k1 == 1);
         assert(l - k2 == 1);
         let nm = w.subrange(k1, k2);
-        pruvo_spec::interp::names::lemma_name_grammar(nm);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(nm);
         if z == 0 {
             assert(w.subrange(0, k1)[0] == w[0]);
         } else if z == l - 1 {
@@ -129,14 +129,14 @@ pub proof fn lemma_sep_no_lt(w: Seq<u32>, z: int)
         } else {
             assert(nm[z - 1] == w[z]);
             if z - 1 == 0 {
-                assert(pruvo_spec::names::p_name_start_char(nm[0]));
+                assert(pruvo_xml_spec::names::p_name_start_char(nm[0]));
             } else {
-                assert(pruvo_spec::names::p_name_char(nm[z - 1]));
+                assert(pruvo_xml_spec::names::p_name_char(nm[z - 1]));
             }
         }
     } else {
-        assert(pruvo_spec::common::p_s()(w));
-        pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), w);
+        assert(pruvo_xml_spec::common::p_s()(w));
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), w);
     }
 }
 

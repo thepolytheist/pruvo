@@ -12,7 +12,7 @@ labels: ledger
 
 | Implementation | Result |
 |---|---|
-| pruvo-spec | |
+| pruvo-xml-spec | |
 | libxml2 | |
 | expat | |
 | Xerces-C | |

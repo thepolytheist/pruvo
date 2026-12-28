@@ -6,15 +6,15 @@
 
 mod common;
 
-use pruvo_parser::badnames::bad_names;
-use pruvo_parser::bind::{RdX, bind_read};
-use pruvo_parser::gerts::{ge_names, ge_rts};
-use pruvo_parser::rgraph::build_graph;
-use pruvo_parser::rtchecks::doc_checks;
-use pruvo_spec::interp::entities::{internal_entities_of, kind_names};
-use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
-use pruvo_spec::interp::refgraph::char_refs_ok;
-use pruvo_spec::interp::refscan::{element_refs_of, rt_char_refs_of, rt_refs_of};
+use pruvo_xml::badnames::bad_names;
+use pruvo_xml::bind::{RdX, bind_read};
+use pruvo_xml::gerts::{ge_names, ge_rts};
+use pruvo_xml::rgraph::build_graph;
+use pruvo_xml::rtchecks::doc_checks;
+use pruvo_xml_spec::interp::entities::{internal_entities_of, kind_names};
+use pruvo_xml_spec::interp::params::{ReadBX, dtd_read_bx};
+use pruvo_xml_spec::interp::refgraph::char_refs_ok;
+use pruvo_xml_spec::interp::refscan::{element_refs_of, rt_char_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
@@ -25,9 +25,9 @@ fn u(s: &str) -> Vec<u32> {
 /// The four results, ours and the spec's, for the document `t`; `None` when it is not a document
 /// or the reading of its internal subset fails.
 fn both(t: &[u32]) -> Option<([bool; 7], [bool; 7])> {
-    let (s, _) = pruvo_parser::document::rec_document(t);
+    let (s, _) = pruvo_xml::document::rec_document(t);
     let s = s?;
-    let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
+    let sa = s.xml_end > 0 && pruvo_xml::entexempt::xml_standalone(t, s.xml_end).0;
     let x: &[u32] = match s.doctype.as_ref().and_then(|d| d.subset.as_ref()) {
         Some(sub) => &t[sub.start..sub.end],
         None => &[],
@@ -240,8 +240,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut broken) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(ok) = agree(&t) {
                 seen += 1;
                 if ok.contains(&false) {

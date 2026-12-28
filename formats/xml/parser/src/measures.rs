@@ -40,22 +40,22 @@ use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     measure_at, measure_with, measures_of, replacement_text, rt_of, rt_refs,
 };
-use pruvo_spec::interp::measure::{Sx, join_sx};
+use pruvo_xml_spec::interp::measure::{Sx, join_sx};
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{all_le_c, caps_ok, cl, cv, join, le_c, sv, svs};
+use pruvo_xml_spec::interp::measure::{all_le_c, caps_ok, cl, cv, join, le_c, sv, svs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{
+use pruvo_xml_spec::interp::measure::{
     at_ref, lemma_msr_summ, lemma_seq_summ, lemma_shift, lemma_summ_ext, msr, of_refs, seq_summ,
     shift, shifted, summ_ok,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{graph_ok, reach_from};
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::{graph_ok, reach_from};
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 use vstd::prelude::*;
 
 verus! {

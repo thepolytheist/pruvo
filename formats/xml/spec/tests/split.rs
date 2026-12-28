@@ -1,7 +1,7 @@
 //! Tests for `interp::split::document_split`: where a document's internal subset and document
 //! element are.
 
-use pruvo_spec::interp::split::document_split;
+use pruvo_xml_spec::interp::split::document_split;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

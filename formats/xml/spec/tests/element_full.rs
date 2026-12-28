@@ -1,11 +1,11 @@
 //! Tests for XML 1.0 (Fifth Edition) §3 productions [39]–[44], and §2.1 [1] document.
 
-use pruvo_spec::interp::document::{is_document, is_document_unique_att_spec};
-use pruvo_spec::interp::element::{
+use pruvo_xml_spec::interp::document::{is_document, is_document_unique_att_spec};
+use pruvo_xml_spec::interp::element::{
     check_element, check_unique_att_spec, is_attribute, is_content, is_element,
     is_element_type_match, is_empty_elem_tag, is_etag, is_stag, is_unique_att_spec,
 };
-use pruvo_spec::rules::{Rule, WfResult};
+use pruvo_xml_spec::rules::{Rule, WfResult};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

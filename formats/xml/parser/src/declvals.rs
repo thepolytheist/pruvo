@@ -6,23 +6,23 @@
 
 use crate::decl::{first_nonspace_at, second_quote};
 #[cfg(verus_only)]
-use pruvo_spec::docmodel::{first_quote, quoted_value, xml_decl_of};
+use pruvo_xml_spec::docmodel::{first_quote, quoted_value, xml_decl_of};
 #[cfg(verus_only)]
-use pruvo_spec::encoding::p_encoding_decl;
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::encoding::p_encoding_decl;
+use pruvo_xml_spec::grammar::Lang;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::docmodel::XmlDeclX;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::docmodel::XmlDeclX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::docmodel::{decl_ok, decl_positions, decl_v, decl_values_at};
+use pruvo_xml_spec::interp::docmodel::{decl_ok, decl_positions, decl_v, decl_values_at};
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog_layout::*;
+use pruvo_xml_spec::interp::prolog_layout::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::xml_decl::{decl_end, decl_tail_enc, decl_tail_sd};
+use pruvo_xml_spec::interp::xml_decl::{decl_end, decl_tail_enc, decl_tail_sd};
 #[cfg(verus_only)]
-use pruvo_spec::model::XmlDeclaration;
+use pruvo_xml_spec::model::XmlDeclaration;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_sd_decl, p_version_info, p_xml_decl};
+use pruvo_xml_spec::prolog::{p_sd_decl, p_version_info, p_xml_decl};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -100,7 +100,7 @@ fn quoted_value_c(a: &[u32]) -> (r: (Vec<u32>, Ghost<nat>))
         f += 1;
     }
     proof {
-        pruvo_spec::interp::docmodel::lemma_first_quote(a@, f as int);
+        pruvo_xml_spec::interp::docmodel::lemma_first_quote(a@, f as int);
         let j = choose|j: int| 0 <= j < a@.len() - 1 && is_quote(#[trigger] a@[j]);
         assert(f <= j);
     }
@@ -127,8 +127,8 @@ pub fn decl_values(s: &[u32]) -> (r: (XmlDeclX, Ghost<nat>))
     hide(decl_values_at);
     proof {
         reveal_strlit("<?xml");
-        pruvo_spec::interp::grammar::lemma_cat_lit_left(str("<?xml"), cat(p_version_info(), decl_tail_enc()), s@);
-        pruvo_spec::interp::docmodel::lemma_tail_firsts();
+        pruvo_xml_spec::interp::grammar::lemma_cat_lit_left(str("<?xml"), cat(p_version_info(), decl_tail_enc()), s@);
+        pruvo_xml_spec::interp::docmodel::lemma_tail_firsts();
     }
     let rest = slice_subrange(s, 5, s.len());
     let (sq, Ghost(c0)) = second_quote(rest);
@@ -152,7 +152,7 @@ pub fn decl_values(s: &[u32]) -> (r: (XmlDeclX, Ghost<nat>))
         assert(r2@ == r1@.subrange(kb as int, r1@.len() as int));
         assert(s@.subrange(0, 5) =~= str("<?xml"));
         assert(decl_positions(s@, ka as int, kb as int, kc as int));
-        pruvo_spec::interp::docmodel::lemma_decl_reader(s@, ka as int, kb as int, kc as int);
+        pruvo_xml_spec::interp::docmodel::lemma_decl_reader(s@, ka as int, kb as int, kc as int);
     }
     let av = slice_subrange(s, 5, 5 + ka);
     proof {

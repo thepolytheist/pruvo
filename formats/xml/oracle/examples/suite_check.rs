@@ -14,9 +14,9 @@
 //! as they are, so the spec, not the harness, decides what they encode. Used by
 //! `formats/xml/oracle/spike/xmlts_run.py`, `formats/xml/oracle/spike/canon_diff.py` and `formats/xml/fuzz/grammar/workers.py`.
 
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::canonical::canonical_x;
-use pruvo_spec::interp::outcome::{OutcomeX, bytes_result};
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::canonical::canonical_x;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, bytes_result};
 use std::io::BufRead;
 
 fn bytes(s: &str) -> Vec<u8> {

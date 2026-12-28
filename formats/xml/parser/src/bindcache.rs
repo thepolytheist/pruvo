@@ -11,15 +11,15 @@ use crate::bind::{NONE, count_set, node_name, tables_ok, tables_ok_s};
 #[cfg(verus_only)]
 use crate::skeleton::Part;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
+use pruvo_xml_spec::grammar::str;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::*;
+use pruvo_xml_spec::interp::bind::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{closed, fam, good, stack_ok};
+use pruvo_xml_spec::interp::fuel::{closed, fam, good, stack_ok};
 #[cfg(verus_only)]
-use pruvo_spec::params::{Read, pe_rt, read_text};
+use pruvo_xml_spec::params::{Read, pe_rt, read_text};
 use vstd::prelude::*;
 
 verus! {
@@ -94,7 +94,7 @@ pub proof fn lemma_reuse(
 {
     let p2 = p1 + o + ex;
     let e = Seq::<u32>::empty();
-    pruvo_spec::interp::fuel::lemma_text_fuel(g, sa, p1, e, cut0, st1, r, fa);
+    pruvo_xml_spec::interp::fuel::lemma_text_fuel(g, sa, p1, e, cut0, st1, r, fa);
     lemma_fuel_free(g1, g, sa, p1, e, cut0, st1, r);
     lemma_text_atoms(g, sa, p1, e, cut0, st1, r);
     lemma_atoms_cat2(p1, o);
@@ -157,7 +157,7 @@ pub proof fn lemma_chain_include(pre: Seq<u32>, stack: Seq<Seq<u32>>, t: Seq<u32
 {
     hide(refers);
     hide(ires);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     let s2 = stack.push(nn);
     assert forall|j: int| 0 <= j < s2.len() implies #[trigger] ires(pre, s2[j]) is Some by {
         if j < stack.len() {
@@ -234,7 +234,7 @@ proof fn lemma_chain_at(pre: Seq<u32>, stack: Seq<Seq<u32>>, t: Seq<u32>, nn: Se
     hide(pe_rt);
     hide(ires);
     hide(internal);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     lemma_internal_of(pre, stack[j]);
     lemma_internal_of(pre, nn);
     let k = (stack.len() - 1 - j) as nat;
@@ -265,7 +265,7 @@ pub proof fn lemma_chain_leads(pre: Seq<u32>, stack: Seq<Seq<u32>>, t: Seq<u32>,
     hide(chain);
     hide(pe_rt);
     hide(ires);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     assert forall|y: Seq<u32>| #[trigger] stack.to_set().contains(y) implies internal(pre, y) && exists|k: nat| chain(k, pre, pe_rt(pre, y), st1) by {
         let j = choose|j: int| 0 <= j < stack.len() && stack[j] == y;
         lemma_chain_at(pre, stack, t, nn, st1, j);
@@ -285,24 +285,24 @@ pub proof fn lemma_chain_leads(pre: Seq<u32>, stack: Seq<Seq<u32>>, t: Seq<u32>,
 pub proof fn lemma_pdecl_skipped(w: Seq<u32>, n: Seq<u32>)
     requires
         crate::pedecl::pdecl(w, n),
-        pruvo_spec::dtd::markupdecl_without_pe()(w),
+        pruvo_xml_spec::dtd::markupdecl_without_pe()(w),
     ensures
-        pruvo_spec::params::entity_or_attlist_decl()(w),
+        pruvo_xml_spec::params::entity_or_attlist_decl()(w),
 {
-    pruvo_spec::interp::fuel::lemma_pdd_markupdecl(w, n, pruvo_spec::entity_decl::p_pe_def());
-    pruvo_spec::interp::unique::lemma_markupdecl_prefixes();
-    assert(pruvo_spec::entity_decl::p_entity_decl()(w));
+    pruvo_xml_spec::interp::fuel::lemma_pdd_markupdecl(w, n, pruvo_xml_spec::entity_decl::p_pe_def());
+    pruvo_xml_spec::interp::unique::lemma_markupdecl_prefixes();
+    assert(pruvo_xml_spec::entity_decl::p_entity_decl()(w));
     assert(w[1] == 0x21 && w[2] == 0x45 && w[3] == 0x4E);
-    if pruvo_spec::element_decl::p_element_decl()(w) {
+    if pruvo_xml_spec::element_decl::p_element_decl()(w) {
         assert(w[3] == 0x4C);
     }
-    if pruvo_spec::notation::p_notation_decl()(w) {
+    if pruvo_xml_spec::notation::p_notation_decl()(w) {
         assert(w[2] == 0x4E);
     }
-    if pruvo_spec::pi::p_pi()(w) {
+    if pruvo_xml_spec::pi::p_pi()(w) {
         assert(w[1] == 0x3F);
     }
-    if pruvo_spec::comment::p_comment()(w) {
+    if pruvo_xml_spec::comment::p_comment()(w) {
         assert(w[2] == 0x2D);
     }
 }
@@ -395,7 +395,7 @@ pub proof fn lemma_count_int_le(p1: Seq<u32>, p2: Seq<u32>, nm: Seq<Seq<u32>>)
     decreases nm.len(),
 {
     hide(ires);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     if nm.len() > 0 {
         let l = nm.len() - 1;
         let d = nm.drop_last();
@@ -428,7 +428,7 @@ pub proof fn lemma_epoch_agree(p1: Seq<u32>, w: Seq<u32>, nm: Seq<Seq<u32>>)
 {
     let p2 = p1 + w;
     lemma_atoms_cat2(p1, w);
-    pruvo_spec::interp::bind::lemma_atoms_empty();
+    pruvo_xml_spec::interp::bind::lemma_atoms_empty();
     assert forall|n: Seq<u32>| #[trigger] ires(p1, n) is Some implies ires(p2, n) == ires(p1, n) by {
         lemma_prefix_ires(p1, w, n);
     }
@@ -652,7 +652,7 @@ pub proof fn lemma_cache_use(
 {
     hide(read_text);
     hide(clean_text);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(refers);
     hide(chain);
     hide(leads);
@@ -756,10 +756,10 @@ pub proof fn lemma_entry_new(
     crate::bind::lemma_after_spaces(pre, sp, Seq::empty());
     lemma_atoms_cat2(pre, sp);
     lemma_text_atoms(g1, sa, p1, e0, cut, st1, tv[c]);
-    pruvo_spec::interp::bind::lemma_atoms_empty();
+    pruvo_xml_spec::interp::bind::lemma_atoms_empty();
     assert(p1 + o =~= p1 + o + e0);
-    pruvo_spec::interp::fuel::lemma_good_space(fa);
-    pruvo_spec::interp::fuel::lemma_good_cat(pre, sp, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_space(fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_cat(pre, sp, fa);
     crate::bind::lemma_cut_mono_text(g1, sa, p1, e0, cut, st1, tv[c]);
     if ne.strict {
         if sa {

@@ -18,38 +18,38 @@ use crate::skeleton::{item_ok, items_tile, part_lang, subset_kind};
 #[cfg(verus_only)]
 use crate::sortnames::{spans_ok, w1, wrange};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
+use pruvo_xml_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
 #[cfg(verus_only)]
-use pruvo_spec::entities::ge_decl_named;
+use pruvo_xml_spec::entities::ge_decl_named;
 #[cfg(verus_only)]
-use pruvo_spec::entities::ge_declared_in;
+use pruvo_xml_spec::entities::ge_declared_in;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_pe_decl;
+use pruvo_xml_spec::entity_decl::p_pe_decl;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::{p_entity_decl, p_ge_decl};
+use pruvo_xml_spec::entity_decl::{p_entity_decl, p_ge_decl};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_cat_lit_left;
+use pruvo_xml_spec::interp::grammar::lemma_cat_lit_left;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::{lemma_pe_reference_shape, ref_shape};
+use pruvo_xml_spec::interp::references::{lemma_pe_reference_shape, ref_shape};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{
+use pruvo_xml_spec::interp::unique::{
     anything, char_at, det, det2, lemma_markupdecl_det, lemma_markupdecl_prefixes, starts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::names::{p_name_char, p_name_grammar, p_name_start_char};
+use pruvo_xml_spec::names::{p_name_char, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -351,7 +351,7 @@ pub proof fn lemma_ge_named_markup(n: Seq<u32>, w: Seq<u32>)
         p_ge_decl()(w),
         p_markupdecl()(w),
 {
-    let rest = cat(p_s(), cat(pruvo_spec::entity_decl::p_entity_def(), cat(opt(p_s()), lit(str(">")))));
+    let rest = cat(p_s(), cat(pruvo_xml_spec::entity_decl::p_entity_def(), cat(opt(p_s()), lit(str(">")))));
     assert(crate::seq::sub_lang(lit(n), p_name_grammar()));
     assert(crate::seq::sub_lang(rest, rest));
     assert(crate::seq::sub_lang(p_s(), p_s()));
@@ -645,7 +645,7 @@ pub proof fn lemma_ge_shape(w: Seq<u32>) -> (r: (int, int))
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
     let gt = cat(opt(p_s()), lit(str(">")));
-    let d = pruvo_spec::entity_decl::p_entity_def();
+    let d = pruvo_xml_spec::entity_decl::p_entity_def();
     let t3 = cat(p_s(), cat(d, gt));
     let t2 = cat(p_name_grammar(), t3);
     lemma_cat_lit_left(str("<!ENTITY"), cat(p_s(), t2), w);
@@ -690,7 +690,7 @@ proof fn lemma_pe_shape(w: Seq<u32>) -> (q: int)
     assert(str("%") =~= seq![0x25u32]);
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
-    let rest = cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(pruvo_spec::entity_decl::p_pe_def(), cat(opt(p_s()), lit(str(">")))))));
+    let rest = cat(p_s(), cat(p_name_grammar(), cat(p_s(), cat(pruvo_xml_spec::entity_decl::p_pe_def(), cat(opt(p_s()), lit(str(">")))))));
     let pct = cat(lit(str("%")), rest);
     lemma_cat_lit_left(str("<!ENTITY"), cat(p_s(), pct), w);
     let q = lemma_mid(p_s(), pct, w, 8, n);
@@ -718,13 +718,13 @@ pub proof fn lemma_ge_named_eq(n: Seq<u32>, w: Seq<u32>, r: (int, int))
     reveal_strlit("<!ENTITY");
     let m = w.len() as int;
     assert(w.subrange(0, m) =~= w);
-    let rest = cat(p_s(), cat(pruvo_spec::entity_decl::p_entity_def(), cat(opt(p_s()), lit(str(">")))));
+    let rest = cat(p_s(), cat(pruvo_xml_spec::entity_decl::p_entity_def(), cat(opt(p_s()), lit(str(">")))));
     lemma_cat_lit_left(str("<!ENTITY"), cat(p_s(), cat(lit(n), rest)), w);
     let r1 = lemma_mid(p_s(), cat(lit(n), rest), w, 8, m);
     lemma_plus_class(space(), w.subrange(8, r1));
     crate::seq::lemma_cat_lit(n, rest, w, r1, m);
     let r2 = r1 + n.len();
-    let r3 = lemma_mid(p_s(), cat(pruvo_spec::entity_decl::p_entity_def(), cat(opt(p_s()), lit(str(">")))), w, r2, m);
+    let r3 = lemma_mid(p_s(), cat(pruvo_xml_spec::entity_decl::p_entity_def(), cat(opt(p_s()), lit(str(">")))), w, r2, m);
     lemma_plus_class(space(), w.subrange(r2, r3));
     assert(w.subrange(r2, r3)[0] == w[r2]);
     lemma_name_grammar(n);
@@ -800,11 +800,11 @@ proof fn lemma_ge_found(w: Seq<u32>, k: int, e: int)
     assert(w[1] == 0x21 && w[2] == 0x45 && w[3] == 0x4E) by {
         assert(w.subrange(0, 8)[1] == w[1] && w.subrange(0, 8)[2] == w[2] && w.subrange(0, 8)[3] == w[3]);
     }
-    assert(char_at(pruvo_spec::element_decl::p_element_decl(), 3, |x: u32| x == 0x4C));
-    assert(char_at(pruvo_spec::attlist::p_attlist_decl(), 2, |x: u32| x == 0x41));
-    assert(char_at(pruvo_spec::notation::p_notation_decl(), 2, |x: u32| x == 0x4E));
-    assert(char_at(pruvo_spec::pi::p_pi(), 1, |x: u32| x == 0x3F));
-    assert(char_at(pruvo_spec::comment::p_comment(), 2, |x: u32| x == 0x2D));
+    assert(char_at(pruvo_xml_spec::element_decl::p_element_decl(), 3, |x: u32| x == 0x4C));
+    assert(char_at(pruvo_xml_spec::attlist::p_attlist_decl(), 2, |x: u32| x == 0x41));
+    assert(char_at(pruvo_xml_spec::notation::p_notation_decl(), 2, |x: u32| x == 0x4E));
+    assert(char_at(pruvo_xml_spec::pi::p_pi(), 1, |x: u32| x == 0x3F));
+    assert(char_at(pruvo_xml_spec::comment::p_comment(), 2, |x: u32| x == 0x2D));
     assert(p_entity_decl()(w));
     if p_pe_decl()(w) {
         let q = lemma_pe_shape(w);

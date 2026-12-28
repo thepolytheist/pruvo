@@ -17,25 +17,25 @@ use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_etag;
+use pruvo_xml_spec::element::p_etag;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_declared_in, predefined_entity};
+use pruvo_xml_spec::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{legal_char_ref, predefined_char, ref_name, rt_of};
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::expansion::{legal_char_ref, predefined_char, ref_name, rt_of};
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
+use pruvo_xml_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
-use pruvo_spec::tree::RawNode;
+use pruvo_xml_spec::traced::*;
+use pruvo_xml_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::*;
+use pruvo_xml_spec::tree::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
+use pruvo_xml_spec::tree::{RawAttribute, RawElement, TreeCtx};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -123,11 +123,11 @@ pub fn step_ref(
             cur_text(g, fr, q as int),
         ) && rt_of(g.ctx.x, ref_name(cur_text(g, fr, q as int)), g.rts[j as int]->Some_0@),
         r.1@ <= (clog(tb.nl.v@.len() as nat) + 6) * (elen(g, fr, q as int) + 4) + 36,
-        (p_char_ref()(cur_text(g, fr, q as int)) && pruvo_spec::references::wfc_legal_character(cur_text(g, fr, q as int))) || (
+        (p_char_ref()(cur_text(g, fr, q as int)) && pruvo_xml_spec::references::wfc_legal_character(cur_text(g, fr, q as int))) || (
         p_entity_ref()(cur_text(g, fr, q as int)) && exists|o: Seq<RawNode>|
-            #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, fr.last().f)(ref_name(cur_text(g, fr, q as int)), o))
+            #[trigger] pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, fr.last().f)(ref_name(cur_text(g, fr, q as int)), o))
             ==> !(r.0 is Fail),
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     hide(winv);
     hide(wbase);
@@ -157,18 +157,18 @@ pub fn step_ref(
         assert(p@.len() == len);
         assert(elen(g, fr, q as int) == len);
     }
-    let ghost hc = p_char_ref()(p@) && pruvo_spec::references::wfc_legal_character(p@);
+    let ghost hc = p_char_ref()(p@) && pruvo_xml_spec::references::wfc_legal_character(p@);
     let ghost he = p_entity_ref()(p@) && exists|o: Seq<RawNode>|
-        #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
+        #[trigger] pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
     proof {
         if p_entity_ref()(p@) && p_char_ref()(p@) {
-            pruvo_spec::interp::content::lemma_refs_excl();
+            pruvo_xml_spec::interp::content::lemma_refs_excl();
             assert(p@.subrange(0, p@.len() as int) =~= p@);
-            pruvo_spec::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), p@, 0, p@.len() as int, p@.len() as int);
+            pruvo_xml_spec::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), p@, 0, p@.len() as int, p@.len() as int);
         }
         if hc || he {
-            assert(pruvo_spec::references::p_reference()(p@));
-            pruvo_spec::interp::references::lemma_reference_shape(p@);
+            assert(pruvo_xml_spec::references::p_reference()(p@));
+            pruvo_xml_spec::interp::references::lemma_reference_shape(p@);
         }
     }
     if !(p.len() >= 2 && p[0] == 0x26 && p[p.len() - 1] == 0x3B) {
@@ -226,9 +226,9 @@ pub fn step_ref(
             if x.f == 0 {
                 proof {
                     if he {
-                        let o = choose|o: Seq<RawNode>| #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
+                        let o = choose|o: Seq<RawNode>| #[trigger] pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
                         assert(top.f == 0);
-                        assert(!pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, 0)(ref_name(p@), o));
+                        assert(!pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, 0)(ref_name(p@), o));
                     }
                 }
                 return (RefR::Fail, Ghost(c0 + c1 + 2));
@@ -248,12 +248,12 @@ pub fn step_ref(
         Look::Bad => {
             proof {
                 if he {
-                    let o = choose|o: Seq<RawNode>| #[trigger] pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
+                    let o = choose|o: Seq<RawNode>| #[trigger] pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f)(ref_name(p@), o);
                     assert(top.f >= 1);
-                    assert(pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f) == pruvo_spec::interp::treel::nodes_with_l(
+                    assert(pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, top.f) == pruvo_xml_spec::interp::treel::nodes_with_l(
                         g.ctx,
                         g.fa,
-                        pruvo_spec::interp::treel::nodes_at_l(g.ctx, g.fa, (top.f - 1) as nat),
+                        pruvo_xml_spec::interp::treel::nodes_at_l(g.ctx, g.fa, (top.f - 1) as nat),
                     ));
                 }
             }
@@ -385,15 +385,15 @@ pub fn push_ref(
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
             && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|
             #[trigger] content_l(
-                pruvo_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
-                pruvo_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
+                pruvo_xml_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
+                pruvo_xml_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
             )(g.rts[j as int]->Some_0@, o)) ==> r.0 is Some && (r.0 matches Some(p) ==> crate::pcomp::hinv(
             g,
             final(st)@,
             p.1@,
             p.0 as int,
         )),
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     hide(winv);
     hide(wbase);
@@ -413,8 +413,8 @@ pub fn push_ref(
     let ghost hyp = crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::after_ok(g, fr.last(), cur(g, fr, q as int).end as int)
         && fr.last().f >= 1 && (exists|d: nat, o: Seq<RawNode>|
         #[trigger] content_l(
-            pruvo_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
-            pruvo_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
+            pruvo_xml_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
+            pruvo_xml_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
         )(g.rts[j as int]->Some_0@, o));
     let ghost mut hd: nat = 0;
     let ghost mut ho: Seq<RawNode> = Seq::empty();
@@ -422,8 +422,8 @@ pub fn push_ref(
         if hyp {
             let (d, o) = choose|d: nat, o: Seq<RawNode>|
                 #[trigger] content_l(
-                    pruvo_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
-                    pruvo_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
+                    pruvo_xml_spec::interp::build::ecf(g.ctx, g.fa, (fr.last().f - 1) as nat),
+                    pruvo_xml_spec::interp::build::elf(g.ctx, g.fa, (fr.last().f - 1) as nat, d),
                 )(g.rts[j as int]->Some_0@, o);
             hd = d;
             ho = o;

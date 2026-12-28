@@ -45,7 +45,7 @@ def run_ref(lib, docs):
 def run_spec(docs):
     """The spec's results for `docs` (bytes), through `suite_check`."""
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "suite_check"],
         cwd=ROOT, input="".join(d.hex() + "\n" for d in docs), check=True,
         capture_output=True, text=True).stdout.split("\n")[:-1]
     assert len(out) == len(docs)

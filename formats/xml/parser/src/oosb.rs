@@ -22,20 +22,20 @@ use crate::xresult::XGraph;
 #[cfg(verus_only)]
 use crate::xresult::xgraph_ok;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::budget_lim;
+use pruvo_xml_spec::expansion::budget_lim;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::element_refs;
+use pruvo_xml_spec::expansion::element_refs;
 #[cfg(verus_only)]
-use pruvo_spec::interp::itemreach::content_reach;
+use pruvo_xml_spec::interp::itemreach::content_reach;
 #[cfg(verus_only)]
-use pruvo_spec::interp::t4a::p_doc_ok;
+use pruvo_xml_spec::interp::t4a::p_doc_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unread::unread_b;
+use pruvo_xml_spec::interp::unread::unread_b;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_roots;
+use pruvo_xml_spec::params::dtd_roots;
 use vstd::prelude::*;
 
 verus! {
@@ -99,7 +99,7 @@ pub proof fn lemma_b_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
         rest_ok(t, s, b, o, d),
         xgraph_ok(d, o, xg, bs),
     ensures
-        pruvo_spec::params::dtd_read_b(d.sa, budget_lim(b), sub_x(t, skel_subset(s))) matches pruvo_spec::params::ReadB::Ok(o2, _, _) && o2 == o,
+        pruvo_xml_spec::params::dtd_read_b(d.sa, budget_lim(b), sub_x(t, skel_subset(s))) matches pruvo_xml_spec::params::ReadB::Ok(o2, _, _) && o2 == o,
         crate::dfltchecks::tree_at(&d.tr, d.tv@),
         crate::getab::ge_ok(&d.tr, &d.ge, o, d.tv@),
         crate::getab::ge_ok_s(d.tr.gids@, d.tr.infos@, d.ge.gk@, d.ge.gq@, d.ge.gnm@, o, d.tv@),
@@ -109,10 +109,10 @@ pub proof fn lemma_b_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &D
         forall|i: int| 0 <= i < xg.rts@.len() ==> #[trigger] crate::gerts::rt_ok(xg.rts@, &d.ge, o, i),
         forall|jj: int| 0 <= jj < xg.rts@.len() && #[trigger] xg.rts@[jj] is Some ==> xg.rts@[jj]->Some_0@.len() + 7 <= len_cap(t, d),
         crate::dtree::lens(d.tv@) >= 0,
-        pruvo_spec::interp::unique::atoms_ok(o, bs),
+        pruvo_xml_spec::interp::unique::atoms_ok(o, bs),
         crate::pframe::rtx_ok(xg.gr.rw@, xg.rts@),
 {
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
     reveal(crate::getab::names_within);
     reveal(path_ctx);
@@ -130,7 +130,7 @@ pub proof fn lemma_b_marks(
     g: &crate::getab::GeTab,
     o: Seq<u32>,
     bs: Seq<int>,
-    ns: Seq<pruvo_spec::interp::refscan::RefT>,
+    ns: Seq<pruvo_xml_spec::interp::refscan::RefT>,
     roots: Seq<usize>,
     marks: Seq<bool>,
 )
@@ -138,13 +138,13 @@ pub proof fn lemma_b_marks(
         path_ctx(gr, rts, g, o, bs),
         crate::rgraph::edges_ok(roots, ns, g),
         marks.len() == 2 * rts.len(),
-        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
+        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_xml_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
         forall|n: Seq<u32>| #[trigger] content_reach(o, ns, n) ==> crate::nstree::rt_content(o)(n),
     ensures
-        forall|jj: int| 0 <= jj < rts.len() && #[trigger] marks[node(jj, false)] && rts[jj] is Some ==> pruvo_spec::element::p_content()(rts[jj]->Some_0@),
+        forall|jj: int| 0 <= jj < rts.len() && #[trigger] marks[node(jj, false)] && rts[jj] is Some ==> pruvo_xml_spec::element::p_content()(rts[jj]->Some_0@),
 {
     crate::nstree::lemma_marks_reach(gr, rts, g, o, bs, ns, roots, marks, crate::nstree::rt_content(o));
-    assert forall|jj: int| 0 <= jj < rts.len() && #[trigger] marks[node(jj, false)] && rts[jj] is Some implies pruvo_spec::element::p_content()(
+    assert forall|jj: int| 0 <= jj < rts.len() && #[trigger] marks[node(jj, false)] && rts[jj] is Some implies pruvo_xml_spec::element::p_content()(
         rts[jj]->Some_0@,
     ) by {
         assert(crate::nstree::rt_content(o)(g.gnm@[jj]));
@@ -156,8 +156,8 @@ pub proof fn lemma_b_marks(
 /// Without a replacement text, the properties of the walks hold.
 pub proof fn lemma_vac(o: Seq<u32>, p: spec_fn(Seq<u32>) -> bool)
     ensures
-        forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(o, n, r)) ==> #[trigger] crate::nstree::has_nt(o, n),
-        forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(o, n, r)) ==> #[trigger] crate::nstree::own_at(true, p, o, n),
+        forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_xml_spec::expansion::rt_of(o, n, r)) ==> #[trigger] crate::nstree::has_nt(o, n),
+        forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_xml_spec::expansion::rt_of(o, n, r)) ==> #[trigger] crate::nstree::own_at(true, p, o, n),
 {
 }
 
@@ -175,7 +175,7 @@ pub proof fn lemma_b_final(
     g: &crate::getab::GeTab,
     o: Seq<u32>,
     bs: Seq<int>,
-    ns: Seq<pruvo_spec::interp::refscan::RefT>,
+    ns: Seq<pruvo_xml_spec::interp::refscan::RefT>,
     roots: Seq<usize>,
     marks: Seq<bool>,
     sa: bool,
@@ -186,36 +186,36 @@ pub proof fn lemma_b_final(
         path_ctx(gr, rts, g, o, bs),
         crate::rgraph::edges_ok(roots, ns, g),
         marks.len() == 2 * rts.len(),
-        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
+        forall|v: int| 0 <= v < 2 * rts.len() ==> (#[trigger] marks[v] <==> pruvo_xml_spec::interp::refgraph::reach_from(gr.adj@, roots, v)),
         p_doc_ok(t),
-        pruvo_spec::expansion::doc_split_raw(t, xs, i, j),
-        pruvo_spec::element::p_element()(t.subrange(i, j)),
+        pruvo_xml_spec::expansion::doc_split_raw(t, xs, i, j),
+        pruvo_xml_spec::element::p_element()(t.subrange(i, j)),
         0 <= i <= j <= t.len(),
         crate::element::tiles(t, evs, i, j),
         element_refs()(t.subrange(i, j), ns),
-        o == pruvo_spec::params::dtd_text(t, xs),
-        sa == pruvo_spec::params::doc_standalone(t),
+        o == pruvo_xml_spec::params::dtd_text(t, xs),
+        sa == pruvo_xml_spec::params::doc_standalone(t),
         okc == forall|jj: int| 0 <= jj < rts.len() && #[trigger] marks[node(jj, false)] ==> crate::nstree::own_at(true, tag_ok_b(sa, xs), o, g.gnm@[jj]),
         forall|jj: int| 0 <= jj < rts.len() && #[trigger] marks[node(jj, false)] ==> crate::nstree::has_nt(o, g.gnm@[jj]),
-        oke == pruvo_spec::interp::treeitems::own_all(true, tag_ok_b(sa, xs), crate::nametrace::ev_seg(t, evs, 0, evs.len() as int)),
+        oke == pruvo_xml_spec::interp::treeitems::own_all(true, tag_ok_b(sa, xs), crate::nametrace::ev_seg(t, evs, 0, evs.len() as int)),
     ensures
         !(oke && okc) == unread_b(t, xs, i, j),
 {
     hide(unread_b);
-    hide(pruvo_spec::interp::treeitems::own_all);
+    hide(pruvo_xml_spec::interp::treeitems::own_all);
     hide(crate::nstree::own_at);
     hide(crate::nstree::has_nt);
     hide(p_doc_ok);
-    hide(pruvo_spec::expansion::doc_split_raw);
+    hide(pruvo_xml_spec::expansion::doc_split_raw);
     hide(crate::element::tiles);
     hide(tag_ok_b);
     hide(content_reach);
-    hide(pruvo_spec::interp::refgraph::reach_from);
+    hide(pruvo_xml_spec::interp::refgraph::reach_from);
     let p = tag_ok_b(sa, xs);
     lemma_vac(o, p);
     let q1 = |n: Seq<u32>| crate::nstree::has_nt(o, n);
     let q2 = |n: Seq<u32>| crate::nstree::own_at(true, p, o, n);
-    assert forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(o, n, r)) implies #[trigger] q1(n) && q2(n) by {}
+    assert forall|n: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_xml_spec::expansion::rt_of(o, n, r)) implies #[trigger] q1(n) && q2(n) by {}
     crate::nstree::lemma_marks_reach(gr, rts, g, o, bs, ns, roots, marks, q1);
     crate::nstree::lemma_marks_reach(gr, rts, g, o, bs, ns, roots, marks, q2);
     crate::oosbwalk::lemma_unread_b_own(t, xs, i, j, evs, ns);
@@ -252,21 +252,21 @@ pub proof fn lemma_body(t: Seq<u32>, s: Skeleton)
 
 /// **The replacement texts the document element reaches in content are [43] `content`**, when the
 /// document passes the XML 1.0 rules.
-pub proof fn lemma_rt_content(t: Seq<u32>, xs: Seq<u32>, i: int, j: int, ns: Seq<pruvo_spec::interp::refscan::RefT>, n: Seq<u32>)
+pub proof fn lemma_rt_content(t: Seq<u32>, xs: Seq<u32>, i: int, j: int, ns: Seq<pruvo_xml_spec::interp::refscan::RefT>, n: Seq<u32>)
     requires
         p_doc_ok(t),
-        pruvo_spec::expansion::doc_split_raw(t, xs, i, j),
+        pruvo_xml_spec::expansion::doc_split_raw(t, xs, i, j),
         element_refs()(t.subrange(i, j), ns),
-        content_reach(pruvo_spec::params::dtd_text(t, xs), ns, n),
+        content_reach(pruvo_xml_spec::params::dtd_text(t, xs), ns, n),
     ensures
-        crate::nstree::rt_content(pruvo_spec::params::dtd_text(t, xs))(n),
+        crate::nstree::rt_content(pruvo_xml_spec::params::dtd_text(t, xs))(n),
 {
-    let x = pruvo_spec::params::dtd_text(t, xs);
-    assert(pruvo_spec::expansion::doc_split(t, x, i, j));
-    let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (false, n) || exists|kk: nat| pruvo_spec::expansion::ref_path(x, ns[k].0, ns[k].1, false, n, kk));
-    assert(pruvo_spec::expansion::reachable(t, x, false, n));
-    assert forall|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(x, n, r) implies pruvo_spec::element::p_content()(r) by {
-        assert(pruvo_spec::expansion::entities_content()(t));
+    let x = pruvo_xml_spec::params::dtd_text(t, xs);
+    assert(pruvo_xml_spec::expansion::doc_split(t, x, i, j));
+    let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (false, n) || exists|kk: nat| pruvo_xml_spec::expansion::ref_path(x, ns[k].0, ns[k].1, false, n, kk));
+    assert(pruvo_xml_spec::expansion::reachable(t, x, false, n));
+    assert forall|r: Seq<u32>| #[trigger] pruvo_xml_spec::expansion::rt_of(x, n, r) implies pruvo_xml_spec::element::p_content()(r) by {
+        assert(pruvo_xml_spec::expansion::entities_content()(t));
     }
 }
 
@@ -330,7 +330,7 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     hide(rest_ok);
     hide(xgraph_ok);
     hide(unread_b);
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(crate::dfltchecks::tree_at);
     hide(crate::getab::ge_ok);
     hide(crate::getab::ge_ok_s);
@@ -338,7 +338,7 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     hide(crate::gerts::rt_ok);
     hide(crate::nstree::own_at);
     hide(crate::nstree::has_nt);
-    hide(pruvo_spec::interp::treeitems::own_all);
+    hide(pruvo_xml_spec::interp::treeitems::own_all);
     hide(content_reach);
     hide(crate::oosbtab::groups_sorted);
     hide(crate::oosbtab::bad_pair);
@@ -454,31 +454,31 @@ pub fn unread_b_x(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
 #[verifier::spinoff_prover]
 pub proof fn lemma_oos_split(src: Seq<u32>, xs: Seq<u32>, i: int, j: int)
     requires
-        pruvo_spec::expansion::doc_split_raw(pruvo_spec::normalize::le_norm(src), xs, i, j),
-        pruvo_spec::element::p_element()(pruvo_spec::normalize::le_norm(src).subrange(i, j)),
+        pruvo_xml_spec::expansion::doc_split_raw(pruvo_xml_spec::normalize::le_norm(src), xs, i, j),
+        pruvo_xml_spec::element::p_element()(pruvo_xml_spec::normalize::le_norm(src).subrange(i, j)),
     ensures
-        pruvo_spec::tree::out_of_scope_unread(src) == (pruvo_spec::interp::unread::unread_a(pruvo_spec::normalize::le_norm(src), xs, i, j)
-            || unread_b(pruvo_spec::normalize::le_norm(src), xs, i, j)),
+        pruvo_xml_spec::tree::out_of_scope_unread(src) == (pruvo_xml_spec::interp::unread::unread_a(pruvo_xml_spec::normalize::le_norm(src), xs, i, j)
+            || unread_b(pruvo_xml_spec::normalize::le_norm(src), xs, i, j)),
 {
     hide(unread_b);
-    hide(pruvo_spec::interp::unread::unread_a);
-    let t = pruvo_spec::normalize::le_norm(src);
-    pruvo_spec::interp::unread::lemma_oosu_def(src);
-    if pruvo_spec::tree::out_of_scope_unread(src) {
+    hide(pruvo_xml_spec::interp::unread::unread_a);
+    let t = pruvo_xml_spec::normalize::le_norm(src);
+    pruvo_xml_spec::interp::unread::lemma_oosu_def(src);
+    if pruvo_xml_spec::tree::out_of_scope_unread(src) {
         let (x2, i2, j2) = choose|x2: Seq<u32>, i2: int, j2: int|
-            #[trigger] pruvo_spec::expansion::doc_split_raw(t, x2, i2, j2) && (pruvo_spec::interp::unread::unread_a(t, x2, i2, j2) || unread_b(
+            #[trigger] pruvo_xml_spec::expansion::doc_split_raw(t, x2, i2, j2) && (pruvo_xml_spec::interp::unread::unread_a(t, x2, i2, j2) || unread_b(
                 t,
                 x2,
                 i2,
                 j2,
             ));
-        if pruvo_spec::interp::unread::unread_a(t, x2, i2, j2) {
-            pruvo_spec::interp::unread::lemma_a_element(t, x2, i2, j2);
+        if pruvo_xml_spec::interp::unread::unread_a(t, x2, i2, j2) {
+            pruvo_xml_spec::interp::unread::lemma_a_element(t, x2, i2, j2);
         } else {
-            let r = pruvo_spec::interp::unread::lemma_unread_b_witness(t, x2, i2, j2);
-            pruvo_spec::interp::unread::lemma_tags_element(pruvo_spec::params::dtd_text(t, x2), r.0, t.subrange(i2, j2), r.1);
+            let r = pruvo_xml_spec::interp::unread::lemma_unread_b_witness(t, x2, i2, j2);
+            pruvo_xml_spec::interp::unread::lemma_tags_element(pruvo_xml_spec::params::dtd_text(t, x2), r.0, t.subrange(i2, j2), r.1);
         }
-        pruvo_spec::interp::split::lemma_doc_split_unique(t, xs, i, j, x2, i2, j2);
+        pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, xs, i, j, x2, i2, j2);
     }
 }
 
@@ -498,7 +498,7 @@ pub fn oos_x(
     Ghost(src): Ghost<Seq<u32>>,
 ) -> (r: (bool, Ghost<nat>))
     requires
-        t@ == pruvo_spec::normalize::le_norm(src),
+        t@ == pruvo_xml_spec::normalize::le_norm(src),
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o@, d),
@@ -506,7 +506,7 @@ pub fn oos_x(
         crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
     ensures
-        r.0 == pruvo_spec::tree::out_of_scope_unread(src),
+        r.0 == pruvo_xml_spec::tree::out_of_scope_unread(src),
         r.1@ <= crate::oosa::unread_a_cost(
             s.body.el_end - s.body.el_start,
             xg.rts@.len() as int,
@@ -520,10 +520,10 @@ pub fn oos_x(
     hide(path_ctx);
     hide(p_doc_ok);
     hide(unread_b);
-    hide(pruvo_spec::interp::unread::unread_a);
+    hide(pruvo_xml_spec::interp::unread::unread_a);
     hide(unread_b_cost);
     hide(crate::oosa::unread_a_cost);
-    hide(pruvo_spec::tree::out_of_scope_unread);
+    hide(pruvo_xml_spec::tree::out_of_scope_unread);
     proof {
         crate::xresult::lemma_split_ctx(t@, *s, b, o@, d);
         crate::oosa::lemma_unread_ctx(t@, *s, b, o@, d, xg, bs);

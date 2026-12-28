@@ -12,26 +12,26 @@ use crate::pstep::*;
 #[cfg(verus_only)]
 use crate::ptree::run_ok;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::rt_of;
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::expansion::rt_of;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{evs as evv, ser_list};
+use pruvo_xml_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
+use pruvo_xml_spec::interp::treel::{content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::*;
+use pruvo_xml_spec::tree::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawElement};
-use pruvo_spec::tree::{RawNode, TreeCtx};
+use pruvo_xml_spec::tree::{RawAttribute, RawElement};
+use pruvo_xml_spec::tree::{RawNode, TreeCtx};
 use vstd::prelude::*;
 
 verus! {
@@ -265,8 +265,8 @@ pub proof fn lemma_ta_name(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: Seq<Att
         n == t.subrange(i + 1, m),
 {
     crate::tagparts::lemma_tag_parts(t, i, m, v, lo, hi, cl, j);
-    let (ps, _ks, _pos) = pruvo_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
-    pruvo_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, crate::tagparts::tps(t, i, m, v, lo, hi));
+    let (ps, _ks, _pos) = pruvo_xml_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
+    pruvo_xml_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, crate::tagparts::tps(t, i, m, v, lo, hi));
     assert(crate::tagparts::tps(t, i, m, v, lo, hi)[0] == t.subrange(i + 1, m));
 }
 
@@ -530,8 +530,8 @@ pub fn push_elem(
         ) && !final(st)@.last().rf && final(st)@.last().ti == old(st)@.last().ti && final(st)@.last().f == old(st)@.last().f,
         r.0 matches Some(p) ==> r.1@ <= 4 * elen(g, fr, q as int) + 2 * (pos(g, fr.last().ti, p.0 as int) - cur(g, fr, q as int).end) + 62 + r.2@,
         r.0 is None ==> r.1@ <= 4 * elen(g, fr, q as int) + 22 + r.2@,
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
-        step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)), r.0 is Some),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
+        step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)), r.0 is Some),
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && crate::pcomp::full_at(
             g.ctx,
             g.fa,
@@ -578,14 +578,14 @@ pub fn push_elem(
             proof {
                 if hyp {
                     let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>|
-                        #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                        #[trigger] pruvo_xml_spec::interp::attrs::tag_attributes_l(
                             g.ctx,
                             g.fa,
                             tx(g, fr.last().ti).subrange(fr.last().i, cur(g, fr, q as int).end as int),
                             n,
                             a,
                         );
-                    pruvo_spec::interp::treel::lemma_ta_l_sub(
+                    pruvo_xml_spec::interp::treel::lemma_ta_l_sub(
                         g.ctx,
                         g.fa,
                         tx(g, fr.last().ti).subrange(fr.last().i, cur(g, fr, q as int).end as int),
@@ -709,10 +709,10 @@ pub fn empty_elem(
     ensures
         r.0 matches Some(oi) ==> wmid(g, final(out)@, st@, fr, q + 1, oi@),
         r.1@ <= 4 * elen(g, fr, q as int) + 24 + r.2@,
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
-        step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)), r.0 is Some),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) >= crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
+        step_paid(g.ctx.x, tx(g, fr.last().ti), cur(g, fr, q as int), k, tb.nl.v@.len() as nat, r.2@, crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) - crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)), r.0 is Some),
         (exists|n: Seq<u32>, a: Seq<RawAttribute>|
-            #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+            #[trigger] pruvo_xml_spec::interp::attrs::tag_attributes_l(
                 g.ctx,
                 g.fa,
                 tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
@@ -741,7 +741,7 @@ pub fn empty_elem(
         None => {
             proof {
                 if exists|n: Seq<u32>, a: Seq<RawAttribute>|
-                    #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                    #[trigger] pruvo_xml_spec::interp::attrs::tag_attributes_l(
                         g.ctx,
                         g.fa,
                         tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
@@ -749,14 +749,14 @@ pub fn empty_elem(
                         a,
                     ) {
                     let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>|
-                        #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(
+                        #[trigger] pruvo_xml_spec::interp::attrs::tag_attributes_l(
                             g.ctx,
                             g.fa,
                             tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
                             n,
                             a,
                         );
-                    pruvo_spec::interp::treel::lemma_ta_l_sub(
+                    pruvo_xml_spec::interp::treel::lemma_ta_l_sub(
                         g.ctx,
                         g.fa,
                         tx(g, fr.last().ti).subrange(cur(g, fr, q as int).start as int, cur(g, fr, q as int).end as int),
@@ -880,7 +880,7 @@ pub fn pop_elem(out: &mut Vec<EventX>, st: &mut Vec<XF>, q: usize, Ghost(g): Gho
     ensures
         wmid(g, final(out)@, final(st)@, fr.drop_last(), q + 1, r@),
         final(st)@ == old(st)@.drop_last(),
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
         crate::pcomp::hinv(g, old(st)@, fr, q as int) && cur(g, fr, q as int).end == fr.last().ke ==> crate::pcomp::hmid(
             g,
             final(st)@,

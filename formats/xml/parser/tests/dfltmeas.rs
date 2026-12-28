@@ -7,15 +7,15 @@
 
 mod common;
 
-use pruvo_parser::atroots::dtd_roots_of;
-use pruvo_parser::bind::{RdX, bind_read};
-use pruvo_parser::dfltmeas::dmeas_all;
-use pruvo_parser::readbm::read_budgeted;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::entities::{dflt_summary, internal_entities_of};
-use pruvo_spec::interp::measure::Sx;
-use pruvo_spec::interp::params::{ReadBX, ReadX, dtd_roots_x};
-use pruvo_spec::interp::refscan::{attlist_default_refs_of, rt_refs_of};
+use pruvo_xml::atroots::dtd_roots_of;
+use pruvo_xml::bind::{RdX, bind_read};
+use pruvo_xml::dfltmeas::dmeas_all;
+use pruvo_xml::readbm::read_budgeted;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::entities::{dflt_summary, internal_entities_of};
+use pruvo_xml_spec::interp::measure::Sx;
+use pruvo_xml_spec::interp::params::{ReadBX, ReadX, dtd_roots_x};
+use pruvo_xml_spec::interp::refscan::{attlist_default_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
@@ -206,14 +206,14 @@ fn w3c_suite() {
     };
     let (mut seen, mut some) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
-            let (s, _) = pruvo_parser::document::rec_document(&t);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
+            let (s, _) = pruvo_xml::document::rec_document(&t);
             let Some(s) = s else { continue };
             let Some(d) = &s.doctype else { continue };
             let Some(sub) = &d.subset else { continue };
             let x = t[sub.start..sub.end].to_vec();
-            let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(&t, s.xml_end).0;
+            let sa = s.xml_end > 0 && pruvo_xml::entexempt::xml_standalone(&t, s.xml_end).0;
             if let Some(rs) = agree(&x, sa) {
                 seen += 1;
                 if rs.iter().any(|r| matches!(r, Some(Some(m)) if m.1 > 0)) {

@@ -43,45 +43,45 @@ use crate::xresult::XGraph;
 #[cfg(verus_only)]
 use crate::xresult::xgraph_ok;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
+use pruvo_xml_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::entities::predefined_entity;
+use pruvo_xml_spec::entities::predefined_entity;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_decl_def, ge_decl_named, ge_declared_in};
+use pruvo_xml_spec::entities::{ge_decl_def, ge_decl_named, ge_declared_in};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{element_refs, ref_path, rt_of};
+use pruvo_xml_spec::expansion::{element_refs, ref_path, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::reach_from;
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::reach_from;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::lemma_refs_scan;
+use pruvo_xml_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unread::unread_a;
+use pruvo_xml_spec::interp::unread::unread_a;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::params::any_text;
+use pruvo_xml_spec::params::any_text;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_text;
+use pruvo_xml_spec::params::dtd_text;
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{reaches, unread_ref};
+use pruvo_xml_spec::tree::{reaches, unread_ref};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -114,7 +114,7 @@ pub proof fn lemma_walk_pieces(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int)
         let pc = alt(p_markupdecl(), p_decl_sep());
         let ms = alt(p_markupdecl(), p_s());
         let u = x.subrange(i, p);
-        pruvo_spec::interp::unique::lemma_atom_bounds(x, b, k);
+        pruvo_xml_spec::interp::unique::lemma_atom_bounds(x, b, k);
         let m = choose|m: int| 1 <= m <= u.len() && #[trigger] pc(u.subrange(0, m)) && in_star(pc, u.subrange(m, u.len() as int));
         let e = i + m;
         let w = x.subrange(i, e);
@@ -125,9 +125,9 @@ pub proof fn lemma_walk_pieces(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int)
         }
         assert(ms(w));
         lemma_star_one(ms, w);
-        let k1 = pruvo_spec::interp::unique::lemma_walk_to(x, b, k, i, e);
+        let k1 = pruvo_xml_spec::interp::unique::lemma_walk_to(x, b, k, i, e);
         assert(x.subrange(0, i) + w =~= x.subrange(0, e));
-        pruvo_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
+        pruvo_xml_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
         lemma_walk_pieces(x, b, k1, e, p)
     }
 }
@@ -152,7 +152,7 @@ pub proof fn lemma_declared_in(x: Seq<u32>, b: Seq<int>, n: Seq<u32>)
     if ge_declared_in(x, n) {
         let a = lemma_mid(is, cat(ge_decl_named(n), is), x, 0, len);
         let e = lemma_mid(ge_decl_named(n), is, x, a, len);
-        pruvo_spec::interp::unique::lemma_atom(x, b, 0);
+        pruvo_xml_spec::interp::unique::lemma_atom(x, b, 0);
         assert(x.subrange(0, 0).len() == 0);
         assert(star(alt(p_markupdecl(), p_s()))(x.subrange(0, 0)));
         assert(is == star(alt(p_markupdecl(), p_decl_sep())));
@@ -166,10 +166,10 @@ pub proof fn lemma_declared_in(x: Seq<u32>, b: Seq<int>, n: Seq<u32>)
         let i = choose|i: int| #[trigger] ge_decl_at(x, n, i, p_entity_def());
         crate::gebinds::lemma_at_lt(x, n, i);
         let e = choose|e: int| i < e <= x.len() && p_markupdecl()(x.subrange(i, e)) && #[trigger] ge_decl_named(n)(x.subrange(i, e));
-        pruvo_spec::interp::unique::lemma_aligned(x, b, i, e);
+        pruvo_xml_spec::interp::unique::lemma_aligned(x, b, i, e);
         let k = choose|k: int| 0 <= k && k + 1 < b.len() && b[k] == i && #[trigger] b[k + 1] == e;
         crate::atroots::lemma_atoms_decls_from(x, b, k + 1);
-        reveal(pruvo_spec::interp::dfltlegal::decls);
+        reveal(pruvo_xml_spec::interp::dfltlegal::decls);
         crate::seq::lemma_star_sub(alt(p_markupdecl(), p_s()), alt(p_markupdecl(), p_decl_sep()), x.subrange(e, len));
         crate::seq::lemma_star_sub(alt(p_markupdecl(), p_s()), alt(p_markupdecl(), p_decl_sep()), x.subrange(0, i));
         crate::seq::lemma_cat_at(ge_decl_named(n), is, x, i, e, len);
@@ -368,7 +368,7 @@ pub proof fn lemma_unread_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, 
         crate::rgraph::names_ok(&xg.gn.names, xg.gn.ids@, &d.ge, o),
         xg.gr.adj@.len() == 2 * xg.rts@.len(),
         xg.rts@.len() == d.ge.gnm@.len(),
-        pruvo_spec::interp::refgraph::graph_ok(xg.gr.adj@),
+        pruvo_xml_spec::interp::refgraph::graph_ok(xg.gr.adj@),
         crate::rgraph::esum(xg.gr.adj@, xg.gr.adj@.len() as int) <= 2 * rw(xg.rts@, xg.rts@.len() as int),
         sorted_perm(xg.gn.names.u@, xg.gn.names.v@, xg.gn.names.s@, 0, xg.gn.names.v@.len() as int),
         spans_ok(xg.gn.names.u@, xg.gn.names.v@, 0, xg.gn.names.v@.len() as int),

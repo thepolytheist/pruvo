@@ -21,22 +21,22 @@ use crate::skeleton::Part;
 #[cfg(verus_only)]
 use crate::skeleton::{item_ok, items_tile, subset_kind};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_markupdecl, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::prepend;
+use pruvo_xml_spec::interp::params::prepend;
 #[cfg(verus_only)]
-use pruvo_spec::params::{
+use pruvo_xml_spec::params::{
     DefaultRoot, Read, dtd_read, dtd_read_at, dtd_roots, entity_or_attlist_decl, first_item,
     pe_binds, pe_rt, pe_rt_of, read_item, read_text, roots_item, roots_text,
 };
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -160,11 +160,11 @@ pub proof fn lemma_nest_text(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
         tops(roots_text(f, sa, pre, own, cut, st, t)) == Seq::<(Seq<u32>, Seq<u32>)>::empty(),
     decreases f, t.len(), 1nat,
 {
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     hide(p_markupdecl);
     if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
-        pruvo_spec::interp::fuel::lemma_first_item_ok(t);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(t);
         let i = first_item(t);
         let it = t.subrange(0, i);
         let rest = t.subrange(i, t.len() as int);
@@ -199,7 +199,7 @@ pub proof fn lemma_sa_item(f: nat, pre: Seq<u32>, own: Seq<u32>, st: Seq<Seq<u32
 {
     hide(wfc_pes_in_internal_subset);
     hide(pe_binds);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
         if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
@@ -217,11 +217,11 @@ pub proof fn lemma_sa_text(f: nat, pre: Seq<u32>, own: Seq<u32>, st: Seq<Seq<u32
         read_text(f, true, pre, own, false, st, t) matches Read::Ok(_, c) ==> !c,
     decreases f, t.len(), 1nat,
 {
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     hide(p_markupdecl);
     if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
-        pruvo_spec::interp::fuel::lemma_first_item_ok(t);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(t);
         let i = first_item(t);
         let it = t.subrange(0, i);
         let rest = t.subrange(i, t.len() as int);
@@ -275,8 +275,8 @@ pub proof fn lemma_roots_spaces(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, 
         ),
     decreases e,
 {
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     hide(p_markupdecl);
     let n = u.len() as int;
     if e == 0 {
@@ -339,14 +339,14 @@ pub proof fn lemma_roots_decl(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cu
             u.subrange(e, u.len() as int),
         ),
 {
-    hide(pruvo_spec::params::pe_first);
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     crate::readsplit::lemma_first_decl(u, e);
     let d = u.subrange(0, e);
-    pruvo_spec::interp::unique::lemma_markupdecl_lt(d);
+    pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(d);
     if p_pe_reference()(d) {
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
     }
     assert(!p_pe_reference()(d));
     assert(roots_item(f, sa, pre, own, cut, st, d) == decl_roots(pre, own, cut, st, d));
@@ -376,8 +376,8 @@ pub proof fn lemma_roots_peref(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, c
             _ => Seq::<DefaultRoot>::empty(),
         },
 {
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     crate::readsplit::lemma_first_peref(u, e);
     let it = u.subrange(0, e);
     match read_item(f, sa, pre, own, cut, st, it) {
@@ -398,7 +398,7 @@ pub proof fn lemma_top_peref(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
 {
     hide(wfc_pes_in_internal_subset);
     hide(pe_binds);
-    pruvo_spec::interp::references::lemma_pe_reference_shape(it);
+    pruvo_xml_spec::interp::references::lemma_pe_reference_shape(it);
     let st = Seq::<Seq<u32>>::empty();
     let n = it.subrange(1, it.len() - 1);
     if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
@@ -537,7 +537,7 @@ proof fn lemma_plus_class_s(d: Seq<u32>)
     ensures
         forall|k: int| 0 <= k < d.len() ==> space()(#[trigger] d[k]),
 {
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), d);
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), d);
 }
 
 /// **The roots of the DTD as read that are in the internal subset itself are its `AttlistDecl`
@@ -696,7 +696,7 @@ pub proof fn lemma_own_declared(t: Seq<u32>, v: Seq<Item>, q: int, n: Seq<u32>)
         0 <= q <= v.len(),
         t.len() <= usize::MAX,
     ensures
-        pruvo_spec::entities::ge_declared_in(own_before(t, v, q), n) == (pruvo_spec::names::p_name_grammar()(n) && exists|r: int|
+        pruvo_xml_spec::entities::ge_declared_in(own_before(t, v, q), n) == (pruvo_xml_spec::names::p_name_grammar()(n) && exists|r: int|
             0 <= r < q && #[trigger] crate::rawbind::named_at(t, v, r, n)),
 {
     let o = own_before(t, v, q);
@@ -704,7 +704,7 @@ pub proof fn lemma_own_declared(t: Seq<u32>, v: Seq<Item>, q: int, n: Seq<u32>)
     lemma_own_tile(t, v, q);
     assert(o.subrange(0, o.len() as int) =~= o);
     crate::entnames::lemma_declared_iff(o, w, 0, o.len() as int, n);
-    let ge = pruvo_spec::entities::ge_decl_named(n);
+    let ge = pruvo_xml_spec::entities::ge_decl_named(n);
     if exists|k: int| 0 <= k < w.len() && w[k].kind == Part::Decl && #[trigger] ge(o.subrange(w[k].start as int, w[k].end as int)) {
         let k = choose|k: int| 0 <= k < w.len() && w[k].kind == Part::Decl && #[trigger] ge(o.subrange(w[k].start as int, w[k].end as int));
         let r = choose|r: int| 0 <= r < q && #[trigger] moved(o, w, k, t, v, r);

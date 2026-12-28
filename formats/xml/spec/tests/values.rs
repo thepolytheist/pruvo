@@ -1,6 +1,6 @@
 //! Tests for production [9] `EntityValue` and [10] `AttValue` (XML 1.0 Fifth Edition §2.3).
 
-use pruvo_spec::interp::common::{is_att_value, is_entity_value};
+use pruvo_xml_spec::interp::common::{is_att_value, is_entity_value};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

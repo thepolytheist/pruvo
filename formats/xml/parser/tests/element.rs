@@ -1,12 +1,12 @@
 //! The parser's element recognizer agrees with the spec's checker (`element_table` of
-//! `pruvo_spec::interp::element`, proven equal to [39] `element`) at every position of
+//! `pruvo_xml_spec::interp::element`, proven equal to [39] `element`) at every position of
 //! hand-picked and generated texts, and at every `<` of the W3C suite's documents up to 2 KiB that
 //! decode (decision 0018, section 7).
 
 mod common;
 
-use pruvo_parser::element::rec_element;
-use pruvo_spec::interp::element::element_table;
+use pruvo_xml::element::rec_element;
+use pruvo_xml_spec::interp::element::element_table;
 
 /// The recognizer at every position agrees with the checker's table of ends.
 fn agree(t: &[u32]) {
@@ -16,7 +16,7 @@ fn agree(t: &[u32]) {
     }
 }
 
-fn agree_with(t: &[u32], k: usize, ends: &pruvo_spec::interp::wends::Ends) {
+fn agree_with(t: &[u32], k: usize, ends: &pruvo_xml_spec::interp::wends::Ends) {
     let want: Vec<usize> = (k..=t.len()).filter(|&m| ends.get(m)).collect();
     assert!(want.len() <= 1, "several ends {want:?} at {k} in {t:02X?}");
     assert_eq!(
@@ -110,7 +110,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             let table = element_table(&t);
             for k in 0..t.len() {
                 if t[k] == 0x3C {

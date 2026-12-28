@@ -7,11 +7,11 @@
 
 mod common;
 
-use pruvo_parser::cascade::{Stop, upto_limits_x};
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::outcome::{OutcomeX, document_result};
-use pruvo_spec::model::Limit;
-use pruvo_spec::rules::Rule;
+use pruvo_xml::cascade::{Stop, upto_limits_x};
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, document_result};
+use pruvo_xml_spec::model::Limit;
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -162,8 +162,8 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut stopped = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             for b in BUDGETS {
                 seen += 1;
                 stopped += agree(&t, b).is_some() as usize;
@@ -184,8 +184,8 @@ fn mutation_corpus() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             // One budget: the spec's checker is slow, and the W3C run covers both.
             agree(&t, BUDGETS[1]);
             seen += 1;

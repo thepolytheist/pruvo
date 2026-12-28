@@ -1,10 +1,10 @@
 //! The index of a list of names (`nameidx`) finds what the binary search finds, whether the index
 //! guesses right, guesses wrong because two names share a place, or is not there.
 
-use pruvo_parser::atts::Att;
-use pruvo_parser::badnames::sort_list;
-use pruvo_parser::entdecl::find_pos;
-use pruvo_parser::nameidx::{find_name, index_of};
+use pruvo_xml::atts::Att;
+use pruvo_xml::badnames::sort_list;
+use pruvo_xml::entdecl::find_pos;
+use pruvo_xml::nameidx::{find_name, index_of};
 
 #[test]
 fn finds_what_the_search_finds() {

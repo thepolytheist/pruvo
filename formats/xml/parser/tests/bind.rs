@@ -4,8 +4,8 @@
 
 mod common;
 
-use pruvo_parser::bind::{RdX, bind_read};
-use pruvo_spec::interp::params::{ReadX, dtd_read_x};
+use pruvo_xml::bind::{RdX, bind_read};
+use pruvo_xml_spec::interp::params::{ReadX, dtd_read_x};
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -88,12 +88,12 @@ fn deep_nesting_uses_no_native_stack() {
 fn first_ges(o: &[u32]) -> std::collections::BTreeMap<Vec<u32>, Vec<u32>> {
     let mut t = o.to_vec();
     t.extend(u("]>"));
-    let (end, sub, _, _) = pruvo_parser::doctype::rec_subset_close(&t, 0, false);
+    let (end, sub, _, _) = pruvo_xml::doctype::rec_subset_close(&t, 0, false);
     assert!(end.is_some(), "the DTD as read is a subset");
     let mut m = std::collections::BTreeMap::new();
     for it in &sub.items {
-        if let pruvo_parser::skeleton::Part::Decl = it.kind {
-            let (nm, _) = pruvo_parser::entnames::ge_item_name(&t, it.start, it.end);
+        if let pruvo_xml::skeleton::Part::Decl = it.kind {
+            let (nm, _) = pruvo_xml::entnames::ge_item_name(&t, it.start, it.end);
             if let Some((a, b)) = nm {
                 m.entry(t[a..b].to_vec())
                     .or_insert_with(|| t[it.start..it.end].to_vec());
@@ -117,10 +117,10 @@ fn ge_agree(x: &[u32], sa: bool) -> bool {
     let mut got = std::collections::BTreeMap::new();
     for i in 0..out.ge.gk.len() {
         let k = out.ge.gk[i];
-        if k != pruvo_parser::bind::NONE {
+        if k != pruvo_xml::bind::NONE {
             let it = out.tr.infos[k].items[out.ge.gq[i]];
             let t = &out.tr.texts[k];
-            let (nm, _) = pruvo_parser::entnames::ge_item_name(t, it.start, it.end);
+            let (nm, _) = pruvo_xml::entnames::ge_item_name(t, it.start, it.end);
             let (a, b) = nm.expect("an entry is a general-entity declaration");
             got.insert(t[a..b].to_vec(), t[it.start..it.end].to_vec());
         }
@@ -130,7 +130,7 @@ fn ge_agree(x: &[u32], sa: bool) -> bool {
 }
 
 /// The names of a list of `badnames`, as a set.
-fn names_of(nl: &pruvo_parser::badnames::Names) -> std::collections::BTreeSet<Vec<u32>> {
+fn names_of(nl: &pruvo_xml::badnames::Names) -> std::collections::BTreeSet<Vec<u32>> {
     nl.v.iter()
         .map(|a| nl.u[a.start..a.name_end].to_vec())
         .collect()
@@ -146,7 +146,7 @@ fn kinds_agree(x: &[u32], sa: bool) -> bool {
         return false;
     };
     assert!(matches!(ours, RdX::Ok));
-    let (l0, l1, l2, _) = pruvo_parser::badnames::bad_names(
+    let (l0, l1, l2, _) = pruvo_xml::badnames::bad_names(
         &out.tr,
         &out.ge,
         vstd::prelude::Ghost::assume_new(),
@@ -154,7 +154,7 @@ fn kinds_agree(x: &[u32], sa: bool) -> bool {
     );
     for (kind, nl) in [(0u8, &l0), (1, &l1), (2, &l2)] {
         let want: std::collections::BTreeSet<Vec<u32>> =
-            pruvo_spec::interp::entities::kind_names(&o, kind)
+            pruvo_xml_spec::interp::entities::kind_names(&o, kind)
                 .into_iter()
                 .collect();
         assert_eq!(
@@ -205,9 +205,9 @@ fn ge_bindings_w3c_suite() {
     };
     let mut seen = 0;
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
-            let (s, _) = pruvo_parser::document::rec_document(&t);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
+            let (s, _) = pruvo_xml::document::rec_document(&t);
             let Some(s) = s else { continue };
             let Some(d) = &s.doctype else { continue };
             let Some(sub) = &d.subset else { continue };

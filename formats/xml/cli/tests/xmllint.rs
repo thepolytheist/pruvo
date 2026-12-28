@@ -15,11 +15,11 @@
 //! The suite comes from `scripts/fetch-xmlts.sh`. Without the suite or the built xmllint the
 //! test skips, unless `PRUVO_REQUIRE_FFI_DEPS` is set, as in CI, where it fails instead.
 
-use pruvo_cli::{run, status};
-use pruvo_ffi_core::entry::parse_checked;
-use pruvo_ffi_core::tree::{Doc, Node, build};
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_cli::{run, status};
+use pruvo_xml_ffi_core::entry::parse_checked;
+use pruvo_xml_ffi_core::tree::{Doc, Node, build};
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

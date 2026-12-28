@@ -11,33 +11,35 @@ use crate::pframe::RtW;
 #[cfg(verus_only)]
 use crate::pframe::rtw_at;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::not_lt_amp;
+use pruvo_xml_spec::chardata::not_lt_amp;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::element::{element_with, p_content, p_element, p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{
+    element_with, p_content, p_element, p_empty_elem_tag, p_etag, p_stag,
+};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{att_text_char, rt_char_refs, rt_refs};
+use pruvo_xml_spec::expansion::{att_text_char, rt_char_refs, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::common::{value_char, value_piece};
+use pruvo_xml_spec::interp::common::{value_char, value_piece};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{lemma_empty_vs_stag, lemma_tags_det};
+use pruvo_xml_spec::interp::content::{lemma_empty_vs_stag, lemma_tags_det};
 #[cfg(verus_only)]
-use pruvo_spec::interp::element::lemma_element_fixpoint;
+use pruvo_xml_spec::interp::element::lemma_element_fixpoint;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{
+use pruvo_xml_spec::interp::refscan::{
     RefT, Sc, att_text, lemma_char_refs_scan, lemma_refs_scan, ret_state, ret_view, sc_ok, sc_view,
     scan, step,
 };
-use pruvo_spec::interp::refscan::{RetX, ScX};
+use pruvo_xml_spec::interp::refscan::{RetX, ScX};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, lemma_det2, lemma_excl_use, starts};
+use pruvo_xml_spec::interp::unique::{anything, lemma_det2, lemma_excl_use, starts};
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 use vstd::prelude::*;
 
 verus! {
@@ -64,7 +66,7 @@ proof fn lemma_name_a()
     ensures
         p_name_grammar()(seq![0x61u32]),
 {
-    pruvo_spec::interp::names::lemma_name_grammar(seq![0x61u32]);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(seq![0x61u32]);
 }
 
 /// `<a>` is a [40] `STag`.
@@ -77,7 +79,7 @@ pub proof fn lemma_open_a()
     lemma_name_a();
     let w = open_a();
     let e = Seq::<u32>::empty();
-    let rest = cat(star(cat(p_s(), pruvo_spec::element::p_attribute())), cat(opt(p_s()), lit(str(">"))));
+    let rest = cat(star(cat(p_s(), pruvo_xml_spec::element::p_attribute())), cat(opt(p_s()), lit(str(">"))));
     assert(str("<") =~= seq![0x3Cu32]);
     assert(str(">") =~= seq![0x3Eu32]);
     assert(w.subrange(2, 3) =~= str(">"));
@@ -138,7 +140,7 @@ pub proof fn lemma_wrap(r: Seq<u32>)
     assert(w.subrange(0, 3) =~= open_a());
     assert(w.subrange(3, 3 + m) =~= r);
     assert(w.subrange(3 + m, n) =~= close_a());
-    let body = cat(pruvo_spec::element::content_with(p_element()), p_etag());
+    let body = cat(pruvo_xml_spec::element::content_with(p_element()), p_etag());
     if p_content()(r) {
         assert(body(w.subrange(3, n))) by {
             let u = w.subrange(3, n);
@@ -172,9 +174,9 @@ pub proof fn lemma_wrap(r: Seq<u32>)
             assert(anything()(w.subrange(i, i)));
         }
         lemma_det2(p_stag(), p_stag(), anything(), w, 0, i, 3);
-        let j = lemma_mid(pruvo_spec::element::content_with(p_element()), p_etag(), w, 3, n);
+        let j = lemma_mid(pruvo_xml_spec::element::content_with(p_element()), p_etag(), w, 3, n);
         let et = w.subrange(j, n);
-        pruvo_spec::interp::build::lemma_etag_lt(et);
+        pruvo_xml_spec::interp::build::lemma_etag_lt(et);
         if j < 3 + m {
             assert(et[3 + m - j] == w[3 + m]);
             assert(w[3 + m] == 0x3C);
@@ -647,7 +649,7 @@ proof fn lemma_chr_run(q0: Sc, s: Seq<u32>, i: int, j: int, q: ScX, chr: bool)
     let a = s.subrange(0, i);
     let r = s.subrange(i, j);
     lemma_quiet_run(true, q, s, i, r);
-    pruvo_spec::interp::refscan::lemma_scan_concat(true, q0, a, r);
+    pruvo_xml_spec::interp::refscan::lemma_scan_concat(true, q0, a, r);
     assert(a + r =~= s.subrange(0, j));
     assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
 }
@@ -765,7 +767,7 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
                 assert(r[k] == s@[i + k]);
             }
             lemma_quiet_run(cr, q, s@, i as int, r);
-            pruvo_spec::interp::refscan::lemma_scan_concat(cr, sc_view(q0, s@, 0), a, r);
+            pruvo_xml_spec::interp::refscan::lemma_scan_concat(cr, sc_view(q0, s@, 0), a, r);
             assert(a + r =~= s@.subrange(0, j as int));
             if !(q is Content || q is ETag || q is Tag || q is Adq || q is Asq || q is Atx) {
                 assert(j == i);
@@ -831,7 +833,7 @@ proof fn lemma_att_text_value()
         forall|r: Seq<u32>| #[trigger] att_text()(r) == in_star(value_piece(false, value_char(false, 0)), r),
 {
     assert(value_char(false, 0) =~= att_text_char());
-    assert(value_piece(false, value_char(false, 0)) =~= alt(class(att_text_char()), pruvo_spec::references::p_reference()));
+    assert(value_piece(false, value_char(false, 0)) =~= alt(class(att_text_char()), pruvo_xml_spec::references::p_reference()));
 }
 
 /// `r` wrapped in `<a>` and `</a>`: two steps per character, a copy and its growth, and the seven

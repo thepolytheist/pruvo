@@ -8,21 +8,21 @@ use crate::skeleton::{Item, Part};
 #[cfg(verus_only)]
 use crate::skeleton::{items_tile, misc_kind};
 #[cfg(verus_only)]
-use pruvo_spec::docmodel::{misc_t, miscs_of};
+use pruvo_xml_spec::docmodel::{misc_t, miscs_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::docmodel::MiscX;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::docmodel::MiscX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::docmodel::{misc_ok, miscs_xv};
+use pruvo_xml_spec::interp::docmodel::{misc_ok, miscs_xv};
 #[cfg(verus_only)]
-use pruvo_spec::interp::traced::{lemma_t_scan_start, t_scanned};
+use pruvo_xml_spec::interp::traced::{lemma_t_scan_start, t_scanned};
 #[cfg(verus_only)]
-use pruvo_spec::model::Misc;
+use pruvo_xml_spec::model::Misc;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
-use pruvo_spec::tree::RawNode;
+use pruvo_xml_spec::traced::*;
+use pruvo_xml_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{comment_leaf, pi_parts};
+use pruvo_xml_spec::tree::{comment_leaf, pi_parts};
 use vstd::prelude::*;
 
 verus! {
@@ -30,9 +30,9 @@ verus! {
 /// The `Misc` values with one more.
 proof fn lemma_miscs_push(v: Seq<MiscX>, x: MiscX)
     ensures
-        miscs_xv(v.push(x)) == miscs_xv(v).push(pruvo_spec::interp::docmodel::misc_xv(x)),
+        miscs_xv(v.push(x)) == miscs_xv(v).push(pruvo_xml_spec::interp::docmodel::misc_xv(x)),
 {
-    assert(miscs_xv(v.push(x)) =~= miscs_xv(v).push(pruvo_spec::interp::docmodel::misc_xv(x)));
+    assert(miscs_xv(v.push(x)) =~= miscs_xv(v).push(pruvo_xml_spec::interp::docmodel::misc_xv(x)));
 }
 
 /// The nodes with more, as `Misc` values.
@@ -115,15 +115,15 @@ pub fn misc_values(t: &[u32], v: &[Item], Ghost(a): Ghost<int>, Ghost(b): Ghost<
                 proof {
                     reveal_strlit("<!--");
                     reveal_strlit("-->");
-                    pruvo_spec::interp::grammar::lemma_delimited(str("<!--"), star(pruvo_spec::comment::comment_piece()), str("-->"), x0);
+                    pruvo_xml_spec::interp::grammar::lemma_delimited(str("<!--"), star(pruvo_xml_spec::comment::comment_piece()), str("-->"), x0);
                 }
                 let (c, Ghost(c1)) = crate::rtext::copy_span(t, it.start + 4, it.end - 3);
                 vals.push(MiscX::Comment(c));
                 proof {
                     let s1 = u.subrange(it.start - a, it.end - a);
                     assert(c@ =~= x0.subrange(4, x0.len() - 3));
-                    pruvo_spec::interp::docmodel::lemma_misc_comment(u, it.start - a, it.end - a);
-                    pruvo_spec::interp::traced::lemma_t_scan_step(misc_t(), u, it.start - a, it.end - a, out, comment_leaf()(s1));
+                    pruvo_xml_spec::interp::docmodel::lemma_misc_comment(u, it.start - a, it.end - a);
+                    pruvo_xml_spec::interp::traced::lemma_t_scan_step(misc_t(), u, it.start - a, it.end - a, out, comment_leaf()(s1));
                     lemma_miscs_of_cat(out, comment_leaf()(s1));
                     reveal(miscs_of);
                     assert(miscs_of(comment_leaf()(s1)) =~= seq![Misc::Comment(c@)]);
@@ -150,8 +150,8 @@ pub fn misc_values(t: &[u32], v: &[Item], Ghost(a): Ghost<int>, Ghost(b): Ghost<
                 proof {
                     let s1 = u.subrange(it.start - a, it.end - a);
                     let o = seq![RawNode::Pi(tgv, dtv)];
-                    pruvo_spec::interp::docmodel::lemma_misc_pi(u, it.start - a, it.end - a, tgv, dtv);
-                    pruvo_spec::interp::traced::lemma_t_scan_step(misc_t(), u, it.start - a, it.end - a, out, o);
+                    pruvo_xml_spec::interp::docmodel::lemma_misc_pi(u, it.start - a, it.end - a, tgv, dtv);
+                    pruvo_xml_spec::interp::traced::lemma_t_scan_step(misc_t(), u, it.start - a, it.end - a, out, o);
                     lemma_miscs_of_cat(out, o);
                     reveal(miscs_of);
                     assert(miscs_of(o) =~= seq![Misc::ProcessingInstruction { target: tgv, data: dtv }]);
@@ -173,7 +173,7 @@ pub fn misc_values(t: &[u32], v: &[Item], Ghost(a): Ghost<int>, Ghost(b): Ghost<
         if v@.len() == 0 {
             reveal(items_tile);
         }
-        pruvo_spec::interp::traced::lemma_t_scan_done(misc_t(), u, out);
+        pruvo_xml_spec::interp::traced::lemma_t_scan_done(misc_t(), u, out);
         reveal(misc_ok);
     }
     (vals, Ghost(out), Ghost(cost + 1))

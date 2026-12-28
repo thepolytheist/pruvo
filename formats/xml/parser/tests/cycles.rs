@@ -1,7 +1,7 @@
 //! The topological order of the marked nodes (`cycles::topo_order`) on small graphs: an edge to a
 //! node already finished, a cycle among unmarked nodes, and one among marked nodes.
 
-use pruvo_parser::cycles::topo_order;
+use pruvo_xml::cycles::topo_order;
 
 #[test]
 fn orders_and_cycles() {

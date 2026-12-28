@@ -38,25 +38,25 @@ use crate::sortnames::{clog, sort_bound};
 #[cfg(verus_only)]
 use crate::theorems::{root_has_refs, roots_with_refs};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::attlist_default_refs;
+use pruvo_xml_spec::expansion::attlist_default_refs;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::decls;
+use pruvo_xml_spec::interp::dfltlegal::decls;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::entities::{
     dflt_upto, lemma_dflt_step, lemma_dflt_zero, lemma_point_summ, lemma_root_p, lemma_summ_same,
     point_m, root_p,
 };
-use pruvo_spec::interp::measure::{Sx, join_sx};
+use pruvo_xml_spec::interp::measure::{Sx, join_sx};
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{
+use pruvo_xml_spec::interp::measure::{
     caps_ok, comb, cv, join_o, le_c, lemma_comb_summ, msr, summ_ok, sv,
 };
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view};
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view};
+use pruvo_xml_spec::params::DefaultRoot;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, dtd_read, dtd_read_b, dtd_roots};
+use pruvo_xml_spec::params::{ReadB, dtd_read, dtd_read_b, dtd_roots};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -134,7 +134,7 @@ pub fn dmeas_one(
         s <= e <= o@.len(),
         r.0 == o@.subrange(0, s as int),
         r.3 == o@.subrange(s as int, e as int),
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         crate::atroots::att_at(o@, s as int, e as int),
         decls(o@),
         tree_at(tr, tv),
@@ -194,12 +194,12 @@ pub fn dmeas_one(
             lemma_point_summ(z, cv(c));
             assert forall|m: (nat, nat, nat)| #[trigger] point_m(z)(m) <==> msr(r.0, ns)(m) by {
                 if msr(r.0, ns)(m) {
-                    let f = choose|f: nat| #[trigger] pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(r.0, f), ns, m);
-                    pruvo_spec::interp::measure::lemma_measures_of_empty(pruvo_spec::expansion::measure_at(r.0, f), ns, m);
+                    let f = choose|f: nat| #[trigger] pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(r.0, f), ns, m);
+                    pruvo_xml_spec::interp::measure::lemma_measures_of_empty(pruvo_xml_spec::expansion::measure_at(r.0, f), ns, m);
                 }
                 if point_m(z)(m) {
-                    pruvo_spec::interp::measure::lemma_measures_of_empty(pruvo_spec::expansion::measure_at(r.0, 0), ns, m);
-                    assert(pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(r.0, 0), ns, m));
+                    pruvo_xml_spec::interp::measure::lemma_measures_of_empty(pruvo_xml_spec::expansion::measure_at(r.0, 0), ns, m);
+                    assert(pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(r.0, 0), ns, m));
                 }
             }
             lemma_summ_same(point_m(z), msr(r.0, ns), Some(z), cv(c));
@@ -363,10 +363,10 @@ pub fn dmeas_all(
     let ghost rs = dtd_roots(sa, x0);
     let ghost ub = dmeas_bound(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), o@.len() as int);
     proof {
-        pruvo_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
         assert(dtd_read(sa, x0) is Ok && dtd_read(sa, x0)->Ok_0 == o@);
         lemma_dtd_roots_list(sa, x0);
-        pruvo_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
         lemma_rw_nonneg(ro, ro.len() as int);
         let z = (0nat, 0nat, 0nat);
         lemma_dflt_zero(rs);
@@ -406,7 +406,7 @@ pub fn dmeas_all(
             dtd_read(sa, x0) is Ok && dtd_read(sa, x0)->Ok_0 == o@,
             crate::atroots::roots_list(rs, o@, 0),
             decls(o@),
-            forall|k: int| 0 <= k < rs.len() ==> pruvo_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
+            forall|k: int| 0 <= k < rs.len() ==> pruvo_xml_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
             forall|j2: int|
                 0 <= j2 < ss@.len() ==> (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(0, ss@[j2] as int)
                     && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int),

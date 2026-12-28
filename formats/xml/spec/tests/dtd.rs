@@ -1,11 +1,11 @@
 //! Tests for XML 1.0 (Fifth Edition) §2.8: [22] prolog, [28] doctypedecl, [28a] DeclSep,
 //! [28b] intSubset, [29] markupdecl, and WFC PEs in Internal Subset.
 
-use pruvo_spec::interp::dtd::{
+use pruvo_xml_spec::interp::dtd::{
     check_int_subset, is_decl_sep, is_doctypedecl, is_int_subset, is_markupdecl,
 };
-use pruvo_spec::interp::prolog::is_prolog;
-use pruvo_spec::rules::{Rule, WfResult};
+use pruvo_xml_spec::interp::prolog::is_prolog;
+use pruvo_xml_spec::rules::{Rule, WfResult};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

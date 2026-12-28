@@ -16,18 +16,18 @@ use crate::skeleton::{item_ok, items_tile, part_lang, subset_kind};
 #[cfg(verus_only)]
 use crate::theorems::{has_pe_ref, kids_sum, ref_sum, tree_sum};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_int_subset, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{p_int_subset, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{
+use pruvo_xml_spec::interp::fuel::{
     ipd, ipd_name, ipd_of, ipd_rt, lemma_ipd_choose, lemma_short_not_ipd,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::params::{first_item, pe_text_rule};
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::params::{first_item, pe_text_rule};
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -182,7 +182,7 @@ proof fn lemma_kids_item(t: Seq<u32>, p: int, e: int, len: bool, decl: bool)
             let (nm, r) = choose|nm: Seq<u32>, r: Seq<u32>| #[trigger] ipd(t.subrange(p, e), nm, r);
             lemma_ipd_choose(t.subrange(p, e), nm, r);
             crate::pedecl::lemma_ipd_head(t.subrange(p, e), nm, r);
-            pruvo_spec::interp::references::lemma_pe_reference_shape(t.subrange(p, e));
+            pruvo_xml_spec::interp::references::lemma_pe_reference_shape(t.subrange(p, e));
         }
     }
 }

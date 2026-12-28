@@ -12,23 +12,23 @@ use crate::nametrace::{lemma_cat_in, lemma_star_in};
 #[cfg(verus_only)]
 use crate::tags::{cl_of, close_of, tag_parts};
 #[cfg(verus_only)]
-use pruvo_spec::common::p_att_value;
+use pruvo_xml_spec::common::p_att_value;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{tag_names_t, whole};
+use pruvo_xml_spec::defaults::{tag_names_t, whole};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::nothing;
+use pruvo_xml_spec::expansion::nothing;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_eq;
+use pruvo_xml_spec::prolog::p_eq;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -106,7 +106,7 @@ pub proof fn lemma_piece(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: 
     assert(p_s()(t.subrange(b, q1)));
     assert(q1 > b) by {
         if q1 == b {
-            pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(b, q1));
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), t.subrange(b, q1));
         }
     }
 }
@@ -221,14 +221,14 @@ pub proof fn lemma_tag_nm_of(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, 
     requires
         tag_parts(t, i, m, v, lo, hi, cl_of(empty), j),
     ensures
-        pruvo_spec::interp::treetags::tag_nm(t.subrange(i, j)) == tag_names_of(t, i, m, v, lo, hi),
+        pruvo_xml_spec::interp::treetags::tag_nm(t.subrange(i, j)) == tag_names_of(t, i, m, v, lo, hi),
         tag_names_t()(t.subrange(i, j), tag_names_of(t, i, m, v, lo, hi)),
 {
     let u = t.subrange(i, j);
     lemma_tag_names_of(t, i, m, v, lo, hi, empty, j);
-    let n2 = pruvo_spec::interp::treetags::tag_nm(u);
+    let n2 = pruvo_xml_spec::interp::treetags::tag_nm(u);
     assert(tag_names_t()(u, n2));
-    pruvo_spec::interp::treetags::lemma_tag_names_unique(u, n2, tag_names_of(t, i, m, v, lo, hi));
+    pruvo_xml_spec::interp::treetags::lemma_tag_names_unique(u, n2, tag_names_of(t, i, m, v, lo, hi));
 }
 
 // --- The target of a PI ----------------------------------------------------------------------------------
@@ -239,15 +239,15 @@ pub proof fn lemma_tag_nm_of(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, 
 #[verifier::rlimit(60)]
 pub proof fn lemma_pi_ok_n(x: Seq<u32>)
     requires
-        pruvo_spec::pi::p_pi()(x),
+        pruvo_xml_spec::pi::p_pi()(x),
     ensures
-        pruvo_spec::interp::treepis::pi_ok(x) == pruvo_spec::nsnames::pi_n(pruvo_spec::namespaces::ns_p_nc_name())(x),
+        pruvo_xml_spec::interp::treepis::pi_ok(x) == pruvo_xml_spec::nsnames::pi_n(pruvo_xml_spec::namespaces::ns_p_nc_name())(x),
 {
-    use pruvo_spec::interp::treepis::{has_target, pt};
-    use pruvo_spec::pi::{p_pi, p_pi_target, pi_content, xml_any_case};
-    use pruvo_spec::namespaces::ns_p_nc_name;
+    use pruvo_xml_spec::interp::treepis::{has_target, pt};
+    use pruvo_xml_spec::pi::{p_pi, p_pi_target, pi_content, xml_any_case};
+    use pruvo_xml_spec::namespaces::ns_p_nc_name;
     use crate::nsdecl::{pi_split, lemma_pi_split, lemma_pi_split_at};
-    use pruvo_spec::nsnames::pi_n;
+    use pruvo_xml_spec::nsnames::pi_n;
     reveal_strlit("?>");
     assert(str("?>") =~= seq![0x3Fu32, 0x3E]);
     let tn = minus(ns_p_nc_name(), xml_any_case());
@@ -257,42 +257,42 @@ pub proof fn lemma_pi_ok_n(x: Seq<u32>)
     lemma_pi_split_at(p_pi_target(), x, k);
     let tg = x.subrange(2, k);
     // The target of `pi_parts` is the same run.
-    pruvo_spec::interp::docmodel::lemma_pi_has_parts(x);
-    let (t1, c1) = choose|t: Seq<u32>, c: Seq<u32>| #[trigger] pruvo_spec::tree::pi_parts(x, t, c);
+    pruvo_xml_spec::interp::docmodel::lemma_pi_has_parts(x);
+    let (t1, c1) = choose|t: Seq<u32>, c: Seq<u32>| #[trigger] pruvo_xml_spec::tree::pi_parts(x, t, c);
     assert(has_target(x, t1));
     let t2 = pt(x);
     assert(has_target(x, t2));
-    let c2 = choose|c: Seq<u32>| #[trigger] pruvo_spec::tree::pi_parts(x, t2, c);
+    let c2 = choose|c: Seq<u32>| #[trigger] pruvo_xml_spec::tree::pi_parts(x, t2, c);
     let (i, j) = choose|i: int, j: int|
         #![trigger x.subrange(2, i), x.subrange(j, x.len() - 2)]
         2 <= i <= j <= x.len() - 2 && t2 == x.subrange(2, i) && c2 == x.subrange(j, x.len() - 2) && p_pi_target()(t2) && (
-        (i == j && j == x.len() - 2) || (p_s()(x.subrange(i, j)) && pi_content()(c2) && (j == x.len() - 2 || !pruvo_spec::common::space()(x[j]))));
+        (i == j && j == x.len() - 2) || (p_s()(x.subrange(i, j)) && pi_content()(c2) && (j == x.len() - 2 || !pruvo_xml_spec::common::space()(x[j]))));
     crate::decls::lemma_name_class();
     assert(p_name_grammar()(t2));
-    pruvo_spec::interp::names::lemma_name_grammar(t2);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(t2);
     // `x[i]` ends the name: `?` or white space.
-    assert(!pruvo_spec::names::name_char()(x[i])) by {
-        reveal(pruvo_spec::names::p_name_char);
+    assert(!pruvo_xml_spec::names::name_char()(x[i])) by {
+        reveal(pruvo_xml_spec::names::p_name_char);
         if i == x.len() - 2 {
-            pruvo_spec::interp::grammar::lemma_delimited(str("<?"), cat(p_pi_target(), opt(cat(p_s(), pi_content()))), str("?>"), x);
+            pruvo_xml_spec::interp::grammar::lemma_delimited(str("<?"), cat(p_pi_target(), opt(cat(p_s(), pi_content()))), str("?>"), x);
             assert(x.subrange(x.len() - 2, x.len() as int)[0] == x[i]);
         } else {
-            pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), x.subrange(i, j));
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), x.subrange(i, j));
             assert(x.subrange(i, j)[0] == x[i]);
         }
     }
-    assert forall|q: int| 2 <= q < i implies pruvo_spec::names::name_char()(#[trigger] x[q]) by {
+    assert forall|q: int| 2 <= q < i implies pruvo_xml_spec::names::name_char()(#[trigger] x[q]) by {
         assert(t2[q - 2] == x[q]);
     }
     if i < k {
-        assert(pruvo_spec::names::name_char()(x[i]));
+        assert(pruvo_xml_spec::names::name_char()(x[i]));
     }
     if i > k {
         assert(t2[k - 2] == x[k]);
     }
     assert(i == k);
     assert(t2 == tg);
-    if pruvo_spec::interp::treepis::pi_ok(x) {
+    if pruvo_xml_spec::interp::treepis::pi_ok(x) {
         assert(tn(tg));
         assert(pi_split(tn, x, k));
     }
@@ -300,10 +300,10 @@ pub proof fn lemma_pi_ok_n(x: Seq<u32>)
         let k2 = choose|k2: int| #[trigger] pi_split(tn, x, k2);
         lemma_pi_split_at(tn, x, k2);
         if k2 < k {
-            assert(pruvo_spec::names::name_char()(x[k2]));
+            assert(pruvo_xml_spec::names::name_char()(x[k2]));
         }
         if k < k2 {
-            assert(pruvo_spec::names::name_char()(x[k]));
+            assert(pruvo_xml_spec::names::name_char()(x[k]));
         }
         assert(k2 == k);
     }

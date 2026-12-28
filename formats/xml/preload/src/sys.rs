@@ -28,11 +28,11 @@
 
 use crate::encoding::{self, EncodingError};
 use crate::plan::{self, Event, Plan, QName, Start};
-use pruvo_ffi_core::codes::{self, Options};
-use pruvo_ffi_core::entry::{MAX_INPUT_LEN, SizeError, parse_checked};
-use pruvo_ffi_core::tree::{self, NsRef};
-use pruvo_ffi_core::types::*;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_ffi_core::codes::{self, Options};
+use pruvo_xml_ffi_core::entry::{MAX_INPUT_LEN, SizeError, parse_checked};
+use pruvo_xml_ffi_core::tree::{self, NsRef};
+use pruvo_xml_ffi_core::types::*;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};

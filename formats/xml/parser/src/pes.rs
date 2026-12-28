@@ -5,21 +5,23 @@
 //! declaration, whether it is also one of `dtd::markupdecl_without_pe`.
 
 #[cfg(verus_only)]
-use pruvo_spec::common::{entity_value_char_dquote, entity_value_char_squote, p_entity_value};
+use pruvo_xml_spec::common::{entity_value_char_dquote, entity_value_char_squote, p_entity_value};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::entity_value_without_pe;
+use pruvo_xml_spec::dtd::entity_value_without_pe;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right, lemma_plus_class};
+use pruvo_xml_spec::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right, lemma_plus_class};
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::digit;
+use pruvo_xml_spec::prolog::digit;
 #[cfg(verus_only)]
-use pruvo_spec::references::{hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference};
+use pruvo_xml_spec::references::{
+    hex_digit, p_char_ref, p_entity_ref, p_pe_reference, p_reference,
+};
 use vstd::prelude::*;
 
 verus! {

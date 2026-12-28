@@ -54,20 +54,20 @@ use crate::sortnames::{clog, sort_bound};
 #[cfg(verus_only)]
 use crate::toproots::{att_upto, own_before};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::declared_names;
+use pruvo_xml_spec::entities::declared_names;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::attlist_default_refs;
+use pruvo_xml_spec::expansion::attlist_default_refs;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{atoms, lemma_atoms_cat2, lemma_atoms_empty, lemma_atoms_one};
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::bind::{atoms, lemma_atoms_cat2, lemma_atoms_empty, lemma_atoms_one};
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view};
+use pruvo_xml_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -726,7 +726,7 @@ proof fn lemma_tab_other(tr: &Tree, gk: Seq<usize>, gq: Seq<usize>, gnm: Seq<Seq
         assert(own_before(t0, v, q + 1) == pre + w) by {
             reveal_with_fuel(own_before, 2);
         }
-        pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), w);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), w);
         lemma_spaces(w);
         lemma_ge_known(tr.gids@, tr.infos@, gk, gq, gnm, pre, w, tv);
         lemma_atoms_cat2(pre, w);

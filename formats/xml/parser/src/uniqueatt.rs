@@ -37,25 +37,25 @@ use crate::typematch::{
     lemma_ev_at, lemma_event_tag, lemma_first_tag, lemma_tiles_nonempty, tag_at,
 };
 #[cfg(verus_only)]
-use pruvo_spec::chardata::{not_lt_amp, p_char_data};
+use pruvo_xml_spec::chardata::{not_lt_amp, p_char_data};
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::element::*;
+use pruvo_xml_spec::element::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{item_with, lemma_item_starts};
+use pruvo_xml_spec::interp::content::{item_with, lemma_item_starts};
 #[cfg(verus_only)]
-use pruvo_spec::interp::element::lemma_unique_att_spec_fixpoint;
+use pruvo_xml_spec::interp::element::lemma_unique_att_spec_fixpoint;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_cat_assoc;
+use pruvo_xml_spec::interp::grammar::lemma_cat_assoc;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, name_start_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, name_start_char, p_name_grammar};
 use vstd::prelude::*;
 
 verus! {

@@ -2,8 +2,8 @@
 //! comments and processing instructions around the document element, and the document element
 //! after namespace processing.
 
-use pruvo_spec::interp::docmodel::{DocumentX, MiscX, document_model};
-use pruvo_spec::interp::namespaces::MEventX;
+use pruvo_xml_spec::interp::docmodel::{DocumentX, MiscX, document_model};
+use pruvo_xml_spec::interp::namespaces::MEventX;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

@@ -5,9 +5,9 @@
 
 mod common;
 
-use pruvo_parser::pframe::rt_one;
-use pruvo_parser::rtrefs::refs_of;
-use pruvo_spec::interp::refscan::{rt_char_refs_of, rt_refs_of};
+use pruvo_xml::pframe::rt_one;
+use pruvo_xml::rtrefs::refs_of;
+use pruvo_xml_spec::interp::refscan::{rt_char_refs_of, rt_refs_of};
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -76,14 +76,14 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
-            let (s, _) = pruvo_parser::document::rec_document(&t);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
+            let (s, _) = pruvo_xml::document::rec_document(&t);
             let Some(s) = s else { continue };
             let Some(d) = &s.doctype else { continue };
             let Some(sub) = &d.subset else { continue };
             let (_, rts) =
-                pruvo_spec::interp::entities::internal_entities_of(&t[sub.start..sub.end]);
+                pruvo_xml_spec::interp::entities::internal_entities_of(&t[sub.start..sub.end]);
             for r in rts {
                 agree(&r);
                 seen += 1;

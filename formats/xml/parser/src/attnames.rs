@@ -12,29 +12,29 @@
 #[cfg(verus_only)]
 use crate::attlist::{s_default, type_default};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::{p_att_def, p_att_type, p_attlist_decl, p_default_decl};
+use pruvo_xml_spec::attlist::{p_att_def, p_att_type, p_attlist_decl, p_default_decl};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::whole;
+use pruvo_xml_spec::defaults::whole;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::nothing;
+use pruvo_xml_spec::expansion::nothing;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::tl;
+use pruvo_xml_spec::interp::content::tl;
 #[cfg(verus_only)]
-use pruvo_spec::interp::tagsuniq::{eq2, lemma_rcat_eq2};
+use pruvo_xml_spec::interp::tagsuniq::{eq2, lemma_rcat_eq2};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treetags::*;
+use pruvo_xml_spec::interp::treetags::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::*;
+use pruvo_xml_spec::interp::unique::*;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, name_start_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, name_start_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::ns_p_qname;
+use pruvo_xml_spec::namespaces::ns_p_qname;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -208,7 +208,7 @@ pub proof fn lemma_al_u2(q: Lang)
     // The element type's name.
     let h = cat(cat(star(ad), close_l()), f);
     assert(forall|x: u32| #[trigger] sp_gt_c()(x) ==> !name_char()(x)) by {
-        reveal(pruvo_spec::names::p_name_char);
+        reveal(pruvo_xml_spec::names::p_name_char);
     }
     lemma_firsts_star_cat(ad, close_l(), space(), sp_gt_c(), sp_gt_c());
     lemma_firsts_cat(cat(star(ad), close_l()), f, sp_gt_c());
@@ -273,8 +273,8 @@ pub proof fn lemma_ad_ex(q: Lang, w: Seq<u32>) -> (nm: Seq<u32>)
 {
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
-    let i = pruvo_spec::interp::entities::lemma_mid(p_s(), cat(q, rest_l()), w, 0, n);
-    let j = pruvo_spec::interp::entities::lemma_mid(q, rest_l(), w, i, n);
+    let i = pruvo_xml_spec::interp::entities::lemma_mid(p_s(), cat(q, rest_l()), w, 0, n);
+    let j = pruvo_xml_spec::interp::entities::lemma_mid(q, rest_l(), w, i, n);
     let nm = w.subrange(i, j);
     let none = Seq::<Seq<u32>>::empty();
     assert(t_lang(q, whole())(nm, seq![nm]));
@@ -307,8 +307,8 @@ pub proof fn lemma_ad_lit(a: Seq<u32>, w: Seq<u32>)
     let q = p_name_grammar();
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
-    let i = pruvo_spec::interp::entities::lemma_mid(p_s(), cat(lit(a), rest_l()), w, 0, n);
-    let j = pruvo_spec::interp::entities::lemma_mid(lit(a), rest_l(), w, i, n);
+    let i = pruvo_xml_spec::interp::entities::lemma_mid(p_s(), cat(lit(a), rest_l()), w, 0, n);
+    let j = pruvo_xml_spec::interp::entities::lemma_mid(lit(a), rest_l(), w, i, n);
     let nm = w.subrange(i, j);
     assert(nm == a);
     let none = Seq::<Seq<u32>>::empty();
@@ -422,24 +422,24 @@ proof fn lemma_al_in(q: Lang, e: Lang, h: Seq<u32>, nme: Seq<u32>, w: Seq<u32>, 
 #[verifier::rlimit(400)]
 proof fn lemma_q_trace(d: Seq<u32>) -> (o2: Seq<Seq<u32>>)
     requires
-        pruvo_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(d),
+        pruvo_xml_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(d),
     ensures
         al_t(ns_p_qname())(d, o2),
         all_in(ns_p_qname(), o2),
 {
-    use pruvo_spec::interp::entities::lemma_mid;
+    use pruvo_xml_spec::interp::entities::lemma_mid;
     hide(al_t);
     hide(ad_t);
     let q = ns_p_qname();
     let nn = p_name_grammar();
     let len = d.len() as int;
     crate::nsatt::lemma_att_forms(true);
-    assert(pruvo_spec::interp::nsnames::qm(true) == q);
-    assert(pruvo_spec::interp::nsnames::ncm(true) == nn);
+    assert(pruvo_xml_spec::interp::nsnames::qm(true) == q);
+    assert(pruvo_xml_spec::interp::nsnames::ncm(true) == nn);
     assert(crate::nsatt::td_l(nn) == type_default());
     lemma_att_def_parts();
     let adq = cat(p_s(), cat(q, rest_l()));
-    assert(pruvo_spec::nsnames::att_def_n(q, nn) == adq);
+    assert(pruvo_xml_spec::nsnames::att_def_n(q, nn) == adq);
     assert(d.subrange(0, len) =~= d);
     let i1 = lemma_mid(lit(str("<!ATTLIST")), cat(p_s(), cat(q, crate::seq::star_then(adq, crate::decls::close_gt_l()))), d, 0, len);
     let i2 = lemma_mid(p_s(), cat(q, crate::seq::star_then(adq, crate::decls::close_gt_l())), d, i1, len);
@@ -457,20 +457,20 @@ proof fn lemma_q_trace(d: Seq<u32>) -> (o2: Seq<Seq<u32>>)
 #[verifier::rlimit(400)]
 proof fn lemma_n_trace(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, v: Seq<u32>) -> (r: (Seq<Seq<u32>>, int))
     requires
-        pruvo_spec::defaults::attlist_default(d, n, a, v),
+        pruvo_xml_spec::defaults::attlist_default(d, n, a, v),
     ensures
         al_t(p_name_grammar())(d, r.0),
         0 <= r.1 < r.0.len(),
         r.0[r.1] == a,
 {
-    use pruvo_spec::interp::entities::lemma_mid;
-    use pruvo_spec::normalize::att_def_for;
+    use pruvo_xml_spec::interp::entities::lemma_mid;
+    use pruvo_xml_spec::normalize::att_def_for;
     hide(al_t);
     hide(ad_t);
     let nn = p_name_grammar();
     let len = d.len() as int;
     lemma_att_def_parts();
-    let (p, e, t) = pruvo_spec::interp::defaults::lemma_default_positions(d, n, a, v);
+    let (p, e, t) = pruvo_xml_spec::interp::defaults::lemma_default_positions(d, n, a, v);
     let pre = d.subrange(0, p);
     let pl = pre.len() as int;
     assert(pre.subrange(0, pl) =~= pre);
@@ -505,8 +505,8 @@ proof fn lemma_n_trace(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, v: Seq<u32>) -> (r
 /// `QName`.**
 pub proof fn lemma_default_qname(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, v: Seq<u32>)
     requires
-        pruvo_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(d),
-        pruvo_spec::defaults::attlist_default(d, n, a, v),
+        pruvo_xml_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(d),
+        pruvo_xml_spec::defaults::attlist_default(d, n, a, v),
     ensures
         ns_p_qname()(a),
 {
@@ -529,26 +529,26 @@ pub proof fn lemma_default_qname(d: Seq<u32>, n: Seq<u32>, a: Seq<u32>, v: Seq<u
 #[verifier::rlimit(80)]
 pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
     requires
-        pruvo_spec::interp::unique::atoms_ok(x, b),
+        pruvo_xml_spec::interp::unique::atoms_ok(x, b),
         crate::gebinds::al(x, b, k, i),
-        star(alt(pruvo_spec::dtd::p_markupdecl(), p_s()))(x.subrange(0, i)),
+        star(alt(pruvo_xml_spec::dtd::p_markupdecl(), p_s()))(x.subrange(0, i)),
         0 <= kk && kk + 1 < b.len(),
         i <= b[kk],
         p_attlist_decl()(x.subrange(b[kk], b[kk + 1])),
         in_star(
             alt(
-                pruvo_spec::nsnames::markupdecl_n(ns_p_qname(), p_name_grammar()),
-                alt(pruvo_spec::nsnames::pe_reference_n(p_name_grammar()), p_s()),
+                pruvo_xml_spec::nsnames::markupdecl_n(ns_p_qname(), p_name_grammar()),
+                alt(pruvo_xml_spec::nsnames::pe_reference_n(p_name_grammar()), p_s()),
             ),
             x.subrange(i, x.len() as int),
         ),
     ensures
-        pruvo_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(x.subrange(b[kk], b[kk + 1])),
+        pruvo_xml_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(x.subrange(b[kk], b[kk + 1])),
     decreases b[kk] - i,
 {
-    use pruvo_spec::dtd::p_markupdecl;
-    use pruvo_spec::nsnames::{markupdecl_n, pe_reference_n, attlist_decl_n};
-    use pruvo_spec::interp::unique::space_atom;
+    use pruvo_xml_spec::dtd::p_markupdecl;
+    use pruvo_xml_spec::nsnames::{markupdecl_n, pe_reference_n, attlist_decl_n};
+    use pruvo_xml_spec::interp::unique::space_atom;
     hide(p_markupdecl);
     hide(p_s);
     let q = ns_p_qname();
@@ -557,12 +557,12 @@ pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
     let e = b[kk + 1];
     let pc = alt(markupdecl_n(q, nn), alt(pe_reference_n(nn), p_s()));
     let ms = alt(p_markupdecl(), p_s());
-    pruvo_spec::interp::unique::lemma_atom(x, b, kk);
-    pruvo_spec::interp::unique::lemma_atom_bounds(x, b, kk + 1);
-    pruvo_spec::interp::unique::lemma_atom(x, b, k);
-    pruvo_spec::interp::unique::lemma_atom_bounds(x, b, k);
+    pruvo_xml_spec::interp::unique::lemma_atom(x, b, kk);
+    pruvo_xml_spec::interp::unique::lemma_atom_bounds(x, b, kk + 1);
+    pruvo_xml_spec::interp::unique::lemma_atom(x, b, k);
+    pruvo_xml_spec::interp::unique::lemma_atom_bounds(x, b, k);
     let wa = x.subrange(p, e);
-    pruvo_spec::interp::unique::lemma_markupdecl_prefixes();
+    pruvo_xml_spec::interp::unique::lemma_markupdecl_prefixes();
     reveal(p_markupdecl);
     assert(p_markupdecl()(wa));
     assert(wa[0] == x[p] && wa[1] == x[p + 1] && wa[2] == x[p + 2]);
@@ -577,13 +577,13 @@ pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
     assert(w[0] == x[i]);
     crate::nsdtd::lemma_md_sub(true);
     crate::nsdtd::lemma_wpe_sub();
-    assert(pruvo_spec::interp::nsnames::qm(true) == q && pruvo_spec::interp::nsnames::ncm(true) == nn);
+    assert(pruvo_xml_spec::interp::nsnames::qm(true) == q && pruvo_xml_spec::interp::nsnames::ncm(true) == nn);
     if pe_reference_n(nn)(w) {
         crate::gebinds::lemma_no_peref(x, b, k, i, j);
     }
     if p_s()(w) {
         reveal(p_s);
-        pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
         assert(j <= p) by {
             if j > p {
                 assert(w[p - i] == x[p]);
@@ -593,7 +593,7 @@ pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
         assert(markupdecl_n(q, nn)(w));
         assert(p_markupdecl()(w));
         if i == p {
-            pruvo_spec::interp::unique::lemma_aligned(x, b, p, j);
+            pruvo_xml_spec::interp::unique::lemma_aligned(x, b, p, j);
             let kw = choose|kw: int| 0 <= kw && kw + 1 < b.len() && b[kw] == p && #[trigger] b[kw + 1] == j;
             if kw < kk {
                 crate::atroots::lemma_b_mono(x, b, kw, kk);
@@ -607,7 +607,7 @@ pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
             return;
         }
         // A declaration from before `p` ends by `p`.
-        pruvo_spec::interp::unique::lemma_aligned(x, b, i, j);
+        pruvo_xml_spec::interp::unique::lemma_aligned(x, b, i, j);
         let kw = choose|kw: int| 0 <= kw && kw + 1 < b.len() && b[kw] == i && #[trigger] b[kw + 1] == j;
         assert(kw < kk) by {
             if kw >= kk {
@@ -622,9 +622,9 @@ pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
     }
     assert(ms(w));
     crate::gebinds::lemma_star_one(ms, w);
-    let k1 = pruvo_spec::interp::unique::lemma_walk_to(x, b, k, i, j);
+    let k1 = pruvo_xml_spec::interp::unique::lemma_walk_to(x, b, k, i, j);
     assert(x.subrange(0, i) + w =~= x.subrange(0, j));
-    pruvo_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
+    pruvo_xml_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
     lemma_n_walk(x, b, k1, j, kk);
 }
 
@@ -633,19 +633,19 @@ pub proof fn lemma_n_walk(x: Seq<u32>, b: Seq<int>, k: int, i: int, kk: int)
 #[verifier::rlimit(60)]
 pub proof fn lemma_att_at_n(o: Seq<u32>, p: int, e: int)
     requires
-        pruvo_spec::interp::dfltlegal::decls(o),
+        pruvo_xml_spec::interp::dfltlegal::decls(o),
         crate::atroots::att_at(o, p, e),
-        pruvo_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(o),
+        pruvo_xml_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(o),
     ensures
-        pruvo_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(o.subrange(p, e)),
+        pruvo_xml_spec::nsnames::attlist_decl_n(ns_p_qname(), p_name_grammar())(o.subrange(p, e)),
 {
-    hide(pruvo_spec::dtd::p_markupdecl);
-    let b = pruvo_spec::interp::dfltlegal::lemma_decls_atoms(o);
-    reveal(pruvo_spec::interp::dfltlegal::decls);
+    hide(pruvo_xml_spec::dtd::p_markupdecl);
+    let b = pruvo_xml_spec::interp::dfltlegal::lemma_decls_atoms(o);
+    reveal(pruvo_xml_spec::interp::dfltlegal::decls);
     crate::atroots::lemma_att_lt(o.subrange(p, e));
-    pruvo_spec::interp::unique::lemma_aligned(o, b, p, e);
+    pruvo_xml_spec::interp::unique::lemma_aligned(o, b, p, e);
     let kk = choose|kk: int| 0 <= kk && kk + 1 < b.len() && b[kk] == p && #[trigger] b[kk + 1] == e;
-    pruvo_spec::interp::unique::lemma_atom(o, b, 0);
+    pruvo_xml_spec::interp::unique::lemma_atom(o, b, 0);
     assert(o.subrange(0, 0) =~= Seq::<u32>::empty());
     assert(o.subrange(0, o.len() as int) =~= o);
     lemma_n_walk(o, b, 0, 0, kk);
@@ -659,22 +659,22 @@ pub proof fn lemma_att_at_n(o: Seq<u32>, p: int, e: int)
 #[verifier::rlimit(60)]
 pub proof fn lemma_defaults_qnames(t: Seq<u32>, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>)
     requires
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(x0),
-        pruvo_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(pruvo_spec::params::dtd_text(t, x0)),
-        pruvo_spec::defaults::has_default(pruvo_spec::params::doc_standalone(t), x0, n, a),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(x0),
+        pruvo_xml_spec::nsnames::decls_n(ns_p_qname(), p_name_grammar())(pruvo_xml_spec::params::dtd_text(t, x0)),
+        pruvo_xml_spec::defaults::has_default(pruvo_xml_spec::params::doc_standalone(t), x0, n, a),
     ensures
         ns_p_qname()(a),
 {
-    use pruvo_spec::params::{dtd_read, dtd_roots};
-    hide(pruvo_spec::nsnames::decls_n);
-    hide(pruvo_spec::nsnames::attlist_decl_n);
-    hide(pruvo_spec::defaults::attlist_default);
-    let sa = pruvo_spec::params::doc_standalone(t);
-    let (kd, v) = choose|k: int, v: Seq<u32>| #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v);
+    use pruvo_xml_spec::params::{dtd_read, dtd_roots};
+    hide(pruvo_xml_spec::nsnames::decls_n);
+    hide(pruvo_xml_spec::nsnames::attlist_decl_n);
+    hide(pruvo_xml_spec::defaults::attlist_default);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
+    let (kd, v) = choose|k: int, v: Seq<u32>| #[trigger] pruvo_xml_spec::defaults::att_default_of(sa, x0, n, a, k, v);
     let rs = dtd_roots(sa, x0);
     assert(dtd_read(sa, x0) is Ok);
     let o = dtd_read(sa, x0)->Ok_0;
-    assert(pruvo_spec::params::dtd_text(t, x0) == o);
+    assert(pruvo_xml_spec::params::dtd_text(t, x0) == o);
     crate::atroots::lemma_dtd_roots_list(sa, x0);
     let r = rs[kd];
     let p = r.0.len() as int;

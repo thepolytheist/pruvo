@@ -91,7 +91,7 @@
 
 - `MEventX` and `NameX` change two field types. Code that builds them wraps values in an `Rc`;
   code that reads them is mostly unchanged, since `Rc` dereferences to the value.
-- The model a caller holds is smaller, and freeing it is cheaper. Callers of `pruvo-ffi-core`
+- The model a caller holds is smaller, and freeing it is cheaper. Callers of `pruvo-xml-ffi-core`
   read the same tree as before.
 - AGENTS.md's layout rows for `formats/xml/parser/` and `formats/xml/ffi/` describe the sharing when PR 2 lands.
 

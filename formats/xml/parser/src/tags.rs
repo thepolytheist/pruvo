@@ -9,36 +9,36 @@ use crate::atts::{att_ok, atts_tile, bd};
 use crate::lex::{cost_ok, longest_run, one_end};
 use crate::lex::{has_at, rec_att_value, rec_name, run_end};
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_att_value, space};
+use pruvo_xml_spec::common::{p_att_value, space};
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_attribute, p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_attribute, p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::lemma_attribute_det;
+use pruvo_xml_spec::interp::content::lemma_attribute_det;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::lemma_tags_det;
+use pruvo_xml_spec::interp::content::lemma_tags_det;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::s_attr;
+use pruvo_xml_spec::interp::content::s_attr;
 #[cfg(verus_only)]
-use pruvo_spec::interp::ends::lemma_star_append;
+use pruvo_xml_spec::interp::ends::lemma_star_append;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right, lemma_plus_class};
+use pruvo_xml_spec::interp::grammar::{lemma_cat_lit_left, lemma_cat_lit_right, lemma_plus_class};
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog_layout::{first_nonspace, lemma_eq_then, starts_nonspace};
+use pruvo_xml_spec::interp::prolog_layout::{first_nonspace, lemma_eq_then, starts_nonspace};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, det, det2, firsts, lemma_literals_det, quote_c};
+use pruvo_xml_spec::interp::unique::{anything, det, det2, firsts, lemma_literals_det, quote_c};
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_eq;
+use pruvo_xml_spec::prolog::p_eq;
 use vstd::prelude::*;
 
 verus! {

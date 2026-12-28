@@ -38,29 +38,29 @@ use crate::xresult::XGraph;
 #[cfg(verus_only)]
 use crate::xresult::xgraph_ok;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::element::{content_with, etag_named, p_element, wfc_element_type_match};
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::element::{content_with, etag_named, p_element, wfc_element_type_match};
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{doc_split_raw, element_refs, ref_path, rt_of};
+use pruvo_xml_spec::expansion::{doc_split_raw, element_refs, ref_path, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::reach_from;
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::reach_from;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_text;
+use pruvo_xml_spec::params::dtd_text;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{entities_element_type_match, reaches};
+use pruvo_xml_spec::tree::{entities_element_type_match, reaches};
 use vstd::prelude::*;
 
 verus! {
@@ -206,8 +206,8 @@ pub proof fn lemma_wrap_etm(r: Seq<u32>, ev: Event)
     assert(!empty);
     assert(j == 3);
     assert(w[2] == 0x3E);
-    assert(!pruvo_spec::names::name_char()(0x3E)) by {
-        reveal(pruvo_spec::names::p_name_char);
+    assert(!pruvo_xml_spec::names::name_char()(0x3E)) by {
+        reveal(pruvo_xml_spec::names::p_name_char);
     }
     assert(ne == 2);
     assert(w.subrange(1, 2) =~= name_a());
@@ -240,7 +240,7 @@ pub fn content_etm(Ghost(r): Ghost<Seq<u32>>, x: &RtW) -> (res: (bool, Ghost<nat
         proof {
             crate::typematch::lemma_etm_sub();
             crate::seq::lemma_content_with_sub(etm(), p_element());
-            assert(pruvo_spec::element::p_content() == pruvo_spec::element::content_with(p_element()));
+            assert(pruvo_xml_spec::element::p_content() == pruvo_xml_spec::element::content_with(p_element()));
         }
         return (false, Ghost(1));
     }
@@ -494,7 +494,7 @@ pub open spec fn etm_cost(el: int, lg: int, w: int, n: int) -> int {
 #[verifier::spinoff_prover]
 pub proof fn lemma_etm_split(s: Seq<u32>, t: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<RefT>)
     requires
-        t == pruvo_spec::normalize::le_norm(s),
+        t == pruvo_xml_spec::normalize::le_norm(s),
         doc_split_raw(t, x, i, j),
         p_element()(t.subrange(i, j)),
         element_refs()(t.subrange(i, j), ns),
@@ -517,7 +517,7 @@ pub proof fn lemma_etm_split(s: Seq<u32>, t: Seq<u32>, x: Seq<u32>, i: int, j: i
                 <= k < ns2.len() && reaches(dtd_text(t, x0), ns2[k].0, ns2[k].1, false, n) && rt_of(dtd_text(t, x0), n, r) implies content_with(
             wfc_element_type_match(),
         )(r) by {
-            pruvo_spec::interp::split::lemma_doc_split_unique(t, x, i, j, x0, i2, j2);
+            pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, x, i, j, x0, i2, j2);
             assert(x0 == x && i2 == i && j2 == j);
             crate::docroots::lemma_element_refs_unique(t.subrange(i, j), ns, ns2);
             assert(ns2 == ns);
@@ -551,7 +551,7 @@ pub fn etm_stage(
     Ghost(s0): Ghost<Seq<u32>>,
 ) -> (r: (bool, Ghost<nat>))
     requires
-        t@ == pruvo_spec::normalize::le_norm(s0),
+        t@ == pruvo_xml_spec::normalize::le_norm(s0),
         skeleton_ok(t@, *s),
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o, d),

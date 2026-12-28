@@ -13,14 +13,14 @@ use crate::nstag::{atts_ok, decl_cost, tab_ok, uids_ok, vals_ok};
 use crate::nsuniq::{UMAX, key_cost, ksz};
 #[cfg(verus_only)]
 use crate::sortnames::{clog, sort_bound, wrange};
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::namespaces::Binding;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::namespaces::Binding;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{decls_of, ns_p_qname, nsc_check, prefix_declared};
+use pruvo_xml_spec::namespaces::{decls_of, ns_p_qname, nsc_check, prefix_declared};
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -86,7 +86,7 @@ fn unique_at(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX], G
         e == envv(tb.u@, tb.v@, env@),
         atts_ok(tb, attxs(atts@)),
     ensures
-        r.0 == pruvo_spec::namespaces::nsc_attributes_unique_at(e, n, attxs(atts@)),
+        r.0 == pruvo_xml_spec::namespaces::nsc_attributes_unique_at(e, n, attxs(atts@)),
         r.1@ <= key_cost(tb.v@.len() as nat, attxs(atts@), atts@.len() as int) + sort_bound(
             (ksz(attxs(atts@), atts@.len() as int) + 2 * atts@.len()) as nat,
             atts@.len(),
@@ -98,7 +98,7 @@ fn unique_at(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX], G
     hide(uids_ok);
     hide(crate::nsuniq::keys_ok);
     hide(crate::atts::names_distinct);
-    hide(pruvo_spec::namespaces::nsc_attributes_unique_at);
+    hide(pruvo_xml_spec::namespaces::nsc_attributes_unique_at);
     hide(key_cost);
     hide(ksz);
     hide(sort_bound);
@@ -171,9 +171,9 @@ pub fn start_tag(
     hide(uids_ok);
     hide(decls_of);
     hide(prefix_declared);
-    hide(pruvo_spec::namespaces::nsc_reserved_at);
-    hide(pruvo_spec::namespaces::nsc_no_prefix_undeclaring_at);
-    hide(pruvo_spec::namespaces::nsc_attributes_unique_at);
+    hide(pruvo_xml_spec::namespaces::nsc_reserved_at);
+    hide(pruvo_xml_spec::namespaces::nsc_no_prefix_undeclaring_at);
+    hide(pruvo_xml_spec::namespaces::nsc_attributes_unique_at);
     hide(decl_cost);
     hide(key_cost);
     hide(ksz);
@@ -229,7 +229,7 @@ pub fn start_tag(
     {
         let q = &atts[i].0;
         proof {
-            assert(a[i as int] == pruvo_spec::interp::attrs::attx(atts@[i as int]));
+            assert(a[i as int] == pruvo_xml_spec::interp::attrs::attx(atts@[i as int]));
             assert(a[i as int].name == q@);
             assert(ns_p_qname()(q@)) by {
                 reveal(atts_ok);
@@ -248,7 +248,7 @@ pub fn start_tag(
     // names, no two of the tag's names can have the same expanded name.
     let (ok3, Ghost(c3)) = if atts.len() < 2 {
         proof {
-            reveal(pruvo_spec::namespaces::nsc_attributes_unique_at);
+            reveal(pruvo_xml_spec::namespaces::nsc_attributes_unique_at);
         }
         (true, Ghost(0nat))
     } else if ut.v.is_empty() {
@@ -263,10 +263,10 @@ pub fn start_tag(
         unique_at(tb, ut, env.as_slice(), cur.as_slice(), atts, Ghost(n@), Ghost(e2))
     };
     proof {
-        assert(nsc_check(0)(e2, n@, a) == pruvo_spec::namespaces::nsc_reserved_at(e2, n@, a));
-        assert(nsc_check(1)(e2, n@, a) == pruvo_spec::namespaces::nsc_prefix_declared_at(e2, n@, a));
-        assert(nsc_check(2)(e2, n@, a) == pruvo_spec::namespaces::nsc_no_prefix_undeclaring_at(e2, n@, a));
-        assert(nsc_check(3)(e2, n@, a) == pruvo_spec::namespaces::nsc_attributes_unique_at(e2, n@, a));
+        assert(nsc_check(0)(e2, n@, a) == pruvo_xml_spec::namespaces::nsc_reserved_at(e2, n@, a));
+        assert(nsc_check(1)(e2, n@, a) == pruvo_xml_spec::namespaces::nsc_prefix_declared_at(e2, n@, a));
+        assert(nsc_check(2)(e2, n@, a) == pruvo_xml_spec::namespaces::nsc_no_prefix_undeclaring_at(e2, n@, a));
+        assert(nsc_check(3)(e2, n@, a) == pruvo_xml_spec::namespaces::nsc_attributes_unique_at(e2, n@, a));
         assert(ok0 == (r0 && !crate::nsptab::xp(n@)));
         assert(env@.len() - mark <= l);
         reveal(tag_cost);

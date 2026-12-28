@@ -15,13 +15,13 @@ use crate::nstag::tab_ok;
 use crate::sortnames::nm;
 #[cfg(verus_only)]
 use crate::theorems::{nbs_size, opt_len};
-use pruvo_spec::interp::namespaces::BS;
+use pruvo_xml_spec::interp::namespaces::BS;
 #[cfg(verus_only)]
-use pruvo_spec::interp::namespaces::{nbs_v, ov};
+use pruvo_xml_spec::interp::namespaces::{nbs_v, ov};
 #[cfg(verus_only)]
-use pruvo_spec::model::NamespaceBinding;
+use pruvo_xml_spec::model::NamespaceBinding;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{Binding, in_scope};
+use pruvo_xml_spec::namespaces::{Binding, in_scope};
 use vstd::prelude::*;
 
 verus! {

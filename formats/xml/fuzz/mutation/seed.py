@@ -6,7 +6,7 @@ corpus directory, one file per distinct document, named by its SHA-256. Needs th
 (`scripts/fetch-xmlts.sh`).
 
 With --limit SECONDS, each document is first timed through the release `suite_check` (build it
-with `cargo build --release -p pruvo-oracle --example suite_check`). A document the checker takes
+with `cargo build --release -p pruvo-xml-oracle --example suite_check`). A document the checker takes
 longer than SECONDS on goes to the slow directory (default: corpus/slow next to this script)
 instead: libFuzzer stops at the first seed that exceeds its -timeout.
 
@@ -41,7 +41,7 @@ def main():
     p.add_argument("--slow", default=str(HERE / "corpus" / "slow"))
     a = p.parse_args()
     if a.limit is not None and not CHECKER.exists():
-        sys.exit(f"{CHECKER} is missing: cargo build --release -p pruvo-oracle --example suite_check")
+        sys.exit(f"{CHECKER} is missing: cargo build --release -p pruvo-xml-oracle --example suite_check")
     out, slow = pathlib.Path(a.out), pathlib.Path(a.slow)
     if a.limit is not None and out.resolve() == slow.resolve():
         sys.exit(f"--slow {a.slow} is the corpus directory: choose another")

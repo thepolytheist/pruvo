@@ -18,16 +18,16 @@ use crate::nstag::{tab_ok, uids_ok};
 use crate::nsuniq::UMAX;
 #[cfg(verus_only)]
 use crate::sortnames::nm;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::namespaces::ev_ok;
+use pruvo_xml_spec::interp::namespaces::ev_ok;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{Binding, ElemCheck, decls_of, nsc_check, qnames_check, root_env};
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::namespaces::{Binding, ElemCheck, decls_of, nsc_check, qnames_check, root_env};
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -53,7 +53,7 @@ pub open spec fn tabs_ok(t: &NsTabs, e: Seq<TEvent>) -> bool {
     &&& k_ok(&t.k)
     &&& tabs_have(&t.tb, &t.ut, e)
     &&& t.xid < t.tb.v@.len()
-    &&& nm(t.tb.u@, t.tb.v@, t.xid as int) == pruvo_spec::grammar::str("xml")
+    &&& nm(t.tb.u@, t.tb.v@, t.xid as int) == pruvo_xml_spec::grammar::str("xml")
     &&& t.ut.v@.len() > 0 ==> t.uid < t.ut.v@.len() && nm(t.ut.u@, t.ut.v@, t.uid as int) == t.k.xml_ns@
 }
 
@@ -105,7 +105,7 @@ proof fn lemma_esz_vsz(e: Seq<TEvent>, i: int)
 }
 
 /// The attributes weigh no less with their values.
-proof fn lemma_asz_avsz(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
+proof fn lemma_asz_avsz(a: Seq<pruvo_xml_spec::tree::RawAttribute>, k: int)
     ensures
         crate::nsptab::asz(a, k) <= crate::nsptab::avsz(a, k),
     decreases k,
@@ -273,7 +273,7 @@ pub fn ns_tables(v: &[EventX]) -> (r: (NsTabs, Ghost<nat>))
     };
     proof {
         reveal_strlit("xml");
-        assert(nm(tb.u@, tb.v@, xid as int) == pruvo_spec::grammar::str("xml"));
+        assert(nm(tb.u@, tb.v@, xid as int) == pruvo_xml_spec::grammar::str("xml"));
         crate::sortnames::lemma_clog_mono(tb.v@.len() as nat, n);
         assert(c7 <= (crate::sortnames::clog(n) + 1) * 7 + 1) by (nonlinear_arith)
             requires
@@ -288,7 +288,7 @@ pub fn ns_tables(v: &[EventX]) -> (r: (NsTabs, Ghost<nat>))
 }
 
 /// **The scope a pass starts from**: `xml` bound at the root, every other prefix unbound.
-pub fn ns_state(t: &NsTabs, Ghost(e): Ghost<Seq<pruvo_spec::interp::content::Event>>) -> (r: (Vec<Bx>, Vec<usize>, Ghost<nat>))
+pub fn ns_state(t: &NsTabs, Ghost(e): Ghost<Seq<pruvo_xml_spec::interp::content::Event>>) -> (r: (Vec<Bx>, Vec<usize>, Ghost<nat>))
     requires
         tabs_ok(t, e),
     ensures
@@ -332,7 +332,7 @@ pub fn ns_state(t: &NsTabs, Ghost(e): Ghost<Seq<pruvo_spec::interp::content::Eve
 }
 
 /// `ev_ok` at a start tag: the check of the tag in its scope, then the rest in that scope.
-pub proof fn lemma_ev_start(c: ElemCheck, e: Seq<Binding>, mk: Seq<nat>, s: Seq<TEvent>, n: Seq<u32>, a: Seq<pruvo_spec::tree::RawAttribute>)
+pub proof fn lemma_ev_start(c: ElemCheck, e: Seq<Binding>, mk: Seq<nat>, s: Seq<TEvent>, n: Seq<u32>, a: Seq<pruvo_xml_spec::tree::RawAttribute>)
     requires
         s.len() > 0,
         s[0] == TEvent::Start(n, a),
@@ -393,7 +393,7 @@ pub open spec fn verdicts(f: (bool, bool, bool, bool), all: Seq<TEvent>, i: int,
 }
 
 /// An attribute list is no longer than it weighs.
-pub proof fn lemma_alen(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
+pub proof fn lemma_alen(a: Seq<pruvo_xml_spec::tree::RawAttribute>, k: int)
     requires
         0 <= k <= a.len(),
     ensures
@@ -499,7 +499,7 @@ pub fn nsc_pass(v: &[EventX], t: &NsTabs) -> (r: NscOut)
         proof {
             assert(s.subrange(1, s.len() as int) =~= s1);
             assert(s[0] == all[i as int]);
-            assert(all[i as int] == pruvo_spec::interp::build::ev_view(v@[i as int]));
+            assert(all[i as int] == pruvo_xml_spec::interp::build::ev_view(v@[i as int]));
             assert(vsz(all, i + 1) >= vsz(all, i as int) + 1);
             assert(vsz(all, i + 1) <= w) by {
                 lemma_vsz_mono(all, i + 1, len);
@@ -507,7 +507,7 @@ pub fn nsc_pass(v: &[EventX], t: &NsTabs) -> (r: NscOut)
         }
         match &v[i] {
             EventX::Start(n, a) => {
-                let ghost ra = pruvo_spec::interp::attrs::attxs(a@);
+                let ghost ra = pruvo_xml_spec::interp::attrs::attxs(a@);
                 let ghost e2 = e + decls_of(ra);
                 proof {
                     assert(s[0] == TEvent::Start(n@, ra));
@@ -516,7 +516,7 @@ pub fn nsc_pass(v: &[EventX], t: &NsTabs) -> (r: NscOut)
                     lemma_ev_start(nsc_check(1), e, mk, s, n@, ra);
                     lemma_ev_start(nsc_check(2), e, mk, s, n@, ra);
                     lemma_ev_start(nsc_check(3), e, mk, s, n@, ra);
-                    assert(pruvo_spec::namespaces::qnames_at(e2, n@, ra));
+                    assert(pruvo_xml_spec::namespaces::qnames_at(e2, n@, ra));
                     assert(crate::nstag::atts_ok(tb, ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
@@ -625,29 +625,29 @@ pub proof fn lemma_vsz_mono(e: Seq<TEvent>, i: int, j: int)
 }
 
 /// The verdict over a tree's events is the tree's (`interp::namespaces::lemma_ev_elem`).
-pub proof fn lemma_ev_tree(c: ElemCheck, all: Seq<TEvent>, e: pruvo_spec::tree::RawElement)
+pub proof fn lemma_ev_tree(c: ElemCheck, all: Seq<TEvent>, e: pruvo_xml_spec::tree::RawElement)
     requires
-        all == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
+        all == pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)),
     ensures
-        ev_ok(c, root_env(), Seq::empty(), all) == pruvo_spec::namespaces::elem_all(c, root_env(), e),
+        ev_ok(c, root_env(), Seq::empty(), all) == pruvo_xml_spec::namespaces::elem_all(c, root_env(), e),
 {
-    pruvo_spec::interp::namespaces::lemma_ev_elem(c, root_env(), Seq::empty(), e, Seq::empty());
+    pruvo_xml_spec::interp::namespaces::lemma_ev_elem(c, root_env(), Seq::empty(), e, Seq::empty());
     assert(all + Seq::<TEvent>::empty() =~= all);
     reveal_with_fuel(ev_ok, 1);
 }
 
 /// **The first namespace constraint the tree `e` breaks** (`namespaces::nsc_violation`), from its
 /// events `v`, when its names are `QName`s (`namespaces::tree_qnames`).
-pub fn nsc_violation_of(v: &[EventX], t: &NsTabs, Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: (Option<Rule>, Ghost<nat>, Ghost<nat>, Ghost<nat>))
+pub fn nsc_violation_of(v: &[EventX], t: &NsTabs, Ghost(e): Ghost<pruvo_xml_spec::tree::RawElement>) -> (r: (Option<Rule>, Ghost<nat>, Ghost<nat>, Ghost<nat>))
     requires
-        evv(v@) == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
-        pruvo_spec::namespaces::tree_qnames(e),
+        evv(v@) == pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)),
+        pruvo_xml_spec::namespaces::tree_qnames(e),
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
         tabs_ok(t, evv(v@)),
         t.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
         t.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
     ensures
-        r.0 == pruvo_spec::namespaces::nsc_violation(e),
+        r.0 == pruvo_xml_spec::namespaces::nsc_violation(e),
         r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.1@ <= state_cost(vsz(evv(v@), v@.len() as int)) + wk(r.2@, r.3@, evv(v@), v@.len() as int) + 1,

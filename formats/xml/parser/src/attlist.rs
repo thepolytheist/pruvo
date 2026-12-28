@@ -22,25 +22,25 @@ use crate::lex::{has_at, rec_att_value, rec_name, run_end};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::*;
+use pruvo_xml_spec::attlist::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_nmtoken;
+use pruvo_xml_spec::common::p_nmtoken;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_att_value, p_s, space};
+use pruvo_xml_spec::common::{p_att_value, p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
-use pruvo_spec::interp::names::is_name_start_char;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, firsts, lemma_literals_det, quote_c};
+use pruvo_xml_spec::interp::unique::{anything, firsts, lemma_literals_det, quote_c};
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 use vstd::prelude::*;
 
 verus! {

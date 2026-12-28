@@ -8,15 +8,15 @@
 
 mod common;
 
-use pruvo_parser::bind::{NONE, Tree, bind_read};
-use pruvo_parser::declchecks::{GraphRef, doc_declared};
-use pruvo_parser::entdecl::find_pos;
-use pruvo_parser::gerts::{ge_names, ge_rts};
-use pruvo_parser::getab::GeTab;
-use pruvo_parser::rgraph::build_graph;
-use pruvo_parser::rtrefs::Spans;
-use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
-use pruvo_spec::interp::refscan::{ScX, element_refs_of, rt_refs_of};
+use pruvo_xml::bind::{NONE, Tree, bind_read};
+use pruvo_xml::declchecks::{GraphRef, doc_declared};
+use pruvo_xml::entdecl::find_pos;
+use pruvo_xml::gerts::{ge_names, ge_rts};
+use pruvo_xml::getab::GeTab;
+use pruvo_xml::rgraph::build_graph;
+use pruvo_xml::rtrefs::Spans;
+use pruvo_xml_spec::interp::entities::{declared_names_of, internal_entities_of};
+use pruvo_xml_spec::interp::refscan::{ScX, element_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
@@ -61,9 +61,9 @@ fn declared(t: &[u32], at: (usize, usize), sp: &Spans, tr: &Tree, ge: &GeTab) ->
 /// Ours and the spec's, for the document `t`; `None` when it is not a document or its internal
 /// subset breaks WFC PEs in Internal Subset.
 fn both(t: &[u32]) -> Option<(bool, bool)> {
-    let (s, _) = pruvo_parser::document::rec_document(t);
+    let (s, _) = pruvo_xml::document::rec_document(t);
     let s = s?;
-    let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
+    let sa = s.xml_end > 0 && pruvo_xml::entexempt::xml_standalone(t, s.xml_end).0;
     let x: &[u32] = match s.doctype.as_ref().and_then(|d| d.subset.as_ref()) {
         Some(sub) => &t[sub.start..sub.end],
         None => &[],
@@ -74,7 +74,7 @@ fn both(t: &[u32]) -> Option<(bool, bool)> {
     }
     let (i, j) = (s.body.el_start, s.body.el_end);
     // The element's spans, which `docroots::doc_roots` hands on in the parser.
-    let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
+    let (sp, _) = pruvo_xml::rtrefs::scan_p(&t[i..j], ScX::Content, false);
     // With the graph over the DTD as read, as the parser hands it on: read again when Bind bound
     // each entity to the subset's own declaration.
     let ours = declared(t, (i, j), &sp, &out.tr, &out.ge);
@@ -172,8 +172,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut broken) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(ok) = agree(&t) {
                 seen += 1;
                 if !ok {

@@ -1,11 +1,11 @@
 //! The checked entry point refuses exactly what decision 0022 puts outside `parse`, and otherwise
 //! gives `parse`'s outcome.
 
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
-use pruvo_spec::interp::outcome::OutcomeX;
-use pruvo_xml::entry::{
+use pruvo_xml_ffi::entry::{
     BudgetField, MAX_BUDGET, MAX_INPUT_LEN, SizeError, check_sizes, parse_checked,
 };
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET};
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 
 fn kind(r: &OutcomeX) -> String {
     match r {
@@ -135,7 +135,7 @@ fn within_limits_it_is_parse() {
     ] {
         let got = parse_checked(x, DEFAULT_BUDGET).expect("within limits");
         assert_eq!(kind(&got), want);
-        let (direct, _) = pruvo_parser::parse::parse(x, DEFAULT_BUDGET);
+        let (direct, _) = pruvo_xml::parse::parse(x, DEFAULT_BUDGET);
         assert_eq!(kind(&got), kind(&direct));
     }
 }

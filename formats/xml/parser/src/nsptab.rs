@@ -8,13 +8,13 @@ use crate::badnames::Names;
 use crate::entdecl::in_list;
 #[cfg(verus_only)]
 use crate::sortnames::{lex_le, nm, sort_bound, sorted_perm, spans_ok, w1, wrange, wsum};
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -225,14 +225,14 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
     {
         let ghost ei = e[i as int];
         proof {
-            assert(ei == pruvo_spec::interp::build::ev_view(v@[i as int]));
+            assert(ei == pruvo_xml_spec::interp::build::ev_view(v@[i as int]));
         }
         let ghost cs = cost;
         if let EventX::Start(_, a) = &v[i] {
             {
                 let ghost ra = ei->Start_1;
                 proof {
-                    assert(ra == pruvo_spec::interp::attrs::attxs(a@));
+                    assert(ra == pruvo_xml_spec::interp::attrs::attxs(a@));
                 }
                 let mut k: usize = 0;
                 while k < a.len()
@@ -243,7 +243,7 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                         ei == e[i as int],
                         ei is Start,
                         ra == ei->Start_1,
-                        ra == pruvo_spec::interp::attrs::attxs(a@),
+                        ra == pruvo_xml_spec::interp::attrs::attxs(a@),
                         k <= a@.len(),
                         spans_ok(u@, sp@, 0, sp@.len() as int),
                         pt_has(u@, sp@, e, i as int),
@@ -257,7 +257,7 @@ pub fn prefix_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                 {
                     let n = &a[k].0;
                     proof {
-                        assert(ra[k as int] == pruvo_spec::interp::attrs::attx(a@[k as int]));
+                        assert(ra[k as int] == pruvo_xml_spec::interp::attrs::attx(a@[k as int]));
                         assert(ra[k as int].name == n@);
                     }
                     if n.len() >= 6 && n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && n[5] == 0x3A {
@@ -402,14 +402,14 @@ pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
     {
         let ghost ei = e[i as int];
         proof {
-            assert(ei == pruvo_spec::interp::build::ev_view(v@[i as int]));
+            assert(ei == pruvo_xml_spec::interp::build::ev_view(v@[i as int]));
         }
         let ghost cs = cost;
         if let EventX::Start(_, a) = &v[i] {
             {
                 let ghost ra = ei->Start_1;
                 proof {
-                    assert(ra == pruvo_spec::interp::attrs::attxs(a@));
+                    assert(ra == pruvo_xml_spec::interp::attrs::attxs(a@));
                 }
                 let mut k: usize = 0;
                 while k < a.len()
@@ -420,7 +420,7 @@ pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                         ei == e[i as int],
                         ei is Start,
                         ra == ei->Start_1,
-                        ra == pruvo_spec::interp::attrs::attxs(a@),
+                        ra == pruvo_xml_spec::interp::attrs::attxs(a@),
                         k <= a@.len(),
                         spans_ok(u@, sp@, 0, sp@.len() as int),
                         vt_has(u@, sp@, e, i as int),
@@ -435,7 +435,7 @@ pub fn value_spans(v: &[EventX]) -> (r: (Vec<u32>, Vec<Att>, Ghost<nat>))
                     let n = &a[k].0;
                     let val = &a[k].1;
                     proof {
-                        assert(ra[k as int] == pruvo_spec::interp::attrs::attx(a@[k as int]));
+                        assert(ra[k as int] == pruvo_xml_spec::interp::attrs::attx(a@[k as int]));
                         assert(ra[k as int].name == n@ && ra[k as int].value == val@);
                     }
                     if n.len() >= 5 && n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && (n.len() == 5 || n[5] == 0x3A) {

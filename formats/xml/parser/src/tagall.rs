@@ -12,12 +12,12 @@ use crate::tagatts::{no_spec, specs_ok};
 use crate::tagdflt::{dlist_ok, snames};
 #[cfg(verus_only)]
 use crate::tagparts::{aval, pairs, tps};
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::{attx, attxs};
-use pruvo_spec::tree::TreeCtx;
+use pruvo_xml_spec::interp::attrs::{attx, attxs};
+use pruvo_xml_spec::tree::TreeCtx;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, tag_attributes, tag_parts_t};
+use pruvo_xml_spec::tree::{RawAttribute, tag_attributes, tag_parts_t};
 use vstd::prelude::*;
 
 verus! {
@@ -95,9 +95,9 @@ pub proof fn lemma_tag_ok(
     ensures
         tag_attributes(ctx, t.subrange(i, j), t.subrange(i + 1, m), attxs(so + dlo)),
 {
-    hide(pruvo_spec::tree::specified_att);
-    hide(pruvo_spec::tree::defaulted_att);
-    hide(pruvo_spec::tree::default_at);
+    hide(pruvo_xml_spec::tree::specified_att);
+    hide(pruvo_xml_spec::tree::defaulted_att);
+    hide(pruvo_xml_spec::tree::default_at);
     let n = t.subrange(i + 1, m);
     let ps = tps(t, i, m, v, lo, hi);
     let ats = attxs(so + dlo);
@@ -110,7 +110,7 @@ pub proof fn lemma_tag_ok(
     let mm = hi - lo;
     let sp = snames(t, v, lo, hi);
     assert(ats.len() == so.len() + dlo.len());
-    assert forall|q: int| 0 <= q < mm implies pruvo_spec::tree::specified_att(ctx, n, ps[1 + 2 * q], ps[2 + 2 * q], #[trigger] ats[q]) by {
+    assert forall|q: int| 0 <= q < mm implies pruvo_xml_spec::tree::specified_att(ctx, n, ps[1 + 2 * q], ps[2 + 2 * q], #[trigger] ats[q]) by {
         assert(ats[q] == attx(so[q]));
         assert(ps[1 + 2 * q] == att_name(t, v[lo + q]) && ps[2 + 2 * q] == aval(t, v[lo + q]));
     }
@@ -121,11 +121,11 @@ pub proof fn lemma_tag_ok(
     assert forall|q: int| 0 <= q < ks.len() implies !sp.contains(#[trigger] ats[mm + q].name) by {
         assert(ats[mm + q] == ds[q]);
     }
-    assert forall|q: int| 0 <= q < ks.len() implies #[trigger] pruvo_spec::tree::defaulted_att(ctx, n, ats[mm + q].name, ks[q], ats[mm + q])
-        && pruvo_spec::tree::default_at(ctx, n, ats[mm + q].name, ks[q], pos[q]) by {
+    assert forall|q: int| 0 <= q < ks.len() implies #[trigger] pruvo_xml_spec::tree::defaulted_att(ctx, n, ats[mm + q].name, ks[q], ats[mm + q])
+        && pruvo_xml_spec::tree::default_at(ctx, n, ats[mm + q].name, ks[q], pos[q]) by {
         assert(ats[mm + q] == ds[q]);
     }
-    assert forall|a: Seq<u32>| pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|q: int|
+    assert forall|a: Seq<u32>| pruvo_xml_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|q: int|
         0 <= q < ks.len() && #[trigger] ats[mm + q].name == a by {
         let q = choose|q: int| 0 <= q < ds.len() && #[trigger] ds[q].name == a;
         assert(ats[mm + q] == ds[q]);
@@ -145,19 +145,19 @@ pub proof fn lemma_tag_none_spec(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: S
         forall|ats: Seq<RawAttribute>| !#[trigger] tag_attributes(ctx, t.subrange(i, j), t.subrange(i + 1, m), ats),
 {
     hide(tag_parts_t);
-    hide(pruvo_spec::tree::defaulted_att);
-    hide(pruvo_spec::tree::default_at);
-    hide(pruvo_spec::defaults::has_default);
+    hide(pruvo_xml_spec::tree::defaulted_att);
+    hide(pruvo_xml_spec::tree::default_at);
+    hide(pruvo_xml_spec::defaults::has_default);
     let n = t.subrange(i + 1, m);
     crate::tagparts::lemma_tag_parts(t, i, m, v, lo, hi, cl, j);
     lemma_specified(t, i, m, v, lo, hi);
     assert forall|ats: Seq<RawAttribute>| !#[trigger] tag_attributes(ctx, t.subrange(i, j), n, ats) by {
         if tag_attributes(ctx, t.subrange(i, j), n, ats) {
-            let (ps, ks, pos) = pruvo_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
-            pruvo_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, tps(t, i, m, v, lo, hi));
+            let (ps, ks, pos) = pruvo_xml_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
+            pruvo_xml_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, tps(t, i, m, v, lo, hi));
             let q = z - lo;
             assert(ps[1 + 2 * q] == att_name(t, v[lo + q]));
-            assert(pruvo_spec::tree::specified_att(ctx, n, att_name(t, v[z]), aval(t, v[z]), ats[q]));
+            assert(pruvo_xml_spec::tree::specified_att(ctx, n, att_name(t, v[z]), aval(t, v[z]), ats[q]));
         }
     }
 }
@@ -167,7 +167,7 @@ pub proof fn lemma_tag_none_spec(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: S
 #[verifier::rlimit(200)]
 proof fn lemma_body_dlist(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<RawAttribute>, ps: Seq<Seq<u32>>, ks: Seq<int>, pos: Seq<int>)
     requires
-        pruvo_spec::interp::attrs::ta_body(ctx, tag, n, ats, ps, ks, pos),
+        pruvo_xml_spec::interp::attrs::ta_body(ctx, tag, n, ats, ps, ks, pos),
     ensures
         dlist_ok(
             ctx,
@@ -178,16 +178,16 @@ proof fn lemma_body_dlist(ctx: TreeCtx, tag: Seq<u32>, n: Seq<u32>, ats: Seq<Raw
             pos,
         ),
 {
-    hide(pruvo_spec::tree::specified_att);
-    hide(pruvo_spec::tree::defaulted_att);
-    hide(pruvo_spec::tree::default_at);
-    hide(pruvo_spec::defaults::has_default);
+    hide(pruvo_xml_spec::tree::specified_att);
+    hide(pruvo_xml_spec::tree::defaulted_att);
+    hide(pruvo_xml_spec::tree::default_at);
+    hide(pruvo_xml_spec::defaults::has_default);
     hide(tag_parts_t);
     let mm = ((ps.len() - 1) / 2) as int;
     let sp = Seq::new(mm as nat, |q: int| ps[1 + 2 * q]);
     let ds = ats.subrange(mm, ats.len() as int);
     assert forall|q: int| 0 <= q < ds.len() implies #[trigger] ds[q] == ats[mm + q] by {}
-    assert forall|a: Seq<u32>| pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|q: int|
+    assert forall|a: Seq<u32>| pruvo_xml_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|q: int|
         0 <= q < ds.len() && #[trigger] ds[q].name == a by {
         let q = choose|q: int| 0 <= q < ks.len() && #[trigger] ats[mm + q].name == a;
         assert(ds[q] == ats[mm + q]);
@@ -206,7 +206,7 @@ pub proof fn lemma_tag_none_dflt(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: S
         forall|ats: Seq<RawAttribute>| !#[trigger] tag_attributes(ctx, t.subrange(i, j), t.subrange(i + 1, m), ats),
 {
     hide(dlist_ok);
-    hide(pruvo_spec::interp::attrs::ta_body);
+    hide(pruvo_xml_spec::interp::attrs::ta_body);
     let n = t.subrange(i + 1, m);
     assert(lo <= hi) by {
         reveal(crate::atts::atts_tile);
@@ -215,11 +215,11 @@ pub proof fn lemma_tag_none_dflt(ctx: TreeCtx, t: Seq<u32>, i: int, m: int, v: S
     lemma_specified(t, i, m, v, lo, hi);
     assert forall|ats: Seq<RawAttribute>| !#[trigger] tag_attributes(ctx, t.subrange(i, j), n, ats) by {
         if tag_attributes(ctx, t.subrange(i, j), n, ats) {
-            let (ps, ks, pos) = pruvo_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
+            let (ps, ks, pos) = pruvo_xml_spec::interp::attrs::lemma_ta_witness(ctx, t.subrange(i, j), n, ats);
             assert(tag_parts_t()(t.subrange(i, j), ps)) by {
-                reveal(pruvo_spec::interp::attrs::ta_body);
+                reveal(pruvo_xml_spec::interp::attrs::ta_body);
             }
-            pruvo_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, tps(t, i, m, v, lo, hi));
+            pruvo_xml_spec::interp::tags::lemma_tag_parts_unique(t.subrange(i, j), ps, tps(t, i, m, v, lo, hi));
             lemma_body_dlist(ctx, t.subrange(i, j), n, ats, ps, ks, pos);
         }
     }
@@ -236,7 +236,7 @@ proof fn lemma_no_group(o: Seq<u32>, ctx: TreeCtx, dg: Seq<BGroup>, vals: Seq<Op
 {
     let e = Seq::<RawAttribute>::empty();
     assert(attxs(Seq::<AttX>::empty()) =~= e);
-    assert forall|a: Seq<u32>| pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|q: int|
+    assert forall|a: Seq<u32>| pruvo_xml_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|q: int|
         0 <= q < e.len() && #[trigger] e[q].name == a by {
         assert(crate::firstdef::in_groups(o, dg, n, a));
         let (q, x) = choose|q: int, x: int|
@@ -287,7 +287,7 @@ proof fn lemma_dgroup(
         crate::tagdflt::dgroup_ok(o, ctx, n, snames(t, v, lo, hi), dg[gi].atts@, ordl, mk, vals, kp),
 {
     hide(crate::dntab::dentry_ok);
-    hide(pruvo_spec::defaults::has_default);
+    hide(pruvo_xml_spec::defaults::has_default);
     let gav = dg[gi].atts@;
     let sp = snames(t, v, lo, hi);
     assert forall|x: int| 0 <= x < gav.len() implies #[trigger] mk[x] == sp.contains(att_name(o, gav[x])) by {
@@ -303,7 +303,7 @@ proof fn lemma_dgroup(
     ) by {
         assert(gav[x] == dg[gi].atts@[x]);
     }
-    assert forall|a: Seq<u32>| #[trigger] pruvo_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) implies exists|x: int|
+    assert forall|a: Seq<u32>| #[trigger] pruvo_xml_spec::defaults::has_default(ctx.sa, ctx.x0, n, a) implies exists|x: int|
         0 <= x < gav.len() && att_name(o, #[trigger] gav[x]) == a by {
         assert(crate::firstdef::in_groups(o, dg, n, a));
         let (q, x) = choose|q: int, x: int|

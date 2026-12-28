@@ -1,10 +1,10 @@
 //! Tests for XML 1.0 (Fifth Edition) §4.1: [66] CharRef with WFC Legal Character,
 //! [67] Reference, [68] EntityRef, [69] PEReference.
 
-use pruvo_spec::interp::references::{
+use pruvo_xml_spec::interp::references::{
     check_char_ref, is_char_ref, is_entity_ref, is_pe_reference, is_reference,
 };
-use pruvo_spec::rules::{Rule, WfResult};
+use pruvo_xml_spec::rules::{Rule, WfResult};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

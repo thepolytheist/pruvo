@@ -1,11 +1,11 @@
-//! Prints every rule ID of `pruvo_spec::rules::Rule`, one per line, in declaration order: the
+//! Prints every rule ID of `pruvo_xml_spec::rules::Rule`, one per line, in declaration order: the
 //! rule inventory for the coverage reports (`formats/xml/oracle/spike/xmlts_run.py`; plan §5.3, gate G2).
 //!
 //! The list comes from the compiled crate, not from the source text. `index` matches on every
 //! variant, so adding a variant to `Rule` does not compile until it is listed here, and `main`
 //! checks that `rule` and `index` agree before printing anything.
 
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::rules::Rule;
 
 /// The position of each rule in the inventory. Exhaustive: a new variant is a compile error.
 fn index(r: Rule) -> usize {

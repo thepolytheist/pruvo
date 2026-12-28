@@ -11,39 +11,39 @@ use crate::element::{Kind, event_ok, kind_lang};
 #[cfg(verus_only)]
 use crate::pframe::*;
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::{not_lt_amp, p_char_data};
+use pruvo_xml_spec::chardata::{not_lt_amp, p_char_data};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{ref_name, rt_of};
+use pruvo_xml_spec::expansion::{ref_name, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::tag_attributes_l;
+use pruvo_xml_spec::interp::attrs::tag_attributes_l;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{content_has, full_ok, item_hyp, star_has};
+use pruvo_xml_spec::interp::build::{content_has, full_ok, item_hyp, star_has};
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{ecf, elf};
+use pruvo_xml_spec::interp::build::{ecf, elf};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::lemma_item_starts;
+use pruvo_xml_spec::interp::content::lemma_item_starts;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::content_l;
+use pruvo_xml_spec::interp::treel::content_l;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::nodes_at_l;
+use pruvo_xml_spec::interp::treel::nodes_at_l;
 #[cfg(verus_only)]
-use pruvo_spec::names::{p_name_grammar, p_name_start_char};
+use pruvo_xml_spec::names::{p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx, pi_leaf};
+use pruvo_xml_spec::tree::{RawAttribute, RawNode, TreeCtx, pi_leaf};
 use vstd::prelude::*;
 
 verus! {
@@ -58,7 +58,7 @@ proof fn lemma_name_first(nm: Seq<u32>)
         nm.len() >= 1,
         p_name_start_char(nm[0]),
 {
-    pruvo_spec::interp::names::lemma_name_grammar(nm);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(nm);
 }
 
 /// **What an event's first characters are, by its kind.**
@@ -97,9 +97,9 @@ pub proof fn lemma_ev_first(t: Seq<u32>, ev: Event)
         },
         Kind::STag => {
             assert(kind_lang(ev.kind) == p_stag());
-            pruvo_spec::interp::grammar::lemma_cat_lit_left(
+            pruvo_xml_spec::interp::grammar::lemma_cat_lit_left(
                 str("<"),
-                cat(p_name_grammar(), cat(star(cat(pruvo_spec::common::p_s(), pruvo_spec::element::p_attribute())), cat(opt(pruvo_spec::common::p_s()), lit(str(">"))))),
+                cat(p_name_grammar(), cat(star(cat(pruvo_xml_spec::common::p_s(), pruvo_xml_spec::element::p_attribute())), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">"))))),
                 w,
             );
             assert(w.subrange(0, 1)[0] == w[0]);
@@ -108,9 +108,9 @@ pub proof fn lemma_ev_first(t: Seq<u32>, ev: Event)
         },
         Kind::EmptyTag => {
             assert(kind_lang(ev.kind) == p_empty_elem_tag());
-            pruvo_spec::interp::grammar::lemma_cat_lit_left(
+            pruvo_xml_spec::interp::grammar::lemma_cat_lit_left(
                 str("<"),
-                cat(p_name_grammar(), cat(star(cat(pruvo_spec::common::p_s(), pruvo_spec::element::p_attribute())), cat(opt(pruvo_spec::common::p_s()), lit(str("/>"))))),
+                cat(p_name_grammar(), cat(star(cat(pruvo_xml_spec::common::p_s(), pruvo_xml_spec::element::p_attribute())), cat(opt(pruvo_xml_spec::common::p_s()), lit(str("/>"))))),
                 w,
             );
             assert(w.subrange(0, 1)[0] == w[0]);
@@ -119,9 +119,9 @@ pub proof fn lemma_ev_first(t: Seq<u32>, ev: Event)
         },
         Kind::ETag => {
             assert(kind_lang(ev.kind) == p_etag());
-            pruvo_spec::interp::grammar::lemma_cat_lit_left(
+            pruvo_xml_spec::interp::grammar::lemma_cat_lit_left(
                 str("</"),
-                cat(p_name_grammar(), cat(opt(pruvo_spec::common::p_s()), lit(str(">")))),
+                cat(p_name_grammar(), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">")))),
                 w,
             );
             assert(w.subrange(0, 2)[0] == w[0] && w.subrange(0, 2)[1] == w[1]);
@@ -163,7 +163,7 @@ pub proof fn lemma_align(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, ev: Event, 
     ensures
         ev.kind != Kind::CharData && ev.kind != Kind::ETag,
         ev.kind != Kind::STag ==> ev.end == k2,
-        ev.kind == Kind::Ref ==> (p_char_ref()(s.subrange(ev.start as int, k2)) && pruvo_spec::references::wfc_legal_character(
+        ev.kind == Kind::Ref ==> (p_char_ref()(s.subrange(ev.start as int, k2)) && pruvo_xml_spec::references::wfc_legal_character(
             s.subrange(ev.start as int, k2),
         )) || (p_entity_ref()(s.subrange(ev.start as int, k2)) && nodes_at_l(ctx, fa, f)(ref_name(s.subrange(ev.start as int, k2)), o)),
         ev.kind == Kind::EmptyTag ==> exists|n: Seq<u32>, a: Seq<RawAttribute>|
@@ -175,7 +175,7 @@ pub proof fn lemma_align(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, ev: Event, 
     hide(tag_attributes_l);
     let i = ev.start as int;
     lemma_ev_first(s, ev);
-    pruvo_spec::interp::build::lemma_item_hyp(ctx, fa, f, s, i, hi, k2, d, o);
+    pruvo_xml_spec::interp::build::lemma_item_hyp(ctx, fa, f, s, i, hi, k2, d, o);
     let w = s.subrange(i, k2);
     match ev.kind {
         Kind::CharData => {
@@ -218,17 +218,17 @@ pub proof fn lemma_align(ctx: TreeCtx, fa: nat, f: nat, s: Seq<u32>, ev: Event, 
             }
             let el = elf(ctx, fa, f, d);
             assert(el(w, o));
-            pruvo_spec::interp::build::lemma_l_langs(ctx, fa, f, d);
-            assert(pruvo_spec::element::element_at(d)(w));
-            assert(pruvo_spec::element::p_element()(w));
+            pruvo_xml_spec::interp::build::lemma_l_langs(ctx, fa, f, d);
+            assert(pruvo_xml_spec::element::element_at(d)(w));
+            assert(pruvo_xml_spec::element::p_element()(w));
             crate::document::lemma_element_head(w);
             assert(w[1] == s[i + 1]);
             if ev.kind == Kind::ETag {
                 lemma_slash_no_name();
                 assert(false);
             }
-            pruvo_spec::interp::build::lemma_elf_one(ctx, fa, f, d, w, o);
-            pruvo_spec::interp::build::lemma_element_cases(ctx, fa, f, d, s, i, k2, o[0]);
+            pruvo_xml_spec::interp::build::lemma_elf_one(ctx, fa, f, d, w, o);
+            pruvo_xml_spec::interp::build::lemma_element_cases(ctx, fa, f, d, s, i, k2, o[0]);
             if p_empty_elem_tag()(w) {
                 if ev.kind == Kind::STag {
                     assert(!p_empty_elem_tag()(s.subrange(i, k2)));
@@ -274,7 +274,7 @@ pub proof fn lemma_cd_align(t: Seq<u32>, evs: Seq<Event>, b: int, e: int, q: int
     let k = ev.start as int;
     assert(event_ok(t, ev));
     lemma_ev_first(t, ev);
-    pruvo_spec::interp::content::lemma_char_data_run();
+    pruvo_xml_spec::interp::content::lemma_char_data_run();
     let w = t.subrange(k, qq);
     assert forall|x: int| k <= x < qq implies not_lt_amp()(#[trigger] t[x]) by {
         assert(w[x - k] == t[x]);
@@ -361,7 +361,7 @@ pub proof fn lemma_etag_first(w: Seq<u32>)
     ensures
         w.len() >= 1 && w[0] == 0x3C,
 {
-    pruvo_spec::interp::build::lemma_etag_lt(w);
+    pruvo_xml_spec::interp::build::lemma_etag_lt(w);
 }
 
 /// **The character data after an item, as `take_cd` takes it**: the frame then reads on from
@@ -428,7 +428,7 @@ pub proof fn lemma_begin_ok(g: G, fr: Fr)
     let w = tx(g, fr.ti);
     lemma_text(g, fr.ti);
     let j0 = lemma_first_lt(w, fr.lo, fr.hi);
-    pruvo_spec::interp::build::lemma_content_start(g.ctx, g.fa, fr.f, w, fr.lo, fr.hi, j0);
+    pruvo_xml_spec::interp::build::lemma_content_start(g.ctx, g.fa, fr.f, w, fr.lo, fr.hi, j0);
     assert(rest_ok(g, fr, j0));
 }
 
@@ -441,32 +441,32 @@ pub proof fn lemma_rt_elem(ctx: TreeCtx, fa: nat, f: nat, d: nat, r: Seq<u32>, o
     requires
         content_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(r, o),
     ensures
-        pruvo_spec::element::p_element()(crate::rtrefs::wrap(r)),
+        pruvo_xml_spec::element::p_element()(crate::rtrefs::wrap(r)),
         content_has(ctx, fa, f, crate::rtrefs::wrap(r), 3, crate::rtrefs::wrap(r).len() - 4),
 {
     let w = crate::rtrefs::wrap(r);
     let n = w.len() as int;
     let ec = ecf(ctx, fa, f);
     let el = elf(ctx, fa, f, d);
-    let e = pruvo_spec::element::element_at(d);
-    pruvo_spec::interp::build::lemma_l_langs(ctx, fa, f, d);
-    assert(pruvo_spec::interp::content::tl(ec, p_entity_ref())) by {
+    let e = pruvo_xml_spec::element::element_at(d);
+    pruvo_xml_spec::interp::build::lemma_l_langs(ctx, fa, f, d);
+    assert(pruvo_xml_spec::interp::content::tl(ec, p_entity_ref())) by {
         assert forall|x: Seq<u32>, y: Seq<RawNode>| #[trigger] ec(x, y) implies p_entity_ref()(x) by {}
     }
-    pruvo_spec::interp::treetags::lemma_tl_tree_content(ec, el, e);
+    pruvo_xml_spec::interp::treetags::lemma_tl_tree_content(ec, el, e);
     crate::ptrace::lemma_content_is(ec, el);
-    assert(pruvo_spec::element::content_with(e)(r));
+    assert(pruvo_xml_spec::element::content_with(e)(r));
     crate::rtrefs::lemma_open_a();
     crate::rtrefs::lemma_close_a();
     assert(w.subrange(0, 3) =~= crate::rtrefs::open_a());
     let w2 = w.subrange(3, n);
     assert(w2.subrange(0, r.len() as int) =~= r);
     assert(w2.subrange(r.len() as int, w2.len() as int) =~= crate::rtrefs::close_a());
-    assert(cat(pruvo_spec::element::content_with(e), p_etag())(w2));
+    assert(cat(pruvo_xml_spec::element::content_with(e), p_etag())(w2));
     assert(w.subrange(3, n) =~= w2);
-    assert(cat(p_stag(), cat(pruvo_spec::element::content_with(e), p_etag()))(w));
-    assert(pruvo_spec::element::element_at(d + 1) == pruvo_spec::element::element_with(e));
-    assert(pruvo_spec::element::element_at(d + 1)(w));
+    assert(cat(p_stag(), cat(pruvo_xml_spec::element::content_with(e), p_etag()))(w));
+    assert(pruvo_xml_spec::element::element_at(d + 1) == pruvo_xml_spec::element::element_with(e));
+    assert(pruvo_xml_spec::element::element_at(d + 1)(w));
     assert(w.subrange(3, n - 4) =~= r);
     assert(content_l(ecf(ctx, fa, f), elf(ctx, fa, f, d))(w.subrange(3, n - 4), o));
 }
@@ -489,7 +489,7 @@ pub proof fn lemma_at_end(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: i
     hide(g_ok);
     hide(crate::element::tags_atts);
     hide(crate::element::tiles);
-    hide(pruvo_spec::tree::tag_attributes);
+    hide(pruvo_xml_spec::tree::tag_attributes);
     hide(crate::ptree::run_ok);
     hide(hframes);
     let top = fr.last();
@@ -510,7 +510,7 @@ pub proof fn lemma_at_end(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q: i
     let x = w.subrange(top.hi, top.ke);
     reveal_strlit("</");
     assert(str("</") =~= seq![0x3Cu32, 0x2F]);
-    pruvo_spec::interp::grammar::lemma_cat_lit_left(str("</"), cat(p_name_grammar(), cat(opt(pruvo_spec::common::p_s()), lit(str(">")))), x);
+    pruvo_xml_spec::interp::grammar::lemma_cat_lit_left(str("</"), cat(p_name_grammar(), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">")))), x);
     assert(x.subrange(0, 2)[0] == w[top.hi] && x.subrange(0, 2)[1] == w[top.hi + 1]);
     lemma_slash_no_name();
     assert(ev.kind == Kind::ETag);
@@ -537,7 +537,7 @@ pub proof fn lemma_next_item(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q
             &&& after_ok(g, top, k2)
             &&& ev.kind != Kind::CharData && ev.kind != Kind::ETag
             &&& ev.kind != Kind::STag ==> ev.end == k2
-            &&& ev.kind == Kind::Ref ==> (p_char_ref()(w.subrange(top.i, k2)) && pruvo_spec::references::wfc_legal_character(
+            &&& ev.kind == Kind::Ref ==> (p_char_ref()(w.subrange(top.i, k2)) && pruvo_xml_spec::references::wfc_legal_character(
                 w.subrange(top.i, k2),
             )) || (p_entity_ref()(w.subrange(top.i, k2)) && nodes_at_l(g.ctx, g.fa, top.f)(ref_name(w.subrange(top.i, k2)), o))
             &&& ev.kind == Kind::EmptyTag ==> exists|n: Seq<u32>, a: Seq<RawAttribute>|
@@ -555,7 +555,7 @@ pub proof fn lemma_next_item(g: G, out: Seq<EventX>, st: Seq<XF>, fr: Seq<Fr>, q
         assert(pos(g, top.ti, q) == te(g, top.ti));
         assert(false);
     }
-    let (k2, qq, d, o) = pruvo_spec::interp::build::lemma_content_next(g.ctx, g.fa, top.f, w, top.i, top.hi);
+    let (k2, qq, d, o) = pruvo_xml_spec::interp::build::lemma_content_next(g.ctx, g.fa, top.f, w, top.i, top.hi);
     assert(rest_ok(g, top, qq));
     let ev = evs[q];
     assert(event_ok(w, ev));
@@ -745,14 +745,14 @@ pub proof fn lemma_nodes_rt(ctx: TreeCtx, fa: nat, f: nat, n: Seq<u32>, o: Seq<R
 {
     assert(f >= 1);
     let inner = nodes_at_l(ctx, fa, (f - 1) as nat);
-    assert(nodes_at_l(ctx, fa, f) == pruvo_spec::interp::treel::nodes_with_l(ctx, fa, inner));
+    assert(nodes_at_l(ctx, fa, f) == pruvo_xml_spec::interp::treel::nodes_with_l(ctx, fa, inner));
     let r2 = choose|r2: Seq<u32>|
-        rt_of(ctx.x, n, r2) && pruvo_spec::interp::treel::content_t_l(ctx, fa, pruvo_spec::tree::ref_nodes(inner))(r2, o);
-    pruvo_spec::interp::entities::lemma_rt_of_unique(ctx.x, n, r, r2);
+        rt_of(ctx.x, n, r2) && pruvo_xml_spec::interp::treel::content_t_l(ctx, fa, pruvo_xml_spec::tree::ref_nodes(inner))(r2, o);
+    pruvo_xml_spec::interp::entities::lemma_rt_of_unique(ctx.x, n, r, r2);
     let d = choose|d: nat|
         #[trigger] content_l(
-            pruvo_spec::tree::ref_nodes(inner),
-            pruvo_spec::interp::treel::element_at_l(ctx, fa, pruvo_spec::tree::ref_nodes(inner), d),
+            pruvo_xml_spec::tree::ref_nodes(inner),
+            pruvo_xml_spec::interp::treel::element_at_l(ctx, fa, pruvo_xml_spec::tree::ref_nodes(inner), d),
         )(r, o);
     assert(content_l(ecf(ctx, fa, (f - 1) as nat), elf(ctx, fa, (f - 1) as nat, d))(r, o));
 }
@@ -794,7 +794,7 @@ pub proof fn lemma_h_push_ref(g: G, st: Seq<XF>, fr: Seq<Fr>, q: usize, x: XF, n
     hide(g_ok);
     hide(crate::element::tags_atts);
     hide(crate::element::tiles);
-    hide(pruvo_spec::tree::tag_attributes);
+    hide(pruvo_xml_spec::tree::tag_attributes);
     hide(star_has);
     hide(wbase);
     lemma_top_x(g, st, fr);
@@ -827,7 +827,7 @@ pub proof fn lemma_h_pop_ref(g: G, st: Seq<XF>, fr: Seq<Fr>)
     hide(g_ok);
     hide(crate::element::tags_atts);
     hide(crate::element::tiles);
-    hide(pruvo_spec::tree::tag_attributes);
+    hide(pruvo_xml_spec::tree::tag_attributes);
     hide(star_has);
     hide(wbase);
     lemma_top_x(g, st, fr);
@@ -871,7 +871,7 @@ pub proof fn lemma_root_ok(g: G) -> (r: int)
     hide(crate::element::tags_atts);
     hide(crate::element::tiles);
     hide(nodes_at_l);
-    hide(pruvo_spec::interp::treel::element_at_l);
+    hide(pruvo_xml_spec::interp::treel::element_at_l);
     let (d, x) = choose|d: nat, x: RawNode| #[trigger] elf(g.ctx, g.fa, g.f0, d)(g.t.subrange(g.i0, g.e0), seq![x]);
     lemma_text(g, 0);
     let ev = g.evs0[0];
@@ -880,13 +880,13 @@ pub proof fn lemma_root_ok(g: G) -> (r: int)
     }
     lemma_ev_first(g.t, ev);
     let w = g.t.subrange(g.i0, g.e0);
-    pruvo_spec::interp::build::lemma_l_langs(g.ctx, g.fa, g.f0, d);
-    assert(pruvo_spec::element::p_element()(w));
+    pruvo_xml_spec::interp::build::lemma_l_langs(g.ctx, g.fa, g.f0, d);
+    assert(pruvo_xml_spec::element::p_element()(w));
     crate::document::lemma_element_head(w);
     assert(w[0] == g.t[g.i0] && w[1] == g.t[g.i0 + 1]);
     lemma_slash_no_name();
     assert(ev.kind == Kind::STag || ev.kind == Kind::EmptyTag);
-    pruvo_spec::interp::build::lemma_element_cases(g.ctx, g.fa, g.f0, d, g.t, g.i0, g.e0, x);
+    pruvo_xml_spec::interp::build::lemma_element_cases(g.ctx, g.fa, g.f0, d, g.t, g.i0, g.e0, x);
     if p_empty_elem_tag()(w) {
         if ev.kind == Kind::STag {
             assert(!p_empty_elem_tag()(g.t.subrange(g.i0, g.e0)));

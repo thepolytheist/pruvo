@@ -29,24 +29,24 @@ use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
 use crate::theorems::tree_sum;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
-use pruvo_spec::expansion::{Budget, ExpansionResult};
+use pruvo_xml_spec::element::p_element;
+use pruvo_xml_spec::expansion::{Budget, ExpansionResult};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     budget_lim, doc_split_raw, dtd_fails, dtd_limit, spec_expansion_result,
 };
-use pruvo_spec::interp::params::ReadBX;
+use pruvo_xml_spec::interp::params::ReadBX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::{
+use pruvo_xml_spec::interp::params::{
     lemma_dtd_read_b, lemma_dtd_read_b_cases, mv, rbx_view, read_rule, strip,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::lemma_doc_split_unique;
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::interp::split::lemma_doc_split_unique;
+use pruvo_xml_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::params::{Read, ReadB, doc_standalone, dtd_read, dtd_read_b};
+use pruvo_xml_spec::params::{Read, ReadB, doc_standalone, dtd_read, dtd_read_b};
 #[cfg(verus_only)]
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 

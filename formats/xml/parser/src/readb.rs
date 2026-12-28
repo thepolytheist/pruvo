@@ -10,21 +10,23 @@ use crate::bind::{decl_out, own_run};
 #[cfg(verus_only)]
 use crate::readsplit::lemma_first_space;
 #[cfg(verus_only)]
-use pruvo_spec::common::space;
+use pruvo_xml_spec::common::space;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_markupdecl, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{declares, ires};
+use pruvo_xml_spec::interp::bind::{declares, ires};
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::{lemma_prepend_b, lemma_text_step_b, prepend_b};
+use pruvo_xml_spec::interp::params::{lemma_prepend_b, lemma_text_step_b, prepend_b};
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, first_over, measure_inc, pe_text_rule, read_item_b, read_text_b};
+use pruvo_xml_spec::params::{
+    ReadB, first_over, measure_inc, pe_text_rule, read_item_b, read_text_b,
+};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 #[cfg(verus_only)]
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -64,14 +66,14 @@ pub proof fn lemma_read_spaces_b(
         lemma_prepend_b(Seq::empty(), Seq::empty(), read_text_b(f, sa, lim, pre, own, cut, st, m, u));
     } else {
         lemma_first_space(u);
-        pruvo_spec::interp::fuel::lemma_first_item_ok(u);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(u);
         assert(u.subrange(0, n) =~= u);
         lemma_text_step_b(f, sa, lim, pre, own, cut, st, m, u, 0, 1);
         let it = u.subrange(0, 1);
         assert(it[0] == u[0]);
         crate::bind::lemma_space_item(it);
         let rest = u.subrange(1, n);
-        let own1 = pruvo_spec::interp::params::own_after(st, own, it);
+        let own1 = pruvo_xml_spec::interp::params::own_after(st, own, it);
         assert forall|q: int| 0 <= q < e - 1 implies space()(#[trigger] rest[q]) by {
             assert(rest[q] == u[q + 1]);
         }
@@ -122,25 +124,25 @@ pub proof fn lemma_read_decl_b(
             ),
         ),
 {
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(read_text_b);
     hide(p_markupdecl);
     hide(wfc_pes_in_internal_subset);
     let n = u.len() as int;
     crate::readsplit::lemma_first_decl(u, e);
-    pruvo_spec::interp::fuel::lemma_first_item_ok(u);
+    pruvo_xml_spec::interp::fuel::lemma_first_item_ok(u);
     assert(u.subrange(0, n) =~= u);
     lemma_text_step_b(f, sa, lim, pre, own, cut, st, m, u, 0, e);
     let d = u.subrange(0, e);
     // A markup declaration starts with `<`, so it is no parameter-entity reference.
     assert(!p_pe_reference()(d)) by {
-        pruvo_spec::interp::unique::lemma_markupdecl_lt(d);
+        pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(d);
         if p_pe_reference()(d) {
-            pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+            pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         }
     }
     assert(read_item_b(f, sa, lim, pre, own, cut, st, m, d) == ReadB::Ok(decl_out(cut, d), cut, m));
-    assert(pruvo_spec::interp::params::own_after(st, own, d) == own_run(st, own, d));
+    assert(pruvo_xml_spec::interp::params::own_after(st, own, d) == own_run(st, own, d));
 }
 
 /// Reading a [69] `PEReference` ending at `e` at the start of `u` reads it as
@@ -171,7 +173,7 @@ pub proof fn lemma_read_peref_b(
 {
     let n = u.len() as int;
     crate::readsplit::lemma_first_peref(u, e);
-    pruvo_spec::interp::fuel::lemma_first_item_ok(u);
+    pruvo_xml_spec::interp::fuel::lemma_first_item_ok(u);
     assert(u.subrange(0, n) =~= u);
     lemma_text_step_b(f, sa, lim, pre, own, cut, st, m, u, 0, e);
 }
@@ -223,7 +225,7 @@ pub proof fn lemma_ref_cases_b(
             }
         }),
 {
-    pruvo_spec::interp::bind::lemma_ires_of(pre, nn);
+    pruvo_xml_spec::interp::bind::lemma_ires_of(pre, nn);
 }
 
 } // verus!

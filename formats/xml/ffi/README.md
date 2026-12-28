@@ -1,13 +1,13 @@
-# pruvo-ffi
+# pruvo-xml-ffi
 
 A libxml2-compatible C interface over the verified parser ([decision
 0023](../docs/0023-c-interface.md)). This crate is outside the proofs: it is trusted,
-kept small, and fuzzed. It builds `libpruvo_xml` (a shared and a static C library); C callers
+kept small, and fuzzed. It builds `libpruvo_xml_ffi` (a shared and a static C library); C callers
 compile against the pinned libxml2 2.15.4 headers and `include/pruvo_xml.h`, and link against it.
 
 ## What is here
 
-The safe parts are in `core/` (`pruvo-ffi-core`), which exports no C function, so that
+The safe parts are in `core/` (`pruvo-xml-ffi-core`), which exports no C function, so that
 `libpruvo_preload` ([decision 0024](../docs/0024-lxml-demo.md), `../preload/`) can use
 them without exporting this library's functions over libxml2's. This crate re-exports them.
 
@@ -37,7 +37,7 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   which only `xmlFreeDoc` frees, while every string an accessor returns is `malloc`'s, so a caller's
   `xmlFree` is right. The fuzz targets build it with
   `default-features = false`, on the system allocator, so AddressSanitizer sees every allocation;
-  `libpruvo_preload` does not use it. A Rust crate that depends on `pruvo-ffi` with its default
+  `libpruvo_preload` does not use it. A Rust crate that depends on `pruvo-xml-ffi` with its default
   features gets mimalloc as its whole program's allocator, and one that declares its own global
   allocator fails to link: such a crate depends on it with `default-features = false`.
 
@@ -47,7 +47,7 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   trees the pinned libxml2 builds), the error-code table (against the codes libxml2 reports), and
   the C functions called from Rust.
 - `tests/layout.rs`: every struct field, struct size and constant against the pinned headers.
-- `tests/c_abi.rs`: C programs. `tests/c/smoke.c` links against `libpruvo_xml`. `tests/c/dump.c`
+- `tests/c_abi.rs`: C programs. `tests/c/smoke.c` links against `libpruvo_xml_ffi`. `tests/c/dump.c`
   is built twice, against libxml2 and against the shim, and dumps each document's tree and the
   accessors' results for the W3C suite in scope and a few namespace documents of its own; the
   dumps must agree but for the differences below and two documents where libxml2 disagrees with
@@ -107,7 +107,7 @@ parser, with `libpruvo_preload` loaded ahead of libxml2 (decision 0025, item 7):
 
 ```bash
 scripts/fetch-libxml2.sh
-cargo build --release -p pruvo-preload
+cargo build --release -p pruvo-xml-preload
 LD_LIBRARY_PATH=formats/xml/ffi/libxml2/lib LD_PRELOAD=$PWD/target/release/libpruvo_preload.so \
   formats/xml/ffi/libxml2/bin/xmllint doc.xml
 ```

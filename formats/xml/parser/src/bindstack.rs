@@ -16,17 +16,17 @@ use crate::bindcache::{cache_ok, chain_ok, keeps, rbound, wt};
 use crate::skeleton::Item;
 use crate::skeleton::Part;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
+use pruvo_xml_spec::grammar::str;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{atoms, ires};
+use pruvo_xml_spec::interp::bind::{atoms, ires};
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{closed, fam, good, stack_ok};
+use pruvo_xml_spec::interp::fuel::{closed, fam, good, stack_ok};
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::prepend;
+use pruvo_xml_spec::interp::params::prepend;
 #[cfg(verus_only)]
-use pruvo_spec::params::{Read, read_text};
+use pruvo_xml_spec::params::{Read, read_text};
 use vstd::prelude::*;
 
 verus! {
@@ -773,8 +773,8 @@ pub proof fn lemma_advance(
         mach_ok(tr, st, ca, fv.update(fv.len() - 1, e), advance(g, w, own2, cost2), ff, sa, tv, nm, fa),
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -799,7 +799,7 @@ pub proof fn lemma_advance(
         reveal(st_ok);
         crate::bindcache::lemma_tables_count(&st0.tb, g.pre, g.own, g.stack, nm, tv);
     }
-    pruvo_spec::interp::params::lemma_prepend(
+    pruvo_xml_spec::interp::params::lemma_prepend(
         gt.acc,
         w,
         read_text(e0.f as nat, sa, g.pre + w, own2, st.cut, g.stack, rest_of(tr, tv, k, q + 1)),
@@ -1013,8 +1013,8 @@ pub(crate) fn m_space(
         r@.cost >= g.cost + 1,
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -1066,10 +1066,10 @@ pub(crate) fn m_space(
         assert(fv2 == fv.update(t as int, e));
         assert(rest_of(tr, tv, k, q) == tk.subrange(it.start as int, n));
         assert(rest_of(tr, tv, k, q + 1) == tk.subrange(it.end as int, n));
-        pruvo_spec::interp::fuel::lemma_good_cat(g.pre, w, fa);
+        pruvo_xml_spec::interp::fuel::lemma_good_cat(g.pre, w, fa);
         crate::bindcache::lemma_cache_step(tr, ca, g.pre, w, st.epoch as nat, st.epoch as nat, st.cut, st.cut, sa, tv, nm, fa);
         crate::bindcache::lemma_chain_grow(g.pre, w, g.stack, tk);
-        pruvo_spec::interp::params::lemma_prepend(
+        pruvo_xml_spec::interp::params::lemma_prepend(
             gt.acc,
             w,
             read_text(e.f as nat, sa, g.pre + w, g2.own, st.cut, g.stack, tk.subrange(it.end as int, n)),
@@ -1155,8 +1155,8 @@ pub(crate) fn m_decl(
         r@.cost >= g.cost + 1,
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -1222,14 +1222,14 @@ pub(crate) fn m_decl(
         assert(fv2 == fv.update(t as int, e));
         assert(rest_of(tr, tv, k, q) == tk.subrange(it.start as int, n));
         assert(rest_of(tr, tv, k, q + 1) == tk.subrange(it.end as int, n));
-        pruvo_spec::interp::fuel::lemma_good_empty(fa);
+        pruvo_xml_spec::interp::fuel::lemma_good_empty(fa);
         if out.len() > 0 {
             assert(out == w);
         }
-        pruvo_spec::interp::fuel::lemma_good_cat(g.pre, out, fa);
+        pruvo_xml_spec::interp::fuel::lemma_good_cat(g.pre, out, fa);
         crate::bindcache::lemma_cache_step(tr, ca, g.pre, out, st0.epoch as nat, st.epoch as nat, st0.cut, st.cut, sa, tv, nm, fa);
         crate::bindcache::lemma_chain_grow(g.pre, out, g.stack, tk);
-        pruvo_spec::interp::params::lemma_prepend(
+        pruvo_xml_spec::interp::params::lemma_prepend(
             gt.acc,
             out,
             read_text(e.f as nat, sa, g.pre + out, g2.own, st.cut, g.stack, tk.subrange(it.end as int, n)),
@@ -1356,8 +1356,8 @@ pub(crate) fn m_unbound(
         r@.cost >= g.cost + 1,
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -1393,10 +1393,10 @@ pub(crate) fn m_unbound(
         assert(rest_of(tr, tv, k, q) == u);
         assert(u.subrange(0, it.end - it.start) =~= d);
         assert(u.subrange(it.end - it.start, u.len() as int) =~= tk.subrange(it.end as int, n));
-        assert(pruvo_spec::references::p_pe_reference()(d)) by {
+        assert(pruvo_xml_spec::references::p_pe_reference()(d)) by {
             reveal(crate::dtree::info_ok);
         }
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         crate::bind::lemma_read_peref(e.f as nat, sa, g.pre, g.own, st.cut, g.stack, u, it.end - it.start);
         assert(tables_ok_of(st, g, nm, tv)) by {
             reveal(st_ok);
@@ -1427,9 +1427,9 @@ pub(crate) fn m_unbound(
         assert(gt.acc + w =~= gt.acc);
         assert(rest_of(tr, tv, k, q + 1) == tk.subrange(it.end as int, n));
         crate::bind::lemma_fam_step(tk, itm(tr, k), q);
-        pruvo_spec::interp::bind::lemma_atoms_empty();
+        pruvo_xml_spec::interp::bind::lemma_atoms_empty();
         crate::bindcache::lemma_cache_step(tr, ca, g.pre, w, st0.epoch as nat, st.epoch as nat, st0.cut, st.cut, sa, tv, nm, fa);
-        pruvo_spec::interp::params::lemma_prepend(
+        pruvo_xml_spec::interp::params::lemma_prepend(
             gt.acc,
             w,
             read_text(e.f as nat, sa, g.pre, g.own, st.cut, g.stack, tk.subrange(it.end as int, n)),
@@ -1498,8 +1498,8 @@ pub(crate) fn m_hit(
         r@.cost >= g.cost + 1,
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -1535,10 +1535,10 @@ pub(crate) fn m_hit(
         assert(rest_of(tr, tv, k, q) == u);
         assert(u.subrange(0, it.end - it.start) =~= d);
         assert(u.subrange(it.end - it.start, u.len() as int) =~= tk.subrange(it.end as int, n));
-        assert(pruvo_spec::references::p_pe_reference()(d)) by {
+        assert(pruvo_xml_spec::references::p_pe_reference()(d)) by {
             reveal(crate::dtree::info_ok);
         }
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         crate::bind::lemma_read_peref(e.f as nat, sa, g.pre, g.own, st.cut, g.stack, u, it.end - it.start);
         assert(tables_ok_of(st, g, nm, tv)) by {
             reveal(st_ok);
@@ -1573,7 +1573,7 @@ pub(crate) fn m_hit(
         assert(rest_of(tr, tv, k, q + 1) == tk.subrange(it.end as int, n));
         crate::bind::lemma_fam_step(tk, itm(tr, k), q);
         assert(it.end - it.start >= 3) by {
-            pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+            pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         }
         assert(st_ok(tr, st, g.pre + w, g.own, g.stack, nm, tv)) by {
             reveal(st_ok);
@@ -1640,8 +1640,8 @@ pub(crate) fn m_ref(
         ) && !is_hit(ca, c as int, old(st)),
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -1677,10 +1677,10 @@ pub(crate) fn m_ref(
         assert(rest_of(tr, tv, k, q) == u);
         assert(u.subrange(0, it.end - it.start) =~= d);
         assert(u.subrange(it.end - it.start, u.len() as int) =~= tk.subrange(it.end as int, n));
-        assert(pruvo_spec::references::p_pe_reference()(d)) by {
+        assert(pruvo_xml_spec::references::p_pe_reference()(d)) by {
             reveal(crate::dtree::info_ok);
         }
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         crate::bind::lemma_read_peref(e.f as nat, sa, g.pre, g.own, st.cut, g.stack, u, it.end - it.start);
         assert(tables_ok_of(st, g, nm, tv)) by {
             reveal(st_ok);
@@ -1709,15 +1709,15 @@ pub(crate) fn m_ref(
     }
     if e.f == 0 {
         proof {
-            pruvo_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fuel);
+            pruvo_xml_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fuel);
         }
         return (MR::Stop(RdX::Fuel), Ghost(g));
     }
     if st.tb.on_st[i] {
         proof {
-            pruvo_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_spec::rules::Rule::WfcNoRecursion));
+            pruvo_xml_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_xml_spec::rules::Rule::WfcNoRecursion));
         }
-        return (MR::Stop(RdX::Fail(pruvo_spec::rules::Rule::WfcNoRecursion)), Ghost(g));
+        return (MR::Stop(RdX::Fail(pruvo_xml_spec::rules::Rule::WfcNoRecursion)), Ghost(g));
     }
     proof {
         crate::bind::lemma_tree_node(tr, tv, nm, c as int);
@@ -1725,7 +1725,7 @@ pub(crate) fn m_ref(
     if !tr.infos[c].ok {
         proof {
             reveal(crate::dtree::info_ok);
-            pruvo_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_spec::params::pe_text_rule(tv[c as int])));
+            pruvo_xml_spec::interp::params::lemma_prepend(gt.acc, Seq::empty(), Read::Fail(pruvo_xml_spec::params::pe_text_rule(tv[c as int])));
         }
         return (MR::Stop(RdX::Fail(crate::dtree::text_rule(&tr.infos[c], Ghost(tv[c as int]), Ghost(tv)))), Ghost(g));
     }
@@ -1806,8 +1806,8 @@ pub proof fn lemma_push_parent(
         }),
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -1847,10 +1847,10 @@ pub proof fn lemma_push_parent(
     assert(rest_of(tr, tv, k, q) == u);
     assert(u.subrange(0, it.end - it.start) =~= d);
     assert(u.subrange(it.end - it.start, u.len() as int) =~= tk.subrange(it.end as int, n));
-    assert(pruvo_spec::references::p_pe_reference()(d)) by {
+    assert(pruvo_xml_spec::references::p_pe_reference()(d)) by {
     reveal(crate::dtree::info_ok);
     }
-    pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+    pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
     crate::bind::lemma_read_peref(p.f as nat, sa, g.pre, g.own, st0.cut, g.stack, u, it.end - it.start);
     assert(tables_ok_of(st0, g, nm, tv)) by {
     reveal(st_ok);
@@ -1997,8 +1997,8 @@ pub proof fn lemma_push_done(
         mach_ok(tr, st, ca, fv2, push_gs(g, *st0, *ca, nm[i as int]), ff, sa, tv, nm, fa),
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -2036,10 +2036,10 @@ pub proof fn lemma_push_done(
     crate::bind::lemma_node_item(tr, tv, nm, k, q);
     crate::bind::lemma_tree_id(tr, tv, nm, k, q);
     assert(rest_of(tr, tv, k, q) == u);
-    assert(pruvo_spec::references::p_pe_reference()(d)) by {
+    assert(pruvo_xml_spec::references::p_pe_reference()(d)) by {
     reveal(crate::dtree::info_ok);
     }
-    pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+    pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
     assert(tables_ok_of(st0, g, nm, tv)) by {
     reveal(st_ok);
     }
@@ -2094,7 +2094,7 @@ pub proof fn lemma_push_done(
         }
     }
     // The top frame's reading.
-    pruvo_spec::interp::params::lemma_prepend(
+    pruvo_xml_spec::interp::params::lemma_prepend(
         Seq::empty(),
         Seq::empty(),
         read_text(ch.f as nat, sa, pre2, g.own, st.cut, s2, tv[c as int]),
@@ -2112,8 +2112,8 @@ pub proof fn lemma_push_done(
         crate::getab::lemma_ge_known(tr.gids@, tr.infos@, st.ge.gk@, st.ge.gq@, st.ge.gnm@, g.pre, sp, tv);
     }
     crate::bindcache::lemma_cache_step(tr, ca, g.pre, sp, st0.epoch as nat, st0.epoch as nat, st0.cut, st0.cut, sa, tv, nm, fa);
-    pruvo_spec::interp::fuel::lemma_good_space(fa);
-    pruvo_spec::interp::fuel::lemma_good_cat(g.pre, sp, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_space(fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_cat(g.pre, sp, fa);
     crate::bindcache::lemma_chain_grow(g.pre, sp, g.stack, tk);
     crate::bindcache::lemma_chain_include(pre2, g.stack, tk, nn, tv[c as int]);
     // The cost.
@@ -2282,8 +2282,8 @@ pub proof fn lemma_pop_entry(
             )
         }),
 {
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_dyn);
     hide(st_ok);
@@ -2571,8 +2571,8 @@ pub proof fn lemma_pop_read(
             &&& node_name(tr, tv, c) == nn
         }),
 {
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -2650,7 +2650,7 @@ pub proof fn lemma_pop_read(
         reveal(ref_rest);
         assert(sp + oi + sp == w);
     }
-    pruvo_spec::interp::params::lemma_prepend(gp.acc, w, read_text(p.f as nat, sa, pp + w, g.own, st0.cut, gp.st, after_of(tr, tv, k, q)));
+    pruvo_xml_spec::interp::params::lemma_prepend(gp.acc, w, read_text(p.f as nat, sa, pp + w, g.own, st0.cut, gp.st, after_of(tr, tv, k, q)));
     assert(pp + w =~= pre2);
     assert(gp2.pre0 + gp2.acc =~= pre2);
     assert(rest_of(tr, tv, k, q + 1) == after_of(tr, tv, k, q));
@@ -2681,8 +2681,8 @@ pub proof fn lemma_pop_read(
         assert(t - 1 > 0 ==> gp2.own0 == g.own);
     }
     lemma_fr_top(tr, fv2, g2.frs, ff, sa, tv, nm, fa, g.own, s2);
-    pruvo_spec::interp::fuel::lemma_good_space(fa);
-    pruvo_spec::interp::fuel::lemma_good_cat(g.pre, sp, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_space(fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_cat(g.pre, sp, fa);
     assert(node_name(tr, tv, c) == nn) by {
         reveal(st_ok);
     }
@@ -2693,7 +2693,7 @@ pub proof fn lemma_pop_read(
     }
     assert(it.end - it.start >= 3) by {
         reveal(crate::dtree::info_ok);
-        pruvo_spec::interp::references::lemma_pe_reference_shape(crate::dtree::sub(tk, it));
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(crate::dtree::sub(tk, it));
     }
     lemma_kset_names(tr, fv, g.frs, ff, sa, tv, nm, fa, g.own, g.stack);
     lemma_stack_prefixes(tr, fv, g.frs, ff, sa, tv, nm, fa, g.own, g.stack);
@@ -2765,8 +2765,8 @@ pub proof fn lemma_pop_tables(
             &&& chain_ok(g2.pre, s2, tv[k])
         }),
 {
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -2947,8 +2947,8 @@ pub proof fn lemma_pop_done(
     ensures
         mach_ok(tr, st, ca, fv2, pop_gs(g), ff, sa, tv, nm, fa),
 {
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_ok);
     hide(fr_dyn);
@@ -3089,8 +3089,8 @@ pub proof fn lemma_cost_now(
         tv.len() > 0,
 {
     hide(read_text);
-    hide(pruvo_spec::params::read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::read_item);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(fr_dyn);
     hide(whole);
@@ -3173,7 +3173,7 @@ pub proof fn lemma_mach_init(
     assert(rest_of(tr, tv, 0, 0) == tv[0]);
     assert(Seq::<Seq<u32>>::empty().subrange(0, 0) =~= Seq::<Seq<u32>>::empty());
     assert(fr_ok(tr, fv, g.frs, 0, ff, sa, tv, nm, fa, g.own, g.stack));
-    pruvo_spec::interp::params::lemma_prepend(Seq::empty(), Seq::empty(), read_text(ff, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), tv[0]));
+    pruvo_xml_spec::interp::params::lemma_prepend(Seq::empty(), Seq::empty(), read_text(ff, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), tv[0]));
     assert(Seq::<u32>::empty() + Seq::<u32>::empty() =~= Seq::<u32>::empty());
     assert(stack_ok(Seq::empty(), fa)) by {
         assert(Seq::<Seq<u32>>::empty().no_duplicates());

@@ -27,35 +27,37 @@ use crate::theorems::{rt_switches, switch_binding_at, switch_bindings};
 #[cfg(verus_only)]
 use crate::toproots::tops;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::entities::ge_decl_def;
+use pruvo_xml_spec::entities::ge_decl_def;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{replacement_text, rt_of};
+use pruvo_xml_spec::expansion::{replacement_text, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
+use pruvo_xml_spec::grammar::str;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, atoms_ok, det2, lemma_markupdecl_det, starts};
+use pruvo_xml_spec::interp::unique::{anything, atoms_ok, det2, lemma_markupdecl_det, starts};
 #[cfg(verus_only)]
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::params::DefaultRoot;
 #[cfg(verus_only)]
-use pruvo_spec::params::any_text;
+use pruvo_xml_spec::params::any_text;
 #[cfg(verus_only)]
-use pruvo_spec::params::{
+use pruvo_xml_spec::params::{
     Read, dtd_read, dtd_read_at, dtd_roots, read_item, read_text, roots_item, roots_text,
 };
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, dtd_read_b, first_item, measure_inc, read_item_b, read_text_b};
+use pruvo_xml_spec::params::{
+    ReadB, dtd_read_b, first_item, measure_inc, read_item_b, read_text_b,
+};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 #[cfg(verus_only)]
 use vstd::set_lib::{lemma_int_range, lemma_len_subset, lemma_map_size, set_int_range};
@@ -86,13 +88,13 @@ pub proof fn lemma_item_out(
 {
     hide(p_pe_reference);
     hide(wfc_pes_in_internal_subset);
-    hide(pruvo_spec::params::pe_rt);
-    hide(pruvo_spec::params::pe_rt_of);
-    hide(pruvo_spec::params::entity_or_attlist_decl);
+    hide(pruvo_xml_spec::params::pe_rt);
+    hide(pruvo_xml_spec::params::pe_rt_of);
+    hide(pruvo_xml_spec::params::entity_or_attlist_decl);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
-            let r = pruvo_spec::params::pe_rt(pre, n);
+        if exists|r: Seq<u32>| pruvo_xml_spec::params::pe_rt_of(pre, n, r) {
+            let r = pruvo_xml_spec::params::pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 let u1 = measure_inc(u, stack.len() + 1, r);
                 lemma_text_out((f - 1) as nat, sa, lim, pre + str(" "), own, cut, stack.push(n), u1, r);
@@ -161,17 +163,17 @@ pub proof fn lemma_roots_item_le(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>,
             <= o.len(),
     decreases f, it.len(), 0nat,
 {
-    hide(pruvo_spec::params::pe_text_rule);
+    hide(pruvo_xml_spec::params::pe_text_rule);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if exists|r: Seq<u32>| pruvo_spec::params::pe_rt_of(pre, n, r) {
-            let r = pruvo_spec::params::pe_rt(pre, n);
+        if exists|r: Seq<u32>| pruvo_xml_spec::params::pe_rt_of(pre, n, r) {
+            let r = pruvo_xml_spec::params::pe_rt(pre, n);
             if f > 0 && !stack.contains(n) && wfc_pes_in_internal_subset()(r) {
                 lemma_roots_text_le((f - 1) as nat, sa, pre + str(" "), own, cut, stack.push(n), r);
                 reveal_strlit(" ");
             }
         }
-    } else if cut && pruvo_spec::params::entity_or_attlist_decl()(it) {
+    } else if cut && pruvo_xml_spec::params::entity_or_attlist_decl()(it) {
     } else if p_attlist_decl()(it) {
         assert(p_markupdecl()(it));
         crate::atroots::lemma_is_attlist(it);
@@ -705,7 +707,7 @@ pub proof fn lemma_per_root(n: nat, tt: nat, m: nat, w: int, d: int, l: nat)
 pub open spec fn xfacts(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -752,7 +754,7 @@ pub open spec fn xfacts(
 pub proof fn lemma_ref_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -819,7 +821,7 @@ pub proof fn lemma_ref_le(
 pub proof fn lemma_decl_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -882,7 +884,7 @@ pub proof fn lemma_decl_le(
 pub proof fn lemma_limits_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -933,7 +935,7 @@ pub proof fn lemma_limits_le(
 
 /// The budgeted reading and Bind (`dtdb::dtdb_cost`).
 #[verifier::spinoff_prover]
-pub proof fn lemma_dtdb_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget, l: nat)
+pub proof fn lemma_dtdb_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget, l: nat)
     requires
         crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)).len() <= t.len(),
         clog(crate::theorems::tree_sum(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)), true)) <= l,
@@ -941,13 +943,13 @@ pub proof fn lemma_dtdb_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_s
         ({
             let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
             let tt = crate::theorems::tree_sum(x, true);
-            crate::dtdb::dtdb_cost(t, s, b) <= 8000 * crate::theorems::bind_work_of(pruvo_spec::params::doc_standalone(t), x)
+            crate::dtdb::dtdb_cost(t, s, b) <= 8000 * crate::theorems::bind_work_of(pruvo_xml_spec::params::doc_standalone(t), x)
                 + 600 * (tt * (l + 1)) + 1300 * tt + 1020 * t.len() + 1000 * b.max_size + 3000 * b.max_count + 12300
         }),
 {
     let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
     let tt = crate::theorems::tree_sum(x, true);
-    let bw = crate::theorems::bind_work_of(pruvo_spec::params::doc_standalone(t), x);
+    let bw = crate::theorems::bind_work_of(pruvo_xml_spec::params::doc_standalone(t), x);
     let sz = x.len() + b.max_size + 3 * b.max_count;
     crate::dtree::lemma_count_le(x);
     lemma_sort3(tt, l);
@@ -963,7 +965,7 @@ pub proof fn lemma_dtdb_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_s
 pub proof fn lemma_xfacts(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -981,7 +983,7 @@ pub proof fn lemma_xfacts(
     ensures
         xfacts(t, s, b, o, d, xg, rg, clog(crate::theorems::tree_sum(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)), true))),
 {
-    hide(pruvo_spec::dtd::p_int_subset);
+    hide(pruvo_xml_spec::dtd::p_int_subset);
     hide(dtd_read_b);
     hide(crate::gepos::gpos_ok);
     hide(crate::rgraph::path_ctx);
@@ -1007,14 +1009,14 @@ pub proof fn lemma_xfacts(
     assert(crate::rgraph::path_ctx(&xg.gr, xg.rts@, &d.ge, o, bs));
     reveal(crate::rgraph::path_ctx);
     lemma_switches_le(xg.rts@, &d.ge, o, bs);
-    lemma_dtd_out(d.sa, pruvo_spec::expansion::budget_lim(b), x);
+    lemma_dtd_out(d.sa, pruvo_xml_spec::expansion::budget_lim(b), x);
     reveal(dtd_read_b);
-    pruvo_spec::interp::params::lemma_dtd_read_b_within(d.sa, pruvo_spec::expansion::budget_lim(b), x);
+    pruvo_xml_spec::interp::params::lemma_dtd_read_b_within(d.sa, pruvo_xml_spec::expansion::budget_lim(b), x);
     if crate::entexempt::skel_sa(t, s) || crate::entexempt::skel_dg(t, s) {
         crate::xresult::lemma_declaring_uncut(t, s);
         crate::kindwalk::lemma_doc_sa(t, s);
         assert(x.subrange(0, x.len() as int) =~= x);
-        assert(pruvo_spec::entities::int_subset_without_pe() == pruvo_spec::grammar::star(crate::entnames::isw_piece()));
+        assert(pruvo_xml_spec::entities::int_subset_without_pe() == pruvo_xml_spec::grammar::star(crate::entnames::isw_piece()));
         crate::entnames::lemma_isw_iff(x, items, 0, x.len() as int);
         crate::toproots::lemma_tops_dtd(d.sa, x, items);
         lemma_tops_refs_le(rs);
@@ -1029,15 +1031,15 @@ pub const XR_C: u64 = 32768;
 /// **The work bound of the expansion stage**, in the shape of T4b's `work_bound` (decisions 0017,
 /// 0019, 0020 and 0021): `XR_C · (n + B + R) · (lg n + 1)` with `n = |t| + max_size + max_count + 1`,
 /// `B` Bind's work and `R` the reference graph's on the document's internal subset.
-pub open spec fn xr_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget) -> nat {
+pub open spec fn xr_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget) -> nat {
     let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let n0 = t.len() + b.max_size as nat + b.max_count as nat + 1;
     XR_C as nat * (n0 + crate::theorems::bind_work_of(sa, x) + crate::theorems::ref_work_of(sa, x, b)) * (lg(n0) + 1)
 }
 
 /// The log of the replacement texts' size is within three times T4b's.
-proof fn lemma_log3(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget)
+proof fn lemma_log3(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget)
     requires
         crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)).len() <= t.len(),
     ensures
@@ -1053,14 +1055,14 @@ proof fn lemma_log3(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::ex
 }
 
 /// The budgeted reading and Bind alone are within the bound.
-pub proof fn lemma_dtdb_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget)
+pub proof fn lemma_dtdb_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget)
     requires
         crate::skeleton::skeleton_ok(t, s),
     ensures
         crate::dtdb::dtdb_cost(t, s, b) + 1 <= xr_bound(t, s, b),
 {
     let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let tt = crate::theorems::tree_sum(x, true);
     let l = clog(tt);
     let n0 = t.len() + b.max_size as nat + b.max_count as nat + 1;
@@ -1087,7 +1089,7 @@ pub proof fn lemma_dtdb_bound(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruv
 pub proof fn lemma_xr_bound(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -1112,7 +1114,7 @@ pub proof fn lemma_xr_bound(
     hide(crate::xresult::xgraph_ok);
     hide(crate::declchecks::raw_graph_ok);
     let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let tt = crate::theorems::tree_sum(x, true);
     let l = clog(tt);
     let l1 = l + 1;
@@ -1133,7 +1135,7 @@ pub proof fn lemma_xr_bound(
     lemma_limits_le(t, s, b, o, d, xg, rg, l);
     lemma_dtdb_le(t, s, b, l);
     lemma_log3(t, s, b);
-    assert(d.sa == sa && (dtd_read_b(sa, pruvo_spec::expansion::budget_lim(b), x) matches ReadB::Ok(o2, _, _) && o2 == o)) by {
+    assert(d.sa == sa && (dtd_read_b(sa, pruvo_xml_spec::expansion::budget_lim(b), x) matches ReadB::Ok(o2, _, _) && o2 == o)) by {
         reveal(crate::dtdb::rest_ok);
     }
     assert(rw == (dd + kk) * (ol + x.len() + tt));

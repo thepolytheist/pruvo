@@ -1,6 +1,6 @@
 [package]
-name = "pruvo-oracle"
-description = "Conformance harness and differential runner for pruvo-spec and reference XML parsers"
+name = "pruvo-xml-oracle"
+description = "Conformance harness and differential runner for pruvo-xml-spec and reference XML parsers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 
 [dev-dependencies]
-pruvo-spec.workspace = true
+pruvo-xml-spec.workspace = true
 
 [lints]
 workspace = true

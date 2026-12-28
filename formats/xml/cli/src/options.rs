@@ -1,8 +1,8 @@
 //! xmllint 2.15.4's options, each honored, accepted as having nothing to do, or refused (decision
 //! 0025, item 3), and the reading of a command line into [`Settings`] and file names.
 
-use pruvo_ffi_core::entry::MAX_BUDGET;
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
+use pruvo_xml_ffi_core::entry::MAX_BUDGET;
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET};
 use std::ffi::OsString;
 
 /// What an option does here.

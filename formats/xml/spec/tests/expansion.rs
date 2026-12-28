@@ -1,7 +1,7 @@
 //! Tests for entity expansion (decision 0006): the replacement text of an entity value,
 //! XML 1.0 (Fifth Edition) §4.5.
 
-use pruvo_spec::interp::expansion::replacement_text_of;
+use pruvo_xml_spec::interp::expansion::replacement_text_of;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -46,7 +46,7 @@ fn replacement_text() {
     }
 }
 
-use pruvo_spec::interp::refscan::{element_refs_of, rt_refs_of};
+use pruvo_xml_spec::interp::refscan::{element_refs_of, rt_refs_of};
 
 fn refs(v: Option<Vec<(bool, Vec<u32>)>>) -> Option<Vec<(bool, String)>> {
     v.map(|ns| {
@@ -105,7 +105,7 @@ fn references() {
     assert_eq!(att("]]>"), owned(&[]));
 }
 
-use pruvo_spec::interp::refscan::{element_char_refs_of, rt_char_refs_of};
+use pruvo_xml_spec::interp::refscan::{element_char_refs_of, rt_char_refs_of};
 
 /// The character references of an element and of replacement texts: only those read as
 /// references, in order, each the whole `CharRef` (decision 0010).
@@ -144,7 +144,7 @@ fn char_references() {
     assert_eq!(att("a<b"), None);
 }
 
-use pruvo_spec::interp::entities::internal_entities_of;
+use pruvo_xml_spec::interp::entities::internal_entities_of;
 
 /// The replacement texts of a subset's internal entities: one per binding declaration
 /// (decision 0006).
@@ -180,8 +180,8 @@ fn internal_entities() {
     assert_eq!(ents(""), pairs(&[]));
 }
 
-use pruvo_spec::interp::entities::check_expansion_constraints;
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::interp::entities::check_expansion_constraints;
+use pruvo_xml_spec::rules::Rule;
 
 #[test]
 fn expansion_constraints() {
@@ -329,9 +329,9 @@ fn expansion_constraints() {
     }
 }
 
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
-use pruvo_spec::interp::entities::check_expansion;
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
+use pruvo_xml_spec::interp::entities::check_expansion;
+use pruvo_xml_spec::model::Limit;
 
 fn outcome(d: &str, b: Budget) -> String {
     match check_expansion(&cps(d), b) {
@@ -447,7 +447,7 @@ fn expansion_budget() {
     );
 }
 
-use pruvo_spec::interp::entities::check_entity_refs;
+use pruvo_xml_spec::interp::entities::check_entity_refs;
 
 #[test]
 fn entity_refs() {
@@ -650,8 +650,8 @@ fn dtd_budget() {
     assert_eq!(outcome(&chain, budget(64, 20, 10_000_000)), "count");
 }
 
-use pruvo_spec::interp::expansion::{is_attlist_decl_legal, is_int_subset_legal_chars_a};
-use pruvo_spec::interp::refscan::attlist_default_refs_of;
+use pruvo_xml_spec::interp::expansion::{is_attlist_decl_legal, is_int_subset_legal_chars_a};
+use pruvo_xml_spec::interp::refscan::attlist_default_refs_of;
 
 /// The references of an attribute-list declaration's default values, in order, all in an
 /// attribute value (decision 0009).

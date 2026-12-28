@@ -3,7 +3,7 @@
 //! Output lines: `<hex code point> <as start 0|1> <in the middle 0|1>`.
 //! Used by `formats/xml/oracle/spike/name_diff.py`.
 
-use pruvo_spec::interp::names::is_name;
+use pruvo_xml_spec::interp::names::is_name;
 
 fn main() {
     for c in (0u32..0x10000).filter(|c| !(0xD800..0xE000).contains(c)) {

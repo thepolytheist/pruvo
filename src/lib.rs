@@ -4,4 +4,4 @@
 //! ([`spec`]); the verified parser will be re-exported here once it exists.
 //! See `docs/plan.md` for the roadmap.
 
-pub use pruvo_spec as spec;
+pub use pruvo_xml_spec as spec;

@@ -2,7 +2,7 @@
 //! `extern "C"` function and every raw pointer. Nothing outside this module touches C memory,
 //! and the rest of the crate denies `unsafe` code.
 //!
-//! - [`types`]: libxml2 2.15.4's structs and constants (`pruvo_ffi_core::types`, re-exported),
+//! - [`types`]: libxml2 2.15.4's structs and constants (`pruvo_xml_ffi_core::types`, re-exported),
 //!   checked against the pinned headers by `formats/xml/ffi/tests/layout.rs`.
 //! - [`access`]: `xmlHasProp`, `xmlGetProp`, `xmlGetNsProp`, `xmlNodeGetContent`, `xmlSearchNs`
 //!   and `xmlSearchNsByHref`.
@@ -24,4 +24,4 @@ pub mod free;
 mod libc;
 pub mod read;
 mod store;
-pub use pruvo_ffi_core::types;
+pub use pruvo_xml_ffi_core::types;

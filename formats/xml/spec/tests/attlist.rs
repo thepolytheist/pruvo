@@ -1,12 +1,12 @@
 //! Tests for XML 1.0 (Fifth Edition) §3.3 attribute-list declarations ([52]–[60]) and the
 //! §2.3 productions [6] Names and [8] Nmtokens.
 
-use pruvo_spec::interp::attlist::{
+use pruvo_xml_spec::interp::attlist::{
     is_att_def, is_att_type, is_attlist_decl, is_default_decl, is_enumerated_type, is_enumeration,
     is_notation_type, is_string_type, is_tokenized_type,
 };
-use pruvo_spec::interp::common::is_nmtokens;
-use pruvo_spec::interp::names::is_names;
+use pruvo_xml_spec::interp::common::is_nmtokens;
+use pruvo_xml_spec::interp::names::is_names;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

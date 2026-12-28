@@ -1,7 +1,7 @@
 //! Numbering the parameter-entity names of the declaration tree (`peids::pe_ids`).
 
-use pruvo_parser::dtree::build_tree;
-use pruvo_parser::peids::pe_ids;
+use pruvo_xml::dtree::build_tree;
+use pruvo_xml::peids::pe_ids;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()

@@ -33,7 +33,7 @@
    so that a caller's `xmlFree` and `xmlFreeDoc` are right. A Rust global allocator does not
    touch those calls: `capi` calls `malloc` and `calloc` directly.
 5. **Measured.** The same build with `mimalloc` 0.1.52 (`libmimalloc-sys` 0.1.49, mimalloc
-   3.3.2, MIT licence) as `#[global_allocator]` of `libpruvo_xml`, default features, everything
+   3.3.2, MIT licence) as `#[global_allocator]` of `libpruvo_xml_ffi`, default features, everything
    else unchanged:
 
    | document | instructions | ratio | wall | ratio |
@@ -49,8 +49,8 @@
 
 ## Decision
 
-1. **`libpruvo_xml` and `pruvo-xmllint` use mimalloc for Rust's allocations,** behind a Cargo
-   feature `mimalloc` of `pruvo-ffi` and `pruvo-cli`, on by default. Each crate declares
+1. **`libpruvo_xml_ffi` and `pruvo-xmllint` use mimalloc for Rust's allocations,** behind a Cargo
+   feature `mimalloc` of `pruvo-xml-ffi` and `pruvo-xml-cli`, on by default. Each crate declares
    `#[global_allocator] static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;` under
    `#[cfg(feature = "mimalloc")]`, which needs no `unsafe`. The default build is the one
    benchmarked and the one shipped.
@@ -63,8 +63,8 @@
    of Rust's allocator unless `XML_PARSE_NODICT` is given. What a caller may `xmlFree` stays
    glibc's.)
 4. **Fuzzing builds keep the system allocator.** The `capi` and `preload` targets
-   (`formats/xml/fuzz/mutation/`, `.clusterfuzzlite/`) build `pruvo-ffi` with `default-features = false`, so
-   AddressSanitizer still sees every allocation. The spec, the parser and `pruvo-ffi-core` do
+   (`formats/xml/fuzz/mutation/`, `.clusterfuzzlite/`) build `pruvo-xml-ffi` with `default-features = false`, so
+   AddressSanitizer still sees every allocation. The spec, the parser and `pruvo-xml-ffi-core` do
    not change, and neither does their testing.
 5. **Not the preload library.** `libpruvo_preload` is loaded into other programs, often with
    `dlopen` (Python loads lxml's extension that way), where mimalloc needs its
@@ -76,7 +76,7 @@
    which its tests already do.
 7. **The trusted base names it.** Decision 0017's "the allocator" becomes "the allocator
    (glibc's `malloc` for the parser's own tests and the preload library, mimalloc for
-   `libpruvo_xml` and `pruvo-xmllint`)"; `formats/xml/ffi/README.md` and the `formats/xml/ffi/` and `formats/xml/cli/` rows of
+   `libpruvo_xml_ffi` and `pruvo-xmllint`)"; `formats/xml/ffi/README.md` and the `formats/xml/ffi/` and `formats/xml/cli/` rows of
    `AGENTS.md` say which allocator each artifact uses.
 8. **One PR.** The two features, the pins, the fuzz builds' `default-features = false`, the docs
    of item 7, `formats/xml/docs/bench.md` regenerated, and this record's status set to accepted with the
@@ -108,7 +108,7 @@
 - The fuzz targets and the ABI tests run with different allocators: the fuzz targets with the
   system allocator under AddressSanitizer, the ABI tests and benchmarks with mimalloc, so both
   are exercised.
-- A caller that links `libpruvo_xml` into a program with its own allocator is unaffected: Rust's
+- A caller that links `libpruvo_xml_ffi` into a program with its own allocator is unaffected: Rust's
   global allocator is private to the library, and the memory it returns is `malloc`'s.
 
 ## Amendment (carried out, measured)
@@ -125,14 +125,14 @@ instructions:
 
 These are the numbers context item 5 measured. One departure from the decision: the benchmark's
 `bench_parse` (`formats/xml/ffi/core/examples/`, the parse-alone column of `formats/xml/docs/bench.md`) also uses
-mimalloc, through a dev-dependency of `pruvo-ffi-core`, so that column stays the parse inside
-`libpruvo_xml`; `pruvo-ffi-core` itself and the preload library do not. `formats/xml/docs/bench.md` is
+mimalloc, through a dev-dependency of `pruvo-xml-ffi-core`, so that column stays the parse inside
+`libpruvo_xml_ffi`; `pruvo-xml-ffi-core` itself and the preload library do not. `formats/xml/docs/bench.md` is
 regenerated at this commit.
 
-A correction to the consequences: Rust's global allocator is private to `libpruvo_xml` for a C
-program that links it, but not for a Rust crate that depends on `pruvo-ffi` as a Rust library. With
+A correction to the consequences: Rust's global allocator is private to `libpruvo_xml_ffi` for a C
+program that links it, but not for a Rust crate that depends on `pruvo-xml-ffi` as a Rust library. With
 its default features that crate's whole program gets mimalloc, and one that declares its own
-global allocator fails to link; it depends on `pruvo-ffi` with `default-features = false`, as the
+global allocator fails to link; it depends on `pruvo-xml-ffi` with `default-features = false`, as the
 fuzz crate does (`formats/xml/ffi/README.md`).
 
 On the entity-heavy document, 39% of the parse is one function, `entdecl::find_pos`, a binary

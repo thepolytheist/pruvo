@@ -3,8 +3,8 @@
 //! (`interp::dtd::is_pes_in_internal_subset`, `is_int_subset`), on hand-picked texts, and its pieces
 //! tile the text.
 
-use pruvo_parser::rtitems::text_items;
-use pruvo_spec::interp::dtd::{is_int_subset, is_pes_in_internal_subset};
+use pruvo_xml::rtitems::text_items;
+use pruvo_xml_spec::interp::dtd::{is_int_subset, is_pes_in_internal_subset};
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()

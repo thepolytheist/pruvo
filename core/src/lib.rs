@@ -6,8 +6,8 @@
 //! - [`utf8`] is **trusted** too: UTF-8 decoding, for the formats read from bytes.
 //! - [`interp`] holds executable code and proofs. Changing it cannot change what a spec says.
 //!
-//! Nothing here may depend on a format. `pruvo-spec` re-exports these modules under its own paths
-//! (`pruvo_spec::grammar`, `pruvo_spec::interp::wends`, ...).
+//! Nothing here may depend on a format. `pruvo-xml-spec` re-exports these modules under its own paths
+//! (`pruvo_xml_spec::grammar`, `pruvo_xml_spec::interp::wends`, ...).
 
 #![forbid(unsafe_code)]
 

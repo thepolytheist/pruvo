@@ -1,10 +1,10 @@
 //! Tests for XML 1.0 (Fifth Edition) §4.2 entity declarations ([70]–[76]) and §4.7
 //! notation declarations ([82], [83]).
 
-use pruvo_spec::interp::entity_decl::{
+use pruvo_xml_spec::interp::entity_decl::{
     is_entity_decl, is_entity_def, is_external_id, is_ge_decl, is_ndata_decl, is_pe_decl, is_pe_def,
 };
-use pruvo_spec::interp::notation::{is_notation_decl, is_public_id};
+use pruvo_xml_spec::interp::notation::{is_notation_decl, is_public_id};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

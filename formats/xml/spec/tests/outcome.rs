@@ -1,9 +1,9 @@
 //! The outcome of a whole document (`outcome::spec_document_result`), through its checker
 //! `interp::outcome::document_result`.
 
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
-use pruvo_spec::interp::outcome::{OutcomeX, document_result};
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET};
+use pruvo_xml_spec::interp::outcome::{OutcomeX, document_result};
+use pruvo_xml_spec::model::Limit;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()

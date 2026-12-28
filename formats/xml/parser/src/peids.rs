@@ -23,11 +23,11 @@ use crate::sortnames::{
 };
 use crate::sortnames::{cmp_text, sort_atts};
 #[cfg(verus_only)]
-use pruvo_spec::entities::ge_decl_named;
+use pruvo_xml_spec::entities::ge_decl_named;
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::lemma_pe_reference_shape;
+use pruvo_xml_spec::interp::references::lemma_pe_reference_shape;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 use vstd::prelude::*;
 
 verus! {

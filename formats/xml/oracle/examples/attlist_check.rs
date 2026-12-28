@@ -2,7 +2,7 @@
 //! verified checker accepts it as a [52] AttlistDecl, else `0`. Used by
 //! `formats/xml/oracle/spike/attlist_diff.py`.
 
-use pruvo_spec::interp::attlist::is_attlist_decl;
+use pruvo_xml_spec::interp::attlist::is_attlist_decl;
 use std::io::BufRead;
 
 fn main() {

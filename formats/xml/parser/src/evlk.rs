@@ -350,7 +350,7 @@ pub proof fn lemma_wsum_le(rw: Seq<crate::pframe::RtW>, ro: Seq<Option<Vec<u32>>
 {
     hide(crate::element::tiles);
     hide(crate::element::tags_atts);
-    hide(pruvo_spec::element::p_element);
+    hide(pruvo_xml_spec::element::p_element);
     if n > 0 {
         lemma_wsum_le(rw, ro, n - 1);
         if rw[n - 1].ok {

@@ -38,15 +38,15 @@ use crate::sortnames::clog;
 #[cfg(verus_only)]
 use crate::theorems::root_has_refs;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::attlist_default_refs;
+use pruvo_xml_spec::expansion::attlist_default_refs;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::decls;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::dfltlegal::decls;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view};
+use pruvo_xml_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unread::bad_default;
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::interp::unread::bad_default;
+use pruvo_xml_spec::params::DefaultRoot;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -94,7 +94,7 @@ pub fn root_marks(
         v@.len() <= e - s,
         r.0 == o@.subrange(0, s as int),
         r.3 == o@.subrange(s as int, e as int),
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         crate::atroots::att_at(o@, s as int, e as int),
         decls(o@),
         tree_at(tr, tv),
@@ -202,7 +202,7 @@ pub fn root_marks(
             path_ctx(&rg.gr, rg.rts@, &rg.g, y, bs),
             crate::rgraph::names_ok(&rg.gn.names, rg.gn.ids@, &rg.g, y),
             src_ok(rg.rts@, &rg.gn.names, src@),
-            pruvo_spec::interp::refgraph::graph_ok(rg.gr.adj@),
+            pruvo_xml_spec::interp::refgraph::graph_ok(rg.gr.adj@),
             rg.gr.adj@.len() == 2 * rg.rts@.len(),
             co@.len() == rg.gr.adj@.len(),
             forall|w: int| 0 <= w < co@.len() ==> co@[w] == co_reach(rg.gr.adj@, src@, w),

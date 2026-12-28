@@ -16,30 +16,30 @@ use crate::rtext::rt_at;
 #[cfg(verus_only)]
 use crate::seq::lemma_cat_at;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_entity_value, p_s, space};
+use pruvo_xml_spec::common::{p_entity_value, p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_pe_def;
+use pruvo_xml_spec::entity_decl::p_pe_def;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::*;
+use pruvo_xml_spec::expansion::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{ipd, ipd_name, ipd_of, ipd_rt, lemma_ipd_choose};
+use pruvo_xml_spec::interp::fuel::{ipd, ipd_name, ipd_of, ipd_rt, lemma_ipd_choose};
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::def_rt;
+use pruvo_xml_spec::interp::params::def_rt;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::params::{pe_decl_def, pe_def_and};
+use pruvo_xml_spec::params::{pe_decl_def, pe_def_and};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 

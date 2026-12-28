@@ -1,6 +1,6 @@
 name: Benchmarks
 
-# Decision 0026, item 5: scripts/bench.sh, the pinned libxml2 against libpruvo_xml over the
+# Decision 0026, item 5: scripts/bench.sh, the pinned libxml2 against libpruvo_xml_ffi over the
 # generated corpus and the W3C suite's documents in formats/xml/bench/small.txt. Weekly and on demand, never on
 # a pull request: times on a shared runner vary too much to fail a change on. It uploads the
 # report it wrote; the published formats/xml/docs/bench.md comes from a stated machine.

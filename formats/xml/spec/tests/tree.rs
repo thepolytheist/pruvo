@@ -1,8 +1,8 @@
 //! Tests for the raw tree (decision 0012, points 3 and 4): the parts of a start tag and an
 //! element's attributes.
 
-use pruvo_spec::interp::attrs::tag_attributes_in;
-use pruvo_spec::interp::tags::tag_parts_of;
+use pruvo_xml_spec::interp::attrs::tag_attributes_in;
+use pruvo_xml_spec::interp::tags::tag_parts_of;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -159,7 +159,7 @@ fn tag_attributes() {
 
 #[test]
 fn pi_parts() {
-    use pruvo_spec::interp::tree::pi_parts_of;
+    use pruvo_xml_spec::interp::tree::pi_parts_of;
     let cases: &[(&str, Option<(&str, &str)>)] = &[
         ("<?t?>", Some(("t", ""))),
         ("<?t x?>", Some(("t", "x"))),
@@ -189,15 +189,15 @@ fn events(x0: &str, s: &str) -> Option<String> {
 
 /// `events`, with references nested at most `f` deep.
 fn events_f(x0: &str, s: &str, f: usize) -> Option<String> {
-    use pruvo_spec::interp::build::element_events;
+    use pruvo_xml_spec::interp::build::element_events;
     let x = cps(x0);
     element_events(false, &x, &x, &cps(s), f, 8).map(render)
 }
 
 /// Events as text: a start tag with its attributes (`(d)` marks a default), `/` for an end, text
 /// in quotes, `!"..."` for a comment and `?"target""content"` for a PI.
-fn render(ev: Vec<pruvo_spec::interp::build::EventX>) -> String {
-    use pruvo_spec::interp::build::EventX;
+fn render(ev: Vec<pruvo_xml_spec::interp::build::EventX>) -> String {
+    use pruvo_xml_spec::interp::build::EventX;
     ev.into_iter()
         .map(|e| match e {
             EventX::Start(n, ats) => {
@@ -225,7 +225,7 @@ fn render(ev: Vec<pruvo_spec::interp::build::EventX>) -> String {
 
 /// The tree of the document `s`, as events, with references nested at most `f` deep.
 fn doc_events(s: &str, f: usize) -> Option<String> {
-    pruvo_spec::interp::doctree::doc_tree_events(&cps(s), f, 8).map(render)
+    pruvo_xml_spec::interp::doctree::doc_tree_events(&cps(s), f, 8).map(render)
 }
 
 #[test]
@@ -345,7 +345,7 @@ fn chain(n: usize) -> String {
 
 #[test]
 fn doc_tree_full_cases() {
-    let full = |s: &str| pruvo_spec::interp::treefuel::doc_tree_full(&cps(s)).map(render);
+    let full = |s: &str| pruvo_xml_spec::interp::treefuel::doc_tree_full(&cps(s)).map(render);
     // References nested 20 deep: fuel 8 finds no tree, the computed fuel does.
     let deep = chain(20);
     assert_eq!(doc_events(&deep, 8), None);
@@ -367,8 +367,8 @@ fn doc_tree_full_cases() {
 /// The smallest `max_size` at which the tree of `s` stays within the size limit
 /// (`interp::treelimits::tree_limits_of`), the other limits generous.
 fn min_size(s: &str) -> u64 {
-    use pruvo_spec::expansion::Budget;
-    use pruvo_spec::interp::treelimits::tree_limits_of;
+    use pruvo_xml_spec::expansion::Budget;
+    use pruvo_xml_spec::interp::treelimits::tree_limits_of;
     let d = cps(s);
     (0..10_000u64)
         .find(|&n| {
@@ -387,8 +387,8 @@ fn min_size(s: &str) -> u64 {
 
 #[test]
 fn tree_limits_cases() {
-    use pruvo_spec::expansion::Budget;
-    use pruvo_spec::interp::treelimits::tree_limits_of;
+    use pruvo_xml_spec::expansion::Budget;
+    use pruvo_xml_spec::interp::treelimits::tree_limits_of;
     let big = Budget {
         max_depth: 64,
         max_count: 100_000,
@@ -422,8 +422,8 @@ fn tree_limits_cases() {
 
 #[test]
 fn tree_guard_cases() {
-    use pruvo_spec::expansion::Budget;
-    use pruvo_spec::interp::treelimits::{tree_guard, tree_limits_of};
+    use pruvo_xml_spec::expansion::Budget;
+    use pruvo_xml_spec::interp::treelimits::{tree_guard, tree_limits_of};
     let dtd = "<!DOCTYPE a [<!ENTITY e 'xxxxxxxxxx'><!ATTLIST a x CDATA '&e;'><!ENTITY t '<a/>'>]>";
     let docs = [
         "<a/>".to_string(),
@@ -479,7 +479,7 @@ fn tree_guard_cases() {
 
 #[test]
 fn unread_a_cases() {
-    use pruvo_spec::interp::unread::unread_a_of;
+    use pruvo_xml_spec::interp::unread::unread_a_of;
     let f = |s: &str| unread_a_of(&cps(s));
     // References with no replacement text, read by the document element.
     assert_eq!(f("<a>&u;</a>"), Some(true));
@@ -500,7 +500,7 @@ fn unread_a_cases() {
 
 #[test]
 fn out_of_scope_unread_cases() {
-    use pruvo_spec::interp::unread::out_of_scope_unread_x;
+    use pruvo_xml_spec::interp::unread::out_of_scope_unread_x;
     let f = |s: &str| out_of_scope_unread_x(&cps(s));
     // Part (A): the document element reads it.
     assert!(f("<a>&u;</a>"));

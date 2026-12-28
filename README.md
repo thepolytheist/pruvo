@@ -81,7 +81,7 @@ libraries, CI actions) is pinned in [PINS.md](PINS.md).
 v1's scope are refused ([decision 0025](formats/xml/docs/0025-xmllint-cli.md)).
 
 ```bash
-cargo install --git https://github.com/thepolytheist/pruvo pruvo-cli
+cargo install --git https://github.com/thepolytheist/pruvo pruvo-xml-cli
 pruvo-xmllint doc.xml            # writes doc.xml back as xmllint --noent --nocdata --dropdtd does
 pruvo-xmllint --noout doc.xml    # only checks it; a rejection names the rule it breaks
 ```

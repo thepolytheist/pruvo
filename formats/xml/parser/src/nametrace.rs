@@ -28,29 +28,29 @@ use crate::tags::tag_found;
 #[cfg(verus_only)]
 use crate::uniqueatt::next_n;
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::{not_lt_amp, p_char_data};
+use pruvo_xml_spec::chardata::{not_lt_amp, p_char_data};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::defaults::whole;
+use pruvo_xml_spec::defaults::whole;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_element, p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_element, p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{nothing, ref_name, reference_t};
+use pruvo_xml_spec::expansion::{nothing, ref_name, reference_t};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::tracerel::*;
+use pruvo_xml_spec::interp::tracerel::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::*;
+use pruvo_xml_spec::interp::treeitems::*;
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref, p_reference};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -407,10 +407,10 @@ pub proof fn lemma_ref_kind(s: Seq<u32>)
     reveal_strlit("&#x");
     reveal_strlit(";");
     reveal_strlit("&");
-    pruvo_spec::interp::references::lemma_reference_shape(s);
+    pruvo_xml_spec::interp::references::lemma_reference_shape(s);
     if p_char_ref()(s) {
-        pruvo_spec::interp::grammar::lemma_delimited(str("&#"), plus(class(pruvo_spec::prolog::digit())), str(";"), s);
-        pruvo_spec::interp::grammar::lemma_delimited(str("&#x"), plus(class(pruvo_spec::references::hex_digit())), str(";"), s);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("&#"), plus(class(pruvo_xml_spec::prolog::digit())), str(";"), s);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("&#x"), plus(class(pruvo_xml_spec::references::hex_digit())), str(";"), s);
         assert(s[1] == 0x23) by {
             if s.len() >= 3 && s.subrange(0, 3) == str("&#x") {
                 assert(s.subrange(0, 3)[1] == s[1]);
@@ -422,7 +422,7 @@ pub proof fn lemma_ref_kind(s: Seq<u32>)
     if p_entity_ref()(s) {
         lemma_ref_item(s);
         assert(ref_name(s)[0] == s[1]);
-        assert(!pruvo_spec::names::name_start_char()(0x23));
+        assert(!pruvo_xml_spec::names::name_start_char()(0x23));
     }
 }
 
@@ -542,7 +542,7 @@ pub proof fn lemma_ev_depth(t: Seq<u32>, i: int, ev: Event, n: nat)
     let k = ev.start as int;
     let p = ev.end as int;
     let s1 = t.subrange(k, p);
-    pruvo_spec::interp::content::lemma_item_starts(s1);
+    pruvo_xml_spec::interp::content::lemma_item_starts(s1);
     assert(s1[0] == t[k]);
     if s1.len() >= 2 {
         assert(s1[1] == t[k + 1]);
@@ -744,7 +744,7 @@ pub proof fn lemma_etag_suffix(w: Seq<u32>, m: int)
     ensures
         m == w.len() - 4,
 {
-    use pruvo_spec::common::{p_s, space};
+    use pruvo_xml_spec::common::{p_s, space};
     reveal_strlit("</");
     reveal_strlit(">");
     assert(str("</") =~= seq![0x3Cu32, 0x2F]);
@@ -753,14 +753,14 @@ pub proof fn lemma_etag_suffix(w: Seq<u32>, m: int)
     let n = s.len() as int;
     let l = w.len() as int;
     let rest2 = cat(opt(p_s()), lit(str(">")));
-    let rest1 = cat(pruvo_spec::names::p_name_grammar(), rest2);
+    let rest1 = cat(pruvo_xml_spec::names::p_name_grammar(), rest2);
     assert(s.subrange(0, n) =~= s);
     crate::seq::lemma_cat_lit(str("</"), rest1, s, 0, n);
-    let q = pruvo_spec::interp::entities::lemma_mid(pruvo_spec::names::p_name_grammar(), rest2, s, 2, n);
-    let q2 = pruvo_spec::interp::entities::lemma_mid(opt(p_s()), lit(str(">")), s, q, n);
+    let q = pruvo_xml_spec::interp::entities::lemma_mid(pruvo_xml_spec::names::p_name_grammar(), rest2, s, 2, n);
+    let q2 = pruvo_xml_spec::interp::entities::lemma_mid(opt(p_s()), lit(str(">")), s, q, n);
     assert(q2 == n - 1);
     let nm = s.subrange(2, q);
-    pruvo_spec::interp::names::lemma_name_grammar(nm);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(nm);
     assert(q > 2);
     assert(w.subrange(l - 4, l)[0] == w[l - 4]);
     assert(w[l - 4] == 0x3C);
@@ -771,12 +771,12 @@ pub proof fn lemma_etag_suffix(w: Seq<u32>, m: int)
         if idx >= 2 {
             if idx < q {
                 assert(nm[idx - 2] == s[idx]);
-                assert(!pruvo_spec::names::name_char()(0x3C)) by {
-                    reveal(pruvo_spec::names::p_name_char);
+                assert(!pruvo_xml_spec::names::name_char()(0x3C)) by {
+                    reveal(pruvo_xml_spec::names::p_name_char);
                 }
             } else if idx < n - 1 {
                 if q < q2 {
-                    pruvo_spec::interp::grammar::lemma_plus_class(space(), s.subrange(q, q2));
+                    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), s.subrange(q, q2));
                     assert(s.subrange(q, q2)[idx - q] == s[idx]);
                 }
             } else {

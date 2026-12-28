@@ -19,7 +19,7 @@ use crate::getab::GeTab;
 use crate::rgraph::{names_ok, tab_ok};
 #[cfg(verus_only)]
 use crate::sortnames::{clog, w1, wrange};
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::grammar::Lang;
 use vstd::prelude::*;
 
 verus! {

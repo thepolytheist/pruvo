@@ -1,12 +1,12 @@
 //! The parser's XML declaration recognizer agrees with the spec's checker (`w_xml_decl` of
-//! `pruvo_spec::interp::xml_decl`) at every position of hand-picked and generated texts, and at
+//! `pruvo_xml_spec::interp::xml_decl`) at every position of hand-picked and generated texts, and at
 //! every `<` of the W3C suite's documents up to 2 KiB that decode (decision 0018, section 7).
 
 mod common;
 
-use pruvo_parser::xmldecl::rec_xml_decl;
-use pruvo_spec::interp::wends::Ends;
-use pruvo_spec::interp::xml_decl::w_xml_decl;
+use pruvo_xml::xmldecl::rec_xml_decl;
+use pruvo_xml_spec::interp::wends::Ends;
+use pruvo_xml_spec::interp::xml_decl::w_xml_decl;
 
 /// The one end the spec's checker finds from `k`, if any; it never finds two.
 fn the_end(e: &Ends, k: usize, n: usize, t: &[u32]) -> Option<usize> {
@@ -112,7 +112,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             for k in 0..t.len() {
                 if t[k] == 0x3C {
                     agree_at(&t, k);

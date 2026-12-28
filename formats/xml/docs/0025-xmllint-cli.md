@@ -44,16 +44,16 @@
 
 ## Decision
 
-1. **A native binary, `pruvo-xmllint`, in a new workspace crate `formats/xml/cli/` (`pruvo-cli`).**
+1. **A native binary, `pruvo-xmllint`, in a new workspace crate `formats/xml/cli/` (`pruvo-xml-cli`).**
    - Safe Rust, `#![forbid(unsafe_code)]`, with no libxml2 at build or run time.
    - It runs on any 64-bit platform Rust supports; `entry::parse_checked` refuses 32-bit ones,
      as it does for the C shim.
-   - It reads each input through `pruvo-ffi-core`'s gate, `entry::parse_checked`, so decision
+   - It reads each input through `pruvo-xml-ffi-core`'s gate, `entry::parse_checked`, so decision
      0022's limits hold. It writes the tree that decision 0023's C functions are copied from,
-     `pruvo-ffi-core`'s `tree::build`, which is safe Rust. The serializer and the C shim then
+     `pruvo-xml-ffi-core`'s `tree::build`, which is safe Rust. The serializer and the C shim then
      share one mapping from the model, already compared with libxml2's tree by the ABI tests.
    - One command installs it: `cargo install --git https://github.com/thepolytheist/pruvo
-     pruvo-cli`. One more runs it: `pruvo-xmllint doc.xml`.
+     pruvo-xml-cli`. One more runs it: `pruvo-xmllint doc.xml`.
    - The name keeps it from being taken for libxml2's xmllint, on a path that has both.
 2. **Invocation.** `pruvo-xmllint [options] FILE...`, as xmllint's. `-` reads standard input.
    Each file is read to at most `MAX_INPUT_LEN + 1` bytes, so an oversized file is refused
@@ -183,7 +183,7 @@
 - **Only the preload route.** It gives xmllint's own output for free, but it needs libxml2
   2.15.4 as a shared library, our preload and Linux. That is not one command for most people.
   It stays documented (item 7).
-- **Build xmllint's source against `libpruvo_xml`.** xmllint calls far more of libxml2 than
+- **Build xmllint's source against `libpruvo_xml_ffi`.** xmllint calls far more of libxml2 than
   decision 0023's subset: the reader, XPath, the save module and the shell. It is the drop-in
   libxml2 decision 0024 ruled out.
 - **Serialize from the model directly**, not from `tree::build`'s tree. That would repeat, in a

@@ -20,7 +20,7 @@ def rejected(image, docs, script):
 
 def main():
     classes = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "name_classes"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "name_classes"],
         cwd=ROOT, check=True, capture_output=True, text=True).stdout.split("\n")
     pruvo = {}
     with tempfile.TemporaryDirectory() as tmp:

@@ -16,19 +16,19 @@ use crate::skeleton::Item;
 #[cfg(verus_only)]
 use crate::skeleton::{item_ok, items_tile, subset_kind};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::*;
+use pruvo_xml_spec::dtd::*;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::int_subset_legal_chars;
+use pruvo_xml_spec::expansion::int_subset_legal_chars;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::lemma_markupdecl_without_pe;
+use pruvo_xml_spec::interp::fuel::lemma_markupdecl_without_pe;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 use vstd::prelude::*;
 
 verus! {

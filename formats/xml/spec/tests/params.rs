@@ -1,7 +1,7 @@
 //! Tests for the binding declaration of a parameter entity among the declarations read so far
 //! (decision 0007, ledger 0014): XML 1.0 (Fifth Edition) §4.2 and §4.5.
 
-use pruvo_spec::interp::params::pe_lookup;
+use pruvo_xml_spec::interp::params::pe_lookup;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -55,7 +55,7 @@ fn pe_binding() {
 
 #[test]
 fn first_items() {
-    use pruvo_spec::interp::params::first_item_of;
+    use pruvo_xml_spec::interp::params::first_item_of;
     // The shortest first item whose rest is still `wfc_pes_in_internal_subset` (§2.8).
     let cases: &[(&str, Option<usize>)] = &[
         ("", None),
@@ -80,7 +80,7 @@ fn first_items() {
 }
 
 fn read(sa: bool, x: &str) -> String {
-    use pruvo_spec::interp::params::{ReadX, dtd_read_x};
+    use pruvo_xml_spec::interp::params::{ReadX, dtd_read_x};
     match dtd_read_x(sa, &cps(x)) {
         ReadX::Ok(o, c) => format!(
             "ok {c} {}",
@@ -197,8 +197,8 @@ fn read_b(lim: (u64, u64, u64), x: &str) -> String {
 }
 
 fn read_b_sa(sa: bool, lim: (u64, u64, u64), x: &str) -> String {
-    use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
-    use pruvo_spec::model::Limit;
+    use pruvo_xml_spec::interp::params::{ReadBX, dtd_read_bx};
+    use pruvo_xml_spec::model::Limit;
     match dtd_read_bx(sa, lim, &cps(x)) {
         ReadBX::Ok(o, cut, (d, c, s)) => format!(
             "ok {cut} {d} {c} {s} {}",
@@ -269,7 +269,7 @@ fn dtd_read_budget() {
     assert_eq!(read_b((100, 20, 1_000_000), &chain), "count");
 }
 
-use pruvo_spec::interp::params::{ReadX, dtd_roots_x};
+use pruvo_xml_spec::interp::params::{ReadX, dtd_roots_x};
 
 fn text(v: &[u32]) -> String {
     v.iter().map(|&c| char::from_u32(c).unwrap()).collect()

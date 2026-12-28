@@ -32,25 +32,25 @@ use crate::nsname::{lemma_name_sub_run, lemma_nl_of, name_sub, nl_of};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::element_decl::*;
+use pruvo_xml_spec::element_decl::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
-use pruvo_spec::interp::names::is_name_start_char;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::nsnames::{lemma_cp_n_fixpoint, lemma_cp_name};
+use pruvo_xml_spec::interp::nsnames::{lemma_cp_n_fixpoint, lemma_cp_name};
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::{children_n, cp_n};
+use pruvo_xml_spec::nsnames::{children_n, cp_n};
 use vstd::prelude::*;
 
 verus! {

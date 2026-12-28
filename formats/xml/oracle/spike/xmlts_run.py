@@ -33,7 +33,7 @@ expected output, once, before the rest is compared exactly. An output file that 
 unreadable, not UTF-8 or outside the suite is reported as a fixture error for its test; the
 report still prints.
 
-Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `pruvo_spec::rules::Rule`
+Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `pruvo_xml_spec::rules::Rule`
 (from the compiled crate, `formats/xml/oracle/examples/rule_ids.rs`) with the number of tests in scope whose
 outcome names it.
 
@@ -93,12 +93,12 @@ class OutsideSuite(Exception):
 
 
 def rule_ids():
-    """Every rule ID of `pruvo_spec::rules::Rule`, from the compiled crate
+    """Every rule ID of `pruvo_xml_spec::rules::Rule`, from the compiled crate
     (`formats/xml/oracle/examples/rule_ids.rs`), or None if that fails: the coverage report is then
     skipped, and the rest of the report still prints."""
     try:
         out = subprocess.run(
-            ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "rule_ids"],
+            ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "rule_ids"],
             cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
     except (OSError, subprocess.CalledProcessError) as e:
         print(f"rule coverage skipped: {e}", file=sys.stderr)
@@ -144,7 +144,7 @@ def main():
         path = inside(base / t.get("URI"))
         rows.append((t, path, path.read_bytes(), base))
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "suite_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "suite_check"],
         cwd=ROOT, input="".join(data.hex() + "\n" for _, _, data, _ in rows), check=True,
         capture_output=True, text=True).stdout.splitlines()
     assert len(out) == len(rows)

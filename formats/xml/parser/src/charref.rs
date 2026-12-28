@@ -3,21 +3,21 @@
 //! over its characters.
 
 #[cfg(verus_only)]
-use pruvo_spec::chars::p_char;
+use pruvo_xml_spec::chars::p_char;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::chars::is_char;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::chars::is_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_delimited, lemma_plus_class};
-use pruvo_spec::interp::references::{CODE_LIMIT, hex_digit_code};
+use pruvo_xml_spec::interp::grammar::{lemma_delimited, lemma_plus_class};
+use pruvo_xml_spec::interp::references::{CODE_LIMIT, hex_digit_code};
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::{
+use pruvo_xml_spec::interp::references::{
     lemma_decimal_value_nonneg, lemma_hex_value_nonneg, lemma_saturate, min_int,
 };
 #[cfg(verus_only)]
-use pruvo_spec::prolog::digit;
+use pruvo_xml_spec::prolog::digit;
 #[cfg(verus_only)]
-use pruvo_spec::references::*;
+use pruvo_xml_spec::references::*;
 use vstd::prelude::*;
 
 verus! {

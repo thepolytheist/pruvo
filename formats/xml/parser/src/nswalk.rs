@@ -28,19 +28,19 @@ use crate::typematch::{lemma_ev_at, lemma_event_tag, lemma_first_tag, lemma_tile
 #[cfg(verus_only)]
 use crate::uniqueatt::{is_tag, lemma_ev_parts, lemma_rate_add, lemma_spans, mulc, next_n};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{attribute_in, element_in};
+use pruvo_xml_spec::entities::{attribute_in, element_in};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::common::{value_char, value_piece};
+use pruvo_xml_spec::interp::common::{value_char, value_piece};
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::ns_p_nc_name;
+use pruvo_xml_spec::namespaces::ns_p_nc_name;
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::names_of;
+use pruvo_xml_spec::nsnames::names_of;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref, p_reference};
 use vstd::prelude::*;
 
 verus! {
@@ -159,8 +159,8 @@ proof fn lemma_ref_name(t: Seq<u32>, ev: Event)
     assert(str(";") =~= seq![0x3Bu32]);
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
-    crate::seq::lemma_cat_lit(str("&#"), cat(plus(class(pruvo_spec::prolog::digit())), lit(str(";"))), w, 0, n);
-    crate::seq::lemma_cat_lit(str("&#x"), cat(plus(class(pruvo_spec::references::hex_digit())), lit(str(";"))), w, 0, n);
+    crate::seq::lemma_cat_lit(str("&#"), cat(plus(class(pruvo_xml_spec::prolog::digit())), lit(str(";"))), w, 0, n);
+    crate::seq::lemma_cat_lit(str("&#x"), cat(plus(class(pruvo_xml_spec::references::hex_digit())), lit(str(";"))), w, 0, n);
     assert(w[1] == t[ev.start + 1]);
     if 2 <= n {
         assert(w.subrange(0, 2)[1] == w[1]);

@@ -2,14 +2,14 @@
 //! with the default budget, timed as `formats/xml/bench/readmem.c` times `xmlReadMemory` (two warm-up runs,
 //! then at least 30 runs and a second). Prints `LABEL\tRUN\tNANOSECONDS` per run.
 //!
-//! `cargo run --release -p pruvo-ffi-core --example bench_parse -- LABEL FILE...`
+//! `cargo run --release -p pruvo-xml-ffi-core --example bench_parse -- LABEL FILE...`
 
-use pruvo_ffi_core::entry::parse_checked;
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_ffi_core::entry::parse_checked;
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::time::{Duration, Instant};
 
-/// The allocator of `libpruvo_xml`, so this figure is its parse (decision 0030).
+/// The allocator of `libpruvo_xml_ffi`, so this figure is its parse (decision 0030).
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 

@@ -32,31 +32,31 @@ use crate::sortnames::{clog, nm};
 #[cfg(verus_only)]
 use crate::theorems::{atts_size, mev_size, mevs_size, name_size, nbs_size, opt_len};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::grammar::str;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
-use pruvo_spec::interp::namespaces::BS;
-use pruvo_spec::interp::namespaces::MEventX;
-use pruvo_spec::interp::namespaces::{AttributeX, NameX};
+use pruvo_xml_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::namespaces::BS;
+use pruvo_xml_spec::interp::namespaces::MEventX;
+use pruvo_xml_spec::interp::namespaces::{AttributeX, NameX};
 #[cfg(verus_only)]
-use pruvo_spec::interp::namespaces::{MEvent, ev_ok, mev_v, mevs, ns_out, ser_mnode};
+use pruvo_xml_spec::interp::namespaces::{MEvent, ev_ok, mev_v, mevs, ns_out, ser_mnode};
 #[cfg(verus_only)]
-use pruvo_spec::interp::namespaces::{att_v, atts_v, name_v, nbs_v, ov};
+use pruvo_xml_spec::interp::namespaces::{att_v, atts_v, name_v, nbs_v, ov};
 #[cfg(verus_only)]
-use pruvo_spec::model::{Name, NamespaceBinding};
+use pruvo_xml_spec::model::{Name, NamespaceBinding};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{
+use pruvo_xml_spec::namespaces::{
     Binding, decl_name, decls_of, in_scope, lookup, ns_attribute, ns_attributes, ns_decl,
     ns_decl_attributes, ns_name, ns_p_qname, qname_parts, qnames_check, root_env,
 };
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use std::rc::Rc;
 use vstd::prelude::*;
 
@@ -114,7 +114,7 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: Vec<u32>, elem: boo
         proof {
             assert forall|p: Seq<u32>, l: Seq<u32>| !#[trigger] qname_parts(q@, Some(p), l) by {
                 if qname_parts(q@, Some(p), l) {
-                    pruvo_spec::interp::namespaces::lemma_qname_parts_unique(q@, Some(p), l, None, q@);
+                    pruvo_xml_spec::interp::namespaces::lemma_qname_parts_unique(q@, Some(p), l, None, q@);
                 }
             }
         }
@@ -141,7 +141,7 @@ pub fn qname_model(tb: &Names, env: &[Bx], cur: &[usize], q: Vec<u32>, elem: boo
     let ghost l = q@.subrange(c + 1, q@.len() as int);
     proof {
         assert forall|p2: Seq<u32>, l2: Seq<u32>| #[trigger] qname_parts(q@, Some(p2), l2) implies p2 == p && l2 == l by {
-            pruvo_spec::interp::namespaces::lemma_qname_parts_unique(q@, Some(p2), l2, Some(p), l);
+            pruvo_xml_spec::interp::namespaces::lemma_qname_parts_unique(q@, Some(p2), l2, Some(p), l);
         }
         assert(qname_parts(q@, Some(p), l));
     }
@@ -191,14 +191,14 @@ pub open spec fn acost(m: nat, a: Seq<RawAttribute>, k: int) -> nat
 }
 
 /// A list of attributes with one more weighs what it did and the new one.
-pub proof fn lemma_atts_size_push(s: Seq<pruvo_spec::model::Attribute>, x: pruvo_spec::model::Attribute)
+pub proof fn lemma_atts_size_push(s: Seq<pruvo_xml_spec::model::Attribute>, x: pruvo_xml_spec::model::Attribute)
     ensures
         atts_size(s.push(x)) == atts_size(s) + name_size(x.name) + x.value.len(),
     decreases s.len(),
 {
     if s.len() == 0 {
-        assert(s.push(x).drop_first() =~= Seq::<pruvo_spec::model::Attribute>::empty());
-        assert(atts_size(Seq::<pruvo_spec::model::Attribute>::empty()) == 0);
+        assert(s.push(x).drop_first() =~= Seq::<pruvo_xml_spec::model::Attribute>::empty());
+        assert(atts_size(Seq::<pruvo_xml_spec::model::Attribute>::empty()) == 0);
     } else {
         assert(s.push(x).drop_first() =~= s.drop_first().push(x));
         assert(s.push(x)[0] == s[0]);
@@ -285,8 +285,8 @@ pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: Vec<AttX
     let ghost mut cost: nat = 1;
     proof {
         assert(a.subrange(0, 0) =~= Seq::<RawAttribute>::empty());
-        assert(atts_v(pa@) =~= Seq::<pruvo_spec::model::Attribute>::empty());
-        assert(atts_v(da@) =~= Seq::<pruvo_spec::model::Attribute>::empty());
+        assert(atts_v(pa@) =~= Seq::<pruvo_xml_spec::model::Attribute>::empty());
+        assert(atts_v(da@) =~= Seq::<pruvo_xml_spec::model::Attribute>::empty());
     }
     while i < rest.len()
         invariant
@@ -314,7 +314,7 @@ pub fn att_models(tb: &Names, k: &NsK, env: &[Bx], cur: &[usize], atts: Vec<AttX
         let ghost p0 = pa@;
         let ghost d0 = da@;
         proof {
-            assert(a[i as int] == pruvo_spec::interp::attrs::attx(atts@[i as int]));
+            assert(a[i as int] == pruvo_xml_spec::interp::attrs::attx(atts@[i as int]));
             assert(a[i as int].name == n@ && a[i as int].value == value@ && a[i as int].specified == sp);
             assert(ns_p_qname()(a[i as int].name));
             lemma_atts_step(e, a, i as int);
@@ -672,7 +672,7 @@ pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
         proof {
             assert(s.subrange(1, s.len() as int) =~= s1);
             assert(s[0] == all[i as int]);
-            assert(all[i as int] == pruvo_spec::interp::build::ev_view(v@[i as int]));
+            assert(all[i as int] == pruvo_xml_spec::interp::build::ev_view(v@[i as int]));
             assert(vsz(all, i + 1) >= vsz(all, i as int) + 1);
             assert(vsz(all, i + 1) <= w) by {
                 lemma_vsz_mono(all, i + 1, len);
@@ -690,7 +690,7 @@ pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
                 proof {
                     assert(s[0] == TEvent::Start(n@, ra));
                     lemma_ev_start(qnames_check(), e, mk, s, n@, ra);
-                    assert(pruvo_spec::namespaces::qnames_at(e2, n@, ra));
+                    assert(pruvo_xml_spec::namespaces::qnames_at(e2, n@, ra));
                     assert(crate::nstag::atts_ok(tb, ra)) by {
                         reveal(tabs_have);
                         assert(all[i as int] is Start && all[i as int]->Start_1 == ra);
@@ -878,7 +878,7 @@ pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
                 proof {
                     lemma_mevs_push(o0, out@.last());
                     assert(mevs(out@) + ns_out(e, mk, s1) =~= mevs(o0) + ns_out(e, mk, s));
-                    lemma_mevs_size_push(mevs(o0), MEvent::Misc(pruvo_spec::model::Misc::Comment(c@)));
+                    lemma_mevs_size_push(mevs(o0), MEvent::Misc(pruvo_xml_spec::model::Misc::Comment(c@)));
                     reveal(mev_size);
                     reveal(crate::theorems::misc_size);
                     cost = cost + 2;
@@ -894,7 +894,7 @@ pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
                 proof {
                     lemma_mevs_push(o0, out@.last());
                     assert(mevs(out@) + ns_out(e, mk, s1) =~= mevs(o0) + ns_out(e, mk, s));
-                    lemma_mevs_size_push(mevs(o0), MEvent::Misc(pruvo_spec::model::Misc::ProcessingInstruction { target: t@, data: d@ }));
+                    lemma_mevs_size_push(mevs(o0), MEvent::Misc(pruvo_xml_spec::model::Misc::ProcessingInstruction { target: t@, data: d@ }));
                     reveal(mev_size);
                     reveal(crate::theorems::misc_size);
                     cost = cost + 2;
@@ -913,27 +913,27 @@ pub fn ns_pass(v: Vec<EventX>, t: &NsTabs) -> (r: NsOut)
 
 /// **The model element of the tree `e`, as events** (`namespaces::ns_root`), from its events `v`,
 /// when its names are `QName`s (`namespaces::tree_qnames`).
-pub fn ns_root_of(v: Vec<EventX>, t: &NsTabs, Ghost(e): Ghost<pruvo_spec::tree::RawElement>) -> (r: NsOut)
+pub fn ns_root_of(v: Vec<EventX>, t: &NsTabs, Ghost(e): Ghost<pruvo_xml_spec::tree::RawElement>) -> (r: NsOut)
     requires
-        evv(v@) == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
-        pruvo_spec::namespaces::tree_qnames(e),
+        evv(v@) == pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)),
+        pruvo_xml_spec::namespaces::tree_qnames(e),
         vsz(evv(v@), v@.len() as int) + 64 < UMAX,
         tabs_ok(t, evv(v@)),
         t.tb.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
         t.ut.v@.len() <= vsz(evv(v@), v@.len() as int) + 1,
     ensures
-        mevs(r.0@) == ser_mnode(pruvo_spec::model::Node::Element(pruvo_spec::namespaces::ns_root(e))),
+        mevs(r.0@) == ser_mnode(pruvo_xml_spec::model::Node::Element(pruvo_xml_spec::namespaces::ns_root(e))),
         r.2@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.3@ <= vsz(evv(v@), v@.len() as int) + 1,
         r.1@ <= state_cost(vsz(evv(v@), v@.len() as int)) + pk(r.2@, r.3@, evv(v@), v@.len() as int) + 50 * mevs_size(mevs(r.0@)) + 3,
 {
     proof {
         lemma_ev_tree(qnames_check(), evv(v@), e);
-        let n = pruvo_spec::tree::RawNode::Element(e);
-        pruvo_spec::interp::namespaces::lemma_ns_out_elem(root_env(), Seq::empty(), e, Seq::empty());
-        assert(pruvo_spec::interp::content::ser_node(n) + Seq::<TEvent>::empty() =~= pruvo_spec::interp::content::ser_node(n));
+        let n = pruvo_xml_spec::tree::RawNode::Element(e);
+        pruvo_xml_spec::interp::namespaces::lemma_ns_out_elem(root_env(), Seq::empty(), e, Seq::empty());
+        assert(pruvo_xml_spec::interp::content::ser_node(n) + Seq::<TEvent>::empty() =~= pruvo_xml_spec::interp::content::ser_node(n));
         reveal_with_fuel(ns_out, 1);
-        let me = ser_mnode(pruvo_spec::model::Node::Element(pruvo_spec::namespaces::ns_root(e)));
+        let me = ser_mnode(pruvo_xml_spec::model::Node::Element(pruvo_xml_spec::namespaces::ns_root(e)));
         assert(me + Seq::<MEvent>::empty() =~= me);
     }
     ns_pass(v, t)

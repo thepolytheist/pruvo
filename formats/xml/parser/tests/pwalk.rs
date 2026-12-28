@@ -1,12 +1,12 @@
 //! The tree walk (`pwalk::tree_walk`) on hand-picked document elements with no DTD: the events
 //! of the element node they read as, text merged, character and predefined references read.
 
-use pruvo_parser::badnames::Names;
-use pruvo_parser::element::rec_element;
-use pruvo_parser::getab::GeTab;
-use pruvo_parser::pstep::Tabs;
-use pruvo_parser::pwalk::tree_walk;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml::badnames::Names;
+use pruvo_xml::element::rec_element;
+use pruvo_xml::getab::GeTab;
+use pruvo_xml::pstep::Tabs;
+use pruvo_xml::pwalk::tree_walk;
+use pruvo_xml_spec::interp::build::EventX;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {

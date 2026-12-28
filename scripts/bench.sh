@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The benchmarks of decision 0026: the pinned libxml2 against libpruvo_xml through the same C
+# The benchmarks of decision 0026: the pinned libxml2 against libpruvo_xml_ffi through the same C
 # program (formats/xml/bench/readmem.c, xmlReadMemory then xmlFreeDoc), and pruvo's verified parse alone
 # (formats/xml/ffi/core/examples/bench_parse.rs), over the generated corpus (formats/xml/bench/gen.py) and the W3C suite's
 # documents listed in formats/xml/bench/small.txt. Writes formats/xml/docs/bench.md and formats/xml/docs/bench.tsv
@@ -21,15 +21,15 @@ work="$(cd "$work" && pwd)"
 
 scripts/fetch-libxml2.sh >/dev/null
 scripts/fetch-xmlts.sh >/dev/null
-cargo build -q --release -p pruvo-ffi
-cargo build -q --release -p pruvo-ffi-core --example bench_parse
+cargo build -q --release -p pruvo-xml-ffi
+cargo build -q --release -p pruvo-xml-ffi-core --example bench_parse
 
 cc="${CC:-cc}"
 cflags=(-O2 -Wall -Wextra -I formats/xml/ffi/libxml2/include)
 "$cc" "${cflags[@]}" formats/xml/bench/readmem.c -o "$work/readmem-libxml2" \
   -L formats/xml/ffi/libxml2/lib -Wl,-rpath,"$root/formats/xml/ffi/libxml2/lib" -lxml2
 "$cc" "${cflags[@]}" formats/xml/bench/readmem.c -o "$work/readmem-pruvo" \
-  -L target/release -Wl,-rpath,"$root/target/release" -lpruvo_xml
+  -L target/release -Wl,-rpath,"$root/target/release" -lpruvo_xml_ffi
 parse="$root/target/release/examples/bench_parse"
 
 if [[ "${1:-}" == --manifest ]]; then

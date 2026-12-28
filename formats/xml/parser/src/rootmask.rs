@@ -18,15 +18,15 @@ use crate::getab::GeTab;
 #[cfg(verus_only)]
 use crate::getab::{ge_ok_s, item_text};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_decl_def, ge_decl_named};
+use pruvo_xml_spec::entities::{ge_decl_def, ge_decl_named};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
+use pruvo_xml_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{atoms_ok, lemma_atom, lemma_atom_bounds};
+use pruvo_xml_spec::interp::unique::{atoms_ok, lemma_atom, lemma_atom_bounds};
 use vstd::prelude::*;
 
 verus! {
@@ -125,7 +125,7 @@ pub proof fn lemma_mask_ok(
         lemma_ge_cat(y, b1, z, b2, n, def);
     }
     assert forall|n: Seq<u32>| #[trigger] ge_declares(y, n) implies ge_declares(o, n) by {
-        lemma_ge_cat(y, b1, z, b2, n, pruvo_spec::entity_decl::p_entity_def());
+        lemma_ge_cat(y, b1, z, b2, n, pruvo_xml_spec::entity_decl::p_entity_def());
     }
     // An entry's mask is whether `y` declares its name.
     assert forall|i: int| 0 <= i < gnm.len() implies ((#[trigger] gkm[i] != NONE) == ge_declares(y, gnm[i])) by {

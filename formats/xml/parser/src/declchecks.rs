@@ -55,26 +55,26 @@ use crate::sortnames::sort_bound;
 #[cfg(verus_only)]
 use crate::sortnames::{clog, sorted_perm, spans_ok};
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::entities::declared_names;
+use pruvo_xml_spec::entities::declared_names;
 #[cfg(verus_only)]
-use pruvo_spec::entities::ge_decl_def;
+use pruvo_xml_spec::entities::ge_decl_def;
 #[cfg(verus_only)]
-use pruvo_spec::entities::predefined_entity;
+use pruvo_xml_spec::entities::predefined_entity;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::element_refs;
+use pruvo_xml_spec::expansion::element_refs;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{ref_edge, ref_path, rt_of, rt_refs};
+use pruvo_xml_spec::expansion::{ref_edge, ref_path, rt_of, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::atoms;
+use pruvo_xml_spec::interp::bind::atoms;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{graph_ok, reach_from};
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::{graph_ok, reach_from};
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::lemma_refs_scan;
+use pruvo_xml_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 

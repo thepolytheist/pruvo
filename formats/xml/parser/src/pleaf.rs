@@ -3,24 +3,24 @@
 //! `CharRef` the parser found adds to the tree's event buffer (`ptree::run_ok`).
 
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::legal_char_ref;
+use pruvo_xml_spec::expansion::legal_char_ref;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::build::EventX;
-use pruvo_spec::interp::content::Event;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::content::Event;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_char;
+use pruvo_xml_spec::names::p_name_char;
 #[cfg(verus_only)]
-use pruvo_spec::pi::{p_pi, p_pi_target, pi_content};
-use pruvo_spec::tree::RawNode;
+use pruvo_xml_spec::pi::{p_pi, p_pi_target, pi_content};
+use pruvo_xml_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{cdata_leaf, char_leaf, comment_leaf, pi_leaf, pi_parts};
+use pruvo_xml_spec::tree::{cdata_leaf, char_leaf, comment_leaf, pi_leaf, pi_parts};
 use vstd::prelude::*;
 
 verus! {
@@ -39,10 +39,10 @@ pub fn pi_split(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Ghost<nat>)
 {
     let ghost x = t@.subrange(s as int, e as int);
     proof {
-        pruvo_spec::interp::docmodel::lemma_pi_has_parts(x);
+        pruvo_xml_spec::interp::docmodel::lemma_pi_has_parts(x);
         reveal_strlit("<?");
         reveal_strlit("?>");
-        pruvo_spec::interp::grammar::lemma_delimited(str("<?"), cat(p_pi_target(), opt(cat(p_s(), pi_content()))), str("?>"), x);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("<?"), cat(p_pi_target(), opt(cat(p_s(), pi_content()))), str("?>"), x);
     }
     let end = e - 2;
     let mut i = s + 2;
@@ -57,7 +57,7 @@ pub fn pi_split(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Ghost<nat>)
         i += 1;
     }
     let mut j = i;
-    while j < end && pruvo_spec::interp::common::is_space(t[j])
+    while j < end && pruvo_xml_spec::interp::common::is_space(t[j])
         invariant
             i <= j <= end,
             end == e - 2,
@@ -73,7 +73,7 @@ pub fn pi_split(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Ghost<nat>)
             #![trigger x.subrange(2, i2), x.subrange(j2, x.len() - 2)]
             2 <= i2 <= j2 <= x.len() - 2 && t2 == x.subrange(2, i2) && c2 == x.subrange(j2, x.len() - 2) && p_pi_target()(t2) && ((i2 == j2 && j2
                 == x.len() - 2) || (p_s()(x.subrange(i2, j2)) && pi_content()(c2) && (j2 == x.len() - 2 || !space()(x[j2]))));
-        pruvo_spec::interp::tree::lemma_target_chars(t2);
+        pruvo_xml_spec::interp::tree::lemma_target_chars(t2);
         let ii = i - s;
         let jj = j - s;
         assert forall|q: int| 2 <= q < i2 implies p_name_char(#[trigger] x[q]) && !space()(x[q]) by {
@@ -81,7 +81,7 @@ pub fn pi_split(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Ghost<nat>)
         }
         let case1 = i2 == j2 && j2 == x.len() - 2;
         if !case1 {
-            pruvo_spec::interp::grammar::lemma_plus_class(space(), x.subrange(i2, j2));
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), x.subrange(i2, j2));
             assert(x.subrange(i2, j2)[0] == x[i2]);
             assert forall|q: int| i2 <= q < j2 implies space()(#[trigger] x[q]) by {
                 assert(x.subrange(i2, j2)[q - i2] == x[q]);
@@ -116,7 +116,7 @@ pub fn pi_split(t: &[u32], s: usize, e: usize) -> (r: (usize, usize, Ghost<nat>)
                 if jj < j2 {
                     assert(x[jj] == t@[j as int]);
                     assert(space()(x[jj]));
-                    pruvo_spec::interp::tree::lemma_target_chars(t2);
+                    pruvo_xml_spec::interp::tree::lemma_target_chars(t2);
                     assert(i2 == jj);
                 }
             }
@@ -141,7 +141,7 @@ pub fn emit_pi(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, Ghost(pre):
     ensures
         pi_leaf()(t@.subrange(s as int, e as int), seq![r.0@]),
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 6 * (e - s) + 40,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 6 * (e - s) + 40,        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     let (i, j, Ghost(c0)) = pi_split(t, s, e);
     let (tg, Ghost(c1)) = crate::rtext::copy_span(t, s + 2, i);
@@ -167,13 +167,13 @@ pub fn emit_comment(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, Ghost(
     ensures
         comment_leaf()(t@.subrange(s as int, e as int)) == seq![r.0@],
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 4 * (e - s) + 20,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 4 * (e - s) + 20,        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     let ghost x0 = t@.subrange(s as int, e as int);
     proof {
         reveal_strlit("<!--");
         reveal_strlit("-->");
-        pruvo_spec::interp::grammar::lemma_delimited(str("<!--"), star(pruvo_spec::comment::comment_piece()), str("-->"), x0);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("<!--"), star(pruvo_xml_spec::comment::comment_piece()), str("-->"), x0);
     }
     let (c, Ghost(c1)) = crate::rtext::copy_span(t, s + 4, e - 3);
     let ghost x = RawNode::Comment(c@);
@@ -197,13 +197,13 @@ pub fn emit_cdata(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: usiz
     ensures
         cdata_leaf()(t@.subrange(s as int, e as int)) == seq![r.0@],
         crate::ptree::run_ok(final(out)@, pre, acc.push(r.0@)),
-        r.1@ <= 2 * (e - s) + 16,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 2 * (e - s) + 16,        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     let ghost x0 = t@.subrange(s as int, e as int);
     proof {
         reveal_strlit("<![CDATA[");
         reveal_strlit("]]>");
-        pruvo_spec::interp::grammar::lemma_delimited(str("<![CDATA["), pruvo_spec::cdata::p_cdata(), str("]]>"), x0);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("<![CDATA["), pruvo_xml_spec::cdata::p_cdata(), str("]]>"), x0);
     }
     let c = crate::ptree::emit_text(out, t, s + 9, e - 3, pl, Ghost(pre), Ghost(acc));
     proof {
@@ -227,7 +227,7 @@ pub fn emit_charref(out: &mut Vec<EventX>, t: &[u32], s: usize, e: usize, pl: us
         r.0 is None ==> !legal_char_ref()(t@.subrange(s as int, e as int)) && final(out)@ == old(out)@,
         r.0 matches Some(x) ==> legal_char_ref()(t@.subrange(s as int, e as int)) && char_leaf()(t@.subrange(s as int, e as int)) == seq![x@]
             && crate::ptree::run_ok(final(out)@, pre, acc.push(x@)),
-        r.1@ <= 2 * (e - s) + 42,        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        r.1@ <= 2 * (e - s) + 42,        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     let p = vstd::slice::slice_subrange(t, s, e);
     let (_is, ch, Ghost(c0)) = crate::charref::char_ref(p);

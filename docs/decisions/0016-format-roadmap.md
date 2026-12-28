@@ -92,9 +92,8 @@ tooling"). *Amended:* this record first had the whole split before JSON.
    `ledger/`, `fuzz/` and `bench/` moved to `formats/xml/` as they were, and so did XML's reports,
    traceability matrix and own decision records, to `formats/xml/docs/`. The records kept their
    numbers, which the code cites, so the two directories share one sequence. 0001, 0003, 0004, 0015,
-   this record and 0032 span formats and stay here. The crates' names (section 4) and the move of
-   `core/` to `crates/` are left for a pull request of their own, since a rename touches every file
-   that imports the spec.
+   this record and 0032 span formats and stay here. The crates took their names of section 4 in the
+   pull request after it. `core/` has not moved to `crates/` yet.
 
 The layout both parts lead to:
 
@@ -193,6 +192,12 @@ These are the changes the later formats need. Each says when it has to happen; t
 The crates take the format in their names (`pruvo-xml-spec`, `pruvo-xml`, `pruvo-json-spec`,
 ...), and the C ABI shims keep theirs (`pruvo-xml-ffi` for libxml2 compatibility). The project
 stays Pruvo; the XML parser is `pruvo-xml` ("pruvoxml" in prose).
+
+Done on 2026-12-28 for XML's crates: `pruvo-xml-spec`, `pruvo-xml`, `pruvo-xml-ffi` and
+`pruvo-xml-ffi-core`, `pruvo-xml-preload`, `pruvo-xml-cli` and `pruvo-xml-oracle`. The C library had the
+name the parser's crate now takes, so it is `libpruvo_xml_ffi`, and C programs link it with
+`-lpruvo_xml_ffi`. Its header is still `pruvo_xml.h`, and `libpruvo_preload` and the command
+`pruvo-xmllint` keep their names.
 
 ## Alternatives considered
 

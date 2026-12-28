@@ -7,17 +7,17 @@
 
 mod common;
 
-use pruvo_parser::atroots::dtd_roots_of;
-use pruvo_parser::bind::{RdX, bind_read};
-use pruvo_parser::dfltmeas::dmeas_all;
-use pruvo_parser::docmeas::{doc_limits, elem_meas};
-use pruvo_parser::gerts::{ge_names, ge_rts};
-use pruvo_parser::readbm::read_budgeted;
-use pruvo_parser::rgraph::build_graph;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::entities::{doc_summary, flags_of};
-use pruvo_spec::interp::params::ReadBX;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml::atroots::dtd_roots_of;
+use pruvo_xml::bind::{RdX, bind_read};
+use pruvo_xml::dfltmeas::dmeas_all;
+use pruvo_xml::docmeas::{doc_limits, elem_meas};
+use pruvo_xml::gerts::{ge_names, ge_rts};
+use pruvo_xml::readbm::read_budgeted;
+use pruvo_xml::rgraph::build_graph;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::entities::{doc_summary, flags_of};
+use pruvo_xml_spec::interp::params::ReadBX;
+use pruvo_xml_spec::interp::refscan::ScX;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -43,9 +43,9 @@ type Flags = (bool, bool, bool);
 /// document, Bind's reading or the budgeted one does not succeed, or the element or a default value
 /// reaches a cycle.
 fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
-    let (s, _) = pruvo_parser::document::rec_document(t);
+    let (s, _) = pruvo_xml::document::rec_document(t);
     let s = s?;
-    let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
+    let sa = s.xml_end > 0 && pruvo_xml::entexempt::xml_standalone(t, s.xml_end).0;
     let x: &[u32] = match s.doctype.as_ref().and_then(|d| d.subset.as_ref()) {
         Some(sub) => &t[sub.start..sub.end],
         None => &[],
@@ -66,9 +66,9 @@ fn both(t: &[u32]) -> Option<Vec<(Flags, Flags)>> {
             b.max_size as u128 + 1,
         );
         // The element's spans, which `docroots::doc_roots` hands on in the parser.
-        let (sp, _) = pruvo_parser::rtrefs::scan_p(&t[i..j], ScX::Content, false);
+        let (sp, _) = pruvo_xml::rtrefs::scan_p(&t[i..j], ScX::Content, false);
         // And their nodes, which `docroots::doc_roots` hands on with them.
-        let (roots, rs, _) = pruvo_parser::rgraph::span_nodes_rs(
+        let (roots, rs, _) = pruvo_xml::rgraph::span_nodes_rs(
             &t[i..j],
             &sp,
             &gn.names,
@@ -195,8 +195,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut over) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(rs) = agree(&t) {
                 seen += 1;
                 if rs.iter().any(|r| r.0 || r.1 || r.2) {

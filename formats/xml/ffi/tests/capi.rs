@@ -3,12 +3,12 @@
 
 #![allow(unsafe_code)]
 
-use pruvo_xml::capi::alloc::{xmlFree, xmlMemStrdup};
-use pruvo_xml::capi::error::{xmlGetLastError, xmlResetLastError};
-use pruvo_xml::capi::free::xmlFreeDoc;
-use pruvo_xml::capi::read::*;
-use pruvo_xml::capi::types::*;
-use pruvo_xml::codes;
+use pruvo_xml_ffi::capi::alloc::{xmlFree, xmlMemStrdup};
+use pruvo_xml_ffi::capi::error::{xmlGetLastError, xmlResetLastError};
+use pruvo_xml_ffi::capi::free::xmlFreeDoc;
+use pruvo_xml_ffi::capi::read::*;
+use pruvo_xml_ffi::capi::types::*;
+use pruvo_xml_ffi::codes;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 use std::ptr::{null, null_mut};
@@ -515,7 +515,7 @@ fn root_of_null_is_null() -> bool {
 
 #[test]
 fn every_rule_code_is_in_its_family() {
-    use pruvo_spec::rules::Rule;
+    use pruvo_xml_spec::rules::Rule;
     let ns_rules = [
         Rule::NscReservedPrefixesAndNamespaceNames,
         Rule::NscPrefixDeclared,

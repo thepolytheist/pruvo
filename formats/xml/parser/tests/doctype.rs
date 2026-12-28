@@ -1,13 +1,13 @@
 //! The parser's `markupdecl` and `doctypedecl` recognizers agree with the spec's checkers
-//! (`is_markupdecl` and `is_doctypedecl` of `pruvo_spec::interp::dtd`) on hand-picked and
+//! (`is_markupdecl` and `is_doctypedecl` of `pruvo_xml_spec::interp::dtd`) on hand-picked and
 //! generated texts and on the W3C suite's documents up to 2 KiB that decode (decision 0018,
 //! section 7). Both productions start with `<` and end with `>`, so the checkers are asked from
 //! each `<` about every end just after a `>`; elsewhere both sides say no by the first character.
 
 mod common;
 
-use pruvo_parser::doctype::{rec_doctypedecl, rec_markupdecl};
-use pruvo_spec::interp::dtd::{is_doctypedecl, is_markupdecl};
+use pruvo_xml::doctype::{rec_doctypedecl, rec_markupdecl};
+use pruvo_xml_spec::interp::dtd::{is_doctypedecl, is_markupdecl};
 
 fn ends_of(t: &[u32], k: usize, f: fn(&[u32]) -> bool, what: &str) -> Option<usize> {
     let ends: Vec<usize> = (k..t.len())
@@ -129,7 +129,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             for k in 0..t.len() {
                 if t[k..].starts_with(&[0x3C, 0x21]) || t[k..].starts_with(&[0x3C, 0x3F]) {
                     agree_at(&t, k);

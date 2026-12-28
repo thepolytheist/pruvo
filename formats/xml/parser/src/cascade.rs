@@ -17,36 +17,36 @@ use crate::theorems::tree_sum;
 use crate::xoutcome::xstate_ok;
 use crate::xoutcome::{XState, expansion_state};
 #[cfg(verus_only)]
-use pruvo_spec::document::p_document;
+use pruvo_xml_spec::document::p_document;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::spec_int_subset_result;
+use pruvo_xml_spec::dtd::spec_int_subset_result;
 #[cfg(verus_only)]
-use pruvo_spec::element::{wfc_element_type_match, wfc_unique_att_spec};
+use pruvo_xml_spec::element::{wfc_element_type_match, wfc_unique_att_spec};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     wfc_entity_declared, wfc_no_external_entity_references, wfc_no_lt_in_attribute_values,
     wfc_parsed_entity,
 };
 #[cfg(verus_only)]
-use pruvo_spec::expansion::spec_expansion_result;
-use pruvo_spec::expansion::{Budget, ExpansionResult};
+use pruvo_xml_spec::expansion::spec_expansion_result;
+use pruvo_xml_spec::expansion::{Budget, ExpansionResult};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::{cat, star};
+use pruvo_xml_spec::grammar::{cat, star};
 #[cfg(verus_only)]
-use pruvo_spec::interp::t4a::p_doc_ok;
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::interp::t4a::p_doc_ok;
+use pruvo_xml_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::model::Outcome;
+use pruvo_xml_spec::model::Outcome;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::{ns_ncnames, ns_qnames, spec_document_result, subset_of};
+use pruvo_xml_spec::outcome::{ns_ncnames, ns_qnames, spec_document_result, subset_of};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_prolog};
-use pruvo_spec::rules::Rule;
-use pruvo_spec::rules::WfResult;
+use pruvo_xml_spec::prolog::{p_misc, p_prolog};
+use pruvo_xml_spec::rules::Rule;
+use pruvo_xml_spec::rules::WfResult;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{entities_element_type_match, out_of_scope_unread};
+use pruvo_xml_spec::tree::{entities_element_type_match, out_of_scope_unread};
 use vstd::prelude::*;
 
 verus! {
@@ -124,9 +124,9 @@ pub proof fn lemma_upto_oos(s0: Seq<u32>, b: Budget)
     hide(wfc_no_external_entity_references);
     hide(wfc_no_lt_in_attribute_values);
     hide(le_norm);
-    hide(pruvo_spec::outcome::tree_exceeds);
-    hide(pruvo_spec::outcome::nsc_rule_of);
-    hide(pruvo_spec::outcome::document_of);
+    hide(pruvo_xml_spec::outcome::tree_exceeds);
+    hide(pruvo_xml_spec::outcome::nsc_rule_of);
+    hide(pruvo_xml_spec::outcome::document_of);
 }
 
 /// The skeleton's subset meets the size bound Bind and the budgeted reading need (decision 0019);
@@ -152,7 +152,7 @@ pub open spec fn pass_ok(t: Seq<u32>, b: Budget, u: Upto) -> bool {
     &&& skeleton_ok(t, u.skel->Some_0)
     &&& xstate_ok(t, u.skel->Some_0, b, u.st->Some_0)
     &&& p_doc_ok(t)
-    &&& pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(u.skel->Some_0)))
+    &&& pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(u.skel->Some_0)))
 }
 
 /// What the cascade knows of the skeleton `s` it hands on: the document's, its internal subset
@@ -160,7 +160,7 @@ pub open spec fn pass_ok(t: Seq<u32>, b: Budget, u: Upto) -> bool {
 /// stage's state `st`, that state's facts.
 pub open spec fn skel_facts(t: Seq<u32>, b: Budget, s: Skeleton, st: Option<XState>) -> bool {
     &&& skeleton_ok(t, s)
-    &&& pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s)))
+    &&& pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s)))
     &&& st matches Some(x) ==> xstate_ok(t, s, b, x)
 }
 
@@ -234,9 +234,9 @@ proof fn lemma_cb(t: Seq<u32>, s: Skeleton, x: XState, c6: nat, c7: nat)
 fn expand_x(t: &[u32], s: &Skeleton, b: Budget, pre: Option<crate::bind::BindOut>) -> (r: (ExpansionResult, Option<XState>, bool, Ghost<nat>, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         crate::dtree::size_ok(tree_sum(sub_x(t@, skel_subset(*s)), true), tree_sum(sub_x(t@, skel_subset(*s)), false)),
-        pre matches Some(p) ==> crate::bind::bout_ok(&p, pruvo_spec::params::doc_standalone(t@), sub_x(t@, skel_subset(*s))),
+        pre matches Some(p) ==> crate::bind::bout_ok(&p, pruvo_xml_spec::params::doc_standalone(t@), sub_x(t@, skel_subset(*s))),
     ensures
         r.0 == spec_expansion_result(t@, b),
         r.0 is WithinBudget ==> r.1 is Some,
@@ -252,7 +252,7 @@ fn expand_x(t: &[u32], s: &Skeleton, b: Budget, pre: Option<crate::bind::BindOut
     hide(skeleton_ok);
     hide(xstate_ok);
     hide(wfc_entity_declared);
-    hide(pruvo_spec::dtd::wfc_pes_in_internal_subset);
+    hide(pruvo_xml_spec::dtd::wfc_pes_in_internal_subset);
     hide(crate::dtree::size_ok);
     hide(crate::xcost::xr_bound);
     // Entity Declared, when expansion gives it.
@@ -288,7 +288,7 @@ fn expand_x(t: &[u32], s: &Skeleton, b: Budget, pre: Option<crate::bind::BindOut
 proof fn lemma_within_declared(t: Seq<u32>, s: Skeleton, b: Budget)
     requires
         skeleton_ok(t, s),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
         spec_expansion_result(t, b) is WithinBudget,
     ensures
         wfc_entity_declared()(t),
@@ -296,11 +296,11 @@ proof fn lemma_within_declared(t: Seq<u32>, s: Skeleton, b: Budget)
     hide(skeleton_ok);
     hide(wfc_entity_declared);
     hide(p_document);
-    hide(pruvo_spec::expansion::entities_declared);
-    hide(pruvo_spec::dtd::wfc_pes_in_internal_subset);
-    assert(pruvo_spec::expansion::entities_declared()(t));
-    assert(pruvo_spec::interp::entities::constraint(5) == pruvo_spec::expansion::entities_declared()) by {
-        reveal(pruvo_spec::interp::entities::constraint);
+    hide(pruvo_xml_spec::expansion::entities_declared);
+    hide(pruvo_xml_spec::dtd::wfc_pes_in_internal_subset);
+    assert(pruvo_xml_spec::expansion::entities_declared()(t));
+    assert(pruvo_xml_spec::interp::entities::constraint(5) == pruvo_xml_spec::expansion::entities_declared()) by {
+        reveal(pruvo_xml_spec::interp::entities::constraint);
     }
     crate::xresult::lemma_declared_by_expansion(t, s);
 }
@@ -375,7 +375,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
     }
     let ghost xs = sub_x(t@, skel_subset(s));
     proof {
-        assert(pruvo_spec::dtd::wfc_pes_in_internal_subset()(xs)) by {
+        assert(pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(xs)) by {
             reveal(spec_int_subset_result);
         }
         assert(crate::dtree::size_ok(tree_sum(xs, true), tree_sum(xs, false)));
@@ -469,7 +469,7 @@ pub fn upto_oos_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Upto
         },
     };
     proof {
-        pruvo_spec::interp::t4a::lemma_within_not_exceeds(t@, b);
+        pruvo_xml_spec::interp::t4a::lemma_within_not_exceeds(t@, b);
         assert(xstate_ok(t@, s, b, x));
     }
     // Without a document type declaration no replacement text is read (decision 0027).
@@ -519,11 +519,11 @@ pub open spec fn upto_limits(s0: Seq<u32>, b: Budget) -> Option<Outcome> {
     let t = le_norm(s0);
     if upto_oos(s0, b) is Some {
         upto_oos(s0, b)
-    } else if pruvo_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionDepth) {
+    } else if pruvo_xml_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionDepth) {
         Some(Outcome::ResourceLimit(Limit::EntityExpansionDepth))
-    } else if pruvo_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionCount) {
+    } else if pruvo_xml_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionCount) {
         Some(Outcome::ResourceLimit(Limit::EntityExpansionCount))
-    } else if pruvo_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionSize) {
+    } else if pruvo_xml_spec::outcome::tree_exceeds(t, b, Limit::EntityExpansionSize) {
         Some(Outcome::ResourceLimit(Limit::EntityExpansionSize))
     } else {
         None
@@ -549,9 +549,9 @@ pub proof fn lemma_upto_limits(s0: Seq<u32>, b: Budget)
     hide(wfc_no_external_entity_references);
     hide(wfc_no_lt_in_attribute_values);
     hide(le_norm);
-    hide(pruvo_spec::outcome::tree_exceeds);
-    hide(pruvo_spec::outcome::nsc_rule_of);
-    hide(pruvo_spec::outcome::document_of);
+    hide(pruvo_xml_spec::outcome::tree_exceeds);
+    hide(pruvo_xml_spec::outcome::nsc_rule_of);
+    hide(pruvo_xml_spec::outcome::document_of);
     lemma_upto_oos(s0, b);
 }
 
@@ -583,7 +583,7 @@ pub fn upto_limits_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (U
 {
     hide(upto_oos);
     hide(upto_limits);
-    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(pruvo_xml_spec::outcome::tree_exceeds);
     hide(upto_cost);
     hide(limits_cost);
     hide(crate::tlimits::tl_cost);
@@ -682,10 +682,10 @@ pub proof fn lemma_limits_passed(s0: Seq<u32>, b: Budget)
     ensures
         !out_of_scope_unread(s0),
         ns_qnames(s0),
-        spec_document_result(s0, b) == if pruvo_spec::outcome::nsc_rule_of(s0) is Some {
-            Outcome::NotWellFormed(pruvo_spec::outcome::nsc_rule_of(s0)->Some_0)
+        spec_document_result(s0, b) == if pruvo_xml_spec::outcome::nsc_rule_of(s0) is Some {
+            Outcome::NotWellFormed(pruvo_xml_spec::outcome::nsc_rule_of(s0)->Some_0)
         } else {
-            Outcome::Accepted(pruvo_spec::outcome::document_of(s0))
+            Outcome::Accepted(pruvo_xml_spec::outcome::document_of(s0))
         },
 {
     hide(p_document);
@@ -702,9 +702,9 @@ pub proof fn lemma_limits_passed(s0: Seq<u32>, b: Budget)
     hide(wfc_no_external_entity_references);
     hide(wfc_no_lt_in_attribute_values);
     hide(le_norm);
-    hide(pruvo_spec::outcome::tree_exceeds);
-    hide(pruvo_spec::outcome::nsc_rule_of);
-    hide(pruvo_spec::outcome::document_of);
+    hide(pruvo_xml_spec::outcome::tree_exceeds);
+    hide(pruvo_xml_spec::outcome::nsc_rule_of);
+    hide(pruvo_xml_spec::outcome::document_of);
 }
 
 } // verus!

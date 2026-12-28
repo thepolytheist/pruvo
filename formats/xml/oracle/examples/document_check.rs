@@ -9,10 +9,10 @@
 //! No External Entity References on every reference it reaches, through replacement texts too.
 //! Used by `formats/xml/oracle/spike/content_diff.py`.
 
-use pruvo_spec::interp::document::{
+use pruvo_xml_spec::interp::document::{
     is_document, is_document_type_match, is_document_unique_att_spec,
 };
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::entities::{
     check_entity_refs, check_expansion_constraints, is_entity_declared,
     is_no_external_entity_references, is_no_lt_in_attribute_values, is_parsed_entity,
     stops_default,

@@ -63,7 +63,7 @@ pub fn suite_files(exts: &[&str], max: u64) -> Option<Vec<(PathBuf, Vec<u8>)>> {
 /// The mutation-fuzzing corpus's inputs (`formats/xml/fuzz/mutation/corpus/bytes`, written by
 /// `formats/xml/fuzz/mutation/seed.py` and grown by `cargo fuzz`) up to `max` bytes each, or `None` when there
 /// is no corpus. The corpus is not in the repository, so the tests that read it are `#[ignore]`d:
-/// run them with `cargo test -p pruvo-parser -- --ignored`.
+/// run them with `cargo test -p pruvo-xml -- --ignored`.
 #[allow(dead_code)]
 pub fn corpus_files(max: u64) -> Option<Vec<(PathBuf, Vec<u8>)>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fuzz/mutation/corpus/bytes");

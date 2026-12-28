@@ -5,9 +5,9 @@
 #[cfg(verus_only)]
 use crate::nsptab::xp;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{
+use pruvo_xml_spec::namespaces::{
     ns_decl, ns_p_default_att_name, ns_p_nc_name, ns_p_prefixed_att_name, ns_p_qname, qname_parts,
 };
 use vstd::prelude::*;
@@ -31,13 +31,13 @@ pub proof fn lemma_split(q: Seq<u32>, c: int)
         c == q.len() ==> qname_parts(q, None, q),
         c < q.len() ==> qname_parts(q, Some(q.subrange(0, c)), q.subrange(c + 1, q.len() as int)),
 {
-    pruvo_spec::interp::namespaces::lemma_qname(q);
+    pruvo_xml_spec::interp::namespaces::lemma_qname(q);
     let (p, l) = choose|p: Option<Seq<u32>>, l: Seq<u32>| #[trigger] qname_parts(q, p, l);
-    pruvo_spec::interp::namespaces::lemma_qname_parts_colon(q, p, l);
+    pruvo_xml_spec::interp::namespaces::lemma_qname_parts_colon(q, p, l);
     match p {
         Some(a) => {
             // The prefix has no colon, so the first is right after it.
-            pruvo_spec::interp::namespaces::lemma_nc_name(a);
+            pruvo_xml_spec::interp::namespaces::lemma_nc_name(a);
             if c < a.len() {
                 assert(a[c] == q[c]);
             }
@@ -46,7 +46,7 @@ pub proof fn lemma_split(q: Seq<u32>, c: int)
             assert(l =~= q.subrange(c + 1, q.len() as int));
         },
         None => {
-            pruvo_spec::interp::namespaces::lemma_nc_name(q);
+            pruvo_xml_spec::interp::namespaces::lemma_nc_name(q);
             if c < q.len() {
                 assert(q[c] == 0x3A);
             }

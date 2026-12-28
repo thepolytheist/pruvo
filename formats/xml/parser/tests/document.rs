@@ -1,12 +1,12 @@
 //! The parser's document recognizer agrees with the spec's checker (`is_document` of
-//! `pruvo_spec::interp::document`) on hand-picked and generated texts and on every W3C suite
+//! `pruvo_xml_spec::interp::document`) on hand-picked and generated texts and on every W3C suite
 //! document up to 2 KiB that decodes, after line-end normalization (decision 0018, section 7), and,
 //! with `--ignored`, on the local mutation corpus.
 
 mod common;
 
-use pruvo_parser::document::rec_document;
-use pruvo_spec::interp::document::is_document;
+use pruvo_xml::document::rec_document;
+use pruvo_xml_spec::interp::document::is_document;
 
 fn agree(t: &[u32]) {
     assert_eq!(
@@ -95,8 +95,8 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut yes = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (n, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             agree(&n);
             if rec_document(&n).0.is_some() {
                 yes += 1;
@@ -122,8 +122,8 @@ fn mutation_corpus() {
     let mut seen = 0;
     let mut yes = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (n, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             agree(&n);
             if rec_document(&n).0.is_some() {
                 yes += 1;

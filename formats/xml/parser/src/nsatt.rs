@@ -30,31 +30,33 @@ use crate::nsname::{lemma_name_subs, nl_of};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::*;
+use pruvo_xml_spec::attlist::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::{att_value_char_dquote, att_value_char_squote, p_att_value, p_s, space};
+use pruvo_xml_spec::common::{
+    att_value_char_dquote, att_value_char_squote, p_att_value, p_s, space,
+};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{att_value_in, reference_in};
+use pruvo_xml_spec::entities::{att_value_in, reference_in};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::common::value_piece;
+use pruvo_xml_spec::interp::common::value_piece;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::nsnames::{lemma_reference_name, ncm, qm};
+use pruvo_xml_spec::interp::nsnames::{lemma_reference_name, ncm, qm};
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::ns_p_nc_name;
+use pruvo_xml_spec::namespaces::ns_p_nc_name;
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::{
+use pruvo_xml_spec::nsnames::{
     att_def_n, att_type_n, attlist_decl_n, default_decl_n, names_of, notation_type_more_n,
     notation_type_n,
 };
 #[cfg(verus_only)]
-use pruvo_spec::references::p_reference;
+use pruvo_xml_spec::references::p_reference;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -350,12 +352,12 @@ pub proof fn lemma_nt_at(nc: Lang, t: Seq<u32>, m1: int, a: int, b1: int, n1: in
                     lemma_close_lit_starts(str(")"), name_char());
                     lemma_star_then_starts(bar_l(nc), nt_end(), name_char());
                     assert(!name_char()(0x29)) by {
-                        reveal(pruvo_spec::names::p_name_char);
-                        reveal(pruvo_spec::names::p_name_start_char);
+                        reveal(pruvo_xml_spec::names::p_name_char);
+                        reveal(pruvo_xml_spec::names::p_name_start_char);
                     }
                     assert(!name_char()(0x7C)) by {
-                        reveal(pruvo_spec::names::p_name_char);
-                        reveal(pruvo_spec::names::p_name_start_char);
+                        reveal(pruvo_xml_spec::names::p_name_char);
+                        reveal(pruvo_xml_spec::names::p_name_start_char);
                     }
                     if b1 <= j {
                         lemma_cat_run(nc, r, name_char(), t, b1, n1, j);
@@ -404,8 +406,8 @@ pub fn nt_names(t: &[u32], m1: usize, j: usize) -> (r: (bool, Ghost<nat>))
                 && !name_char()(w[0]) by {
                 assert(w == str(")"));
                 assert(!name_char()(0x29)) by {
-                    reveal(pruvo_spec::names::p_name_char);
-                    reveal(pruvo_spec::names::p_name_start_char);
+                    reveal(pruvo_xml_spec::names::p_name_char);
+                    reveal(pruvo_xml_spec::names::p_name_start_char);
                 }
             }
         }
@@ -553,7 +555,7 @@ proof fn lemma_word_forms(t: Seq<u32>, m1: int, r: int, p: int)
     assert(cat(p_enumeration(), sd_n())(w) ==> ed(w));
     lemma_s_class();
     assert forall|v: Seq<u32>| #[trigger] p_s()(v) implies v.len() >= 1 && !crate::attlist::upper()(v[0]) by {
-        pruvo_spec::interp::grammar::lemma_plus_class(space(), v);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), v);
     }
     lemma_starts_cat(p_s(), p_default_decl(), crate::attlist::upper());
     lemma_starts_cat(p_s(), default_decl_n(nc), crate::attlist::upper());
@@ -799,10 +801,10 @@ proof fn lemma_def_not_gt(t: Seq<u32>, k: int, w: int, x: int)
     if p_att_def()(t.subrange(k, x)) {
         crate::nsdecl::lemma_s_then(cat(p_name_grammar(), cat(p_s(), type_default())), t, k, w, x);
         let z = lemma_mid(p_name_grammar(), cat(p_s(), type_default()), t, w, x);
-        pruvo_spec::interp::names::lemma_name_grammar(t.subrange(w, z));
+        pruvo_xml_spec::interp::names::lemma_name_grammar(t.subrange(w, z));
         assert(t.subrange(w, z)[0] == t[w]);
-        assert(!pruvo_spec::names::p_name_start_char(0x3E)) by {
-            reveal(pruvo_spec::names::p_name_start_char);
+        assert(!pruvo_xml_spec::names::p_name_start_char(0x3E)) by {
+            reveal(pruvo_xml_spec::names::p_name_start_char);
         }
     }
 }

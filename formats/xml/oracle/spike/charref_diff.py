@@ -39,7 +39,7 @@ def rejected(image, docs, tool):
 def main():
     refs = list(candidates())
     verdicts = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "charref_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "charref_check"],
         cwd=ROOT, input="\n".join(refs) + "\n", check=True, capture_output=True, text=True).stdout.split()
     assert len(verdicts) == len(refs)
     with tempfile.TemporaryDirectory() as tmp:

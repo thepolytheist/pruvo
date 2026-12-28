@@ -23,43 +23,43 @@ use crate::xresult::XGraph;
 #[cfg(verus_only)]
 use crate::xresult::xgraph_ok;
 #[cfg(verus_only)]
-use pruvo_spec::docmodel::{doc_model, quoted_value, xml_decl_of};
+use pruvo_xml_spec::docmodel::{doc_model, quoted_value, xml_decl_of};
 #[cfg(verus_only)]
-use pruvo_spec::docmodel::{misc_t, miscs_of};
+use pruvo_xml_spec::docmodel::{misc_t, miscs_of};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::element::p_element;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{doc_split_raw, element_refs};
+use pruvo_xml_spec::expansion::{doc_split_raw, element_refs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::itemreach::content_reach;
+use pruvo_xml_spec::interp::itemreach::content_reach;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::t4a::p_doc_ok;
+use pruvo_xml_spec::interp::t4a::p_doc_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::own_all;
+use pruvo_xml_spec::interp::treeitems::own_all;
 #[cfg(verus_only)]
-use pruvo_spec::model::{Document, XmlDeclaration};
+use pruvo_xml_spec::model::{Document, XmlDeclaration};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::misc_pi_targets;
+use pruvo_xml_spec::namespaces::misc_pi_targets;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{tree_pi_targets, tree_qnames};
+use pruvo_xml_spec::namespaces::{tree_pi_targets, tree_qnames};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::{dtd_ncnames, dtd_qnames};
+use pruvo_xml_spec::nsnames::{dtd_ncnames, dtd_qnames};
 #[cfg(verus_only)]
-use pruvo_spec::outcome::{ns_ncnames, ns_qnames, split_at};
+use pruvo_xml_spec::outcome::{ns_ncnames, ns_qnames, split_at};
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_text;
+use pruvo_xml_spec::params::dtd_text;
 #[cfg(verus_only)]
-use pruvo_spec::traced::in_t_star;
-use pruvo_spec::tree::RawNode;
+use pruvo_xml_spec::traced::in_t_star;
+use pruvo_xml_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawElement, doc_tree, out_of_scope_unread};
+use pruvo_xml_spec::tree::{RawElement, doc_tree, out_of_scope_unread};
 use vstd::prelude::*;
 
 verus! {
@@ -115,9 +115,9 @@ pub fn misc_all(t: &[u32], s: &Skeleton) -> (r: MiscRuns)
 }
 
 /// A split of a concatenation.
-proof fn lemma_cat_at(a: pruvo_spec::grammar::Lang, b: pruvo_spec::grammar::Lang, s: Seq<u32>) -> (i: int)
+proof fn lemma_cat_at(a: pruvo_xml_spec::grammar::Lang, b: pruvo_xml_spec::grammar::Lang, s: Seq<u32>) -> (i: int)
     requires
-        pruvo_spec::grammar::cat(a, b)(s),
+        pruvo_xml_spec::grammar::cat(a, b)(s),
     ensures
         0 <= i <= s.len(),
         a(s.subrange(0, i)),
@@ -130,14 +130,14 @@ proof fn lemma_cat_at(a: pruvo_spec::grammar::Lang, b: pruvo_spec::grammar::Lang
 #[verifier::spinoff_prover]
 pub proof fn lemma_xml_decl_exists(s: Seq<u32>) -> (d: XmlDeclaration)
     requires
-        pruvo_spec::prolog::p_xml_decl()(s),
+        pruvo_xml_spec::prolog::p_xml_decl()(s),
     ensures
         xml_decl_of(s, d),
 {
-    use pruvo_spec::grammar::{cat, lit, opt, str};
-    use pruvo_spec::prolog::{p_version_info, p_sd_decl};
-    use pruvo_spec::encoding::p_encoding_decl;
-    use pruvo_spec::common::p_s;
+    use pruvo_xml_spec::grammar::{cat, lit, opt, str};
+    use pruvo_xml_spec::prolog::{p_version_info, p_sd_decl};
+    use pruvo_xml_spec::encoding::p_encoding_decl;
+    use pruvo_xml_spec::common::p_s;
     hide(p_version_info);
     hide(p_encoding_decl);
     hide(p_sd_decl);
@@ -206,8 +206,8 @@ pub proof fn lemma_model_exists(src: Seq<u32>, sk: Skeleton, e: RawElement, o1: 
     } else {
         None
     };
-    assert(pruvo_spec::interp::docmodel::doc_found(src, sub_x(t, skel_subset(sk)), sk.body.el_start as int, sk.body.el_end as int, a, b, c, xd, o1, o2, oa));
-    pruvo_spec::interp::docmodel::lemma_doc_exists(src, sub_x(t, skel_subset(sk)), sk.body.el_start as int, sk.body.el_end as int, a, b, c, xd, o1, o2, oa, e);
+    assert(pruvo_xml_spec::interp::docmodel::doc_found(src, sub_x(t, skel_subset(sk)), sk.body.el_start as int, sk.body.el_end as int, a, b, c, xd, o1, o2, oa));
+    pruvo_xml_spec::interp::docmodel::lemma_doc_exists(src, sub_x(t, skel_subset(sk)), sk.body.el_start as int, sk.body.el_end as int, a, b, c, xd, o1, o2, oa, e);
 }
 
 /// The tree side's preconditions: the replacement texts the document element reaches in content
@@ -252,20 +252,20 @@ pub proof fn lemma_qn(
     assert(split_at(t, xs, i, j));
     assert(dq == dtd_qnames(t, xs, i)) by {
         assert forall|x: Seq<u32>, i2: int, j2: int| #[trigger] split_at(t, x, i2, j2) implies x == xs && i2 == i && j2 == j by {
-            pruvo_spec::interp::split::lemma_doc_split_unique(t, xs, i, j, x, i2, j2);
+            pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, xs, i, j, x, i2, j2);
         }
     }
     if oos {
         assert forall|e: RawElement| !#[trigger] doc_tree(src, e) by {
             if doc_tree(src, e) {
-                pruvo_spec::interp::notree::lemma_tree_not_out_of_scope(src, e);
+                pruvo_xml_spec::interp::notree::lemma_tree_not_out_of_scope(src, e);
             }
         }
     } else if dq {
         assert forall|e: RawElement| #[trigger] doc_tree(src, e) implies tree_qnames(e) == tq by {
             crate::nstree::lemma_tree_qnames_own(src, e, xs, i, j, evs, atts, ns);
         }
-        pruvo_spec::interp::treeexists::lemma_tree_exists(src);
+        pruvo_xml_spec::interp::treeexists::lemma_tree_exists(src);
     }
 }
 
@@ -369,14 +369,14 @@ pub proof fn lemma_nc(
     if oos {
         assert forall|e: RawElement| !#[trigger] doc_tree(src, e) by {
             if doc_tree(src, e) {
-                pruvo_spec::interp::notree::lemma_tree_not_out_of_scope(src, e);
+                pruvo_xml_spec::interp::notree::lemma_tree_not_out_of_scope(src, e);
             }
         }
         assert forall|d: Document| !#[trigger] doc_model(src, d) by {
             reveal(doc_model);
         }
     } else {
-        pruvo_spec::interp::treeexists::lemma_tree_exists(src);
+        pruvo_xml_spec::interp::treeexists::lemma_tree_exists(src);
         lemma_nc_tree(src, xs, i, j, evs, atts, ns, tp);
         lemma_nc_model(src, sk, o1, o2, oa, m);
     }
@@ -400,7 +400,7 @@ proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq
         t == le_norm(src),
         skeleton_ok(t, s),
         s.doctype is None,
-        pruvo_spec::expansion::spec_expansion_result(t, b) is WithinBudget,
+        pruvo_xml_spec::expansion::spec_expansion_result(t, b) is WithinBudget,
         element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
     ensures
         !out_of_scope_unread(src),
@@ -420,10 +420,10 @@ proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq
     reveal(crate::nodtd::nd_ok);
     reveal(out_of_scope_unread);
     crate::nodtd::lemma_ns_dtd_nodtd(t, s);
-    let ncn = pruvo_spec::nsnames::names_of(pruvo_spec::namespaces::ns_p_nc_name());
+    let ncn = pruvo_xml_spec::nsnames::names_of(pruvo_xml_spec::namespaces::ns_p_nc_name());
     crate::refsin::lemma_element_in_refs(ncn, t.subrange(s.body.el_start as int, s.body.el_end as int), ns);
     assert forall|k: int| 0 <= k < ns.len() implies #[trigger] ncn(ns[k].1) by {
-        assert(pruvo_spec::entities::predefined_entity(ns[k].1));
+        assert(pruvo_xml_spec::entities::predefined_entity(ns[k].1));
         crate::refsin::lemma_predefined_nc_name(ns[k].1);
     }
     assert(crate::refsin::pok(ncn, ns));
@@ -446,7 +446,7 @@ proof fn lemma_nd_oos(src: Seq<u32>, t: Seq<u32>, s: Skeleton, b: Budget, o: Seq
             r >= 0,
     ;
     assert(crate::oosa::unread_a_cost(el, n, r, lg) >= 0);
-    let rs = pruvo_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
+    let rs = pruvo_xml_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
     let lt = crate::dtree::lens(d.tv@);
     let nn = d.ge.gnm@.len() as nat;
     let ol = o.len() as int;
@@ -514,7 +514,7 @@ fn ns_oos_nd(
         crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
         s.doctype is None,
-        pruvo_spec::expansion::spec_expansion_result(t@, b) is WithinBudget,
+        pruvo_xml_spec::expansion::spec_expansion_result(t@, b) is WithinBudget,
     ensures
         r.0 == ns_qnames(src),
         r.1 == ns_ncnames(src),
@@ -629,7 +629,7 @@ pub fn ns_oos(
         xgraph_ok(d, o@, xg, bs),
         crate::xresult::xroots_ok(t@, *s, d, xg),
         p_doc_ok(t@),
-        s.doctype is None ==> pruvo_spec::expansion::spec_expansion_result(t@, b) is WithinBudget,
+        s.doctype is None ==> pruvo_xml_spec::expansion::spec_expansion_result(t@, b) is WithinBudget,
     ensures
         r.0 == ns_qnames(src),
         r.1 == ns_ncnames(src),

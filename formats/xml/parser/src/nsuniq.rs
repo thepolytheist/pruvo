@@ -17,16 +17,16 @@ use crate::nsptab::{dn, strict};
 use crate::nstag::{atts_ok, tab_ok, uids_ok};
 #[cfg(verus_only)]
 use crate::sortnames::{clog, nm, spans_ok};
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::namespaces::Binding;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::namespaces::Binding;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{
+use pruvo_xml_spec::namespaces::{
     att_expanded, lookup, ns_decl, nsc_attributes_unique_at, qname_parts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -75,7 +75,7 @@ pub proof fn lemma_expanded_unique(env: Seq<Binding>, q: Seq<u32>, x1: (Option<S
             Some(p) => lookup(env, Some(p)) is Some && x2 == (lookup(env, Some(p)), l),
             None => x2 == (None::<Seq<u32>>, l),
         };
-    pruvo_spec::interp::namespaces::lemma_qname_parts_unique(q, p1, l1, p2, l2);
+    pruvo_xml_spec::interp::namespaces::lemma_qname_parts_unique(q, p1, l1, p2, l2);
 }
 
 /// Equal keys are equal expanded names, for namespace names in a table of distinct names.
@@ -377,9 +377,9 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
         let ghost ks0 = ks@;
         let ghost idx0 = idx;
         proof {
-            assert(a[k as int] == pruvo_spec::interp::attrs::attx(atts@[k as int]));
+            assert(a[k as int] == pruvo_xml_spec::interp::attrs::attx(atts@[k as int]));
             assert(a[k as int].name == q);
-            assert(pruvo_spec::namespaces::ns_p_qname()(q));
+            assert(pruvo_xml_spec::namespaces::ns_p_qname()(q));
             crate::nsq::lemma_ns_decl(q);
             reveal_strlit("xmlns");
             assert(key_cost(m, a, k + 1) == key_cost(m, a, k as int) + (clog(m) + 1) * (q.len() + 4) + 4 * q.len() + 12);
@@ -387,9 +387,9 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
         let is_decl = n.len() >= 5 && n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && (n.len() == 5
             || n[5] == 0x3A);
         proof {
-            assert(is_decl == (q == pruvo_spec::grammar::str("xmlns") || crate::nsptab::xp(q))) by {
+            assert(is_decl == (q == pruvo_xml_spec::grammar::str("xmlns") || crate::nsptab::xp(q))) by {
                 if n@.len() == 5 && is_decl {
-                    assert(q =~= pruvo_spec::grammar::str("xmlns"));
+                    assert(q =~= pruvo_xml_spec::grammar::str("xmlns"));
                 }
             }
             assert(is_decl == (ns_decl(q) is Some));
@@ -429,7 +429,7 @@ pub fn att_keys(tb: &Names, ut: &Names, env: &[Bx], cur: &[usize], atts: &[AttX]
                                 Some(p3) => lookup(e, Some(p3)) is Some && x == (lookup(e, Some(p3)), l2),
                                 None => x == (None::<Seq<u32>>, l2),
                             };
-                        pruvo_spec::interp::namespaces::lemma_qname_parts_unique(q, p2, l2, Some(pf), l);
+                        pruvo_xml_spec::interp::namespaces::lemma_qname_parts_unique(q, p2, l2, Some(pf), l);
                     }
                 }
                 let mut added = false;

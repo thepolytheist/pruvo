@@ -9,9 +9,11 @@
 #[cfg(verus_only)]
 use crate::element::{Event, Kind, event_ok, kind_lang, tiles};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, Ret, Sc, lemma_scan_concat, lemma_scan_one, scan, step};
+use pruvo_xml_spec::interp::refscan::{
+    RefT, Ret, Sc, lemma_scan_concat, lemma_scan_one, scan, step,
+};
 use vstd::prelude::*;
 
 verus! {
@@ -76,7 +78,7 @@ pub proof fn lemma_event_scan(t: Seq<u32>, e: Event)
     ensures
         scan(false, Sc::Content, t.subrange(e.start as int, e.end as int)).0 == Sc::Content,
         !(e.kind == Kind::Ref || e.kind == Kind::STag || e.kind == Kind::EmptyTag) ==> erefs(t, e) == Seq::<RefT>::empty(),
-        e.kind == Kind::Ref ==> erefs(t, e) == pruvo_spec::interp::refscan::ref_emits(
+        e.kind == Kind::Ref ==> erefs(t, e) == pruvo_xml_spec::interp::refscan::ref_emits(
             false,
             Ret::Content,
             t.subrange(e.start as int, e.end as int),
@@ -84,23 +86,23 @@ pub proof fn lemma_event_scan(t: Seq<u32>, e: Event)
 {
     let s = t.subrange(e.start as int, e.end as int);
     assert(kind_lang(e.kind)(s));
-    pruvo_spec::interp::refscan::lemma_lcons_text(false);
-    pruvo_spec::interp::refscan::lemma_lcons_comment(false);
-    pruvo_spec::interp::refscan::lemma_lcons_pi(false);
-    pruvo_spec::interp::refscan::lemma_lcons_cd_sect(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_text(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_comment(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_pi(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_cd_sect(false);
     match e.kind {
         Kind::Ref => {
-            pruvo_spec::interp::refscan::lemma_scan_reference(false, Ret::Content, s);
+            pruvo_xml_spec::interp::refscan::lemma_scan_reference(false, Ret::Content, s);
         },
         Kind::STag => {
-            pruvo_spec::interp::refscan::lemma_tcons_tags(false);
-            pruvo_spec::interp::refscan::lemma_tagree_tags(false);
-            assert(pruvo_spec::element::p_stag()(s));
+            pruvo_xml_spec::interp::refscan::lemma_tcons_tags(false);
+            pruvo_xml_spec::interp::refscan::lemma_tagree_tags(false);
+            assert(pruvo_xml_spec::element::p_stag()(s));
         },
         Kind::EmptyTag => {
-            pruvo_spec::interp::refscan::lemma_tcons_tags(false);
-            pruvo_spec::interp::refscan::lemma_tagree_tags(false);
-            assert(pruvo_spec::element::p_empty_elem_tag()(s));
+            pruvo_xml_spec::interp::refscan::lemma_tcons_tags(false);
+            pruvo_xml_spec::interp::refscan::lemma_tagree_tags(false);
+            assert(pruvo_xml_spec::element::p_empty_elem_tag()(s));
         },
         _ => {},
     }
@@ -161,16 +163,16 @@ proof fn lemma_two(t: Seq<u32>, a: int, b: int, c: int, q: Sc, q1: Sc, q2: Sc, o
 /// An [10] `AttValue` scans from a tag back to one.
 proof fn lemma_value_tag(s: Seq<u32>)
     requires
-        pruvo_spec::common::p_att_value()(s),
+        pruvo_xml_spec::common::p_att_value()(s),
     ensures
         scan(false, Sc::Tag, s).0 == Sc::Tag,
 {
-    pruvo_spec::interp::refscan::lemma_att_value_refs_scan();
-    pruvo_spec::interp::refscan::lemma_tcons_att_value(false);
-    let np = pruvo_spec::interp::refscan::np();
-    assert(pruvo_spec::interp::refscan::cleaf(false) == np);
-    assert(pruvo_spec::interp::refscan::eleaf(false, true) == pruvo_spec::expansion::name_leaf(true));
-    assert(pruvo_spec::expansion::att_value_t(np, np, pruvo_spec::expansion::name_leaf(true))(s, scan(false, Sc::Tag, s).1));
+    pruvo_xml_spec::interp::refscan::lemma_att_value_refs_scan();
+    pruvo_xml_spec::interp::refscan::lemma_tcons_att_value(false);
+    let np = pruvo_xml_spec::interp::refscan::np();
+    assert(pruvo_xml_spec::interp::refscan::cleaf(false) == np);
+    assert(pruvo_xml_spec::interp::refscan::eleaf(false, true) == pruvo_xml_spec::expansion::name_leaf(true));
+    assert(pruvo_xml_spec::expansion::att_value_t(np, np, pruvo_xml_spec::expansion::name_leaf(true))(s, scan(false, Sc::Tag, s).1));
 }
 
 /// **An attribute, with the white space before it, scans from a tag back to one**, emitting its
@@ -184,9 +186,9 @@ pub proof fn lemma_att_scan(t: Seq<u32>, b: int, a: crate::atts::Att)
 {
     crate::tagparts::lemma_att_parts(t, b, a);
     let vs = crate::tagparts::vstart(t, a);
-    pruvo_spec::interp::refscan::lemma_lcons_s(false);
-    pruvo_spec::interp::refscan::lemma_lcons_names(false);
-    pruvo_spec::interp::refscan::lemma_lcons_eq(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_s(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_names(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_eq(false);
     lemma_value_tag(crate::tagparts::aval(t, a));
     let st = a.start as int;
     let ne = a.name_end as int;
@@ -243,10 +245,10 @@ proof fn lemma_close_scan(t: Seq<u32>, bh: int, j: int, cl: Seq<u32>)
     ensures
         scan(false, Sc::Tag, t.subrange(bh, j)) == (Sc::Content, Seq::<RefT>::empty()),
 {
-    pruvo_spec::interp::refscan::lemma_lcons_s(false);
-    pruvo_spec::interp::refscan::lemma_lcons_tag_lits(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_s(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_tag_lits(false);
     let c = t.subrange(bh, j);
-    let k = choose|k: int| 0 <= k <= c.len() && opt(pruvo_spec::common::p_s())(c.subrange(0, k)) && lit(cl)(c.subrange(k, c.len() as int));
+    let k = choose|k: int| 0 <= k <= c.len() && opt(pruvo_xml_spec::common::p_s())(c.subrange(0, k)) && lit(cl)(c.subrange(k, c.len() as int));
     assert(c.subrange(0, k) =~= t.subrange(bh, bh + k));
     assert(c.subrange(k, c.len() as int) =~= t.subrange(bh + k, j));
     assert(scan(false, Sc::Tag, t.subrange(bh, bh + k)) == (Sc::Tag, Seq::<RefT>::empty()));
@@ -268,11 +270,11 @@ proof fn lemma_open_scan(t: Seq<u32>, i: int, m: int)
         0 <= i,
         i + 1 < m <= t.len(),
         t[i] == 0x3C,
-        pruvo_spec::names::p_name_grammar()(t.subrange(i + 1, m)),
+        pruvo_xml_spec::names::p_name_grammar()(t.subrange(i + 1, m)),
     ensures
         scan(false, Sc::Content, t.subrange(i, m)) == (Sc::Tag, Seq::<RefT>::empty()),
 {
-    pruvo_spec::interp::refscan::lemma_lcons_names(false);
+    pruvo_xml_spec::interp::refscan::lemma_lcons_names(false);
     lemma_scan_one(false, Sc::Content, 0x3C);
     assert(t.subrange(i, i + 1) =~= seq![t[i]]);
     assert(scan(false, Sc::Lt, t.subrange(i + 1, m)) == (Sc::Tag, Seq::<RefT>::empty()));

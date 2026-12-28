@@ -43,26 +43,26 @@ use crate::sortnames::clog;
 #[cfg(verus_only)]
 use crate::theorems::root_has_refs;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     att_value_t, attlist_default_refs, measure_at, measures_of, name_leaf, nothing,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::decls;
+use pruvo_xml_spec::interp::dfltlegal::decls;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{lemma_point_summ, lemma_summ_same, point_m};
-use pruvo_spec::interp::measure::Sx;
+use pruvo_xml_spec::interp::entities::{lemma_point_summ, lemma_summ_same, point_m};
+use pruvo_xml_spec::interp::measure::Sx;
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{caps_ok, cl, cv, le_c, msr, summ_ok, sv};
+use pruvo_xml_spec::interp::measure::{caps_ok, cl, cv, le_c, msr, summ_ok, sv};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::reach_from;
-use pruvo_spec::interp::refscan::{RefT, ScX};
+use pruvo_xml_spec::interp::refgraph::reach_from;
+use pruvo_xml_spec::interp::refscan::{RefT, ScX};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{
+use pruvo_xml_spec::interp::refscan::{
     Sc, lemma_att_value_refs_scan, lemma_attlist_default_refs_scan, sc_view, scan,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::treemeasure::{dm_p, lemma_size_shift, size_shift, size_shifted};
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::interp::treemeasure::{dm_p, lemma_size_shift, size_shift, size_shifted};
+use pruvo_xml_spec::params::DefaultRoot;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -158,14 +158,14 @@ pub proof fn lemma_value_trace(t: Seq<u32>, x: ADef, vs: int)
         def_ok(t, x),
         val_at(t, x, vs),
     ensures
-        pruvo_spec::common::p_att_value()(t.subrange(vs, x.end as int)),
+        pruvo_xml_spec::common::p_att_value()(t.subrange(vs, x.end as int)),
         forall|ns2: Seq<RefT>| #[trigger] att_value_t(nothing(), nothing(), name_leaf(true))(t.subrange(vs, x.end as int), ns2) <==> ns2
             == scan(false, Sc::Tag, t.subrange(vs, x.end as int)).1,
 {
     let (vs2, ty) = crate::attdefs::lemma_val_exists(t, x);
     crate::attdefs::lemma_val_unique(t, x, vs, vs2);
     lemma_att_value_refs_scan();
-    assert(pruvo_spec::interp::refscan::np() == nothing::<RefT>());
+    assert(pruvo_xml_spec::interp::refscan::np() == nothing::<RefT>());
 }
 
 /// What one value may cost: its scan, its nodes, its summary, and two steps.
@@ -299,10 +299,10 @@ proof fn lemma_no_refs(y: Seq<u32>, v: Seq<u32>, c: (u128, u128, u128))
     assert forall|m: (nat, nat, nat)| #[trigger] point_m(z)(m) <==> msr(y, ns)(m) by {
         if msr(y, ns)(m) {
             let f = choose|f: nat| #[trigger] measures_of(measure_at(y, f), ns, m);
-            pruvo_spec::interp::measure::lemma_measures_of_empty(measure_at(y, f), ns, m);
+            pruvo_xml_spec::interp::measure::lemma_measures_of_empty(measure_at(y, f), ns, m);
         }
         if point_m(z)(m) {
-            pruvo_spec::interp::measure::lemma_measures_of_empty(measure_at(y, 0), ns, m);
+            pruvo_xml_spec::interp::measure::lemma_measures_of_empty(measure_at(y, 0), ns, m);
             assert(measures_of(measure_at(y, 0), ns, m));
         }
     }
@@ -489,7 +489,7 @@ pub fn dv_root(
         decl_ok(o@, s as int, e as int, en0, en1, cc, v@),
         r.0 == o@.subrange(0, s as int),
         r.3 == o@.subrange(s as int, e as int),
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         root_says(6, r),
         crate::atroots::att_at(o@, s as int, e as int),
         decls(o@),

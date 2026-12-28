@@ -1,4 +1,4 @@
-//! The `pruvo-xmllint` binary (decision 0025): `pruvo_cli::run` over the process's arguments and
+//! The `pruvo-xmllint` binary (decision 0025): `pruvo_xml_cli::run` over the process's arguments and
 //! standard streams.
 #![forbid(unsafe_code)]
 
@@ -15,7 +15,7 @@ fn main() {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let mut stdout = std::io::stdout().lock();
     let mut stderr = std::io::stderr().lock();
-    let code = pruvo_cli::run(
+    let code = pruvo_xml_cli::run(
         &args,
         &mut std::io::stdin().lock(),
         &mut stdout,

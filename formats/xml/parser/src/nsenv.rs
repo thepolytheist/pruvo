@@ -12,7 +12,7 @@ use crate::nsptab::strict;
 #[cfg(verus_only)]
 use crate::sortnames::nm;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{Binding, lookup};
+use pruvo_xml_spec::namespaces::{Binding, lookup};
 use std::rc::Rc;
 use vstd::prelude::*;
 

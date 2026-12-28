@@ -1,5 +1,5 @@
 /* The benchmark's C side (decision 0026, item 1): parses documents with xmlReadMemory and frees
- * them with xmlFreeDoc, the same calls against the pinned libxml2 and against libpruvo_xml, which
+ * them with xmlFreeDoc, the same calls against the pinned libxml2 and against libpruvo_xml_ffi, which
  * this file is linked with in turn by scripts/bench.sh.
  *
  *   readmem time LABEL FILE...   times one run as parsing every FILE once, in order: two warm-up
@@ -13,7 +13,7 @@
 #include <time.h>
 #include <libxml/parser.h>
 
-/* NOERROR and NOWARNING keep libxml2 from writing diagnostics while it is timed; libpruvo_xml
+/* NOERROR and NOWARNING keep libxml2 from writing diagnostics while it is timed; libpruvo_xml_ffi
  * accepts both and writes none. */
 #define OPTIONS (XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING)
 #define MIN_RUNS 30

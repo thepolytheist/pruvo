@@ -7,7 +7,7 @@ use crate::reach::reach_marks;
 #[cfg(verus_only)]
 use crate::rgraph::esum;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{edge, graph_ok, ipath, lemma_ipath_snoc, reach_from};
+use pruvo_xml_spec::interp::refgraph::{edge, graph_ok, ipath, lemma_ipath_snoc, reach_from};
 use vstd::prelude::*;
 
 verus! {

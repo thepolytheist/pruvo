@@ -2,10 +2,10 @@
 //! combinators: [3] S, [7] Nmtoken, [11] SystemLiteral, [12] PubidLiteral, [13] PubidChar,
 //! [14] CharData, [15] Comment, [18]–[21] CDATA sections.
 
-use pruvo_spec::interp::cdata::{is_cd_end, is_cd_sect, is_cd_start, is_cdata};
-use pruvo_spec::interp::chardata::is_char_data;
-use pruvo_spec::interp::comment::is_comment;
-use pruvo_spec::interp::common::{
+use pruvo_xml_spec::interp::cdata::{is_cd_end, is_cd_sect, is_cd_start, is_cdata};
+use pruvo_xml_spec::interp::chardata::is_char_data;
+use pruvo_xml_spec::interp::comment::is_comment;
+use pruvo_xml_spec::interp::common::{
     is_nmtoken, is_pubid_char, is_pubid_literal, is_s, is_system_literal,
 };
 

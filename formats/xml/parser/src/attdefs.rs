@@ -23,32 +23,32 @@ use crate::lex::{has_at, rec_name, run_end};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_att_def;
+use pruvo_xml_spec::attlist::p_att_def;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::whole;
+use pruvo_xml_spec::defaults::whole;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::nothing;
+use pruvo_xml_spec::expansion::nothing;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::tagsuniq::{eq2, lemma_rcat_eq2};
+use pruvo_xml_spec::interp::tagsuniq::{eq2, lemma_rcat_eq2};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treetags::*;
+use pruvo_xml_spec::interp::treetags::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::*;
+use pruvo_xml_spec::interp::unique::*;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, name_start_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, name_start_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -104,7 +104,7 @@ pub proof fn lemma_dl_u2()
     // The element type's name.
     let h = cat(cat(star(ad), close_l()), f);
     assert(forall|x: u32| #[trigger] sp_gt_c()(x) ==> !name_char()(x)) by {
-        reveal(pruvo_spec::names::p_name_char);
+        reveal(pruvo_xml_spec::names::p_name_char);
     }
     lemma_firsts_star_cat(ad, close_l(), space(), sp_gt_c(), sp_gt_c());
     lemma_firsts_cat(cat(star(ad), close_l()), f, sp_gt_c());
@@ -617,16 +617,16 @@ pub proof fn lemma_def_name(t: Seq<u32>, x: ADef, a: Seq<u32>)
         def_ok(t, x),
         p_name_grammar()(a),
     ensures
-        pruvo_spec::normalize::att_def_for(a)(t.subrange(x.start as int, x.end as int)) == (a == t.subrange(x.ns as int, x.ne as int)),
+        pruvo_xml_spec::normalize::att_def_for(a)(t.subrange(x.start as int, x.end as int)) == (a == t.subrange(x.ns as int, x.ne as int)),
 {
     let b = cat(lit(a), rest_l());
     let (st, ns, ne, en) = (x.start as int, x.ns as int, x.ne as int, x.end as int);
     crate::attnames::lemma_att_def_parts();
-    assert(pruvo_spec::normalize::att_def_for(a) == cat(p_s(), b));
+    assert(pruvo_xml_spec::normalize::att_def_for(a) == cat(p_s(), b));
     lemma_name_grammar(a);
     crate::decls::lemma_name_class();
     lemma_def_starts();
-    assert(crate::attlist::type_default() == cat(pruvo_spec::attlist::p_att_type(), crate::attlist::s_default()));
+    assert(crate::attlist::type_default() == cat(pruvo_xml_spec::attlist::p_att_type(), crate::attlist::s_default()));
     assert(rest_l() == cat(p_s(), type_default()));
     assert(starts_outside(b, space())) by {
         assert forall|w: Seq<u32>| #[trigger] b(w) implies w.len() >= 1 && !space()(w[0]) by {
@@ -714,18 +714,18 @@ pub proof fn lemma_star_whole(l: Lang, w: Seq<u32>) -> (o: Seq<Seq<u32>>)
 pub proof fn lemma_adf_def(a: Seq<u32>, w: Seq<u32>)
     requires
         p_name_grammar()(a),
-        pruvo_spec::normalize::att_def_for(a)(w),
+        pruvo_xml_spec::normalize::att_def_for(a)(w),
     ensures
         p_att_def()(w),
 {
     crate::attnames::lemma_att_def_parts();
     let b = cat(lit(a), rest_l());
-    assert(pruvo_spec::normalize::att_def_for(a) == cat(p_s(), b));
+    assert(pruvo_xml_spec::normalize::att_def_for(a) == cat(p_s(), b));
     assert(w.subrange(0, w.len() as int) =~= w);
     let m1 = lemma_mid(p_s(), b, w, 0, w.len() as int);
     let m2 = lemma_mid(lit(a), rest_l(), w, m1, w.len() as int);
-    pruvo_spec::interp::entities::lemma_cat_in(p_name_grammar(), rest_l(), w, m1, m2, w.len() as int);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(p_name_grammar(), rest_l()), w, 0, m1, w.len() as int);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_name_grammar(), rest_l(), w, m1, m2, w.len() as int);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(p_name_grammar(), rest_l()), w, 0, m1, w.len() as int);
     assert(w.subrange(0, w.len() as int) =~= w);
 }
 
@@ -795,9 +795,9 @@ pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
         p_name_grammar()(n),
         p_name_grammar()(a),
         0 <= p <= f <= e - s,
-        pruvo_spec::interp::normalize::pre_l(n, a)(t.subrange(s, e).subrange(0, p)),
-        pruvo_spec::normalize::att_def_for(a)(t.subrange(s, e).subrange(p, f)),
-        pruvo_spec::interp::normalize::tail_l()(t.subrange(s, e).subrange(f, e - s)),
+        pruvo_xml_spec::interp::normalize::pre_l(n, a)(t.subrange(s, e).subrange(0, p)),
+        pruvo_xml_spec::normalize::att_def_for(a)(t.subrange(s, e).subrange(p, f)),
+        pruvo_xml_spec::interp::normalize::tail_l()(t.subrange(s, e).subrange(f, e - s)),
     ensures
         n == t.subrange(en0, en1),
         first_named(t, v, a, q),
@@ -810,15 +810,15 @@ pub proof fn lemma_binding_is(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
         reveal(decl_ok);
     }
     let d = t.subrange(s, e);
-    let mm = minus(p_att_def(), pruvo_spec::normalize::att_def_for(a));
+    let mm = minus(p_att_def(), pruvo_xml_spec::normalize::att_def_for(a));
     let lt = lit(str("<!ATTLIST"));
-    assert(pruvo_spec::interp::normalize::pre_l(n, a) == cat(lt, cat(p_s(), cat(lit(n), star(mm)))));
-    assert(pruvo_spec::interp::normalize::tail_l() == cat(star(p_att_def()), close_l()));
+    assert(pruvo_xml_spec::interp::normalize::pre_l(n, a) == cat(lt, cat(p_s(), cat(lit(n), star(mm)))));
+    assert(pruvo_xml_spec::interp::normalize::tail_l() == cat(star(p_att_def()), close_l()));
     // The parts of `pre_l`.
     let m1 = lemma_mid(lt, cat(p_s(), cat(lit(n), star(mm))), d, 0, p);
     let m2 = lemma_mid(p_s(), cat(lit(n), star(mm)), d, m1, p);
     let m3 = lemma_mid(lit(n), star(mm), d, m2, p);
-    pruvo_spec::interp::entities::lemma_cat_in(lt, p_s(), d, 0, m1, m2);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lt, p_s(), d, 0, m1, m2);
     assert(d.subrange(m2, m3) == n);
     let w1 = lemma_star_whole(mm, d.subrange(m3, p));
     // The definition.
@@ -893,7 +893,7 @@ proof fn lemma_name_place(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: in
         assert(d.subrange(0, m1) == str("<!ATTLIST"));
         assert(str("<!ATTLIST").len() == 9);
     }
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), d.subrange(m1, m2));
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), d.subrange(m1, m2));
     lemma_name_grammar(n);
     assert(d.subrange(m2, m3)[0] == d[m2]);
     assert(!space()(d[m2]));
@@ -1074,17 +1074,17 @@ pub proof fn lemma_binding_at(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
     ensures
         s <= v[q].start < v[q].end <= e,
         def_ok(t, v[q]),
-        pruvo_spec::interp::normalize::pre_l(t.subrange(en0, en1), a)(t.subrange(s, e).subrange(0, v[q].start - s)),
-        pruvo_spec::normalize::att_def_for(a)(t.subrange(s, e).subrange(v[q].start - s, v[q].end - s)),
-        pruvo_spec::interp::normalize::tail_l()(t.subrange(s, e).subrange(v[q].end - s, e - s)),
+        pruvo_xml_spec::interp::normalize::pre_l(t.subrange(en0, en1), a)(t.subrange(s, e).subrange(0, v[q].start - s)),
+        pruvo_xml_spec::normalize::att_def_for(a)(t.subrange(s, e).subrange(v[q].start - s, v[q].end - s)),
+        pruvo_xml_spec::interp::normalize::tail_l()(t.subrange(s, e).subrange(v[q].end - s, e - s)),
 {
     hide(def_ok);
     let d = t.subrange(s, e);
     let n = t.subrange(en0, en1);
-    let mm = minus(p_att_def(), pruvo_spec::normalize::att_def_for(a));
+    let mm = minus(p_att_def(), pruvo_xml_spec::normalize::att_def_for(a));
     let lt = lit(str("<!ATTLIST"));
-    assert(pruvo_spec::interp::normalize::pre_l(n, a) == cat(lt, cat(p_s(), cat(lit(n), star(mm)))));
-    assert(pruvo_spec::interp::normalize::tail_l() == cat(star(p_att_def()), close_l()));
+    assert(pruvo_xml_spec::interp::normalize::pre_l(n, a) == cat(lt, cat(p_s(), cat(lit(n), star(mm)))));
+    assert(pruvo_xml_spec::interp::normalize::tail_l() == cat(star(p_att_def()), close_l()));
     assert(def_ok(t, v[q]));
     assert(v[q].start < v[q].end) by {
         reveal(def_ok);
@@ -1105,9 +1105,9 @@ pub proof fn lemma_binding_at(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
     assert(dpos(v, c, 0) == en1);
     assert(dpos(v, c, q) == ps);
     crate::decls::lemma_s_span(t, s + 9, en0);
-    pruvo_spec::interp::entities::lemma_cat_in(lit(n), star(mm), t, en0, en1, ps);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(n), star(mm)), t, s + 9, en0, ps);
-    pruvo_spec::interp::entities::lemma_cat_in(lt, cat(p_s(), cat(lit(n), star(mm))), t, s, s + 9, ps);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lit(n), star(mm), t, en0, en1, ps);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(n), star(mm)), t, s + 9, en0, ps);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lt, cat(p_s(), cat(lit(n), star(mm))), t, s, s + 9, ps);
     assert(d.subrange(0, ps - s) =~= t.subrange(s, ps));
     // The definition.
     lemma_def_name(t, v[q], a);
@@ -1126,7 +1126,7 @@ pub proof fn lemma_binding_at(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c
         }
     }
     assert(close_l() == close_gt_l());
-    pruvo_spec::interp::entities::lemma_cat_in(star(p_att_def()), close_l(), t, pe, c, e);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(star(p_att_def()), close_l(), t, pe, c, e);
     assert(d.subrange(pe - s, e - s) =~= t.subrange(pe, e));
 }
 
@@ -1140,30 +1140,30 @@ pub proof fn lemma_def_type(t: Seq<u32>, x: ADef) -> (r: (int, int, int))
     ensures
         x.ne < r.0 <= r.1 < r.2 <= x.end,
         p_s()(t.subrange(x.ne as int, r.0)),
-        pruvo_spec::attlist::p_att_type()(t.subrange(r.0, r.1)),
+        pruvo_xml_spec::attlist::p_att_type()(t.subrange(r.0, r.1)),
         p_s()(t.subrange(r.1, r.2)),
-        pruvo_spec::attlist::p_default_decl()(t.subrange(r.2, x.end as int)),
-        pruvo_spec::normalize::att_def_typed(t.subrange(x.ns as int, x.ne as int), t.subrange(r.0, r.1))(
+        pruvo_xml_spec::attlist::p_default_decl()(t.subrange(r.2, x.end as int)),
+        pruvo_xml_spec::normalize::att_def_typed(t.subrange(x.ns as int, x.ne as int), t.subrange(r.0, r.1))(
             t.subrange(x.start as int, x.end as int),
         ),
 {
     let (st, ns, ne, en) = (x.start as int, x.ns as int, x.ne as int, x.end as int);
     crate::attnames::lemma_att_def_parts();
-    let at = pruvo_spec::attlist::p_att_type();
-    let dd = pruvo_spec::attlist::p_default_decl();
+    let at = pruvo_xml_spec::attlist::p_att_type();
+    let dd = pruvo_xml_spec::attlist::p_default_decl();
     let k1 = lemma_mid(p_s(), cat(at, cat(p_s(), dd)), t, ne, en);
     let k2 = lemma_mid(at, cat(p_s(), dd), t, k1, en);
     let k3 = lemma_mid(p_s(), dd, t, k2, en);
-    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(ne, k1));
-    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(k2, k3));
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), t.subrange(ne, k1));
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), t.subrange(k2, k3));
     let a = t.subrange(ns, ne);
     let ty = t.subrange(k1, k2);
     let ld = cat(p_s(), dd);
-    pruvo_spec::interp::entities::lemma_cat_in(lit(ty), ld, t, k1, k2, en);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(ty), ld), t, ne, k1, en);
-    pruvo_spec::interp::entities::lemma_cat_in(lit(a), cat(p_s(), cat(lit(ty), ld)), t, ns, ne, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lit(ty), ld, t, k1, k2, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(ty), ld), t, ne, k1, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lit(a), cat(p_s(), cat(lit(ty), ld)), t, ns, ne, en);
     crate::decls::lemma_s_span(t, st, ns);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(lit(ty), ld))), t, st, ns, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(lit(ty), ld))), t, st, ns, en);
     (k1, k2, k3)
 }
 
@@ -1192,28 +1192,28 @@ pub proof fn lemma_declares(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: 
     requires
         decl_ok(t, s, e, en0, en1, c, v),
     ensures
-        pruvo_spec::normalize::attlist_declares(t.subrange(s, e), n, a) == (p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|q: int|
+        pruvo_xml_spec::normalize::attlist_declares(t.subrange(s, e), n, a) == (p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|q: int|
             0 <= q < v.len() && #[trigger] dname(t, v, q) == a),
 {
     hide(decl_ok);
     hide(def_ok);
-    hide(pruvo_spec::normalize::attlist_binds);
-    hide(pruvo_spec::interp::normalize::pre_l);
-    hide(pruvo_spec::interp::normalize::tail_l);
-    hide(pruvo_spec::normalize::att_def_for);
-    hide(pruvo_spec::normalize::att_def_typed);
-    hide(pruvo_spec::attlist::p_att_type);
+    hide(pruvo_xml_spec::normalize::attlist_binds);
+    hide(pruvo_xml_spec::interp::normalize::pre_l);
+    hide(pruvo_xml_spec::interp::normalize::tail_l);
+    hide(pruvo_xml_spec::normalize::att_def_for);
+    hide(pruvo_xml_spec::normalize::att_def_typed);
+    hide(pruvo_xml_spec::attlist::p_att_type);
     hide(p_name_grammar);
     let d = t.subrange(s, e);
     assert(0 <= s <= e <= t.len() && p_name_grammar()(t.subrange(en0, en1))) by {
         reveal(decl_ok);
     }
-    if pruvo_spec::normalize::attlist_declares(d, n, a) {
-        let ty = choose|ty: Seq<u32>| #[trigger] pruvo_spec::normalize::attlist_binds(d, n, a, ty);
+    if pruvo_xml_spec::normalize::attlist_declares(d, n, a) {
+        let ty = choose|ty: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::attlist_binds(d, n, a, ty);
         assert(p_name_grammar()(n) && p_name_grammar()(a)) by {
-            reveal(pruvo_spec::normalize::attlist_binds);
+            reveal(pruvo_xml_spec::normalize::attlist_binds);
         }
-        let (p, f) = pruvo_spec::interp::normalize::lemma_binds_positions(d, n, a, ty);
+        let (p, f) = pruvo_xml_spec::interp::normalize::lemma_binds_positions(d, n, a, ty);
         assert(d.len() == e - s);
         let q = lemma_binding_is(t, s, e, en0, en1, c, v, n, a, p, f);
     }
@@ -1225,7 +1225,7 @@ pub proof fn lemma_declares(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: 
         let ty = t.subrange(k1, k2);
         let (ps, pe) = (v[q].start as int, v[q].end as int);
         assert(d.subrange(ps - s, pe - s) =~= t.subrange(ps, pe));
-        pruvo_spec::interp::normalize::lemma_binds_split(d, n, a, ty, ps - s, pe - s);
+        pruvo_xml_spec::interp::normalize::lemma_binds_split(d, n, a, ty, ps - s, pe - s);
     }
 }
 
@@ -1260,15 +1260,15 @@ pub proof fn lemma_val_unique(t: Seq<u32>, x: ADef, v1: int, v2: int)
 pub proof fn lemma_valued_val(t: Seq<u32>, x: ADef, a: Seq<u32>, ty: Seq<u32>, val: Seq<u32>)
     requires
         def_ok(t, x),
-        pruvo_spec::defaults::att_def_valued(a, ty, val)(t.subrange(x.start as int, x.end as int)),
-        pruvo_spec::common::p_att_value()(val),
+        pruvo_xml_spec::defaults::att_def_valued(a, ty, val)(t.subrange(x.start as int, x.end as int)),
+        pruvo_xml_spec::common::p_att_value()(val),
     ensures
         val.len() <= x.end,
         val_at(t, x, x.end - val.len()),
         val == t.subrange(x.end - val.len(), x.end as int),
 {
-    let (s1, s3, s5, s6) = pruvo_spec::interp::defaults::lemma_valued_parts(t, a, ty, val, x.start as int, x.end as int);
-    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(x.start as int, s1));
+    let (s1, s3, s5, s6) = pruvo_xml_spec::interp::defaults::lemma_valued_parts(t, a, ty, val, x.start as int, x.end as int);
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), t.subrange(x.start as int, s1));
     assert(t.subrange(s6, x.end as int).len() == val.len());
     crate::lex::lemma_quoted_at(false, t, s6, x.end as int);
 }
@@ -1283,9 +1283,9 @@ pub proof fn lemma_val_exists(t: Seq<u32>, x: ADef) -> (r: (int, Seq<u32>))
         t[x.end - 1] == 0x22 || t[x.end - 1] == 0x27,
     ensures
         val_at(t, x, r.0),
-        pruvo_spec::attlist::p_att_type()(r.1),
-        pruvo_spec::common::p_att_value()(t.subrange(r.0, x.end as int)),
-        pruvo_spec::defaults::att_def_valued(t.subrange(x.ns as int, x.ne as int), r.1, t.subrange(r.0, x.end as int))(
+        pruvo_xml_spec::attlist::p_att_type()(r.1),
+        pruvo_xml_spec::common::p_att_value()(t.subrange(r.0, x.end as int)),
+        pruvo_xml_spec::defaults::att_def_valued(t.subrange(x.ns as int, x.ne as int), r.1, t.subrange(r.0, x.end as int))(
             t.subrange(x.start as int, x.end as int),
         ),
 {
@@ -1295,7 +1295,7 @@ pub proof fn lemma_val_exists(t: Seq<u32>, x: ADef) -> (r: (int, Seq<u32>))
     let dd = t.subrange(k3, en);
     reveal_strlit("#REQUIRED");
     reveal_strlit("#IMPLIED");
-    let fx = pruvo_spec::interp::defaults::fx_l();
+    let fx = pruvo_xml_spec::interp::defaults::fx_l();
     assert(fx == cat(lit(str("#FIXED")), p_s()));
     if lit(str("#REQUIRED"))(dd) {
         assert(dd[dd.len() - 1] == t[en - 1]);
@@ -1305,19 +1305,19 @@ pub proof fn lemma_val_exists(t: Seq<u32>, x: ADef) -> (r: (int, Seq<u32>))
         assert(dd[dd.len() - 1] == t[en - 1]);
         assert(false);
     }
-    assert(cat(opt(fx), pruvo_spec::common::p_att_value())(dd));
-    let k4 = lemma_mid(opt(fx), pruvo_spec::common::p_att_value(), t, k3, en);
+    assert(cat(opt(fx), pruvo_xml_spec::common::p_att_value())(dd));
+    let k4 = lemma_mid(opt(fx), pruvo_xml_spec::common::p_att_value(), t, k3, en);
     crate::lex::lemma_quoted_at(false, t, k4, en);
     let val = t.subrange(k4, en);
     let a = t.subrange(ns, ne);
     let r6 = cat(opt(fx), lit(val));
-    pruvo_spec::interp::entities::lemma_cat_in(opt(fx), lit(val), t, k3, k4, en);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), r6, t, k2, k3, en);
-    pruvo_spec::interp::entities::lemma_cat_in(lit(ty), cat(p_s(), r6), t, k1, k2, en);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(ty), cat(p_s(), r6)), t, ne, k1, en);
-    pruvo_spec::interp::entities::lemma_cat_in(lit(a), cat(p_s(), cat(lit(ty), cat(p_s(), r6))), t, ns, ne, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(opt(fx), lit(val), t, k3, k4, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), r6, t, k2, k3, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lit(ty), cat(p_s(), r6), t, k1, k2, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(ty), cat(p_s(), r6)), t, ne, k1, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(lit(a), cat(p_s(), cat(lit(ty), cat(p_s(), r6))), t, ns, ne, en);
     crate::decls::lemma_s_span(t, st, ns);
-    pruvo_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(lit(ty), cat(p_s(), r6)))), t, st, ns, en);
+    pruvo_xml_spec::interp::entities::lemma_cat_in(p_s(), cat(lit(a), cat(p_s(), cat(lit(ty), cat(p_s(), r6)))), t, st, ns, en);
     (k4, ty)
 }
 
@@ -1371,27 +1371,27 @@ pub proof fn lemma_default(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: i
     requires
         decl_ok(t, s, e, en0, en1, c, v),
     ensures
-        pruvo_spec::defaults::attlist_default(t.subrange(s, e), n, a, val) == (p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|
+        pruvo_xml_spec::defaults::attlist_default(t.subrange(s, e), n, a, val) == (p_name_grammar()(a) && n == t.subrange(en0, en1) && exists|
             q: int,
             vs: int,
         | #[trigger] first_named(t, v, a, q) && #[trigger] val_at(t, v[q], vs) && val == t.subrange(vs, v[q].end as int)),
 {
     hide(decl_ok);
     hide(def_ok);
-    hide(pruvo_spec::interp::normalize::pre_l);
-    hide(pruvo_spec::interp::normalize::tail_l);
-    hide(pruvo_spec::normalize::att_def_for);
-    hide(pruvo_spec::defaults::att_def_valued);
-    hide(pruvo_spec::attlist::p_att_type);
-    hide(pruvo_spec::common::p_att_value);
+    hide(pruvo_xml_spec::interp::normalize::pre_l);
+    hide(pruvo_xml_spec::interp::normalize::tail_l);
+    hide(pruvo_xml_spec::normalize::att_def_for);
+    hide(pruvo_xml_spec::defaults::att_def_valued);
+    hide(pruvo_xml_spec::attlist::p_att_type);
+    hide(pruvo_xml_spec::common::p_att_value);
     hide(p_name_grammar);
     let d = t.subrange(s, e);
     assert(0 <= s <= e <= t.len() && p_name_grammar()(t.subrange(en0, en1))) by {
         reveal(decl_ok);
     }
     assert(d.len() == e - s);
-    if pruvo_spec::defaults::attlist_default(d, n, a, val) {
-        let (p, f, ty) = pruvo_spec::interp::defaults::lemma_default_positions(d, n, a, val);
+    if pruvo_xml_spec::defaults::attlist_default(d, n, a, val) {
+        let (p, f, ty) = pruvo_xml_spec::interp::defaults::lemma_default_positions(d, n, a, val);
         let q = lemma_binding_is(t, s, e, en0, en1, c, v, n, a, p, f);
         assert(texts(t, v)[q] == t.subrange(v[q].start as int, v[q].end as int));
         assert(defs_ok(t, en1, c, v)) by {
@@ -1411,7 +1411,7 @@ pub proof fn lemma_default(t: Seq<u32>, s: int, e: int, en0: int, en1: int, c: i
         lemma_val_unique(t, v[q], vs, vs2);
         let (ps, pe) = (v[q].start as int, v[q].end as int);
         assert(d.subrange(ps - s, pe - s) =~= t.subrange(ps, pe));
-        pruvo_spec::interp::defaults::lemma_default_split(d, n, a, ty, val, ps - s, pe - s);
+        pruvo_xml_spec::interp::defaults::lemma_default_split(d, n, a, ty, val, ps - s, pe - s);
     }
 }
 

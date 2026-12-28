@@ -19,37 +19,39 @@ use crate::sortnames::{
 #[cfg(verus_only)]
 use crate::tags::{close_of, closer, tag_parts};
 #[cfg(verus_only)]
-use pruvo_spec::common::{att_value_char_dquote, att_value_char_squote, p_att_value, p_s, space};
+use pruvo_xml_spec::common::{
+    att_value_char_dquote, att_value_char_squote, p_att_value, p_s, space,
+};
 #[cfg(verus_only)]
-use pruvo_spec::element::{attributes, p_attribute};
+use pruvo_xml_spec::element::{attributes, p_attribute};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{att_value_in, attribute_in, empty_elem_tag_in, stag_in};
+use pruvo_xml_spec::entities::{att_value_in, attribute_in, empty_elem_tag_in, stag_in};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{entity_ref_in, predefined_entity, reference_in};
+use pruvo_xml_spec::entities::{entity_ref_in, predefined_entity, reference_in};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::common::value_char;
+use pruvo_xml_spec::interp::common::value_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::s_attr;
+use pruvo_xml_spec::interp::content::s_attr;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_cat_lit_left, lemma_delimited};
+use pruvo_xml_spec::interp::grammar::{lemma_cat_lit_left, lemma_delimited};
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::{lemma_reference_shape, ref_shape};
+use pruvo_xml_spec::interp::references::{lemma_reference_shape, ref_shape};
 #[cfg(verus_only)]
-use pruvo_spec::names::name_char;
+use pruvo_xml_spec::names::name_char;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_eq;
+use pruvo_xml_spec::prolog::p_eq;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref, p_reference};
 use vstd::prelude::*;
 
 verus! {
@@ -257,8 +259,8 @@ pub proof fn lemma_ref_in(ok: spec_fn(Seq<u32>) -> bool, x: Seq<u32>)
     if p_char_ref()(x) {
         assert(str("&#") =~= seq![0x26u32, 0x23]);
         assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
-        lemma_delimited(str("&#"), plus(class(pruvo_spec::prolog::digit())), str(";"), x);
-        lemma_delimited(str("&#x"), plus(class(pruvo_spec::references::hex_digit())), str(";"), x);
+        lemma_delimited(str("&#"), plus(class(pruvo_xml_spec::prolog::digit())), str(";"), x);
+        lemma_delimited(str("&#x"), plus(class(pruvo_xml_spec::references::hex_digit())), str(";"), x);
         if x.len() >= 3 && x.subrange(0, 3) == str("&#x") {
             assert(x.subrange(0, 3)[1] == x[1]);
         } else {
@@ -721,7 +723,7 @@ pub proof fn lemma_attr_in(ok: spec_fn(Seq<u32>) -> bool, w: Seq<u32>)
         assert(!is_quote(w[i2]));
     }
     assert(fq(w, 0) == i2);
-    pruvo_spec::interp::names::lemma_name_grammar(w.subrange(0, i1));
+    pruvo_xml_spec::interp::names::lemma_name_grammar(w.subrange(0, i1));
     reveal_strlit("=");
     assert(str("=") =~= seq![0x3Du32]);
     let g1 = lemma_mid(opt(p_s()), cat(lit(str("=")), opt(p_s())), w, i1, i2);

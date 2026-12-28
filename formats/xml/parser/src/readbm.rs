@@ -18,26 +18,26 @@ use crate::gepos::{gpos_ok, lemma_gpos_fill, lemma_gpos_grow, lemma_gpos_more};
 use crate::readb::wrap_b;
 use crate::skeleton::Part;
 #[cfg(verus_only)]
-use pruvo_spec::common::space;
+use pruvo_xml_spec::common::space;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::atoms;
+use pruvo_xml_spec::interp::bind::atoms;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::decls;
+use pruvo_xml_spec::interp::dfltlegal::decls;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
-use pruvo_spec::interp::params::ReadBX;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::params::ReadBX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::{lemma_prepend_b, mv, prepend_b, rbx_view};
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::interp::params::{lemma_prepend_b, mv, prepend_b, rbx_view};
+use pruvo_xml_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, first_over, measure_inc, pe_text_rule, read_text_b};
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::params::{ReadB, first_over, measure_inc, pe_text_rule, read_text_b};
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -590,7 +590,7 @@ pub fn mb_decl(
         assert(u.subrange(0, l) =~= w);
         assert(u.subrange(l, u.len() as int) =~= tk.subrange(it.end as int, n));
         assert(crate::skeleton::item_ok(tk, it));
-        assert(crate::skeleton::part_lang(Part::Decl) == pruvo_spec::dtd::p_markupdecl());
+        assert(crate::skeleton::part_lang(Part::Decl) == pruvo_xml_spec::dtd::p_markupdecl());
         crate::readb::lemma_read_decl_b(fuel_of(lim, t as int), sa, lim, g.pre, g.own, st.cut, g.stack, g.m, u, l);
     }
     let it_x = tr.infos[e.k].items[e.q];
@@ -795,10 +795,10 @@ proof fn lemma_ref_at(
     assert(rest_of(tr, tv, k, q) == u);
     assert(u.subrange(0, it.end - it.start) =~= d);
     assert(u.subrange(it.end - it.start, u.len() as int) =~= tk.subrange(it.end as int, n));
-    assert(pruvo_spec::references::p_pe_reference()(d)) by {
+    assert(pruvo_xml_spec::references::p_pe_reference()(d)) by {
         reveal(crate::dtree::info_ok);
     }
-    pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+    pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
     crate::readb::lemma_read_peref_b(f, sa, lim, g.pre, g.own, st.cut, g.stack, g.m, u, it.end - it.start);
     assert(crate::peids::pe_name_of(tk, it) is Some);
     let i = tr.ids@[k]@[q]->Some_0;
@@ -1309,8 +1309,8 @@ proof fn lemma_pop_ok(
     let it = itm(tr, k)[q];
     let d = sub(tv[k], it);
     assert(crate::skeleton::item_ok(tv[k], it));
-    assert(pruvo_spec::references::p_pe_reference()(d));
-    pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+    assert(pruvo_xml_spec::references::p_pe_reference()(d));
+    pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
     assert(it.end - it.start >= 3);
     assert(rest_of(tr, tv, k, q).len() == rest_of(tr, tv, k, q + 1).len() + (it.end - it.start));
     let a = rsum(tr, tv, fv2.drop_last());
@@ -1442,7 +1442,7 @@ pub fn read_b(
         !old(st).cut,
         gpos_ok(old(st).ge.gk@, old(st).ge.gnm@, gs0, old(gend)@, Seq::empty()),
     ensures
-        rbx_view(r.0) == pruvo_spec::params::dtd_read_b(sa, mv(lim), tv[0]),
+        rbx_view(r.0) == pruvo_xml_spec::params::dtd_read_b(sa, mv(lim), tv[0]),
         r.1@ <= cap_b(tv, mv(lim)) + 1,
         final(st).ge.gnm == old(st).ge.gnm,
         r.0 matches ReadBX::Ok(o, _, _) ==> gpos_ok(final(st).ge.gk@, final(st).ge.gnm@, r.2@, final(gend)@, o@),
@@ -1666,7 +1666,7 @@ pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64
         old(b).tv@.len() > 0,
         crate::dtree::size_ok(crate::dtree::lens(old(b).tv@), old(b).tv@.len() as nat),
     ensures
-        rbx_view(r.0) == pruvo_spec::params::dtd_read_b(sa, mv(lim), old(b).tv@[0]),
+        rbx_view(r.0) == pruvo_xml_spec::params::dtd_read_b(sa, mv(lim), old(b).tv@[0]),
         *final(b) == *old(b),
         r.1@ <= cap_b(old(b).tv@, mv(lim)) + crate::peids::ids_bound(crate::dtree::lens(old(b).tv@), old(b).tv@.len() as nat) + 5
             * crate::dtree::lens(old(b).tv@) + 5 * old(b).npe + 6,
@@ -1711,11 +1711,11 @@ pub fn read_budgeted(b: &mut crate::bind::BindOut, sa: bool, lim: (u64, u64, u64
                 assert(crate::gebinds::ge_declares(Seq::empty(), ge2.gnm@[i]));
                 let e = Seq::<u32>::empty();
                 let nn = ge2.gnm@[i];
-                let ed = pruvo_spec::entity_decl::p_entity_def();
+                let ed = pruvo_xml_spec::entity_decl::p_entity_def();
                 let j = choose|j: int| #[trigger] crate::gebinds::ge_decl_at(e, nn, j, ed);
                 assert(j == 0);
                 assert(e.subrange(j, 0) =~= e);
-                let k = choose|k: int| 0 <= k <= e.len() && #[trigger] pruvo_spec::entities::ge_decl_def(nn, ed)(e.subrange(0, k)) && pruvo_spec::params::any_text()(e.subrange(k, e.len() as int));
+                let k = choose|k: int| 0 <= k <= e.len() && #[trigger] pruvo_xml_spec::entities::ge_decl_def(nn, ed)(e.subrange(0, k)) && pruvo_xml_spec::params::any_text()(e.subrange(k, e.len() as int));
                 assert(e.subrange(0, k) =~= e);
                 crate::gebinds::lemma_gdd(nn, ed, e);
             }

@@ -4,9 +4,9 @@
 //! proofs goes through [`parse_checked`], which refuses what `parse` does not take with an error of
 //! its own, never a parse outcome.
 
-use pruvo_parser::sizes::MAX_INPUT;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml::sizes::MAX_INPUT;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::fmt;
 
 /// The largest input, in bytes, the verified parser takes (decision 0022: 2^24).
@@ -90,7 +90,7 @@ pub fn check_sizes(len: usize, b: Budget) -> Result<(), SizeError> {
 }
 
 /// **The verified parser, behind its size checks**: the spec's outcome of the bytes `x` under the
-/// budget `b` (T5 to T7 and T4b, `pruvo_parser::theorems::parse_contract`) when `x` and `b` are
+/// budget `b` (T5 to T7 and T4b, `pruvo_xml::theorems::parse_contract`) when `x` and `b` are
 /// within decision 0022's limits on a 64-bit platform, and [`SizeError`] otherwise.
 pub fn parse_checked(x: &[u8], b: Budget) -> Result<OutcomeX, SizeError> {
     check_sizes(x.len(), b)?;
@@ -99,7 +99,7 @@ pub fn parse_checked(x: &[u8], b: Budget) -> Result<OutcomeX, SizeError> {
 
 #[cfg(target_pointer_width = "64")]
 fn parse_within(x: &[u8], b: Budget) -> Result<OutcomeX, SizeError> {
-    let (r, _) = pruvo_parser::parse::parse(x, b);
+    let (r, _) = pruvo_xml::parse::parse(x, b);
     Ok(r)
 }
 

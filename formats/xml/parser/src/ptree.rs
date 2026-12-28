@@ -8,16 +8,16 @@
 //! (`pre`) and then the events of `merge_text` of the content's nodes so far (`run_ok`); each node
 //! is appended in place, a text node extending the text event before it.
 
-use pruvo_spec::interp::attrs::AttX;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::attrs::AttX;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{ev_view, evs, ser_list};
-use pruvo_spec::interp::content::Event;
+use pruvo_xml_spec::interp::build::{ev_view, evs, ser_list};
+use pruvo_xml_spec::interp::content::Event;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{mt_join, ser_node};
-use pruvo_spec::tree::RawNode;
+use pruvo_xml_spec::interp::content::{mt_join, ser_node};
+use pruvo_xml_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawElement, merge_text};
+use pruvo_xml_spec::tree::{RawElement, merge_text};
 use vstd::prelude::*;
 
 verus! {
@@ -73,7 +73,7 @@ proof fn lemma_mt_push(acc: Seq<RawNode>, x: RawNode)
     ensures
         merge_text(acc.push(x)) == mt_join(merge_text(acc), merge_text(seq![x])),
 {
-    pruvo_spec::interp::content::lemma_mt_append(acc, seq![x]);
+    pruvo_xml_spec::interp::content::lemma_mt_append(acc, seq![x]);
     assert(acc + seq![x] =~= acc.push(x));
 }
 
@@ -105,7 +105,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
     let ghost m = merge_text(acc);
     proof {
         lemma_mt_push(acc, x);
-        pruvo_spec::interp::build::lemma_mt_one(x);
+        pruvo_xml_spec::interp::build::lemma_mt_one(x);
     }
     if a == b {
         proof {
@@ -131,7 +131,7 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             assert(ser_list(m).len() > 0);
             assert(evs(o0)[n - 1] == ev_view(o0[n - 1]));
             assert(evs(o0)[n - 1] == ser_list(m)[ser_list(m).len() - 1]);
-            pruvo_spec::interp::build::lemma_ser_last(m);
+            pruvo_xml_spec::interp::build::lemma_ser_last(m);
         }
         let ev = out.pop();
         let mut v = match ev {
@@ -155,8 +155,8 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             let ml = m.subrange(0, m.len() - 1);
             let y = RawNode::Text(v0 + s);
             assert(mt_join(m, seq![x]) == ml + seq![y]);
-            pruvo_spec::interp::build::lemma_ser_append(ml, seq![y]);
-            pruvo_spec::interp::build::lemma_ser_one(y);
+            pruvo_xml_spec::interp::build::lemma_ser_append(ml, seq![y]);
+            pruvo_xml_spec::interp::build::lemma_ser_one(y);
             assert(evs(o1) =~= evs(o0).subrange(0, n - 1));
             assert(evs(o0).subrange(0, n - 1) =~= pre + ser_list(m).subrange(0, ser_list(m).len() - 1));
             assert(evs(out@) =~= pre + ser_list(ml + seq![y]));
@@ -182,16 +182,16 @@ pub fn emit_text(out: &mut Vec<EventX>, src: &[u32], a: usize, b: usize, pl: usi
             lemma_evs_push(o0, EventX::Text(v));
             lemma_svw_push(evs(o0), ev_view(EventX::Text(v)));
             if ser_list(m).len() > 0 {
-                pruvo_spec::interp::build::lemma_ser_last(m);
+                pruvo_xml_spec::interp::build::lemma_ser_last(m);
                 assert(evs(o0)[n - 1] == ev_view(o0[n - 1]));
                 assert(evs(o0)[n - 1] == ser_list(m)[ser_list(m).len() - 1]);
             } else if m.len() > 0 {
-                pruvo_spec::interp::build::lemma_ser_first(m);
-                pruvo_spec::interp::build::lemma_ser_node_ends(m[0]);
+                pruvo_xml_spec::interp::build::lemma_ser_first(m);
+                pruvo_xml_spec::interp::build::lemma_ser_node_ends(m[0]);
             }
             assert(mt_join(m, seq![x]) == m + seq![x]);
-            pruvo_spec::interp::build::lemma_ser_append(m, seq![x]);
-            pruvo_spec::interp::build::lemma_ser_one(x);
+            pruvo_xml_spec::interp::build::lemma_ser_append(m, seq![x]);
+            pruvo_xml_spec::interp::build::lemma_ser_one(x);
             assert(evs(out@) =~= pre + ser_list(m + seq![x]));
         }
         Ghost((2 * (b - a) + 36) as nat)
@@ -212,17 +212,17 @@ pub fn emit_leaf(out: &mut Vec<EventX>, e: EventX, Ghost(pre): Ghost<Seq<Event>>
     let ghost m = merge_text(acc);
     proof {
         lemma_mt_push(acc, x);
-        pruvo_spec::interp::build::lemma_mt_one(x);
+        pruvo_xml_spec::interp::build::lemma_mt_one(x);
         assert(mt_join(m, seq![x]) == m + seq![x]);
-        pruvo_spec::interp::build::lemma_ser_append(m, seq![x]);
-        pruvo_spec::interp::build::lemma_ser_one(x);
+        pruvo_xml_spec::interp::build::lemma_ser_append(m, seq![x]);
+        pruvo_xml_spec::interp::build::lemma_ser_one(x);
     }
     out.push(e);
     proof {
         lemma_evs_push(o0, e);
         lemma_svw_push(evs(o0), ev_view(e));
         if let RawNode::Element(el) = x {
-            pruvo_spec::interp::build::lemma_ser_element(el);
+            pruvo_xml_spec::interp::build::lemma_ser_element(el);
             assert(ser_node(x).len() >= 2);
         }
         assert(!(ev_view(e) is Start));
@@ -237,11 +237,11 @@ pub fn open_element(out: &mut Vec<EventX>, name: Vec<u32>, atts: Vec<AttX>, Ghos
     ensures
         run_ok(
             final(out)@,
-            pre + ser_list(merge_text(acc)) + seq![Event::Start(name@, pruvo_spec::interp::attrs::attxs(atts@))],
+            pre + ser_list(merge_text(acc)) + seq![Event::Start(name@, pruvo_xml_spec::interp::attrs::attxs(atts@))],
             Seq::empty(),
         ),
         svw(evs(final(out)@)) == svw(evs(old(out)@)) + crate::nsptab::avsz(
-            pruvo_spec::interp::attrs::attxs(atts@),
+            pruvo_xml_spec::interp::attrs::attxs(atts@),
             atts@.len() as int,
         ),
 {
@@ -253,7 +253,7 @@ pub fn open_element(out: &mut Vec<EventX>, name: Vec<u32>, atts: Vec<AttX>, Ghos
         lemma_svw_push(evs(o0), ev_view(ev));
         assert(merge_text(Seq::<RawNode>::empty()) == Seq::<RawNode>::empty());
         assert(ser_list(Seq::<RawNode>::empty()) == Seq::<Event>::empty());
-        assert(evs(out@) =~= pre + ser_list(merge_text(acc)) + seq![Event::Start(name@, pruvo_spec::interp::attrs::attxs(atts@))]
+        assert(evs(out@) =~= pre + ser_list(merge_text(acc)) + seq![Event::Start(name@, pruvo_xml_spec::interp::attrs::attxs(atts@))]
             + ser_list(merge_text(Seq::<RawNode>::empty())));
     }
 }
@@ -264,7 +264,7 @@ pub fn close_element(
     Ghost(pre): Ghost<Seq<Event>>,
     Ghost(acc): Ghost<Seq<RawNode>>,
     Ghost(name): Ghost<Seq<u32>>,
-    Ghost(ats): Ghost<Seq<pruvo_spec::tree::RawAttribute>>,
+    Ghost(ats): Ghost<Seq<pruvo_xml_spec::tree::RawAttribute>>,
     Ghost(inner): Ghost<Seq<RawNode>>,
 )
     requires
@@ -282,11 +282,11 @@ pub fn close_element(
         lemma_evs_push(o0, EventX::End);
         lemma_svw_push(evs(o0), ev_view(EventX::End));
         lemma_mt_push(acc, x);
-        pruvo_spec::interp::build::lemma_mt_one(x);
+        pruvo_xml_spec::interp::build::lemma_mt_one(x);
         assert(mt_join(m, seq![x]) == m + seq![x]);
-        pruvo_spec::interp::build::lemma_ser_append(m, seq![x]);
-        pruvo_spec::interp::build::lemma_ser_one(x);
-        pruvo_spec::interp::build::lemma_ser_element(e);
+        pruvo_xml_spec::interp::build::lemma_ser_append(m, seq![x]);
+        pruvo_xml_spec::interp::build::lemma_ser_one(x);
+        pruvo_xml_spec::interp::build::lemma_ser_element(e);
         assert(evs(out@) =~= pre + ser_list(m + seq![x]));
     }
 }

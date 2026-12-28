@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::entry::parse_checked;
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::path::{Path, PathBuf};
 
 mod reference {
@@ -273,7 +273,7 @@ fn many_namespaces() {
 
 #[test]
 fn errors_match() {
-    use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX};
+    use pruvo_xml_spec::interp::namespaces::{AttributeX, MEventX, NameX};
     let name = |p: Option<&str>, l: &str| NameX {
         namespace: None,
         local: l.chars().map(u32::from).collect(),

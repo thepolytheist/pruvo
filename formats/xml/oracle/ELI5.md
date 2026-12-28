@@ -39,7 +39,7 @@ This folder is where Pruvo's answers get compared against the outside world: the
 ## Bridges
 
 **Python scripts → Pruvo:** a script starts an example with
-`cargo run --release -p pruvo-oracle --example <name>` and sends one document per line. The
+`cargo run --release -p pruvo-xml-oracle --example <name>` and sends one document per line. The
 input format differs by example, and each example's top-of-file comment states it. For
 instance, `suite_check` takes the document's bytes in hexadecimal, so the spec's own encoding
 layer (decision 0014) decides what they encode. `pe_check` takes the text itself, with tabs and

@@ -1,8 +1,8 @@
 //! The replacement text of an entity value (`rtext::rt_at`) agrees with the spec's checker
 //! (`interp::expansion::replacement_text_of`), on hand-picked values.
 
-use pruvo_parser::rtext::rt_at;
-use pruvo_spec::interp::expansion::replacement_text_of;
+use pruvo_xml::rtext::rt_at;
+use pruvo_xml_spec::interp::expansion::replacement_text_of;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -38,7 +38,7 @@ fn agrees_with_spec() {
 /// `char_ref` tells a well-formed reference to an illegal character from a malformed one.
 #[test]
 fn char_ref_flags() {
-    use pruvo_parser::charref::char_ref;
+    use pruvo_xml::charref::char_ref;
     let cases: [(&str, bool, Option<u32>); 6] = [
         ("&#0;", true, None),
         ("&#;", false, None),

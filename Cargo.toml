@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-pruvo-spec.workspace = true
+pruvo-xml-spec.workspace = true
 
 [lints]
 workspace = true
@@ -43,14 +43,14 @@ publish = false
 # Verus standard library. The rev MUST equal the Verus commit in PINS.md.
 vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf236937175f2acd69ba9219096" }
 pruvo-core = { path = "core" }
-pruvo-spec = { path = "formats/xml/spec" }
-pruvo-parser = { path = "formats/xml/parser" }
+pruvo-xml-spec = { path = "formats/xml/spec" }
+pruvo-xml = { path = "formats/xml/parser" }
 pruvo-json = { path = "formats/json/parser" }
 pruvo-json-spec = { path = "formats/json/spec" }
 pruvo-toml-spec = { path = "formats/toml/spec" }
 pruvo-yaml-spec = { path = "formats/yaml/spec" }
-pruvo-ffi-core = { path = "formats/xml/ffi/core" }
-# Rust's allocator in libpruvo_xml and pruvo-xmllint (decision 0030); pinned in PINS.md.
+pruvo-xml-ffi-core = { path = "formats/xml/ffi/core" }
+# Rust's allocator in libpruvo_xml_ffi and pruvo-xmllint (decision 0030); pinned in PINS.md.
 mimalloc = { version = "=3.7.3", default-features = false }
 
 [workspace.lints.rust]
