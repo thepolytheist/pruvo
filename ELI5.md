@@ -80,6 +80,7 @@ them all.
   ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)). `toml/fuzz/` compares it with four other parsers.
   YAML is next, and so far has only its scope ([`0001-scope.md`](formats/yaml/docs/0001-scope.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
+  [`method/`](docs/method/README.md) (a guide to doing this for another standard, in draft),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
   encodes it.
