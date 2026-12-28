@@ -2,6 +2,7 @@
 //! productions are written with, and the matcher and lemmas their checkers are built from.
 //!
 //! - [`grammar`] is **trusted**: spec definitions only, part of every format's spec.
+//! - [`context`] is **trusted** too: grammars that also see the text around a match.
 //! - [`utf8`] is **trusted** too: UTF-8 decoding, for the formats read from bytes.
 //! - [`interp`] holds executable code and proofs. Changing it cannot change what a spec says.
 //!
@@ -10,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod context;
 pub mod grammar;
 pub mod interp;
 pub mod utf8;

@@ -1,6 +1,6 @@
 # YAML 0001: Scope and first milestone
 
-- **Status:** Proposed. Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md),
+- **Status:** Accepted ([#295](https://github.com/thepolytheist/pruvo/pull/295)). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md),
   which asks each format for a scope record. The choice of YAML itself is made: Mason, 2026-12-27.
 - **Date:** 2026-12-28
 
@@ -158,8 +158,8 @@ The statements are written and reviewed before the parser. The layout is JSON's:
 YAML's productions also look at what is around it: lookahead, lookbehind, the start of a line, the end of
 the input. So `pruvo-core` gains combinators over a text and two positions in it, which also carry what each
 part stands for, as XML's `traced.rs` does. They are new and trusted. No existing definition changes.
-They are the first pull request after this one, with their own decision record, which settles decision 0016's
-item 3. That item also expected matcher tables for each indentation. With one implementation there is no
+They have their own record, [decision 0032](../../../docs/decisions/0032-grammars-in-context.md), which
+settles decision 0016's item 3. That item also expected matcher tables for each indentation. With one implementation there is no
 generic matcher, as for JSON and TOML, so none are planned.
 
 ### 7. How it is tested
