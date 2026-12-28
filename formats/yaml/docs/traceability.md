@@ -3,7 +3,8 @@
 Each production of YAML 1.2.2 (`spec.md`, `[1]` to `[211]`) and each rule that only its text states, the spec
 function that encodes it and its rule ID. Update this file in the same PR as any change to the spec. The
 modules are those of `formats/yaml/spec/src/`. The proofs about them are in `interp/recursion.rs`, and the worked
-examples in `interp/examples.rs`. There is no parser yet.
+examples in `interp/examples.rs`. The parser, `pruvo-yaml`, is proven to give `outcome::spec_result` for every
+input.
 
 A production's function is named after it: `p_<name>`, `is_<name>` for one character, `<name>_with` if it takes the
 production nested in it as a parameter. [4] to [21] and [41] each name one character, and are written where they

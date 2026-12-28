@@ -18,3 +18,7 @@ __pycache__/
 /formats/toml/toml-test/
 # The TOML reference parsers fetched and built by scripts/fetch-toml-refs.sh
 /formats/toml/fuzz/build/
+# The YAML test suite fetched by scripts/fetch-yaml-test-suite.sh
+/formats/yaml/yaml-test-suite/
+# The YAML reference parsers fetched and built by scripts/fetch-yaml-refs.sh
+/formats/yaml/fuzz/build/

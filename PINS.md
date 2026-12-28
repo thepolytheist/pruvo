@@ -38,9 +38,11 @@ checks the hash.
 |---|---|---|
 | JSONTestSuite | `1ef36fa01286573e846ac449e8683f8833c5b26a` | https://github.com/nst/JSONTestSuite |
 | toml-test | `96fd088448ec0f4d9f061c730ed7854399c46faf` | https://github.com/toml-lang/toml-test |
+| YAML test suite (branch `data`) | `6ad3d2c62885d82fc349026c136ef560838fdf3d` | https://github.com/yaml/yaml-test-suite |
 
-Fetched on demand into `formats/json/JSONTestSuite/` and `formats/toml/toml-test/` (not committed) by
-`scripts/fetch-jsontestsuite.sh` and `scripts/fetch-toml-test.sh`, by commit, so git checks the content.
+Fetched on demand into `formats/json/JSONTestSuite/`, `formats/toml/toml-test/` and
+`formats/yaml/yaml-test-suite/` (not committed) by `scripts/fetch-jsontestsuite.sh`,
+`scripts/fetch-toml-test.sh` and `scripts/fetch-yaml-test-suite.sh`, by commit, so git checks the content.
 
 ## Toolchain
 
@@ -129,6 +131,21 @@ against the commits. Cargo and Go check the other two against the `Cargo.lock` a
 | toml-rs (crate `toml`) | `1.2.3` | `26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073` | https://crates.io/crates/toml |
 | toml++ | `master` when pinned | `a83e36dcb7efcd5490f4e4382a37c3417a07db41` | https://github.com/marzer/tomlplusplus |
 | BurntSushi/toml | `v1.6.0` | `h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=` | https://github.com/BurntSushi/toml |
+
+## YAML reference parsers
+
+What YAML's parser is compared with (`formats/yaml/fuzz/`), fetched and built by
+`scripts/fetch-yaml-refs.sh` into `formats/yaml/fuzz/build/` (not committed). Git checks libfyaml and libyaml
+against the commits, Cargo and npm check saphyr and eemeli/yaml against the lock files in
+`formats/yaml/fuzz/refs/`, and the script checks snakeyaml-engine's archive.
+
+| Item | Version | Commit or checksum | Source |
+|---|---|---|---|
+| libfyaml | `1.0.0-rc2` | `096a91a6c7199ace63756c1a2c7e44b7f0c52432` | https://github.com/pantoniou/libfyaml |
+| saphyr (crate `saphyr-parser`) | `master` when pinned | `8fa9071144518f9f95d51ce2e04106ad0acdf661` | https://github.com/saphyr-rs/saphyr |
+| eemeli/yaml (npm `yaml`) | `2.9.1` | `sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==` | https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz |
+| snakeyaml-engine | `3.2` | `88d816316a19c6e7c48b04dc7374522ad436fa51ab105407e95b991f86d21167` | https://repo1.maven.org/maven2/org/snakeyaml/snakeyaml-engine/ |
+| libyaml | `0.2.5` | `2c891fc7a770e8ba2fec34fc6b545c672beb37e6` | https://github.com/yaml/libyaml |
 
 ## lxml demo
 
