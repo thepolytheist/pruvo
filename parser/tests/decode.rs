@@ -11,14 +11,16 @@ use pruvo_spec::interp::encoding::{detect_x, utf8_decode_x, utf16_decode_x};
 fn agree(x: &[u8]) {
     assert_eq!(detect_bytes(x), detect_x(x), "detect {x:02X?}");
     for start in 0..=x.len().min(4) {
-        let (p, ok, _) = utf8_decode_bytes(x, start);
+        let (p, ok, cr, _) = utf8_decode_bytes(x, start);
+        assert_eq!(cr, p.contains(&0x0D), "UTF-8 {x:02X?}: carriage return");
         assert_eq!(
             (p, ok),
             utf8_decode_x(x, start),
             "UTF-8 {x:02X?} from {start}"
         );
         for be in [true, false] {
-            let (p, ok, _) = utf16_decode_bytes(x, start, be);
+            let (p, ok, cr, _) = utf16_decode_bytes(x, start, be);
+            assert_eq!(cr, p.contains(&0x0D), "UTF-16 {x:02X?}: carriage return");
             assert_eq!(
                 (p, ok),
                 utf16_decode_x(x, start, be),
@@ -102,6 +104,24 @@ fn long_ascii_runs() {
     }
 }
 
+/// A carriage return anywhere in a block of sixty-four ASCII bytes, in one of sixteen and in what is
+/// left over, with and without a character that is not ASCII beside it.
+#[test]
+fn carriage_returns() {
+    for n in [1, 15, 16, 17, 63, 64, 65, 80, 130] {
+        for at in 0..n {
+            for other in [b"".as_slice(), "\u{E9}".as_bytes()] {
+                let mut x = vec![b'a'; n];
+                x[at] = b'\r';
+                x.extend_from_slice(other);
+                agree(&x);
+                x[at] = b'\n';
+                agree(&x);
+            }
+        }
+    }
+}
+
 // --- The whole stage: `decl::decode` against `bytes_chars_x` -----------------------------------
 
 use pruvo_parser::decl::decode;
@@ -109,7 +129,7 @@ use pruvo_spec::interp::encoding::bytes_chars_x;
 
 fn agree_stage(x: &[u8]) {
     let (r, _) = decode(x);
-    assert_eq!(r, bytes_chars_x(x), "decode {x:02X?}");
+    assert_eq!(r.map(|(s, _)| s), bytes_chars_x(x), "decode {x:02X?}");
 }
 
 /// `s` encoded as UTF-16 in the byte order `be`, with or without a byte order mark.

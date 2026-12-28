@@ -192,7 +192,7 @@ fn empty_list() -> (r: Names)
         r.v@.len() == 0,
         r.s@.len() == 0,
 {
-    Names { u: Vec::new(), v: Vec::new(), s: Vec::new() }
+    Names { u: Vec::new(), v: Vec::new(), s: Vec::new(), h: Vec::new() }
 }
 
 // --- The constraints over the skeleton -----------------------------------------------------------------

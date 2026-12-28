@@ -157,7 +157,7 @@ fn uri_table(v: &[EventX], k: &NsK) -> (r: (Names, usize, Ghost<nat>))
     }
     let (free, Ghost(c9)) = crate::nsapart::all_apart(v);
     if free {
-        return (Names { u: Vec::new(), v: Vec::new(), s: Vec::new() }, 0, Ghost(c9));
+        return (Names { u: Vec::new(), v: Vec::new(), s: Vec::new(), h: Vec::new() }, 0, Ghost(c9));
     }
     let (mut uu, mut usp, Ghost(c4)) = crate::nsptab::value_spans(v);
     let ghost uu0 = uu@;

@@ -370,8 +370,8 @@ pub open spec fn graph_cost(d: &DtdRest, xg: &XGraph) -> int {
     let tv = d.tv@;
     let l = lens(tv);
     let w = rw(xg.rts@, xg.rts@.len() as int);
-    210 * l + 3 * tv.len() + 2 * d.ge.gnm@.len() + 4 * sort_bound(3 * l, l) + (10 * clog(xg.gn.names.v@.len() as nat) + 1000) * w
-        + 6 * xg.rts@.len() + 11
+    250 * l + 3 * tv.len() + 2 * d.ge.gnm@.len() + 4 * sort_bound(3 * l, l) + (10 * clog(xg.gn.names.v@.len() as nat) + 1000) * w
+        + 6 * xg.rts@.len() + 13
 }
 
 /// The reference graph over the DTD as read `o` (`XGraph`), from the tables of the budgeted
@@ -402,7 +402,10 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
         crate::rgraph::lemma_tab_ok(&d.tr, &d.ge, o, tv);
     }
     let (rts, Ghost(c0)) = ge_rts(&d.tr, &d.ge, Ghost(o), Ghost(tv));
-    let (gn, Ghost(c1)) = ge_names(&d.tr, &d.ge, Ghost(o), Ghost(tv));
+    let (mut gn, Ghost(c1)) = ge_names(&d.tr, &d.ge, Ghost(o), Ghost(tv));
+    // The document's references look their names up here, some of them many times.
+    let (h, Ghost(c4)) = crate::nameidx::index_of(&gn.names);
+    gn.names.h = h;
     let (gr, Ghost(c2)) = build_graph(rts.as_slice(), &gn.names, gn.ids.as_slice(), &d.ge, Ghost(o));
     let (unp, ext, _lt, Ghost(c3)) = bad_names(&d.tr, &d.ge, Ghost(o), Ghost(tv));
     let ghost bs = choose|b: Seq<int>| #[trigger] atoms_ok(o, b);
@@ -411,7 +414,7 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
         reveal(path_ctx);
         assert(path_ctx(&gr, rts@, &d.ge, o, bs));
     }
-    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()), spans: Vec::new(), rs: Vec::new(), dss: Vec::new(), des: Vec::new() }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+    (XGraph { rts, gn, gr, unp, ext, roots: Vec::new(), rns: Ghost(Seq::empty()), spans: Vec::new(), rs: Vec::new(), dss: Vec::new(), des: Vec::new() }, Ghost(bs), Ghost((c0 + c1 + c2 + c3 + c4 + 2) as nat))
 }
 
 // --- The checks ------------------------------------------------------------------------------------
@@ -442,6 +445,15 @@ pub open spec fn ref_flags_ok(
     &&& forall|c: int| 0 <= c < 7 ==> #[trigger] dok[c] == roots_ok(c, rs, rs.len() as int)
 }
 
+/// The scan for character references finds none in the document element.
+pub open spec fn no_char_refs(t: Seq<u32>, s: Skeleton) -> bool {
+    pruvo_spec::interp::refscan::scan(
+        true,
+        pruvo_spec::interp::refscan::Sc::Content,
+        t.subrange(s.body.el_start as int, s.body.el_end as int),
+    ).1 == Seq::<RefT>::empty()
+}
+
 /// The cost of `ref_checks`: the graph, the checks of the document element's references, and the
 /// default values' roots and their checks.
 pub open spec fn ref_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg: &XGraph) -> int {
@@ -462,7 +474,7 @@ pub open spec fn ref_cost(t: Seq<u32>, s: Skeleton, o: Seq<u32>, d: &DtdRest, xg
 
 /// The checks of the document element's references and of the default values' roots over the DTD
 /// as read `o` (`ref_flags_ok`), with the graph they search (`r.5`, `r.6`) and the element's
-/// references (`r.7`).
+/// references (`r.7`), and whether it may have character references (`r.9`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(400)]
 #[allow(clippy::type_complexity)]
@@ -476,6 +488,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     Ghost<Seq<int>>,
     Ghost<Seq<RefT>>,
     Ghost<nat>,
+    bool,
 ))
     requires
         skeleton_ok(t@, *s),
@@ -486,6 +499,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         xgraph_ok(d, o@, &r.5, r.6@),
         xroots_ok(t@, *s, d, &r.5),
         r.8@ <= ref_cost(t@, *s, o@, d, &r.5),
+        !r.9 ==> no_char_refs(t@, *s),
 {
     hide(pruvo_spec::params::dtd_read_b);
     hide(path_ctx);
@@ -513,7 +527,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     proof {
         reveal(path_ctx);
     }
-    let (ok, pe, ne, nr, Ghost(ns), Ghost(c1), roots, spans, rs) = doc_checks(
+    let (ok, pe, ne, nr, Ghost(ns), Ghost(c1), roots, spans, rs, chr) = doc_checks(
         t,
         i,
         j,
@@ -560,7 +574,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
     let mut xg = xg;
     xg.dss = ss;
     xg.des = es;
-    (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost((c0 + c1 + c2 + c3 + 1) as nat))
+    (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost((c0 + c1 + c2 + c3 + 1) as nat), chr)
 }
 
 /// `xg` with the document element's roots `roots`, references `ns` and their spans `spans` put
@@ -807,10 +821,11 @@ pub open spec fn legal_cost(t: Seq<u32>, s: Skeleton) -> int {
 /// which gave `lo`: the subset is not read again when it is the same text, as it is when no
 /// parameter entity is read.
 #[verifier::spinoff_prover]
-pub fn legal_checks(t: &[u32], s: &Skeleton, o: &[u32], lo: bool) -> (r: (bool, bool, Ghost<nat>))
+pub fn legal_checks(t: &[u32], s: &Skeleton, o: &[u32], lo: bool, chr: bool) -> (r: (bool, bool, Ghost<nat>))
     requires
         skeleton_ok(t@, *s),
         lo == int_subset_legal_chars()(o@),
+        !chr ==> no_char_refs(t@, *s),
     ensures
         r.0 == int_subset_legal_chars()(sub_x(t@, skel_subset(*s))),
         r.1 == forall|cs: Seq<RefT>, k: int|
@@ -828,7 +843,7 @@ pub fn legal_checks(t: &[u32], s: &Skeleton, o: &[u32], lo: bool) -> (r: (bool, 
     } else {
         text_legal(x)
     };
-    let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end, s.body.events.as_slice());
+    let (le, Ghost(c2)) = elem_legal(t, s.body.el_start, s.body.el_end, s.body.events.as_slice(), chr);
     (lx, le, Ghost((cs + c0 + c2 + 1) as nat))
 }
 
@@ -1054,13 +1069,13 @@ pub fn first_broken(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32],
     hide(declared_all);
     hide(atts_ok);
     hide(int_subset_legal_chars);
-    let (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost(c0)) = ref_checks(t, s, Ghost(b), o, d);
+    let (ok, pe, ne, nr, dok, xg, Ghost(bs), Ghost(ns), Ghost(c0), chr) = ref_checks(t, s, Ghost(b), o, d);
     proof {
         reveal(xroots_ok);
     }
     let (pex, decl, dd, Ghost(rg), Ghost(ns2), Ghost(c1)) = decl_checks(t, s, Ghost(b), Ghost(o@), d, &xg.spans, &xg, xg.rs.as_slice(), Ghost(bs));
     let ghost (x1, bs1) = choose|x1: Seq<u32>, bs1: Seq<int>| #[trigger] raw_graph_ok(&d.tr, &rg, x1, bs1, d.ge.gnm@, d.tv@);
-    let (lx, le, Ghost(c2)) = legal_checks(t, s, o, lo);
+    let (lx, le, Ghost(c2)) = legal_checks(t, s, o, lo, chr);
     proof {
         reveal(ref_flags_ok);
     }

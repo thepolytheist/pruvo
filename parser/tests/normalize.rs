@@ -9,8 +9,12 @@ use pruvo_parser::normalize::le_norm_in_place;
 use pruvo_spec::interp::normalize::le_norm_of;
 
 fn agree(s: &[u32]) {
-    let (r, _) = le_norm_in_place(s.to_vec());
-    assert_eq!(r, le_norm_of(s), "le_norm {s:02X?}");
+    let cr = s.contains(&0x0D);
+    // The stage may be told of a carriage return that is not there, never the reverse.
+    for cr in [cr, true] {
+        let (r, _) = le_norm_in_place(s.to_vec(), cr);
+        assert_eq!(r, le_norm_of(s), "le_norm {s:02X?}");
+    }
 }
 
 #[test]
@@ -66,7 +70,7 @@ fn w3c_suite() {
     };
     let (mut seen, mut with_cr) = (0, 0);
     for (_, x) in &files {
-        if let (Ok(s), _) = decode(x) {
+        if let (Ok((s, _)), _) = decode(x) {
             with_cr += usize::from(s.contains(&0x0D));
             agree(&s);
             seen += 1;

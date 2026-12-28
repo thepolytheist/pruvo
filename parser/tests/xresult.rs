@@ -111,8 +111,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut broken) = (0, 0);
     for (_, b) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if let Some(w) = agree(&t) {
                 seen += 1;
                 if w < 8 {

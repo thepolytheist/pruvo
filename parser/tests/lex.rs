@@ -213,7 +213,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
             for k in 0..t.len() {
                 if matches!(t[k], 0x3C | 0x26 | 0x25 | 0x22 | 0x27) {
                     agree_at(&t, k);

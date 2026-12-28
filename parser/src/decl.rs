@@ -9,6 +9,8 @@
 //! reads a part of the characters once, so each function's cost is a constant times the length
 //! of what it is given, plus a constant for its straight-line calls of leaf functions.
 
+#[cfg(verus_only)]
+use crate::decode::no_cr;
 use crate::decode::{detect_bytes, utf8_decode_bytes, utf16_decode_bytes};
 #[cfg(verus_only)]
 use pruvo_spec::common::{p_s, space};
@@ -852,49 +854,52 @@ fn name_verdict_c(d: Detected, mark: bool, n: &[u32]) -> (r: (Option<Rule>, Ghos
 
 // --- The decode stage ---------------------------------------------------------------------------
 
-/// The bytes of `x` from `m` decoded in the detected encoding: `decode_as`.
-fn decode_as_c(d: Detected, x: &[u8], m: usize) -> (r: (Vec<u32>, bool, Ghost<nat>))
+/// The bytes of `x` from `m` decoded in the detected encoding: `decode_as`, and whether the text may
+/// have a carriage return.
+fn decode_as_c(d: Detected, x: &[u8], m: usize) -> (r: (Vec<u32>, bool, bool, Ghost<nat>))
     requires
         m <= x@.len(),
     ensures
         (r.0@, r.1) == decode_as(d, x@.subrange(m as int, x@.len() as int)),
-        r.2@ <= 6 * x@.len() + 4,
+        !r.2 ==> no_cr(r.0@),
+        r.3@ <= 6 * x@.len() + 4,
 {
     match d {
         Detected::Utf8 => {
-            let (s, ok, Ghost(c)) = utf8_decode_bytes(x, m);
-            (s, ok, Ghost(c + 1))
+            let (s, ok, cr, Ghost(c)) = utf8_decode_bytes(x, m);
+            (s, ok, cr, Ghost(c + 1))
         },
         Detected::Utf16Be | Detected::Utf16BeNoMark => {
-            let (s, ok, Ghost(c)) = utf16_decode_bytes(x, m, true);
-            (s, ok, Ghost(c + 1))
+            let (s, ok, cr, Ghost(c)) = utf16_decode_bytes(x, m, true);
+            (s, ok, cr, Ghost(c + 1))
         },
         Detected::Utf16Le | Detected::Utf16LeNoMark => {
-            let (s, ok, Ghost(c)) = utf16_decode_bytes(x, m, false);
-            (s, ok, Ghost(c + 1))
+            let (s, ok, cr, Ghost(c)) = utf16_decode_bytes(x, m, false);
+            (s, ok, cr, Ghost(c + 1))
         },
-        Detected::Unread => (Vec::new(), false, Ghost(1)),
+        Detected::Unread => (Vec::new(), false, false, Ghost(1)),
     }
 }
 
 /// The decode stage: the characters of a document given as bytes, or the rule of §4.3.3 it
-/// breaks, `bytes_chars` (decision 0014), at a cost of at most 26 steps per byte plus 200.
+/// breaks, `bytes_chars` (decision 0014), with whether they may have a carriage return, at a cost of at most 26 steps per byte plus 200.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(40)]
-pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
+#[allow(clippy::type_complexity)]
+pub fn decode(x: &[u8]) -> (r: (Result<(Vec<u32>, bool), Rule>, Ghost<nat>))
     ensures
         match r.0 {
-            Ok(v) => bytes_chars(x@) == Ok::<Seq<u32>, Rule>(v@),
+            Ok((v, cr)) => bytes_chars(x@) == Ok::<Seq<u32>, Rule>(v@) && (!cr ==> no_cr(v@)),
             Err(e) => bytes_chars(x@) == Err::<Seq<u32>, Rule>(e),
         },
-        r.0 matches Ok(v) ==> v@.len() <= x@.len(),
+        r.0 matches Ok(p) ==> p.0@.len() <= x@.len(),
         r.1@ <= 27 * x@.len() + 200,
 {
     let (d, m) = detect_bytes(x);
     if matches!(d, Detected::Unread) {
         return (Err(Rule::OutOfScopeEncoding), Ghost(1));
     }
-    let (s, ok, Ghost(c1)) = decode_as_c(d, x, m);
+    let (s, ok, cr, Ghost(c1)) = decode_as_c(d, x, m);
     let ghost sv = s@;
     proof {
         // Each character comes from at least one byte.
@@ -955,7 +960,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
                     if !ok {
                         (Err(Rule::EncIllegalByteSequence), Ghost(cost))
                     } else {
-                        (Ok(s), Ghost(cost))
+                        (Ok((s, cr)), Ghost(cost))
                     }
                 },
             }
@@ -966,7 +971,7 @@ pub fn decode(x: &[u8]) -> (r: (Result<Vec<u32>, Rule>, Ghost<nat>))
             } else if !ok {
                 (Err(Rule::EncIllegalByteSequence), Ghost(base))
             } else {
-                (Ok(s), Ghost(base))
+                (Ok((s, cr)), Ghost(base))
             }
         },
     }

@@ -114,7 +114,8 @@ pub fn refs_declared(r: &[u32], sp: &Spans, nl: &Names) -> (res: (bool, Ghost<na
             assert(sp@[k as int].1 <= sp@[k as int].2 <= r@.len());
         }
         let (p, Ghost(c1)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e);
-        let pd = is_predef(r, s, e);
+        // Only a name not found is read again.
+        let pd = p.is_none() && is_predef(r, s, e);
         proof {
             assert(ns[k as int].1 == r@.subrange(s as int, e as int));
             let p0 = sp@.subrange(0, k as int);
@@ -181,7 +182,8 @@ pub fn refs_declared_rs(r: &[u32], sp: &Spans, nl: &Names, rs: &[Option<usize>])
             assert(ns[k as int].1 == r@.subrange(s as int, e as int));
         }
         let found = rs[k].is_some();
-        let pd = is_predef(r, s, e);
+        // Only a name not found is read again.
+        let pd = !found && is_predef(r, s, e);
         proof {
             match rs@[k as int] {
                 Some(x) => {

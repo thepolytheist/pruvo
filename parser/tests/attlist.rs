@@ -156,7 +156,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
             for k in 0..t.len() {
                 if matches!(t[k], 0x3C | 0x28 | 0x23 | 0x4E | 0x20 | 0x9 | 0xA | 0xD) {
                     agree_at(&t, k);

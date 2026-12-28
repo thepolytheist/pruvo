@@ -312,6 +312,7 @@ proof fn lemma_pfx_inj(u: Seq<u32>, v: Seq<crate::atts::Att>, b1: Bx, b2: Bx)
 }
 
 /// The model's bindings in scope over `env[k..]` are those of the places in scope there.
+#[verifier::spinoff_prover]
 proof fn lemma_in_scope_from(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>, k: int)
     requires
         strict(u, v),
@@ -343,6 +344,8 @@ proof fn lemma_in_scope_from(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx>
             let j = last - k - 1;
             assert(s.drop_first()[j] == e[last]);
             assert(e[last] == bview(u, v, env[last]));
+            assert(env[last].pid == pid);
+            assert(0 <= j < s.len() - 1 && s.drop_first()[j].0 == s[0].0);
             assert(later);
         } else {
             assert forall|j: int| 0 <= j < s.len() - 1 implies #[trigger] s.drop_first()[j].0 != s[0].0 by {
