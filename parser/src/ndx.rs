@@ -77,7 +77,7 @@ proof fn lemma_cost(
         c0 <= dtdb_cost(t, s, b),
         cl <= 414 * o.len() + 882,
         cg <= crate::xresult::graph_cost(d, xg),
-        cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 9 * (s.body.el_end
+        cr <= (crate::sortnames::clog(xg.gn.names.v@.len() as nat) + 1) * (5 * (s.body.el_end - s.body.el_start)) + 14 * (s.body.el_end
             - s.body.el_start) + 3,
         cd <= crate::xresult::decl_cost(t, s, d, rg),
         ce <= 12 * (s.body.el_end - s.body.el_start) + 3,

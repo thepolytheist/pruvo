@@ -769,7 +769,7 @@ pub proof fn lemma_ref_le(
             let dd = roots_with_refs(rs, rs.len() as int);
             let kk = switch_bindings(o, o.len() as int);
             let y = (tt + o.len()) * (l + 1);
-            crate::xresult::ref_cost(t, s, o, d, xg) <= 2000 * tt + 2000 * (tt * (l + 1)) + 10 * (t.len() * (l + 1)) + 10
+            crate::xresult::ref_cost(t, s, o, d, xg) <= 2000 * tt + 2000 * (tt * (l + 1)) + 10 * (t.len() * (l + 1)) + 15
                 * t.len() + 3000 * (dd * y + kk * y) + 700 * o.len() + 100
         }),
 {

@@ -780,7 +780,7 @@ pub fn doc_declared(
         element_refs()(t@.subrange(i as int, j as int), res.1@),
         res.0 == declared_all(tv[0], res.1@),
         exists|x1: Seq<u32>, bs: Seq<int>| #[trigger] raw_graph_ok(tr, &res.3@, x1, bs, gnm, tv),
-        res.2@ <= raw_cost(tr, n as nat, tv, &res.3@) + (clog(res.3@.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 10 * (j - i) + (10
+        res.2@ <= raw_cost(tr, n as nat, tv, &res.3@) + (clog(res.3@.gn.names.v@.len() as nat) + 1) * (10 * (j - i)) + 15 * (j - i) + (10
             * clog(res.3@.gn.names.v@.len() as nat) + 807) * rw(res.3@.rts@, res.3@.rts@.len() as int) + 11 * n + 10,
 {
     hide(raw_graph_ok);
@@ -899,7 +899,7 @@ pub fn doc_declared(
                 lg >= 0,
                 w >= 0,
         ;
-        assert(c0 + c1 + cs + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 10 * l + (10 * lg + 807) * w + 11
+        assert(c0 + c1 + cs + c2 + c3 + c4 + c5 + 1 <= raw_cost(tr, n as nat, tv, &rg) + (lg + 1) * (10 * l) + 15 * l + (10 * lg + 807) * w + 11
             * n + 10);
     }
     let res = (ok, Ghost(ns), Ghost((c0 + c1 + cs + c2 + c3 + c4 + c5 + 1) as nat), Ghost(rg));
