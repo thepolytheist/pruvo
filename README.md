@@ -62,7 +62,7 @@ XML's files are at the root for now. Each later format has its own directory und
 
 | Directory | Contents |
 |---|---|
-| `core/` | What the formats share: grammar combinators, UTF-8 decoding, the generic matcher and its lemmas |
+| `core/` | What the formats share: grammar combinators, with and without the text around a match, UTF-8 decoding, the generic matcher and its lemmas |
 | `spec/` | XML's Verus spec, with an executable checker proven equal to it |
 | `parser/` | XML's verified parser (`#![forbid(unsafe_code)]`) |
 | `ffi/` | Unverified C ABI shim (libxml2-compatible subset) |
@@ -70,7 +70,7 @@ XML's files are at the root for now. Each later format has its own directory und
 | `cli/` | `pruvo-xmllint`, an xmllint-compatible command line |
 | `formats/json/` | JSON (RFC 8259): its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/yaml/` | YAML 1.2.2, the fourth format: its proposed scope, no code yet |
+| `formats/yaml/` | YAML 1.2.2, the fourth format: its scope, no code yet |
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | XML's classified disagreement records |
 | `fuzz/` | XML's grammar- and mutation-based differential fuzzing |
@@ -129,7 +129,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 
 After JSON came TOML, whose [first milestone](formats/toml/docs/0001-scope.md) is reached too: spec,
 proven parser, conformance suite, differential fuzzing and [effort](formats/toml/docs/0003-effort.md).
-Next is YAML, whose [scope](formats/yaml/docs/0001-scope.md) is proposed, then HTML
+Next is YAML, whose [scope](formats/yaml/docs/0001-scope.md) is settled, then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

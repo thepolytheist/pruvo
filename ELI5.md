@@ -63,7 +63,8 @@ them all.
 ## What's inside
 
 - `core/`: the `pruvo-core` crate, what every format shares: the grammar notation the rules are
-  written in (`src/grammar.rs`), how UTF-8 bytes become characters (`src/utf8.rs`), both trusted
+  written in (`src/grammar.rs`), a second form of it whose rules can also look at the text around them, for
+  YAML (`src/context.rs`), how UTF-8 bytes become characters (`src/utf8.rs`), all trusted
   like the spec, and the generic matcher and lemmas that
   checkers are built from (`src/interp/`). `pruvo-spec` passes them on under its own paths.
 - `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
@@ -77,7 +78,7 @@ them all.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
   Then TOML: its rules in `toml/spec/`, and in `toml/parser/` a parser proven to follow them
   ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)). `toml/fuzz/` compares it with four other parsers.
-  YAML is next, and so far has only its proposed scope ([`0001-scope.md`](formats/yaml/docs/0001-scope.md)).
+  YAML is next, and so far has only its scope ([`0001-scope.md`](formats/yaml/docs/0001-scope.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
