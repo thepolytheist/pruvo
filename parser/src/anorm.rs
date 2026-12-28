@@ -278,7 +278,7 @@ pub fn ref_into(
             assert(inner == nl_with(x, nl_at(x, f1)));
             reveal(names_ok);
         }
-        let (fp, Ghost(c1)) = crate::entdecl::find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, 1, n - 1);
+        let (fp, Ghost(c1)) = crate::nameidx::find_name(nl, t, 1, n - 1);
         proof {
             assert(t@.subrange(1, n - 1) == name);
             assert((lg + 1) * (n - 2 + 4) <= 3 * (lg + 1) * n) by (nonlinear_arith)

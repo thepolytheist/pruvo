@@ -49,9 +49,9 @@ pub fn parse_exact(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
     let (d, Ghost(c0)) = crate::decl::decode(x);
     match d {
         Err(rule) => (rejected_x(rule), Ghost(c0)),
-        Ok(s) => {
+        Ok((s, cr)) => {
             let ghost s0 = s@;
-            let (t, Ghost(c1)) = crate::normalize::le_norm_in_place(s);
+            let (t, Ghost(c1)) = crate::normalize::le_norm_in_place(s, cr);
             proof {
                 lemma_le_norm_len(s0);
                 crate::sizes::lemma_stage_sizes(t@, b, s0);
@@ -143,9 +143,9 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
             }
             (rejected_x(rule), Ghost(c0))
         },
-        Ok(s) => {
+        Ok((s, cr)) => {
             let ghost s0 = s@;
-            let (t, Ghost(c1)) = crate::normalize::le_norm_in_place(s);
+            let (t, Ghost(c1)) = crate::normalize::le_norm_in_place(s, cr);
             proof {
                 lemma_le_norm_len(s0);
                 crate::sizes::lemma_stage_sizes(t@, b, s0);

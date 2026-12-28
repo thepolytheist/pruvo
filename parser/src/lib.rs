@@ -228,6 +228,7 @@ pub mod lex;
 pub mod measures;
 pub mod mpot;
 pub mod namechecks;
+pub mod nameidx;
 pub mod nametrace;
 pub mod ndx;
 pub mod nodtd;

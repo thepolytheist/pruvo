@@ -540,7 +540,7 @@ pub fn dedup_table(u: Vec<u32>, v: &[Att]) -> (r: (Names, Ghost<nat>))
         proof {
             assert forall|nn: Seq<u32>| #[trigger] in_list(u@, v2@, nn) == in_list(u@, v@, nn) by {}
         }
-        return (Names { u, v: v2, s: s2 }, Ghost(1));
+        return (Names { u, v: v2, s: s2, h: Vec::new() }, Ghost(1));
     }
     let (s, Ghost(c0)) = crate::sortnames::sort_atts(u.as_slice(), v, 0, n);
     let mut k: usize = 0;
@@ -694,7 +694,7 @@ pub fn dedup_table(u: Vec<u32>, v: &[Att]) -> (r: (Names, Ghost<nat>))
         }
         assert forall|p: int, q: int| 0 <= p < q < s2@.len() implies lex_le(nm(u@, v2@, #[trigger] s2@[p] as int), nm(u@, v2@, #[trigger] s2@[q] as int)) by {}
     }
-    (Names { u, v: v2, s: s2 }, Ghost((cost + m + 1) as nat))
+    (Names { u, v: v2, s: s2, h: Vec::new() }, Ghost((cost + m + 1) as nat))
 }
 
 } // verus!

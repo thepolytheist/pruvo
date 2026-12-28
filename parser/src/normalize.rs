@@ -6,6 +6,8 @@
 //! the buffer is cut to the new length at the end. Nothing is allocated.
 
 #[cfg(verus_only)]
+use crate::decode::no_cr;
+#[cfg(verus_only)]
 use pruvo_spec::interp::normalize::lemma_le_norm_step;
 #[cfg(verus_only)]
 use pruvo_spec::normalize::le_norm;
@@ -36,22 +38,23 @@ proof fn lemma_no_cr(s: Seq<u32>)
 
 /// The text `s` with its line ends normalized: `le_norm(s)`, computed in place. Each character of
 /// `s` is read once, and each iteration reads one or two, writes one and costs two steps (the
-/// iteration and the write); the search for a carriage return before costs one per character, and
-/// cutting the buffer at the end one.
-pub fn le_norm_in_place(s: Vec<u32>) -> (r: (Vec<u32>, Ghost<nat>))
+/// iteration and the write); cutting the buffer at the end costs one. A text with no carriage
+/// return, the usual case, is its own normal form and is not read: `cr` says whether it may have
+/// one, which the decode stage found.
+pub fn le_norm_in_place(s: Vec<u32>, cr: bool) -> (r: (Vec<u32>, Ghost<nat>))
+    requires
+        !cr ==> no_cr(s@),
     ensures
         r.0@ == le_norm(s@),
-        r.1@ <= 3 * s@.len() + 1,
+        r.1@ <= 2 * s@.len() + 1,
 {
     let ghost s0 = s@;
     let n = s.len();
-    // A text with no carriage return, the usual case, is its own normal form.
-    let (cr, Ghost(ch)) = crate::bulk::has_char(s.as_slice(), 0x0D);
     if !cr {
         proof {
             lemma_no_cr(s0);
         }
-        return (s, Ghost(ch));
+        return (s, Ghost(1));
     }
     let mut v = s;
     let mut i: usize = 0;
@@ -124,7 +127,7 @@ pub fn le_norm_in_place(s: Vec<u32>) -> (r: (Vec<u32>, Ghost<nat>))
         assert(s0.subrange(n as int, n as int) =~= Seq::<u32>::empty());
         assert(v@ =~= v@ + le_norm(Seq::<u32>::empty()));
     }
-    (v, Ghost(cost + ch))
+    (v, Ghost(cost))
 }
 
 } // verus!

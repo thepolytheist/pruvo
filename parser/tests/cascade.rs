@@ -162,8 +162,8 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut stopped = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             for b in BUDGETS {
                 seen += 1;
                 stopped += agree(&t, b).is_some() as usize;
@@ -184,8 +184,8 @@ fn mutation_corpus() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             // One budget: the spec's checker is slow, and the W3C run covers both.
             agree(&t, BUDGETS[1]);
             seen += 1;

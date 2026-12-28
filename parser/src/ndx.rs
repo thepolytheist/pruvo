@@ -246,7 +246,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
     proof {
         lemma_graph_facts(&d, o@, &xg0, bs);
     }
-    let (roots, Ghost(ns), Ghost(cr), sp, rs) = crate::docroots::doc_roots(t, i, j, s.body.events.as_slice(), &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
+    let (roots, Ghost(ns), Ghost(cr), sp, rs, chr) = crate::docroots::doc_roots(t, i, j, s.body.events.as_slice(), &xg0.gn.names, xg0.gn.ids.as_slice(), &d.ge, Ghost(o@));
     let (ex, decl, _dd, Ghost(rg), Ghost(ns2), Ghost(cd)) = crate::xresult::decl_checks(t, s, Ghost(b), Ghost(o@), &d, &sp, &xg0, rs.as_slice(), Ghost(bs));
     let ghost gc0 = crate::xresult::graph_cost(&d, &xg0);
     let xg = crate::xresult::with_roots(xg0, roots, sp, rs, Ghost(ns), Ghost(t@), Ghost(*s), Ghost(d.ge));
@@ -274,7 +274,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         lemma_ed_nd(t@, *s, ns, ex, decl);
     }
     let ed = ex || decl;
-    let (le, Ghost(ce)) = crate::legal::elem_legal(t, i, j, s.body.events.as_slice());
+    let (le, Ghost(ce)) = crate::legal::elem_legal(t, i, j, s.body.events.as_slice(), chr);
     if !le {
         proof {
             crate::xoutcome::lemma_limits_cost_nonneg_pub(t@, *s, o@, &d, &xg);

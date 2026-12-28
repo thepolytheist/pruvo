@@ -542,6 +542,7 @@ pub proof fn lemma_cd_quiet(t: Seq<u32>, evs: Seq<Event>, i: int, j: int)
 }
 
 /// The events of a wrapped text have quiet character data within the text, which starts after `<a>`.
+#[verifier::spinoff_prover]
 proof fn lemma_cd_quiet_wrap(r: Seq<u32>, evs: Seq<Event>)
     requires
         crate::element::tiles(wrap(r), evs, 0, wrap(r).len() as int),
@@ -620,7 +621,53 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
         out.1@ <= 3 * s@.len() + 1,
 {
     let _n = s.len();
-    scan_ev(s, q0, cr, &[], 0)
+    let (out, _chr, Ghost(c)) = scan_ev(s, q0, cr, &[], 0);
+    (out, Ghost(c))
+}
+
+/// The machine that emits character references, run over the first `i` characters of `s` from `q0`,
+/// is in `q`, and has emitted none unless `chr`.
+#[verifier::opaque]
+spec fn chr_ok(q0: Sc, s: Seq<u32>, i: int, q: Sc, chr: bool) -> bool {
+    let r = scan(true, q0, s.subrange(0, i));
+    r.0 == q && (!chr ==> r.1 == Seq::<RefT>::empty())
+}
+
+/// `chr_ok` over a run the machine stays in.
+proof fn lemma_chr_run(q0: Sc, s: Seq<u32>, i: int, j: int, q: ScX, chr: bool)
+    requires
+        0 <= i <= j <= s.len(),
+        chr_ok(q0, s, i, sc_view(q, s, i), chr),
+        sc_view(q, s, j) == sc_view(q, s, i),
+        forall|k: int| 0 <= k < j - i ==> quiet(q, #[trigger] s.subrange(i, j)[k]),
+    ensures
+        chr_ok(q0, s, j, sc_view(q, s, j), chr),
+{
+    reveal(chr_ok);
+    let a = s.subrange(0, i);
+    let r = s.subrange(i, j);
+    lemma_quiet_run(true, q, s, i, r);
+    pruvo_spec::interp::refscan::lemma_scan_concat(true, q0, a, r);
+    assert(a + r =~= s.subrange(0, j));
+    assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
+}
+
+/// `chr_ok` over one step: both machines take the same one, and a reference that ends is emitted by
+/// one of them.
+proof fn lemma_chr_step(q0: Sc, s: Seq<u32>, i: int, q: Sc, chr: bool, chr2: bool)
+    requires
+        0 <= i < s.len(),
+        chr_ok(q0, s, i, q, chr),
+        chr ==> chr2,
+        q is Rf && s[i] == 0x3B && step(false, q, s[i]).1 == Seq::<RefT>::empty() ==> chr2,
+    ensures
+        chr_ok(q0, s, i + 1, step(false, q, s[i]).0, chr2),
+{
+    reveal(chr_ok);
+    let p = s.subrange(0, i + 1);
+    assert(p.drop_last() =~= s.subrange(0, i));
+    assert(p.last() == s[i]);
+    assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
 }
 
 /// The machine run over `s` from `q0`: the references it emits, as spans. Per character, the
@@ -628,7 +675,10 @@ pub fn scan_p(s: &[u32], q0: ScX, cr: bool) -> (out: (Vec<(bool, usize, usize)>,
 ///
 /// `evs` are the events of the text that holds `s` from place `base` on, or none: in content, the
 /// character data that starts where the machine is has no reference and is passed over unread.
-pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out: (Vec<(bool, usize, usize)>, Ghost<nat>))
+///
+/// Without `cr`, `out.1` says whether `s` may have a character reference, that is, whether a
+/// reference ended that is not emitted.
+pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out: (Vec<(bool, usize, usize)>, bool, Ghost<nat>))
     requires
         q0 is Content || q0 is Atx || q0 is Tag,
         cd_quiet(s@, evs@, base as int),
@@ -639,15 +689,18 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
         out.0@.len() <= s@.len(),
         0 <= ssum(out.0@) <= s@.len(),
         !cr ==> ssum(out.0@) + out.0@.len() <= s@.len(),
-        out.1@ <= 3 * s@.len() + evs@.len() + 1,
+        !cr && !out.1 ==> scan(true, sc_view(q0, s@, 0), s@).1 == Seq::<RefT>::empty(),
+        out.2@ <= 3 * s@.len() + evs@.len() + 1,
 {
     let mut q = q0;
     let mut c: usize = 0;
     let mut out: Vec<(bool, usize, usize)> = Vec::new();
     let mut i: usize = 0;
+    let mut chr = false;
     let ghost mut cost: nat = 0;
     let ghost mut last: int = 0;
     proof {
+        reveal(chr_ok);
         assert(s@.subrange(0, 0) =~= Seq::<u32>::empty());
         assert(spans_view(s@, out@) =~= Seq::<RefT>::empty());
     }
@@ -667,6 +720,7 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
             0 <= ssum(out@) <= last <= i,
             !cr ==> ssum(out@) + out@.len() <= last,
             q matches ScX::Rf(_, st) ==> st >= last + 1,
+            !cr ==> chr_ok(sc_view(q0, s@, 0), s@, i as int, sc_view(q, s@, i as int), chr),
         ensures
             i == s@.len(),
             sc_view(q, s@, i as int) == scan(cr, sc_view(q0, s@, 0), s@.subrange(0, i as int)).0,
@@ -677,6 +731,7 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
             0 <= ssum(out@) <= i,
             !cr ==> ssum(out@) + out@.len() <= i,
             forall|k: int| 0 <= k < out@.len() ==> (#[trigger] out@[k]).1 <= out@[k].2 <= i,
+            !cr ==> chr_ok(sc_view(q0, s@, 0), s@, i as int, sc_view(q, s@, i as int), chr),
         decreases s@.len() - i,
     {
         // A run the state stays in is skipped without a step of the state machine.
@@ -718,6 +773,9 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
             assert(sc_view(q, s@, j as int) == sc_view(q, s@, i as int));
             assert(Seq::<RefT>::empty() + Seq::<RefT>::empty() =~= Seq::<RefT>::empty());
             assert(spans_view(s@, out@) + Seq::<RefT>::empty() =~= spans_view(s@, out@));
+            if !cr {
+                lemma_chr_run(sc_view(q0, s@, 0), s@, i as int, j as int, q, chr);
+            }
             cost = cost + cq + (c - c0) as nat;
         }
         i = j;
@@ -730,6 +788,15 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
             let p = s@.subrange(0, i + 1);
             assert(p.drop_last() =~= s@.subrange(0, i as int));
             assert(p.last() == s@[i as int]);
+        }
+        let ghost chr0 = chr;
+        if matches!(q, ScX::Rf(_, _)) && s[i] == 0x3B && e.is_none() {
+            chr = true;
+        }
+        proof {
+            if !cr {
+                lemma_chr_step(sc_view(q0, s@, 0), s@, i as int, sc_view(q, s@, i as int), chr0, chr);
+            }
         }
         if let Some(x) = e {
             out.push(x);
@@ -749,9 +816,10 @@ pub fn scan_ev(s: &[u32], q0: ScX, cr: bool, evs: &[Event], base: usize) -> (out
         i += 1;
     }
     proof {
+        reveal(chr_ok);
         assert(s@.subrange(0, s@.len() as int) =~= s@);
     }
-    (out, Ghost(cost + 1))
+    (out, chr, Ghost(cost + 1))
 }
 
 // --- The references of a replacement text -----------------------------------------------------------
@@ -839,7 +907,7 @@ pub fn refs_of(in_att: bool, cr: bool, r: &[u32], x: &RtW) -> (res: (Option<Span
         proof {
             lemma_cd_quiet_wrap(r@, x.evs@);
         }
-        let (v, Ghost(c2)) = scan_ev(r, ScX::Content, cr, x.evs.as_slice(), 3);
+        let (v, _chr, Ghost(c2)) = scan_ev(r, ScX::Content, cr, x.evs.as_slice(), 3);
         (Some(v), Ghost(c2 + 1))
     }
 }

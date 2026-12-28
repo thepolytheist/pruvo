@@ -51,7 +51,7 @@ fn agree(t: &[u32]) -> Option<(bool, bool, bool)> {
     );
     // The document element's roots and the default values', as `xresult::ref_checks` puts them in
     // the graph.
-    let (roots, rns, _, spans, rs) = pruvo_parser::docroots::doc_roots(
+    let (roots, rns, _, spans, rs, _) = pruvo_parser::docroots::doc_roots(
         t,
         s.body.el_start,
         s.body.el_end,
@@ -160,8 +160,8 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut out = 0;
     for (_, b) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if let Some(r) = agree(&t) {
                 seen += 1;
                 out += r.2 as usize;
@@ -182,8 +182,8 @@ fn mutation_corpus() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }

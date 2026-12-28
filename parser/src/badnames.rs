@@ -31,11 +31,13 @@ use vstd::prelude::*;
 
 verus! {
 
-/// A sorted list of names: the spans `v` of the buffer `u`, in the order `s` of their names.
+/// A sorted list of names: the spans `v` of the buffer `u`, in the order `s` of their names,
+/// with an index of them, or an empty one (`nameidx`), which says nothing that is relied on.
 pub struct Names {
     pub u: Vec<u32>,
     pub v: Vec<Att>,
     pub s: Vec<usize>,
+    pub h: Vec<usize>,
 }
 
 /// The list holds the names that `pre` binds in a declaration of kind `def`.
@@ -300,14 +302,14 @@ pub fn sort_list(u: Vec<u32>, v: Vec<Att>) -> (r: (Names, Ghost<nat>))
 {
     if v.len() > 0 {
         let (s, Ghost(c)) = sort_atts(u.as_slice(), v.as_slice(), 0, v.len());
-        (Names { u, v, s }, Ghost(c))
+        (Names { u, v, s, h: Vec::new() }, Ghost(c))
     } else {
         let s: Vec<usize> = Vec::new();
         proof {
             assert(sorted_perm(u@, v@, s@, 0, 0));
             crate::peids::lemma_sort_bound_mono(0, 0, wrange(v@, 0, 0), 0);
         }
-        (Names { u, v, s }, Ghost(sort_bound(0, 0)))
+        (Names { u, v, s, h: Vec::new() }, Ghost(sort_bound(0, 0)))
     }
 }
 

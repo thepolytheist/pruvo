@@ -30,6 +30,7 @@ fn empty_tabs() -> Tabs {
             u: Vec::new(),
             v: Vec::new(),
             s: Vec::new(),
+            h: Vec::new(),
         },
         ids: Vec::new(),
         g: GeTab {

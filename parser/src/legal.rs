@@ -224,13 +224,15 @@ proof fn lemma_clean_step(t: Seq<u32>, i: int, a: int, p: int, e: int, j: int)
 
 /// Every character reference of the document element `t[i..j]` is to a legal character
 /// (`element_char_refs`): its character references (`scan_p` with `cr`), then each one's value
-/// (`charref::char_ref`). At most `12 * (j - i) + 3` steps. `evs` are the element's events.
+/// (`charref::char_ref`). At most `12 * (j - i) + 3` steps. `evs` are the element's events. The
+/// element is not read when the scan for its entity references saw no character reference (`chr`).
 #[verifier::spinoff_prover]
-pub fn elem_legal(t: &[u32], i: usize, j: usize, evs: &[Event]) -> (res: (bool, Ghost<nat>))
+pub fn elem_legal(t: &[u32], i: usize, j: usize, evs: &[Event], chr: bool) -> (res: (bool, Ghost<nat>))
     requires
         i <= j <= t@.len(),
         p_element()(t@.subrange(i as int, j as int)),
         tiles(t@, evs@, i as int, j as int),
+        !chr ==> scan(true, Sc::Content, t@.subrange(i as int, j as int)).1 == Seq::<RefT>::empty(),
     ensures
         res.0 == forall|cs: Seq<RefT>, k: int|
             #[trigger] element_char_refs()(t@.subrange(i as int, j as int), cs) && 0 <= k < cs.len() ==> wfc_legal_character(
@@ -239,6 +241,13 @@ pub fn elem_legal(t: &[u32], i: usize, j: usize, evs: &[Event]) -> (res: (bool, 
         res.1@ <= 12 * (j - i) + 3,
 {
     let el = slice_subrange(t, i, j);
+    if !chr {
+        proof {
+            assert(el@ == t@.subrange(i as int, j as int));
+            lemma_char_refs_scan();
+        }
+        return (true, Ghost(1));
+    }
     // A text with no `&#` has no character reference to check (the usual case).
     let (h, Ghost(ch)) = ev_amp_hash(t, evs, i, j);
     if !h {

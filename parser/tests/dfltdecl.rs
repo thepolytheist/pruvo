@@ -143,8 +143,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut atts, mut broken) = (0, 0, 0);
     for (_, b) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             let (s, _) = pruvo_parser::document::rec_document(&t);
             let Some(s) = s else { continue };
             let Some(d) = &s.doctype else { continue };

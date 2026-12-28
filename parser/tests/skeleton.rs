@@ -219,8 +219,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut yes, mut subsets, mut pes, mut etm, mut uas) = (0, 0, 0, 0, 0, 0);
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if let Some(s) = check(&n) {
                 yes += 1;
                 if subset_result(&n, &s) != pruvo_spec::rules::WfResult::WellFormed {
@@ -255,8 +255,8 @@ fn mutation_corpus() {
     };
     let (mut seen, mut yes, mut etm, mut uas) = (0, 0, 0, 0);
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if let Some(s) = check(&n) {
                 yes += 1;
                 if !type_match_result(&n, &s).0 {

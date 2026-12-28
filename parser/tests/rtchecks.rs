@@ -41,7 +41,7 @@ fn both(t: &[u32]) -> Option<([bool; 7], [bool; 7])> {
     let (gr, _) = build_graph(&rts, &gn.names, &gn.ids, &out.ge, Ghost::assume_new());
     let (i, j) = (s.body.el_start, s.body.el_end);
     let (unp, ext, _, _) = bad_names(&out.tr, &out.ge, Ghost::assume_new(), Ghost::assume_new());
-    let (ok, pe, ne, nr, _, _, _, _, _) = doc_checks(
+    let (ok, pe, ne, nr, _, _, _, _, _, _) = doc_checks(
         t,
         i,
         j,
@@ -240,8 +240,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut broken) = (0, 0);
     for (_, b) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if let Some(ok) = agree(&t) {
                 seen += 1;
                 if ok.contains(&false) {

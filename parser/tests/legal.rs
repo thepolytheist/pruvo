@@ -36,9 +36,14 @@ fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
     let (s, _) = pruvo_parser::document::rec_document(t);
     let s = s?;
     let (i, j) = (s.body.el_start, s.body.el_end);
-    let (ours_e, _) = elem_legal(t, i, j, s.body.events.as_slice());
+    // With and without what the scan for entity references saw (`docroots::doc_roots`).
+    let evs = s.body.events.as_slice();
+    let (_, chr, _) = scan_ev(&t[i..j], ScX::Content, false, evs, i);
+    let (ours_e, _) = elem_legal(t, i, j, evs, chr);
+    assert_eq!(ours_e, elem_legal(t, i, j, evs, true).0);
     let cs = element_char_refs_of(&t[i..j]).expect("an element has its character references");
     let want_e = char_refs_ok(&cs);
+    assert!(chr || cs.is_empty(), "a character reference not seen");
     let sub = s
         .doctype
         .as_ref()
@@ -192,8 +197,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut subsets, mut broken) = (0, 0, 0);
     for (_, b) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
+            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             if let Some((e, s)) = agree(&t) {
                 seen += 1;
                 if s.is_some() {

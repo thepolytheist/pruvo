@@ -95,8 +95,8 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut yes = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             agree(&n);
             if rec_document(&n).0.is_some() {
                 yes += 1;
@@ -122,8 +122,8 @@ fn mutation_corpus() {
     let mut seen = 0;
     let mut yes = 0;
     for (_, x) in &files {
-        if let (Ok(t), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t);
+        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
+            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
             agree(&n);
             if rec_document(&n).0.is_some() {
                 yes += 1;
