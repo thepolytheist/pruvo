@@ -70,7 +70,7 @@ XML's files are at the root for now. Each later format has its own directory und
 | `cli/` | `pruvo-xmllint`, an xmllint-compatible command line |
 | `formats/json/` | JSON (RFC 8259): its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/yaml/` | YAML 1.2.2, the fourth format: its scope, no code yet |
+| `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, what its parser must prove, decision records and ledger; no parser yet |
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | XML's classified disagreement records |
 | `fuzz/` | XML's grammar- and mutation-based differential fuzzing |
@@ -129,7 +129,8 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 
 After JSON came TOML, whose [first milestone](formats/toml/docs/0001-scope.md) is reached too: spec,
 proven parser, conformance suite, differential fuzzing and [effort](formats/toml/docs/0003-effort.md).
-Next is YAML, whose [scope](formats/yaml/docs/0001-scope.md) is settled, then HTML
+Next is YAML (under way: its [spec and theorem statements](formats/yaml/docs/0002-theorems.md) are
+written, its parser is not), then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

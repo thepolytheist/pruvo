@@ -1,0 +1,105 @@
+# YAML 0002: The spec and the theorem statements
+
+- **Status:** Proposed. The statements are frozen when the PR that adds them merges.
+- **Date:** 2026-12-28
+
+## Context
+
+[Record 0001](0001-scope.md) chose the standard, the conditions that leave one reading, and the outcomes. This
+record is about their form in Verus, and what the parser must prove. As for XML ([decision
+0017](../../../docs/decisions/0017-phase3-theorems.md)), JSON and [TOML](../../toml/docs/0002-theorems.md),
+the statements are written and reviewed before the parser.
+
+## Decision
+
+### 1. The spec: `formats/yaml/spec` (`pruvo-yaml-spec`)
+
+| Module | What it says |
+|---|---|
+| `encoding` | Which encoding the bytes are in, and their characters (§5.2) |
+| `chars`, `structures`, `flow`, `block`, `stream` | The 211 productions, by chapter |
+| `tree` | Nodes and documents, and how a production makes a node of what its parts emit |
+| `compose` | The rules on escapes, directives, tags, aliases and nesting |
+| `outcome` | `spec_result(bytes, max_depth)`: the documents, the rule broken, or the limit |
+| `rules` | The rule IDs |
+
+- **A production matches a part of a text and emits items**, with the combinators of `core/src/context.rs`
+  ([decision 0032](../../../docs/decisions/0032-grammars-in-context.md)). So the grammar itself says which
+  documents a text writes (`stream::writes`). JSON and TOML have a second description for that.
+- **The productions refer to each other in a circle**, so they are cut at three of them: [157]
+  `c-flow-json-content`, [185] `s-l+block-indented` and [196] `s-l+block-node`. Each is defined by nesting depth
+  (decision 0004). Lines of a quoted scalar and the entries of a flow collection are defined by their number.
+- **They are the standard's productions.** `interp::recursion` proves that each production cut this way satisfies
+  its definition as printed, for every text, indentation and context.
+- **The rules on meaning come after the grammar**, on the documents written, in the order of record 0001, section 4.
+
+### 2. Where the spec differs from record 0001
+
+Writing the spec changed two conditions of its section 3 and made one rule exact:
+
+| Where | Change | Why |
+|---|---|---|
+| [85] directive parameter | **New condition:** it does not start with `#` | `%FOO bar # baz` had two readings: one parameter and a comment, or three parameters. The trial missed it because it compared documents, not directives ([ledger 0008](../ledger/0008.md)) |
+| [189] explicit entry | "No value follows" is now "no `:` at this indentation, followed by white space, a line break or the end" | A condition that says that a whole recursive production does *not* match has no definition by depth: more depth could make it false. On every text tried, both give the same documents |
+| `<start-of-line>` after a byte order mark | Only if the mark is itself at the start of a line | A mark may stand inside a quoted scalar, where no line starts ([ledger 0004](../ledger/0004.md)) |
+
+One choice in `block::detected_indent` is a reading of §8.1.1.1, not its words: the content of a block scalar is
+indented at least one more than its parent node, as [170] and [174] need with an `m` that is found. So a first
+non-empty line indented no more than the parent is not in the scalar.
+
+### 3. The parser's result: `formats/yaml/parser` (`pruvo-yaml`)
+
+`parse(bytes, max_depth)` will return the documents (`DocumentX`), a rule or the limit. `outcome_view` says which
+spec outcome that is, by plain recursion, so "the same documents" is an equality. A tag is a prefix, shared by
+every tag that uses it, and a suffix, so the result is linear in the text. The crate has only these types and
+the statements: there is no parser yet.
+
+### 4. The statements
+
+| # | Statement | Form |
+|---|---|---|
+| T1 to T3 | Memory safety, no panics, termination | Crate checks (`scripts/check-parser.sh`) and Verus |
+| T4b | Bounded work | `t4b_work`: steps at most `PARSE_WORK_C * (n + 1) * (lg n + 1)` for `n` bytes |
+| T5 | Soundness | `t5_sound`: an accepted input is accepted by the spec, with the same documents |
+| T6 | Completeness | `t6_complete`: the converse |
+| T7 | Exact agreement | `t7_exact`: the parser's outcome is the spec's, rule and limit included |
+| | One stream per text | `stream_unique`: no text writes two lists of documents |
+
+- **`PARSE_WORK_C` is a placeholder, 64.** The PR with the proof sets it once, and it is frozen from then on.
+- **There is no size limit.** `parse` requires a length of at most `usize::MAX / 2`, which every Rust byte
+  slice meets.
+- **`stream_unique` is needed.** The spec picks a list of documents that the text writes. That is well
+  defined only if there is one to pick, which section 5 tests and nothing proves yet.
+- **The trusted base** is that of decision 0017 with this spec, `core`'s trusted modules and
+  `parser/src/result.rs` in place of XML's, and the same gap: that every loop counts its steps is checked by
+  review.
+
+### 5. What was tried before the review
+
+A script translated the spec's Verus text, every trusted module, into Python by program, and ran it.
+
+| Inputs | Result |
+|---|---|
+| The YAML test suite, 308 valid | 306 give the expected events. The others are record 0001's two exceptions, `JEF9/02` and `L24T/01` |
+| The same, 94 invalid | All rejected: 92 `YAML-STREAM`, 1 `YAML-DIRECTIVE`, 1 `YAML-TAG` |
+| JSONTestSuite's 95 valid texts | All accepted |
+| 37,968 random texts, against record 0001's trial | The same, but for 165 with a tag that has no scheme, which the trial did not check |
+| All 308,975 short texts over 18 small alphabets | None has two readings, nor has any text above |
+
+The inputs of the ledger were also run through the five parsers of record 0001, and each entry has their results.
+Ten definitions were then broken on purpose, one at a time, and Verus rejected each.
+
+This is evidence, not proof, and a slip in the translator could hide one in the spec.
+
+## Alternatives considered
+
+- **Documents described apart from the grammar**, as for TOML. YAML's value depends on the same choices as its
+  syntax, such as which spaces are content, so the grammar would be written twice.
+- **[189]'s condition as in record 0001.** See section 2.
+- **A linear work bound.** Anchors and tag handles must be looked up, and the statement should not force how.
+
+## Consequences
+
+- The next PR is the parser with the proofs of these statements, and the suite in CI.
+- YAML's rules and where they are encoded are in [traceability.md](traceability.md). The slips and ambiguities
+  found so far are ledger entries [0001](../ledger/0001.md) to [0008](../ledger/0008.md).

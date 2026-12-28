@@ -24,6 +24,9 @@ PARTS = [
     ("TOML spec, trusted", ["formats/toml/spec/src/*.rs"]),
     ("TOML spec, interp", ["formats/toml/spec/src/interp/**/*.rs"]),
     ("TOML parser", ["formats/toml/parser/src/**/*.rs"]),
+    ("YAML spec, trusted", ["formats/yaml/spec/src/*.rs"]),
+    ("YAML spec, interp", ["formats/yaml/spec/src/interp/**/*.rs"]),
+    ("YAML parser", ["formats/yaml/parser/src/**/*.rs"]),
 ]
 ITEM = re.compile(
     r"^( *)(?:(?:pub(?:\([a-z]+\))?|open|closed|broadcast|uninterp|#\[[^\]]*\])\s+)*(spec|proof)(?:\(checked\))?\s+fn\b",

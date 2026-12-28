@@ -1,6 +1,7 @@
 # 0032: Grammars that see the text around a match
 
-- **Status:** Proposed. Settles [decision 0016](0016-format-roadmap.md)'s item 3 (section 3) for YAML,
+- **Status:** Accepted ([#297](https://github.com/thepolytheist/pruvo/pull/297)). Settles [decision
+  0016](0016-format-roadmap.md)'s item 3 (section 3) for YAML,
   as YAML's [scope record](../../formats/yaml/docs/0001-scope.md) says in section 6.
 - **Date:** 2026-12-28
 
