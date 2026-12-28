@@ -62,7 +62,7 @@
 //!
 //! Expansion has its first parts: each general entity's replacement text in the DTD as read, by
 //! the entry of Bind's table that binds it, and the names bound, sorted with their entries
-//! ([`gerts`]); and the references of a replacement text read in content or in an attribute value,
+//! ([`gerts`], with an index of them in [`nameidx`]); and the references of a replacement text read in content or in an attribute value,
 //! when it is in that context's grammar ([`rtrefs`]: content by the element recognizer on the text
 //! wrapped in an element, the references by the scanning machine of `interp::refscan`). Over these, the
 //! reference graph ([`rgraph`]): a node for each bound entity in each context, content or attribute
