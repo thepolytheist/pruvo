@@ -28,6 +28,7 @@ use crate::pframe::{lemma_rtx_push, rtw_at, rtx_ok};
 use crate::rtrefs::{Spans, refs_of};
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
+use crate::sortnames::cmp2;
 #[cfg(verus_only)]
 use crate::sortnames::{clog, sorted_perm, spans_ok};
 #[cfg(verus_only)]
@@ -277,7 +278,72 @@ pub open spec fn rs_ok(nl: &Names, r: Seq<u32>, sp: Seq<(bool, usize, usize)>, r
         }
 }
 
-/// As `span_nodes`, with each reference's lookup kept (`rs_ok`): a push per reference more. The
+/// How many places `find_recent` remembers names in.
+const RECENT: usize = 512;
+
+/// The place of `find_recent` for the name `t[a0..a1]`, from its last three characters: most
+/// documents' entity names differ there. A wrong place costs only a search.
+#[inline(always)]
+fn recent_slot(t: &[u32], a0: usize, a1: usize) -> (r: usize)
+    requires
+        a0 <= a1 <= t@.len(),
+    ensures
+        r < RECENT,
+{
+    let c1 = if a1 - a0 >= 1 { t[a1 - 1] } else { 0 };
+    let c2 = if a1 - a0 >= 2 { t[a1 - 2] } else { 0 };
+    let c3 = if a1 - a0 >= 3 { t[a1 - 3] } else { 0 };
+    // By 11, two digits after a letter never share a place.
+    c1.wrapping_add(c2.wrapping_mul(11)).wrapping_add(c3.wrapping_mul(121)) as usize % RECENT
+}
+
+/// `find_pos` in `nl`, looking first at the position found last for a name with the same place in
+/// `recent`, when that has any: a comparison, and a step to remember what a search finds. `recent`
+/// says nothing that is relied on, since the names are compared.
+fn find_recent(nl: &Names, t: &[u32], a0: usize, a1: usize, recent: &mut Vec<usize>) -> (r: (Option<usize>, Ghost<nat>))
+    requires
+        sorted_perm(nl.u@, nl.v@, nl.s@, 0, nl.v@.len() as int),
+        spans_ok(nl.u@, nl.v@, 0, nl.v@.len() as int),
+        a0 <= a1 <= t@.len(),
+    ensures
+        match r.0 {
+            Some(x) => x < nl.v@.len() && att_name(nl.u@, nl.v@[x as int]) == t@.subrange(a0 as int, a1 as int),
+            None => !in_list(nl.u@, nl.v@, t@.subrange(a0 as int, a1 as int)),
+        },
+        r.1@ <= (clog(nl.v@.len() as nat) + 1) * (a1 - a0 + 4) + 1 + (a1 - a0 + 4),
+{
+    if recent.len() != RECENT {
+        let (p, Ghost(c)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, a0, a1);
+        return (p, Ghost(c));
+    }
+    let slot = recent_slot(t, a0, a1);
+    let x = recent[slot];
+    let ghost mut cost: nat = 0;
+    if x < nl.v.len() {
+        let v = nl.v[x];
+        let (_, same, Ghost(c)) = cmp2(nl.u.as_slice(), v.start, v.name_end, t, a0, a1);
+        proof {
+            cost = c;
+        }
+        if same {
+            proof {
+                assert((clog(nl.v@.len() as nat) + 1) * (a1 - a0 + 4) >= 0) by (nonlinear_arith)
+                    requires
+                        a0 <= a1,
+                ;
+            }
+            return (Some(x), Ghost(cost));
+        }
+    }
+    let (p, Ghost(c)) = find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), t, a0, a1);
+    if let Some(y) = p {
+        recent.set(slot, y);
+    }
+    (p, Ghost(cost + c + 1))
+}
+
+/// As `span_nodes`, with each reference's lookup kept (`rs_ok`): a push per reference more. With
+/// `RECENT` references or more, a name looked up again is found in one comparison (`find_recent`). The
 /// document element's references are looked up here once, and later stages read `rs`. With `made`,
 /// the lookups were made before in the same list, and none is made here.
 #[verifier::spinoff_prover]
@@ -302,13 +368,19 @@ pub fn span_nodes_rs(
         edges_ok(res.0@, spans_view(r@, sp@), g),
         res.0@.len() <= sp@.len(),
         rs_ok(nl, r@, sp@, res.1@),
-        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + 4 * sp@.len() + 1,
+        res.2@ <= (clog(nl.v@.len() as nat) + 1) * (ssum(sp@) + 4 * sp@.len()) + ssum(sp@) + 9 * sp@.len() + 1,
 {
     let ghost ns = spans_view(r@, sp@);
     let glen = g.gk.len();
     let mut adj: Vec<usize> = Vec::new();
     let mut rs: Vec<Option<usize>> = Vec::new();
     let mut k: usize = 0;
+    // The table is worth making only for many references, which also pay for it.
+    let mut recent: Vec<usize> = if made.is_none() && sp.len() >= RECENT {
+        vec![0; RECENT]
+    } else {
+        Vec::new()
+    };
     let ghost mut cost: int = 0;
     let ghost lg = clog(nl.v@.len() as nat);
     proof {
@@ -337,7 +409,7 @@ pub fn span_nodes_rs(
                     Some(x) => x < nl.v@.len() && att_name(nl.u@, nl.v@[x as int]) == r@.subrange(sp@[q].1 as int, sp@[q].2 as int),
                     None => !in_list(nl.u@, nl.v@, r@.subrange(sp@[q].1 as int, sp@[q].2 as int)),
                 },
-            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + 4 * k,
+            0 <= cost <= (lg + 1) * (ssum(sp@.subrange(0, k as int)) + 4 * k) + ssum(sp@.subrange(0, k as int)) + 8 * k,
         decreases sp@.len() - k,
     {
         let (b, s, e) = sp[k];
@@ -348,7 +420,7 @@ pub fn span_nodes_rs(
         }
         let (p, Ghost(c1)) = match made {
             Some(d) => (d[k], Ghost(0nat)),
-            None => find_pos(nl.u.as_slice(), nl.v.as_slice(), nl.s.as_slice(), r, s, e),
+            None => find_recent(nl, r, s, e, &mut recent),
         };
         let ghost rs0 = rs@;
         rs.push(p);
@@ -435,7 +507,7 @@ pub fn span_nodes_rs(
             assert(p1.drop_last() =~= p0);
             assert(p1.last() == sp@[k as int]);
             assert(ssum(p1) == ssum(p0) + (e - s));
-            assert(c1 <= (lg + 1) * (e - s + 4) + 1);
+            assert(c1 <= (lg + 1) * (e - s + 4) + 1 + (e - s + 4));
             assert((lg + 1) * (ssum(p0) + 4 * k) + (lg + 1) * (e - s + 4) == (lg + 1) * (ssum(p1) + 4 * (k + 1))) by (nonlinear_arith)
                 requires
                     ssum(p1) == ssum(p0) + (e - s),
@@ -448,7 +520,8 @@ pub fn span_nodes_rs(
         assert(edges_ok(adj@, ns, g));
         assert(sp@.subrange(0, sp@.len() as int) =~= sp@);
     }
-    (adj, rs, Ghost((cost + 1) as nat))
+    // The table's places, no more than the references.
+    (adj, rs, Ghost((cost + 1 + (if made.is_none() && sp@.len() >= RECENT { RECENT as int } else { 0 })) as nat))
 }
 
 /// Every reference of the text `r`, read in an attribute value (`a`) or in content, names a declared

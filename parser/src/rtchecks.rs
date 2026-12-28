@@ -593,7 +593,7 @@ pub fn doc_checks(
             ext.v@,
             0,
             ext.v@.len() as int,
-        )) + 10 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 32 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
+        )) + 15 * (j - i) + 1008 * rw(rts@, rts@.len() as int) + 32 * rts@.len() + 2 * unp.v@.len() + 2 * ext.v@.len() + 23 + rt_switch_count(
             rts@,
             rts@.len() as int,
         ) * (20 * rts@.len() + 10 * rw(rts@, rts@.len() as int) + 5),
