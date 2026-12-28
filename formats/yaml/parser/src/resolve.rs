@@ -68,6 +68,8 @@ pub open spec fn viewx(xs: Seq<TokX>) -> Seq<Tok> {
 pub struct TagDoc {
     pub directives: Vec<DirectiveX>,
     pub out: Vec<TokX>,
+    /// For each token, the number of its tag's prefix in the list of [`tags`].
+    pub from: Vec<usize>,
     pub root: Ghost<Node>,
 }
 
@@ -76,8 +78,88 @@ impl TagDoc {
         viewx(self.out@) == toks(self.root@)
     }
 
+    /// The numbers of the prefixes are right.
+    pub open spec fn placed(&self, ps: Seq<Rc<Vec<u32>>>) -> bool {
+        &&& self.from@.len() == self.out@.len()
+        &&& forall|i: int| 0 <= i < self.out@.len() ==> #[trigger] from_ok(tok_tag(self.out@[i]), self.from@[i], ps)
+    }
+
     pub open spec fn view(&self) -> Document {
         Document { directives: directive_views(self.directives@), root: self.root@ }
+    }
+}
+
+// --- Where prefixes are ---------------------------------------------------------------------------
+
+/// The tag of a token, if any.
+pub open spec fn tok_tag(x: TokX) -> Option<TagX> {
+    match x {
+        TokX::Scalar { props, .. } => props.tag,
+        TokX::Open { props, .. } => props.tag,
+        _ => None,
+    }
+}
+
+/// `ps[i]` is the prefix of `x`, if it has one.
+pub open spec fn from_ok(x: Option<TagX>, i: usize, ps: Seq<Rc<Vec<u32>>>) -> bool {
+    match x {
+        Some(TagX::Full { prefix, .. }) => i < ps.len() && ps[i as int]@ == prefix@,
+        _ => true,
+    }
+}
+
+/// The characters of the prefixes, and one for each.
+pub open spec fn prefixes_size(ps: Seq<Rc<Vec<u32>>>) -> nat
+    decreases ps.len(),
+{
+    if ps.len() == 0 {
+        0
+    } else {
+        prefixes_size(ps.drop_last()) + ps.last()@.len() + 1
+    }
+}
+
+/// `b` starts with `a`.
+pub open spec fn grown(a: Seq<Rc<Vec<u32>>>, b: Seq<Rc<Vec<u32>>>) -> bool {
+    a.len() <= b.len() && forall|i: int| 0 <= i < a.len() ==> #[trigger] b[i] == a[i]
+}
+
+/// The characters of a token but for the prefix of its tag, and one.
+pub open spec fn tokx_size(x: TokX) -> nat {
+    let props = |p: PropsX|
+        (match p.tag {
+            Some(TagX::Full { suffix, .. }) => suffix@.len(),
+            _ => 0,
+        }) + (match p.anchor {
+            Some(a) => a@.len(),
+            None => 0,
+        });
+    match x {
+        TokX::Alias(a) => 1 + a@.len(),
+        TokX::Scalar { props: p, text, .. } => 1 + props(p) + text@.len(),
+        TokX::Open { props: p, .. } => 1 + props(p),
+        TokX::Close => 1,
+    }
+}
+
+pub open spec fn toksx_size(xs: Seq<TokX>) -> nat
+    decreases xs.len(),
+{
+    if xs.len() == 0 {
+        0
+    } else {
+        toksx_size(xs.drop_last()) + tokx_size(xs.last())
+    }
+}
+
+/// The tokens of the documents, and one for each document.
+pub open spec fn docsx_size(ds: Seq<TagDoc>) -> nat
+    decreases ds.len(),
+{
+    if ds.len() == 0 {
+        0
+    } else {
+        docsx_size(ds.drop_last()) + toksx_size(ds.last().out@) + 1
     }
 }
 
@@ -240,6 +322,8 @@ proof fn lemma_scheme_add(a: Seq<u32>, b: Seq<u32>)
 pub struct Prefix {
     pub text: Rc<Vec<u32>>,
     pub run: usize,
+    /// Its place in the list of prefixes.
+    pub no: usize,
 }
 
 impl Prefix {
@@ -247,14 +331,28 @@ impl Prefix {
         self.run == cend(scheme(), self.text@, 0)
     }
 
-    fn new(c: Vec<u32>) -> (r: (Prefix, Ghost<nat>))
+    pub open spec fn listed(&self, ps: Seq<Rc<Vec<u32>>>) -> bool {
+        self.no < ps.len() && ps[self.no as int]@ == self.text@
+    }
+
+    /// Adds `c` to the list.
+    fn new(c: Vec<u32>, ps: &mut Vec<Rc<Vec<u32>>>) -> (r: (Prefix, Ghost<nat>))
         ensures
             r.0.wf(),
             r.0.text@ == c@,
-            r.1@ <= c@.len(),
+            r.0.listed(final(ps)@),
+            grown(old(ps)@, final(ps)@),
+            prefixes_size(final(ps)@) == prefixes_size(old(ps)@) + c@.len() + 1,
+            r.1@ <= c@.len() + 1,
     {
-        let (run, g) = scheme_run(&c);
-        (Prefix { text: Rc::new(c), run }, g)
+        let (run, Ghost(g)) = scheme_run(&c);
+        let text = Rc::new(c);
+        let no = ps.len();
+        ps.push(text.clone());
+        proof {
+            assert(ps@.drop_last() =~= old(ps)@);
+        }
+        (Prefix { text, run, no }, Ghost(g + 1))
     }
 
     /// Whether the prefix and then `s` is a tag.
@@ -470,7 +568,7 @@ pub open spec fn cell(x: Option<Prefix>) -> Option<Seq<u32>> {
 
 /// What the directives give each handle, by its number.
 #[allow(clippy::ptr_arg, unused_variables)]
-fn table(ds: &Vec<DirectiveX>, Ghost(names): Ghost<Seq<Vec<u32>>>, ranks: &Vec<usize>) -> (r: (
+fn table(ds: &Vec<DirectiveX>, Ghost(names): Ghost<Seq<Vec<u32>>>, ranks: &Vec<usize>, ps: &mut Vec<Rc<Vec<u32>>>) -> (r: (
     Vec<Option<Prefix>>,
     Ghost<nat>,
 ))
@@ -480,13 +578,18 @@ fn table(ds: &Vec<DirectiveX>, Ghost(names): Ghost<Seq<Vec<u32>>>, ranks: &Vec<u
         forall|i: int| 0 <= i < ds@.len() ==> (#[trigger] names[i])@ == handle_of(ds@[i]),
     ensures
         r.0@.len() == names.len(),
-        forall|i: int| 0 <= i < r.0@.len() && #[trigger] r.0@[i] is Some ==> (r.0@[i]->0).wf(),
+        forall|i: int|
+            0 <= i < r.0@.len() && #[trigger] r.0@[i] is Some ==> (r.0@[i]->0).wf() && (r.0@[i]->0).listed(
+                final(ps)@,
+            ),
+        grown(old(ps)@, final(ps)@),
+        prefixes_size(final(ps)@) <= prefixes_size(old(ps)@) + directives_size(ds@),
         forall|k: int|
             0 <= k < names.len() ==> cell(r.0@[(#[trigger] ranks@[k]) as int]) == given_prefix(
                 directive_views(ds@),
                 names[k]@,
             ),
-        r.1@ <= names.len() + 2 * directives_size(ds@),
+        r.1@ <= names.len() + 3 * directives_size(ds@),
 {
     let ghost dv = directive_views(ds@);
     let mut t: Vec<Option<Prefix>> = Vec::new();
@@ -517,13 +620,16 @@ fn table(ds: &Vec<DirectiveX>, Ghost(names): Ghost<Seq<Vec<u32>>>, ranks: &Vec<u
             ranked(names, ranks@),
             t@.len() == n,
             forall|i: int| 0 <= i < ds@.len() ==> (#[trigger] names[i])@ == handle_of(ds@[i]),
-            forall|i: int| 0 <= i < t@.len() && #[trigger] t@[i] is Some ==> (t@[i]->0).wf(),
+            forall|i: int|
+                0 <= i < t@.len() && #[trigger] t@[i] is Some ==> (t@[i]->0).wf() && (t@[i]->0).listed(ps@),
+            grown(old(ps)@, ps@),
+            prefixes_size(ps@) + directives_size(ds@.take(i as int)) <= prefixes_size(old(ps)@) + directives_size(ds@),
             forall|k: int|
                 0 <= k < n ==> cell(t@[(#[trigger] ranks@[k]) as int]) == given_prefix(
                     dv.skip(i as int),
                     names[k]@,
                 ),
-            cost + 2 * directives_size(ds@.take(i as int)) <= n + 2 * directives_size(ds@),
+            cost + 3 * directives_size(ds@.take(i as int)) <= n + 3 * directives_size(ds@),
         decreases i,
     {
         i -= 1;
@@ -535,13 +641,20 @@ fn table(ds: &Vec<DirectiveX>, Ghost(names): Ghost<Seq<Vec<u32>>>, ranks: &Vec<u
             cost = cost + 1;
         }
         let ghost t0 = t@;
+        let ghost ps0 = ps@;
         if let DirectiveX::Tag { handle, prefix } = &ds[i] {
             let (c, Ghost(g)) = dup(prefix);
-            let (p, Ghost(g1)) = Prefix::new(c);
+            let (p, Ghost(g1)) = Prefix::new(c, ps);
             let v = ranks[i];
             t.set(v, Some(p));
             proof {
                 cost = cost + g + g1;
+                assert forall|i: int| 0 <= i < t@.len() && #[trigger] t@[i] is Some implies (t@[i]->0).wf() && (
+                t@[i]->0).listed(ps@) by {
+                    if i != v {
+                        assert((t0[i]->0).listed(ps0));
+                    }
+                }
                 assert forall|k: int| 0 <= k < n implies cell(t@[(#[trigger] ranks@[k]) as int])
                     == given_prefix(dv.skip(i as int), names[k]@) by {
                     assert(ranks@[k] == ranks@[i as int] <==> names[k]@ == names[i as int]@);
@@ -586,10 +699,16 @@ impl Known {
         &&& self.two.wf() && self.two.text@ == core_prefix()
     }
 
-    fn new() -> (r: (Known, Ghost<nat>))
+    spec fn listed(&self, ps: Seq<Rc<Vec<u32>>>) -> bool {
+        self.none.listed(ps) && self.one.listed(ps) && self.two.listed(ps)
+    }
+
+    fn new(ps: &mut Vec<Rc<Vec<u32>>>) -> (r: (Known, Ghost<nat>))
         ensures
             r.0.wf(),
-            r.1@ <= 40,
+            r.0.listed(final(ps)@),
+            prefixes_size(final(ps)@) == prefixes_size(old(ps)@) + 22,
+            r.1@ <= 50,
     {
         let two: Vec<u32> = vec![
             0x74, 0x61, 0x67, 0x3A, 0x79, 0x61, 0x6D, 0x6C, 0x2E, 0x6F, 0x72, 0x67, 0x2C, 0x32, 0x30, 0x30,
@@ -603,20 +722,21 @@ impl Known {
             assert(one@ =~= seq![0x21u32]);
         }
         let none: Vec<u32> = Vec::new();
-        let (none, Ghost(a)) = Prefix::new(none);
-        let (one, Ghost(b)) = Prefix::new(one);
-        let (two, Ghost(c)) = Prefix::new(two);
+        let (none, Ghost(a)) = Prefix::new(none, ps);
+        let (one, Ghost(b)) = Prefix::new(one, ps);
+        let (two, Ghost(c)) = Prefix::new(two, ps);
         (Known { none, one, two }, Ghost(a + b + c + 19))
     }
 
     /// `tag_prefix` with no directives.
     #[allow(clippy::ptr_arg)]
-    fn get(&self, h: &Vec<u32>) -> (r: Option<&Prefix>)
+    fn get(&self, h: &Vec<u32>, Ghost(ps): Ghost<Seq<Rc<Vec<u32>>>>) -> (r: Option<&Prefix>)
         requires
             self.wf(),
+            self.listed(ps),
         ensures
             match r {
-                Some(p) => p.wf() && tag_prefix(Seq::empty(), h@) == Some(p.text@),
+                Some(p) => p.wf() && p.listed(ps) && tag_prefix(Seq::empty(), h@) == Some(p.text@),
                 None => tag_prefix(Seq::empty(), h@) is None,
             },
     {
@@ -640,33 +760,35 @@ impl Known {
 }
 
 /// `resolve_tag`. `p` is what the directives give its handle, if it has one.
-fn one_tag(known: &Known, p: Option<&Prefix>, x: RawTag, Ghost(ds): Ghost<Seq<Directive>>) -> (r: (
-    Option<TagX>,
+fn one_tag(known: &Known, p: Option<&Prefix>, x: RawTag, Ghost(ds): Ghost<Seq<Directive>>, Ghost(ps): Ghost<Seq<Rc<Vec<u32>>>>) -> (r: (
+    Option<(TagX, usize)>,
     Ghost<nat>,
 ))
     requires
         known.wf(),
-        p is Some ==> p->0.wf(),
+        known.listed(ps),
+        p is Some ==> p->0.wf() && p->0.listed(ps),
         x is Shorthand ==> given_prefix(ds, x->handle@) == match p {
             Some(p) => Some(p.text@),
             None => None,
         },
     ensures
         match r.0 {
-            Some(y) => resolve_tag(ds, x@) == Some(tag_view(y)),
+            Some((y, i)) => resolve_tag(ds, x@) == Some(tag_view(y)) && from_ok(Some(y), i, ps) && (y is Full
+                ==> y->suffix@.len() <= tag_size(x)),
             None => resolve_tag(ds, x@) is None,
         },
         r.1@ <= 5 * tag_size(x) + 1,
 {
     match x {
-        RawTag::NonSpecific => (Some(TagX::NonSpecific), Ghost(0)),
+        RawTag::NonSpecific => (Some((TagX::NonSpecific, 0)), Ghost(0)),
         RawTag::Full(c) => {
             let (ok, g) = known.none.tag(&c);
             proof {
                 assert(Seq::<u32>::empty() + c@ =~= c@);
             }
             if ok {
-                (Some(TagX::Full { prefix: known.none.text.clone(), suffix: c }), g)
+                (Some((TagX::Full { prefix: known.none.text.clone(), suffix: c }, known.none.no)), g)
             } else {
                 (None, g)
             }
@@ -677,7 +799,7 @@ fn one_tag(known: &Known, p: Option<&Prefix>, x: RawTag, Ghost(ds): Ghost<Seq<Di
             }
             let p = match p {
                 Some(p) => p,
-                None => match known.get(&handle) {
+                None => match known.get(&handle, Ghost(ps)) {
                     Some(p) => p,
                     None => {
                         return (None, Ghost(0));
@@ -690,7 +812,7 @@ fn one_tag(known: &Known, p: Option<&Prefix>, x: RawTag, Ghost(ds): Ghost<Seq<Di
                 Some(s) => {
                     let (ok, Ghost(g2)) = p.tag(&s);
                     if ok {
-                        (Some(TagX::Full { prefix: p.text.clone(), suffix: s }), Ghost(g + g1 + g2))
+                        (Some((TagX::Full { prefix: p.text.clone(), suffix: s }, p.no)), Ghost(g + g1 + g2))
                     } else {
                         (None, Ghost(g + g1 + g2))
                     }
@@ -703,31 +825,34 @@ fn one_tag(known: &Known, p: Option<&Prefix>, x: RawTag, Ghost(ds): Ghost<Seq<Di
 
 /// `resolve_props`.
 #[allow(non_shorthand_field_patterns)]
-fn one_props(known: &Known, p: Option<&Prefix>, x: RawProps, Ghost(ds): Ghost<Seq<Directive>>) -> (r: (
-    Option<PropsX>,
+fn one_props(known: &Known, p: Option<&Prefix>, x: RawProps, Ghost(ds): Ghost<Seq<Directive>>, Ghost(ps): Ghost<Seq<Rc<Vec<u32>>>>) -> (r: (
+    Option<(PropsX, usize)>,
     Ghost<nat>,
 ))
     requires
         known.wf(),
-        p is Some ==> p->0.wf(),
+        known.listed(ps),
+        p is Some ==> p->0.wf() && p->0.listed(ps),
         x.tag is Some && x.tag->0 is Shorthand ==> given_prefix(ds, x.tag->0->handle@) == match p {
             Some(p) => Some(p.text@),
             None => None,
         },
     ensures
         match r.0 {
-            Some(y) => resolve_props(ds, x@) == Some(props_view(y)),
+            Some((y, i)) => resolve_props(ds, x@) == Some(props_view(y)) && from_ok(y.tag, i, ps) && tokx_size(
+                TokX::Open { map: false, props: y },
+            ) <= 1 + props_size(x),
             None => resolve_props(ds, x@) is None,
         },
         r.1@ <= 5 * props_size(x) + 1,
 {
     let RawProps { tag, anchor } = x;
     match tag {
-        None => (Some(PropsX { tag: None, anchor }), Ghost(0)),
+        None => (Some((PropsX { tag: None, anchor }, 0)), Ghost(0)),
         Some(t) => {
-            let (r, g) = one_tag(known, p, t, Ghost(ds));
+            let (r, g) = one_tag(known, p, t, Ghost(ds), Ghost(ps));
             match r {
-                Some(t) => (Some(PropsX { tag: Some(t), anchor }), g),
+                Some((t, i)) => (Some((PropsX { tag: Some(t), anchor }, i)), g),
                 None => (None, g),
             }
         },
@@ -737,14 +862,15 @@ fn one_props(known: &Known, p: Option<&Prefix>, x: RawProps, Ghost(ds): Ghost<Se
 // --- Documents ------------------------------------------------------------------------------------
 
 /// `resolve_tok` of what a token stands for, if anything.
-fn one_token(known: &Known, p: Option<&Prefix>, x: Token, Ghost(ds): Ghost<Seq<Directive>>) -> (r: (
+fn one_token(known: &Known, p: Option<&Prefix>, x: Token, Ghost(ds): Ghost<Seq<Directive>>, Ghost(ps): Ghost<Seq<Rc<Vec<u32>>>>) -> (r: (
     bool,
-    Option<TokX>,
+    Option<(TokX, usize)>,
     Ghost<nat>,
 ))
     requires
         known.wf(),
-        p is Some ==> p->0.wf(),
+        known.listed(ps),
+        p is Some ==> p->0.wf() && p->0.listed(ps),
         token_handle(x) is Some ==> given_prefix(ds, token_handle(x)->0) == match p {
             Some(p) => Some(p.text@),
             None => None,
@@ -752,8 +878,12 @@ fn one_token(known: &Known, p: Option<&Prefix>, x: Token, Ghost(ds): Ghost<Seq<D
     ensures
         r.0 == every(resolve_p(ds), token_view(x)),
         r.0 ==> resolved_toks(ds, token_view(x)) == match r.1 {
-            Some(y) => seq![y@],
+            Some((y, _)) => seq![y@],
             None => Seq::empty(),
+        },
+        match r.1 {
+            Some((y, i)) => from_ok(tok_tag(y), i, ps) && tokx_size(y) <= token_size(x),
+            None => true,
         },
         r.2@ <= 5 * token_size(x),
 {
@@ -768,14 +898,14 @@ fn one_token(known: &Known, p: Option<&Prefix>, x: Token, Ghost(ds): Ghost<Seq<D
                 lemma_every_one(q, Tok::Alias(a@));
                 assert(resolved_toks(ds, token_view(x)) =~= seq![Tok::Alias(a@)]);
             }
-            (true, Some(TokX::Alias(a)), Ghost(0))
+            (true, Some((TokX::Alias(a), 0)), Ghost(0))
         },
         Token::Close => {
             proof {
                 lemma_every_one(q, Tok::Close);
                 assert(resolved_toks(ds, token_view(x)) =~= seq![Tok::Close]);
             }
-            (true, Some(TokX::Close), Ghost(0))
+            (true, Some((TokX::Close, 0)), Ghost(0))
         },
         Token::Scalar { props, text, plain } => {
             let ghost y = Tok::Scalar { props: props@, text: text@, plain };
@@ -783,9 +913,9 @@ fn one_token(known: &Known, p: Option<&Prefix>, x: Token, Ghost(ds): Ghost<Seq<D
                 lemma_every_one(q, y);
                 assert(resolved_toks(ds, seq![y]) =~= seq![resolve_tok(ds, y)->0]);
             }
-            let (r, g) = one_props(known, p, props, Ghost(ds));
+            let (r, g) = one_props(known, p, props, Ghost(ds), Ghost(ps));
             match r {
-                Some(props) => (true, Some(TokX::Scalar { props, text, plain }), g),
+                Some((props, i)) => (true, Some((TokX::Scalar { props, text, plain }, i)), g),
                 None => (false, None, g),
             }
         },
@@ -795,9 +925,9 @@ fn one_token(known: &Known, p: Option<&Prefix>, x: Token, Ghost(ds): Ghost<Seq<D
                 lemma_every_one(q, y);
                 assert(resolved_toks(ds, seq![y]) =~= seq![resolve_tok(ds, y)->0]);
             }
-            let (r, g) = one_props(known, p, props, Ghost(ds));
+            let (r, g) = one_props(known, p, props, Ghost(ds), Ghost(ps));
             match r {
-                Some(props) => (true, Some(TokX::Open { map, props }), g),
+                Some((props, i)) => (true, Some((TokX::Open { map, props }, i)), g),
                 None => (false, None, g),
             }
         },
@@ -810,9 +940,10 @@ pub open spec fn resolve_room(s: nat, n: nat) -> nat {
 }
 
 #[allow(clippy::single_match, non_shorthand_field_patterns, unused_variables)]
-fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDoc>, Ghost<nat>))
+fn doc_tags(known: &Known, d: RawDoc, ps: &mut Vec<Rc<Vec<u32>>>, Ghost(n): Ghost<nat>) -> (r: (Option<TagDoc>, Ghost<nat>))
     requires
         known.wf(),
+        known.listed(old(ps)@),
         d.wf(),
         doc_size(d) <= n,
     ensures
@@ -822,9 +953,13 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
                 &&& e.directives == d.directives
                 &&& resolve(d@.directives, d@.root) == Some(e.root@)
                 &&& e.out@.len() <= size(d.out@)
+                &&& e.placed(final(ps)@)
+                &&& toksx_size(e.out@) <= size(d.out@)
             },
             None => resolve(d@.directives, d@.root) is None,
         },
+        grown(old(ps)@, final(ps)@),
+        prefixes_size(final(ps)@) <= prefixes_size(old(ps)@) + doc_size(d),
         r.1@ <= pass_room(26, doc_size(d), n),
 {
     let ghost ds = d@.directives;
@@ -835,10 +970,11 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
     let ghost p = resolve_p(ds);
     let (names, Ghost(c0)) = all_handles(&directives, &raw);
     let (ranks, Ghost(c1)) = rank(&names);
-    let (t, Ghost(c2)) = table(&directives, Ghost(names@), &ranks);
+    let (t, Ghost(c2)) = table(&directives, Ghost(names@), &ranks, ps);
     let mut raw = raw;
     let m = names.len();
     let mut out: Vec<TokX> = Vec::new();
+    let mut from: Vec<usize> = Vec::new();
     let mut at = directives.len();
     let mut i: usize = 0;
     let ghost mut cost: nat = c0 + c1 + c2;
@@ -852,6 +988,12 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
     while i < raw.len()
         invariant
             known.wf(),
+            known.listed(ps@),
+            grown(old(ps)@, ps@),
+            prefixes_size(ps@) <= prefixes_size(old(ps)@) + doc_size(d),
+            from@.len() == out@.len(),
+            forall|i: int| 0 <= i < out@.len() ==> #[trigger] from_ok(tok_tag(out@[i]), from@[i], ps@),
+            toksx_size(out@) <= size(all.take(i as int)),
             d0 == d,
             ds == d0@.directives,
             root == d0.root,
@@ -867,7 +1009,8 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
             forall|i: int|
                 0 <= i < token_handles(all).len() ==> names@[directives@.len() + i]@
                     == #[trigger] token_handles(all)[i],
-            forall|i: int| 0 <= i < t@.len() && #[trigger] t@[i] is Some ==> (t@[i]->0).wf(),
+            forall|i: int|
+                0 <= i < t@.len() && #[trigger] t@[i] is Some ==> (t@[i]->0).wf() && (t@[i]->0).listed(ps@),
             forall|k: int|
                 0 <= k < names@.len() ==> cell(t@[(#[trigger] ranks@[k]) as int]) == given_prefix(
                     ds,
@@ -903,7 +1046,7 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
             q = t[ranks[at]].as_ref();
             at += 1;
         }
-        let (ok, y, Ghost(g)) = one_token(known, q, x, Ghost(ds));
+        let (ok, y, Ghost(g)) = one_token(known, q, x, Ghost(ds), Ghost(ps@));
         proof {
             cost = cost + g + 1;
         }
@@ -920,11 +1063,13 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
             assert(resolved_toks(ds, a + b) =~= resolved_toks(ds, a) + resolved_toks(ds, b));
         }
         match y {
-            Some(y) => {
+            Some((y, j)) => {
                 proof {
                     assert(viewx(out@.push(y)) =~= viewx(out@) + seq![y@]);
+                    assert(out@.push(y).drop_last() =~= out@);
                 }
                 out.push(y);
+                from.push(j);
             },
             None => {
                 proof {
@@ -938,7 +1083,7 @@ fn doc_tags(known: &Known, d: RawDoc, Ghost(n): Ghost<nat>) -> (r: (Option<TagDo
         assert(all.take(i as int) =~= all);
     }
     let ghost root = resolve(ds, root@)->0;
-    (Some(TagDoc { directives, out, root: Ghost(root) }), Ghost(cost))
+    (Some(TagDoc { directives, out, from, root: Ghost(root) }), Ghost(cost))
 }
 
 proof fn lemma_view_part(xs: Seq<Token>, i: int)
@@ -981,15 +1126,20 @@ pub open spec fn toks_count(ds: Seq<TagDoc>) -> nat
     }
 }
 
-/// Every document with its tags resolved, or none if there is one whose tags cannot be.
-pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
+/// Every document with its tags resolved, and a list of the prefixes of the tags, or none if there is a document
+/// whose tags cannot be.
+#[allow(clippy::type_complexity)]
+pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<(Vec<TagDoc>, Vec<Rc<Vec<u32>>>)>, Ghost<nat>))
     requires
         forall|i: int| 0 <= i < docs@.len() ==> (#[trigger] docs@[i]).wf(),
     ensures
         ({
             let ds = doc_views(docs@);
             match r.0 {
-                Some(es) => {
+                Some((es, ps)) => {
+                    &&& forall|i: int| 0 <= i < es@.len() ==> (#[trigger] es@[i]).placed(ps@)
+                    &&& docsx_size(es@) <= docs_size(docs@)
+                    &&& prefixes_size(ps@) <= docs_size(docs@) + 22
                     &&& es@.len() == ds.len()
                     &&& forall|i: int| 0 <= i < es@.len() ==> (#[trigger] es@[i]).wf()
                     &&& forall|i: int|
@@ -1003,12 +1153,13 @@ pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
                     0 <= i < ds.len() ==> resolve((#[trigger] ds[i]).directives, ds[i].root) is Some,
             }
         }),
-        r.1@ <= pass_room(27, docs_size(docs@), docs_size(docs@)) + 40,
+        r.1@ <= pass_room(27, docs_size(docs@), docs_size(docs@)) + 50,
 {
     let ghost all = docs@;
     let ghost ds = doc_views(all);
     let ghost n = docs_size(all);
-    let (known, Ghost(c0)) = Known::new();
+    let mut ps: Vec<Rc<Vec<u32>>> = Vec::new();
+    let (known, Ghost(c0)) = Known::new(&mut ps);
     let ghost mut cost: nat = c0;
     let mut rest = docs;
     let mut out: Vec<TagDoc> = Vec::new();
@@ -1016,6 +1167,10 @@ pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
     while i < rest.len()
         invariant
             known.wf(),
+            known.listed(ps@),
+            forall|k: int| 0 <= k < i ==> (#[trigger] out@[k]).placed(ps@),
+            prefixes_size(ps@) <= docs_size(all.take(i as int)) + 22,
+            docsx_size(out@) <= docs_size(all.take(i as int)),
             ds == doc_views(all),
             n == docs_size(all),
             all == docs@,
@@ -1029,7 +1184,7 @@ pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
                 0 <= k < i ==> resolve((#[trigger] ds[k]).directives, ds[k].root) == Some(out@[k].root@),
             forall|k: int| 0 <= k < i ==> (#[trigger] out@[k])@.directives == ds[k].directives,
             toks_count(out@) <= docs_size(all.take(i as int)),
-            cost <= pass_room(27, docs_size(all.take(i as int)), n) + 40,
+            cost <= pass_room(27, docs_size(all.take(i as int)), n) + 50,
         decreases rest@.len() - i,
     {
         let mut d = RawDoc { directives: Vec::new(), out: Vec::new(), root: Ghost(empty_scalar()) };
@@ -1040,7 +1195,8 @@ pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
         core::mem::swap(&mut rest[i], &mut d);
         assert(d == all[i as int]);
         assert(ds[i as int] == d@);
-        let (r, Ghost(g)) = doc_tags(&known, d, Ghost(n));
+        let ghost ps0 = ps@;
+        let (r, Ghost(g)) = doc_tags(&known, d, &mut ps, Ghost(n));
         proof {
             let a = docs_size(all.take(i as int));
             let b = doc_size(d);
@@ -1060,6 +1216,16 @@ pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
             Some(e) => {
                 proof {
                     assert(out@.push(e).drop_last() =~= out@);
+                    assert forall|k: int| 0 <= k < i implies (#[trigger] out@[k]).placed(ps@) by {
+                        assert(out@[k].placed(ps0));
+                        assert forall|j: int| 0 <= j < out@[k].out@.len() implies #[trigger] from_ok(
+                            tok_tag(out@[k].out@[j]),
+                            out@[k].from@[j],
+                            ps@,
+                        ) by {
+                            assert(from_ok(tok_tag(out@[k].out@[j]), out@[k].from@[j], ps0));
+                        }
+                    }
                 }
                 out.push(e);
             },
@@ -1072,7 +1238,7 @@ pub fn tags(docs: Vec<RawDoc>) -> (r: (Option<Vec<TagDoc>>, Ghost<nat>))
     proof {
         assert(all.take(i as int) =~= all);
     }
-    (Some(out), Ghost(cost))
+    (Some((out, ps)), Ghost(cost))
 }
 
 } // verus!

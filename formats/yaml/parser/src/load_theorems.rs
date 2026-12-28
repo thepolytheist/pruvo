@@ -1,6 +1,6 @@
 //! The theorem statements of the YAML loader (`formats/yaml/docs/0005-values-theorems.md`), written before the
-//! loader and any proof. `load::load`, which comes with the proofs, will meet [`load_contract`], and lemmas beside
-//! it will prove [`t4a_bounded`], [`t4a_monotone`] and [`keys_unique`].
+//! loader and any proof. [`crate::load::load`] meets [`load_contract`], and [`crate::bounds`] proves
+//! [`t4a_bounded`], [`t4a_monotone`] and [`keys_unique`].
 //!
 //! The entry point is
 //!
@@ -48,8 +48,9 @@ pub open spec fn load_exact(x: Seq<u8>, l: LimitsX, r: LoadedX) -> bool {
     loaded_view(r) == load_result(x, limits_view(l))
 }
 
-/// The constant of `t4a_bounded`. A placeholder until the proof sets it, once (record 0005, section 4).
-pub const VALUE_SIZE_C: u64 = 64;
+/// The constant of `t4a_bounded`, set once by the proof (record 0005, section 6): each byte writes at most one node and
+/// one character of a text.
+pub const VALUE_SIZE_C: u64 = 2;
 
 /// **T4a, bounded values.** The values of an accepted input of `n` bytes have together a size of at most a constant
 /// times `n + 1`, and the limit on copying more. None nests deeper than the limit on nesting. So no text stands
@@ -98,8 +99,9 @@ pub open spec fn copied_within(x: Seq<u8>, l: Limits) -> nat {
     }
 }
 
-/// The constant of `load_work`. A placeholder until the proof sets it, once (record 0005, section 4).
-pub const LOAD_WORK_C: u64 = 64;
+/// The constant of `load_work`, set once by the proof (record 0005, section 6). It adds up loose bounds, so it says how
+/// the work grows and not how long it takes.
+pub const LOAD_WORK_C: u64 = 6_000_000;
 
 /// **T4b, bounded work.** With `m` for the length of `x` and what its aliases copy within the limit, the
 /// loader takes a number of steps within a constant times `m * ((lg m + 1)^2 + max_key_digits)`, whatever the

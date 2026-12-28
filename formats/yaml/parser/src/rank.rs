@@ -66,7 +66,7 @@ pub open spec fn lt(a: Seq<u32>, b: Seq<u32>) -> bool {
     exists|p: int| #[trigger] lt_at(a, b, p)
 }
 
-proof fn lemma_lt_trans(a: Seq<u32>, b: Seq<u32>, c: Seq<u32>)
+pub proof fn lemma_lt_trans(a: Seq<u32>, b: Seq<u32>, c: Seq<u32>)
     requires
         lt(a, b),
         lt(b, c),
@@ -251,7 +251,7 @@ spec fn sorted(ns: Seq<Vec<u32>>, r: Seq<usize>, lo: int, hi: int) -> bool {
 }
 
 /// `r` lists `k`.
-spec fn lists(r: Seq<usize>, k: int) -> bool {
+pub open spec fn lists(r: Seq<usize>, k: int) -> bool {
     exists|i: int| 0 <= i < r.len() && #[trigger] r[i] == k
 }
 
@@ -552,7 +552,7 @@ proof fn lemma_ranking(ns: Seq<Vec<u32>>, z: Seq<usize>, r: Seq<usize>, n: int, 
     }
 }
 
-proof fn lemma_lt_irrefl(a: Seq<u32>)
+pub proof fn lemma_lt_irrefl(a: Seq<u32>)
     ensures
         !lt(a, a),
 {
@@ -662,6 +662,45 @@ pub fn rank(ns: &[Vec<u32>]) -> (r: (Vec<usize>, Ghost<nat>))
     }
     // One step to make each number, and one and a comparison to set it.
     (r, Ghost((c + 2 * n + c2 + 1) as nat))
+}
+
+/// The names' indices in the order of the names.
+pub open spec fn ordered(ns: Seq<Vec<u32>>, r: Seq<usize>) -> bool {
+    &&& r.len() == ns.len()
+    &&& forall|i: int| 0 <= i < r.len() ==> #[trigger] r[i] < ns.len()
+    &&& forall|k: int| 0 <= k < ns.len() ==> #[trigger] lists(r, k)
+    &&& forall|i: int, j: int|
+        0 <= i < j < r.len() ==> before(ns, #[trigger] r[i] as int, #[trigger] r[j] as int)
+}
+
+/// Sorts the names, and gives their indices.
+pub fn order(ns: &[Vec<u32>]) -> (r: (Vec<usize>, Ghost<nat>))
+    ensures
+        ordered(ns@, r.0@),
+        r.1@ <= 10 * weight(ns@, 0, ns@.len() as int) * (lg(ns@.len()) + 1) + 1,
+{
+    let ghost w = weight(ns@, 0, ns@.len() as int);
+    let ghost g = lg(ns@.len()) + 1;
+    if ns.is_empty() {
+        assert(0 <= 10 * w * g) by (nonlinear_arith)
+            requires
+                0 <= w,
+                0 <= g,
+        ;
+        return (Vec::new(), Ghost(1));
+    }
+    proof {
+        let n = ns@.len();
+        lemma_levels(n);
+        lemma_lg_mono((n - 1) as nat, n);
+        let l = levels(n) + 1;
+        assert(5 * w * l <= 10 * w * g) by (nonlinear_arith)
+            requires
+                0 <= w,
+                0 <= l <= 2 * g,
+        ;
+    }
+    sort(ns, 0, ns.len())
 }
 
 /// Every name listed weighs at least one.

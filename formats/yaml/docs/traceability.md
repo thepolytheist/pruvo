@@ -49,7 +49,8 @@ are used, as `ch('-')`. [42] to [58] are the lines of `chars::short_escape`.
 | §7.1 | An alias has an anchor before it | `compose`: `aliases_ok`, `anchors_after` | `YAML-ALIAS` |
 | [Record 0001](0001-scope.md), section 4 | A limit on nesting | `compose::depth`, `outcome::spec_result` | `LIMIT-NESTING-DEPTH` |
 
-The rules on values, the second milestone. Their loader is not written yet.
+The rules on values, the second milestone. The loader, `load::load`, is proven to follow them ([record
+0005](0005-values-theorems.md)).
 
 | Source | Rule | Spec function | Rule ID |
 |---|---|---|---|
