@@ -1,12 +1,12 @@
 #!/bin/bash -eu
 # ClusterFuzzLite build (plan §7 step 6): the libFuzzer targets `capi` and `preload` of
-# fuzz/mutation, the C entry points of the FFI shim (decision 0023) and of the preload library
+# formats/xml/fuzz/mutation, the C entry points of the FFI shim (decision 0023) and of the preload library
 # (decision 0024), the trusted `unsafe` code the proofs do not reach, with their seed corpora and
 # dictionary. `preload` links the pinned libxml2 the image built, copied next to it. The `bytes` target is left out: some inputs take seconds on the spec checker's slow
-# paths (fuzz/README.md, "Known limits"), which ClusterFuzzLite would report as timeouts. The
+# paths (formats/xml/fuzz/README.md, "Known limits"), which ClusterFuzzLite would report as timeouts. The
 # builder image's own nightly is older than the one this repository pins
-# (fuzz/mutation/rust-toolchain.toml, PINS.md), so that one is installed and used instead.
-cd "$SRC/pruvo/fuzz/mutation"
+# (formats/xml/fuzz/mutation/rust-toolchain.toml, PINS.md), so that one is installed and used instead.
+cd "$SRC/pruvo/formats/xml/fuzz/mutation"
 TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
 rustup toolchain install "$TOOLCHAIN" --profile minimal
 export RUSTUP_TOOLCHAIN="$TOOLCHAIN"

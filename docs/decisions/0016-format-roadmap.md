@@ -1,7 +1,7 @@
 # 0016: The format roadmap after XML
 
 - **Status:** Accepted 2026-12-27, amended the same day: the split is done in two parts, with JSON
-  between them (section 2), JSON has one verified implementation, JSON's edges are settled by its
+  between them (section 2; both done), JSON has one verified implementation, JSON's edges are settled by its
   scope record ([formats/json 0001](../../formats/json/docs/0001-scope.md)), and the third
   format is TOML 1.1.0, with YAML 1.2.2 after it (section 1). The amendments are marked in the text.
 - **Date:** 2026-12-09
@@ -88,6 +88,13 @@ tooling"). *Amended:* this record first had the whole split before JSON.
 2. **After gate G4: XML's own files**, to `formats/xml/`. The spec and the parser are about 197,000
    lines, and Phase 4's speed work changes them daily; moving them under it would only cause
    conflicts. Until then XML stays at the root of the repository.
+   Done on 2026-12-28, after G4 was met: `spec/`, `parser/`, `ffi/`, `preload/`, `cli/`, `oracle/`,
+   `ledger/`, `fuzz/` and `bench/` moved to `formats/xml/` as they were, and so did XML's reports,
+   traceability matrix and own decision records, to `formats/xml/docs/`. The records kept their
+   numbers, which the code cites, so the two directories share one sequence. 0001, 0003, 0004, 0015,
+   this record and 0032 span formats and stay here. The crates' names (section 4) and the move of
+   `core/` to `crates/` are left for a pull request of their own, since a rename touches every file
+   that imports the spec.
 
 The layout both parts lead to:
 

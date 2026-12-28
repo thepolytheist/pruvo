@@ -1,18 +1,18 @@
 # Continuous fuzzing with ClusterFuzzLite (plan §7 step 6): the `capi` and `bytes` targets of
-# fuzz/mutation under AddressSanitizer, built by .clusterfuzzlite/. On a pull request that touches
+# formats/xml/fuzz/mutation under AddressSanitizer, built by .clusterfuzzlite/. On a pull request that touches
 # code they reach, ten minutes on the change; every day, an hour of batch fuzzing that keeps its
-# corpus between runs as a workflow artifact. See fuzz/README.md.
+# corpus between runs as a workflow artifact. See formats/xml/fuzz/README.md.
 name: ClusterFuzzLite
 
 on:
   pull_request:
     paths:
       - "core/**"
-      - "spec/**"
-      - "parser/**"
-      - "ffi/**"
-      - "preload/**"
-      - "fuzz/mutation/**"
+      - "formats/xml/spec/**"
+      - "formats/xml/parser/**"
+      - "formats/xml/ffi/**"
+      - "formats/xml/preload/**"
+      - "formats/xml/fuzz/mutation/**"
       - ".clusterfuzzlite/**"
       - ".dockerignore"
       - "Cargo.toml"

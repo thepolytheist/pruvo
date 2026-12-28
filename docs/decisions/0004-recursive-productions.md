@@ -31,7 +31,7 @@ problem.
 
 1. Transcribe each production with the combinators as before, but with the recursive
    reference as a parameter: `cp_with(cp)`, `choice_with(cp)`, `seq_with(cp)` in
-   `spec/src/element_decl.rs` are [48], [49] and [50] exactly as written, with `cp` passed
+   `formats/xml/spec/src/element_decl.rs` are [48], [49] and [50] exactly as written, with `cp` passed
    in.
 2. Define the language at each depth: `cp_at(0)` is empty, and `cp_at(d + 1)` is
    `cp_with(cp_at(d))`.
@@ -68,13 +68,13 @@ before. This changes only `interp/`.
 ## Follow-up: [39] `element`, and a generic depth library
 
 [39] `element` and [43] `content` are the second recursive pair, written the same way in
-`spec/src/element.rs`: `element_with(e)` and `content_with(e)` are [39] and [43] with the
+`formats/xml/spec/src/element.rs`: `element_with(e)` and `content_with(e)` are [39] and [43] with the
 inner `element` as a parameter, `element_at(d)` the elements nested at most `d` deep, and
 `p_element` their union. Every inner element follows the `<` of a start-tag, so `<` plays the
 part that `(` plays for content particles.
 
 Rather than repeat the content-particle proofs for `<`, they are now generic, in
-`spec/src/interp/depth.rs`: for any production `f` and marker character `c` such that `f`
+`core/src/interp/depth.rs`: for any production `f` and marker character `c` such that `f`
 *nests* in `c` (replacing the operand on strings with at most `n` markers changes `f` only on
 strings with more than `n + 1`), `iter_at(f, d)` grows with `d`, a string with `p` markers is
 in `iter_at(f, p + 1)`, and `fix(f) == f(fix(f))`. For [39], `lemma_element_nests` shows
@@ -85,7 +85,7 @@ The element checker is a depth table like the content-particle one, up to
 `count_of('<', s) + 1`. The tags and the non-element parts of [43] are computed once per
 input (`table_of`) and looked up at each depth.
 
-[1] `document` (`spec/src/document.rs`) comes with it: `prolog element Misc*`, with both
+[1] `document` (`formats/xml/spec/src/document.rs`) comes with it: `prolog element Misc*`, with both
 tables as operands. It lets the differential check compare whole documents.
 
 - 542 verification conditions in total; the element module has 51 and the depth library 21,
@@ -93,7 +93,7 @@ tables as operands. It lets the differential check compare whole documents.
 - 5 mutations caught: counting `>` instead of `<` for the bound, a table one depth too
   shallow, content pieces with `+` for `*`, start-tag and end-tag swapped, and `</` written
   as `<`.
-- `oracle/spike/content_diff.py` compares 46,535 documents with libxml2 and expat: every
+- `formats/xml/oracle/spike/content_diff.py` compares 46,535 documents with libxml2 and expat: every
   token string of up to four tokens, 2,000 random elements up to depth 4 with one character
   deleted or duplicated, and hand-written tag and attribute variants. 740 documents that the
   grammar accepts but that break a constraint not yet specified for content (Element Type
@@ -130,7 +130,7 @@ dropping the bare match). All five differential checks give the same results as 
 ## Follow-up: WFC Element Type Match
 
 Element Type Match ties the end-tag's `Name` to the start-tag's, and applies to every element
-inside the content too. It is written by nesting depth like [39] (`spec/src/element.rs`):
+inside the content too. It is written by nesting depth like [39] (`formats/xml/spec/src/element.rs`):
 `element_match_with(e)` is `EmptyElemTag | STag content ETag` with one `Name` shared by
 `stag_named(n)` and `etag_named(n)` (an `exists` over `n`), `element_match_at(d)` the depths
 and `wfc_element_type_match` their union. `spec_element_result` checks [39] first, then the
@@ -145,7 +145,7 @@ position and matches the end-tag against it; the run is not stored between passe
 - 590 verification conditions in total. 3 mutations caught: the `NameChar` run stopping one
   short, the constraint's rejection reported as `P-39-ELEMENT`, and the matched branch taken
   when the run is not a `Name`.
-- `oracle/spike/content_diff.py` now decides Element Type Match with the verified checker
+- `formats/xml/oracle/spike/content_diff.py` now decides Element Type Match with the verified checker
   (`interp::document::is_document_type_match`) instead of the plain check. 2,885 of the
   3,408 documents the grammar accepts also satisfy it; 217 that break a constraint still
   not specified (Unique Att Spec, Entity Declared, Legal Character in content) are set
@@ -182,7 +182,7 @@ matcher.
 - 622 verification conditions in total. 3 mutations caught: the candidate scan ignoring a
   newline before a name, the attribute list cut to its shortest match, and the constraint's
   rejection reported as `P-39-ELEMENT`.
-- `oracle/spike/content_diff.py` decides Unique Att Spec with the verified checker
+- `formats/xml/oracle/spike/content_diff.py` decides Unique Att Spec with the verified checker
   (`interp::document::is_document_unique_att_spec`). 2,876 of the 3,408 documents the
   grammar accepts satisfy both constraints; 208 that break Entity Declared or Legal Character
   in content are set aside, down from 217. **0 disagreements** with libxml2 and expat.
@@ -196,12 +196,12 @@ generic `lemma_tags_nests` and `lemma_tags_local`. The duplicate step function, 
 lemma and table loop are gone (327 lines). The Element Type Match table stays separate: it
 ties the end-tag's `Name` to the start-tag's, which `tags_fn` cannot express.
 
-Only `spec/src/interp/` changes; every checker contract is the same.
+Only `formats/xml/spec/src/interp/` changes; every checker contract is the same.
 
 - 616 verification conditions in total. 2 mutations caught: `element_fn` with the start-tag
   language for its empty-element tags, and `element_table` without the proof that start-tags
   contain `<`.
-- `oracle/spike/element_diff.py` and `oracle/spike/content_diff.py` give the same results as
+- `formats/xml/oracle/spike/element_diff.py` and `formats/xml/oracle/spike/content_diff.py` give the same results as
   before (0 disagreements), and checking a 10,000-character text or 2,500 children takes as
   long as before.
 
@@ -216,13 +216,13 @@ Only `spec/src/interp/` changes; every checker contract is the same.
 ## Evidence
 
 - [45] `elementdecl`, [46] `contentspec`, [47] `children`, [48] `cp`, [49] `choice`, [50]
-  `seq` and [51] `Mixed` are in `spec/src/element_decl.rs`.
+  `seq` and [51] `Mixed` are in `formats/xml/spec/src/element_decl.rs`.
 - 415 verification conditions in total, no `assume`, `admit` or `external_body`. The
   element-declaration module alone has 77, including the fixpoint and bound lemmas.
 - 5 mutations caught: counting `)` instead of `(` for the bound, building the table one
   level too shallow, `seq` with `+` instead of `*`, `choice` separated by `,`, and `Mixed`
   closing with `)` instead of `)*`.
-- `oracle/spike/element_diff.py` compares 69,272 declarations with libxml2 and expat:
+- `formats/xml/oracle/spike/element_diff.py` compares 69,272 declarations with libxml2 and expat:
   every string of up to five content-model tokens, 1,500 random valid models up to depth 4
   with one token deleted or duplicated, and hand-written `Mixed`, `EMPTY` and `ANY`
   variants. **0 disagreements.**

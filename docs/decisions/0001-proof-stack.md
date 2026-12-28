@@ -21,7 +21,7 @@ executable checkers equal to it with reasonable effort, before committing to it.
 
 ## What was built
 
-| Item | Spec (`spec/src/`) | Checker + proof (`spec/src/interp/`) |
+| Item | Spec (`formats/xml/spec/src/`) | Checker + proof (`formats/xml/spec/src/interp/`) |
 |---|---|---|
 | [2] `Char` | `p_char`: a disjunction of ranges | `is_char`, proof automatic |
 | [4], [4a] | `p_name_start_char`, `p_name_char` | `is_name_start_char`, `is_name_char`, automatic |
@@ -53,7 +53,7 @@ single 42-line lemma (`lemma_decomposition_is_unique`) discharges that.
 | Wall time, full `cargo verus verify --workspace` | ~1 min 45 s; Verus re-verifies vstd every run |
 | Attempts until the main lemma verified | 1 |
 | Mutation check | 4 of 4 injected bugs rejected with "postcondition not satisfied": off-by-one in a `NameStartChar` range, missing `#xB7` in `NameChar`, WFC reported as the wrong rule, end-tag name sliced one character early |
-| Differential check of `Name` | 126,976 documents (every BMP code point except surrogates, as `<c/>` and `<acb/>`) through the verified `is_name`, libxml2 2.15.4 and expat 2.11.0: **2 disagreements, both explained** ([ledger 0001](../../ledger/0001.md), namespace processing), reproducible with `oracle/spike/name_diff.py` |
+| Differential check of `Name` | 126,976 documents (every BMP code point except surrogates, as `<c/>` and `<acb/>`) through the verified `is_name`, libxml2 2.15.4 and expat 2.11.0: **2 disagreements, both explained** ([ledger 0001](../../formats/xml/ledger/0001.md), namespace processing), reproducible with `formats/xml/oracle/spike/name_diff.py` |
 
 ## Where Verus pushed back
 
@@ -93,7 +93,7 @@ what to watch in Phase 1:
   can hand over raw values that the spec then judges. Revisit if `char` gives Verus more to
   work with.
 - **Spec and proof live in separate files.** Definitions are in the top-level modules of
-  `spec/src/`; checkers and proofs are in `spec/src/interp/`. A diff that touches only
+  `formats/xml/spec/src/`; checkers and proofs are in `formats/xml/spec/src/interp/`. A diff that touches only
   `interp/` cannot change what the spec says, which makes the "never change the spec and a
   proof together" rule mechanically checkable (plan §6.3 step 4).
 - **Rule IDs are an enum** proven in the checker's postcondition, with stable strings

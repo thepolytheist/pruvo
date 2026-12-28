@@ -53,7 +53,7 @@ These all make JSON's numbers smaller, and nothing here separates them from the 
 - **JSON is simpler per rule.** Its grammar is read in one pass with one character of look-ahead.
   Most of XML's proofs are about what JSON does not have: entities and their expansion, attribute
   defaults, the document type declaration and namespaces.
-- **XML has two implementations**, the spec's checker (`spec/src/interp/`, 75,399 lines) and the
+- **XML has two implementations**, the spec's checker (`formats/xml/spec/src/interp/`, 75,399 lines) and the
   parser (92,611). JSON has only the parser (decision 0016). Against XML's parser alone, whose proofs
   also use the checker's lemmas, the `proof fn` lines per rule are 601 to JSON's 125.
 - **XML found the method.** Its count includes what was tried and replaced.

@@ -4,8 +4,8 @@ name: lxml demo
 # compared by scripts/lxml-demo.sh. Scheduled and on demand, not on every pull request: it builds
 # libxml2, libxslt and lxml and runs the suite twice (about 10 minutes from a cold cache).
 #
-# It fails when a test the preload makes fail has no category in docs/lxml-triage.tsv, or when the
-# report it writes differs from the committed docs/lxml.md (the run times aside), and uploads the
+# It fails when a test the preload makes fail has no category in formats/xml/docs/lxml-triage.tsv, or when the
+# report it writes differs from the committed formats/xml/docs/lxml.md (the run times aside), and uploads the
 # report it wrote either way.
 on:
   schedule:
@@ -46,7 +46,7 @@ jobs:
       # below only ever see a report this run wrote; if a step before this one fails, the
       # committed report is still in place, so nothing is uploaded.
       - id: set-aside
-        run: mv docs/lxml.md "$RUNNER_TEMP/lxml.committed.md"
+        run: mv formats/xml/docs/lxml.md "$RUNNER_TEMP/lxml.committed.md"
       - name: Run the demo
         run: scripts/lxml-demo.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -55,13 +55,13 @@ jobs:
           name: lxml-demo
           if-no-files-found: warn
           path: |
-            docs/lxml.md
+            formats/xml/docs/lxml.md
             target/lxml-demo/baseline.log
             target/lxml-demo/preload.log
       - name: The report matches the committed one
         run: |
           strip() { sed -E 's/\| [0-9]+ s \|$/| |/' "$1"; }
-          if ! diff -u <(strip "$RUNNER_TEMP/lxml.committed.md") <(strip docs/lxml.md); then
-            echo "lxml's results changed; run scripts/lxml-demo.sh and commit docs/lxml.md" >&2
+          if ! diff -u <(strip "$RUNNER_TEMP/lxml.committed.md") <(strip formats/xml/docs/lxml.md); then
+            echo "lxml's results changed; run scripts/lxml-demo.sh and commit formats/xml/docs/lxml.md" >&2
             exit 1
           fi

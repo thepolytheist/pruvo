@@ -6,7 +6,7 @@ Every external input this project depends on, pinned to an exact version and che
 **Rules**
 
 - Every version, commit and SHA-256 used in the build, the CI workflows, `scripts/` or
-  `oracle/docker/` must also appear in this file. `cargo test` enforces this (`tests/pins.rs`).
+  `formats/xml/oracle/docker/` must also appear in this file. `cargo test` enforces this (`tests/pins.rs`).
 - Upgrading a pin is its own PR: change the value here and everywhere it is used, in one
   commit, with the reason. Verus and Rust are upgraded together, since each Verus release
   requires one exact Rust toolchain.
@@ -31,7 +31,7 @@ change over time; the hash records the copy reviewed on the date above.
 |---|---|---|---|
 | W3C XML Conformance Test Suite | `20130923` | https://www.w3.org/XML/Test/xmlts20130923.tar.gz | `9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f` |
 
-Fetched on demand into `oracle/xmlts/` (not committed) by `scripts/fetch-xmlts.sh`, which
+Fetched on demand into `formats/xml/oracle/xmlts/` (not committed) by `scripts/fetch-xmlts.sh`, which
 checks the hash.
 
 | Item | Commit | Source |
@@ -63,20 +63,20 @@ its hash. Upstream seems to
 remove older rolling releases (that of 2026-12-21 was gone too), so a Verus upgrade should save its
 own copy.
 
-The mutation fuzzer (`fuzz/mutation/`, plan §5.2) is its own crate outside the workspace, because
+The mutation fuzzer (`formats/xml/fuzz/mutation/`, plan §5.2) is its own crate outside the workspace, because
 cargo-fuzz needs a nightly toolchain. It does not build the spec for verification, only for
 fuzzing:
 
 | Item | Version | Where |
 |---|---|---|
-| Rust nightly | `nightly-2026-11-20` (rustc 1.102.0-nightly 6905905bb) | `fuzz/mutation/rust-toolchain.toml` |
+| Rust nightly | `nightly-2026-11-20` (rustc 1.102.0-nightly 6905905bb) | `formats/xml/fuzz/mutation/rust-toolchain.toml` |
 | cargo-fuzz | `0.13.2` | `cargo install cargo-fuzz --version 0.13.2 --locked` |
-| libfuzzer-sys | `0.4.10` | `fuzz/mutation/Cargo.toml`, locked in `fuzz/mutation/Cargo.lock` |
+| libfuzzer-sys | `0.4.10` | `formats/xml/fuzz/mutation/Cargo.toml`, locked in `formats/xml/fuzz/mutation/Cargo.lock` |
 
 ## Allocator
 
 Rust's allocator in `libpruvo_xml` and `pruvo-xmllint`, and in the benchmark's `bench_parse`
-([decision 0030](docs/decisions/0030-rust-allocator.md)). The fuzz targets and the preload
+([decision 0030](formats/xml/docs/0030-rust-allocator.md)). The fuzz targets and the preload
 library use the system allocator. Built from source by `libmimalloc-sys` with the `cc` crate.
 
 | Item | Version | Where | Checksum (crates.io, in `Cargo.lock`) |
@@ -91,7 +91,7 @@ library use the system allocator. Built from source by `libmimalloc-sys` with th
 
 ## Reference implementations
 
-Built from source in `oracle/docker/<name>/Dockerfile`, configured for non-validating
+Built from source in `formats/xml/oracle/docker/<name>/Dockerfile`, configured for non-validating
 parsing with no network access. Run them with `docker run --network none`.
 
 | Library | Version | Upstream tag → commit | Source tarball | SHA-256 |
@@ -134,7 +134,7 @@ against the commits. Cargo and Go check the other two against the `Cargo.lock` a
 
 Built from source by `scripts/lxml-demo.sh` (decision 0024, item 6) under `target/lxml-demo/`,
 against the libxml2 above built as a shared library. lxml is built from its sdist, whose
-generated C needs no Cython. Results in `docs/lxml.md`.
+generated C needs no Cython. Results in `formats/xml/docs/lxml.md`.
 
 | Item | Version | Source | SHA-256 |
 |---|---|---|---|

@@ -2,7 +2,7 @@
 
 Every disagreement between YAML's spec, its test suite and the reference parsers, and every reading of
 the standard that needed a choice. The classes and the template are those of
-[XML's ledger](../../../ledger/README.md).
+[XML's ledger](../../xml/ledger/README.md).
 
 | Entry | Summary | Class |
 |---|---|---|

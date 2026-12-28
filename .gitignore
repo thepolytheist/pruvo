@@ -4,12 +4,12 @@
 # Solver profiles written by `cargo verus ... --profile`
 /.verus-solver-log/
 # W3C XML Conformance Test Suite fetched by scripts/fetch-xmlts.sh
-/oracle/xmlts/
+/formats/xml/oracle/xmlts/
 __pycache__/
-# Differential fuzzing output (fuzz/grammar/run.py)
-/fuzz/out*/
+# Differential fuzzing output (formats/xml/fuzz/grammar/run.py)
+/formats/xml/fuzz/out*/
 # libxml2 fetched and built by scripts/fetch-libxml2.sh (the FFI tests)
-/ffi/libxml2/
+/formats/xml/ffi/libxml2/
 # JSONTestSuite fetched by scripts/fetch-jsontestsuite.sh
 /formats/json/JSONTestSuite/
 # The JSON reference parsers fetched and built by scripts/fetch-json-refs.sh

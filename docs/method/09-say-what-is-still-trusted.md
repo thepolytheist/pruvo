@@ -6,7 +6,7 @@ depends on, next to the claim.
 ## Pruvo's list
 
 This is the trusted base of the XML parser
-([decision 0017](../decisions/0017-phase3-theorems.md)). JSON's and TOML's are the same in kind, without the
+([decision 0017](../../formats/xml/docs/0017-phase3-theorems.md)). JSON's and TOML's are the same in kind, without the
 parts for other programs.
 
 | Trusted | Why it isn't proven | What supports it |
@@ -23,7 +23,7 @@ parts for other programs.
 ## The gap at the edge
 
 Users rarely call the proven function directly. They call it from C or Python, or on the command line, and
-that code can be wrong while the parser is right. Pruvo's [C interface](../../ffi/README.md) turns the
+that code can be wrong while the parser is right. Pruvo's [C interface](../../formats/xml/ffi/README.md) turns the
 parser's result into libxml2's data structures in memory, and no proof covers that step.
 
 - Keep that layer thin, and make it take its answer from the proven parser.
@@ -37,7 +37,7 @@ parser's result into libxml2's data structures in memory, and no proof covers th
 A proven parser can still be hard to adopt. Pruvo runs the test suite of lxml, a widely used Python library,
 on its parser. Of 2,047 tests, 274 pass with libxml2 and fail with Pruvo. Most ask for something out of
 scope, such as external DTDs. Two of the 278 failures counted in them are real disagreements between the
-parsers, each with a ledger entry ([lxml report](../lxml.md)).
+parsers, each with a ledger entry ([lxml report](../../formats/xml/docs/lxml.md)).
 
 Publish that kind of number as well. For someone deciding whether to use the parser, it matters as much as
 the theorems.

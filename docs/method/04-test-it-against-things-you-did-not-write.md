@@ -22,8 +22,8 @@ second is reasonable when the parser follows within days.
 Compare every verdict, and the output where the suite gives one. Report what you leave out and why.
 Of the W3C suite's 2,585 tests, Pruvo's run of December 27, 2026 compared 1,736 and set aside 849 as
 out of scope, each group with its reason. Eight of those compared disagreed, all for one reason, which
-is explained in the ledger ([conformance report](../conformance.md),
-[ledger 0031](../../ledger/0031.md)).
+is explained in the ledger ([conformance report](../../formats/xml/docs/conformance.md),
+[ledger 0031](../../formats/xml/ledger/0031.md)).
 
 A suite often leaves cases open as well. JSONTestSuite has 35 files that a parser may accept or
 reject. Record your answer for each, so that a later change to one is noticed.
@@ -76,10 +76,10 @@ and none of their disagreements was a fault in the specification. Five more faul
 that, all by review. Each was something a comparison of verdicts could not show:
 
 - Two were in the limit on expansion, which is Pruvo's own and which the other parsers don't have
-  ([0061](../../ledger/0061.md), [0062](../../ledger/0062.md)).
-- One was shared by all three parsers ([0063](../../ledger/0063.md)).
-- One gave the right verdict with the wrong rule ([0066](../../ledger/0066.md)).
-- One called unsupported documents malformed ([0067](../../ledger/0067.md)).
+  ([0061](../../formats/xml/ledger/0061.md), [0062](../../formats/xml/ledger/0062.md)).
+- One was shared by all three parsers ([0063](../../formats/xml/ledger/0063.md)).
+- One gave the right verdict with the wrong rule ([0066](../../formats/xml/ledger/0066.md)).
+- One called unsupported documents malformed ([0067](../../formats/xml/ledger/0067.md)).
 
 So a quiet fuzzer is evidence about the things it compares, and about nothing else.
 

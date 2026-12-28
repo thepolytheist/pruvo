@@ -54,15 +54,15 @@ jobs:
             # directory that tests/pins.rs scans still count, whatever their extension, and so do
             # README.md and the root ELI5.md, which tests/layout.rs checks.
             case "$f" in
-              PINS.md | README.md | ELI5.md | scripts/* | .github/* | oracle/docker/*) rust=true ;;
-              docs/* | ledger/* | *.md | LICENSE) ;;
+              PINS.md | README.md | ELI5.md | scripts/* | .github/* | formats/xml/oracle/docker/*) rust=true ;;
+              docs/* | formats/*/docs/* | formats/*/ledger/* | *.md | LICENSE) ;;
               *) rust=true ;;
             esac
             # Verus verifies the whole workspace: any Rust source of its crates, the manifests and
             # Cargo configuration, the toolchain, the Verus installer and this workflow. fuzz/ is
             # outside the workspace.
             case "$f" in
-              fuzz/*) ;;
+              formats/xml/fuzz/*) ;;
               *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | .cargo/* | */.cargo/* \
                 | rust-toolchain | rust-toolchain.toml | scripts/install-verus.sh | .github/workflows/ci.yml)
                 verus=true ;;
@@ -145,7 +145,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/fetch-xmlts.sh
-      - run: test -f oracle/xmlts/xmlconf.xml
+      - run: test -f formats/xml/oracle/xmlts/xmlconf.xml
 
   libxml2:
     name: libxml2 pin
@@ -153,7 +153,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/fetch-libxml2.sh
-      - run: test -f ffi/libxml2/include/libxml/tree.h && test -f ffi/libxml2/lib/libxml2.so
+      - run: test -f formats/xml/ffi/libxml2/include/libxml/tree.h && test -f formats/xml/ffi/libxml2/lib/libxml2.so
 
   agent-ready:
     name: Agent readiness (must be 100/100)

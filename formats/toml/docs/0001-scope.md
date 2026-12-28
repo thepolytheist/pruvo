@@ -152,5 +152,5 @@ targets. Each needs its own record.
 
 ## Consequences
 
-- TOML's ledger is `formats/toml/ledger/`, numbered from 0001, with the classes of `ledger/`.
+- TOML's ledger is `formats/toml/ledger/`, numbered from 0001, with the classes of `formats/xml/ledger/`.
 - The suite and the reference parsers are pinned in `PINS.md` by the PRs that first use them.

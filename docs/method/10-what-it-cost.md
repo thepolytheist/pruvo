@@ -42,7 +42,7 @@ records.
 ## Speed came last, with the proofs in place
 
 The first measurements had the XML parser 5 to 9 times slower than libxml2, the C library it is compared
-with ([decision 0026](../decisions/0026-benchmarks.md)). The goal is to take at most twice as long.
+with ([decision 0026](../../formats/xml/docs/0026-benchmarks.md)). The goal is to take at most twice as long.
 
 The parser was then reworked in steps. It reads text in blocks, makes fewer passes and shares repeated
 data. The proofs were kept in step with every change, and the statement about the parser's result was
@@ -52,7 +52,7 @@ optimization that changes any answer is rejected, however rare the input.
 The first version to meet the goal met it on an AMD processor only. On an Intel processor it took 2.07 and
 2.10 times as long for the largest document with many entities
 ([PR 300](https://github.com/thepolytheist/pruvo/pull/300)). So Pruvo did not call the goal met until the next
-version had passed six runs on four kinds of processor. The [published report](../bench.md) is the hardest of
+version had passed six runs on four kinds of processor. The [published report](../../formats/xml/docs/bench.md) is the hardest of
 them, on that Intel processor: every document is within the goal, from 1.05 to 1.89 times libxml2's time. The
 lesson is general: one run on one machine is not a result.
 

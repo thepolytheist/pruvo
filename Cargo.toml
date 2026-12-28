@@ -14,7 +14,22 @@ pruvo-spec.workspace = true
 workspace = true
 
 [workspace]
-members = ["core", "spec", "parser", "ffi", "ffi/core", "preload", "cli", "oracle", "formats/json/spec", "formats/json/parser", "formats/toml/spec", "formats/toml/parser", "formats/yaml/spec", "formats/yaml/parser"]
+members = [
+    "core",
+    "formats/xml/spec",
+    "formats/xml/parser",
+    "formats/xml/ffi",
+    "formats/xml/ffi/core",
+    "formats/xml/preload",
+    "formats/xml/cli",
+    "formats/xml/oracle",
+    "formats/json/spec",
+    "formats/json/parser",
+    "formats/toml/spec",
+    "formats/toml/parser",
+    "formats/yaml/spec",
+    "formats/yaml/parser",
+]
 resolver = "3"
 
 [workspace.package]
@@ -28,13 +43,13 @@ publish = false
 # Verus standard library. The rev MUST equal the Verus commit in PINS.md.
 vstd = { git = "https://github.com/verus-lang/verus.git", rev = "bfffda99218c0bf236937175f2acd69ba9219096" }
 pruvo-core = { path = "core" }
-pruvo-spec = { path = "spec" }
-pruvo-parser = { path = "parser" }
+pruvo-spec = { path = "formats/xml/spec" }
+pruvo-parser = { path = "formats/xml/parser" }
 pruvo-json = { path = "formats/json/parser" }
 pruvo-json-spec = { path = "formats/json/spec" }
 pruvo-toml-spec = { path = "formats/toml/spec" }
 pruvo-yaml-spec = { path = "formats/yaml/spec" }
-pruvo-ffi-core = { path = "ffi/core" }
+pruvo-ffi-core = { path = "formats/xml/ffi/core" }
 # Rust's allocator in libpruvo_xml and pruvo-xmllint (decision 0030); pinned in PINS.md.
 mimalloc = { version = "=3.7.3", default-features = false }
 

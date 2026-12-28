@@ -206,5 +206,5 @@ record.
 
 ## Consequences
 
-- YAML's ledger is `formats/yaml/ledger/`, numbered from 0001, with the classes of `ledger/`.
+- YAML's ledger is `formats/yaml/ledger/`, numbered from 0001, with the classes of `formats/xml/ledger/`.
 - The suite and the reference parsers are pinned in `PINS.md` by the PRs that first use them.

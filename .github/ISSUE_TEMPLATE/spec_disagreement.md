@@ -24,4 +24,4 @@ labels: ledger
 
 ## Suggested classification
 
-<!-- SPEC-BUG, IMPL-BUG:<lib>, STD-AMBIGUITY, SUITE-BUG, CONFIG or OUT-OF-SCOPE. See ledger/README.md. -->
+<!-- SPEC-BUG, IMPL-BUG:<lib>, STD-AMBIGUITY, SUITE-BUG, CONFIG or OUT-OF-SCOPE. See formats/xml/ledger/README.md. -->
