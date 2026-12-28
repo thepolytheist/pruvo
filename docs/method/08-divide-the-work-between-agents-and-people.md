@@ -73,4 +73,6 @@ can then see that an idea was already tried, and the person can review a page an
 - Keep the agents' rules in the repository, short, and enforced by scripts where possible.
 - When something slips through, add a check, and don't rely on a reminder.
 
+Templates: [agent rules](templates/agent-rules.md), [pull request](templates/pull-request.md), [decision record](templates/decision-record.md)
+
 Next: [Say what is still trusted](09-say-what-is-still-trusted.md)

@@ -95,4 +95,6 @@ led to three new faults in the specification: 0063, 0066 and 0067.
   privately first.
 - Publish the ledger with its unflattering entries included.
 
+Template: [ledger entry](templates/ledger-entry.md)
+
 Next: [Freeze the theorems, then prove](06-freeze-the-theorems-then-prove.md)

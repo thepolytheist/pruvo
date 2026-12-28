@@ -81,4 +81,6 @@ exposed the fault, and the XML standard, which forbids such a reference, decided
 - Require a decision record for a change, and say whether the claim grew or shrank.
 - Send a fault in the specification back through the ledger, never through the proof.
 
+Template: [theorem record](templates/theorem-record.md)
+
 Next: [Make proofs able to fail](07-make-proofs-able-to-fail.md)

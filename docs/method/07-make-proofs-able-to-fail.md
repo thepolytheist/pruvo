@@ -73,4 +73,6 @@ catch every mistake.
 - Explain every planted mistake that survives, or add what was missing.
 - Undo each planted mistake, and run the full proof once more at the end.
 
+Template: [agent rules](templates/agent-rules.md)
+
 Next: [Divide the work between agents and people](08-divide-the-work-between-agents-and-people.md)

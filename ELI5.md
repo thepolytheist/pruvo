@@ -81,7 +81,7 @@ them all.
   YAML is next. Its rules are written, in `yaml/spec/`, and `yaml/parser/` so far only states what its
   parser will have to prove ([`0002-theorems.md`](formats/yaml/docs/0002-theorems.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
-  [`method/`](docs/method/README.md) (a guide to doing this for another standard, in draft),
+  [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
   encodes it.

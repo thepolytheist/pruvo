@@ -60,4 +60,6 @@ outcome type and the statements that the parser was proven against
 - Record what is out of scope, so that adding it later is a decision and not a drift.
 - Say what must be true for the first milestone to count as reached.
 
+Template: [scope record](templates/scope-record.md)
+
 Next: [Write it in the standard's own shape](03-write-it-in-the-standards-shape.md)
