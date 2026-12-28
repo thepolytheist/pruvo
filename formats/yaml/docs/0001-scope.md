@@ -76,6 +76,9 @@ valid YAML, such as `!!str a: b`. So greed is stated only where it changes the r
 | [189] explicit entry | `? a` then `: b` is one entry or two | The value is left out only if there is none |
 | [190], [191] `?` and `:` of an explicit entry | `?foo: x` is the key `?foo`, or an explicit key holding `foo: x` | Only white space, a line break or the end may follow. The standard says so in a comment |
 
+*Amended 2026-12-28:* writing the spec added a condition to [85] and made [189]'s one of characters only
+([record 0002](0002-theorems.md), section 2).
+
 **This was tried before it was written down.** A script read the productions out of `spec.md` by program
 and ran them, with the slips corrected and the prose rules added, on the YAML test suite's 402 inputs
 (308 valid, 94 invalid):
