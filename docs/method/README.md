@@ -2,7 +2,8 @@
 
 How to write a specification that people can trust, when agents write most of the code and proofs.
 
-> **Status:** Draft. All ten chapters are written. The templates are not.
+> **Status:** The ten chapters and the [templates](templates/README.md) are written. Nobody outside Pruvo has
+> tried them yet.
 
 This guide is for engineers who have a standard written in prose, agents that can write code and
 proofs, and no reason yet to trust what comes out. You don't need to know
@@ -34,6 +35,11 @@ faults in Pruvo's specification.
 8. [Divide the work between agents and people](08-divide-the-work-between-agents-and-people.md)
 9. [Say what is still trusted](09-say-what-is-still-trusted.md)
 10. [What it cost](10-what-it-cost.md)
+
+## Templates
+
+[Eight short documents to copy](templates/README.md), from the scope record to the pull request checklist. To
+begin, take the [checklist for a new format](templates/new-format-checklist.md).
 
 ## What this guide does not claim
 

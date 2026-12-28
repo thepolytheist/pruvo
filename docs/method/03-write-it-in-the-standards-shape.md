@@ -85,4 +85,6 @@ such a change too: a definition is never changed to make a proof pass.
 - Give every constraint a stable ID, and never reuse one.
 - Update the traceability table in the same change as the definition.
 
+Template: [traceability table](templates/traceability.md)
+
 Next: [Test it against things you did not write](04-test-it-against-things-you-did-not-write.md)
