@@ -123,8 +123,9 @@ After JSON came TOML, whose [first milestone](formats/toml/docs/0001-scope.md) i
 proven parser, conformance suite, differential fuzzing and [effort](formats/toml/docs/0003-effort.md).
 Then came YAML, whose [first milestone](formats/yaml/docs/0001-scope.md), reading a text, is reached as
 well: spec, [proven parser](formats/yaml/docs/0002-theorems.md), the YAML test suite, differential
-[fuzzing](formats/yaml/fuzz/README.md) and [effort](formats/yaml/docs/0003-effort.md). Next are YAML's
-values, its second milestone, and HTML ([decision 0016](docs/decisions/0016-format-roadmap.md)).
+[fuzzing](formats/yaml/fuzz/README.md) and [effort](formats/yaml/docs/0003-effort.md). Its second
+milestone, values, has a [proposed scope](formats/yaml/docs/0004-values-scope.md). HTML comes after
+([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
 

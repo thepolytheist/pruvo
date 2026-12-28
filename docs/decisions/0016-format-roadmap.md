@@ -177,7 +177,8 @@ These are the changes the later formats need. Each says when it has to happen; t
    0008 and T4a become a reusable pattern in `pruvo-core`. YAML's aliases need the same theorem;
    HTML needs bounds on nesting and on the adoption agency's loops.
    *Amended 2026-12-28 (#295):* before YAML's second milestone. In its first, an alias stays a reference,
-   so nothing expands.
+   so nothing expands. [YAML 0004](../../formats/yaml/docs/0004-values-scope.md), section 7, proposes to share
+   the statement of the bound and not its code.
 10. **Rules for agents per format**, *at the split*: `AGENTS.md` keeps the repository-wide rules
     (security boundary, ledger before spec changes, mutation checks, pins, ELI5 guides) and each
     format adds its own. "One `spec fn` per numbered production" is a grammar rule; HTML's is
