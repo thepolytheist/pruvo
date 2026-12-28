@@ -19,8 +19,8 @@ reference-parser contract, a grammar-based generator (`fuzz/grammar/`) and cover
 mutation fuzzing of the spec seeded with the W3C suite (`fuzz/mutation/`).
 Phase 3 is done ([decision 0018](docs/decisions/0018-parser-architecture.md)): `parse` is proven
 to give `spec_bytes_result`'s outcome (T5 to T7) within T4b's work bound, for inputs and budgets
-within decision 0022's limits. Phase 4 is under way: the C interface, the lxml demo, the command
-line, the benchmarks and continuous fuzzing exist, and gate G4 waits for the 2× speed target
+within decision 0022's limits. Phase 4 is done: the C interface, the lxml demo, the command
+line, the benchmarks and continuous fuzzing exist, and gate G4 is met, the 2× speed target too
 ([decision 0026](docs/decisions/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
 profile check, and differential fuzzing; so has TOML, but no profile. Milestone 1 of both is done. YAML: scope.
@@ -72,7 +72,7 @@ See [docs/traceability.md](docs/traceability.md).
 | `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)), as one loop with an explicit stack; `strict.rs` checks the strict profile on a parsed value | yes |
 | `formats/*/fuzz/` | Their differential fuzzing (each has a README) | n/a |
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0: the spec, **trusted**, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
-| `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML stays at the root until gate G4 | n/a |
+| `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)); XML is still at the root | n/a |
 | `ledger/` | Disagreement records between spec, test suite and reference parsers | n/a |
 | `fuzz/` | Differential fuzzing (Phase 2): `fuzz/grammar/` generates, compares, minimizes; `fuzz/mutation/` is a cargo-fuzz crate outside the workspace, on its own nightly, with a target over the spec (`bytes`) one over the FFI shim's C entry points under AddressSanitizer (`capi`), and one over the preload library's, linked with the pinned libxml2 and checked against libxml2's own parse (`preload`) | n/a |
 | `docs/` | Plan, decision records (`docs/decisions/`), traceability matrix | n/a |
