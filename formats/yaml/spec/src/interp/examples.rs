@@ -13,11 +13,15 @@ use crate::encoding::*;
 #[cfg(verus_only)]
 use crate::flow::*;
 #[cfg(verus_only)]
+use crate::load::*;
+#[cfg(verus_only)]
 use crate::stream::*;
 #[cfg(verus_only)]
 use crate::structures::*;
 #[cfg(verus_only)]
 use crate::tree::*;
+#[cfg(verus_only)]
+use crate::value::*;
 #[cfg(verus_only)]
 use pruvo_core::context::*;
 #[cfg(verus_only)]
@@ -373,6 +377,200 @@ proof fn example_depth()
     reveal_with_fuel(depth, 3);
     reveal_with_fuel(nodes_depth, 3);
     reveal_with_fuel(entries_depth, 3);
+}
+
+// --- Values (§10.3, §3.2.1.3) ---------------------------------------------------------------------
+
+/// `0x1F`, `0o37` and `+31` are 31, `-0` is 0, and `010` is ten and not eight.
+proof fn example_int_value()
+    ensures
+        int_value(seq![0x30, 0x78, 0x31, 0x46]) == 31,
+        int_value(seq![0x30, 0x6F, 0x33, 0x37]) == 31,
+        int_value(seq![0x2B, 0x33, 0x31]) == 31,
+        int_value(seq![0x2D, 0x30]) == 0,
+        int_value(seq![0x30, 0x31, 0x30]) == 10,
+{
+    reveal_with_fuel(digits_value, 4);
+    let a = seq![0x30u32, 0x78, 0x31, 0x46].subrange(2, 4);
+    assert(a =~= seq![0x31u32, 0x46]);
+    assert(a.drop_last() =~= seq![0x31u32]);
+    let b = seq![0x30u32, 0x6F, 0x33, 0x37].subrange(2, 4);
+    assert(b =~= seq![0x33u32, 0x37]);
+    assert(b.drop_last() =~= seq![0x33u32]);
+    let c = seq![0x2Bu32, 0x33, 0x31];
+    assert(c.drop_last() =~= seq![0x2Bu32, 0x33]);
+    assert(c.drop_last().drop_last() =~= seq![0x2Bu32]);
+    let d = seq![0x2Du32, 0x30];
+    assert(d.drop_last() =~= seq![0x2Du32]);
+    let e = seq![0x30u32, 0x31, 0x30];
+    assert(e.drop_last() =~= seq![0x30u32, 0x31]);
+    assert(e.drop_last().drop_last() =~= seq![0x30u32]);
+}
+
+/// `1.5e1` is 15 times ten to the power 0, and `-2.` is -2 times ten to the power 0.
+proof fn example_float_parts()
+    ensures
+        signed_value(mantissa(seq![0x31, 0x2E, 0x35, 0x65, 0x31])) == 15,
+        power_of_ten(seq![0x31, 0x2E, 0x35, 0x65, 0x31]) == 0,
+        signed_value(mantissa(seq![0x2D, 0x32, 0x2E])) == -2,
+        power_of_ten(seq![0x2D, 0x32, 0x2E]) == 0,
+{
+    reveal_with_fuel(digits_value, 5);
+    reveal_with_fuel(position, 6);
+    let a = seq![0x31u32, 0x2E, 0x35, 0x65, 0x31];
+    assert(a.drop_first() =~= seq![0x2Eu32, 0x35, 0x65, 0x31]);
+    assert(a.drop_first().drop_first() =~= seq![0x35u32, 0x65, 0x31]);
+    assert(a.drop_first().drop_first().drop_first() =~= seq![0x65u32, 0x31]);
+    let m = mantissa(a);
+    assert(m =~= seq![0x31u32, 0x2E, 0x35]);
+    assert(m.drop_first() =~= seq![0x2Eu32, 0x35]);
+    assert(m.drop_last() =~= seq![0x31u32, 0x2E]);
+    assert(m.drop_last().drop_last() =~= seq![0x31u32]);
+    assert(a.subrange(4, 5) =~= seq![0x31u32]);
+    let b = seq![0x2Du32, 0x32, 0x2E];
+    assert(b.drop_first() =~= seq![0x32u32, 0x2E]);
+    assert(b.drop_first().drop_first() =~= seq![0x2Eu32]);
+    assert(b.drop_first().drop_first().drop_first() =~= Seq::<u32>::empty());
+    assert(mantissa(b) =~= b);
+    assert(b.drop_last() =~= seq![0x2Du32, 0x32]);
+    assert(b.drop_last().drop_last() =~= seq![0x2Du32]);
+}
+
+/// 1 is 10 times ten to the power -1, and 0 is 0 at any power. 1 is not 1 times ten.
+proof fn example_same_scaled()
+    ensures
+        same_scaled(1, 0, 10, -1),
+        same_scaled(10, -1, 1, 0),
+        same_scaled(0, 5, 0, -5),
+        !same_scaled(1, 0, 1, 1),
+{
+    reveal_with_fuel(ten_to, 2);
+    assert(0 * ten_to(10) == 0);
+}
+
+/// An integer is not equal to a string or a float of the same text. Entries are equal in any order, but not with
+/// a value that differs, and a sequence is not equal to one in another order.
+proof fn example_equal()
+    ensures
+        ({
+            let a = Value::Int(seq![0x31]);
+            let t = Value::Bool(true);
+            let n = Value::Null;
+            let map = |x: Value, y: Value|
+                Value::Mapping {
+                    tag: None,
+                    entries: seq![Pair { key: x, value: n }, Pair { key: y, value: t }],
+                };
+            let other = Value::Mapping {
+                tag: None,
+                entries: seq![Pair { key: t, value: t }, Pair { key: a, value: n }],
+            };
+            &&& same_value(a, a)
+            &&& !same_value(a, string(seq![0x31]))
+            &&& !same_value(a, Value::Float(seq![0x31]))
+            &&& same_value(map(a, t), other)
+            &&& !same_value(map(t, a), other)
+            &&& !same_value(
+                Value::Sequence { tag: None, items: seq![a, t] },
+                Value::Sequence { tag: None, items: seq![t, a] },
+            )
+            &&& !unique_keys(map(a, a))
+            &&& unique_keys(map(a, t))
+        }),
+{
+    reveal_with_fuel(same_value, 4);
+    reveal_with_fuel(same_items, 4);
+    reveal_with_fuel(all_among, 4);
+    reveal_with_fuel(among, 4);
+    reveal_with_fuel(unique_keys, 4);
+    reveal_with_fuel(entries_unique_keys, 4);
+    let a = Value::Int(seq![0x31]);
+    let t = Value::Bool(true);
+    let n = Value::Null;
+    let same = seq![Pair { key: a, value: n }, Pair { key: a, value: t }];
+    assert(same_value(same[0].key, same[1].key));
+}
+
+// --- Aliases --------------------------------------------------------------------------------------
+
+/// With the anchors `a`, `b`, `a` and `c`, `a` is the third and `b` the second.
+proof fn example_latest()
+    ensures
+        ({
+            let n = |c: u32| Anchored { name: seq![c], value: None };
+            let s = seq![n(0x61), n(0x62), n(0x61), n(0x63)];
+            &&& latest(s, seq![0x61u32]) == 2
+            &&& latest(s, seq![0x62u32]) == 1
+            &&& latest(s, seq![0x64u32]) == -1
+        }),
+{
+    reveal_with_fuel(latest, 5);
+    assert(seq![0x61u32][0] != seq![0x62u32][0]);
+    assert(seq![0x61u32][0] != seq![0x63u32][0]);
+    assert(seq![0x62u32][0] != seq![0x63u32][0]);
+    assert(seq![0x64u32][0] == 0x64);
+    assert(seq![0x61u32][0] == 0x61);
+    assert(seq![0x62u32][0] == 0x62);
+    assert(seq![0x63u32][0] == 0x63);
+}
+
+/// `[&a [&a x], *a]`: the alias is `x`, whose node is the latest to start, and copies two: the value and its
+/// character.
+proof fn example_latest_anchor()
+    ensures
+        ({
+            let p = Props { tag: None, anchor: Some(seq![0x61u32]) };
+            let x = Node::Scalar { props: p, text: seq![0x78u32], plain: false };
+            let inner = Node::Sequence { props: p, nodes: seq![x] };
+            let n = Node::Sequence { props: no_props(), nodes: seq![inner, Node::Alias(seq![0x61u32])] };
+            let v = string(seq![0x78u32]);
+            let s = Loading { anchored: Seq::empty(), copied: 0 };
+            match load_node(n, s) {
+                Some((w, r)) => w == (Value::Sequence {
+                    tag: None,
+                    items: seq![Value::Sequence { tag: None, items: seq![v] }, v],
+                }) && r.copied == 2,
+                None => false,
+            }
+        }),
+{
+    reveal_with_fuel(load_node, 4);
+    reveal_with_fuel(load_all, 4);
+    reveal_with_fuel(latest, 3);
+    let p = Props { tag: None, anchor: Some(seq![0x61u32]) };
+    let x = Node::Scalar { props: p, text: seq![0x78u32], plain: false };
+    let v = string(seq![0x78u32]);
+    let a = Node::Alias(seq![0x61u32]);
+    let inner = Node::Sequence { props: p, nodes: seq![x] };
+    let s = Loading { anchored: Seq::empty(), copied: 0 };
+    let open = started(s, p);
+    let open_x = started(open, p);
+    assert(load_node(x, open) == Some((v, finished(open_x, p, 1, v))));
+    assert(seq![x].drop_first() =~= Seq::<Node>::empty());
+    assert(seq![v] + Seq::<Value>::empty() =~= seq![v]);
+    let w = Value::Sequence { tag: None, items: seq![v] };
+    let r = finished(finished(open_x, p, 1, v), p, 0, w);
+    assert(load_all(seq![x], open) == Some((seq![v], finished(open_x, p, 1, v))));
+    assert(load_node(inner, s) == Some((w, r)));
+    assert(r.anchored.len() == 2 && r.anchored[1].value == Some(v));
+    assert(latest(r.anchored, seq![0x61u32]) == 1);
+    assert(seq![inner, a].drop_first() =~= seq![a]);
+    assert(seq![a].drop_first() =~= Seq::<Node>::empty());
+    assert(seq![w] + (seq![v] + Seq::<Value>::empty()) =~= seq![w, v]);
+}
+
+/// `&a [*a]` has no value: its alias is inside the node that it names.
+proof fn example_cycle()
+    ensures
+        ({
+            let p = Props { tag: None, anchor: Some(seq![0x61u32]) };
+            let n = Node::Sequence { props: p, nodes: seq![Node::Alias(seq![0x61u32])] };
+            load_node(n, Loading { anchored: Seq::empty(), copied: 0 }) is None
+        }),
+{
+    reveal_with_fuel(load_node, 3);
+    reveal_with_fuel(load_all, 3);
+    reveal_with_fuel(latest, 2);
 }
 
 } // verus!

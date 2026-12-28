@@ -46,6 +46,8 @@ pub mod goals;
 pub mod keys;
 pub mod lines;
 pub mod lit;
+pub mod load_theorems;
+pub mod loaded;
 pub mod mblock;
 pub mod mflow;
 pub mod mstream;

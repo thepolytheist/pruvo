@@ -49,5 +49,20 @@ are used, as `ch('-')`. [42] to [58] are the lines of `chars::short_escape`.
 | §7.1 | An alias has an anchor before it | `compose`: `aliases_ok`, `anchors_after` | `YAML-ALIAS` |
 | [Record 0001](0001-scope.md), section 4 | A limit on nesting | `compose::depth`, `outcome::spec_result` | `LIMIT-NESTING-DEPTH` |
 
-Left out until the second milestone: chapter 10 (schemas), and the parts of chapter 3 on equality and on what an
-alias copies.
+The rules on values, the second milestone. Their loader is not written yet.
+
+| Source | Rule | Spec function | Rule ID |
+|---|---|---|---|
+| §10.3.2, the table | Which plain scalars are null, booleans, integers and floats | `value`: `core_null`, `core_true`, `core_false`, `core_int_10`, `core_int_8`, `core_int_16`, `core_float_number`, `core_infinity`, `core_nan`, `plain_value` | n/a |
+| §3.3.2, §10.1.2 | `!`, and nodes without a tag | `value`: `scalar_value_of`, `collection_tag` | n/a |
+| §3.3.3, §10.1.1, §10.2.1; [ledger 0035](../ledger/0035.md) | A tag of the Core schema is on a node of its kind and a text that it allows. Others are kept | `value`: `is_core_tag`, `scalar_value_of`, `collection_tag`; `load::tags_fit` | `YAML-TAG-CONTENT` |
+| §10.2.1.3, §10.2.1.4 | The number that a text stands for, and the canonical forms | `value`: `int_value`, `mantissa`, `power_of_ten`, `same_scaled`, `same_float` | n/a |
+| §3.2.1.3 | Equality, and unique keys | `value`: `same_value`, `distinct_keys`, `unique_keys` | `YAML-DUPLICATE-KEY` |
+| §3.2.2.2, §7.1 | What an alias copies | `load`: `latest`, `load_node`, `load_document` | n/a |
+| [Record 0004](0004-values-scope.md), section 4; [ledger 0034](../ledger/0034.md) | An alias is not inside the node that it names | `load::load_node` | `YAML-CYCLE` |
+| [Record 0004](0004-values-scope.md), section 4 | A limit on nesting, for values | `value::nesting`, `load::load_documents` | `LIMIT-NESTING-DEPTH` |
+| [Record 0004](0004-values-scope.md), section 4 | A limit on what aliases copy | `value::size`, `load::copied_in` | `LIMIT-EXPANSION` |
+| [Record 0004](0004-values-scope.md), section 5 | A limit on the digits of integers in keys | `value::key_digits_ok` | `LIMIT-INTEGER-DIGITS` |
+
+Left out: the Failsafe and JSON schemas (§10.1, §10.2), but for the tags and forms that the Core schema takes from
+them.
