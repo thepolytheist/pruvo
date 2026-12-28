@@ -245,6 +245,27 @@ fn hash_scanner_finds_only_full_length_hashes() {
     assert_eq!(hashes(&text), vec!["a".repeat(40), "b".repeat(64)]);
 }
 
+/// The toml-rs and BurntSushi/toml drivers (`formats/toml/fuzz/refs/`, outside the workspace) lock what
+/// PINS.md records.
+#[test]
+fn toml_reference_parsers_match_pins() {
+    let pins = pins();
+    let row = |name: &str| pin_rows(&pins, name).concat();
+    let lock = read("formats/toml/fuzz/refs/toml-rs/Cargo.lock");
+    let (_, version, checksum) = *locked_crates(&lock)
+        .iter()
+        .find(|(name, ..)| *name == "toml")
+        .expect("toml in the driver's Cargo.lock");
+    let version = version.split('+').next().unwrap();
+    assert!(row("toml-rs").contains(&format!("| `{version}` | `{checksum}` |")));
+    let sum = read("formats/toml/fuzz/refs/burntsushi/go.sum");
+    let line = sum.lines().next().expect("go.sum has a line");
+    let [_, version, hash] = line.split(' ').collect::<Vec<_>>()[..] else {
+        panic!("unexpected line in go.sum: {line}");
+    };
+    assert!(row("BurntSushi/toml").contains(&format!("| `{version}` | `{hash}` |")));
+}
+
 /// The mutation fuzzer (`fuzz/mutation/`, outside the workspace) pins its own nightly toolchain
 /// and libfuzzer-sys; both must be in PINS.md.
 #[test]

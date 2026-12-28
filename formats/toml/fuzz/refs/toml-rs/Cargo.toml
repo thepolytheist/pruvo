@@ -1,0 +1,11 @@
+# The toml-rs driver of formats/toml/fuzz/. Outside the workspace: nothing else depends on toml-rs.
+[package]
+name = "ref-toml-rs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+toml = { version = "=1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+
+[workspace]

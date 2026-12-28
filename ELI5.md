@@ -75,8 +75,8 @@ them all.
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
   `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
-  TOML is next. Its rules are written, in `toml/spec/`, and `toml/parser/` so far only states
-  what its parser will have to prove ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)).
+  Then TOML: its rules in `toml/spec/`, and in `toml/parser/` a parser proven to follow them
+  ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)). `toml/fuzz/` compares it with four other parsers.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
@@ -85,8 +85,8 @@ them all.
 - `tests/`: checks on the repository itself. `pins.rs` fails if a pinned version or
   checksum differs from [`PINS.md`](PINS.md). `layout.rs` fails if a directory is missing
   from the README's layout table or from this guide.
-- `scripts/`: installers for the pinned Verus, test suites (W3C and JSON), libxml2 and
-  JSON's reference parsers; the lxml demo, which
+- `scripts/`: installers for the pinned Verus, test suites (W3C, JSON and TOML), libxml2 and
+  JSON's and TOML's reference parsers; the lxml demo, which
   runs lxml's own tests on the verified parser and writes [`docs/lxml.md`](docs/lxml.md); the
   benchmarks; the agent-readiness check; the parser's crate checks (`check-parser.sh`);
   and a count of spec and proof lines (`proof-lines.py`).

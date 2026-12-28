@@ -3,7 +3,8 @@
 Each rule of TOML 1.1.0 (`toml.abnf` and the sections of `toml.md`), the spec function that encodes it
 and its rule ID. Update this file in the same PR as any change to the spec. The modules are those of
 `formats/toml/spec/src/`. The proofs about them are in `interp/document.rs` and `interp/table.rs`, and the
-worked examples in `interp/examples.rs`. There is no parser yet.
+worked examples in `interp/examples.rs`. The parser, `pruvo-toml`, is proven to give
+`outcome::spec_result` for every input.
 
 | Source | Rule | Spec function | Rule ID |
 |---|---|---|---|

@@ -37,9 +37,10 @@ checks the hash.
 | Item | Commit | Source |
 |---|---|---|
 | JSONTestSuite | `1ef36fa01286573e846ac449e8683f8833c5b26a` | https://github.com/nst/JSONTestSuite |
+| toml-test | `96fd088448ec0f4d9f061c730ed7854399c46faf` | https://github.com/toml-lang/toml-test |
 
-Fetched on demand into `formats/json/JSONTestSuite/` (not committed) by
-`scripts/fetch-jsontestsuite.sh`, by commit, so git checks the content.
+Fetched on demand into `formats/json/JSONTestSuite/` and `formats/toml/toml-test/` (not committed) by
+`scripts/fetch-jsontestsuite.sh` and `scripts/fetch-toml-test.sh`, by commit, so git checks the content.
 
 ## Toolchain
 
@@ -114,6 +115,20 @@ the content.
 | yyjson | `0.13.0` | `6447536015f3d600f3d65323b10976103b337ca7` | https://github.com/ibireme/yyjson |
 | RapidJSON | `master` on 2026-10-29 (its last release, 1.1.0, is from 2016) | `297637bc0a0f00dc504dbc1a47ebdaa577f8ae19` | https://github.com/Tencent/rapidjson |
 | Python's `json` | `3.13` | the interpreter that runs `run.py`, which prints its full version | n/a |
+
+## TOML reference parsers
+
+What TOML's parser is compared with (`formats/toml/fuzz/`), fetched and built by
+`scripts/fetch-toml-refs.sh` into `formats/toml/fuzz/build/` (not committed). Git checks tomli and toml++
+against the commits. Cargo and Go check the other two against the `Cargo.lock` and `go.sum` in
+`formats/toml/fuzz/refs/`.
+
+| Item | Version | Commit or checksum | Source |
+|---|---|---|---|
+| tomli | `2.5.0` | `a2a578949199336ebc3884eeba4aede87da41ef2` | https://github.com/hukkin/tomli |
+| toml-rs (crate `toml`) | `1.2.3` | `26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073` | https://crates.io/crates/toml |
+| toml++ | `master` when pinned | `a83e36dcb7efcd5490f4e4382a37c3417a07db41` | https://github.com/marzer/tomlplusplus |
+| BurntSushi/toml | `v1.6.0` | `h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=` | https://github.com/BurntSushi/toml |
 
 ## lxml demo
 

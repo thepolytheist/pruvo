@@ -1,7 +1,7 @@
-//! The first stage: bytes to characters, equal to `pruvo_core::utf8::utf8_decode`.
+//! Bytes to characters, equal to `utf8::utf8_decode`: the first stage of JSON's parser and TOML's.
 
 #[cfg(verus_only)]
-use pruvo_core::utf8::*;
+use crate::utf8::*;
 use vstd::prelude::*;
 
 verus! {

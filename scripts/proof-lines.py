@@ -21,6 +21,9 @@ PARTS = [
     ("JSON spec, trusted", ["formats/json/spec/src/*.rs"]),
     ("JSON spec, interp", ["formats/json/spec/src/interp/**/*.rs"]),
     ("JSON parser", ["formats/json/parser/src/**/*.rs"]),
+    ("TOML spec, trusted", ["formats/toml/spec/src/*.rs"]),
+    ("TOML spec, interp", ["formats/toml/spec/src/interp/**/*.rs"]),
+    ("TOML parser", ["formats/toml/parser/src/**/*.rs"]),
 ]
 ITEM = re.compile(
     r"^( *)(?:(?:pub(?:\([a-z]+\))?|open|closed|broadcast|uninterp|#\[[^\]]*\])\s+)*(spec|proof)(?:\(checked\))?\s+fn\b",
