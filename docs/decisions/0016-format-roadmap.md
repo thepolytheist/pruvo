@@ -60,6 +60,9 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
    its 107 grammar rules, against JSON's 22, test whether the lower effort holds for a larger
    format. YAML first needs section 3's items 3 and 9. TOML's scope is in
    [formats/toml 0001](../../formats/toml/docs/0001-scope.md).
+   *Proposed 2026-12-28:* YAML's scope is in
+   [formats/yaml 0001](../../formats/yaml/docs/0001-scope.md). It would change when items 3 and 9 are
+   needed, as marked there.
 4. **HTML** after that, as its own decision, once the algorithm layer of section 3.2 exists. It
    is the strongest test of the claim that Pruvo is a discipline and not a grammar toolkit,
    because it reuses the method and tooling more than the spec machinery.
@@ -128,6 +131,8 @@ These are the changes the later formats need. Each says when it has to happen; t
    (`cp_with(a)`, decision 0004), but the matcher's tables are per start position. YAML needs
    them per position and indentation (`n`), bounded by the input, with the cost designed for it.
    This extends the depth tables of decision 0004 and the windows of 0015; its own decision.
+   *Proposed 2026-12-28:* no tables, since YAML has one implementation (item 11). What the core
+   lacks is combinators that see the text around a match.
 4. **Generic outcomes**, *at the split*: `Rule` and the verdict type become per format. XML,
    JSON, TOML and YAML accept, reject with a rule ID, or stop at a resource limit (XML's
    `ResourceLimit(Limit)`, decisions 0006 and 0008). A limit is not a rejection: it says nothing
@@ -164,6 +169,8 @@ These are the changes the later formats need. Each says when it has to happen; t
 9. **Resource bounds as a pattern**, *before YAML*: the expansion budget of decisions 0006 and
    0008 and T4a become a reusable pattern in `pruvo-core`. YAML's aliases need the same theorem;
    HTML needs bounds on nesting and on the adoption agency's loops.
+   *Proposed 2026-12-28:* before YAML's second milestone. In its first, an alias stays a reference,
+   so nothing expands.
 10. **Rules for agents per format**, *at the split*: `AGENTS.md` keeps the repository-wide rules
     (security boundary, ledger before spec changes, mutation checks, pins, ELI5 guides) and each
     format adds its own. "One `spec fn` per numbered production" is a grammar rule; HTML's is
