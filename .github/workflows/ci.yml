@@ -29,7 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.diff.outputs.rust }}
-      verus: ${{ steps.diff.outputs.verus }}
+      # What Verus verifies on a pull request (scripts/verus_ci.py): the crates but the XML parser,
+      # as `-p` flags, and whether the XML parser is one of them.
+      verus_crates: ${{ steps.diff.outputs.verus_crates }}
+      verus_xml_parser: ${{ steps.diff.outputs.verus_xml_parser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,14 +44,12 @@ jobs:
         run: |
           if [ "$EVENT" != pull_request ]; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
-            echo "verus=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # A failing diff fails this job, and then every job runs.
           list="$RUNNER_TEMP/changed"
           git diff -z --no-renames --name-only "$BASE" HEAD > "$list"
           rust=false
-          verus=false
           # Raw names (-z, no quoting) of both sides of every change (--no-renames: a moved file
           # counts where it left as well as where it landed). The names are never printed: a line
           # of the log that starts with `::` is a runner command.
@@ -61,18 +62,9 @@ jobs:
               docs/* | formats/*/docs/* | formats/*/ledger/* | *.md | LICENSE) ;;
               *) rust=true ;;
             esac
-            # Verus verifies the whole workspace: any Rust source of its crates, the manifests and
-            # Cargo configuration, the toolchain, the Verus installer and this workflow. fuzz/ is
-            # outside the workspace.
-            case "$f" in
-              formats/xml/fuzz/*) ;;
-              *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | .cargo/* | */.cargo/* \
-                | rust-toolchain | rust-toolchain.toml | scripts/install-verus.sh | .github/workflows/ci.yml)
-                verus=true ;;
-            esac
           done < "$list"
+          python3 scripts/verus_ci.py plan "$list" >> "$GITHUB_OUTPUT"
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
-          echo "verus=$verus" >> "$GITHUB_OUTPUT"
 
   lint:
     name: Format and lint
@@ -123,10 +115,12 @@ jobs:
           PRUVO_REQUIRE_JSON_SUITE: "1"
           PRUVO_REQUIRE_TOML_SUITE: "1"
 
-  verify:
-    name: Verify (Verus)
+  # Verus on main and manual runs: the whole workspace in one run, whatever changed. It runs on a
+  # pull request too if the job above failed, so a broken plan verifies everything, not nothing.
+  verify-all:
+    name: Verify (Verus), whole workspace
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.verus != 'false' }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,6 +135,95 @@ jobs:
       - run: scripts/install-verus.sh
       - run: echo "$PWD/.verus/verus-x86-linux" >> "$GITHUB_PATH"
       - run: cargo verus verify --workspace --locked
+
+  # Verus on a pull request: the crates it can affect, with everything they depend on, but for the
+  # XML parser, which the next job splits between runners.
+  verify-crates:
+    name: Verify (Verus), crates
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.verus_crates != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: verus
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .verus
+          key: verus-${{ hashFiles('scripts/install-verus.sh') }}
+      - run: scripts/install-verus.sh
+      - run: echo "$PWD/.verus/verus-x86-linux" >> "$GITHUB_PATH"
+      # Unquoted: a list of `-p` flags, made from the manifests' package names.
+      - run: cargo verus verify $CRATES --locked
+        env:
+          CRATES: ${{ needs.changes.outputs.verus_crates }}
+
+  # The XML parser's proofs, by module. `focus` leaves out what the parser depends on: the job above
+  # verifies those crates if the pull request can affect them, and main's run always does.
+  verify-xml-parser:
+    name: Verify (Verus), XML parser
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.verus_xml_parser == 'true' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: verus-xml-parser
+          save-if: ${{ strategy.job-index == 0 }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .verus
+          key: verus-${{ hashFiles('scripts/install-verus.sh') }}
+      - run: scripts/install-verus.sh
+      - run: echo "$PWD/.verus/verus-x86-linux" >> "$GITHUB_PATH"
+      - name: Verify this shard
+        env:
+          INDEX: ${{ strategy.job-index }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          package="$(python3 scripts/verus_ci.py package)"
+          shard="$(python3 scripts/verus_ci.py shard "$INDEX" "$TOTAL")"
+          # Unquoted: a list of flags.
+          cargo verus focus -p "$package" --locked -- $shard --output-json > "$RUNNER_TEMP/verus.json"
+          python3 scripts/verus_ci.py check "$RUNNER_TEMP/verus.json"
+
+  # One result for the jobs above: each that had to run succeeded.
+  verify:
+    name: Verify (Verus)
+    needs: [changes, verify-all, verify-crates, verify-xml-parser]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          EVENT: ${{ github.event_name }}
+          CHANGES: ${{ needs.changes.result }}
+          CRATES: ${{ needs.changes.outputs.verus_crates }}
+          XML_PARSER: ${{ needs.changes.outputs.verus_xml_parser }}
+          ALL_RESULT: ${{ needs.verify-all.result }}
+          CRATES_RESULT: ${{ needs.verify-crates.result }}
+          XML_PARSER_RESULT: ${{ needs.verify-xml-parser.result }}
+        run: |
+          if [ "$EVENT" != pull_request ] || [ "$CHANGES" != success ]; then
+            echo "Whole workspace: $ALL_RESULT"
+            [ "$ALL_RESULT" = success ]
+            exit
+          fi
+          echo "Crates (${CRATES:-none}): $CRATES_RESULT"
+          echo "XML parser ($XML_PARSER): $XML_PARSER_RESULT"
+          if [ -n "$CRATES" ]; then [ "$CRATES_RESULT" = success ]; fi
+          case "$XML_PARSER" in
+            true) [ "$XML_PARSER_RESULT" = success ] ;;
+            false) ;;
+            *) exit 1 ;;
+          esac
 
   test-suite:
     name: W3C test suite pin
