@@ -60,7 +60,7 @@ cargo fmt --all                         # format (CI runs cargo fmt --all --chec
 scripts/install-verus.sh                # install pinned Verus into .verus/ (x86_64 Linux)
 export PATH="$PWD/.verus/verus-x86-linux:$PATH"
 cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps (~25 s)
-cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI runs)
+cargo verus verify --workspace          # full check incl. vstd (~20 min; what CI runs on main)
 scripts/fetch-xmlts.sh                  # the W3C test suite, into formats/xml/oracle/xmlts/
 scripts/fetch-jsontestsuite.sh          # JSONTestSuite, into formats/json/JSONTestSuite/
 scripts/fetch-toml-test.sh              # toml-test, into formats/toml/toml-test/
@@ -87,10 +87,13 @@ Before you say a change is done, run `cargo fmt --all --check`, `cargo clippy` a
 makes wrong ([Keeping the docs current](#keeping-the-docs-current)). CI runs all of these plus `scripts/agent-ready.sh` on every push to `main`. On a
 pull request it skips what the change cannot affect: format, lint and tests when only
 documentation changed (Markdown, `docs/` and the formats' `docs/` and `ledger/`; `PINS.md`, `README.md`, the root `ELI5.md` and the directories
-`tests/pins.rs` scans still run them), and Verus unless a workspace crate's Rust source, a
-manifest, Cargo configuration, the toolchain file (either name), the Verus installer or
-`ci.yml` changed (the `changes` job in `.github/workflows/ci.yml`; a moved file counts on both
-sides). ClusterFuzzLite (`.github/workflows/cflite.yml`, built by `.clusterfuzzlite/`) fuzzes the
+`tests/pins.rs` scans still run them), and Verus on
+the crates the change cannot affect (`scripts/verus_ci.py`): a crate is verified if a file of it
+other than Markdown changed, or one it depends on is verified, and all are if a shared manifest,
+Cargo configuration, the toolchain file, the Verus installer, `ci.yml` or that script changed; a
+moved file counts on both sides. There it also splits the XML parser's proofs by module between
+four jobs, which leaves every proof's query as it is in a whole run; `main` verifies the whole
+workspace in one run. ClusterFuzzLite (`.github/workflows/cflite.yml`, built by `.clusterfuzzlite/`) fuzzes the
 `capi` and `preload` targets for ten minutes on a pull request that touches `core/` or
 XML's `spec/`, `parser/`, `ffi/`, `preload/` or `fuzz/mutation/`, and for an hour every day. The lxml demo (`.github/workflows/lxml.yml`) runs `scripts/lxml-demo.sh` every Wednesday
 and on demand, and fails when a new failure is untriaged or `formats/xml/docs/lxml.md` is out of date.
