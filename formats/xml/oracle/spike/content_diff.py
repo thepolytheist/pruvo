@@ -25,11 +25,11 @@ aside for it any more: the `CHAR_REFS` and `CHAR_REF_DTDS` cases test it, and de
 duplications in the random elements can break it too. Names have no colons (namespaces).
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/content_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/content_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, random, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 TOKENS = ["<a>", "</a>", "<a/>", "<b>", "</b>", "x", "&lt;", "&#65;", "<!--c-->",
           "<![CDATA[<]]>", "<?p?>", "<", "&", "]]>"]
 TAGS = ["<a b='1'>", "<a b='1' c=\"2\">", "<a b = '1' >", "<a\nb='1'\t>", "<a b=''>",

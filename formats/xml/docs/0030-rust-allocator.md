@@ -9,7 +9,7 @@
 ## Context
 
 1. **The 2× target is still far on two of three documents.** Through the C interface
-   (`bench/readmem.c`, `check`, one parse under callgrind) at thepolytheist/pruvo#250's head
+   (`formats/xml/bench/readmem.c`, `check`, one parse under callgrind) at thepolytheist/pruvo#250's head
    f5d48ab, in millions of instructions, and the median of `readmem time`'s runs:
 
    | document | libxml2 | pruvo | ratio | libxml2 wall | pruvo wall | ratio |
@@ -63,7 +63,7 @@
    of Rust's allocator unless `XML_PARSE_NODICT` is given. What a caller may `xmlFree` stays
    glibc's.)
 4. **Fuzzing builds keep the system allocator.** The `capi` and `preload` targets
-   (`fuzz/mutation/`, `.clusterfuzzlite/`) build `pruvo-ffi` with `default-features = false`, so
+   (`formats/xml/fuzz/mutation/`, `.clusterfuzzlite/`) build `pruvo-ffi` with `default-features = false`, so
    AddressSanitizer still sees every allocation. The spec, the parser and `pruvo-ffi-core` do
    not change, and neither does their testing.
 5. **Not the preload library.** `libpruvo_preload` is loaded into other programs, often with
@@ -76,10 +76,10 @@
    which its tests already do.
 7. **The trusted base names it.** Decision 0017's "the allocator" becomes "the allocator
    (glibc's `malloc` for the parser's own tests and the preload library, mimalloc for
-   `libpruvo_xml` and `pruvo-xmllint`)"; `ffi/README.md` and the `ffi/` and `cli/` rows of
+   `libpruvo_xml` and `pruvo-xmllint`)"; `formats/xml/ffi/README.md` and the `formats/xml/ffi/` and `formats/xml/cli/` rows of
    `AGENTS.md` say which allocator each artifact uses.
 8. **One PR.** The two features, the pins, the fuzz builds' `default-features = false`, the docs
-   of item 7, `docs/bench.md` regenerated, and this record's status set to accepted with the
+   of item 7, `formats/xml/docs/bench.md` regenerated, and this record's status set to accepted with the
    numbers measured again in an amendment.
 
 ## Alternatives considered
@@ -113,7 +113,7 @@
 
 ## Amendment (carried out, measured)
 
-Measured as context item 1 was, one parse of each benchmark document through `bench/readmem.c`
+Measured as context item 1 was, one parse of each benchmark document through `formats/xml/bench/readmem.c`
 (`check`) under callgrind, at the commit that carries out this record, in millions of
 instructions:
 
@@ -124,16 +124,16 @@ instructions:
 | entity-heavy | 123.6 | 516.8 | 487.2 | 3.94 |
 
 These are the numbers context item 5 measured. One departure from the decision: the benchmark's
-`bench_parse` (`ffi/core/examples/`, the parse-alone column of `docs/bench.md`) also uses
+`bench_parse` (`formats/xml/ffi/core/examples/`, the parse-alone column of `formats/xml/docs/bench.md`) also uses
 mimalloc, through a dev-dependency of `pruvo-ffi-core`, so that column stays the parse inside
-`libpruvo_xml`; `pruvo-ffi-core` itself and the preload library do not. `docs/bench.md` is
+`libpruvo_xml`; `pruvo-ffi-core` itself and the preload library do not. `formats/xml/docs/bench.md` is
 regenerated at this commit.
 
 A correction to the consequences: Rust's global allocator is private to `libpruvo_xml` for a C
 program that links it, but not for a Rust crate that depends on `pruvo-ffi` as a Rust library. With
 its default features that crate's whole program gets mimalloc, and one that declares its own
 global allocator fails to link; it depends on `pruvo-ffi` with `default-features = false`, as the
-fuzz crate does (`ffi/README.md`).
+fuzz crate does (`formats/xml/ffi/README.md`).
 
 On the entity-heavy document, 39% of the parse is one function, `entdecl::find_pos`, a binary
 search of the entities' names called about 400,000 times for 40,000 references: each reference

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seed corpus for the mutation fuzzer (plan §5.2: "seeded with the W3C suite").
 
-Writes the bytes of each W3C suite test in scope (`oracle/spike/xmlts_run.py`'s rules) into the
+Writes the bytes of each W3C suite test in scope (`formats/xml/oracle/spike/xmlts_run.py`'s rules) into the
 corpus directory, one file per distinct document, named by its SHA-256. Needs the suite fetched
 (`scripts/fetch-xmlts.sh`).
 
@@ -10,14 +10,14 @@ with `cargo build --release -p pruvo-oracle --example suite_check`). A document 
 longer than SECONDS on goes to the slow directory (default: corpus/slow next to this script)
 instead: libFuzzer stops at the first seed that exceeds its -timeout.
 
-Usage: python3 fuzz/mutation/seed.py [--limit SECONDS] [--slow DIR] [DIR]
+Usage: python3 formats/xml/fuzz/mutation/seed.py [--limit SECONDS] [--slow DIR] [DIR]
        (default DIR: corpus/bytes next to this script)
 """
 import argparse, hashlib, pathlib, subprocess, sys, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-sys.path.insert(0, str(ROOT / "oracle" / "spike"))
+ROOT = HERE.parents[3]
+sys.path.insert(0, str(HERE.parents[1] / "oracle" / "spike"))
 import xmlts_run as xr  # noqa: E402
 
 CHECKER = ROOT / "target" / "release" / "examples" / "suite_check"

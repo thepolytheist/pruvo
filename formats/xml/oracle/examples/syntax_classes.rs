@@ -1,7 +1,7 @@
 //! For every body over the alphabet `-`, `a`, `>`, `]` up to length 7, prints whether the
 //! verified checkers accept `<!--body-->` as a [15] Comment and `<![CDATA[body]]>` as an
 //! [18] CDSect. Output lines: `<body> <comment 0|1> <cdsect 0|1>`.
-//! Used by `oracle/spike/syntax_diff.py`.
+//! Used by `formats/xml/oracle/spike/syntax_diff.py`.
 
 use pruvo_spec::interp::cdata::is_cd_sect;
 use pruvo_spec::interp::comment::is_comment;

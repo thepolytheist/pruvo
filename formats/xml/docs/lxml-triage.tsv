@@ -1,5 +1,5 @@
 # Triage of lxml's tests that pass in the baseline and fail with libpruvo_preload (decision 0024,
-# item 6), read by scripts/lxml_report.py to write docs/lxml.md. One rule per line, four fields
+# item 6), read by scripts/lxml_report.py to write formats/xml/docs/lxml.md. One rule per line, four fields
 # separated by tabs: kind (test: a regex on the test's id; message: a regex on the last line of
 # its failure), pattern, category (out-of-scope, model, shim-gap, disagreement), reason. The first
 # rule that matches a test decides its category. Message rules come first: a refusal names its

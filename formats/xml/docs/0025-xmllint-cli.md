@@ -17,7 +17,7 @@
      libxml2's. But the preload depends on libxml2 2.15.4's struct layouts and runs only on
      Linux. A user needs that exact shared library, which few distributions ship yet, and our
      build of the preload.
-   - `oracle/examples/suite_check.rs`, which prints verdicts and canonical forms as hexadecimal
+   - `formats/xml/oracle/examples/suite_check.rs`, which prints verdicts and canonical forms as hexadecimal
      code points for the conformance harness. It is not meant for people.
 2. **The model already holds everything xmllint writes by default, except the DTD.** A
    `model::Document` has the XML declaration's version, encoding and standalone values, the
@@ -44,7 +44,7 @@
 
 ## Decision
 
-1. **A native binary, `pruvo-xmllint`, in a new workspace crate `cli/` (`pruvo-cli`).**
+1. **A native binary, `pruvo-xmllint`, in a new workspace crate `formats/xml/cli/` (`pruvo-cli`).**
    - Safe Rust, `#![forbid(unsafe_code)]`, with no libxml2 at build or run time.
    - It runs on any 64-bit platform Rust supports; `entry::parse_checked` refuses 32-bit ones,
      as it does for the C shim.
@@ -165,17 +165,17 @@
      values.
    - *Amended in PR 1, after review:* each allowance names its difference, which is undone on
      one side before the outputs are compared byte for byte, so any other difference still
-     fails; and `cli/tests/xmllint-verdicts.txt` records, for each pass, what became of every
+     fails; and `formats/xml/cli/tests/xmllint-verdicts.txt` records, for each pass, what became of every
      suite document (compared, accepted by one tool, by neither, or not compared because it
      loads something), so a document that leaves the comparison is named.
-7. **The preload route is documented, not replaced.** `ffi/README.md` says how to run the
+7. **The preload route is documented, not replaced.** `formats/xml/ffi/README.md` says how to run the
    pinned xmllint with the preload, and what differs. It is the route for xmllint's own output
    on the options the preload accepts, for those with libxml2 2.15.4.
 8. **In what order.**
    - PR 1: the crate, the gate, options, errors and exit status, the serializer, the comparison
      test and the round-trip check, with the README's "try it" section, the layout table and
      `ELI5.md`.
-   - PR 2: the `cli` fuzz target in ClusterFuzzLite. (`ffi/README.md`'s account of the
+   - PR 2: the `cli` fuzz target in ClusterFuzzLite. (`formats/xml/ffi/README.md`'s account of the
      preload route, item 7, moved into PR 1.)
 
 ## Alternatives considered
@@ -198,7 +198,7 @@
 
 ## Consequences
 
-- A new workspace crate `cli/`, outside the proofs. `AGENTS.md`'s layout table and the root
+- A new workspace crate `formats/xml/cli/`, outside the proofs. `AGENTS.md`'s layout table and the root
   `ELI5.md` describe it when it lands, and `scripts/check-parser.sh` does not cover it.
 - `scripts/fetch-libxml2.sh` also keeps the `xmllint` it builds, for item 6's test. That changes
   the script, not the pin.

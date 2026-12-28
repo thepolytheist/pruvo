@@ -65,10 +65,10 @@ Each constraint outside the grammar gets its own definition and an ID, such as
 ## Keep a traceability table
 
 One row per rule: the section of the standard, the definition, the ID, and the tests that exercise
-it. Pruvo's is [traceability.md](../traceability.md).
+it. Pruvo's is [traceability.md](../../formats/xml/docs/traceability.md).
 
 The table is most useful for what it shows is missing. Rows marked as not yet covered led to
-[ledger 0021](../../ledger/0021.md), where references inside default attribute values had escaped the
+[ledger 0021](../../formats/xml/ledger/0021.md), where references inside default attribute values had escaped the
 constraints on references.
 
 ## Keep the specification apart from its proofs

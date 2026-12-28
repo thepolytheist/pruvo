@@ -5,8 +5,8 @@ FROM gcr.io/oss-fuzz-base/base-builder-rust@sha256:541705229a909aa61d989856bd20f
 COPY . $SRC/pruvo
 WORKDIR $SRC/pruvo
 # Outside the repository's directory, in case the action mounts the checkout over it.
-RUN scripts/fetch-xmlts.sh && mv oracle/xmlts $SRC/xmlts
+RUN scripts/fetch-xmlts.sh && mv formats/xml/oracle/xmlts $SRC/xmlts
 # The pinned libxml2, built as a shared library, for the `preload` target (decision 0024).
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config
-RUN scripts/fetch-libxml2.sh && mv ffi/libxml2 $SRC/libxml2
+RUN scripts/fetch-libxml2.sh && mv formats/xml/ffi/libxml2 $SRC/libxml2
 COPY .clusterfuzzlite/build.sh $SRC/

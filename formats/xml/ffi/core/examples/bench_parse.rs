@@ -1,5 +1,5 @@
 //! The benchmark's verified-parse figure (decision 0026, item 1): `entry::parse_checked` alone,
-//! with the default budget, timed as `bench/readmem.c` times `xmlReadMemory` (two warm-up runs,
+//! with the default budget, timed as `formats/xml/bench/readmem.c` times `xmlReadMemory` (two warm-up runs,
 //! then at least 30 runs and a second). Prints `LABEL\tRUN\tNANOSECONDS` per run.
 //!
 //! `cargo run --release -p pruvo-ffi-core --example bench_parse -- LABEL FILE...`

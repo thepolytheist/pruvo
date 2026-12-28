@@ -5,42 +5,43 @@ Pruvo is a precise, machine-checked description of what XML 1.0 says, so that "i
 
 ## Where it fits
 
-The project is built in layers, each checked against the one before:
+XML, the first format, is built in layers, each checked against the one before. All of them live in
+`formats/xml/`:
 
-- **The spec** ([`spec/src/`](spec/src/ELI5.md)) writes the XML 1.0 rules down in Verus, a
+- **The spec** ([`formats/xml/spec/src/`](formats/xml/spec/src/ELI5.md)) writes the XML 1.0 rules down in Verus, a
   Rust dialect whose proofs a computer checks. This is the part everyone has to trust, so a
   human reviews every change to it against the W3C text.
-- **The checkers** ([`spec/src/interp/`](spec/src/interp/ELI5.md)) are ordinary Rust
+- **The checkers** ([`formats/xml/spec/src/interp/`](formats/xml/spec/src/interp/ELI5.md)) are ordinary Rust
   functions that answer the spec's questions for an actual input. Each one is proven to give
   exactly the spec's answer, so you can run the spec like a program.
-- **The oracle** ([`oracle/`](oracle/ELI5.md)) runs those checkers against the official W3C
+- **The oracle** ([`formats/xml/oracle/`](formats/xml/oracle/ELI5.md)) runs those checkers against the official W3C
   test suite and against three widely used parsers (libxml2, expat, Xerces-C). Every
-  disagreement is written up in [`ledger/`](ledger/README.md) and given a cause.
-- **The parser** (`parser/`) is the fast version, proven to give the spec's answer for every
-  input within its size limits ([decision 0022](docs/decisions/0022-parse-sizes.md)) and to do no
+  disagreement is written up in [`formats/xml/ledger/`](formats/xml/ledger/README.md) and given a cause.
+- **The parser** (`formats/xml/parser/`) is the fast version, proven to give the spec's answer for every
+  input within its size limits ([decision 0022](formats/xml/docs/0022-parse-sizes.md)) and to do no
   more work than a stated bound. The next section walks through it.
 - **The ways in** let ordinary programs use the parser. No proof covers this code, so it is kept
   small and tested against the real libxml2:
-  - `ffi/` is a C interface that looks like libxml2's ([`ffi/README.md`](ffi/README.md)). C
+  - `formats/xml/ffi/` is a C interface that looks like libxml2's ([`formats/xml/ffi/README.md`](formats/xml/ffi/README.md)). C
     programs call `xmlReadMemory` and get libxml2's own structs back. Every call goes through a
-    gate (`ffi/core/src/entry.rs`) that refuses inputs over the size limits.
-  - `preload/` is for programs that need all of libxml2, such as lxml. Loaded with `LD_PRELOAD`,
+    gate (`formats/xml/ffi/core/src/entry.rs`) that refuses inputs over the size limits.
+  - `formats/xml/preload/` is for programs that need all of libxml2, such as lxml. Loaded with `LD_PRELOAD`,
     it takes over the functions that read an XML document and hands libxml2 the verified parser's
     answer, from which libxml2 builds its tree. HTML still goes to libxml2's own parser.
-  - `cli/` is `pruvo-xmllint`, a command line that takes xmllint's options and uses no libxml2 at
+  - `formats/xml/cli/` is `pruvo-xmllint`, a command line that takes xmllint's options and uses no libxml2 at
     all. It writes the document back out or names the rule it breaks.
-- **Other formats** (`formats/`) apply the same method again, starting with JSON. What the formats
-  share lives in `core/`.
+- **Other formats** (next to XML's, in `formats/`) apply the same method again, starting with JSON.
+  What the formats share lives in `core/`.
 
 Data flows one way: a document's bytes go in, and the answer comes out as the document's content,
-the ID of the exact rule that was broken (see `spec/src/rules.rs`), or "over the resource limit".
-The spec's whole answer is `spec_bytes_result` (`spec/src/outcome.rs`). Its checker is
-`bytes_result`, and the parser's version is `parse` (`parser/src/parse.rs`).
+the ID of the exact rule that was broken (see `formats/xml/spec/src/rules.rs`), or "over the resource limit".
+The spec's whole answer is `spec_bytes_result` (`formats/xml/spec/src/outcome.rs`). Its checker is
+`bytes_result`, and the parser's version is `parse` (`formats/xml/parser/src/parse.rs`).
 
 ## How the parser works
 
 The parser reads the whole document in memory and works in stages
-([decision 0018](docs/decisions/0018-parser-architecture.md)). `parser/src/parse.rs` runs them in
+([decision 0018](formats/xml/docs/0018-parser-architecture.md)). `formats/xml/parser/src/parse.rs` runs them in
 order:
 
 1. **Decode** (`decode.rs`, `decl.rs`): bytes become characters.
@@ -57,7 +58,7 @@ order:
 
 Nesting is kept on a list the parser manages itself where depth could be an attacker's choice
 (`bindstack.rs`, `pwalk.rs`), so deep nesting there cannot run the program out of stack. Each
-file's top comment says what it proves, and the `parser/` row of [`AGENTS.md`](AGENTS.md) lists
+file's top comment says what it proves, and the `formats/xml/parser/` row of [`formats/xml/AGENTS.md`](formats/xml/AGENTS.md) lists
 them all.
 
 ## What's inside
@@ -67,12 +68,30 @@ them all.
   YAML (`src/context.rs`), how UTF-8 bytes become characters (`src/utf8.rs`), all trusted
   like the spec, and the generic matcher and lemmas that
   checkers are built from (`src/interp/`). `pruvo-spec` passes them on under its own paths.
-- `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
-  in `tests/`.
-- `oracle/`: the comparison harness and the Docker builds of the other parsers.
-- `ledger/`: one file per disagreement between the spec, the test suite and the other
-  parsers, each with exactly one classification.
-- `formats/`: the formats after XML. First JSON: what it covers
+- `formats/xml/`: XML, laid out like every other format, with more ways in:
+  - `spec/`: the `pruvo-spec` crate. Definitions and checkers in `src/`, example-based tests
+    in `tests/`.
+  - `oracle/`: the comparison harness and the Docker builds of the other parsers.
+  - `ledger/`: one file per disagreement between the spec, the test suite and the other
+    parsers, each with exactly one classification.
+  - `bench/`: the documents and the small C program that `scripts/bench.sh` uses to time Pruvo
+    against libxml2. The results are in [`formats/xml/docs/bench.md`](formats/xml/docs/bench.md).
+  - `fuzz/`: differential fuzzing. A generator writes random documents from the XML grammar, the
+    spec and the three reference parsers each answer, and every disagreement is shrunk and
+    written up for a person to triage into the ledger ([`formats/xml/fuzz/README.md`](formats/xml/fuzz/README.md)). A
+    second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
+    in the spec's checker (and any that crash it or take too long); those inputs then go through
+    the same comparison. The same fuzzer also feeds documents to the C interface under AddressSanitizer,
+    looking for memory errors no proof rules out there, and does the same for the
+    preload library, checking its trees' names against libxml2's own; ClusterFuzzLite runs both in CI, on each pull request that touches code it reaches and for an hour every day
+    (`.clusterfuzzlite/`).
+  - `parser/`: the verified parser (above). What is proven about it is stated in
+    `src/theorems.rs` ([decision 0017](formats/xml/docs/0017-phase3-theorems.md)).
+  - `ffi/`, `preload/` and `cli/`: the ways in (above).
+  - `docs/`: XML's own decision records, the conformance, lxml and benchmark reports, and
+    [`traceability.md`](formats/xml/docs/traceability.md), which maps each W3C rule to the code that
+    encodes it.
+- `formats/json/`, `formats/toml/` and `formats/yaml/`: the formats after XML. First JSON: what it covers
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
   `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
@@ -82,32 +101,18 @@ them all.
   parser will have to prove ([`0002-theorems.md`](formats/yaml/docs/0002-theorems.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
-  `decisions/` (numbered design records that the code cites as "decision 0012"), and
-  [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that
-  encodes it.
+  and `decisions/`, the numbered design records that several formats share. A record about one format
+  is in that format's `docs/`. XML's share one numbering with these, so the code can cite
+  "decision 0012" wherever it is.
 - `src/`: the `pruvo` crate, which only re-exports the spec for now.
 - `tests/`: checks on the repository itself. `pins.rs` fails if a pinned version or
   checksum differs from [`PINS.md`](PINS.md). `layout.rs` fails if a directory is missing
   from the README's layout table or from this guide.
 - `scripts/`: installers for the pinned Verus, test suites (W3C, JSON and TOML), libxml2 and
   JSON's and TOML's reference parsers; the lxml demo, which
-  runs lxml's own tests on the verified parser and writes [`docs/lxml.md`](docs/lxml.md); the
+  runs lxml's own tests on the verified parser and writes [`formats/xml/docs/lxml.md`](formats/xml/docs/lxml.md); the
   benchmarks; the agent-readiness check; the parser's crate checks (`check-parser.sh`);
   and a count of spec and proof lines (`proof-lines.py`).
-- `bench/`: the documents and the small C program that `scripts/bench.sh` uses to time Pruvo
-  against libxml2. The results are in [`docs/bench.md`](docs/bench.md).
-- `fuzz/`: differential fuzzing. A generator writes random documents from the XML grammar, the
-  spec and the three reference parsers each answer, and every disagreement is shrunk and
-  written up for a person to triage into the ledger ([`fuzz/README.md`](fuzz/README.md)). A
-  second fuzzer, libFuzzer, mutates the W3C suite's documents to find inputs that reach new code
-  in the spec's checker (and any that crash it or take too long); those inputs then go through
-  the same comparison. The same fuzzer also feeds documents to the C interface under AddressSanitizer,
-  looking for memory errors no proof rules out there, and does the same for the
-  preload library, checking its trees' names against libxml2's own; ClusterFuzzLite runs both in CI, on each pull request that touches code it reaches and for an hour every day
-  (`.clusterfuzzlite/`).
-- `parser/`: the verified parser (above). What is proven about it is stated in
-  `src/theorems.rs` ([decision 0017](docs/decisions/0017-phase3-theorems.md)).
-- `ffi/`, `preload/` and `cli/`: the ways in (above).
 
 ## Gotchas
 

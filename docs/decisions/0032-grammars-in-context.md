@@ -14,7 +14,7 @@ string. That was enough for XML, JSON and TOML. YAML 1.2.2 §4.1 has five notati
 Section 3 of YAML's scope record adds more lookaheads, to leave each text one reading.
 
 YAML's productions also need a trace, as XML's entity expansion does ([decision
-0006](0006-entity-expansion.md)): what a scalar's text is depends on which production matched each
+0006](../../formats/xml/docs/0006-entity-expansion.md)): what a scalar's text is depends on which production matched each
 character, and a tree has to come out.
 
 ## Decision

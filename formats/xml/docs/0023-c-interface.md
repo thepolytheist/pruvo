@@ -5,8 +5,8 @@
   amended on 2026-12-27: the names of nodes and attributes are shared, and `XML_PARSE_NODICT` is
   honored (see [the amendment](#amendment-shared-names)).
 - **Date:** 2026-12-22
-- **Plan step:** Phase 4, step 1 (plan §7): the C ABI subset in `ffi/`. Its first part, the
-  size-checking gate in front of `parse` (`ffi/src/entry.rs`, decision 0022), is merged; this
+- **Plan step:** Phase 4, step 1 (plan §7): the C ABI subset in `formats/xml/ffi/`. Its first part, the
+  size-checking gate in front of `parse` (`formats/xml/ffi/src/entry.rs`, decision 0022), is merged; this
   record fixes the C functions and the tree they return, before any of them is written.
 
 ## Context
@@ -81,7 +81,7 @@ version's, read from its headers.
    no CDATA nodes. It has no DTD node (`intSubset` is null) and no line numbers. These are
    differences, not errors: a caller that passes options `0` gets the expanded tree. The ABI tests
    compare against libxml2 run with `NOENT | NOCDATA`, and the differences are documented in
-   `ffi/README.md` and in the lxml results (plan §7, step 3).
+   `formats/xml/ffi/README.md` and in the lxml results (plan §7, step 3).
 
 4. **Options are honored, accepted as having nothing to do, or refused.** Every bit of the
    `options` argument falls in one class:
@@ -144,11 +144,11 @@ version's, read from its headers.
    cannot overflow the stack. No `xmlDict` is used. As amended, the tree lives in blocks that are the
    document's, with each name shared by the nodes that repeat it, unless `XML_PARSE_NODICT` is given.
 
-9. **`unsafe` lives in one module.** `ffi/src/capi/` holds every `extern "C"` function, every
+9. **`unsafe` lives in one module.** `formats/xml/ffi/src/capi/` holds every `extern "C"` function, every
    `#[repr(C)]` struct and every raw pointer. The crate stays `#![deny(unsafe_code)]`, with
    `#[allow(unsafe_code)]` on that module alone; the module is
    `#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]`, so every `unsafe` block
-   carries a `// SAFETY:` comment. The tree is built in safe Rust first (`ffi/src/tree.rs`, owned
+   carries a `// SAFETY:` comment. The tree is built in safe Rust first (`formats/xml/ffi/src/tree.rs`, owned
    nodes) and only then moved into `malloc`ed C structs. A panic never crosses the boundary: each
    entry point runs under `catch_unwind` and reports `XML_ERR_INTERNAL_ERROR`.
 
@@ -189,7 +189,7 @@ version's, read from its headers.
 
 ## Consequences
 
-- `ffi/` gains `src/tree.rs` (the safe tree built from `DocumentX`), `src/capi/` (structs,
+- `formats/xml/ffi/` gains `src/tree.rs` (the safe tree built from `DocumentX`), `src/capi/` (structs,
   entry points, errors, allocator) and `tests/` with C programs built by `build.rs` or a script
   against the pinned libxml2 headers. Fetching those headers reuses the pinned tarball and its
   checksum from `PINS.md`; no new pin.
@@ -198,7 +198,7 @@ version's, read from its headers.
   `NOENT | NOCDATA` and under the shim, over the W3C suite's accepted documents.
 - The fuzz targets of plan §7 step 6 call the C entry points, not only `parse`, so the trusted
   conversion and freeing code is fuzzed, under AddressSanitizer.
-- `AGENTS.md`'s `ffi/` row and the root `ELI5.md` describe the C interface when it lands.
+- `AGENTS.md`'s `formats/xml/ffi/` row and the root `ELI5.md` describe the C interface when it lands.
 - A later record lists what lxml needs beyond item 11.
 
 ## Amendment: shared names
@@ -209,7 +209,7 @@ about 99,000 of 148,000. By default libxml2 keeps each name once, in the documen
 now the shim shares names too:
 
 - The names of elements, attributes and PIs belong to the document. It keeps a list of them after
-  its `xmlDoc` (`ShimDoc` in `ffi/src/capi/store.rs`), and `xmlFreeDoc` frees the list. The names
+  its `xmlDoc` (`ShimDoc` in `formats/xml/ffi/src/capi/store.rs`), and `xmlFreeDoc` frees the list. The names
   `"text"` and `"comment"` are static, as in libxml2.
 - A name is looked for among the last ones seen, one in each of 64 slots, and allocated again when it
   is not there. So two nodes with the same name may have different pointers, and a caller compares
@@ -229,7 +229,7 @@ third with the order in which `free` had left the blocks (sharing a few more str
 `ns-10m` 35% slower, with the same number of instructions). So, by default:
 
 - The tree's nodes, attributes, `xmlNs` and strings are carved in order out of a few blocks listed
-  after the `xmlDoc` (`ShimDoc` and `Store` in `ffi/src/capi/store.rs`). The first block is 2 KB,
+  after the `xmlDoc` (`ShimDoc` and `Store` in `formats/xml/ffi/src/capi/store.rs`). The first block is 2 KB,
   each further one twice the size of the one before, up to 1 MB, and a long string has a block of its
   own. `xmlFreeDoc` frees the blocks and does not visit the tree.
 - The blocks come from Rust's allocator (decision 0030), since only the shim frees them.

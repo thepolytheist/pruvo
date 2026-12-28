@@ -1,7 +1,7 @@
 //! Reads one candidate per line on stdin: a prolog, a tab, and the internal subset inside it
 //! (or `-` if it has none), and prints `1` if the verified checkers accept the prolog as a
 //! [22] prolog and its internal subset satisfies WFC PEs in Internal Subset, else `0`. Used by
-//! `oracle/spike/dtd_diff.py`.
+//! `formats/xml/oracle/spike/dtd_diff.py`.
 
 use pruvo_spec::interp::dtd::check_int_subset;
 use pruvo_spec::interp::prolog::is_prolog;

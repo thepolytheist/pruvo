@@ -1,10 +1,10 @@
 # 0031: `Unsupported`, an outcome for documents v1 cannot judge
 
 - **Status:** Accepted (thepolytheist, 2026-12-27). Carried out with
-  [ledger 0067](../../ledger/0067.md).
+  [ledger 0067](../ledger/0067.md).
 - **Date:** 2026-12-27
 - **Plan step:** before results are published (gate G2, plan §5). Settles the open points of ledgers
-  [0032](../../ledger/0032.md) and [0055](../../ledger/0055.md). Amends point 5 of [decision
+  [0032](../ledger/0032.md) and [0055](../ledger/0055.md). Amends point 5 of [decision
   0012](0012-document-tree.md), point 6 of [decision 0014](0014-encoding-layer.md), and the statement
   of T7 in [decision 0017](0017-phase3-theorems.md).
 
@@ -99,9 +99,9 @@ One PR, since `Outcome` and `OutcomeX` are matched without a wildcard in every c
 the ledger entry; `model::Outcome`, `rejected`, `spec_document_result` and `spec_bytes_result`; the
 checkers and `outcome_ok`; `t7_classes`; the parser and its proofs; the C interface, the preload
 library, `pruvo-xmllint` and the harness; and the docs that describe the outcome (plan §4 and §5.1,
-decisions 0012, 0014 and 0017, `docs/traceability.md`).
+decisions 0012, 0014 and 0017, `formats/xml/docs/traceability.md`).
 
-`docs/conformance.md` is regenerated from a suite run, not edited.
+`formats/xml/docs/conformance.md` is regenerated from a suite run, not edited.
 
 ## Points to check in review
 

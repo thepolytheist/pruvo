@@ -1,7 +1,7 @@
 //! Reads one file path per line on stdin and prints, per file, the outcome of the verified
 //! `check_expansion` with an unlimited budget and, for a document within it, the smallest
 //! depth, count and size limits it fits within (`spec_expansion_result`, decision 0006).
-//! Used by `oracle/spike/budget_survey.py` to choose the default budget.
+//! Used by `formats/xml/oracle/spike/budget_survey.py` to choose the default budget.
 //!
 //! Output: `path<TAB>outcome<TAB>depth<TAB>count<TAB>size<TAB>default`, the last the outcome
 //! with `DEFAULT_BUDGET`, with `-` for the measures of a

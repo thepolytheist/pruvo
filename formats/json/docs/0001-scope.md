@@ -123,4 +123,4 @@ record. An extension is rejected as `JSON-TEXT`.
 ## Consequences
 
 - The suite and the reference parsers are pinned in `PINS.md` by the PRs that first use them.
-- JSON's ledger is `formats/json/ledger/`, numbered from 0001, with the classes of `ledger/`.
+- JSON's ledger is `formats/json/ledger/`, numbered from 0001, with the classes of `formats/xml/ledger/`.

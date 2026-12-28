@@ -14,7 +14,7 @@
    (`pruvo_ffi_core::tree::build`), its move into `malloc`ed C structs (`capi::build::doc_to_c`)
    and the frees.
 2. **A third of the C interface's work is after the parse.** Under callgrind, one parse of each
-   benchmark document through `bench/readmem.c` (its `check` mode) at
+   benchmark document through `formats/xml/bench/readmem.c` (its `check` mode) at
    commit 39877e3 (thepolytheist/pruvo#244), in millions of instructions:
 
    | document | libxml2 | pruvo | `parse_checked` | `tree::build` | `doc_to_c` | model's drop | `xmlFreeDoc` |
@@ -30,7 +30,7 @@
    ASCII fast path for `tree::chars` saved under 3 M: the cost is the allocations, not the
    encoding.
 4. **Item 9 of decision 0023 asks for the Rust tree.** "The tree is built in safe Rust first
-   (`ffi/src/tree.rs`, owned nodes) and only then moved into `malloc`ed C structs." Its reason
+   (`formats/xml/ffi/src/tree.rs`, owned nodes) and only then moved into `malloc`ed C structs." Its reason
    is that the tree's logic (the namespace references, the defaulted attributes left out without
    `XML_PARSE_DTDATTR`, the checks on the model's invariants) stays out of `unsafe` code. That
    reason holds; the owned tree is one way to keep it, not the only one.
@@ -65,13 +65,13 @@
    allocations and links the C structs." The rest of item 9 (`unsafe` in `capi/` alone, a
    `SAFETY` comment on every `unsafe` block, `catch_unwind` at each entry point) stays.
 5. **Nothing else of decision 0023 changes.** The mapping of item 2 is the same: the trees are
-   compared as they are now, by the ABI tests against libxml2 (`ffi/tests/c_abi.rs`), with and
+   compared as they are now, by the ABI tests against libxml2 (`formats/xml/ffi/tests/c_abi.rs`), with and
    without the preload library, and the `capi` fuzz target runs the new sink under
    AddressSanitizer.
 6. **Two PRs.** PR 1: the walk and the sink trait in `pruvo_ffi_core`, with `tree::build` on
    it, and a test that the old and the new `build` give equal trees over the W3C suite's
    accepted documents and the benchmark corpus. PR 2: `capi`'s sink, `doc_to_c` replaced, the
-   numbers of context item 2 measured again, and `docs/bench.md` regenerated.
+   numbers of context item 2 measured again, and `formats/xml/docs/bench.md` regenerated.
 
 ## Alternatives considered
 
@@ -94,14 +94,14 @@
   namespace-heavy document about 270 M fewer (3.4 times), on the entity-heavy one about 60 M
   fewer (4.0 times). The rest of the gap is in the verified parse, where speed work goes next;
   this record alone does not reach the target.
-- `ffi/README.md`, `AGENTS.md`'s `ffi/` row and the root `ELI5.md` describe the walk and the
+- `formats/xml/ffi/README.md`, `AGENTS.md`'s `formats/xml/ffi/` row and the root `ELI5.md` describe the walk and the
   sink in PR 2, and decision 0023's status line points here.
 - The trusted code is about as large as now: the sink replaces `doc_to_c`'s walk of the owned
   tree, and `tree::build` becomes the second sink.
 
 ## Amendment (PR 2, measured)
 
-Measured as context item 2 was, one parse of each benchmark document through `bench/readmem.c`
+Measured as context item 2 was, one parse of each benchmark document through `formats/xml/bench/readmem.c`
 (`check`), in millions of instructions:
 
 | document | libxml2 | before (commit 39877e3) | after PR 1 | after PR 2 | after / libxml2 |
@@ -115,5 +115,5 @@ The large document gains 151 M, not the 200 M estimated, because most of what is
 attribute, a `malloc` per string (each text node's and attribute value's `"text"` name among
 them, which libxml2 shares as a constant and this shim, by item 8 of decision 0023, does not).
 The encoding of ASCII strings into their allocations is a copy of the code points' low bytes.
-`docs/bench.md` is regenerated at this PR's commit; its earlier run was at db8f6bb, before
+`formats/xml/docs/bench.md` is regenerated at this PR's commit; its earlier run was at db8f6bb, before
 thepolytheist/pruvo#242 to #246, so its change is not this record's alone.

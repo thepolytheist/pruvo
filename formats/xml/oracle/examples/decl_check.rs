@@ -1,6 +1,6 @@
 //! Reads one candidate markup declaration per line on stdin and prints `1` if the verified
 //! checkers accept it as a [70] EntityDecl or a [82] NotationDecl, else `0`. Used by
-//! `oracle/spike/decl_diff.py`.
+//! `formats/xml/oracle/spike/decl_diff.py`.
 
 use pruvo_spec::interp::entity_decl::is_entity_decl;
 use pruvo_spec::interp::notation::is_notation_decl;

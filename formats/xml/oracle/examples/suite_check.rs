@@ -12,7 +12,7 @@
 //! expansion budget, the namespace name rules, `OUT-OF-SCOPE-UNREAD-ENTITY`, the budget over the
 //! tree and the namespace constraints (decision 0012, point 7). The input is the document's bytes
 //! as they are, so the spec, not the harness, decides what they encode. Used by
-//! `oracle/spike/xmlts_run.py`, `oracle/spike/canon_diff.py` and `fuzz/grammar/workers.py`.
+//! `formats/xml/oracle/spike/xmlts_run.py`, `formats/xml/oracle/spike/canon_diff.py` and `formats/xml/fuzz/grammar/workers.py`.
 
 use pruvo_spec::expansion::DEFAULT_BUDGET;
 use pruvo_spec::interp::canonical::canonical_x;

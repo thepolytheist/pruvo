@@ -88,7 +88,7 @@ become ledger entries in PR 4.
 
 ## Decision (proposed)
 
-**1. Namespace well-formedness is a layer over XML 1.0.** A new module, `spec/src/namespaces.rs`,
+**1. Namespace well-formedness is a layer over XML 1.0.** A new module, `formats/xml/spec/src/namespaces.rs`,
 holds:
 
 - the NS productions [1] to [4] and [7] to [11] as grammar combinators (decision 0003), named

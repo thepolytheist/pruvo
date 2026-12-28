@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The crate checks for T1 to T3 (decision 0017, "T1 to T3"; decision 0018, step 1): fail unless
-# the code of parser/src, comments aside (line and nested block comments),
+# the code of formats/xml/parser/src, comments aside (line and nested block comments),
 #   1. keeps #![forbid(unsafe_code)] at the crate root of lib.rs (T1, with Verus's bounds and
 #      overflow checks);
 #   2. has no assume, admit, external_body, external or assume_specification outside ALLOW below;
@@ -8,14 +8,14 @@
 #      a decreases clause that Verus checks (T3);
 #   4. has no unwrap, expect, panic! or unreachable! (T2; indexing and arithmetic are checked by
 #      Verus itself);
-#   5. reads no source from outside parser/src (#[path], include!) and has no symlinks, so the
+#   5. reads no source from outside formats/xml/parser/src (#[path], include!) and has no symlinks, so the
 #      files scanned are the files compiled.
 # Decision 0017's last check, cargo verus verify --workspace, is CI's Verus job.
-# Usage: scripts/check-parser.sh [dir]   (dir defaults to parser/src)
+# Usage: scripts/check-parser.sh [dir]   (dir defaults to formats/xml/parser/src)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dir="${1:-$root/parser/src}"
+dir="${1:-$root/formats/xml/parser/src}"
 
 # Exceptions to check 2, as "file:pattern" lines. Decision 0017 keeps this list; it is empty.
 ALLOW=()
@@ -149,7 +149,7 @@ while True:
 '
 }
 
-# The crate root is parser/src/lib.rs only while the manifest does not choose another.
+# The crate root is formats/xml/parser/src/lib.rs only while the manifest does not choose another.
 manifest="$(dirname "$dir")/Cargo.toml"
 # Read as TOML, so every spelling of the table ([lib], [ lib ], ["lib"], lib.path = ...) is seen.
 if [[ -f "$manifest" ]]; then

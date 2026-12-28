@@ -32,7 +32,7 @@
    Every element of a document with no namespace declarations has the same one binding in scope:
    `xml`, to its 36-character URI. So the parser allocates and frees that URI once per element.
    Nearly every element of any document has the same bindings in scope as its parent.
-3. **What reads the model.** `ffi/core/src/tree.rs` builds the libxml2-shaped tree from
+3. **What reads the model.** `formats/xml/ffi/core/src/tree.rs` builds the libxml2-shaped tree from
    `DocumentX`. It reads the names, attributes and declarations and ignores the bindings in scope.
    The preload library and `pruvo-xmllint` read that tree, not `DocumentX`. The theorems read
    `DocumentX` through `interp::outcome::outcome_ok`, which holds when
@@ -63,7 +63,7 @@
    length. T4b charges the accepted document's size, `out`, on the spec's `model::Document`, so the
    namespace stage still fits in the same bound with room to spare.
 5. **The readers change little.** `tree.rs` and the tests that build models by hand
-   (`ffi/tests/tree.rs` and the parser's and spec's tests) read through the `Rc` or wrap values in
+   (`formats/xml/ffi/tests/tree.rs` and the parser's and spec's tests) read through the `Rc` or wrap values in
    one. The model is not sent between threads: the preload library and `pruvo-xmllint` build
    libxml2's tree from it on the thread that parsed. So `Rc` being `!Send` costs nothing.
 6. **In what order.**
@@ -71,7 +71,7 @@
    - PR 2: the two fields, namespace processing (`nsscope.rs`, `nsproc.rs`) and the interp checker
      that builds them, the proofs that follow, and the readers. Then the profile is measured
      again.
-   - PR 3: `docs/bench.md` regenerated, and whether local names and the tree walk's copies need the
+   - PR 3: `formats/xml/docs/bench.md` regenerated, and whether local names and the tree walk's copies need the
      same treatment.
 
 ## Alternatives considered
@@ -93,7 +93,7 @@
   code that reads them is mostly unchanged, since `Rc` dereferences to the value.
 - The model a caller holds is smaller, and freeing it is cheaper. Callers of `pruvo-ffi-core`
   read the same tree as before.
-- AGENTS.md's layout rows for `parser/` and `ffi/` describe the sharing when PR 2 lands.
+- AGENTS.md's layout rows for `formats/xml/parser/` and `formats/xml/ffi/` describe the sharing when PR 2 lands.
 
 ## Amendments
 
@@ -110,7 +110,7 @@
   Under callgrind, the large document fell from 0.889 to 0.753 billion instructions, and
   namespace processing from 208 to 109 million. The ns document fell from 1.32 to 1.25 billion,
   and the entity document from 0.50 to 0.47 billion.
-- **PR 3 folded into PR 2.** `docs/bench.md` and `docs/bench.tsv` are regenerated in PR 2. Whether
+- **PR 3 folded into PR 2.** `formats/xml/docs/bench.md` and `formats/xml/docs/bench.tsv` are regenerated in PR 2. Whether
   local names and the tree walk's copies need the same treatment is left to a later profile: the
   cascade (261 million instructions on the large document) and the tree walk (186 million) now
   cost more than namespace processing.

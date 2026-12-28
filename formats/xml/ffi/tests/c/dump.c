@@ -1,6 +1,6 @@
 /*
  * Dumps what a C caller sees of each document: compiled once against libxml2 and once against
- * libpruvo_xml (ffi/tests/c_abi.rs), and the outputs compared. Reads file names, one per line,
+ * libpruvo_xml (formats/xml/ffi/tests/c_abi.rs), and the outputs compared. Reads file names, one per line,
  * from stdin; parses each with argv[1] as options; prints "== name", then "REJECT" or the tree
  * and, for every element, the accessors' results. DTD nodes, which the shim does not build
  * (decision 0023, item 3), are skipped. libxml2 prints its errors to stderr.
@@ -82,7 +82,7 @@ static void dump(xmlDocPtr d, xmlNodePtr n, int depth) {
 
 #ifdef DUMP_MODES
 /*
- * Built against libxml2 only (ffi/tests/c_abi.rs, decision 0024, item 7): argv[2] reads each
+ * Built against libxml2 only (formats/xml/ffi/tests/c_abi.rs, decision 0024, item 7): argv[2] reads each
  * document another way, as lxml does, so the preload library's other entry points are compared
  * too. "io": xmlCtxtReadIO over the open file. "push": a push context, the first 4 bytes passed
  * to xmlCtxtResetPush, the rest to xmlParseChunk 7 bytes at a time.

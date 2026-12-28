@@ -1,4 +1,4 @@
-//! Checkers for normalization (`spec/src/normalize.rs`, decision 0012, points 1 and 2).
+//! Checkers for normalization (`formats/xml/spec/src/normalize.rs`, decision 0012, points 1 and 2).
 //!
 //! `le_norm_of` and `att_collapse_of` compute `le_norm` and `att_collapse`. `att_norm_of`
 //! computes the normalized value of an attribute (`att_norm`) by a scanner over the value and,

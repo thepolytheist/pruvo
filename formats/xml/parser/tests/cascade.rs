@@ -177,7 +177,7 @@ fn w3c_suite() {
 /// Every mutation-corpus input up to 2 KiB, under the larger budget. The corpus is local, so this runs
 /// only with `--ignored`; see `common::corpus_files`.
 #[test]
-#[ignore = "needs the local mutation corpus (fuzz/mutation/corpus/bytes)"]
+#[ignore = "needs the local mutation corpus (formats/xml/fuzz/mutation/corpus/bytes)"]
 fn mutation_corpus() {
     let Some(files) = common::corpus_files(2048) else {
         return;

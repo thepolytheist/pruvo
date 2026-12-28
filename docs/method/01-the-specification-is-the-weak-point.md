@@ -19,7 +19,7 @@ specification compared tag names only in the document as written, not in the tex
 bring in. The proof held, and it was a proof of the wrong thing.
 
 A fuzzer found it by comparing Pruvo with the three parsers
-([ledger 0042](../../ledger/0042.md)). No test in the part of the W3C suite that Pruvo runs covers it.
+([ledger 0042](../../formats/xml/ledger/0042.md)). No test in the part of the W3C suite that Pruvo runs covers it.
 
 ## Agreement can be wrong too
 
@@ -35,7 +35,7 @@ fault: the document is still well-formed. The rule that Pruvo had applied was in
 of XML, and an erratum removed it in 2000.
 
 It came to light when old ledger entries were reread against the text
-([ledger 0063](../../ledger/0063.md)). Pruvo now accepts the document.
+([ledger 0063](../../formats/xml/ledger/0063.md)). Pruvo now accepts the document.
 
 ## Why this matters more with agents
 

@@ -15,7 +15,7 @@ pub struct Code {
     pub domain: c_int,
     pub code: c_int,
     /// Where the code comes from: the code the pinned libxml2 reports for the example in
-    /// `ffi/tests/codes.rs` (`Observed`), or one chosen from the rule's family because libxml2
+    /// `formats/xml/ffi/tests/codes.rs` (`Observed`), or one chosen from the rule's family because libxml2
     /// accepts the document, or reports a code that depends on where the grammar fails, or the rule
     /// is never a document's outcome (`Chosen`).
     pub source: Source,

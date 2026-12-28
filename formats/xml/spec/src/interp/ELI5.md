@@ -9,14 +9,14 @@ These are the runnable versions of the spec: functions that take real text and a
   file here mirrors the spec file with the same name: `interp/element.rs` checks
   `element.rs`, and so on.
 - Called by the [oracle](../../../oracle/ELI5.md) examples (for example `check_expansion`,
-  `check_int_subset`, `is_document`) and by the tests in `spec/tests/`.
-- The verified parser (`parser/`) is proven equal to the spec, not to these checkers, though it
+  `check_int_subset`, `is_document`) and by the tests in `formats/xml/spec/tests/`.
+- The verified parser (`formats/xml/parser/`) is proven equal to the spec, not to these checkers, though it
   reuses their lemmas and result types. These are the slow, obviously-correct reference.
 
 ## What's inside
 
 Besides one checker module per spec module, a few files hold shared machinery. Four of them
-(`wends.rs`, `ends.rs`, `grammar.rs` and `depth.rs`) live in [`core/src/interp/`](../../../core/src/interp/mod.rs),
+(`wends.rs`, `ends.rs`, `grammar.rs` and `depth.rs`) live in [`core/src/interp/`](../../../../../core/src/interp/mod.rs),
 so that later formats can use them too, and appear here under the same names:
 
 - `wends.rs`: a generic matcher. For each grammar combinator it computes every place a match

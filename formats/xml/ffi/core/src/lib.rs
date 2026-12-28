@@ -8,7 +8,7 @@
 //! - [`tree`]: the tree of a document, built in safe Rust from the parser's model.
 //! - [`codes`]: the libxml2 error code of each rule, and what each parser option means here.
 //! - [`types`]: libxml2 2.15.4's public structs and constants, checked against the pinned headers
-//!   by `ffi/tests/layout.rs`.
+//!   by `formats/xml/ffi/tests/layout.rs`.
 
 #![forbid(unsafe_code)]
 

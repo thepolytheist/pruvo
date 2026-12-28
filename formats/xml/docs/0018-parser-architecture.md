@@ -42,7 +42,7 @@ Three facts about the spec shape the parser:
 ### 1. Stages
 
 The parser works on the whole input in memory (`parse` receives `&[u8]`; nothing is streamed).
-Each stage is a separate module of `parser/src/` with its own contract and cost bound:
+Each stage is a separate module of `formats/xml/parser/src/` with its own contract and cost bound:
 
 | Stage | Input → output | Proven against |
 |---|---|---|
@@ -145,7 +145,7 @@ at its first failure. Bind is the exception: it reports nothing. A reading that 
 `dtd_text` no declarations, and Check A runs with no bindings, as the spec does; the failure
 itself is reported only by the budgeted reading, in `spec_expansion_result` (`dtd_fails`), and
 only if the budgeted reading meets it before a limit: a limit reached first hides it (the `late`
-document in `spec/tests/expansion.rs` reports the count limit under a budget of count 2). So in
+document in `formats/xml/spec/tests/expansion.rs` reports the count limit under a budget of count 2). So in
 `<!DOCTYPE r [<!ENTITY % p '&#37;p;'>%p;]><r></s>`, Element Type Match comes first, and No
 Recursion is never reported (both found in review). The budget enters in two places, expansion and the tree's limits, and
 results depend on it (the same document can be accepted under one budget and stop at a limit
@@ -243,17 +243,17 @@ checked locally, keep the final `N log N` argument a sum of known terms, and mak
 forgets to count visible in its own function's proof.
 
 The honesty rule of decision 0017 becomes concrete. Every loop body and recursive call in
-`parser/` adds at least one step, every allocation or growth of `k` elements adds `k`, and a
-function adds the cost of everything it calls: the returned cost of a `parser/` function, or one
+`formats/xml/parser/` adds at least one step, every allocation or growth of `k` elements adds `k`, and a
+function adds the cost of everything it calls: the returned cost of a `formats/xml/parser/` function, or one
 step for a constant-cost leaf (section 6), never one step for a call whose callees loop.
 
-### 6. What is reused from `spec/`, and what is not
+### 6. What is reused from `formats/xml/spec/`, and what is not
 
 - **Reused freely:** every `spec fn` and `proof fn` of `pruvo-spec`, including the `interp/`
   lemmas (determinism, uniqueness, fixpoints, fuel, T4a). They cost nothing at runtime and are
   already verified.
 - **Not called:** `interp/` exec functions that loop, since they report no cost and their cost is
-  not bounded. The parser may adapt their code (copy it into `parser/`, add costs, replace
+  not bounded. The parser may adapt their code (copy it into `formats/xml/parser/`, add costs, replace
   matcher calls with skeleton lookups). Proofs can usually be carried over because the contracts
   are the same.
 - **Called:** `interp/` exec functions whose whole call graph has no loop, no recursion and no
@@ -307,10 +307,10 @@ stage's proof is finished.
 
 ## Consequences
 
-- `parser/src/` gains a module per stage (`decode.rs`, `normalize.rs`, `recognize.rs`,
+- `formats/xml/parser/src/` gains a module per stage (`decode.rs`, `normalize.rs`, `recognize.rs`,
   `skeleton.rs`, `check.rs`, `dtd.rs`, `expand.rs`, `tree.rs`, `convert.rs`) next to
   `theorems.rs`, and `lib.rs` exposes `parse` when step 7 lands.
-- New lemmas go to `spec/src/interp/` (mostly `unique.rs`) when they are about the spec's
+- New lemmas go to `formats/xml/spec/src/interp/` (mostly `unique.rs`) when they are about the spec's
   grammar. The largest known one is not about the grammar: that Bind's incremental reading gives
   `dtd_text`'s bindings and outcome, which step 5 needs (section 1, open). They change no definition, so they need no ledger entry, but they are reviewed like any
   proof.
@@ -325,7 +325,7 @@ stage's proof is finished.
   2. **Compositional costs:** do per-function ghost costs read well enough in practice, or does
      the threading clutter the code? Step 1 will show it on the decoder.
   3. **Adapting `interp/` code:** copying and adapting duplicates proven code. Should a shared
-     form live in `spec/src/interp/` with a cost parameter instead? That would change `interp/`
+     form live in `formats/xml/spec/src/interp/` with a cost parameter instead? That would change `interp/`
      exec code, which is allowed, but it couples the oracle to the parser.
   4. **Bind's bound** (section 1): an `N log N` reading of the unbudgeted DTD is open. The
      fallback is settled (amend T4b with `(m + 2) · S`), and so is the last resort (a spec

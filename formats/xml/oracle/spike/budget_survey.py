@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """Survey of the W3C suite's expansion measures, to choose the default budget (decision 0006).
 
-Reads the XML 1.0 test catalogs (not the XML 1.1 ones) of the pinned suite in `oracle/xmlts/`
+Reads the XML 1.0 test catalogs (not the XML 1.1 ones) of the pinned suite in `formats/xml/oracle/xmlts/`
 (`scripts/fetch-xmlts.sh`), runs every test the suite expects to be well-formed (`valid` and
-`invalid`: validity is out of scope) through `oracle/examples/expansion_measures.rs`, and prints
+`invalid`: validity is out of scope) through `formats/xml/oracle/examples/expansion_measures.rs`, and prints
 the largest depth, count and size, the documents that reach them, the outcomes the spec
 gives, and the documents within budget but over `DEFAULT_BUDGET` (there must be none). The
 three Japanese translations of the Recommendation (`pr-xml-*`, over 200 KB) are too large for
 the checker's quadratic tables; their measures, estimated by a plain script, are depth 2,
 1,182 expansions and 4,634 characters. No Docker needed.
 
-Usage: python3 oracle/spike/budget_survey.py
+Usage: python3 formats/xml/oracle/spike/budget_survey.py
 """
 import pathlib, re, subprocess, sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-XMLTS = ROOT / "oracle" / "xmlts"
+ROOT = pathlib.Path(__file__).resolve().parents[4]
+XMLTS = ROOT / "formats" / "xml" / "oracle" / "xmlts"
 CATALOGS = ["sun/sun-valid.xml", "sun/sun-invalid.xml", "xmltest/xmltest.xml",
             "japanese/japanese.xml", "oasis/oasis.xml", "ibm/ibm_oasis_invalid.xml",
             "ibm/ibm_oasis_valid.xml", "eduni/errata-2e/errata2e.xml",

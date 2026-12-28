@@ -47,7 +47,7 @@ Scope rule: anything out of scope must produce a **defined, spec-level rejection
 | 0.1 | **IP check.** Confirm the employment agreement permits an open-source side project in this domain (XML parsing is unrelated to EV payments, but confirm in writing). | Written OK or a clear reading of the agreement |
 | 0.2 | **Pick the proof stack.** Default: Verus (spec, proofs and implementation all in Rust; Vest proves the combinator approach works for parsers). Time-box a 3-day spike: write `Char`, `Name`, and one WFC in Verus. Fallback: Lean 4 for the spec + Aeneas-style extraction of the Rust implementation. | Decision record (`decisions/0001-proof-stack.md`) with spike results |
 | 0.3 | **Pin all references.** XML 1.0 5th Ed, Namespaces 1.0 3rd Ed, W3C XML Conformance Test Suite 20130923, libxml2 2.15.x (exact tag), expat (tag), Xerces-C (tag), Rust toolchain and Verus commit. | `PINS.md`; reference impls built in Docker |
-| 0.4 | **Repo skeleton.** `spec/` (Verus spec + executable reference interpreter), `parser/` (verified implementation), `ffi/` (unverified C ABI shim), `oracle/` (harness + Docker images for libxml2/expat/Xerces), `ledger/` (disagreement records), `fuzz/`, `docs/`. | CI runs `cargo verus verify` + tests on every push |
+| 0.4 | **Repo skeleton.** `formats/xml/spec/` (Verus spec + executable reference interpreter), `formats/xml/parser/` (verified implementation), `formats/xml/ffi/` (unverified C ABI shim), `formats/xml/oracle/` (harness + Docker images for libxml2/expat/Xerces), `formats/xml/ledger/` (disagreement records), `formats/xml/fuzz/`, `docs/`. | CI runs `cargo verus verify` + tests on every push |
 | 0.5 | **Recruit an advisor** from the Verus community (Zulip) or a formal-methods lab. Ask for ~1 hour every two weeks to review the spec structure and theorem statements — not the proofs. | Named advisor, or a documented fallback (public review threads) |
 | 0.6 | **Contact the existing Rust reimplementations** (libxml-rs, xmloxide, rusty_xml). None ship proofs; position this as a spec + proof layer they could adopt, not a competitor. | Notes on each project's API surface and willingness to collaborate |
 
@@ -61,11 +61,11 @@ Scope rule: anything out of scope must produce a **defined, spec-level rejection
 1. **Define the data model.** A minimal Infoset: document, element (expanded name, ordered attributes, children), text (after normalization), PI, comment, namespace bindings. Write it as Verus `spec` types with no implementation concerns.
 2. **Encode the grammar.** One spec function per numbered production in XML 1.0 and Namespaces. Name them after the production (`p_element`, `p_att_value`, …) so the mapping is mechanical.
 3. **Encode every well-formedness constraint (WFC)** and namespace constraint as a separate predicate, tagged with a stable rule ID (e.g., `WFC-ELEMENT-TYPE-MATCH`, `NSC-PREFIX-DECLARED`). Reuse the rule-ID + traceability pattern: every rejection names the rule that failed.
-4. **Specify entity expansion semantically**, not operationally: replacement text, recursion prohibition (`WFC-NO-RECURSION`), and a parameterized **expansion budget** as part of the spec's result type (`Ok(tree) | NotWellFormed(rule_id) | ResourceLimit(kind)`, with `Unsupported(rule_id)` since [decision 0031](decisions/0031-unsupported-outcome.md)). This is where billion-laughs safety becomes a theorem instead of a heuristic.
+4. **Specify entity expansion semantically**, not operationally: replacement text, recursion prohibition (`WFC-NO-RECURSION`), and a parameterized **expansion budget** as part of the spec's result type (`Ok(tree) | NotWellFormed(rule_id) | ResourceLimit(kind)`, with `Unsupported(rule_id)` since [decision 0031](../formats/xml/docs/0031-unsupported-outcome.md)). This is where billion-laughs safety becomes a theorem instead of a heuristic.
 5. **Specify normalization**: line-end normalization, attribute-value normalization, character reference handling.
 6. **Build the executable reference interpreter.** A straightforward, unoptimized `exec` implementation proven equal to the spec functions (or, if that's too slow to prove early, a direct executable transcription that is *tested* against the spec and proven later). This is the oracle for Phase 2.
 7. **Define the canonical output form** — compatible with the canonical form used by the W3C suite's output tests — so trees from all implementations can be compared byte-for-byte.
-8. **Write the traceability matrix** (`docs/traceability.md`): W3C section → production / WFC → spec function → rule ID → test IDs that exercise it.
+8. **Write the traceability matrix** (`formats/xml/docs/traceability.md`): W3C section → production / WFC → spec function → rule ID → test IDs that exercise it.
 
 ### Rules for agent-assisted spec work
 - Agents may *draft* spec functions; a human reviews every spec change against the W3C text. The spec is the trusted artifact — treat it like a security boundary.
@@ -83,7 +83,7 @@ Scope rule: anything out of scope must produce a **defined, spec-level rejection
 ### 5.1 Conformance-suite run
 1. Write a harness that reads the W3C suite's test catalog and runs each test through the reference interpreter.
 2. Map test types to expected outcomes for a **non-validating** processor: `not-wf` → must reject; `valid` and `invalid` → must accept (validity is out of scope) and, where an output file exists, must match canonical output; `error` → record behavior, either outcome allowed.
-3. Tag tests that depend on out-of-scope features (external entities, XML 1.1, unsupported encodings) as `out-of-scope` with the reason — they are reported, not hidden. An `Unsupported` outcome ([decision 0031](decisions/0031-unsupported-outcome.md)) is counted apart, neither an agreement nor a disagreement.
+3. Tag tests that depend on out-of-scope features (external entities, XML 1.1, unsupported encodings) as `out-of-scope` with the reason — they are reported, not hidden. An `Unsupported` outcome ([decision 0031](../formats/xml/docs/0031-unsupported-outcome.md)) is counted apart, neither an agreement nor a disagreement.
 4. Target: **100% agreement on in-scope tests**, with every exception in the ledger.
 
 ### 5.2 Differential fuzzing
@@ -107,7 +107,7 @@ Each ledger entry gets exactly one classification:
 | `OUT-OF-SCOPE` | Involves an excluded feature | Record, defer |
 | `SUPERSEDED` | A spec item is replaced by a fuller one (not a disagreement; ledger 0007) | Remove it in its own PR, keeping or retiring its rule IDs explicitly |
 
-**Ledger entry schema** (`ledger/NNNN.md` or YAML): ID, minimized input (hex + escaped), each implementation's result, rule IDs involved, classification, W3C citation, rationale, reviewer, date, linked fix/upstream report.
+**Ledger entry schema** (`formats/xml/ledger/NNNN.md` or YAML): ID, minimized input (hex + escaped), each implementation's result, rule IDs involved, classification, W3C citation, rationale, reviewer, date, linked fix/upstream report.
 
 **Metrics tracked in CI:** in-scope suite agreement %, production/WFC coverage (which rule IDs were exercised by suite + fuzzing), open vs. triaged disagreements by class, fuzzing hours since last new `SPEC-BUG`.
 
@@ -124,8 +124,8 @@ Each ledger entry gets exactly one classification:
 - **Scanner**: line-end normalization, then a recognizer over the whole input (nothing is streamed; decision 0018).
 - **Entity layer**: expansion with an explicit, proof-carrying budget (depth, total expanded size, count).
 - **Tree builder**: namespace resolution, attribute normalization, WFC checks.
-- Safe Rust only (`#![forbid(unsafe_code)]` in `parser/`).
-- How the stages are built and proven, and in what order: [decision 0018](decisions/0018-parser-architecture.md) (accepted on 2026-12-11).
+- Safe Rust only (`#![forbid(unsafe_code)]` in `formats/xml/parser/`).
+- How the stages are built and proven, and in what order: [decision 0018](../formats/xml/docs/0018-parser-architecture.md) (accepted on 2026-12-11).
 
 ### 6.2 Theorems to prove (the verification matrix)
 
@@ -143,10 +143,10 @@ Each ledger entry gets exactly one classification:
 T5 + T6 together are the headline: *for every input, not just tested ones, the parser's output equals the spec's.*
 
 ### 6.3 Proof engineering workflow
-1. Write theorem statements first, review with the advisor, freeze them. The statements are in [decision 0017](decisions/0017-phase3-theorems.md) and `parser/src/theorems.rs`, accepted and frozen on 2026-12-10.
+1. Write theorem statements first, review with the advisor, freeze them. The statements are in [decision 0017](../formats/xml/docs/0017-phase3-theorems.md) and `formats/xml/parser/src/theorems.rs`, accepted and frozen on 2026-12-10.
 2. Agents generate invariants, lemmas, and proof bodies; CI is the judge. A proof counts only if Verus accepts it.
 3. Track **proof health** in CI: verification time per module, resource-limit settings, flaky/brittle proofs. Budget: full verification under a fixed wall-clock limit so contributors can run it.
-4. Keep a **proof-to-spec diff check**: any PR that touches `spec/` fails unless it links a ledger entry.
+4. Keep a **proof-to-spec diff check**: any PR that touches `formats/xml/spec/` fails unless it links a ledger entry.
 5. Re-run Phase 2 differential fuzzing against the *optimized parser* too — it should be impossible to disagree with the spec, so any disagreement indicates a TCB bug (Verus, rustc, harness).
 
 ### 6.4 Trusted computing base (publish this explicitly)
@@ -158,14 +158,14 @@ Verus, the Rust compiler, the spec itself (mitigated by the ledger), the FFI shi
 
 ## 7. Phase 4 — Drop-in replacement and integration (weeks 18–26)
 
-1. **C ABI subset** (`ffi/`): `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`, `xmlFreeDoc`, core tree traversal (`xmlDocGetRootElement`, node/attribute/namespace accessors), error reporting (`xmlGetLastError`), and the parser options relevant to v1. Unsupported options return a defined error. The interface, the tree it returns and how options and errors map: [decision 0023](decisions/0023-c-interface.md).
+1. **C ABI subset** (`formats/xml/ffi/`): `xmlReadMemory`, `xmlReadFile`, `xmlParseDoc`, `xmlFreeDoc`, core tree traversal (`xmlDocGetRootElement`, node/attribute/namespace accessors), error reporting (`xmlGetLastError`), and the parser options relevant to v1. Unsupported options return a defined error. The interface, the tree it returns and how options and errors map: [decision 0023](../formats/xml/docs/0023-c-interface.md).
 2. **ABI tests**: compile and run C programs against both libxml2 and this library; diff results.
-3. **Downstream demo**: build lxml against the shim and run its test suite; publish pass/fail by category with explanations (most failures will be out-of-scope features — that's fine if documented). How lxml reaches the verified parser, unmodified and on the pinned libxml2, and how failures are categorized: [decision 0024](decisions/0024-lxml-demo.md).
+3. **Downstream demo**: build lxml against the shim and run its test suite; publish pass/fail by category with explanations (most failures will be out-of-scope features — that's fine if documented). How lxml reaches the verified parser, unmodified and on the pinned libxml2, and how failures are categorized: [decision 0024](../formats/xml/docs/0024-lxml-demo.md).
 4. **xmllint-compatible CLI** for the in-scope flags, so people can try it in one command.
 5. **Performance**: benchmark against libxml2 on a standard corpus (large documents, many small documents, entity-heavy, namespace-heavy). Target: within 2× of libxml2 throughput for v1; publish the methodology and raw numbers.
 6. **Continuous fuzzing**: apply to OSS-Fuzz (or run ClusterFuzzLite) covering the FFI boundary, where proofs don't reach.
 
-**Gate G4 (week ~26):** lxml demo runs with documented results; benchmarks published, with every kind of document within 2× of libxml2 ([decision 0026](decisions/0026-benchmarks.md)); fuzzing running continuously.
+**Gate G4 (week ~26):** lxml demo runs with documented results; benchmarks published, with every kind of document within 2× of libxml2 ([decision 0026](../formats/xml/docs/0026-benchmarks.md)); fuzzing running continuously.
 
 ---
 
@@ -246,7 +246,7 @@ Assumes part-time work (~10–15 hrs/week). Weeks overlap deliberately: ledger w
 ## 12. Open decisions
 
 - [x] Verus vs. Lean: Verus ([decision 0001](decisions/0001-proof-stack.md))
-- [x] Error-agreement strength for v1 (T7): exact, the same rule ID ([decision 0017](decisions/0017-phase3-theorems.md))
+- [x] Error-agreement strength for v1 (T7): exact, the same rule ID ([decision 0017](../formats/xml/docs/0017-phase3-theorems.md))
 - [x] Second format for Phase 5: JSON ([decision 0016](decisions/0016-format-roadmap.md))
 - [x] Third format: TOML 1.1.0, then YAML 1.2.2 ([decision 0016](decisions/0016-format-roadmap.md))
 - [x] License: MIT

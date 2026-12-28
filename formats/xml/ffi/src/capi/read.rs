@@ -141,7 +141,7 @@ pub unsafe extern "C" fn xmlReadMemory(
 
 /// `pruvoReadMemoryBudget`: `xmlReadMemory` with the budget's three fields given explicitly
 /// (decision 0023, item 5); `XML_PARSE_HUGE` then has no further effect. Declared in
-/// `ffi/include/pruvo_xml.h`.
+/// `formats/xml/ffi/include/pruvo_xml.h`.
 ///
 /// # Safety
 /// As for [`xmlReadMemory`].

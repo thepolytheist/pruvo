@@ -9,7 +9,7 @@ the easiest way out is to weaken the claim a little, and the result still says "
 
 Statements also shape the code. Whether the parser must report the same error as the specification, and
 how much work it may do, are design decisions. Pruvo wrote its statements for XML before any parser code
-([decision 0017](../decisions/0017-phase3-theorems.md)).
+([decision 0017](../../formats/xml/docs/0017-phase3-theorems.md)).
 
 ## What to state
 
@@ -35,7 +35,7 @@ Pruvo states these for every format, about one function that takes bytes and ret
 The first draft of XML's bound could not be met. It used only the size of the input and the caller's
 limits, but a short XML document can produce output that grows with the square of its length, because
 every element carries the namespaces in scope. An automated review caught it before any proof was attempted
-([decision 0017](../decisions/0017-phase3-theorems.md), "The work bound").
+([decision 0017](../../formats/xml/docs/0017-phase3-theorems.md), "The work bound").
 
 The constant in such a bound is hard to guess in advance. Pruvo leaves a placeholder, lets the first
 proof set it once, and freezes it after that. The constants are 16 for JSON, 600 for TOML, and
@@ -48,11 +48,11 @@ It will happen. The rule is that a change needs a decision record, and a person 
 statements changed several times:
 
 - The work bound gained terms for two parts of the DTD that the first version had not foreseen
-  ([0019](../decisions/0019-bind-work.md), [0020](../decisions/0020-reference-work.md)).
+  ([0019](../../formats/xml/docs/0019-bind-work.md), [0020](../../formats/xml/docs/0020-reference-work.md)).
 - The parser gained a maximum input size of 16 MiB, because the proofs needed one
-  ([0022](../decisions/0022-parse-sizes.md)). This makes the claim smaller, so it has to be told to users.
+  ([0022](../../formats/xml/docs/0022-parse-sizes.md)). This makes the claim smaller, so it has to be told to users.
 - A new outcome, `Unsupported`, made the statements say more
-  ([0031](../decisions/0031-unsupported-outcome.md)).
+  ([0031](../../formats/xml/docs/0031-unsupported-outcome.md)).
 
 Freezing doesn't mean that the first version was right. It means that a change is visible, has a
 reason, and can't happen quietly in the middle of a proof.
@@ -68,7 +68,7 @@ When a proof is stuck, there are three possible causes, and each has its own res
 | The specification is wrong | Stop. Write a ledger entry that argues from the standard's text, and fix the definition in a change of its own |
 
 The third does occur. Five of XML's ledger entries came from proof work. In
-[0010](../../ledger/0010.md), the character reference `&#4294967297;` was given an unknown value, because
+[0010](../../formats/xml/ledger/0010.md), the character reference `&#4294967297;` was given an unknown value, because
 the number does not fit the type it was put in. No checker could be proven equal to that. The proof
 exposed the fault, and the XML standard, which forbids such a reference, decided the fix.
 

@@ -1,6 +1,6 @@
 //! Reads lines `<kind> <value>` on stdin, where kind is `att` ([10] AttValue) or `ent`
 //! ([9] EntityValue), and prints `1` if the verified checker accepts the value, else `0`.
-//! Used by `oracle/spike/value_diff.py`.
+//! Used by `formats/xml/oracle/spike/value_diff.py`.
 
 use pruvo_spec::interp::common::{is_att_value, is_entity_value};
 use std::io::BufRead;

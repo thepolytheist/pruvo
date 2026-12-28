@@ -11,11 +11,11 @@ model is ever applied. Nothing follows the `>`, which the internal subset would 
 whitespace.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/element_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/element_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, random, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 TOKENS = ["a", "(", ")", "|", ",", "*", "?", "+", " "]
 MIXED = ["(#PCDATA)", "( #PCDATA )", "(#PCDATA)*", "(#PCDATA|a)*", "(#PCDATA | a | b )*",
          "(#PCDATA|a)", "(#PCDATA)+", "(#PCDATA)?", "(#PCDATA,a)*", "(a|#PCDATA)*",

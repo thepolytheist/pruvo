@@ -2,22 +2,22 @@
 """Differential fuzzing of the spec against libxml2, expat and Xerces-C (plan §5.2, steps 2–4).
 
 Generates documents (`gen.py`, from a seed), or reads them from a directory (`--corpus`: the
-corpus of the mutation fuzzer, `fuzz/mutation/`, or any set of files), gives each to the four
+corpus of the mutation fuzzer, `formats/xml/fuzz/mutation/`, or any set of files), gives each to the four
 tools (`workers.py`), and for every disagreement:
 
 1. minimizes the document (delta debugging over characters) while the disagreement keeps its
    pattern: which tools reject, which accepted forms are equal (`workers.pattern`);
 2. clusters it by (pattern, the spec's verdict, the minimized document's markup skeleton);
-3. writes each cluster as a candidate ledger entry, in the shape of `ledger/TEMPLATE.md`, under
-   the output directory, for a person to triage. Nothing is filed in `ledger/` automatically.
+3. writes each cluster as a candidate ledger entry, in the shape of `formats/xml/ledger/TEMPLATE.md`, under
+   the output directory, for a person to triage. Nothing is filed in `formats/xml/ledger/` automatically.
 
 A timeout or crash of any tool is reported, not minimized, whatever the spec's verdict. Otherwise
 a document over the spec's expansion budget (`L`), or one the spec does not support (`U`,
 decision 0031), is counted apart: the spec gives no verdict, so it is not a disagreement.
 
-Prerequisites: the three images (`oracle/docker/`) and `cargo build --release -p pruvo-oracle
+Prerequisites: the three images (`formats/xml/oracle/docker/`) and `cargo build --release -p pruvo-oracle
 --example suite_check`.
-Usage: python3 fuzz/grammar/run.py [--seed N] [--count N] [--corpus DIR] [--timeout S] [--out DIR]
+Usage: python3 formats/xml/fuzz/grammar/run.py [--seed N] [--count N] [--corpus DIR] [--timeout S] [--out DIR]
 
 Documents are bytes, which need not be UTF-8 (a mutated corpus is not): minimizing works on them
 decoded with `surrogateescape`, which gives the same bytes back.
@@ -119,7 +119,7 @@ def candidate(cid, rows):
     return f"""# Candidate {cid}: {pattern(results)} (spec {results[0][0]} {results[0][1] if results[0][0] != 'ok' else ''})
 
 - **Classification:** untriaged (SPEC-BUG, IMPL-BUG:<lib>, STD-AMBIGUITY, SUITE-BUG, CONFIG or OUT-OF-SCOPE)
-- **Found by:** `fuzz/grammar/run.py`, {len(rows)} document(s) in this cluster; first at {seed_index}
+- **Found by:** `formats/xml/fuzz/grammar/run.py`, {len(rows)} document(s) in this cluster; first at {seed_index}
 - **Reviewer:** pending
 
 ## Minimized input
@@ -154,7 +154,7 @@ def main():
     ap.add_argument("--count", type=int, default=1000)
     ap.add_argument("--timeout", type=float, default=10.0)
     ap.add_argument("--corpus", help="a directory of documents to replay instead of generating")
-    ap.add_argument("--out", default="fuzz/out")
+    ap.add_argument("--out", default="formats/xml/fuzz/out")
     a = ap.parse_args()
     if a.corpus:
         corpus, dest = pathlib.Path(a.corpus).resolve(), pathlib.Path(a.out).resolve()

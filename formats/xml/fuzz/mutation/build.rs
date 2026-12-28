@@ -1,5 +1,5 @@
 //! Links the `preload` target against the pinned shared libxml2 (decision 0024, item 7):
-//! `scripts/fetch-libxml2.sh` builds it into `ffi/libxml2/lib`, or `PRUVO_LIBXML2_LIB` names
+//! `scripts/fetch-libxml2.sh` builds it into `formats/xml/ffi/libxml2/lib`, or `PRUVO_LIBXML2_LIB` names
 //! another directory (ClusterFuzzLite's build). The target's own functions are exported, so
 //! libxml2 calls its `xmlSAX2StartElementNs` as it would the preload library's; it finds
 //! libxml2 at run time next to itself or in that directory.

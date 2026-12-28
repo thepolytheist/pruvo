@@ -1,5 +1,5 @@
 /* Decision 0024: a library linked with libxml2 and loaded with RTLD_LOCAL, as Python loads
- * lxml's extension (ffi/tests/c/preload_local.c loads it). Its parse must go through the preload,
+ * lxml's extension (formats/xml/ffi/tests/c/preload_local.c loads it). Its parse must go through the preload,
  * and the preload must find libxml2 although libxml2 is not in the global search order. */
 #include <libxml/parser.h>
 #include <libxml/tree.h>

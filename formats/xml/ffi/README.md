@@ -1,18 +1,18 @@
 # pruvo-ffi
 
 A libxml2-compatible C interface over the verified parser ([decision
-0023](../docs/decisions/0023-c-interface.md)). This crate is outside the proofs: it is trusted,
+0023](../docs/0023-c-interface.md)). This crate is outside the proofs: it is trusted,
 kept small, and fuzzed. It builds `libpruvo_xml` (a shared and a static C library); C callers
 compile against the pinned libxml2 2.15.4 headers and `include/pruvo_xml.h`, and link against it.
 
 ## What is here
 
 The safe parts are in `core/` (`pruvo-ffi-core`), which exports no C function, so that
-`libpruvo_preload` ([decision 0024](../docs/decisions/0024-lxml-demo.md), `../preload/`) can use
+`libpruvo_preload` ([decision 0024](../docs/0024-lxml-demo.md), `../preload/`) can use
 them without exporting this library's functions over libxml2's. This crate re-exports them.
 
 - `core/src/entry.rs`: the gate every entry point goes through. It refuses inputs and budgets beyond
-  [decision 0022](../docs/decisions/0022-parse-sizes.md)'s limits, then calls the verified
+  [decision 0022](../docs/0022-parse-sizes.md)'s limits, then calls the verified
   `parse`.
 - `core/src/tree.rs`: the tree the C functions return, built in safe Rust from the parser's model:
   `walk` checks the model, resolves its namespace references and hands each node to a `Sink`
@@ -33,7 +33,7 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   `xmlNodeGetContent`, `xmlSearchNs` and `xmlSearchNsByHref` (`access.rs`).
 - `src/lib.rs`: Rust's allocator. With the default feature `mimalloc`, Rust's allocations in this
   library (the parser's and the walk's) are mimalloc's ([decision
-  0030](../docs/decisions/0030-rust-allocator.md)); so are the blocks a C tree lives in,
+  0030](../docs/0030-rust-allocator.md)); so are the blocks a C tree lives in,
   which only `xmlFreeDoc` frees, while every string an accessor returns is `malloc`'s, so a caller's
   `xmlFree` is right. The fuzz targets build it with
   `default-features = false`, on the system allocator, so AddressSanitizer sees every allocation;
@@ -61,7 +61,7 @@ them without exporting this library's functions over libxml2's. This crate re-ex
   `xmlMemSetup` and refers to `xmlFree`, and checks that the preload frees and grows libxml2's
   blocks with that allocator.
 
-`scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `ffi/libxml2/`, and
+`scripts/fetch-libxml2.sh` fetches and builds the pinned libxml2 into `formats/xml/ffi/libxml2/`, and
 `scripts/fetch-xmlts.sh` the W3C suite; without them those tests are skipped, unless
 `PRUVO_REQUIRE_FFI_DEPS` is set, as CI sets it, and then they fail.
 
@@ -101,15 +101,15 @@ rejects it; the shim reports the libxml2 code with the spec's rule ID in `messag
 
 ## xmllint with the preload
 
-`pruvo-xmllint` (`../cli/`, [decision 0025](../docs/decisions/0025-xmllint-cli.md)) is the
+`pruvo-xmllint` (`../cli/`, [decision 0025](../docs/0025-xmllint-cli.md)) is the
 command line that needs no libxml2. The pinned xmllint itself can also run on the verified
 parser, with `libpruvo_preload` loaded ahead of libxml2 (decision 0025, item 7):
 
 ```bash
 scripts/fetch-libxml2.sh
 cargo build --release -p pruvo-preload
-LD_LIBRARY_PATH=ffi/libxml2/lib LD_PRELOAD=$PWD/target/release/libpruvo_preload.so \
-  ffi/libxml2/bin/xmllint doc.xml
+LD_LIBRARY_PATH=formats/xml/ffi/libxml2/lib LD_PRELOAD=$PWD/target/release/libpruvo_preload.so \
+  formats/xml/ffi/libxml2/bin/xmllint doc.xml
 ```
 
 What differs from xmllint on its own:

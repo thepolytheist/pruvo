@@ -1,9 +1,9 @@
 """Long-running workers for differential fuzzing (plan §5.2): the spec and the three reference
 parsers, each one process for the whole run, asked one document at a time.
 
-Every worker speaks the contract of `oracle/spike/canon_diff.py`: one line in, one line out. The
+Every worker speaks the contract of `formats/xml/oracle/spike/canon_diff.py`: one line in, one line out. The
 reference parsers run their `pruvo-canon` program in their pinned image with no network
-(`oracle/docker/<lib>/`); the spec runs `oracle/examples/suite_check.rs`. Each answer has a time
+(`formats/xml/oracle/docker/<lib>/`); the spec runs `formats/xml/oracle/examples/suite_check.rs`. Each answer has a time
 limit; a worker that misses it is killed and restarted, and the document's result is `timeout`.
 
 A result is one of ("ok", canonical form), ("reject", reason), ("limit", "limit") for the
@@ -12,7 +12,7 @@ spec's expansion budget, ("unsupported", rule ID) for a document v1 of the spec 
 """
 import os, pathlib, select, subprocess, sys, time, uuid
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 LIBS = ["libxml2", "expat", "xerces-c"]
 TOOLS = ["spec"] + LIBS

@@ -2,7 +2,7 @@
 //! `pruvo_ffi_core::types` are libxml2 2.15.4's.
 //!
 //! A C program compiled against the pinned headers (`scripts/fetch-libxml2.sh`, into
-//! `ffi/libxml2/include`) prints every struct's size, every field's offset and every constant;
+//! `formats/xml/ffi/libxml2/include`) prints every struct's size, every field's offset and every constant;
 //! the test compares each with the Rust side. The field lists are checked complete on the Rust
 //! side: each struct is destructured with every listed field and no `..`, so a field added to a
 //! Rust struct without a line here does not compile. Skipped, like the W3C suite tests, when the

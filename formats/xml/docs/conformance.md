@@ -8,12 +8,12 @@ Run it with:
 
 ```bash
 scripts/fetch-xmlts.sh
-python3 oracle/spike/xmlts_run.py          # add --list to print every disagreement
+python3 formats/xml/oracle/spike/xmlts_run.py          # add --list to print every disagreement
 ```
 
-The runner, `oracle/spike/xmlts_run.py`, reads `oracle/xmlts/xmlconf.xml` and the catalogs it
+The runner, `formats/xml/oracle/spike/xmlts_run.py`, reads `formats/xml/oracle/xmlts/xmlconf.xml` and the catalogs it
 includes. Its docstring gives the rules for scope. Each document goes to the spec as its bytes.
-Pruvo's verdict is `oracle/examples/suite_check.rs`: the checker of the whole spec from bytes,
+Pruvo's verdict is `formats/xml/oracle/examples/suite_check.rs`: the checker of the whole spec from bytes,
 `interp::outcome::bytes_result` with `DEFAULT_BUDGET` (`outcome::spec_bytes_result`: the encoding
 layer of decision 0014, then the XML 1.0 rules, the expansion budget, the namespace name rules,
 `OUT-OF-SCOPE-UNREAD-ENTITY`, the budget over the tree and the namespace constraints).
@@ -25,7 +25,7 @@ For a non-validating processor (plan §5.1 step 2):
 - `error` may go either way, and the verdict is only recorded.
 
 A document that stops at something v1 does not read is `Unsupported` ([decision
-0031](decisions/0031-unsupported-outcome.md)): no verdict, so it counts as neither agreement nor
+0031](0031-unsupported-outcome.md)): no verdict, so it counts as neither agreement nor
 disagreement, whatever the type of its test.
 
 ## Results (2026-12-27, through `bytes_result`)
@@ -97,7 +97,7 @@ does for text.
 
 ## Against the reference parsers (2026-12-27)
 
-`oracle/spike/canon_diff.py` gives each in-scope test's bytes to the spec and to libxml2,
+`formats/xml/oracle/spike/canon_diff.py` gives each in-scope test's bytes to the spec and to libxml2,
 expat and Xerces-C through their `pruvo-canon` programs (plan §5.2, step 1), and compares
 verdicts and, where all accept, canonical forms. Of 1,736 documents (the tests in scope, as
 above), 1,717 agree four ways, 17 disagree, and the spec gives no verdict on 2. Those 19:
@@ -121,7 +121,7 @@ not a suite disagreement; `uri01` has no ledger entry for that reason.
 
 ## Differential fuzzing (2026-12-07)
 
-`fuzz/grammar/run.py --seed 7 --count 2000` (plan §5.2): 2,000 generated documents, 1,939 of
+`formats/xml/fuzz/grammar/run.py --seed 7 --count 2000` (plan §5.2): 2,000 generated documents, 1,939 of
 which agree four ways. The 61 others minimize into 38 clusters, each traced to one entry:
 
 | Entry | Class | Clusters | What |
@@ -146,11 +146,11 @@ the others are unchanged. The W3C suite run is unchanged by the fix.
 
 ## Mutation fuzzing (2026-12-08)
 
-`fuzz/mutation` (plan §5.2): libFuzzer over `bytes_result`, seeded with the W3C suite's 1,723
+`formats/xml/fuzz/mutation` (plan §5.2): libFuzzer over `bytes_result`, seeded with the W3C suite's 1,723
 distinct in-scope documents, of which `seed.py --limit 1` keeps the 1,684 the checker decides in
 under a second. One hour in fork mode, three workers: 397,000 runs, no crash, no timeout at 10 s,
 no out-of-memory, and coverage from 113,152 to 115,440 points. The corpus grew to 6,379 inputs.
-Replayed through `fuzz/grammar/run.py --corpus`, 6,345 agree four ways; the 34 others minimize
+Replayed through `formats/xml/fuzz/grammar/run.py --corpus`, 6,345 agree four ways; the 34 others minimize
 into 23 clusters, each traced to one entry:
 
 | Entry | Class | Clusters | What |
@@ -185,10 +185,10 @@ unaffected: the W3C suite run gives the same results, in half the time.
 
 The same target and settings as the first campaign, resumed from its corpus, in chunks: a 6-hour
 run that a restart of the container stopped after about five minutes, then four runs of about
-6,920 s each that ran to their end (`fuzz/README.md`, *Known limits*). The four: 1,737,000 runs in
+6,920 s each that ran to their end (`formats/xml/fuzz/README.md`, *Known limits*). The four: 1,737,000 runs in
 fork mode with three workers, about 23 CPU-hours, no crash, no timeout at 10 s, no
 out-of-memory. The corpus grew from 6,379 to 16,324 inputs. Replayed through
-`fuzz/grammar/run.py --corpus`, 15,710 agree four ways; the 614 others minimize into 42 clusters.
+`formats/xml/fuzz/grammar/run.py --corpus`, 15,710 agree four ways; the 614 others minimize into 42 clusters.
 32 repeat entries already in the ledger:
 
 | Entry | Class | Clusters | What |
@@ -226,7 +226,7 @@ The clusters overlap: `<!ATTLIST c _:2 …>` is accepted by all three. No `SPEC-
 
 The campaign then ran eight more chunks the same way, to 2026-12-10. A container restart stopped
 one after 4,261 s. The inputs left in the job directories of the two stopped runs, 2,324, were
-merged afterwards with `-merge=1` (`fuzz/README.md`); 8 added coverage. In all, the second
+merged afterwards with `-merge=1` (`formats/xml/fuzz/README.md`); 8 added coverage. In all, the second
 campaign ran 80,794 s: 2,490,833 runs, about 67 CPU-hours; with the first campaign's 3, about 70
 CPU-hours, or 2.9 CPU-days. No crash, no timeout at 10 s, no out-of-memory. The corpus ends at
 18,689 inputs. In the final replay 17,719 agree four ways; the 970 others minimize into 47
@@ -243,7 +243,7 @@ No `SPEC-BUG`, and no untriaged entry.
 
 ## Fuzzing the C entry points (2026-12-22)
 
-`fuzz/mutation`'s target `capi` (decision 0023; plan §7 step 6), under AddressSanitizer and
+`formats/xml/fuzz/mutation`'s target `capi` (decision 0023; plan §7 step 6), under AddressSanitizer and
 LeakSanitizer, seeded with the `bytes` corpus (18,689 inputs) twice, once under
 `XML_PARSE_NOENT | XML_PARSE_NOCDATA` and once adding `XML_PARSE_DTDATTR` and
 `XML_PARSE_NOERROR`: one 1,201 s run, 9,701,912 executions (about 8,000 a second), no crash, no
@@ -256,7 +256,7 @@ terminating NUL written past its block) were each planted in the shim and found 
 ## Rule coverage (2026-12-27)
 
 Gate G2 (plan §5.3) asks that every rule ID be exercised at least once. The runner lists each rule
-ID of `spec/src/rules.rs` with the number of tests in scope whose outcome names it: 22 of 26. With
+ID of `formats/xml/spec/src/rules.rs` with the number of tests in scope whose outcome names it: 22 of 26. With
 the mutation fuzzer's corpus, every rule ID a whole-document verdict can name has been met against
 the reference parsers (23 of 26; the other three are named only by component checkers, below).
 
@@ -279,11 +279,11 @@ Not named by any test in scope:
 - **`P-39-ELEMENT`, `P-66-CHARREF`, `P-28B-INTSUBSET`:** the rule IDs of component checkers (an
   element, a character reference, an internal subset). The whole-document outcome checks [1]
   first, so a document that breaks one of these productions is rejected as `P-1-DOCUMENT`; they
-  are exercised by `spec/tests` through their own checkers.
+  are exercised by `formats/xml/spec/tests` through their own checkers.
 - **`WFC-PE-BETWEEN-DECLARATIONS`:** a whole-document verdict (`spec_expansion_result`): an
   internal parameter entity referenced between declarations whose replacement text is not whole
-  declarations. No test in scope breaks it first. `spec/tests/expansion.rs` and
-  `spec/tests/params.rs` exercise it, and the mutation fuzzer reached it against the reference
+  declarations. No test in scope breaks it first. `formats/xml/spec/tests/expansion.rs` and
+  `formats/xml/spec/tests/params.rs` exercise it, and the mutation fuzzer reached it against the reference
   parsers in its second campaign (2026-12-09): inputs in its corpus, mutated from `xmltest/valid/sa`
   and IBM tests with a parameter entity whose text is a broken `<!ATTLIST` or `<!ENTITY`, are
   rejected with it, and all three reference parsers reject them too.

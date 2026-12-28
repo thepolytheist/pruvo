@@ -103,7 +103,7 @@ values of the flag. With the flag off, they are the current ones. Then:
 
 ## Follow-up: the harness (PR 4)
 
-`oracle/spike/content_diff.py` no longer sets aside the documents whose document element holds
+`formats/xml/oracle/spike/content_diff.py` no longer sets aside the documents whose document element holds
 an illegal `CharRef` (`wfc_filter` is gone): Legal Character is specified and checked for every
 character reference read as a reference (#60, ledger 0025). The script adds 46 documents:
 

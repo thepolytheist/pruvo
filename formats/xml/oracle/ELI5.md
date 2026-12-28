@@ -5,12 +5,12 @@ This folder is where Pruvo's answers get compared against the outside world: the
 
 ## Where it fits
 
-- Up one level: [project overview](../ELI5.md).
-- It runs the verified checkers from [`spec/src/interp/`](../spec/src/interp/ELI5.md), and
+- Up one level: [project overview](../../../ELI5.md).
+- It runs the verified checkers from [`formats/xml/spec/src/interp/`](../spec/src/interp/ELI5.md), and
   nothing else of Pruvo's.
-- Its findings go to [`ledger/`](../ledger/README.md): each disagreement gets a file and one
+- Its findings go to [`formats/xml/ledger/`](../ledger/README.md): each disagreement gets a file and one
   classification, such as "our spec is wrong" or "the other library is wrong".
-- [`docs/conformance.md`](../docs/conformance.md) records the latest W3C-suite results.
+- [`formats/xml/docs/conformance.md`](../docs/conformance.md) records the latest W3C-suite results.
 - The human-written [README](README.md) explains how to build and run the reference parsers.
 
 ## What's inside

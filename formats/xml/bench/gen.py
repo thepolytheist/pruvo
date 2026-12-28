@@ -5,7 +5,7 @@ Writes into DIR (default target/bench/corpus):
   large-{100k,1m,10m}.xml   records with attributes, text, escapes and non-ASCII characters
   entity-{...}.xml          an internal subset of general entities, some nested, referenced in
                             content and attribute values; at most 100,000 references are read,
-                            the default budget's count (spec/src/expansion.rs, DEFAULT_BUDGET)
+                            the default budget's count (formats/xml/spec/src/expansion.rs, DEFAULT_BUDGET)
   ns-{...}.xml              prefixed elements and attributes, declarations on many elements,
                             default namespaces and shadowing
   small/NNN.xml             generated documents under 1 KB

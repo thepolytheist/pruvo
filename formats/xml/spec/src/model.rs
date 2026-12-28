@@ -3,7 +3,7 @@
 //! A minimal subset of the XML Information Set (Second Edition), "Infoset" below, restricted
 //! to what a non-validating, namespace-aware XML 1.0 processor reports for the v1 scope
 //! (plan §2). Each type cites the Infoset section it models; properties the model drops are
-//! listed in `docs/decisions/0002-data-model.md`.
+//! listed in `formats/xml/docs/0002-data-model.md`.
 //!
 //! Text is a `Seq<u32>` of Unicode code points (decision 0001). The model fixes the *shape*
 //! of the result and makes shapes that cannot come from a well-formed document

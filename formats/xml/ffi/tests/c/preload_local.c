@@ -1,4 +1,4 @@
-/* Loads ffi/tests/c/preload_local_lib.c's library with RTLD_LOCAL, as Python loads an extension
+/* Loads formats/xml/ffi/tests/c/preload_local_lib.c's library with RTLD_LOCAL, as Python loads an extension
  * module, and runs its parse. Not linked with libxml2 itself. */
 #define _POSIX_C_SOURCE 200809L
 #include <dlfcn.h>

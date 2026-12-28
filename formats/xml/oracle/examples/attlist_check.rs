@@ -1,6 +1,6 @@
 //! Reads one candidate attribute-list declaration per line on stdin and prints `1` if the
 //! verified checker accepts it as a [52] AttlistDecl, else `0`. Used by
-//! `oracle/spike/attlist_diff.py`.
+//! `formats/xml/oracle/spike/attlist_diff.py`.
 
 use pruvo_spec::interp::attlist::is_attlist_decl;
 use std::io::BufRead;

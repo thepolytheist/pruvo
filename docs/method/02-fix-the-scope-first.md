@@ -8,7 +8,7 @@ input outside it. Write both down in a short scope record.
 "XML" is not precise enough to specify. Pruvo's target is XML 1.0, Fifth Edition, with Namespaces in
 XML 1.0, Third Edition. The edition changes answers: 310 tests in the W3C suite are set aside because
 their expected result does not apply to the Fifth Edition
-([conformance report](../conformance.md)).
+([conformance report](../../formats/xml/docs/conformance.md)).
 
 Look for errata as well, and check their status. JSON's scope record first treated an erratum to
 RFC 8259 as verified when it had only been reported. Following it would have made a bare `/` in a
@@ -50,7 +50,7 @@ There are at least four different outcomes, and they should not share a name:
 Pruvo got the last one wrong at first. A document in an encoding it does not read was reported as not
 well-formed, which was false for a perfectly good document. Correcting it late meant changing the
 outcome type and the statements that the parser was proven against
-([ledger 0067](../../ledger/0067.md), [decision 0031](../decisions/0031-unsupported-outcome.md)).
+([ledger 0067](../../formats/xml/ledger/0067.md), [decision 0031](../../formats/xml/docs/0031-unsupported-outcome.md)).
 
 ## What to do
 

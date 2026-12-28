@@ -86,9 +86,9 @@ and entity-expansion productions, across the checkers that read the DTD and the 
 
 ## Consequences
 
-- No spec definition and no checker contract changes; the change is in `spec/src/interp/`
+- No spec definition and no checker contract changes; the change is in `formats/xml/spec/src/interp/`
   only, so it needs no ledger entry (AGENTS.md, rules for the spec).
-- The migration touches most files in `spec/src/interp/` (about 850 mentions of `Vec<bool>`,
+- The migration touches most files in `formats/xml/spec/src/interp/` (about 850 mentions of `Vec<bool>`,
   most of them closure signatures; about 45 places that build or read vectors by hand), in
   several PRs.
 - Proofs that reason about `Vec` operations on ends (`push`, `len`, `set`) move to the `Ends`

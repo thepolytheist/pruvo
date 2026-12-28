@@ -96,7 +96,7 @@ fn replace(s: &[u8], from: &str, to: &str) -> Vec<u8> {
 }
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
 /// Skips, or fails where the dependencies are required.
@@ -304,9 +304,9 @@ fn pass(suite: &Path, bin: &Path, lib: &Path, dtdattr: bool) -> (usize, Vec<Stri
 
 #[test]
 fn output_is_xmllints() {
-    let suite = root().join("oracle/xmlts");
-    let bin = root().join("ffi/libxml2/bin/xmllint");
-    let lib = root().join("ffi/libxml2/lib");
+    let suite = root().join("formats/xml/oracle/xmlts");
+    let bin = root().join("formats/xml/ffi/libxml2/bin/xmllint");
+    let lib = root().join("formats/xml/ffi/libxml2/lib");
     if !suite.join("xmlconf.xml").is_file() {
         skip("the W3C suite is not fetched (scripts/fetch-xmlts.sh)");
         return;

@@ -1,4 +1,4 @@
-//! Lemmas about the expansion measures of `spec/src/expansion.rs` (decision 0006).
+//! Lemmas about the expansion measures of `formats/xml/spec/src/expansion.rs` (decision 0006).
 
 use crate::expansion::Budget;
 #[cfg(verus_only)]

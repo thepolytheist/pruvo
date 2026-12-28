@@ -8,11 +8,11 @@ reference verdict. Candidates: every code point 0-0x2000 and the neighbourhood o
 that overflow 32 and 64 bits; leading zeros; malformed forms.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/charref_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/charref_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 def candidates():
     values = set(range(0, 0x2001))

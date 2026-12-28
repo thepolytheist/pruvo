@@ -8,11 +8,11 @@ the PI then ends early and the rest is ordinary character data. Those bodies are
 
 Rejected means a non-zero exit status or an error diagnostic. libxml2 reports some errors
 with exit status 0 (ledger 0001) and prints warnings that are not rejections (ledger 0002).
-Usage: python3 oracle/spike/pi_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/pi_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 ALPHABET = ["x", "M", "l", "a", "?", ">", " ", "\t"]
 MAX_LEN = 5
 

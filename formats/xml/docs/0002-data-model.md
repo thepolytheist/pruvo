@@ -13,7 +13,7 @@ bindings", written as Verus spec types with no implementation concerns, and a re
 `Ok(tree) | NotWellFormed(rule_id) | ResourceLimit(kind)`.
 
 The basis is the XML Information Set (Second Edition), pinned in `PINS.md`. The model is in
-`spec/src/model.rs`; proofs about it are in `spec/src/interp/model.rs`.
+`formats/xml/spec/src/model.rs`; proofs about it are in `formats/xml/spec/src/interp/model.rs`.
 
 ## Decision
 

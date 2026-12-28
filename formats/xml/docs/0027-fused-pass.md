@@ -24,7 +24,7 @@
    | Entity-heavy | 0.66 billion | 0.50 billion |
 
    libxml2 needs about 0.42 billion for the first document and 0.46 billion for the second. The
-   report (`docs/bench.md`) puts pruvo at 3.6 to 8.3 times libxml2's median time. No kind is
+   report (`formats/xml/docs/bench.md`) puts pruvo at 3.6 to 8.3 times libxml2's median time. No kind is
    within 2×.
 2. **What is left is the staged design itself.** The parser follows the spec stage by stage
    (decision 0018). It decodes, normalizes line ends, then recognizes the document into a
@@ -102,11 +102,11 @@
      - nothing unread;
      - no default values.
 
-     That lemma is proven once, from the definitions in `spec/src/`. It changes none of them.
+     That lemma is proven once, from the definitions in `formats/xml/spec/src/`. It changes none of them.
    - The pass is then proven equal to that simplified outcome. Its parts reuse the existing
      recognizers and lemmas where they apply: the leaves, `tags.rs`, `nscheck.rs`, `nsproc.rs`
      and `docmodelx.rs`.
-   - Nothing in `spec/` changes. The new spec-side lemmas, if any, go in `spec/src/interp/`.
+   - Nothing in `formats/xml/spec/` changes. The new spec-side lemmas, if any, go in `formats/xml/spec/src/interp/`.
 5. **Cost.** T4b bounds the work by the input's size and, for an accepted document, the output's.
    It counts a rejected document's output as zero. The pass meets that in two parts:
    - **The loop is linear in the document's length**, times the logarithm that the namespace
@@ -132,7 +132,7 @@
    - PR 1: this record.
    - PR 2: the dispatch, and the lemma of item 4 for documents without a `doctypedecl`. The fused
      pass at first returns the staged path's result, so behavior is unchanged. (Amended: PR 2 is
-     the lemma alone, `parser/src/nodtd.rs`: `nodtd_result` and `lemma_document_nodtd`. With the
+     the lemma alone, `formats/xml/parser/src/nodtd.rs`: `nodtd_result` and `lemma_document_nodtd`. With the
      dispatch made by the fused pass, a fused entry that returned the staged result would only call
      the staged path, so the dispatch lands in PR 3 with the pass. Behavior is unchanged.)
    - PR 3: the pass's grammar and the XML 1.0 constraints, proven against the simplified cascade
@@ -149,11 +149,11 @@
      processing and the model, about 0.5 G, which PR 4 takes up. A single fused loop is still the
      route if those stages cannot be made fast enough apart.)
    - PR 4: the namespace constraints in the same loop, then the model built from its events after
-     acceptance, and the switch-over, with `docs/bench.md` regenerated. (Amended: superseded by
+     acceptance, and the switch-over, with `formats/xml/docs/bench.md` regenerated. (Amended: superseded by
      [decision 0028](0028-shared-model.md). After PR 3 the cost left is mostly allocation in the
      model, not the number of passes, so the stages after the cascade keep their loops and the
      model shares its strings through `Rc`. There is no switch-over: the cascade's branch of PR 3
-     is the dispatch. Decision 0028's own PRs regenerate `docs/bench.md`.)
+     is the dispatch. Decision 0028's own PRs regenerate `formats/xml/docs/bench.md`.)
    - Follow-up after decision 0028: the cascade's branch also leaves out
      `OUT-OF-SCOPE-UNREAD-ENTITY`. Without a document type declaration, once expansion is within
      budget, every reference names a predefined entity (`nsoos::lemma_nd_oos`). For every
@@ -186,15 +186,15 @@
 
 ## Consequences
 
-- From PR 3 on, two paths will exist in `parser/`, both proven to give `spec_bytes_result`. A bug
+- From PR 3 on, two paths will exist in `formats/xml/parser/`, both proven to give `spec_bytes_result`. A bug
   in the dispatch cannot change the outcome, because the theorem covers `parse` whichever path it
   takes. Until then `parse` takes only the staged path.
-- Once the dispatch lands, the differential fuzzers (`fuzz/`) and the W3C suite run will reach
+- Once the dispatch lands, the differential fuzzers (`formats/xml/fuzz/`) and the W3C suite run will reach
   both paths with no change of their own.
   - Of the suite's documents, those with no document type declaration will take the new one.
   - The mutation corpus needs seeds of both kinds. It already has them.
 - After the switch-over in PR 4, the benchmark's large and namespace-heavy kinds will measure the
   new path, and the entity-heavy kind the staged one. The report will say which path each kind
   takes.
-- AGENTS.md's layout row for `parser/` and the ELI5 guides gain the new path when it lands, in
+- AGENTS.md's layout row for `formats/xml/parser/` and the ELI5 guides gain the new path when it lands, in
   PR 2 to PR 4.

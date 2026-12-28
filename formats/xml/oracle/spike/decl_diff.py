@@ -12,11 +12,11 @@ always refer to legal characters (WFC Legal Character). Nothing follows the `>`,
 internal subset would accept as whitespace.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/decl_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/decl_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 S = [" ", "\n\t", ""]
 NAMES = ["a", "a:b.c", "1a"]
 VALUES = ['"v"', "'v'", '""', '"a&b;c"', '"&#60;&#x41;"', "\"it's\"", "'a\"b'", '"a<b"',

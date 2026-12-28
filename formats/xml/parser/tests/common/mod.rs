@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 /// the script itself. A directory, entry or file that cannot be listed, examined or read fails
 /// the test, as does a suite with no matching file.
 pub fn suite_files(exts: &[&str], max: u64) -> Option<Vec<(PathBuf, Vec<u8>)>> {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let root = repo.join("oracle/xmlts");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let root = repo.join("formats/xml/oracle/xmlts");
     match std::fs::metadata(&root) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             eprintln!("W3C suite not fetched; skipped");
@@ -60,8 +60,8 @@ pub fn suite_files(exts: &[&str], max: u64) -> Option<Vec<(PathBuf, Vec<u8>)>> {
     Some(files)
 }
 
-/// The mutation-fuzzing corpus's inputs (`fuzz/mutation/corpus/bytes`, written by
-/// `fuzz/mutation/seed.py` and grown by `cargo fuzz`) up to `max` bytes each, or `None` when there
+/// The mutation-fuzzing corpus's inputs (`formats/xml/fuzz/mutation/corpus/bytes`, written by
+/// `formats/xml/fuzz/mutation/seed.py` and grown by `cargo fuzz`) up to `max` bytes each, or `None` when there
 /// is no corpus. The corpus is not in the repository, so the tests that read it are `#[ignore]`d:
 /// run them with `cargo test -p pruvo-parser -- --ignored`.
 #[allow(dead_code)]

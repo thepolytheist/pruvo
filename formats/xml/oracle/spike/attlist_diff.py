@@ -12,11 +12,11 @@ Attribute Values), constraints of the entity layer, not of the productions. Noth
 follows the `>`, which the internal subset would accept as whitespace.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/attlist_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/attlist_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 SEPS = [(" ", " ", " "), ("\n", "\t", "  "), ("", " ", " "), (" ", "", " "), (" ", " ", "")]
 NAMES = ["a", "p:a", "1a"]
 TYPES = ["CDATA", "ID", "IDREF", "IDREFS", "ENTITY", "ENTITIES", "NMTOKEN", "NMTOKENS",

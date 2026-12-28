@@ -4,9 +4,9 @@
 target
 .verus
 .verus-solver-log
-fuzz/mutation/target
-fuzz/mutation/corpus
-fuzz/mutation/artifacts
-fuzz/out*
-ffi/libxml2
-oracle/xmlts
+formats/xml/fuzz/mutation/target
+formats/xml/fuzz/mutation/corpus
+formats/xml/fuzz/mutation/artifacts
+formats/xml/fuzz/out*
+formats/xml/ffi/libxml2
+formats/xml/oracle/xmlts

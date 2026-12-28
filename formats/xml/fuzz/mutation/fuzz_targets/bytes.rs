@@ -5,7 +5,7 @@
 //! The checkers are proven equal to the spec and free of panics and overflow, so a crash here is
 //! a fault outside the proofs: the stack, memory, or the trusted toolchain. A hang is a document
 //! the checker takes too long on. The inputs that reach new code form the corpus that
-//! `fuzz/grammar/run.py --corpus` replays against the reference parsers.
+//! `formats/xml/fuzz/grammar/run.py --corpus` replays against the reference parsers.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

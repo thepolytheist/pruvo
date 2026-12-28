@@ -1,6 +1,6 @@
 /*
  * Decision 0024, item 5: what a rejection and a refusal leave where lxml looks. Built against
- * libxml2 and run with libpruvo_preload preloaded (ffi/tests/c_abi.rs). Prints "ok" or the first
+ * libxml2 and run with libpruvo_preload preloaded (formats/xml/ffi/tests/c_abi.rs). Prints "ok" or the first
  * check that fails.
  */
 #define _POSIX_C_SOURCE 200809L

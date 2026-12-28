@@ -1,7 +1,7 @@
 # 0022: Sizes `parse` requires
 
 - **Status:** Proposed. The user chose, on 2026-12-21, a precondition on `parse` together with a
-  charge for defaulted attributes' names ([ledger 0062](../../ledger/0062.md)), over a spec-level
+  charge for defaulted attributes' names ([ledger 0062](../ledger/0062.md)), over a spec-level
   size limit and over a precondition stated on the parser's internal values. It amends the entry
   point of decision 0017, which is frozen, so it needs this record.
 - **Date:** 2026-12-21
@@ -60,9 +60,9 @@ The verified parser targets 64-bit platforms. `parse` also requires `usize::MAX 
 fact of the build that the FFI's callers hold on every platform the project supports. Fact 1 below
 is quadratic in the input, and on a 32-bit target it would not fit `usize::MAX / 8` for inputs this
 long. The fact is stated where it is needed, not as a crate-wide `global size_of usize == 8`, which
-would change what every other proof in `parser/` sees.
+would change what every other proof in `formats/xml/parser/` sees.
 
-The three facts are then proven from the precondition, in `parser/src/`, before `parse` lands:
+The three facts are then proven from the precondition, in `formats/xml/parser/src/`, before `parse` lands:
 
 1. **Bind's sizes.** Every child in the declaration tree is shorter than the item that declares it
    (`ipd_rt(it).len() < it.len()`, in `kids_sum`), so `tree_sum(t, true) <= |t|² + |t| + 1` and
@@ -84,7 +84,7 @@ The three facts are then proven from the precondition, in `parser/src/`, before 
 
 ## Consequences
 
-- `parser/src/theorems.rs` states the precondition with `parse`, and `lib.rs` exposes `parse`
+- `formats/xml/parser/src/theorems.rs` states the precondition with `parse`, and `lib.rs` exposes `parse`
   (decision 0018, consequences).
 - The FFI shim checks the two bounds and reports oversized inputs or budgets with an error of its
   own. A document of more than 16 MiB cannot be parsed by the verified parser. Raising the limits

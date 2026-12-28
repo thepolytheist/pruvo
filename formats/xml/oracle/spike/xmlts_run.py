@@ -2,7 +2,7 @@
 """Run the W3C XML Conformance Test Suite (pinned in PINS.md, fetched by
 `scripts/fetch-xmlts.sh`) through the verified checkers, verdicts only (plan §5.1).
 
-For each TEST of `oracle/xmlts/xmlconf.xml` and the catalogs it includes:
+For each TEST of `formats/xml/oracle/xmlts/xmlconf.xml` and the catalogs it includes:
 
 - Out of scope, reported and not compared (plan §2, §5.1 step 3):
   - XML 1.1 (`RECOMMENDATION` XML1.1 or NS1.1, or `VERSION` without 1.0);
@@ -34,16 +34,16 @@ unreadable, not UTF-8 or outside the suite is reported as a fixture error for it
 report still prints.
 
 Rule coverage (plan §5.3, gate G2): the report lists every rule ID of `pruvo_spec::rules::Rule`
-(from the compiled crate, `oracle/examples/rule_ids.rs`) with the number of tests in scope whose
+(from the compiled crate, `formats/xml/oracle/examples/rule_ids.rs`) with the number of tests in scope whose
 outcome names it.
 
-Pruvo's verdict is `oracle/examples/suite_check.rs`.
-Usage: python3 oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
+Pruvo's verdict is `formats/xml/oracle/examples/suite_check.rs`.
+Usage: python3 formats/xml/oracle/spike/xmlts_run.py [--list]   (`--list` prints every disagreement)
 """
 import collections, pathlib, re, subprocess, sys, xml.etree.ElementTree as ET
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-SUITE = ROOT / "oracle" / "xmlts"
+ROOT = pathlib.Path(__file__).resolve().parents[4]
+SUITE = ROOT / "formats" / "xml" / "oracle" / "xmlts"
 
 
 def inside(path):
@@ -79,7 +79,7 @@ def tests(node, base):
 # Output files the canonical form cannot match, each with the ledger entry that says why.
 KNOWN_OUTPUT = {
     # A PI in the internal subset: Clark's form writes it, the model has none (Infoset §2.1).
-    "ibm-valid-P29-ibm29v01.xml": ("ledger/0033.md", '<?sound "This is a PI" ?>'),
+    "ibm-valid-P29-ibm29v01.xml": ("formats/xml/ledger/0033.md", '<?sound "This is a PI" ?>'),
 }
 
 # The second form's document type declaration: at the start of the output, or after the PIs that
@@ -94,7 +94,7 @@ class OutsideSuite(Exception):
 
 def rule_ids():
     """Every rule ID of `pruvo_spec::rules::Rule`, from the compiled crate
-    (`oracle/examples/rule_ids.rs`), or None if that fails: the coverage report is then
+    (`formats/xml/oracle/examples/rule_ids.rs`), or None if that fails: the coverage report is then
     skipped, and the rest of the report still prints."""
     try:
         out = subprocess.run(

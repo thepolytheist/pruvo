@@ -3,7 +3,7 @@
 - **Status:** Proposed. The user chose to amend T4b on 2026-12-15. They chose it over searching for
   an `N log N` algorithm first, and over building only the document element's part first. On the
   same day they chose to fold No Recursion across contexts (section 2 of the findings) into this
-  record. The amended `work_bound` lands in `parser/src/theorems.rs` with the first PR that makes
+  record. The amended `work_bound` lands in `formats/xml/parser/src/theorems.rs` with the first PR that makes
   either check, and is frozen with the rest of T4b.
 - **Date:** 2026-12-15
 - **Plan step:** Phase 3, decision 0018 step 5 (expansion). It amends T4b (decision 0017, amended
@@ -196,7 +196,7 @@ term counts `T` instead, which `bind_work` already holds.
 
 - Decision 0017's T4b statement changes in one place, `work_bound`, which gains a third term. T5,
   T6, T7 and the entry point's signature are unchanged.
-- `ref_work` and the amended `work_bound` are defined in `parser/src/theorems.rs` with the first
+- `ref_work` and the amended `work_bound` are defined in `formats/xml/parser/src/theorems.rs` with the first
   PR that makes either check. They are reviewed against this record, then frozen.
 - Step 5 continues in this order:
   1. the reference graph;

@@ -8,7 +8,7 @@
 
 [Record 0001](0001-scope.md) chose the standard, the choices it leaves open and the table rule. This
 record is about their form in Verus, and what the parser must prove. As for XML ([decision
-0017](../../../docs/decisions/0017-phase3-theorems.md)) and [JSON](../../json/docs/0002-theorems.md),
+0017](../../xml/docs/0017-phase3-theorems.md)) and [JSON](../../json/docs/0002-theorems.md),
 the statements are written and reviewed before any proof.
 
 ## Decision

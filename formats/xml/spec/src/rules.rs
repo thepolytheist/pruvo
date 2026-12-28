@@ -96,7 +96,7 @@ pub enum WfResult {
 
 impl Rule {
     /// The stable, human-readable rule ID used in error messages, the ledger and
-    /// `docs/traceability.md`.
+    /// `formats/xml/docs/traceability.md`.
     pub fn id(self) -> &'static str {
         match self {
             Rule::P39Element => "P-39-ELEMENT",

@@ -2,7 +2,7 @@
 
 - **Status:** Proposed. The user chose to add `b.max_count` to `N` on 2026-12-17, over a separate
   linear term for the count and over a spec change. The amended `work_bound` is in
-  `parser/src/theorems.rs` with this record, and is frozen with the rest of T4b.
+  `formats/xml/parser/src/theorems.rs` with this record, and is frozen with the rest of T4b.
 - **Date:** 2026-12-17
 - **Plan step:** Phase 3, decision 0018 step 5 (expansion), before the T4b bound of the outcome of
   expansion. It amends T4b (decision 0017, amended by decisions 0019 and 0020), whose statement is
@@ -55,7 +55,7 @@ The rest of `work_bound` is unchanged: the three terms keep their form, and the 
 
 ## Consequences
 
-- `parser/src/theorems.rs`: `work_bound` uses the new `N`. T4a, T5, T6, T7 and the entry point's
+- `formats/xml/parser/src/theorems.rs`: `work_bound` uses the new `N`. T4a, T5, T6, T7 and the entry point's
   signature are unchanged.
 - The bound grows only with a budget that allows many inclusions. With the default budget the
   count is the same order as the size, so the bound changes by a constant factor.

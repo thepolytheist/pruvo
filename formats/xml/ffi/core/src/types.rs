@@ -2,7 +2,7 @@
 //!
 //! The names are libxml2's, so each item can be read against `include/libxml/tree.h` and
 //! `xmlerror.h`. Enumerations are `c_int` fields with the values as constants, so no value
-//! written by C can make a Rust enum invalid. `ffi/tests/layout.rs` compiles a C program against
+//! written by C can make a Rust enum invalid. `formats/xml/ffi/tests/layout.rs` compiles a C program against
 //! the pinned headers (`scripts/fetch-libxml2.sh`) and checks every field's offset, every
 //! struct's size and every constant here.
 

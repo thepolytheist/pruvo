@@ -1,8 +1,8 @@
 # 0013: The canonical form
 
-- **Status:** Accepted (#113). Implemented: points 1, 2 and 5 in `spec/src/canonical.rs` and
-  `spec/src/interp/canonical.rs` (#114); point 6 in `oracle/examples/suite_check.rs` and
-  `oracle/spike/xmlts_run.py`, with the results in `docs/conformance.md`. One difference from
+- **Status:** Accepted (#113). Implemented: points 1, 2 and 5 in `formats/xml/spec/src/canonical.rs` and
+  `formats/xml/spec/src/interp/canonical.rs` (#114); point 6 in `formats/xml/oracle/examples/suite_check.rs` and
+  `formats/xml/oracle/spike/xmlts_run.py`, with the results in `formats/xml/docs/conformance.md`. One difference from
   Clark's form is in the ledger: PIs in the internal subset (0033). A CR from an entity, which the
   spec keeps as Clark's form does, is written as LF by expat in PI data (0034) and by libxml2 in
   text and PI data (0035).
@@ -16,11 +16,11 @@
 
 The spec's result for an accepted document is a `model::Document` (decision 0002; built by
 decision 0012, point 6; `outcome::spec_document_result`). Nothing yet writes it out. So the W3C
-suite run compares verdicts only (`docs/conformance.md`). Differential fuzzing (plan §5.2) needs a
+suite run compares verdicts only (`formats/xml/docs/conformance.md`). Differential fuzzing (plan §5.2) needs a
 form in which the spec's tree and the reference parsers' trees can be compared as bytes.
 
 **The W3C suite's output files** are in James Clark's canonical XML, the form of his `xmltest`
-tests and of expat's `xmlwf -d`. Of the in-scope tests (`oracle/spike/xmlts_run.py`'s scope),
+tests and of expat's `xmlwf -d`. Of the in-scope tests (`formats/xml/oracle/spike/xmlts_run.py`'s scope),
 262 have an output file (`OUTPUT`). 249 are in the *first* form; 13 are in the *second* form,
 which adds a `<!DOCTYPE` with the document's notations (`valid-sa-069`, `-076`, `-090`, `-091`,
 `sa02`, `ibm-valid-P29-ibm29v01.xml`, `-P56-ibm56v08.xml`, `-P57-ibm57v01.xml`, `-P58-ibm58v01.xml`,
@@ -29,7 +29,7 @@ of the 262 is a namespace test. Ten contain non-ASCII characters, written as UTF
 
 ## What expat produces (`xmlwf -d`, expat 2.11.0)
 
-Probed in the pinned image (`oracle/docker/expat`):
+Probed in the pinned image (`formats/xml/oracle/docker/expat`):
 
 | Document | `xmlwf -d` |
 |---|---|
@@ -52,7 +52,7 @@ So, in the first form:
 
 ## Decision (proposed)
 
-**1. The first form, as a spec function of the model.** A new module, `spec/src/canonical.rs`,
+**1. The first form, as a spec function of the model.** A new module, `formats/xml/spec/src/canonical.rs`,
 defines `canonical(d: model::Document) -> Seq<u32>`, James Clark's first canonical form as
 expat writes it:
 
@@ -94,7 +94,7 @@ decision, if Phase 2 needs it.
 
 Clark's form also writes the PIs inside the internal subset, in the first form as well: the
 model, after Infoset §2.1, has none. `ibm-valid-P29-ibm29v01.xml` is the one such test with an output
-file; the harness lists that one PI as a known difference ([ledger 0033](../../ledger/0033.md)),
+file; the harness lists that one PI as a known difference ([ledger 0033](../ledger/0033.md)),
 removes it from the expected output, and compares the rest of the output exactly.
 
 **5. The checker.** `interp/canonical.rs` writes a `DocumentX` out (`canonical_x`), with
@@ -103,11 +103,11 @@ the `DocumentX` stands for (`interp::docmodel::doc_ok`). The
 end-to-end checker's result already carries the `DocumentX` (`interp::outcome::document_result`),
 so the harness can write out every accepted document.
 
-**6. The harness compares outputs.** `oracle/examples/suite_check.rs` prints, for an accepted
-document, its canonical form as code points after the verdict. `oracle/spike/xmlts_run.py`
+**6. The harness compares outputs.** `formats/xml/oracle/examples/suite_check.rs` prints, for an accepted
+document, its canonical form as code points after the verdict. `formats/xml/oracle/spike/xmlts_run.py`
 compares it with the test's output file, decoded as UTF-8, for every `valid` and `invalid` test
 that has one. A difference is a disagreement, triaged in the ledger like a wrong verdict.
-`docs/conformance.md` reports output agreement next to verdict agreement.
+`formats/xml/docs/conformance.md` reports output agreement next to verdict agreement.
 
 No rule ID is added: the canonical form says nothing about whether a document is well-formed.
 
@@ -133,5 +133,5 @@ No rule ID is added: the canonical form says nothing about whether a document is
    `canonical_x` (point 5), equal to `canonical`, and tests against the examples
    above and a sample of the suite's output files.
 3. The harness (point 6): `suite_check.rs` writes out accepted documents; `xmlts_run.py` compares
-   outputs, with point 4 for the second form; `docs/conformance.md` reports output agreement;
+   outputs, with point 4 for the second form; `formats/xml/docs/conformance.md` reports output agreement;
    ledger entries for any disagreement.

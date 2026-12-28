@@ -11,11 +11,11 @@ entity is never referenced, so only its literal value matters. Valid parameter-e
 references cannot arise from these tokens, so WFC "PEs in Internal Subset" never applies.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/value_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/value_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 TOKENS = ["-", "<", "&", ";", "%", '"', "'", " ", "&amp;", "&lt;", "&#65;", "&#x41;"]
 MAX_TOKENS = 4
 

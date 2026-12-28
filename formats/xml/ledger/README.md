@@ -14,7 +14,7 @@ parsers (libxml2, expat, Xerces-C) is recorded here with exactly one classificat
 | `OUT-OF-SCOPE` | Involves an excluded feature | Record and defer |
 | `SUPERSEDED` | A spec item is replaced by a fuller one (not a disagreement) | Remove it in its own PR, keeping or retiring its rule IDs explicitly |
 
-Entries are `ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEMPLATE.md).
+Entries are `formats/xml/ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEMPLATE.md).
 
 | Entry | Summary | Class |
 |---|---|---|

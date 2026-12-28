@@ -1,6 +1,6 @@
 # 0017: The Phase 3 theorem statements
 
-- **Status:** Accepted (#135; accepted 2026-12-10). The statements in `parser/src/theorems.rs`
+- **Status:** Accepted (#135; accepted 2026-12-10). The statements in `formats/xml/parser/src/theorems.rs`
   and the entry point's signature below are frozen: changing one needs a new decision record
   (AGENTS.md, rules for proofs and code). One exception: the value of `WORK_C` in T4b is set
   once, by the PR with the first T4b proof, as an amendment of this record (see T4b below);
@@ -55,7 +55,7 @@ converts at the end, and the conversion is part of the proven code.
 
 ### The statements
 
-All are `spec fn`s in `parser/src/theorems.rs`, over `x: Seq<u8>`, `b: Budget` and the parser's
+All are `spec fn`s in `formats/xml/parser/src/theorems.rs`, over `x: Seq<u8>`, `b: Budget` and the parser's
 result `r: OutcomeX`. `chars_of(x)` is the decoded text, or empty when the bytes do not decode
 (as in `bytes_result`'s contract).
 
@@ -76,7 +76,7 @@ T6; they are stated on their own anyway, so that the table above maps one to one
 and so that the fallback below keeps them.
 
 **T1 to T3** are not statements about a result, so they are checked on the crate. CI fails
-unless, in `parser/`:
+unless, in `formats/xml/parser/`:
 
 1. `#![forbid(unsafe_code)]` holds (T1, together with Verus's bounds and overflow checks on
    every index and arithmetic operation);
@@ -93,20 +93,20 @@ unless, in `parser/`:
 the parser's work by a ghost step counter. A step is one loop iteration or one recursive call, and
 allocating or growing a buffer by `k` elements costs `k` steps, so the bound on work also bounds
 the memory the parser allocates. The counter's honesty is not proven: that every loop ticks is a
-review rule for `parser/`, checked by reading the code. This is an acknowledged gap in the
+review rule for `formats/xml/parser/`, checked by reading the code. This is an acknowledged gap in the
 evidence for T4b, listed in the trusted base below. T4c, the size of the output, is a fact
 about the spec alone, since T5 makes the parser's tree the spec's, so it needs no parser
 statement. What it can say is limited (next paragraph): neither the raw tree (`doc_tree`, before
 namespace processing) nor the namespace-processed document is linear in the input in general.
 The budget counts the characters of default values but not the names of defaulted attributes,
 which are copied onto every element of the declared type. T4c will be stated and proven in
-`spec/` as a lemma next to T4a; its bounds on the raw tree and on `doc_size` are left to that
+`formats/xml/spec/` as a lemma next to T4a; its bounds on the raw tree and on `doc_size` are left to that
 lemma. `doc_size` depends on more than the raw tree's size and depth: it also counts the comments
 and processing instructions outside the document element, which the raw tree does not hold.
 
 **The work bound** was first `WORK_C · N · (lg N + 1)`. Decisions 0019 and 0020 add
 `WORK_C · bind_work(x) · (lg N + 1)` and `WORK_C · ref_work(x, b) · (lg N + 1)`, and
-`parser/src/theorems.rs` states the whole bound. The first term has `N = x.len() + b.max_size + out + 1`
+`formats/xml/parser/src/theorems.rs` states the whole bound. The first term has `N = x.len() + b.max_size + out + 1`
 (decision 0021 adds `b.max_count`), where
 `out` is `out_size` of the spec's outcome: `doc_size` of the accepted document, or 0. `b.max_size`
 enters because expansion and copied defaults can produce that many characters from a short input
@@ -123,10 +123,10 @@ accepts must allocate. The `lg N` factor leaves room for sorted lookups (attribu
 uniqueness, entity and attribute-list tables) without hashing, whose worst case is not linear.
 `WORK_C` was 64 until the PR with the first T4b proof set its value once, by amending this
 record (the exception in the status line): `WORK_C = 2^22 = 4,194,304`. The proof
-(`parser/src/parse.rs`, `parse`) bounds the decode stage by `25 · |x| + 200`, line-end
+(`formats/xml/parser/src/parse.rs`, `parse`) bounds the decode stage by `25 · |x| + 200`, line-end
 normalization by `2 · |x| + 1`, and the document stage by
 `4,000,000 · (n0 + bind_work + ref_work + out) · (lg n0 + 1)` with `n0 = |t| + max_size +
-max_count + 1` (`parser/src/wcost.rs`, `lemma_doc_le`); 2^22 is the first power of two above
+max_count + 1` (`formats/xml/parser/src/wcost.rs`, `lemma_doc_le`); 2^22 is the first power of two above
 their sum. The form of the bound does not change, and the value is frozen from then on.
 
 **T7 is exact.** The parser returns the spec's rule, not just a rejection. The spec's rule is
@@ -142,7 +142,7 @@ a decision record with the reason, and keeps T5 and T6 unchanged.
 ### The trusted base for Phase 3
 
 Plan §6.4, made concrete: Verus and Z3; rustc; vstd and the `assume_specification`s it ships; the
-spec (`spec/src/*.rs`, checked against the W3C text by review and against the reference parsers by
+spec (`formats/xml/spec/src/*.rs`, checked against the W3C text by review and against the reference parsers by
 the ledger); the view functions `outcome_ok` and `doc_ok`, which say what "the same tree" means;
 the honesty of the T4b step counter; the allocator (glibc's `malloc` for the parser's own tests and
 the preload library, mimalloc for `libpruvo_xml` and `pruvo-xmllint`, [decision
@@ -173,9 +173,9 @@ and canonicalizer, for claims made from test runs.
 
 ## Consequences
 
-- `parser/` depends on `pruvo-spec` and has `src/theorems.rs` with the statements. It has no
+- `formats/xml/parser/` depends on `pruvo-spec` and has `src/theorems.rs` with the statements. It has no
   exec code yet; the next step is the decoder (plan §6.1), proven against `encoding::bytes_chars`.
-- CI gains the crate checks for T1 to T3 when `parser/` gets its first exec function.
+- CI gains the crate checks for T1 to T3 when `formats/xml/parser/` gets its first exec function.
 - T4c is a new spec lemma, to add in its own PR.
 - Open questions for review:
   1. Is `N log N` the right shape for T4b, and are `b.max_size` and the output's size the right

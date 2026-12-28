@@ -1,4 +1,4 @@
-//! Lemmas about the traced grammars of `spec/src/traced.rs` (decision 0006).
+//! Lemmas about the traced grammars of `formats/xml/spec/src/traced.rs` (decision 0006).
 
 #[cfg(verus_only)]
 use crate::traced::*;

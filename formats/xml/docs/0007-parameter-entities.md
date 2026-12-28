@@ -187,7 +187,7 @@ reading with an executable reader.
 
 ## Follow-up: the definitions (PR 2a)
 
-`spec/src/params.rs` states the reading, for review before its checker (as decision 0006's
+`formats/xml/spec/src/params.rs` states the reading, for review before its checker (as decision 0006's
 first PR did): `read_item` and `read_text` (mutually recursive, with fuel), `dtd_read` (the
 outcome at the least fuel not exhausted), the binding `pe_binds` / `pe_rt_of`, and the new
 rule `WFC-PE-BETWEEN-DECLARATIONS` (`Rule::WfcPeBetweenDeclarations`). No existing definition
@@ -291,18 +291,18 @@ PR 3 is split:
 
 ## Follow-up: the harness and the reference parsers (PR 4)
 
-`oracle/spike/pe_diff.py` compares the verified checkers (`oracle/examples/pe_check.rs`:
+`formats/xml/oracle/spike/pe_diff.py` compares the verified checkers (`formats/xml/oracle/examples/pe_check.rs`:
 [1] document, PEs in Internal Subset, the step-1 and step-2 rules, `check_expansion` with
 `DEFAULT_BUDGET`) with libxml2 and expat `-p` on 2,322 documents built from this record's
 table. The four kinds of disagreement are ledger entries:
 
-- [0017](../../ledger/0017.md), IMPL-BUG:libxml2: it processes declarations after an unread
+- [0017](../ledger/0017.md), IMPL-BUG:libxml2: it processes declarations after an unread
   reference (§5.1).
-- [0018](../../ledger/0018.md), IMPL-BUG:libxml2: with `standalone='yes'`, it accepts an entity
+- [0018](../ledger/0018.md), IMPL-BUG:libxml2: with `standalone='yes'`, it accepts an entity
   declared only inside a parameter entity.
-- [0019](../../ledger/0019.md), STD-AMBIGUITY: a parameter-entity reference inside an entity
+- [0019](../ledger/0019.md), STD-AMBIGUITY: a parameter-entity reference inside an entity
   value in a replacement text. The spec rejects it; both parsers accept it.
-- [0020](../../ledger/0020.md), STD-AMBIGUITY: with `standalone='yes'`, a binding declaration
+- [0020](../ledger/0020.md), STD-AMBIGUITY: with `standalone='yes'`, a binding declaration
   from a parameter entity and another outside it. The spec and libxml2 accept; expat rejects.
 
 The table above said libxml2 rejects the row of 0019. That was with `--noent`, which turns an
@@ -317,11 +317,11 @@ The context above quotes "The declaration of a parameter entity MUST precede any
 part of WFC Entity Declared. In the Fifth Edition it is part of the validity constraint of that name
 only, and [69] `PEReference` carries no WFC Entity Declared. Rejecting an undeclared parameter
 entity in a `standalone='yes'` document was therefore a spec bug,
-[ledger 0063](../../ledger/0063.md), and the parts of this record that call for it no longer hold.
+[ledger 0063](../ledger/0063.md), and the parts of this record that call for it no longer hold.
 
 ## Note: the rule an included replacement text breaks (ledger 0066)
 
 This record reports every included replacement text that is not `wfc_pes_in_internal_subset` as PE
-Between Declarations. Since [ledger 0066](../../ledger/0066.md), a text that matches [28b]
+Between Declarations. Since [ledger 0066](../ledger/0066.md), a text that matches [28b]
 `intSubset`, and so fails only for a reference within an entity value, is reported as
 `WFC-PES-IN-INTERNAL-SUBSET` (`params::pe_text_rule`). The verdicts are the same.

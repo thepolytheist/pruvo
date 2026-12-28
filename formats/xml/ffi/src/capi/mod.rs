@@ -3,7 +3,7 @@
 //! and the rest of the crate denies `unsafe` code.
 //!
 //! - [`types`]: libxml2 2.15.4's structs and constants (`pruvo_ffi_core::types`, re-exported),
-//!   checked against the pinned headers by `ffi/tests/layout.rs`.
+//!   checked against the pinned headers by `formats/xml/ffi/tests/layout.rs`.
 //! - [`access`]: `xmlHasProp`, `xmlGetProp`, `xmlGetNsProp`, `xmlNodeGetContent`, `xmlSearchNs`
 //!   and `xmlSearchNsByHref`.
 //! - [`alloc`]: `xmlMalloc`, `xmlMallocAtomic`, `xmlRealloc`, `xmlFree` and `xmlMemStrdup`.

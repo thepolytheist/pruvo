@@ -1,4 +1,4 @@
-//! Checkers for attribute defaults (`spec/src/defaults.rs`, decision 0012, point 3).
+//! Checkers for attribute defaults (`formats/xml/spec/src/defaults.rs`, decision 0012, point 3).
 //!
 //! `attlist_default_of` finds the default value the binding definition of an attribute gives in
 //! one [52] `AttlistDecl`, and `att_default_in` the one it has in the DTD as read. Each states

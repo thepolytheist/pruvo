@@ -9,11 +9,11 @@ that is not an XMLDecl is a PI with the reserved target `xml`, which is never
 well-formed, so the document verdict is the XMLDecl verdict.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/xml_decl_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/xml_decl_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 VERSION = [" version='1.0'", ' version="1.0"', " version = '1.0'", "\tversion=\t'1.0'",
            "version='1.0'", " version='1.0\"", " version='2.0'", " version='1.'", " version=1.0",
            " Version='1.0'", " version=='1.0'"]

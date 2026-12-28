@@ -1,4 +1,4 @@
-//! Proofs about the raw tree (`spec/src/tree.rs`, decision 0012, point 4).
+//! Proofs about the raw tree (`formats/xml/spec/src/tree.rs`, decision 0012, point 4).
 //!
 //! So far: [39] traced to nodes holds as written (`lemma_tree_element_fixpoint`, decision 0004).
 

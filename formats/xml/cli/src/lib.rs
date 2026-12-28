@@ -211,7 +211,7 @@ fn usage(stderr: &mut dyn Write) {
         "Usage : pruvo-xmllint [options] XMLfiles ...\n\
          \tParse the XML files with the verified parser and output the result of the parsing\n\
          \tAccepts xmllint {XMLLINT_VERSION}'s options; those out of scope are refused \
-         (docs/decisions/0025-xmllint-cli.md)\n\
+         (formats/xml/docs/0025-xmllint-cli.md)\n\
          \t--noout : don't output the result tree\n\
          \t--output file or -o file: save to a given file\n\
          \t--dtdattr : also write the attributes the DTD defaults\n\

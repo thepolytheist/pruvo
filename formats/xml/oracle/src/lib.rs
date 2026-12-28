@@ -2,6 +2,6 @@
 //!
 //! Will read the W3C XML Conformance Test Suite catalog (fetched by
 //! `scripts/fetch-xmlts.sh`) and run each test through the spec's reference
-//! interpreter and the reference parsers in `oracle/docker/`. Nothing is
+//! interpreter and the reference parsers in `formats/xml/oracle/docker/`. Nothing is
 //! implemented here yet: a first verdicts-only run of the suite is the spike
-//! `oracle/spike/xmlts_run.py` (see `docs/conformance.md`).
+//! `formats/xml/oracle/spike/xmlts_run.py` (see `formats/xml/docs/conformance.md`).

@@ -33,7 +33,7 @@ the parser's work bound, stated with the parser (Phase 3).
 
 ## Encoding
 
-### Traced grammars (`spec/src/traced.rs`)
+### Traced grammars (`formats/xml/spec/src/traced.rs`)
 
 Counting expansions needs the references of a string, with multiplicity, and only the real
 ones: a `&x;` inside a CDATA section, a comment or a PI is not a reference. A scan for `&` gets
@@ -119,7 +119,7 @@ before the budget, by decision 2.
 
 ## T4a, for review
 
-`t4a_statement()` in `spec/src/expansion.rs`. For every document `s` and budget `b`:
+`t4a_statement()` in `formats/xml/spec/src/expansion.rs`. For every document `s` and budget `b`:
 
 1. **Within budget, the expansion exists and is bounded.** If the result is `WithinBudget`,
    some `doc_expansion(s, e)` exists, every one has `|e| ≤ |s| + max_size`, and every measure
@@ -160,7 +160,7 @@ input length and the budget. It is stated with the parser, against this budget.
 
 ## Follow-up: the executable replacement text (step 3, PR 2a)
 
-`replacement_text_of` (`spec/src/interp/expansion.rs`) computes the replacement text of an
+`replacement_text_of` (`formats/xml/spec/src/interp/expansion.rs`) computes the replacement text of an
 entity value with a scanner, `rt_scan`, and is proven to give the only one: `forall r,
 replacement_text(v, r) <==> res == Some(r)`. Each piece is determined by its first character
 (`lemma_rt_piece`): a character other than `&` stands alone, and a reference ends at its first
@@ -168,7 +168,7 @@ replacement_text(v, r) <==> res == Some(r)`. Each piece is determined by its fir
 `lemma_t_star_append` and `lemma_t_star_first` (`interp/traced.rs`) are the traced
 counterparts of the star lemmas of the matcher.
 
-Writing it found [ledger 0010](../../ledger/0010.md): `rt_item` emitted `char_ref_value(s) as
+Writing it found [ledger 0010](../ledger/0010.md): `rt_item` emitted `char_ref_value(s) as
 u32`, which Verus leaves unspecified for values from 2^32, so a character reference in an
 entity value now has a replacement only if it satisfies WFC Legal Character.
 
@@ -178,13 +178,13 @@ measures with the default budget.
 
 **Evidence:** 4 mutations caught: `%` taken as an entity-value character, a character reference
 emitting `&`, a reference taken to end at `>`, and surrogates taken as legal characters.
-`spec/tests/expansion.rs` covers characters, quotes, decimal, hexadecimal and zero-padded
+`formats/xml/spec/tests/expansion.rs` covers characters, quotes, decimal, hexadecimal and zero-padded
 character references, `&#38;#60;`, bypassed entity references, and the values without a
 replacement text.
 
 ## Follow-up: the references of a string (step 3, PR 2b)
 
-`spec/src/interp/refscan.rs` computes the trace of `element_refs` and `rt_refs`, and proves it
+`formats/xml/spec/src/interp/refscan.rs` computes the trace of `element_refs` and `rt_refs`, and proves it
 unique. A machine reads the string left to right (`scan`, with states for content, tags,
 attribute values, comments, PIs, CDATA sections and a reference being read) and emits a
 reference when an `EntityRef`'s `;` is read. The proof is compositional:
@@ -208,13 +208,13 @@ in both directions.
 
 **Evidence:** 4 mutations caught: a quote that does not open an attribute value, a comment
 ending at `->`, character references emitting, and a CDATA section ending at `]>`.
-`spec/tests/expansion.rs` covers references in attribute values and content, references in
+`formats/xml/spec/tests/expansion.rs` covers references in attribute values and content, references in
 CDATA sections, comments and PIs that are not references, character references, repeated
 references, and strings outside the grammar.
 
 ## Follow-up: the replacement texts of a subset (step 3, PR 2c)
 
-`internal_entities_of` (`spec/src/interp/entities.rs`) returns, for an internal subset `x`, a
+`internal_entities_of` (`formats/xml/spec/src/interp/entities.rs`) returns, for an internal subset `x`, a
 `(name, replacement text)` pair per binding declaration of an internal entity that has a
 replacement text, and is proven
 to list exactly the pairs `rt_of` relates: `rt_of(x, n, r) <==> (n, r)` is listed. It reuses
@@ -231,7 +231,7 @@ with replacement text `r`, it shows the binding declaration has replacement text
 when that value's replacement text is `r` (`replacement_text_of`, PR 2a).
 
 **Evidence:** 3 mutations caught: the value taken to end one character early, the value taken
-to start at the name, and every declaration taken as binding. `spec/tests/expansion.rs` covers
+to start at the name, and every declaration taken as binding. `formats/xml/spec/tests/expansion.rs` covers
 the first declaration binding, character references in values, white space around the name,
 the other quote inside a value, and declarations without replacement text (external,
 illegal character reference, parameter entity, inside a PI or a comment).
@@ -240,10 +240,10 @@ illegal character reference, parameter entity, inside a PI or a comment).
 
 The five constraints of this step, as `spec_expansion_result` orders them (No Recursion, Legal
 Character, `content`, No `<`, attribute value text), are checked by
-`check_expansion_constraints` (`spec/src/interp/entities.rs`), which returns the first one the
+`check_expansion_constraints` (`formats/xml/spec/src/interp/entities.rs`), which returns the first one the
 document breaks, by its rule, or none. It is proven against the spec definitions as written.
 
-**One split** (`spec/src/interp/refgraph.rs`). For an internal subset `x` and the references
+**One split** (`formats/xml/spec/src/interp/refgraph.rs`). For an internal subset `x` and the references
 `ns` of a document element (the roots), the references that can occur are numbered: the
 roots, and every reference of every replacement text read in content and in an attribute
 value (`rt_refs_of`, PR 2b, on the pairs of `internal_entities_of`, PR 2c). `build_graph`
@@ -260,7 +260,7 @@ an ends function for `entity_value_illegal_char` with the subset tables of decis
 The other three test each replacement text of the name. `split_first_broken` returns the
 first `w` that fails at some reached reference.
 
-**Every split** (`spec/src/interp/entities.rs`). `reachable` is a union over every way the
+**Every split** (`formats/xml/spec/src/interp/entities.rs`). `reachable` is a union over every way the
 document splits (`doc_split`). The candidates for `x` are the empty subset and every
 `subset_at` position, as for step 2's `search_kind` (`lemma_x_position`: a non-empty subset
 with a split is at one). For each, every prolog end with an element after it followed by
@@ -274,9 +274,9 @@ recursion search started at the reference itself, the search following only the 
 of each node, attribute-value edges read as content, Legal Character checked against the
 wrong names, `Misc*` after the element not checked, one-character subsets skipped, legal
 instead of illegal character references, and the last broken constraint reported instead of
-the first. `spec/tests/expansion.rs` covers each constraint directly and indirectly, in
+the first. `formats/xml/spec/tests/expansion.rs` covers each constraint directly and indirectly, in
 content and in attribute values, entities that are declared but not referenced, and the
-order of the rules. `oracle/spike/content_diff.py` now applies the five constraints and adds
+order of the rules. `formats/xml/oracle/spike/content_diff.py` now applies the five constraints and adds
 150 documents whose entities have markup, reference other entities or themselves, or have
 illegal character references. libxml2 and expat agree on all of them but two: an entity value
 with an illegal character reference that the document does not reference. Both parsers reject
@@ -314,7 +314,7 @@ unreferenced, non-binding and parameter-entity values, and a declaration inside 
 
 ## Follow-up: the measures and the outcome (step 3, PR 2e)
 
-`check_expansion(s, b)` (`spec/src/interp/entities.rs`) is proven equal to
+`check_expansion(s, b)` (`formats/xml/spec/src/interp/entities.rs`) is proven equal to
 `spec_expansion_result(s, b)`: [1] `document`, the five constraints (PR 2d), then the depth,
 count and size limits of the budget.
 
@@ -322,7 +322,7 @@ count and size limits of the budget.
 whether some measure, at some fuel, is over a limit. Each node of the reference graph (PR 2d)
 gets a summary of that relation at one fuel: whether it relates the node to any measure, and
 per component the largest value, capped at the limit plus one (`summ_ok`,
-`spec/src/interp/measure.rs`). Capping keeps the numbers small (a billion laughs is decided at
+`formats/xml/spec/src/interp/measure.rs`). Capping keeps the numbers small (a billion laughs is decided at
 once) and loses nothing, since only "over the limit" matters.
 
 **Rounds.** `round_spec` computes the summaries for one more unit of fuel from those of the
@@ -341,19 +341,19 @@ This needed `measures_of` in a form Verus can establish (ledger 0012, its own PR
 
 **Evidence:** 6 mutations caught: one extra character in the size, the shallower depth taken,
 a limit reached counted as over, the rounds stopped after one, an empty list given no measure,
-and the size limit ignored for non-empty subsets. `spec/tests/expansion.rs` checks a small
+and the size limit ignored for non-empty subsets. `formats/xml/spec/tests/expansion.rs` checks a small
 entity tree at and just under each limit, references in attribute values, predefined and
 character references, an unreferenced entity, the order of the limits, a billion laughs (nine
 levels of ten) against four budgets, and the earlier outcomes.
 
 ## Follow-up: the default budget (step 3, PR 2f)
 
-`DEFAULT_BUDGET` (`spec/src/expansion.rs`) is depth 64, 100,000 expansions and 10,000,000
+`DEFAULT_BUDGET` (`formats/xml/spec/src/expansion.rs`) is depth 64, 100,000 expansions and 10,000,000
 characters of copied replacement text. The values come from the W3C suite, as planned above.
 
-`oracle/spike/budget_survey.py` runs every XML 1.0 test the suite expects to be well-formed
+`formats/xml/oracle/spike/budget_survey.py` runs every XML 1.0 test the suite expects to be well-formed
 (`valid` and `invalid`, 855 tests) through `check_expansion` with an unlimited budget
-(`oracle/examples/expansion_measures.rs`). For each, it finds the smallest limit of each kind
+(`formats/xml/oracle/examples/expansion_measures.rs`). For each, it finds the smallest limit of each kind
 the document fits within. All 852 that the checker can take are within budget, none is
 rejected by a step-3 constraint, and the largest measures are depth 2 (`not-sa04`), 14
 expansions and 192 characters (`ibm-valid-P10-ibm10v07.xml`). The other three are the
@@ -371,7 +371,7 @@ one, and `x_limits` builds no entity tables for a subset with no split.
 
 ## Follow-up: T4a, the parts that follow from the outcome (step 3, PR 3a)
 
-`spec/src/interp/t4a.rs` proves the parts of `t4a_statement` that follow from
+`formats/xml/spec/src/interp/t4a.rs` proves the parts of `t4a_statement` that follow from
 `spec_expansion_result` and the definitions, without the expansion:
 
 - `lemma_t4a_measures`: within budget, every measure of the document is within the budget
@@ -391,7 +391,7 @@ measure bounded by the depth limit.
 
 ## Follow-up: the billion-laughs benchmark (step 3, PR 3b)
 
-`oracle/examples/billion_laughs.rs` runs entity-expansion attacks through the verified
+`formats/xml/oracle/examples/billion_laughs.rs` runs entity-expansion attacks through the verified
 `check_expansion` with `DEFAULT_BUDGET`, and asserts that each returns `ResourceLimit`. The
 families are nested laughs (up to 200 levels, or width 100), quadratic blowup nested once, and
 a doubling chain of 80 entities. Their expansions reach 10^10 characters. On the session's
@@ -472,7 +472,7 @@ constraint to look at, so `check_expansion_constraints` (0 to 4) is unchanged an
 
 **Evidence:** 3 mutations caught: No External Entity References checked in content too, the
 prolog condition of Entity Declared dropped, and predefined names not counted as declared.
-`oracle/spike/content_diff.py` adds 61 documents with undeclared, unparsed and external
+`formats/xml/oracle/spike/content_diff.py` adds 61 documents with undeclared, unparsed and external
 entities reached through one or two replacement texts, in content and attribute values, under
 declaring and exempt prologs: 46,913 documents, 2 disagreements, both the expat behaviour of
 ledger 0008 already listed.
@@ -482,7 +482,7 @@ ledger 0008 already listed.
 `spec_expansion_result` now checks `entities_declared`, `entities_parsed` and
 `entities_att_no_external` after the five step-3 constraints and before the budget, naming
 `WFC-ENTITY-DECLARED`, `WFC-PARSED-ENTITY` and `WFC-NO-EXTERNAL-ENTITY-REFERENCES`
-([ledger 0013](../../ledger/0013.md)). The expansion still leaves a reference to an
+([ledger 0013](../ledger/0013.md)). The expansion still leaves a reference to an
 undeclared, external or unparsed entity as it is, but within budget that now happens only where
 the rules allow it: undeclared names where Entity Declared does not apply, and external entities
 in content. `check_expansion` follows (constraints 5 to 7 of `first_broken_with`), and T4a's

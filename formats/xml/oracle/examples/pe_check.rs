@@ -4,7 +4,7 @@
 //! (`DEFAULT_BUDGET`, decisions 0006 and 0008). The checks run in this order: [1] document,
 //! WFC PEs in Internal Subset, Element Type Match, Unique Att Spec, the step-2 entity rules
 //! (decision 0005), then `check_expansion` (the reading of the internal subset, decision 0007;
-//! the step-3 constraints; the budget). Used by `oracle/spike/pe_diff.py`.
+//! the step-3 constraints; the budget). Used by `formats/xml/oracle/spike/pe_diff.py`.
 
 use pruvo_spec::expansion::{DEFAULT_BUDGET, ExpansionResult};
 use pruvo_spec::interp::document::{

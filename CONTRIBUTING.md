@@ -17,8 +17,8 @@ cargo verus verify --workspace
 ## Pull requests
 
 - Keep PRs to one kind of change. In particular, **a PR that changes an existing spec
-  definition** must link a ledger entry in `ledger/` explaining why, and may otherwise only
-  update the checkers in `spec/src/interp/` to follow the new definition. New spec items may
+  definition** must link an entry in the format's `ledger/` explaining why, and may otherwise only
+  update the checkers in its `spec/src/interp/` to follow the new definition. New spec items may
   land with their first checker and proof, as long as no existing definition changes.
 - Spec changes need a human review against the W3C text, even when an agent drafted them.
 - Version and checksum bumps go in their own PR and update [PINS.md](PINS.md).
@@ -34,10 +34,10 @@ cargo verus verify --workspace
 ## Decisions
 
 Significant choices (proof stack, theorem statements, scope changes) are recorded in
-`docs/decisions/NNNN-title.md`. Copy the format of an existing record.
+`docs/decisions/NNNN-title.md`, or in `formats/<format>/docs/` when they concern one format. Copy the format of an existing record.
 
 ## Reporting disagreements
 
 If the spec, the W3C test suite and the reference parsers disagree on an input, open an
 issue with the "Spec disagreement" template. Each one becomes a ledger entry; see
-[ledger/README.md](ledger/README.md).
+[formats/xml/ledger/README.md](formats/xml/ledger/README.md).

@@ -11,11 +11,11 @@ definition, since they contain `--`) and counted in the output. CDATA needs no e
 body containing `]]>` leaves a `]]>` in character data, which is never well-formed. Rejected means a non-zero exit status or an error diagnostic. libxml2 reports some errors
 with exit status 0 (ledger 0001) and prints warnings that are not rejections (ledger 0002).
 
-Usage: python3 oracle/spike/syntax_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/syntax_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 def rejected(image, docs, tool):
     script = f'cd /d && for f in *.xml; do o=$({tool} "$f" 2>&1) || {{ echo "$f"; continue; }}; case "$o" in *error*) echo "$f";; esac; done'

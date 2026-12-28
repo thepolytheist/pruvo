@@ -43,7 +43,7 @@ data model gains entity expansion, an unexpanded reference becomes a node of its
 4. PE Between Declarations and In DTD.
 
 **3. A reference restricted to declared names is written with the grammar of §3.** The
-spec (`spec/src/entities.rs`) restricts [68] `EntityRef` to a set of names `ok`
+spec (`formats/xml/spec/src/entities.rs`) restricts [68] `EntityRef` to a set of names `ok`
 (`entity_ref_in(ok)`) and rewrites the productions that contain it with that restriction:
 [67], [10], [41], [40], [44], [43] and [39] (`element_in(ok)`, by nesting depth as in
 decision 0004). Each is the W3C production with one symbol changed, so a reviewer can check
@@ -110,11 +110,11 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
   `rlimit` or `spinoff_prover` attributes. 4 mutations caught: `quot` dropped from the
   predefined names, a declared name never recorded, the exempt case skipped, and `[` looked
   for where the subset's `]` should be.
-- `spec/tests/entities.rs`: declared, undeclared and predefined references in content and
+- `formats/xml/spec/tests/entities.rs`: declared, undeclared and predefined references in content and
   attribute values; nested elements; the exempt cases (external subset, parameter entity
   reference, `standalone='no'`); `standalone='yes'`; declarations that do not count (inside a
   comment or a PI, a parameter entity of the same name, a longer name).
-- `oracle/spike/content_diff.py` now decides Entity Declared with the verified checker and
+- `formats/xml/oracle/spike/content_diff.py` now decides Entity Declared with the verified checker and
   adds entity references under 15 prologs, with and without internal and external DTDs:
   **0 disagreements** with libxml2 and expat over 46,639 documents. 34 documents that break
   Legal Character in content are set aside, down from 208.
@@ -125,19 +125,19 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
 
 - **Declarations after an internal parameter-entity reference count**, as in libxml2: the spec
   reads like a processor that reads internal parameter entities, which v1 will do in step 4.
-  expat skips them by default and agrees with `xmlwf -p` ([ledger 0008](../../ledger/0008.md)).
+  expat skips them by default and agrees with `xmlwf -p` ([ledger 0008](../ledger/0008.md)).
 - **Direct references only.** An entity reached through another entity's replacement text
   comes with step 3, which builds the same reference graph for No Recursion. Each
   constraint then gains a further predicate with the same rule ID.
 
-**Encoding** (`spec/src/entities.rs`):
+**Encoding** (`formats/xml/spec/src/entities.rs`):
 
 - `ge_binds(x, n, def)`: the binding declaration of `n` in the internal subset `x` (§4.2: "the
   first declaration encountered is binding") has its [73] `EntityDef` in `def`. It is written
   as `int_subset_without_ge(n) GEDecl(n, def) intSubset`, where `int_subset_without_ge(n)` is
   [28b] without a `GEDecl` named `n` of its own.
   `GEDecl(n, def)` (`ge_decl_def`) takes an `EntityDef` that is also in `def`
-  (`entity_def_and`), so that it is [71] for any `def` ([ledger 0009](../../ledger/0009.md)).
+  (`entity_def_and`), so that it is [71] for any `def` ([ledger 0009](../ledger/0009.md)).
 - The kinds: `unparsed_def` (`ExternalID NDataDecl`), `external_def` (`ExternalID
   NDataDecl?`), and `entity_value_lt`, an `EntityValue` with a `<` among its characters or a
   `CharRef` to `<` (`char_ref_lt`); per §4.5 these are the internal entities whose
@@ -166,12 +166,12 @@ the run of `NameChar`s after the whitespace (`lemma_ge_at_run`), and the matcher
 - 772 verification conditions in total, 146 in `interp/entities.rs`. 4 mutations caught: a
   character reference to `>` taken for `<`, a bound name never recorded, the name test not
   negated, and the all-references table used for the attribute-value constraints.
-- `spec/tests/entities.rs`: unparsed references in content and attribute values; external
+- `formats/xml/spec/tests/entities.rs`: unparsed references in content and attribute values; external
   references in attribute values but not content; `<` literally and as decimal, hex and
   zero-padded character references; `&#38;#60;` (no `<` in the replacement text); first
   declaration binding both ways; a declaration after a parameter-entity reference; an
   external subset; an indirect `<`, accepted until step 3.
-- `oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values,
+- `formats/xml/oracle/spike/content_diff.py` adds 13 internal subsets referenced from attribute values,
   and an unparsed entity referenced from content too: 2 disagreements, both ledger 0008, over
   46,684 documents.
 

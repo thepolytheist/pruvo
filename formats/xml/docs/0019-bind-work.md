@@ -1,7 +1,7 @@
 # 0019: Bind's cost, and the T4b term for it
 
 - **Status:** Accepted (#163; accepted 2026-12-12). The amended `work_bound`, with `bind_work`
-  and the declaration tree's sums, is in `parser/src/theorems.rs` (the PR after #163) and frozen
+  and the declaration tree's sums, is in `formats/xml/parser/src/theorems.rs` (the PR after #163) and frozen
   with the rest of T4b.
 - **Date:** 2026-12-12
 - **Plan step:** Phase 3, decision 0018 step 5 (Bind). This record settles the open problem that
@@ -103,7 +103,7 @@ Two checks run on every reference, before the cache is consulted:
 - No Recursion against the stack.
 
 A failed reading is never reused, since the first failure ends the reading. Bind's proof that it
-gives `dtd_text`'s bindings and outcome goes to `spec/src/interp/`, with no spec change.
+gives `dtd_text`'s bindings and outcome goes to `formats/xml/spec/src/interp/`, with no spec change.
 
 ### 2. The amended T4b
 
@@ -157,7 +157,7 @@ The `lg N` factor leaves room for the sorted name tables, as in decision 0017. T
 - T7 stays exact. Bind is never cut short by the budget, because the spec reports the entity WFCs
   before any limit.
 
-The definition of `bind_work` lands in `parser/src/theorems.rs` with the first Bind PR, together
+The definition of `bind_work` lands in `formats/xml/parser/src/theorems.rs` with the first Bind PR, together
 with the amended `work_bound`. It is reviewed against this record, then frozen like the rest of
 T4b. `WORK_C` keeps the one-time amendment of decision 0017.
 

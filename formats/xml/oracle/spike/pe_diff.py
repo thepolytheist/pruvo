@@ -16,7 +16,7 @@ parameter entities cover the rows of decision 0007's table:
 - a parameter entity declared inside another's replacement text;
 - doubling chains, small enough for the default budget.
 
-Pruvo's verdict is `oracle/examples/pe_check.rs`: [1] document, PEs in Internal Subset, the
+Pruvo's verdict is `formats/xml/oracle/examples/pe_check.rs`: [1] document, PEs in Internal Subset, the
 step-1 and step-2 rules, then `check_expansion` with `DEFAULT_BUDGET` (the reading of the
 internal subset with the budget, decision 0008; the step-3 constraints). The parsers read
 parameter entities: libxml2 `xmllint` (by default; `--noent` turns an undeclared parameter
@@ -29,11 +29,11 @@ missing file makes it reject. So documents that declare an external entity (`SYS
 set aside for expat, and only compared with libxml2, which loads nothing with `--nonet`.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/pe_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/pe_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import collections, itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 PES = [
     "",
     "<!ENTITY % p '<!ENTITY e \"x\">'>",

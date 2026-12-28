@@ -15,9 +15,9 @@ from pathlib import Path
 PARTS = [
     ("core, trusted", ["core/src/grammar.rs", "core/src/utf8.rs", "core/src/context.rs"]),
     ("core, interp", ["core/src/interp/*.rs"]),
-    ("XML spec, trusted", ["spec/src/*.rs"]),
-    ("XML spec, interp", ["spec/src/interp/**/*.rs"]),
-    ("XML parser", ["parser/src/**/*.rs"]),
+    ("XML spec, trusted", ["formats/xml/spec/src/*.rs"]),
+    ("XML spec, interp", ["formats/xml/spec/src/interp/**/*.rs"]),
+    ("XML parser", ["formats/xml/parser/src/**/*.rs"]),
     ("JSON spec, trusted", ["formats/json/spec/src/*.rs"]),
     ("JSON spec, interp", ["formats/json/spec/src/interp/**/*.rs"]),
     ("JSON parser", ["formats/json/parser/src/**/*.rs"]),

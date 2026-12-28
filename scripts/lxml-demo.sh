@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # The lxml demo of decision 0024, item 6: build the pinned libxml2 as a shared library, libxslt and
 # lxml from its sdist against them, then run lxml's own test suite twice, once plainly (the
-# baseline) and once with libpruvo_preload preloaded, and write the comparison to docs/lxml.md
-# (scripts/lxml_report.py, with the triage in docs/lxml-triage.tsv).
+# baseline) and once with libpruvo_preload preloaded, and write the comparison to formats/xml/docs/lxml.md
+# (scripts/lxml_report.py, with the triage in formats/xml/docs/lxml-triage.tsv).
 #
 # Linux only (LD_PRELOAD). Needs curl, xz, make, a C compiler, cargo and the pinned Python with
 # setuptools. The sdist's generated C means no Cython is needed. Everything is built under
 # target/lxml-demo (or $PRUVO_LXML_WORK); nothing is installed system-wide.
 #
-#   scripts/lxml-demo.sh            build what is missing, run both suites, write docs/lxml.md
+#   scripts/lxml-demo.sh            build what is missing, run both suites, write formats/xml/docs/lxml.md
 #   scripts/lxml-demo.sh --build    build only
 set -euo pipefail
 
@@ -76,7 +76,7 @@ if [[ ! -f "$prefix/.built-libxml2-$LIBXML2_VERSION" ]]; then
   fetch "https://download.gnome.org/sources/libxml2/${LIBXML2_VERSION%.*}/libxml2-$LIBXML2_VERSION.tar.xz" \
     "$LIBXML2_SHA256" "$work/libxml2-$LIBXML2_VERSION.tar.xz"
   unpack "$work/libxml2-$LIBXML2_VERSION.tar.xz" "$work/libxml2"
-  # The configuration of scripts/fetch-libxml2.sh and oracle/docker/libxml2.
+  # The configuration of scripts/fetch-libxml2.sh and formats/xml/oracle/docker/libxml2.
   (cd "$work/libxml2" && ./configure --prefix="$prefix" --without-python --without-zlib \
     --without-lzma >/dev/null && make -j"$(nproc)" >/dev/null && make install >/dev/null)
   touch "$prefix/.built-libxml2-$LIBXML2_VERSION"
@@ -162,5 +162,5 @@ fi
 
 "$python" -I "$root/scripts/lxml_report.py" \
   --baseline "$work/baseline.log" --preload "$work/preload.log" \
-  --triage "$root/docs/lxml-triage.tsv" --out "$root/docs/lxml.md" \
+  --triage "$root/formats/xml/docs/lxml-triage.tsv" --out "$root/formats/xml/docs/lxml.md" \
   --versions "libxml2 $LIBXML2_VERSION, libxslt $LIBXSLT_VERSION, lxml $LXML_VERSION, Python $have"

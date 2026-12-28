@@ -2,10 +2,10 @@
 """Differential run of the spec against libxml2, expat and Xerces-C, by verdict and canonical form
 (plan §5.2, step 1; decision 0013).
 
-Each reference parser runs its `pruvo-canon` program (`oracle/docker/<lib>/canon.c` or
+Each reference parser runs its `pruvo-canon` program (`formats/xml/oracle/docker/<lib>/canon.c` or
 `canon.cpp`) in its pinned image, with no network. All share one contract: one document per line
 in, as hexadecimal bytes; one line out, `ok<TAB><canonical form as hexadecimal UTF-8>` or
-`reject<TAB><message>`. The spec is `oracle/examples/suite_check.rs` (`document_result`, then
+`reject<TAB><message>`. The spec is `formats/xml/oracle/examples/suite_check.rs` (`document_result`, then
 `canonical_x`), given the document's bytes as they are (`bytes_result`, decision 0014).
 
 For each document the four results are compared. They agree when all reject, or all accept with
@@ -17,7 +17,7 @@ spec names a rule ID, the others a message).
 
 Documents: the W3C suite's tests in scope (`xmlts_run.py`'s rules) by default, or the files and
 directories given on the command line.
-Usage: python3 oracle/spike/canon_diff.py [--list] [PATH ...]
+Usage: python3 formats/xml/oracle/spike/canon_diff.py [--list] [PATH ...]
 """
 import collections, pathlib, subprocess, sys
 

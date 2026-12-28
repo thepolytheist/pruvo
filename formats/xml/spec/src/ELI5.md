@@ -5,15 +5,15 @@ This is the XML 1.0 standard rewritten as precise definitions a computer can che
 
 ## Where it fits
 
-- Up one level: [project overview](../../ELI5.md).
+- Up one level: [project overview](../../../../ELI5.md).
 - The checkers in [`interp/`](interp/ELI5.md) compute what these definitions say, and are
   proven to agree with them. The split is deliberate: a change that touches only `interp/`
   cannot change what the spec says, so reviewers can concentrate on the files here.
 - The [`oracle`](../../oracle/ELI5.md) runs the checkers, never these definitions directly.
   The definitions are "spec functions", which describe answers but don't run.
-- The parser (`parser/`) is proven to give these definitions' answer too.
-- `spec/tests/` holds example-based tests that call the checkers (for instance
-  `tests/tree.rs`). [`docs/traceability.md`](../../docs/traceability.md) maps each W3C
+- The parser (`formats/xml/parser/`) is proven to give these definitions' answer too.
+- `formats/xml/spec/tests/` holds example-based tests that call the checkers (for instance
+  `tests/tree.rs`). [`formats/xml/docs/traceability.md`](../../docs/traceability.md) maps each W3C
   production and constraint to the definition here that encodes it.
 
 ## What's inside
@@ -21,7 +21,7 @@ This is the XML 1.0 standard rewritten as precise definitions a computer can che
 Most files are named after a section of the XML standard and hold one definition per
 numbered production, such as `p_element` for production [39]:
 
-- **Building blocks:** `grammar.rs` (now in [`core/`](../../core/src/grammar.rs), shared with
+- **Building blocks:** `grammar.rs` (now in [`core/`](../../../../core/src/grammar.rs), shared with
   later formats) and `traced.rs` (below), `chars.rs` and `names.rs` (the
   allowed characters and names), `namespaces.rs` (the names of the Namespaces standard: a
   name without a colon, and a name split into prefix and local part; and its four rules about
@@ -33,7 +33,7 @@ numbered production, such as `p_element` for production [39]:
   rule IDs. Every rejection names exactly one rule ID.
 - **Input:** `encoding.rs` turns a document's bytes into characters (decision 0014): which
   encoding the first bytes name (a byte order mark, or the start of `<?` in UTF-16 without one),
-  UTF-8 decoding (now in [`core/`](../../core/src/utf8.rs)) and UTF-16 decoding, the encoding the XML declaration names, and the three rules of
+  UTF-8 decoding (now in [`core/`](../../../../core/src/utf8.rs)) and UTF-16 decoding, the encoding the XML declaration names, and the three rules of
   `bytes_chars`: an encoding v1 does not read, a declaration that disagrees with the bytes (or is
   missing where UTF-16 without a byte order mark needs one), and bytes that do not decode in the
   detected encoding. It also holds the
@@ -74,7 +74,7 @@ the things its pieces emit. Pruvo uses traces whenever it needs more than yes or
   while the internal subset is read (`params.rs`). Most later rules look up declarations in
   the result (`dtd_text`, `dtd_roots`), not in the raw text.
 - **Change discipline.** An existing definition changes only with a ledger entry explaining
-  why, never to make a proof pass. The full rules are in [`AGENTS.md`](../../AGENTS.md).
+  why, never to make a proof pass. The full rules are in [`AGENTS.md`](../../../../AGENTS.md).
 - **Two entry points.** `outcome::spec_bytes_result` is the result for a document given as
   bytes; `outcome::spec_document_result` is the same for characters already decoded. Both give
   a `model::Outcome`: the document, the first broken rule, a resource limit, or `Unsupported`

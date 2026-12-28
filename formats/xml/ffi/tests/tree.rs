@@ -207,7 +207,7 @@ fn the_xml_prefix() {
 #[test]
 fn empty_comments_and_pis() {
     // libxml2 gives `<?p   ?>` the content "" and `<?z?>` none; the model cannot tell them apart
-    // and the tree gives both none (a difference listed in ffi/README.md).
+    // and the tree gives both none (a difference listed in formats/xml/ffi/README.md).
     check(
         "<a><!----><?z?></a>",
         false,

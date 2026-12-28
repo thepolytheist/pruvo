@@ -1,7 +1,7 @@
 //! Prints, for every BMP code point except surrogates, whether the verified checker accepts
 //! it as a one-character Name and as the middle character of `a?b`.
 //! Output lines: `<hex code point> <as start 0|1> <in the middle 0|1>`.
-//! Used by `oracle/spike/name_diff.py`.
+//! Used by `formats/xml/oracle/spike/name_diff.py`.
 
 use pruvo_spec::interp::names::is_name;
 

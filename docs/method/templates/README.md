@@ -12,7 +12,7 @@ They come from the documents Pruvo uses, with the details of XML, JSON and TOML 
 | [Theorem record](theorem-record.md) | What will be proven, before it is | [6](../06-freeze-the-theorems-then-prove.md) | [TOML's](../../../formats/toml/docs/0002-theorems.md) |
 | [Agent rules](agent-rules.md) | What agents may and may not do | [7](../07-make-proofs-able-to-fail.md), [8](../08-divide-the-work-between-agents-and-people.md) | [AGENTS.md](../../../AGENTS.md) |
 | [Pull request](pull-request.md) | The request for human review, and a check behind it | [8](../08-divide-the-work-between-agents-and-people.md) | [Pruvo's](../../../.github/pull_request_template.md) |
-| [Decision record](decision-record.md) | A choice, with the options not taken | [8](../08-divide-the-work-between-agents-and-people.md) | [Decision 0031](../../decisions/0031-unsupported-outcome.md) |
+| [Decision record](decision-record.md) | A choice, with the options not taken | [8](../08-divide-the-work-between-agents-and-people.md) | [Decision 0031](../../../formats/xml/docs/0031-unsupported-outcome.md) |
 
 If you start with only two, take the scope record and the ledger entry. The others are of little use without
 them.

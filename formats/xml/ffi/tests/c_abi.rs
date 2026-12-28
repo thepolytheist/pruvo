@@ -1,5 +1,5 @@
 //! C programs using the shim as a C caller would (decision 0023, item 10): compiled against the
-//! pinned libxml2 headers and `ffi/include/pruvo_xml.h`, linked against `libpruvo_xml`. Skipped,
+//! pinned libxml2 headers and `formats/xml/ffi/include/pruvo_xml.h`, linked against `libpruvo_xml`. Skipped,
 //! like the layout test, when the pinned libxml2 or the W3C suite has not been fetched, unless
 //! `PRUVO_REQUIRE_FFI_DEPS` is set, as in CI, where a missing one fails the test.
 
@@ -148,7 +148,7 @@ fn a_c_program_links_and_runs() {
 
 /// Decision 0024, item 5: a rejection and a refusal set the context's `wellFormed`, `errNo` and
 /// `lastError`, call its error handler, and set the thread's last error, as lxml reads them
-/// (`ffi/tests/c/preload_errors.c`, built against libxml2 and run with the preload loaded).
+/// (`formats/xml/ffi/tests/c/preload_errors.c`, built against libxml2 and run with the preload loaded).
 #[test]
 fn preload_errors_go_where_lxml_looks() {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -191,7 +191,7 @@ fn preload_errors_go_where_lxml_looks() {
 /// Decision 0024: libxml2 loaded with `RTLD_LOCAL`, as Python loads lxml's extension and its
 /// libraries, is out of the global search order. The preload must still find it, and a parse in
 /// the locally loaded library must still go through the preload
-/// (`ffi/tests/c/preload_local_lib.c`, loaded by `ffi/tests/c/preload_local.c`).
+/// (`formats/xml/ffi/tests/c/preload_local_lib.c`, loaded by `formats/xml/ffi/tests/c/preload_local.c`).
 #[test]
 fn preload_finds_libxml2_loaded_locally() {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -237,7 +237,7 @@ fn preload_finds_libxml2_loaded_locally() {
 
 /// Decision 0024: a program that sets libxml2's allocator and refers to the `xmlFree` variable,
 /// which copies it into the executable; the preload must free and grow libxml2's blocks with the
-/// allocator libxml2 uses (`ffi/tests/c/preload_mem.c`).
+/// allocator libxml2 uses (`formats/xml/ffi/tests/c/preload_mem.c`).
 #[test]
 fn preload_uses_libxml2s_allocator() {
     run_preload_program("preload_mem");
@@ -250,7 +250,7 @@ fn preload_reader_stops() {
     run_preload_program("preload_reader");
 }
 
-/// Compiles `ffi/tests/c/<name>.c` against the pinned libxml2 and runs it with the preload; it
+/// Compiles `formats/xml/ffi/tests/c/<name>.c` against the pinned libxml2 and runs it with the preload; it
 /// must print `ok`.
 fn run_preload_program(name: &str) {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -288,7 +288,7 @@ fn run_preload_program(name: &str) {
     );
 }
 
-/// Compiles `ffi/tests/c/dump.c` against the pinned headers, linked with `-l<lib>` from `dir`.
+/// Compiles `formats/xml/ffi/tests/c/dump.c` against the pinned headers, linked with `-l<lib>` from `dir`.
 fn dump_program(name: &str, dir: &Path, lib: &str) -> PathBuf {
     let ffi = Path::new(env!("CARGO_MANIFEST_DIR"));
     let exe = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -428,7 +428,7 @@ const LEDGER: &[LedgerDiff] = &[
     },
 ];
 
-/// A line pair that differs only as decision 0023 and `ffi/README.md` allow: a PI with empty data
+/// A line pair that differs only as decision 0023 and `formats/xml/ffi/README.md` allow: a PI with empty data
 /// written with white space, `<?p ?>`, which libxml2 gives the content `""` and the shim none.
 fn allowed(lib: &str, shim: &str) -> bool {
     lib.trim_start().starts_with("N7 ") && lib.replace("content=[]", "content=(null)") == shim

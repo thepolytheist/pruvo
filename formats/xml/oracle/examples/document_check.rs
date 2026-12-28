@@ -7,7 +7,7 @@
 //! Values, and the step-3 constraints on the entities it references (No Recursion, Legal
 //! Character, `content`, No <, attribute value text), and Entity Declared, Parsed Entity and
 //! No External Entity References on every reference it reaches, through replacement texts too.
-//! Used by `oracle/spike/content_diff.py`.
+//! Used by `formats/xml/oracle/spike/content_diff.py`.
 
 use pruvo_spec::interp::document::{
     is_document, is_document_type_match, is_document_unique_att_spec,

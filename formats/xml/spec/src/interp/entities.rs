@@ -1,4 +1,4 @@
-//! Checkers for the entity layer (`spec/src/entities.rs`, decision 0005).
+//! Checkers for the entity layer (`formats/xml/spec/src/entities.rs`, decision 0005).
 //!
 //! The grammar of §3 with entity references restricted to the names `ok` is checked with
 //! the generic depth table of `interp::element` (`w_tags_items_table`). The checkers learn

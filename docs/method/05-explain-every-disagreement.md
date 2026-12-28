@@ -16,7 +16,7 @@ the specification is right, and a reader can check it.
 | `OUT-OF-SCOPE` | It involves something you excluded | Record it |
 
 Pruvo's XML ledger has a seventh, `SUPERSEDED`, used once for a definition that a fuller one replaced.
-These are its [67 entries](../../ledger/README.md):
+These are its [67 entries](../../formats/xml/ledger/README.md):
 
 | Class | Entries |
 |---|---|
@@ -42,8 +42,8 @@ specification agreed, and the text said otherwise.
 
 Agreement is still useful. When you stand alone against every other parser, reread the text before
 you write anything else. In the first XML fuzzing run, three groups had Pruvo alone accepting a
-document. One was Pruvo's fault ([ledger 0042](../../ledger/0042.md)), and two were an ambiguity in
-the text ([ledger 0046](../../ledger/0046.md)).
+document. One was Pruvo's fault ([ledger 0042](../../formats/xml/ledger/0042.md)), and two were an ambiguity in
+the text ([ledger 0046](../../formats/xml/ledger/0046.md)).
 
 ## What an entry holds
 
@@ -54,7 +54,7 @@ the text ([ledger 0046](../../ledger/0046.md)).
 - How it was found
 - Who reviewed it, and when
 
-The [template](../../ledger/TEMPLATE.md) is one page. The reasoning is the part that matters. Someone
+The [template](../../formats/xml/ledger/TEMPLATE.md) is one page. The reasoning is the part that matters. Someone
 who disagrees should be able to tell which sentence they disagree with.
 
 ## Two examples
@@ -62,12 +62,12 @@ who disagrees should be able to tell which sentence they disagree with.
 **An ambiguity.** XML forbids parameter-entity references inside declarations "in the internal DTD
 subset". Does that cover a declaration that arrives from another entity's text? Xerces-C says yes.
 libxml2 and expat say no. Pruvo says yes, and the entry gives both readings
-([ledger 0019](../../ledger/0019.md)).
+([ledger 0019](../../formats/xml/ledger/0019.md)).
 
 **Another parser's bug.** RapidJSON accepts `[]` followed by a zero byte and anything after it, even
 when it is told the length. Only white space may follow a JSON value
 ([JSON ledger 0004](../../formats/json/ledger/0004.md)). Xerces-C does the same with XML
-([ledger 0052](../../ledger/0052.md)).
+([ledger 0052](../../formats/xml/ledger/0052.md)).
 
 ## Tie changes to the ledger
 

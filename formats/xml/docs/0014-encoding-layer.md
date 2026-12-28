@@ -1,18 +1,18 @@
 # 0014: The encoding layer
 
 - **Status:** Accepted (#121). Implemented: 2a (#122), detection and decoding (points 2 and 3),
-  in `spec/src/encoding.rs` and `spec/src/interp/encoding.rs`; 2b (#123), the declared encoding,
+  in `formats/xml/spec/src/encoding.rs` and `formats/xml/spec/src/interp/encoding.rs`; 2b (#123), the declared encoding,
   agreement, the rule IDs and `spec_bytes_result` (points 1 and 4 to 8); PR 3, the harness reading
-  bytes (point 9), with the results in `docs/conformance.md`. Ledger 0026 is closed.
+  bytes (point 9), with the results in `formats/xml/docs/conformance.md`. Ledger 0026 is closed.
 - **Date:** 2026-12-07
 - **Plan step:** Phase 1 (plan §4), v1 scope (plan §2): "Encodings: UTF-8 and UTF-16 (with BOM /
-  declaration detection). Others rejected with a defined error." Closes [ledger 0026](../../ledger/0026.md).
+  declaration detection). Others rejected with a defined error." Closes [ledger 0026](../ledger/0026.md).
 
 ## Context
 
 The spec starts from characters: `outcome::spec_document_result(s: Seq<u32>, b)`. A document
 is bytes, and nothing in the spec turns bytes into characters. The W3C suite run
-(`oracle/spike/xmlts_run.py`) decodes each document itself, in Python: a byte order mark, else
+(`formats/xml/oracle/spike/xmlts_run.py`) decodes each document itself, in Python: a byte order mark, else
 UTF-8, with the encoding declaration read by a regular expression only to set aside other
 encodings. So:
 
@@ -62,7 +62,7 @@ byte-order-specific name. Ledger 0026 records their verdicts on the three suite 
 
 ## Decision (proposed)
 
-**1. A layer of new spec items, from bytes to characters.** New items in `spec/src/encoding.rs`
+**1. A layer of new spec items, from bytes to characters.** New items in `formats/xml/spec/src/encoding.rs`
 (which already holds [80] and [81]); no existing definition changes. On top:
 
 ```text
@@ -161,8 +161,8 @@ bytes_chars(x@)`, and `bytes_result(&[u8])`, which composes it with
 `interp::outcome::document_result`, with `ensures` equal to `spec_bytes_result`. Linear loops over
 the bytes; no new proof technique.
 
-**9. The harness reads bytes.** `oracle/examples/suite_check.rs` takes each document as hex
-bytes, and `xmlts_run.py`, `canon_diff.py` and `fuzz/grammar/workers.py` pass the bytes
+**9. The harness reads bytes.** `formats/xml/oracle/examples/suite_check.rs` takes each document as hex
+bytes, and `xmlts_run.py`, `canon_diff.py` and `formats/xml/fuzz/grammar/workers.py` pass the bytes
 unchanged. The Python `decode` and the "other encodings" category go. A rejection the harness
 used to make itself (`ENCODING`) becomes a spec verdict with a rule ID.
 
@@ -221,7 +221,7 @@ agreements with the suite, and 0026 can be closed. libxml2's and expat's verdict
 
 1. This record.
 2. The definitions of points 1 to 7 and the three rule IDs, with the checker of point 8 and its
-   proofs: new items only. In two parts: 2a, points 2 and 3; 2b, points 1 and 4 to 8. With `spec/tests` cases for each rule and the table above's probes, and
-   `docs/traceability.md` rows.
+   proofs: new items only. In two parts: 2a, points 2 and 3; 2b, points 1 and 4 to 8. With `formats/xml/spec/tests` cases for each rule and the table above's probes, and
+   `formats/xml/docs/traceability.md` rows.
 3. The harness (point 9): `suite_check`, `xmlts_run.py`, `canon_diff.py` and the fuzzer read
-   bytes; `docs/conformance.md` and ledger 0026 updated with the new run.
+   bytes; `formats/xml/docs/conformance.md` and ledger 0026 updated with the new run.

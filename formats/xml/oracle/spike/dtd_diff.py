@@ -16,11 +16,11 @@ yet. The external subset is never read (out of scope for v1, and neither parser 
 default).
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/dtd_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/dtd_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 SUBSETS = [
     "", " ", "<!ELEMENT r ANY>", "<!ELEMENT r (#PCDATA|a)*><!ATTLIST r a CDATA #IMPLIED>",
     "\n<!ENTITY a 'v'>\n<!NOTATION n SYSTEM 'u'>\n", "<!-- %p; --><?pi %p;?>",

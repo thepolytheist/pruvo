@@ -1,5 +1,5 @@
 //! Reads one candidate XML declaration per line on stdin and prints `1` if the verified
-//! checker accepts it as a [23] XMLDecl, else `0`. Used by `oracle/spike/xml_decl_diff.py`.
+//! checker accepts it as a [23] XMLDecl, else `0`. Used by `formats/xml/oracle/spike/xml_decl_diff.py`.
 
 use pruvo_spec::interp::xml_decl::is_xml_decl;
 use std::io::BufRead;

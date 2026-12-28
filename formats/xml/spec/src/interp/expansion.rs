@@ -1,4 +1,4 @@
-//! Checkers for entity expansion (`spec/src/expansion.rs`, decision 0006).
+//! Checkers for entity expansion (`formats/xml/spec/src/expansion.rs`, decision 0006).
 //!
 //! So far: the replacement text of an entity value (§4.5), computed by a scanner and proven
 //! to be the only one `replacement_text` relates the value to (`replacement_text_of`).

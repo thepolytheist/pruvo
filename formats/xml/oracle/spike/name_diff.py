@@ -2,15 +2,15 @@
 """Differential check of production [5] Name: verified checker vs libxml2 and expat.
 
 For every BMP code point c (surrogates excluded) it builds two documents, `<c/>` and
-`<acb/>` (the trailing `b` stops whitespace from ending the name early), runs them through the reference images (built from oracle/docker/, run with
+`<acb/>` (the trailing `b` stops whitespace from ending the name early), runs them through the reference images (built from formats/xml/oracle/docker/, run with
 --network none) and compares accept/reject with `cargo run --example name_classes`.
 Spike evidence for docs/decisions/0001-proof-stack.md; Phase 2 replaces it.
 
-Usage: python3 oracle/spike/name_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/name_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import collections, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 
 def rejected(image, docs, script):
     out = subprocess.run(

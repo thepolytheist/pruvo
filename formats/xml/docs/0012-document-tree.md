@@ -1,52 +1,52 @@
 # 0012: The document tree
 
 - **Status:** Accepted (#64); being implemented. PR 2a (#65): `le_norm` and `att_norm` for a given
-  declared type, with their checkers (`spec/src/normalize.rs`). PR 2b (#66): the declared type,
-  `att_type_of`. PR 3a (#68): defaults and `tree_measures` (`spec/src/defaults.rs`), with the
-  checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`spec/src/tree.rs`). PR 4b.1 (#70): the
-  parts of a start tag (`spec/src/interp/tags.rs`). PR 4b.2 (#71): an element's attributes
-  (`spec/src/interp/attrs.rs`). PR 4b.3a (#72): the tree is unique up to `merge_text`
-  (`spec/src/interp/content.rs`). PR 4b.3b (#74): the builder of the content and the elements
-  (`spec/src/interp/build.rs`). PR 4b.4a (#75): the document splits one way
-  (`spec/src/interp/split.rs`). PR 4b.4b (#76): a document has at most one raw tree, and its
-  executable (`spec/src/interp/doctree.rs`). Ledger 0028 (#78) restates `tag_default_measure`
+  declared type, with their checkers (`formats/xml/spec/src/normalize.rs`). PR 2b (#66): the declared type,
+  `att_type_of`. PR 3a (#68): defaults and `tree_measures` (`formats/xml/spec/src/defaults.rs`), with the
+  checker of `att_default_of`. PR 4a (#69): the raw tree's definitions (`formats/xml/spec/src/tree.rs`). PR 4b.1 (#70): the
+  parts of a start tag (`formats/xml/spec/src/interp/tags.rs`). PR 4b.2 (#71): an element's attributes
+  (`formats/xml/spec/src/interp/attrs.rs`). PR 4b.3a (#72): the tree is unique up to `merge_text`
+  (`formats/xml/spec/src/interp/content.rs`). PR 4b.3b (#74): the builder of the content and the elements
+  (`formats/xml/spec/src/interp/build.rs`). PR 4b.4a (#75): the document splits one way
+  (`formats/xml/spec/src/interp/split.rs`). PR 4b.4b (#76): a document has at most one raw tree, and its
+  executable (`formats/xml/spec/src/interp/doctree.rs`). Ledger 0028 (#78) restates `tag_default_measure`
   so that it can be used. PR 4c.1 (#79): the defaults' charges over given start tags
-  (`spec/src/interp/treemeasure.rs`). PR 5.1 and 5.2 (#80): the NS productions and the four namespace constraints over a given raw
-  tree (`spec/src/namespaces.rs`). PR 5.3a (#81): namespace processing of the raw tree's elements into
+  (`formats/xml/spec/src/interp/treemeasure.rs`). PR 5.1 and 5.2 (#80): the NS productions and the four namespace constraints over a given raw
+  tree (`formats/xml/spec/src/namespaces.rs`). PR 5.3a (#81): namespace processing of the raw tree's elements into
   `model::Element`s, with its checker over the tree's events. PR 5.3b: the document as a
-  `model::Document` (`spec/src/docmodel.rs`), with its checker. PR 5.4: `spec_document_result`
-  (`spec/src/outcome.rs`), with lemmas that its choices are the document's one split and one
-  tree (`spec/src/interp/outcome.rs`); its checker waits for 4b.4c and 4c. PR 4b.4c, part 1 (#86): the fuel bounds of the tree's references
-  and of attribute values (`spec/src/interp/treefuel.rs`). Ledger 0029 (#87) amends point 1: every
+  `model::Document` (`formats/xml/spec/src/docmodel.rs`), with its checker. PR 5.4: `spec_document_result`
+  (`formats/xml/spec/src/outcome.rs`), with lemmas that its choices are the document's one split and one
+  tree (`formats/xml/spec/src/interp/outcome.rs`); its checker waits for 4b.4c and 4c. PR 4b.4c, part 1 (#86): the fuel bounds of the tree's references
+  and of attribute values (`formats/xml/spec/src/interp/treefuel.rs`). Ledger 0029 (#87) amends point 1: every
   rule reads `le_norm(s)`. Ledger 0030 (#88): the tree and attribute values read only legal
   character references. Ledger 0061 amends point 3: each application of a default costs one more; ledger 0062, its name's length too. PR 4b.4c, part 2: the builder finds every tree (`lemma_doc_tree_complete`,
   `doc_tree_full`). PR 4c, part 1 (#90): the tree and the start tags of its document element name
   the same elements, so `tree_measures` is read from the tree's names
-  (`spec/src/interp/treetags.rs`). PR 4c, part 2: its checker, `tree_limits`
-  (`spec/src/interp/treelimits.rs`). PR 4c, part 3: `tree_guard`, the same limits decided
-  from the start tags before the tree is built (`spec/src/interp/tagread.rs`), so the defaults
+  (`formats/xml/spec/src/interp/treetags.rs`). PR 4c, part 2: its checker, `tree_limits`
+  (`formats/xml/spec/src/interp/treelimits.rs`). PR 4c, part 3: `tree_guard`, the same limits decided
+  from the start tags before the tree is built (`formats/xml/spec/src/interp/tagread.rs`), so the defaults
   are charged before they are copied. The checker of `OUT-OF-SCOPE-UNREAD-ENTITY`, part (A):
-  references the document element reads (`spec/src/interp/unread.rs`). Part (B), step 1: two
-  readings of the start tags of an element, at any fuels, are equal (`spec/src/interp/tagsuniq.rs`);
+  references the document element reads (`formats/xml/spec/src/interp/unread.rs`). Part (B), step 1: two
+  readings of the start tags of an element, at any fuels, are equal (`formats/xml/spec/src/interp/tagsuniq.rs`);
   step 2: a reading at any fuel is a reading at a fuel bound computed from the DTD
-  (`spec/src/interp/tagfuel.rs`); step 3: the start-tags reader finds the reading whenever there
-  is one (`element_tags_full`, `spec/src/interp/tagread.rs`); step 4: its checker, and the checker of the whole rule
-  (`unread_b_x`, `out_of_scope_unread_x`, `spec/src/interp/unread.rs`). `tree_guard` then decides the tree's
+  (`formats/xml/spec/src/interp/tagfuel.rs`); step 3: the start-tags reader finds the reading whenever there
+  is one (`element_tags_full`, `formats/xml/spec/src/interp/tagread.rs`); step 4: its checker, and the checker of the whole rule
+  (`unread_b_x`, `out_of_scope_unread_x`, `formats/xml/spec/src/interp/unread.rs`). `tree_guard` then decides the tree's
   limits exactly from the start tags, with or without a tree (`element_tags_full`), so the
   end-to-end checker needs no tree for that rule. The end-to-end checker of `spec_document_result`,
   `interp::outcome::document_result`, each rule by its own checker; an accepted document carries
   its `model::Document` (a document passing every rule has a tree, proven below). Toward building no tree over the budget: a document with a tree reads every
   reference its document element reaches, and every reference its defaults reach, so it does not
-  break `OUT-OF-SCOPE-UNREAD-ENTITY` (`lemma_tree_not_out_of_scope`, `spec/src/interp/notree.rs`).
+  break `OUT-OF-SCOPE-UNREAD-ENTITY` (`lemma_tree_not_out_of_scope`, `formats/xml/spec/src/interp/notree.rs`).
   The existence half of point 8: a document that passes the XML 1.0 rules and does not break
-  `OUT-OF-SCOPE-UNREAD-ENTITY` has a tree (`lemma_tree_exists`, `spec/src/interp/treeexists.rs`).
-  Its attribute values normalize (`spec/src/interp/normexists.rs`), every start tag has its
-  attribute list (`spec/src/interp/attrsexist.rs`, with the default values' legality and
-  references from `spec/src/interp/dfltlegal.rs` and `dfltnorm.rs`), and the content has a tree
-  trace (`spec/src/interp/ctrace.rs`, `tagsexist.rs`, `tagsok.rs`). `document_result` uses it:
+  `OUT-OF-SCOPE-UNREAD-ENTITY` has a tree (`lemma_tree_exists`, `formats/xml/spec/src/interp/treeexists.rs`).
+  Its attribute values normalize (`formats/xml/spec/src/interp/normexists.rs`), every start tag has its
+  attribute list (`formats/xml/spec/src/interp/attrsexist.rs`, with the default values' legality and
+  references from `formats/xml/spec/src/interp/dfltlegal.rs` and `dfltnorm.rs`), and the content has a tree
+  trace (`formats/xml/spec/src/interp/ctrace.rs`, `tagsexist.rs`, `tagsok.rs`). `document_result` uses it:
   an accepted document always carries its `model::Document`. Toward a names-only pass: rule
   `NS-P-7-QNAME` over the tree is decided by the start tags and the defaults of their types
-  (`lemma_tree_qnames_tags`, checked by `tree_qnames_x`, `spec/src/interp/treenames.rs`). Likewise `NS-P-4-NCNAME` over the tree is decided by the PIs of the content, read with the references in place (`lemma_tree_pis`, `spec/src/interp/treepis.rs`), checked by `tree_pis_x` (`spec/src/interp/pitread.rs`). `document_result` uses both, with the comments and PIs around the document element read from the prolog (`docmodel::doc_miscs`), so it builds no tree before the budget over the tree passes (`name_rules_x`).
+  (`lemma_tree_qnames_tags`, checked by `tree_qnames_x`, `formats/xml/spec/src/interp/treenames.rs`). Likewise `NS-P-4-NCNAME` over the tree is decided by the PIs of the content, read with the references in place (`lemma_tree_pis`, `formats/xml/spec/src/interp/treepis.rs`), checked by `tree_pis_x` (`formats/xml/spec/src/interp/pitread.rs`). `document_result` uses both, with the comments and PIs around the document element read from the prolog (`docmodel::doc_miscs`), so it builds no tree before the budget over the tree passes (`name_rules_x`).
 - **Date:** 2026-12-04
 - **Plan step:** Phase 1, steps 5 and 6 (plan §4): normalization and the spec's `Ok(tree)`
   result; the prerequisite of decision 0011's namespace constraints
@@ -171,11 +171,11 @@ its references bind. It measures only the default of attribute `a`:
   element. It charges more than that length by the references' own spelling: a stricter limit,
   never a looser one, and simpler to state and check. The builder may share the expansion, but
   the charge does not depend on it. (Amended in PR 4a; PR 3a, #68, defined it so.)
-- one more, for the attribute the application adds to the element ([ledger 0061](../../ledger/0061.md)):
+- one more, for the attribute the application adds to the element ([ledger 0061](../ledger/0061.md)):
   without it an empty default costs nothing, and a tree within the budget could hold as many
   defaulted attributes as elements times defaults;
 - the attribute's name, which the application copies onto the element
-  ([ledger 0062](../../ledger/0062.md), in `att_default_measure`, where the name is known): without
+  ([ledger 0062](../ledger/0062.md), in `att_default_measure`, where the name is known): without
   it a long name costs one per element, and the budget would not bound the tree's characters.
 
 `root_measure` (decision 0009)
@@ -192,7 +192,7 @@ attribute values from about 264 KiB of input. The tree's limits are checked agai
 between elements was the alternative. It bounds the work of a parser that shares, but not the
 tree the spec describes, nor any output written from it.
 
-**4. The raw tree.** A new module `spec/src/tree.rs` defines `RawElement` with:
+**4. The raw tree.** A new module `formats/xml/spec/src/tree.rs` defines `RawElement` with:
 
 - the name as written;
 - the attributes, each with its name, normalized value and `specified`;
@@ -241,7 +241,7 @@ and PIs become `misc_before_root` and `misc_after_root`.
 **7. The outcome.** A new `spec_document_result(s, b) -> model::Outcome` composes everything, in
 order:
 
-1. the XML 1.0 rules, in the order the harness uses today (`oracle/examples/suite_check.rs`),
+1. the XML 1.0 rules, in the order the harness uses today (`formats/xml/oracle/examples/suite_check.rs`),
    ending with `spec_expansion_result` and its budget;
 2. decision 0011's name rules;
 3. `OUT-OF-SCOPE-UNREAD-ENTITY`;

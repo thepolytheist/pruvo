@@ -24,7 +24,7 @@ among them:
 - the first binding declaration;
 - defaults of element types the document does not use.
 
-Pruvo's verdict is `oracle/examples/pe_check.rs`: [1] document, PEs in Internal Subset, the
+Pruvo's verdict is `formats/xml/oracle/examples/pe_check.rs`: [1] document, PEs in Internal Subset, the
 step-1 and step-2 rules, then `check_expansion` with `DEFAULT_BUDGET` (the step-3 constraints,
 over default values too since ledger 0021; the budget, which counts them since ledger 0022).
 libxml2 runs `xmllint --noout --nonet`. expat runs `xmlwf -p`, which reads parameter entities
@@ -35,11 +35,11 @@ and external entities, and the missing file makes it reject. So documents with `
 set aside for expat, as in `pe_diff.py`.
 
 Rejected means a non-zero exit status or an error diagnostic (ledgers 0001, 0002).
-Usage: python3 oracle/spike/default_diff.py   (needs Docker and the pruvo-oracle-* images)
+Usage: python3 formats/xml/oracle/spike/default_diff.py   (needs Docker and the pruvo-oracle-* images)
 """
 import collections, itertools, pathlib, subprocess, sys, tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 ES = [
     "",
     "<!ENTITY e 'x'>",

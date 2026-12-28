@@ -21,7 +21,7 @@ attribute value of the document:
 The spec checks all of these only for the references the document element reaches, directly or
 through replacement texts (decisions 0005 and 0006). A reference in a default value is
 checked by none of them, so the spec accepts documents that both reference parsers reject. In
-`docs/traceability.md` the rows for [60] and for Entity Declared in default values say "not
+`formats/xml/docs/traceability.md` the rows for [60] and for Entity Declared in default values say "not
 yet".
 
 ## What the reference parsers do (libxml2 2.15.4, expat 2.11.0)
@@ -110,7 +110,7 @@ no longer bounds what a processor expands.
 3. A spec change with its ledger entry: `reachable` and `reachable_declaring` with the default
    roots, and (if 5 is accepted) `doc_measures`. The checkers (`interp::refgraph` roots per
    prefix) and T4a's proof follow.
-4. Tests and a harness run (`oracle/spike/` against libxml2 and expat). The traceability rows
+4. Tests and a harness run (`formats/xml/oracle/spike/` against libxml2 and expat). The traceability rows
    for [60] and for Entity Declared in default values get filled in.
 
 ## Follow-up: the references and the characters of default values (PR 2a)
@@ -204,7 +204,7 @@ PR 3b adds the default values' expansions to `doc_measures`.
 
 ## Follow-up: the harness (PR 4)
 
-`oracle/spike/default_diff.py` builds 4,032 documents. Each combines:
+`formats/xml/oracle/spike/default_diff.py` builds 4,032 documents. Each combines:
 - a declaration of `e` (once, or twice in either order, for the first binding declaration)
   and one of `f` (the rows of the table above);
 - an `AttlistDecl` whose defaults reference `e` or `u`, or hold a character reference;
@@ -212,7 +212,7 @@ PR 3b adds the default values' expansions to `doc_measures`.
   read from a parameter entity;
 - `standalone='yes'` or not, and an external subset or not.
 
-The script compares the verified verdict (`oracle/examples/pe_check.rs`) with libxml2 and
+The script compares the verified verdict (`formats/xml/oracle/examples/pe_check.rs`) with libxml2 and
 expat. Documents with `SYSTEM` are compared with libxml2 only, as in `pe_diff.py`. 310
 disagree, in three shapes:
 

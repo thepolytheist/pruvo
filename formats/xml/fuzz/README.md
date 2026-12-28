@@ -1,33 +1,33 @@
 # fuzz
 
 Differential fuzzing (plan §5.2): documents the spec and the three reference parsers
-(`oracle/docker/`) are all given, and every disagreement minimized and written up for triage.
+(`formats/xml/oracle/docker/`) are all given, and every disagreement minimized and written up for triage.
 
 ## Grammar-based (`grammar/`)
 
 - `gen.py` writes documents from XML 1.0's and Namespaces' productions, seeded, weighted toward
   entities, attribute types and defaults, namespace declarations, CDATA, character references,
   line ends and PI targets. 30% of documents get one small textual corruption.
-- `workers.py` keeps the spec (`oracle/examples/suite_check.rs`) and each image's `pruvo-canon`
+- `workers.py` keeps the spec (`formats/xml/oracle/examples/suite_check.rs`) and each image's `pruvo-canon`
   running for the whole session and asks them one document at a time, with a time limit per
-  answer (the contract of `oracle/spike/canon_diff.py`).
+  answer (the contract of `formats/xml/oracle/spike/canon_diff.py`).
 - `run.py` generates, compares, and for each disagreement minimizes the document (whole markup
   units, then characters) while keeping its pattern and the spec's verdict, clusters it, and
-  writes one candidate ledger entry per cluster under the output directory (`fuzz/out/` by
+  writes one candidate ledger entry per cluster under the output directory (`formats/xml/fuzz/out/` by
   default, not committed). Each run replaces that directory whole, once its results are complete,
   so it never mixes candidates from two runs. A document on which any tool times out or crashes
   is clustered as such and reported without minimizing, whatever the spec's verdict; otherwise
   one over the spec's expansion budget is only counted, as the spec gives no verdict to compare.
-  A person triages candidates into `ledger/`; nothing is filed there
+  A person triages candidates into `formats/xml/ledger/`; nothing is filed there
   automatically.
 
 ```bash
 cargo build --release -p pruvo-oracle --example suite_check
-docker build -t pruvo-oracle-libxml2 oracle/docker/libxml2   # likewise expat, xerces-c
-python3 fuzz/grammar/run.py --seed 7 --count 2000           # results in fuzz/out/
+docker build -t pruvo-oracle-libxml2 formats/xml/oracle/docker/libxml2   # likewise expat, xerces-c
+python3 formats/xml/fuzz/grammar/run.py --seed 7 --count 2000           # results in formats/xml/fuzz/out/
 ```
 
-The results of each campaign are in `docs/conformance.md`.
+The results of each campaign are in `formats/xml/docs/conformance.md`.
 
 ## Mutation-based (`mutation/`)
 
@@ -54,13 +54,13 @@ build are not committed.
 cargo install cargo-fuzz --version 0.13.2 --locked
 scripts/fetch-xmlts.sh
 cargo build --release -p pruvo-oracle --example suite_check
-python3 fuzz/mutation/seed.py --limit 1        # corpus/bytes; seeds slower than 1 s to corpus/slow
-cd fuzz/mutation
+python3 formats/xml/fuzz/mutation/seed.py --limit 1        # corpus/bytes; seeds slower than 1 s to corpus/slow
+cd formats/xml/fuzz/mutation
 cargo fuzz run --fuzz-dir . -s none -O bytes corpus/bytes -- -dict=xml.dict -max_len=2048 \
     -timeout=10 -rss_limit_mb=4096 -max_total_time=3600 -fork=3 -ignore_timeouts=1 \
     -ignore_crashes=1 -ignore_ooms=1
-cd ../..
-python3 fuzz/grammar/run.py --corpus fuzz/mutation/corpus/bytes --out fuzz/out-mutation
+cd ../../../..
+python3 formats/xml/fuzz/grammar/run.py --corpus formats/xml/fuzz/mutation/corpus/bytes --out formats/xml/fuzz/out-mutation
 ```
 
 The target is built without a sanitizer (`-s none`): `pruvo-spec` forbids `unsafe`, so
@@ -75,7 +75,7 @@ bytes <file>` reproduces it.
 
 ### The C entry points (`capi`)
 
-The target `capi` (`mutation/fuzz_targets/capi.rs`) fuzzes the FFI shim (`ffi/`, decision 0023),
+The target `capi` (`mutation/fuzz_targets/capi.rs`) fuzzes the FFI shim (`formats/xml/ffi/`, decision 0023),
 the trusted `unsafe` code the proofs do not reach (plan §7, step 6). Each input's first byte picks
 parser options (one of them refused), the rest is the document: `xmlReadMemory` parses it, every
 node of the tree is read through the C structs and the accessors, whose strings are freed with
@@ -88,7 +88,7 @@ Seed it from the `bytes` corpus with an options byte in front of each input
 (`corpus/capi`), then:
 
 ```bash
-cd fuzz/mutation
+cd formats/xml/fuzz/mutation
 cargo fuzz run --fuzz-dir . -O capi corpus/capi -- -dict=xml.dict -max_len=4096 -timeout=10 \
     -max_total_time=3600
 ```
@@ -97,7 +97,7 @@ A crash, leak or timeout is written to `mutation/artifacts/capi/`.
 
 ### The preload library (`preload`)
 
-The target `preload` (`mutation/fuzz_targets/preload.rs`) fuzzes `libpruvo_preload` (`preload/`,
+The target `preload` (`mutation/fuzz_targets/preload.rs`) fuzzes `libpruvo_preload` (`formats/xml/preload/`,
 decision 0024): the replay into libxml2, the element handlers, the push buffer and the encoding
 conversion.
 - **How it is built.** It links `pruvo-preload` into the fuzzer and the pinned shared libxml2
@@ -119,7 +119,7 @@ conversion.
 Seed it like `capi`, with two bytes in front of each input (`corpus/preload`), then:
 
 ```bash
-cd fuzz/mutation
+cd formats/xml/fuzz/mutation
 cargo fuzz run --fuzz-dir . -O preload corpus/preload -- -dict=xml.dict -max_len=4096 \
     -timeout=10 -max_total_time=600
 ```
@@ -136,7 +136,7 @@ ClusterFuzzLite runs `capi` and `preload` in CI (`.github/workflows/cflite.yml`)
   each is behind the options bytes 0x06 and 0x0f. For `preload`, each is behind four pairs of
   bytes for reading mode, options and encoding.
 
-- On a pull request that changes `spec/`, `parser/`, `ffi/`, `preload/`, `fuzz/mutation/` or the build, it
+- On a pull request that changes `formats/xml/spec/`, `formats/xml/parser/`, `formats/xml/ffi/`, `formats/xml/preload/`, `formats/xml/fuzz/mutation/` or the build, it
   fuzzes for ten minutes (`code-change` mode); a crash, leak or timeout fails the check, and the
   input is attached to the run as an artifact.
 - Every day at 03:43 UTC, and on demand (`workflow_dispatch`), it fuzzes for an hour (`batch`
@@ -161,7 +161,7 @@ pass, which brought `ibm05v04.xml` (7,755 bytes) from three minutes to 24 s. Wha
 matcher's quadratic cost on long runs of name characters, such as a long processing instruction:
 11 seeds take 1 to 24 s. `seed.py --limit` keeps such seeds out of the corpus,
 and `-max_len=2048` with `-timeout=10` keeps mutated inputs in reach. The results of each
-campaign are in [docs/conformance.md](../docs/conformance.md).
+campaign are in [formats/xml/docs/conformance.md](../docs/conformance.md).
 
 A campaign does not survive a restart of the machine it runs on: libFuzzer and its workers stop
 with it, and nothing restarts them. The corpus survives, so a campaign is best run in chunks
@@ -175,12 +175,12 @@ directories are under `/tmp/libFuzzerTemp.FuzzWithFork<pid>.dir/C<job>/`. After 
 `/tmp` survived, merge what they hold before the next chunk:
 
 ```bash
-cargo fuzz run --fuzz-dir fuzz/mutation -s none -O bytes fuzz/mutation/corpus/bytes \
+cargo fuzz run --fuzz-dir formats/xml/fuzz/mutation -s none -O bytes formats/xml/fuzz/mutation/corpus/bytes \
   <dir holding the C*/ files> -- -merge=1 -timeout=10
 ```
 
 `-merge=1` keeps only inputs that add coverage. If `/tmp` did not survive, the restart loses what
 the running jobs had found; nothing merged before is lost. A chunk's log shows elapsed time
 (`time:` in its last lines). With `-fork=N`, its CPU time is about `N` times that, as
-[docs/conformance.md](../docs/conformance.md) counts it. Count only the time the chunks ran, not
+[formats/xml/docs/conformance.md](../docs/conformance.md) counts it. Count only the time the chunks ran, not
 the time they were started for.

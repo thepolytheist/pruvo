@@ -28,7 +28,7 @@ fn pinned_files() -> Vec<String> {
     for dir in ["scripts", ".github/workflows"] {
         files.extend(list(dir, |p| p.is_file()));
     }
-    for image in list("oracle/docker", |p| p.is_dir()) {
+    for image in list("formats/xml/oracle/docker", |p| p.is_dir()) {
         files.push(format!("{image}/Dockerfile"));
     }
     files.sort();
@@ -266,26 +266,26 @@ fn toml_reference_parsers_match_pins() {
     assert!(row("BurntSushi/toml").contains(&format!("| `{version}` | `{hash}` |")));
 }
 
-/// The mutation fuzzer (`fuzz/mutation/`, outside the workspace) pins its own nightly toolchain
+/// The mutation fuzzer (`formats/xml/fuzz/mutation/`, outside the workspace) pins its own nightly toolchain
 /// and libfuzzer-sys; both must be in PINS.md.
 #[test]
 fn fuzz_toolchain_and_libfuzzer_are_pinned() {
     let pins = pins();
-    let toolchain = read("fuzz/mutation/rust-toolchain.toml");
+    let toolchain = read("formats/xml/fuzz/mutation/rust-toolchain.toml");
     let channel = toolchain
         .lines()
         .find_map(|l| l.trim().strip_prefix("channel = "))
-        .expect("fuzz/mutation/rust-toolchain.toml has a channel")
+        .expect("formats/xml/fuzz/mutation/rust-toolchain.toml has a channel")
         .trim_matches('"');
     assert!(
         pins.contains(&format!("| Rust nightly | `{channel}`")),
         "fuzz toolchain {channel} not in PINS.md"
     );
-    let manifest = read("fuzz/mutation/Cargo.toml");
+    let manifest = read("formats/xml/fuzz/mutation/Cargo.toml");
     let libfuzzer = manifest
         .lines()
         .find_map(|l| l.trim().strip_prefix("libfuzzer-sys = \"="))
-        .expect("libfuzzer-sys pinned with = in fuzz/mutation/Cargo.toml")
+        .expect("libfuzzer-sys pinned with = in formats/xml/fuzz/mutation/Cargo.toml")
         .trim_end_matches('"');
     assert!(
         pins.contains(&format!("| libfuzzer-sys | `{libfuzzer}` |")),

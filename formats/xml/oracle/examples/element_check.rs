@@ -1,6 +1,6 @@
 //! Reads one candidate element type declaration per line on stdin and prints `1` if the
 //! verified checker accepts it as a [45] elementdecl, else `0`. Used by
-//! `oracle/spike/element_diff.py`.
+//! `formats/xml/oracle/spike/element_diff.py`.
 
 use pruvo_spec::interp::element_decl::is_element_decl;
 use std::io::BufRead;

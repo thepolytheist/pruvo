@@ -245,7 +245,7 @@ fn w3c_suite() {
     );
 }
 
-/// The local mutation corpus (`fuzz/mutation/corpus/bytes`), when present: `cargo test --release
+/// The local mutation corpus (`formats/xml/fuzz/mutation/corpus/bytes`), when present: `cargo test --release
 /// -p pruvo-parser --test skeleton -- --ignored`.
 #[test]
 #[ignore]
