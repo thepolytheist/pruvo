@@ -49,10 +49,11 @@ data. The proofs were kept in step with every change, and the statement about th
 never weakened for speed. That is the practical value of a proof here: an
 optimization that changes any answer is rejected, however rare the input.
 
-In the [published report](../bench.md), from a run on an AMD processor in late December 2026, every
-document is within the goal, from 0.85 to 1.68 times libxml2's time. The same version missed it on an Intel
-processor, at 2.07 and 2.10 for the largest document with many entities
-([PR 300](https://github.com/thepolytheist/pruvo/pull/300)). So Pruvo does not call the goal met yet, and the
+The first version to meet the goal met it on an AMD processor only. On an Intel processor it took 2.07 and
+2.10 times as long for the largest document with many entities
+([PR 300](https://github.com/thepolytheist/pruvo/pull/300)). So Pruvo did not call the goal met until the next
+version had passed six runs on four kinds of processor. The [published report](../bench.md) is the hardest of
+them, on that Intel processor: every document is within the goal, from 1.05 to 1.89 times libxml2's time. The
 lesson is general: one run on one machine is not a result.
 
 ## What to do
