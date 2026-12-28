@@ -1,6 +1,7 @@
 # 0026: Benchmarks against libxml2
 
-- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#232). Gate G4 waits for the 2× target.
+- **Status:** Accepted 2026-12-24 (thepolytheist/pruvo#232). The 2× target was met on
+  2026-12-28 (amendment at the end).
 - **Date:** 2026-12-23
 - **Plan step:** Phase 4, step 5 (plan §7): "benchmark against libxml2 on a standard corpus (large
   documents, many small documents, entity-heavy, namespace-heavy). Target: within 2× of libxml2
@@ -128,3 +129,36 @@ document is within the target.
   with the profile, and the speed PRs are measured against it.
 - `bench/` is a new top-level directory, outside the workspace and the proofs. It needs a line in
   `AGENTS.md`'s layout table and in the root `ELI5.md`.
+
+## Amendment (2026-12-28): the target is met
+
+In every one of six benchmark runs of 42920fc, the merge of thepolytheist/pruvo#300, every
+measurement is within 2×: each generated kind at each of its three sizes, and the small-document
+batch. GitHub's runners differ in processor from run to run, and the ratios differ with them, so
+one run does not settle the target. The highest ratio in each run:
+
+| Run | Processor | Highest ratio | Document |
+|---|---|---|---|
+| [52215588515](https://github.com/thepolytheist/pruvo/actions/runs/52215588515) (published) | Intel Xeon 6975P-C | 1.89 | Entity-heavy, 10 MB |
+| [52215562156](https://github.com/thepolytheist/pruvo/actions/runs/52215562156) | AMD EPYC 9V74 | 1.75 | Entity-heavy, 10 MB |
+| [52215575465](https://github.com/thepolytheist/pruvo/actions/runs/52215575465) | AMD EPYC 9V74 | 1.74 | Entity-heavy, 100 KB |
+| [52215555520](https://github.com/thepolytheist/pruvo/actions/runs/52215555520) | AMD EPYC 9V45 | 1.63 | Small documents |
+| [52215582161](https://github.com/thepolytheist/pruvo/actions/runs/52215582161) | AMD EPYC 9V45 | 1.60 | Small documents |
+| [52215568949](https://github.com/thepolytheist/pruvo/actions/runs/52215568949) | AMD EPYC 7763 | 1.60 | Small documents |
+
+[docs/bench.md](../bench.md) is the first of them, the hardest case. The report before it, of
+a2e54fe, was within 2× on its AMD processor and missed on the Xeon 6975P-C, at 2.07 and 2.10 for
+the entity-heavy document at 10 MB. That target was G4's last open item: the lxml demo has its
+results ([docs/lxml.md](../lxml.md)), and ClusterFuzzLite fuzzes the C interface daily. So gate G4
+is met.
+
+- **How it got there.** The fused pass for documents without a DTD (decision 0027), the shared
+  model (0028), the C tree built straight from it (0029), mimalloc (0030), the C tree in blocks the
+  document owns (decision 0023's last amendment), an index of the entity names, and fewer passes
+  over the text (thepolytheist/pruvo#300).
+- **The margin is small on one row.** Entity-heavy at 10 MB was 1.77, 1.84 and 1.89 in the three
+  runs on the Xeon 6975P-C since #300's changes, so a later run there could come close to 2.
+- **What the ratios leave out.** They come from shared runners, and pruvo's tree has no DTD node
+  (item 1), which favors it on the entity-heavy documents.
+- **Afterwards.** The weekly run goes on. It is still not a CI gate, so a change that slows the
+  parser shows there and not on its pull request.
