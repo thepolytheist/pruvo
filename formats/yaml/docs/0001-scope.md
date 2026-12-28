@@ -38,7 +38,7 @@ marked `%YAML 1.1` is read as 1.2.
 | Size of the result | Linear in the text: an alias stays a reference, and so does a tag's prefix | May be exponential, so it has an expansion budget, as XML has |
 | When | The first milestone, and the rest of this record | The second milestone, with its own scope record |
 
-*Amended 2026-12-28:* part 2's scope is [record 0004](0004-values-scope.md), proposed.
+*Amended 2026-12-28:* part 2's scope is [record 0004](0004-values-scope.md).
 
 The split is the standard's own (§3.1), and the YAML test suite tests the first part. It means that no
 input can expand in the first milestone, so the reusable expansion bound that decision 0016 asks for

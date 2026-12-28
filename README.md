@@ -124,7 +124,8 @@ proven parser, conformance suite, differential fuzzing and [effort](formats/toml
 Then came YAML, whose [first milestone](formats/yaml/docs/0001-scope.md), reading a text, is reached as
 well: spec, [proven parser](formats/yaml/docs/0002-theorems.md), the YAML test suite, differential
 [fuzzing](formats/yaml/fuzz/README.md) and [effort](formats/yaml/docs/0003-effort.md). Its second
-milestone, values, has a [proposed scope](formats/yaml/docs/0004-values-scope.md). HTML comes after
+milestone, values, has a [scope](formats/yaml/docs/0004-values-scope.md) and a
+[spec](formats/yaml/docs/0005-values-theorems.md), and its loader is next. HTML comes after
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

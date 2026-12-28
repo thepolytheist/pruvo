@@ -39,3 +39,5 @@ the standard that needed a choice. The classes and the template are those of
 | [0031](0031.md) | A comment that touches what is before it | IMPL-BUG:libfyaml, saphyr, snakeyaml-engine, libyaml |
 | [0032](0032.md) | Two escaped surrogates that make one character | STD-AMBIGUITY |
 | [0033](0033.md) | Lines of spaces in a block scalar with no text | IMPL-BUG:libfyaml, eemeli/yaml, snakeyaml-engine |
+| [0034](0034.md) | An alias inside the node that it names | OUT-OF-SCOPE |
+| [0035](0035.md) | A scalar with a tag that the Core schema does not define | STD-AMBIGUITY |

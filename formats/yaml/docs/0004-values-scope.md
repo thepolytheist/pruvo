@@ -1,6 +1,7 @@
 # YAML 0004: Scope of the second milestone, values
 
-- **Status:** Proposed. Carries out part 2 of [record 0001](0001-scope.md), section 2.
+- **Status:** Accepted ([#309](https://github.com/thepolytheist/pruvo/pull/309)). Carries out part 2 of [record 0001](0001-scope.md), section 2. The spec and the
+  statements are in [record 0005](0005-values-theorems.md).
 - **Date:** 2026-12-28
 
 ## Context
@@ -86,10 +87,13 @@ An alias becomes a copy of what it names. Two kinds of text then need a rule:
   standard allows such graphs, and `parse` still accepts them, so this is a limit of values as trees and
   not a claim that the text is not YAML. It gets a ledger entry.
 - **Aliases that copy too much** stop at `LIMIT-EXPANSION`. The count goes up, at each alias, by the size of what
-  it copies: one for each node, and one for each character of its scalars, with aliases inside it already
-  copied. The caller gives the limit for the whole stream. As with XML's entities ([XML 0006](../../xml/docs/0006-entity-expansion.md)),
+  it copies: one for each node, and one for each character of its numbers and texts, with aliases inside it
+  already copied. The caller gives the limit for the whole stream. As with XML's entities ([XML 0006](../../xml/docs/0006-entity-expansion.md)),
   what is counted is what is copied and not the size of the result, so a long text without aliases never
   reaches it.
+
+*Amended 2026-12-28:* the characters of a null or a boolean (`~`, `true`) are not counted, since its value does
+not hold them.
 
 Copying also nests: ten levels inside an alias inside ten levels are twenty. The caller's nesting
 limit therefore applies to the value as well as to the text.

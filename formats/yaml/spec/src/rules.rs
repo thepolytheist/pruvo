@@ -7,7 +7,8 @@ use vstd::prelude::*;
 
 verus! {
 
-/// A rule whose violation makes the input not YAML, in the order `outcome::spec_result` checks them.
+/// A rule whose violation makes the input not YAML, in the order `outcome::spec_result` checks them, and then the
+/// rules on values, in the order of `load::load_documents`. Only loading a text can break those.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rule {
     /// The bytes are ill-formed in their encoding, YAML 1.2.2 §5.2.
@@ -23,6 +24,13 @@ pub enum Rule {
     Tag,
     /// An alias has no anchor of its name before it in its document, §7.1.
     Alias,
+    /// A tag of the Core schema is on a node of another kind, or on a text that it does not allow, §3.3.3.
+    TagContent,
+    /// An alias is inside the node that it names, so the value has no end. YAML allows it, §3.2.1; Pruvo's values
+    /// do not (`formats/yaml/docs/0004-values-scope.md`, section 4).
+    Cycle,
+    /// A mapping has two equal keys, §3.2.1.3.
+    DuplicateKey,
 }
 
 /// A limit the caller sets. Exceeding one says nothing about whether the input is YAML.
@@ -30,6 +38,10 @@ pub enum Rule {
 pub enum Limit {
     /// Sequences and mappings nested deeper than the caller's limit.
     NestingDepth,
+    /// Aliases that copy more than the caller's limit.
+    Expansion,
+    /// An integer in a key, written in base 8 or 16, with more digits than the caller's limit.
+    IntegerDigits,
 }
 
 } // verus!
@@ -43,6 +55,9 @@ impl Rule {
             Rule::Directive => "YAML-DIRECTIVE",
             Rule::Tag => "YAML-TAG",
             Rule::Alias => "YAML-ALIAS",
+            Rule::TagContent => "YAML-TAG-CONTENT",
+            Rule::Cycle => "YAML-CYCLE",
+            Rule::DuplicateKey => "YAML-DUPLICATE-KEY",
         }
     }
 }
@@ -52,6 +67,8 @@ impl Limit {
     pub fn id(self) -> &'static str {
         match self {
             Limit::NestingDepth => "LIMIT-NESTING-DEPTH",
+            Limit::Expansion => "LIMIT-EXPANSION",
+            Limit::IntegerDigits => "LIMIT-INTEGER-DIGITS",
         }
     }
 }
