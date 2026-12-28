@@ -185,6 +185,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-yaml"
+version = "0.0.0"
+dependencies = [
+ "pruvo-core",
+ "pruvo-yaml-spec",
+ "vstd",
+]
+
+[[package]]
+name = "pruvo-yaml-spec"
+version = "0.0.0"
+dependencies = [
+ "pruvo-core",
+ "vstd",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -37,7 +37,7 @@ The project is proven out when all four of these exist and hold together:
 3. **A Rust parser with machine-checked proofs** of memory safety, no panics, termination, bounded resource use, and functional equivalence to the spec.
 4. **A drop-in demo**: a libxml2-compatible C API subset that runs a real downstream test suite (target: lxml).
 
-The method itself (workflow + tooling) will be documented and applied to a second format, JSON, to show it generalizes.
+The method itself (workflow + tooling) is being written up in the [method guide](docs/method/README.md) and has been applied to two more formats, JSON and TOML, to test whether it generalizes.
 
 ## Scope (v1)
 
@@ -70,12 +70,12 @@ XML's files are at the root for now. Each later format has its own directory und
 | `cli/` | `pruvo-xmllint`, an xmllint-compatible command line |
 | `formats/json/` | JSON (RFC 8259): its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/yaml/` | YAML 1.2.2, the fourth format: its scope, no code yet |
+| `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, what its parser must prove, decision records and ledger; no parser yet |
 | `oracle/` | Conformance harness + Docker images for libxml2 / expat / Xerces-C |
 | `ledger/` | XML's classified disagreement records |
 | `fuzz/` | XML's grammar- and mutation-based differential fuzzing |
 | `bench/` | Benchmarks against libxml2 |
-| `docs/` | Plan, traceability matrix, decision records, and the conformance, lxml and benchmark reports |
+| `docs/` | Plan, method guide, traceability matrix, decision records, and the conformance, lxml and benchmark reports |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON and TOML test suites, and JSON's and TOML's reference parsers; the lxml demo, benchmarks and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
@@ -125,11 +125,12 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 | ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | Done: the [lxml demo](docs/lxml.md) has documented results, every [benchmark](docs/bench.md) is within 2× of libxml2, and fuzzing runs daily |
-| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The method guide is not started |
+| ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The [method guide](docs/method/README.md) is drafted; its templates are not |
 
 After JSON came TOML, whose [first milestone](formats/toml/docs/0001-scope.md) is reached too: spec,
 proven parser, conformance suite, differential fuzzing and [effort](formats/toml/docs/0003-effort.md).
-Next is YAML, whose [scope](formats/yaml/docs/0001-scope.md) is settled, then HTML
+Next is YAML (under way: its [spec and theorem statements](formats/yaml/docs/0002-theorems.md) are
+written, its parser is not), then HTML
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
