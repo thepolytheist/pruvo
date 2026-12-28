@@ -68,6 +68,18 @@ def ask(cmd, texts):
     return lines
 
 
+def driver(example):
+    """Build an example of pruvo-yaml, and give the command that runs it."""
+    subprocess.run(
+        ["cargo", "build", "-q", "--release", "--locked", "-p", "pruvo-yaml", "--example", example], cwd=ROOT, check=True
+    )
+    meta = subprocess.run(
+        ["cargo", "metadata", "--format-version=1", "--no-deps", "--locked"], cwd=ROOT, check=True, stdout=subprocess.PIPE
+    ).stdout.decode()
+    target = re.search(r'"target_directory":"([^"]+)"', meta).group(1)
+    return [f"{target}/release/examples/{example}"]
+
+
 NAME = re.compile(r"([&*])'([^']*)'")
 
 
@@ -545,14 +557,7 @@ def main():
         sys.exit("run scripts/fetch-yaml-test-suite.sh first")
     if not (BUILD / "snakeyaml").is_dir():
         sys.exit("run scripts/fetch-yaml-refs.sh first")
-    subprocess.run(
-        ["cargo", "build", "-q", "--release", "--locked", "-p", "pruvo-yaml", "--example", "yaml_dump"], cwd=ROOT, check=True
-    )
-    meta = subprocess.run(
-        ["cargo", "metadata", "--format-version=1", "--no-deps", "--locked"], cwd=ROOT, check=True, stdout=subprocess.PIPE
-    ).stdout.decode()
-    target = re.search(r'"target_directory":"([^"]+)"', meta).group(1)
-    pruvo = [f"{target}/release/examples/yaml_dump"]
+    pruvo = driver("yaml_dump")
 
     gen = Generator(args.seed)
     texts = (gen.text() for _ in range(args.count))

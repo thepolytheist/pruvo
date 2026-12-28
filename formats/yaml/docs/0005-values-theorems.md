@@ -133,5 +133,6 @@ looks at every tag first (`load_result`), and the loader follows it.
 
 ## Consequences
 
-- Fuzzing and the effort record come next (record 0004, section 10).
+- [Fuzzing](../fuzz/README.md#comparing-values) and the [effort](0006-values-effort.md) complete the milestone (record 0004,
+  section 10).
 - Ledger entries [0034](../ledger/0034.md) and [0035](../ledger/0035.md) record the two choices that are Pruvo's own.

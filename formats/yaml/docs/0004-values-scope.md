@@ -1,7 +1,8 @@
 # YAML 0004: Scope of the second milestone, values
 
-- **Status:** Accepted ([#309](https://github.com/thepolytheist/pruvo/pull/309)). Carries out part 2 of [record 0001](0001-scope.md), section 2. The spec and the
-  statements are in [record 0005](0005-values-theorems.md).
+- **Status:** Accepted ([#309](https://github.com/thepolytheist/pruvo/pull/309)). Carries out part 2 of [record 0001](0001-scope.md), section 2. The spec, the
+  statements and the proofs are in [record 0005](0005-values-theorems.md), and the milestone is reached: the fuzzing is in
+  its [README](../fuzz/README.md#comparing-values) and the effort in [record 0006](0006-values-effort.md).
 - **Date:** 2026-12-28
 
 ## Context

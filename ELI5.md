@@ -100,7 +100,7 @@ them all.
   Then YAML: its rules in `yaml/spec/`, and in `yaml/parser/` a parser proven to follow them
   ([`0002-theorems.md`](formats/yaml/docs/0002-theorems.md)), and a loader that turns the text into values such as
   numbers and lists ([`0005`](formats/yaml/docs/0005-values-theorems.md)). `yaml/fuzz/`
-  compares the parser with five other parsers, which often disagree with each other too; the ledger says why.
+  compares them with six other parsers, which often disagree with each other too; the ledger says why.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   and `decisions/`, the numbered design records that several formats share. A record about one format
