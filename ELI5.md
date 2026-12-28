@@ -77,6 +77,7 @@ them all.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
   Then TOML: its rules in `toml/spec/`, and in `toml/parser/` a parser proven to follow them
   ([`0002-theorems.md`](formats/toml/docs/0002-theorems.md)). `toml/fuzz/` compares it with four other parsers.
+  YAML is next, and so far has only its proposed scope ([`0001-scope.md`](formats/yaml/docs/0001-scope.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   `decisions/` (numbered design records that the code cites as "decision 0012"), and
   [`traceability.md`](docs/traceability.md), which maps each W3C rule to the code that

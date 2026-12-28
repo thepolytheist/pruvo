@@ -23,7 +23,7 @@ within decision 0022's limits. Phase 4 is under way: the C interface, the lxml d
 line, the benchmarks and continuous fuzzing exist, and gate G4 waits for the 2× speed target
 ([decision 0026](docs/decisions/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; so has TOML, but no profile. Milestone 1 of both is done.
+profile check, and differential fuzzing; so has TOML, but no profile. Milestone 1 of both is done. YAML: scope.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). Specified: the data model (`spec/src/model.rs`, [decision
 0002](docs/decisions/0002-data-model.md)), productions [1]–[29],
