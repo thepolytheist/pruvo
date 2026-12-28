@@ -13,8 +13,9 @@
 
 #![deny(unsafe_code)]
 
-/// Rust's allocations in this library are mimalloc's (decision 0030). The C tree it returns is
-/// `malloc`'s, as decision 0023 item 8 requires: `capi` calls `malloc` and `calloc` directly.
+/// Rust's allocations in this library are mimalloc's (decision 0030), the blocks a C tree lives in
+/// among them. What a caller may free with `xmlFree` is `malloc`'s, as decision 0023 item 8
+/// requires: `capi` calls `malloc` and `calloc` directly for it.
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
