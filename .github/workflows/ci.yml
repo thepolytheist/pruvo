@@ -117,11 +117,16 @@ jobs:
       # toml-test, for the TOML parser's, likewise (`PRUVO_REQUIRE_TOML_SUITE`).
       - run: scripts/fetch-toml-test.sh
         continue-on-error: true
+      # The YAML test suite, for the YAML parser's, which needs JSONTestSuite too
+      # (`PRUVO_REQUIRE_YAML_SUITE`).
+      - run: scripts/fetch-yaml-test-suite.sh
+        continue-on-error: true
       - run: cargo test --workspace --locked
         env:
           PRUVO_REQUIRE_FFI_DEPS: "1"
           PRUVO_REQUIRE_JSON_SUITE: "1"
           PRUVO_REQUIRE_TOML_SUITE: "1"
+          PRUVO_REQUIRE_YAML_SUITE: "1"
 
   verify:
     name: Verify (Verus)

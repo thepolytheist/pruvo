@@ -23,7 +23,8 @@ within decision 0022's limits. Phase 4 is done: the C interface, the lxml demo, 
 line, the benchmarks and continuous fuzzing exist, and gate G4 is met, the 2× speed target too
 ([decision 0026](formats/xml/docs/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; so has TOML, but no profile. Milestone 1 of both is done. YAML: spec.
+profile check, and differential fuzzing; so has TOML, but no profile. Milestone 1 of both is done. YAML has its spec and proven parser,
+and no fuzzing yet.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
@@ -42,7 +43,7 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 | `formats/json/parser/` (`pruvo-json`) | JSON's parser, `parse::parse`, proven to give `outcome::spec_result` for every input within linear work ([record 0002](formats/json/docs/0002-theorems.md)); `strict.rs` checks the strict profile on a parsed value | yes |
 | `formats/*/fuzz/` | Each format's fuzzing (each has a README) | n/a |
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
-| `formats/yaml/spec/`, `formats/yaml/parser/` | YAML 1.2.2: the spec, **trusted**; no parser yet ([record 0002](formats/yaml/docs/0002-theorems.md)) | yes |
+| `formats/yaml/spec/` (`pruvo-yaml-spec`), `formats/yaml/parser/` (`pruvo-yaml`) | The same for YAML 1.2.2, whose grammar is written with `core`'s `context.rs` and says by itself which documents a text writes; the parser's proof goes step by step over the grammar (`run.rs`, [record 0002](formats/yaml/docs/0002-theorems.md)) | yes |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)). The shared ones are in `docs/`; an XML record keeps the number it had there | n/a |
 | `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`) | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
@@ -64,6 +65,7 @@ cargo verus verify --workspace          # full check incl. vstd (~2 min; what CI
 scripts/fetch-xmlts.sh                  # the W3C test suite, into formats/xml/oracle/xmlts/
 scripts/fetch-jsontestsuite.sh          # JSONTestSuite, into formats/json/JSONTestSuite/
 scripts/fetch-toml-test.sh              # toml-test, into formats/toml/toml-test/
+scripts/fetch-yaml-test-suite.sh        # YAML test suite, into formats/yaml/yaml-test-suite/
 scripts/fetch-json-refs.sh              # JSON's reference parsers; TOML's: fetch-toml-refs.sh
 scripts/fetch-libxml2.sh                # pinned libxml2, built into formats/xml/ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,

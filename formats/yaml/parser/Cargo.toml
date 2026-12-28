@@ -1,6 +1,6 @@
 [package]
 name = "pruvo-yaml"
-description = "A YAML 1.2.2 parser, to be verified against pruvo-yaml-spec, in Verus"
+description = "A YAML 1.2.2 parser, verified against pruvo-yaml-spec, in Verus"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
