@@ -6,20 +6,20 @@
 
 #[cfg(verus_only)]
 use crate::nsptab::{asz, dn, esz};
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{
+use pruvo_xml_spec::namespaces::{
     Binding, att_expanded, lookup, ns_decl, ns_p_qname, nsc_attributes_unique_at, qname_parts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -115,7 +115,7 @@ proof fn lemma_not_dn(q: Seq<u32>)
     crate::nsq::lemma_ns_decl(q);
     reveal_strlit("xmlns");
     if dn(q) && !crate::nsptab::xp(q) {
-        assert(q =~= pruvo_spec::grammar::str("xmlns"));
+        assert(q =~= pruvo_xml_spec::grammar::str("xmlns"));
     }
 }
 
@@ -212,7 +212,7 @@ fn tag_apart(atts: &[AttX]) -> (r: (bool, Ghost<nat>))
         let q = &atts[i].0;
         let ghost cs = cost;
         proof {
-            assert(a[i as int] == pruvo_spec::interp::attrs::attx(atts@[i as int]));
+            assert(a[i as int] == pruvo_xml_spec::interp::attrs::attx(atts@[i as int]));
             assert(a[i as int].name == q@);
             lemma_asz_more(a, i as int, a.len() as int);
             assert(asz(a, i + 1) == asz(a, i as int) + q@.len() + 1);
@@ -232,7 +232,7 @@ fn tag_apart(atts: &[AttX]) -> (r: (bool, Ghost<nat>))
             {
                 let p = &atts[j].0;
                 proof {
-                    assert(a[j as int] == pruvo_spec::interp::attrs::attx(atts@[j as int]));
+                    assert(a[j as int] == pruvo_xml_spec::interp::attrs::attx(atts@[j as int]));
                     assert(a[j as int].name == p@);
                 }
                 if !is_dn(p.as_slice()) {
@@ -330,7 +330,7 @@ pub fn all_apart(v: &[EventX]) -> (r: (bool, Ghost<nat>))
         decreases v@.len() - i,
     {
         proof {
-            assert(e[i as int] == pruvo_spec::interp::build::ev_view(v@[i as int]));
+            assert(e[i as int] == pruvo_xml_spec::interp::build::ev_view(v@[i as int]));
             lemma_esz_more(e, i as int, e.len() as int);
         }
         if let EventX::Start(_, a) = &v[i] {

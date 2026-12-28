@@ -1,5 +1,5 @@
 //! C programs using the shim as a C caller would (decision 0023, item 10): compiled against the
-//! pinned libxml2 headers and `formats/xml/ffi/include/pruvo_xml.h`, linked against `libpruvo_xml`. Skipped,
+//! pinned libxml2 headers and `formats/xml/ffi/include/pruvo_xml.h`, linked against `libpruvo_xml_ffi`. Skipped,
 //! like the layout test, when the pinned libxml2 or the W3C suite has not been fetched, unless
 //! `PRUVO_REQUIRE_FFI_DEPS` is set, as in CI, where a missing one fails the test.
 
@@ -39,9 +39,9 @@ fn shared_lib(package: &str, name: &str) -> PathBuf {
     PathBuf::from(lib)
 }
 
-/// The directory of `libpruvo_xml`.
+/// The directory of `libpruvo_xml_ffi`.
 fn lib_dir() -> PathBuf {
-    shared_lib("pruvo-ffi", "pruvo_xml")
+    shared_lib("pruvo-xml-ffi", "pruvo_xml_ffi")
         .parent()
         .unwrap()
         .to_path_buf()
@@ -98,15 +98,15 @@ fn json_strings(text: &str) -> Vec<String> {
 
 #[test]
 fn json_strings_are_decoded() {
-    let t = r#"{"filenames":["C:\\t\\a\"b\\libpruvo_xml.so","x"]}"#;
+    let t = r#"{"filenames":["C:\\t\\a\"b\\libpruvo_xml_ffi.so","x"]}"#;
     assert_eq!(
         json_strings(t),
-        ["filenames", "C:\\t\\a\"b\\libpruvo_xml.so", "x"]
+        ["filenames", "C:\\t\\a\"b\\libpruvo_xml_ffi.so", "x"]
     );
-    let u = r#"["/t\u0001d/a\u00e9\ud83d\ude00/libpruvo_xml.so"]"#;
+    let u = r#"["/t\u0001d/a\u00e9\ud83d\ude00/libpruvo_xml_ffi.so"]"#;
     assert_eq!(
         json_strings(u),
-        ["/t\u{1}d/a\u{e9}\u{1f600}/libpruvo_xml.so"]
+        ["/t\u{1}d/a\u{e9}\u{1f600}/libpruvo_xml_ffi.so"]
     );
 }
 
@@ -120,8 +120,8 @@ fn a_c_program_links_and_runs() {
     }
     let lib = lib_dir();
     assert!(
-        lib.join("libpruvo_xml.so").is_file() || lib.join("libpruvo_xml.dylib").is_file(),
-        "no libpruvo_xml in {}",
+        lib.join("libpruvo_xml_ffi.so").is_file() || lib.join("libpruvo_xml_ffi.dylib").is_file(),
+        "no libpruvo_xml_ffi in {}",
         lib.display()
     );
     let exe = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("smoke");
@@ -137,7 +137,7 @@ fn a_c_program_links_and_runs() {
         .arg("-L")
         .arg(&lib)
         .arg(format!("-Wl,-rpath,{}", lib.display()))
-        .arg("-lpruvo_xml")
+        .arg("-lpruvo_xml_ffi")
         .status()
         .expect("a C compiler (cc, or $CC)");
     assert!(st.success(), "compiling smoke.c failed");
@@ -181,7 +181,10 @@ fn preload_errors_go_where_lxml_looks() {
         .expect("a C compiler (cc, or $CC)");
     assert!(st.success(), "compiling preload_errors.c failed");
     let out = Command::new(&exe)
-        .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
+        .env(
+            "LD_PRELOAD",
+            shared_lib("pruvo-xml-preload", "pruvo_preload"),
+        )
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
@@ -228,7 +231,10 @@ fn preload_finds_libxml2_loaded_locally() {
     assert!(st.success(), "compiling preload_local.c failed");
     let out = Command::new(&exe)
         .arg(&lib)
-        .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
+        .env(
+            "LD_PRELOAD",
+            shared_lib("pruvo-xml-preload", "pruvo_preload"),
+        )
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
@@ -277,7 +283,10 @@ fn run_preload_program(name: &str) {
         .expect("a C compiler (cc, or $CC)");
     assert!(st.success(), "compiling {name}.c failed");
     let out = Command::new(&exe)
-        .env("LD_PRELOAD", shared_lib("pruvo-preload", "pruvo_preload"))
+        .env(
+            "LD_PRELOAD",
+            shared_lib("pruvo-xml-preload", "pruvo_preload"),
+        )
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
@@ -461,8 +470,8 @@ fn trees_and_accessors_match_libxml2() {
     }
     files.extend(own_documents());
     let lib_exe = dump_program("dump-libxml2", &libxml2, "xml2");
-    let shim_exe = dump_program("dump-pruvo", &lib_dir(), "pruvo_xml");
-    let preload = shared_lib("pruvo-preload", "pruvo_preload");
+    let shim_exe = dump_program("dump-pruvo", &lib_dir(), "pruvo_xml_ffi");
+    let preload = shared_lib("pruvo-xml-preload", "pruvo_preload");
     let sa: Vec<PathBuf> = files
         .iter()
         .filter(|f| {

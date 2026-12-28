@@ -14,45 +14,45 @@ use crate::skeleton::{Item, Part};
 #[cfg(verus_only)]
 use crate::skeleton::{items_tile, part_lang, subset_kind};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::{p_att_def, p_attlist_decl};
+use pruvo_xml_spec::attlist::{p_att_def, p_attlist_decl};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{entity_value_without_pe, markupdecl_without_pe};
+use pruvo_xml_spec::dtd::{entity_value_without_pe, markupdecl_without_pe};
 #[cfg(verus_only)]
-use pruvo_spec::element_decl::*;
+use pruvo_xml_spec::element_decl::*;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::{
+use pruvo_xml_spec::entity_decl::{
     entity_decl_with, entity_def_with, ge_decl_with, p_external_id, p_ndata_decl, pe_decl_with,
     pe_def_with,
 };
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::nsnames::{lemma_cp_name, lemma_reference_name, ncm, qm};
+use pruvo_xml_spec::interp::nsnames::{lemma_cp_name, lemma_reference_name, ncm, qm};
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::lemma_pe_reference_shape;
+use pruvo_xml_spec::interp::references::lemma_pe_reference_shape;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{
+use pruvo_xml_spec::interp::unique::{
     anything, char_at, det2, lemma_markupdecl_det, lemma_markupdecl_prefixes, starts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{ns_p_nc_name, ns_p_qname};
+use pruvo_xml_spec::namespaces::{ns_p_nc_name, ns_p_qname};
 #[cfg(verus_only)]
-use pruvo_spec::notation::{p_notation_decl, p_public_id};
+use pruvo_xml_spec::notation::{p_notation_decl, p_public_id};
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::*;
+use pruvo_xml_spec::nsnames::*;
 #[cfg(verus_only)]
-use pruvo_spec::pi::{p_pi, pi_content, xml_any_case};
+use pruvo_xml_spec::pi::{p_pi, pi_content, xml_any_case};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -339,7 +339,7 @@ pub proof fn lemma_md_sub(m: bool)
     let q = qm(m);
     let nc = ncm(m);
     crate::nsname::lemma_name_subs();
-    pruvo_spec::interp::nsnames::lemma_decls_name();
+    pruvo_xml_spec::interp::nsnames::lemma_decls_name();
     lemma_element_sub(q);
     lemma_attlist_sub(m);
     crate::nsdecl::lemma_ev_subs();
@@ -380,7 +380,7 @@ proof fn lemma_lit_prefix(h: Seq<u32>, r: Lang, w: Seq<u32>)
 {
     let n = w.len() as int;
     assert(w.subrange(0, n) =~= w);
-    let x = pruvo_spec::interp::entities::lemma_mid(lit(h), r, w, 0, n);
+    let x = pruvo_xml_spec::interp::entities::lemma_mid(lit(h), r, w, 0, n);
     assert(w.subrange(0, x) == h);
     assert forall|k: int| 0 <= k < h.len() implies w[k] == #[trigger] h[k] by {
         assert(w.subrange(0, x)[k] == w[k]);
@@ -432,11 +432,11 @@ pub proof fn lemma_md_prefixes(q: Lang, nc: Lang, w: Seq<u32>)
         assert(str("<!NOTATION")[1] == 0x21 && str("<!NOTATION")[2] == 0x4E);
     }
     if pi_n(nc)(w) {
-        lemma_lit_prefix(str("<?"), cat(cat(minus(nc, xml_any_case()), opt(cat(p_s(), pruvo_spec::pi::pi_content()))), lit(str("?>"))), w);
+        lemma_lit_prefix(str("<?"), cat(cat(minus(nc, xml_any_case()), opt(cat(p_s(), pruvo_xml_spec::pi::pi_content()))), lit(str("?>"))), w);
         assert(str("<?")[1] == 0x3F);
     }
     if p_comment()(w) {
-        lemma_lit_prefix(str("<!--"), cat(star(pruvo_spec::comment::comment_piece()), lit(str("-->"))), w);
+        lemma_lit_prefix(str("<!--"), cat(star(pruvo_xml_spec::comment::comment_piece()), lit(str("-->"))), w);
         assert(str("<!--")[1] == 0x21 && str("<!--")[2] == 0x2D);
     }
 }
@@ -575,7 +575,7 @@ pub proof fn lemma_piece_item(t: Seq<u32>, v: Seq<Item>, i: int, j: int, p: int,
         lemma_pe_reference_shape(w);
     }
     if p_s()(w) {
-        pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
     }
     assert(v[q].start == p);
     let e = v[q].end as int;
@@ -657,7 +657,7 @@ proof fn lemma_run_items(md: Lang, pr: Lang, t: Seq<u32>, v: Seq<Item>, i: int, 
                 let y = v[q].start as int;
                 assert(w[y - p] == t[y]);
                 if p_s()(w) {
-                    pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+                    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
                     assert(space()(w[y - p]));
                 }
                 assert(!p_s()(w));
@@ -762,11 +762,11 @@ pub proof fn lemma_items_run(md: Lang, pr: Lang, t: Seq<u32>, v: Seq<Item>, i: i
 pub proof fn lemma_wpe_sub()
     ensures
         sub_lang(markupdecl_without_pe(), p_markupdecl()),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset() == star(run_piece(markupdecl_without_pe(), p_pe_reference())),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset() == star(run_piece(markupdecl_without_pe(), p_pe_reference())),
         sub_lang(p_pe_reference(), p_pe_reference()),
 {
     assert forall|w: Seq<u32>| #[trigger] markupdecl_without_pe()(w) implies p_markupdecl()(w) by {
-        pruvo_spec::interp::fuel::lemma_markupdecl_without_pe(w);
+        pruvo_xml_spec::interp::fuel::lemma_markupdecl_without_pe(w);
     }
 }
 
@@ -807,7 +807,7 @@ pub fn decls_names(t: &[u32], v: &[Item], i: usize, j: usize, m: bool) -> (r: (b
     requires
         items_tile(t@, v@, i as int, j as int, subset_kind()),
         i <= j <= t@.len(),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(t@.subrange(i as int, j as int)),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(t@.subrange(i as int, j as int)),
     ensures
         r.0 == decls_n(qm(m), ncm(m))(t@.subrange(i as int, j as int)),
         r.1@ <= 501 * (j - i) + 1,
@@ -883,7 +883,7 @@ pub fn decls_names(t: &[u32], v: &[Item], i: usize, j: usize, m: bool) -> (r: (b
 #[verifier::rlimit(80)]
 pub fn dtd_names(o: &[u32], m: bool) -> (r: (bool, Ghost<nat>))
     requires
-        pruvo_spec::interp::dfltlegal::decls(o@),
+        pruvo_xml_spec::interp::dfltlegal::decls(o@),
     ensures
         r.0 == decls_n(qm(m), ncm(m))(o@),
         r.1@ <= 900 * o@.len() + 1,
@@ -907,7 +907,7 @@ pub fn dtd_names(o: &[u32], m: bool) -> (r: (bool, Ghost<nat>))
             md == markupdecl_n(qm(m), ncm(m)),
             pr == pe_reference_n(ncm(m)),
             sub_lang(md, markupdecl_without_pe()),
-            pruvo_spec::interp::dfltlegal::decls(o@.subrange(i as int, n as int)),
+            pruvo_xml_spec::interp::dfltlegal::decls(o@.subrange(i as int, n as int)),
             items_tile(o@, v, 0, i as int, subset_kind()),
             forall|y: int| 0 <= y < v.len() ==> (#[trigger] v[y]).kind != Part::PERef,
             ok == forall|y: int| 0 <= y < v.len() ==> item_in(md, pr, o@, #[trigger] v[y]),
@@ -926,7 +926,7 @@ pub fn dtd_names(o: &[u32], m: bool) -> (r: (bool, Ghost<nat>))
                 assert(z.subrange(1, z.len() as int) =~= o@.subrange(i + 1, n as int));
                 let w = o@.subrange(i as int, i + 1);
                 assert(w[0] == o@[i as int]);
-                pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+                pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
                 crate::skeleton::lemma_items_push(o@, v, 0, i as int, it, subset_kind());
                 v = v.push(it);
                 assert(item_in(md, pr, o@, it));

@@ -5,12 +5,12 @@
 
 mod common;
 
-use pruvo_parser::document::rec_document;
-use pruvo_parser::dtdb::dtd_b_state;
-use pruvo_parser::xresult::first_broken;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::entities::expansion_first_broken;
-use pruvo_spec::interp::params::ReadBX;
+use pruvo_xml::document::rec_document;
+use pruvo_xml::dtdb::dtd_b_state;
+use pruvo_xml::xresult::first_broken;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::entities::expansion_first_broken;
+use pruvo_xml_spec::interp::params::ReadBX;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -44,7 +44,7 @@ fn both(t: &[u32]) -> Option<(u8, u8)> {
     let ReadBX::Ok(mut o, _, _) = rb else {
         return None;
     };
-    let (lo, _) = pruvo_parser::rtitems::text_legal_vec(&mut o);
+    let (lo, _) = pruvo_xml::rtitems::text_legal_vec(&mut o);
     let (w, _, _, _, _, _, _) = first_broken(t, &s, Ghost::assume_new(), &o, &d, lo);
     // Past the eight, the spec's checker counts the unbudgeted reading's failures, which a
     // budgeted reading that succeeds rules out.
@@ -111,8 +111,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut broken) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(w) = agree(&t) {
                 seen += 1;
                 if w < 8 {

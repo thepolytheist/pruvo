@@ -30,7 +30,7 @@ def rejected(image, docs, tool):
 
 def main():
     lines = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "pi_classes"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "pi_classes"],
         cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
     verdicts = dict(zip(lines[0::2], lines[1::2]))
     pruvo, docs_text, skipped = {}, {}, 0

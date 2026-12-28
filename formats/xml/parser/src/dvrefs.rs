@@ -14,21 +14,21 @@ use crate::attdefs::{ADef, decl_ok, def_ok, val_at};
 #[cfg(verus_only)]
 use crate::lex::longest_run;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::{p_att_def, p_att_type};
+use pruvo_xml_spec::attlist::{p_att_def, p_att_type};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::att_def_valued;
+use pruvo_xml_spec::defaults::att_def_valued;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{
+use pruvo_xml_spec::interp::refscan::{
     RefT, Sc, lcons, lemma_lcons_att_type, lemma_lcons_attlist_lits, lemma_lcons_cat,
     lemma_lcons_names, lemma_lcons_opt, lemma_lcons_s, lemma_scan_concat, lemma_scan_tag_plain,
     lemma_tagree_att_def, lemma_tcons_att_def, scan, tag_plain,
 };
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 use vstd::prelude::*;
 
 verus! {
@@ -104,10 +104,10 @@ pub proof fn lemma_def_tag(s: Seq<u32>)
 {
     lemma_tcons_att_def(false);
     lemma_tagree_att_def(false);
-    let o = choose|o: Seq<RefT>| #[trigger] pruvo_spec::expansion::att_def_t(
-        pruvo_spec::interp::refscan::np(),
-        pruvo_spec::interp::refscan::cleaf(false),
-        pruvo_spec::interp::refscan::eleaf(false, true),
+    let o = choose|o: Seq<RefT>| #[trigger] pruvo_xml_spec::expansion::att_def_t(
+        pruvo_xml_spec::interp::refscan::np(),
+        pruvo_xml_spec::interp::refscan::cleaf(false),
+        pruvo_xml_spec::interp::refscan::eleaf(false, true),
     )(s, o);
 }
 

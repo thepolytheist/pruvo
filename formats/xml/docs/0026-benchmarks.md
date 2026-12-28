@@ -16,7 +16,7 @@
 2. **A spike gives the order of magnitude.** On 2026-12-23, on one 4-core x86_64 container, four
    generated documents were each parsed 20 times through `xmlReadMemory` and `xmlFreeDoc`, with
    `XML_PARSE_NOENT | XML_PARSE_NOCDATA | XML_PARSE_NONET`. The same C program was linked once
-   against the pinned libxml2 2.15.4 (`-O2`) and once against `libpruvo_xml` (release build).
+   against the pinned libxml2 2.15.4 (`-O2`) and once against `libpruvo_xml_ffi` (release build).
    Best of 20, in milliseconds:
 
    | Document | Size | libxml2 | pruvo | pruvo / libxml2 |
@@ -45,7 +45,7 @@
 
 1. **What is measured.** Each document is parsed into a tree and freed through libxml2's C API,
    `xmlReadMemory` then `xmlFreeDoc`, with the options above, in one process. The same C program
-   (`formats/xml/bench/readmem.c`) is linked against the pinned libxml2 and against `libpruvo_xml`, so both
+   (`formats/xml/bench/readmem.c`) is linked against the pinned libxml2 and against `libpruvo_xml_ffi`, so both
    sides do nearly the same work: read bytes, check well-formedness, expand entities, build
    libxml2's tree. One difference remains: libxml2 also builds a DTD node for a document with a
    document type declaration, with a node per declaration, and pruvo's tree has none (decision

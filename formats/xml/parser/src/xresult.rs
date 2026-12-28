@@ -60,44 +60,44 @@ use crate::theorems::tree_sum;
 #[cfg(verus_only)]
 use crate::toproots::lemma_tops_dtd;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::encoding::p_encoding_decl;
+use pruvo_xml_spec::encoding::p_encoding_decl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     doctypedecl_internal, doctypedecl_with, empty_when_empty, exactly, int_subset_without_pe,
     prolog_declaring, subset_part, xml_decl_standalone,
 };
 #[cfg(verus_only)]
-use pruvo_spec::entities::{external_def, unparsed_def};
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::entities::{external_def, unparsed_def};
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     budget_lim, doc_split_raw, element_char_refs, element_refs, int_subset_legal_chars,
 };
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::constraint;
+use pruvo_xml_spec::interp::entities::constraint;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::cs_legal;
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::cs_legal;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::{lemma_dt_parts, lemma_prolog_parts_unique, prolog_parts};
+use pruvo_xml_spec::interp::split::{lemma_dt_parts, lemma_prolog_parts_unique, prolog_parts};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::params::{doc_standalone, dtd_read, dtd_roots, dtd_text};
+use pruvo_xml_spec::params::{doc_standalone, dtd_read, dtd_roots, dtd_text};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_sd_decl, p_version_info, p_xml_decl};
+use pruvo_xml_spec::prolog::{p_misc, p_sd_decl, p_version_info, p_xml_decl};
 #[cfg(verus_only)]
-use pruvo_spec::references::wfc_legal_character;
+use pruvo_xml_spec::references::wfc_legal_character;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -299,7 +299,7 @@ pub proof fn lemma_declaring_uncut(t: Seq<u32>, s: Skeleton)
                 lemma_dt_g(t, d.start as int, d.end as int, x, p);
             },
             None => {
-                assert(star(alt(pruvo_spec::dtd::p_markupdecl(), p_s()))(Seq::<u32>::empty()));
+                assert(star(alt(pruvo_xml_spec::dtd::p_markupdecl(), p_s()))(Seq::<u32>::empty()));
             },
         }
     }
@@ -391,7 +391,7 @@ pub fn doc_graph(d: &DtdRest, Ghost(t): Ghost<Seq<u32>>, Ghost(s): Ghost<Skeleto
         r.2@ <= graph_cost(d, &r.0),
         r.0.dss@.len() == 0 && r.0.des@.len() == 0,
 {
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
     hide(sort_bound);
     hide(path_ctx);
@@ -447,9 +447,9 @@ pub open spec fn ref_flags_ok(
 
 /// The scan for character references finds none in the document element.
 pub open spec fn no_char_refs(t: Seq<u32>, s: Skeleton) -> bool {
-    pruvo_spec::interp::refscan::scan(
+    pruvo_xml_spec::interp::refscan::scan(
         true,
-        pruvo_spec::interp::refscan::Sc::Content,
+        pruvo_xml_spec::interp::refscan::Sc::Content,
         t.subrange(s.body.el_start as int, s.body.el_end as int),
     ).1 == Seq::<RefT>::empty()
 }
@@ -501,7 +501,7 @@ pub fn ref_checks(t: &[u32], s: &Skeleton, Ghost(b): Ghost<Budget>, o: &[u32], d
         r.8@ <= ref_cost(t@, *s, o@, d, &r.5),
         !r.9 ==> no_char_refs(t@, *s),
 {
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(path_ctx);
     hide(roots_with_refs);
     hide(root_bound);
@@ -673,7 +673,7 @@ proof fn lemma_rest_tree_in(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d:
         d.ge.gk@.len() == d.ge.gnm@.len(),
         d.tv@.len() > 0,
 {
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
     reveal(names_within);
     assert(crate::rawtab::root_ok(&d.tr, d.ge.gnm@, d.tv@));
@@ -695,8 +695,8 @@ proof fn lemma_gref(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d: &DtdRes
             d.tv@,
         ),
 {
-    hide(pruvo_spec::params::dtd_read_b);
-    hide(pruvo_spec::params::dtd_read);
+    hide(pruvo_xml_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read);
     hide(crate::gepos::gpos_ok);
     hide(path_ctx);
     hide(crate::dtree::info_ok);
@@ -856,13 +856,13 @@ pub proof fn lemma_declared_by_expansion(t: Seq<u32>, s: Skeleton)
         wfc_pes_in_internal_subset()(sub_x(t, skel_subset(s))),
         constraint(5)(t),
     ensures
-        pruvo_spec::entities::wfc_entity_declared()(t),
+        pruvo_xml_spec::entities::wfc_entity_declared()(t),
 {
     hide(declared_all);
     hide(skel_sa);
     hide(skel_dg);
-    hide(pruvo_spec::entities::wfc_entity_declared);
-    hide(pruvo_spec::entities::element_in);
+    hide(pruvo_xml_spec::entities::wfc_entity_declared);
+    hide(pruvo_xml_spec::entities::element_in);
     let x = sub_x(t, skel_subset(s));
     let i = s.body.el_start as int;
     let j = s.body.el_end as int;
@@ -870,12 +870,12 @@ pub proof fn lemma_declared_by_expansion(t: Seq<u32>, s: Skeleton)
     assert(doc_split_raw(t, x, i, j));
     crate::entexempt::lemma_wfc_ed(t, s);
     lemma_declaring_skel(t, s);
-    pruvo_spec::interp::refscan::lemma_refs_scan();
-    let ns = pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Content, t.subrange(i, j)).1;
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
+    let ns = pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Content, t.subrange(i, j)).1;
     assert(element_refs()(t.subrange(i, j), ns));
     lemma_parts_ok(5, t, x, i, j, ns);
     if skel_sa(t, s) || skel_dg(t, s) {
-        let dn = pruvo_spec::entities::declared_names(x);
+        let dn = pruvo_xml_spec::entities::declared_names(x);
         assert forall|k: int| 0 <= k < ns.len() implies dn(#[trigger] ns[k].1) by {
             reveal(declared_all);
             assert(crate::docroots::root_reach(x, ns, ns[k].0, ns[k].1));
@@ -904,7 +904,7 @@ pub proof fn lemma_split_ctx(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d
         dtd_text(t, sub_x(t, skel_subset(s))) == o,
         d.sa == doc_standalone(t),
 {
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
     lemma_skel_parts(t, s);
     assert(doc_split_raw(t, sub_x(t, skel_subset(s)), s.body.el_start as int, s.body.el_end as int));
@@ -973,7 +973,7 @@ pub proof fn lemma_rest_root(t: Seq<u32>, s: Skeleton, b: Budget, o: Seq<u32>, d
         info_ok(d.tv@[0], d.tr.infos@[0], d.tv@),
         dtd_read(d.sa, sub_x(t, skel_subset(s))) is Ok,
 {
-    hide(pruvo_spec::params::dtd_read_b);
+    hide(pruvo_xml_spec::params::dtd_read_b);
     hide(crate::gepos::gpos_ok);
 }
 

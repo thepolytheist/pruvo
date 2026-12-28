@@ -10,16 +10,16 @@ use crate::nstag::tab_ok;
 #[cfg(verus_only)]
 use crate::sortnames::nm;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::Binding;
+use pruvo_xml_spec::namespaces::Binding;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{
+use pruvo_xml_spec::namespaces::{
     lookup, ns_p_qname, nsc_no_prefix_undeclaring_at, nsc_reserved_at, prefix_declared,
     qname_parts, reserved_ok, xml_ns, xmlns_ns,
 };
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -204,9 +204,9 @@ pub fn declared(tb: &Names, Ghost(env): Ghost<Seq<Bx>>, cur: &[usize], q: &[u32]
             c as int,
         ) by {
             if c == q@.len() {
-                pruvo_spec::interp::namespaces::lemma_qname_parts_unique(q@, Some(p), l, None, q@);
+                pruvo_xml_spec::interp::namespaces::lemma_qname_parts_unique(q@, Some(p), l, None, q@);
             } else {
-                pruvo_spec::interp::namespaces::lemma_qname_parts_unique(
+                pruvo_xml_spec::interp::namespaces::lemma_qname_parts_unique(
                     q@,
                     Some(p),
                     l,
@@ -292,7 +292,7 @@ pub proof fn lemma_decl_rules(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx
     requires
         0 <= mark <= env.len(),
         envv(u, v, env) == e,
-        e.subrange(mark, e.len() as int) == pruvo_spec::namespaces::decls_of(a),
+        e.subrange(mark, e.len() as int) == pruvo_xml_spec::namespaces::decls_of(a),
         ns_p_qname()(n),
     ensures
         nsc_reserved_at(e, n, a) == (!crate::nsptab::xp(n) && forall|i: int|
@@ -300,7 +300,7 @@ pub proof fn lemma_decl_rules(u: Seq<u32>, v: Seq<crate::atts::Att>, env: Seq<Bx
         nsc_no_prefix_undeclaring_at(e, n, a) == forall|i: int|
             mark <= i < env.len() && (#[trigger] bview(u, v, env[i])).0 is Some ==> bview(u, v, env[i]).1.len() > 0,
 {
-    let d = pruvo_spec::namespaces::decls_of(a);
+    let d = pruvo_xml_spec::namespaces::decls_of(a);
     lemma_xmlns_prefix(n);
     assert forall|i: int| 0 <= i < d.len() implies #[trigger] d[i] == bview(u, v, env[mark + i]) by {
         assert(d[i] == e.subrange(mark, e.len() as int)[i]);

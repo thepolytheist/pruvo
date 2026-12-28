@@ -10,10 +10,10 @@
 
 #[cfg(verus_only)]
 use crate::sizes::MAX_INPUT;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::outcome::{OutcomeX, rejected_x};
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, rejected_x};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 use vstd::prelude::*;
 
 verus! {
@@ -77,23 +77,23 @@ proof fn lemma_terms(
     tl: crate::docresult::Tail,
 )
     requires
-        pruvo_spec::encoding::bytes_chars(x) == Ok::<Seq<u32>, pruvo_spec::rules::Rule>(s0),
+        pruvo_xml_spec::encoding::bytes_chars(x) == Ok::<Seq<u32>, pruvo_xml_spec::rules::Rule>(s0),
         s0.len() <= x.len(),
-        pruvo_spec::interp::outcome::outcome_ok(s0, r, pruvo_spec::outcome::spec_document_result(s0, b)),
+        pruvo_xml_spec::interp::outcome::outcome_ok(s0, r, pruvo_xml_spec::outcome::spec_document_result(s0, b)),
         up.skel is Some ==> crate::cascade::skel_facts(le_norm(s0), b, up.skel->Some_0, up.st),
-        tl.model ==> r is Accepted && tl.rs == crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r->Accepted_0.root@)),
+        tl.model ==> r is Accepted && tl.rs == crate::theorems::mevs_size(pruvo_xml_spec::interp::namespaces::mevs(r->Accepted_0.root@)),
         !tl.model ==> tl.rs == 0,
     ensures
         ({
             let t = le_norm(s0);
-            let out = crate::theorems::out_size(pruvo_spec::outcome::spec_bytes_result(x, b));
+            let out = crate::theorems::out_size(pruvo_xml_spec::outcome::spec_bytes_result(x, b));
             &&& crate::wcost::n0_of(t, b) + tl.rs <= x.len() + b.max_size + b.max_count + out + 1
             &&& crate::wcost::bw_of(t, up.skel) <= crate::theorems::bind_work(x)
             &&& crate::wcost::rw_of(t, b, up.skel) <= crate::theorems::ref_work(x, b)
         }),
 {
     hide(crate::cascade::skel_facts);
-    hide(pruvo_spec::outcome::spec_document_result);
+    hide(pruvo_xml_spec::outcome::spec_document_result);
     let t = le_norm(s0);
     lemma_le_norm_len(s0);
     if let Some(s) = up.skel {
@@ -105,8 +105,8 @@ proof fn lemma_terms(
     }
     if tl.model {
         let d = r->Accepted_0;
-        let o = pruvo_spec::outcome::spec_document_result(s0, b);
-        assert(pruvo_spec::interp::docmodel::doc_ok(d, o->Accepted_0));
+        let o = pruvo_xml_spec::outcome::spec_document_result(s0, b);
+        assert(pruvo_xml_spec::interp::docmodel::doc_ok(d, o->Accepted_0));
     }
 }
 
@@ -129,7 +129,7 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
     let (d, Ghost(c0)) = crate::decl::decode(x);
     match d {
         Err(rule) => {
-            let ghost out = crate::theorems::out_size(pruvo_spec::outcome::spec_bytes_result(x@, b));
+            let ghost out = crate::theorems::out_size(pruvo_xml_spec::outcome::spec_bytes_result(x@, b));
             proof {
                 let nn = (big + out) as nat;
                 crate::xcost::lemma_lg_mono(big as nat, nn);
@@ -155,7 +155,7 @@ pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))
                 let tt = le_norm(s0);
                 lemma_terms(x@, b, s0, r, up, tl);
                 crate::wcost::lemma_doc_le(s0, b, up, tl);
-                let out = crate::theorems::out_size(pruvo_spec::outcome::spec_bytes_result(x@, b));
+                let out = crate::theorems::out_size(pruvo_xml_spec::outcome::spec_bytes_result(x@, b));
                 let nn = (big + out) as nat;
                 let n0 = crate::wcost::n0_of(tt, b);
                 crate::xcost::lemma_lg_mono(n0, nn);

@@ -31,39 +31,39 @@ use crate::xmldecl::rec_xml_decl;
 #[cfg(verus_only)]
 use crate::xmldecl::{lemma_kv_head, lemma_xml_words, val};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::document::p_document;
+use pruvo_xml_spec::document::p_document;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_doctypedecl;
+use pruvo_xml_spec::dtd::p_doctypedecl;
 #[cfg(verus_only)]
-use pruvo_spec::element::*;
+use pruvo_xml_spec::element::*;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{doctypedecl_with, empty_when_empty, prolog_with};
+use pruvo_xml_spec::entities::{doctypedecl_with, empty_when_empty, prolog_with};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::doc_split_raw;
+use pruvo_xml_spec::expansion::doc_split_raw;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::element::lemma_element_fixpoint;
+use pruvo_xml_spec::interp::element::lemma_element_fixpoint;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_cat_lit_right;
+use pruvo_xml_spec::interp::grammar::lemma_cat_lit_right;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::pi::lemma_xml_any_case;
+use pruvo_xml_spec::interp::pi::lemma_xml_any_case;
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog_layout::kv;
+use pruvo_xml_spec::interp::prolog_layout::kv;
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 #[cfg(verus_only)]
-use pruvo_spec::pi::{p_pi, p_pi_target, pi_content, xml_any_case};
+use pruvo_xml_spec::pi::{p_pi, p_pi_target, pi_content, xml_any_case};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_prolog, p_version_info, p_xml_decl};
+use pruvo_xml_spec::prolog::{p_misc, p_prolog, p_version_info, p_xml_decl};
 use vstd::prelude::*;
 
 verus! {
@@ -207,7 +207,7 @@ proof fn lemma_xd_head(t: Seq<u32>, x: int)
     let q0 = lemma_mid(p_version_info(), crate::xmldecl::ed_rest(), t, 5, x);
     let kvr = cat(
         lit(str("version")),
-        cat(pruvo_spec::prolog::p_eq(), pruvo_spec::interp::prolog_layout::quoted(val(0))),
+        cat(pruvo_xml_spec::prolog::p_eq(), pruvo_xml_spec::interp::prolog_layout::quoted(val(0))),
     );
     let s1 = lemma_mid(p_s(), kvr, t, 5, q0);
     lemma_plus_class(space(), t.subrange(5, s1));

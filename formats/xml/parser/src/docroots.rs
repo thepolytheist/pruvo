@@ -26,17 +26,17 @@ use crate::rtrefs::{cd_quiet, el_spans, spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{element_refs, ref_edge, ref_path};
+use pruvo_xml_spec::expansion::{element_refs, ref_edge, ref_path};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{graph_ok, ipath, reach_from};
-use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::refgraph::{graph_ok, ipath, reach_from};
+use pruvo_xml_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{Sc, lemma_refs_scan, scan};
+use pruvo_xml_spec::interp::refscan::{Sc, lemma_refs_scan, scan};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -75,7 +75,7 @@ proof fn lemma_scan_no_amp(s: Seq<u32>)
             assert(p[k] == s[k]);
         }
         lemma_scan_no_amp(p);
-        let st = pruvo_spec::interp::refscan::step(false, scan(false, Sc::Content, p).0, s.last());
+        let st = pruvo_xml_spec::interp::refscan::step(false, scan(false, Sc::Content, p).0, s.last());
         assert(scan(false, Sc::Content, s) == (st.0, Seq::<RefT>::empty() + st.1));
         assert(st.1 =~= Seq::<RefT>::empty());
         assert(Seq::<RefT>::empty() + st.1 =~= Seq::<RefT>::empty());

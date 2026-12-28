@@ -18,15 +18,15 @@ use crate::tagnames::{lemma_pi_ok_n, lemma_tag_nm_of, tag_names_of};
 #[cfg(verus_only)]
 use crate::tags::{cl_of, tag_parts};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{
+use pruvo_xml_spec::interp::treeitems::{
     is_nm, is_pi_item, lemma_pi_item, lemma_tag_item, own_all, own_item,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::treepis::pi_ok;
+use pruvo_xml_spec::interp::treepis::pi_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treetags::tag_nm;
+use pruvo_xml_spec::interp::treetags::tag_nm;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::ns_p_qname;
+use pruvo_xml_spec::namespaces::ns_p_qname;
 use vstd::prelude::*;
 
 verus! {
@@ -58,7 +58,7 @@ proof fn lemma_att_step(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: i
         lo <= x < hi,
     ensures
         bd(v, lo, m, x) < v[x].start < v[x].name_end <= v[x].end <= t.len(),
-        pruvo_spec::names::p_name_grammar()(t.subrange(v[x].start as int, v[x].name_end as int)),
+        pruvo_xml_spec::names::p_name_grammar()(t.subrange(v[x].start as int, v[x].name_end as int)),
         bd(v, lo, m, x + 1) == v[x].end,
         bd(v, lo, m, x + 1) <= bd(v, lo, m, hi),
 {
@@ -205,9 +205,9 @@ pub proof fn lemma_own_event(t: Seq<u32>, ev: Event)
             if t[ev.start + 1] != 0x23 {
                 crate::nametrace::lemma_ref_kind(u);
                 assert(u[1] == t[ev.start + 1]);
-                pruvo_spec::interp::treeitems::lemma_ref_item(u);
+                pruvo_xml_spec::interp::treeitems::lemma_ref_item(u);
                 let n = t.subrange(ev.start + 1, ev.end - 1);
-                assert(pruvo_spec::expansion::ref_name(u) =~= n);
+                assert(pruvo_xml_spec::expansion::ref_name(u) =~= n);
                 assert(ev_item(t, ev)[0] == n);
             }
         },
@@ -316,12 +316,12 @@ pub fn own_walk(t: &[u32], evs: &[Event], atts: &[Att], q0: usize, Ghost(i): Gho
 
 /// Every attribute with a default value has a `QName` (`attnames::lemma_defaults_qnames`).
 pub open spec fn dflt_q(sa: bool, x0: Seq<u32>) -> bool {
-    forall|n: Seq<u32>, a: Seq<u32>| #[trigger] pruvo_spec::defaults::has_default(sa, x0, n, a) ==> ns_p_qname()(a)
+    forall|n: Seq<u32>, a: Seq<u32>| #[trigger] pruvo_xml_spec::defaults::has_default(sa, x0, n, a) ==> ns_p_qname()(a)
 }
 
 /// `treenames::tag_qnames` of a start tag's names, as a property of items.
 pub open spec fn tag_qs_f(sa: bool, x0: Seq<u32>) -> spec_fn(Seq<u32>) -> bool {
-    |u: Seq<u32>| pruvo_spec::interp::treenames::tag_qnames(sa, x0, tag_nm(u))
+    |u: Seq<u32>| pruvo_xml_spec::interp::treenames::tag_qnames(sa, x0, tag_nm(u))
 }
 
 /// With the defaults' names `QName`s, a tag's `tag_qnames` is `tag_qn`.
@@ -349,7 +349,7 @@ proof fn lemma_qs_event(sa: bool, x0: Seq<u32>, t: Seq<u32>, evs: Seq<Event>, at
     ensures
         own_all(true, tag_qs_f(sa, x0), ev_item(t, evs[q])) == own_all(true, tag_qn_f(), ev_item(t, evs[q])),
 {
-    hide(pruvo_spec::interp::treenames::tag_qnames);
+    hide(pruvo_xml_spec::interp::treenames::tag_qnames);
     let ev = evs[q];
     crate::typematch::lemma_ev_at(t, evs, i, j, q);
     let c = ev_item(t, ev);
@@ -370,8 +370,8 @@ proof fn lemma_qs_event(sa: bool, x0: Seq<u32>, t: Seq<u32>, evs: Seq<Event>, at
             let n = t.subrange(ev.start + 1, ev.end - 1);
             crate::nametrace::lemma_ref_kind(u);
             assert(u[1] == t[ev.start + 1]);
-            pruvo_spec::interp::treeitems::lemma_ref_item(u);
-            assert(pruvo_spec::expansion::ref_name(u) =~= n);
+            pruvo_xml_spec::interp::treeitems::lemma_ref_item(u);
+            assert(pruvo_xml_spec::expansion::ref_name(u) =~= n);
             assert(c == seq![n]);
             assert(c[0] == n);
         } else {

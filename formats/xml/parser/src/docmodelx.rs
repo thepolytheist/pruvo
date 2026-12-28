@@ -9,24 +9,24 @@ use crate::skeleton::Skeleton;
 #[cfg(verus_only)]
 use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
-use pruvo_spec::docmodel::doc_model;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::docmodel::doc_model;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::build::evs as evv;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
-use pruvo_spec::interp::docmodel::DocumentX;
+use pruvo_xml_spec::interp::content::ser_node;
+use pruvo_xml_spec::interp::docmodel::DocumentX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::docmodel::MiscX;
+use pruvo_xml_spec::interp::docmodel::MiscX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::docmodel::doc_ok;
+use pruvo_xml_spec::interp::docmodel::doc_ok;
 #[cfg(verus_only)]
-use pruvo_spec::model::Document;
+use pruvo_xml_spec::model::Document;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
-use pruvo_spec::tree::RawElement;
+use pruvo_xml_spec::normalize::le_norm;
+use pruvo_xml_spec::tree::RawElement;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawNode, doc_tree};
+use pruvo_xml_spec::tree::{RawNode, doc_tree};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -54,14 +54,14 @@ proof fn lemma_skel_model(tt: Seq<u32>, sk: Skeleton)
     requires
         skeleton_ok(tt, sk),
     ensures
-        pruvo_spec::expansion::doc_split_raw(tt, sub_x(tt, skel_subset(sk)), sk.body.el_start as int, sk.body.el_end as int),
-        pruvo_spec::element::p_element()(tt.subrange(sk.body.el_start as int, sk.body.el_end as int)),
+        pruvo_xml_spec::expansion::doc_split_raw(tt, sub_x(tt, skel_subset(sk)), sk.body.el_start as int, sk.body.el_end as int),
+        pruvo_xml_spec::element::p_element()(tt.subrange(sk.body.el_start as int, sk.body.el_end as int)),
         sk.body.el_start + 1 < tt.len(),
-        tt[sk.body.el_start as int] == 0x3C && pruvo_spec::names::name_start_char()(tt[sk.body.el_start + 1]),
-        pruvo_spec::interp::split::prolog_parts(sub_x(tt, skel_subset(sk)), tt, sk.body.el_start as int, crate::entexempt::skel_pp(sk)),
+        tt[sk.body.el_start as int] == 0x3C && pruvo_xml_spec::names::name_start_char()(tt[sk.body.el_start + 1]),
+        pruvo_xml_spec::interp::split::prolog_parts(sub_x(tt, skel_subset(sk)), tt, sk.body.el_start as int, crate::entexempt::skel_pp(sk)),
         crate::entexempt::skel_pp(sk).0 == sk.xml_end,
         crate::entexempt::skel_pp(sk).1 == m1_end(sk),
-        sk.xml_end > 0 ==> pruvo_spec::prolog::p_xml_decl()(tt.subrange(0, sk.xml_end as int)),
+        sk.xml_end > 0 ==> pruvo_xml_spec::prolog::p_xml_decl()(tt.subrange(0, sk.xml_end as int)),
         0 <= sk.xml_end <= m1_end(sk) <= sk.body.el_start <= sk.body.el_end <= tt.len(),
         crate::skeleton::items_tile(tt, sk.misc1@, sk.xml_end as int, m1_end(sk), crate::skeleton::misc_kind()),
         crate::skeleton::items_tile(tt, sk.body.misc@, sk.body.el_end as int, tt.len() as int, crate::skeleton::misc_kind()),
@@ -76,13 +76,13 @@ proof fn lemma_skel_model(tt: Seq<u32>, sk: Skeleton)
         },
 {
     hide(crate::skeleton::items_tile);
-    hide(pruvo_spec::interp::split::prolog_parts);
-    hide(pruvo_spec::entities::prolog_with);
-    hide(pruvo_spec::element::p_element);
-    hide(pruvo_spec::document::p_document);
+    hide(pruvo_xml_spec::interp::split::prolog_parts);
+    hide(pruvo_xml_spec::entities::prolog_with);
+    hide(pruvo_xml_spec::element::p_element);
+    hide(pruvo_xml_spec::document::p_document);
     crate::entexempt::lemma_skel_parts(tt, sk);
     reveal(crate::skeleton::body_ok);
-    reveal(pruvo_spec::outcome::split_at);
+    reveal(pruvo_xml_spec::outcome::split_at);
     match sk.doctype {
         Some(d) => {
             assert(crate::skeleton::doctype_ok(tt, d));
@@ -101,7 +101,7 @@ proof fn lemma_skel_model(tt: Seq<u32>, sk: Skeleton)
 proof fn lemma_model_of(
     s0: Seq<u32>,
     sk: Skeleton,
-    decl: Option<pruvo_spec::interp::docmodel::XmlDeclX>,
+    decl: Option<pruvo_xml_spec::interp::docmodel::XmlDeclX>,
     w1: Seq<MiscX>,
     w2: Seq<MiscX>,
     va: Seq<MiscX>,
@@ -111,17 +111,17 @@ proof fn lemma_model_of(
     requires
         skeleton_ok(le_norm(s0), sk),
         doc_tree(s0, e),
-        pruvo_spec::interp::namespaces::mevs(r.root@) == pruvo_spec::interp::namespaces::ser_mnode(
-            pruvo_spec::model::Node::Element(pruvo_spec::namespaces::ns_root(e)),
+        pruvo_xml_spec::interp::namespaces::mevs(r.root@) == pruvo_xml_spec::interp::namespaces::ser_mnode(
+            pruvo_xml_spec::model::Node::Element(pruvo_xml_spec::namespaces::ns_root(e)),
         ),
         sk.xml_end == 0 <==> decl is None,
-        sk.xml_end > 0 ==> pruvo_spec::interp::docmodel::decl_ok(le_norm(s0).subrange(0, sk.xml_end as int), decl->Some_0),
-        pruvo_spec::interp::docmodel::misc_ok(le_norm(s0).subrange(sk.xml_end as int, m1_end(sk)), w1),
+        sk.xml_end > 0 ==> pruvo_xml_spec::interp::docmodel::decl_ok(le_norm(s0).subrange(0, sk.xml_end as int), decl->Some_0),
+        pruvo_xml_spec::interp::docmodel::misc_ok(le_norm(s0).subrange(sk.xml_end as int, m1_end(sk)), w1),
         match sk.doctype {
-            Some(d) => pruvo_spec::interp::docmodel::misc_ok(le_norm(s0).subrange(d.end as int, sk.body.el_start as int), w2),
+            Some(d) => pruvo_xml_spec::interp::docmodel::misc_ok(le_norm(s0).subrange(d.end as int, sk.body.el_start as int), w2),
             None => w2.len() == 0,
         },
-        pruvo_spec::interp::docmodel::misc_ok(le_norm(s0).subrange(sk.body.el_end as int, le_norm(s0).len() as int), va),
+        pruvo_xml_spec::interp::docmodel::misc_ok(le_norm(s0).subrange(sk.body.el_end as int, le_norm(s0).len() as int), va),
         r.xml_declaration == decl,
         r.misc_before@ == w1 + w2,
         r.misc_after@ == va,
@@ -135,11 +135,11 @@ proof fn lemma_model_of(
     let tt = le_norm(s0);
     lemma_skel_model(tt, sk);
     let p = crate::entexempt::skel_pp(sk);
-    assert forall|e2: RawElement| #[trigger] doc_tree(s0, e2) implies pruvo_spec::interp::namespaces::mevs(r.root@)
-        == pruvo_spec::interp::namespaces::ser_mnode(pruvo_spec::model::Node::Element(pruvo_spec::namespaces::ns_root(e2))) by {
-        pruvo_spec::interp::doctree::lemma_doc_tree_unique(s0, e, e2);
+    assert forall|e2: RawElement| #[trigger] doc_tree(s0, e2) implies pruvo_xml_spec::interp::namespaces::mevs(r.root@)
+        == pruvo_xml_spec::interp::namespaces::ser_mnode(pruvo_xml_spec::model::Node::Element(pruvo_xml_spec::namespaces::ns_root(e2))) by {
+        pruvo_xml_spec::interp::doctree::lemma_doc_tree_unique(s0, e, e2);
     }
-    pruvo_spec::interp::docmodel::lemma_doc_reader(
+    pruvo_xml_spec::interp::docmodel::lemma_doc_reader(
         s0,
         sub_x(tt, skel_subset(sk)),
         sk.body.el_start as int,
@@ -174,7 +174,7 @@ pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: Vec<EventX>, tabs: &crate::nsx:
         skeleton_ok(t@, *sk),
         doc_tree(s0, e),
         evv(v@) == ser_node(RawNode::Element(e)),
-        pruvo_spec::namespaces::tree_qnames(e),
+        pruvo_xml_spec::namespaces::tree_qnames(e),
         crate::nsptab::vsz(evv(v@), v@.len() as int) + 64 < crate::nsuniq::UMAX,
         crate::nsx::tabs_ok(tabs, evv(v@)),
         tabs.tb.v@.len() <= crate::nsptab::vsz(evv(v@), v@.len() as int) + 1,
@@ -189,7 +189,7 @@ pub fn doc_model_of(t: &[u32], sk: &Skeleton, v: Vec<EventX>, tabs: &crate::nsx:
             r.3@,
             evv(v@),
             v@.len() as int,
-        ) + 50 * crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r.0.root@)) + 3,
+        ) + 50 * crate::theorems::mevs_size(pruvo_xml_spec::interp::namespaces::mevs(r.0.root@)) + 3,
 {
     hide(doc_model);
     hide(doc_tree);

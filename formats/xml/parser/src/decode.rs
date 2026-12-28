@@ -1,15 +1,15 @@
 //! Decode, the parser's first stage (decision 0018, section 1): the bytes of a document to its
 //! characters. This module has the encoding detection and the two decoders of decision 0014,
-//! each proven equal to its definition in `pruvo_spec::encoding`, the decoders with a cost
+//! each proven equal to its definition in `pruvo_xml_spec::encoding`, the decoders with a cost
 //! linear in the bytes they read (decision 0018, section 5).
 //!
-//! The code follows `pruvo_spec::interp::encoding`, whose functions it cannot call: they report
+//! The code follows `pruvo_xml_spec::interp::encoding`, whose functions it cannot call: they report
 //! no cost, and the decoders loop (decision 0018, section 6). Detection reads at most four
 //! bytes, so it is written here without a loop and counts as one step where it is called.
 
-use pruvo_spec::encoding::Detected;
+use pruvo_xml_spec::encoding::Detected;
 #[cfg(verus_only)]
-use pruvo_spec::encoding::{
+use pruvo_xml_spec::encoding::{
     detect, starts_with, ucs4_mark, unread_signature, utf8_decode, utf8_first, utf16_decode,
     utf16_first, utf16_unit,
 };

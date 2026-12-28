@@ -16,29 +16,29 @@ use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::ref_name;
+use pruvo_xml_spec::expansion::ref_name;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{evs as evv, ser_list};
+use pruvo_xml_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
+use pruvo_xml_spec::interp::content::ser_node;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::tree_item_l;
+use pruvo_xml_spec::interp::treel::tree_item_l;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
-use pruvo_spec::tree::RawElement;
+use pruvo_xml_spec::traced::*;
+use pruvo_xml_spec::tree::RawElement;
 #[cfg(verus_only)]
-use pruvo_spec::tree::*;
+use pruvo_xml_spec::tree::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
+use pruvo_xml_spec::tree::{RawAttribute, RawNode, TreeCtx};
 use vstd::prelude::*;
 
 verus! {
@@ -161,8 +161,8 @@ proof fn lemma_finish(g: G, out0: Seq<EventX>, out: Seq<EventX>, st: Seq<XF>, fr
     assert(elf(g.ctx, b.f, b.dd) == tree_element_at(g.ctx, ec, ((b.dd + 1) - 1) as nat));
     crate::ptrace::lemma_el_full(g.ctx, ec, b.dd + 1, g.t, b.a, b.lo, b.i, ev.end as int, b.n, b.ats, b.o0 + b.os);
     let x = RawNode::Element(RawElement { name: b.n, attributes: b.ats, children: merge_text(b.o0 + b.os) });
-    pruvo_spec::interp::build::lemma_mt_one(x);
-    pruvo_spec::interp::build::lemma_ser_one(x);
+    pruvo_xml_spec::interp::build::lemma_mt_one(x);
+    pruvo_xml_spec::interp::build::lemma_ser_one(x);
     assert(Seq::<TEvent>::empty() + ser_list(merge_text(seq![x])) =~= ser_list(seq![x])) by {
         reveal(run_ok);
     }
@@ -622,7 +622,7 @@ pub fn tree_walk(
             proof {
                 if hyp {
                     let tg = g.t.subrange(g.i0, ev0.end as int);
-                    assert(exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(g.ctx, g.fa, tg, n, a)) by {
+                    assert(exists|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] pruvo_xml_spec::interp::attrs::tag_attributes_l(g.ctx, g.fa, tg, n, a)) by {
                         if ev0.kind == Kind::EmptyTag {
                             assert(ev0.end == g.e0) by {
                                 reveal(tiles);
@@ -630,8 +630,8 @@ pub fn tree_walk(
                             }
                         }
                     }
-                    let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] pruvo_spec::interp::attrs::tag_attributes_l(g.ctx, g.fa, tg, n, a);
-                    pruvo_spec::interp::treel::lemma_ta_l_sub(g.ctx, g.fa, tg, n, a);
+                    let (n, a) = choose|n: Seq<u32>, a: Seq<RawAttribute>| #[trigger] pruvo_xml_spec::interp::attrs::tag_attributes_l(g.ctx, g.fa, tg, n, a);
+                    pruvo_xml_spec::interp::treel::lemma_ta_l_sub(g.ctx, g.fa, tg, n, a);
                 }
             }
             return (Walked { out: None }, Ghost(c1 + 1), Ghost(w0), Ghost(tc1));
@@ -669,8 +669,8 @@ pub fn tree_walk(
             }
             crate::ptrace::lemma_el_empty(g.ctx, ecf(g.ctx, g.f0), 1, g.t, g.i0, g.e0, nn, ats);
             assert(elf(g.ctx, g.f0, 1)(g.t.subrange(g.i0, g.e0), seq![x]));
-            pruvo_spec::interp::build::lemma_mt_one(x);
-            pruvo_spec::interp::build::lemma_ser_one(x);
+            pruvo_xml_spec::interp::build::lemma_mt_one(x);
+            pruvo_xml_spec::interp::build::lemma_ser_one(x);
             assert(evv(out@) == ser_node(x)) by {
                 reveal(run_ok);
                 assert(Seq::<RawNode>::empty().push(x) =~= seq![x]);
@@ -1070,9 +1070,9 @@ proof {
                             if hyp {
                                 let ct = crate::pref::cur_text(g, fr, q as int);
                                 if p_char_ref()(ct) {
-                                    pruvo_spec::interp::content::lemma_refs_excl();
+                                    pruvo_xml_spec::interp::content::lemma_refs_excl();
                                     assert(ct.subrange(0, ct.len() as int) =~= ct);
-                                    pruvo_spec::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), ct, 0, ct.len() as int, ct.len() as int);
+                                    pruvo_xml_spec::interp::unique::lemma_excl_use(p_entity_ref(), p_char_ref(), ct, 0, ct.len() as int, ct.len() as int);
                                 }
                                 crate::pcomp::lemma_nodes_rt(g.ctx, g.fa, fr.last().f, ref_name(ct), ho, g.rts[j as int]->Some_0@);
                             }

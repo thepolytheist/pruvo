@@ -3,8 +3,8 @@
 //! [18] CDSect. Output lines: `<body> <comment 0|1> <cdsect 0|1>`.
 //! Used by `formats/xml/oracle/spike/syntax_diff.py`.
 
-use pruvo_spec::interp::cdata::is_cd_sect;
-use pruvo_spec::interp::comment::is_comment;
+use pruvo_xml_spec::interp::cdata::is_cd_sect;
+use pruvo_xml_spec::interp::comment::is_comment;
 
 const ALPHABET: [char; 4] = ['-', 'a', '>', ']'];
 const MAX_LEN: u32 = 7;

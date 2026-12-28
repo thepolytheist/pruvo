@@ -6,11 +6,11 @@
 
 mod common;
 
-use pruvo_parser::parse::{parse, parse_exact};
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::docmodel::{DocumentX, MiscX};
-use pruvo_spec::interp::namespaces::MEventX;
-use pruvo_spec::interp::outcome::{OutcomeX, bytes_result};
+use pruvo_xml::parse::{parse, parse_exact};
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::docmodel::{DocumentX, MiscX};
+use pruvo_xml_spec::interp::namespaces::MEventX;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, bytes_result};
 
 const BUDGET: Budget = Budget {
     max_depth: 64,
@@ -46,7 +46,7 @@ fn miscs(v: &[MiscX]) -> String {
         .join(" ")
 }
 
-fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
+fn name(n: &pruvo_xml_spec::interp::namespaces::NameX) -> String {
     format!(
         "{{{}}}{}:{}",
         o(&n.namespace.as_deref().cloned()),
@@ -58,7 +58,7 @@ fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
 fn ev(e: &MEventX) -> String {
     match e {
         MEventX::Start(n, a, d, b) => {
-            let atts = |v: &[pruvo_spec::interp::namespaces::AttributeX]| {
+            let atts = |v: &[pruvo_xml_spec::interp::namespaces::AttributeX]| {
                 v.iter()
                     .map(|x| format!("{}={}{}", name(&x.name), s(&x.value), x.specified))
                     .collect::<Vec<_>>()
@@ -106,9 +106,9 @@ fn outcome(r: &OutcomeX) -> String {
         OutcomeX::ResourceLimit(l) => format!(
             "limit {}",
             match l {
-                pruvo_spec::model::Limit::EntityExpansionDepth => "EntityExpansionDepth",
-                pruvo_spec::model::Limit::EntityExpansionSize => "EntityExpansionSize",
-                pruvo_spec::model::Limit::EntityExpansionCount => "EntityExpansionCount",
+                pruvo_xml_spec::model::Limit::EntityExpansionDepth => "EntityExpansionDepth",
+                pruvo_xml_spec::model::Limit::EntityExpansionSize => "EntityExpansionSize",
+                pruvo_xml_spec::model::Limit::EntityExpansionCount => "EntityExpansionCount",
             }
         ),
     }

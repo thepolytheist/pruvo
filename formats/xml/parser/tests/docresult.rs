@@ -5,11 +5,11 @@
 
 mod common;
 
-use pruvo_parser::docresult::document_x;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::docmodel::{DocumentX, MiscX};
-use pruvo_spec::interp::namespaces::MEventX;
-use pruvo_spec::interp::outcome::{OutcomeX, document_result};
+use pruvo_xml::docresult::document_x;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::docmodel::{DocumentX, MiscX};
+use pruvo_xml_spec::interp::namespaces::MEventX;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, document_result};
 use vstd::prelude::Ghost;
 
 const BUDGET: Budget = Budget {
@@ -50,7 +50,7 @@ fn miscs(v: &[MiscX]) -> String {
         .join(" ")
 }
 
-fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
+fn name(n: &pruvo_xml_spec::interp::namespaces::NameX) -> String {
     format!(
         "{{{}}}{}:{}",
         o(&n.namespace.as_deref().cloned()),
@@ -62,7 +62,7 @@ fn name(n: &pruvo_spec::interp::namespaces::NameX) -> String {
 fn ev(e: &MEventX) -> String {
     match e {
         MEventX::Start(n, a, d, b) => {
-            let atts = |v: &[pruvo_spec::interp::namespaces::AttributeX]| {
+            let atts = |v: &[pruvo_xml_spec::interp::namespaces::AttributeX]| {
                 v.iter()
                     .map(|x| format!("{}={}{}", name(&x.name), s(&x.value), x.specified))
                     .collect::<Vec<_>>()
@@ -110,9 +110,9 @@ fn outcome(r: &OutcomeX) -> String {
         OutcomeX::ResourceLimit(l) => format!(
             "limit {}",
             match l {
-                pruvo_spec::model::Limit::EntityExpansionDepth => "EntityExpansionDepth",
-                pruvo_spec::model::Limit::EntityExpansionSize => "EntityExpansionSize",
-                pruvo_spec::model::Limit::EntityExpansionCount => "EntityExpansionCount",
+                pruvo_xml_spec::model::Limit::EntityExpansionDepth => "EntityExpansionDepth",
+                pruvo_xml_spec::model::Limit::EntityExpansionSize => "EntityExpansionSize",
+                pruvo_xml_spec::model::Limit::EntityExpansionCount => "EntityExpansionCount",
             }
         ),
     }
@@ -168,8 +168,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut accepted) = (0, 0);
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             seen += 1;
             accepted += agree(&t, BUDGET).starts_with("accept") as usize;
         }

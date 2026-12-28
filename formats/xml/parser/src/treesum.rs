@@ -15,41 +15,41 @@
 //! (`lemma_tm_element`) or of one replacement text read as [43] `content` (`lemma_tm_rt`).
 
 #[cfg(verus_only)]
-use pruvo_spec::defaults::whole;
+use pruvo_xml_spec::defaults::whole;
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{
+use pruvo_xml_spec::defaults::{
     ref_tags, tag_content_t, tag_element_t, tag_element_t_at, tags_at, tags_with,
 };
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{combine_measures, content_t_with, nothing, ref_name, rt_of};
+use pruvo_xml_spec::expansion::{combine_measures, content_t_with, nothing, ref_name, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::grammar::Lang;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{lemma_det_sub, lemma_reference_det, lemma_tags_det};
+use pruvo_xml_spec::interp::content::{lemma_det_sub, lemma_reference_det, lemma_tags_det};
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_rt_of_unique;
+use pruvo_xml_spec::interp::entities::lemma_rt_of_unique;
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{comb, combine2};
+use pruvo_xml_spec::interp::measure::{comb, combine2};
 #[cfg(verus_only)]
-use pruvo_spec::interp::tracerel::{
+use pruvo_xml_spec::interp::tracerel::{
     g_at, g_content, g_ok, g_tags, lemma_g_content_whole, lemma_g_element, lemma_g_tags_at,
     lemma_g_tags_content,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{
+use pruvo_xml_spec::interp::treeitems::{
     Inner, g_names, gk, has, is_names_content, is_nm, is_pi_item, lemma_pi_item, lemma_ref_item,
     lemma_tag_item, uniq,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::treemeasure::ms_for;
+use pruvo_xml_spec::interp::treemeasure::ms_for;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treetags::{Rel2, lemma_u2_leaf, rcat, tu2};
+use pruvo_xml_spec::interp::treetags::{Rel2, lemma_u2_leaf, rcat, tu2};
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_entity_ref, p_reference};
 use vstd::prelude::*;
 
 verus! {
@@ -264,12 +264,12 @@ pub proof fn lemma_rm_ok(p: PItem, inner: Inner)
     lemma_rcat_rm(p, inner);
     reveal(rcat);
     assert forall|s: Seq<u32>|
-        (pruvo_spec::chardata::p_char_data()(s) || pruvo_spec::cdata::p_cd_sect()(s) || pruvo_spec::comment::p_comment()(s)
-            || pruvo_spec::element::p_etag()(s)) implies #[trigger] r(g1.2(s), g2.2(s)) by {
+        (pruvo_xml_spec::chardata::p_char_data()(s) || pruvo_xml_spec::cdata::p_cd_sect()(s) || pruvo_xml_spec::comment::p_comment()(s)
+            || pruvo_xml_spec::element::p_etag()(s)) implies #[trigger] r(g1.2(s), g2.2(s)) by {
         assert(g1.2(s) =~= Seq::<Seq<u32>>::empty());
         assert(g2.2(s) =~= Seq::<Seq<u32>>::empty());
     }
-    assert forall|s: Seq<u32>| pruvo_spec::references::p_char_ref()(s) implies #[trigger] r(g1.4(s), g2.4(s)) by {
+    assert forall|s: Seq<u32>| pruvo_xml_spec::references::p_char_ref()(s) implies #[trigger] r(g1.4(s), g2.4(s)) by {
         assert(g1.4(s) =~= Seq::<Seq<u32>>::empty());
         assert(g2.4(s) =~= Seq::<Seq<u32>>::empty());
     }
@@ -279,14 +279,14 @@ pub proof fn lemma_rm_ok(p: PItem, inner: Inner)
         assert(g2.3(s) == seq![s]);
         lemma_rm_one(p, inner, g1.3(s), s);
     }
-    assert forall|s: Seq<u32>| pruvo_spec::chardata::p_char_data()(s) implies (#[trigger] g1.2(s)).len() == 0 && g2.2(s).len() == 0 by {}
+    assert forall|s: Seq<u32>| pruvo_xml_spec::chardata::p_char_data()(s) implies (#[trigger] g1.2(s)).len() == 0 && g2.2(s).len() == 0 by {}
     assert forall|f: Lang| #[trigger] tu2(g1.0, g2.0, f, r) by {
         lemma_tags_det(f);
         assert forall|s: Seq<u32>| p_empty_elem_tag()(s) implies #[trigger] r(whole()(s), whole()(s)) by {
             lemma_tag_item(s);
             lemma_rm_one(p, inner, whole()(s), s);
         }
-        pruvo_spec::interp::tracerel::lemma_g_leaf(p_empty_elem_tag(), whole(), whole(), f, r);
+        pruvo_xml_spec::interp::tracerel::lemma_g_leaf(p_empty_elem_tag(), whole(), whole(), f, r);
     }
     assert forall|f: Lang| #[trigger] tu2(g1.1, g2.1, f, r) by {
         lemma_tags_det(f);
@@ -294,7 +294,7 @@ pub proof fn lemma_rm_ok(p: PItem, inner: Inner)
             lemma_tag_item(s);
             lemma_rm_one(p, inner, whole()(s), s);
         }
-        pruvo_spec::interp::tracerel::lemma_g_leaf(p_stag(), whole(), whole(), f, r);
+        pruvo_xml_spec::interp::tracerel::lemma_g_leaf(p_stag(), whole(), whole(), f, r);
     }
     assert forall|s: Seq<u32>, o1: Seq<Seq<u32>>, o2: Seq<Seq<u32>>| #[trigger] g1.5(s, o1) && #[trigger] g2.5(s, o2) implies r(o1, o2) by {
         let n = ref_name(s);
@@ -383,7 +383,7 @@ proof fn lemma_nq_x(x: Seq<u32>, p: PItem, f: nat, u: Seq<Seq<u32>>, m: (nat, na
             if tm(x, p)(n)(y) {
                 let (g, t2) = choose|g: nat, t2: Seq<Seq<u32>>| #[trigger] tags_at(x, g)(n, t2) && fold_ms(p, t2)(y);
                 let t = choose|t: Seq<Seq<u32>>| #[trigger] in1(n, t);
-                pruvo_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, g);
+                pruvo_xml_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, g);
                 assert(t == t2);
             }
         }
@@ -405,7 +405,7 @@ pub proof fn lemma_tm_element(x: Seq<u32>, p: PItem, f: nat, w: Seq<u32>, ts: Se
     let ec = ref_tags(inner);
     let d1 = choose|d: nat| #[trigger] tag_element_t_at(ec, d)(w, ts);
     lemma_g_tags_at(ec, d1);
-    pruvo_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, f);
+    pruvo_xml_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, f);
     lemma_rm_ok(p, inner);
     assert(gk(true, inner) == g_tags(ec));
     lemma_g_element(gk(true, inner), g_names(), rm_rel(p, inner), d1, d2, w, ts, u);
@@ -442,7 +442,7 @@ pub proof fn lemma_tm_rt(x: Seq<u32>, p: PItem, n: Seq<u32>, r: Seq<u32>, u: Seq
     let d2 = choose|d: nat| #[trigger] g_content(g_names(), g_at(g_names(), d))(r, u);
     lemma_g_tags_at(ec, d1);
     lemma_g_tags_content(ec, g_at(g_tags(ec), d1));
-    pruvo_spec::interp::tagsuniq::lemma_tags_at_unique(x, (f - 1) as nat, (f - 1) as nat);
+    pruvo_xml_spec::interp::tagsuniq::lemma_tags_at_unique(x, (f - 1) as nat, (f - 1) as nat);
     lemma_rm_ok(p, inner);
     assert(gk(true, inner) == g_tags(ec));
     lemma_g_content_whole(gk(true, inner), g_names(), rm_rel(p, inner), d1, d2, r, t, u);
@@ -450,7 +450,7 @@ pub proof fn lemma_tm_rt(x: Seq<u32>, p: PItem, n: Seq<u32>, r: Seq<u32>, u: Seq
         lemma_nq_x(x, p, (f - 1) as nat, u, m);
         if tm(x, p)(n)(m) {
             let (g, t2) = choose|g: nat, t2: Seq<Seq<u32>>| #[trigger] tags_at(x, g)(n, t2) && fold_ms(p, t2)(m);
-            pruvo_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, g);
+            pruvo_xml_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, g);
             assert(t == t2);
         }
     }
@@ -477,7 +477,7 @@ pub proof fn lemma_tm_none(x: Seq<u32>, p: PItem, n: Seq<u32>, m: (nat, nat, nat
     lemma_fold_empty(p, m);
     if tm(x, p)(n)(m) {
         let (g, t2) = choose|g: nat, t2: Seq<Seq<u32>>| #[trigger] tags_at(x, g)(n, t2) && fold_ms(p, t2)(m);
-        pruvo_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, g);
+        pruvo_xml_spec::interp::tagsuniq::lemma_tags_at_unique(x, f, g);
         assert(t == t2);
     }
 }

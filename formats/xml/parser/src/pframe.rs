@@ -12,24 +12,24 @@ use crate::element::{Kind, event_ok, kind_lang, tags_atts, tiles};
 #[cfg(verus_only)]
 use crate::ptree::run_ok;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::p_char_data;
+use pruvo_xml_spec::chardata::p_char_data;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_stag;
+use pruvo_xml_spec::element::p_stag;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{ref_name, rt_of};
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::expansion::{ref_name, rt_of};
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{evs, ser_list};
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::build::{evs, ser_list};
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::{content_l, item_l, tree_item_l};
+use pruvo_xml_spec::interp::treel::{content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_entity_ref;
+use pruvo_xml_spec::references::p_entity_ref;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::*;
-use pruvo_spec::tree::{RawAttribute, RawNode, TreeCtx};
+use pruvo_xml_spec::tree::*;
+use pruvo_xml_spec::tree::{RawAttribute, RawNode, TreeCtx};
 use vstd::prelude::*;
 
 verus! {
@@ -48,7 +48,7 @@ pub struct RtW {
 /// `r` holds the replacement text `rt` wrapped.
 pub open spec fn rt_text_ok(r: RtW, rt: Seq<u32>) -> bool {
     &&& r.w@ == crate::rtrefs::wrap(rt)
-    &&& pruvo_spec::element::p_element()(r.w@)
+    &&& pruvo_xml_spec::element::p_element()(r.w@)
     &&& tiles(r.w@, r.evs@, 0, r.w@.len() as int)
     &&& tags_atts(r.w@, r.evs@, r.atts@)
     &&& r.evs@.len() >= 2
@@ -60,13 +60,13 @@ pub open spec fn rtw_ok(rw: Seq<RtW>, rts: Seq<Option<Vec<u32>>>) -> bool {
     &&& rw.len() == rts.len()
     &&& forall|j: int| 0 <= j < rw.len() && (#[trigger] rw[j]).ok ==> rts[j] is Some && rt_text_ok(rw[j], rts[j]->Some_0@)
     &&& forall|j: int|
-        0 <= j < rw.len() && rts[j] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(rts[j]->Some_0@)) ==> (#[trigger] rw[j]).ok
+        0 <= j < rw.len() && rts[j] is Some && pruvo_xml_spec::element::p_element()(crate::rtrefs::wrap(rts[j]->Some_0@)) ==> (#[trigger] rw[j]).ok
 }
 
 /// `x` is the replacement text `r` wrapped, read as an element exactly when `r` is [43] `content`.
 pub open spec fn rtw_at(x: RtW, r: Seq<u32>) -> bool {
     &&& x.ok ==> rt_text_ok(x, r)
-    &&& x.ok == pruvo_spec::element::p_element()(crate::rtrefs::wrap(r))
+    &&& x.ok == pruvo_xml_spec::element::p_element()(crate::rtrefs::wrap(r))
 }
 
 /// `rtw_ok`, for the contracts of the stages that read the texts one at a time (`lemma_rtx`).
@@ -111,7 +111,7 @@ pub proof fn lemma_rtx_push(rw: Seq<RtW>, x: RtW, rts: Seq<Option<Vec<u32>>>, j:
         }
     }
     assert forall|i: int|
-        0 <= i < v.len() && b[i] is Some && pruvo_spec::element::p_element()(crate::rtrefs::wrap(b[i]->Some_0@)) implies (#[trigger] v[i]).ok by {
+        0 <= i < v.len() && b[i] is Some && pruvo_xml_spec::element::p_element()(crate::rtrefs::wrap(b[i]->Some_0@)) implies (#[trigger] v[i]).ok by {
         if i < j {
             assert(v[i] == rw[i] && a[i] == b[i]);
         }
@@ -624,7 +624,7 @@ pub fn take_cd(
         r.2@ <= 2 * (ps(evs@, r.0 as int, e) - ps(evs@, q as int, e)) + 37,
         r.0 == q + 1 ==> evs@[q as int].kind == crate::element::Kind::CharData,
         r.0 == q && q < evs@.len() ==> evs@[q as int].kind != crate::element::Kind::CharData,
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     hide(tiles);
     proof {
@@ -692,11 +692,11 @@ pub fn rt_one(r: &[u32]) -> (res: (RtW, Ghost<nat>))
             assert(k <= len);
             if k == len {
                 assert(w@.subrange(0, len as int) =~= w@);
-                assert(pruvo_spec::element::p_element()(w@));
+                assert(pruvo_xml_spec::element::p_element()(w@));
             }
         }
         assert(c2 <= 40 * len + 56);
-        if pruvo_spec::element::p_element()(w@) {
+        if pruvo_xml_spec::element::p_element()(w@) {
             assert(w@.subrange(0, len as int) =~= w@);
             assert(e == Some(len));
             crate::typematch::lemma_tiles_nonempty(w@, evs@, 0, len as int);

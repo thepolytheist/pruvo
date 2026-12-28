@@ -25,36 +25,38 @@ use crate::skeleton::Skeleton;
 #[cfg(verus_only)]
 use crate::skeleton::{skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_int_subset, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{p_int_subset, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{doctypedecl_with, empty_when_empty, prolog_with, subset_part};
+use pruvo_xml_spec::entities::{doctypedecl_with, empty_when_empty, prolog_with, subset_part};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_external_id;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::entity_decl::p_external_id;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::nsnames::{ncm, qm};
+use pruvo_xml_spec::interp::nsnames::{ncm, qm};
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::{lemma_doc_split_unique, lemma_prolog_parts_unique, prolog_parts};
+use pruvo_xml_spec::interp::split::{
+    lemma_doc_split_unique, lemma_prolog_parts_unique, prolog_parts,
+};
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{ns_p_nc_name, ns_p_qname};
+use pruvo_xml_spec::namespaces::{ns_p_nc_name, ns_p_qname};
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::{
+use pruvo_xml_spec::nsnames::{
     decls_n, doctypedecl_with_n, dtd_ncnames, dtd_qnames, names_of, prolog_with_n,
 };
 #[cfg(verus_only)]
-use pruvo_spec::outcome::split_at;
+use pruvo_xml_spec::outcome::split_at;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_text;
+use pruvo_xml_spec::params::dtd_text;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_xml_decl};
+use pruvo_xml_spec::prolog::{p_misc, p_xml_decl};
 use vstd::prelude::*;
 
 verus! {
@@ -77,8 +79,8 @@ proof fn lemma_dt_rest_starts(x: Seq<u32>)
     assert(str("[") =~= seq![0x5Bu32]);
     assert(str(">") =~= seq![0x3Eu32]);
     assert(!name_char()(0x5B) && !name_char()(0x3E)) by {
-        reveal(pruvo_spec::names::p_name_char);
-        reveal(pruvo_spec::names::p_name_start_char);
+        reveal(pruvo_xml_spec::names::p_name_char);
+        reveal(pruvo_xml_spec::names::p_name_start_char);
     }
     let tl = cat(subset_part(x, p_int_subset()), lit(str(">")));
     assert(starts_outside(tl, name_char())) by {
@@ -91,7 +93,7 @@ proof fn lemma_dt_rest_starts(x: Seq<u32>)
                 assert(w.subrange(q, n)[0] == w[0]);
             } else {
                 let v = w.subrange(0, q);
-                lemma_cat_lit(str("["), cat(pruvo_spec::entities::exactly(x, p_int_subset()), cat(lit(str("]")), opt(p_s()))), v, 0, q);
+                lemma_cat_lit(str("["), cat(pruvo_xml_spec::entities::exactly(x, p_int_subset()), cat(lit(str("]")), opt(p_s()))), v, 0, q);
                 assert(v.subrange(0, q) =~= v);
                 assert(v.subrange(0, 1)[0] == v[0]);
                 assert(v[0] == w[0]);
@@ -99,7 +101,7 @@ proof fn lemma_dt_rest_starts(x: Seq<u32>)
         }
     }
     assert forall|w: Seq<u32>| #[trigger] p_s()(w) implies w.len() >= 1 && !name_char()(w[0]) by {
-        pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
     }
     lemma_starts_cat(p_s(), p_external_id(), name_char());
     crate::nsdecl::lemma_opt_s_starts(tl, name_char());
@@ -279,7 +281,7 @@ fn subset_names(t: &[u32], s: &Skeleton, m: bool) -> (r: (bool, Ghost<nat>))
             },
             None => {
                 proof {
-                    assert(in_star(pruvo_spec::nsnames::markupdecl_n(qm(m), ncm(m)), Seq::<u32>::empty()) || true);
+                    assert(in_star(pruvo_xml_spec::nsnames::markupdecl_n(qm(m), ncm(m)), Seq::<u32>::empty()) || true);
                 }
                 (true, Ghost(1))
             },

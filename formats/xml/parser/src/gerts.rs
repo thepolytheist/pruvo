@@ -31,20 +31,20 @@ use crate::rtext::rt_at;
 #[cfg(verus_only)]
 use crate::sortnames::{sort_bound, sorted_perm, spans_ok, wrange};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_entity_value, space};
+use pruvo_xml_spec::common::{p_entity_value, space};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_decl_def, ge_decl_named};
+use pruvo_xml_spec::entities::{ge_decl_def, ge_decl_named};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{replacement_text, rt_item};
+use pruvo_xml_spec::expansion::{replacement_text, rt_item};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::traced::in_t_star;
+use pruvo_xml_spec::traced::in_t_star;
 use vstd::prelude::*;
 
 verus! {
@@ -192,7 +192,7 @@ pub fn def_rt(t: &[u32], a: usize, b: usize, Ghost(n): Ghost<Seq<u32>>) -> (r: (
             }
             if o is Some {
                 assert(replacement_text(d, o->Some_0@));
-                pruvo_spec::interp::fuel::lemma_rt_len(d, o->Some_0@);
+                pruvo_xml_spec::interp::fuel::lemma_rt_len(d, o->Some_0@);
             }
         }
         (o, n0, n1, Ghost(c0 + c1 + c2 + 1))

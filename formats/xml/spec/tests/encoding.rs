@@ -4,12 +4,12 @@
 //! its agreement with the detected encoding, and the outcome of a document given as bytes
 //! (points 1 and 4 to 8).
 
-use pruvo_spec::encoding::Detected;
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::encoding::{
+use pruvo_xml_spec::encoding::Detected;
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::encoding::{
     bytes_chars_x, declared_name_x, detect_x, utf8_decode_x, utf16_decode_x,
 };
-use pruvo_spec::interp::outcome::{OutcomeX, bytes_result};
+use pruvo_xml_spec::interp::outcome::{OutcomeX, bytes_result};
 
 #[test]
 fn detection() {

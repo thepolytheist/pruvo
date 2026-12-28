@@ -16,18 +16,18 @@ use crate::skeleton::{Item, Part};
 #[cfg(verus_only)]
 use crate::skeleton::{item_ok, items_tile, lemma_items_push, misc_kind, part_lang};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_misc;
+use pruvo_xml_spec::prolog::p_misc;
 use vstd::prelude::*;
 
 verus! {
@@ -253,7 +253,7 @@ proof fn lemma_star_append_run(t: Seq<u32>, k: int, j: int, a: int)
     ensures
         in_star(p_misc(), t.subrange(k, a)),
 {
-    pruvo_spec::interp::ends::lemma_star_append(p_misc(), t.subrange(k, j), t.subrange(j, a));
+    pruvo_xml_spec::interp::ends::lemma_star_append(p_misc(), t.subrange(k, j), t.subrange(j, a));
     assert(t.subrange(k, j) + t.subrange(j, a) =~= t.subrange(k, a));
 }
 

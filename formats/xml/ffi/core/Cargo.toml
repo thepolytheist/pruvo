@@ -1,5 +1,5 @@
 [package]
-name = "pruvo-ffi-core"
+name = "pruvo-xml-ffi-core"
 description = "The safe parts of the C interfaces: the size gate, libxml2's codes and structs, and the tree"
 version.workspace = true
 edition.workspace = true
@@ -7,11 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# Shared by `pruvo-ffi` (decision 0023) and `pruvo-preload` (decision 0024). It exports no C
+# Shared by `pruvo-xml-ffi` (decision 0023) and `pruvo-xml-preload` (decision 0024). It exports no C
 # symbol, so a C library built from it exports only its own.
 [dependencies]
-pruvo-parser.workspace = true
-pruvo-spec.workspace = true
+pruvo-xml.workspace = true
+pruvo-xml-spec.workspace = true
 
 # The benchmark's parse alone runs on the shim's allocator (decision 0030).
 [dev-dependencies]

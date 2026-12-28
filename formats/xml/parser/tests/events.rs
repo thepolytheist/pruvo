@@ -6,14 +6,14 @@
 
 mod common;
 
-use pruvo_parser::element::{Kind, rec_element};
-use pruvo_spec::interp::cdata::w_cd_sect;
-use pruvo_spec::interp::chardata::w_char_data;
-use pruvo_spec::interp::comment::w_comment;
-use pruvo_spec::interp::element::{w_empty_elem_tag, w_etag, w_stag};
-use pruvo_spec::interp::names::is_name;
-use pruvo_spec::interp::pi::w_pi;
-use pruvo_spec::interp::references::w_reference;
+use pruvo_xml::element::{Kind, rec_element};
+use pruvo_xml_spec::interp::cdata::w_cd_sect;
+use pruvo_xml_spec::interp::chardata::w_char_data;
+use pruvo_xml_spec::interp::comment::w_comment;
+use pruvo_xml_spec::interp::element::{w_empty_elem_tag, w_etag, w_stag};
+use pruvo_xml_spec::interp::names::is_name;
+use pruvo_xml_spec::interp::pi::w_pi;
+use pruvo_xml_spec::interp::references::w_reference;
 
 fn check_at(t: &[u32], k: usize) -> usize {
     let (r, evs, _, _) = rec_element(t, k);
@@ -91,7 +91,7 @@ fn w3c_suite() {
     let mut seen = 0;
     let mut events = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             for k in 0..t.len() {
                 if t[k] == 0x3C {
                     events += check_at(&t, k);

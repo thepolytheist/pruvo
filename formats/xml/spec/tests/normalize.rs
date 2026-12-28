@@ -2,7 +2,7 @@
 //! §2.11, and attribute values, §3.3.3. The cases follow the probes of decision 0012, where
 //! libxml2 2.15.4 and expat 2.11.0 agree.
 
-use pruvo_spec::interp::normalize::{att_collapse_of, att_norm_in, att_type_in, le_norm_of};
+use pruvo_xml_spec::interp::normalize::{att_collapse_of, att_norm_in, att_type_in, le_norm_of};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

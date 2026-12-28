@@ -1,7 +1,7 @@
 //! Taking apart an internal parameter-entity declaration (`pedecl::pe_decl_parts`), on
 //! hand-picked declarations.
 
-use pruvo_parser::pedecl::pe_decl_parts;
+use pruvo_xml::pedecl::pe_decl_parts;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -45,7 +45,7 @@ fn parts() {
 /// The name of any parameter-entity declaration (`pedecl::pe_decl_name`).
 #[test]
 fn names() {
-    use pruvo_parser::pedecl::pe_decl_name;
+    use pruvo_xml::pedecl::pe_decl_name;
     for (s, want) in [
         ("<!ENTITY % p 'x'>", Some("p")),
         ("<!ENTITY % ext SYSTEM 'u'>", Some("ext")),

@@ -1,7 +1,7 @@
 //! Tests for productions [4] `NameStartChar`, [4a] `NameChar` and [5] `Name`
 //! (XML 1.0 Fifth Edition §2.3).
 
-use pruvo_spec::interp::names::{is_name, is_name_char, is_name_start_char};
+use pruvo_xml_spec::interp::names::{is_name, is_name_char, is_name_start_char};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

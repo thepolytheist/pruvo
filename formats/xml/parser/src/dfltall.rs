@@ -37,19 +37,19 @@ use crate::sortnames::{clog, sort_bound};
 #[cfg(verus_only)]
 use crate::theorems::{root_has_refs, roots_with_refs};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{external_def, unparsed_def};
+use pruvo_xml_spec::entities::{external_def, unparsed_def};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::attlist_default_refs;
+use pruvo_xml_spec::expansion::attlist_default_refs;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::grammar::Lang;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view, scan};
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view, scan};
+use pruvo_xml_spec::params::DefaultRoot;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, dtd_read, dtd_read_b, dtd_roots};
+use pruvo_xml_spec::params::{ReadB, dtd_read, dtd_read_b, dtd_roots};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -249,7 +249,7 @@ pub fn dflt_one(
         s <= e <= o@.len(),
         r.0 == o@.subrange(0, s as int),
         r.3 == o@.subrange(s as int, e as int),
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         crate::atroots::att_at(o@, s as int, e as int),
         decls(o@),
         tree_at(tr, tv),
@@ -428,10 +428,10 @@ pub fn dflt_all(
     let ghost rs = dtd_roots(sa, x0);
     let ghost ub = root_bound(gb.gnm@.len() as nat, lens(tv), tv.len(), rw(ro, ro.len() as int), o@.len() as int);
     proof {
-        pruvo_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
         assert(dtd_read(sa, x0) is Ok && dtd_read(sa, x0)->Ok_0 == o@);
         lemma_dtd_roots_list(sa, x0);
-        pruvo_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
         lemma_rw_nonneg(ro, ro.len() as int);
     }
     let mut flags: Vec<bool> = Vec::new();
@@ -471,7 +471,7 @@ pub fn dflt_all(
             dtd_read(sa, x0) is Ok && dtd_read(sa, x0)->Ok_0 == o@,
             crate::atroots::roots_list(rs, o@, 0),
             decls(o@),
-            forall|k: int| 0 <= k < rs.len() ==> pruvo_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
+            forall|k: int| 0 <= k < rs.len() ==> pruvo_xml_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
             forall|j2: int|
                 0 <= j2 < ss@.len() ==> (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(0, ss@[j2] as int)
                     && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int),

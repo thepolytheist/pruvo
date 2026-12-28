@@ -3,9 +3,9 @@
 //! [22] prolog and its internal subset satisfies WFC PEs in Internal Subset, else `0`. Used by
 //! `formats/xml/oracle/spike/dtd_diff.py`.
 
-use pruvo_spec::interp::dtd::check_int_subset;
-use pruvo_spec::interp::prolog::is_prolog;
-use pruvo_spec::rules::WfResult;
+use pruvo_xml_spec::interp::dtd::check_int_subset;
+use pruvo_xml_spec::interp::prolog::is_prolog;
+use pruvo_xml_spec::rules::WfResult;
 use std::io::BufRead;
 
 fn unescape(s: &str) -> Vec<u32> {

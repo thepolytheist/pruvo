@@ -8,15 +8,15 @@
 
 mod common;
 
-use pruvo_parser::doctype::rec_markupdecl;
-use pruvo_parser::legal::elem_legal;
-use pruvo_parser::rtitems::{text_legal, text_legal_vec};
-use pruvo_parser::rtrefs::{scan_ev, scan_p};
-use pruvo_parser::skeleton::Part;
-use pruvo_spec::interp::expansion::is_int_subset_legal_chars;
-use pruvo_spec::interp::params::{ReadX, dtd_roots_x};
-use pruvo_spec::interp::refgraph::char_refs_ok;
-use pruvo_spec::interp::refscan::{ScX, element_char_refs_of};
+use pruvo_xml::doctype::rec_markupdecl;
+use pruvo_xml::legal::elem_legal;
+use pruvo_xml::rtitems::{text_legal, text_legal_vec};
+use pruvo_xml::rtrefs::{scan_ev, scan_p};
+use pruvo_xml::skeleton::Part;
+use pruvo_xml_spec::interp::expansion::is_int_subset_legal_chars;
+use pruvo_xml_spec::interp::params::{ReadX, dtd_roots_x};
+use pruvo_xml_spec::interp::refgraph::char_refs_ok;
+use pruvo_xml_spec::interp::refscan::{ScX, element_char_refs_of};
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -33,7 +33,7 @@ fn show(x: &[u32]) -> String {
 type Pair = (bool, bool);
 
 fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
-    let (s, _) = pruvo_parser::document::rec_document(t);
+    let (s, _) = pruvo_xml::document::rec_document(t);
     let s = s?;
     let (i, j) = (s.body.el_start, s.body.el_end);
     // With and without what the scan for entity references saw (`docroots::doc_roots`).
@@ -66,7 +66,7 @@ fn both(t: &[u32]) -> Option<(Pair, Option<Pair>)> {
             // The whole subset at once, as the outcome reads it.
             assert_eq!(text_legal(x).0, want, "subset {}", show(x));
             // And the DTD as read, when the reading succeeds.
-            let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
+            let sa = s.xml_end > 0 && pruvo_xml::entexempt::xml_standalone(t, s.xml_end).0;
             if let (ReadX::Ok(o, _), _, _) = dtd_roots_x(sa, x) {
                 let want_o = is_int_subset_legal_chars(&o);
                 assert_eq!(text_legal(&o).0, want_o, "the DTD as read of {}", show(x));
@@ -121,7 +121,7 @@ fn long_runs_of_text() {
                 ] {
                     let t = u(&doc);
                     assert!(agree(&t).is_some(), "a document: {doc}");
-                    let (s, _) = pruvo_parser::document::rec_document(&t);
+                    let (s, _) = pruvo_xml::document::rec_document(&t);
                     let b = s.expect("a document").body;
                     let el = &t[b.el_start..b.el_end];
                     for cr in [false, true] {
@@ -197,8 +197,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut subsets, mut broken) = (0, 0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some((e, s)) = agree(&t) {
                 seen += 1;
                 if s.is_some() {

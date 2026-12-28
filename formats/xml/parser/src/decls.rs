@@ -19,31 +19,31 @@ use crate::seq::*;
 #[cfg(verus_only)]
 use crate::tags::{close_of, closer, lemma_close_at};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_entity_value, p_pubid_literal, p_s, p_system_literal, space};
+use pruvo_xml_spec::common::{p_entity_value, p_pubid_literal, p_s, p_system_literal, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::entity_value_without_pe;
+use pruvo_xml_spec::dtd::entity_value_without_pe;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::{
+use pruvo_xml_spec::entity_decl::{
     entity_decl_with, entity_def_with, ge_decl_with, p_entity_decl, p_entity_def, p_external_id,
     p_ge_decl, p_ndata_decl, p_pe_decl, p_pe_def, pe_decl_with, pe_def_with,
 };
 #[cfg(verus_only)]
-use pruvo_spec::expansion::entity_value_legal;
+use pruvo_xml_spec::expansion::entity_value_legal;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{lemma_cat_lit_right, lemma_plus_class};
+use pruvo_xml_spec::interp::grammar::{lemma_cat_lit_right, lemma_plus_class};
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, firsts, lemma_literals_det, quote_c};
+use pruvo_xml_spec::interp::unique::{anything, firsts, lemma_literals_det, quote_c};
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 #[cfg(verus_only)]
-use pruvo_spec::notation::{p_notation_decl, p_public_id};
+use pruvo_xml_spec::notation::{p_notation_decl, p_public_id};
 use vstd::prelude::*;
 
 verus! {
@@ -1012,7 +1012,7 @@ pub proof fn lemma_evl_sub()
     ensures
         sub_lang(evl(), p_entity_value()),
 {
-    pruvo_spec::interp::dfltlegal::lemma_sub_entity_value_legal();
+    pruvo_xml_spec::interp::dfltlegal::lemma_sub_entity_value_legal();
 }
 
 /// The tail with an `EntityValue` ending at `j` has it in `ev` exactly when the value is in `ev`.

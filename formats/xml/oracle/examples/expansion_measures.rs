@@ -9,9 +9,9 @@
 //! `large` for a document over `MAX_CHARS` characters: the checker's element table is
 //! quadratic in the input's length.
 
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
-use pruvo_spec::interp::entities::check_expansion;
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET, ExpansionResult};
+use pruvo_xml_spec::interp::entities::check_expansion;
+use pruvo_xml_spec::model::Limit;
 use std::io::BufRead;
 
 /// The longest document surveyed.

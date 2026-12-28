@@ -12,7 +12,7 @@
 
 ## Context
 
-The C interface of decision 0023 (`libpruvo_xml`) is a library of its own. It builds its own
+The C interface of decision 0023 (`libpruvo_xml_ffi`) is a library of its own. It builds its own
 tree, frees it with its own `xmlFreeDoc`, and exports 14 libxml2 functions. lxml needs much more.
 A survey of lxml 6.2.1, the current release (sdist SHA-256
 `6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6`), found the following:
@@ -60,7 +60,7 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
    that code is lxml's own dependency, as it is today.
 
 2. **A second library, `libpruvo_preload`, interposes the XML parse entry points.**
-   - **The crate.** A new crate `formats/xml/preload/` (`pruvo-preload`) builds a `cdylib` loaded with
+   - **The crate.** A new crate `formats/xml/preload/` (`pruvo-xml-preload`) builds a `cdylib` loaded with
      `LD_PRELOAD` ahead of a shared libxml2.
    - **What it exports:**
      - `xmlCtxtReadMemory`, `xmlCtxtReadFile` and `xmlCtxtReadIO`;
@@ -80,7 +80,7 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      set it, and `xmlCtxtReset` keeps it. On such a context, every interposed function calls
      libxml2's own (found with `dlsym(RTLD_NEXT, ...)`) and does nothing else. The HTML parser is
      out of scope (fact 2), so this is not a fallback for XML.
-   - **What it reuses from `pruvo-ffi`:** the size gate (`entry::parse_checked`), the option
+   - **What it reuses from `pruvo-xml-ffi`:** the size gate (`entry::parse_checked`), the option
      classes and the rule-to-code table. Its `unsafe` code is confined to one module, as `capi/`
      is.
    - **No fallback.** It never calls libxml2's own parser. An input or option it cannot handle
@@ -266,7 +266,7 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      with libxml2's own under the same options, over the same W3C documents and with the same
      allowances.
    - **Fuzzing:** a fuzz target calls the interposed entry points under AddressSanitizer, linked
-     with the pinned libxml2, as `capi` does for `libpruvo_xml`. ClusterFuzzLite runs it with
+     with the pinned libxml2, as `capi` does for `libpruvo_xml_ffi`. ClusterFuzzLite runs it with
      `capi`.
 
 8. **Platform and CI.** The demo is Linux only (`LD_PRELOAD`); macOS's `DYLD_INSERT_LIBRARIES`
@@ -277,8 +277,8 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
 
 - **A full drop-in libxml2.** It would mean implementing 301 functions, XPath and XSLT among
   them, which is a rewrite of libxml2 and libxslt. Out of scope.
-- **Link lxml against `libpruvo_xml` (decision 0023) directly.** lxml would fail to link: it
-  needs the context, dictionary, SAX, XPath and serialization functions, and `libpruvo_xml`'s
+- **Link lxml against `libpruvo_xml_ffi` (decision 0023) directly.** lxml would fail to link: it
+  needs the context, dictionary, SAX, XPath and serialization functions, and `libpruvo_xml_ffi`'s
   trees are not libxml2's, so libxml2's `xmlFreeDoc` could not free them.
 - **Patch lxml to call `pruvo` directly.** It would make the demo a claim about a fork, and the
   patch would need maintaining against every lxml release. The value of the demo is "unmodified
@@ -297,11 +297,11 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
 
 ## Consequences
 
-- The safe parts of `pruvo-ffi` move to a crate of their own, `pruvo-ffi-core` (`formats/xml/ffi/core/`): the
-  size gate, the option classes and rule codes, the tree and libxml2's structs. `pruvo-ffi`
+- The safe parts of `pruvo-xml-ffi` move to a crate of their own, `pruvo-xml-ffi-core` (`formats/xml/ffi/core/`): the
+  size gate, the option classes and rule codes, the tree and libxml2's structs. `pruvo-xml-ffi`
   re-exports them. A `cdylib` exports every `#[no_mangle]` function of the crates it is built
   from, and Cargo unifies features across a workspace build, so a feature could not keep
-  `libpruvo_xml`'s `xmlFreeDoc` out of `libpruvo_preload`. Only a crate without those functions
+  `libpruvo_xml_ffi`'s `xmlFreeDoc` out of `libpruvo_preload`. Only a crate without those functions
   can.
 
 - A new workspace crate, `formats/xml/preload/`, with its own `unsafe` module, in the same place in the

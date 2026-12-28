@@ -5,12 +5,12 @@
 
 mod common;
 
-use pruvo_parser::cascade::upto_limits_x;
-use pruvo_parser::nsproc::ns_root_of;
-use pruvo_parser::nsx::ns_tables;
-use pruvo_parser::ptstage::tree_x;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX, ns_events};
+use pruvo_xml::cascade::upto_limits_x;
+use pruvo_xml::nsproc::ns_root_of;
+use pruvo_xml::nsx::ns_tables;
+use pruvo_xml::ptstage::tree_x;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::namespaces::{AttributeX, MEventX, NameX, ns_events};
 use vstd::prelude::Ghost;
 
 const BUDGET: Budget = Budget {
@@ -164,8 +164,8 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }

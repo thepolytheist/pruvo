@@ -1,6 +1,6 @@
 //! Tests for production [16] `PI` and [17] `PITarget` (XML 1.0 Fifth Edition §2.6).
 
-use pruvo_spec::interp::pi::{is_pi, is_pi_target};
+use pruvo_xml_spec::interp::pi::{is_pi, is_pi_target};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

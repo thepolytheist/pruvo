@@ -4,14 +4,14 @@
 //! before it). Each is one pass over the span.
 
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::names::is_name_start_char;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::namespaces::{lemma_nc_name, lemma_qname, no_colon};
+use pruvo_xml_spec::interp::namespaces::{lemma_nc_name, lemma_qname, no_colon};
 #[cfg(verus_only)]
-use pruvo_spec::names::{p_name, p_name_grammar, p_name_start_char};
+use pruvo_xml_spec::names::{p_name, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{ns_p_nc_name, ns_p_qname, qname_parts};
+use pruvo_xml_spec::namespaces::{ns_p_nc_name, ns_p_qname, qname_parts};
 use vstd::prelude::*;
 
 verus! {
@@ -54,7 +54,7 @@ pub fn nc_name_at(t: &[u32], a: usize, b: usize) -> (r: (bool, Ghost<nat>))
     let (k, Ghost(c)) = colon_from(t, a, b);
     proof {
         let s = t@.subrange(a as int, b as int);
-        pruvo_spec::interp::names::lemma_name_grammar(s);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(s);
         lemma_nc_name(s);
         if k < b {
             assert(s[k - a] == t@[k as int]);
@@ -82,7 +82,7 @@ pub fn qname_at(t: &[u32], a: usize, b: usize) -> (r: (bool, Ghost<nat>))
 {
     let ghost s = t@.subrange(a as int, b as int);
     proof {
-        pruvo_spec::interp::names::lemma_name_grammar(s);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(s);
         lemma_qname(s);
         reveal_strlit(":");
         assert(str(":") =~= seq![0x3Au32]);
@@ -146,14 +146,14 @@ pub fn qname_at(t: &[u32], a: usize, b: usize) -> (r: (bool, Ghost<nat>))
         lemma_nc_name(l);
         assert(s =~= pp + str(":") + l);
         assert(pp[0] == s[0]);
-        assert forall|i: int| 1 <= i < pp.len() implies #[trigger] pruvo_spec::names::p_name_char(pp[i]) by {
+        assert forall|i: int| 1 <= i < pp.len() implies #[trigger] pruvo_xml_spec::names::p_name_char(pp[i]) by {
             assert(pp[i] == s[i]);
         }
         assert forall|i: int| 0 <= i < pp.len() implies #[trigger] pp[i] != 0x3A by {
             assert(pp[i] == t@[a + i]);
         }
         assert(l[0] == t@[k + 1]);
-        assert forall|i: int| 1 <= i < l.len() implies #[trigger] pruvo_spec::names::p_name_char(l[i]) by {
+        assert forall|i: int| 1 <= i < l.len() implies #[trigger] pruvo_xml_spec::names::p_name_char(l[i]) by {
             assert(l[i] == s[k - a + 1 + i]);
         }
         if ok {
@@ -182,21 +182,21 @@ pub proof fn lemma_name_subs()
         name_sub(ns_p_qname()),
 {
     assert forall|s: Seq<u32>| #[trigger] ns_p_nc_name()(s) implies p_name_grammar()(s) by {
-        pruvo_spec::interp::namespaces::lemma_nc_name(s);
-        pruvo_spec::interp::names::lemma_name_grammar(s);
+        pruvo_xml_spec::interp::namespaces::lemma_nc_name(s);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(s);
     }
     assert forall|s: Seq<u32>| #[trigger] ns_p_qname()(s) implies p_name_grammar()(s) by {
-        pruvo_spec::interp::namespaces::lemma_qname(s);
-        let (p, l) = choose|p: Option<Seq<u32>>, l: Seq<u32>| #[trigger] pruvo_spec::namespaces::qname_parts(s, p, l);
-        pruvo_spec::interp::names::lemma_name_grammar(s);
-        pruvo_spec::interp::namespaces::lemma_nc_name(l);
+        pruvo_xml_spec::interp::namespaces::lemma_qname(s);
+        let (p, l) = choose|p: Option<Seq<u32>>, l: Seq<u32>| #[trigger] pruvo_xml_spec::namespaces::qname_parts(s, p, l);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(s);
+        pruvo_xml_spec::interp::namespaces::lemma_nc_name(l);
         reveal_strlit(":");
         match p {
             Some(pp) => {
-                pruvo_spec::interp::namespaces::lemma_nc_name(pp);
+                pruvo_xml_spec::interp::namespaces::lemma_nc_name(pp);
                 assert(s =~= pp + str(":") + l);
                 assert(s[0] == pp[0]);
-                assert forall|i: int| 1 <= i < s.len() implies #[trigger] pruvo_spec::names::p_name_char(s[i]) by {
+                assert forall|i: int| 1 <= i < s.len() implies #[trigger] pruvo_xml_spec::names::p_name_char(s[i]) by {
                     if i < pp.len() {
                         assert(s[i] == pp[i]);
                     } else if i == pp.len() {
@@ -217,19 +217,19 @@ pub proof fn lemma_name_sub_run(nl: Lang, r: Lang)
     requires
         name_sub(nl),
     ensures
-        crate::element::all_in_class(nl, pruvo_spec::names::name_char()),
-        crate::element::starts_outside(cat(nl, r), pruvo_spec::common::space()),
+        crate::element::all_in_class(nl, pruvo_xml_spec::names::name_char()),
+        crate::element::starts_outside(cat(nl, r), pruvo_xml_spec::common::space()),
 {
     crate::decls::lemma_name_class();
-    assert forall|w: Seq<u32>| #[trigger] cat(nl, r)(w) implies w.len() >= 1 && !pruvo_spec::common::space()(w[0]) by {
+    assert forall|w: Seq<u32>| #[trigger] cat(nl, r)(w) implies w.len() >= 1 && !pruvo_xml_spec::common::space()(w[0]) by {
         let n = w.len() as int;
         assert(w.subrange(0, n) =~= w);
-        let q = pruvo_spec::interp::entities::lemma_mid(nl, r, w, 0, n);
-        pruvo_spec::interp::names::lemma_name_grammar(w.subrange(0, q));
+        let q = pruvo_xml_spec::interp::entities::lemma_mid(nl, r, w, 0, n);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(w.subrange(0, q));
         assert(w.subrange(0, q)[0] == w[0]);
-        assert(pruvo_spec::names::p_name_char(w[0])) by {
-            reveal(pruvo_spec::names::p_name_char);
-            reveal(pruvo_spec::names::p_name_start_char);
+        assert(pruvo_xml_spec::names::p_name_char(w[0])) by {
+            reveal(pruvo_xml_spec::names::p_name_char);
+            reveal(pruvo_xml_spec::names::p_name_start_char);
         }
     }
 }

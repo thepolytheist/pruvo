@@ -1,13 +1,13 @@
 //! The parser's `Misc*` run agrees with the spec's checker (`w_misc` of
-//! `pruvo_spec::interp::xml_decl`) at every position of hand-picked and generated texts, and at
+//! `pruvo_xml_spec::interp::xml_decl`) at every position of hand-picked and generated texts, and at
 //! every position of the W3C suite's documents up to 2 KiB that decode (decision 0018, section 7):
 //! the positions reachable from the start by `Misc` pieces end where the run ends, and no `Misc`
 //! starts there.
 
 mod common;
 
-use pruvo_parser::prolog::rec_misc_run;
-use pruvo_spec::interp::xml_decl::w_misc;
+use pruvo_xml::prolog::rec_misc_run;
+use pruvo_xml_spec::interp::xml_decl::w_misc;
 
 fn agree_at(t: &[u32], k: usize) {
     let n = t.len();
@@ -108,7 +108,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             agree_at(&t, 0);
             for k in 0..t.len() {
                 if t[k] == 0x3E {

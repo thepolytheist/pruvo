@@ -6,12 +6,12 @@
 
 mod common;
 
-use pruvo_parser::bind::{RdX, bind_read};
-use pruvo_parser::gerts::{ge_names, ge_rts};
-use pruvo_parser::rgraph::build_graph;
-use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
-use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
-use pruvo_spec::interp::refscan::rt_refs_of;
+use pruvo_xml::bind::{RdX, bind_read};
+use pruvo_xml::gerts::{ge_names, ge_rts};
+use pruvo_xml::rgraph::build_graph;
+use pruvo_xml_spec::interp::entities::{declared_names_of, internal_entities_of};
+use pruvo_xml_spec::interp::params::{ReadBX, dtd_read_bx};
+use pruvo_xml_spec::interp::refscan::rt_refs_of;
 use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
@@ -123,9 +123,9 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
-            let (s, _) = pruvo_parser::document::rec_document(&t);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
+            let (s, _) = pruvo_xml::document::rec_document(&t);
             let Some(s) = s else { continue };
             let Some(d) = &s.doctype else { continue };
             let Some(sub) = &d.subset else { continue };

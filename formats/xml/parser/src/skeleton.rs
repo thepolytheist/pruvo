@@ -13,27 +13,27 @@ use crate::element::Event;
 #[cfg(verus_only)]
 use crate::element::{tags_atts, tiles};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_int_subset, p_markupdecl, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{p_int_subset, p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::entities::doctypedecl_with;
+use pruvo_xml_spec::entities::doctypedecl_with;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::split_at;
+use pruvo_xml_spec::outcome::split_at;
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_xml_decl};
+use pruvo_xml_spec::prolog::{p_misc, p_xml_decl};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {

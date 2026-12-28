@@ -11,7 +11,7 @@
 
 1. **The 2× target is measured through the C interface.** Decision 0026 times `xmlReadMemory`
    then `xmlFreeDoc`, so everything after the verified parse counts: the tree built in safe Rust
-   (`pruvo_ffi_core::tree::build`), its move into `malloc`ed C structs (`capi::build::doc_to_c`)
+   (`pruvo_xml_ffi_core::tree::build`), its move into `malloc`ed C structs (`capi::build::doc_to_c`)
    and the frees.
 2. **A third of the C interface's work is after the parse.** Under callgrind, one parse of each
    benchmark document through `formats/xml/bench/readmem.c` (its `check` mode) at
@@ -39,7 +39,7 @@
 
 ## Decision
 
-1. **One walk of the model, in safe Rust, with a sink.** `pruvo_ffi_core::tree` gains a walk of
+1. **One walk of the model, in safe Rust, with a sink.** `pruvo_xml_ffi_core::tree` gains a walk of
    a `DocumentX` that does all of `tree::build`'s work in the same order: the XML declaration's
    values, the `Misc` around the document element, each element's namespace declarations, its
    name's and its attributes' `NsRef`s from the scope, the attributes kept by `dtdattr`, and each
@@ -54,13 +54,13 @@
 3. **The C interface's sink allocates and links C structs, nothing else.** `capi` implements the
    sink: each method allocates its node with `calloc`, links it as `append` does today, and
    writes its strings' UTF-8 straight into one `malloc` of the length the walk gave, through a
-   safe encoder in `pruvo_ffi_core` (`encode_into(&[u32], &mut [u8])`) on a slice made from the
+   safe encoder in `pruvo_xml_ffi_core` (`encode_into(&[u32], &mut [u8])`) on a slice made from the
    allocation. The `xmlNs` of a `NsRef` is found as today, from the frames of the elements open.
    The `xml` namespace's `oldNs` is made at its first use. On an allocation failure or a
    `TreeError` the sink stops the walk and the partial document is freed with `xmlFreeDoc`, as
    now.
 4. **Item 9 of decision 0023 reads, after this record:** "The tree's logic is safe Rust
-   (`pruvo_ffi_core::tree`): one walk of the model that checks it and resolves its namespace
+   (`pruvo_xml_ffi_core::tree`): one walk of the model that checks it and resolves its namespace
    references, handing each node to a sink. `capi`'s sink only allocates, encodes into its
    allocations and links the C structs." The rest of item 9 (`unsafe` in `capi/` alone, a
    `SAFETY` comment on every `unsafe` block, `catch_unwind` at each entry point) stays.
@@ -68,7 +68,7 @@
    compared as they are now, by the ABI tests against libxml2 (`formats/xml/ffi/tests/c_abi.rs`), with and
    without the preload library, and the `capi` fuzz target runs the new sink under
    AddressSanitizer.
-6. **Two PRs.** PR 1: the walk and the sink trait in `pruvo_ffi_core`, with `tree::build` on
+6. **Two PRs.** PR 1: the walk and the sink trait in `pruvo_xml_ffi_core`, with `tree::build` on
    it, and a test that the old and the new `build` give equal trees over the W3C suite's
    accepted documents and the benchmark corpus. PR 2: `capi`'s sink, `doc_to_c` replaced, the
    numbers of context item 2 measured again, and `formats/xml/docs/bench.md` regenerated.

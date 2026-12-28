@@ -3,9 +3,9 @@
 //! `xmlError`s.
 
 use crate::types::*;
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
-use pruvo_spec::model::Limit;
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET};
+use pruvo_xml_spec::model::Limit;
+use pruvo_xml_spec::rules::Rule;
 use std::os::raw::c_int;
 
 /// The libxml2 error a rule is reported as.

@@ -3,13 +3,13 @@
 //! This crate is outside the proofs and part of the trusted computing base, so it must stay
 //! small and be fuzzed continuously. Its parts:
 //!
-//! - [`entry`], [`tree`], [`codes`] and [`capi::types`]: the safe parts, in `pruvo-ffi-core`, shared
+//! - [`entry`], [`tree`], [`codes`] and [`capi::types`]: the safe parts, in `pruvo-xml-ffi-core`, shared
 //!   with `libpruvo_preload` (decision 0024) and re-exported here: the size gate in front of the
 //!   verified parser (decision 0022), the tree built from its model, libxml2's error codes and
 //!   option classes, and libxml2's structs.
 //! - [`capi`]: the C functions and every raw pointer; the only module allowed `unsafe` code.
 //!
-//! The crate builds as `libpruvo_xml` (a C `cdylib` and `staticlib`, and a Rust library).
+//! The crate builds as `libpruvo_xml_ffi` (a C `cdylib` and `staticlib`, and a Rust library).
 
 #![deny(unsafe_code)]
 
@@ -22,4 +22,4 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[allow(unsafe_code)]
 pub mod capi;
-pub use pruvo_ffi_core::{codes, entry, tree};
+pub use pruvo_xml_ffi_core::{codes, entry, tree};

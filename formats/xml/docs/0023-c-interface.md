@@ -152,10 +152,10 @@ version's, read from its headers.
    nodes) and only then moved into `malloc`ed C structs. A panic never crosses the boundary: each
    entry point runs under `catch_unwind` and reports `XML_ERR_INTERNAL_ERROR`.
 
-10. **The library is a C library of its own name.** `pruvo-ffi` builds a `cdylib` and a
-    `staticlib` named `libpruvo_xml`, exporting the libxml2 symbols above. It does not install
+10. **The library is a C library of its own name.** `pruvo-xml-ffi` builds a `cdylib` and a
+    `staticlib` named `libpruvo_xml_ffi` (until 2026-12-28 `libpruvo_xml`), exporting the libxml2 symbols above. It does not install
     libxml2's headers or claim its soname; C callers compile against the pinned libxml2 headers
-    and link against `libpruvo_xml`. A program cannot link both libraries.
+    and link against `libpruvo_xml_ffi`. A program cannot link both libraries.
 
 11. **Scope of this record.** The functions of plan §7 step 1: `xmlReadMemory`, `xmlReadFile`,
     `xmlParseDoc`, `xmlFreeDoc`, `xmlDocGetRootElement`, `xmlGetLastError`, `xmlResetLastError`,

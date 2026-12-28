@@ -5,9 +5,9 @@
 
 mod common;
 
-use pruvo_parser::check::entity_declared_result;
-use pruvo_parser::document::rec_document;
-use pruvo_spec::interp::entities::is_entity_declared;
+use pruvo_xml::check::entity_declared_result;
+use pruvo_xml::document::rec_document;
+use pruvo_xml_spec::interp::entities::is_entity_declared;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -103,8 +103,8 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (n, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&n).is_some() {
                 seen += 1;
             }

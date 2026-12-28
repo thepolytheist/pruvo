@@ -1,5 +1,5 @@
 [package]
-name = "pruvo-spec"
+name = "pruvo-xml-spec"
 description = "Executable Verus specification of XML 1.0 (Fifth Edition) + Namespaces in XML 1.0 (Third Edition)"
 version.workspace = true
 edition.workspace = true

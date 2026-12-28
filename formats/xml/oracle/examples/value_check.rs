@@ -2,7 +2,7 @@
 //! ([9] EntityValue), and prints `1` if the verified checker accepts the value, else `0`.
 //! Used by `formats/xml/oracle/spike/value_diff.py`.
 
-use pruvo_spec::interp::common::{is_att_value, is_entity_value};
+use pruvo_xml_spec::interp::common::{is_att_value, is_entity_value};
 use std::io::BufRead;
 
 fn main() {

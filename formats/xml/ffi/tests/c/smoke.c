@@ -1,4 +1,4 @@
-/* A C caller of libpruvo_xml, compiled against the pinned libxml2 headers (formats/xml/ffi/tests/c_abi.rs). */
+/* A C caller of libpruvo_xml_ffi, compiled against the pinned libxml2 headers (formats/xml/ffi/tests/c_abi.rs). */
 #include <stdio.h>
 #include <string.h>
 #include <libxml/parser.h>

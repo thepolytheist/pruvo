@@ -2,8 +2,8 @@
 //! checker finds it well-formed (a [66] CharRef satisfying WFC Legal Character), else `0`.
 //! Used by `formats/xml/oracle/spike/charref_diff.py`.
 
-use pruvo_spec::interp::references::check_char_ref;
-use pruvo_spec::rules::WfResult;
+use pruvo_xml_spec::interp::references::check_char_ref;
+use pruvo_xml_spec::rules::WfResult;
 use std::io::BufRead;
 
 fn main() {

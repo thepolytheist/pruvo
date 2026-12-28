@@ -9,21 +9,21 @@ use crate::atts::{att_name, att_ok, atts_tile, bd};
 #[cfg(verus_only)]
 use crate::entdecl::{fq, is_quote};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_att_value, p_s, space};
+use pruvo_xml_spec::common::{p_att_value, p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::nothing;
+use pruvo_xml_spec::expansion::nothing;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::tags::{att_piece, one, tag_end};
+use pruvo_xml_spec::interp::tags::{att_piece, one, tag_end};
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_eq;
+use pruvo_xml_spec::prolog::p_eq;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -53,7 +53,7 @@ proof fn lemma_eq_value_outside()
         let g1 = lemma_mid(opt(p_s()), cat(lit(str("=")), opt(p_s())), w, 0, i2);
         let g2 = lemma_mid(lit(str("=")), opt(p_s()), w, g1, i2);
         if g1 > 0 {
-            pruvo_spec::interp::grammar::lemma_plus_class(space(), w.subrange(0, g1));
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w.subrange(0, g1));
             assert(w.subrange(0, g1)[0] == w[0]);
         } else {
             assert(w.subrange(g1, g2)[0] == w[0]);
@@ -81,7 +81,7 @@ pub proof fn lemma_att_parts(t: Seq<u32>, b: int, a: Att)
     assert forall|q: int| 0 <= q < t.subrange(b, a.start as int).len() implies space()(#[trigger] t.subrange(b, a.start as int)[q]) by {
         assert(t.subrange(b, a.start as int)[q] == t[b + q]);
     }
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), t.subrange(b, a.start as int));
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), t.subrange(b, a.start as int));
     // The name ends where the run of name characters does.
     lemma_eq_value_outside();
     crate::decls::lemma_name_then(cat(p_eq(), p_att_value()), t, a.start as int, a.name_end as int, a.end as int);
@@ -177,7 +177,7 @@ proof fn lemma_pieces(t: Seq<u32>, v: Seq<Att>, lo: int, hi: int, m: int, x: int
         assert(bd(v, lo, m, x) == v[x - 1].end);
         lemma_att_piece(t, b, v[x - 1]);
         let pc = t.subrange(b, v[x - 1].end as int);
-        pruvo_spec::interp::traced::lemma_t_star_append(
+        pruvo_xml_spec::interp::traced::lemma_t_star_append(
             att_piece(),
             t.subrange(m, b),
             pairs(t, v, lo, x - 1),
@@ -272,13 +272,13 @@ pub proof fn lemma_tag_parts(t: Seq<u32>, i: int, m: int, v: Seq<Att>, lo: int, 
     requires
         crate::tags::tag_parts(t, i, m, v, lo, hi, cl, j),
     ensures
-        pruvo_spec::tree::tag_parts_t()(t.subrange(i, j), tps(t, i, m, v, lo, hi)),
+        pruvo_xml_spec::tree::tag_parts_t()(t.subrange(i, j), tps(t, i, m, v, lo, hi)),
 {
     hide(att_piece);
     hide(tag_end);
     hide(crate::tags::tag_parts);
     hide(p_name_grammar);
-    pruvo_spec::interp::tags::lemma_shape();
+    pruvo_xml_spec::interp::tags::lemma_shape();
     reveal_strlit("<");
     assert(str("<") =~= seq![0x3Cu32]);
     lemma_tail(t, i, m, v, lo, hi, cl, j);

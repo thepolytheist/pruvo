@@ -36,7 +36,7 @@ def rejected(image, docs, tool):
 def main():
     cases = [(kind, v) for v in values() for kind in ("att", "ent")]
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "value_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "value_check"],
         cwd=ROOT, input="\n".join(f"{k} {v}" for k, v in cases) + "\n",
         check=True, capture_output=True, text=True).stdout.split()
     assert len(out) == len(cases)

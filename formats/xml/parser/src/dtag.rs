@@ -20,9 +20,9 @@ use crate::oosbtag::{ded_ok, gnames, lemma_tb_cost, tb_cost, tnames};
 use crate::sortnames::{clog, lemma_clog_mono, lex_le, spans_ok};
 #[cfg(verus_only)]
 use crate::treesum::MRel;
-use pruvo_spec::interp::measure::Sx;
+use pruvo_xml_spec::interp::measure::Sx;
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{cl, comb, combine2, comp, cv, le_c, summ_ok};
+use pruvo_xml_spec::interp::measure::{cl, comb, combine2, comp, cv, le_c, summ_ok};
 use vstd::prelude::*;
 
 verus! {
@@ -196,8 +196,8 @@ pub proof fn lemma_kept_summ(
             crate::treesum::lemma_fold_empty(p, m);
         }
         assert(crate::treesum::fold_ms(p, kept(nm, keep, 0))(z));
-        pruvo_spec::interp::entities::lemma_point_summ(z, cc);
-        pruvo_spec::interp::entities::lemma_summ_same(pruvo_spec::interp::entities::point_m(z), crate::treesum::fold_ms(p, kept(nm, keep, 0)), Some(z), cc);
+        pruvo_xml_spec::interp::entities::lemma_point_summ(z, cc);
+        pruvo_xml_spec::interp::entities::lemma_summ_same(pruvo_xml_spec::interp::entities::point_m(z), crate::treesum::fold_ms(p, kept(nm, keep, 0)), Some(z), cc);
     } else {
         lemma_kept_summ(p, nm, es, keep, cc, k - 1);
         let a = kept(nm, keep, k - 1);
@@ -213,8 +213,8 @@ pub proof fn lemma_kept_summ(
                 }
                 crate::treesum::lemma_comb_ext(crate::treesum::fold_ms(p, a), crate::treesum::fold_ms(p, seq![x]), crate::treesum::fold_ms(p, a), p(x), m);
             }
-            pruvo_spec::interp::measure::lemma_comb_summ(crate::treesum::fold_ms(p, a), p(x), res_of(t, cc), es[k - 1], cc);
-            let j = pruvo_spec::interp::measure::join_o(res_of(t, cc), es[k - 1], cc);
+            pruvo_xml_spec::interp::measure::lemma_comb_summ(crate::treesum::fold_ms(p, a), p(x), res_of(t, cc), es[k - 1], cc);
+            let j = pruvo_xml_spec::interp::measure::join_o(res_of(t, cc), es[k - 1], cc);
             match es[k - 1] {
                 None => {},
                 Some(e) => {
@@ -225,7 +225,7 @@ pub proof fn lemma_kept_summ(
                     }
                 },
             }
-            pruvo_spec::interp::entities::lemma_summ_same(
+            pruvo_xml_spec::interp::entities::lemma_summ_same(
                 comb(crate::treesum::fold_ms(p, a), p(x)),
                 crate::treesum::fold_ms(p, kept(nm, keep, k)),
                 j,
@@ -241,7 +241,7 @@ pub proof fn lemma_kept_summ(
 
 /// The measures of the default of each attribute of the element type `n`.
 pub open spec fn pa_n(sa: bool, x0: Seq<u32>, n: Seq<u32>) -> crate::treesum::PItem {
-    |a: Seq<u32>| |m: (nat, nat, nat)| pruvo_spec::defaults::att_default_measure(sa, x0, n, a, m)
+    |a: Seq<u32>| |m: (nat, nat, nat)| pruvo_xml_spec::defaults::att_default_measure(sa, x0, n, a, m)
 }
 
 /// **The defaults a tag with the names `ns` receives, measured (`treetags::names_dm`), are those of
@@ -251,32 +251,32 @@ pub proof fn lemma_ndm_list(sa: bool, x0: Seq<u32>, ns: Seq<Seq<u32>>, l: Seq<Se
         ns.len() >= 1,
         l.no_duplicates(),
         forall|a: Seq<u32>|
-            #[trigger] l.contains(a) <==> (pruvo_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)),
+            #[trigger] l.contains(a) <==> (pruvo_xml_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)),
     ensures
-        pruvo_spec::interp::treetags::names_dm(sa, x0, ns, m) == crate::treesum::fold_ms(pa_n(sa, x0, ns[0]), l)(m),
+        pruvo_xml_spec::interp::treetags::names_dm(sa, x0, ns, m) == crate::treesum::fold_ms(pa_n(sa, x0, ns[0]), l)(m),
 {
-    hide(pruvo_spec::defaults::att_default_measure);
-    hide(pruvo_spec::defaults::has_default);
+    hide(pruvo_xml_spec::defaults::att_default_measure);
+    hide(pruvo_xml_spec::defaults::has_default);
     let p = pa_n(sa, x0, ns[0]);
-    if pruvo_spec::interp::treetags::names_dm(sa, x0, ns, m) {
+    if pruvo_xml_spec::interp::treetags::names_dm(sa, x0, ns, m) {
         let (as_, ms) = choose|as_: Seq<Seq<u32>>, ms: Seq<(nat, nat, nat)>|
-            #![trigger pruvo_spec::expansion::combine_measures(ms), as_.len()]
-            pruvo_spec::interp::treetags::ndm_body(sa, x0, ns, m, as_, ms);
+            #![trigger pruvo_xml_spec::expansion::combine_measures(ms), as_.len()]
+            pruvo_xml_spec::interp::treetags::ndm_body(sa, x0, ns, m, as_, ms);
         assert forall|i: int| 0 <= i < as_.len() implies p(as_[i])(#[trigger] ms[i]) by {
-            assert(pruvo_spec::defaults::att_default_measure(sa, x0, ns[0], as_[i], ms[i]));
+            assert(pruvo_xml_spec::defaults::att_default_measure(sa, x0, ns[0], as_[i], ms[i]));
         }
         assert forall|a: Seq<u32>| #[trigger] as_.contains(a) <==> l.contains(a) by {}
-        let ml = pruvo_spec::interp::treemeasure::lemma_reorder(p, as_, ms, l);
-        assert(crate::treesum::fold_ms(p, l)(pruvo_spec::expansion::combine_measures(ml)));
+        let ml = pruvo_xml_spec::interp::treemeasure::lemma_reorder(p, as_, ms, l);
+        assert(crate::treesum::fold_ms(p, l)(pruvo_xml_spec::expansion::combine_measures(ml)));
     }
     if crate::treesum::fold_ms(p, l)(m) {
         let ms = choose|ms: Seq<(nat, nat, nat)>|
-            #![trigger pruvo_spec::expansion::combine_measures(ms)]
-            pruvo_spec::interp::treemeasure::ms_for(p, l, ms) && m == pruvo_spec::expansion::combine_measures(ms);
-        assert forall|i: int| 0 <= i < l.len() implies #[trigger] pruvo_spec::defaults::att_default_measure(sa, x0, ns[0], l[i], ms[i]) by {
+            #![trigger pruvo_xml_spec::expansion::combine_measures(ms)]
+            pruvo_xml_spec::interp::treemeasure::ms_for(p, l, ms) && m == pruvo_xml_spec::expansion::combine_measures(ms);
+        assert forall|i: int| 0 <= i < l.len() implies #[trigger] pruvo_xml_spec::defaults::att_default_measure(sa, x0, ns[0], l[i], ms[i]) by {
             assert(p(l[i])(ms[i]));
         }
-        assert(pruvo_spec::interp::treetags::ndm_body(sa, x0, ns, m, l, ms));
+        assert(pruvo_xml_spec::interp::treetags::ndm_body(sa, x0, ns, m, l, ms));
     }
 }
 
@@ -387,8 +387,8 @@ pub proof fn lemma_kept(nm: Seq<Seq<u32>>, keep: Seq<bool>, k: int)
 // --- The groups' sums -----------------------------------------------------------------------------------
 
 /// The summaries of the entries of `g`, their depths read as flags.
-pub open spec fn es_of(sums: Seq<pruvo_spec::interp::measure::Sx>, g: crate::firstdef::BGroup, c: (u128, u128, u128)) -> Seq<Option<(nat, nat, nat)>> {
-    Seq::new(g.atts@.len(), |x: int| tsum(pruvo_spec::interp::measure::sv(sums[g.atts@[x].end as int]), c.0 as nat))
+pub open spec fn es_of(sums: Seq<pruvo_xml_spec::interp::measure::Sx>, g: crate::firstdef::BGroup, c: (u128, u128, u128)) -> Seq<Option<(nat, nat, nat)>> {
+    Seq::new(g.atts@.len(), |x: int| tsum(pruvo_xml_spec::interp::measure::sv(sums[g.atts@[x].end as int]), c.0 as nat))
 }
 
 /// The sums of a group, as numbers.
@@ -408,11 +408,11 @@ pub open spec fn gsize(gs: Seq<crate::firstdef::BGroup>, k: int) -> nat
 }
 
 /// A summary's contribution, as numbers.
-fn contrib_x(e: pruvo_spec::interp::measure::Sx, c0: u128) -> (r: (u128, u128, u128, u128))
+fn contrib_x(e: pruvo_xml_spec::interp::measure::Sx, c0: u128) -> (r: (u128, u128, u128, u128))
     requires
         e matches Some(x) ==> x.0 <= c0,
     ensures
-        t4(r) == contrib(tsum(pruvo_spec::interp::measure::sv(e), c0 as nat)),
+        t4(r) == contrib(tsum(pruvo_xml_spec::interp::measure::sv(e), c0 as nat)),
 {
     match e {
         None => (0, 1, 0, 0),
@@ -423,15 +423,15 @@ fn contrib_x(e: pruvo_spec::interp::measure::Sx, c0: u128) -> (r: (u128, u128, u
 /// **The sums of every group** (`gt` over all its entries). Two steps per entry (the iteration and
 /// `contrib_x`), and two per group.
 #[allow(clippy::type_complexity)]
-pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::measure::Sx], c: (u128, u128, u128)) -> (r: (
+pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_xml_spec::interp::measure::Sx], c: (u128, u128, u128)) -> (r: (
     Vec<(u128, u128, u128, u128)>,
     Ghost<nat>,
 ))
     requires
-        pruvo_spec::interp::measure::caps_ok(c),
+        pruvo_xml_spec::interp::measure::caps_ok(c),
         forall|i: int, x: int| 0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> (#[trigger] gs@[i].atts@[x]).end < sums@.len(),
         forall|i: int, x: int|
-            0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> le_c(pruvo_spec::interp::measure::sv(sums@[(#[trigger] gs@[i].atts@[x]).end as int]), cv(c)),
+            0 <= i < gs@.len() && 0 <= x < gs@[i].atts@.len() ==> le_c(pruvo_xml_spec::interp::measure::sv(sums@[(#[trigger] gs@[i].atts@[x]).end as int]), cv(c)),
     ensures
         r.0@.len() == gs@.len(),
         forall|i: int|
@@ -443,10 +443,10 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
     let ghost mut cost: nat = 0;
     while i < gs.len()
         invariant
-            pruvo_spec::interp::measure::caps_ok(c),
+            pruvo_xml_spec::interp::measure::caps_ok(c),
             forall|i2: int, x: int| 0 <= i2 < gs@.len() && 0 <= x < gs@[i2].atts@.len() ==> (#[trigger] gs@[i2].atts@[x]).end < sums@.len(),
             forall|i2: int, x: int|
-                0 <= i2 < gs@.len() && 0 <= x < gs@[i2].atts@.len() ==> le_c(pruvo_spec::interp::measure::sv(sums@[(#[trigger] gs@[i2].atts@[x]).end as int]), cv(c)),
+                0 <= i2 < gs@.len() && 0 <= x < gs@[i2].atts@.len() ==> le_c(pruvo_xml_spec::interp::measure::sv(sums@[(#[trigger] gs@[i2].atts@[x]).end as int]), cv(c)),
             i <= gs@.len(),
             out@.len() == i,
             forall|i2: int|
@@ -461,9 +461,9 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
         let mut x: usize = 0;
         while x < g.atts.len()
             invariant
-                pruvo_spec::interp::measure::caps_ok(c),
+                pruvo_xml_spec::interp::measure::caps_ok(c),
                 forall|x2: int| 0 <= x2 < g.atts@.len() ==> (#[trigger] g.atts@[x2]).end < sums@.len(),
-                forall|x2: int| 0 <= x2 < g.atts@.len() ==> le_c(pruvo_spec::interp::measure::sv(sums@[(#[trigger] g.atts@[x2]).end as int]), cv(c)),
+                forall|x2: int| 0 <= x2 < g.atts@.len() ==> le_c(pruvo_xml_spec::interp::measure::sv(sums@[(#[trigger] g.atts@[x2]).end as int]), cv(c)),
                 es == es_of(sums@, *g, c),
                 al == all_t(g.atts@.len()),
                 x <= g.atts@.len(),
@@ -477,11 +477,11 @@ pub fn group_totals(gs: &[crate::firstdef::BGroup], sums: &[pruvo_spec::interp::
             let e = sums[y];
             proof {
                 assert(g.atts@[x as int].end < sums@.len());
-                assert(le_c(pruvo_spec::interp::measure::sv(sums@[g.atts@[x as int].end as int]), cv(c)));
+                assert(le_c(pruvo_xml_spec::interp::measure::sv(sums@[g.atts@[x as int].end as int]), cv(c)));
             }
             let d = contrib_x(e, c.0);
             proof {
-                assert(es[x as int] == tsum(pruvo_spec::interp::measure::sv(e), c.0 as nat));
+                assert(es[x as int] == tsum(pruvo_xml_spec::interp::measure::sv(e), c.0 as nat));
                 assert(al[x as int]);
                 assert((x + 1) * 0x1_0000_0000_0000_0000 == x * 0x1_0000_0000_0000_0000 + 0x1_0000_0000_0000_0000) by (nonlinear_arith);
                 assert(x * 0x1_0000_0000_0000_0000 <= 0xFFFF_FFFF_FFFF_FFFF * 0x1_0000_0000_0000_0000) by (nonlinear_arith)
@@ -583,24 +583,24 @@ pub open spec fn tag_ctx(
     o: Seq<u32>,
     gs: Seq<crate::firstdef::BGroup>,
     tots: Seq<(u128, u128, u128, u128)>,
-    sums: Seq<pruvo_spec::interp::measure::Sx>,
+    sums: Seq<pruvo_xml_spec::interp::measure::Sx>,
     c: (u128, u128, u128),
     sa: bool,
     x0: Seq<u32>,
 ) -> bool {
     &&& tots.len() == gs.len()
     &&& forall|i: int| 0 <= i < gs.len() ==> t4(#[trigger] tots[i]) == gt(es_of(sums, gs[i], c), all_t(gs[i].atts@.len()), gs[i].atts@.len() as int)
-    &&& forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == pruvo_spec::defaults::has_default(sa, x0, n, a)
+    &&& forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o, gs, n, a) == pruvo_xml_spec::defaults::has_default(sa, x0, n, a)
     &&& forall|i: int, x: int|
         0 <= i < gs.len() && 0 <= x < gs[i].atts@.len() ==> crate::dvtab::entry_ok(o, sa, x0, sums, c, crate::firstdef::gname(o, gs[i]), #[trigger] gs[i].atts@[x])
-    &&& pruvo_spec::interp::measure::caps_ok(c)
+    &&& pruvo_xml_spec::interp::measure::caps_ok(c)
     &&& c.0 >= 1
 }
 
 /// The measures of the defaults a tag with the element type `e` and the specified names `tn`
 /// receives, their depths read as flags.
 pub open spec fn tag_tp(sa: bool, x0: Seq<u32>, e: Seq<u32>, tn: Seq<Seq<u32>>, c0: nat) -> MRel {
-    tp(|m: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, seq![e] + tn, m), c0)
+    tp(|m: (nat, nat, nat)| pruvo_xml_spec::interp::treetags::names_dm(sa, x0, seq![e] + tn, m), c0)
 }
 
 /// Two sets with the same measures read the same with depths as flags.
@@ -640,7 +640,7 @@ pub proof fn lemma_tag_group(
     o: Seq<u32>,
     gs: Seq<crate::firstdef::BGroup>,
     tots: Seq<(u128, u128, u128, u128)>,
-    sums: Seq<pruvo_spec::interp::measure::Sx>,
+    sums: Seq<pruvo_xml_spec::interp::measure::Sx>,
     c: (u128, u128, u128),
     sa: bool,
     x0: Seq<u32>,
@@ -663,7 +663,7 @@ pub proof fn lemma_tag_group(
             tcap(c),
         ),
 {
-    hide(pruvo_spec::interp::treetags::names_dm);
+    hide(pruvo_xml_spec::interp::treetags::names_dm);
     hide(crate::dvtab::entry_ok);
     let g = gs[gi];
     let nm = crate::oosbtag::gnames(o, g);
@@ -687,14 +687,14 @@ pub proof fn lemma_tag_group(
     let l = kept(nm, keep, gl);
     assert(ns[0] == e);
     assert(ns.subrange(1, ns.len() as int) =~= tn);
-    assert forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (pruvo_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)) by {
+    assert forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (pruvo_xml_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)) by {
         if l.contains(a) {
             let i = choose|i: int| 0 <= i < gl && keep[i] && nm[i] == a;
             assert(crate::firstdef::in_groups(o, gs, e, a)) by {
                 assert(crate::atts::att_name(o, gs[gi].atts@[i]) == a);
             }
         }
-        if pruvo_spec::defaults::has_default(sa, x0, e, a) && !tn.contains(a) {
+        if pruvo_xml_spec::defaults::has_default(sa, x0, e, a) && !tn.contains(a) {
             assert(crate::firstdef::in_groups(o, gs, e, a));
             let (i2, x) = choose|i2: int, x: int|
                 0 <= i2 < gs.len() && 0 <= x < gs[i2].atts@.len() && crate::firstdef::gname(o, gs[i2]) == e && crate::atts::att_name(o, #[trigger] gs[i2].atts@[x]) == a;
@@ -710,22 +710,22 @@ pub proof fn lemma_tag_group(
         let y = g.atts@[x];
         let a = crate::atts::att_name(o, y);
         assert(nm[x] == a);
-        lemma_tp_summ(crate::dvtab::adm(sa, x0, e, a), pruvo_spec::interp::measure::sv(sums[y.end as int]), c);
+        lemma_tp_summ(crate::dvtab::adm(sa, x0, e, a), pruvo_xml_spec::interp::measure::sv(sums[y.end as int]), c);
         assert forall|m: (nat, nat, nat)| #[trigger] tp(crate::dvtab::adm(sa, x0, e, a), c0)(m) == q(a)(m) by {
             lemma_tp_same(crate::dvtab::adm(sa, x0, e, a), p(a), c0);
         }
-        pruvo_spec::interp::entities::lemma_summ_same(tp(crate::dvtab::adm(sa, x0, e, a), c0), q(a), es[x], tcap(c));
+        pruvo_xml_spec::interp::entities::lemma_summ_same(tp(crate::dvtab::adm(sa, x0, e, a), c0), q(a), es[x], tcap(c));
     }
     lemma_kept_summ(q, nm, es, keep, tcap(c), gl);
     // The tag's measures are the fold's.
     assert forall|m: (nat, nat, nat)| #[trigger] crate::treesum::fold_ms(q, l)(m) == tag_tp(sa, x0, e, tn, c0)(m) by {
-        assert forall|y: (nat, nat, nat)| #[trigger] pruvo_spec::interp::treetags::names_dm(sa, x0, ns, y) == crate::treesum::fold_ms(p, l)(y) by {
+        assert forall|y: (nat, nat, nat)| #[trigger] pruvo_xml_spec::interp::treetags::names_dm(sa, x0, ns, y) == crate::treesum::fold_ms(p, l)(y) by {
             lemma_ndm_list(sa, x0, ns, l, y);
         }
-        lemma_tp_same(|y: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, ns, y), crate::treesum::fold_ms(p, l), c0);
+        lemma_tp_same(|y: (nat, nat, nat)| pruvo_xml_spec::interp::treetags::names_dm(sa, x0, ns, y), crate::treesum::fold_ms(p, l), c0);
         lemma_tp_fold(p, l, c0, m);
     }
-    pruvo_spec::interp::entities::lemma_summ_same(crate::treesum::fold_ms(q, l), tag_tp(sa, x0, e, tn, c0), res_of(gt(es, keep, gl), tcap(c)), tcap(c));
+    pruvo_xml_spec::interp::entities::lemma_summ_same(crate::treesum::fold_ms(q, l), tag_tp(sa, x0, e, tn, c0), res_of(gt(es, keep, gl), tcap(c)), tcap(c));
 }
 
 /// **A tag whose element type has no group receives no defaults.**
@@ -734,7 +734,7 @@ pub proof fn lemma_tag_none(
     o: Seq<u32>,
     gs: Seq<crate::firstdef::BGroup>,
     tots: Seq<(u128, u128, u128, u128)>,
-    sums: Seq<pruvo_spec::interp::measure::Sx>,
+    sums: Seq<pruvo_xml_spec::interp::measure::Sx>,
     c: (u128, u128, u128),
     sa: bool,
     x0: Seq<u32>,
@@ -747,7 +747,7 @@ pub proof fn lemma_tag_none(
     ensures
         summ_ok(tag_tp(sa, x0, e, tn, c.0 as nat), Some((0nat, 0nat, 0nat)), tcap(c)),
 {
-    hide(pruvo_spec::interp::treetags::names_dm);
+    hide(pruvo_xml_spec::interp::treetags::names_dm);
     let c0 = c.0 as nat;
     let p = pa_n(sa, x0, e);
     let ns = seq![e] + tn;
@@ -755,13 +755,13 @@ pub proof fn lemma_tag_none(
     let z = (0nat, 0nat, 0nat);
     assert(ns[0] == e);
     assert(ns.subrange(1, ns.len() as int) =~= tn);
-    assert forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (pruvo_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)) by {
-        if pruvo_spec::defaults::has_default(sa, x0, e, a) {
+    assert forall|a: Seq<u32>| #[trigger] l.contains(a) <==> (pruvo_xml_spec::defaults::has_default(sa, x0, ns[0], a) && !ns.subrange(1, ns.len() as int).contains(a)) by {
+        if pruvo_xml_spec::defaults::has_default(sa, x0, e, a) {
             assert(crate::firstdef::in_groups(o, gs, e, a));
         }
     }
-    let pz = pruvo_spec::interp::entities::point_m(z);
-    let cl0 = |y: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, seq![e] + tn, y);
+    let pz = pruvo_xml_spec::interp::entities::point_m(z);
+    let cl0 = |y: (nat, nat, nat)| pruvo_xml_spec::interp::treetags::names_dm(sa, x0, seq![e] + tn, y);
     assert forall|y: (nat, nat, nat)| #[trigger] cl0(y) == pz(y) by {
         lemma_ndm_list(sa, x0, ns, l, y);
         crate::treesum::lemma_fold_empty(p, y);
@@ -776,8 +776,8 @@ pub proof fn lemma_tag_none(
             assert(pz(z) && z == thm(z, c0));
         }
     }
-    pruvo_spec::interp::entities::lemma_point_summ(z, tcap(c));
-    pruvo_spec::interp::entities::lemma_summ_same(pruvo_spec::interp::entities::point_m(z), tag_tp(sa, x0, e, tn, c0), Some(z), tcap(c));
+    pruvo_xml_spec::interp::entities::lemma_point_summ(z, tcap(c));
+    pruvo_xml_spec::interp::entities::lemma_summ_same(pruvo_xml_spec::interp::entities::point_m(z), tag_tp(sa, x0, e, tn, c0), Some(z), tcap(c));
 }
 
 /// Sums, part by part, less others.
@@ -805,8 +805,8 @@ fn finish(t: (u128, u128, u128, u128), f: (u128, u128, u128, u128), c: (u128, u1
     requires
         f.0 <= t.0 && f.1 <= t.1 && f.2 <= t.2 && f.3 <= t.3,
     ensures
-        pruvo_spec::interp::measure::sv(r) == res_of(sub4(t4(t), t4(f)), tcap(c)),
-        le_c(pruvo_spec::interp::measure::sv(r), tcap(c)),
+        pruvo_xml_spec::interp::measure::sv(r) == res_of(sub4(t4(t), t4(f)), tcap(c)),
+        le_c(pruvo_xml_spec::interp::measure::sv(r), tcap(c)),
 {
     let r = (t.0 - f.0, t.1 - f.1, t.2 - f.2, t.3 - f.3);
     if r.1 > 0 {
@@ -852,11 +852,11 @@ pub fn tag_summ_x(
         ns <= ne <= t@.len(),
     ensures
         summ_ok(
-            tp(|m: (nat, nat, nat)| pruvo_spec::interp::treetags::names_dm(sa, x0, seq![t@.subrange(ns as int, ne as int)] + tnames(t@, atts@, lo as int, hi as int), m), c.0 as nat),
-            pruvo_spec::interp::measure::sv(r.0),
+            tp(|m: (nat, nat, nat)| pruvo_xml_spec::interp::treetags::names_dm(sa, x0, seq![t@.subrange(ns as int, ne as int)] + tnames(t@, atts@, lo as int, hi as int), m), c.0 as nat),
+            pruvo_xml_spec::interp::measure::sv(r.0),
             tcap(c),
         ),
-        le_c(pruvo_spec::interp::measure::sv(r.0), tcap(c)),
+        le_c(pruvo_xml_spec::interp::measure::sv(r.0), tcap(c)),
         r.1@ <= tb_cost(k, ne - ns, crate::sortnames::wrange(atts@, lo as int, hi as int) as int, hi - lo) + 2 * (hi - lo) + 4,
 {
     let ghost e = t@.subrange(ns as int, ne as int);
@@ -1065,7 +1065,7 @@ pub fn tag_summ_x(
                         assert(!f[z as int]);
                         assert(crate::dvtab::entry_ok(o@, sa, x0, sums@, c, crate::firstdef::gname(o@, gs@[gi as int]), gs@[gi as int].atts@[z as int]));
                         reveal(crate::dvtab::entry_ok);
-                        assert(es[z as int] == tsum(pruvo_spec::interp::measure::sv(sums@[g.atts@[z as int].end as int]), c.0 as nat));
+                        assert(es[z as int] == tsum(pruvo_xml_spec::interp::measure::sv(sums@[g.atts@[z as int].end as int]), c.0 as nat));
                     }
                     let y = g.atts[z].end;
                     let d = contrib_x(sums[y], c.0);

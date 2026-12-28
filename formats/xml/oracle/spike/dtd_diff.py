@@ -59,7 +59,7 @@ def main():
     esc = lambda s: s.replace("\t", "\\t").replace("\n", "\\n")
     lines = [esc(c[0]) + "\t" + ("-" if c[1] is None else esc(c[1])) for c in cases_]
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "prolog_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "prolog_check"],
         cwd=ROOT, input="\n".join(lines) + "\n", check=True, capture_output=True, text=True).stdout.split()
     assert len(out) == len(cases_)
     with tempfile.TemporaryDirectory() as tmp:

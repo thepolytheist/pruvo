@@ -1,5 +1,5 @@
 //! Decision 0023, item 1, and decision 0024, item 3: the `#[repr(C)]` structs and constants of
-//! `pruvo_ffi_core::types` are libxml2 2.15.4's.
+//! `pruvo_xml_ffi_core::types` are libxml2 2.15.4's.
 //!
 //! A C program compiled against the pinned headers (`scripts/fetch-libxml2.sh`, into
 //! `formats/xml/ffi/libxml2/include`) prints every struct's size, every field's offset and every constant;
@@ -14,7 +14,7 @@ use std::mem::{offset_of, size_of};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use pruvo_xml::capi::types::*;
+use pruvo_xml_ffi::capi::types::*;
 
 /// For each struct: its C name, then each field as `rust_name => c_name`.
 macro_rules! layouts {

@@ -23,16 +23,16 @@ use crate::pframe::{rtw_at, rtx_ok};
 #[cfg(verus_only)]
 use crate::treesum::{fold_ms, has_any, tm};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{ref_tags, tag_element_t, tags_at};
+use pruvo_xml_spec::defaults::{ref_tags, tag_element_t, tags_at};
 #[cfg(verus_only)]
-use pruvo_spec::interp::itemreach::content_reach;
-use pruvo_spec::interp::measure::Sx;
+use pruvo_xml_spec::interp::itemreach::content_reach;
+use pruvo_xml_spec::interp::measure::Sx;
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{le_c, summ_ok, sv};
+use pruvo_xml_spec::interp::measure::{le_c, summ_ok, sv};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{is_names_content, names_of_content};
+use pruvo_xml_spec::interp::treeitems::{is_names_content, names_of_content};
 use vstd::prelude::*;
 
 verus! {
@@ -74,8 +74,8 @@ pub fn ent_one(
         rtw_at(*xw, r),
         walk_ctx(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs, sm@, ok),
     ensures
-        pruvo_spec::element::p_content()(r) ==> is_names_content(r, names_of_content(r)),
-        pruvo_spec::element::p_content()(r) && all_read(x, ok, names_of_content(r)) ==> summ_ok(
+        pruvo_xml_spec::element::p_content()(r) ==> is_names_content(r, names_of_content(r)),
+        pruvo_xml_spec::element::p_content()(r) && all_read(x, ok, names_of_content(r)) ==> summ_ok(
             fold_ms(qi(sa, x0, x, c.0 as nat), names_of_content(r)),
             sv(res.0),
             tcap(c),
@@ -87,8 +87,8 @@ pub fn ent_one(
     hide(dw_rate);
     hide(crate::element::tiles);
     hide(crate::element::tags_atts);
-    hide(pruvo_spec::element::p_content);
-    hide(pruvo_spec::element::p_element);
+    hide(pruvo_xml_spec::element::p_content);
+    hide(pruvo_xml_spec::element::p_element);
     hide(fold_ms);
     hide(qi);
     let ghost rate = dw_rate(l, k, nl.v@.len() as nat);
@@ -149,7 +149,7 @@ pub fn ent_one(
 
 /// Whether `m` is declared with a replacement text in the DTD as read `x`.
 pub open spec fn has_rt(x: Seq<u32>, m: Seq<u32>) -> bool {
-    crate::gebinds::ge_declares(x, m) && exists|r: Seq<u32>| pruvo_spec::expansion::rt_of(x, m, r)
+    crate::gebinds::ge_declares(x, m) && exists|r: Seq<u32>| pruvo_xml_spec::expansion::rt_of(x, m, r)
 }
 
 /// The names done before position `k` of the order `ord`, and every name with no replacement text.
@@ -183,7 +183,7 @@ pub proof fn lemma_child_done(
         rts[j] is Some,
         is_names_content(rts[j]->Some_0@, names_of_content(rts[j]->Some_0@)),
         names_of_content(rts[j]->Some_0@).contains(m),
-        pruvo_spec::interp::treeitems::is_nm(m),
+        pruvo_xml_spec::interp::treeitems::is_nm(m),
         crate::gebinds::ge_declares(x, m),
     ensures
         okd(x, g, ord, k)(m),
@@ -192,41 +192,41 @@ pub proof fn lemma_child_done(
     let r = rts[j]->Some_0@;
     let n = g.gnm@[j];
     let u = names_of_content(r);
-    assert(crate::rgraph::tab_ok(g, x) && pruvo_spec::interp::unique::atoms_ok(x, bs) && rts.len() == g.gnm@.len()) by {
+    assert(crate::rgraph::tab_ok(g, x) && pruvo_xml_spec::interp::unique::atoms_ok(x, bs) && rts.len() == g.gnm@.len()) by {
         reveal(crate::rgraph::path_ctx);
     }
     assert(forall|i2: int| 0 <= i2 < rts.len() ==> #[trigger] crate::gerts::rt_ok(rts, g, x, i2)) by {
         reveal(crate::rgraph::path_ctx);
     }
     crate::rgraph::lemma_rt_of(rts, g, x, bs, j, r);
-    assert(pruvo_spec::expansion::rt_of(x, n, r));
+    assert(pruvo_xml_spec::expansion::rt_of(x, n, r));
     let us = |a: Seq<u32>| u;
     let ok1 = |a: Seq<u32>| a == n;
-    assert(pruvo_spec::interp::treeitems::nt_tr(x, us, ok1)) by {
-        assert forall|n2: Seq<u32>, r2: Seq<u32>| ok1(n2) && #[trigger] pruvo_spec::expansion::rt_of(x, n2, r2) implies exists|d: nat|
-            #[trigger] pruvo_spec::interp::tracerel::g_content(
-                pruvo_spec::interp::treeitems::g_names(),
-                pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d),
+    assert(pruvo_xml_spec::interp::treeitems::nt_tr(x, us, ok1)) by {
+        assert forall|n2: Seq<u32>, r2: Seq<u32>| ok1(n2) && #[trigger] pruvo_xml_spec::expansion::rt_of(x, n2, r2) implies exists|d: nat|
+            #[trigger] pruvo_xml_spec::interp::tracerel::g_content(
+                pruvo_xml_spec::interp::treeitems::g_names(),
+                pruvo_xml_spec::interp::tracerel::g_at(pruvo_xml_spec::interp::treeitems::g_names(), d),
             )(r2, us(n2)) by {
-            pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r, r2);
+            pruvo_xml_spec::interp::entities::lemma_rt_of_unique(x, n, r, r2);
             let d = choose|d: nat|
-                #[trigger] pruvo_spec::interp::tracerel::g_content(
-                    pruvo_spec::interp::treeitems::g_names(),
-                    pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d),
+                #[trigger] pruvo_xml_spec::interp::tracerel::g_content(
+                    pruvo_xml_spec::interp::treeitems::g_names(),
+                    pruvo_xml_spec::interp::tracerel::g_at(pruvo_xml_spec::interp::treeitems::g_names(), d),
                 )(r, u);
             assert(us(n2) == u);
-            assert(pruvo_spec::interp::tracerel::g_content(
-                pruvo_spec::interp::treeitems::g_names(),
-                pruvo_spec::interp::tracerel::g_at(pruvo_spec::interp::treeitems::g_names(), d),
+            assert(pruvo_xml_spec::interp::tracerel::g_content(
+                pruvo_xml_spec::interp::treeitems::g_names(),
+                pruvo_xml_spec::interp::tracerel::g_at(pruvo_xml_spec::interp::treeitems::g_names(), d),
             )(r2, us(n2)));
         }
     }
-    pruvo_spec::interp::itemreach::lemma_edge(x, us, ok1, n, m);
+    pruvo_xml_spec::interp::itemreach::lemma_edge(x, us, ok1, n, m);
     let q = choose|q: int| 0 <= q < u.len() && u[q] == m;
-    assert(pruvo_spec::expansion::ref_edge(x, false, n, false, m));
-    let (r1, ns1, k1) = choose|r1: Seq<u32>, ns1: Seq<pruvo_spec::interp::refscan::RefT>, k1: int|
-        pruvo_spec::expansion::rt_of(x, n, r1) && #[trigger] pruvo_spec::expansion::rt_refs(false, r1, ns1) && 0 <= k1 < ns1.len() && #[trigger] ns1[k1] == (false, m);
-    pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r, r1);
+    assert(pruvo_xml_spec::expansion::ref_edge(x, false, n, false, m));
+    let (r1, ns1, k1) = choose|r1: Seq<u32>, ns1: Seq<pruvo_xml_spec::interp::refscan::RefT>, k1: int|
+        pruvo_xml_spec::expansion::rt_of(x, n, r1) && #[trigger] pruvo_xml_spec::expansion::rt_refs(false, r1, ns1) && 0 <= k1 < ns1.len() && #[trigger] ns1[k1] == (false, m);
+    pruvo_xml_spec::interp::entities::lemma_rt_of_unique(x, n, r, r1);
     let v = ord[k] as int;
     assert(gr.adj@.len() == 2 * rts.len() && crate::rgraph::node_ok(gr, rts, g, j, false)) by {
         reveal(crate::rgraph::path_ctx);
@@ -234,10 +234,10 @@ pub proof fn lemma_child_done(
     }
     assert(gr.ok@[v]) by {
         if !gr.ok@[v] {
-            assert(!pruvo_spec::expansion::rt_refs(false, r, ns1));
+            assert(!pruvo_xml_spec::expansion::rt_refs(false, r, ns1));
         }
     }
-    let ns2 = choose|ns2: Seq<pruvo_spec::interp::refscan::RefT>| #[trigger] pruvo_spec::expansion::rt_refs(false, r, ns2) && crate::rgraph::edges_ok(gr.adj@[v]@, ns2, g);
+    let ns2 = choose|ns2: Seq<pruvo_xml_spec::interp::refscan::RefT>| #[trigger] pruvo_xml_spec::expansion::rt_refs(false, r, ns2) && crate::rgraph::edges_ok(gr.adj@[v]@, ns2, g);
     crate::rgraph::lemma_refs_unique(false, r, ns1, ns2);
     let j2 = choose|j2: int| 0 <= j2 < g.gnm@.len() && g.gnm@[j2] == m;
     assert(g.gk@[j2] != crate::bind::NONE);
@@ -256,7 +256,7 @@ pub proof fn lemma_child_done(
 pub proof fn lemma_zero_entry(x: Seq<u32>, sa: bool, x0: Seq<u32>, c: (u128, u128, u128), n: Seq<u32>)
     requires
         has_any(x, n),
-        !exists|r: Seq<u32>| pruvo_spec::expansion::rt_of(x, n, r),
+        !exists|r: Seq<u32>| pruvo_xml_spec::expansion::rt_of(x, n, r),
         c.0 >= 1,
     ensures
         summ_ok(tp(tm(x, ptag(sa, x0))(n), c.0 as nat), Some((0nat, 0nat, 0nat)), tcap(c)),
@@ -298,7 +298,7 @@ pub proof fn lemma_ent_summ(
         0 <= j < g.gnm@.len(),
         ord[k] as int == crate::rgraph::node(j, false),
         rts[j] is Some,
-        pruvo_spec::element::p_content()(rts[j]->Some_0@),
+        pruvo_xml_spec::element::p_content()(rts[j]->Some_0@),
         is_names_content(rts[j]->Some_0@, names_of_content(rts[j]->Some_0@)),
         all_read(x, okd(x, g, ord, k), names_of_content(rts[j]->Some_0@)) ==> summ_ok(
             fold_ms(qi(sa, x0, x, c.0 as nat), names_of_content(rts[j]->Some_0@)),
@@ -315,13 +315,13 @@ pub proof fn lemma_ent_summ(
     let u = names_of_content(r);
     let c0 = c.0 as nat;
     let p = ptag(sa, x0);
-    assert(pruvo_spec::interp::unique::atoms_ok(x, bs) && rts.len() == g.gnm@.len() && crate::gerts::rt_ok(rts, g, x, j)) by {
+    assert(pruvo_xml_spec::interp::unique::atoms_ok(x, bs) && rts.len() == g.gnm@.len() && crate::gerts::rt_ok(rts, g, x, j)) by {
         reveal(crate::rgraph::path_ctx);
     }
     crate::rgraph::lemma_rt_of(rts, g, x, bs, j, r);
     crate::treesum::lemma_tm_rt(x, p, n, r, u);
     assert(all_read(x, okd(x, g, ord, k), u)) by {
-        assert forall|y: int| 0 <= y < u.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] u[y]) implies has_any(x, u[y]) && okd(
+        assert forall|y: int| 0 <= y < u.len() && pruvo_xml_spec::interp::treeitems::is_nm(#[trigger] u[y]) implies has_any(x, u[y]) && okd(
             x,
             g,
             ord,
@@ -338,7 +338,7 @@ pub proof fn lemma_ent_summ(
         crate::dtag::lemma_tp_fold(crate::treesum::nqx(x, p), u, c0, m);
         assert(qi(sa, x0, x, c0) == crate::dtag::tpi(crate::treesum::nqx(x, p), c0));
     }
-    pruvo_spec::interp::entities::lemma_summ_same(fold_ms(qi(sa, x0, x, c0), u), tp(tm(x, p)(n), c0), sv(o), tcap(c));
+    pruvo_xml_spec::interp::entities::lemma_summ_same(fold_ms(qi(sa, x0, x, c0), u), tp(tm(x, p)(n), c0), sv(o), tcap(c));
 }
 
 /// **One more node of the order done**: the summaries stay those of the names done, now one more.
@@ -429,7 +429,7 @@ pub fn ent_summs(
         crate::rgraph::path_ctx(gr, rts@, g, x, bs),
         crate::cycles::topo_ok(gr.adj@, marks, ord@),
         forall|j: int|
-            0 <= j < rts@.len() && #[trigger] marks[crate::rgraph::node(j, false)] && rts@[j] is Some ==> pruvo_spec::element::p_content()(
+            0 <= j < rts@.len() && #[trigger] marks[crate::rgraph::node(j, false)] && rts@[j] is Some ==> pruvo_xml_spec::element::p_content()(
                 rts@[j]->Some_0@,
             ),
         forall|j: int| 0 <= j < rts@.len() && #[trigger] rts@[j] is Some ==> rts@[j]->Some_0@.len() + 9 <= l,
@@ -452,8 +452,8 @@ pub fn ent_summs(
         assert(g.gk@.len() == g.gnm@.len()) by {
             reveal(crate::rgraph::tab_ok);
         }
-        assert(rts@.len() == n && n < usize::MAX / 2 && crate::rgraph::tab_ok(g, x) && pruvo_spec::interp::unique::atoms_ok(x, bs));
-        assert(c.0 >= 1 && pruvo_spec::interp::measure::caps_ok(c)) by {
+        assert(rts@.len() == n && n < usize::MAX / 2 && crate::rgraph::tab_ok(g, x) && pruvo_xml_spec::interp::unique::atoms_ok(x, bs));
+        assert(c.0 >= 1 && pruvo_xml_spec::interp::measure::caps_ok(c)) by {
             reveal(walk_base);
         }
     }
@@ -501,7 +501,7 @@ pub fn ent_summs(
             crate::rgraph::path_ctx(gr, rts@, g, x, bs),
             crate::cycles::topo_ok(gr.adj@, marks, ord@),
             forall|j: int|
-                0 <= j < rts@.len() && #[trigger] marks[crate::rgraph::node(j, false)] && rts@[j] is Some ==> pruvo_spec::element::p_content()(
+                0 <= j < rts@.len() && #[trigger] marks[crate::rgraph::node(j, false)] && rts@[j] is Some ==> pruvo_xml_spec::element::p_content()(
                     rts@[j]->Some_0@,
                 ),
             forall|j: int| 0 <= j < rts@.len() && #[trigger] rts@[j] is Some ==> rts@[j]->Some_0@.len() + 9 <= l,
@@ -548,9 +548,9 @@ pub fn ent_summs(
                     proof {
                         reveal(crate::rgraph::path_ctx);
                         assert(crate::gerts::rt_ok(rts@, g, x, j as int));
-                        assert(!exists|r: Seq<u32>| pruvo_spec::expansion::rt_of(x, g.gnm@[j as int], r)) by {
-                            if exists|r: Seq<u32>| pruvo_spec::expansion::rt_of(x, g.gnm@[j as int], r) {
-                                let r = choose|r: Seq<u32>| pruvo_spec::expansion::rt_of(x, g.gnm@[j as int], r);
+                        assert(!exists|r: Seq<u32>| pruvo_xml_spec::expansion::rt_of(x, g.gnm@[j as int], r)) by {
+                            if exists|r: Seq<u32>| pruvo_xml_spec::expansion::rt_of(x, g.gnm@[j as int], r) {
+                                let r = choose|r: Seq<u32>| pruvo_xml_spec::expansion::rt_of(x, g.gnm@[j as int], r);
                                 crate::rgraph::lemma_rt_of(rts@, g, x, bs, j as int, r);
                             }
                         }
@@ -564,7 +564,7 @@ pub fn ent_summs(
                 Some(r) => {
                     proof {
                         assert(marks[crate::rgraph::node(j as int, false)]);
-                        assert(pruvo_spec::element::p_content()(r@));
+                        assert(pruvo_xml_spec::element::p_content()(r@));
                         assert(rtx_ok(gr.rw@, rts@)) by {
                             reveal(crate::rgraph::path_ctx);
                         }
@@ -675,8 +675,8 @@ pub proof fn lemma_doc_summ(
     requires
         0 <= i <= j <= t.len(),
         crate::element::tiles(t, evs, i, j),
-        pruvo_spec::element::p_element()(t.subrange(i, j)),
-        pruvo_spec::expansion::element_refs()(t.subrange(i, j), ns),
+        pruvo_xml_spec::element::p_element()(t.subrange(i, j)),
+        pruvo_xml_spec::expansion::element_refs()(t.subrange(i, j), ns),
         forall|n: Seq<u32>| #[trigger] content_reach(x, ns, n) ==> ok(n),
         all_read(x, ok, ev_seg(t, evs, 0, evs.len() as int)) ==> summ_ok(
             fold_ms(qi(sa, x0, x, c.0 as nat), ev_seg(t, evs, 0, evs.len() as int)),
@@ -695,9 +695,9 @@ pub proof fn lemma_doc_summ(
     let p = ptag(sa, x0);
     crate::nametrace::lemma_events_names(t, i, j, evs);
     crate::treesum::lemma_tm_element(x, p, f, w, ts, d, u);
-    pruvo_spec::interp::itemreach::lemma_element_nref(w, ns, d, u);
+    pruvo_xml_spec::interp::itemreach::lemma_element_nref(w, ns, d, u);
     assert(all_read(x, ok, u)) by {
-        assert forall|y: int| 0 <= y < u.len() && pruvo_spec::interp::treeitems::is_nm(#[trigger] u[y]) implies has_any(x, u[y]) && ok(u[y]) by {
+        assert forall|y: int| 0 <= y < u.len() && pruvo_xml_spec::interp::treeitems::is_nm(#[trigger] u[y]) implies has_any(x, u[y]) && ok(u[y]) by {
             let kk = choose|kk: int| 0 <= kk < ns.len() && #[trigger] ns[kk] == (false, u[y]);
             assert(content_reach(x, ns, u[y]));
         }
@@ -707,7 +707,7 @@ pub proof fn lemma_doc_summ(
         crate::dtag::lemma_tp_fold(crate::treesum::nqx(x, p), u, c0, m);
         assert(qi(sa, x0, x, c0) == crate::dtag::tpi(crate::treesum::nqx(x, p), c0));
     }
-    pruvo_spec::interp::entities::lemma_summ_same(fold_ms(qi(sa, x0, x, c0), u), tp(fold_ms(p, ts), c0), sv(o), tcap(c));
+    pruvo_xml_spec::interp::entities::lemma_summ_same(fold_ms(qi(sa, x0, x, c0), u), tp(fold_ms(p, ts), c0), sv(o), tcap(c));
 }
 
 /// What `doc_summ` may cost on an element of length `el`, with `lg` the log of the names, `n` the
@@ -742,7 +742,7 @@ pub fn doc_summ(
     roots: &[usize],
     sp: &[(bool, usize, usize)],
     rs: &[Option<usize>],
-    Ghost(ns): Ghost<Seq<pruvo_spec::interp::refscan::RefT>>,
+    Ghost(ns): Ghost<Seq<pruvo_xml_spec::interp::refscan::RefT>>,
     Ghost(sa): Ghost<bool>,
     Ghost(x0): Ghost<Seq<u32>>,
     Ghost(k): Ghost<nat>,
@@ -758,18 +758,18 @@ pub fn doc_summ(
         crate::rgraph::path_ctx(gr, rts@, g, x, bs),
         crate::rgraph::esum(gr.adj@, gr.adj@.len() as int) <= 2 * crate::rgraph::rw(rts@, rts@.len() as int),
         forall|ns: Seq<RefT>, n: Seq<u32>|
-            #[trigger] pruvo_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) && #[trigger] content_reach(
+            #[trigger] pruvo_xml_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) && #[trigger] content_reach(
                 x,
                 ns,
                 n,
             ) ==> crate::nstree::rt_content(x)(n),
         forall|ns: Seq<RefT>|
-            #[trigger] pruvo_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) ==> crate::norec::norec_all(x, ns),
+            #[trigger] pruvo_xml_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns) ==> crate::norec::norec_all(x, ns),
         forall|j: int| 0 <= j < rts@.len() && #[trigger] rts@[j] is Some ==> rts@[j]->Some_0@.len() + 9 <= l,
         t@.len() <= l,
         walk_base(o@, gs@, ge@, tots@, sums@, c, sa, x0, k, nl, ids@, g, x, bs),
         // The element's roots, found once by `xresult::ref_checks`.
-        pruvo_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns),
+        pruvo_xml_spec::expansion::element_refs()(t@.subrange(b.el_start as int, b.el_end as int), ns),
         crate::rgraph::edges_ok(roots@, ns, g),
         roots@.len() <= b.el_end - b.el_start,
     ensures
@@ -798,7 +798,7 @@ pub fn doc_summ(
     hide(crate::cycles::marked_cycle);
     hide(crate::element::tiles);
     hide(crate::element::tags_atts);
-    hide(pruvo_spec::element::p_element);
+    hide(pruvo_xml_spec::element::p_element);
     hide(ev_seg);
     hide(fold_ms);
     hide(qi);
@@ -844,7 +844,7 @@ pub fn doc_summ(
     proof {
         crate::nstree::lemma_marks_reach(gr, rts@, g, x, bs, ns, roots@, marks@, crate::nstree::rt_content(x));
         assert forall|n2: Seq<u32>| #[trigger] content_reach(x, ns, n2) implies crate::nstree::rt_content(x)(n2) by {}
-        assert forall|jj: int| 0 <= jj < rts@.len() && #[trigger] marks@[crate::rgraph::node(jj, false)] && rts@[jj] is Some implies pruvo_spec::element::p_content()(
+        assert forall|jj: int| 0 <= jj < rts@.len() && #[trigger] marks@[crate::rgraph::node(jj, false)] && rts@[jj] is Some implies pruvo_xml_spec::element::p_content()(
             rts@[jj]->Some_0@,
         ) by {
             assert(crate::nstree::rt_content(x)(g.gnm@[jj]));
@@ -875,7 +875,7 @@ pub fn doc_summ(
     let ghost ok = okd(x, g, ord@, ord@.len() as int);
     proof {
         let qd = ok;
-        assert forall|n2: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_spec::expansion::rt_of(x, n2, r)) implies #[trigger] qd(n2) by {}
+        assert forall|n2: Seq<u32>| !(exists|r: Seq<u32>| #[trigger] pruvo_xml_spec::expansion::rt_of(x, n2, r)) implies #[trigger] qd(n2) by {}
         crate::nstree::lemma_marks_reach(gr, rts@, g, x, bs, ns, roots@, marks@, qd);
         assert forall|jj: int| 0 <= jj < rts@.len() && #[trigger] marks@[crate::rgraph::node(jj, false)] implies qd(g.gnm@[jj]) by {
             reveal(crate::cycles::topo_ok);

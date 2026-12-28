@@ -20,32 +20,32 @@ use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::element::p_element;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::element_refs;
+use pruvo_xml_spec::expansion::element_refs;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{budget_lim, doc_split_raw, exceeds, over};
-use pruvo_spec::interp::entities::flags_of;
+use pruvo_xml_spec::expansion::{budget_lim, doc_split_raw, exceeds, over};
+use pruvo_xml_spec::interp::entities::flags_of;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::entities::{
     all_ok, dflt_p, dflt_upto, doc_part, lemma_exceeds_x, lemma_lim_of, lemma_point_summ,
     lemma_summ_same, lim_of, ok_m, point_m, same_m, x_exceeds,
 };
-use pruvo_spec::interp::measure::{Sx, join_sx};
+use pruvo_xml_spec::interp::measure::{Sx, join_sx};
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{
+use pruvo_xml_spec::interp::measure::{
     caps_of, caps_ok, comb, cv, le_c, lemma_comb_summ, lemma_summ_over, msr, summ_ok, sv,
 };
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::lemma_refs_scan;
+use pruvo_xml_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::lemma_doc_split_unique;
+use pruvo_xml_spec::interp::split::lemma_doc_split_unique;
 #[cfg(verus_only)]
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
+use pruvo_xml_spec::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -147,7 +147,7 @@ pub proof fn lemma_doc_exceeds(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq
     let sa = doc_standalone(s);
     let lb = budget_lim(b);
     let u = ok_m(dtd_read_b(sa, lb, x));
-    pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
+    pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
     assert(p_element()(s.subrange(i, j)));
     assert(all_ok(s, b)) by {
         reveal(all_ok);
@@ -164,7 +164,7 @@ pub proof fn lemma_doc_exceeds(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq
         let (i2, j2, ns2, m) = choose|i2: int, j2: int, ns2: Seq<RefT>, m: (nat, nat, nat)|
             #[trigger] doc_split_raw(s, x2, i2, j2) && #[trigger] element_refs()(s.subrange(i2, j2), ns2) && #[trigger] doc_part(s, x2, ns2, u2)(m)
                 && over(l, m, b);
-        pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
+        pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
         lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
         crate::docroots::lemma_element_refs_unique(s.subrange(i, j), ns, ns2);
         assert(doc_part(s, x, ns, u)(m) && over(l, m, b));
@@ -184,17 +184,17 @@ proof fn lemma_part_summ(s: Seq<u32>, x: Seq<u32>, ns: Seq<RefT>, b: Budget, u: 
         summ_ok(dflt_upto(dtd_roots(doc_standalone(s), x), dtd_roots(doc_standalone(s), x).len() as int), sd, caps_of(b)),
         summ_ok(msr(dtd_text(s, x), ns), se, caps_of(b)),
     ensures
-        summ_ok(doc_part(s, x, ns, u), pruvo_spec::interp::measure::join_o(pruvo_spec::interp::measure::join_o(Some(u), sd, caps_of(b)), se, caps_of(b)), caps_of(b)),
+        summ_ok(doc_part(s, x, ns, u), pruvo_xml_spec::interp::measure::join_o(pruvo_xml_spec::interp::measure::join_o(Some(u), sd, caps_of(b)), se, caps_of(b)), caps_of(b)),
 {
     let cc = caps_of(b);
     let rts = dtd_roots(doc_standalone(s), x);
     let pd = dflt_p(s, x);
     lemma_point_summ(u, cc);
-    reveal(pruvo_spec::expansion::dflt_measures);
+    reveal(pruvo_xml_spec::expansion::dflt_measures);
     assert(same_m(dflt_upto(rts, rts.len() as int), pd));
     lemma_summ_same(dflt_upto(rts, rts.len() as int), pd, sd, cc);
     lemma_comb_summ(point_m(u), pd, Some(u), sd, cc);
-    let sud = pruvo_spec::interp::measure::join_o(Some(u), sd, cc);
+    let sud = pruvo_xml_spec::interp::measure::join_o(Some(u), sd, cc);
     lemma_comb_summ(comb(point_m(u), pd), msr(dtd_text(s, x), ns), sud, se, cc);
 }
 
@@ -219,14 +219,14 @@ pub fn doc_limits(
     requires
         doc_split_raw(s, x, i, j),
         element_refs()(s.subrange(i, j), ns),
-        dtd_read_b(doc_standalone(s), budget_lim(b), x) matches ReadB::Ok(_, _, u2) && u2 == pruvo_spec::interp::params::mv(u),
+        dtd_read_b(doc_standalone(s), budget_lim(b), x) matches ReadB::Ok(_, _, u2) && u2 == pruvo_xml_spec::interp::params::mv(u),
         summ_ok(dflt_upto(dtd_roots(doc_standalone(s), x), dtd_roots(doc_standalone(s), x).len() as int), sv(sd), caps_of(b)),
         le_c(sv(sd), caps_of(b)),
         summ_ok(msr(dtd_text(s, x), ns), sv(se), caps_of(b)),
         le_c(sv(se), caps_of(b)),
     ensures
         forall|l: Limit| #[trigger] lim_of(r.0, l) == exceeds(s, b, l),
-        p_element()(s.subrange(i, j)) ==> summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(s, m), sv(r.1), caps_of(b)),
+        p_element()(s.subrange(i, j)) ==> summ_ok(|m: (nat, nat, nat)| pruvo_xml_spec::expansion::doc_measures(s, m), sv(r.1), caps_of(b)),
         le_c(sv(r.1), caps_of(b)),
 {
     hide(doc_part);
@@ -239,7 +239,7 @@ pub fn doc_limits(
     proof {
         assert(cv(c) == caps_of(b));
         assert(sv(su) == Some(ug));
-        pruvo_spec::interp::params::lemma_dtd_read_b_within(doc_standalone(s), budget_lim(b), x);
+        pruvo_xml_spec::interp::params::lemma_dtd_read_b_within(doc_standalone(s), budget_lim(b), x);
         reveal(dtd_read_b);
         assert(ug.0 <= caps_of(b).0 && ug.1 <= caps_of(b).1 && ug.2 <= caps_of(b).2);
         lemma_part_summ(s, x, ns, b, ug, sv(sd), sv(se));
@@ -261,11 +261,11 @@ pub fn doc_limits(
                 }
             }
             reveal(dtd_read_b);
-            pruvo_spec::interp::entities::lemma_doc_part_all(s, x, i, j, ns, b);
+            pruvo_xml_spec::interp::entities::lemma_doc_part_all(s, x, i, j, ns, b);
             assert(ug == ok_m(dtd_read_b(doc_standalone(s), budget_lim(b), x)));
-            pruvo_spec::interp::measure::lemma_summ_ext(doc_part(s, x, ns, ug), |m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(s, m), sv(tot), caps_of(b));
+            pruvo_xml_spec::interp::measure::lemma_summ_ext(doc_part(s, x, ns, ug), |m: (nat, nat, nat)| pruvo_xml_spec::expansion::doc_measures(s, m), sv(tot), caps_of(b));
         }
-        pruvo_spec::interp::measure::lemma_summ_le_c(doc_part(s, x, ns, ug), sv(tot), caps_of(b));
+        pruvo_xml_spec::interp::measure::lemma_summ_le_c(doc_part(s, x, ns, ug), sv(tot), caps_of(b));
     }
     (fl, tot)
 }

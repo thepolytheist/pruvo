@@ -15,58 +15,60 @@
 //! In both, a `None` costs at most the characters left to read: a parse that meets it fails.
 
 #[cfg(verus_only)]
-use pruvo_spec::cdata::*;
+use pruvo_xml_spec::cdata::*;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::*;
+use pruvo_xml_spec::chardata::*;
 #[cfg(verus_only)]
-use pruvo_spec::chars::p_char;
+use pruvo_xml_spec::chars::p_char;
 #[cfg(verus_only)]
-use pruvo_spec::comment::*;
+use pruvo_xml_spec::comment::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::*;
+use pruvo_xml_spec::common::*;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{entity_value_legal, legal_char_ref, reference_legal};
+use pruvo_xml_spec::expansion::{entity_value_legal, legal_char_ref, reference_legal};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::chars::is_char;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::chars::is_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::comment::{comment_body_ok, lemma_comment_body};
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::interp::comment::{comment_body_ok, lemma_comment_body};
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::common::{
+use pruvo_xml_spec::interp::common::{
     lemma_value_token, lemma_value_token_legal, reference_for, reference_legal_for, starter,
     value_char, value_piece, value_piece_legal,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_ref_no_quote;
+use pruvo_xml_spec::interp::entities::lemma_ref_no_quote;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::contains;
+use pruvo_xml_spec::interp::grammar::contains;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{
+use pruvo_xml_spec::interp::grammar::{
     lemma_delimited, lemma_minus_class_lit, lemma_plus_class, lemma_quoted, lemma_star_class,
     lemma_star_without,
 };
-use pruvo_spec::interp::names::is_name_start_char;
+use pruvo_xml_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::pi::{lemma_pi_content, lemma_pi_middle, lemma_xml_any_case};
+use pruvo_xml_spec::interp::pi::{lemma_pi_content, lemma_pi_middle, lemma_xml_any_case};
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
+use pruvo_xml_spec::interp::references::{
+    lemma_pe_reference_shape, lemma_reference_shape, ref_shape,
+};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, det, det2, lemma_pi_det, lemma_pi_shape, starts};
+use pruvo_xml_spec::interp::unique::{anything, det, det2, lemma_pi_det, lemma_pi_shape, starts};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{
+use pruvo_xml_spec::interp::unique::{
     lemma_literals_det, lemma_nochar_alt, lemma_nochar_class, lemma_nochar_star, nochar,
 };
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 #[cfg(verus_only)]
-use pruvo_spec::pi::*;
+use pruvo_xml_spec::pi::*;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::digit;
+use pruvo_xml_spec::prolog::digit;
 #[cfg(verus_only)]
-use pruvo_spec::references::*;
+use pruvo_xml_spec::references::*;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -142,7 +144,7 @@ pub fn is_name_char(c: u32) -> (r: bool)
     if c < 0x80 {
         (0x61 <= c && c <= 0x7A) || (0x30 <= c && c <= 0x3A) || (0x41 <= c && c <= 0x5A) || c == 0x2D || c == 0x2E || c == 0x5F
     } else {
-        pruvo_spec::interp::names::is_name_char(c)
+        pruvo_xml_spec::interp::names::is_name_char(c)
     }
 }
 

@@ -5,7 +5,7 @@
 //! shares no code with the matcher. The proofs say the matcher is right; this checks the
 //! executable builds and the conversions.
 
-use pruvo_spec::interp::wends::{
+use pruvo_xml_spec::interp::wends::{
     Ends, from_dense, merge_into, w_alt, w_cat, w_cat_opt_class, w_cat_sep, w_cat3, w_class, w_lit,
     w_minus, w_opt, w_plus, w_plus_class, w_star, w_star_class,
 };

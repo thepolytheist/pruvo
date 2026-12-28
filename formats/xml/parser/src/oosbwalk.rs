@@ -42,41 +42,43 @@ use crate::tagnames::{lemma_tag_nm_of, tag_names_of};
 #[cfg(verus_only)]
 use crate::tags::{cl_of, tag_parts};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{att_default_of, tag_names_t};
+use pruvo_xml_spec::defaults::{att_default_of, tag_names_t};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
+use pruvo_xml_spec::defaults::{ref_tags, tag_element_t, tag_element_t_at, tags_at};
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_content, p_element};
+use pruvo_xml_spec::element::{p_content, p_element};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::rt_of;
+use pruvo_xml_spec::expansion::rt_of;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{doc_split_raw, element_refs};
+use pruvo_xml_spec::expansion::{doc_split_raw, element_refs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::itemreach::{content_reach, cr, lemma_element_nref, lemma_reach_closed};
+use pruvo_xml_spec::interp::itemreach::{
+    content_reach, cr, lemma_element_nref, lemma_reach_closed,
+};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::t4a::p_doc_ok;
+use pruvo_xml_spec::interp::t4a::p_doc_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::tracerel::{g_tags, lemma_g_tags_at};
+use pruvo_xml_spec::interp::tracerel::{g_tags, lemma_g_tags_at};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::is_names_content;
+use pruvo_xml_spec::interp::treeitems::is_names_content;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::names_of_content;
+use pruvo_xml_spec::interp::treeitems::names_of_content;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{all_of, gk, lemma_fam_tags, lemma_items_closed, rt_names};
+use pruvo_xml_spec::interp::treeitems::{all_of, gk, lemma_fam_tags, lemma_items_closed, rt_names};
 #[cfg(verus_only)]
-use pruvo_spec::interp::treeitems::{is_nm, lemma_pi_item, lemma_tag_item, own_all};
+use pruvo_xml_spec::interp::treeitems::{is_nm, lemma_pi_item, lemma_tag_item, own_all};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unread::{bad_default, tag_bad};
+use pruvo_xml_spec::interp::unread::{bad_default, tag_bad};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unread::{lemma_unread_b, unread_b};
+use pruvo_xml_spec::interp::unread::{lemma_unread_b, unread_b};
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_roots;
+use pruvo_xml_spec::params::dtd_roots;
 #[cfg(verus_only)]
-use pruvo_spec::params::{doc_standalone, dtd_text};
+use pruvo_xml_spec::params::{doc_standalone, dtd_text};
 use vstd::prelude::*;
 
 verus! {
@@ -172,7 +174,7 @@ pub proof fn lemma_tag_ok_b(
     lemma_tag_bad_link(o, gs, ge, k, sa, x0, t.subrange(i + 1, m), tnames(t, v, lo, hi));
     if !tag_bad(sa, x0, nm0) {
         assert forall|nm: Seq<Seq<u32>>| #[trigger] tag_names_t()(u, nm) implies !tag_bad(sa, x0, nm) by {
-            pruvo_spec::interp::treetags::lemma_tag_names_unique(u, nm, nm0);
+            pruvo_xml_spec::interp::treetags::lemma_tag_names_unique(u, nm, nm0);
         }
     }
 }
@@ -201,9 +203,9 @@ pub proof fn lemma_own_event_p(t: Seq<u32>, ev: Event, p: spec_fn(Seq<u32>) -> b
             if t[ev.start + 1] != 0x23 {
                 crate::nametrace::lemma_ref_kind(u);
                 assert(u[1] == t[ev.start + 1]);
-                pruvo_spec::interp::treeitems::lemma_ref_item(u);
+                pruvo_xml_spec::interp::treeitems::lemma_ref_item(u);
                 let n = t.subrange(ev.start + 1, ev.end - 1);
-                assert(pruvo_spec::expansion::ref_name(u) =~= n);
+                assert(pruvo_xml_spec::expansion::ref_name(u) =~= n);
                 assert(ev_item(t, ev)[0] == n);
             }
         },
@@ -704,7 +706,7 @@ proof fn lemma_unread_b_all(t: Seq<u32>, x0: Seq<u32>, i: int, j: int, f: nat, t
     let sa = doc_standalone(t);
     let p = tag_ok_b(sa, x0);
     assert forall|f2: nat, ts2: Seq<Seq<u32>>| #[trigger] tag_element_t(ref_tags(tags_at(x, f2)))(t.subrange(i, j), ts2) implies ts2 == ts by {
-        pruvo_spec::interp::tagsuniq::lemma_tags_unique(x, f2, f, t.subrange(i, j), ts2, ts);
+        pruvo_xml_spec::interp::tagsuniq::lemma_tags_unique(x, f2, f, t.subrange(i, j), ts2, ts);
     }
     lemma_unread_b(t, x0, i, j, ts);
     if unread_b(t, x0, i, j) {
@@ -748,11 +750,11 @@ pub proof fn lemma_unread_b_own(
     let sa = doc_standalone(t);
     let w = t.subrange(i, j);
     let p = tag_ok_b(sa, x0);
-    let (f, ts) = pruvo_spec::interp::tagsexist::lemma_doc_tags_exist(t, x0, i, j);
+    let (f, ts) = pruvo_xml_spec::interp::tagsexist::lemma_doc_tags_exist(t, x0, i, j);
     lemma_unread_b_all(t, x0, i, j, f, ts);
     let ec = ref_tags(tags_at(o, f));
     let d1 = choose|d: nat| #[trigger] tag_element_t_at(ec, d)(w, ts);
-    pruvo_spec::interp::treetags::lemma_tl_tag_at(ec, d1);
+    pruvo_xml_spec::interp::treetags::lemma_tl_tag_at(ec, d1);
     let fam = |f: nat| tags_at(o, f);
     lemma_fam_tags(o);
     assert(fam(f) == tags_at(o, f));
@@ -775,7 +777,7 @@ pub proof fn lemma_unread_b_own(
             let r = choose|r: Seq<u32>| #[trigger] rt_of(o, n, r);
             assert(rt_names(o)(n) == names_of_content(r));
             assert forall|r2: Seq<u32>| #[trigger] rt_of(o, n, r2) implies r2 == r by {
-                pruvo_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
+                pruvo_xml_spec::interp::entities::lemma_rt_of_unique(o, n, r, r2);
             }
         }
     }

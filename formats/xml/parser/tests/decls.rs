@@ -1,15 +1,15 @@
 //! The parser's declaration recognizers agree with the spec's checkers (`w_external_id` and
-//! `w_entity_decl` of `pruvo_spec::interp::entity_decl`, `w_notation_decl` of
-//! `pruvo_spec::interp::notation`) at every position of hand-picked and generated texts, and at
+//! `w_entity_decl` of `pruvo_xml_spec::interp::entity_decl`, `w_notation_decl` of
+//! `pruvo_xml_spec::interp::notation`) at every position of hand-picked and generated texts, and at
 //! every `<`, `S` and `P` of the W3C suite's documents up to 2 KiB that decode (decision 0018,
 //! section 7).
 
 mod common;
 
-use pruvo_parser::decls::{rec_entity_decl, rec_external_id, rec_notation_decl};
-use pruvo_spec::interp::entity_decl::{w_entity_decl, w_external_id};
-use pruvo_spec::interp::notation::w_notation_decl;
-use pruvo_spec::interp::wends::Ends;
+use pruvo_xml::decls::{rec_entity_decl, rec_external_id, rec_notation_decl};
+use pruvo_xml_spec::interp::entity_decl::{w_entity_decl, w_external_id};
+use pruvo_xml_spec::interp::notation::w_notation_decl;
+use pruvo_xml_spec::interp::wends::Ends;
 
 /// The one end the spec's checker finds from `k`, if any; it never finds two.
 fn the_end(e: &Ends, k: usize, n: usize, what: &str, t: &[u32]) -> Option<usize> {
@@ -152,7 +152,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             for k in 0..t.len() {
                 if t[k] == 0x3C || t[k] == 0x53 || t[k] == 0x50 {
                     agree_at(&t, k);

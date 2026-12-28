@@ -14,21 +14,21 @@ use crate::skeleton::skeleton_ok;
 use crate::xoutcome::XState;
 #[cfg(verus_only)]
 use crate::xoutcome::xstate_ok;
-use pruvo_spec::expansion::Budget;
+use pruvo_xml_spec::expansion::Budget;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::evs as evv;
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::build::evs as evv;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_spec::interp::content::ser_node;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::outcome::outcome_ok;
+use pruvo_xml_spec::interp::outcome::outcome_ok;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::{document_of, nsc_rule_of, spec_document_result};
+use pruvo_xml_spec::outcome::{document_of, nsc_rule_of, spec_document_result};
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawElement, RawNode, doc_tree};
+use pruvo_xml_spec::tree::{RawElement, RawNode, doc_tree};
 use vstd::prelude::*;
 
 verus! {
@@ -93,7 +93,7 @@ pub open spec fn tail_ok(t: Seq<u32>, s0: Seq<u32>, d: Tail) -> bool {
     let w = crate::nsptab::vsz(d.evs, d.evs.len() as int);
     &&& d.ssz >= 0
     &&& (d.ran && d.skel is Some) ==> forall|m: (nat, nat, nat)|
-        #[trigger] pruvo_spec::expansion::dflt_measures(t, crate::skeleton::sub_x(t, crate::skeleton::skel_subset(d.skel->Some_0)), m) ==> d.ssz <= m.2
+        #[trigger] pruvo_xml_spec::expansion::dflt_measures(t, crate::skeleton::sub_x(t, crate::skeleton::skel_subset(d.skel->Some_0)), m) ==> d.ssz <= m.2
     &&& d.ran ==> exists|e: RawElement| #[trigger] doc_tree(s0, e) && d.evs == ser_node(RawNode::Element(e))
     &&& d.ran ==> d.m1 <= w + 1 && d.mu1 <= w + 1
     &&& d.model ==> d.ran && d.m2 <= w + 1 && d.mu2 <= w + 1
@@ -104,19 +104,19 @@ proof fn lemma_nsc_rule(s0: Seq<u32>, e: RawElement)
     requires
         doc_tree(s0, e),
     ensures
-        nsc_rule_of(s0) == pruvo_spec::namespaces::nsc_violation(e),
+        nsc_rule_of(s0) == pruvo_xml_spec::namespaces::nsc_violation(e),
 {
     let e2 = choose|e2: RawElement| #[trigger] doc_tree(s0, e2);
-    pruvo_spec::interp::doctree::lemma_doc_tree_unique(s0, e, e2);
+    pruvo_xml_spec::interp::doctree::lemma_doc_tree_unique(s0, e, e2);
 }
 
 /// The outcome after the cascade: the first namespace constraint the document breaks, else its
 /// model.
-pub open spec fn after_outcome(s0: Seq<u32>) -> pruvo_spec::model::Outcome {
+pub open spec fn after_outcome(s0: Seq<u32>) -> pruvo_xml_spec::model::Outcome {
     if nsc_rule_of(s0) is Some {
-        pruvo_spec::model::Outcome::NotWellFormed(nsc_rule_of(s0)->Some_0)
+        pruvo_xml_spec::model::Outcome::NotWellFormed(nsc_rule_of(s0)->Some_0)
     } else {
-        pruvo_spec::model::Outcome::Accepted(document_of(s0))
+        pruvo_xml_spec::model::Outcome::Accepted(document_of(s0))
     }
 }
 
@@ -128,8 +128,8 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
     requires
         t@ == le_norm(s0),
         pass_ok(t@, b, Upto { stop: None, skel: Some(sk), st: Some(x) }),
-        !pruvo_spec::tree::out_of_scope_unread(s0),
-        pruvo_spec::outcome::ns_qnames(s0),
+        !pruvo_xml_spec::tree::out_of_scope_unread(s0),
+        pruvo_xml_spec::outcome::ns_qnames(s0),
         crate::cascade::upto_limits(s0, b) is None,
         stage_sizes_ok(t@, b, s0),
     ensures
@@ -138,7 +138,7 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         r.2@.skel == Some(sk) && r.2@.st == Some(x),
         r.2@.bud == b,
         r.2@.ran,
-        r.2@.model ==> r.0 is Accepted && r.2@.rs == crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r.0->Accepted_0.root@)),
+        r.2@.model ==> r.0 is Accepted && r.2@.rs == crate::theorems::mevs_size(pruvo_xml_spec::interp::namespaces::mevs(r.0->Accepted_0.root@)),
         !r.2@.model ==> r.2@.rs == 0,
         tail_ok(t@, s0, r.2@),
 {
@@ -148,8 +148,8 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
     hide(doc_tree);
     hide(nsc_rule_of);
     hide(document_of);
-    hide(pruvo_spec::docmodel::doc_model);
-    hide(pruvo_spec::outcome::ns_qnames);
+    hide(pruvo_xml_spec::docmodel::doc_model);
+    hide(pruvo_xml_spec::outcome::ns_qnames);
     hide(tail_cost);
     hide(stage_sizes_ok);
     hide(le_norm);
@@ -160,10 +160,10 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
     hide(crate::nsproc::pk);
     hide(crate::docmodelx::model_cost);
     hide(crate::nsptab::vsz);
-    hide(pruvo_spec::namespaces::nsc_violation);
-    hide(pruvo_spec::namespaces::tree_qnames);
-    hide(pruvo_spec::tree::out_of_scope_unread);
-    hide(pruvo_spec::interp::t4a::p_doc_ok);
+    hide(pruvo_xml_spec::namespaces::nsc_violation);
+    hide(pruvo_xml_spec::namespaces::tree_qnames);
+    hide(pruvo_xml_spec::tree::out_of_scope_unread);
+    hide(pruvo_xml_spec::interp::t4a::p_doc_ok);
     let ghost xv = x;
     let ghost no_tail = Tail {
         skel: Some(sk),
@@ -193,13 +193,13 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
             proof {
                 assert(false);
             }
-            return (OutcomeX::NotWellFormed(pruvo_spec::rules::Rule::P1Document), Ghost(0), Ghost(no_tail));
+            return (OutcomeX::NotWellFormed(pruvo_xml_spec::rules::Rule::P1Document), Ghost(0), Ghost(no_tail));
         },
     };
     let ghost ev = evv(evs@);
     proof {
-        reveal(pruvo_spec::outcome::ns_qnames);
-        assert(pruvo_spec::namespaces::tree_qnames(e));
+        reveal(pruvo_xml_spec::outcome::ns_qnames);
+        assert(pruvo_xml_spec::namespaces::tree_qnames(e));
         assert(ev == ser_node(RawNode::Element(e)));
         assert(evs@.len() == ev.len());
         assert(crate::nsptab::vsz(ev, evs@.len() as int) + 64 < crate::nsuniq::UMAX) by {
@@ -217,12 +217,12 @@ pub fn after_cascade(t: &[u32], sk: Skeleton, b: Budget, x: XState, Ghost(s0): G
         return (OutcomeX::NotWellFormed(rule), Ghost(c1 + ct + c2), Ghost(tl));
     }
     let (d, Ghost(c3), Ghost(m2), Ghost(mu2)) = crate::docmodelx::doc_model_of(t, &sk, evs, &tabs, Ghost(e), Ghost(s0));
-    let ghost rs = crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(d.root@));
+    let ghost rs = crate::theorems::mevs_size(pruvo_xml_spec::interp::namespaces::mevs(d.root@));
     let ghost tl = Tail { skel: Some(sk), st: Some(xv), ssz, bud: b, evs: ev, m1, mu1, m2, mu2, ran: true, model: true, rs };
     proof {
         reveal(document_of);
-        let dm = choose|dd: pruvo_spec::model::Document| #[trigger] pruvo_spec::docmodel::doc_model(s0, dd);
-        assert(pruvo_spec::docmodel::doc_model(s0, dm));
+        let dm = choose|dd: pruvo_xml_spec::model::Document| #[trigger] pruvo_xml_spec::docmodel::doc_model(s0, dd);
+        assert(pruvo_xml_spec::docmodel::doc_model(s0, dm));
     }
     (OutcomeX::Accepted(d), Ghost(c1 + ct + c2 + c3), Ghost(tl))
 }
@@ -246,7 +246,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
         tail_ok(t@, s0, r.3@),
         r.2@.skel is Some ==> crate::cascade::skel_facts(t@, b, r.2@.skel->Some_0, r.2@.st),
         r.3@.ran ==> upto_limits(s0, b) is None,
-        r.3@.model ==> r.0 is Accepted && r.3@.rs == crate::theorems::mevs_size(pruvo_spec::interp::namespaces::mevs(r.0->Accepted_0.root@)),
+        r.3@.model ==> r.0 is Accepted && r.3@.rs == crate::theorems::mevs_size(pruvo_xml_spec::interp::namespaces::mevs(r.0->Accepted_0.root@)),
         !r.3@.model ==> r.3@.rs == 0,
 {
     hide(upto_limits);
@@ -259,8 +259,8 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
     hide(limits_cost);
     hide(stage_sizes_ok);
     hide(le_norm);
-    hide(pruvo_spec::outcome::ns_qnames);
-    hide(pruvo_spec::tree::out_of_scope_unread);
+    hide(pruvo_xml_spec::outcome::ns_qnames);
+    hide(pruvo_xml_spec::tree::out_of_scope_unread);
     proof {
         assert(sizes_ok(t@)) by {
             reveal(stage_sizes_ok);
@@ -302,7 +302,7 @@ pub fn document_x(t: &[u32], b: Budget, Ghost(s0): Ghost<Seq<u32>>) -> (r: (Outc
                 reveal(pass_ok);
                 assert(false);
             }
-            return (OutcomeX::NotWellFormed(pruvo_spec::rules::Rule::P1Document), Ghost(c0), Ghost(upv), Ghost(tl0));
+            return (OutcomeX::NotWellFormed(pruvo_xml_spec::rules::Rule::P1Document), Ghost(c0), Ghost(upv), Ghost(tl0));
         },
     };
     proof {

@@ -20,26 +20,26 @@ use crate::rtchecks::{all_ok, text_ok};
 #[cfg(verus_only)]
 use crate::toproots::tops;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{declared_names, external_def, prolog_declaring, unparsed_def};
+use pruvo_xml_spec::entities::{declared_names, external_def, prolog_declaring, unparsed_def};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     attlist_default_refs, doc_split_raw, element_char_refs, element_refs, int_subset_legal_chars,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::entities::{
     constraint, gdef, gtext, lemma_constraint_x, x_dflt_ok, x_elem_legal, x_legal_values, x_ok,
     x_refs_ok,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::cs_legal;
+use pruvo_xml_spec::interp::refgraph::cs_legal;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{from_roots, node_ok, split_ok, split_ok_where};
+use pruvo_xml_spec::interp::refgraph::{from_roots, node_ok, split_ok, split_ok_where};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::params::{DefaultRoot, doc_standalone, dtd_roots, dtd_text};
+use pruvo_xml_spec::params::{DefaultRoot, doc_standalone, dtd_roots, dtd_text};
 use vstd::prelude::*;
 
 verus! {
@@ -67,14 +67,14 @@ pub proof fn lemma_from_roots(o: Seq<u32>, ns: Seq<RefT>)
 {
     assert forall|a: bool, n: Seq<u32>| #[trigger] from_roots(o, ns, a, n) == root_reach(o, ns, a, n) by {
         if from_roots(o, ns, a, n) {
-            let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] pruvo_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
-            assert(ns[k] == (a, n) || exists|kk: nat| pruvo_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
+            let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] pruvo_xml_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
+            assert(ns[k] == (a, n) || exists|kk: nat| pruvo_xml_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
         }
         if root_reach(o, ns, a, n) {
-            let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (a, n) || exists|kk: nat| pruvo_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
+            let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (a, n) || exists|kk: nat| pruvo_xml_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
             if ns[k] != (a, n) {
-                let kk = choose|kk: nat| pruvo_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk);
-                assert(pruvo_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
+                let kk = choose|kk: nat| pruvo_xml_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk);
+                assert(pruvo_xml_spec::expansion::ref_path(o, ns[k].0, ns[k].1, a, n, kk));
             }
         }
     }
@@ -94,7 +94,7 @@ pub proof fn lemma_split_ok(w: int, o: Seq<u32>, y: Seq<u32>, ns: Seq<RefT>)
     if w == 0 {
         assert(split_ok(w, o, y, ns) == norec_all(o, ns)) by {
             if split_ok(w, o, y, ns) {
-                assert forall|a: bool, n: Seq<u32>, b: bool, k: nat| #[trigger] root_reach(o, ns, a, n) implies !#[trigger] pruvo_spec::expansion::ref_path(o, a, n, b, n, k) by {
+                assert forall|a: bool, n: Seq<u32>, b: bool, k: nat| #[trigger] root_reach(o, ns, a, n) implies !#[trigger] pruvo_xml_spec::expansion::ref_path(o, a, n, b, n, k) by {
                     assert(from_roots(o, ns, a, n));
                     assert(node_ok(w, o, y, a, n));
                 }
@@ -127,7 +127,7 @@ pub proof fn lemma_split_ok(w: int, o: Seq<u32>, y: Seq<u32>, ns: Seq<RefT>)
         let ao = w == 7;
         assert(split_ok(w, o, y, ns) == none_bound(o, ns, def, ao)) by {
             if split_ok(w, o, y, ns) {
-                assert forall|a: bool, n: Seq<u32>| #[trigger] root_reach(o, ns, a, n) && (a || !ao) implies !pruvo_spec::entities::ge_binds(o, n, def) by {
+                assert forall|a: bool, n: Seq<u32>| #[trigger] root_reach(o, ns, a, n) && (a || !ao) implies !pruvo_xml_spec::entities::ge_binds(o, n, def) by {
                     assert(from_roots(o, ns, a, n));
                     assert(node_ok(w, o, y, a, n));
                 }
@@ -210,13 +210,13 @@ pub proof fn lemma_dflt_x(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int)
         assert forall|k: int, ns: Seq<RefT>| 0 <= k < rs.len() && #[trigger] attlist_default_refs()(rs[k].3, ns) implies root_ok(c, rs[k].0, ns) by {
             lemma_split_ok(w, rs[k].0, rs[k].0, ns);
             lemma_root_ok(w, rs[k].0, ns);
-            assert(split_ok_where(w, gdef(w, rs[k]), gdef(w, rs[k]), ns, pruvo_spec::entities::prolog_declaring(x)(s.subrange(0, i)) && rs[k].2));
+            assert(split_ok_where(w, gdef(w, rs[k]), gdef(w, rs[k]), ns, pruvo_xml_spec::entities::prolog_declaring(x)(s.subrange(0, i)) && rs[k].2));
         }
     }
     if roots_ok(c, rs, rs.len() as int) {
         assert forall|i2: int, j2: int, k: int, ns: Seq<RefT>|
             #[trigger] doc_split_raw(s, x, i2, j2) && p_element()(s.subrange(i2, j2)) && 0 <= k < rs.len() && #[trigger] attlist_default_refs()(rs[k].3, ns)
-            implies split_ok_where(w, gdef(w, rs[k]), gdef(w, rs[k]), ns, pruvo_spec::entities::prolog_declaring(x)(s.subrange(0, i2)) && rs[k].2) by {
+            implies split_ok_where(w, gdef(w, rs[k]), gdef(w, rs[k]), ns, pruvo_xml_spec::entities::prolog_declaring(x)(s.subrange(0, i2)) && rs[k].2) by {
             lemma_split_ok(w, rs[k].0, rs[k].0, ns);
             lemma_root_ok(w, rs[k].0, ns);
         }
@@ -241,10 +241,10 @@ pub proof fn lemma_refs_x(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: 
     reveal(x_refs_ok);
     let o = dtd_text(s, x);
     assert(gtext(w, s, x) == o);
-    pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
+    pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
     lemma_split_ok(w, o, x, ns);
     if x_refs_ok(w, s, x) {
-        assert(split_ok_where(w, gtext(w, s, x), x, ns, pruvo_spec::entities::prolog_declaring(x)(s.subrange(0, i))));
+        assert(split_ok_where(w, gtext(w, s, x), x, ns, pruvo_xml_spec::entities::prolog_declaring(x)(s.subrange(0, i))));
     }
     if parser_ok(w, o, ns) {
         assert forall|i2: int, j2: int, ns2: Seq<RefT>|
@@ -253,10 +253,10 @@ pub proof fn lemma_refs_x(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: 
             gtext(w, s, x),
             x,
             ns2,
-            pruvo_spec::entities::prolog_declaring(x)(s.subrange(0, i2)),
+            pruvo_xml_spec::entities::prolog_declaring(x)(s.subrange(0, i2)),
         ) by {
-            pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
-            pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
+            pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
+            pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
             crate::docroots::lemma_element_refs_unique(s.subrange(i, j), ns, ns2);
         }
     }
@@ -297,7 +297,7 @@ pub proof fn lemma_refs_x5(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<Ref
     hide(split_ok);
     reveal(x_refs_ok);
     assert(gtext(5, s, x) == x);
-    pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
+    pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
     lemma_split_ok5(x, ns);
     if x_refs_ok(5, s, x) {
         assert(split_ok_where(5, gtext(5, s, x), x, ns, prolog_declaring(x)(s.subrange(0, i))));
@@ -311,8 +311,8 @@ pub proof fn lemma_refs_x5(s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns: Seq<Ref
             ns2,
             prolog_declaring(x)(s.subrange(0, i2)),
         ) by {
-            pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
-            pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
+            pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
+            pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
             crate::docroots::lemma_element_refs_unique(s.subrange(i, j), ns, ns2);
         }
     }
@@ -398,7 +398,7 @@ pub proof fn lemma_dflt_x5(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
         assert forall|i2: int, j2: int, k: int, ns: Seq<RefT>|
             #[trigger] doc_split_raw(s, x, i2, j2) && p_element()(s.subrange(i2, j2)) && 0 <= k < rs.len() && #[trigger] attlist_default_refs()(rs[k].3, ns)
             implies split_ok_where(5, gdef(5, rs[k]), gdef(5, rs[k]), ns, prolog_declaring(x)(s.subrange(0, i2)) && rs[k].2) by {
-            pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
+            pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
         }
     }
 }
@@ -416,12 +416,12 @@ pub proof fn lemma_legal_x(s: Seq<u32>, x: Seq<u32>, i: int, j: int)
         x_elem_legal(s, x) == forall|cs: Seq<RefT>| #[trigger] element_char_refs()(s.subrange(i, j), cs) ==> cs_legal(cs),
 {
     assert forall|i2: int, j2: int| #[trigger] doc_split_raw(s, x, i2, j2) && p_element()(s.subrange(i2, j2)) implies i2 == i && j2 == j by {
-        pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
+        pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
     }
     if forall|cs: Seq<RefT>| #[trigger] element_char_refs()(s.subrange(i, j), cs) ==> cs_legal(cs) {
         assert forall|i2: int, j2: int, cs: Seq<RefT>| #[trigger] doc_split_raw(s, x, i2, j2) && #[trigger] element_char_refs()(s.subrange(i2, j2), cs) implies cs_legal(cs) by {
-            pruvo_spec::interp::refscan::lemma_char_refs_scan();
-            pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
+            pruvo_xml_spec::interp::refscan::lemma_char_refs_scan();
+            pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x, i2, j2);
         }
     }
 }
@@ -445,19 +445,19 @@ pub proof fn lemma_constraint_at(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: in
             reveal(x_dflt_ok);
             assert forall|i2: int, j2: int| #![trigger doc_split_raw(s, x2, i2, j2)] !(doc_split_raw(s, x2, i2, j2) && p_element()(s.subrange(i2, j2))) by {
                 if doc_split_raw(s, x2, i2, j2) && p_element()(s.subrange(i2, j2)) {
-                    pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
+                    pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
                 }
             }
             assert forall|i2: int, j2: int, ns: Seq<RefT>| #![trigger doc_split_raw(s, x2, i2, j2), element_refs()(s.subrange(i2, j2), ns)] !(doc_split_raw(s, x2, i2, j2) && element_refs()(s.subrange(i2, j2), ns)) by {
                 if doc_split_raw(s, x2, i2, j2) && element_refs()(s.subrange(i2, j2), ns) {
-                    pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
-                    pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
+                    pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i2, j2));
+                    pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
                 }
             }
             assert forall|i2: int, j2: int, cs: Seq<RefT>| #![trigger doc_split_raw(s, x2, i2, j2), element_char_refs()(s.subrange(i2, j2), cs)] !(doc_split_raw(s, x2, i2, j2) && element_char_refs()(s.subrange(i2, j2), cs)) by {
                 if doc_split_raw(s, x2, i2, j2) && element_char_refs()(s.subrange(i2, j2), cs) {
-                    pruvo_spec::interp::refscan::lemma_char_refs_scan();
-                    pruvo_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
+                    pruvo_xml_spec::interp::refscan::lemma_char_refs_scan();
+                    pruvo_xml_spec::interp::split::lemma_doc_split_unique(s, x, i, j, x2, i2, j2);
                 }
             }
         }
@@ -501,7 +501,7 @@ pub proof fn lemma_parts_ok(w: int, s: Seq<u32>, x: Seq<u32>, i: int, j: int, ns
     hide(x_elem_legal);
     hide(parser_ok);
     hide(roots_ok);
-    pruvo_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
+    pruvo_xml_spec::interp::refscan::lemma_element_refs_iff(s.subrange(i, j));
     lemma_constraint_at(w, s, x, i, j);
     reveal(x_ok);
     if w == 5 {

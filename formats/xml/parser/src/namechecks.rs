@@ -19,13 +19,13 @@ use crate::rgraph::RGraph;
 #[cfg(verus_only)]
 use crate::rgraph::{edges_ok, node, path_ctx};
 #[cfg(verus_only)]
-use pruvo_spec::entities::ge_binds;
+use pruvo_xml_spec::entities::ge_binds;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::grammar::Lang;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::reach_from;
+use pruvo_xml_spec::interp::refgraph::reach_from;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 use vstd::prelude::*;
 
 verus! {

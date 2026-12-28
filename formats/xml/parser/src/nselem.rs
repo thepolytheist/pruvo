@@ -28,22 +28,22 @@ use crate::nsname::{lemma_name_subs, lemma_nl_of, name_sub, nl_of};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::element_decl::*;
+use pruvo_xml_spec::element_decl::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::nsnames::{lemma_cp_name, lemma_reference_name};
+use pruvo_xml_spec::interp::nsnames::{lemma_cp_name, lemma_reference_name};
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar, p_name_start_char};
+use pruvo_xml_spec::names::{name_char, p_name_grammar, p_name_start_char};
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::ns_p_qname;
+use pruvo_xml_spec::namespaces::ns_p_qname;
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::{children_n, content_spec_n, cp_n, element_decl_n, mixed_n};
+use pruvo_xml_spec::nsnames::{children_n, content_spec_n, cp_n, element_decl_n, mixed_n};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -164,7 +164,7 @@ pub proof fn lemma_cs_n_at(q: Lang, t: Seq<u32>, m: int, b0: int, e: int)
                 let y = lemma_mid(cp_n(q), rem(q, seq![0u8]), t, b0, e);
                 assert(t.subrange(b0, y)[0] == t[b0]);
                 assert(!p_name_start_char(0x23)) by {
-                    reveal(pruvo_spec::names::p_name_start_char);
+                    reveal(pruvo_xml_spec::names::p_name_start_char);
                 }
             }
         } else if b0 + 7 <= e && t.subrange(b0, b0 + 7) == str("#PCDATA") {
@@ -219,9 +219,9 @@ pub fn cs_names(u: &[u32], mm: usize) -> (r: (bool, Ghost<nat>))
                     lemma_cat_lit(str(")*"), close_gt_l(), w, 0, w.len() as int);
                     assert(w.subrange(0, 2)[0] == w[0]);
                     crate::decls::lemma_name_class();
-                    assert(!pruvo_spec::names::p_name_char(0x29)) by {
-                        reveal(pruvo_spec::names::p_name_char);
-                        reveal(pruvo_spec::names::p_name_start_char);
+                    assert(!pruvo_xml_spec::names::p_name_char(0x29)) by {
+                        reveal(pruvo_xml_spec::names::p_name_char);
+                        reveal(pruvo_xml_spec::names::p_name_start_char);
                     }
                 }
             }

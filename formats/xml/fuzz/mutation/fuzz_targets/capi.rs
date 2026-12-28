@@ -9,12 +9,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pruvo_xml::capi::access::*;
-use pruvo_xml::capi::alloc::xmlFree;
-use pruvo_xml::capi::error::xmlGetLastError;
-use pruvo_xml::capi::free::xmlFreeDoc;
-use pruvo_xml::capi::read::{xmlDocGetRootElement, xmlReadMemory};
-use pruvo_xml::capi::types::*;
+use pruvo_xml_ffi::capi::access::*;
+use pruvo_xml_ffi::capi::alloc::xmlFree;
+use pruvo_xml_ffi::capi::error::xmlGetLastError;
+use pruvo_xml_ffi::capi::free::xmlFreeDoc;
+use pruvo_xml_ffi::capi::read::{xmlDocGetRootElement, xmlReadMemory};
+use pruvo_xml_ffi::capi::types::*;
 use std::os::raw::c_int;
 use std::ptr::null;
 

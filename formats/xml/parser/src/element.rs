@@ -16,39 +16,41 @@ use crate::tags::{cl_of, lemma_tile_grow, tag_parts};
 use crate::tags::{closer, lemma_tag_at, lemma_tag_forms, tag_found, tag_of, tail_of};
 use crate::tags::{rec_etag, rec_tag};
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::{not_lt_amp, p_char_data};
+use pruvo_xml_spec::chardata::{not_lt_amp, p_char_data};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::element::{content_with, element_at, element_with, p_content, p_element, p_etag};
+use pruvo_xml_spec::element::{
+    content_with, element_at, element_with, p_content, p_element, p_etag,
+};
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::chars::is_char;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::chars::is_char;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{
+use pruvo_xml_spec::interp::content::{
     elem_like, item_with, lemma_char_data_run, lemma_element_at_det, lemma_item_starts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::element::lemma_element_fixpoint;
+use pruvo_xml_spec::interp::element::lemma_element_fixpoint;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_cat_assoc;
+use pruvo_xml_spec::interp::grammar::lemma_cat_assoc;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_cat_lit_left;
-use pruvo_spec::interp::names::is_name_start_char;
+use pruvo_xml_spec::interp::grammar::lemma_cat_lit_left;
+use pruvo_xml_spec::interp::names::is_name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::names::name_start_char;
+use pruvo_xml_spec::names::name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::p_reference;
+use pruvo_xml_spec::references::p_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -274,7 +276,7 @@ pub proof fn lemma_etag_starts(t: Seq<u32>)
 {
     reveal_strlit("</");
     assert(str("</") =~= seq![0x3Cu32, 0x2F]);
-    lemma_cat_lit_left(str("</"), cat(pruvo_spec::names::p_name_grammar(), cat(opt(pruvo_spec::common::p_s()), lit(str(">")))), t);
+    lemma_cat_lit_left(str("</"), cat(pruvo_xml_spec::names::p_name_grammar(), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">")))), t);
     assert(t.subrange(0, 2)[0] == t[0] && t.subrange(0, 2)[1] == t[1]);
 }
 
@@ -727,7 +729,7 @@ proof fn lemma_tag_nonempty(t: Seq<u32>, k: int, j: int)
         j > k,
 {
     reveal_strlit("<");
-    lemma_cat_lit_left(str("<"), cat(pruvo_spec::names::p_name_grammar(), cat(star(cat(pruvo_spec::common::p_s(), pruvo_spec::element::p_attribute())), cat(opt(pruvo_spec::common::p_s()), lit(str(">"))))), t.subrange(k, j));
+    lemma_cat_lit_left(str("<"), cat(pruvo_xml_spec::names::p_name_grammar(), cat(star(cat(pruvo_xml_spec::common::p_s(), pruvo_xml_spec::element::p_attribute())), cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">"))))), t.subrange(k, j));
 }
 
 // --- Which item starts where ---------------------------------------------------------------------
@@ -1141,13 +1143,13 @@ fn etag_event(t: &[u32], k: usize, j: usize) -> (r: (Event, Ghost<nat>))
         r.0.kind == Kind::ETag,
         r.1@ <= 2 * (j - k) + 2,
 {
-    let ghost rest = cat(opt(pruvo_spec::common::p_s()), lit(str(">")));
+    let ghost rest = cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">")));
     proof {
         reveal_strlit("</");
         assert(str("</") =~= seq![0x3Cu32, 0x2F]);
         crate::seq::lemma_cat_lit(str("</"), cat(p_name_grammar(), rest), t@, k as int, j as int);
         let q0 = lemma_mid(p_name_grammar(), rest, t@, k + 2, j as int);
-        pruvo_spec::interp::names::lemma_name_grammar(t@.subrange(k + 2, q0));
+        pruvo_xml_spec::interp::names::lemma_name_grammar(t@.subrange(k + 2, q0));
         lemma_etag_name(t@, k as int, j as int, q0);
     }
     let (nm, Ghost(c)) = rec_name(t, k + 2);
@@ -1177,23 +1179,23 @@ proof fn lemma_etag_name(t: Seq<u32>, k: int, j: int, q: int)
         0 <= k,
         k + 2 <= q <= j <= t.len(),
         p_name_grammar()(t.subrange(k + 2, q)),
-        cat(opt(pruvo_spec::common::p_s()), lit(str(">")))(t.subrange(q, j)),
+        cat(opt(pruvo_xml_spec::common::p_s()), lit(str(">")))(t.subrange(q, j)),
     ensures
         k + 2 < q,
         longest_run(name_char(), t, k + 3, q),
 {
     let w = t.subrange(k + 2, q);
-    pruvo_spec::interp::names::lemma_name_grammar(w);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(w);
     assert forall|p: int| k + 3 <= p < q implies name_char()(#[trigger] t[p]) by {
         assert(w[p - k - 2] == t[p]);
     }
     reveal_strlit(">");
     assert(str(">") =~= seq![0x3Eu32]);
     let z = t.subrange(q, j);
-    let g = lemma_mid(opt(pruvo_spec::common::p_s()), lit(str(">")), t, q, j);
+    let g = lemma_mid(opt(pruvo_xml_spec::common::p_s()), lit(str(">")), t, q, j);
     crate::decls::lemma_name_class();
     if g > q {
-        pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), t.subrange(q, g));
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), t.subrange(q, g));
         assert(t.subrange(q, g)[0] == t[q]);
     } else {
         assert(t.subrange(g, j)[0] == t[q]);

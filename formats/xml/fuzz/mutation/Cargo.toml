@@ -3,7 +3,7 @@
 # library's (`preload`, decision 0024), which links the pinned libxml2 (`build.rs`).
 # Outside the workspace (the empty `[workspace]` below), with its own nightly toolchain.
 [package]
-name = "pruvo-fuzz-mutation"
+name = "pruvo-xml-fuzz-mutation"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -13,11 +13,11 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "=0.4.10"
-pruvo-spec = { path = "../../spec" }
+pruvo-xml-spec = { path = "../../spec" }
 # The system allocator, so AddressSanitizer sees every allocation (decision 0030).
-pruvo-ffi = { path = "../../ffi", default-features = false }
-pruvo-ffi-core = { path = "../../ffi/core" }
-pruvo-preload = { path = "../../preload" }
+pruvo-xml-ffi = { path = "../../ffi", default-features = false }
+pruvo-xml-ffi-core = { path = "../../ffi/core" }
+pruvo-xml-preload = { path = "../../preload" }
 
 [[bin]]
 name = "bytes"

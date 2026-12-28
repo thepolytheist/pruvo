@@ -54,21 +54,21 @@ use crate::sortnames::wrange;
 #[cfg(verus_only)]
 use crate::sortnames::{clog, sort_bound};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{external_def, unparsed_def};
+use pruvo_xml_spec::entities::{external_def, unparsed_def};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::attlist_default_refs;
+use pruvo_xml_spec::expansion::attlist_default_refs;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
+use pruvo_xml_spec::interp::dfltlegal::{decls, lemma_decls_atoms};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::graph_ok;
+use pruvo_xml_spec::interp::refgraph::graph_ok;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{ipath, reach_from};
-use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::refgraph::{ipath, reach_from};
+use pruvo_xml_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{Sc, lemma_attlist_default_refs_scan, sc_view, scan};
+use pruvo_xml_spec::interp::refscan::{Sc, lemma_attlist_default_refs_scan, sc_view, scan};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 

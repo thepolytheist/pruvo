@@ -9,11 +9,11 @@
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::Event as TEvent;
+use pruvo_xml_spec::interp::content::Event as TEvent;
 #[cfg(verus_only)]
-use pruvo_spec::interp::wsim::{esum, waf, wdf};
+use pruvo_xml_spec::interp::wsim::{esum, waf, wdf};
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -154,7 +154,7 @@ pub proof fn lemma_acost_le(m: nat, a: Seq<RawAttribute>, k: int, g: nat)
 /// A start event's weight: its element type's length after the first character, one, and its
 /// attributes'.
 pub open spec fn sw(n: Seq<u32>, a: Seq<RawAttribute>) -> nat {
-    pruvo_spec::interp::wsim::nl(n) + 1 + crate::nsptab::avsz(a, a.len() as int)
+    pruvo_xml_spec::interp::wsim::nl(n) + 1 + crate::nsptab::avsz(a, a.len() as int)
 }
 
 /// **A start tag's namespace constraints** (`nsstart::tag_cost`, with the attributes' count and
@@ -253,7 +253,7 @@ pub proof fn lemma_ptag_le(m: nat, mu: nat, n: Seq<u32>, a: Seq<RawAttribute>, g
 /// A start event's weight is its spec weight (`wsim::wa` and `wsim::wd`).
 pub proof fn lemma_sw(n: Seq<u32>, a: Seq<RawAttribute>)
     ensures
-        sw(n, a) == pruvo_spec::interp::wsim::wa(TEvent::Start(n, a)) + pruvo_spec::interp::wsim::wd(TEvent::Start(n, a)),
+        sw(n, a) == pruvo_xml_spec::interp::wsim::wa(TEvent::Start(n, a)) + pruvo_xml_spec::interp::wsim::wd(TEvent::Start(n, a)),
 {
     crate::sizes::lemma_avsz(a, a.len() as int);
 }
@@ -289,12 +289,12 @@ pub proof fn lemma_wk_le(m: nat, mu: nat, e: Seq<TEvent>, i: int, g: nat)
         let ev = e[i - 1];
         let p = e.subrange(0, i - 1);
         assert(e.subrange(0, i) =~= p + seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_cat(waf(), p, seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_cat(wdf(), p, seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_one(waf(), ev);
-        pruvo_spec::interp::wsim::lemma_esum_one(wdf(), ev);
+        pruvo_xml_spec::interp::wsim::lemma_esum_cat(waf(), p, seq![ev]);
+        pruvo_xml_spec::interp::wsim::lemma_esum_cat(wdf(), p, seq![ev]);
+        pruvo_xml_spec::interp::wsim::lemma_esum_one(waf(), ev);
+        pruvo_xml_spec::interp::wsim::lemma_esum_one(wdf(), ev);
         let w0 = esum(waf(), p) + esum(wdf(), p);
-        let w1 = pruvo_spec::interp::wsim::wa(ev) + pruvo_spec::interp::wsim::wd(ev);
+        let w1 = pruvo_xml_spec::interp::wsim::wa(ev) + pruvo_xml_spec::interp::wsim::wd(ev);
         match ev {
             TEvent::Start(n, a) => {
                 assert(clog(a.len() as nat) <= g);
@@ -334,12 +334,12 @@ pub proof fn lemma_pk_le(m: nat, mu: nat, e: Seq<TEvent>, i: int, g: nat)
         let ev = e[i - 1];
         let p = e.subrange(0, i - 1);
         assert(e.subrange(0, i) =~= p + seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_cat(waf(), p, seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_cat(wdf(), p, seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_one(waf(), ev);
-        pruvo_spec::interp::wsim::lemma_esum_one(wdf(), ev);
+        pruvo_xml_spec::interp::wsim::lemma_esum_cat(waf(), p, seq![ev]);
+        pruvo_xml_spec::interp::wsim::lemma_esum_cat(wdf(), p, seq![ev]);
+        pruvo_xml_spec::interp::wsim::lemma_esum_one(waf(), ev);
+        pruvo_xml_spec::interp::wsim::lemma_esum_one(wdf(), ev);
         let w0 = esum(waf(), p) + esum(wdf(), p);
-        let w1 = pruvo_spec::interp::wsim::wa(ev) + pruvo_spec::interp::wsim::wd(ev);
+        let w1 = pruvo_xml_spec::interp::wsim::wa(ev) + pruvo_xml_spec::interp::wsim::wd(ev);
         match ev {
             TEvent::Start(n, a) => {
                 lemma_ptag_le(m, mu, n, a, g);
@@ -413,14 +413,14 @@ pub open spec fn ns_cost(t: Seq<u32>, d: crate::docresult::Tail) -> int {
 /// `3000 (W + |t| + rs + 41) (clog(W + 41) + 1)`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
-pub proof fn lemma_ns_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, d: crate::docresult::Tail)
+pub proof fn lemma_ns_le(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, d: crate::docresult::Tail)
     requires
         crate::cascade::upto_limits(s0, b) is None,
-        crate::docresult::tail_ok(pruvo_spec::normalize::le_norm(s0), s0, d),
+        crate::docresult::tail_ok(pruvo_xml_spec::normalize::le_norm(s0), s0, d),
         d.ran,
     ensures
         ({
-            let t = pruvo_spec::normalize::le_norm(s0);
+            let t = pruvo_xml_spec::normalize::le_norm(s0);
             let wb = 3 * t.len() + 3 * b.max_size;
             ns_cost(t, d) <= 3000 * ((wb + t.len() + d.rs + 41) * (clog((wb + 41) as nat) + 1))
         }),
@@ -429,14 +429,14 @@ pub proof fn lemma_ns_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, d: crat
     hide(crate::nsx::wk);
     hide(crate::nsproc::pk);
     hide(crate::cascade::upto_limits);
-    hide(pruvo_spec::tree::doc_tree);
+    hide(pruvo_xml_spec::tree::doc_tree);
     hide(esum);
-    let t = pruvo_spec::normalize::le_norm(s0);
+    let t = pruvo_xml_spec::normalize::le_norm(s0);
     let wb = 3 * t.len() + 3 * b.max_size;
     let ev = d.evs;
     let n = ev.len() as int;
-    let e = choose|e: pruvo_spec::tree::RawElement| #[trigger] pruvo_spec::tree::doc_tree(s0, e) && d.evs == pruvo_spec::interp::content::ser_node(
-        pruvo_spec::tree::RawNode::Element(e),
+    let e = choose|e: pruvo_xml_spec::tree::RawElement| #[trigger] pruvo_xml_spec::tree::doc_tree(s0, e) && d.evs == pruvo_xml_spec::interp::content::ser_node(
+        pruvo_xml_spec::tree::RawNode::Element(e),
     );
     crate::sizes::lemma_ev_weight(s0, b, e, ev);
     let we = esum(waf(), ev) + esum(wdf(), ev);

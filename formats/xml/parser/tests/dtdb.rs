@@ -6,12 +6,12 @@
 
 mod common;
 
-use pruvo_parser::document::rec_document;
-use pruvo_parser::dtdb::dtd_b_result;
-use pruvo_spec::expansion::{Budget, ExpansionResult};
-use pruvo_spec::interp::entities::check_expansion;
-use pruvo_spec::interp::params::ReadBX;
-use pruvo_spec::model::Limit;
+use pruvo_xml::document::rec_document;
+use pruvo_xml::dtdb::dtd_b_result;
+use pruvo_xml_spec::expansion::{Budget, ExpansionResult};
+use pruvo_xml_spec::interp::entities::check_expansion;
+use pruvo_xml_spec::interp::params::ReadBX;
+use pruvo_xml_spec::model::Limit;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()
@@ -78,7 +78,7 @@ fn budget(l: (u64, u64, u64)) -> Budget {
 fn hand_picked() {
     use ExpansionResult::*;
     use Limit::*;
-    use pruvo_spec::rules::Rule::*;
+    use pruvo_xml_spec::rules::Rule::*;
     // Each document with the outcome under each of `BUDGETS`, `None` where the reading succeeds.
     let cases: [(&str, [Option<ExpansionResult>; 5]); 8] = [
         ("<a/>", [None, None, None, None, None]),
@@ -163,8 +163,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut decided) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             for l in [BUDGETS[2], BUDGETS[4]] {
                 if let Some(d) = agree(&t, budget(l)) {
                     seen += 1;

@@ -8,33 +8,33 @@
 #[cfg(verus_only)]
 use crate::seq::{lemma_cat_sub, sub_lang};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_decl_sep, p_int_subset};
+use pruvo_xml_spec::dtd::{p_decl_sep, p_int_subset};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{entity_def_and, ge_decl_def, ge_decl_named};
+use pruvo_xml_spec::entities::{entity_def_and, ge_decl_def, ge_decl_named};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_binds, int_subset_without_ge};
+use pruvo_xml_spec::entities::{ge_binds, int_subset_without_ge};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{lemma_atoms_cat, lemma_atoms_star};
+use pruvo_xml_spec::interp::bind::{lemma_atoms_cat, lemma_atoms_star};
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{lemma_mid, lemma_star_concat};
+use pruvo_xml_spec::interp::entities::{lemma_mid, lemma_star_concat};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::space_atom;
+use pruvo_xml_spec::interp::unique::space_atom;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{atoms_ok, lemma_aligned, lemma_atom, lemma_atom_bounds};
+use pruvo_xml_spec::interp::unique::{atoms_ok, lemma_aligned, lemma_atom, lemma_atom_bounds};
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::params::any_text;
+use pruvo_xml_spec::params::any_text;
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -106,7 +106,7 @@ pub proof fn lemma_gdd(n: Seq<u32>, def: Lang, w: Seq<u32>)
     lemma_cat_sub(l, l, cat(p_s(), cat(ln, cat(p_s(), cat(ee, tail)))), cat(p_s(), cat(ln, cat(p_s(), cat(e, tail)))));
     if ge_decl_named(n)(w) {
         crate::entnames::lemma_ge_named_markup(n, w);
-        pruvo_spec::interp::unique::lemma_markupdecl_lt(w);
+        pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(w);
     }
 }
 
@@ -380,13 +380,13 @@ pub proof fn lemma_no_peref(x: Seq<u32>, b: Seq<int>, k: int, i: int, m: int)
 {
     lemma_atom(x, b, k);
     lemma_atom_bounds(x, b, k);
-    pruvo_spec::interp::references::lemma_pe_reference_shape(x.subrange(i, m));
+    pruvo_xml_spec::interp::references::lemma_pe_reference_shape(x.subrange(i, m));
     assert(x.subrange(i, m)[0] == x[i]);
     if b[k] == i {
         assert(k + 1 < b.len());
         lemma_atom_bounds(x, b, k + 1);
         if p_markupdecl()(x.subrange(b[k], b[k + 1])) {
-            pruvo_spec::interp::unique::lemma_markupdecl_lt(x.subrange(b[k], b[k + 1]));
+            pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(x.subrange(b[k], b[k + 1]));
             assert(x.subrange(b[k], b[k + 1])[0] == x[i]);
         } else {
             assert(space()(x[i]));
@@ -439,9 +439,9 @@ pub proof fn lemma_walk_isub(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int, n
         }
         assert(ms(w));
         lemma_star_one(ms, w);
-        let k1 = pruvo_spec::interp::unique::lemma_walk_to(x, b, k, i, e);
+        let k1 = pruvo_xml_spec::interp::unique::lemma_walk_to(x, b, k, i, e);
         assert(x.subrange(0, i) + w =~= x.subrange(0, e));
-        pruvo_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
+        pruvo_xml_spec::interp::ends::lemma_star_append(ms, x.subrange(0, i), w);
         let k2 = lemma_walk_isub(x, b, k1, e, p, n);
         assert forall|j: int| i <= j < e implies !#[trigger] ge_decl_at(x, n, j, p_entity_def()) by {
             if ge_decl_at(x, n, j, p_entity_def()) {
@@ -450,7 +450,7 @@ pub proof fn lemma_walk_isub(x: Seq<u32>, b: Seq<int>, k: int, i: int, p: int, n
                 let e2 = choose|e2: int| j < e2 <= x.len() && p_markupdecl()(x.subrange(j, e2)) && #[trigger] ge_decl_named(n)(x.subrange(j, e2));
                 if p_s()(w) {
                     reveal(p_s);
-                    pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+                    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
                     assert(w[j - i] == x[j]);
                     assert(space()(x[j]));
                     assert(false);
@@ -500,13 +500,13 @@ pub proof fn lemma_atoms_in(x: Seq<u32>, b: Seq<int>, k1: int, k2: int, a: Lang)
         let w = x.subrange(b[k2 - 1], b[k2]);
         if !p_markupdecl()(w) {
             assert(space_atom(x, b[k2 - 1], b[k2]));
-            pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
             assert forall|q: int| 0 <= q < w.len() implies space()(#[trigger] w[q]) by {
                 assert(w[q] == x[b[k2 - 1] + q]);
             }
         }
         assert(alt(a, p_decl_sep())(w));
-        pruvo_spec::interp::ends::lemma_star_append(alt(a, p_decl_sep()), x.subrange(b[k1], b[k2 - 1]), w);
+        pruvo_xml_spec::interp::ends::lemma_star_append(alt(a, p_decl_sep()), x.subrange(b[k1], b[k2 - 1]), w);
         assert(x.subrange(b[k1], b[k2 - 1]) + w =~= x.subrange(b[k1], b[k2]));
     }
 }

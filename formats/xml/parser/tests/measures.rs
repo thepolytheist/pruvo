@@ -7,19 +7,19 @@
 
 mod common;
 
-use pruvo_parser::bind::{RdX, bind_read};
-use pruvo_parser::cycles::topo_order;
-use pruvo_parser::gerts::{ge_names, ge_rts};
-use pruvo_parser::measures::{roots_summ, summaries};
-use pruvo_parser::reach::reach_marks;
-use pruvo_parser::rgraph::{build_graph, span_nodes};
-use pruvo_parser::rtrefs::scan_p;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::entities::internal_entities_of;
-use pruvo_spec::interp::measure::{Sx, split_summary};
-use pruvo_spec::interp::params::{ReadBX, dtd_read_bx};
-use pruvo_spec::interp::refgraph::tables_of;
-use pruvo_spec::interp::refscan::{ScX, element_refs_of};
+use pruvo_xml::bind::{RdX, bind_read};
+use pruvo_xml::cycles::topo_order;
+use pruvo_xml::gerts::{ge_names, ge_rts};
+use pruvo_xml::measures::{roots_summ, summaries};
+use pruvo_xml::reach::reach_marks;
+use pruvo_xml::rgraph::{build_graph, span_nodes};
+use pruvo_xml::rtrefs::scan_p;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::entities::internal_entities_of;
+use pruvo_xml_spec::interp::measure::{Sx, split_summary};
+use pruvo_xml_spec::interp::params::{ReadBX, dtd_read_bx};
+use pruvo_xml_spec::interp::refgraph::tables_of;
+use pruvo_xml_spec::interp::refscan::{ScX, element_refs_of};
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -42,9 +42,9 @@ const BUDGETS: [Budget; 2] = [
 /// Ours and the spec's summaries for the document `t` under each budget; `None` when it is not a
 /// document, the reading of its internal subset fails, or the element reaches a cycle.
 fn both(t: &[u32]) -> Option<Vec<(Sx, Sx)>> {
-    let (s, _) = pruvo_parser::document::rec_document(t);
+    let (s, _) = pruvo_xml::document::rec_document(t);
     let s = s?;
-    let sa = s.xml_end > 0 && pruvo_parser::entexempt::xml_standalone(t, s.xml_end).0;
+    let sa = s.xml_end > 0 && pruvo_xml::entexempt::xml_standalone(t, s.xml_end).0;
     let x: &[u32] = match s.doctype.as_ref().and_then(|d| d.subset.as_ref()) {
         Some(sub) => &t[sub.start..sub.end],
         None => &[],
@@ -164,8 +164,8 @@ fn w3c_suite() {
     };
     let (mut seen, mut some) = (0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(rs) = agree(&t) {
                 seen += 1;
                 if rs.iter().any(|r| matches!(r, Some(m) if m.1 > 0)) {

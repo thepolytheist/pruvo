@@ -15,35 +15,35 @@
 #[cfg(verus_only)]
 use crate::gebinds::{ge_declares, ge_first};
 #[cfg(verus_only)]
-use pruvo_spec::document::p_document;
+use pruvo_xml_spec::document::p_document;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::encoding::bytes_chars;
+use pruvo_xml_spec::encoding::bytes_chars;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{Budget, attlist_default_refs, budget_lim, rt_of, rt_refs};
+use pruvo_xml_spec::expansion::{Budget, attlist_default_refs, budget_lim, rt_of, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{ipd_of, ipd_rt};
+use pruvo_xml_spec::interp::fuel::{ipd_of, ipd_rt};
 #[cfg(verus_only)]
-use pruvo_spec::interp::namespaces::{MEvent, ser_mnode};
+use pruvo_xml_spec::interp::namespaces::{MEvent, ser_mnode};
 #[cfg(verus_only)]
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::outcome::outcome_ok;
+use pruvo_xml_spec::interp::outcome::outcome_ok;
 #[cfg(verus_only)]
-use pruvo_spec::model::{
+use pruvo_xml_spec::model::{
     Attribute, Document, Misc, Name, NamespaceBinding, Node, Outcome, XmlDeclaration,
 };
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::{spec_bytes_result, subset_of};
+use pruvo_xml_spec::outcome::{spec_bytes_result, subset_of};
 #[cfg(verus_only)]
-use pruvo_spec::params::{DefaultRoot, ReadB, dtd_read_b, dtd_roots};
+use pruvo_xml_spec::params::{DefaultRoot, ReadB, dtd_read_b, dtd_roots};
 #[cfg(verus_only)]
-use pruvo_spec::params::{doc_standalone, first_item};
+use pruvo_xml_spec::params::{doc_standalone, first_item};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {

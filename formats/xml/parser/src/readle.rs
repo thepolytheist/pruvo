@@ -11,15 +11,15 @@
 #[cfg(verus_only)]
 use crate::anorm::mfor;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     combine_measures, measure_at, measure_with, measures_of, rt_of, rt_refs,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{
+use pruvo_xml_spec::interp::refscan::{
     RefT, Ret, Sc, lemma_scan_concat, lemma_scan_one, rf_emits, scan, step,
 };
 #[cfg(verus_only)]
-use pruvo_spec::references::p_entity_ref;
+use pruvo_xml_spec::references::p_entity_ref;
 use vstd::prelude::*;
 
 verus! {
@@ -64,7 +64,7 @@ pub proof fn lemma_le_meas_cat(x: Seq<u32>, a: Seq<RefT>, b: Seq<RefT>, s1: nat,
         }
         assert(mfor(x, f, b, m2));
         assert(ms =~= m1 + m2);
-        pruvo_spec::interp::t4a::lemma_combine_size(m1, m2);
+        pruvo_xml_spec::interp::t4a::lemma_combine_size(m1, m2);
     }
 }
 
@@ -123,7 +123,7 @@ pub proof fn lemma_arefs_ref(u: Seq<u32>, i: int, j: int)
     assert forall|q: int| 0 < q < t.len() - 1 implies #[trigger] t[q] != 0x3B by {
         assert(t[q] == u[q + i]);
     }
-    pruvo_spec::interp::refscan::lemma_scan_ref_text(false, Ret::Atx, t);
+    pruvo_xml_spec::interp::refscan::lemma_scan_ref_text(false, Ret::Atx, t);
     assert(u.subrange(0, j + 1) =~= p + t);
     lemma_scan_concat(false, Sc::Atx, p, t);
 }
@@ -160,18 +160,18 @@ pub proof fn lemma_le_meas_upto(x: Seq<u32>, u: Seq<u32>, i: int, s: nat)
 /// value.
 pub proof fn lemma_value_arefs(v: Seq<u32>)
     requires
-        pruvo_spec::common::p_att_value()(v),
+        pruvo_xml_spec::common::p_att_value()(v),
     ensures
         v.len() >= 2,
         scan(false, Sc::Tag, v).1 == arefs(v.subrange(1, v.len() - 1)),
 {
-    pruvo_spec::interp::refscan::lemma_att_value_refs_scan();
-    let np = pruvo_spec::interp::refscan::np();
-    assert(np == pruvo_spec::expansion::nothing::<RefT>());
+    pruvo_xml_spec::interp::refscan::lemma_att_value_refs_scan();
+    let np = pruvo_xml_spec::interp::refscan::np();
+    assert(np == pruvo_xml_spec::expansion::nothing::<RefT>());
     let ns = scan(false, Sc::Tag, v).1;
-    assert(pruvo_spec::expansion::att_value_t(np, np, pruvo_spec::expansion::name_leaf(true))(v, ns));
-    pruvo_spec::interp::normexists::lemma_value_inside(np, pruvo_spec::expansion::name_leaf(true), v, ns);
-    pruvo_spec::interp::refscan::lemma_refs_scan();
+    assert(pruvo_xml_spec::expansion::att_value_t(np, np, pruvo_xml_spec::expansion::name_leaf(true))(v, ns));
+    pruvo_xml_spec::interp::normexists::lemma_value_inside(np, pruvo_xml_spec::expansion::name_leaf(true), v, ns);
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
     assert(rt_refs(true, v.subrange(1, v.len() - 1), ns));
 }
 
@@ -214,16 +214,16 @@ pub proof fn lemma_decl_rest(y: Seq<u32>, o: Seq<u32>, s: int, p: int, e: int, a
 pub proof fn lemma_ref_le(x: Seq<u32>, t: Seq<u32>, rr: Seq<u32>, sz: nat)
     requires
         p_entity_ref()(t),
-        rt_of(x, pruvo_spec::expansion::ref_name(t), rr),
+        rt_of(x, pruvo_xml_spec::expansion::ref_name(t), rr),
         le_meas(x, arefs(rr), sz),
     ensures
         le_meas(x, arefs(t), rr.len() + sz),
 {
-    let name = pruvo_spec::expansion::ref_name(t);
-    assert(pruvo_spec::references::p_reference()(t));
-    pruvo_spec::interp::refscan::lemma_scan_reference(false, Ret::Atx, t);
+    let name = pruvo_xml_spec::expansion::ref_name(t);
+    assert(pruvo_xml_spec::references::p_reference()(t));
+    pruvo_xml_spec::interp::refscan::lemma_scan_reference(false, Ret::Atx, t);
     assert(arefs(t) == seq![(true, name)]);
-    pruvo_spec::interp::refscan::lemma_refs_scan();
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
     assert forall|f: nat, ms: Seq<(nat, nat, nat)>| #[trigger] mfor(x, f, arefs(t), ms) implies rr.len() + sz <= combine_measures(ms).2 by {
         assert(ms.len() == 1);
         assert(measure_at(x, f)(true, name, ms[0]));
@@ -238,7 +238,7 @@ pub proof fn lemma_ref_le(x: Seq<u32>, t: Seq<u32>, rr: Seq<u32>, sz: nat)
                     mm.1 + 1,
                     mm.2 + r2.len(),
                 );
-            pruvo_spec::interp::entities::lemma_rt_of_unique(x, name, rr, r2);
+            pruvo_xml_spec::interp::entities::lemma_rt_of_unique(x, name, rr, r2);
             assert(ns2 == arefs(rr));
             let ms2 = choose|ms2: Seq<(nat, nat, nat)>|
                 #![trigger combine_measures(ms2)]
@@ -255,23 +255,23 @@ pub proof fn lemma_ref_le(x: Seq<u32>, t: Seq<u32>, rr: Seq<u32>, sz: nat)
 }
 
 /// Every measure of the default values of the root `r` is at least `sz`.
-pub open spec fn root_le(r: pruvo_spec::params::DefaultRoot, sz: nat) -> bool {
-    forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::root_measure(r, m) ==> sz <= m.2
+pub open spec fn root_le(r: pruvo_xml_spec::params::DefaultRoot, sz: nat) -> bool {
+    forall|m: (nat, nat, nat)| #[trigger] pruvo_xml_spec::expansion::root_measure(r, m) ==> sz <= m.2
 }
 
 /// **A declaration's reads within its references' measures are within its root's measures**
 /// (`expansion::root_measure`).
-pub proof fn lemma_root_le(r: pruvo_spec::params::DefaultRoot, sz: nat)
+pub proof fn lemma_root_le(r: pruvo_xml_spec::params::DefaultRoot, sz: nat)
     requires
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         le_meas(r.0, scan(false, Sc::Tag, r.3).1, sz),
     ensures
         root_le(r, sz),
 {
-    pruvo_spec::interp::refscan::lemma_attlist_default_refs_scan();
-    assert forall|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::root_measure(r, m) implies sz <= m.2 by {
+    pruvo_xml_spec::interp::refscan::lemma_attlist_default_refs_scan();
+    assert forall|m: (nat, nat, nat)| #[trigger] pruvo_xml_spec::expansion::root_measure(r, m) implies sz <= m.2 by {
         let (ns, f) = choose|ns: Seq<RefT>, f: nat|
-            #[trigger] pruvo_spec::expansion::attlist_default_refs()(r.3, ns) && #[trigger] measures_of(measure_at(r.0, f), ns, m);
+            #[trigger] pruvo_xml_spec::expansion::attlist_default_refs()(r.3, ns) && #[trigger] measures_of(measure_at(r.0, f), ns, m);
         assert(ns == scan(false, Sc::Tag, r.3).1);
         let ms = choose|ms: Seq<(nat, nat, nat)>|
             #![trigger combine_measures(ms)]
@@ -282,13 +282,13 @@ pub proof fn lemma_root_le(r: pruvo_spec::params::DefaultRoot, sz: nat)
 }
 
 /// **The roots' reads add up within the measures of their default values** (`dflt_measures`).
-pub proof fn lemma_roots_le(rs: Seq<pruvo_spec::params::DefaultRoot>, sums: Seq<nat>, ms: Seq<(nat, nat, nat)>, k: int)
+pub proof fn lemma_roots_le(rs: Seq<pruvo_xml_spec::params::DefaultRoot>, sums: Seq<nat>, ms: Seq<(nat, nat, nat)>, k: int)
     requires
         0 <= k <= rs.len(),
         k <= sums.len(),
         k <= ms.len(),
         forall|i: int| 0 <= i < k ==> root_le(rs[i], #[trigger] sums[i]),
-        forall|i: int| 0 <= i < k ==> pruvo_spec::expansion::root_measure(rs[i], #[trigger] ms[i]),
+        forall|i: int| 0 <= i < k ==> pruvo_xml_spec::expansion::root_measure(rs[i], #[trigger] ms[i]),
     ensures
         crate::firstdef::frange(sums, k) <= combine_measures(ms.subrange(0, k)).2,
     decreases k,
@@ -298,13 +298,13 @@ pub proof fn lemma_roots_le(rs: Seq<pruvo_spec::params::DefaultRoot>, sums: Seq<
         let a = ms.subrange(0, k - 1);
         let b = seq![ms[k - 1]];
         assert(ms.subrange(0, k) =~= a + b);
-        pruvo_spec::interp::t4a::lemma_combine_size(a, b);
+        pruvo_xml_spec::interp::t4a::lemma_combine_size(a, b);
         assert(combine_measures(b) == ms[k - 1]) by {
             reveal_with_fuel(combine_measures, 2);
             assert(b.subrange(1, 1) =~= Seq::<(nat, nat, nat)>::empty());
         }
         assert(root_le(rs[k - 1], sums[k - 1]));
-        assert(pruvo_spec::expansion::root_measure(rs[k - 1], ms[k - 1]));
+        assert(pruvo_xml_spec::expansion::root_measure(rs[k - 1], ms[k - 1]));
     }
 }
 
@@ -335,8 +335,8 @@ pub proof fn lemma_measure_det(x: Seq<u32>, f1: nat, f2: nat, a: bool, n: Seq<u3
                 rt_of(x, n, r) && rt_refs(a, r, ns) && measures_of(measure_at(x, g1), ns, mm) && m1 == (mm.0 + 1, mm.1 + 1, mm.2 + r.len());
             let (r2, ns2, mm2) = choose|r: Seq<u32>, ns: Seq<RefT>, mm: (nat, nat, nat)|
                 rt_of(x, n, r) && rt_refs(a, r, ns) && measures_of(measure_at(x, g2), ns, mm) && m2 == (mm.0 + 1, mm.1 + 1, mm.2 + r.len());
-            pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r1, r2);
-            pruvo_spec::interp::refscan::lemma_refs_scan();
+            pruvo_xml_spec::interp::entities::lemma_rt_of_unique(x, n, r1, r2);
+            pruvo_xml_spec::interp::refscan::lemma_refs_scan();
             assert(ns1 == ns2);
             let ms1 = choose|ms: Seq<(nat, nat, nat)>|
                 #![trigger combine_measures(ms)]
@@ -497,7 +497,7 @@ pub proof fn lemma_mw_unfold(x: Seq<u32>, f: nat, a: bool, n: Seq<u32>, m: (nat,
     assert(measure_at(x, f) == measure_with(x, measure_at(x, f1)));
     let (r2, ns, mm) = choose|r2: Seq<u32>, ns: Seq<RefT>, mm: (nat, nat, nat)|
         rt_of(x, n, r2) && rt_refs(a, r2, ns) && measures_of(measure_at(x, f1), ns, mm) && m == (mm.0 + 1, mm.1 + 1, mm.2 + r2.len());
-    pruvo_spec::interp::entities::lemma_rt_of_unique(x, n, r, r2);
+    pruvo_xml_spec::interp::entities::lemma_rt_of_unique(x, n, r, r2);
     let ms = choose|ms: Seq<(nat, nat, nat)>|
         #![trigger combine_measures(ms)]
         ms.len() == ns.len() && (forall|i: int| 0 <= i < ns.len() ==> measure_at(x, f1)(ns[i].0, ns[i].1, #[trigger] ms[i])) && mm
@@ -538,8 +538,8 @@ pub proof fn lemma_mfor_exists(x: Seq<u32>, ns: Seq<RefT>) -> (r: (nat, Seq<(nat
         assert(has_meas(x, ns[ns.len() - 1].0, ns[ns.len() - 1].1));
         let (f1, m1) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(l.0, l.1, m);
         let f = if f0 >= f1 { f0 } else { f1 };
-        pruvo_spec::interp::measure::lemma_measure_at_mono(x, f0, f);
-        pruvo_spec::interp::measure::lemma_measure_at_mono(x, f1, f);
+        pruvo_xml_spec::interp::measure::lemma_measure_at_mono(x, f0, f);
+        pruvo_xml_spec::interp::measure::lemma_measure_at_mono(x, f1, f);
         let ms = ms0.push(m1);
         assert forall|k: int| 0 <= k < ns.len() implies measure_at(x, f)(ns[k].0, ns[k].1, #[trigger] ms[k]) by {
             if k < p.len() {
@@ -602,7 +602,7 @@ pub proof fn lemma_mw_rt(x: Seq<u32>, n: Seq<u32>, rt: Seq<u32>)
 {
     let (f, m) = choose|f: nat, m: (nat, nat, nat)| #[trigger] measure_at(x, f)(false, n, m);
     let ns = lemma_mw_unfold(x, f, false, n, m, rt);
-    pruvo_spec::interp::refscan::lemma_refs_scan();
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
     assert(ns == scan(false, Sc::Content, rt).1);
 }
 

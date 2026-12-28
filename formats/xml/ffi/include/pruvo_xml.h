@@ -1,5 +1,5 @@
 /*
- * pruvo_xml.h: the functions libpruvo_xml adds to the libxml2 2.15.4 functions it exports
+ * pruvo_xml.h: the functions libpruvo_xml_ffi adds to the libxml2 2.15.4 functions it exports
  * (decision 0023). Include it after <libxml/tree.h> from the pinned libxml2 headers.
  */
 #ifndef PRUVO_XML_H

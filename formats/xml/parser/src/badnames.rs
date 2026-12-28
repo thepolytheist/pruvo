@@ -24,9 +24,9 @@ use crate::sortnames::sort_atts;
 #[cfg(verus_only)]
 use crate::sortnames::{sort_bound, sorted_perm, spans_ok, wrange};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{entity_value_lt, external_def, ge_decl_def, unparsed_def};
+use pruvo_xml_spec::entities::{entity_value_lt, external_def, ge_decl_def, unparsed_def};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 use vstd::prelude::*;
 
 verus! {

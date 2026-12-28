@@ -1,7 +1,7 @@
 //! The declaration tree (`dtree::build_tree`) on hand-picked internal subsets: the nodes' texts,
 //! and the links from each internal parameter-entity declaration to its replacement text.
 
-use pruvo_parser::dtree::build_tree;
+use pruvo_xml::dtree::build_tree;
 
 fn u(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()

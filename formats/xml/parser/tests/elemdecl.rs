@@ -1,13 +1,13 @@
 //! The parser's element-declaration recognizer agrees with the spec's checker
-//! (`is_element_decl` of `pruvo_spec::interp::element_decl`) on hand-picked and generated texts
+//! (`is_element_decl` of `pruvo_xml_spec::interp::element_decl`) on hand-picked and generated texts
 //! and on the W3C suite's documents up to 2 KiB that decode (decision 0018, section 7). A match of
 //! [45] starts with `<!E` and ends with `>`, so the checker is asked from each `<` (each `<!E` in the
 //! suite) about every end just after a `>`; elsewhere both say no by their first character.
 
 mod common;
 
-use pruvo_parser::elemdecl::rec_element_decl;
-use pruvo_spec::interp::element_decl::is_element_decl;
+use pruvo_xml::elemdecl::rec_element_decl;
+use pruvo_xml_spec::interp::element_decl::is_element_decl;
 
 fn agree_at(t: &[u32], k: usize) {
     let ends: Vec<usize> = (k..t.len())
@@ -130,7 +130,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             for k in 0..t.len() {
                 if t[k..].starts_with(&[0x3C, 0x21, 0x45]) {
                     agree_at(&t, k);

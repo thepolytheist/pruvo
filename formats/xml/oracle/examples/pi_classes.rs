@@ -3,7 +3,7 @@
 //! `<index> <pi 0|1>`, where the body is the index written in base 8 over that alphabet
 //! (least significant digit first). Used by `formats/xml/oracle/spike/pi_diff.py`.
 
-use pruvo_spec::interp::pi::is_pi;
+use pruvo_xml_spec::interp::pi::is_pi;
 
 pub const ALPHABET: [char; 8] = ['x', 'M', 'l', 'a', '?', '>', ' ', '\t'];
 const MAX_LEN: u32 = 5;

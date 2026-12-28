@@ -7,7 +7,7 @@
 #[cfg(verus_only)]
 use crate::rgraph::esum;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{
+use pruvo_xml_spec::interp::refgraph::{
     count_true, edge, graph_ok, ipath, lemma_closed_reach, lemma_count_false, lemma_count_le,
     lemma_count_set, lemma_ipath_snoc, reach_from,
 };

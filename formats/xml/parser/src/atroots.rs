@@ -13,37 +13,37 @@ use crate::getab::item_text;
 #[cfg(verus_only)]
 use crate::lex::{cost_ok, one_end};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::markupdecl_without_pe;
+use pruvo_xml_spec::dtd::markupdecl_without_pe;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::atoms;
+use pruvo_xml_spec::interp::bind::atoms;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::lemma_atoms_cat;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::interp::bind::lemma_atoms_cat;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::{
+use pruvo_xml_spec::interp::dfltlegal::{
     decls, lemma_decls_atoms, lemma_decls_cat, lemma_decls_one, lemma_decls_space,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{
+use pruvo_xml_spec::interp::unique::{
     atoms_ok, lemma_aligned, lemma_atom, lemma_atom_bounds, lemma_markupdecl_lt,
 };
 #[cfg(verus_only)]
-use pruvo_spec::params::{
+use pruvo_xml_spec::params::{
     DefaultRoot, Read, ReadB, dtd_read, dtd_read_at, dtd_read_b, dtd_roots, entity_or_attlist_decl,
     first_item, item, pe_binds, pe_rt, pe_rt_of, read_item, read_text, roots_item, roots_text,
 };
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -304,7 +304,7 @@ pub proof fn lemma_list_one(pre: Seq<u32>, it: Seq<u32>, rs: Seq<DefaultRoot>)
             assert(x.subrange(p, e) =~= it);
         } else {
             // White space: no declaration starts in it.
-            pruvo_spec::interp::grammar::lemma_plus_class(space(), it);
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), it);
             assert(x[p] == it[p - pre.len()]);
             assert(false);
         }
@@ -408,10 +408,10 @@ pub proof fn lemma_item_list(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
         reveal(markupdecl_without_pe);
         reveal(p_s);
         if markupdecl_without_pe()(it) {
-            pruvo_spec::interp::fuel::lemma_markupdecl_without_pe(it);
+            pruvo_xml_spec::interp::fuel::lemma_markupdecl_without_pe(it);
         }
         if p_pe_reference()(it) {
-            pruvo_spec::interp::references::lemma_pe_reference_shape(it);
+            pruvo_xml_spec::interp::references::lemma_pe_reference_shape(it);
         }
         assert(markupdecl_without_pe()(it) || p_s()(it));
         assert(it.len() > 0) by {
@@ -419,7 +419,7 @@ pub proof fn lemma_item_list(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
             if markupdecl_without_pe()(it) {
                 lemma_markupdecl_lt(it);
             } else {
-                pruvo_spec::interp::grammar::lemma_plus_class(space(), it);
+                pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), it);
             }
         }
         lemma_decls_one(it);
@@ -459,7 +459,7 @@ pub proof fn lemma_text_list(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>, cut
     let rs = roots_text(f, sa, pre, own, cut, stack, t);
     if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
         let i = first_item(t);
-        pruvo_spec::interp::fuel::lemma_first_item_ok(t);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(t);
         let it = t.subrange(0, i);
         let own2 = if stack.len() == 0 && !p_pe_reference()(it) {
             own + it
@@ -565,7 +565,7 @@ pub proof fn lemma_atoms_decls_from(x: Seq<u32>, b: Seq<int>, k: int)
             assert forall|q: int| 0 <= q < a.len() implies space()(#[trigger] a[q]) by {
                 assert(a[q] == x[b[k] + q]);
             }
-            pruvo_spec::interp::grammar::lemma_plus_class(space(), a);
+            pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), a);
         }
         lemma_decls_one(a);
         lemma_decls_cat(a, x.subrange(b[k + 1], x.len() as int));
@@ -581,7 +581,7 @@ pub proof fn lemma_is_attlist(w: Seq<u32>)
         w.len() > 2,
         p_attlist_decl()(w) == (w[1] == 0x21 && w[2] == 0x41),
 {
-    pruvo_spec::interp::unique::lemma_markupdecl_prefixes();
+    pruvo_xml_spec::interp::unique::lemma_markupdecl_prefixes();
 }
 
 /// In a run, an `AttlistDecl` that starts at `p` ends at one place.
@@ -814,7 +814,7 @@ pub proof fn lemma_decls_tail_space(y: Seq<u32>)
         assert(a[0] == y[0]);
         assert(false);
     }
-    pruvo_spec::interp::grammar::lemma_plus_class(space(), a);
+    pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), a);
     if m == 1 {
         assert(y.subrange(1, y.len() as int) =~= rest);
     } else {
@@ -822,7 +822,7 @@ pub proof fn lemma_decls_tail_space(y: Seq<u32>)
         assert forall|q: int| 0 <= q < a1.len() implies space()(#[trigger] a1[q]) by {
             assert(a1[q] == a[q + 1]);
         }
-        pruvo_spec::interp::grammar::lemma_plus_class(space(), a1);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), a1);
         lemma_decls_one(a1);
         lemma_decls_cat(a1, rest);
         assert(a1 + rest =~= y.subrange(1, y.len() as int));
@@ -848,7 +848,7 @@ pub proof fn lemma_decls_head(y: Seq<u32>) -> (m: int)
     );
     let a = y.subrange(0, m);
     if !p_markupdecl()(a) {
-        pruvo_spec::interp::grammar::lemma_plus_class(space(), a);
+        pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), a);
         assert(a[0] == y[0]);
         assert(false);
     }
@@ -912,7 +912,7 @@ pub fn att_scan(o: &[u32]) -> (r: (Vec<usize>, Vec<usize>, Ghost<nat>))
                 assert(z.subrange(1, z.len() as int) =~= o@.subrange(i + 1, n as int));
                 let w = o@.subrange(i as int, i + 1);
                 assert(w[0] == o@[i as int]);
-                pruvo_spec::interp::grammar::lemma_plus_class(space(), w);
+                pruvo_xml_spec::interp::grammar::lemma_plus_class(space(), w);
                 lemma_att_lt_not(w);
                 let e = Seq::<DefaultRoot>::empty();
                 lemma_list_one(y, w, e);
@@ -1060,6 +1060,7 @@ pub open spec fn droots_ok(ss: Seq<usize>, es: Seq<usize>, sa: bool, x0: Seq<u32
 }
 
 /// What `droots_ok` says of the budgeted reading's output `o`.
+#[verifier::spinoff_prover]
 pub proof fn lemma_droots(ss: Seq<usize>, es: Seq<usize>, o: Seq<u32>, sa: bool, lim: (nat, nat, nat), x0: Seq<u32>)
     requires
         droots_ok(ss, es, sa, x0),
@@ -1076,7 +1077,14 @@ pub proof fn lemma_droots(ss: Seq<usize>, es: Seq<usize>, o: Seq<u32>, sa: bool,
     hide(dtd_read);
     hide(dtd_read_b);
     reveal(droots_ok);
-    pruvo_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+    pruvo_xml_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+    assert(dtd_read(sa, x0)->Ok_0 == o);
+    assert forall|j: int| 0 <= j < ss.len() implies (#[trigger] ss[j]) <= es[j] <= o.len() && dtd_roots(sa, x0)[j].0 == o.subrange(
+        0,
+        ss[j] as int,
+    ) && dtd_roots(sa, x0)[j].3 == o.subrange(ss[j] as int, es[j] as int) by {
+        let at = ss[j];
+    }
 }
 
 /// **The default values' roots of the internal subset `x0`** (`dtd_roots`), from its budgeted
@@ -1100,7 +1108,7 @@ pub fn dtd_roots_of(o: &[u32], Ghost(sa): Ghost<bool>, Ghost(lim): Ghost<(nat, n
     hide(dtd_roots);
     hide(dtd_read);
     proof {
-        pruvo_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
         assert(dtd_read(sa, x0) is Ok && dtd_read(sa, x0)->Ok_0 == o@);
         lemma_dtd_roots_list(sa, x0);
     }

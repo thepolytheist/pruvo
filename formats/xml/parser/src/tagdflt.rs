@@ -14,17 +14,17 @@ use crate::sortnames::{clog, spans_ok};
 #[cfg(verus_only)]
 use crate::tagatts::{find_cost, group_is};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{att_default_of, has_default};
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::defaults::{att_default_of, has_default};
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::{attx, key_lt};
+use pruvo_xml_spec::interp::attrs::{attx, key_lt};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::{att_norm, att_type_of};
+use pruvo_xml_spec::normalize::{att_norm, att_type_of};
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_roots;
-use pruvo_spec::tree::TreeCtx;
+use pruvo_xml_spec::params::dtd_roots;
+use pruvo_xml_spec::tree::TreeCtx;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, default_at, defaulted_att};
+use pruvo_xml_spec::tree::{RawAttribute, default_at, defaulted_att};
 use vstd::prelude::*;
 
 verus! {
@@ -330,7 +330,7 @@ proof fn lemma_entry_att(ctx: TreeCtx, n: Seq<u32>, a: Seq<u32>, w: Option<Vec<u
         #[trigger] att_default_of(ctx.sa, ctx.x0, n, a, kpf.0, v) && default_at(ctx, n, a, kpf.0, kpf.1) && (forall|t: Seq<u32>, w2: Seq<u32>|
             att_type_of(ctx.sa, ctx.x0, n, a, t) && #[trigger] att_norm(rs[kpf.0].0, t, v, w2) ==> (w matches Some(wv) && w2 == wv@)) && (
         w matches Some(wv) ==> forall|t: Seq<u32>| #[trigger] att_type_of(ctx.sa, ctx.x0, n, a, t) ==> att_norm(rs[kpf.0].0, t, v, wv@));
-    let ty = pruvo_spec::interp::attrsexist::lemma_att_type_exists(ctx.sa, ctx.x0, n, a);
+    let ty = pruvo_xml_spec::interp::attrsexist::lemma_att_type_exists(ctx.sa, ctx.x0, n, a);
     assert(att_norm(rs[kpf.0].0, ty, v, d.value));
 }
 
@@ -361,7 +361,7 @@ proof fn lemma_entry_none(ctx: TreeCtx, n: Seq<u32>, sp: Seq<Seq<u32>>, a: Seq<u
                     v2,
                     ds[i].value,
                 );
-            pruvo_spec::interp::attrs::lemma_default_of_unique(ctx.sa, ctx.x0, n, a, kpf.0, v, ks[i], v2);
+            pruvo_xml_spec::interp::attrs::lemma_default_of_unique(ctx.sa, ctx.x0, n, a, kpf.0, v, ks[i], v2);
             assert(att_norm(rs[kpf.0].0, t2, v, ds[i].value));
         }
     }
@@ -396,7 +396,7 @@ pub fn dflt_list(
     requires
         dgroup_ok(o@, ctx, n, sp, ga@, ordl@, mk@, vals@, kp),
     ensures
-        r.0 matches Some(out) ==> out@ == r.1@ && dlist_ok(ctx, n, sp, pruvo_spec::interp::attrs::attxs(out@), r.2@, r.3@),
+        r.0 matches Some(out) ==> out@ == r.1@ && dlist_ok(ctx, n, sp, pruvo_xml_spec::interp::attrs::attxs(out@), r.2@, r.3@),
         r.0 is None ==> forall|ds: Seq<RawAttribute>, ks: Seq<int>, pos: Seq<int>| !#[trigger] dlist_ok(ctx, n, sp, ds, ks, pos),
         r.1@.len() <= ordl@.len(),
         r.4@ <= 2 * ordl@.len() + 1 + 4 * alen(r.1@) + 34 * r.1@.len(),
@@ -415,7 +415,7 @@ pub fn dflt_list(
     let ghost mut ms: vstd::set::Set<int> = vstd::set::Set::<int>::empty();
     proof {
         lemma_mset_finite(mk@);
-        assert(dl_part(ctx, n, sp, pruvo_spec::interp::attrs::attxs(out@), ks, pos)) by {
+        assert(dl_part(ctx, n, sp, pruvo_xml_spec::interp::attrs::attxs(out@), ks, pos)) by {
             reveal(dl_part);
         }
     }
@@ -426,12 +426,12 @@ pub fn dflt_list(
             r <= ordl@.len(),
             out@.len() <= r,
             ks.len() == out@.len() && pos.len() == out@.len() && fs.len() == out@.len(),
-            dl_part(ctx, n, sp, pruvo_spec::interp::attrs::attxs(out@), ks, pos),
+            dl_part(ctx, n, sp, pruvo_xml_spec::interp::attrs::attxs(out@), ks, pos),
             forall|i: int| 0 <= i < out@.len() ==> exists|r2: int| 0 <= r2 < r && #[trigger] fs[i] == ga@[ordl@[r2] as int].end,
             forall|i: int| 0 <= i < out@.len() ==> 0 <= #[trigger] fs[i] < kp.len() && ks[i] == kp[fs[i]].0 && pos[i] == kp[fs[i]].1,
             forall|r2: int|
                 0 <= r2 < r && !#[trigger] mk@[ordl@[r2] as int] ==> exists|i: int|
-                    0 <= i < out@.len() && pruvo_spec::interp::attrs::attxs(out@)[i].name == att_name(o@, ga@[ordl@[r2] as int]),
+                    0 <= i < out@.len() && pruvo_xml_spec::interp::attrs::attxs(out@)[i].name == att_name(o@, ga@[ordl@[r2] as int]),
             0 <= cost <= 2 * r + 1 + 4 * alen(out@) + 34 * out@.len(),
             ms.subset_of(mset(mk@)),
             forall|i: int| #[trigger] ms.contains(i) ==> exists|r2: int| 0 <= r2 < r && ordl@[r2] as int == i,
@@ -464,12 +464,12 @@ pub fn dflt_list(
                             let r2 = choose|r2: int| 0 <= r2 < r && #[trigger] fs[i] == ga@[ordl@[r2] as int].end;
                             assert(ga@[ordl@[r2] as int].end < ga@[ordl@[r as int] as int].end);
                         }
-                        lemma_dl_push(ctx, n, sp, pruvo_spec::interp::attrs::attxs(out0), ks, pos, attx(ra), kpf.0, kpf.1);
+                        lemma_dl_push(ctx, n, sp, pruvo_xml_spec::interp::attrs::attxs(out0), ks, pos, attx(ra), kpf.0, kpf.1);
                         lemma_alen_push(out0, ra);
                     }
                     out.push(ra);
                     proof {
-                        assert(pruvo_spec::interp::attrs::attxs(out@) =~= pruvo_spec::interp::attrs::attxs(out0).push(attx(ra)));
+                        assert(pruvo_xml_spec::interp::attrs::attxs(out@) =~= pruvo_xml_spec::interp::attrs::attxs(out0).push(attx(ra)));
                         let fs0 = fs;
                         ks = ks.push(kpf.0);
                         pos = pos.push(kpf.1);
@@ -486,13 +486,13 @@ pub fn dflt_list(
                         }
                         assert forall|r2: int|
                             0 <= r2 < r + 1 && !#[trigger] mk@[ordl@[r2] as int] implies exists|i: int|
-                                0 <= i < out@.len() && pruvo_spec::interp::attrs::attxs(out@)[i].name == att_name(o@, ga@[ordl@[r2] as int]) by {
+                                0 <= i < out@.len() && pruvo_xml_spec::interp::attrs::attxs(out@)[i].name == att_name(o@, ga@[ordl@[r2] as int]) by {
                             if r2 < r {
                                 let i = choose|i: int|
-                                    0 <= i < out0.len() && pruvo_spec::interp::attrs::attxs(out0)[i].name == att_name(o@, ga@[ordl@[r2] as int]);
-                                assert(pruvo_spec::interp::attrs::attxs(out@)[i] == pruvo_spec::interp::attrs::attxs(out0)[i]);
+                                    0 <= i < out0.len() && pruvo_xml_spec::interp::attrs::attxs(out0)[i].name == att_name(o@, ga@[ordl@[r2] as int]);
+                                assert(pruvo_xml_spec::interp::attrs::attxs(out@)[i] == pruvo_xml_spec::interp::attrs::attxs(out0)[i]);
                             } else {
-                                assert(pruvo_spec::interp::attrs::attxs(out@)[out0.len() as int].name == a);
+                                assert(pruvo_xml_spec::interp::attrs::attxs(out@)[out0.len() as int].name == a);
                             }
                         }
                         cost = cost + c1 + c2 + 2;
@@ -531,7 +531,7 @@ pub fn dflt_list(
     }
     proof {
         reveal(dl_part);
-        let ds = pruvo_spec::interp::attrs::attxs(out@);
+        let ds = pruvo_xml_spec::interp::attrs::attxs(out@);
         assert forall|a: Seq<u32>| has_default(ctx.sa, ctx.x0, n, a) && !sp.contains(a) implies exists|i: int|
             0 <= i < ds.len() && #[trigger] ds[i].name == a by {
             let x = choose|x: int| 0 <= x < ga@.len() && att_name(o@, #[trigger] ga@[x]) == a;

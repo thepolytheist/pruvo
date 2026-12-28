@@ -145,7 +145,7 @@ Plan §6.4, made concrete: Verus and Z3; rustc; vstd and the `assume_specificati
 spec (`formats/xml/spec/src/*.rs`, checked against the W3C text by review and against the reference parsers by
 the ledger); the view functions `outcome_ok` and `doc_ok`, which say what "the same tree" means;
 the honesty of the T4b step counter; the allocator (glibc's `malloc` for the parser's own tests and
-the preload library, mimalloc for `libpruvo_xml` and `pruvo-xmllint`, [decision
+the preload library, mimalloc for `libpruvo_xml_ffi` and `pruvo-xmllint`, [decision
 0030](0030-rust-allocator.md)), and the process abort on allocation failure (allocation size is
 bounded by T4b, availability is not); the FFI shim (Phase 4, unverified, fuzzed); and the harness
 and canonicalizer, for claims made from test runs.
@@ -173,7 +173,7 @@ and canonicalizer, for claims made from test runs.
 
 ## Consequences
 
-- `formats/xml/parser/` depends on `pruvo-spec` and has `src/theorems.rs` with the statements. It has no
+- `formats/xml/parser/` depends on `pruvo-xml-spec` and has `src/theorems.rs` with the statements. It has no
   exec code yet; the next step is the decoder (plan §6.1), proven against `encoding::bytes_chars`.
 - CI gains the crate checks for T1 to T3 when `formats/xml/parser/` gets its first exec function.
 - T4c is a new spec lemma, to add in its own PR.

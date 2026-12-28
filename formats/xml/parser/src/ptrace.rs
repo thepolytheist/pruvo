@@ -4,23 +4,23 @@
 //! tree's own combinators, so their names are used here for the tree's content.
 
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::p_char_data;
+use pruvo_xml_spec::chardata::p_char_data;
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{legal_char_ref, nothing};
+use pruvo_xml_spec::expansion::{legal_char_ref, nothing};
 #[cfg(verus_only)]
-use pruvo_spec::interp::traced::*;
+use pruvo_xml_spec::interp::traced::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
+use pruvo_xml_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::*;
+use pruvo_xml_spec::tree::*;
 use vstd::prelude::*;
 
 verus! {

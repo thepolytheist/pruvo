@@ -13,9 +13,9 @@ use crate::dtdb::dtd_b_state;
 use crate::rtitems::text_legal_vec;
 use crate::skeleton::Skeleton;
 use crate::xoutcome::XState;
-use pruvo_spec::expansion::{Budget, ExpansionResult};
-use pruvo_spec::interp::params::ReadBX;
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::expansion::{Budget, ExpansionResult};
+use pruvo_xml_spec::interp::params::ReadBX;
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 
 #[cfg(verus_only)]
@@ -33,11 +33,11 @@ use crate::xoutcome::xstate_ok;
 #[cfg(verus_only)]
 use crate::xresult::xgraph_ok;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::spec_expansion_result;
+use pruvo_xml_spec::expansion::spec_expansion_result;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_read_b;
+use pruvo_xml_spec::params::dtd_read_b;
 
 verus! {
 
@@ -91,7 +91,7 @@ proof fn lemma_cost(
     let rts = xg.rts@;
     let w = crate::rgraph::rw(rts, rts.len() as int);
     crate::dfltall::lemma_rw_nonneg(rts, rts.len() as int);
-    let rs = pruvo_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
+    let rs = pruvo_xml_spec::params::dtd_roots(d.sa, sub_x(t, skel_subset(s)));
     assert(crate::theorems::roots_with_refs(rs, rs.len() as int) == 0);
     let lg = crate::sortnames::clog(xg.gn.names.v@.len() as nat);
     let el = s.body.el_end - s.body.el_start;
@@ -130,7 +130,7 @@ proof fn lemma_el(t: Seq<u32>, s: Skeleton)
         no_doctype(t, s),
     ensures
         s.body.el_start <= s.body.el_end <= t.len(),
-        pruvo_spec::element::p_element()(t.subrange(s.body.el_start as int, s.body.el_end as int)),
+        pruvo_xml_spec::element::p_element()(t.subrange(s.body.el_start as int, s.body.el_end as int)),
         skeleton_ok(t, s),
         crate::element::tiles(t, s.body.events@, s.body.el_start as int, s.body.el_end as int),
         s.doctype is None,
@@ -142,20 +142,20 @@ proof fn lemma_el(t: Seq<u32>, s: Skeleton)
 /// the document is exempt (`ex`), or every reference of the document element `ns` names a
 /// predefined entity (`decl`), by `entexempt::lemma_wfc_ed` and `refsin::lemma_element_in_refs`.
 #[verifier::spinoff_prover]
-proof fn lemma_ed_nd(t: Seq<u32>, s: Skeleton, ns: Seq<pruvo_spec::interp::refscan::RefT>, ex: bool, decl: bool)
+proof fn lemma_ed_nd(t: Seq<u32>, s: Skeleton, ns: Seq<pruvo_xml_spec::interp::refscan::RefT>, ex: bool, decl: bool)
     requires
         no_doctype(t, s),
-        pruvo_spec::expansion::element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
+        pruvo_xml_spec::expansion::element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
         ex == (!crate::entexempt::skel_sa(t, s) && !crate::entexempt::skel_dg(t, s)),
         decl == nd_ok(5, t, s, ns),
     ensures
-        (ex || decl) == pruvo_spec::entities::wfc_entity_declared()(t),
+        (ex || decl) == pruvo_xml_spec::entities::wfc_entity_declared()(t),
 {
-    hide(pruvo_spec::entities::element_in);
-    hide(pruvo_spec::entities::wfc_entity_declared);
-    hide(pruvo_spec::expansion::element_refs);
-    hide(pruvo_spec::grammar::cat);
-    hide(pruvo_spec::grammar::star);
+    hide(pruvo_xml_spec::entities::element_in);
+    hide(pruvo_xml_spec::entities::wfc_entity_declared);
+    hide(pruvo_xml_spec::expansion::element_refs);
+    hide(pruvo_xml_spec::grammar::cat);
+    hide(pruvo_xml_spec::grammar::star);
     hide(skeleton_ok);
     let e = Seq::<u32>::empty();
     assert(skeleton_ok(t, s)) by {
@@ -163,20 +163,20 @@ proof fn lemma_ed_nd(t: Seq<u32>, s: Skeleton, ns: Seq<pruvo_spec::interp::refsc
     }
     crate::entexempt::lemma_wfc_ed(t, s);
     crate::nodtd::lemma_sub_x_empty(t, s);
-    let dn = pruvo_spec::entities::declared_names(e);
+    let dn = pruvo_xml_spec::entities::declared_names(e);
     crate::refsin::lemma_element_in_refs(dn, t.subrange(s.body.el_start as int, s.body.el_end as int), ns);
-    assert forall|n: Seq<u32>| #[trigger] dn(n) == pruvo_spec::entities::predefined_entity(n) by {
-        crate::nodtd::lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+    assert forall|n: Seq<u32>| #[trigger] dn(n) == pruvo_xml_spec::entities::predefined_entity(n) by {
+        crate::nodtd::lemma_empty_declares_none(n, pruvo_xml_spec::entities::unparsed_def());
     }
     reveal(nd_ok);
     if crate::refsin::pok(dn, ns) {
-        assert forall|k: int| 0 <= k < ns.len() implies pruvo_spec::entities::predefined_entity(#[trigger] ns[k].1) by {
+        assert forall|k: int| 0 <= k < ns.len() implies pruvo_xml_spec::entities::predefined_entity(#[trigger] ns[k].1) by {
             assert(dn(ns[k].1));
         }
     }
     if nd_ok(5, t, s, ns) {
         assert forall|k: int| 0 <= k < ns.len() implies #[trigger] dn(ns[k].1) by {
-            assert(pruvo_spec::entities::predefined_entity(ns[k].1));
+            assert(pruvo_xml_spec::entities::predefined_entity(ns[k].1));
         }
     }
     assert(crate::refsin::pok(dn, ns) == nd_ok(5, t, s, ns));
@@ -198,7 +198,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         r.3@ <= crate::xcost::xr_bound(t@, *s, b),
         r.0 is WithinBudget ==> r.1 is Some,
         r.1 matches Some(x) ==> xstate_ok(t@, *s, b, x),
-        r.2 matches Some(ed) ==> ed == pruvo_spec::entities::wfc_entity_declared()(t@),
+        r.2 matches Some(ed) ==> ed == pruvo_xml_spec::entities::wfc_entity_declared()(t@),
         r.0 is WithinBudget ==> r.2 is Some,
 {
     hide(spec_expansion_result);
@@ -209,10 +209,10 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
     hide(dtdb_cost);
     hide(no_doctype);
     hide(skeleton_ok);
-    hide(pruvo_spec::element::p_element);
-    hide(pruvo_spec::expansion::element_refs);
-    hide(pruvo_spec::grammar::cat);
-    hide(pruvo_spec::grammar::star);
+    hide(pruvo_xml_spec::element::p_element);
+    hide(pruvo_xml_spec::expansion::element_refs);
+    hide(pruvo_xml_spec::grammar::cat);
+    hide(pruvo_xml_spec::grammar::star);
     hide(crate::xresult::decl_cost);
     hide(crate::xresult::graph_cost);
     hide(crate::xoutcome::limits_cost);
@@ -259,7 +259,7 @@ pub fn nodtd_expansion(t: &[u32], s: &Skeleton, b: Budget) -> (r: (ExpansionResu
         }
         lemma_tv0(t@, *s, b, o@, &d);
         crate::nodtd::lemma_sub_x_empty(t@, *s);
-        reveal(pruvo_spec::expansion::element_refs);
+        reveal(pruvo_xml_spec::expansion::element_refs);
         crate::docroots::lemma_element_refs_unique(t@.subrange(i as int, j as int), ns, ns2);
         assert(crate::xresult::xroots_ok(t@, *s, &d, &xg)) by {
             reveal(crate::xresult::xroots_ok);

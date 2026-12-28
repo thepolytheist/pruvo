@@ -19,30 +19,30 @@ use crate::rgraph::{names_ok, tab_ok};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_declared_in, predefined_entity};
+use pruvo_xml_spec::entities::{ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     att_text_char, char_of_ref, legal_char_ref, predefined_char, ref_name, rt_of,
 };
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::normalize::{
+use pruvo_xml_spec::interp::normalize::{
     agree, item_l, lemma_first_char, lemma_first_ref, lemma_nl_agree, lemma_no_semicolon,
     lemma_piece_l, lemma_piece_s, lemma_ref_piece, nl_at, nl_with,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{Sc, scan};
+use pruvo_xml_spec::interp::refscan::{Sc, scan};
 #[cfg(verus_only)]
-use pruvo_spec::interp::traced::*;
+use pruvo_xml_spec::interp::traced::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::{att_char, norm_leaf};
+use pruvo_xml_spec::normalize::{att_char, norm_leaf};
 #[cfg(verus_only)]
-use pruvo_spec::references::{char_ref_value, p_char_ref, p_entity_ref};
+use pruvo_xml_spec::references::{char_ref_value, p_char_ref, p_entity_ref};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -144,7 +144,7 @@ pub fn entity_ref_x(t: &[u32]) -> (r: (bool, Ghost<nat>))
         reveal_strlit(";");
         assert(str("&") =~= seq![0x26u32]);
         assert(str(";") =~= seq![0x3Bu32]);
-        pruvo_spec::interp::grammar::lemma_delimited(str("&"), pruvo_spec::names::p_name_grammar(), str(";"), t@);
+        pruvo_xml_spec::interp::grammar::lemma_delimited(str("&"), pruvo_xml_spec::names::p_name_grammar(), str(";"), t@);
         assert(t@.subrange(0, 1) =~= str("&"));
         assert(t@.subrange(n - 1, n as int) =~= str(";"));
     }
@@ -161,10 +161,10 @@ pub fn entity_ref_x(t: &[u32]) -> (r: (bool, Ghost<nat>))
                 (true, Ghost((c + n + 1) as nat))
             } else {
                 proof {
-                    assert(!pruvo_spec::names::p_name_grammar()(name@)) by {
-                        pruvo_spec::interp::names::lemma_name_grammar(name@);
-                        if pruvo_spec::names::p_name_grammar()(name@) {
-                            assert(pruvo_spec::names::p_name_char(name@[j as int]));
+                    assert(!pruvo_xml_spec::names::p_name_grammar()(name@)) by {
+                        pruvo_xml_spec::interp::names::lemma_name_grammar(name@);
+                        if pruvo_xml_spec::names::p_name_grammar()(name@) {
+                            assert(pruvo_xml_spec::names::p_name_char(name@[j as int]));
                         }
                     }
                 }
@@ -173,7 +173,7 @@ pub fn entity_ref_x(t: &[u32]) -> (r: (bool, Ghost<nat>))
         },
         None => {
             proof {
-                assert(!pruvo_spec::names::p_name_grammar()(name@.subrange(0, name@.len() as int)));
+                assert(!pruvo_xml_spec::names::p_name_grammar()(name@.subrange(0, name@.len() as int)));
             }
             (false, Ghost((c + n + 1) as nat))
         },
@@ -194,22 +194,22 @@ pub type RMeas = (Seq<RefT>, Seq<(nat, nat, nat)>);
 /// One piece of `expansion::att_text_t` traced to its references (`rt_refs(true, ..)`).
 pub open spec fn bpiece() -> Traced<RefT> {
     t_alt(
-        t_lang(class(att_text_char()), pruvo_spec::expansion::nothing()),
-        pruvo_spec::expansion::reference_t(pruvo_spec::expansion::nothing(), pruvo_spec::expansion::name_leaf(true)),
+        t_lang(class(att_text_char()), pruvo_xml_spec::expansion::nothing()),
+        pruvo_xml_spec::expansion::reference_t(pruvo_xml_spec::expansion::nothing(), pruvo_xml_spec::expansion::name_leaf(true)),
     )
 }
 
 /// `ms` holds a measure of each reference of `ns` at depth `f` over `x` (`expansion::measure_at`).
 pub open spec fn mfor(x: Seq<u32>, f: nat, ns: Seq<RefT>, ms: Seq<(nat, nat, nat)>) -> bool {
     &&& ms.len() == ns.len()
-    &&& forall|k: int| 0 <= k < ns.len() ==> pruvo_spec::expansion::measure_at(x, f)(ns[k].0, ns[k].1, #[trigger] ms[k])
+    &&& forall|k: int| 0 <= k < ns.len() ==> pruvo_xml_spec::expansion::measure_at(x, f)(ns[k].0, ns[k].1, #[trigger] ms[k])
 }
 
 /// What a read reports of its references: their trace, a measure of each, and that the measures'
 /// sizes add up to `sz`.
 pub open spec fn rmeas(x: Seq<u32>, f: nat, ns: Seq<RefT>, ms: Seq<(nat, nat, nat)>, sz: nat) -> bool {
     &&& mfor(x, f, ns, ms)
-    &&& pruvo_spec::expansion::combine_measures(ms).2 == sz
+    &&& pruvo_xml_spec::expansion::combine_measures(ms).2 == sz
 }
 
 /// **What the reference `t` appends, as a piece of `item_l(nl_at(x, f))`**, if anything
@@ -304,21 +304,21 @@ pub fn ref_into(
                         }
                         let ghost o0 = out@;
                         let (ok, Ghost(sz), Ghost(c2), Ghost(nm2)) = norm_into(rr.as_slice(), f - 1, out, nl, ids, g, rts, Ghost(x), Ghost(bs));
-                        let ghost m1 = pruvo_spec::expansion::combine_measures(nm2.1);
+                        let ghost m1 = pruvo_xml_spec::expansion::combine_measures(nm2.1);
                         let ghost mm: (nat, nat, nat) = (m1.0 + 1, m1.1 + 1, m1.2 + rr@.len());
                         proof {
                             if ok {
-                                assert(pruvo_spec::expansion::rt_refs(true, rr@, nm2.0));
-                                assert(pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(x, f1), nm2.0, m1));
-                                assert(pruvo_spec::expansion::measure_at(x, f as nat) == pruvo_spec::expansion::measure_with(
+                                assert(pruvo_xml_spec::expansion::rt_refs(true, rr@, nm2.0));
+                                assert(pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(x, f1), nm2.0, m1));
+                                assert(pruvo_xml_spec::expansion::measure_at(x, f as nat) == pruvo_xml_spec::expansion::measure_with(
                                     x,
-                                    pruvo_spec::expansion::measure_at(x, f1),
+                                    pruvo_xml_spec::expansion::measure_at(x, f1),
                                 ));
-                                assert(pruvo_spec::expansion::measure_at(x, f as nat)(true, name, mm));
-                                assert(pruvo_spec::expansion::name_leaf(true)(t@, seq![(true, name)]));
+                                assert(pruvo_xml_spec::expansion::measure_at(x, f as nat)(true, name, mm));
+                                assert(pruvo_xml_spec::expansion::name_leaf(true)(t@, seq![(true, name)]));
                                 assert(bpiece()(t@, seq![(true, name)]));
-                                assert(pruvo_spec::expansion::combine_measures(seq![mm]) == mm) by {
-                                    reveal_with_fuel(pruvo_spec::expansion::combine_measures, 2);
+                                assert(pruvo_xml_spec::expansion::combine_measures(seq![mm]) == mm) by {
+                                    reveal_with_fuel(pruvo_xml_spec::expansion::combine_measures, 2);
                                 }
                             }
                             if ok {
@@ -333,7 +333,7 @@ pub fn ref_into(
                                         lemma_piece_s(inner, t@, oo);
                                         assert(inner(name, oo));
                                         let r2 = choose|r2: Seq<u32>| rt_of(x, name, r2) && in_t_star(item_l(nl_at(x, f1)), r2, oo);
-                                        pruvo_spec::interp::entities::lemma_rt_of_unique(x, name, rr@, r2);
+                                        pruvo_xml_spec::interp::entities::lemma_rt_of_unique(x, name, rr@, r2);
                                     }
                                 }
                             }
@@ -383,11 +383,11 @@ pub fn ref_into(
                             assert(norm_leaf(inner)(t@, seq![pc]));
                             assert(a(t@, seq![pc]));
                             assert(appended(out@, o0, seq![pc]));
-                            assert(pruvo_spec::expansion::measure_at(x, f as nat)(true, name, (0nat, 0nat, 0nat)));
-                            assert(pruvo_spec::expansion::name_leaf(true)(t@, seq![(true, name)]));
+                            assert(pruvo_xml_spec::expansion::measure_at(x, f as nat)(true, name, (0nat, 0nat, 0nat)));
+                            assert(pruvo_xml_spec::expansion::name_leaf(true)(t@, seq![(true, name)]));
                             assert(bpiece()(t@, seq![(true, name)]));
-                            assert(pruvo_spec::expansion::combine_measures(seq![(0nat, 0nat, 0nat)]) == (0nat, 0nat, 0nat)) by {
-                                reveal_with_fuel(pruvo_spec::expansion::combine_measures, 2);
+                            assert(pruvo_xml_spec::expansion::combine_measures(seq![(0nat, 0nat, 0nat)]) == (0nat, 0nat, 0nat)) by {
+                                reveal_with_fuel(pruvo_xml_spec::expansion::combine_measures, 2);
                             }
                         }
                         (true, Ghost(0), Ghost(c0 + c1 + n as nat + 3), Ghost((seq![(true, name)], seq![(0nat, 0nat, 0nat)])))
@@ -421,7 +421,7 @@ pub fn ref_into(
                     assert(a(t@, seq![ch]));
                     assert(appended(out@, o0, seq![ch]));
                     assert(bpiece()(t@, Seq::<RefT>::empty()));
-                    assert(pruvo_spec::expansion::combine_measures(Seq::<(nat, nat, nat)>::empty()) == (0nat, 0nat, 0nat));
+                    assert(pruvo_xml_spec::expansion::combine_measures(Seq::<(nat, nat, nat)>::empty()) == (0nat, 0nat, 0nat));
                 }
                 (true, Ghost(0), Ghost(c0 + c1 + 2), Ghost((Seq::empty(), Seq::empty())))
             },
@@ -526,7 +526,7 @@ pub fn norm_into(
     let ghost mut rms: Seq<(nat, nat, nat)> = Seq::empty();
     proof {
         assert(u@.subrange(0, 0) =~= Seq::<u32>::empty());
-        assert(pruvo_spec::expansion::combine_measures(rms) == (0nat, 0nat, 0nat));
+        assert(pruvo_xml_spec::expansion::combine_measures(rms) == (0nat, 0nat, 0nat));
         crate::readle::lemma_arefs_start(x, u@);
     }
     while i < u.len()
@@ -563,7 +563,7 @@ pub fn norm_into(
             proof {
                 lemma_first_char(inner, u@, i as int);
             }
-            if !(pruvo_spec::interp::chars::is_char(ch) && ch != 0x3C) {
+            if !(pruvo_xml_spec::interp::chars::is_char(ch) && ch != 0x3C) {
                 proof {
                     lemma_t_scan_stuck(a, u@, i as int, acc);
                     crate::readle::lemma_le_meas_upto(x, u@, i as int, sz);
@@ -597,7 +597,7 @@ pub fn norm_into(
                 let tt = u@.subrange(i as int, i + 1);
                 assert(class(att_text_char())(tt));
                 assert(bpiece()(tt, Seq::<RefT>::empty()));
-                pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, tt, Seq::<RefT>::empty());
+                pruvo_xml_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, tt, Seq::<RefT>::empty());
                 crate::readle::lemma_arefs_char(u@, i as int);
                 assert(u@.subrange(0, i as int) + tt =~= u@.subrange(0, i + 1));
                 assert(rns + Seq::<RefT>::empty() =~= rns);
@@ -662,13 +662,13 @@ pub fn norm_into(
                 lemma_norm_cost(rate, u@.len() as int, i as int, j as int, sz as int, st as int, cr as int, cost);
                 let l = j + 1 - i;
                 cost = cost + (j - i) + l + cr + 1;
-                pruvo_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, t@, tm.0);
+                pruvo_xml_spec::interp::traced::lemma_t_star_append(bpiece(), u@.subrange(0, i as int), rns, t@, tm.0);
                 crate::readle::lemma_arefs_ref(u@, i as int, j as int);
                 crate::readle::lemma_le_meas_cat(x, crate::readle::arefs(u@.subrange(0, i as int)), crate::readle::arefs(t@), sz, st);
                 assert(u@.subrange(0, i as int) + t@ =~= u@.subrange(0, j + 1));
                 crate::treesum::lemma_combine_cat(rms, tm.1);
                 let rms2 = rms + tm.1;
-                assert forall|k: int| 0 <= k < (rns + tm.0).len() implies pruvo_spec::expansion::measure_at(x, f as nat)(
+                assert forall|k: int| 0 <= k < (rns + tm.0).len() implies pruvo_xml_spec::expansion::measure_at(x, f as nat)(
                     (rns + tm.0)[k].0,
                     (rns + tm.0)[k].1,
                     #[trigger] rms2[k],
@@ -698,7 +698,7 @@ pub fn norm_into(
 /// `normalize::att_collapse` (§3.3.3, last paragraph), with at most `3 * |o| + 1` steps.
 pub fn collapse_x(o: &[u32]) -> (r: (Vec<u32>, Ghost<nat>))
     ensures
-        r.0@ == pruvo_spec::normalize::att_collapse(o@),
+        r.0@ == pruvo_xml_spec::normalize::att_collapse(o@),
         r.1@ <= 3 * o@.len() + 1,
 {
     let mut out: Vec<u32> = Vec::new();
@@ -707,18 +707,18 @@ pub fn collapse_x(o: &[u32]) -> (r: (Vec<u32>, Ghost<nat>))
     let mut i: usize = 0;
     proof {
         assert(o@.subrange(0, o@.len() as int) =~= o@);
-        assert(out@ + pruvo_spec::normalize::collapse_from(o@, false, false) =~= pruvo_spec::normalize::att_collapse(o@));
+        assert(out@ + pruvo_xml_spec::normalize::collapse_from(o@, false, false) =~= pruvo_xml_spec::normalize::att_collapse(o@));
     }
     while i < o.len()
         invariant
             i <= o@.len(),
-            out@ + pruvo_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap)
-                == pruvo_spec::normalize::att_collapse(o@),
+            out@ + pruvo_xml_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap)
+                == pruvo_xml_spec::normalize::att_collapse(o@),
         decreases o@.len() - i,
     {
         let ghost o0 = out@;
         proof {
-            pruvo_spec::interp::normalize::lemma_collapse_step(o@, i as int, started, gap);
+            pruvo_xml_spec::interp::normalize::lemma_collapse_step(o@, i as int, started, gap);
         }
         if o[i] == 0x20 {
             gap = started;
@@ -740,11 +740,11 @@ pub fn collapse_x(o: &[u32]) -> (r: (Vec<u32>, Ghost<nat>))
                 }
             }
         }
-        assert(out@ + pruvo_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap)
-            =~= pruvo_spec::normalize::att_collapse(o@));
+        assert(out@ + pruvo_xml_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap)
+            =~= pruvo_xml_spec::normalize::att_collapse(o@));
     }
     proof {
-        assert(out@ =~= out@ + pruvo_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap));
+        assert(out@ =~= out@ + pruvo_xml_spec::normalize::collapse_from(o@.subrange(i as int, o@.len() as int), started, gap));
     }
     (out, Ghost((3 * o@.len() + 1) as nat))
 }
@@ -765,11 +765,11 @@ pub proof fn lemma_covers(nl: &Names, ids: Seq<usize>, g: &GeTab, rts: Seq<Optio
     requires
         nctx(nl, ids, g, rts, x, bs),
     ensures
-        pruvo_spec::interp::treefuel::covers_x(x, all_names(g)),
+        pruvo_xml_spec::interp::treefuel::covers_x(x, all_names(g)),
         all_names(g).len() == fa_of(g),
 {
     let all = all_names(g);
-    assert forall|n: Seq<u32>| #[trigger] pruvo_spec::interp::treefuel::can_norm(x, n) implies all.contains(n) by {
+    assert forall|n: Seq<u32>| #[trigger] pruvo_xml_spec::interp::treefuel::can_norm(x, n) implies all.contains(n) by {
         if exists|r: Seq<u32>| rt_of(x, n, r) {
             if !crate::gebinds::ge_declares(x, n) {
                 crate::measures::lemma_no_rt(x, bs, n);
@@ -820,12 +820,12 @@ pub fn att_norm_x(
     requires
         nctx(nl, ids@, g, rts@, x, bs),
         cdata == (ty == str("CDATA")),
-        pruvo_spec::common::p_att_value()(v@),
+        pruvo_xml_spec::common::p_att_value()(v@),
         v@.len() >= 2,
     ensures
-        r.0 is None ==> forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o),
-        r.0 matches Some(o) ==> pruvo_spec::normalize::att_norm(x, ty, v@, o@),
-        r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o2) ==> o2 == o@,
+        r.0 is None ==> forall|o: Seq<u32>| !#[trigger] pruvo_xml_spec::normalize::att_norm(x, ty, v@, o),
+        r.0 matches Some(o) ==> pruvo_xml_spec::normalize::att_norm(x, ty, v@, o@),
+        r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::att_norm(x, ty, v@, o2) ==> o2 == o@,
         r.2@ <= an_cost(nl.v@.len() as nat, v@.len() as int, r.1@ as int),
         r.0 is Some ==> in_t_star(bpiece(), v@.subrange(1, v@.len() - 1), r.3@.0) && rmeas(x, fa_of(g), r.3@.0, r.3@.1, r.1@),
         crate::readle::le_meas(x, crate::readle::arefs(v@.subrange(1, v@.len() - 1)), r.1@),
@@ -853,14 +853,14 @@ pub fn att_norm_x(
     }
     if !ok {
         proof {
-            assert forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o) by {
-                if pruvo_spec::normalize::att_norm(x, ty, v@, o) {
-                    let u2 = choose|u2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_value_norm(x, v@, u2) && o == if ty == str("CDATA") {
+            assert forall|o: Seq<u32>| !#[trigger] pruvo_xml_spec::normalize::att_norm(x, ty, v@, o) by {
+                if pruvo_xml_spec::normalize::att_norm(x, ty, v@, o) {
+                    let u2 = choose|u2: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::att_value_norm(x, v@, u2) && o == if ty == str("CDATA") {
                         u2
                     } else {
-                        pruvo_spec::normalize::att_collapse(u2)
+                        pruvo_xml_spec::normalize::att_collapse(u2)
                     };
-                    pruvo_spec::interp::treefuel::lemma_att_value_builder(x, all_names(g), fa as nat, v@, u2);
+                    pruvo_xml_spec::interp::treefuel::lemma_att_value_builder(x, all_names(g), fa as nat, v@, u2);
                     assert(in_t_star(item_l(nl_at(x, fa as nat)), inside@, u2));
                 }
             }
@@ -872,8 +872,8 @@ pub fn att_norm_x(
     proof {
         let w = choose|w: Seq<u32>| #[trigger] in_t_star(item_l(nl_at(x, fa as nat)), inside@, w) && appended(u@, Seq::<u32>::empty(), w);
         assert(u@ =~= w);
-        assert(pruvo_spec::interp::normalize::att_value_norm_l(x, fa as nat, v@, u@));
-        pruvo_spec::interp::normalize::lemma_att_value_norm_l_sub(x, fa as nat, v@, u@);
+        assert(pruvo_xml_spec::interp::normalize::att_value_norm_l(x, fa as nat, v@, u@));
+        pruvo_xml_spec::interp::normalize::lemma_att_value_norm_l_sub(x, fa as nat, v@, u@);
     }
     let ghost lu = u@.len();
     let (o, Ghost(c2)) = if cdata {
@@ -882,9 +882,9 @@ pub fn att_norm_x(
         collapse_x(u.as_slice())
     };
     proof {
-        assert(pruvo_spec::normalize::att_norm(x, ty, v@, o@));
-        assert forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(x, ty, v@, o2) implies o2 == o@ by {
-            pruvo_spec::interp::normalize::lemma_att_norm_unique(x, ty, v@, o2, o@);
+        assert(pruvo_xml_spec::normalize::att_norm(x, ty, v@, o@));
+        assert forall|o2: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::att_norm(x, ty, v@, o2) implies o2 == o@ by {
+            pruvo_xml_spec::interp::normalize::lemma_att_norm_unique(x, ty, v@, o2, o@);
         }
         assert(lu <= v@.len() + sz);
         assert(c2 <= 3 * v@.len() + 3 * sz + 1);
@@ -900,8 +900,8 @@ pub fn att_norm_x(
 /// characters it allows unescaped.
 pub open spec fn vpiece(cl: spec_fn(u32) -> bool) -> Traced<RefT> {
     t_alt(
-        t_lang(class(cl), pruvo_spec::expansion::nothing()),
-        pruvo_spec::expansion::reference_t(pruvo_spec::expansion::nothing(), pruvo_spec::expansion::name_leaf(true)),
+        t_lang(class(cl), pruvo_xml_spec::expansion::nothing()),
+        pruvo_xml_spec::expansion::reference_t(pruvo_xml_spec::expansion::nothing(), pruvo_xml_spec::expansion::name_leaf(true)),
     )
 }
 
@@ -915,20 +915,20 @@ pub proof fn lemma_char_ref_hash(t: Seq<u32>)
         t[1] == 0x23,
         !p_entity_ref()(t),
 {
-    pruvo_spec::interp::references::lemma_reference_shape(t);
+    pruvo_xml_spec::interp::references::lemma_reference_shape(t);
     reveal_strlit("&#");
     reveal_strlit("&#x");
     reveal_strlit(";");
-    pruvo_spec::interp::grammar::lemma_delimited(str("&#"), plus(class(pruvo_spec::prolog::digit())), str(";"), t);
-    pruvo_spec::interp::grammar::lemma_delimited(str("&#x"), plus(class(pruvo_spec::references::hex_digit())), str(";"), t);
+    pruvo_xml_spec::interp::grammar::lemma_delimited(str("&#"), plus(class(pruvo_xml_spec::prolog::digit())), str(";"), t);
+    pruvo_xml_spec::interp::grammar::lemma_delimited(str("&#x"), plus(class(pruvo_xml_spec::references::hex_digit())), str(";"), t);
     assert(str("&#") =~= seq![0x26u32, 0x23]);
     assert(str("&#x") =~= seq![0x26u32, 0x23, 0x78]);
-    if cat(lit(str("&#")), cat(plus(class(pruvo_spec::prolog::digit())), lit(str(";"))))(t) {
+    if cat(lit(str("&#")), cat(plus(class(pruvo_xml_spec::prolog::digit())), lit(str(";"))))(t) {
         assert(t.subrange(0, 2)[1] == t[1]);
     } else {
         assert(t.subrange(0, 3)[1] == t[1]);
     }
-    pruvo_spec::interp::refscan::lemma_ref_mid(t);
+    pruvo_xml_spec::interp::refscan::lemma_ref_mid(t);
 }
 
 /// **A text whose pieces read no entity reference reads the same under any names**: each of its
@@ -969,7 +969,7 @@ proof fn lemma_plain_items(
         assert(e.subrange(0, j2) =~= e);
         assert(e.subrange(j2, e.len() as int) =~= e);
         // The reference piece is a `CharRef`: an `EntityRef` would emit its name.
-        if pruvo_spec::expansion::name_leaf(true)(t2, e) {
+        if pruvo_xml_spec::expansion::name_leaf(true)(t2, e) {
             assert(e.len() == 1);
         }
         assert(t2[0] == u[0]);
@@ -989,8 +989,8 @@ proof fn lemma_plain_items(
             assert(!cl(u[0]));
             assert(p_char_ref()(t2));
             lemma_char_ref_hash(t2);
-            assert(pruvo_spec::references::p_reference()(t2));
-            pruvo_spec::interp::references::lemma_reference_shape(t2);
+            assert(pruvo_xml_spec::references::p_reference()(t2));
+            pruvo_xml_spec::interp::references::lemma_reference_shape(t2);
             assert forall|q: int| 0 < q < k2 - 1 implies u[q] != 0x3B by {
                 assert(t2[q] == u[q]);
             }
@@ -1012,23 +1012,23 @@ proof fn lemma_plain_items(
 /// quote allows, none an `EntityRef`.
 proof fn lemma_value_pieces(v: Seq<u32>) -> (cl: spec_fn(u32) -> bool)
     requires
-        pruvo_spec::expansion::att_value_t(
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::name_leaf(true),
+        pruvo_xml_spec::expansion::att_value_t(
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::name_leaf(true),
         )(v, Seq::<RefT>::empty()),
     ensures
         v.len() >= 2,
-        cl == pruvo_spec::common::att_value_char_dquote() || cl == pruvo_spec::common::att_value_char_squote(),
+        cl == pruvo_xml_spec::common::att_value_char_dquote() || cl == pruvo_xml_spec::common::att_value_char_squote(),
         forall|c: u32| #[trigger] cl(c) ==> c != 0x26,
         in_t_star(vpiece(cl), v.subrange(1, v.len() - 1), Seq::<RefT>::empty()),
 {
     reveal_strlit("\"");
     reveal_strlit("'");
     let em = Seq::<RefT>::empty();
-    let p = pruvo_spec::expansion::nothing::<RefT>();
-    let dq = pruvo_spec::common::att_value_char_dquote();
-    let sq = pruvo_spec::common::att_value_char_squote();
+    let p = pruvo_xml_spec::expansion::nothing::<RefT>();
+    let dq = pruvo_xml_spec::common::att_value_char_dquote();
+    let sq = pruvo_xml_spec::common::att_value_char_squote();
     let side = |q: Seq<u32>, c: spec_fn(u32) -> bool| t_cat(t_lang(lit(q), p), t_cat(t_star(vpiece(c)), t_lang(lit(q), p)));
     assert(side(str("\""), dq)(v, em) || side(str("'"), sq)(v, em));
     let (q, c) = if side(str("\""), dq)(v, em) {
@@ -1064,25 +1064,25 @@ proof fn lemma_value_pieces(v: Seq<u32>) -> (cl: spec_fn(u32) -> bool)
 pub proof fn lemma_plain_norm(y: Seq<u32>, e: spec_fn(Seq<u32>, Seq<u32>) -> bool, v: Seq<u32>, w: Seq<u32>)
     requires
         forall|n: Seq<u32>, t: Seq<u32>| !#[trigger] e(n, t),
-        pruvo_spec::expansion::att_value_t(
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::name_leaf(true),
+        pruvo_xml_spec::expansion::att_value_t(
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::name_leaf(true),
         )(v, Seq::<RefT>::empty()),
-        pruvo_spec::common::p_att_value()(v),
+        pruvo_xml_spec::common::p_att_value()(v),
     ensures
         v.len() >= 2,
-        pruvo_spec::normalize::att_value_norm(y, v, w) == in_t_star(item_l(e), v.subrange(1, v.len() - 1), w),
+        pruvo_xml_spec::normalize::att_value_norm(y, v, w) == in_t_star(item_l(e), v.subrange(1, v.len() - 1), w),
 {
     let cl = lemma_value_pieces(v);
     let u = v.subrange(1, v.len() - 1);
-    if pruvo_spec::normalize::att_value_norm(y, v, w) {
-        let f = choose|f: nat| #[trigger] t_star(pruvo_spec::normalize::att_item(pruvo_spec::normalize::norm_at(y, f)))(u, w);
-        lemma_plain_items(cl, pruvo_spec::normalize::norm_at(y, f), e, u, w);
+    if pruvo_xml_spec::normalize::att_value_norm(y, v, w) {
+        let f = choose|f: nat| #[trigger] t_star(pruvo_xml_spec::normalize::att_item(pruvo_xml_spec::normalize::norm_at(y, f)))(u, w);
+        lemma_plain_items(cl, pruvo_xml_spec::normalize::norm_at(y, f), e, u, w);
     }
     if in_t_star(item_l(e), u, w) {
-        pruvo_spec::interp::normalize::lemma_items_mono(e, pruvo_spec::normalize::norm_at(y, 0));
-        assert(t_star(pruvo_spec::normalize::att_item(pruvo_spec::normalize::norm_at(y, 0)))(u, w));
+        pruvo_xml_spec::interp::normalize::lemma_items_mono(e, pruvo_xml_spec::normalize::norm_at(y, 0));
+        assert(t_star(pruvo_xml_spec::normalize::att_item(pruvo_xml_spec::normalize::norm_at(y, 0)))(u, w));
     }
 }
 
@@ -1108,16 +1108,16 @@ pub fn att_norm_plain(
     requires
         nctx(nl, ids@, g, rts@, x, bs),
         cdata == (ty == str("CDATA")),
-        pruvo_spec::common::p_att_value()(v@),
-        pruvo_spec::expansion::att_value_t(
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::name_leaf(true),
+        pruvo_xml_spec::common::p_att_value()(v@),
+        pruvo_xml_spec::expansion::att_value_t(
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::name_leaf(true),
         )(v@, Seq::<RefT>::empty()),
     ensures
-        r.0 is None ==> forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o),
-        r.0 matches Some(o) ==> pruvo_spec::normalize::att_norm(y, ty, v@, o@),
-        r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o2) ==> o2 == o@,
+        r.0 is None ==> forall|o: Seq<u32>| !#[trigger] pruvo_xml_spec::normalize::att_norm(y, ty, v@, o),
+        r.0 matches Some(o) ==> pruvo_xml_spec::normalize::att_norm(y, ty, v@, o@),
+        r.0 matches Some(o) ==> forall|o2: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::att_norm(y, ty, v@, o2) ==> o2 == o@,
         r.1@ <= an_cost(nl.v@.len() as nat, v@.len() as int, 0),
 {
     let ghost kn = nl.v@.len() as nat;
@@ -1141,12 +1141,12 @@ pub fn att_norm_plain(
     }
     if !ok {
         proof {
-            assert forall|o: Seq<u32>| !#[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o) by {
-                if pruvo_spec::normalize::att_norm(y, ty, v@, o) {
-                    let u2 = choose|u2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_value_norm(y, v@, u2) && o == if ty == str("CDATA") {
+            assert forall|o: Seq<u32>| !#[trigger] pruvo_xml_spec::normalize::att_norm(y, ty, v@, o) by {
+                if pruvo_xml_spec::normalize::att_norm(y, ty, v@, o) {
+                    let u2 = choose|u2: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::att_value_norm(y, v@, u2) && o == if ty == str("CDATA") {
                         u2
                     } else {
-                        pruvo_spec::normalize::att_collapse(u2)
+                        pruvo_xml_spec::normalize::att_collapse(u2)
                     };
                     lemma_plain_norm(y, e, v@, u2);
                     assert(in_t_star(item_l(e), inside@, u2));
@@ -1167,10 +1167,10 @@ pub fn att_norm_plain(
         collapse_x(u.as_slice())
     };
     proof {
-        assert(pruvo_spec::normalize::att_value_norm(y, v@, u@));
-        assert(pruvo_spec::normalize::att_norm(y, ty, v@, o@));
-        assert forall|o2: Seq<u32>| #[trigger] pruvo_spec::normalize::att_norm(y, ty, v@, o2) implies o2 == o@ by {
-            pruvo_spec::interp::normalize::lemma_att_norm_unique(y, ty, v@, o2, o@);
+        assert(pruvo_xml_spec::normalize::att_value_norm(y, v@, u@));
+        assert(pruvo_xml_spec::normalize::att_norm(y, ty, v@, o@));
+        assert forall|o2: Seq<u32>| #[trigger] pruvo_xml_spec::normalize::att_norm(y, ty, v@, o2) implies o2 == o@ by {
+            pruvo_xml_spec::interp::normalize::lemma_att_norm_unique(y, ty, v@, o2, o@);
         }
         assert(lu <= v@.len());
         assert(c2 <= 3 * v@.len() + 1);

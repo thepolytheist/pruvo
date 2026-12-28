@@ -12,7 +12,7 @@ use super::libc;
 use super::store::{ShimDoc, Store, write_chars};
 use super::types::*;
 use crate::tree::{self, Chars, NsDecl, NsRef, Sink, TreeError, XML_NAMESPACE};
-use pruvo_spec::interp::docmodel::DocumentX;
+use pruvo_xml_spec::interp::docmodel::DocumentX;
 use std::ffi::CStr;
 use std::os::raw::c_int;
 use std::ptr::null_mut;

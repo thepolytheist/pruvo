@@ -18,8 +18,8 @@ use crate::firstdef::{dnm, firstkq, key, mfirst, vd};
 use crate::oosbtab::RootWalk;
 #[cfg(verus_only)]
 use crate::oosbtab::{lemma_firstkq_decl, lemma_tab_names, tab_shape};
-use pruvo_spec::interp::measure::Sx;
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::interp::measure::Sx;
+use pruvo_xml_spec::params::DefaultRoot;
 use vstd::prelude::*;
 
 verus! {
@@ -97,13 +97,13 @@ pub proof fn lemma_mfirst_val(
 ) -> (vs: int)
     requires
         mtab_ok(o, ss, es, rs, ws, en, defs, mk),
-        rs == pruvo_spec::params::dtd_roots(sa, x0),
+        rs == pruvo_xml_spec::params::dtd_roots(sa, x0),
         mfirst(o, en, defs, mk, k, q),
     ensures
         0 <= k < ws.len(),
         0 <= q < ws[k].3.len(),
         val_at(o, ws[k].3[q], vs),
-        pruvo_spec::defaults::att_default_of(sa, x0, key(o, en, k), dnm(o, defs, k, q), k, o.subrange(vs, ws[k].3[q].end as int)),
+        pruvo_xml_spec::defaults::att_default_of(sa, x0, key(o, en, k), dnm(o, defs, k, q), k, o.subrange(vs, ws[k].3[q].end as int)),
 {
     hide(decl_ok);
     let (en0, en1, cc, w) = ws[k];
@@ -116,12 +116,12 @@ pub proof fn lemma_mfirst_val(
     let vs = choose|vs: int| #[trigger] val_at(o, w[q], vs);
     let v = o.subrange(vs, w[q].end as int);
     lemma_firstkq_decl(o, ss, es, rs, ws, en, defs, mk, k, q);
-    assert(pruvo_spec::names::p_name_grammar()(a)) by {
+    assert(pruvo_xml_spec::names::p_name_grammar()(a)) by {
         assert(crate::oosbtab::p_name_grammar_of(o, w, q));
     }
     crate::attdefs::lemma_default(o, ss[k] as int, es[k] as int, en0, en1, cc, w, e, a, v);
     assert(first_named(o, w, a, q) && val_at(o, w[q], vs));
-    assert(pruvo_spec::defaults::attlist_default(rs[k].3, e, a, v));
+    assert(pruvo_xml_spec::defaults::attlist_default(rs[k].3, e, a, v));
     vs
 }
 
@@ -146,8 +146,8 @@ pub proof fn lemma_val_mfirst(
 ) -> (q: int)
     requires
         mtab_ok(o, ss, es, rs, ws, en, defs, mk),
-        rs == pruvo_spec::params::dtd_roots(sa, x0),
-        pruvo_spec::defaults::att_default_of(sa, x0, n, a, k, v),
+        rs == pruvo_xml_spec::params::dtd_roots(sa, x0),
+        pruvo_xml_spec::defaults::att_default_of(sa, x0, n, a, k, v),
     ensures
         mfirst(o, en, defs, mk, k, q),
         key(o, en, k) == n,
@@ -157,13 +157,13 @@ pub proof fn lemma_val_mfirst(
     hide(decl_ok);
     let (en0, en1, cc, w) = ws[k];
     assert(decl_ok(o, ss[k] as int, es[k] as int, en0, en1, cc, w) && rs[k].3 == o.subrange(ss[k] as int, es[k] as int));
-    assert(pruvo_spec::defaults::attlist_default(rs[k].3, n, a, v));
+    assert(pruvo_xml_spec::defaults::attlist_default(rs[k].3, n, a, v));
     crate::attdefs::lemma_default(o, ss[k] as int, es[k] as int, en0, en1, cc, w, n, a, v);
     let (q, vs) = choose|q: int, vs: int| #[trigger] first_named(o, w, a, q) && #[trigger] val_at(o, w[q], vs) && v == o.subrange(vs, w[q].end as int);
     lemma_tab_names(o, ss, es, rs, ws, en, defs, mk, k);
     assert(dnm(o, defs, k, q) == a);
     lemma_firstkq_decl(o, ss, es, rs, ws, en, defs, mk, k, q);
-    assert forall|k2: int| 0 <= k2 < k implies !#[trigger] pruvo_spec::normalize::attlist_declares(rs[k2].3, key(o, en, k), dnm(o, defs, k, q)) by {}
+    assert forall|k2: int| 0 <= k2 < k implies !#[trigger] pruvo_xml_spec::normalize::attlist_declares(rs[k2].3, key(o, en, k), dnm(o, defs, k, q)) by {}
     assert(firstkq(o, en, defs, k, q));
     assert(mk[k]@[q]);
     q
@@ -186,9 +186,9 @@ proof fn lemma_default_declares(
     requires
         tab_shape(o, ss, es, rs, ws, en, defs),
         0 <= k < ws.len(),
-        pruvo_spec::defaults::attlist_default(rs[k].3, n, a, v),
+        pruvo_xml_spec::defaults::attlist_default(rs[k].3, n, a, v),
     ensures
-        pruvo_spec::normalize::attlist_declares(rs[k].3, n, a),
+        pruvo_xml_spec::normalize::attlist_declares(rs[k].3, n, a),
 {
     hide(decl_ok);
     let (en0, en1, cc, w) = ws[k];
@@ -221,9 +221,9 @@ pub proof fn lemma_default_unique(
 )
     requires
         tab_shape(o, ss, es, rs, ws, en, defs),
-        rs == pruvo_spec::params::dtd_roots(sa, x0),
-        pruvo_spec::defaults::att_default_of(sa, x0, n, a, k1, v1),
-        pruvo_spec::defaults::att_default_of(sa, x0, n, a, k2, v2),
+        rs == pruvo_xml_spec::params::dtd_roots(sa, x0),
+        pruvo_xml_spec::defaults::att_default_of(sa, x0, n, a, k1, v1),
+        pruvo_xml_spec::defaults::att_default_of(sa, x0, n, a, k2, v2),
     ensures
         k1 == k2,
         v1 == v2,
@@ -231,11 +231,11 @@ pub proof fn lemma_default_unique(
     hide(decl_ok);
     if k1 < k2 {
         lemma_default_declares(o, ss, es, rs, ws, en, defs, k1, n, a, v1);
-        assert(!pruvo_spec::normalize::attlist_declares(rs[k1].3, n, a));
+        assert(!pruvo_xml_spec::normalize::attlist_declares(rs[k1].3, n, a));
     }
     if k2 < k1 {
         lemma_default_declares(o, ss, es, rs, ws, en, defs, k2, n, a, v2);
-        assert(!pruvo_spec::normalize::attlist_declares(rs[k2].3, n, a));
+        assert(!pruvo_xml_spec::normalize::attlist_declares(rs[k2].3, n, a));
     }
     assert(k1 == k2);
     let k = k1;
@@ -289,10 +289,10 @@ pub fn dv_row(
         off + (e - s) <= usize::MAX,
         r.0 == o@.subrange(0, s as int),
         r.3 == o@.subrange(s as int, e as int),
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         crate::dfltall::root_says(6, r),
         crate::atroots::att_at(o@, s as int, e as int),
-        pruvo_spec::interp::dfltlegal::decls(o@),
+        pruvo_xml_spec::interp::dfltlegal::decls(o@),
         crate::dfltchecks::tree_at(tr, tv),
         crate::getab::ge_ok(tr, gb, o@, tv),
         crate::getab::ge_ok_s(g2@, tr.infos@, gk2, gq2, gnm2, o@, tv),
@@ -300,7 +300,7 @@ pub fn dv_row(
         gb.gnm@.len() < usize::MAX / 2,
         ro.len() == gb.gnm@.len(),
         forall|i: int| 0 <= i < ro.len() ==> #[trigger] crate::gerts::rt_ok(ro, gb, o@, i),
-        pruvo_spec::interp::measure::caps_ok(c),
+        pruvo_xml_spec::interp::measure::caps_ok(c),
     ensures
         ({
             let (en0, en1, cc, v) = res.4@;
@@ -506,14 +506,14 @@ proof fn lemma_vtab_push(
 
 /// The measures of the default value of the attribute `a` of the element type `n`.
 pub open spec fn adm(sa: bool, x0: Seq<u32>, n: Seq<u32>, a: Seq<u32>) -> spec_fn((nat, nat, nat)) -> bool {
-    |m: (nat, nat, nat)| pruvo_spec::defaults::att_default_measure(sa, x0, n, a, m)
+    |m: (nat, nat, nat)| pruvo_xml_spec::defaults::att_default_measure(sa, x0, n, a, m)
 }
 
 /// The entry `y` of the group of the element type `n` finds its default value's summary in `sums`.
 pub open spec fn entry_ok(o: Seq<u32>, sa: bool, x0: Seq<u32>, sums: Seq<Sx>, c: (u128, u128, u128), n: Seq<u32>, y: Att) -> bool {
     &&& y.end < sums.len()
-    &&& pruvo_spec::interp::measure::summ_ok(adm(sa, x0, n, crate::atts::att_name(o, y)), pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))
-    &&& pruvo_spec::interp::measure::le_c(pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))
+    &&& pruvo_xml_spec::interp::measure::summ_ok(adm(sa, x0, n, crate::atts::att_name(o, y)), pruvo_xml_spec::interp::measure::sv(sums[y.end as int]), pruvo_xml_spec::interp::measure::cv(c))
+    &&& pruvo_xml_spec::interp::measure::le_c(pruvo_xml_spec::interp::measure::sv(sums[y.end as int]), pruvo_xml_spec::interp::measure::cv(c))
 }
 
 /// A marked first binding's entry finds its default value's summary.
@@ -537,7 +537,7 @@ proof fn lemma_entry(
 )
     requires
         vtab_ok(o, ss, es, rs, ws, en, defs, mk, sums, c),
-        rs == pruvo_spec::params::dtd_roots(sa, x0),
+        rs == pruvo_xml_spec::params::dtd_roots(sa, x0),
         mfirst(o, en, defs, mk, k, q),
     ensures
         entry_ok(o, sa, x0, sums, c, key(o, en, k), defs[k]@[q]),
@@ -559,34 +559,34 @@ proof fn lemma_entry(
         assert(crate::attdefs::defs_ok(o, en1, cc, w));
         assert(crate::attdefs::def_ok(o, w[q]));
     }
-    let p = pruvo_spec::interp::treemeasure::size_shifted(pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v), d);
-    assert(pruvo_spec::interp::measure::summ_ok(p, pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))
-        && pruvo_spec::interp::measure::le_c(pruvo_spec::interp::measure::sv(sums[y.end as int]), pruvo_spec::interp::measure::cv(c))) by {
+    let p = pruvo_xml_spec::interp::treemeasure::size_shifted(pruvo_xml_spec::interp::treemeasure::dm_p(rs[k].0, v), d);
+    assert(pruvo_xml_spec::interp::measure::summ_ok(p, pruvo_xml_spec::interp::measure::sv(sums[y.end as int]), pruvo_xml_spec::interp::measure::cv(c))
+        && pruvo_xml_spec::interp::measure::le_c(pruvo_xml_spec::interp::measure::sv(sums[y.end as int]), pruvo_xml_spec::interp::measure::cv(c))) by {
         reveal(dv_ok);
     }
     assert forall|m: (nat, nat, nat)| #[trigger] p(m) == adm(sa, x0, n, a)(m) by {
         if p(m) {
-            let mm = choose|mm: (nat, nat, nat)| #[trigger] pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v)(mm) && m == (mm.0, mm.1, mm.2 + d);
-            pruvo_spec::interp::treemeasure::lemma_dm_p(rs[k], v, mm);
+            let mm = choose|mm: (nat, nat, nat)| #[trigger] pruvo_xml_spec::interp::treemeasure::dm_p(rs[k].0, v)(mm) && m == (mm.0, mm.1, mm.2 + d);
+            pruvo_xml_spec::interp::treemeasure::lemma_dm_p(rs[k], v, mm);
         }
         if adm(sa, x0, n, a)(m) {
             let (k2, v2, dm) = choose|k2: int, v2: Seq<u32>, dm: (nat, nat, nat)|
-                #![trigger pruvo_spec::defaults::att_default_of(sa, x0, n, a, k2, v2), pruvo_spec::defaults::default_measure(pruvo_spec::params::dtd_roots(sa, x0)[k2], v2, dm)]
-                pruvo_spec::defaults::att_default_of(sa, x0, n, a, k2, v2) && pruvo_spec::defaults::default_measure(
-                    pruvo_spec::params::dtd_roots(sa, x0)[k2],
+                #![trigger pruvo_xml_spec::defaults::att_default_of(sa, x0, n, a, k2, v2), pruvo_xml_spec::defaults::default_measure(pruvo_xml_spec::params::dtd_roots(sa, x0)[k2], v2, dm)]
+                pruvo_xml_spec::defaults::att_default_of(sa, x0, n, a, k2, v2) && pruvo_xml_spec::defaults::default_measure(
+                    pruvo_xml_spec::params::dtd_roots(sa, x0)[k2],
                     v2,
                     dm,
                 ) && m == (dm.0, dm.1, dm.2 + a.len());
             lemma_default_unique(o, ss, es, rs, ws, en, defs, sa, x0, n, a, k, v, k2, v2);
-            pruvo_spec::interp::treemeasure::lemma_dm_p(rs[k], v, dm);
-            assert(pruvo_spec::interp::treemeasure::dm_p(rs[k].0, v)(dm));
+            pruvo_xml_spec::interp::treemeasure::lemma_dm_p(rs[k], v, dm);
+            assert(pruvo_xml_spec::interp::treemeasure::dm_p(rs[k].0, v)(dm));
         }
     }
-    pruvo_spec::interp::entities::lemma_summ_same(
+    pruvo_xml_spec::interp::entities::lemma_summ_same(
         p,
         adm(sa, x0, n, a),
-        pruvo_spec::interp::measure::sv(sums[y.end as int]),
-        pruvo_spec::interp::measure::cv(c),
+        pruvo_xml_spec::interp::measure::sv(sums[y.end as int]),
+        pruvo_xml_spec::interp::measure::cv(c),
     );
 }
 
@@ -660,16 +660,16 @@ pub fn dflt_table(
     Ghost(tv): Ghost<Seq<Seq<u32>>>,
 ) -> (res: (Vec<crate::firstdef::BGroup>, Vec<Sx>, Ghost<nat>))
     requires
-        pruvo_spec::params::dtd_read_b(sa, lim, x0) matches pruvo_spec::params::ReadB::Ok(o2, _, _) && o2 == o@,
+        pruvo_xml_spec::params::dtd_read_b(sa, lim, x0) matches pruvo_xml_spec::params::ReadB::Ok(o2, _, _) && o2 == o@,
         ss@.len() == es@.len(),
-        ss@.len() == pruvo_spec::params::dtd_roots(sa, x0).len(),
+        ss@.len() == pruvo_xml_spec::params::dtd_roots(sa, x0).len(),
         forall|j: int|
-            0 <= j < ss@.len() ==> (#[trigger] ss@[j]) <= es@[j] <= o@.len() && pruvo_spec::params::dtd_roots(sa, x0)[j].0 == o@.subrange(
+            0 <= j < ss@.len() ==> (#[trigger] ss@[j]) <= es@[j] <= o@.len() && pruvo_xml_spec::params::dtd_roots(sa, x0)[j].0 == o@.subrange(
                 0,
                 ss@[j] as int,
-            ) && pruvo_spec::params::dtd_roots(sa, x0)[j].3 == o@.subrange(ss@[j] as int, es@[j] as int),
+            ) && pruvo_xml_spec::params::dtd_roots(sa, x0)[j].3 == o@.subrange(ss@[j] as int, es@[j] as int),
         forall|j: int, k: int| 0 <= j < k < ss@.len() ==> #[trigger] es@[j] <= #[trigger] ss@[k],
-        forall|k: int| 0 <= k < ss@.len() ==> crate::dfltall::root_says(6, #[trigger] pruvo_spec::params::dtd_roots(sa, x0)[k]),
+        forall|k: int| 0 <= k < ss@.len() ==> crate::dfltall::root_says(6, #[trigger] pruvo_xml_spec::params::dtd_roots(sa, x0)[k]),
         crate::dfltchecks::tree_at(tr, tv),
         crate::getab::ge_ok(tr, gb, o@, tv),
         crate::getab::ge_ok_s(g2@, tr.infos@, gk2, gq2, gnm2, o@, tv),
@@ -677,10 +677,10 @@ pub fn dflt_table(
         gb.gnm@.len() < usize::MAX / 2,
         ro.len() == gb.gnm@.len(),
         forall|i: int| 0 <= i < ro.len() ==> #[trigger] crate::gerts::rt_ok(ro, gb, o@, i),
-        pruvo_spec::interp::measure::caps_ok(c),
+        pruvo_xml_spec::interp::measure::caps_ok(c),
     ensures
         crate::oosbtab::groups_sorted(o@, res.0@),
-        forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, res.0@, n, a) == pruvo_spec::defaults::has_default(sa, x0, n, a),
+        forall|n: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, res.0@, n, a) == pruvo_xml_spec::defaults::has_default(sa, x0, n, a),
         res.0@.len() <= ss@.len(),
         forall|i: int| 0 <= i < res.0@.len() ==> (#[trigger] res.0@[i]).atts@.len() <= 4 * o@.len(),
         crate::dtag::gsize(res.0@, res.0@.len() as int) <= 4 * o@.len(),
@@ -697,7 +697,7 @@ pub fn dflt_table(
         res.2@ <= dt_cost(
             o@.len(),
             ss@.len(),
-            crate::theorems::roots_with_refs(pruvo_spec::params::dtd_roots(sa, x0), ss@.len() as int),
+            crate::theorems::roots_with_refs(pruvo_xml_spec::params::dtd_roots(sa, x0), ss@.len() as int),
             crate::dfltmeas::dmeas_bound(gb.gnm@.len() as nat, crate::dtree::lens(tv), tv.len(), crate::rgraph::rw(ro, ro.len() as int), o@.len() as int),
             crate::sortnames::clog(crate::dtree::lens(tv)),
         ),
@@ -707,7 +707,7 @@ pub fn dflt_table(
     hide(crate::gepos::gpos_ok);
     hide(crate::dfltchecks::tree_at);
     hide(crate::gerts::rt_ok);
-    hide(pruvo_spec::interp::dfltlegal::decls);
+    hide(pruvo_xml_spec::interp::dfltlegal::decls);
     hide(crate::atroots::roots_list);
     hide(crate::getab::ge_ok);
     hide(vtab_ok);
@@ -717,7 +717,7 @@ pub fn dflt_table(
     hide(decl_ok);
     hide(dvrow_cost);
     hide(crate::dfltmeas::dmeas_bound);
-    let ghost rs = pruvo_spec::params::dtd_roots(sa, x0);
+    let ghost rs = pruvo_xml_spec::params::dtd_roots(sa, x0);
     let ghost lt = crate::dtree::lens(tv);
     let ghost rr = crate::rgraph::rw(ro, ro.len() as int);
     let ghost nn = gb.gnm@.len() as nat;
@@ -725,14 +725,14 @@ pub fn dflt_table(
     let ghost ub = crate::dfltmeas::dmeas_bound(nn, lt, tv.len(), rr, o@.len() as int);
     let ghost k1 = 10 * (cl + 1) + 204;
     proof {
-        pruvo_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_read_b(sa, lim, x0);
         crate::atroots::lemma_dtd_roots_list(sa, x0);
-        pruvo_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
+        pruvo_xml_spec::interp::params::lemma_dtd_roots_attlist(sa, x0);
         assert forall|j2: int| 0 <= j2 < ss@.len() implies (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(
             0,
             ss@[j2] as int,
         ) && rs[j2].3 == o@.subrange(ss@[j2] as int, es@[j2] as int) by {
-            assert(ss@[j2] <= es@[j2] <= o@.len() && pruvo_spec::params::dtd_roots(sa, x0)[j2].0 == o@.subrange(0, ss@[j2] as int));
+            assert(ss@[j2] <= es@[j2] <= o@.len() && pruvo_xml_spec::params::dtd_roots(sa, x0)[j2].0 == o@.subrange(0, ss@[j2] as int));
         }
         assert(ss@.subrange(0, 0) =~= Seq::<usize>::empty());
         assert(es@.subrange(0, 0) =~= Seq::<usize>::empty());
@@ -759,11 +759,11 @@ pub fn dflt_table(
         invariant
             n == ss@.len() == es@.len() == rs.len(),
             j <= n,
-            rs == pruvo_spec::params::dtd_roots(sa, x0),
-            pruvo_spec::params::dtd_read(sa, x0) is Ok && pruvo_spec::params::dtd_read(sa, x0)->Ok_0 == o@,
+            rs == pruvo_xml_spec::params::dtd_roots(sa, x0),
+            pruvo_xml_spec::params::dtd_read(sa, x0) is Ok && pruvo_xml_spec::params::dtd_read(sa, x0)->Ok_0 == o@,
             crate::atroots::roots_list(rs, o@, 0),
-            pruvo_spec::interp::dfltlegal::decls(o@),
-            forall|k: int| 0 <= k < rs.len() ==> pruvo_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
+            pruvo_xml_spec::interp::dfltlegal::decls(o@),
+            forall|k: int| 0 <= k < rs.len() ==> pruvo_xml_spec::attlist::p_attlist_decl()(#[trigger] rs[k].3),
             forall|k: int| 0 <= k < rs.len() ==> crate::dfltall::root_says(6, #[trigger] rs[k]),
             forall|j2: int|
                 0 <= j2 < ss@.len() ==> (#[trigger] ss@[j2]) <= es@[j2] <= o@.len() && rs[j2].0 == o@.subrange(0, ss@[j2] as int)
@@ -776,7 +776,7 @@ pub fn dflt_table(
             gb.gnm@.len() < usize::MAX / 2,
             ro.len() == gb.gnm@.len(),
             forall|i: int| 0 <= i < ro.len() ==> #[trigger] crate::gerts::rt_ok(ro, gb, o@, i),
-            pruvo_spec::interp::measure::caps_ok(c),
+            pruvo_xml_spec::interp::measure::caps_ok(c),
             ws.len() == j,
             en@.len() == j && defs@.len() == j && mk@.len() == j,
             vtab_ok(o@, ss@.subrange(0, j as int), es@.subrange(0, j as int), rs.subrange(0, j as int), ws, en@, defs@, mk@, sums@, c),
@@ -936,7 +936,7 @@ pub fn dflt_table(
         assert(mtab_ok(o@, ss@, es@, rs, ws, ens, dfs, mks)) by {
             reveal(vtab_ok);
         }
-        assert forall|nn: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, groups@, nn, a) == pruvo_spec::defaults::has_default(sa, x0, nn, a) by {
+        assert forall|nn: Seq<u32>, a: Seq<u32>| #[trigger] crate::firstdef::in_groups(o@, groups@, nn, a) == pruvo_xml_spec::defaults::has_default(sa, x0, nn, a) by {
             if crate::firstdef::in_groups(o@, groups@, nn, a) {
                 let (i, x) = choose|i: int, x: int|
                     0 <= i < groups@.len() && 0 <= x < groups@[i].atts@.len() && crate::firstdef::gname(o@, groups@[i]) == nn && crate::atts::att_name(
@@ -949,8 +949,8 @@ pub fn dflt_table(
                 let vs = lemma_mfirst_val(o@, ss@, es@, rs, ws, ens, dfs, mks, sa, x0, k, q);
                 assert(dnm(o@, dfs, k, q) == a);
             }
-            if pruvo_spec::defaults::has_default(sa, x0, nn, a) {
-                let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] pruvo_spec::defaults::att_default_of(sa, x0, nn, a, k, v);
+            if pruvo_xml_spec::defaults::has_default(sa, x0, nn, a) {
+                let (k, v) = choose|k: int, v: Seq<u32>| #[trigger] pruvo_xml_spec::defaults::att_default_of(sa, x0, nn, a, k, v);
                 let q = lemma_val_mfirst(o@, ss@, es@, rs, ws, ens, dfs, mks, sa, x0, nn, a, k, v);
             }
         }

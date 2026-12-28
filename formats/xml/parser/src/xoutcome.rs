@@ -33,27 +33,27 @@ use crate::xresult::first_broken;
 #[cfg(verus_only)]
 use crate::xresult::{broken_cost, xgraph_ok};
 #[cfg(verus_only)]
-use pruvo_spec::document::p_document;
+use pruvo_xml_spec::document::p_document;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::wfc_pes_in_internal_subset;
-use pruvo_spec::expansion::{Budget, ExpansionResult};
+use pruvo_xml_spec::dtd::wfc_pes_in_internal_subset;
+use pruvo_xml_spec::expansion::{Budget, ExpansionResult};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     budget_lim, doc_split_raw, dtd_fails, dtd_limit, element_refs, exceeds, spec_expansion_result,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{constraint, constraint_rule, dflt_upto, lim_of};
-use pruvo_spec::interp::measure::Sx;
+use pruvo_xml_spec::interp::entities::{constraint, constraint_rule, dflt_upto, lim_of};
+use pruvo_xml_spec::interp::measure::Sx;
 #[cfg(verus_only)]
-use pruvo_spec::interp::measure::{caps_of, caps_ok, cv, le_c, summ_ok, sv};
-use pruvo_spec::interp::params::ReadBX;
+use pruvo_xml_spec::interp::measure::{caps_of, caps_ok, cv, le_c, summ_ok, sv};
+use pruvo_xml_spec::interp::params::ReadBX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::rbx_view;
-use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::interp::params::rbx_view;
+use pruvo_xml_spec::interp::refscan::RefT;
+use pruvo_xml_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::params::{ReadB, doc_standalone, dtd_read_b, dtd_roots, dtd_text};
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 
 verus! {
@@ -312,14 +312,14 @@ pub fn limits_of(
         wfc_pes_in_internal_subset()(sub_x(t@, skel_subset(*s))),
         rest_ok(t@, *s, b, o@, d),
         dtd_read_b(doc_standalone(t@), budget_lim(b), sub_x(t@, skel_subset(*s))) matches ReadB::Ok(_, _, u2) && u2
-            == pruvo_spec::interp::params::mv(um),
+            == pruvo_xml_spec::interp::params::mv(um),
         xgraph_ok(d, o@, xg, bs),
         crate::xresult::xroots_ok(t@, *s, d, xg),
         element_refs()(t@.subrange(s.body.el_start as int, s.body.el_end as int), ns),
         constraint(0)(t@),
     ensures
         forall|l: Limit| #[trigger] lim_of(r.0, l) == exceeds(t@, b, l),
-        summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(t@, m), sv(r.1), caps_of(b)),
+        summ_ok(|m: (nat, nat, nat)| pruvo_xml_spec::expansion::doc_measures(t@, m), sv(r.1), caps_of(b)),
         le_c(sv(r.1), caps_of(b)),
         r.2@ <= limits_cost(t@, *s, o@, d, xg),
 {
@@ -452,7 +452,7 @@ pub open spec fn xstate_ok(t: Seq<u32>, s: Skeleton, b: Budget, x: XState) -> bo
     &&& rest_ok(t, s, b, x.o@, &x.d)
     &&& xgraph_ok(&x.d, x.o@, &x.xg, x.bs@)
     &&& crate::xresult::xroots_ok(t, s, &x.d, &x.xg)
-    &&& summ_ok(|m: (nat, nat, nat)| pruvo_spec::expansion::doc_measures(t, m), sv(x.dm), caps_of(b))
+    &&& summ_ok(|m: (nat, nat, nat)| pruvo_xml_spec::expansion::doc_measures(t, m), sv(x.dm), caps_of(b))
     &&& le_c(sv(x.dm), caps_of(b))
 }
 

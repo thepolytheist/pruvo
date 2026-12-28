@@ -32,17 +32,17 @@ use crate::sortnames::clog;
 #[cfg(verus_only)]
 use crate::theorems::root_has_refs;
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_att_type;
+use pruvo_xml_spec::attlist::p_att_type;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{att_value_t, attlist_default_refs, name_leaf, nothing};
+use pruvo_xml_spec::expansion::{att_value_t, attlist_default_refs, name_leaf, nothing};
 #[cfg(verus_only)]
-use pruvo_spec::interp::dfltlegal::decls;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::dfltlegal::decls;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view, scan};
+use pruvo_xml_spec::interp::refscan::{RefT, Sc, lemma_attlist_default_refs_scan, sc_view, scan};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::{att_def_typed, att_norm};
-use pruvo_spec::params::DefaultRoot;
+use pruvo_xml_spec::normalize::{att_def_typed, att_norm};
+use pruvo_xml_spec::params::DefaultRoot;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -248,7 +248,7 @@ pub fn dn_root(
         decl_ok(o@, s as int, e as int, en0, en1, cc, v@),
         r.0 == o@.subrange(0, s as int),
         r.3 == o@.subrange(s as int, e as int),
-        pruvo_spec::attlist::p_attlist_decl()(r.3),
+        pruvo_xml_spec::attlist::p_attlist_decl()(r.3),
         crate::atroots::att_at(o@, s as int, e as int),
         decls(o@),
         tree_at(tr, tv),
@@ -424,7 +424,7 @@ pub fn dn_root(
             assert(crate::firstdef::frange(szs1, q + 1) == crate::firstdef::frange(szs, q as int) + sz);
             let pq = if q == 0 { en1 } else { v@[q - 1].end as int };
             assert(x.start == pq);
-            assert(pruvo_spec::attlist::p_att_def()(o@.subrange(x.start as int, x.end as int)) && s <= pq <= x.end <= o@.len()) by {
+            assert(pruvo_xml_spec::attlist::p_att_def()(o@.subrange(x.start as int, x.end as int)) && s <= pq <= x.end <= o@.len()) by {
                 reveal(def_ok);
                 reveal(crate::attdefs::defs_ok);
             }

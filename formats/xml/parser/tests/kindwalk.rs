@@ -7,9 +7,9 @@
 
 mod common;
 
-use pruvo_parser::document::rec_document;
-use pruvo_parser::kindwalk::kind_results;
-use pruvo_spec::interp::entities::{
+use pruvo_xml::document::rec_document;
+use pruvo_xml::kindwalk::kind_results;
+use pruvo_xml_spec::interp::entities::{
     is_no_external_entity_references, is_no_lt_in_attribute_values, is_parsed_entity,
 };
 
@@ -122,8 +122,8 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }

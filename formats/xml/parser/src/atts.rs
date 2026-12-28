@@ -12,23 +12,23 @@ use crate::tags::{close_of, closer, tag_of};
 #[cfg(verus_only)]
 use crate::typematch::{lemma_after_name, lemma_name_is_run};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_att_value, p_s, space};
+use pruvo_xml_spec::common::{p_att_value, p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::element::*;
+use pruvo_xml_spec::element::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::s_attr;
+use pruvo_xml_spec::interp::content::s_attr;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, name_start_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, name_start_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_eq;
+use pruvo_xml_spec::prolog::p_eq;
 use vstd::prelude::*;
 
 verus! {

@@ -1,11 +1,11 @@
 //! Tests for XML 1.0 (Fifth Edition) §4.1 WFC: Entity Declared on the document element.
 
-use pruvo_spec::interp::entities::{
+use pruvo_xml_spec::interp::entities::{
     check_entity_declared, check_no_external_entity_references, check_no_lt_in_attribute_values,
     check_parsed_entity, is_entity_declared, is_no_external_entity_references,
     is_no_lt_in_attribute_values, is_parsed_entity,
 };
-use pruvo_spec::rules::{Rule, WfResult};
+use pruvo_xml_spec::rules::{Rule, WfResult};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

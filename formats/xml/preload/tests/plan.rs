@@ -2,11 +2,11 @@
 //! the same calls for these documents with `XML_PARSE_NOENT | XML_PARSE_NOCDATA`, but with one
 //! `characters` call per merged text.
 
-use pruvo_ffi_core::entry::parse_checked;
-use pruvo_ffi_core::tree::{NsRef, build};
 use pruvo_preload::plan::{Event, Plan, QName, plan};
-use pruvo_spec::expansion::{Budget, DEFAULT_BUDGET};
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_ffi_core::entry::parse_checked;
+use pruvo_xml_ffi_core::tree::{NsRef, build};
+use pruvo_xml_spec::expansion::{Budget, DEFAULT_BUDGET};
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::ffi::CString;
 
 fn plan_of(x: &str, dtdattr: bool, budget: Budget) -> Plan {

@@ -249,7 +249,7 @@ step for a constant-cost leaf (section 6), never one step for a call whose calle
 
 ### 6. What is reused from `formats/xml/spec/`, and what is not
 
-- **Reused freely:** every `spec fn` and `proof fn` of `pruvo-spec`, including the `interp/`
+- **Reused freely:** every `spec fn` and `proof fn` of `pruvo-xml-spec`, including the `interp/`
   lemmas (determinism, uniqueness, fixpoints, fuel, T4a). They cost nothing at runtime and are
   already verified.
 - **Not called:** `interp/` exec functions that loop, since they report no cost and their cost is

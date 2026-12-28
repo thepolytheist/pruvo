@@ -7,7 +7,7 @@
 //! limits, then namespaces and the tree: the order of `spec_document_result`.
 //!
 //! Theorems T1 to T7 in the plan's verification matrix are proven here against
-//! `pruvo-spec`. Their statements are in [`theorems`] (decision 0017). Implemented so far: the
+//! `pruvo-xml-spec`. Their statements are in [`theorems`] (decision 0017). Implemented so far: the
 //! decode stage (detection and decoders in [`decode`], the encoding declaration and the whole
 //! stage in [`decl`]), the normalize stage ([`normalize`]), and the leaf, tag, element and declaration recognizers
 //! of the recognize stage ([`lex`], [`tags`], [`element`], and so far `ExternalID`, `NotationDecl`
@@ -162,7 +162,7 @@ use vstd::prelude::*;
 
 // The theorem statements use only spec functions, which normal builds erase; this keeps the
 // dependency on the spec visible to cargo there.
-use pruvo_spec as _;
+use pruvo_xml_spec as _;
 
 pub mod anorm;
 pub mod atroots;

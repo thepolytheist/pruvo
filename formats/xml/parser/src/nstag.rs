@@ -10,13 +10,13 @@ use crate::nsenv::*;
 use crate::nsptab::{strict, xp};
 #[cfg(verus_only)]
 use crate::sortnames::{clog, nm, sorted_perm, spans_ok};
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
+use pruvo_xml_spec::interp::attrs::attxs;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{decls_of, ns_p_qname};
+use pruvo_xml_spec::namespaces::{decls_of, ns_p_qname};
 #[cfg(verus_only)]
-use pruvo_spec::tree::RawAttribute;
+use pruvo_xml_spec::tree::RawAttribute;
 use vstd::prelude::*;
 
 verus! {
@@ -69,7 +69,7 @@ pub proof fn lemma_decls_step(a: Seq<RawAttribute>, k: int)
     requires
         0 <= k < a.len(),
     ensures
-        decls_of(a.subrange(0, k + 1)) == match pruvo_spec::namespaces::ns_decl(a[k].name) {
+        decls_of(a.subrange(0, k + 1)) == match pruvo_xml_spec::namespaces::ns_decl(a[k].name) {
             Some(p) => decls_of(a.subrange(0, k)).push((p, a[k].value)),
             None => decls_of(a.subrange(0, k)),
         },
@@ -138,7 +138,7 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
         let val = &atts[k].1;
         let ghost ek = env@;
         proof {
-            assert(a[k as int] == pruvo_spec::interp::attrs::attx(atts@[k as int]));
+            assert(a[k as int] == pruvo_xml_spec::interp::attrs::attx(atts@[k as int]));
             assert(a[k as int].name == n@ && a[k as int].value == val@);
             lemma_decls_step(a, k as int);
             crate::nsq::lemma_ns_decl(n@);
@@ -148,9 +148,9 @@ pub fn declare(tb: &Names, ut: &Names, env: &mut Vec<Bx>, cur: &mut Vec<usize>, 
         let is_pref = n.len() >= 6 && n[0] == 0x78 && n[1] == 0x6D && n[2] == 0x6C && n[3] == 0x6E && n[4] == 0x73 && n[5]
             == 0x3A;
         proof {
-            assert(is_default == (n@ == pruvo_spec::grammar::str("xmlns"))) by {
+            assert(is_default == (n@ == pruvo_xml_spec::grammar::str("xmlns"))) by {
                 if is_default {
-                    assert(n@ =~= pruvo_spec::grammar::str("xmlns"));
+                    assert(n@ =~= pruvo_xml_spec::grammar::str("xmlns"));
                 }
             }
             assert(is_pref == xp(n@));

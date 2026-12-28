@@ -7,11 +7,11 @@
 //! quadratic in the input's length, so
 //! the inputs are kept to a few thousand characters; speed is the parser's job (T4b).
 //!
-//! Usage: `cargo run --release -p pruvo-oracle --example billion_laughs`
+//! Usage: `cargo run --release -p pruvo-xml-oracle --example billion_laughs`
 
-use pruvo_spec::expansion::{DEFAULT_BUDGET, ExpansionResult};
-use pruvo_spec::interp::entities::check_expansion;
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::expansion::{DEFAULT_BUDGET, ExpansionResult};
+use pruvo_xml_spec::interp::entities::check_expansion;
+use pruvo_xml_spec::model::Limit;
 use std::time::Instant;
 
 /// Nested laughs: `levels` entities, each referencing the previous one `width` times.

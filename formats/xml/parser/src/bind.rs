@@ -22,50 +22,50 @@ use crate::skeleton::{item_ok, items_tile, subset_kind};
 #[cfg(verus_only)]
 use crate::theorems::tree_sum;
 #[cfg(verus_only)]
-use pruvo_spec::common::space;
+use pruvo_xml_spec::common::space;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::entity_value_without_pe;
+use pruvo_xml_spec::dtd::entity_value_without_pe;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{markupdecl_without_pe, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{markupdecl_without_pe, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::{entity_decl_with, p_entity_decl};
+use pruvo_xml_spec::entity_decl::{entity_decl_with, p_entity_decl};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
+use pruvo_xml_spec::grammar::str;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::{cat, lit};
+use pruvo_xml_spec::grammar::{cat, lit};
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{
+use pruvo_xml_spec::interp::bind::{
     atoms, declares, ires, lemma_ires_cat, lemma_res_one, lemma_spaces_declare_nothing,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{clean_item, clean_text, lemma_ires_of, refers};
+use pruvo_xml_spec::interp::bind::{clean_item, clean_text, lemma_ires_of, refers};
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{closed, fam, good, stack_ok};
+use pruvo_xml_spec::interp::fuel::{closed, fam, good, stack_ok};
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::{ipd, ipd_name, ipd_of, ipd_rt, lemma_ipd_choose};
+use pruvo_xml_spec::interp::fuel::{ipd, ipd_name, ipd_of, ipd_rt, lemma_ipd_choose};
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::def_rt;
+use pruvo_xml_spec::interp::params::def_rt;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::prepend;
+use pruvo_xml_spec::interp::params::prepend;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::params::dtd_read;
+use pruvo_xml_spec::params::dtd_read;
 #[cfg(verus_only)]
-use pruvo_spec::params::entity_or_attlist_decl;
+use pruvo_xml_spec::params::entity_or_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::params::pe_decl_def;
+use pruvo_xml_spec::params::pe_decl_def;
 #[cfg(verus_only)]
-use pruvo_spec::params::{Read, read_item, read_text};
+use pruvo_xml_spec::params::{Read, read_item, read_text};
 #[cfg(verus_only)]
-use pruvo_spec::params::{first_item, pe_rt, pe_text_rule};
+use pruvo_xml_spec::params::{first_item, pe_rt, pe_text_rule};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::references::p_pe_reference;
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -180,7 +180,7 @@ pub proof fn lemma_after_spaces(pre: Seq<u32>, w: Seq<u32>, n: Seq<u32>)
         ires(pre + w, n) == ires(pre, n),
         declares(pre + w, n) == declares(pre, n),
 {
-    pruvo_spec::interp::bind::lemma_atoms_one(w);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(w);
     lemma_spaces_declare_nothing(w, n);
     lemma_ires_cat(pre, w, n);
 }
@@ -196,7 +196,7 @@ pub proof fn lemma_after_other(pre: Seq<u32>, d: Seq<u32>, n: Seq<u32>)
         ires(pre + d, n) == ires(pre, n),
         declares(pre + d, n) == declares(pre, n),
 {
-    pruvo_spec::interp::bind::lemma_atoms_one(d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(d);
     lemma_res_one(d, n);
     assert(!pdecl(d, n));
     lemma_ires_cat(pre, d, n);
@@ -223,13 +223,13 @@ proof fn lemma_ires_lone(d: Seq<u32>, n: Seq<u32>)
         lemma_ipd_choose(d, nn, r);
         crate::pedecl::lemma_ipd_pdecl(d, nn, r);
         assert(nn == n);
-        assert(pruvo_spec::params::pe_rt_of(d, n, r));
+        assert(pruvo_xml_spec::params::pe_rt_of(d, n, r));
         let r2 = ires(d, n)->Some_0;
-        assert(pruvo_spec::params::pe_rt_of(d, n, r2));
-        pruvo_spec::interp::fuel::lemma_ipd_unique(d, n, r, n, r2);
+        assert(pruvo_xml_spec::params::pe_rt_of(d, n, r2));
+        pruvo_xml_spec::interp::fuel::lemma_ipd_unique(d, n, r, n, r2);
     } else {
-        assert forall|r: Seq<u32>| !#[trigger] pruvo_spec::params::pe_rt_of(d, n, r) by {
-            if pruvo_spec::params::pe_rt_of(d, n, r) {
+        assert forall|r: Seq<u32>| !#[trigger] pruvo_xml_spec::params::pe_rt_of(d, n, r) by {
+            if pruvo_xml_spec::params::pe_rt_of(d, n, r) {
                 assert(ipd(d, n, r));
             }
         }
@@ -258,7 +258,7 @@ pub proof fn lemma_after_pdecl(pre: Seq<u32>, d: Seq<u32>, m: Seq<u32>, n: Seq<u
 {
     hide(pe_decl_def);
     hide(p_markupdecl);
-    pruvo_spec::interp::bind::lemma_atoms_one(d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(d);
     lemma_res_one(d, n);
     lemma_ires_cat(pre, d, n);
     if n != m {
@@ -278,7 +278,7 @@ pub proof fn lemma_after_spaces_none(pre: Seq<u32>, n: Seq<u32>)
     ensures
         ires(pre, n) is None,
 {
-    pruvo_spec::interp::bind::lemma_atoms_empty();
+    pruvo_xml_spec::interp::bind::lemma_atoms_empty();
     lemma_ires_cat(pre, Seq::empty(), n);
 }
 
@@ -309,9 +309,9 @@ pub proof fn lemma_tables_spaces(
     assert forall|n: Seq<u32>| #[trigger] declares(pre + w, n) implies exists|i: int| 0 <= i < nm.len() && nm[i] == n by {
         lemma_after_spaces(pre, w, n);
     }
-    pruvo_spec::interp::bind::lemma_atoms_one(w);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(pre, w);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(own, w);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(w);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(pre, w);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(own, w);
 }
 
 /// A declaration with no parameter entity leaves the tables right.
@@ -342,9 +342,9 @@ pub proof fn lemma_tables_other(
     assert forall|n: Seq<u32>| #[trigger] declares(pre + d, n) implies exists|i: int| 0 <= i < nm.len() && nm[i] == n by {
         lemma_after_other(pre, d, n);
     }
-    pruvo_spec::interp::bind::lemma_atoms_one(d);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(pre, d);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(own, d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(pre, d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(own, d);
 }
 
 /// The tables after the parameter-entity declaration `d` of name number `i` (`emit_pdecl`).
@@ -426,9 +426,9 @@ pub proof fn lemma_tables_pdecl(
     assert forall|n: Seq<u32>| #[trigger] declares(pre + d, n) implies exists|j: int| 0 <= j < nm.len() && nm[j] == n by {
         lemma_after_pdecl(pre, d, m, n);
     }
-    pruvo_spec::interp::bind::lemma_atoms_one(d);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(pre, d);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(own, d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(pre, d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(own, d);
     if !pd[i] && link is Some {
         lemma_after_pdecl(pre, d, m, m);
     }
@@ -467,8 +467,8 @@ pub proof fn lemma_tables_own(
             assert(nm[j] != m);
         }
     }
-    pruvo_spec::interp::bind::lemma_atoms_one(d);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(own, d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(d);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(own, d);
 }
 
 /// Emits the parameter-entity declaration `d` of name number `i`: binds it, if it is not bound
@@ -578,16 +578,16 @@ pub proof fn lemma_space_item(w: Seq<u32>)
         !p_pe_reference()(w),
 {
     if p_pe_reference()(w) {
-        pruvo_spec::interp::references::lemma_pe_reference_shape(w);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(w);
     }
     if entity_or_attlist_decl()(w) {
         if entity_decl_with(entity_value_without_pe())(w) {
             assert(markupdecl_without_pe()(w));
-            pruvo_spec::interp::fuel::lemma_markupdecl_without_pe(w);
+            pruvo_xml_spec::interp::fuel::lemma_markupdecl_without_pe(w);
         } else {
             assert(p_markupdecl()(w));
         }
-        pruvo_spec::interp::unique::lemma_markupdecl_lt(w);
+        pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(w);
     }
 }
 
@@ -629,14 +629,14 @@ pub proof fn lemma_read_spaces(
         }
     } else {
         lemma_first_space(u);
-        pruvo_spec::interp::fuel::lemma_first_item_ok(u);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(u);
         assert(u.subrange(0, n) =~= u);
-        pruvo_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, u, 0, 1);
+        pruvo_xml_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, u, 0, 1);
         let it = u.subrange(0, 1);
         assert(it[0] == u[0]);
         lemma_space_item(it);
         let rest = u.subrange(1, n);
-        let own1 = pruvo_spec::interp::params::own_after(st, own, it);
+        let own1 = pruvo_xml_spec::interp::params::own_after(st, own, it);
         assert forall|q: int| 0 <= q < e - 1 implies space()(#[trigger] rest[q]) by {
             assert(rest[q] == u[q + 1]);
         }
@@ -646,7 +646,7 @@ pub proof fn lemma_read_spaces(
         assert(rest.subrange(e - 1, rest.len() as int) =~= u.subrange(e, n));
         assert(pre + it + rest.subrange(0, e - 1) =~= pre + w);
         assert(own_run(st, own1, rest.subrange(0, e - 1)) =~= own_run(st, own, w));
-        pruvo_spec::interp::params::lemma_prepend(it, rest.subrange(0, e - 1), read_text(f, sa, pre + w, own_run(st, own, w), cut, st, u.subrange(e, n)));
+        pruvo_xml_spec::interp::params::lemma_prepend(it, rest.subrange(0, e - 1), read_text(f, sa, pre + w, own_run(st, own, w), cut, st, u.subrange(e, n)));
     }
 }
 
@@ -693,25 +693,25 @@ pub proof fn lemma_read_decl(
             ),
         ),
 {
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(read_text);
     hide(p_markupdecl);
     hide(wfc_pes_in_internal_subset);
     let n = u.len() as int;
     crate::readsplit::lemma_first_decl(u, e);
-    pruvo_spec::interp::fuel::lemma_first_item_ok(u);
+    pruvo_xml_spec::interp::fuel::lemma_first_item_ok(u);
     assert(u.subrange(0, n) =~= u);
-    pruvo_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, u, 0, e);
+    pruvo_xml_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, u, 0, e);
     let d = u.subrange(0, e);
     // A markup declaration starts with `<`, so it is no parameter-entity reference.
     assert(!p_pe_reference()(d)) by {
-        pruvo_spec::interp::unique::lemma_markupdecl_lt(d);
+        pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(d);
         if p_pe_reference()(d) {
-            pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+            pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         }
     }
     assert(read_item(f, sa, pre, own, cut, st, d) == Read::Ok(decl_out(cut, d), cut));
-    assert(pruvo_spec::interp::params::own_after(st, own, d) == own_run(st, own, d));
+    assert(pruvo_xml_spec::interp::params::own_after(st, own, d) == own_run(st, own, d));
 }
 
 /// Reading a [69] `PEReference` ending at `e` at the start of `u` reads it as `params::read_item`
@@ -739,9 +739,9 @@ pub proof fn lemma_read_peref(
 {
     let n = u.len() as int;
     crate::readsplit::lemma_first_peref(u, e);
-    pruvo_spec::interp::fuel::lemma_first_item_ok(u);
+    pruvo_xml_spec::interp::fuel::lemma_first_item_ok(u);
     assert(u.subrange(0, n) =~= u);
-    pruvo_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, u, 0, e);
+    pruvo_xml_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, u, 0, e);
 }
 
 // --- The reading ------------------------------------------------------------------------------------
@@ -846,7 +846,7 @@ pub proof fn lemma_epoch_le(tr: &Tree, st: &St, pre: Seq<u32>, own: Seq<u32>, st
 {
     hide(ires);
     hide(declares);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(node_name);
     hide(info_ok);
     reveal(tables_ok_s);
@@ -1133,7 +1133,7 @@ pub(crate) proof fn lemma_step_space(
 {
     hide(read_text);
     hide(read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     lemma_node_item(tr, tv, nm, k, q);
     let tk = tv[k];
@@ -1154,7 +1154,7 @@ pub(crate) proof fn lemma_step_space(
     assert forall|z: int| 0 <= z < w.len() implies space()(#[trigger] w[z]) by {
         assert(w[z] == u[z]);
     }
-    pruvo_spec::interp::bind::lemma_atoms_one(w);
+    pruvo_xml_spec::interp::bind::lemma_atoms_one(w);
     crate::getab::lemma_spaces(w);
     crate::getab::lemma_ge_known(tr.gids@, tr.infos@, st.ge.gk@, st.ge.gq@, st.ge.gnm@, pre, w, tv);
 }
@@ -1229,7 +1229,7 @@ pub(crate) fn step_decl(
 {
     hide(read_text);
     hide(read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(info_ok);
     hide(wfc_pes_in_internal_subset);
     proof {
@@ -1297,7 +1297,7 @@ pub(crate) fn step_decl(
                         lemma_node_name(tr, tv, nm, k as int, q as int, c as int);
                         lemma_link_after(tr, tv, nm, k as int, q as int, c as int);
                         let nw = ipd_name(w);
-                        assert(pruvo_spec::interp::fuel::ipd(w, nw, ipd_rt(w)));
+                        assert(pruvo_xml_spec::interp::fuel::ipd(w, nw, ipd_rt(w)));
                         crate::pedecl::lemma_ipd_pdecl(w, nw, ipd_rt(w));
                         assert(nw == nm[i as int]);
                         assert forall|j: int| 0 <= j < nm.len() && j < st.tb.pe_int@.len() && #[trigger] st.tb.pe_int@[j] != NONE implies node_name(
@@ -1328,7 +1328,7 @@ pub(crate) fn step_decl(
                     assert(crate::getab::item_text(tr.infos@, tv, k as int, q as int) == w);
                     assert(crate::peids::ge_name_of(tk, it) is None) by {
                         if crate::peids::ge_name_of(tk, it) is Some {
-                            let m = choose|m: Seq<u32>| pruvo_spec::names::p_name_grammar()(m) && #[trigger] pruvo_spec::entities::ge_decl_named(m)(w);
+                            let m = choose|m: Seq<u32>| pruvo_xml_spec::names::p_name_grammar()(m) && #[trigger] pruvo_xml_spec::entities::ge_decl_named(m)(w);
                             crate::getab::lemma_not_both(w, m, nm[i as int]);
                         }
                     }
@@ -1349,7 +1349,7 @@ pub(crate) fn step_decl(
                     // The table's lookup of the item's number and its entry, and the two writes.
                     cost = cost + 4;
                     assert(crate::getab::ge_ok(tr, &st.ge, pre, tv));
-                    crate::getab::lemma_one(w, Seq::empty(), pruvo_spec::entity_decl::p_entity_def());
+                    crate::getab::lemma_one(w, Seq::empty(), pruvo_xml_spec::entity_decl::p_entity_def());
                     assert(crate::getab::item_text(tr.infos@, tv, k as int, q as int) == w);
                 }
                 match tr.gids[k][q] {
@@ -1382,9 +1382,9 @@ pub(crate) fn step_decl(
         },
     }
     proof {
-        pruvo_spec::interp::bind::lemma_atoms_empty();
+        pruvo_xml_spec::interp::bind::lemma_atoms_empty();
         if out.len() > 0 {
-            pruvo_spec::interp::bind::lemma_atoms_one(w);
+            pruvo_xml_spec::interp::bind::lemma_atoms_one(w);
         }
     }
     proof {
@@ -1491,7 +1491,7 @@ pub proof fn lemma_push_ok(pre: Seq<u32>, stack: Seq<Seq<u32>>, nn: Seq<u32>, r:
         stack_ok(stack.push(nn), fa),
         fam(r).subset_of(fa),
 {
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     assert(stack.push(nn).no_duplicates()) by {
         assert forall|a: int, b: int| 0 <= a < stack.push(nn).len() && 0 <= b < stack.push(nn).len() && a != b implies stack.push(nn)[a]
             != stack.push(nn)[b] by {
@@ -1505,10 +1505,10 @@ pub proof fn lemma_push_ok(pre: Seq<u32>, stack: Seq<Seq<u32>>, nn: Seq<u32>, r:
     }
     lemma_ires_of(pre, nn);
     reveal(pe_rt);
-    assert(pruvo_spec::params::pe_rt_of(pre, nn, r));
-    let dd = pruvo_spec::interp::fuel::lemma_binding_in(pre, nn, r, fa);
+    assert(pruvo_xml_spec::params::pe_rt_of(pre, nn, r));
+    let dd = pruvo_xml_spec::interp::fuel::lemma_binding_in(pre, nn, r, fa);
     assert(fa.contains(dd));
-    assert forall|j: int| 0 <= j < stack.push(nn).len() implies pruvo_spec::interp::fuel::named_in(fa, #[trigger] stack.push(nn)[j]) by {
+    assert forall|j: int| 0 <= j < stack.push(nn).len() implies pruvo_xml_spec::interp::fuel::named_in(fa, #[trigger] stack.push(nn)[j]) by {
         if j == stack.len() {
             assert(fa.contains(dd) && ipd_of(dd) && ipd_name(dd) == nn);
         } else {
@@ -1547,8 +1547,8 @@ pub proof fn lemma_hit_tables(
     lemma_tables_spaces(tb, pre + sp + o, own, stack, nm, tv, sp);
     assert(pre + sp + o + sp =~= pre + (sp + o + sp));
     lemma_after_spaces(pre, sp, Seq::empty());
-    pruvo_spec::interp::bind::lemma_atoms_cat2(sp, o);
-    pruvo_spec::interp::bind::lemma_atoms_cat2(sp + o, sp);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(sp, o);
+    pruvo_xml_spec::interp::bind::lemma_atoms_cat2(sp + o, sp);
 }
 
 /// The output of a reading of `nn`'s replacement text `r` that does not fail is good, and so is
@@ -1580,7 +1580,7 @@ pub proof fn lemma_hit_good(
         fam(r).subset_of(fa),
 {
     hide(read_text);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(ires);
     hide(fam);
     hide(good);
@@ -1589,11 +1589,11 @@ pub proof fn lemma_hit_good(
     reveal_strlit(" ");
     assert(sp =~= seq![0x20u32]);
     lemma_push_ok(pre, stack, nn, r, fa);
-    pruvo_spec::interp::fuel::lemma_good_space(fa);
-    pruvo_spec::interp::fuel::lemma_good_cat(pre, sp, fa);
-    pruvo_spec::interp::fuel::lemma_text_fuel(f, sa, pre + sp, own, cut, stack.push(nn), r, fa);
-    pruvo_spec::interp::fuel::lemma_good_cat(pre + sp, o, fa);
-    pruvo_spec::interp::fuel::lemma_good_cat(pre + sp + o, sp, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_space(fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_cat(pre, sp, fa);
+    pruvo_xml_spec::interp::fuel::lemma_text_fuel(f, sa, pre + sp, own, cut, stack.push(nn), r, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_cat(pre + sp, o, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_cat(pre + sp + o, sp, fa);
     assert(pre + sp + o + sp =~= pre + (sp + o + sp));
 }
 
@@ -1631,7 +1631,7 @@ pub proof fn lemma_hit_facts(
 {
     hide(read_text);
     hide(read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(ires);
     hide(declares);
     hide(refers);
@@ -1705,7 +1705,7 @@ pub proof fn lemma_hit(
 {
     hide(read_text);
     hide(read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     hide(clean_text);
     hide(pe_rt);
@@ -1720,7 +1720,7 @@ pub proof fn lemma_hit(
     let nn = nm[i];
     lemma_hit_facts(tr, st, k, q, i, c, pre, own, stack, tv, nm);
     crate::bindcache::lemma_cache_at(tr, ca, c, pre, st.epoch as nat, st.cut, sa, tv, nm, fa);
-    pruvo_spec::interp::fuel::lemma_stack_card(stack, fa);
+    pruvo_xml_spec::interp::fuel::lemma_stack_card(stack, fa);
     crate::bindcache::lemma_cache_use(tr, ca, c, pre, own, stack, tv[k], nn, (f - 1) as nat, st.epoch as nat, st.cut, sa, tv, nm, fa);
     let o = ca.recs@[c].1;
     let c1 = ca.ent@[c].cut1;
@@ -1811,7 +1811,7 @@ pub proof fn lemma_fresh(
 {
     hide(read_text);
     hide(read_item);
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(clean_text);
     hide(pe_rt);
     hide(refers);
@@ -1928,13 +1928,13 @@ pub proof fn lemma_refers_items(t: Seq<u32>, v: Seq<Item>, q: int, a: Seq<u32>)
             lemma_refers_spaces(t, p, e, a);
         } else if it.kind == Part::Decl {
             crate::readsplit::lemma_first_decl(u, e - p);
-            pruvo_spec::interp::unique::lemma_markupdecl_lt(d);
+            pruvo_xml_spec::interp::unique::lemma_markupdecl_lt(d);
             if p_pe_reference()(d) {
-                pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+                pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
             }
         } else {
             crate::readsplit::lemma_first_peref(u, e - p);
-            pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+            pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         }
         lemma_refers_items(t, v, q + 1, a);
         if refers_from(t, v, q + 1, a) {
@@ -2057,7 +2057,7 @@ proof fn lemma_fam_spaces(t: Seq<u32>, p: int, e: int)
         assert(u[0] == t[p]);
         lemma_first_space(u);
         assert(u.subrange(1, u.len() as int) =~= t.subrange(p + 1, n));
-        pruvo_spec::interp::fuel::lemma_short_not_ipd(u.subrange(0, 1));
+        pruvo_xml_spec::interp::fuel::lemma_short_not_ipd(u.subrange(0, 1));
         lemma_fam_spaces(t, p + 1, e);
     }
 }
@@ -2111,7 +2111,7 @@ pub proof fn lemma_fam_step(t: Seq<u32>, v: Seq<Item>, q: int)
         }
     } else {
         crate::readsplit::lemma_first_peref(u, e - p);
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         if ipd_of(d) {
             let (nn, r) = choose|nn: Seq<u32>, r: Seq<u32>| #[trigger] ipd(d, nn, r);
             crate::pedecl::lemma_ipd_head(d, nn, r);
@@ -2132,9 +2132,9 @@ pub(crate) proof fn lemma_good_item(t: Seq<u32>, it: Item, fa: Set<Seq<u32>>)
     let d = sub(t, it);
     if it.kind == Part::S {
         lemma_plus_class(space(), d);
-        assert(pruvo_spec::interp::unique::space_atom(d, 0, d.len() as int));
+        assert(pruvo_xml_spec::interp::unique::space_atom(d, 0, d.len() as int));
     }
-    pruvo_spec::interp::fuel::lemma_good_atom(d, fa);
+    pruvo_xml_spec::interp::fuel::lemma_good_atom(d, fa);
 }
 
 // --- When a reading meets no hole ------------------------------------------------------------------
@@ -2147,11 +2147,11 @@ pub proof fn lemma_cut_mono_item(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>,
         read_item(f, sa, pre, own, cut, st, it) matches Read::Ok(_, c) ==> (cut ==> c),
     decreases f, it.len(), 0nat,
 {
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
-        if exists|r: Seq<u32>| #[trigger] pruvo_spec::params::pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| #[trigger] pruvo_xml_spec::params::pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f > 0 {
                 lemma_cut_mono_text((f - 1) as nat, sa, pre + str(" "), own, cut, st.push(n), r);
@@ -2169,20 +2169,20 @@ pub proof fn lemma_cut_mono_text(f: nat, sa: bool, pre: Seq<u32>, own: Seq<u32>,
     decreases f, t.len(), 1nat,
 {
     hide(read_item);
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     hide(p_markupdecl);
     if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
-        pruvo_spec::interp::fuel::lemma_first_item_ok(t);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(t);
         let i = first_item(t);
         let it = t.subrange(0, i);
         let rest = t.subrange(i, t.len() as int);
         assert(t.subrange(0, t.len() as int) =~= t);
-        pruvo_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, t, 0, i);
+        pruvo_xml_spec::interp::params::lemma_text_step(f, sa, pre, own, cut, st, t, 0, i);
         lemma_cut_mono_item(f, sa, pre, own, cut, st, it);
         match read_item(f, sa, pre, own, cut, st, it) {
             Read::Ok(o1, c1) => {
-                lemma_cut_mono_text(f, sa, pre + o1, pruvo_spec::interp::params::own_after(st, own, it), c1, st, rest);
+                lemma_cut_mono_text(f, sa, pre + o1, pruvo_xml_spec::interp::params::own_after(st, own, it), c1, st, rest);
             },
             _ => {},
         }
@@ -2199,12 +2199,12 @@ pub proof fn lemma_nonsa_strict_item(f: nat, pre: Seq<u32>, own: Seq<u32>, cut: 
         clean_item(f, false, pre, own, cut, st, it, Set::empty(), true),
     decreases f, it.len(), 0nat,
 {
-    hide(pruvo_spec::params::pe_first);
+    hide(pruvo_xml_spec::params::pe_first);
     hide(wfc_pes_in_internal_subset);
     if p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
         lemma_ires_of(pre, n);
-        if exists|r: Seq<u32>| #[trigger] pruvo_spec::params::pe_rt_of(pre, n, r) {
+        if exists|r: Seq<u32>| #[trigger] pruvo_xml_spec::params::pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             assert(declares(pre, n)) by {
                 reveal(pe_rt);
@@ -2227,17 +2227,17 @@ pub proof fn lemma_nonsa_strict_text(f: nat, pre: Seq<u32>, own: Seq<u32>, cut: 
     decreases f, t.len(), 1nat,
 {
     hide(read_item);
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     hide(p_markupdecl);
     if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
-        pruvo_spec::interp::fuel::lemma_first_item_ok(t);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(t);
         let i = first_item(t);
         let it = t.subrange(0, i);
         let rest = t.subrange(i, t.len() as int);
         assert(t.subrange(0, t.len() as int) =~= t);
-        pruvo_spec::interp::params::lemma_text_step(f, false, pre, own, cut, st, t, 0, i);
-        let own2 = pruvo_spec::interp::params::own_after(st, own, it);
+        pruvo_xml_spec::interp::params::lemma_text_step(f, false, pre, own, cut, st, t, 0, i);
+        let own2 = pruvo_xml_spec::interp::params::own_after(st, own, it);
         match read_item(f, false, pre, own, cut, st, it) {
             Read::Ok(o1, c1) => {
                 lemma_cut_mono_text(f, false, pre + o1, own2, c1, st, rest);
@@ -2271,11 +2271,11 @@ pub proof fn lemma_noref_clean(
     decreases t.len(),
 {
     hide(read_item);
-    hide(pruvo_spec::params::item);
-    hide(pruvo_spec::params::item_split);
+    hide(pruvo_xml_spec::params::item);
+    hide(pruvo_xml_spec::params::item_split);
     hide(p_markupdecl);
     if t.len() > 0 && wfc_pes_in_internal_subset()(t) {
-        pruvo_spec::interp::fuel::lemma_first_item_ok(t);
+        pruvo_xml_spec::interp::fuel::lemma_first_item_ok(t);
         let i = first_item(t);
         let it = t.subrange(0, i);
         let rest = t.subrange(i, t.len() as int);
@@ -2292,7 +2292,7 @@ pub proof fn lemma_noref_clean(
         }
         match read_item(f, sa, pre, own, cut, st, it) {
             Read::Ok(o1, c1) => {
-                lemma_noref_clean(f, sa, pre + o1, pruvo_spec::interp::params::own_after(st, own, it), c1, st, rest, avoid, strict);
+                lemma_noref_clean(f, sa, pre + o1, pruvo_xml_spec::interp::params::own_after(st, own, it), c1, st, rest, avoid, strict);
             },
             _ => {},
         }
@@ -2326,22 +2326,22 @@ proof fn lemma_name_head(t: Seq<u32>, it: Item)
 {
     let d = sub(t, it);
     if it.kind == Part::PERef && d.len() >= 2 {
-        pruvo_spec::interp::references::lemma_pe_reference_shape(d);
+        pruvo_xml_spec::interp::references::lemma_pe_reference_shape(d);
         let n = d.subrange(1, d.len() - 1);
         reveal_strlit("%");
         reveal_strlit(";");
         assert(d.subrange(0, d.len() as int) =~= d);
-        let z = pruvo_spec::interp::entities::lemma_mid(lit(str("%")), cat(p_name_grammar(), lit(str(";"))), d, 0, d.len() as int);
-        let y = pruvo_spec::interp::entities::lemma_mid(p_name_grammar(), lit(str(";")), d, z, d.len() as int);
+        let z = pruvo_xml_spec::interp::entities::lemma_mid(lit(str("%")), cat(p_name_grammar(), lit(str(";"))), d, 0, d.len() as int);
+        let y = pruvo_xml_spec::interp::entities::lemma_mid(p_name_grammar(), lit(str(";")), d, z, d.len() as int);
         assert(str("%") =~= seq![0x25u32]);
         assert(str(";") =~= seq![0x3Bu32]);
         assert(d.subrange(0, z).len() == 1);
         assert(d.subrange(y, d.len() as int).len() == 1);
         assert(d.subrange(z, y) =~= n);
-        pruvo_spec::interp::names::lemma_name_grammar(n);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(n);
     } else {
         let n = choose|n: Seq<u32>| #[trigger] pdecl(d, n);
-        pruvo_spec::interp::names::lemma_name_grammar(n);
+        pruvo_xml_spec::interp::names::lemma_name_grammar(n);
     }
 }
 
@@ -2420,7 +2420,7 @@ pub fn fresh_st(tr: &Tree, count: usize, ge: crate::getab::GeTab, Ghost(tv): Gho
     let ghost e = Seq::<u32>::empty();
     proof {
         reveal(tables_ok_s);
-        pruvo_spec::interp::bind::lemma_atoms_empty();
+        pruvo_xml_spec::interp::bind::lemma_atoms_empty();
         assert forall|n: Seq<u32>| true implies !declares(e, n) && ires(e, n) is None by {
             lemma_spaces_declare_nothing(e, n);
         }
@@ -2543,10 +2543,10 @@ pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghos
     let ghost fa = fam(x@);
     proof {
         assert forall|d: Seq<u32>| #[trigger] fa.contains(d) implies fam(ipd_rt(d)).subset_of(fa) by {
-            pruvo_spec::interp::fuel::lemma_fam_closed(x@, d);
+            pruvo_xml_spec::interp::fuel::lemma_fam_closed(x@, d);
         }
-        pruvo_spec::interp::fuel::lemma_fam_card(x@);
-        pruvo_spec::interp::fuel::lemma_good_empty(fa);
+        pruvo_xml_spec::interp::fuel::lemma_fam_card(x@);
+        pruvo_xml_spec::interp::fuel::lemma_good_empty(fa);
         assert(Seq::<Seq<u32>>::empty().no_duplicates());
     }
     let nt = tr.texts.len();
@@ -2580,8 +2580,8 @@ pub fn bind_read(x: &[u32], sa: bool) -> (res: (RdX, Ghost<Seq<u32>>, bool, Ghos
     let ghost w0 = crate::bindcache::wt(&ca, tv);
     let (r, Ghost(o), Ghost(nc)) = crate::bindstack::read_all(&tr, &mut st, &mut ca, f, sa, Ghost(tv), Ghost(nm), Ghost(fa));
     proof {
-        pruvo_spec::interp::fuel::lemma_dtd_read_fuel(sa, x@);
-        pruvo_spec::interp::params::lemma_mono_text(x@.len() as nat, f as nat, sa, e, e, false, Seq::empty(), x@);
+        pruvo_xml_spec::interp::fuel::lemma_dtd_read_fuel(sa, x@);
+        pruvo_xml_spec::interp::params::lemma_mono_text(x@.len() as nat, f as nat, sa, e, e, false, Seq::empty(), x@);
     }
     proof {
         let n = tv.len() as int;

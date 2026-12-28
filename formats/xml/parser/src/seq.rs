@@ -8,15 +8,15 @@ use crate::element::{all_in_class, starts_outside};
 #[cfg(verus_only)]
 use crate::lex::one_end;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::ends::lemma_star_append;
+use pruvo_xml_spec::interp::ends::lemma_star_append;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::{
+use pruvo_xml_spec::interp::grammar::{
     lemma_cat_assoc, lemma_cat_lit_left, lemma_cat_lit_right, lemma_plus_class,
 };
 use vstd::prelude::*;
@@ -680,16 +680,16 @@ pub proof fn lemma_content_with_sub(e1: Lang, e2: Lang)
     requires
         sub_lang(e1, e2),
     ensures
-        sub_lang(pruvo_spec::element::content_with(e1), pruvo_spec::element::content_with(e2)),
+        sub_lang(pruvo_xml_spec::element::content_with(e1), pruvo_xml_spec::element::content_with(e2)),
 {
-    let cd = opt(pruvo_spec::chardata::p_char_data());
-    assert(sub_lang(pruvo_spec::interp::content::item_with(e1), pruvo_spec::interp::content::item_with(e2)));
+    let cd = opt(pruvo_xml_spec::chardata::p_char_data());
+    assert(sub_lang(pruvo_xml_spec::interp::content::item_with(e1), pruvo_xml_spec::interp::content::item_with(e2)));
     assert(sub_lang(cd, cd));
-    lemma_cat_sub(pruvo_spec::interp::content::item_with(e1), pruvo_spec::interp::content::item_with(e2), cd, cd);
-    assert forall|w: Seq<u32>| #[trigger] star(cat(pruvo_spec::interp::content::item_with(e1), cd))(w) implies star(cat(pruvo_spec::interp::content::item_with(e2), cd))(w) by {
-        lemma_star_sub(cat(pruvo_spec::interp::content::item_with(e1), cd), cat(pruvo_spec::interp::content::item_with(e2), cd), w);
+    lemma_cat_sub(pruvo_xml_spec::interp::content::item_with(e1), pruvo_xml_spec::interp::content::item_with(e2), cd, cd);
+    assert forall|w: Seq<u32>| #[trigger] star(cat(pruvo_xml_spec::interp::content::item_with(e1), cd))(w) implies star(cat(pruvo_xml_spec::interp::content::item_with(e2), cd))(w) by {
+        lemma_star_sub(cat(pruvo_xml_spec::interp::content::item_with(e1), cd), cat(pruvo_xml_spec::interp::content::item_with(e2), cd), w);
     }
-    lemma_cat_sub(cd, cd, star(cat(pruvo_spec::interp::content::item_with(e1), cd)), star(cat(pruvo_spec::interp::content::item_with(e2), cd)));
+    lemma_cat_sub(cd, cd, star(cat(pruvo_xml_spec::interp::content::item_with(e1), cd)), star(cat(pruvo_xml_spec::interp::content::item_with(e2), cd)));
 }
 
 } // verus!

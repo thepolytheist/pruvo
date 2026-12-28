@@ -31,17 +31,17 @@ pub proof fn lemma_kids_sum_bound(t: Seq<u32>)
         kids_sum(t, false) <= t.len(),
     decreases t.len(), 0nat,
 {
-    if t.len() == 0 || !pruvo_spec::dtd::wfc_pes_in_internal_subset()(t) {
+    if t.len() == 0 || !pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(t) {
     } else {
-        let i = pruvo_spec::params::first_item(t);
+        let i = pruvo_xml_spec::params::first_item(t);
         if 1 <= i <= t.len() {
             let it = t.subrange(0, i);
             let rest = t.subrange(i, t.len() as int);
             let n = t.len() as int;
             lemma_kids_sum_bound(rest);
             assert(rest.len() == n - i);
-            if pruvo_spec::interp::fuel::ipd_of(it) && pruvo_spec::interp::fuel::ipd_rt(it).len() < it.len() {
-                let rt = pruvo_spec::interp::fuel::ipd_rt(it);
+            if pruvo_xml_spec::interp::fuel::ipd_of(it) && pruvo_xml_spec::interp::fuel::ipd_rt(it).len() < it.len() {
+                let rt = pruvo_xml_spec::interp::fuel::ipd_rt(it);
                 let r = rt.len() as int;
                 lemma_tree_sum_bound(rt);
                 assert(r <= i - 1);
@@ -76,11 +76,11 @@ proof fn lemma_sub_len(t: Seq<u32>, s: crate::skeleton::Skeleton)
 {
     hide(crate::skeleton::body_ok);
     hide(crate::skeleton::items_tile);
-    hide(pruvo_spec::outcome::split_at);
-    hide(pruvo_spec::entities::doctypedecl_with);
-    hide(pruvo_spec::dtd::p_int_subset);
-    hide(pruvo_spec::dtd::wfc_pes_in_internal_subset);
-    hide(pruvo_spec::prolog::p_xml_decl);
+    hide(pruvo_xml_spec::outcome::split_at);
+    hide(pruvo_xml_spec::entities::doctypedecl_with);
+    hide(pruvo_xml_spec::dtd::p_int_subset);
+    hide(pruvo_xml_spec::dtd::wfc_pes_in_internal_subset);
+    hide(pruvo_xml_spec::prolog::p_xml_decl);
     if let Some(d) = s.doctype {
         assert(crate::skeleton::doctype_ok(t, d));
         if let Some(sb) = d.subset {
@@ -142,22 +142,22 @@ pub proof fn lemma_read_item_b_len(
     requires
         u.1 <= lim.1 && u.2 <= lim.2,
     ensures
-        pruvo_spec::params::read_item_b(f, sa, lim, pre, own, cut, stack, u, it) matches pruvo_spec::params::ReadB::Ok(o, _, u2)
+        pruvo_xml_spec::params::read_item_b(f, sa, lim, pre, own, cut, stack, u, it) matches pruvo_xml_spec::params::ReadB::Ok(o, _, u2)
             ==> o.len() + rbw(u) <= it.len() + rbw(u2) && u2.1 <= lim.1 && u2.2 <= lim.2,
     decreases f, it.len(), 0nat,
 {
-    use pruvo_spec::params::*;
-    if pruvo_spec::references::p_pe_reference()(it) && it.len() >= 2 {
+    use pruvo_xml_spec::params::*;
+    if pruvo_xml_spec::references::p_pe_reference()(it) && it.len() >= 2 {
         let n = it.subrange(1, it.len() - 1);
         if exists|r: Seq<u32>| pe_rt_of(pre, n, r) {
             let r = pe_rt(pre, n);
             if f == 0 {
             } else if stack.contains(n) {
-            } else if !pruvo_spec::dtd::wfc_pes_in_internal_subset()(r) {
+            } else if !pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(r) {
             } else {
                 let u1 = measure_inc(u, stack.len() + 1, r);
                 if first_over(u1, lim) is None {
-                    lemma_read_text_b_len((f - 1) as nat, sa, lim, pre + pruvo_spec::grammar::str(" "), own, cut, stack.push(n), u1, r);
+                    lemma_read_text_b_len((f - 1) as nat, sa, lim, pre + pruvo_xml_spec::grammar::str(" "), own, cut, stack.push(n), u1, r);
                     reveal_strlit(" ");
                 }
             }
@@ -181,17 +181,17 @@ pub proof fn lemma_read_text_b_len(
     requires
         u.1 <= lim.1 && u.2 <= lim.2,
     ensures
-        pruvo_spec::params::read_text_b(f, sa, lim, pre, own, cut, stack, u, t) matches pruvo_spec::params::ReadB::Ok(o, _, u2)
+        pruvo_xml_spec::params::read_text_b(f, sa, lim, pre, own, cut, stack, u, t) matches pruvo_xml_spec::params::ReadB::Ok(o, _, u2)
             ==> o.len() + rbw(u) <= t.len() + rbw(u2) && u2.1 <= lim.1 && u2.2 <= lim.2,
     decreases f, t.len(), 1nat,
 {
-    use pruvo_spec::params::*;
-    if t.len() == 0 || !pruvo_spec::dtd::wfc_pes_in_internal_subset()(t) {
+    use pruvo_xml_spec::params::*;
+    if t.len() == 0 || !pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(t) {
     } else {
         let i = first_item(t);
         if 1 <= i <= t.len() {
             let it = t.subrange(0, i);
-            let own2 = if stack.len() == 0 && !pruvo_spec::references::p_pe_reference()(it) {
+            let own2 = if stack.len() == 0 && !pruvo_xml_spec::references::p_pe_reference()(it) {
                 own + it
             } else {
                 own
@@ -208,7 +208,7 @@ pub proof fn lemma_read_text_b_len(
 /// the replacement texts copied, which the budget caps.
 pub proof fn lemma_dtd_read_b_len(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
     ensures
-        pruvo_spec::params::dtd_read_b(sa, lim, x) matches pruvo_spec::params::ReadB::Ok(o, _, _) ==> o.len() <= x.len() + 2 * lim.1
+        pruvo_xml_spec::params::dtd_read_b(sa, lim, x) matches pruvo_xml_spec::params::ReadB::Ok(o, _, _) ==> o.len() <= x.len() + 2 * lim.1
             + lim.2,
 {
     lemma_read_text_b_len(lim.0 + 1, sa, lim, Seq::empty(), Seq::empty(), false, Seq::empty(), (0nat, 0nat, 0nat), x);
@@ -216,7 +216,7 @@ pub proof fn lemma_dtd_read_b_len(sa: bool, lim: (nat, nat, nat), x: Seq<u32>)
 
 /// **The DTD as read fits the walk's tables** (`ptstage::tree_x`): for a text and a budget within
 /// `MAX_INPUT`, the DTD as read of every skeleton's expansion state is shorter than `usize::MAX / 16`.
-pub proof fn lemma_dtd_short(t: Seq<u32>, b: pruvo_spec::expansion::Budget)
+pub proof fn lemma_dtd_short(t: Seq<u32>, b: pruvo_xml_spec::expansion::Budget)
     requires
         t.len() <= MAX_INPUT,
         b.max_depth <= MAX_INPUT && b.max_count <= MAX_INPUT && b.max_size <= MAX_INPUT,
@@ -228,7 +228,7 @@ pub proof fn lemma_dtd_short(t: Seq<u32>, b: pruvo_spec::expansion::Budget)
     assert forall|s: crate::skeleton::Skeleton, x: crate::xoutcome::XState|
         crate::skeleton::skeleton_ok(t, s) && #[trigger] crate::xoutcome::xstate_ok(t, s, b, x) implies x.o@.len() < usize::MAX / 16 by {
         let sx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-        let lim = pruvo_spec::expansion::budget_lim(b);
+        let lim = pruvo_xml_spec::expansion::budget_lim(b);
         assert(crate::dtdb::rest_ok(t, s, b, x.o@, &x.d));
         lemma_dtd_read_b_len(x.d.sa, lim, sx);
         lemma_sub_len(t, s);
@@ -238,11 +238,11 @@ pub proof fn lemma_dtd_short(t: Seq<u32>, b: pruvo_spec::expansion::Budget)
 // --- The tree's weight ----------------------------------------------------------------------------
 
 /// An attribute list weighs its specified attributes and its defaulted ones.
-pub proof fn lemma_avsz(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
+pub proof fn lemma_avsz(a: Seq<pruvo_xml_spec::tree::RawAttribute>, k: int)
     requires
         0 <= k <= a.len(),
     ensures
-        crate::nsptab::avsz(a, k) == pruvo_spec::interp::wsim::spw(a, k) + pruvo_spec::interp::wsim::dfw(a, k),
+        crate::nsptab::avsz(a, k) == pruvo_xml_spec::interp::wsim::spw(a, k) + pruvo_xml_spec::interp::wsim::dfw(a, k),
     decreases k,
 {
     if k > 0 {
@@ -252,28 +252,28 @@ pub proof fn lemma_avsz(a: Seq<pruvo_spec::tree::RawAttribute>, k: int)
 
 /// The events' weight in the namespace stages (`nsptab::vsz`) is at most the spec's weight of
 /// their element types and their specified and defaulted attributes (`interp::wsim::esum`).
-pub proof fn lemma_vsz_esum(e: Seq<pruvo_spec::interp::content::Event>, i: int)
+pub proof fn lemma_vsz_esum(e: Seq<pruvo_xml_spec::interp::content::Event>, i: int)
     requires
         0 <= i <= e.len(),
     ensures
-        crate::nsptab::vsz(e, i) <= pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), e.subrange(0, i))
-            + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), e.subrange(0, i)),
+        crate::nsptab::vsz(e, i) <= pruvo_xml_spec::interp::wsim::esum(pruvo_xml_spec::interp::wsim::waf(), e.subrange(0, i))
+            + pruvo_xml_spec::interp::wsim::esum(pruvo_xml_spec::interp::wsim::wdf(), e.subrange(0, i)),
     decreases i,
 {
-    let wa = pruvo_spec::interp::wsim::waf();
-    let wd = pruvo_spec::interp::wsim::wdf();
+    let wa = pruvo_xml_spec::interp::wsim::waf();
+    let wd = pruvo_xml_spec::interp::wsim::wdf();
     if i == 0 {
-        assert(e.subrange(0, 0) =~= Seq::<pruvo_spec::interp::content::Event>::empty());
+        assert(e.subrange(0, 0) =~= Seq::<pruvo_xml_spec::interp::content::Event>::empty());
     } else {
         lemma_vsz_esum(e, i - 1);
         let ev = e[i - 1];
         assert(e.subrange(0, i) =~= e.subrange(0, i - 1) + seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_cat(wa, e.subrange(0, i - 1), seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_cat(wd, e.subrange(0, i - 1), seq![ev]);
-        pruvo_spec::interp::wsim::lemma_esum_one(wa, ev);
-        pruvo_spec::interp::wsim::lemma_esum_one(wd, ev);
+        pruvo_xml_spec::interp::wsim::lemma_esum_cat(wa, e.subrange(0, i - 1), seq![ev]);
+        pruvo_xml_spec::interp::wsim::lemma_esum_cat(wd, e.subrange(0, i - 1), seq![ev]);
+        pruvo_xml_spec::interp::wsim::lemma_esum_one(wa, ev);
+        pruvo_xml_spec::interp::wsim::lemma_esum_one(wd, ev);
         match ev {
-            pruvo_spec::interp::content::Event::Start(_, a) => {
+            pruvo_xml_spec::interp::content::Event::Start(_, a) => {
                 lemma_avsz(a, a.len() as int);
             },
             _ => {},
@@ -282,71 +282,71 @@ pub proof fn lemma_vsz_esum(e: Seq<pruvo_spec::interp::content::Event>, i: int)
 }
 
 /// A document the cascade passes is within budget, and its tree is within the size limit.
-proof fn lemma_passes(s0: Seq<u32>, b: pruvo_spec::expansion::Budget)
+proof fn lemma_passes(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget)
     requires
         crate::cascade::upto_limits(s0, b) is None,
     ensures
-        pruvo_spec::expansion::spec_expansion_result(pruvo_spec::normalize::le_norm(s0), b)
-            == pruvo_spec::expansion::ExpansionResult::WithinBudget,
-        !pruvo_spec::outcome::tree_exceeds(
-            pruvo_spec::normalize::le_norm(s0),
+        pruvo_xml_spec::expansion::spec_expansion_result(pruvo_xml_spec::normalize::le_norm(s0), b)
+            == pruvo_xml_spec::expansion::ExpansionResult::WithinBudget,
+        !pruvo_xml_spec::outcome::tree_exceeds(
+            pruvo_xml_spec::normalize::le_norm(s0),
             b,
-            pruvo_spec::model::Limit::EntityExpansionSize,
+            pruvo_xml_spec::model::Limit::EntityExpansionSize,
         ),
 {
-    hide(pruvo_spec::expansion::spec_expansion_result);
-    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(pruvo_xml_spec::expansion::spec_expansion_result);
+    hide(pruvo_xml_spec::outcome::tree_exceeds);
     assert(crate::cascade::upto_oos(s0, b) is None);
 }
 
 /// **The tree's events fit the namespace stages' keys** (`nsuniq::UMAX`): for a text and a budget
 /// within `MAX_INPUT`, the tree of a document that passes every rule through the tree's limits weighs
 /// at most three times both (`interp::dweight::lemma_tree_weight`).
-pub proof fn lemma_tree_light(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, e: pruvo_spec::tree::RawElement)
+pub proof fn lemma_tree_light(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, e: pruvo_xml_spec::tree::RawElement)
     requires
-        pruvo_spec::normalize::le_norm(s0).len() <= MAX_INPUT,
+        pruvo_xml_spec::normalize::le_norm(s0).len() <= MAX_INPUT,
         b.max_size <= MAX_INPUT,
-        pruvo_spec::tree::doc_tree(s0, e),
+        pruvo_xml_spec::tree::doc_tree(s0, e),
         crate::cascade::upto_limits(s0, b) is None,
     ensures
         crate::nsptab::vsz(
-            pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
-            pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)).len() as int,
+            pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)),
+            pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)).len() as int,
         ) + 64 < crate::nsuniq::UMAX,
 {
     hide(crate::cascade::upto_limits);
-    hide(pruvo_spec::expansion::spec_expansion_result);
-    let ev = pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e));
+    hide(pruvo_xml_spec::expansion::spec_expansion_result);
+    let ev = pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e));
     lemma_passes(s0, b);
-    pruvo_spec::interp::dweight::lemma_tree_weight(s0, e, b);
+    pruvo_xml_spec::interp::dweight::lemma_tree_weight(s0, e, b);
     lemma_vsz_esum(ev, ev.len() as int);
     assert(ev.subrange(0, ev.len() as int) =~= ev);
 }
 
 /// The tree's events, on a document the cascade passes, weigh at most three times its text and its
 /// budget's size, and their weight in the namespace stages is at most that (`interp::dweight`).
-pub proof fn lemma_ev_weight(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, e: pruvo_spec::tree::RawElement, ev: Seq<pruvo_spec::interp::content::Event>)
+pub proof fn lemma_ev_weight(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, e: pruvo_xml_spec::tree::RawElement, ev: Seq<pruvo_xml_spec::interp::content::Event>)
     requires
         crate::cascade::upto_limits(s0, b) is None,
-        pruvo_spec::tree::doc_tree(s0, e),
-        ev == pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
+        pruvo_xml_spec::tree::doc_tree(s0, e),
+        ev == pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)),
     ensures
-        crate::nsptab::vsz(ev, ev.len() as int) <= pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), ev) + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), ev),
-        pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::waf(), ev) + pruvo_spec::interp::wsim::esum(pruvo_spec::interp::wsim::wdf(), ev) <= 3 * pruvo_spec::normalize::le_norm(s0).len() + 3 * b.max_size,
+        crate::nsptab::vsz(ev, ev.len() as int) <= pruvo_xml_spec::interp::wsim::esum(pruvo_xml_spec::interp::wsim::waf(), ev) + pruvo_xml_spec::interp::wsim::esum(pruvo_xml_spec::interp::wsim::wdf(), ev),
+        pruvo_xml_spec::interp::wsim::esum(pruvo_xml_spec::interp::wsim::waf(), ev) + pruvo_xml_spec::interp::wsim::esum(pruvo_xml_spec::interp::wsim::wdf(), ev) <= 3 * pruvo_xml_spec::normalize::le_norm(s0).len() + 3 * b.max_size,
 {
     hide(crate::cascade::upto_limits);
-    hide(pruvo_spec::expansion::spec_expansion_result);
+    hide(pruvo_xml_spec::expansion::spec_expansion_result);
     lemma_passes(s0, b);
-    pruvo_spec::interp::dweight::lemma_tree_weight(s0, e, b);
+    pruvo_xml_spec::interp::dweight::lemma_tree_weight(s0, e, b);
     assert(ev.subrange(0, ev.len() as int) =~= ev);
     crate::sizes::lemma_vsz_esum(ev, ev.len() as int);
 }
 
 /// **The sizes the stages after the cascade need** (`docresult::stage_sizes_ok`), for a text and a
 /// budget within `MAX_INPUT`, on a 64-bit platform.
-pub proof fn lemma_stage_sizes(t: Seq<u32>, b: pruvo_spec::expansion::Budget, s0: Seq<u32>)
+pub proof fn lemma_stage_sizes(t: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, s0: Seq<u32>)
     requires
-        t == pruvo_spec::normalize::le_norm(s0),
+        t == pruvo_xml_spec::normalize::le_norm(s0),
         t.len() <= MAX_INPUT,
         b.max_depth <= MAX_INPUT && b.max_count <= MAX_INPUT && b.max_size <= MAX_INPUT,
         usize::MAX == u64::MAX,
@@ -355,10 +355,10 @@ pub proof fn lemma_stage_sizes(t: Seq<u32>, b: pruvo_spec::expansion::Budget, s0
 {
     lemma_sizes_ok(t);
     lemma_dtd_short(t, b);
-    assert forall|e: pruvo_spec::tree::RawElement|
-        #[trigger] pruvo_spec::tree::doc_tree(s0, e) && crate::cascade::upto_limits(s0, b) is None implies crate::nsptab::vsz(
-        pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)),
-        pruvo_spec::interp::content::ser_node(pruvo_spec::tree::RawNode::Element(e)).len() as int,
+    assert forall|e: pruvo_xml_spec::tree::RawElement|
+        #[trigger] pruvo_xml_spec::tree::doc_tree(s0, e) && crate::cascade::upto_limits(s0, b) is None implies crate::nsptab::vsz(
+        pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)),
+        pruvo_xml_spec::interp::content::ser_node(pruvo_xml_spec::tree::RawNode::Element(e)).len() as int,
     ) + 64 < crate::nsuniq::UMAX by {
         lemma_tree_light(s0, b, e);
     }

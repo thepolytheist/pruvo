@@ -3,9 +3,9 @@
 //! The expected outputs are expat's `xmlwf -d` (decision 0013's table) and James Clark's form as
 //! the W3C suite's output files have it.
 
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::canonical::canonical_x;
-use pruvo_spec::interp::outcome::{OutcomeX, document_result};
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::canonical::canonical_x;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, document_result};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(|c| c as u32).collect()

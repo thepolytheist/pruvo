@@ -8,11 +8,11 @@
 
 mod common;
 
-use pruvo_parser::bind::bind_read;
-use pruvo_parser::dfltdecl::dflt_declared;
-use pruvo_parser::skeleton::Part;
-use pruvo_spec::interp::entities::{declared_names_of, internal_entities_of};
-use pruvo_spec::interp::refscan::{attlist_default_refs_of, rt_refs_of};
+use pruvo_xml::bind::bind_read;
+use pruvo_xml::dfltdecl::dflt_declared;
+use pruvo_xml::skeleton::Part;
+use pruvo_xml_spec::interp::entities::{declared_names_of, internal_entities_of};
+use pruvo_xml_spec::interp::refscan::{attlist_default_refs_of, rt_refs_of};
 use std::collections::{BTreeMap, BTreeSet};
 use vstd::prelude::Ghost;
 
@@ -143,9 +143,9 @@ fn w3c_suite() {
     };
     let (mut seen, mut atts, mut broken) = (0, 0, 0);
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
-            let (s, _) = pruvo_parser::document::rec_document(&t);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
+            let (s, _) = pruvo_xml::document::rec_document(&t);
             let Some(s) = s else { continue };
             let Some(d) = &s.doctype else { continue };
             let Some(sub) = &d.subset else { continue };

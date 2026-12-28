@@ -1,12 +1,12 @@
-//! The parser's decode stage agrees with the spec's checker (`pruvo_spec::interp::encoding`), which
+//! The parser's decode stage agrees with the spec's checker (`pruvo_xml_spec::interp::encoding`), which
 //! is proven equal to the same definitions, on hand-picked byte sequences and on many generated
 //! ones (decision 0018, section 7: each stage is tested against the corresponding piece of
 //! `interp/`).
 
 mod common;
 
-use pruvo_parser::decode::{detect_bytes, utf8_decode_bytes, utf16_decode_bytes};
-use pruvo_spec::interp::encoding::{detect_x, utf8_decode_x, utf16_decode_x};
+use pruvo_xml::decode::{detect_bytes, utf8_decode_bytes, utf16_decode_bytes};
+use pruvo_xml_spec::interp::encoding::{detect_x, utf8_decode_x, utf16_decode_x};
 
 fn agree(x: &[u8]) {
     assert_eq!(detect_bytes(x), detect_x(x), "detect {x:02X?}");
@@ -124,8 +124,8 @@ fn carriage_returns() {
 
 // --- The whole stage: `decl::decode` against `bytes_chars_x` -----------------------------------
 
-use pruvo_parser::decl::decode;
-use pruvo_spec::interp::encoding::bytes_chars_x;
+use pruvo_xml::decl::decode;
+use pruvo_xml_spec::interp::encoding::bytes_chars_x;
 
 fn agree_stage(x: &[u8]) {
     let (r, _) = decode(x);

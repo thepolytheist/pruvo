@@ -5,12 +5,12 @@
 //! have libxml2's code for every one of its rows; every rule a document can be rejected for has
 //! a row.
 
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::outcome::OutcomeX;
-use pruvo_spec::rules::Rule;
-use pruvo_xml::capi::types::*;
-use pruvo_xml::codes::{Source, rule_code};
-use pruvo_xml::entry::parse_checked;
+use pruvo_xml_ffi::capi::types::*;
+use pruvo_xml_ffi::codes::{Source, rule_code};
+use pruvo_xml_ffi::entry::parse_checked;
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
+use pruvo_xml_spec::rules::Rule;
 
 type Row = (&'static str, &'static [u8], Option<i32>);
 

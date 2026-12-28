@@ -5,12 +5,12 @@
 
 mod common;
 
-use pruvo_parser::document::rec_document;
-use pruvo_parser::dtdb::dtd_b_state;
-use pruvo_parser::nsstage::ns_dtd_stage;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::nsnames::{dtd_ncnames_x, dtd_qnames_x};
-use pruvo_spec::interp::params::ReadBX;
+use pruvo_xml::document::rec_document;
+use pruvo_xml::dtdb::dtd_b_state;
+use pruvo_xml::nsstage::ns_dtd_stage;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::nsnames::{dtd_ncnames_x, dtd_qnames_x};
+use pruvo_xml_spec::interp::params::ReadBX;
 use vstd::prelude::Ghost;
 
 fn u(s: &str) -> Vec<u32> {
@@ -147,8 +147,8 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, b) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(b) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(b) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }
@@ -169,8 +169,8 @@ fn mutation_corpus() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if agree(&t).is_some() {
                 seen += 1;
             }
@@ -198,7 +198,7 @@ fn element_references() {
         let t = u(doc);
         let (s, _) = rec_document(&t);
         let s = s.unwrap_or_else(|| panic!("document {doc} is not recognized"));
-        let (got, _) = pruvo_parser::nswalk::nc_walk(&t, &s.body);
+        let (got, _) = pruvo_xml::nswalk::nc_walk(&t, &s.body);
         assert_eq!(got, want, "document {doc}");
     }
 }

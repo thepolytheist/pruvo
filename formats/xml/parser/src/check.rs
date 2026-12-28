@@ -34,34 +34,38 @@ use crate::uniqueatt::unique_att;
 #[cfg(verus_only)]
 use crate::uniqueatt::{lemma_uas_sub, mulc, ua_rate, uas};
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_doctypedecl, p_int_subset, spec_int_subset_result};
+use pruvo_xml_spec::dtd::{p_doctypedecl, p_int_subset, spec_int_subset_result};
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::element::{wfc_element_type_match, wfc_unique_att_spec};
+use pruvo_xml_spec::element::{wfc_element_type_match, wfc_unique_att_spec};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{declared_names, element_in, wfc_entity_declared, xml_decl_standalone};
+use pruvo_xml_spec::entities::{
+    declared_names, element_in, wfc_entity_declared, xml_decl_standalone,
+};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{doctypedecl_with, empty_when_empty, exactly, prolog_with, subset_part};
+use pruvo_xml_spec::entities::{
+    doctypedecl_with, empty_when_empty, exactly, prolog_with, subset_part,
+};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_external_id;
+use pruvo_xml_spec::entity_decl::p_external_id;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::doc_split_raw;
+use pruvo_xml_spec::expansion::doc_split_raw;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::lemma_doc_split_unique;
+use pruvo_xml_spec::interp::split::lemma_doc_split_unique;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::{split_at, subset_of};
+use pruvo_xml_spec::outcome::{split_at, subset_of};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_prolog, p_xml_decl};
-use pruvo_spec::rules::{Rule, WfResult};
+use pruvo_xml_spec::prolog::{p_misc, p_prolog, p_xml_decl};
+use pruvo_xml_spec::rules::{Rule, WfResult};
 use vstd::prelude::*;
 
 verus! {

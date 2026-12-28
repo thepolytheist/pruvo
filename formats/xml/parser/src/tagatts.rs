@@ -16,15 +16,15 @@ use crate::sortnames::{clog, spans_ok};
 #[cfg(verus_only)]
 use crate::tagparts::{aval, vstart};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::str;
-use pruvo_spec::interp::attrs::AttX;
+use pruvo_xml_spec::grammar::str;
+use pruvo_xml_spec::interp::attrs::AttX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attx;
+use pruvo_xml_spec::interp::attrs::attx;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::{att_norm, att_type_of};
-use pruvo_spec::tree::TreeCtx;
+use pruvo_xml_spec::normalize::{att_norm, att_type_of};
+use pruvo_xml_spec::tree::TreeCtx;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, specified_att};
+use pruvo_xml_spec::tree::{RawAttribute, specified_att};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -332,7 +332,7 @@ pub fn spec_att(
         r.0 is None ==> forall|at: RawAttribute|
             !#[trigger] specified_att(ctx, n, att_name(t@, x), aval(t@, x), at),
         r.2@ <= sa_cost(k, nl.v@.len() as nat, x.end - x.start, r.1@ as int),
-        crate::readle::le_meas(ctx.x, pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, x)).1, r.1@),
+        crate::readle::le_meas(ctx.x, pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Tag, aval(t@, x)).1, r.1@),
 {
     let ghost a = att_name(t@, x);
     proof {
@@ -340,7 +340,7 @@ pub fn spec_att(
     }
     let (vs, Ghost(c0)) = vstart_x(t, x, Ghost(b));
     let (ty_not_cdata, Ghost(c1)) = name_in_group(o, tg, tgi, t, x.start, x.name_end, Ghost(n), Ghost(k));
-    let ghost ty = pruvo_spec::interp::attrsexist::lemma_att_type_exists(ctx.sa, ctx.x0, n, a);
+    let ghost ty = pruvo_xml_spec::interp::attrsexist::lemma_att_type_exists(ctx.sa, ctx.x0, n, a);
     let v = slice_subrange(t, vs, x.end);
     proof {
         assert(v@ == aval(t@, x));
@@ -380,7 +380,7 @@ pub fn spec_att(
                 assert forall|at: RawAttribute| !#[trigger] specified_att(ctx, n, a, aval(t@, x), at) by {
                     if specified_att(ctx, n, a, aval(t@, x), at) {
                         let ty2 = choose|ty2: Seq<u32>| #[trigger] att_type_of(ctx.sa, ctx.x0, n, a, ty2) && att_norm(ctx.x, ty2, aval(t@, x), at.value);
-                        pruvo_spec::interp::attrs::lemma_att_type_unique(ctx.sa, ctx.x0, n, a, ty, ty2);
+                        pruvo_xml_spec::interp::attrs::lemma_att_type_unique(ctx.sa, ctx.x0, n, a, ty, ty2);
                     }
                 }
             }
@@ -543,7 +543,7 @@ pub fn spec_atts(
         forall|i: int|
             0 <= i < hi - lo ==> crate::readle::le_meas(
                 ctx.x,
-                pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
                 #[trigger] r.1@[i],
             ),
         r.2@ <= spa_cost(
@@ -594,7 +594,7 @@ pub fn spec_atts(
             forall|i: int|
                 0 <= i < z - lo ==> crate::readle::le_meas(
                     ctx.x,
-                    pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                    pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
                     #[trigger] szs[i],
                 ),
             m <= bd(v@, lo as int, m, z as int),
@@ -631,7 +631,7 @@ pub fn spec_atts(
             assert forall|i: int|
                 0 <= i < z + 1 - lo implies crate::readle::le_meas(
                     ctx.x,
-                    pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                    pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
                     #[trigger] s2[i],
                 ) by {
                 if i < z - lo {
@@ -675,7 +675,7 @@ pub fn spec_atts(
                     assert forall|i: int|
                         0 <= i < hi - lo implies crate::readle::le_meas(
                             ctx.x,
-                            pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                            pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
                             #[trigger] s3[i],
                         ) by {
                         if i < szs.len() {
@@ -683,7 +683,7 @@ pub fn spec_atts(
                         } else {
                             crate::readle::lemma_le_meas_zero(
                                 ctx.x,
-                                pruvo_spec::interp::refscan::scan(false, pruvo_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
+                                pruvo_xml_spec::interp::refscan::scan(false, pruvo_xml_spec::interp::refscan::Sc::Tag, aval(t@, v@[lo + i])).1,
                             );
                             assert(s3[i] == zs[i - szs.len()]);
                         }

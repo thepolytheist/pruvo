@@ -2,8 +2,8 @@
 //! checkers accept it as a [70] EntityDecl or a [82] NotationDecl, else `0`. Used by
 //! `formats/xml/oracle/spike/decl_diff.py`.
 
-use pruvo_spec::interp::entity_decl::is_entity_decl;
-use pruvo_spec::interp::notation::is_notation_decl;
+use pruvo_xml_spec::interp::entity_decl::is_entity_decl;
+use pruvo_xml_spec::interp::notation::is_notation_decl;
 use std::io::BufRead;
 
 fn main() {

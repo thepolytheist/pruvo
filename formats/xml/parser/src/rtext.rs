@@ -7,21 +7,23 @@ use crate::lex::rec_name;
 #[cfg(verus_only)]
 use crate::lex::{cost_ok, longest_run};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::*;
+use pruvo_xml_spec::expansion::*;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::expansion::{lemma_rt_piece, lemma_rt_step, lemma_rt_stuck, rt_scanned};
+use pruvo_xml_spec::interp::expansion::{
+    lemma_rt_piece, lemma_rt_step, lemma_rt_stuck, rt_scanned,
+};
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_delimited;
+use pruvo_xml_spec::interp::grammar::lemma_delimited;
 #[cfg(verus_only)]
-use pruvo_spec::interp::names::lemma_name_grammar;
+use pruvo_xml_spec::interp::names::lemma_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::references::*;
+use pruvo_xml_spec::references::*;
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -229,7 +231,7 @@ pub fn rt_at(t: &[u32], a: usize, b: usize) -> (r: (Option<Vec<u32>>, Ghost<nat>
                 cost = (cost + (j - i) + cp + cc + ce + 16 + 5 * o@.len() + 1) as nat;
             }
             i = j + 1;
-        } else if x != 0x25 && x <= 0x10FFFF && pruvo_spec::interp::chars::is_char(x) {
+        } else if x != 0x25 && x <= 0x10FFFF && pruvo_xml_spec::interp::chars::is_char(x) {
             proof {
                 let tt = u@.subrange(i as int, i + 1);
                 assert(tt =~= seq![x]);

@@ -13,22 +13,22 @@ use crate::rtrefs::scan_p;
 #[cfg(verus_only)]
 use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::not_lt_amp;
+use pruvo_xml_spec::chardata::not_lt_amp;
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::attlist_decl_legal;
+use pruvo_xml_spec::expansion::attlist_decl_legal;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::element_char_refs;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::expansion::element_char_refs;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{RefT, lemma_char_refs_are_char_refs, lemma_char_refs_scan};
+use pruvo_xml_spec::interp::refscan::{RefT, lemma_char_refs_are_char_refs, lemma_char_refs_scan};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::{Sc, sc_view, scan};
+use pruvo_xml_spec::interp::refscan::{Sc, sc_view, scan};
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, wfc_legal_character};
+use pruvo_xml_spec::references::{p_char_ref, wfc_legal_character};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -65,7 +65,7 @@ pub proof fn lemma_scan_no_cr(s: Seq<u32>)
         lemma_scan_no_cr(p);
         let q = scan(true, Sc::Content, p).0;
         let c = s.last();
-        let st = pruvo_spec::interp::refscan::step(true, q, c);
+        let st = pruvo_xml_spec::interp::refscan::step(true, q, c);
         assert(scan(true, Sc::Content, s) == (st.0, Seq::<RefT>::empty() + st.1));
         match q {
             Sc::Rf(r, b) => {
@@ -348,9 +348,9 @@ pub fn attlist_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
         assert(sc_view(ScX::Tag, d@, 0) == Sc::Tag);
         assert(cs == scan(true, Sc::Tag, d@).1);
         if attlist_decl_legal()(d@) {
-            pruvo_spec::interp::dfltlegal::lemma_decl_chars_legal(d@);
+            pruvo_xml_spec::interp::dfltlegal::lemma_decl_chars_legal(d@);
         }
-        pruvo_spec::interp::dfltlegal::lemma_attlist_char_refs(d@);
+        pruvo_xml_spec::interp::dfltlegal::lemma_attlist_char_refs(d@);
     }
     let mut k: usize = 0;
     let ghost mut cost: int = 0;
@@ -403,7 +403,7 @@ pub fn attlist_legal(t: &[u32], i: usize, j: usize) -> (res: (bool, Ghost<nat>))
     proof {
         assert(sp@.subrange(0, sp@.len() as int) =~= sp@);
         assert(k <= d@.len());
-        pruvo_spec::interp::dfltlegal::lemma_decl_legal_back(d@);
+        pruvo_xml_spec::interp::dfltlegal::lemma_decl_legal_back(d@);
     }
     (true, Ghost((c0 + cost + 1) as nat))
 }

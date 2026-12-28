@@ -2,7 +2,7 @@
 //! replay, the element handlers, the push buffer and the encoding conversion, all trusted code
 //! the proofs do not reach.
 //!
-//! `pruvo-preload` is linked into this binary, ahead of the pinned shared libxml2, with its
+//! `pruvo-xml-preload` is linked into this binary, ahead of the pinned shared libxml2, with its
 //! symbols exported (`build.rs`). So libxml2 calls this binary's `xmlSAX2StartElementNs` as the
 //! preload library's would be called under `LD_PRELOAD`.
 //!
@@ -27,12 +27,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pruvo_ffi_core::types::*;
 use pruvo_preload as _;
+use pruvo_xml_ffi_core::types::*;
 use std::os::raw::{c_char, c_int, c_void};
 use std::ptr::{null, null_mut};
 
-// libxml2, linked last (`build.rs`), so the functions below that `pruvo-preload` defines
+// libxml2, linked last (`build.rs`), so the functions below that `pruvo-xml-preload` defines
 // resolve to its definitions, not libxml2's.
 unsafe extern "C" {
     fn xmlNewParserCtxt() -> *mut xmlParserCtxt;
@@ -125,7 +125,7 @@ unsafe fn names(doc: *mut xmlDoc) -> Vec<(Vec<u8>, Option<Vec<u8>>, Option<Vec<u
     out
 }
 
-// The preload library's functions, defined in this binary by `pruvo-preload`.
+// The preload library's functions, defined in this binary by `pruvo-xml-preload`.
 unsafe extern "C" {
     fn xmlCtxtReadMemory(
         ctxt: *mut xmlParserCtxt,

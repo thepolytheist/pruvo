@@ -1,6 +1,6 @@
 //! `pruvo-xmllint`: an xmllint-compatible command line over the verified parser (decision 0025).
 //!
-//! Each file is read through `pruvo-ffi-core`'s size gate, `entry::parse_checked`, which refuses
+//! Each file is read through `pruvo-xml-ffi-core`'s size gate, `entry::parse_checked`, which refuses
 //! what decision 0022's limits exclude and otherwise calls the verified `parse`. This crate is
 //! outside the proofs: it reads the command line and the files, and reports.
 #![forbid(unsafe_code)]
@@ -9,10 +9,10 @@ pub mod options;
 pub mod write;
 
 use options::{Settings, UsageError, parse_args};
-use pruvo_ffi_core::codes::limit_name;
-use pruvo_ffi_core::entry::{MAX_INPUT_LEN, parse_checked};
-use pruvo_ffi_core::tree;
-use pruvo_spec::interp::outcome::OutcomeX;
+use pruvo_xml_ffi_core::codes::limit_name;
+use pruvo_xml_ffi_core::entry::{MAX_INPUT_LEN, parse_checked};
+use pruvo_xml_ffi_core::tree;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
 use std::time::Instant;

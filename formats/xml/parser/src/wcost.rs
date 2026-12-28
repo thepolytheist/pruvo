@@ -13,7 +13,7 @@ use crate::sortnames::clog;
 #[cfg(verus_only)]
 use crate::theorems::{lg, roots_with_refs, switch_bindings};
 #[cfg(verus_only)]
-use pruvo_spec::params::{ReadB, dtd_read_b, dtd_roots};
+use pruvo_xml_spec::params::{ReadB, dtd_read_b, dtd_roots};
 use vstd::prelude::*;
 
 verus! {
@@ -59,7 +59,7 @@ pub proof fn lemma_clog_poly(k: nat, n: nat)
 pub open spec fn yfacts(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -86,18 +86,18 @@ pub open spec fn yfacts(
     &&& o.len() <= x.len() + 2 * b.max_count + b.max_size
     &&& tt <= x.len() * x.len()
     &&& crate::theorems::tree_sum(x, false) <= tt + 1
-    &&& d.sa == pruvo_spec::params::doc_standalone(t)
-    &&& (dtd_read_b(d.sa, pruvo_spec::expansion::budget_lim(b), x) matches ReadB::Ok(o2, _, _) && o2 == o)
+    &&& d.sa == pruvo_xml_spec::params::doc_standalone(t)
+    &&& (dtd_read_b(d.sa, pruvo_xml_spec::expansion::budget_lim(b), x) matches ReadB::Ok(o2, _, _) && o2 == o)
 }
 
 /// The budgeted reading of the document's subset gave the DTD as read `o`, in the document's mode.
 #[verifier::spinoff_prover]
-proof fn lemma_rest_read(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget, o: Seq<u32>, d: &crate::dtdb::DtdRest)
+proof fn lemma_rest_read(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget, o: Seq<u32>, d: &crate::dtdb::DtdRest)
     requires
         crate::dtdb::rest_ok(t, s, b, o, d),
     ensures
-        d.sa == pruvo_spec::params::doc_standalone(t),
-        dtd_read_b(d.sa, pruvo_spec::expansion::budget_lim(b), crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))) matches ReadB::Ok(
+        d.sa == pruvo_xml_spec::params::doc_standalone(t),
+        dtd_read_b(d.sa, pruvo_xml_spec::expansion::budget_lim(b), crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))) matches ReadB::Ok(
             o2,
             _,
             _,
@@ -112,7 +112,7 @@ proof fn lemma_rest_read(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spe
 pub proof fn lemma_yfacts(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -120,7 +120,7 @@ pub proof fn lemma_yfacts(
 )
     requires
         crate::skeleton::skeleton_ok(t, s),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
         crate::dtdb::rest_ok(t, s, b, o, d),
         crate::xresult::xgraph_ok(d, o, xg, bs),
     ensures
@@ -144,10 +144,10 @@ pub proof fn lemma_yfacts(
     crate::xcost::lemma_roots_le(d.sa, x);
     crate::xcost::lemma_rwr_le(rs, rs.len() as int);
     crate::xcost::lemma_sb_le(o, o.len() as int);
-    crate::xcost::lemma_dtd_out(d.sa, pruvo_spec::expansion::budget_lim(b), x);
+    crate::xcost::lemma_dtd_out(d.sa, pruvo_xml_spec::expansion::budget_lim(b), x);
     lemma_rest_read(t, s, b, o, d);
     reveal(dtd_read_b);
-    pruvo_spec::interp::params::lemma_dtd_read_b_within(d.sa, pruvo_spec::expansion::budget_lim(b), x);
+    pruvo_xml_spec::interp::params::lemma_dtd_read_b_within(d.sa, pruvo_xml_spec::expansion::budget_lim(b), x);
 }
 
 
@@ -185,7 +185,7 @@ pub proof fn lemma_check_a_le(t: Seq<u32>, s: crate::skeleton::Skeleton, g: nat)
         ({
             let x = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
             let tt = crate::theorems::tree_sum(x, true);
-            let bw = crate::theorems::bind_work_of(pruvo_spec::params::doc_standalone(t), x);
+            let bw = crate::theorems::bind_work_of(pruvo_xml_spec::params::doc_standalone(t), x);
             crate::cascade::check_a_cost(t, s) <= 4000 * bw + 8000 * ((t.len() + tt + 1) * (g + 1))
         }),
 {
@@ -227,7 +227,7 @@ pub proof fn lemma_check_a_le(t: Seq<u32>, s: crate::skeleton::Skeleton, g: nat)
         requires
             crate::uniqueatt::mulc(crate::entwalk::wrate(tt as nat), el) == (3 * (c2 + 2) + 12) * el,
     ;
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let bw = crate::theorems::bind_work_of(sa, x) as int;
     let sbt = crate::sortnames::sort_bound(3 * (tt as nat), tt as nat) as int;
     assert(crate::peids::ids_bound(tt as nat, m as nat) == sbt + 160 * tt + 80 * m + 120);
@@ -393,7 +393,7 @@ pub open spec fn size_term(t: Seq<u32>, s: crate::skeleton::Skeleton, o: Seq<u32
 pub proof fn lemma_unread_b_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -476,7 +476,7 @@ pub proof fn lemma_unread_b_le(
 pub proof fn lemma_check_b_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     x: crate::xoutcome::XState,
     g: nat,
 )
@@ -528,7 +528,7 @@ pub proof fn lemma_check_b_le(
 pub proof fn lemma_tl_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     x: crate::xoutcome::XState,
     g: nat,
 )
@@ -601,7 +601,7 @@ pub proof fn lemma_tl_le(
 
 
 /// T4b's size for the cascade: `|t| + max_size + max_count + 1`, as in `xcost::xr_bound`.
-pub open spec fn n0_of(t: Seq<u32>, b: pruvo_spec::expansion::Budget) -> nat {
+pub open spec fn n0_of(t: Seq<u32>, b: pruvo_xml_spec::expansion::Budget) -> nat {
     t.len() + b.max_size as nat + b.max_count as nat + 1
 }
 
@@ -611,7 +611,7 @@ pub open spec fn n0_of(t: Seq<u32>, b: pruvo_spec::expansion::Budget) -> nat {
 pub proof fn lemma_logs(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     o: Seq<u32>,
     d: &crate::dtdb::DtdRest,
     xg: &crate::xresult::XGraph,
@@ -662,17 +662,17 @@ pub proof fn lemma_logs(
 pub proof fn lemma_cascade_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     x: crate::xoutcome::XState,
 )
     requires
         crate::skeleton::skeleton_ok(t, s),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
         crate::xoutcome::xstate_ok(t, s, b, x),
     ensures
         ({
             let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-            let sa = pruvo_spec::params::doc_standalone(t);
+            let sa = pruvo_xml_spec::params::doc_standalone(t);
             let n = n0_of(t, b);
             crate::cascade::upto_cost(t, b, Some(s), Some(x)) + crate::tlimits::tl_cost(t, s, x)
                 <= 2000000 * ((n + crate::theorems::bind_work_of(sa, xx) + crate::theorems::ref_work_of(sa, xx, b)) * (lg(n) + 1))
@@ -693,7 +693,7 @@ pub proof fn lemma_cascade_le(
     lemma_check_b_le(t, s, b, x, g);
     lemma_tl_le(t, s, b, x, g);
     let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let tt = crate::theorems::tree_sum(xx, true) as int;
     let bw = crate::theorems::bind_work_of(sa, xx) as int;
     let rw = crate::theorems::ref_work_of(sa, xx, b) as int;
@@ -767,30 +767,30 @@ pub proof fn lemma_cascade_le(
 /// count in the document's (`doc_measures`, T4a).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub proof fn lemma_ssz_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: crate::skeleton::Skeleton, x: crate::xoutcome::XState, ssz: int)
+pub proof fn lemma_ssz_le(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, sk: crate::skeleton::Skeleton, x: crate::xoutcome::XState, ssz: int)
     requires
         crate::cascade::upto_limits(s0, b) is None,
-        crate::skeleton::skeleton_ok(pruvo_spec::normalize::le_norm(s0), sk),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(
-            crate::skeleton::sub_x(pruvo_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(sk)),
+        crate::skeleton::skeleton_ok(pruvo_xml_spec::normalize::le_norm(s0), sk),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(
+            crate::skeleton::sub_x(pruvo_xml_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(sk)),
         ),
-        crate::xoutcome::xstate_ok(pruvo_spec::normalize::le_norm(s0), sk, b, x),
+        crate::xoutcome::xstate_ok(pruvo_xml_spec::normalize::le_norm(s0), sk, b, x),
         forall|m: (nat, nat, nat)|
-            #[trigger] pruvo_spec::expansion::dflt_measures(
-                pruvo_spec::normalize::le_norm(s0),
-                crate::skeleton::sub_x(pruvo_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(sk)),
+            #[trigger] pruvo_xml_spec::expansion::dflt_measures(
+                pruvo_xml_spec::normalize::le_norm(s0),
+                crate::skeleton::sub_x(pruvo_xml_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(sk)),
                 m,
             ) ==> ssz <= m.2,
     ensures
         ssz <= b.max_size,
 {
-    let t = pruvo_spec::normalize::le_norm(s0);
+    let t = pruvo_xml_spec::normalize::le_norm(s0);
     let xs = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(sk));
-    assert(pruvo_spec::expansion::spec_expansion_result(t, b) == pruvo_spec::expansion::ExpansionResult::WithinBudget) by {
+    assert(pruvo_xml_spec::expansion::spec_expansion_result(t, b) == pruvo_xml_spec::expansion::ExpansionResult::WithinBudget) by {
         reveal(crate::cascade::upto_limits);
         reveal(crate::cascade::upto_oos);
     }
-    pruvo_spec::interp::t4a::lemma_within_not_exceeds(t, b);
+    pruvo_xml_spec::interp::t4a::lemma_within_not_exceeds(t, b);
     assert(crate::dtdb::rest_ok(t, sk, b, x.o@, &x.d)) by {
         reveal(crate::xoutcome::xstate_ok);
     }
@@ -798,10 +798,10 @@ pub proof fn lemma_ssz_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: cr
     crate::entexempt::lemma_skel_parts(t, sk);
     let i0 = sk.body.el_start as int;
     let j0 = sk.body.el_end as int;
-    pruvo_spec::interp::t4a::lemma_doc_expansion_exists(t);
-    let e = choose|e: Seq<u32>| pruvo_spec::expansion::doc_expansion(t, e);
-    pruvo_spec::interp::t4a::lemma_doc_expansion_bound(t, e, b);
-    let m = choose|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::doc_measures(t, m) && e.len() <= t.len() + m.2;
+    pruvo_xml_spec::interp::t4a::lemma_doc_expansion_exists(t);
+    let e = choose|e: Seq<u32>| pruvo_xml_spec::expansion::doc_expansion(t, e);
+    pruvo_xml_spec::interp::t4a::lemma_doc_expansion_bound(t, e, b);
+    let m = choose|m: (nat, nat, nat)| #[trigger] pruvo_xml_spec::expansion::doc_measures(t, m) && e.len() <= t.len() + m.2;
     let (x1, i1, j1, ns, f, md, mdf, me) = choose|
         x1: Seq<u32>,
         i1: int,
@@ -812,15 +812,15 @@ pub proof fn lemma_ssz_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: cr
         mdf: (nat, nat, nat),
         me: (nat, nat, nat),
     |
-        #![trigger pruvo_spec::expansion::doc_split_raw(t, x1, i1, j1), pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(pruvo_spec::params::dtd_text(t, x1), f), ns, me), pruvo_spec::expansion::dtd_measure(t, x1, md), pruvo_spec::expansion::dflt_measures(t, x1, mdf)]
-        pruvo_spec::expansion::doc_split_raw(t, x1, i1, j1) && pruvo_spec::expansion::dtd_measure(t, x1, md)
-            && pruvo_spec::expansion::dflt_measures(t, x1, mdf) && pruvo_spec::expansion::element_refs()(t.subrange(i1, j1), ns)
-            && pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(pruvo_spec::params::dtd_text(t, x1), f), ns, me)
-            && m == pruvo_spec::expansion::combine_doc(pruvo_spec::expansion::combine_doc(md, mdf), me);
-    pruvo_spec::interp::refscan::lemma_refs_scan();
-    pruvo_spec::interp::split::lemma_doc_split_unique(t, xs, i0, j0, x1, i1, j1);
-    assert(pruvo_spec::expansion::dflt_measures(t, xs, mdf));
-    pruvo_spec::interp::t4a::lemma_t4a_measures(t, b, m);
+        #![trigger pruvo_xml_spec::expansion::doc_split_raw(t, x1, i1, j1), pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(pruvo_xml_spec::params::dtd_text(t, x1), f), ns, me), pruvo_xml_spec::expansion::dtd_measure(t, x1, md), pruvo_xml_spec::expansion::dflt_measures(t, x1, mdf)]
+        pruvo_xml_spec::expansion::doc_split_raw(t, x1, i1, j1) && pruvo_xml_spec::expansion::dtd_measure(t, x1, md)
+            && pruvo_xml_spec::expansion::dflt_measures(t, x1, mdf) && pruvo_xml_spec::expansion::element_refs()(t.subrange(i1, j1), ns)
+            && pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(pruvo_xml_spec::params::dtd_text(t, x1), f), ns, me)
+            && m == pruvo_xml_spec::expansion::combine_doc(pruvo_xml_spec::expansion::combine_doc(md, mdf), me);
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
+    pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, xs, i0, j0, x1, i1, j1);
+    assert(pruvo_xml_spec::expansion::dflt_measures(t, xs, mdf));
+    pruvo_xml_spec::interp::t4a::lemma_t4a_measures(t, b, m);
 }
 
 
@@ -828,35 +828,35 @@ pub proof fn lemma_ssz_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: cr
 /// count and size** (`doc_measures`, T4a).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub proof fn lemma_root_weight(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: crate::skeleton::Skeleton, x: crate::xoutcome::XState)
+pub proof fn lemma_root_weight(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, sk: crate::skeleton::Skeleton, x: crate::xoutcome::XState)
     requires
         crate::cascade::upto_limits(s0, b) is None,
-        crate::skeleton::skeleton_ok(pruvo_spec::normalize::le_norm(s0), sk),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(
-            crate::skeleton::sub_x(pruvo_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(sk)),
+        crate::skeleton::skeleton_ok(pruvo_xml_spec::normalize::le_norm(s0), sk),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(
+            crate::skeleton::sub_x(pruvo_xml_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(sk)),
         ),
-        crate::xoutcome::xstate_ok(pruvo_spec::normalize::le_norm(s0), sk, b, x),
+        crate::xoutcome::xstate_ok(pruvo_xml_spec::normalize::le_norm(s0), sk, b, x),
     ensures
         ({
-            let t = pruvo_spec::normalize::le_norm(s0);
-            let xd = pruvo_spec::params::dtd_text(t, crate::skeleton::sub_x(t, crate::skeleton::skel_subset(sk)));
-            let ns = pruvo_spec::interp::refscan::scan(
+            let t = pruvo_xml_spec::normalize::le_norm(s0);
+            let xd = pruvo_xml_spec::params::dtd_text(t, crate::skeleton::sub_x(t, crate::skeleton::skel_subset(sk)));
+            let ns = pruvo_xml_spec::interp::refscan::scan(
                 false,
-                pruvo_spec::interp::refscan::Sc::Content,
+                pruvo_xml_spec::interp::refscan::Sc::Content,
                 t.subrange(sk.body.el_start as int, sk.body.el_end as int),
             ).1;
             &&& forall|i: int| 0 <= i < ns.len() ==> #[trigger] crate::readle::has_meas(xd, ns[i].0, ns[i].1)
             &&& crate::readle::msum(xd, ns) <= b.max_count + b.max_size
         }),
 {
-    let t = pruvo_spec::normalize::le_norm(s0);
+    let t = pruvo_xml_spec::normalize::le_norm(s0);
     let xs = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(sk));
-    let xd = pruvo_spec::params::dtd_text(t, xs);
-    assert(pruvo_spec::expansion::spec_expansion_result(t, b) == pruvo_spec::expansion::ExpansionResult::WithinBudget) by {
+    let xd = pruvo_xml_spec::params::dtd_text(t, xs);
+    assert(pruvo_xml_spec::expansion::spec_expansion_result(t, b) == pruvo_xml_spec::expansion::ExpansionResult::WithinBudget) by {
         reveal(crate::cascade::upto_limits);
         reveal(crate::cascade::upto_oos);
     }
-    pruvo_spec::interp::t4a::lemma_within_not_exceeds(t, b);
+    pruvo_xml_spec::interp::t4a::lemma_within_not_exceeds(t, b);
     assert(crate::dtdb::rest_ok(t, sk, b, x.o@, &x.d)) by {
         reveal(crate::xoutcome::xstate_ok);
     }
@@ -864,10 +864,10 @@ pub proof fn lemma_root_weight(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, s
     crate::entexempt::lemma_skel_parts(t, sk);
     let i0 = sk.body.el_start as int;
     let j0 = sk.body.el_end as int;
-    pruvo_spec::interp::t4a::lemma_doc_expansion_exists(t);
-    let e = choose|e: Seq<u32>| pruvo_spec::expansion::doc_expansion(t, e);
-    pruvo_spec::interp::t4a::lemma_doc_expansion_bound(t, e, b);
-    let m = choose|m: (nat, nat, nat)| #[trigger] pruvo_spec::expansion::doc_measures(t, m) && e.len() <= t.len() + m.2;
+    pruvo_xml_spec::interp::t4a::lemma_doc_expansion_exists(t);
+    let e = choose|e: Seq<u32>| pruvo_xml_spec::expansion::doc_expansion(t, e);
+    pruvo_xml_spec::interp::t4a::lemma_doc_expansion_bound(t, e, b);
+    let m = choose|m: (nat, nat, nat)| #[trigger] pruvo_xml_spec::expansion::doc_measures(t, m) && e.len() <= t.len() + m.2;
     let (x1, i1, j1, ns, f, md, mdf, me) = choose|
         x1: Seq<u32>,
         i1: int,
@@ -878,22 +878,22 @@ pub proof fn lemma_root_weight(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, s
         mdf: (nat, nat, nat),
         me: (nat, nat, nat),
     |
-        #![trigger pruvo_spec::expansion::doc_split_raw(t, x1, i1, j1), pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(pruvo_spec::params::dtd_text(t, x1), f), ns, me), pruvo_spec::expansion::dtd_measure(t, x1, md), pruvo_spec::expansion::dflt_measures(t, x1, mdf)]
-        pruvo_spec::expansion::doc_split_raw(t, x1, i1, j1) && pruvo_spec::expansion::dtd_measure(t, x1, md)
-            && pruvo_spec::expansion::dflt_measures(t, x1, mdf) && pruvo_spec::expansion::element_refs()(t.subrange(i1, j1), ns)
-            && pruvo_spec::expansion::measures_of(pruvo_spec::expansion::measure_at(pruvo_spec::params::dtd_text(t, x1), f), ns, me)
-            && m == pruvo_spec::expansion::combine_doc(pruvo_spec::expansion::combine_doc(md, mdf), me);
-    pruvo_spec::interp::refscan::lemma_refs_scan();
-    pruvo_spec::interp::split::lemma_doc_split_unique(t, xs, i0, j0, x1, i1, j1);
-    pruvo_spec::interp::t4a::lemma_t4a_measures(t, b, m);
+        #![trigger pruvo_xml_spec::expansion::doc_split_raw(t, x1, i1, j1), pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(pruvo_xml_spec::params::dtd_text(t, x1), f), ns, me), pruvo_xml_spec::expansion::dtd_measure(t, x1, md), pruvo_xml_spec::expansion::dflt_measures(t, x1, mdf)]
+        pruvo_xml_spec::expansion::doc_split_raw(t, x1, i1, j1) && pruvo_xml_spec::expansion::dtd_measure(t, x1, md)
+            && pruvo_xml_spec::expansion::dflt_measures(t, x1, mdf) && pruvo_xml_spec::expansion::element_refs()(t.subrange(i1, j1), ns)
+            && pruvo_xml_spec::expansion::measures_of(pruvo_xml_spec::expansion::measure_at(pruvo_xml_spec::params::dtd_text(t, x1), f), ns, me)
+            && m == pruvo_xml_spec::expansion::combine_doc(pruvo_xml_spec::expansion::combine_doc(md, mdf), me);
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
+    pruvo_xml_spec::interp::split::lemma_doc_split_unique(t, xs, i0, j0, x1, i1, j1);
+    pruvo_xml_spec::interp::t4a::lemma_t4a_measures(t, b, m);
     let ms = choose|ms: Seq<(nat, nat, nat)>|
-        #![trigger pruvo_spec::expansion::combine_measures(ms)]
+        #![trigger pruvo_xml_spec::expansion::combine_measures(ms)]
         ms.len() == ns.len() && (forall|i: int|
-            0 <= i < ns.len() ==> pruvo_spec::expansion::measure_at(xd, f)(ns[i].0, ns[i].1, #[trigger] ms[i])) && me
-            == pruvo_spec::expansion::combine_measures(ms);
+            0 <= i < ns.len() ==> pruvo_xml_spec::expansion::measure_at(xd, f)(ns[i].0, ns[i].1, #[trigger] ms[i])) && me
+            == pruvo_xml_spec::expansion::combine_measures(ms);
     assert(crate::anorm::mfor(xd, f, ns, ms));
     assert forall|i: int| 0 <= i < ns.len() implies #[trigger] crate::readle::has_meas(xd, ns[i].0, ns[i].1) by {
-        assert(pruvo_spec::expansion::measure_at(xd, f)(ns[i].0, ns[i].1, ms[i]));
+        assert(pruvo_xml_spec::expansion::measure_at(xd, f)(ns[i].0, ns[i].1, ms[i]));
     }
     crate::readle::lemma_combine_cs(ms);
     crate::readle::lemma_msum_meas(xd, f, ns, ms, ns.len() as int);
@@ -919,7 +919,7 @@ pub proof fn lemma_rsum_le(ro: Seq<Option<Vec<u32>>>, n: int)
 pub proof fn lemma_ts_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     x: crate::xoutcome::XState,
     g: nat,
     ssz: int,
@@ -1021,19 +1021,19 @@ pub proof fn lemma_ts_le(
 pub proof fn lemma_tables_le(
     t: Seq<u32>,
     s: crate::skeleton::Skeleton,
-    b: pruvo_spec::expansion::Budget,
+    b: pruvo_xml_spec::expansion::Budget,
     x: crate::xoutcome::XState,
     ssz: int,
 )
     requires
         crate::skeleton::skeleton_ok(t, s),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
         crate::xoutcome::xstate_ok(t, s, b, x),
         0 <= ssz <= b.max_size,
     ensures
         ({
             let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-            let sa = pruvo_spec::params::doc_standalone(t);
+            let sa = pruvo_xml_spec::params::doc_standalone(t);
             let n = n0_of(t, b);
             crate::ptstage::ts_cost(t, s, x, ssz) <= 400000 * ((n + crate::theorems::bind_work_of(sa, xx) + crate::theorems::ref_work_of(
                 sa,
@@ -1052,7 +1052,7 @@ pub proof fn lemma_tables_le(
     lemma_logs(t, s, b, o, &x.d, &x.xg);
     lemma_ts_le(t, s, b, x, g, ssz);
     let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let tt = crate::theorems::tree_sum(xx, true) as int;
     let bw = crate::theorems::bind_work_of(sa, xx) as int;
     let rw = crate::theorems::ref_work_of(sa, xx, b) as int;
@@ -1123,10 +1123,10 @@ pub proof fn lemma_tables_le(
 /// rates within the logs of what the stages read (`lemma_logs`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub proof fn lemma_walk_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget, x: crate::xoutcome::XState)
+pub proof fn lemma_walk_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget, x: crate::xoutcome::XState)
     requires
         crate::skeleton::skeleton_ok(t, s),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s))),
         crate::xoutcome::xstate_ok(t, s, b, x),
     ensures
         crate::ptstage::walk_term(t, s, b, x) <= 60000 * (n0_of(t, b) * (lg(n0_of(t, b)) + 1)),
@@ -1171,24 +1171,24 @@ pub proof fn lemma_walk_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_s
 /// (`lemma_walk_le`) and the namespace stages (`nswork::lemma_ns_le`).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub proof fn lemma_tail_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, d: crate::docresult::Tail)
+pub proof fn lemma_tail_le(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, d: crate::docresult::Tail)
     requires
         crate::cascade::upto_limits(s0, b) is None,
-        crate::docresult::tail_ok(pruvo_spec::normalize::le_norm(s0), s0, d),
+        crate::docresult::tail_ok(pruvo_xml_spec::normalize::le_norm(s0), s0, d),
         d.ran,
         d.skel is Some,
         d.st is Some,
         d.bud == b,
-        crate::skeleton::skeleton_ok(pruvo_spec::normalize::le_norm(s0), d.skel->Some_0),
-        pruvo_spec::dtd::wfc_pes_in_internal_subset()(
-            crate::skeleton::sub_x(pruvo_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(d.skel->Some_0)),
+        crate::skeleton::skeleton_ok(pruvo_xml_spec::normalize::le_norm(s0), d.skel->Some_0),
+        pruvo_xml_spec::dtd::wfc_pes_in_internal_subset()(
+            crate::skeleton::sub_x(pruvo_xml_spec::normalize::le_norm(s0), crate::skeleton::skel_subset(d.skel->Some_0)),
         ),
-        crate::xoutcome::xstate_ok(pruvo_spec::normalize::le_norm(s0), d.skel->Some_0, b, d.st->Some_0),
+        crate::xoutcome::xstate_ok(pruvo_xml_spec::normalize::le_norm(s0), d.skel->Some_0, b, d.st->Some_0),
     ensures
         ({
-            let t = pruvo_spec::normalize::le_norm(s0);
+            let t = pruvo_xml_spec::normalize::le_norm(s0);
             let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(d.skel->Some_0));
-            let sa = pruvo_spec::params::doc_standalone(t);
+            let sa = pruvo_xml_spec::params::doc_standalone(t);
             let n = n0_of(t, b);
             crate::docresult::tail_cost(t, d) <= 2000000 * ((n + crate::theorems::bind_work_of(sa, xx) + crate::theorems::ref_work_of(
                 sa,
@@ -1206,11 +1206,11 @@ pub proof fn lemma_tail_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, d: cr
     hide(crate::cascade::upto_limits);
     hide(crate::xoutcome::xstate_ok);
     hide(crate::skeleton::skeleton_ok);
-    let t = pruvo_spec::normalize::le_norm(s0);
+    let t = pruvo_xml_spec::normalize::le_norm(s0);
     let sk = d.skel->Some_0;
     let x = d.st->Some_0;
     let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(sk));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let n = n0_of(t, b);
     let bw = crate::theorems::bind_work_of(sa, xx) as int;
     let rw = crate::theorems::ref_work_of(sa, xx, b) as int;
@@ -1267,13 +1267,13 @@ pub open spec fn tail_cost_split(t: Seq<u32>, d: crate::docresult::Tail) -> bool
 /// Check A and expansion (`cascade::upto_cost` with no expansion state).
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub proof fn lemma_early_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_spec::expansion::Budget)
+pub proof fn lemma_early_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_xml_spec::expansion::Budget)
     requires
         crate::skeleton::skeleton_ok(t, s),
     ensures
         ({
             let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-            let sa = pruvo_spec::params::doc_standalone(t);
+            let sa = pruvo_xml_spec::params::doc_standalone(t);
             let n = n0_of(t, b);
             crate::cascade::upto_cost(t, b, Some(s), None) <= 2000000 * ((n + crate::theorems::bind_work_of(sa, xx)
                 + crate::theorems::ref_work_of(sa, xx, b)) * (lg(n) + 1))
@@ -1283,7 +1283,7 @@ pub proof fn lemma_early_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_
     hide(crate::xcost::xr_bound);
     hide(crate::skeleton::skeleton_ok);
     let xx = crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s));
-    let sa = pruvo_spec::params::doc_standalone(t);
+    let sa = pruvo_xml_spec::params::doc_standalone(t);
     let n = n0_of(t, b);
     let g = 2 * lg(n) + 8;
     crate::xcost::lemma_skel_sizes(t, s);
@@ -1337,7 +1337,7 @@ pub proof fn lemma_early_le(t: Seq<u32>, s: crate::skeleton::Skeleton, b: pruvo_
 pub open spec fn bw_of(t: Seq<u32>, sk: Option<crate::skeleton::Skeleton>) -> nat {
     match sk {
         Some(s) => crate::theorems::bind_work_of(
-            pruvo_spec::params::doc_standalone(t),
+            pruvo_xml_spec::params::doc_standalone(t),
             crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)),
         ),
         None => 0,
@@ -1345,10 +1345,10 @@ pub open spec fn bw_of(t: Seq<u32>, sk: Option<crate::skeleton::Skeleton>) -> na
 }
 
 /// The reference graph's work on the internal subset of the skeleton `sk`, if the cascade got one.
-pub open spec fn rw_of(t: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: Option<crate::skeleton::Skeleton>) -> nat {
+pub open spec fn rw_of(t: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, sk: Option<crate::skeleton::Skeleton>) -> nat {
     match sk {
         Some(s) => crate::theorems::ref_work_of(
-            pruvo_spec::params::doc_standalone(t),
+            pruvo_xml_spec::params::doc_standalone(t),
             crate::skeleton::sub_x(t, crate::skeleton::skel_subset(s)),
             b,
         ),
@@ -1361,18 +1361,18 @@ pub open spec fn rw_of(t: Seq<u32>, b: pruvo_spec::expansion::Budget, sk: Option
 /// (lg n0 + 1)`, `rs` the model's size.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(100)]
-pub proof fn lemma_doc_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, up: crate::cascade::Upto, tl: crate::docresult::Tail)
+pub proof fn lemma_doc_le(s0: Seq<u32>, b: pruvo_xml_spec::expansion::Budget, up: crate::cascade::Upto, tl: crate::docresult::Tail)
     requires
         up.st is Some ==> up.skel is Some,
-        up.skel is Some ==> crate::cascade::skel_facts(pruvo_spec::normalize::le_norm(s0), b, up.skel->Some_0, up.st),
+        up.skel is Some ==> crate::cascade::skel_facts(pruvo_xml_spec::normalize::le_norm(s0), b, up.skel->Some_0, up.st),
         tl.skel == up.skel,
         tl.st == up.st,
         tl.bud == b,
-        crate::docresult::tail_ok(pruvo_spec::normalize::le_norm(s0), s0, tl),
+        crate::docresult::tail_ok(pruvo_xml_spec::normalize::le_norm(s0), s0, tl),
         tl.ran ==> crate::cascade::upto_limits(s0, b) is None,
     ensures
         ({
-            let t = pruvo_spec::normalize::le_norm(s0);
+            let t = pruvo_xml_spec::normalize::le_norm(s0);
             let n = n0_of(t, b);
             crate::cascade::limits_cost(t, b, up.skel, up.st) + crate::docresult::tail_cost(t, tl) <= 4000000 * ((n + bw_of(t, up.skel)
                 + rw_of(t, b, up.skel) + tl.rs) * (lg(n) + 1))
@@ -1385,7 +1385,7 @@ pub proof fn lemma_doc_le(s0: Seq<u32>, b: pruvo_spec::expansion::Budget, up: cr
     hide(crate::cascade::upto_limits);
     hide(crate::skeleton::skeleton_ok);
     hide(crate::xoutcome::xstate_ok);
-    let t = pruvo_spec::normalize::le_norm(s0);
+    let t = pruvo_xml_spec::normalize::le_norm(s0);
     let n = n0_of(t, b);
     let ni = n as int;
     let li = lg(n) as int + 1;

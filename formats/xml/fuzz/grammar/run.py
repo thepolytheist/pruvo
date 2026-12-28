@@ -15,7 +15,7 @@ A timeout or crash of any tool is reported, not minimized, whatever the spec's v
 a document over the spec's expansion budget (`L`), or one the spec does not support (`U`,
 decision 0031), is counted apart: the spec gives no verdict, so it is not a disagreement.
 
-Prerequisites: the three images (`formats/xml/oracle/docker/`) and `cargo build --release -p pruvo-oracle
+Prerequisites: the three images (`formats/xml/oracle/docker/`) and `cargo build --release -p pruvo-xml-oracle
 --example suite_check`.
 Usage: python3 formats/xml/fuzz/grammar/run.py [--seed N] [--count N] [--corpus DIR] [--timeout S] [--out DIR]
 

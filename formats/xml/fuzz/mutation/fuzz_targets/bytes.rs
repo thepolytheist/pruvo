@@ -9,9 +9,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::canonical::canonical_x;
-use pruvo_spec::interp::outcome::{OutcomeX, bytes_result};
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::canonical::canonical_x;
+use pruvo_xml_spec::interp::outcome::{OutcomeX, bytes_result};
 
 fuzz_target!(|data: &[u8]| {
     if let OutcomeX::Accepted(d) = bytes_result(data, DEFAULT_BUDGET) {

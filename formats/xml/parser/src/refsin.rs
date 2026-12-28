@@ -10,39 +10,39 @@
 //! entity references: `entity_ref_in(ok)` against `name_leaf`, whose trace is the one name.
 
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::p_char_data;
+use pruvo_xml_spec::chardata::p_char_data;
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::{att_value_char_dquote, att_value_char_squote, p_s};
+use pruvo_xml_spec::common::{att_value_char_dquote, att_value_char_squote, p_s};
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_element, p_etag};
+use pruvo_xml_spec::element::{p_element, p_etag};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     att_value_in, attribute_in, content_in_with, element_in, element_in_at, element_in_with,
     empty_elem_tag_in, entity_ref_in, reference_in, stag_in,
 };
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     att_value_t, attribute_t, content_t_with, element_refs, element_t_at, element_t_with,
     empty_elem_tag_t, name_leaf, nothing, ref_name, reference_t, stag_t,
 };
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::p_eq;
+use pruvo_xml_spec::prolog::p_eq;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_char_ref, p_entity_ref};
+use pruvo_xml_spec::references::{p_char_ref, p_entity_ref};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
+use pruvo_xml_spec::traced::*;
 use vstd::prelude::*;
 
 verus! {
@@ -491,7 +491,7 @@ proof fn lemma_lower_star(s: Seq<u32>)
     requires
         lower(s),
     ensures
-        in_star(class(pruvo_spec::names::name_char()), s),
+        in_star(class(pruvo_xml_spec::names::name_char()), s),
     decreases s.len(),
 {
     if s.len() > 0 {
@@ -501,7 +501,7 @@ proof fn lemma_lower_star(s: Seq<u32>)
         }
         lemma_lower_star(r);
         assert(s.subrange(0, 1).len() == 1 && s.subrange(0, 1)[0] == s[0]);
-        assert(class(pruvo_spec::names::name_char())(s.subrange(0, 1)));
+        assert(class(pruvo_xml_spec::names::name_char())(s.subrange(0, 1)));
     }
 }
 
@@ -511,7 +511,7 @@ pub proof fn lemma_lower_nc_name(s: Seq<u32>)
         s.len() > 0,
         lower(s),
     ensures
-        pruvo_spec::namespaces::ns_p_nc_name()(s),
+        pruvo_xml_spec::namespaces::ns_p_nc_name()(s),
 {
     reveal_strlit(":");
     let r = s.subrange(1, s.len() as int);
@@ -520,9 +520,9 @@ pub proof fn lemma_lower_nc_name(s: Seq<u32>)
     }
     lemma_lower_star(r);
     assert(s.subrange(0, 1).len() == 1 && s.subrange(0, 1)[0] == s[0]);
-    assert(class(pruvo_spec::names::name_start_char())(s.subrange(0, 1)));
+    assert(class(pruvo_xml_spec::names::name_start_char())(s.subrange(0, 1)));
     assert(p_name_grammar()(s));
-    let anyc = star(class(pruvo_spec::cdata::any_char()));
+    let anyc = star(class(pruvo_xml_spec::cdata::any_char()));
     let colon = cat(lit(str(":")), anyc);
     if cat(anyc, colon)(s) {
         let i = choose|i: int| 0 <= i <= s.len() && anyc(s.subrange(0, i)) && colon(s.subrange(i, s.len() as int));
@@ -538,9 +538,9 @@ pub proof fn lemma_lower_nc_name(s: Seq<u32>)
 /// **The five predefined entities' names are NCNames.**
 pub proof fn lemma_predefined_nc_name(n: Seq<u32>)
     requires
-        pruvo_spec::entities::predefined_entity(n),
+        pruvo_xml_spec::entities::predefined_entity(n),
     ensures
-        pruvo_spec::namespaces::ns_p_nc_name()(n),
+        pruvo_xml_spec::namespaces::ns_p_nc_name()(n),
 {
     reveal_strlit("amp");
     reveal_strlit("lt");

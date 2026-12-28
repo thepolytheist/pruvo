@@ -3,10 +3,10 @@
 //! where marked). The expected dumps were written from libxml2's trees, in the same format, with
 //! the DTD node it adds dropped (item 3).
 
-use pruvo_spec::expansion::DEFAULT_BUDGET;
-use pruvo_spec::interp::outcome::OutcomeX;
-use pruvo_xml::entry::parse_checked;
-use pruvo_xml::tree::{Doc, Element, Node, NsRef, TreeError, XML_NAMESPACE, build};
+use pruvo_xml_ffi::entry::parse_checked;
+use pruvo_xml_ffi::tree::{Doc, Element, Node, NsRef, TreeError, XML_NAMESPACE, build};
+use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+use pruvo_xml_spec::interp::outcome::OutcomeX;
 
 fn tree(x: &str, dtdattr: bool) -> Doc {
     match parse_checked(x.as_bytes(), DEFAULT_BUDGET) {
@@ -235,7 +235,7 @@ fn the_innermost_declaration() {
 fn deep_documents_build_without_recursion() {
     let n = 100_000;
     let x = format!("{}{}", "<a>".repeat(n), "</a>".repeat(n));
-    let b = pruvo_spec::expansion::Budget {
+    let b = pruvo_xml_spec::expansion::Budget {
         max_depth: 64,
         max_count: 100_000,
         max_size: 10_000_000,
@@ -256,8 +256,8 @@ fn deep_documents_build_without_recursion() {
 
 #[test]
 fn broken_models_are_errors() {
-    use pruvo_spec::interp::docmodel::DocumentX;
-    use pruvo_spec::interp::namespaces::MEventX;
+    use pruvo_xml_spec::interp::docmodel::DocumentX;
+    use pruvo_xml_spec::interp::namespaces::MEventX;
     let doc = |root| DocumentX {
         xml_declaration: None,
         misc_before: vec![],
@@ -273,7 +273,7 @@ fn broken_models_are_errors() {
         build(&doc(vec![MEventX::Text(vec![0x41])]), false),
         Err(TreeError::Unbalanced)
     );
-    let a = || pruvo_spec::interp::namespaces::NameX {
+    let a = || pruvo_xml_spec::interp::namespaces::NameX {
         namespace: None,
         local: vec![0x61],
         prefix: None,
@@ -293,7 +293,7 @@ fn broken_models_are_errors() {
         ),
         Err(TreeError::Unbalanced)
     );
-    let undeclared = pruvo_spec::interp::namespaces::NameX {
+    let undeclared = pruvo_xml_spec::interp::namespaces::NameX {
         namespace: Some(std::rc::Rc::new(vec![0x75])),
         local: vec![0x61],
         prefix: Some(vec![0x70]),

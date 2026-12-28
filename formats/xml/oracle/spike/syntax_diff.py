@@ -26,7 +26,7 @@ def rejected(image, docs, tool):
 
 def main():
     lines = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "syntax_classes"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "syntax_classes"],
         cwd=ROOT, check=True, capture_output=True, text=True).stdout.split("\n")
     pruvo, bodies, skipped = {}, {}, 0
     with tempfile.TemporaryDirectory() as tmp:

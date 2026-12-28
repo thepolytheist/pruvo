@@ -30,40 +30,40 @@ use crate::skeleton::{
     doctype_ok, item_ok, items_tile, lemma_items_push, part_lang, sub_x, subset_kind, subset_ok,
 };
 #[cfg(verus_only)]
-use pruvo_spec::attlist::p_attlist_decl;
+use pruvo_xml_spec::attlist::p_attlist_decl;
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::*;
+use pruvo_xml_spec::dtd::*;
 #[cfg(verus_only)]
-use pruvo_spec::element_decl::p_element_decl;
+use pruvo_xml_spec::element_decl::p_element_decl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{doctypedecl_with, exactly, subset_part};
+use pruvo_xml_spec::entities::{doctypedecl_with, exactly, subset_part};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::entity_decl_with;
+use pruvo_xml_spec::entity_decl::entity_decl_with;
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
+use pruvo_xml_spec::entity_decl::{p_entity_decl, p_external_id, p_ge_decl, p_pe_decl};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     attlist_decl_legal, entity_value_legal, int_subset_legal_chars, markupdecl_legal_chars,
 };
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::names::*;
+use pruvo_xml_spec::names::*;
 #[cfg(verus_only)]
-use pruvo_spec::notation::p_notation_decl;
+use pruvo_xml_spec::notation::p_notation_decl;
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -307,7 +307,7 @@ proof fn lemma_mdl(t: Seq<u32>, k: int, f: int, wl: bool)
 {
     let y = t.subrange(k, f);
     lemma_md_heads(t, k, f);
-    pruvo_spec::interp::dfltlegal::lemma_sub_attlist();
+    pruvo_xml_spec::interp::dfltlegal::lemma_sub_attlist();
     crate::decls::lemma_evl_sub();
     crate::decls::lemma_entity_decl_x(crate::decls::evl());
     if entity_decl_with(entity_value_legal())(y) {
@@ -444,7 +444,7 @@ pub proof fn lemma_pl_sub()
         sub_lang(pl(), piece()),
         int_subset_legal_chars() == star(pl()),
 {
-    pruvo_spec::interp::dfltlegal::lemma_sub_markupdecl();
+    pruvo_xml_spec::interp::dfltlegal::lemma_sub_markupdecl();
 }
 
 /// A piece found from `j` to `p`: it is legal exactly when `wd` says so, and nothing else legal

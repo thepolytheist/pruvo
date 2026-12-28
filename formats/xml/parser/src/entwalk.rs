@@ -48,44 +48,44 @@ use crate::typematch::{
 #[cfg(verus_only)]
 use crate::uniqueatt::{is_tag, lemma_ev_parts, lemma_rate_add, lemma_spans, mulc, next_n};
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::chardata::{not_lt_amp, p_char_data};
+use pruvo_xml_spec::chardata::{not_lt_amp, p_char_data};
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_s;
+use pruvo_xml_spec::common::p_s;
 #[cfg(verus_only)]
-use pruvo_spec::element::*;
+use pruvo_xml_spec::element::*;
 #[cfg(verus_only)]
-use pruvo_spec::entities::element_att_in;
+use pruvo_xml_spec::entities::element_att_in;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     attribute_in, content_in_with, element_in, element_in_at, element_in_with, empty_elem_tag_in,
     reference_in, stag_in,
 };
 #[cfg(verus_only)]
-use pruvo_spec::entities::{declared_names, ge_decl_named, ge_declared_in, predefined_entity};
+use pruvo_xml_spec::entities::{declared_names, ge_decl_named, ge_declared_in, predefined_entity};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::{item_with, lemma_item_starts};
+use pruvo_xml_spec::interp::content::{item_with, lemma_item_starts};
 #[cfg(verus_only)]
-use pruvo_spec::interp::depth::{fix, iter_at};
+use pruvo_xml_spec::interp::depth::{fix, iter_at};
 #[cfg(verus_only)]
-use pruvo_spec::interp::element::{content_items_with, tags_items_fn};
+use pruvo_xml_spec::interp::element::{content_items_with, tags_items_fn};
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::{items_in, lemma_mid};
+use pruvo_xml_spec::interp::entities::{items_in, lemma_mid};
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_cat_assoc;
+use pruvo_xml_spec::interp::grammar::lemma_cat_assoc;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_start_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_start_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::outcome::subset_of;
+use pruvo_xml_spec::outcome::subset_of;
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::p_reference;
+use pruvo_xml_spec::references::p_reference;
 use vstd::prelude::*;
 
 verus! {
@@ -124,9 +124,9 @@ pub proof fn lemma_ein_fixpoint(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq
     ensures
         ein(okc, oka)(w) == alt(empty_elem_tag_in(oka), cat(stag_in(oka), cat(cin(okc, oka), p_etag())))(w),
 {
-    pruvo_spec::interp::entities::lemma_stag_in_marker(oka);
-    pruvo_spec::interp::element::lemma_tags_items_nests(stag_in(oka), empty_elem_tag_in(oka), items_in(okc));
-    pruvo_spec::interp::depth::lemma_fix_point(0x3C, efn(okc, oka), w);
+    pruvo_xml_spec::interp::entities::lemma_stag_in_marker(oka);
+    pruvo_xml_spec::interp::element::lemma_tags_items_nests(stag_in(oka), empty_elem_tag_in(oka), items_in(okc));
+    pruvo_xml_spec::interp::depth::lemma_fix_point(0x3C, efn(okc, oka), w);
     lemma_efn(okc, oka, ein(okc, oka));
 }
 
@@ -136,7 +136,7 @@ pub proof fn lemma_ein_element_in(ok: spec_fn(Seq<u32>) -> bool)
     ensures
         ein(ok, ok) == element_in(ok),
 {
-    pruvo_spec::interp::entities::lemma_element_in_fix(ok);
+    pruvo_xml_spec::interp::entities::lemma_element_in_fix(ok);
 }
 
 /// Every name allowed.
@@ -150,12 +150,12 @@ pub proof fn lemma_ein_element_att_in(ok: spec_fn(Seq<u32>) -> bool)
     ensures
         ein(all_names(), ok) == element_att_in(ok),
 {
-    pruvo_spec::interp::entities::lemma_element_att_in_fix(ok);
+    pruvo_xml_spec::interp::entities::lemma_element_att_in_fix(ok);
     let named = |n: Seq<u32>| p_name_grammar()(n) && all_names()(n);
     assert(named =~= p_name_grammar());
-    assert(pruvo_spec::entities::entity_ref_in(all_names()) == pruvo_spec::references::p_entity_ref());
+    assert(pruvo_xml_spec::entities::entity_ref_in(all_names()) == pruvo_xml_spec::references::p_entity_ref());
     assert(reference_in(all_names()) == p_reference());
-    assert(items_in(all_names()) == pruvo_spec::interp::element::content_items());
+    assert(items_in(all_names()) == pruvo_xml_spec::interp::element::content_items());
 }
 
 /// The items of `cin(okc, oka)`.
@@ -523,7 +523,7 @@ proof fn lemma_items_at_tag(okc: spec_fn(Seq<u32>) -> bool, oka: spec_fn(Seq<u32
         name_start_char()(t[k + 1]),
 {
     let w = t.subrange(k, x);
-    pruvo_spec::interp::names::lemma_name_grammar(t.subrange(k + 1, ne));
+    pruvo_xml_spec::interp::names::lemma_name_grammar(t.subrange(k + 1, ne));
     assert(t.subrange(k + 1, ne)[0] == t[k + 1]);
     reveal_strlit("<");
     assert(str("<") =~= seq![0x3Cu32]);
@@ -1131,7 +1131,7 @@ proof fn lemma_empty_declares(n: Seq<u32>)
         !ge_declared_in(Seq::<u32>::empty(), n),
 {
     let x = Seq::<u32>::empty();
-    let is = pruvo_spec::dtd::p_int_subset();
+    let is = pruvo_xml_spec::dtd::p_int_subset();
     if ge_declared_in(x, n) {
         let a = lemma_mid(is, cat(ge_decl_named(n), is), x, 0, 0);
         let b = lemma_mid(ge_decl_named(n), is, x, a, 0);

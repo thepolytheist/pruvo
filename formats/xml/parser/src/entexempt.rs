@@ -26,62 +26,66 @@ use crate::xmldecl::{
     sd_close, val,
 };
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::document::p_document;
+use pruvo_xml_spec::document::p_document;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_doctypedecl;
+use pruvo_xml_spec::dtd::p_doctypedecl;
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
+use pruvo_xml_spec::dtd::{p_decl_sep, p_int_subset, p_markupdecl};
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::encoding::p_encoding_decl;
+use pruvo_xml_spec::encoding::p_encoding_decl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{declared_names, element_in, wfc_entity_declared};
+use pruvo_xml_spec::entities::{declared_names, element_in, wfc_entity_declared};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{doctypedecl_external, prolog_declaring, prolog_exempt, prolog_with};
+use pruvo_xml_spec::entities::{
+    doctypedecl_external, prolog_declaring, prolog_exempt, prolog_with,
+};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     doctypedecl_internal, doctypedecl_with, empty_when_empty, exactly, int_subset_without_pe,
     sd_decl_yes, subset_part, xml_decl_standalone,
 };
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_external_id;
+use pruvo_xml_spec::entity_decl::p_external_id;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::doc_split_raw;
+use pruvo_xml_spec::expansion::doc_split_raw;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_delimited;
+use pruvo_xml_spec::interp::grammar::lemma_delimited;
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog_layout::{kv, quoted};
+use pruvo_xml_spec::interp::prolog_layout::{kv, quoted};
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::lemma_doc_split_unique;
+use pruvo_xml_spec::interp::split::lemma_doc_split_unique;
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::{
+use pruvo_xml_spec::interp::split::{
     after_name_c, bg_c, dt_oe, dt_parts, lemma_after_name, lemma_doctype_unique, lemma_dt_name,
     lemma_dt_oe, lemma_sp_parts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::{
+use pruvo_xml_spec::interp::split::{
     lemma_dt_parts, lemma_elem_start, lemma_prolog_parts_unique, lemma_prolog_unique, prolog_parts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, lemma_external_id_det, lemma_firsts_basic, lemma_runs};
+use pruvo_xml_spec::interp::unique::{
+    anything, lemma_external_id_det, lemma_firsts_basic, lemma_runs,
+};
 #[cfg(verus_only)]
-use pruvo_spec::names::name_start_char;
+use pruvo_xml_spec::names::name_start_char;
 #[cfg(verus_only)]
-use pruvo_spec::names::{name_char, p_name_grammar};
+use pruvo_xml_spec::names::{name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::outcome::split_at;
+use pruvo_xml_spec::outcome::split_at;
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_eq, p_sd_decl, p_version_info, p_xml_decl, yes_no};
+use pruvo_xml_spec::prolog::{p_eq, p_sd_decl, p_version_info, p_xml_decl, yes_no};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_misc, p_prolog};
+use pruvo_xml_spec::prolog::{p_misc, p_prolog};
 use vstd::prelude::*;
 
 verus! {
@@ -801,7 +805,7 @@ proof fn lemma_run_eq(c: spec_fn(u32) -> bool, t: Seq<u32>, i: int, j: int, k: i
 proof fn lemma_run_chars(l: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, i: int, j: int)
     requires
         0 <= i <= j <= t.len(),
-        pruvo_spec::interp::unique::run_of(l, c),
+        pruvo_xml_spec::interp::unique::run_of(l, c),
         l(t.subrange(i, j)),
     ensures
         forall|y: int| i <= y < j ==> c(#[trigger] t[y]),
@@ -817,7 +821,7 @@ proof fn lemma_run_chars(l: Lang, c: spec_fn(u32) -> bool, t: Seq<u32>, i: int, 
 proof fn lemma_dt_chars(c: u32)
     ensures
         after_name_c()(c) ==> !name_char()(c),
-        pruvo_spec::names::name_start_char()(c) ==> !space()(c),
+        pruvo_xml_spec::names::name_start_char()(c) ==> !space()(c),
         bg_c()(c) ==> !space()(c),
         (c == 0x53 || c == 0x50) ==> !space()(c),
 {

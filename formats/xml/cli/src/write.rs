@@ -1,6 +1,6 @@
 //! An accepted document written as libxml2 2.15.4's xmllint writes it with `--noent --dropdtd`
 //! (decision 0025, item 4), from the tree decision 0023's C functions are copied from
-//! (`pruvo_ffi_core::tree`). The rules are xmllint's, observed and checked byte for byte by
+//! (`pruvo_xml_ffi_core::tree`). The rules are xmllint's, observed and checked byte for byte by
 //! `tests/xmllint.rs`:
 //!
 //! - The XML declaration: `version`, then `encoding` and `standalone` when the document's
@@ -15,7 +15,7 @@
 //!   mark; one that declares UTF-16LE or UTF-16BE in that byte order, without a mark; any other in
 //!   UTF-8. Encoding names are compared without regard to case.
 
-use pruvo_ffi_core::tree::{Doc, Element, Node, NsRef};
+use pruvo_xml_ffi_core::tree::{Doc, Element, Node, NsRef};
 use std::fmt::Write as _;
 
 /// The bytes xmllint writes for `doc`.
@@ -195,10 +195,10 @@ impl Writer<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pruvo_ffi_core::entry::parse_checked;
-    use pruvo_ffi_core::tree::build;
-    use pruvo_spec::expansion::DEFAULT_BUDGET;
-    use pruvo_spec::interp::outcome::OutcomeX;
+    use pruvo_xml_ffi_core::entry::parse_checked;
+    use pruvo_xml_ffi_core::tree::build;
+    use pruvo_xml_spec::expansion::DEFAULT_BUDGET;
+    use pruvo_xml_spec::interp::outcome::OutcomeX;
 
     fn written(xml: &str, dtdattr: bool) -> String {
         let Ok(OutcomeX::Accepted(d)) = parse_checked(xml.as_bytes(), DEFAULT_BUDGET) else {

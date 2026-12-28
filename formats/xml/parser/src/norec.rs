@@ -22,16 +22,16 @@ use crate::rgraph::{edges_ok, graph_at, lemma_graph_path, node, node_ok, path_ct
 #[cfg(verus_only)]
 use crate::theorems::rt_switches;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{att_text_char, name_leaf, nothing, reference_t, rt_refs};
+use pruvo_xml_spec::expansion::{att_text_char, name_leaf, nothing, reference_t, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{ref_edge, ref_path};
+use pruvo_xml_spec::expansion::{ref_edge, ref_path};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::class;
+use pruvo_xml_spec::grammar::class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{edge, graph_ok, ipath, lemma_ipath_snoc, reach_from};
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refgraph::{edge, graph_ok, ipath, lemma_ipath_snoc, reach_from};
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::traced::{Traced, in_t_star, t_alt, t_lang};
+use pruvo_xml_spec::traced::{Traced, in_t_star, t_alt, t_lang};
 use vstd::prelude::*;
 
 verus! {
@@ -62,7 +62,7 @@ proof fn lemma_star_att(s: Seq<u32>, o: Seq<RefT>)
         assert(o1.len() == 0 || (o1.len() == 1 && o1[0].0)) by {
             let w = s.subrange(0, i);
             if name_leaf(true)(w, o1) {
-                assert(o1 =~= seq![(true, pruvo_spec::expansion::ref_name(w))]);
+                assert(o1 =~= seq![(true, pruvo_xml_spec::expansion::ref_name(w))]);
             }
         }
         assert forall|k: int| 0 <= k < o.len() implies (#[trigger] o[k]).0 by {
@@ -84,7 +84,7 @@ pub proof fn lemma_att_only(r: Seq<u32>, ns: Seq<RefT>)
     ensures
         forall|k: int| 0 <= k < ns.len() ==> (#[trigger] ns[k]).0,
 {
-    assert(pruvo_spec::expansion::att_text_t(nothing(), nothing(), name_leaf(true)) =~= pruvo_spec::traced::t_star(att_piece()));
+    assert(pruvo_xml_spec::expansion::att_text_t(nothing(), nothing(), name_leaf(true)) =~= pruvo_xml_spec::traced::t_star(att_piece()));
     lemma_star_att(r, ns);
 }
 
@@ -280,7 +280,7 @@ proof fn lemma_cross_switch(g: Seq<Vec<usize>>, marks: Seq<bool>, i: int, k: int
     let v = r.0;
     if v != 2 * i {
         let k1 = choose|k1: int| #[trigger] ipath(g, 2 * i, v, k1);
-        pruvo_spec::interp::refgraph::lemma_closed_reach(g, marks, 2 * i, v, k1);
+        pruvo_xml_spec::interp::refgraph::lemma_closed_reach(g, marks, 2 * i, v, k1);
     }
     assert(cross_at(g, marks, v));
     v

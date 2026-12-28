@@ -16,26 +16,28 @@ use crate::lex::{has_at, run_end};
 #[cfg(verus_only)]
 use crate::seq::*;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::encoding::{p_enc_name, p_enc_name_grammar, p_encoding_decl};
+use pruvo_xml_spec::encoding::{p_enc_name, p_enc_name_grammar, p_encoding_decl};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::encoding::lemma_enc_name_grammar;
+use pruvo_xml_spec::interp::encoding::lemma_enc_name_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog::lemma_version_num_grammar;
+use pruvo_xml_spec::interp::prolog::lemma_version_num_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog_layout::{is_quote, kv, lemma_quoted_value, plain_keyword, quoted};
+use pruvo_xml_spec::interp::prolog_layout::{
+    is_quote, kv, lemma_quoted_value, plain_keyword, quoted,
+};
 #[cfg(verus_only)]
-use pruvo_spec::interp::xml_decl::{
+use pruvo_xml_spec::interp::xml_decl::{
     lemma_encoding_decl_is_kv, lemma_sd_decl_is_kv, lemma_version_info_is_kv,
 };
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{
+use pruvo_xml_spec::prolog::{
     p_eq, p_sd_decl, p_version_info, p_version_num, p_version_num_grammar, p_xml_decl, yes_no,
 };
 use vstd::prelude::*;

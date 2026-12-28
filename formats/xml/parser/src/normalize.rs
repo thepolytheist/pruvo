@@ -8,9 +8,9 @@
 #[cfg(verus_only)]
 use crate::decode::no_cr;
 #[cfg(verus_only)]
-use pruvo_spec::interp::normalize::lemma_le_norm_step;
+use pruvo_xml_spec::interp::normalize::lemma_le_norm_step;
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 use vstd::prelude::*;
 
 verus! {

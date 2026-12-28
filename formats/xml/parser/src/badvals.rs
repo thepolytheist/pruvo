@@ -27,16 +27,16 @@ use crate::rtrefs::{spans_view, ssum};
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::rt_refs;
+use pruvo_xml_spec::expansion::rt_refs;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refgraph::{edge, graph_ok, ipath, reach_from};
+use pruvo_xml_spec::interp::refgraph::{edge, graph_ok, ipath, reach_from};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
-use pruvo_spec::interp::refscan::ScX;
+use pruvo_xml_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::ScX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::lemma_refs_scan;
+use pruvo_xml_spec::interp::refscan::lemma_refs_scan;
 #[cfg(verus_only)]
-use pruvo_spec::tree::unread_ref;
+use pruvo_xml_spec::tree::unread_ref;
 use vstd::prelude::*;
 
 verus! {
@@ -310,19 +310,19 @@ proof fn lemma_marks_co(adj: Seq<Vec<usize>>, roots: Seq<usize>, src: Seq<bool>)
 /// `from_roots` is `docroots::root_reach`.
 proof fn lemma_from_roots(y: Seq<u32>, ns: Seq<RefT>)
     ensures
-        forall|a: bool, n: Seq<u32>| #[trigger] pruvo_spec::interp::refgraph::from_roots(y, ns, a, n) == crate::docroots::root_reach(y, ns, a, n),
+        forall|a: bool, n: Seq<u32>| #[trigger] pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n) == crate::docroots::root_reach(y, ns, a, n),
 {
-    assert forall|a: bool, n: Seq<u32>| #[trigger] pruvo_spec::interp::refgraph::from_roots(y, ns, a, n) == crate::docroots::root_reach(y, ns, a, n) by {
+    assert forall|a: bool, n: Seq<u32>| #[trigger] pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n) == crate::docroots::root_reach(y, ns, a, n) by {
         if crate::docroots::root_reach(y, ns, a, n) {
-            let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (a, n) || exists|kk: nat| pruvo_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
+            let k = choose|k: int| 0 <= k < ns.len() && (#[trigger] ns[k] == (a, n) || exists|kk: nat| pruvo_xml_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
             if ns[k] != (a, n) {
-                let kk = choose|kk: nat| pruvo_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk);
-                assert(pruvo_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
+                let kk = choose|kk: nat| pruvo_xml_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk);
+                assert(pruvo_xml_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
             }
         }
-        if pruvo_spec::interp::refgraph::from_roots(y, ns, a, n) {
-            let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] pruvo_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
-            assert(ns[k] == (a, n) || exists|kk: nat| pruvo_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
+        if pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n) {
+            let k = choose|k: int| 0 <= k < ns.len() && (ns[k] == (a, n) || exists|kk: nat| #[trigger] pruvo_xml_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
+            assert(ns[k] == (a, n) || exists|kk: nat| pruvo_xml_spec::expansion::ref_path(y, ns[k].0, ns[k].1, a, n, kk));
         }
     }
 }
@@ -351,7 +351,7 @@ pub proof fn lemma_bad_value(
         graph_ok(gr.adj@),
         gr.adj@.len() == 2 * rts.len(),
     ensures
-        (exists|a: bool, n: Seq<u32>| #[trigger] pruvo_spec::interp::refgraph::from_roots(y, ns, a, n) && unread_ref(y, n)) == (!(forall|k: int|
+        (exists|a: bool, n: Seq<u32>| #[trigger] pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n) && unread_ref(y, n)) == (!(forall|k: int|
             0 <= k < ns.len() ==> dn(nl, #[trigger] ns[k].1)) || exists|q: int| 0 <= q < roots.len() && #[trigger] co_reach(gr.adj@, src, roots[q] as int)),
 {
     hide(path_ctx);
@@ -362,7 +362,7 @@ pub proof fn lemma_bad_value(
     hide(co_reach);
     hide(reach_from);
     hide(crate::docroots::root_reach);
-    hide(pruvo_spec::interp::refgraph::from_roots);
+    hide(pruvo_xml_spec::interp::refgraph::from_roots);
     let adj = gr.adj@;
     let marks = fwd(adj, roots, adj.len());
     assert(rts.len() == g.gnm@.len()) by {
@@ -375,13 +375,13 @@ pub proof fn lemma_bad_value(
     lemma_marks_co(adj, roots, src);
     lemma_from_roots(y, ns);
     let ex_a = exists|a: bool, n: Seq<u32>| #[trigger] crate::docroots::root_reach(y, ns, a, n) && unread_ref(y, n);
-    let ex_b = exists|a: bool, n: Seq<u32>| #[trigger] pruvo_spec::interp::refgraph::from_roots(y, ns, a, n) && unread_ref(y, n);
+    let ex_b = exists|a: bool, n: Seq<u32>| #[trigger] pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n) && unread_ref(y, n);
     if ex_a {
         let (a, n) = choose|a: bool, n: Seq<u32>| #[trigger] crate::docroots::root_reach(y, ns, a, n) && unread_ref(y, n);
-        assert(pruvo_spec::interp::refgraph::from_roots(y, ns, a, n));
+        assert(pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n));
     }
     if ex_b {
-        let (a, n) = choose|a: bool, n: Seq<u32>| #[trigger] pruvo_spec::interp::refgraph::from_roots(y, ns, a, n) && unread_ref(y, n);
+        let (a, n) = choose|a: bool, n: Seq<u32>| #[trigger] pruvo_xml_spec::interp::refgraph::from_roots(y, ns, a, n) && unread_ref(y, n);
         assert(crate::docroots::root_reach(y, ns, a, n));
     }
     assert(ex_a == ex_b);
@@ -420,7 +420,7 @@ pub fn value_bad(
     Ghost(src): Ghost<Seq<bool>>,
 ) -> (res: (bool, Ghost<nat>))
     requires
-        pruvo_spec::common::p_att_value()(v@),
+        pruvo_xml_spec::common::p_att_value()(v@),
         path_ctx(gr, rts, g, y, bs),
         crate::rgraph::names_ok(nl, ids@, g, y),
         src_ok(rts, nl, src),
@@ -429,12 +429,12 @@ pub fn value_bad(
         co@.len() == gr.adj@.len(),
         forall|w: int| 0 <= w < co@.len() ==> co@[w] == co_reach(gr.adj@, src, w),
     ensures
-        res.0 == pruvo_spec::interp::unread::bad_default(y, v@),
+        res.0 == pruvo_xml_spec::interp::unread::bad_default(y, v@),
         res.1@ <= value_cost(v@.len() as int, clog(nl.v@.len() as nat) as int),
 {
     hide(path_ctx);
     hide(co_reach);
-    hide(pruvo_spec::interp::unread::bad_default);
+    hide(pruvo_xml_spec::interp::unread::bad_default);
     proof {
         assert(crate::rgraph::tab_ok(g, y) && g.gnm@.len() < usize::MAX / 2 && rts.len() == g.gnm@.len()) by {
             reveal(path_ctx);
@@ -443,14 +443,14 @@ pub fn value_bad(
     let (sp, Ghost(c0)) = scan_p(v, ScX::Tag, false);
     let ghost ns = spans_view(v@, sp@);
     proof {
-        pruvo_spec::interp::refscan::lemma_att_value_refs_scan();
-        assert(pruvo_spec::interp::refscan::np() == pruvo_spec::expansion::nothing::<RefT>());
-        assert forall|ns2: Seq<RefT>| #[trigger] pruvo_spec::expansion::att_value_t(
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::nothing(),
-            pruvo_spec::expansion::name_leaf(true),
+        pruvo_xml_spec::interp::refscan::lemma_att_value_refs_scan();
+        assert(pruvo_xml_spec::interp::refscan::np() == pruvo_xml_spec::expansion::nothing::<RefT>());
+        assert forall|ns2: Seq<RefT>| #[trigger] pruvo_xml_spec::expansion::att_value_t(
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::nothing(),
+            pruvo_xml_spec::expansion::name_leaf(true),
         )(v@, ns2) <==> ns2 == ns by {}
-        pruvo_spec::interp::unread::lemma_bad_default(y, v@, ns);
+        pruvo_xml_spec::interp::unread::lemma_bad_default(y, v@, ns);
     }
     let (rd, Ghost(c1)) = refs_declared(v, &sp, nl);
     let (roots, _, Ghost(c2)) = span_nodes(v, &sp, nl, ids, g, Ghost(y));

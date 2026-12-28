@@ -5,11 +5,11 @@
 
 mod common;
 
-use pruvo_parser::cascade::upto_limits_x;
-use pruvo_parser::ptstage::tree_x;
-use pruvo_spec::expansion::Budget;
-use pruvo_spec::interp::build::EventX;
-use pruvo_spec::interp::treefuel::doc_tree_full;
+use pruvo_xml::cascade::upto_limits_x;
+use pruvo_xml::ptstage::tree_x;
+use pruvo_xml_spec::expansion::Budget;
+use pruvo_xml_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::treefuel::doc_tree_full;
 use vstd::prelude::Ghost;
 
 const BUDGET: Budget = Budget {
@@ -120,8 +120,8 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (t, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (t, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             seen += agree(&t) as usize;
         }
     }

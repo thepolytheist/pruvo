@@ -22,7 +22,7 @@ Differential fuzzing (plan §5.2): documents the spec and the three reference pa
   automatically.
 
 ```bash
-cargo build --release -p pruvo-oracle --example suite_check
+cargo build --release -p pruvo-xml-oracle --example suite_check
 docker build -t pruvo-oracle-libxml2 formats/xml/oracle/docker/libxml2   # likewise expat, xerces-c
 python3 formats/xml/fuzz/grammar/run.py --seed 7 --count 2000           # results in formats/xml/fuzz/out/
 ```
@@ -53,7 +53,7 @@ build are not committed.
 ```bash
 cargo install cargo-fuzz --version 0.13.2 --locked
 scripts/fetch-xmlts.sh
-cargo build --release -p pruvo-oracle --example suite_check
+cargo build --release -p pruvo-xml-oracle --example suite_check
 python3 formats/xml/fuzz/mutation/seed.py --limit 1        # corpus/bytes; seeds slower than 1 s to corpus/slow
 cd formats/xml/fuzz/mutation
 cargo fuzz run --fuzz-dir . -s none -O bytes corpus/bytes -- -dict=xml.dict -max_len=2048 \
@@ -63,7 +63,7 @@ cd ../../../..
 python3 formats/xml/fuzz/grammar/run.py --corpus formats/xml/fuzz/mutation/corpus/bytes --out formats/xml/fuzz/out-mutation
 ```
 
-The target is built without a sanitizer (`-s none`): `pruvo-spec` forbids `unsafe`, so
+The target is built without a sanitizer (`-s none`): `pruvo-xml-spec` forbids `unsafe`, so
 AddressSanitizer finds nothing the Rust checks miss, and it slows each run several times. Fork
 mode (`-fork=3`) runs three workers and keeps going after a timeout or crash, which a plain run
 would stop at. `--limit` sets aside the seeds the checker is slow on (11 of 1,723 at 1 s, as of
@@ -100,7 +100,7 @@ A crash, leak or timeout is written to `mutation/artifacts/capi/`.
 The target `preload` (`mutation/fuzz_targets/preload.rs`) fuzzes `libpruvo_preload` (`formats/xml/preload/`,
 decision 0024): the replay into libxml2, the element handlers, the push buffer and the encoding
 conversion.
-- **How it is built.** It links `pruvo-preload` into the fuzzer and the pinned shared libxml2
+- **How it is built.** It links `pruvo-xml-preload` into the fuzzer and the pinned shared libxml2
   after it, with the fuzzer's functions exported (`mutation/build.rs`), so libxml2 calls the
   preload's `xmlSAX2StartElementNs` as it would under `LD_PRELOAD`. It needs
   `scripts/fetch-libxml2.sh` first, or `PRUVO_LIBXML2_LIB` naming another build.

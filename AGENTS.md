@@ -32,9 +32,9 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 
 | Path | What lives there | Verified by Verus? |
 |---|---|---|
-| `core/` (`pruvo-core`) | What the formats share (decision 0016): in `core/src/`, all **trusted like the spec**, the grammar combinators (`grammar.rs`), those that see the text around a match (`context.rs`) and UTF-8 decoding (`utf8.rs`), and the matcher and its lemmas in `core/src/interp/` (`ends.rs`, `wends.rs`, `depth.rs`, ...). `pruvo-spec` re-exports them as `pruvo_spec::grammar` and `pruvo_spec::interp::*`. Nothing here depends on a format | yes |
-| `formats/xml/spec/` (`pruvo-spec`) | The executable spec of XML. **Trusted.** Definitions in `src/*.rs`; proven checkers in `src/interp/` | yes |
-| `formats/xml/parser/` (`pruvo-parser`) | XML's verified parser, `parse::parse` | yes |
+| `core/` (`pruvo-core`) | What the formats share (decision 0016): in `core/src/`, all **trusted like the spec**, the grammar combinators (`grammar.rs`), those that see the text around a match (`context.rs`) and UTF-8 decoding (`utf8.rs`), and the matcher and its lemmas in `core/src/interp/` (`ends.rs`, `wends.rs`, `depth.rs`, ...). `pruvo-xml-spec` re-exports them as `pruvo_xml_spec::grammar` and `pruvo_xml_spec::interp::*`. Nothing here depends on a format | yes |
+| `formats/xml/spec/` (`pruvo-xml-spec`) | The executable spec of XML. **Trusted.** Definitions in `src/*.rs`; proven checkers in `src/interp/` | yes |
+| `formats/xml/parser/` (`pruvo-xml`) | XML's verified parser, `parse::parse` | yes |
 | `formats/xml/{ffi,preload,cli}/` | The ways in: a libxml2-compatible C interface, the `LD_PRELOAD` library, `pruvo-xmllint` | no (trusted, fuzzed, tested) |
 | `formats/xml/{oracle,fuzz,bench}/` | Conformance harness and reference parsers, fuzzing, benchmarks | no |
 | `src/`, `tests/` | `pruvo` facade crate; repo-wide tests: `tests/pins.rs` (pins) and `tests/layout.rs` (the README's layout table and the root `ELI5.md` name every directory) | no |
@@ -59,7 +59,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all                         # format (CI runs cargo fmt --all --check)
 scripts/install-verus.sh                # install pinned Verus into .verus/ (x86_64 Linux)
 export PATH="$PWD/.verus/verus-x86-linux:$PATH"
-cargo verus focus -p pruvo-spec         # fast loop: verify one crate, skip deps (~25 s)
+cargo verus focus -p pruvo-xml-spec         # fast loop: verify one crate, skip deps (~25 s)
 cargo verus verify --workspace          # full check incl. vstd (~20 min; what CI runs on main)
 scripts/fetch-xmlts.sh                  # the W3C test suite, into formats/xml/oracle/xmlts/
 scripts/fetch-jsontestsuite.sh          # JSONTestSuite, into formats/json/JSONTestSuite/
@@ -71,10 +71,10 @@ scripts/lxml-demo.sh                    # lxml's test suite with and without the
                                         # ~10 min the first time); writes formats/xml/docs/lxml.md
 python3 formats/xml/oracle/spike/xmlts_run.py       # W3C suite verdicts (formats/xml/docs/conformance.md); --list for all
 python3 formats/xml/fuzz/grammar/run.py --seed 7    # differential fuzzing: needs the oracle images and
-                                        # cargo build --release -p pruvo-oracle --example suite_check
+                                        # cargo build --release -p pruvo-xml-oracle --example suite_check
 python3 formats/xml/fuzz/mutation/seed.py --limit 1 # mutation fuzzing: seed, then see formats/xml/fuzz/README.md
                                         # (cargo fuzz run --fuzz-dir formats/xml/fuzz/mutation ...)
-cargo run -q -p pruvo-cli -- doc.xml    # pruvo-xmllint: parse doc.xml, write it as xmllint does
+cargo run -q -p pruvo-xml-cli -- doc.xml    # pruvo-xmllint: parse doc.xml, write it as xmllint does
 scripts/bench.sh                        # benchmarks against libxml2 (~10 min); writes formats/xml/docs/bench.md
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 scripts/check-parser.sh                 # T1-T3 crate checks on formats/xml/parser/src (decision 0017);

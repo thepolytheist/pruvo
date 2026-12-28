@@ -14,40 +14,42 @@ use crate::lex::{lemma_quoted_at, longest_run, one_end, quoted_value};
 #[cfg(verus_only)]
 use crate::seq::lemma_cat_at;
 #[cfg(verus_only)]
-use pruvo_spec::chars::p_char;
+use pruvo_xml_spec::chars::p_char;
 #[cfg(verus_only)]
-use pruvo_spec::common::p_entity_value;
+use pruvo_xml_spec::common::p_entity_value;
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{char_ref_lt, entity_value_lt, external_def, unparsed_def};
+use pruvo_xml_spec::entities::{char_ref_lt, entity_value_lt, external_def, unparsed_def};
 #[cfg(verus_only)]
-use pruvo_spec::entities::{entity_def_and, ge_decl_def, ge_decl_named};
+use pruvo_xml_spec::entities::{entity_def_and, ge_decl_def, ge_decl_named};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::{p_entity_def, p_external_id, p_ndata_decl};
+use pruvo_xml_spec::entity_decl::{p_entity_def, p_external_id, p_ndata_decl};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::common::{starter, value_char, value_piece};
+use pruvo_xml_spec::interp::common::{starter, value_char, value_piece};
 #[cfg(verus_only)]
-use pruvo_spec::interp::entities::lemma_mid;
+use pruvo_xml_spec::interp::entities::lemma_mid;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_delimited;
+use pruvo_xml_spec::interp::grammar::lemma_delimited;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::{lemma_pe_reference_shape, lemma_reference_shape, ref_shape};
+use pruvo_xml_spec::interp::references::{
+    lemma_pe_reference_shape, lemma_reference_shape, ref_shape,
+};
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::lemma_firsts_cat;
+use pruvo_xml_spec::interp::unique::lemma_firsts_cat;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{anything, firsts, lemma_det2, lemma_starts};
+use pruvo_xml_spec::interp::unique::{anything, firsts, lemma_det2, lemma_starts};
 #[cfg(verus_only)]
-use pruvo_spec::names::name_char;
+use pruvo_xml_spec::names::name_char;
 #[cfg(verus_only)]
-use pruvo_spec::names::{p_name_char, p_name_grammar};
+use pruvo_xml_spec::names::{p_name_char, p_name_grammar};
 #[cfg(verus_only)]
-use pruvo_spec::references::{char_ref_value, p_char_ref, p_pe_reference, p_reference};
+use pruvo_xml_spec::references::{char_ref_value, p_char_ref, p_pe_reference, p_reference};
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -76,7 +78,7 @@ pub proof fn lemma_ed_first(x: Seq<u32>)
     reveal_strlit("'");
     let n = x.len() as int;
     assert(x.subrange(0, n) =~= x);
-    pruvo_spec::interp::unique::lemma_external_id_det(anything());
+    pruvo_xml_spec::interp::unique::lemma_external_id_det(anything());
     assert(firsts(p_external_id(), |c: u32| c == 0x53 || c == 0x50));
     let q = lit(str("\""));
     let a = lit(str("'"));
@@ -88,8 +90,8 @@ pub proof fn lemma_ed_first(x: Seq<u32>)
     }
     if p_entity_value()(x) {
         let ev = p_entity_value();
-        let rq = cat(star(alt(class(pruvo_spec::common::entity_value_char_dquote()), alt(pruvo_spec::references::p_pe_reference(), pruvo_spec::references::p_reference()))), q);
-        let ra = cat(star(alt(class(pruvo_spec::common::entity_value_char_squote()), alt(pruvo_spec::references::p_pe_reference(), pruvo_spec::references::p_reference()))), a);
+        let rq = cat(star(alt(class(pruvo_xml_spec::common::entity_value_char_dquote()), alt(pruvo_xml_spec::references::p_pe_reference(), pruvo_xml_spec::references::p_reference()))), q);
+        let ra = cat(star(alt(class(pruvo_xml_spec::common::entity_value_char_squote()), alt(pruvo_xml_spec::references::p_pe_reference(), pruvo_xml_spec::references::p_reference()))), a);
         if cat(q, rq)(x) {
             let k = lemma_mid(q, rq, x, 0, n);
             assert(x.subrange(0, k)[0] == x[0]);
@@ -181,7 +183,7 @@ pub proof fn lemma_def_part(w: Seq<u32>, n: Seq<u32>) -> (r: (int, int, int, int
     crate::entnames::lemma_ge_named_eq(n, w, sh);
     crate::gebinds::lemma_gdd(n, p_entity_def(), w);
     let q = lemma_gdd_split(w, n, p_entity_def());
-    pruvo_spec::interp::names::lemma_name_grammar(n);
+    pruvo_xml_spec::interp::names::lemma_name_grammar(n);
     // The name starts where the white space after `<!ENTITY` ends.
     assert(w.subrange(q.0, q.1)[0] == w[q.0]);
     assert(w.subrange(sh.0, sh.1)[0] == w[sh.0]);
@@ -195,7 +197,7 @@ pub proof fn lemma_def_part(w: Seq<u32>, n: Seq<u32>) -> (r: (int, int, int, int
     lemma_ed_first(w.subrange(q.2, q.3));
     assert(w.subrange(q.2, q.3)[0] == w[q.2]);
     // Any other split names the same parts.
-    pruvo_spec::interp::unique::lemma_defs_det(anything());
+    pruvo_xml_spec::interp::unique::lemma_defs_det(anything());
     let fo = cat(close_gt(), anything());
     assert(w.subrange(len, len).len() == 0);
     assert(anything()(w.subrange(len, len)));
@@ -466,8 +468,8 @@ pub proof fn lemma_ev_lt(d: Seq<u32>)
     reveal_strlit("'");
     assert(str("\"") =~= seq![0x22u32]);
     assert(str("'") =~= seq![0x27u32]);
-    assert(pruvo_spec::common::entity_value_char_dquote() =~= value_char(true, 0x22));
-    assert(pruvo_spec::common::entity_value_char_squote() =~= value_char(true, 0x27));
+    assert(pruvo_xml_spec::common::entity_value_char_dquote() =~= value_char(true, 0x22));
+    assert(pruvo_xml_spec::common::entity_value_char_squote() =~= value_char(true, 0x27));
     lemma_quoted4(star(pc(0x22)), lt_c(), star(pc(0x22)), 0x22, d);
     lemma_quoted4(star(pc(0x27)), lt_c(), star(pc(0x27)), 0x27, d);
 }
@@ -483,8 +485,8 @@ proof fn lemma_ev_lt_quoted(d: Seq<u32>)
     reveal_strlit("'");
     assert(str("\"") =~= seq![0x22u32]);
     assert(str("'") =~= seq![0x27u32]);
-    assert(pruvo_spec::common::entity_value_char_dquote() =~= value_char(true, 0x22));
-    assert(pruvo_spec::common::entity_value_char_squote() =~= value_char(true, 0x27));
+    assert(pruvo_xml_spec::common::entity_value_char_dquote() =~= value_char(true, 0x22));
+    assert(pruvo_xml_spec::common::entity_value_char_squote() =~= value_char(true, 0x27));
     lemma_quoted4(star(pc(0x22)), lt_c(), star(pc(0x22)), 0x22, d);
     lemma_quoted4(star(pc(0x27)), lt_c(), star(pc(0x27)), 0x27, d);
 }
@@ -715,7 +717,7 @@ pub fn def_kinds(t: &[u32], a: usize, b: usize, Ghost(n): Ghost<Seq<u32>>) -> (r
         assert(w[r.2] == t@[a + r.2]);
         lemma_run_at(space(), t@, p1 as int, p2 as int, a + r.2);
         // Neither kind of external declaration is quoted.
-        pruvo_spec::interp::unique::lemma_external_id_det(anything());
+        pruvo_xml_spec::interp::unique::lemma_external_id_det(anything());
         lemma_firsts_cat(p_external_id(), opt(p_ndata_decl()), |c: u32| c == 0x53 || c == 0x50);
         lemma_firsts_cat(p_external_id(), p_ndata_decl(), |c: u32| c == 0x53 || c == 0x50);
     }

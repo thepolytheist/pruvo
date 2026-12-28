@@ -26,7 +26,7 @@ Escaped:
 
 | Implementation | Result |
 |---|---|
-| pruvo-spec | <accept + canonical tree, or reject with rule ID> |
+| pruvo-xml-spec | <accept + canonical tree, or reject with rule ID> |
 | libxml2 2.15.4 | |
 | expat 2.11.0 | |
 | Xerces-C 3.3.0 | |

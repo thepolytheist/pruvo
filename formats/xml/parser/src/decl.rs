@@ -1,10 +1,10 @@
 //! The encoding declaration and the decode stage as a whole (decision 0018, section 1; decision
 //! 0014, points 4 to 7): the name an XML declaration declares (`declares_encoding`), whether it
 //! agrees with the detected encoding (`name_verdict`), and `bytes_chars`, each proven equal to
-//! its definition in `pruvo_spec::encoding`, with a cost linear in the characters or bytes read
+//! its definition in `pruvo_xml_spec::encoding`, with a cost linear in the characters or bytes read
 //! (decision 0018, section 5).
 //!
-//! The code follows `pruvo_spec::interp::encoding` and `interp::xml_decl`, whose looping
+//! The code follows `pruvo_xml_spec::interp::encoding` and `interp::xml_decl`, whose looping
 //! functions report no cost (decision 0018, section 6), and reuses their lemmas. Every scan here
 //! reads a part of the characters once, so each function's cost is a constant times the length
 //! of what it is given, plus a constant for its straight-line calls of leaf functions.
@@ -13,35 +13,37 @@
 use crate::decode::no_cr;
 use crate::decode::{detect_bytes, utf8_decode_bytes, utf16_decode_bytes};
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
-use pruvo_spec::encoding::Detected;
+use pruvo_xml_spec::common::{p_s, space};
+use pruvo_xml_spec::encoding::Detected;
 #[cfg(verus_only)]
-use pruvo_spec::encoding::{
+use pruvo_xml_spec::encoding::{
     ascii_upper, bytes_chars, declares_encoding, decode_as, detect, enc_name_rest, is_ascii_letter,
     name_is, name_verdict, p_enc_name, p_encoding_decl, quoted_text,
 };
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::grammar::Lang;
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::common::is_space;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::common::is_space;
 #[cfg(verus_only)]
-use pruvo_spec::interp::encoding::{
+use pruvo_xml_spec::interp::encoding::{
     lemma_declares_witness, lemma_enc_name_grammar, lemma_quoted_text_unique,
     lemma_tail_forced_plain, lemma_tail_forced_sd, lemma_tail_sd_quotes,
 };
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog::lemma_version_num_grammar;
+use pruvo_xml_spec::interp::prolog::lemma_version_num_grammar;
 #[cfg(verus_only)]
-use pruvo_spec::interp::prolog_layout::*;
+use pruvo_xml_spec::interp::prolog_layout::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::xml_decl::{
+use pruvo_xml_spec::interp::xml_decl::{
     decl_end, decl_tail_sd, lemma_decl_end, lemma_decl_end_first, lemma_encoding_decl_is_kv,
     lemma_keywords, lemma_parts_shape, lemma_sd_decl_is_kv, lemma_version_info_is_kv,
 };
-use pruvo_spec::prolog::{DIGIT_0, DIGIT_9, DOT, ONE};
+use pruvo_xml_spec::prolog::{DIGIT_0, DIGIT_9, DOT, ONE};
 #[cfg(verus_only)]
-use pruvo_spec::prolog::{p_sd_decl, p_version_info, p_version_num, p_version_num_grammar, yes_no};
-use pruvo_spec::rules::Rule;
+use pruvo_xml_spec::prolog::{
+    p_sd_decl, p_version_info, p_version_num, p_version_num_grammar, yes_no,
+};
+use pruvo_xml_spec::rules::Rule;
 use vstd::prelude::*;
 use vstd::slice::slice_subrange;
 
@@ -397,7 +399,7 @@ fn is_encoding_decl(x: &[u32]) -> (r: (bool, Ghost<nat>))
         lemma_encoding_decl_is_kv();
         assert(kw@ =~= str("encoding"));
     }
-    let (kvr, Ghost(c)) = check_kv(x, kw.as_slice(), Ghost(pruvo_spec::encoding::p_enc_name_grammar()));
+    let (kvr, Ghost(c)) = check_kv(x, kw.as_slice(), Ghost(pruvo_xml_spec::encoding::p_enc_name_grammar()));
     match kvr {
         None => (false, Ghost(c + 1)),
         Some((a, b)) => {
@@ -993,11 +995,11 @@ proof fn lemma_decode_len(d: Detected, x: Seq<u8>)
 
 proof fn lemma_utf8_len(x: Seq<u8>)
     ensures
-        pruvo_spec::encoding::utf8_decode(x).0.len() <= x.len(),
+        pruvo_xml_spec::encoding::utf8_decode(x).0.len() <= x.len(),
     decreases x.len(),
 {
     if x.len() > 0 {
-        if let Some((c, n)) = pruvo_spec::encoding::utf8_first(x) {
+        if let Some((c, n)) = pruvo_xml_spec::encoding::utf8_first(x) {
             if 1 <= n <= x.len() {
                 lemma_utf8_len(x.subrange(n, x.len() as int));
             }
@@ -1007,11 +1009,11 @@ proof fn lemma_utf8_len(x: Seq<u8>)
 
 proof fn lemma_utf16_len(x: Seq<u8>, be: bool)
     ensures
-        pruvo_spec::encoding::utf16_decode(x, be).0.len() <= x.len(),
+        pruvo_xml_spec::encoding::utf16_decode(x, be).0.len() <= x.len(),
     decreases x.len(),
 {
     if x.len() > 0 {
-        if let Some((c, n)) = pruvo_spec::encoding::utf16_first(x, be) {
+        if let Some((c, n)) = pruvo_xml_spec::encoding::utf16_first(x, be) {
             if 1 <= n <= x.len() {
                 lemma_utf16_len(x.subrange(n, x.len() as int), be);
             }

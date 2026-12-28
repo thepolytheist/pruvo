@@ -79,16 +79,7 @@ dependencies = [
 name = "pruvo"
 version = "0.0.0"
 dependencies = [
- "pruvo-spec",
-]
-
-[[package]]
-name = "pruvo-cli"
-version = "0.0.0"
-dependencies = [
- "mimalloc",
- "pruvo-ffi-core",
- "pruvo-spec",
+ "pruvo-xml-spec",
 ]
 
 [[package]]
@@ -96,25 +87,6 @@ name = "pruvo-core"
 version = "0.0.0"
 dependencies = [
  "vstd",
-]
-
-[[package]]
-name = "pruvo-ffi"
-version = "0.0.0"
-dependencies = [
- "mimalloc",
- "pruvo-ffi-core",
- "pruvo-parser",
- "pruvo-spec",
-]
-
-[[package]]
-name = "pruvo-ffi-core"
-version = "0.0.0"
-dependencies = [
- "mimalloc",
- "pruvo-parser",
- "pruvo-spec",
 ]
 
 [[package]]
@@ -135,38 +107,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pruvo-oracle"
-version = "0.0.0"
-dependencies = [
- "pruvo-spec",
-]
-
-[[package]]
-name = "pruvo-parser"
-version = "0.0.0"
-dependencies = [
- "pruvo-spec",
- "vstd",
-]
-
-[[package]]
-name = "pruvo-preload"
-version = "0.0.0"
-dependencies = [
- "pruvo-ffi-core",
- "pruvo-parser",
- "pruvo-spec",
-]
-
-[[package]]
-name = "pruvo-spec"
-version = "0.0.0"
-dependencies = [
- "pruvo-core",
- "vstd",
-]
-
-[[package]]
 name = "pruvo-toml"
 version = "0.0.0"
 dependencies = [
@@ -178,6 +118,66 @@ dependencies = [
 
 [[package]]
 name = "pruvo-toml-spec"
+version = "0.0.0"
+dependencies = [
+ "pruvo-core",
+ "vstd",
+]
+
+[[package]]
+name = "pruvo-xml"
+version = "0.0.0"
+dependencies = [
+ "pruvo-xml-spec",
+ "vstd",
+]
+
+[[package]]
+name = "pruvo-xml-cli"
+version = "0.0.0"
+dependencies = [
+ "mimalloc",
+ "pruvo-xml-ffi-core",
+ "pruvo-xml-spec",
+]
+
+[[package]]
+name = "pruvo-xml-ffi"
+version = "0.0.0"
+dependencies = [
+ "mimalloc",
+ "pruvo-xml",
+ "pruvo-xml-ffi-core",
+ "pruvo-xml-spec",
+]
+
+[[package]]
+name = "pruvo-xml-ffi-core"
+version = "0.0.0"
+dependencies = [
+ "mimalloc",
+ "pruvo-xml",
+ "pruvo-xml-spec",
+]
+
+[[package]]
+name = "pruvo-xml-oracle"
+version = "0.0.0"
+dependencies = [
+ "pruvo-xml-spec",
+]
+
+[[package]]
+name = "pruvo-xml-preload"
+version = "0.0.0"
+dependencies = [
+ "pruvo-xml",
+ "pruvo-xml-ffi-core",
+ "pruvo-xml-spec",
+]
+
+[[package]]
+name = "pruvo-xml-spec"
 version = "0.0.0"
 dependencies = [
  "pruvo-core",

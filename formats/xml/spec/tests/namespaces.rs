@@ -1,16 +1,16 @@
 //! Tests for Namespaces in XML 1.0 (Third Edition): the productions (decision 0011, point 1) and
 //! the four namespace constraints over the raw tree (decision 0011, point 3).
 
-use pruvo_spec::interp::docmodel::{document_model, misc_pi_targets_x};
-use pruvo_spec::interp::doctree::doc_tree_events;
-use pruvo_spec::interp::namespaces::{
+use pruvo_xml_spec::interp::docmodel::{document_model, misc_pi_targets_x};
+use pruvo_xml_spec::interp::doctree::doc_tree_events;
+use pruvo_xml_spec::interp::namespaces::{
     AttributeX, MEventX, NameX, ns_events, tree_pi_targets_x, tree_qnames_x,
 };
-use pruvo_spec::interp::namespaces::{
+use pruvo_xml_spec::interp::namespaces::{
     is_default_att_name, is_nc_name, is_ns_att_name, is_prefixed_att_name, is_prefixed_name,
     is_qname, nsc_violation_x, qname_parts_of,
 };
-use pruvo_spec::interp::nsnames::{doc_dtd_names, dtd_ncnames_x};
+use pruvo_xml_spec::interp::nsnames::{doc_dtd_names, dtd_ncnames_x};
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()
@@ -460,7 +460,7 @@ fn reference_names_alone() {
 
 #[test]
 fn whole_name_rules() {
-    use pruvo_spec::interp::outcome::ns_names_x;
+    use pruvo_xml_spec::interp::outcome::ns_names_x;
     let f = |s: &str| ns_names_x(&cps(s));
     assert_eq!(f("<a/>"), (true, true));
     assert_eq!(f("<p:a xmlns:p='u'/>"), (true, true));

@@ -14,33 +14,33 @@ use crate::ptree::run_ok;
 #[cfg(verus_only)]
 use crate::sortnames::clog;
 #[cfg(verus_only)]
-use pruvo_spec::cdata::p_cd_sect;
+use pruvo_xml_spec::cdata::p_cd_sect;
 #[cfg(verus_only)]
-use pruvo_spec::comment::p_comment;
+use pruvo_xml_spec::comment::p_comment;
 #[cfg(verus_only)]
-use pruvo_spec::element::{p_empty_elem_tag, p_etag, p_stag};
+use pruvo_xml_spec::element::{p_empty_elem_tag, p_etag, p_stag};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{legal_char_ref, ref_name, rt_of};
+use pruvo_xml_spec::expansion::{legal_char_ref, ref_name, rt_of};
 #[cfg(verus_only)]
-use pruvo_spec::interp::attrs::attxs;
-use pruvo_spec::interp::build::EventX;
+use pruvo_xml_spec::interp::attrs::attxs;
+use pruvo_xml_spec::interp::build::EventX;
 #[cfg(verus_only)]
-use pruvo_spec::interp::build::{evs as evv, ser_list};
+use pruvo_xml_spec::interp::build::{evs as evv, ser_list};
 #[cfg(verus_only)]
-use pruvo_spec::interp::content::ser_node;
+use pruvo_xml_spec::interp::content::ser_node;
 #[cfg(verus_only)]
-use pruvo_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
+use pruvo_xml_spec::interp::treel::{char_leaf_l, content_l, item_l, tree_item_l};
 #[cfg(verus_only)]
-use pruvo_spec::pi::p_pi;
+use pruvo_xml_spec::pi::p_pi;
 #[cfg(verus_only)]
-use pruvo_spec::references::{p_entity_ref, p_reference};
+use pruvo_xml_spec::references::{p_entity_ref, p_reference};
 #[cfg(verus_only)]
-use pruvo_spec::traced::*;
-use pruvo_spec::tree::RawNode;
+use pruvo_xml_spec::traced::*;
+use pruvo_xml_spec::tree::RawNode;
 #[cfg(verus_only)]
-use pruvo_spec::tree::*;
+use pruvo_xml_spec::tree::*;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{RawAttribute, RawElement, TreeCtx};
+use pruvo_xml_spec::tree::{RawAttribute, RawElement, TreeCtx};
 use vstd::prelude::*;
 
 verus! {
@@ -221,7 +221,7 @@ pub fn item_done(
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 38,
         crate::pcomp::hmid(g, st@, fr, q as int) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     hide(wbase);
     hide(item_l);
@@ -311,7 +311,7 @@ pub fn begin(
         pos(g, fr.last().ti, q as int) <= pos(g, fr.last().ti, r.0 as int),
         r.2@ <= 2 * (pos(g, fr.last().ti, r.0 as int) - pos(g, fr.last().ti, q as int)) + 38,
         crate::pcomp::hbeg(g, st@, fr) ==> crate::pcomp::hinv(g, st@, r.1@, r.0 as int),
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     let ghost top = fr.last();
     let x = st[st.len() - 1];
@@ -377,7 +377,7 @@ pub fn step_leaf(
     ensures
         wmid(g, final(out)@, st@, fr, q + 1, r.0@),
         r.1@ <= 6 * elen(g, fr, q as int) + 41,
-        crate::ptree::svw(pruvo_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_spec::interp::build::evs(old(out)@)),
+        crate::ptree::svw(pruvo_xml_spec::interp::build::evs(final(out)@)) == crate::ptree::svw(pruvo_xml_spec::interp::build::evs(old(out)@)),
 {
     let ghost top = fr.last();
     let ghost ec = ecf(g.ctx, top.f);

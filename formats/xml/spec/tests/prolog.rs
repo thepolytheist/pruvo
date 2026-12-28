@@ -1,8 +1,8 @@
 //! Tests for production [26] `VersionNum` (XML 1.0 Fifth Edition §2.8) and [81] `EncName`
 //! (§4.3.3).
 
-use pruvo_spec::interp::encoding::is_enc_name;
-use pruvo_spec::interp::prolog::is_version_num;
+use pruvo_xml_spec::interp::encoding::is_enc_name;
+use pruvo_xml_spec::interp::prolog::is_version_num;
 
 fn cps(s: &str) -> Vec<u32> {
     s.chars().map(u32::from).collect()

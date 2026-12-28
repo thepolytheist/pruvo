@@ -39,7 +39,7 @@ def tests():
 def main():
     cases = list(tests())
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "expansion_measures"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "expansion_measures"],
         cwd=ROOT, input="\n".join(p for _, p in cases) + "\n", check=True, capture_output=True,
         text=True).stdout.splitlines()
     assert len(out) == len(cases), (len(out), len(cases))

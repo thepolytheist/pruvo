@@ -11,21 +11,21 @@
 
 mod common;
 
-use pruvo_parser::check::{subset_result, type_match_result, unique_att_result};
-use pruvo_parser::doctype::rec_markupdecl;
-use pruvo_parser::document::rec_document;
-use pruvo_parser::element::Kind;
-use pruvo_parser::skeleton::{Item, Part, Skeleton};
-use pruvo_spec::interp::comment::w_comment;
-use pruvo_spec::interp::common::w_s;
-use pruvo_spec::interp::document::{is_document_type_match, is_document_unique_att_spec};
-use pruvo_spec::interp::dtd::check_int_subset;
-use pruvo_spec::interp::element::w_attribute;
-use pruvo_spec::interp::names::is_name;
-use pruvo_spec::interp::pi::w_pi;
-use pruvo_spec::interp::references::w_pe_reference;
-use pruvo_spec::interp::split::document_split;
-use pruvo_spec::interp::xml_decl::{w_misc, w_xml_decl};
+use pruvo_xml::check::{subset_result, type_match_result, unique_att_result};
+use pruvo_xml::doctype::rec_markupdecl;
+use pruvo_xml::document::rec_document;
+use pruvo_xml::element::Kind;
+use pruvo_xml::skeleton::{Item, Part, Skeleton};
+use pruvo_xml_spec::interp::comment::w_comment;
+use pruvo_xml_spec::interp::common::w_s;
+use pruvo_xml_spec::interp::document::{is_document_type_match, is_document_unique_att_spec};
+use pruvo_xml_spec::interp::dtd::check_int_subset;
+use pruvo_xml_spec::interp::element::w_attribute;
+use pruvo_xml_spec::interp::names::is_name;
+use pruvo_xml_spec::interp::pi::w_pi;
+use pruvo_xml_spec::interp::references::w_pe_reference;
+use pruvo_xml_spec::interp::split::document_split;
+use pruvo_xml_spec::interp::xml_decl::{w_misc, w_xml_decl};
 
 /// The items cover `[i, j)` and each matches its production; `misc` says which kinds may occur.
 fn check_items(t: &[u32], v: &[Item], i: usize, j: usize, misc: bool) {
@@ -219,11 +219,11 @@ fn w3c_suite() {
     };
     let (mut seen, mut yes, mut subsets, mut pes, mut etm, mut uas) = (0, 0, 0, 0, 0, 0);
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (n, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(s) = check(&n) {
                 yes += 1;
-                if subset_result(&n, &s) != pruvo_spec::rules::WfResult::WellFormed {
+                if subset_result(&n, &s) != pruvo_xml_spec::rules::WfResult::WellFormed {
                     pes += 1;
                 }
                 if !type_match_result(&n, &s).0 {
@@ -246,7 +246,7 @@ fn w3c_suite() {
 }
 
 /// The local mutation corpus (`formats/xml/fuzz/mutation/corpus/bytes`), when present: `cargo test --release
-/// -p pruvo-parser --test skeleton -- --ignored`.
+/// -p pruvo-xml --test skeleton -- --ignored`.
 #[test]
 #[ignore]
 fn mutation_corpus() {
@@ -255,8 +255,8 @@ fn mutation_corpus() {
     };
     let (mut seen, mut yes, mut etm, mut uas) = (0, 0, 0, 0);
     for (_, x) in &files {
-        if let (Ok((t, cr)), _) = pruvo_parser::decl::decode(x) {
-            let (n, _) = pruvo_parser::normalize::le_norm_in_place(t, cr);
+        if let (Ok((t, cr)), _) = pruvo_xml::decl::decode(x) {
+            let (n, _) = pruvo_xml::normalize::le_norm_in_place(t, cr);
             if let Some(s) = check(&n) {
                 yes += 1;
                 if !type_match_result(&n, &s).0 {

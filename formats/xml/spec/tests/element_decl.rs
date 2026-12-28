@@ -1,6 +1,6 @@
 //! Tests for XML 1.0 (Fifth Edition) §3.2 element type declarations ([45]–[51]).
 
-use pruvo_spec::interp::element_decl::{
+use pruvo_xml_spec::interp::element_decl::{
     is_children, is_choice, is_content_spec, is_cp, is_element_decl, is_mixed, is_seq,
 };
 

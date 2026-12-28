@@ -48,7 +48,7 @@ single 42-line lemma (`lemma_decomposition_is_unique`) discharges that.
 | Spec lines (non-blank, non-comment) | 95 |
 | Checker + proof lines | 207, of which 42 are the uniqueness lemma |
 | Verification conditions | 18, all verified |
-| Verification time for `pruvo-spec` | 1.3 s total, 0.2 s in Z3 (`cargo verus focus -p pruvo-spec -- --time`) |
+| Verification time for `pruvo-xml-spec` | 1.3 s total, 0.2 s in Z3 (`cargo verus focus -p pruvo-xml-spec -- --time`) |
 | Wall time, edit-verify loop | ~25 s (`cargo verus focus`, mostly compilation) |
 | Wall time, full `cargo verus verify --workspace` | ~1 min 45 s; Verus re-verifies vstd every run |
 | Attempts until the main lemma verified | 1 |

@@ -1,23 +1,23 @@
 //! The parser's leaf recognizers agree with the spec's checkers (the `w_*` ends functions of
-//! `pruvo_spec::interp`, proven equal to the same productions), at every position of hand-picked
+//! `pruvo_xml_spec::interp`, proven equal to the same productions), at every position of hand-picked
 //! texts, of generated ones and of the W3C suite's documents (decision 0018, section 7).
 
 mod common;
 
-use pruvo_parser::lex::{
+use pruvo_xml::lex::{
     rec_att_value, rec_cd_sect, rec_char_data, rec_comment, rec_entity_value, rec_name,
     rec_pe_reference, rec_pi, rec_pubid_literal, rec_reference, rec_s, rec_system_literal,
 };
-use pruvo_spec::interp::cdata::w_cd_sect;
-use pruvo_spec::interp::chardata::w_char_data;
-use pruvo_spec::interp::comment::w_comment;
-use pruvo_spec::interp::common::{
+use pruvo_xml_spec::interp::cdata::w_cd_sect;
+use pruvo_xml_spec::interp::chardata::w_char_data;
+use pruvo_xml_spec::interp::comment::w_comment;
+use pruvo_xml_spec::interp::common::{
     w_att_value, w_entity_value, w_pubid_literal, w_s, w_system_literal,
 };
-use pruvo_spec::interp::names::w_name;
-use pruvo_spec::interp::pi::w_pi;
-use pruvo_spec::interp::references::{w_pe_reference, w_reference};
-use pruvo_spec::interp::wends::Ends;
+use pruvo_xml_spec::interp::names::w_name;
+use pruvo_xml_spec::interp::pi::w_pi;
+use pruvo_xml_spec::interp::references::{w_pe_reference, w_reference};
+use pruvo_xml_spec::interp::wends::Ends;
 
 /// The ends the spec's checker finds from `k`.
 fn ends(e: &Ends, k: usize, n: usize) -> Vec<usize> {
@@ -68,7 +68,11 @@ fn agree_at(t: &[u32], k: usize) {
 /// is character data, and nothing when that run holds `]]>`.
 fn char_data(t: &[u32], k: usize) {
     let mut m = k;
-    while m < t.len() && t[m] != 0x3C && t[m] != 0x26 && pruvo_spec::interp::chars::is_char(t[m]) {
+    while m < t.len()
+        && t[m] != 0x3C
+        && t[m] != 0x26
+        && pruvo_xml_spec::interp::chars::is_char(t[m])
+    {
         m += 1;
     }
     let e = w_char_data(t, k);
@@ -213,7 +217,7 @@ fn w3c_suite() {
     };
     let mut seen = 0;
     for (_, x) in &files {
-        if let (Ok((t, _)), _) = pruvo_parser::decl::decode(x) {
+        if let (Ok((t, _)), _) = pruvo_xml::decl::decode(x) {
             for k in 0..t.len() {
                 if matches!(t[k], 0x3C | 0x26 | 0x25 | 0x22 | 0x27) {
                     agree_at(&t, k);

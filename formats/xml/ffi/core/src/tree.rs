@@ -14,8 +14,8 @@
 //!   namespace ([`NsRef::Xml`]). An unprefixed attribute, or an element in no namespace, has none.
 //! - Defaulted attributes are kept only with `XML_PARSE_DTDATTR`, after the specified ones.
 
-use pruvo_spec::interp::docmodel::{DocumentX, MiscX, XmlDeclX};
-use pruvo_spec::interp::namespaces::{AttributeX, MEventX, NameX};
+use pruvo_xml_spec::interp::docmodel::{DocumentX, MiscX, XmlDeclX};
+use pruvo_xml_spec::interp::namespaces::{AttributeX, MEventX, NameX};
 use std::collections::HashMap;
 use std::fmt;
 

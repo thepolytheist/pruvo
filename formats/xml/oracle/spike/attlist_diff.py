@@ -48,7 +48,7 @@ def main():
     cases = sorted(set(decls()))
     escaped = [c.replace("\t", "\\t").replace("\n", "\\n") for c in cases]
     out = subprocess.run(
-        ["cargo", "run", "-q", "--release", "-p", "pruvo-oracle", "--example", "attlist_check"],
+        ["cargo", "run", "-q", "--release", "-p", "pruvo-xml-oracle", "--example", "attlist_check"],
         cwd=ROOT, input="\n".join(escaped) + "\n", check=True, capture_output=True, text=True).stdout.split()
     assert len(out) == len(cases)
     with tempfile.TemporaryDirectory() as tmp:

@@ -1,7 +1,7 @@
 # oracle
 
 Conformance harness and differential runner (plan §5). The Rust crate here
-(`pruvo-oracle`) is empty for now.
+(`pruvo-xml-oracle`) is empty for now.
 
 ## Reference implementations
 

@@ -19,62 +19,62 @@ use crate::check::lemma_subset_of;
 #[cfg(verus_only)]
 use crate::skeleton::{Skeleton, skel_subset, skeleton_ok, sub_x};
 #[cfg(verus_only)]
-use pruvo_spec::defaults::{
+use pruvo_xml_spec::defaults::{
     att_default_measure, has_default, ref_tags, tag_default_measure, tag_element_t, tag_names_t,
     tags_at, tags_measure, tree_measures,
 };
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{p_int_subset, spec_int_subset_result, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{p_int_subset, spec_int_subset_result, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::element::p_element;
+use pruvo_xml_spec::element::p_element;
 #[cfg(verus_only)]
-use pruvo_spec::entities::element_in;
+use pruvo_xml_spec::entities::element_in;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{
+use pruvo_xml_spec::entities::{
     declared_names, ge_binds, ge_decl_def, ge_decl_named, ge_declared_in, int_subset_without_ge,
     not_bound, predefined_entity,
 };
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{Budget, budget_lim, doc_split_raw, dtd_fails, dtd_limit};
+use pruvo_xml_spec::expansion::{Budget, budget_lim, doc_split_raw, dtd_fails, dtd_limit};
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{
+use pruvo_xml_spec::expansion::{
     combine_doc, combine_measures, dflt_measures, doc_measures, dtd_measure, exceeds, measure_at,
     measures_of, over, rt_of,
 };
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{element_refs, ref_edge, ref_path};
+use pruvo_xml_spec::expansion::{element_refs, ref_edge, ref_path};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::grammar::*;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::split::lemma_doc_split_unique;
+use pruvo_xml_spec::interp::split::lemma_doc_split_unique;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unread::{unread_a, unread_b};
+use pruvo_xml_spec::interp::unread::{unread_a, unread_b};
 #[cfg(verus_only)]
-use pruvo_spec::model::Limit;
+use pruvo_xml_spec::model::Limit;
 #[cfg(verus_only)]
-use pruvo_spec::namespaces::{ns_p_nc_name, ns_p_qname};
+use pruvo_xml_spec::namespaces::{ns_p_nc_name, ns_p_qname};
 #[cfg(verus_only)]
-use pruvo_spec::normalize::le_norm;
+use pruvo_xml_spec::normalize::le_norm;
 #[cfg(verus_only)]
-use pruvo_spec::nsnames::{decls_n, dtd_ncnames, dtd_qnames, names_of};
+use pruvo_xml_spec::nsnames::{decls_n, dtd_ncnames, dtd_qnames, names_of};
 #[cfg(verus_only)]
-use pruvo_spec::outcome::split_at;
+use pruvo_xml_spec::outcome::split_at;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::subset_of;
+use pruvo_xml_spec::outcome::subset_of;
 #[cfg(verus_only)]
-use pruvo_spec::outcome::tree_exceeds;
+use pruvo_xml_spec::outcome::tree_exceeds;
 #[cfg(verus_only)]
-use pruvo_spec::params::{
+use pruvo_xml_spec::params::{
     Read, ReadB, doc_standalone, dtd_read, dtd_read_at, dtd_read_b, dtd_text, read_text,
 };
 #[cfg(verus_only)]
-use pruvo_spec::params::{dtd_roots, roots_text};
+use pruvo_xml_spec::params::{dtd_roots, roots_text};
 #[cfg(verus_only)]
-use pruvo_spec::rules::Rule;
-use pruvo_spec::rules::WfResult;
+use pruvo_xml_spec::rules::Rule;
+use pruvo_xml_spec::rules::WfResult;
 #[cfg(verus_only)]
-use pruvo_spec::tree::{out_of_scope_unread, reaches, unread_ref};
+use pruvo_xml_spec::tree::{out_of_scope_unread, reaches, unread_ref};
 use vstd::prelude::*;
 
 verus! {
@@ -295,12 +295,12 @@ proof fn lemma_mdf_zero(t: Seq<u32>, mdf: (nat, nat, nat))
     let sa = doc_standalone(t);
     lemma_dtd_read_empty(sa);
     let fr = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, e) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, e) is Fuel;
-    assert(roots_text(fr, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), e) =~= Seq::<pruvo_spec::params::DefaultRoot>::empty());
+    assert(roots_text(fr, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), e) =~= Seq::<pruvo_xml_spec::params::DefaultRoot>::empty());
     assert(dtd_roots(sa, e).len() == 0);
     let msd = choose|ms: Seq<(nat, nat, nat)>|
         #![trigger combine_measures(ms)]
         ms.len() == dtd_roots(sa, e).len() && (forall|k: int|
-            0 <= k < ms.len() ==> pruvo_spec::expansion::root_measure(dtd_roots(sa, e)[k], #[trigger] ms[k])) && mdf == combine_measures(ms);
+            0 <= k < ms.len() ==> pruvo_xml_spec::expansion::root_measure(dtd_roots(sa, e)[k], #[trigger] ms[k])) && mdf == combine_measures(ms);
     lemma_combine_zero(msd);
 }
 
@@ -310,11 +310,11 @@ proof fn lemma_split_refs(t: Seq<u32>, s: Skeleton, x0: Seq<u32>, i: int, j: int
     requires
         no_doctype(t, s),
         doc_split_raw(t, x0, i, j),
-        pruvo_spec::expansion::element_refs()(t.subrange(i, j), ns),
+        pruvo_xml_spec::expansion::element_refs()(t.subrange(i, j), ns),
     ensures
         x0 == Seq::<u32>::empty(),
 {
-    pruvo_spec::interp::refscan::lemma_refs_scan();
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
     lemma_split_nodtd(t, s, x0, i, j);
 }
 
@@ -326,7 +326,7 @@ pub proof fn lemma_doc_measures_zero(t: Seq<u32>, s: Skeleton)
     ensures
         forall|m: (nat, nat, nat)| #[trigger] doc_measures(t, m) ==> m == (0nat, 0nat, 0nat),
 {
-    hide(pruvo_spec::expansion::element_refs);
+    hide(pruvo_xml_spec::expansion::element_refs);
     hide(doc_split_raw);
     hide(dtd_measure);
     hide(dflt_measures);
@@ -344,7 +344,7 @@ pub proof fn lemma_doc_measures_zero(t: Seq<u32>, s: Skeleton)
             me: (nat, nat, nat),
         |
             #![trigger doc_split_raw(t, x0, i, j), measures_of(measure_at(dtd_text(t, x0), f), ns, me), dtd_measure(t, x0, md), dflt_measures(t, x0, mdf)]
-            doc_split_raw(t, x0, i, j) && dtd_measure(t, x0, md) && dflt_measures(t, x0, mdf) && pruvo_spec::expansion::element_refs()(
+            doc_split_raw(t, x0, i, j) && dtd_measure(t, x0, md) && dflt_measures(t, x0, mdf) && pruvo_xml_spec::expansion::element_refs()(
                 t.subrange(i, j),
                 ns,
             ) && measures_of(measure_at(dtd_text(t, x0), f), ns, me) && m == combine_doc(combine_doc(md, mdf), me);
@@ -440,8 +440,8 @@ proof fn lemma_split_tags(t: Seq<u32>, s: Skeleton, x0: Seq<u32>, i: int, j: int
         x0 == Seq::<u32>::empty(),
 {
     let ec = ref_tags(tags_at(dtd_text(t, x0), f));
-    let d = choose|d: nat| #[trigger] pruvo_spec::defaults::tag_element_t_at(ec, d)(t.subrange(i, j), ts);
-    pruvo_spec::interp::treetags::lemma_tl_tag_at(ec, d);
+    let d = choose|d: nat| #[trigger] pruvo_xml_spec::defaults::tag_element_t_at(ec, d)(t.subrange(i, j), ts);
+    pruvo_xml_spec::interp::treetags::lemma_tl_tag_at(ec, d);
     lemma_split_nodtd(t, s, x0, i, j);
 }
 
@@ -472,7 +472,7 @@ pub proof fn lemma_no_roots(sa: bool)
     let e = Seq::<u32>::empty();
     lemma_dtd_read_empty(sa);
     let fr = choose|f: nat| !(#[trigger] dtd_read_at(f, sa, e) is Fuel) && forall|g: nat| g < f ==> dtd_read_at(g, sa, e) is Fuel;
-    assert(roots_text(fr, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), e) =~= Seq::<pruvo_spec::params::DefaultRoot>::empty());
+    assert(roots_text(fr, sa, Seq::empty(), Seq::empty(), false, Seq::empty(), e) =~= Seq::<pruvo_xml_spec::params::DefaultRoot>::empty());
 }
 
 /// **Rule `OUT-OF-SCOPE-UNREAD-ENTITY` without a document type declaration**: it holds exactly
@@ -497,20 +497,20 @@ pub proof fn lemma_oos_nodtd(s0: Seq<u32>, s: Skeleton, ns: Seq<RefT>)
     lemma_dtd_text_empty(t);
     lemma_no_roots(sa);
     assert(!unread_b(t, e, i, j));
-    pruvo_spec::interp::refscan::lemma_refs_scan();
+    pruvo_xml_spec::interp::refscan::lemma_refs_scan();
     if unread_a(t, e, i, j) {
         let (ns2, k, a, n) = choose|ns2: Seq<RefT>, k: int, a: bool, n: Seq<u32>|
             #![trigger element_refs()(t.subrange(i, j), ns2), ns2[k], reaches(e, ns2[k].0, ns2[k].1, a, n)]
             element_refs()(t.subrange(i, j), ns2) && 0 <= k < ns2.len() && reaches(e, ns2[k].0, ns2[k].1, a, n) && unread_ref(e, n);
         crate::docroots::lemma_element_refs_unique(t.subrange(i, j), ns, ns2);
         lemma_no_path(ns2[k].0, ns2[k].1, a, n, 0);
-        lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+        lemma_empty_declares_none(n, pruvo_xml_spec::entities::unparsed_def());
         assert(0 <= k < ns.len() && !predefined_entity(ns[k].1));
     }
     if exists|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1) {
         let k = choose|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1);
         lemma_no_path(ns[k].0, ns[k].1, ns[k].0, ns[k].1, 0);
-        lemma_empty_declares_none(ns[k].1, pruvo_spec::entities::unparsed_def());
+        lemma_empty_declares_none(ns[k].1, pruvo_xml_spec::entities::unparsed_def());
         assert(unread_ref(e, ns[k].1));
         assert(reaches(e, ns[k].0, ns[k].1, ns[k].0, ns[k].1));
         assert(unread_a(t, e, i, j));
@@ -537,8 +537,8 @@ pub proof fn lemma_ns_dtd_nodtd(t: Seq<u32>, s: Skeleton)
     lemma_split_nodtd(t, s, x1, s.body.el_start as int, s.body.el_end as int);
     crate::nsstage::lemma_prolog_qname(t, s, 0, 0);
     lemma_dtd_text_empty(t);
-    assert(decls_n(ns_p_qname(), pruvo_spec::names::p_name_grammar())(e));
-    assert(decls_n(pruvo_spec::names::p_name_grammar(), ns_p_nc_name())(e));
+    assert(decls_n(ns_p_qname(), pruvo_xml_spec::names::p_name_grammar())(e));
+    assert(decls_n(pruvo_xml_spec::names::p_name_grammar(), ns_p_nc_name())(e));
     assert forall|x: Seq<u32>, i: int, j: int| #[trigger] split_at(t, x, i, j) implies dtd_qnames(t, x, i) && dtd_ncnames(t, x, i, j)
         == element_in(names_of(ns_p_nc_name()))(t.subrange(s.body.el_start as int, s.body.el_end as int)) by {
         lemma_split_nodtd(t, s, x, i, j);
@@ -551,18 +551,18 @@ pub proof fn lemma_etm_nodtd(s0: Seq<u32>, s: Skeleton)
     requires
         no_doctype(le_norm(s0), s),
     ensures
-        pruvo_spec::tree::entities_element_type_match(s0),
+        pruvo_xml_spec::tree::entities_element_type_match(s0),
 {
     let t = le_norm(s0);
     assert forall|x0: Seq<u32>, i: int, j: int, ns: Seq<RefT>, k: int, n: Seq<u32>, r: Seq<u32>|
         #![trigger doc_split_raw(t, x0, i, j), element_refs()(t.subrange(i, j), ns), ns[k], reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n), rt_of(dtd_text(t, x0), n, r)]
         doc_split_raw(t, x0, i, j) && p_element()(t.subrange(i, j)) && element_refs()(t.subrange(i, j), ns) && 0 <= k < ns.len()
-            && reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n) && rt_of(dtd_text(t, x0), n, r) implies pruvo_spec::element::content_with(
-        pruvo_spec::element::wfc_element_type_match(),
+            && reaches(dtd_text(t, x0), ns[k].0, ns[k].1, false, n) && rt_of(dtd_text(t, x0), n, r) implies pruvo_xml_spec::element::content_with(
+        pruvo_xml_spec::element::wfc_element_type_match(),
     )(r) by {
         lemma_split_nodtd(t, s, x0, i, j);
         lemma_dtd_text_empty(t);
-        lemma_empty_declares_none(n, |v: Seq<u32>| pruvo_spec::expansion::replacement_text(v, r));
+        lemma_empty_declares_none(n, |v: Seq<u32>| pruvo_xml_spec::expansion::replacement_text(v, r));
     }
 }
 
@@ -572,10 +572,10 @@ pub proof fn lemma_etm_nodtd(s0: Seq<u32>, s: Skeleton)
 /// references are predefined, and the others nothing.
 pub open spec fn nd_ok(w: int, t: Seq<u32>, s: Skeleton, ns: Seq<RefT>) -> bool {
     if w == 1 {
-        forall|cs: Seq<RefT>| #[trigger] pruvo_spec::expansion::element_char_refs()(
+        forall|cs: Seq<RefT>| #[trigger] pruvo_xml_spec::expansion::element_char_refs()(
             t.subrange(s.body.el_start as int, s.body.el_end as int),
             cs,
-        ) ==> pruvo_spec::interp::refgraph::cs_legal(cs)
+        ) ==> pruvo_xml_spec::interp::refgraph::cs_legal(cs)
     } else if w == 5 {
         forall|k: int| 0 <= k < ns.len() ==> predefined_entity(#[trigger] ns[k].1)
     } else {
@@ -602,7 +602,7 @@ pub proof fn lemma_constraints_nodtd(w: int, t: Seq<u32>, s: Skeleton, ns: Seq<R
         no_doctype(t, s),
         element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
     ensures
-        pruvo_spec::interp::entities::constraint(w)(t) == nd_ok(w, t, s, ns),
+        pruvo_xml_spec::interp::entities::constraint(w)(t) == nd_ok(w, t, s, ns),
 {
     let e = Seq::<u32>::empty();
     let i = s.body.el_start as int;
@@ -618,7 +618,7 @@ pub proof fn lemma_constraints_nodtd(w: int, t: Seq<u32>, s: Skeleton, ns: Seq<R
     let rs = dtd_roots(sa, e);
     assert(crate::dfltall::roots_ok(crate::splitok::dflt_c(w), rs, rs.len() as int));
     assert(crate::toproots::tops(rs) =~= Seq::<(Seq<u32>, Seq<u32>)>::empty());
-    assert(pruvo_spec::expansion::int_subset_legal_chars()(e));
+    assert(pruvo_xml_spec::expansion::int_subset_legal_chars()(e));
     assert forall|a: bool, n: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, n) == exists|k: int|
         0 <= k < ns.len() && #[trigger] ns[k] == (a, n) by {
         lemma_root_reach_empty(ns, a, n);
@@ -664,16 +664,16 @@ pub proof fn lemma_expansion_nodtd(t: Seq<u32>, s: Skeleton, b: Budget, ns: Seq<
         no_doctype(t, s),
         element_refs()(t.subrange(s.body.el_start as int, s.body.el_end as int), ns),
     ensures
-        pruvo_spec::expansion::spec_expansion_result(t, b) == if !nd_ok(1, t, s, ns) {
-            pruvo_spec::expansion::ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter)
+        pruvo_xml_spec::expansion::spec_expansion_result(t, b) == if !nd_ok(1, t, s, ns) {
+            pruvo_xml_spec::expansion::ExpansionResult::NotWellFormed(Rule::WfcLegalCharacter)
         } else if !nd_ok(5, t, s, ns) {
-            pruvo_spec::expansion::ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
+            pruvo_xml_spec::expansion::ExpansionResult::NotWellFormed(Rule::WfcEntityDeclared)
         } else {
-            pruvo_spec::expansion::ExpansionResult::WithinBudget
+            pruvo_xml_spec::expansion::ExpansionResult::WithinBudget
         },
 {
-    use pruvo_spec::expansion::*;
-    use pruvo_spec::interp::entities::constraint;
+    use pruvo_xml_spec::expansion::*;
+    use pruvo_xml_spec::interp::entities::constraint;
     hide(wfc_no_recursion);
     hide(entities_legal_characters);
     hide(entities_content);
@@ -686,7 +686,7 @@ pub proof fn lemma_expansion_nodtd(t: Seq<u32>, s: Skeleton, b: Budget, ns: Seq<
     hide(dtd_limit);
     hide(exceeds);
     hide(nd_ok);
-    hide(pruvo_spec::document::p_document);
+    hide(pruvo_xml_spec::document::p_document);
     hide(no_doctype);
     hide(element_refs);
     lemma_p_document(t, s);
@@ -714,16 +714,16 @@ proof fn lemma_nd_trivial(t: Seq<u32>, s: Skeleton, ns: Seq<RefT>)
 /// The eight constraints of `interp::entities::constraint`, by name, at `t`.
 proof fn lemma_constraint_names(t: Seq<u32>)
     ensures
-        pruvo_spec::interp::entities::constraint(0)(t) == pruvo_spec::expansion::wfc_no_recursion()(t),
-        pruvo_spec::interp::entities::constraint(1)(t) == pruvo_spec::expansion::entities_legal_characters()(t),
-        pruvo_spec::interp::entities::constraint(2)(t) == pruvo_spec::expansion::entities_content()(t),
-        pruvo_spec::interp::entities::constraint(3)(t) == pruvo_spec::expansion::entities_att_no_lt()(t),
-        pruvo_spec::interp::entities::constraint(4)(t) == pruvo_spec::expansion::entities_att_text()(t),
-        pruvo_spec::interp::entities::constraint(5)(t) == pruvo_spec::expansion::entities_declared()(t),
-        pruvo_spec::interp::entities::constraint(6)(t) == pruvo_spec::expansion::entities_parsed()(t),
-        pruvo_spec::interp::entities::constraint(7)(t) == pruvo_spec::expansion::entities_att_no_external()(t),
+        pruvo_xml_spec::interp::entities::constraint(0)(t) == pruvo_xml_spec::expansion::wfc_no_recursion()(t),
+        pruvo_xml_spec::interp::entities::constraint(1)(t) == pruvo_xml_spec::expansion::entities_legal_characters()(t),
+        pruvo_xml_spec::interp::entities::constraint(2)(t) == pruvo_xml_spec::expansion::entities_content()(t),
+        pruvo_xml_spec::interp::entities::constraint(3)(t) == pruvo_xml_spec::expansion::entities_att_no_lt()(t),
+        pruvo_xml_spec::interp::entities::constraint(4)(t) == pruvo_xml_spec::expansion::entities_att_text()(t),
+        pruvo_xml_spec::interp::entities::constraint(5)(t) == pruvo_xml_spec::expansion::entities_declared()(t),
+        pruvo_xml_spec::interp::entities::constraint(6)(t) == pruvo_xml_spec::expansion::entities_parsed()(t),
+        pruvo_xml_spec::interp::entities::constraint(7)(t) == pruvo_xml_spec::expansion::entities_att_no_external()(t),
 {
-    use pruvo_spec::expansion::*;
+    use pruvo_xml_spec::expansion::*;
     hide(wfc_no_recursion);
     hide(entities_legal_characters);
     hide(entities_content);
@@ -732,7 +732,7 @@ proof fn lemma_constraint_names(t: Seq<u32>)
     hide(entities_declared);
     hide(entities_parsed);
     hide(entities_att_no_external);
-    reveal(pruvo_spec::interp::entities::constraint);
+    reveal(pruvo_xml_spec::interp::entities::constraint);
 }
 
 /// A document without a document type declaration splits at its skeleton, with an empty subset.
@@ -750,7 +750,7 @@ proof fn lemma_p_document(t: Seq<u32>, s: Skeleton)
     requires
         no_doctype(t, s),
     ensures
-        pruvo_spec::document::p_document()(t),
+        pruvo_xml_spec::document::p_document()(t),
 {
     lemma_subset_of(t, s);
 }
@@ -761,14 +761,14 @@ proof fn lemma_p_document(t: Seq<u32>, s: Skeleton)
 /// element's own references `ns`, Element Type Match in replacement texts holds, the DTD side of
 /// the namespace name rules is the element's reference names, and no limit of the tree is
 /// reached. The skeleton `sk` is the document's (`no_doctype(le_norm(s), sk)`).
-pub open spec fn nodtd_result(s: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq<RefT>) -> pruvo_spec::model::Outcome {
-    use pruvo_spec::model::Outcome;
-    use pruvo_spec::entities::*;
+pub open spec fn nodtd_result(s: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq<RefT>) -> pruvo_xml_spec::model::Outcome {
+    use pruvo_xml_spec::model::Outcome;
+    use pruvo_xml_spec::entities::*;
     let t = le_norm(s);
     let el = t.subrange(sk.body.el_start as int, sk.body.el_end as int);
-    if !cat(pruvo_spec::prolog::p_prolog(), cat(pruvo_spec::element::wfc_element_type_match(), star(pruvo_spec::prolog::p_misc())))(t) {
+    if !cat(pruvo_xml_spec::prolog::p_prolog(), cat(pruvo_xml_spec::element::wfc_element_type_match(), star(pruvo_xml_spec::prolog::p_misc())))(t) {
         Outcome::NotWellFormed(Rule::WfcElementTypeMatch)
-    } else if !cat(pruvo_spec::prolog::p_prolog(), cat(pruvo_spec::element::wfc_unique_att_spec(), star(pruvo_spec::prolog::p_misc())))(t) {
+    } else if !cat(pruvo_xml_spec::prolog::p_prolog(), cat(pruvo_xml_spec::element::wfc_unique_att_spec(), star(pruvo_xml_spec::prolog::p_misc())))(t) {
         Outcome::NotWellFormed(Rule::WfcUniqueAttSpec)
     } else if !wfc_entity_declared()(t) {
         Outcome::NotWellFormed(Rule::WfcEntityDeclared)
@@ -782,19 +782,19 @@ pub open spec fn nodtd_result(s: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq<RefT
         Outcome::NotWellFormed(Rule::WfcLegalCharacter)
     } else if !nd_ok(5, t, sk, ns) {
         Outcome::NotWellFormed(Rule::WfcEntityDeclared)
-    } else if !(forall|e: pruvo_spec::tree::RawElement| #[trigger] pruvo_spec::tree::doc_tree(s, e) ==> pruvo_spec::namespaces::tree_qnames(e)) {
+    } else if !(forall|e: pruvo_xml_spec::tree::RawElement| #[trigger] pruvo_xml_spec::tree::doc_tree(s, e) ==> pruvo_xml_spec::namespaces::tree_qnames(e)) {
         Outcome::NotWellFormed(Rule::NsP7QName)
-    } else if !(element_in(names_of(ns_p_nc_name()))(el) && (forall|e: pruvo_spec::tree::RawElement|
-        #[trigger] pruvo_spec::tree::doc_tree(s, e) ==> pruvo_spec::namespaces::tree_pi_targets(e)) && (forall|d: pruvo_spec::model::Document|
-        #[trigger] pruvo_spec::docmodel::doc_model(s, d) ==> pruvo_spec::namespaces::misc_pi_targets(d.misc_before_root)
-            && pruvo_spec::namespaces::misc_pi_targets(d.misc_after_root))) {
+    } else if !(element_in(names_of(ns_p_nc_name()))(el) && (forall|e: pruvo_xml_spec::tree::RawElement|
+        #[trigger] pruvo_xml_spec::tree::doc_tree(s, e) ==> pruvo_xml_spec::namespaces::tree_pi_targets(e)) && (forall|d: pruvo_xml_spec::model::Document|
+        #[trigger] pruvo_xml_spec::docmodel::doc_model(s, d) ==> pruvo_xml_spec::namespaces::misc_pi_targets(d.misc_before_root)
+            && pruvo_xml_spec::namespaces::misc_pi_targets(d.misc_after_root))) {
         Outcome::NotWellFormed(Rule::NsP4NcName)
     } else if exists|k: int| 0 <= k < ns.len() && !predefined_entity(#[trigger] ns[k].1) {
         Outcome::Unsupported(Rule::OutOfScopeUnreadEntity)
-    } else if pruvo_spec::outcome::nsc_rule_of(s) is Some {
-        Outcome::NotWellFormed(pruvo_spec::outcome::nsc_rule_of(s)->Some_0)
+    } else if pruvo_xml_spec::outcome::nsc_rule_of(s) is Some {
+        Outcome::NotWellFormed(pruvo_xml_spec::outcome::nsc_rule_of(s)->Some_0)
     } else {
-        Outcome::Accepted(pruvo_spec::outcome::document_of(s))
+        Outcome::Accepted(pruvo_xml_spec::outcome::document_of(s))
     }
 }
 
@@ -806,33 +806,33 @@ pub proof fn lemma_document_nodtd(s0: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq
         no_doctype(le_norm(s0), sk),
         element_refs()(le_norm(s0).subrange(sk.body.el_start as int, sk.body.el_end as int), ns),
     ensures
-        pruvo_spec::outcome::spec_document_result(s0, b) == nodtd_result(s0, sk, b, ns),
+        pruvo_xml_spec::outcome::spec_document_result(s0, b) == nodtd_result(s0, sk, b, ns),
 {
     hide(no_doctype);
     hide(element_refs);
     hide(nd_ok);
-    hide(pruvo_spec::expansion::spec_expansion_result);
-    hide(pruvo_spec::tree::entities_element_type_match);
+    hide(pruvo_xml_spec::expansion::spec_expansion_result);
+    hide(pruvo_xml_spec::tree::entities_element_type_match);
     hide(out_of_scope_unread);
-    hide(pruvo_spec::outcome::tree_exceeds);
+    hide(pruvo_xml_spec::outcome::tree_exceeds);
     hide(dtd_qnames);
     hide(dtd_ncnames);
-    hide(pruvo_spec::outcome::nsc_rule_of);
-    hide(pruvo_spec::outcome::document_of);
-    hide(pruvo_spec::dtd::spec_int_subset_result);
-    hide(pruvo_spec::outcome::subset_of);
-    hide(pruvo_spec::document::p_document);
+    hide(pruvo_xml_spec::outcome::nsc_rule_of);
+    hide(pruvo_xml_spec::outcome::document_of);
+    hide(pruvo_xml_spec::dtd::spec_int_subset_result);
+    hide(pruvo_xml_spec::outcome::subset_of);
+    hide(pruvo_xml_spec::document::p_document);
     hide(cat);
     hide(star);
-    hide(pruvo_spec::entities::wfc_entity_declared);
-    hide(pruvo_spec::entities::wfc_parsed_entity);
-    hide(pruvo_spec::entities::wfc_no_external_entity_references);
-    hide(pruvo_spec::entities::wfc_no_lt_in_attribute_values);
-    hide(pruvo_spec::tree::doc_tree);
-    hide(pruvo_spec::docmodel::doc_model);
-    hide(pruvo_spec::namespaces::tree_qnames);
-    hide(pruvo_spec::namespaces::tree_pi_targets);
-    hide(pruvo_spec::namespaces::misc_pi_targets);
+    hide(pruvo_xml_spec::entities::wfc_entity_declared);
+    hide(pruvo_xml_spec::entities::wfc_parsed_entity);
+    hide(pruvo_xml_spec::entities::wfc_no_external_entity_references);
+    hide(pruvo_xml_spec::entities::wfc_no_lt_in_attribute_values);
+    hide(pruvo_xml_spec::tree::doc_tree);
+    hide(pruvo_xml_spec::docmodel::doc_model);
+    hide(pruvo_xml_spec::namespaces::tree_qnames);
+    hide(pruvo_xml_spec::namespaces::tree_pi_targets);
+    hide(pruvo_xml_spec::namespaces::misc_pi_targets);
     hide(element_in);
     hide(split_at);
     hide(le_norm);
@@ -853,18 +853,18 @@ pub proof fn lemma_document_nodtd(s0: Seq<u32>, sk: Skeleton, b: Budget, ns: Seq
 /// element, nested `d` deep, in content and attribute values alike.
 proof fn lemma_all_in_at(d: nat)
     ensures
-        pruvo_spec::entities::element_in_at(crate::entwalk::all_names(), d) =~= pruvo_spec::element::element_at(d),
-        pruvo_spec::entities::element_att_in_at(crate::entwalk::all_names(), d) =~= pruvo_spec::element::element_at(d),
+        pruvo_xml_spec::entities::element_in_at(crate::entwalk::all_names(), d) =~= pruvo_xml_spec::element::element_at(d),
+        pruvo_xml_spec::entities::element_att_in_at(crate::entwalk::all_names(), d) =~= pruvo_xml_spec::element::element_at(d),
     decreases d,
 {
-    use pruvo_spec::entities::*;
-    use pruvo_spec::element::*;
+    use pruvo_xml_spec::entities::*;
+    use pruvo_xml_spec::element::*;
     let a = crate::entwalk::all_names();
-    let named = |n: Seq<u32>| pruvo_spec::names::p_name_grammar()(n) && a(n);
-    assert(named =~= pruvo_spec::names::p_name_grammar());
-    assert(entity_ref_in(a) == pruvo_spec::references::p_entity_ref());
-    assert(reference_in(a) == pruvo_spec::references::p_reference());
-    assert(att_value_in(a) == pruvo_spec::common::p_att_value());
+    let named = |n: Seq<u32>| pruvo_xml_spec::names::p_name_grammar()(n) && a(n);
+    assert(named =~= pruvo_xml_spec::names::p_name_grammar());
+    assert(entity_ref_in(a) == pruvo_xml_spec::references::p_entity_ref());
+    assert(reference_in(a) == pruvo_xml_spec::references::p_reference());
+    assert(att_value_in(a) == pruvo_xml_spec::common::p_att_value());
     assert(attribute_in(a) == p_attribute());
     assert(stag_in(a) == p_stag());
     assert(empty_elem_tag_in(a) == p_empty_elem_tag());
@@ -885,14 +885,14 @@ pub proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
     requires
         forall|n: Seq<u32>| #[trigger] ok(n),
     ensures
-        pruvo_spec::entities::element_in(ok) =~= p_element(),
-        pruvo_spec::entities::element_att_in(ok) =~= p_element(),
+        pruvo_xml_spec::entities::element_in(ok) =~= p_element(),
+        pruvo_xml_spec::entities::element_att_in(ok) =~= p_element(),
 {
-    use pruvo_spec::entities::{element_att_in_at, element_in_at};
-    use pruvo_spec::element::element_at;
+    use pruvo_xml_spec::entities::{element_att_in_at, element_in_at};
+    use pruvo_xml_spec::element::element_at;
     assert(ok =~= crate::entwalk::all_names());
-    assert forall|w: Seq<u32>| #[trigger] pruvo_spec::entities::element_in(ok)(w) == p_element()(w) by {
-        if pruvo_spec::entities::element_in(ok)(w) {
+    assert forall|w: Seq<u32>| #[trigger] pruvo_xml_spec::entities::element_in(ok)(w) == p_element()(w) by {
+        if pruvo_xml_spec::entities::element_in(ok)(w) {
             let d = choose|d: nat| #[trigger] element_in_at(ok, d)(w);
             lemma_all_in_at(d);
             assert(element_at(d)(w));
@@ -903,8 +903,8 @@ pub proof fn lemma_all_in(ok: spec_fn(Seq<u32>) -> bool)
             assert(element_in_at(ok, d)(w));
         }
     }
-    assert forall|w: Seq<u32>| #[trigger] pruvo_spec::entities::element_att_in(ok)(w) == p_element()(w) by {
-        if pruvo_spec::entities::element_att_in(ok)(w) {
+    assert forall|w: Seq<u32>| #[trigger] pruvo_xml_spec::entities::element_att_in(ok)(w) == p_element()(w) by {
+        if pruvo_xml_spec::entities::element_att_in(ok)(w) {
             let d = choose|d: nat| #[trigger] element_att_in_at(ok, d)(w);
             lemma_all_in_at(d);
             assert(element_at(d)(w));
@@ -925,7 +925,7 @@ proof fn lemma_cat_at_skel(t: Seq<u32>, sk: Skeleton, el: Lang)
         no_doctype(t, sk),
         el(t.subrange(sk.body.el_start as int, sk.body.el_end as int)),
     ensures
-        cat(pruvo_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_spec::prolog::p_misc())))(t),
+        cat(pruvo_xml_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_xml_spec::prolog::p_misc())))(t),
 {
     let i = sk.body.el_start as int;
     let j = sk.body.el_end as int;
@@ -940,13 +940,13 @@ proof fn lemma_cat_parts(t: Seq<u32>, i: int, j: int, el: Lang)
         split_at(t, Seq::<u32>::empty(), i, j),
         el(t.subrange(i, j)),
     ensures
-        cat(pruvo_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_spec::prolog::p_misc())))(t),
+        cat(pruvo_xml_spec::entities::prolog_with(Seq::<u32>::empty()), cat(el, star(pruvo_xml_spec::prolog::p_misc())))(t),
 {
-    hide(pruvo_spec::entities::prolog_with);
+    hide(pruvo_xml_spec::entities::prolog_with);
     hide(star);
-    hide(pruvo_spec::document::p_document);
+    hide(pruvo_xml_spec::document::p_document);
     hide(p_element);
-    let m = star(pruvo_spec::prolog::p_misc());
+    let m = star(pruvo_xml_spec::prolog::p_misc());
     let r = t.subrange(i, t.len() as int);
     assert(r.subrange(0, j - i) =~= t.subrange(i, j));
     assert(r.subrange(j - i, r.len() as int) =~= t.subrange(j, t.len() as int));
@@ -954,8 +954,8 @@ proof fn lemma_cat_parts(t: Seq<u32>, i: int, j: int, el: Lang)
     assert(cat(el, m)(r)) by {
         assert(0 <= j - i <= r.len() && el(r.subrange(0, j - i)) && m(r.subrange(j - i, r.len() as int)));
     }
-    assert(pruvo_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)));
-    assert(0 <= i <= t.len() && pruvo_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)) && cat(el, m)(
+    assert(pruvo_xml_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)));
+    assert(0 <= i <= t.len() && pruvo_xml_spec::entities::prolog_with(Seq::<u32>::empty())(t.subrange(0, i)) && cat(el, m)(
         t.subrange(i, t.len() as int),
     ));
 }
@@ -966,11 +966,11 @@ pub proof fn lemma_kinds_nodtd(t: Seq<u32>, sk: Skeleton)
     requires
         no_doctype(t, sk),
     ensures
-        pruvo_spec::entities::wfc_parsed_entity()(t),
-        pruvo_spec::entities::wfc_no_external_entity_references()(t),
-        pruvo_spec::entities::wfc_no_lt_in_attribute_values()(t),
+        pruvo_xml_spec::entities::wfc_parsed_entity()(t),
+        pruvo_xml_spec::entities::wfc_no_external_entity_references()(t),
+        pruvo_xml_spec::entities::wfc_no_lt_in_attribute_values()(t),
 {
-    use pruvo_spec::entities::*;
+    use pruvo_xml_spec::entities::*;
     let e = Seq::<u32>::empty();
     lemma_split_exists(t, sk);
     lemma_dtd_text_empty(t);
@@ -1006,7 +1006,7 @@ pub proof fn lemma_declared_all_empty(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
         lemma_root_reach_empty(ns, a, n);
     }
     assert forall|n: Seq<u32>| #[trigger] declared_names(e)(n) == predefined_entity(n) by {
-        lemma_empty_declares_none(n, pruvo_spec::entities::unparsed_def());
+        lemma_empty_declares_none(n, pruvo_xml_spec::entities::unparsed_def());
     }
     if nd_ok(5, t, sk, ns) {
         assert forall|a: bool, m: Seq<u32>| #[trigger] crate::docroots::root_reach(e, ns, a, m) implies declared_names(e)(m) by {
@@ -1026,8 +1026,8 @@ pub proof fn lemma_declared_all_empty(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
 pub proof fn lemma_nd1(t: Seq<u32>, sk: Skeleton, ns: Seq<RefT>)
     ensures
         nd_ok(1, t, sk, ns) == forall|cs: Seq<RefT>, k: int|
-            #[trigger] pruvo_spec::expansion::element_char_refs()(t.subrange(sk.body.el_start as int, sk.body.el_end as int), cs) && 0 <= k
-                < cs.len() ==> pruvo_spec::references::wfc_legal_character(#[trigger] cs[k].1),
+            #[trigger] pruvo_xml_spec::expansion::element_char_refs()(t.subrange(sk.body.el_start as int, sk.body.el_end as int), cs) && 0 <= k
+                < cs.len() ==> pruvo_xml_spec::references::wfc_legal_character(#[trigger] cs[k].1),
 {
 }
 

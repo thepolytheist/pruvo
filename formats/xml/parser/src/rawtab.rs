@@ -24,23 +24,23 @@ use crate::skeleton::Part;
 #[cfg(verus_only)]
 use crate::skeleton::{items_tile, subset_kind};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::p_markupdecl;
+use pruvo_xml_spec::dtd::p_markupdecl;
 #[cfg(verus_only)]
-use pruvo_spec::entities::{ge_binds, ge_decl_def, ge_decl_named, ge_declared_in};
+use pruvo_xml_spec::entities::{ge_binds, ge_decl_def, ge_decl_named, ge_declared_in};
 #[cfg(verus_only)]
-use pruvo_spec::entity_decl::p_entity_def;
+use pruvo_xml_spec::entity_decl::p_entity_def;
 #[cfg(verus_only)]
-use pruvo_spec::expansion::{ref_edge, ref_path, replacement_text, rt_of, rt_refs};
+use pruvo_xml_spec::expansion::{ref_edge, ref_path, replacement_text, rt_of, rt_refs};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::Lang;
+use pruvo_xml_spec::grammar::Lang;
 #[cfg(verus_only)]
-use pruvo_spec::interp::bind::{atoms, lemma_atoms_cat, lemma_atoms_empty, lemma_atoms_one};
+use pruvo_xml_spec::interp::bind::{atoms, lemma_atoms_cat, lemma_atoms_empty, lemma_atoms_one};
 #[cfg(verus_only)]
-use pruvo_spec::interp::refscan::RefT;
+use pruvo_xml_spec::interp::refscan::RefT;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::atoms_ok;
+use pruvo_xml_spec::interp::unique::atoms_ok;
 #[cfg(verus_only)]
-use pruvo_spec::names::p_name_grammar;
+use pruvo_xml_spec::names::p_name_grammar;
 use vstd::prelude::*;
 
 verus! {
@@ -236,7 +236,7 @@ pub(crate) fn raw_table(tr: &Tree, n: usize, Ghost(gnm): Ghost<Seq<Seq<u32>>>, G
             },
             Part::S => {
                 proof {
-                    pruvo_spec::interp::grammar::lemma_plus_class(pruvo_spec::common::space(), w);
+                    pruvo_xml_spec::interp::grammar::lemma_plus_class(pruvo_xml_spec::common::space(), w);
                     lemma_spaces(w);
                     lemma_ge_known(tr.gids@, tr.infos@, g.gk@, g.gq@, gnm, pre, w, tv);
                     let b1 = choose|b: Seq<int>| #[trigger] atoms_ok(pre, b);

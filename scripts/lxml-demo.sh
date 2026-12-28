@@ -122,7 +122,7 @@ if [[ "$got" != "$want" ]]; then
 fi
 
 # The library Cargo built, wherever its target directory is.
-preload="$(cd "$root" && cargo build --release -p pruvo-preload --message-format=json-render-diagnostics \
+preload="$(cd "$root" && cargo build --release -p pruvo-xml-preload --message-format=json-render-diagnostics \
   | "$python" -I -c '
 import json, sys
 for line in sys.stdin:

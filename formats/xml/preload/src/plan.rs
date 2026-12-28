@@ -1,10 +1,10 @@
 //! The SAX2 events a document is replayed as (decision 0024, item 3), worked out in safe Rust
-//! from the tree of `pruvo_ffi_core::tree`: every name, prefix and namespace name as a C string,
+//! from the tree of `pruvo_xml_ffi_core::tree`: every name, prefix and namespace name as a C string,
 //! each element's namespace declarations and attributes in order, and the declaration each
 //! element and attribute name refers to, so that the element handlers of `sys` can point the
 //! node at its `xmlNs` without a search.
 
-use pruvo_ffi_core::tree::{Doc, Element, Node, NsDef, NsRef, XML_NAMESPACE};
+use pruvo_xml_ffi_core::tree::{Doc, Element, Node, NsDef, NsRef, XML_NAMESPACE};
 use std::ffi::CString;
 use std::fmt;
 

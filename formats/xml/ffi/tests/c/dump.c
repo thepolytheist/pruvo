@@ -1,6 +1,6 @@
 /*
  * Dumps what a C caller sees of each document: compiled once against libxml2 and once against
- * libpruvo_xml (formats/xml/ffi/tests/c_abi.rs), and the outputs compared. Reads file names, one per line,
+ * libpruvo_xml_ffi (formats/xml/ffi/tests/c_abi.rs), and the outputs compared. Reads file names, one per line,
  * from stdin; parses each with argv[1] as options; prints "== name", then "REJECT" or the tree
  * and, for every element, the accessors' results. DTD nodes, which the shim does not build
  * (decision 0023, item 3), are skipped. libxml2 prints its errors to stderr.

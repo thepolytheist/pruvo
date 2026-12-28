@@ -7,27 +7,27 @@
 //! `wfc_pes_in_internal_subset` in each case.
 
 #[cfg(verus_only)]
-use pruvo_spec::common::{p_s, space};
+use pruvo_xml_spec::common::{p_s, space};
 #[cfg(verus_only)]
-use pruvo_spec::dtd::{markupdecl_without_pe, p_markupdecl, wfc_pes_in_internal_subset};
+use pruvo_xml_spec::dtd::{markupdecl_without_pe, p_markupdecl, wfc_pes_in_internal_subset};
 #[cfg(verus_only)]
-use pruvo_spec::grammar::*;
+use pruvo_xml_spec::grammar::*;
 #[cfg(verus_only)]
-use pruvo_spec::interp::fuel::lemma_markupdecl_without_pe;
+use pruvo_xml_spec::interp::fuel::lemma_markupdecl_without_pe;
 #[cfg(verus_only)]
-use pruvo_spec::interp::grammar::lemma_plus_class;
+use pruvo_xml_spec::interp::grammar::lemma_plus_class;
 #[cfg(verus_only)]
-use pruvo_spec::interp::params::lemma_item_star;
+use pruvo_xml_spec::interp::params::lemma_item_star;
 #[cfg(verus_only)]
-use pruvo_spec::interp::references::lemma_pe_reference_shape;
+use pruvo_xml_spec::interp::references::lemma_pe_reference_shape;
 #[cfg(verus_only)]
-use pruvo_spec::interp::unique::{
+use pruvo_xml_spec::interp::unique::{
     anything, det, det2, lemma_markupdecl_det, lemma_markupdecl_lt, starts,
 };
 #[cfg(verus_only)]
-use pruvo_spec::params::{first_item, item, item_split};
+use pruvo_xml_spec::params::{first_item, item, item_split};
 #[cfg(verus_only)]
-use pruvo_spec::references::p_pe_reference;
+use pruvo_xml_spec::references::p_pe_reference;
 use vstd::prelude::*;
 
 verus! {

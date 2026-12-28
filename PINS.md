@@ -77,7 +77,7 @@ fuzzing:
 
 ## Allocator
 
-Rust's allocator in `libpruvo_xml` and `pruvo-xmllint`, and in the benchmark's `bench_parse`
+Rust's allocator in `libpruvo_xml_ffi` and `pruvo-xmllint`, and in the benchmark's `bench_parse`
 ([decision 0030](formats/xml/docs/0030-rust-allocator.md)). The fuzz targets and the preload
 library use the system allocator. Built from source by `libmimalloc-sys` with the `cc` crate.
 
