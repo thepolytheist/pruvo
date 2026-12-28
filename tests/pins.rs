@@ -266,6 +266,30 @@ fn toml_reference_parsers_match_pins() {
     assert!(row("BurntSushi/toml").contains(&format!("| `{version}` | `{hash}` |")));
 }
 
+/// The saphyr and eemeli/yaml drivers (`formats/yaml/fuzz/refs/`) lock what PINS.md records.
+#[test]
+fn yaml_reference_parsers_match_pins() {
+    let pins = pins();
+    let row = |name: &str| pin_rows(&pins, name).concat();
+    let lock = read("formats/yaml/fuzz/refs/saphyr/Cargo.lock");
+    let source = lock
+        .lines()
+        .find(|l| l.starts_with("source = \"git+https://github.com/saphyr-rs/saphyr"))
+        .expect("saphyr in the driver's Cargo.lock");
+    let commit = source.rsplit('#').next().unwrap().trim_end_matches('"');
+    assert!(row("saphyr").contains(&format!("| `{commit}` |")));
+    let lock = read("formats/yaml/fuzz/refs/eemeli/package-lock.json");
+    let (_, package) = lock
+        .split_once("\"node_modules/yaml\"")
+        .expect("yaml in the driver's package-lock.json");
+    let field = |key: &str| {
+        let line = package.lines().find(|l| l.trim().starts_with(key));
+        line.unwrap().split('"').nth(3).unwrap()
+    };
+    let (version, hash) = (field("\"version\""), field("\"integrity\""));
+    assert!(row("eemeli/yaml").contains(&format!("| `{version}` | `{hash}` |")));
+}
+
 /// The mutation fuzzer (`formats/xml/fuzz/mutation/`, outside the workspace) pins its own nightly toolchain
 /// and libfuzzer-sys; both must be in PINS.md.
 #[test]

@@ -1,0 +1,11 @@
+# The saphyr driver of formats/yaml/fuzz/. Outside the workspace: nothing else depends on saphyr.
+[package]
+name = "ref-saphyr"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+saphyr-parser = { git = "https://github.com/saphyr-rs/saphyr", rev = "8fa9071144518f9f95d51ce2e04106ad0acdf661" }
+
+[workspace]

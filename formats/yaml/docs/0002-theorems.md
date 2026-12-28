@@ -129,6 +129,7 @@ This is evidence, not proof, and a slip in the translator could hide one in the 
 
 - The parser agrees with the YAML test suite, events and all, but for the two exceptions of record 0001, and with
   JSONTestSuite's valid texts: `formats/yaml/parser/tests/suite.rs`.
-- Next is differential fuzzing, and then the effort record.
+- It is [compared with five other parsers](../fuzz/README.md), which found no fault in the spec or the parser. The effort is
+  in [record 0003](0003-effort.md).
 - YAML's rules and where they are encoded are in [traceability.md](traceability.md). The slips and ambiguities
-  found so far are ledger entries [0001](../ledger/0001.md) to [0008](../ledger/0008.md).
+  found while writing the spec are ledger entries [0001](../ledger/0001.md) to [0008](../ledger/0008.md).

@@ -66,9 +66,9 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/xml/` | XML 1.0 and Namespaces, the first format: its spec (`spec/`), verified parser (`parser/`), decision records and reports (`docs/`), ledger and fuzzing, and what only XML has: the libxml2-compatible C interface (`ffi/`), the `LD_PRELOAD` library behind the lxml demo (`preload/`), `pruvo-xmllint` (`cli/`), the reference parsers and conformance harness (`oracle/`), and benchmarks (`bench/`) |
 | `formats/json/` | JSON (RFC 8259), the second format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, decision records and ledger |
+| `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `docs/` | Plan, method guide, and the decision records that formats share |
-| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML and YAML test suites, and JSON's and TOML's reference parsers; the lxml demo, benchmarks and repository checks |
+| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML and YAML test suites, and JSON's, TOML's and YAML's reference parsers; the lxml demo, benchmarks and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
 
@@ -121,9 +121,10 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 
 After JSON came TOML, whose [first milestone](formats/toml/docs/0001-scope.md) is reached too: spec,
 proven parser, conformance suite, differential fuzzing and [effort](formats/toml/docs/0003-effort.md).
-Next is YAML (under way: its [spec and proven parser](formats/yaml/docs/0002-theorems.md) are
-written and run on the YAML test suite, its fuzzing is not), then HTML
-([decision 0016](docs/decisions/0016-format-roadmap.md)).
+Then came YAML, whose [first milestone](formats/yaml/docs/0001-scope.md), reading a text, is reached as
+well: spec, [proven parser](formats/yaml/docs/0002-theorems.md), the YAML test suite, differential
+[fuzzing](formats/yaml/fuzz/README.md) and [effort](formats/yaml/docs/0003-effort.md). Next are YAML's
+values, its second milestone, and HTML ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
 
