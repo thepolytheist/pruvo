@@ -3,6 +3,7 @@
 //!
 //! - [`grammar`] is **trusted**: spec definitions only, part of every format's spec.
 //! - [`context`] is **trusted** too: grammars that also see the text around a match.
+//! - [`machine`] is **trusted** too: what an algorithm written as a state and a step gives.
 //! - [`utf8`] is **trusted** too: UTF-8 decoding, for the formats read from bytes.
 //! - [`interp`] holds executable code and proofs. Changing it cannot change what a spec says.
 //!
@@ -14,4 +15,5 @@
 pub mod context;
 pub mod grammar;
 pub mod interp;
+pub mod machine;
 pub mod utf8;

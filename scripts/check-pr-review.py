@@ -25,7 +25,7 @@ import sys
 
 TRUSTED = re.compile(
     r"formats/[^/]+/spec/src/(?!interp/).+\.rs"
-    r"|core/src/(grammar|utf8|context)\.rs"
+    r"|core/src/(grammar|utf8|context|machine)\.rs"
     r"|formats/[^/]+/parser/src/(theorems|result)\.rs"
 )
 BOX = re.compile(r"^\s*[-*+] \[[ xX]\] (.*)$", re.M)
