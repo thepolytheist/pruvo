@@ -1,7 +1,7 @@
 # HTML 0001: Scope and milestones
 
-- **Status:** Proposed. Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which
-  asks each format for a scope record. Merging the pull request that adds it accepts it.
+- **Status:** Accepted ([#312](https://github.com/thepolytheist/pruvo/pull/312)). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which
+  asks each format for a scope record.
 - **Date:** 2026-12-29
 
 ## Context
@@ -96,7 +96,7 @@ expected to be quadratic too. Its exact form is fixed with the theorem statement
 ### 6. The specification and what is proven
 
 **The algorithm layer** that decision 0016 asks for (section 3, item 2) comes first, with its own decision
-record: a state, one function for each tokenizer state and each insertion mode, written step for step from
+record ([0033](../../../docs/decisions/0033-algorithms-as-machines.md)): a state, one function for each tokenizer state and each insertion mode, written step for step from
 the standard, and the run of these functions over the input. It goes in `core/`, trusted, and changes nothing there.
 
 There is one implementation, the parser, and these theorems:

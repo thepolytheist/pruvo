@@ -66,8 +66,8 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
 4. **HTML** after that, as its own decision, once the algorithm layer of section 3.2 exists. It
    is the strongest test of the claim that Pruvo is a discipline and not a grammar toolkit,
    because it reuses the method and tooling more than the spec machinery.
-   *Proposed 2026-12-29:* HTML's scope is in [formats/html 0001](../../formats/html/docs/0001-scope.md),
-   before the algorithm layer, whose own record follows it. It would change items 2, 4 and 9 of section 3, as
+   *Accepted 2026-12-29 (#312):* HTML's scope is in [formats/html 0001](../../formats/html/docs/0001-scope.md),
+   before the algorithm layer, whose own record follows it. It changes items 2, 4 and 9 of section 3, as
    marked there.
 
 URIs (RFC 3986), named by plan §8.3, are not dropped; they stay a candidate for a small format
@@ -136,7 +136,9 @@ These are the changes the later formats need. Each says when it has to happen; t
    lemmas that let a parser refine it (a simulation between the parser's steps and the spec's,
    in place of `is_ends`). The grammar layer stays as it is; HTML's character references and
    JSON-like islands can still use it.
-   *Proposed 2026-12-29:* the layer goes in `core/`, beside the grammar layer, and is first used by HTML's tokenizer.
+   *Accepted 2026-12-29 (#312):* the layer goes in `core/`, beside the grammar layer, and is first used by HTML's tokenizer.
+   *Proposed 2026-12-29:* its design is [decision 0033](0033-algorithms-as-machines.md). The termination
+   measure is in the proofs and not in the layer.
 3. **Parameterized productions**, *before YAML*: spec functions with parameters already work
    (`cp_with(a)`, decision 0004), but the matcher's tables are per start position. YAML needs
    them per position and indentation (`n`), bounded by the input, with the cost designed for it.
@@ -152,7 +154,7 @@ These are the changes the later formats need. Each says when it has to happen; t
    tree with a list of parse errors, so its T7 ("error agreement") is "the same errors", and
    out-of-scope features cannot be rejected; scope is cut by input class instead (for example,
    no `<template>`, no foreign content, at first).
-   *Proposed 2026-12-29:* both are in scope from the start of the tree builder. HTML stops at a limit too, and
+   *Accepted 2026-12-29 (#312):* both are in scope from the start of the tree builder. HTML stops at a limit too, and
    what it leaves out gives `Unsupported`, as XML's does ([XML 0031](../../formats/xml/docs/0031-unsupported-outcome.md)).
 5. **Generic oracle contract**, *at the split*: `input bytes → canonical output + errors`, with
    a canonical form per format: XML's (decision 0013), RFC 8785 (JCS) for JSON inputs that are
@@ -185,7 +187,7 @@ These are the changes the later formats need. Each says when it has to happen; t
    *Amended 2026-12-28 (#295):* before YAML's second milestone. In its first, an alias stays a reference,
    so nothing expands. [YAML 0004](../../formats/yaml/docs/0004-values-scope.md), section 7, shares the
    statement of the bound and not its code (#309).
-   *Proposed 2026-12-29:* HTML also needs a limit on the size of the tree, which can be quadratic in the input.
+   *Accepted 2026-12-29 (#312):* HTML also needs a limit on the size of the tree, which can be quadratic in the input.
 10. **Rules for agents per format**, *at the split*: `AGENTS.md` keeps the repository-wide rules
     (security boundary, ledger before spec changes, mutation checks, pins, ELI5 guides) and each
     format adds its own. "One `spec fn` per numbered production" is a grammar rule; HTML's is

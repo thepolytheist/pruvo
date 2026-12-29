@@ -23,7 +23,7 @@ within decision 0022's limits. Phase 4 is done: the C interface, the lxml demo, 
 line, the benchmarks and continuous fuzzing exist, and gate G4 is met, the 2× speed target too
 ([decision 0026](formats/xml/docs/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: scope.
+profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: scope and the machine layer.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
@@ -32,7 +32,7 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 
 | Path | What lives there | Verified by Verus? |
 |---|---|---|
-| `core/` (`pruvo-core`) | What the formats share (decision 0016): in `core/src/`, all **trusted like the spec**, the grammar combinators (`grammar.rs`), those that see the text around a match (`context.rs`) and UTF-8 decoding (`utf8.rs`), and the matcher and its lemmas in `core/src/interp/` (`ends.rs`, `wends.rs`, `depth.rs`, ...). `pruvo-xml-spec` re-exports them as `pruvo_xml_spec::grammar` and `pruvo_xml_spec::interp::*`. Nothing here depends on a format | yes |
+| `core/` (`pruvo-core`) | What the formats share (decision 0016): in `core/src/`, all **trusted like the spec**, the grammar combinators (`grammar.rs`), those that see the text around a match (`context.rs`), algorithms as machines (`machine.rs`, [decision 0033](docs/decisions/0033-algorithms-as-machines.md)) and UTF-8 decoding (`utf8.rs`), and the matcher and its lemmas in `core/src/interp/` (`ends.rs`, `wends.rs`, `depth.rs`, ...). `pruvo-xml-spec` re-exports them as `pruvo_xml_spec::grammar` and `pruvo_xml_spec::interp::*`. Nothing here depends on a format | yes |
 | `formats/xml/spec/` (`pruvo-xml-spec`) | The executable spec of XML. **Trusted.** Definitions in `src/*.rs`; proven checkers in `src/interp/` | yes |
 | `formats/xml/parser/` (`pruvo-xml`) | XML's verified parser, `parse::parse` | yes |
 | `formats/xml/{ffi,preload,cli}/` | The ways in: a libxml2-compatible C interface, the `LD_PRELOAD` library, `pruvo-xmllint` | no (trusted, fuzzed, tested) |
@@ -104,7 +104,7 @@ Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`
 ## Rules for the spec (`formats/*/spec/` and `core/src/*.rs`)
 
 The spec is a security boundary. Treat every change to it as one. The top-level modules of
-`core/src/` (`grammar.rs`, `utf8.rs`, `context.rs`) are part of the formats' specs,
+`core/src/` (`grammar.rs`, `utf8.rs`, `context.rs`, `machine.rs`) are part of the formats' specs,
 so these rules cover them too; `core/src/interp/` is held to the rules for `interp/`. They are
 written for XML. The other formats follow them with their standard in place of the W3C text, and
 without checkers. Paths here (`spec/`, `parser/`, `ledger/`, `docs/traceability.md`) are in the format's

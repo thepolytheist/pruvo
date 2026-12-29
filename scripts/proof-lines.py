@@ -13,7 +13,10 @@ import sys
 from pathlib import Path
 
 PARTS = [
-    ("core, trusted", ["core/src/grammar.rs", "core/src/utf8.rs", "core/src/context.rs"]),
+    (
+        "core, trusted",
+        ["core/src/grammar.rs", "core/src/utf8.rs", "core/src/context.rs", "core/src/machine.rs"],
+    ),
     ("core, interp", ["core/src/interp/*.rs"]),
     ("XML spec, trusted", ["formats/xml/spec/src/*.rs"]),
     ("XML spec, interp", ["formats/xml/spec/src/interp/**/*.rs"]),
