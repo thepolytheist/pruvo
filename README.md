@@ -67,6 +67,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/json/` | JSON (RFC 8259), the second format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
+| `formats/html/` | HTML (the WHATWG standard), the fifth format: its proposed scope, no code yet |
 | `docs/` | Plan, method guide, and the decision records that formats share |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML and YAML test suites, and JSON's, TOML's and YAML's reference parsers; the lxml demo, benchmarks and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
@@ -125,7 +126,8 @@ Then came YAML, whose [first milestone](formats/yaml/docs/0001-scope.md), readin
 well: spec, [proven parser](formats/yaml/docs/0002-theorems.md), the YAML test suite, differential
 [fuzzing](formats/yaml/fuzz/README.md) and [effort](formats/yaml/docs/0003-effort.md). Its second
 milestone, [values](formats/yaml/docs/0004-values-scope.md), is reached too, with a
-[proven loader](formats/yaml/docs/0005-values-theorems.md). HTML comes after
+[proven loader](formats/yaml/docs/0005-values-theorems.md). HTML is next, and its
+[scope](formats/html/docs/0001-scope.md) is proposed
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
