@@ -25,6 +25,14 @@ change over time; the hash records the copy reviewed on the date above.
 | Errata for Namespaces in XML 1.0 (Third Edition) | https://www.w3.org/XML/2009/xml-names-errata | `c9e96fc7e9eb5f798effc9e29f703d59319b1df41be8babb4cf1c1bd4a554e12` |
 | XML Information Set (Second Edition), W3C Recommendation 4 February 2004 (basis of the data model; retrieved 2026-11-28) | https://www.w3.org/TR/2004/REC-xml-infoset-20040204/ | `316b1b0df49a40dd4cab7ea403dd4f9e5f0d073803b2a7663ebddc33fffebc3e` |
 
+HTML's spec encodes a commit of a standard that changes all the time, and the data file of its named
+character references.
+
+| Document | Commit or URL | SHA-256 |
+|---|---|---|
+| HTML Standard ([whatwg/html](https://github.com/whatwg/html), 2026-12-21) | `dfb63a41172a0a91253f9165cf6db69cd6a396ca` | git checks the content |
+| Named character references (retrieved 2026-12-29) | https://html.spec.whatwg.org/entities.json | `d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6` |
+
 ## Test suite
 
 | Item | Version | Source | SHA-256 |

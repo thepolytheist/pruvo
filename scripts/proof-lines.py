@@ -30,6 +30,9 @@ PARTS = [
     ("YAML spec, trusted", ["formats/yaml/spec/src/*.rs"]),
     ("YAML spec, interp", ["formats/yaml/spec/src/interp/**/*.rs"]),
     ("YAML parser", ["formats/yaml/parser/src/**/*.rs"]),
+    ("HTML spec, trusted", ["formats/html/spec/src/*.rs"]),
+    ("HTML spec, interp", ["formats/html/spec/src/interp/**/*.rs"]),
+    ("HTML parser", ["formats/html/parser/src/**/*.rs"]),
 ]
 ITEM = re.compile(
     r"^( *)(?:(?:pub(?:\([a-z]+\))?|open|closed|broadcast|uninterp|#\[[^\]]*\])\s+)*(spec|proof)(?:\(checked\))?\s+fn\b",
