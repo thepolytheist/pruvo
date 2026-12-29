@@ -12,6 +12,9 @@ pruvo-core.workspace = true
 pruvo-yaml-spec.workspace = true
 vstd.workspace = true
 
+[dev-dependencies]
+pruvo-json.workspace = true
+
 [package.metadata.verus]
 verify = true
 

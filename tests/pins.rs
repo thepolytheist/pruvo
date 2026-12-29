@@ -266,7 +266,7 @@ fn toml_reference_parsers_match_pins() {
     assert!(row("BurntSushi/toml").contains(&format!("| `{version}` | `{hash}` |")));
 }
 
-/// The saphyr and eemeli/yaml drivers (`formats/yaml/fuzz/refs/`) lock what PINS.md records.
+/// The saphyr, eemeli/yaml and js-yaml drivers (`formats/yaml/fuzz/refs/`) lock what PINS.md records.
 #[test]
 fn yaml_reference_parsers_match_pins() {
     let pins = pins();
@@ -278,16 +278,24 @@ fn yaml_reference_parsers_match_pins() {
         .expect("saphyr in the driver's Cargo.lock");
     let commit = source.rsplit('#').next().unwrap().trim_end_matches('"');
     assert!(row("saphyr").contains(&format!("| `{commit}` |")));
-    let lock = read("formats/yaml/fuzz/refs/eemeli/package-lock.json");
-    let (_, package) = lock
-        .split_once("\"node_modules/yaml\"")
-        .expect("yaml in the driver's package-lock.json");
-    let field = |key: &str| {
-        let line = package.lines().find(|l| l.trim().starts_with(key));
-        line.unwrap().split('"').nth(3).unwrap()
-    };
-    let (version, hash) = (field("\"version\""), field("\"integrity\""));
-    assert!(row("eemeli/yaml").contains(&format!("| `{version}` | `{hash}` |")));
+    for (driver, package, item) in [
+        ("eemeli", "yaml", "eemeli/yaml"),
+        ("js-yaml", "js-yaml", "js-yaml (npm)"),
+        ("js-yaml", "argparse", "argparse"),
+    ] {
+        let lock = read(&format!(
+            "formats/yaml/fuzz/refs/{driver}/package-lock.json"
+        ));
+        let (_, package) = lock
+            .split_once(&format!("\"node_modules/{package}\""))
+            .expect("the package in the driver's package-lock.json");
+        let field = |key: &str| {
+            let line = package.lines().find(|l| l.trim().starts_with(key));
+            line.unwrap().split('"').nth(3).unwrap()
+        };
+        let (version, hash) = (field("\"version\""), field("\"integrity\""));
+        assert!(row(item).contains(&format!("| `{version}` | `{hash}` |")));
+    }
 }
 
 /// The mutation fuzzer (`formats/xml/fuzz/mutation/`, outside the workspace) pins its own nightly toolchain

@@ -318,14 +318,19 @@ pub fn documents_of(docs: Vec<TagDoc>, max_depth: usize) -> (r: (Option<Vec<Docu
             cost <= 4 * toks_count(all.take(i as int)),
         decreases n - i,
     {
-        let mut d = TagDoc { directives: Vec::new(), out: Vec::new(), root: Ghost(empty_scalar()) };
+        let mut d = TagDoc {
+            directives: Vec::new(),
+            out: Vec::new(),
+            from: Vec::new(),
+            root: Ghost(empty_scalar()),
+        };
         core::mem::swap(&mut rest[i], &mut d);
         assert(d == all[i as int]);
         proof {
             assert(all.take(i + 1).drop_last() =~= all.take(i as int));
             lemma_count_part(all, i + 1);
         }
-        let TagDoc { directives, out: toks, root } = d;
+        let TagDoc { directives, out: toks, from: _, root } = d;
         let (r, Ghost(g)) = doc_root(toks, max_depth, root);
         proof {
             cost = cost + g + 1;
@@ -347,7 +352,7 @@ pub fn documents_of(docs: Vec<TagDoc>, max_depth: usize) -> (r: (Option<Vec<Docu
     (Some(out), Ghost(cost))
 }
 
-proof fn lemma_count_part(ds: Seq<TagDoc>, i: int)
+pub proof fn lemma_count_part(ds: Seq<TagDoc>, i: int)
     requires
         0 <= i <= ds.len(),
     ensures

@@ -41,3 +41,9 @@ the standard that needed a choice. The classes and the template are those of
 | [0033](0033.md) | Lines of spaces in a block scalar with no text | IMPL-BUG:libfyaml, eemeli/yaml, snakeyaml-engine |
 | [0034](0034.md) | An alias inside the node that it names | OUT-OF-SCOPE |
 | [0035](0035.md) | A scalar with a tag that the Core schema does not define | STD-AMBIGUITY |
+| [0036](0036.md) | Which keys are equal | IMPL-BUG:saphyr, eemeli/yaml, snakeyaml-engine, js-yaml |
+| [0037](0037.md) | A tag of the Core schema on a node that it does not allow | IMPL-BUG:saphyr, snakeyaml-engine, js-yaml |
+| [0038](0038.md) | What saphyr takes for another value | IMPL-BUG:saphyr |
+| [0039](0039.md) | What eemeli/yaml takes for another value | IMPL-BUG:eemeli/yaml |
+| [0040](0040.md) | What snakeyaml-engine takes for another value | IMPL-BUG:snakeyaml-engine |
+| [0041](0041.md) | What js-yaml takes for another value | IMPL-BUG:js-yaml |

@@ -2,6 +2,8 @@
 //! (`pruvo_yaml_spec::encoding`).
 
 use pruvo_core::interp::decode::decode as decode_utf8;
+#[cfg(verus_only)]
+use pruvo_core::utf8::*;
 use pruvo_yaml_spec::encoding::Encoding;
 #[cfg(verus_only)]
 use pruvo_yaml_spec::encoding::*;
@@ -45,6 +47,46 @@ pub open spec fn first_of(wide: bool, be: bool) -> spec_fn(Seq<u8>) -> Option<(u
         } else {
             utf16_first(y, be)
         }
+}
+
+proof fn lemma_decode_with_len(f: spec_fn(Seq<u8>) -> Option<(u32, int)>, x: Seq<u8>)
+    ensures
+        decode_with(f, x).0.len() <= x.len(),
+    decreases x.len(),
+{
+    if x.len() > 0 {
+        if let Some((_, n)) = f(x) {
+            if 1 <= n <= x.len() {
+                lemma_decode_with_len(f, x.subrange(n, x.len() as int));
+            }
+        }
+    }
+}
+
+proof fn lemma_utf8_len(x: Seq<u8>)
+    ensures
+        utf8_decode(x).0.len() <= x.len(),
+    decreases x.len(),
+{
+    if x.len() > 0 {
+        if let Some((_, n)) = utf8_first(x) {
+            if 1 <= n <= x.len() {
+                lemma_utf8_len(x.subrange(n, x.len() as int));
+            }
+        }
+    }
+}
+
+/// There are no more characters than bytes.
+pub proof fn lemma_decode_len(x: Seq<u8>)
+    ensures
+        decode(x).0.len() <= x.len(),
+{
+    lemma_utf8_len(x);
+    lemma_decode_with_len(|y: Seq<u8>| utf16_first(y, true), x);
+    lemma_decode_with_len(|y: Seq<u8>| utf16_first(y, false), x);
+    lemma_decode_with_len(|y: Seq<u8>| utf32_first(y, true), x);
+    lemma_decode_with_len(|y: Seq<u8>| utf32_first(y, false), x);
 }
 
 proof fn lemma_same_first(

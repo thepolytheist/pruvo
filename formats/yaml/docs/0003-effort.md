@@ -51,7 +51,8 @@ the generic matcher (`wends.rs`), as JSON and TOML.
 ## What it does not show
 
 - **Only the first of YAML's two parts is done.** Which scalars are numbers, which keys are equal and what
-  aliases copy, with a bound on it, is part 2 (scope record, section 2).
+  aliases copy, with a bound on it, is part 2 (scope record, section 2), which
+  [record 0006](0006-values-effort.md) counts.
 - **YAML has one implementation**, like JSON and TOML. XML has two.
 - **The hours are of agents' work** and leave out the scope record (#295) and the core's combinators (#297),
   which took another two hours before the spec, waiting included.

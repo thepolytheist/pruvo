@@ -1,8 +1,13 @@
 //! The YAML test suite (`scripts/fetch-yaml-test-suite.sh`): every valid text is accepted with the
 //! events the suite expects, and every invalid one is rejected with a rule. The two exceptions are
-//! record 0001's. JSONTestSuite's valid texts are accepted too, but for what YAML 1.2.2 leaves out.
+//! record 0001's. JSONTestSuite's valid texts are accepted too. The values of both are compared with the
+//! JSON, which `pruvo-json` reads.
 //! Skipped when a suite has not been fetched, unless `PRUVO_REQUIRE_YAML_SUITE` is set, as in CI.
 
+use pruvo_json::parse::parse as parse_json;
+use pruvo_json::result::{OutcomeX as JsonOutcome, ValueX as Json};
+use pruvo_yaml::load::load;
+use pruvo_yaml::loaded::{LimitsX, LoadedX, ValueX};
 use pruvo_yaml::parse::parse;
 use pruvo_yaml::result::{NodeX, OutcomeX, PropsX, TagX};
 use std::collections::BTreeMap;
@@ -206,4 +211,156 @@ fn json_test_suite() {
         assert!(matches!(r, OutcomeX::Accepted(_)), "{name}");
     }
     assert_eq!(n, 95);
+}
+
+fn values(x: &[u8]) -> Result<Vec<ValueX>, &'static str> {
+    let limits = LimitsX {
+        max_depth: MAX_DEPTH,
+        max_copied: 100_000,
+        max_key_digits: 100,
+    };
+    match load(x, limits).0 {
+        LoadedX::Accepted(vs) => Ok(vs),
+        LoadedX::Rejected(rule) => Err(rule.id()),
+        LoadedX::ResourceLimit(limit) => Err(limit.id()),
+    }
+}
+
+/// A number as JSON readers take it, in binary64.
+fn number(t: &str) -> f64 {
+    let whole = |digits, base| u64::from_str_radix(digits, base).unwrap() as f64;
+    if let Some(d) = t.strip_prefix("0x") {
+        whole(d, 16)
+    } else if let Some(d) = t.strip_prefix("0o") {
+        whole(d, 8)
+    } else {
+        t.parse().unwrap()
+    }
+}
+
+/// Whether `v` is what `j` says. JSON has no tags, its keys are
+/// texts, and the suite does not keep the order of a mapping's entries.
+fn agrees(v: &ValueX, j: &Json) -> bool {
+    match (v, j) {
+        (ValueX::Null, Json::Null) => true,
+        (ValueX::Bool(a), Json::Bool(b)) => a == b,
+        (ValueX::Int(a) | ValueX::Float(a), Json::Number(b)) => {
+            number(&text(a)) == number(&text(b))
+        }
+        (ValueX::Str { text: a, .. }, Json::String(b)) => a == b,
+        (ValueX::Sequence { items, .. }, Json::Array(js)) => {
+            items.len() == js.len() && items.iter().zip(js).all(|(v, j)| agrees(v, j))
+        }
+        (ValueX::Mapping { entries, .. }, Json::Object(ms)) => {
+            entries.len() == ms.len()
+                && entries.iter().all(|e| {
+                    let key = match &e.key {
+                        ValueX::Null => &Vec::new(),
+                        ValueX::Str { text, .. } | ValueX::Int(text) | ValueX::Float(text) => text,
+                        _ => return false,
+                    };
+                    ms.iter()
+                        .any(|m| *key == m.name && agrees(&e.value, &m.value))
+                })
+        }
+        _ => false,
+    }
+}
+
+/// The JSON texts of a file, each of whole lines.
+fn json_texts(file: &str) -> Vec<Json> {
+    let mut out = Vec::new();
+    let mut part = String::new();
+    for line in file.lines() {
+        part += line;
+        part.push('\n');
+        if let JsonOutcome::Accepted(v) = parse_json(part.as_bytes(), MAX_DEPTH).0 {
+            out.push(v);
+            part.clear();
+        }
+    }
+    assert!(part.trim().is_empty(), "{part}");
+    out
+}
+
+/// The suite's `in.json`, the values each valid text stands for, where JSON can write them.
+#[test]
+fn yaml_test_suite_values() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../yaml-test-suite");
+    if !is_there(&dir, "scripts/fetch-yaml-test-suite.sh") {
+        return;
+    }
+    let mut same = 0;
+    let mut other = Vec::new();
+    for d in tests(&dir) {
+        if d.join("error").is_file() {
+            continue;
+        }
+        let name = d.strip_prefix(&dir).unwrap().display().to_string();
+        let got = match values(&std::fs::read(d.join("in.yaml")).unwrap()) {
+            Ok(got) => got,
+            Err(id) => {
+                other.push(format!("{name}: {id}"));
+                continue;
+            }
+        };
+        let Ok(want) = std::fs::read_to_string(d.join("in.json")) else {
+            continue;
+        };
+        let want = json_texts(&want);
+        if got.len() == want.len() && got.iter().zip(&want).all(|(v, j)| agrees(v, j)) {
+            same += 1;
+        } else {
+            other.push(format!("{name}: other values"));
+        }
+    }
+    // Record 0001's two exceptions, and two texts with equal keys, which `parse` accepts.
+    assert_eq!(
+        other,
+        [
+            "2JQS: YAML-DUPLICATE-KEY",
+            "JEF9/02: other values",
+            "L24T/01: other values",
+            "X38W: YAML-DUPLICATE-KEY"
+        ],
+        "exceptions"
+    );
+    assert_eq!(same, 277);
+}
+
+#[test]
+fn json_test_suite_values() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../json/JSONTestSuite/test_parsing");
+    if !is_there(&dir, "scripts/fetch-jsontestsuite.sh") {
+        return;
+    }
+    let mut same = 0;
+    let mut other = Vec::new();
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        if !name.starts_with("y_") {
+            continue;
+        }
+        let x = std::fs::read(&p).unwrap();
+        let JsonOutcome::Accepted(want) = parse_json(&x, MAX_DEPTH).0 else {
+            panic!("{name}");
+        };
+        match values(&x) {
+            Ok(got) if got.len() == 1 && agrees(&got[0], &want) => same += 1,
+            Ok(_) => other.push(format!("{name}: other values")),
+            Err(id) => other.push(format!("{name}: {id}")),
+        }
+    }
+    other.sort();
+    // JSON lets names repeat, and YAML does not, §1.3.
+    assert_eq!(
+        other,
+        [
+            "y_object_duplicated_key.json: YAML-DUPLICATE-KEY",
+            "y_object_duplicated_key_and_value.json: YAML-DUPLICATE-KEY"
+        ],
+        "exceptions"
+    );
+    assert_eq!(same, 93);
 }

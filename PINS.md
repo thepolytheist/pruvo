@@ -134,18 +134,20 @@ against the commits. Cargo and Go check the other two against the `Cargo.lock` a
 
 ## YAML reference parsers
 
-What YAML's parser is compared with (`formats/yaml/fuzz/`), fetched and built by
+What YAML's parser and loader are compared with (`formats/yaml/fuzz/`), fetched and built by
 `scripts/fetch-yaml-refs.sh` into `formats/yaml/fuzz/build/` (not committed). Git checks libfyaml and libyaml
-against the commits, Cargo and npm check saphyr and eemeli/yaml against the lock files in
+against the commits, Cargo and npm check saphyr, eemeli/yaml and js-yaml against the lock files in
 `formats/yaml/fuzz/refs/`, and the script checks snakeyaml-engine's archive.
 
 | Item | Version | Commit or checksum | Source |
 |---|---|---|---|
 | libfyaml | `1.0.0-rc2` | `096a91a6c7199ace63756c1a2c7e44b7f0c52432` | https://github.com/pantoniou/libfyaml |
-| saphyr (crate `saphyr-parser`) | `master` when pinned | `8fa9071144518f9f95d51ce2e04106ad0acdf661` | https://github.com/saphyr-rs/saphyr |
+| saphyr (crates `saphyr-parser` and `saphyr`) | `master` when pinned | `8fa9071144518f9f95d51ce2e04106ad0acdf661` | https://github.com/saphyr-rs/saphyr |
 | eemeli/yaml (npm `yaml`) | `2.9.1` | `sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==` | https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz |
 | snakeyaml-engine | `3.2` | `88d816316a19c6e7c48b04dc7374522ad436fa51ab105407e95b991f86d21167` | https://repo1.maven.org/maven2/org/snakeyaml/snakeyaml-engine/ |
 | libyaml | `0.2.5` | `2c891fc7a770e8ba2fec34fc6b545c672beb37e6` | https://github.com/yaml/libyaml |
+| js-yaml (npm) | `5.6.1` | `sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==` | https://registry.npmjs.org/js-yaml/-/js-yaml-5.6.1.tgz |
+| argparse (npm), which js-yaml needs | `3.0.5` | `sha512-U1dXhyJkpza1NJXMyVfCTWtELao3TFxb8BW060AdsHFNCOtfRxPCCB9vQTthvAJJv7WdSX1wFBc6r4/y/zeiyw==` | https://registry.npmjs.org/argparse/-/argparse-3.0.5.tgz |
 
 ## lxml demo
 

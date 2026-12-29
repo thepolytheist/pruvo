@@ -1,6 +1,7 @@
 # YAML 0005: The spec of values and the theorem statements
 
-- **Status:** Proposed. Once accepted, the statements are frozen, and changing one needs a new record.
+- **Status:** Accepted ([#310](https://github.com/thepolytheist/pruvo/pull/310)). The statements are frozen, and changing one
+  needs a new record. They are proven (section 6).
 - **Date:** 2026-12-28
 
 ## Context
@@ -53,8 +54,8 @@ is. Copies of a node share its tag, because the limit counts characters of numbe
 | T7 | Exact agreement | `load_exact`: the same values, rule or limit |
 | | Unique keys | `keys_unique`: no mapping in an accepted value has two equal keys |
 
-- **`VALUE_SIZE_C` and `LOAD_WORK_C` are placeholders**, 64. The PR with the proofs sets each once, for review, as
-  `PARSE_WORK_C` was set.
+- **`VALUE_SIZE_C` and `LOAD_WORK_C`** were placeholders, 64, when the statements were reviewed. The PR with the proofs
+  set each once (section 6).
 - **A bomb costs no more than a harmless text.** If the aliases copy more than the limit, `m` is `n + 1`. So the loader has to
   find the total before it copies anything.
 - **The second logarithm** is for keys inside keys. Sorting the keys of a mapping reads each at most about `lg m` times. When
@@ -88,6 +89,40 @@ outcome on every text:
 
 This is evidence, not proof, and a slip in the translator could hide one in the spec.
 
+### 6. The proofs
+
+`load::load` meets `load_contract`, and `bounds.rs` proves `t4a_bounded`, `t4a_monotone` and `keys_unique`. The allowlist
+of `scripts/check-parser.sh` stays empty.
+
+1. **The tokens** come from the same code as `parse`, which now shares it as `parse::read`. No tree of the text is
+   built.
+2. **One cell for each node** (`graph.rs`), with a stack. An alias is a link to a cell. Each cell holds the size and
+   nesting of its value, so what the copies would take is known before any is made.
+3. **Equal keys** (`number.rs`, `same.rs`). The cells are numbered from the leaves up, a level at a time, by sorting:
+   two have the same number exactly when their values are equal. A mapping has equal keys if two of its keys have
+   the same number. The characters of tags are numbered in the same way, with a shared prefix entered once.
+4. **The values** are made last (`unfold.rs`), when nothing can be rejected any more.
+
+- **`VALUE_SIZE_C` is 2**: each byte writes at most one node and one character of a text. `measure.rs` proves it of
+  every production that writes something.
+- **`LOAD_WORK_C` is 6,000,000.** The bounds of the stages add up to about 5.2 million. They are loose, as those behind
+  `PARSE_WORK_C` are, so the constant says how the work grows and not how long it takes.
+- **One logarithm is enough.** Section 4 allowed a second one for keys inside keys, which numbering the cells
+  does not need. The statement stays as it was reviewed, and is a little weaker than what the loader does.
+
+What was checked beside the proofs:
+
+| Inputs | Result |
+|---|---|
+| The YAML test suite, in CI | 277 of the 279 valid inputs with an expected JSON agree. The others are record 0001's two exceptions. Two valid texts without one, `2JQS` and `X38W`, have equal keys, so they get `YAML-DUPLICATE-KEY` |
+| JSONTestSuite, in CI | 93 of the 95 valid texts give the values of Pruvo's JSON parser. The other two repeat a name |
+| The inputs of section 5 | The compiled loader and the hand-written description of the rules give the same outcome on every one |
+| 400,000 random texts of anchors, aliases, tags and mappings in keys; 4,000 pairs of numbers of up to 400 bits | The same |
+| Ten faults put into the loader on purpose | Verus rejected each |
+
+The random texts found one slip in the description, which looked for cycles and for tags at once. The spec
+looks at every tag first (`load_result`), and the loader follows it.
+
 ## Alternatives considered
 
 - **A canonical form for each value**, compared character by character, as §3.2.1.3 words it. For numbers it needs a
@@ -98,6 +133,6 @@ This is evidence, not proof, and a slip in the translator could hide one in the 
 
 ## Consequences
 
-- The loader and its proofs come next, then its tests in CI, fuzzing and the effort record (record 0004,
+- [Fuzzing](../fuzz/README.md#comparing-values) and the [effort](0006-values-effort.md) complete the milestone (record 0004,
   section 10).
 - Ledger entries [0034](../ledger/0034.md) and [0035](../ledger/0035.md) record the two choices that are Pruvo's own.

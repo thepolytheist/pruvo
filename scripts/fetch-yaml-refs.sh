@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fetch the YAML reference parsers pinned in PINS.md (libfyaml, saphyr, eemeli/yaml, snakeyaml-engine and
-# libyaml), and build their drivers (formats/yaml/fuzz/refs/) into ./formats/yaml/fuzz/build. Git checks
-# libfyaml, libyaml and saphyr against the commits, npm checks eemeli/yaml against package-lock.json, and
+# Fetch the YAML reference parsers pinned in PINS.md (libfyaml, saphyr, eemeli/yaml, snakeyaml-engine,
+# libyaml and js-yaml), and build their drivers (formats/yaml/fuzz/refs/) into ./formats/yaml/fuzz/build. Git checks
+# libfyaml, libyaml and saphyr against the commits, npm checks eemeli/yaml and js-yaml against their package-lock.json, and
 # snakeyaml-engine's archive is checked here. Not committed; fetched on demand. Needs git, a C compiler,
 # CMake, Cargo, Node.js with npm, and a JDK of version 21 or later.
 set -euo pipefail
@@ -48,15 +48,18 @@ build libyaml yaml -DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
 cargo build -q --release --locked --manifest-path "$refs/saphyr/Cargo.toml" --target-dir "$dest/saphyr"
 cp "$dest/saphyr/release/ref-saphyr" "$dest/ref-saphyr"
+cp "$dest/saphyr/release/load" "$dest/load-saphyr"
 
-mkdir -p "$dest/eemeli"
-cp "$refs/eemeli/"{index.js,package.json,package-lock.json} "$dest/eemeli/"
-(cd "$dest/eemeli" && npm ci --silent --ignore-scripts --no-audit --no-fund)
+for package in eemeli js-yaml; do
+  mkdir -p "$dest/$package"
+  cp "$refs/$package/"* "$refs/values.js" "$dest/$package/"
+  (cd "$dest/$package" && npm ci --silent --ignore-scripts --no-audit --no-fund)
+done
 
 jar="$dest/snakeyaml-engine.jar"
 if ! echo "$SNAKEYAML_ENGINE_SHA256  $jar" | sha256sum --check --quiet >/dev/null 2>&1; then
   curl -sSfL -o "$jar" "https://repo1.maven.org/maven2/org/snakeyaml/snakeyaml-engine/$SNAKEYAML_ENGINE_VERSION/snakeyaml-engine-$SNAKEYAML_ENGINE_VERSION.jar"
   echo "$SNAKEYAML_ENGINE_SHA256  $jar" | sha256sum --check --quiet
 fi
-javac -cp "$jar" -d "$dest/snakeyaml" "$refs/SnakeYaml.java"
+javac -cp "$jar" -d "$dest/snakeyaml" "$refs/SnakeYaml.java" "$refs/LoadSnakeYaml.java"
 echo "Built the YAML reference drivers in $dest"
