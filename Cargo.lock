@@ -90,6 +90,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-html"
+version = "0.0.0"
+dependencies = [
+ "pruvo-html-spec",
+ "vstd",
+]
+
+[[package]]
+name = "pruvo-html-spec"
+version = "0.0.0"
+dependencies = [
+ "pruvo-core",
+ "vstd",
+]
+
+[[package]]
 name = "pruvo-json"
 version = "0.0.0"
 dependencies = [

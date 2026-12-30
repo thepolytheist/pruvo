@@ -91,7 +91,7 @@ them all.
   - `docs/`: XML's own decision records, the conformance, lxml and benchmark reports, and
     [`traceability.md`](formats/xml/docs/traceability.md), which maps each W3C rule to the code that
     encodes it.
-- `formats/json/`, `formats/toml/` and `formats/yaml/`: the formats after XML. First JSON: what it covers
+- `formats/json/`, `formats/toml/`, `formats/yaml/` and `formats/html/`: the formats after XML. First JSON: what it covers
   ([`0001-scope.md`](formats/json/docs/0001-scope.md)), its rules in `json/spec/`, and in
   `json/parser/` a JSON parser and a stricter check (I-JSON), both proven to follow them.
   `json/fuzz/` gives the same texts to that parser and three others and compares what they read.
@@ -101,7 +101,9 @@ them all.
   ([`0002-theorems.md`](formats/yaml/docs/0002-theorems.md)), and a loader that turns the text into values such as
   numbers and lists ([`0005`](formats/yaml/docs/0005-values-theorems.md)). `yaml/fuzz/`
   compares them with six other parsers, which often disagree with each other too; the ledger says why.
-  HTML is next, and so far has only its scope ([`0001-scope.md`](formats/html/docs/0001-scope.md)).
+  Then HTML, which has begun: `html/spec/` has the rules for cutting a page into tags and text, written as the
+  standard writes them, step by step, and `html/parser/` says what a parser will have to prove
+  ([`0002-theorems.md`](formats/html/docs/0002-theorems.md)). There is no HTML parser yet.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   and `decisions/`, the numbered design records that several formats share. A record about one format

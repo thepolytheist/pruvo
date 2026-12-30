@@ -80,6 +80,7 @@ jobs:
       - run: scripts/check-parser.sh formats/json/parser/src
       - run: scripts/check-parser.sh formats/toml/parser/src
       - run: scripts/check-parser.sh formats/yaml/parser/src
+      - run: scripts/check-parser.sh formats/html/parser/src
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:

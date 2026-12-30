@@ -1,8 +1,7 @@
 # 0033: Algorithms written as machines
 
-- **Status:** Proposed. Settles [decision 0016](0016-format-roadmap.md)'s item 2 (section 3), as HTML's
-  [scope record](../../formats/html/docs/0001-scope.md) asks in section 6. Merging the pull request that
-  adds it accepts it.
+- **Status:** Accepted ([#314](https://github.com/thepolytheist/pruvo/pull/314)). Settles [decision 0016](0016-format-roadmap.md)'s item 2 (section 3), as HTML's
+  [scope record](../../formats/html/docs/0001-scope.md) asks in section 6.
 - **Date:** 2026-12-29
 
 ## Context

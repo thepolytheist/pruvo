@@ -137,7 +137,7 @@ These are the changes the later formats need. Each says when it has to happen; t
    in place of `is_ends`). The grammar layer stays as it is; HTML's character references and
    JSON-like islands can still use it.
    *Accepted 2026-12-29 (#312):* the layer goes in `core/`, beside the grammar layer, and is first used by HTML's tokenizer.
-   *Proposed 2026-12-29:* its design is [decision 0033](0033-algorithms-as-machines.md). The termination
+   *Accepted 2026-12-29 (#314):* its design is [decision 0033](0033-algorithms-as-machines.md). The termination
    measure is in the proofs and not in the layer.
 3. **Parameterized productions**, *before YAML*: spec functions with parameters already work
    (`cp_with(a)`, decision 0004), but the matcher's tables are per start position. YAML needs
