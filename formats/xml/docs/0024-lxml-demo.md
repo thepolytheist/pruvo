@@ -247,6 +247,8 @@ A survey of lxml 6.2.1, the current release (sdist SHA-256
      checksums, and the Python version, go in `PINS.md`.
    - **Two runs:** the script runs the sdist's `test.py` once plainly (the baseline) and once
      with `LD_PRELOAD=libpruvo_preload.so`.
+     Both runs ignore installed Python packages (`-E -S`), since lxml adds tests for the optional
+     ones it finds, such as BeautifulSoup.
    - **The report:** every test that passes in the baseline and fails with the shim is given one
      category, with its reason, in `formats/xml/docs/lxml.md`:
      - **out of scope:** the DTD loaded or validated, external entities, XInclude, encodings
