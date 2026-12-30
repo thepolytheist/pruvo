@@ -1,7 +1,7 @@
 # HTML 0002: The tokenizer's spec and the theorem statements
 
-- **Status:** Proposed. Merging the pull request that adds it freezes the statements. Changing one then
-  needs a new record.
+- **Status:** Accepted ([#315](https://github.com/thepolytheist/pruvo/pull/315)). The statements are frozen, and changing one
+  needs a new record. They are proven (section 6).
 - **Date:** 2026-12-29
 
 ## Context
@@ -69,8 +69,8 @@ is one `Text`, and `outcome_view` says which spec outcome a result is.
 | T7 | Exact agreement | `t7_exact`: the outcome is the spec's |
 
 - **There is no limit.** T4b bounds the size of the result too. The limits of record 0001 are the tree's.
-- **The logarithm** leaves room to look for an attribute's name among many. `TOKENIZE_WORK_C` is a placeholder
-  that the pull request with the proof sets.
+- **The logarithm** leaves room to look for an attribute's name among many. `TOKENIZE_WORK_C` was a
+  placeholder that the pull request with the proof set (section 6).
 - **`tokenize` requires** a length of at most `usize::MAX / 2`, which every Rust slice meets.
 - **The trusted base** is that of [decision 0017](../../xml/docs/0017-phase3-theorems.md) with this spec,
   `core/src/machine.rs`, `core/src/utf8.rs`, `core/src/grammar.rs`'s `str`, and `parser/src/result.rs`.
@@ -88,8 +88,37 @@ out, so what ran is the definitions as they stand, and `outcome` by its meaning.
 - **84 definitions broken on purpose**, at random places: the runs above caught every one. Verus rejected five
   more that break totality.
 
-The program and its results are not in the repository. From the next pull request on, html5lib-tests runs in
-CI against the tokenizer, which is proven equal to the spec.
+The program and its results are not in the repository. html5lib-tests now runs in CI against the tokenizer,
+which is proven equal to the spec.
+
+### 6. The proof (added with the tokenizer)
+
+All the statements are proven, T4b with `TOKENIZE_WORK_C = 6010`.
+
+- **State by state.** `tok` has the tokenizer's memory, `Tok`, and a method for each phrase of the standard,
+  proven to do what the spec's function of the same name does. So each state's function reads like the spec's,
+  and is proven to take the same step. `tokenize` runs them, and decision 0033's lemmas make the run the
+  spec's run.
+- **Tokens are moved, not copied.** The spec keeps the current token after it is emitted. The tokenizer keeps
+  only a ghost of it, and proves that no state asks for it.
+- **The names of character references** are found by halves, in the spec's table. It must be in order for
+  that, which `spec/src/interp/entities.rs` proves. The order is a fact about the table, not a condition on it.
+  For these proofs `entities.rs` lets its crate see the table, and says what `rows` and `name` are in
+  `lemma_table`. No definition changed.
+- **Repeated attributes** are found by comparing, up to eight attributes. From then on `index` holds their
+  names in a tree with sixteen branches at each node, so a tag with many attributes costs time in proportion to
+  its length, and no input can make it slow. The logarithm in T4b was not needed.
+- **The constant** counts a step as if it were always the costliest, a named character reference, and allows
+  five steps for each character.
+
+What was run on the compiled tokenizer:
+
+- **html5lib-tests**: 7,046 of 7,046 runs, tokens and errors (`formats/html/parser/tests/suite.rs`).
+- **Against the standard's text**, as in section 5: no difference on 120,000 random inputs, nor in the
+  decoding of 150,000 byte strings.
+- **17 faults put into the tokenizer on purpose**, in the states, the name search, repeated attributes, decoding
+  and the entry point: Verus rejected every one. It also rejected a cost that grows with the input, and
+  5900 for the constant.
 
 ## Alternatives considered
 
@@ -104,5 +133,6 @@ CI against the tokenizer, which is proven equal to the spec.
 
 ## Consequences
 
-- The tokenizer, its proof and html5lib-tests in CI are the next pull request.
+- The tokenizer agrees with html5lib-tests with no exception. Differential fuzzing against other tokenizers
+  comes next, and then the tree builder.
 - The states and where they are encoded are in [traceability.md](traceability.md).

@@ -67,9 +67,9 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/json/` | JSON (RFC 8259), the second format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, and the spec of its tokenizer, with a proof that it gives every input an outcome |
+| `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, and its tokenizer: the spec, the verified tokenizer, decision records and ledger |
 | `docs/` | Plan, method guide, and the decision records that formats share |
-| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML and YAML test suites, and JSON's, TOML's and YAML's reference parsers; the lxml demo, benchmarks and repository checks |
+| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and JSON's, TOML's and YAML's reference parsers; the lxml demo, benchmarks and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
 
@@ -129,7 +129,8 @@ milestone, [values](formats/yaml/docs/0004-values-scope.md), is reached too, wit
 [proven loader](formats/yaml/docs/0005-values-theorems.md). HTML is next, and its
 [scope](formats/html/docs/0001-scope.md) is settled. It is an algorithm and not a grammar, so it is specified
 as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
-[tokenizer's spec](formats/html/docs/0002-theorems.md) is written, and its parser is next
+[tokenizer](formats/html/docs/0002-theorems.md) is specified and proven, and passes html5lib-tests. Its
+differential fuzzing is next, then the tree
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

@@ -15,7 +15,7 @@ fn is_in(b: u8, lo: u8, hi: u8) -> (r: bool)
 }
 
 /// The character at `i` and the length of its bytes, or `None` if none is well-formed there.
-fn first(x: &[u8], i: usize) -> (r: Option<(u32, usize)>)
+pub fn first(x: &[u8], i: usize) -> (r: Option<(u32, usize)>)
     requires
         i < x@.len(),
     ensures

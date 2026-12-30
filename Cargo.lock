@@ -93,7 +93,9 @@ dependencies = [
 name = "pruvo-html"
 version = "0.0.0"
 dependencies = [
+ "pruvo-core",
  "pruvo-html-spec",
+ "pruvo-json",
  "vstd",
 ]
 

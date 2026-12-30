@@ -72,9 +72,9 @@ pub open spec fn size(n: nat, start: StartX) -> nat {
     }
 }
 
-/// The constant of `t4b_work`. A placeholder: the pull request with the proof sets it, and it is frozen
-/// from then on. It covers a look through the 2,231 names at an `&`.
-pub const TOKENIZE_WORK_C: u64 = 64;
+/// The constant of `t4b_work`. It counts, for each character, up to five steps of the machine, each as if
+/// it were the costliest one: finding the longest of the 2,231 names at an `&`.
+pub const TOKENIZE_WORK_C: u64 = 6010;
 
 /// **T4b, bounded work.** The tokenizer takes a number of steps within a constant times
 /// `(n + 1) * (lg n + 1)` for an input of size `n`, whatever the outcome. The logarithm leaves room for
