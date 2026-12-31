@@ -28,6 +28,8 @@ Numbers are as written, strings are code points (`'<61><1F600>'`), and every ele
 followed by a comma. `pruvo-json`'s line also ends with the rule, or `ok`.
 
 To check a parser that is not in this table, see [Checking a parser from outside](../../../docs/parser-checks/README.md).
+[`refs/serde-json/`](refs/serde-json/src/main.rs) is the driver of [one such check](../../../docs/parser-checks/serde_json-1.0.158.md);
+`run.py` does not use it.
 
 ## The texts
 

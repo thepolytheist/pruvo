@@ -1,0 +1,15 @@
+# The serde_json driver of docs/parser-checks/. Outside the workspace: nothing else depends on it.
+[package]
+name = "ref-serde-json"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+arbitrary_precision = ["serde_json/arbitrary_precision"]
+float_roundtrip = ["serde_json/float_roundtrip"]
+
+[dependencies]
+serde_json = "=1.0.158"
+
+[workspace]

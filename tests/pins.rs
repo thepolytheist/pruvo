@@ -245,6 +245,20 @@ fn hash_scanner_finds_only_full_length_hashes() {
     assert_eq!(hashes(&text), vec!["a".repeat(40), "b".repeat(64)]);
 }
 
+/// The serde_json driver (`formats/json/fuzz/refs/serde-json/`, outside the workspace) locks what
+/// PINS.md records.
+#[test]
+fn serde_json_driver_matches_pins() {
+    let pins = pins();
+    let lock = read("formats/json/fuzz/refs/serde-json/Cargo.lock");
+    let (_, version, checksum) = *locked_crates(&lock)
+        .iter()
+        .find(|(name, ..)| *name == "serde_json")
+        .expect("serde_json in the driver's Cargo.lock");
+    let rows = pin_rows(&pins, "serde_json").concat();
+    assert!(rows.contains(&format!("| `{version}` | `{checksum}` |")));
+}
+
 /// The toml-rs and BurntSushi/toml drivers (`formats/toml/fuzz/refs/`, outside the workspace) lock what
 /// PINS.md records.
 #[test]
