@@ -129,6 +129,13 @@ the content.
 | RapidJSON | `master` on 2026-10-29 (its last release, 1.1.0, is from 2016) | `297637bc0a0f00dc504dbc1a47ebdaa577f8ae19` | https://github.com/Tencent/rapidjson |
 | Python's `json` | `3.13` | the interpreter that runs `run.py`, which prints its full version | n/a |
 
+[The check of serde_json](docs/parser-checks/serde_json-1.0.158.md) uses this one. Cargo checks it against
+`formats/json/fuzz/refs/serde-json/Cargo.lock`.
+
+| Item | Version | Checksum | Source |
+|---|---|---|---|
+| serde_json | `1.0.158` | `32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a` | https://crates.io/crates/serde_json |
+
 ## TOML reference parsers
 
 What TOML's parser is compared with (`formats/toml/fuzz/`), fetched and built by

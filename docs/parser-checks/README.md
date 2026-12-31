@@ -8,6 +8,7 @@ TOML and JSON.
 | Check | Verdict |
 |---|---|
 | [tomli 2.5.0](tomli-2.5.0.md) | TOML 1.1.0, except the year 0000 and leap seconds |
+| [serde_json 1.0.158](serde_json-1.0.158.md) | RFC 8259 with its default features, within the limits the RFC allows; not with `arbitrary_precision` or `raw_value` |
 
 ## The steps
 

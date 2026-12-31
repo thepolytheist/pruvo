@@ -189,10 +189,10 @@ class Check:
         return a == b or self.view(a) == self.view(b)
 
     def compare(self, texts, fault=None):
-        """For each text, Pruvo's rule, and None if the two agree or else what the difference looks
-        like and the causes that explain it (None if they do not)."""
+        """For each text, whether Pruvo accepts it, and None if the two agree or else what the
+        difference looks like and the causes that explain it (None if they do not)."""
         ours, theirs = self.ours(texts), self.theirs(texts, fault)
-        out = [[rule, None] for _, rule in ours]
+        out = [[self.run.kind(a) == "accept", None] for a, _ in ours]
         left = []
         for i, ((a, rule), b) in enumerate(zip(ours, theirs)):
             if b == "limit":
@@ -284,8 +284,8 @@ def fuzz(args):
     outcomes, explained, unsorted = Counter(), Counter(), {}
     stream = texts(shard, shards, seed, count)
     while batch := list(itertools.islice(stream, BATCH)):
-        for x, (rule, found) in zip(batch, CHECK.compare(batch)):
-            outcomes["accepted" if rule == "ok" else "rejected"] += 1
+        for x, (accepted, found) in zip(batch, CHECK.compare(batch)):
+            outcomes["accepted" if accepted else "rejected"] += 1
             if found and found[1]:
                 explained[found[1]] += 1
             elif found:
