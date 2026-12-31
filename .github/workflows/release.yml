@@ -114,12 +114,24 @@ jobs:
             exit 1
           fi
           { echo "file=$file"; echo "tag=$tag"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      - id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             release/*.tar.gz
             release/*.claims.json
             release/block.yaml
+      # One bundle for all three files, so that a release can be checked without GitHub's attestations API.
+      - name: Add the signature to the release, and check every file with it
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          FILE: ${{ steps.name.outputs.file }}
+        run: |
+          for signed in release/*.tar.gz release/*.claims.json release/block.yaml; do
+            gh attestation verify "$signed" --bundle "$BUNDLE" --repo "$GH_REPO" \
+              --signer-workflow "$GH_REPO/.github/workflows/release.yml"
+          done
+          cp "$BUNDLE" "release/$FILE.sigstore.json"
       - name: Create the release
         env:
           FILE: ${{ steps.name.outputs.file }}

@@ -39,14 +39,15 @@ read a page. `release.yml` does not offer HTML until its tree builder is proven 
 
 ### 2. A release for each format
 
-`.github/workflows/release.yml` publishes one format at a time, as the tag `json-v0.1.0`, with four files:
+`.github/workflows/release.yml` publishes one format at a time, as the tag `json-v0.1.0`, with five files:
 
 | File | What it is |
 |---|---|
 | `pruvo-json-0.1.0.tar.gz` | The source of the parser, its spec and what they need, as a Cargo workspace of its own |
 | `pruvo-json-0.1.0.claims.json` | The claims file |
 | `block.yaml` | Its manifest for the [Bricsen](https://github.com/bricsen/bricsen) registry. `json-v0.1.0` has none |
-| `pruvo-json-0.1.0.sha256` | The digests of the others |
+| `pruvo-json-0.1.0.sha256` | The digests of the three above |
+| `pruvo-json-0.1.0.sigstore.json` | The signature on those three, as a Sigstore bundle, to check them without GitHub's API. `json-v0.1.0` has none |
 
 - **The archive can be proven again by whoever has it.** `scripts/release.py` takes the files of one commit and changes two:
   `Cargo.toml` and `Cargo.lock` name only what is in the archive. `cargo verus verify --workspace --locked` then checks every
