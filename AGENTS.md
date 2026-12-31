@@ -23,7 +23,7 @@ within decision 0022's limits. Phase 4 is done: the C interface, the lxml demo, 
 line, the benchmarks and continuous fuzzing exist, and gate G4 is met, the 2× speed target too
 ([decision 0026](formats/xml/docs/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: milestone 1, its tokenizer, and of milestone 2, the tree, the spec and a parser proven to agree with it; the bounds on its work and on the tree are next.
+profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: milestone 1, its tokenizer, and of milestone 2, the tree, the spec and a parser proven to agree with it, within bounds; fuzzing it is next.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
@@ -43,7 +43,7 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 | `formats/*/fuzz/` | Each format's fuzzing (each has a README) | n/a |
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
 | `formats/yaml/spec/` (`pruvo-yaml-spec`), `formats/yaml/parser/` (`pruvo-yaml`) | The same for YAML 1.2.2, whose grammar is written with `core`'s `context.rs` and says by itself which documents a text writes; the parser's proof goes step by step over the grammar (`run.rs`, [record 0002](formats/yaml/docs/0002-theorems.md)); its loader, `load::load`, gives the values ([record 0005](formats/yaml/docs/0005-values-theorems.md)) | yes |
-| `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer: the spec is a machine with one function per state, proven total, and the parser's states are proven to take its steps. The whole parser, `parse::parse`, gives the page's tree: its spec is proven total (`interp/whole.rs`) and the parser proven exact, but not yet its bounds ([record 0004](formats/html/docs/0004-tree-theorems.md)) | yes |
+| `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer: the spec is a machine with one function per state, proven total, and the parser's states are proven to take its steps. The whole parser, `parse::parse`, gives the page's tree: its spec is proven total (`interp/whole.rs`) and the parser proven exact and bounded ([record 0004](formats/html/docs/0004-tree-theorems.md)) | yes |
 | `formats/*/claims.json` | What is proven, trusted and limited, for programs ([decision 0034](docs/decisions/0034-claims-and-releases.md)); `docs/claims.schema.json` is its shape. `bricsen.json` beside it has what `scripts/block.py` adds for the Bricsen registry | checked by `scripts/claims.py` |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)). The shared ones are in `docs/`; an XML record keeps the number it had there | n/a |
 | `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`) | n/a |

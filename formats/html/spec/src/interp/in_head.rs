@@ -267,6 +267,7 @@ pub proof fn lemma_close_template(b: Builder)
                 ..b
             }
             &&& templates(kinds(c)) < templates(kinds(b))
+            &&& heavies(kinds(c)) < heavies(kinds(b))
         }),
 {
     let set = names(seq!["template"]);
@@ -434,6 +435,7 @@ proof fn lemma_pop_the(b: Builder, name: &'static str)
             &&& good(c)
             &&& kinds(c) == kinds(b).drop_last()
             &&& templates(kinds(c)) <= templates(kinds(b))
+            &&& heavies(kinds(c)) <= heavies(kinds(b))
         }),
 {
     class_is();
@@ -461,6 +463,7 @@ proof fn lemma_head_closed(b: Builder)
             &&& good(c)
             &&& mode_fits(c)
             &&& templates(kinds(c)) == templates(kinds(b))
+            &&& heavies(kinds(c)) == heavies(kinds(b))
         }),
 {
     let s = kinds(b);
@@ -693,6 +696,7 @@ proof fn lemma_insert_root(b: Builder, tag: Tag)
             &&& mode_fits(c)
             &&& c.open.len() == 1
             &&& templates(kinds(c)) == templates(kinds(b))
+            &&& heavies(kinds(c)) == heavies(kinds(b))
             &&& grows(b.nodes, c.nodes)
         }),
 {
@@ -782,6 +786,7 @@ proof fn lemma_insert_head(b: Builder, tag: Tag)
             &&& c.mode is InHead
             &&& c.open.len() == b.open.len() + 1
             &&& templates(kinds(c)) == templates(kinds(b))
+            &&& heavies(kinds(c)) == heavies(kinds(b))
             &&& grows(b.nodes, c.nodes)
             &&& c.context == b.context
             &&& c.tokenizer == b.tokenizer
@@ -851,6 +856,7 @@ proof fn lemma_after_head_insert(b: Builder, tag: Tag, m: Mode)
             &&& kinds(d) == kinds(c)
             &&& c.open.len() == b.open.len() + 1
             &&& templates(kinds(d)) == templates(kinds(b))
+            &&& heavies(kinds(d)) == heavies(kinds(b))
             &&& grows(b.nodes, c.nodes)
         }),
 {
@@ -902,7 +908,7 @@ proof fn lemma_back_in_head(b: Builder, tag: Tag)
 }
 
 /// The `head` element is open again.
-proof fn lemma_head_again(b: Builder, t: Token)
+pub proof fn lemma_head_again(b: Builder, t: Token)
     requires
         ready(b),
         b.mode is AfterHead,
@@ -913,6 +919,7 @@ proof fn lemma_head_again(b: Builder, t: Token)
             &&& kinds(p) == kinds(b).push(Class::Head)
             &&& base(kinds(p))
             &&& templates(kinds(p)) == templates(kinds(b))
+            &&& heavies(kinds(p)) == heavies(kinds(b))
             &&& b.head->Some_0 < b.nodes.at.len()
         }),
 {
@@ -924,7 +931,7 @@ proof fn lemma_head_again(b: Builder, t: Token)
 }
 
 /// And closed again: with the element `id`, which is new, after it.
-proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
+pub proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
     requires
         core(r),
         h != id,
@@ -938,6 +945,7 @@ proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
             &&& kinds(c) == kinds(b).push(k)
             &&& core(c)
             &&& templates(kinds(c)) == templates(kinds(r))
+            &&& heavies(kinds(c)) == heavies(kinds(r))
             &&& kinds(c).drop_last() == kinds(b)
         }),
 {
@@ -1061,6 +1069,7 @@ proof fn lemma_after_close(r: Builder, c: Builder)
         core(r),
         c == (Builder { open: c.open, ..r }),
         templates(kinds(c)) <= templates(kinds(r)),
+        heavies(kinds(c)) <= heavies(kinds(r)),
         c.open.len() <= r.open.len(),
         forall|i: int| 0 <= i < c.open.len() ==> r.open.contains(#[trigger] c.open[i]),
     ensures

@@ -719,8 +719,12 @@ proof fn s_image(b: Builder, tag: Tag)
     let t = Token::StartTag(tag);
     let c = b.unexpected(t).reprocess(Token::StartTag(Tag { name: str("img"), ..tag }));
     assert(kinds(c) == kinds(b));
+    lemma_names();
     reveal_strlit("image");
     reveal_strlit("img");
+    reveal_strlit("tr");
+    reveal_strlit("col");
+    assert(str("tr").len() == 2 && str("col")[0] == 'c' as u32 && str("img")[0] == 'i' as u32);
     assert(str("image").len() == 5);
     assert(str("img").len() == 3);
 }
@@ -953,6 +957,10 @@ proof fn s_frameset(b: Builder, tag: Tag)
         assert(s.len() == 1);
         assert(s[0] == kinds(b)[0]);
         assert(no_template(s));
+        assert(heavies(s) <= 1) by {
+            assert(s.drop_last() =~= Seq::empty());
+            assert(heavies(s.drop_last()) == 0);
+        }
         lemma_insert(d, Namespace::Html, tag.name, adjusted(Namespace::Html, tag.attributes));
         lemma_push_any(s, Class::Frameset);
         lemma_no_template(s);
@@ -1119,6 +1127,7 @@ proof fn second_classes(tag: Tag)
     class_is();
 }
 
+#[verifier::rlimit(60)]
 proof fn lemma_start_second(b: Builder, tag: Tag)
     requires
         body_ready(b),
@@ -1330,12 +1339,16 @@ proof fn e_br(b: Builder, tag: Tag)
     lemma_keeps_after(b, d.frameset_not_ok(), t);
 }
 
+#[verifier::rlimit(60)]
 proof fn e_form(b: Builder, tag: Tag)
     requires
         body_ready(b),
     ensures
         after(b, end_form(b, tag), Token::EndTag(tag)),
 {
+    hide(after);
+    hide(heavies);
+    hide(templates);
     let t = Token::EndTag(tag);
     lemma_only_error(b, t);
     lemma_keeps_self(b);
@@ -1352,20 +1365,42 @@ proof fn e_form(b: Builder, tag: Tag)
         lemma_with_form(b, b.unexpected(t), Form::Null, t);
         if let Form::Element(node) = b.form {
             if b.has_node(node) {
-                lemma_k_implied(c, Seq::empty());
-                let d = c.implied_end_tags(Seq::empty());
-                let e = d.error_if(d.open.len() == 0 || d.open.last() != node, Kind::ElementNotClosed);
-                lemma_flagged(c, d, e);
-                assert(kind(e.nodes, node) == kind(b.nodes, node));
-                lemma_kind_class(b.nodes, e.nodes, node);
-                lemma_close(e, node);
-                lemma_keeps_trans(c, e, e.close(node));
                 assert(ready(c));
-                lemma_keeps_after(c, e.close(node), t);
-                lemma_formless(b, c, e.close(node), t);
+                lemma_close_form(c, node, t);
+                lemma_formless(b, c, close_form(c, node), t);
             }
         }
     }
+}
+
+/// The end of the form `node`, which the form element pointer named.
+spec fn close_form(c: Builder, node: nat) -> Builder {
+    let d = c.implied_end_tags(Seq::empty());
+    d.error_if(d.open.len() == 0 || d.open.last() != node, Kind::ElementNotClosed).close(node)
+}
+
+proof fn lemma_close_form(c: Builder, node: nat, t: Token)
+    requires
+        body_ready(c),
+        plain(class_of(c.nodes, node)),
+        node < c.nodes.at.len(),
+        !(t is EndOfFile),
+    ensures
+        after(c, close_form(c, node), t),
+        close_form(c, node).form == c.form,
+{
+    hide(after);
+    hide(heavies);
+    hide(templates);
+    lemma_k_implied(c, Seq::empty());
+    let d = c.implied_end_tags(Seq::empty());
+    let e = d.error_if(d.open.len() == 0 || d.open.last() != node, Kind::ElementNotClosed);
+    lemma_flagged(c, d, e);
+    assert(kind(e.nodes, node) == kind(c.nodes, node));
+    lemma_kind_class(c.nodes, e.nodes, node);
+    lemma_close(e, node);
+    lemma_keeps_trans(c, e, e.close(node));
+    lemma_keeps_after(c, e.close(node), t);
 }
 
 proof fn lemma_formless(b: Builder, c: Builder, d: Builder, t: Token)
@@ -1434,6 +1469,7 @@ proof fn end_classes(tag: Tag)
 }
 
 /// An end tag. The modes that would lose their cell with it handle it themselves.
+#[verifier::rlimit(60)]
 pub proof fn lemma_end_tag(b: Builder, tag: Tag)
     requires
         body_ready(b),

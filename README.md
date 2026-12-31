@@ -149,7 +149,8 @@ as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
 [compared](formats/html/fuzz/README.md) with four others, which completes HTML's first milestone
 ([effort](formats/html/docs/0003-effort.md)). The second milestone, the page's tree, is under way: its
 [specification](formats/html/docs/0004-tree-theorems.md) and a parser proven to give exactly the specified
-tree and errors are done, and pass the Web Platform Tests. Proven bounds on its work and on the tree's size are next
+tree and errors, with bounds on its work and on the tree's size, are done, and pass the Web Platform Tests. Differential
+fuzzing is next
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

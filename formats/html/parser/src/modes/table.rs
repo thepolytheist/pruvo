@@ -336,7 +336,11 @@ pub fn in_table_text(b: &mut Bld, t: &TokX)
             *old(b),
             *final(b),
             table::in_table_text(old(b).v(), t.v()),
-            20 * old(b).v().table_characters.len() + 10int,
+            10int + if t.v() is Character {
+                0
+            } else {
+                20 * old(b).v().table_characters.len() + 0int
+            },
             t.v(),
         ),
 {

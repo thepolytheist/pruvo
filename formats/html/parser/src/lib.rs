@@ -15,11 +15,14 @@
 //!    method for each phrase. It uses [`nodes`], the list of nodes, [`words`] to compare names, [`adjust`] for
 //!    the names that change in SVG and MathML, and [`quirks`] for the DOCTYPE.
 //!
+//! 5. [`tally`] adds up what the run costs, and [`bounds`] has the theorems about the tree. Both are proofs only.
+//!
 //! Each state and each mode is proven to do what the spec's does, so the run is the spec's run.
 
 #![forbid(unsafe_code)]
 
 pub mod adjust;
+pub mod bounds;
 pub mod build;
 pub mod chars;
 pub mod comment;
@@ -37,6 +40,7 @@ pub mod result;
 pub mod run;
 pub mod script;
 pub mod tag;
+pub mod tally;
 pub mod text;
 pub mod theorems;
 pub mod tok;

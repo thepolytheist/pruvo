@@ -42,7 +42,7 @@ fn break_out(b: &mut Bld, t: &TokX, k: Known)
         old(b).inv(),
         may_go(old(b).v()),
     ensures
-        turned(*old(b), *final(b), foreign::break_out(old(b).v(), t.v()), mode_work(old(b).v()) + 2, t.v()),
+        turned(*old(b), *final(b), foreign::break_out(old(b).v(), t.v()), mode_work(old(b).v(), t.v()) + 2, t.v()),
 {
     hide(document::by_mode);
     b.error_in_foreign(t.kind());
@@ -89,7 +89,7 @@ fn foreign_end_tag(b: &mut Bld, t: &TokX, tag: &TagX, k: Known)
         t.v() == Token::EndTag(tag_view(*tag)),
         may_go(old(b).v()),
     ensures
-        turned(*old(b), *final(b), foreign::foreign_end_tag(old(b).v(), tag_view(*tag)), mode_work(old(b).v()) + 5, t.v()),
+        turned(*old(b), *final(b), foreign::foreign_end_tag(old(b).v(), tag_view(*tag)), mode_work(old(b).v(), t.v()) + 5, t.v()),
 {
     hide(foreign::foreign_end_tag_from);
     hide(foreign::end_tag_at_template);
@@ -132,7 +132,7 @@ pub fn in_foreign_content(b: &mut Bld, t: &TokX, k: Known)
         old(b).inv(),
         may_go(old(b).v()),
     ensures
-        turned(*old(b), *final(b), foreign::in_foreign_content(old(b).v(), t.v()), mode_work(old(b).v()) + 10, t.v()),
+        turned(*old(b), *final(b), foreign::in_foreign_content(old(b).v(), t.v()), mode_work(old(b).v(), t.v()) + 10, t.v()),
 {
     hide(foreign::break_out);
     hide(foreign::foreign_start_tag);

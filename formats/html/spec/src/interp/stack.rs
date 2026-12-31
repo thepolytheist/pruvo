@@ -245,6 +245,25 @@ pub open spec fn templates(s: Seq<Class>) -> nat
 }
 
 /// If `s[i]` is a `head` element, a template follows.
+pub open spec fn heavy(c: Class) -> bool {
+    c is Cell || c is Table || c is Template
+}
+
+/// How many cells, tables and templates there are.
+pub open spec fn heavies(s: Seq<Class>) -> nat
+    decreases s.len(),
+{
+    if s.len() == 0 {
+        0
+    } else {
+        heavies(s.drop_last()) + if heavy(s.last()) {
+            1nat
+        } else {
+            0
+        }
+    }
+}
+
 pub open spec fn head_then(s: Seq<Class>, i: int) -> bool {
     s[i] is Head ==> s[i + 1] is Template
 }
@@ -410,6 +429,7 @@ pub open spec fn stays(b: Builder, c: Builder) -> bool {
     &&& grows(b.nodes, c.nodes)
     &&& calm(kinds(c))
     &&& templates(kinds(c)) <= templates(kinds(b))
+    &&& heavies(kinds(c)) <= heavies(kinds(b))
 }
 
 /// The same, and a table cell that was open is still open.
@@ -543,6 +563,11 @@ pub proof fn lemma_templates_push(s: Seq<Class>, c: Class)
         } else {
             0
         },
+        heavies(s.push(c)) == heavies(s) + if heavy(c) {
+            1nat
+        } else {
+            0
+        },
 {
     assert(s.push(c).drop_last() =~= s);
 }
@@ -555,6 +580,8 @@ pub proof fn lemma_templates_prefix(s: Seq<Class>, k: int)
         templates(s.subrange(0, k)) <= templates(s),
         forall|j: int| k <= j < s.len() && #[trigger] s[j] is Template ==> templates(s.subrange(0, k))
             < templates(s),
+        heavies(s.subrange(0, k)) <= heavies(s),
+        forall|j: int| k <= j < s.len() && heavy(#[trigger] s[j]) ==> heavies(s.subrange(0, k)) < heavies(s),
     decreases s.len() - k,
 {
     if k == s.len() {
@@ -571,9 +598,10 @@ pub proof fn lemma_templates_same(s: Seq<Class>, t: Seq<Class>, k: int)
         0 <= k <= s.len(),
         k <= t.len(),
         s.subrange(0, k) == t.subrange(0, k),
-        forall|j: int| k <= j < t.len() ==> !(#[trigger] t[j] is Template),
+        forall|j: int| k <= j < t.len() ==> !heavy(#[trigger] t[j]),
     ensures
         templates(t) <= templates(s),
+        heavies(t) <= heavies(s),
     decreases t.len(),
 {
     if t.len() == k {
@@ -603,6 +631,7 @@ pub proof fn lemma_retops(s: Seq<Class>, t: Seq<Class>, k: int)
     ensures
         calm(t),
         templates(t) <= templates(s),
+        heavies(t) <= heavies(s),
         (forall|j: int| k <= j < s.len() ==> !(#[trigger] s[j] is Cell)) && cell(s) ==> cell(t),
 {
     lemma_templates_same(s, t, k);
@@ -638,6 +667,7 @@ pub proof fn lemma_push_plain(s: Seq<Class>, c: Class)
     ensures
         calm(s.push(c)),
         templates(s.push(c)) == templates(s),
+        heavies(s.push(c)) == heavies(s),
         cell(s) ==> cell(s.push(c)),
         s.push(c).drop_last() == s,
 {
@@ -657,6 +687,7 @@ pub proof fn lemma_remove_plain(s: Seq<Class>, i: int)
     ensures
         calm(s.remove(i)),
         templates(s.remove(i)) == templates(s),
+        heavies(s.remove(i)) == heavies(s),
         cell(s) ==> cell(s.remove(i)),
 {
     let t = s.remove(i);
@@ -700,9 +731,10 @@ pub proof fn lemma_remove_plain(s: Seq<Class>, i: int)
 pub proof fn lemma_templates_remove(s: Seq<Class>, i: int)
     requires
         0 <= i < s.len(),
-        !(s[i] is Template),
+        !heavy(s[i]),
     ensures
         templates(s.remove(i)) == templates(s),
+        heavies(s.remove(i)) == heavies(s),
     decreases s.len(),
 {
     if i == s.len() - 1 {

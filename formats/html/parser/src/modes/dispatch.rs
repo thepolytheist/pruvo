@@ -29,6 +29,8 @@ use pruvo_html_spec::builder::{Builder, among};
 #[cfg(verus_only)]
 use pruvo_html_spec::document;
 #[cfg(verus_only)]
+use pruvo_html_spec::tokenizer::Token;
+#[cfg(verus_only)]
 use pruvo_html_spec::{after, body, foreign, head, table, template};
 use vstd::prelude::*;
 
@@ -39,9 +41,10 @@ pub open spec fn may_go(b: Builder) -> bool {
     b.mode == Mode::AfterHead ==> head_free(b)
 }
 
-/// The operations of a turn: a number, and more for the characters that wait in a table.
-pub open spec fn mode_work(b: Builder) -> int {
-    440int + if b.mode == Mode::InTableText {
+/// The operations of a turn: a number, and more for the characters that wait in a table, once another token
+/// comes.
+pub open spec fn mode_work(b: Builder, t: Token) -> int {
+    440int + if b.mode == Mode::InTableText && !(t is Character) {
         20 * b.table_characters.len() + 0int
     } else {
         0
@@ -54,7 +57,7 @@ pub fn by_mode(b: &mut Bld, t: &TokX, k: Known)
         old(b).inv(),
         may_go(old(b).v()),
     ensures
-        turned(*old(b), *final(b), document::by_mode(old(b).v(), t.v()), mode_work(old(b).v()), t.v()),
+        turned(*old(b), *final(b), document::by_mode(old(b).v(), t.v()), mode_work(old(b).v(), t.v()), t.v()),
 {
     hide(head::initial);
     hide(head::before_html);
@@ -143,7 +146,7 @@ pub fn dispatch(b: &mut Bld, t: &TokX, k: Known)
         old(b).inv(),
         may_go(old(b).v()),
     ensures
-        turned(*old(b), *final(b), document::dispatch(old(b).v(), t.v()), mode_work(old(b).v()) + 15, t.v()),
+        turned(*old(b), *final(b), document::dispatch(old(b).v(), t.v()), mode_work(old(b).v(), t.v()) + 15, t.v()),
 {
     hide(document::by_mode);
     hide(foreign::in_foreign_content);

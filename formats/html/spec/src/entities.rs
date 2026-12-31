@@ -2291,6 +2291,13 @@ pub fn row_count() -> (n: usize)
     TABLE.len()
 }
 
+/// Every name stands for one character or two.
+pub(crate) proof fn lemma_stands_for(k: int)
+    ensures
+        1 <= stands_for(k).len() <= 2,
+{
+}
+
 /// What the closed definitions above say, for the proofs in `interp::names`.
 pub(crate) proof fn lemma_table(k: int)
     ensures

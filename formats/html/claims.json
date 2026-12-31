@@ -44,7 +44,7 @@
           "enforced": "always"
         }
       ],
-      "signature": "pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        exact(spec_bytes(x@, options_view(*options)), r.0),"
+      "signature": "pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(spec_bytes(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@),"
     },
     {
       "id": "html.parse-characters",
@@ -60,7 +60,7 @@
           "enforced": "always"
         }
       ],
-      "signature": "pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        exact(spec_characters(x@, options_view(*options)), r.0),"
+      "signature": "pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(spec_characters(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@),"
     },
     {
       "id": "html.tokenize",
@@ -185,9 +185,9 @@
       ],
       "formal": [
         {
-          "file": "formats/html/parser/src/parse.rs",
-          "name": "exact",
-          "text": "pub open spec fn exact(spec: Option<document::Outcome>, r: ParsedX) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n}"
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -233,9 +233,9 @@
       ],
       "formal": [
         {
-          "file": "formats/html/parser/src/parse.rs",
-          "name": "exact",
-          "text": "pub open spec fn exact(spec: Option<document::Outcome>, r: ParsedX) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n}"
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -453,6 +453,128 @@
       }
     },
     {
+      "id": "html.parse.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "html.parse"
+      ],
+      "statement": "For n bytes, counting the element that a fragment goes into, it takes at most 75,820,000,000,000 * (n + 1) * (n + s + 1) steps, whatever the outcome, where s is the size that the tree reached. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [
+        "If no tree is given, s is the limit on the tree's size, or 13,800 * (n + 1)^2 if that is smaller."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_work",
+          "text": "pub open spec fn parse_work(spec: Option<Outcome>, n: nat, limits: Limits, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * ((n + 1) * (n + reached(spec, n, limits) + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "PARSE_WORK_C",
+          "text": "pub const PARSE_WORK_C: u64 = 75_820_000_000_000;"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "reached",
+          "text": "pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {\n    match spec {\n        Some(Outcome::Tree(t)) => t.size,\n        _ => if limits.size <= square(n) {\n            limits.size\n        } else {\n            square(n)\n        },\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "square",
+          "text": "pub open spec fn square(n: nat) -> nat {\n    TREE_SIZE_C as nat * ((n + 1) * (n + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "TREE_SIZE_C",
+          "text": "pub const TREE_SIZE_C: u64 = 13_800;"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "read_size",
+          "text": "pub open spec fn read_size(n: nat, o: Options) -> nat {\n    n + match o.fragment {\n        Some(c) => data_size(NodeData::Element(c.element)),\n        None => 0,\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "html.parse-characters.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "html.parse-characters"
+      ],
+      "statement": "For n characters, counting the element that a fragment goes into, it takes at most 75,820,000,000,000 * (n + 1) * (n + s + 1) steps, whatever the outcome, where s is the size that the tree reached. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [
+        "If no tree is given, s is the limit on the tree's size, or 13,800 * (n + 1)^2 if that is smaller."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_work",
+          "text": "pub open spec fn parse_work(spec: Option<Outcome>, n: nat, limits: Limits, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * ((n + 1) * (n + reached(spec, n, limits) + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "PARSE_WORK_C",
+          "text": "pub const PARSE_WORK_C: u64 = 75_820_000_000_000;"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "reached",
+          "text": "pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {\n    match spec {\n        Some(Outcome::Tree(t)) => t.size,\n        _ => if limits.size <= square(n) {\n            limits.size\n        } else {\n            square(n)\n        },\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "square",
+          "text": "pub open spec fn square(n: nat) -> nat {\n    TREE_SIZE_C as nat * ((n + 1) * (n + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "TREE_SIZE_C",
+          "text": "pub const TREE_SIZE_C: u64 = 13_800;"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "read_size",
+          "text": "pub open spec fn read_size(n: nat, o: Options) -> nat {\n    n + match o.fragment {\n        Some(c) => data_size(NodeData::Element(c.element)),\n        None => 0,\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/parse.rs",
+        "name": "parse_characters"
+      }
+    },
+    {
       "id": "html.spec.total",
       "property": "unambiguous-spec",
       "assurance": "proven",
@@ -502,6 +624,134 @@
       "proved_by": {
         "file": "formats/html/parser/src/parse.rs",
         "name": "lemma_parse_total"
+      }
+    },
+    {
+      "id": "html.spec.tree-size",
+      "property": "bounded-output",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "A tree is never larger than the caller's limit, and for n bytes or characters at most 13,800 * (n + 1)^2. The size that comes with it is right: one for each node, attribute, and character of a name, a value or a text.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "t4a_size",
+          "text": "pub open spec fn t4a_size() -> bool {\n    &&& forall|x: Seq<u32>, o: Options|\n        #[trigger] spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o)\n    &&& forall|x: Seq<u8>, o: Options|\n        #[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "size_ok",
+          "text": "pub open spec fn size_ok(t: Tree, n: nat, o: Options) -> bool {\n    &&& t.size == nodes_size(t, t.nodes.len())\n    &&& t.size <= o.limits.size\n    &&& t.size <= square(n)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "square",
+          "text": "pub open spec fn square(n: nat) -> nat {\n    TREE_SIZE_C as nat * ((n + 1) * (n + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "TREE_SIZE_C",
+          "text": "pub const TREE_SIZE_C: u64 = 13_800;"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "nodes_size",
+          "text": "pub open spec fn nodes_size(t: Tree, n: nat) -> nat\n    decreases n,\n{\n    if n == 0 || n > t.nodes.len() {\n        0\n    } else {\n        nodes_size(t, (n - 1) as nat) + data_size(t.nodes[n - 1].data)\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/bounds.rs",
+        "name": "lemma_trees"
+      }
+    },
+    {
+      "id": "html.spec.tree-shape",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "The nodes of a tree are one: parents and children agree, no node has two places, none is inside itself, and every name of a node has one.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "trees_ok",
+          "text": "pub open spec fn trees_ok() -> bool {\n    &&& forall|x: Seq<u32>, o: Options|\n        #[trigger] spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> tree_ok(t)\n    &&& forall|x: Seq<u8>, o: Options|\n        #[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(t)) ==> tree_ok(t)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "tree_ok",
+          "text": "pub open spec fn tree_ok(t: Tree) -> bool {\n    &&& t.root < t.nodes.len()\n    &&& forall|i: int|\n        #![trigger t.nodes[i]]\n        0 <= i < t.nodes.len() ==> children_ok(t, i) && parent_ok(t, i) && data_ok(t, i)\n    &&& exists|depth: Seq<nat>| #[trigger] depths_ok(t, depth)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "children_ok",
+          "text": "pub open spec fn children_ok(t: Tree, i: int) -> bool {\n    let s = t.nodes[i].children;\n    &&& s.no_duplicates()\n    &&& forall|k: int|\n        0 <= k < s.len() ==> #[trigger] s[k] < t.nodes.len() && t.nodes[s[k] as int].parent == Some(\n            i as nat,\n        )\n    &&& s.len() > 0 ==> t.nodes[i].data is Document || t.nodes[i].data is Element\n        || t.nodes[i].data is Fragment\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parent_ok",
+          "text": "pub open spec fn parent_ok(t: Tree, i: int) -> bool {\n    t.nodes[i].parent matches Some(p) ==> p < t.nodes.len() && t.nodes[p as int].children.contains(\n        i as nat,\n    )\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "data_ok",
+          "text": "pub open spec fn data_ok(t: Tree, i: int) -> bool {\n    match t.nodes[i].data {\n        NodeData::Document => i == 0 && t.nodes[i].parent is None,\n        NodeData::Fragment { host } => t.nodes[i].parent is None && host < t.nodes.len()\n            && (t.nodes[host as int].data matches NodeData::Element(e) && e.content == Some(i as nat)),\n        NodeData::Element(e) => i != 0 && (e.content matches Some(c) ==> c < t.nodes.len()\n            && t.nodes[c as int].data == NodeData::Fragment { host: i as nat }),\n        _ => i != 0,\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "depths_ok",
+          "text": "pub open spec fn depths_ok(t: Tree, depth: Seq<nat>) -> bool {\n    &&& depth.len() == t.nodes.len()\n    &&& forall|i: int|\n        0 <= i < t.nodes.len() ==> (#[trigger] (Nodes { at: t.nodes, size: t.size }).up(i as nat) matches Some(\n            p,\n        ) ==> p < depth.len() && depth[p as int] < depth[i])\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/bounds.rs",
+        "name": "lemma_trees"
+      }
+    },
+    {
+      "id": "html.spec.limits-only-stop",
+      "property": "monotone-limits",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "An input that gives a tree within some limits gives the same tree within any larger ones.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "t4a_monotone",
+          "text": "pub open spec fn t4a_monotone() -> bool {\n    &&& forall|x: Seq<u32>, o: Options, l: Limits|\n        o.limits.nesting <= l.nesting && o.limits.size <= l.size && (#[trigger] spec_characters(x, o) matches Some(Outcome::Tree(_))) ==> #[trigger] spec_characters(x, with_limits(o, l))\n            == spec_characters(x, o)\n    &&& forall|x: Seq<u8>, o: Options, l: Limits|\n        o.limits.nesting <= l.nesting && o.limits.size <= l.size && (#[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(_))) ==> #[trigger] spec_bytes(x, with_limits(o, l))\n            == spec_bytes(x, o)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "with_limits",
+          "text": "pub open spec fn with_limits(o: Options, l: Limits) -> Options {\n    Options { limits: l, ..o }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/bounds.rs",
+        "name": "lemma_monotone"
       }
     }
   ],
@@ -633,15 +883,15 @@
       "text": "There is no C interface, command line, streaming or writer for HTML."
     },
     {
-      "id": "parse-work-not-bounded",
-      "kind": "unproven",
-      "text": "For parse, only that it ends is proven so far, not a bound on its work or on the tree's size. A small page can give a large tree: 2,493 bytes can give 40,605 nodes, as the standard requires.",
+      "id": "tree-can-be-large",
+      "kind": "hazard",
+      "text": "A small page can give a large tree: 2,493 bytes can give 40,605 nodes, as the standard requires. The work grows with the size of the page times that of the tree.",
       "caller_must": "Set the limit on the tree's size for pages you do not trust."
     },
     {
       "id": "steps-are-not-time",
       "kind": "unproven",
-      "text": "The bounds on tokenize's work count steps. Their constants are loose and say nothing about seconds."
+      "text": "The bounds on work count steps. Their constants are loose, parse's most of all, and say nothing about seconds."
     },
     {
       "id": "no-side-channel-claims",
