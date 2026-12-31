@@ -45,6 +45,7 @@ answer waits.
 ## 5. Publication
 
 - [ ] The list of what is still trusted is next to the claim
+- [ ] What is proven, trusted and limited is also in a form that programs can read, and CI compares it with the statements
 - [ ] The effort is recorded, with the reasons it may mislead
 - [ ] Any speed is measured on more than one kind of machine
 - [ ] There is a decision on how faults in other projects are reported, with security faults reported privately

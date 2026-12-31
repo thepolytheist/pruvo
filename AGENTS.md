@@ -44,6 +44,7 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
 | `formats/yaml/spec/` (`pruvo-yaml-spec`), `formats/yaml/parser/` (`pruvo-yaml`) | The same for YAML 1.2.2, whose grammar is written with `core`'s `context.rs` and says by itself which documents a text writes; the parser's proof goes step by step over the grammar (`run.rs`, [record 0002](formats/yaml/docs/0002-theorems.md)); its loader, `load::load`, gives the values ([record 0005](formats/yaml/docs/0005-values-theorems.md)) | yes |
 | `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer: the spec is a machine with one function per state, proven total, and the parser's states are proven to take its steps. No tree yet ([record 0002](formats/html/docs/0002-theorems.md)) | yes |
+| `formats/*/claims.json` | What is proven, trusted and limited, for programs ([decision 0034](docs/decisions/0034-claims-and-releases.md)); `docs/claims.schema.json` is its shape | checked by `scripts/claims.py` |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)). The shared ones are in `docs/`; an XML record keeps the number it had there | n/a |
 | `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`) | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
@@ -81,6 +82,8 @@ scripts/bench.sh                        # benchmarks against libxml2 (~10 min); 
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 scripts/check-parser.sh                 # T1-T3 crate checks on formats/xml/parser/src (decision 0017);
                                         # for another format, give its parser/src
+python3 scripts/claims.py check         # claims files against the theorems; `write` refills them
+python3 scripts/release.py json out/    # one format's release archive; release.yml publishes it
 docker build -t pruvo-oracle-libxml2 formats/xml/oracle/docker/libxml2   # likewise expat, xerces-c
 ```
 
@@ -236,6 +239,9 @@ behind, fix it in the same PR:
   `formats/xml/AGENTS.md`: what is specified, and the row for the part you changed.
 - The format's `docs/traceability.md`, for every production or constraint added or changed (see the rules
   for the spec).
+- The format's `claims.json`, for a changed statement, contract, constant, limit or pinned tool: run
+  `scripts/claims.py write`, then read the prose of each claim it changed again. Never publish a release
+  unless the maintainer asks for it.
 - The decision record the change carries out: its status, and an amendment where the work
   departed from it.
 - The guides of the part changed: the READMEs of `formats/xml/ffi/` and `oracle/`, and of each

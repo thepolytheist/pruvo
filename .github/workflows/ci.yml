@@ -81,6 +81,8 @@ jobs:
       - run: scripts/check-parser.sh formats/toml/parser/src
       - run: scripts/check-parser.sh formats/yaml/parser/src
       - run: scripts/check-parser.sh formats/html/parser/src
+      # The claims files repeat the theorem statements word for word (decision 0034).
+      - run: python3 scripts/claims.py check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:

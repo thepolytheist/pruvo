@@ -68,8 +68,8 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, and its tokenizer: the spec, the verified tokenizer, decision records and ledger |
-| `docs/` | Plan, method guide, and the decision records that formats share |
-| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and JSON's, TOML's and YAML's reference parsers; the lxml demo, benchmarks and repository checks |
+| `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`) |
+| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and JSON's, TOML's and YAML's reference parsers; the lxml demo, benchmarks, release archives and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
 
@@ -86,6 +86,20 @@ cargo install --git https://github.com/thepolytheist/pruvo pruvo-xml-cli
 pruvo-xmllint doc.xml            # writes doc.xml back as xmllint --noent --nocdata --dropdtd does
 pruvo-xmllint --noout doc.xml    # only checks it; a rejection names the rule it breaks
 ```
+
+## Use a parser in Rust
+
+No parser is released yet. Until then, pin a commit:
+
+```toml
+pruvo-json = { git = "https://github.com/thepolytheist/pruvo", rev = "<commit>" }
+```
+
+Read the format's claims file first: [JSON](formats/json/claims.json), [TOML](formats/toml/claims.json),
+[YAML](formats/yaml/claims.json) or [XML](formats/xml/claims.json). It says, for people and programs, what is proven of
+which function, what is trusted, and what can go wrong. Releases will be signed source archives, one for each format,
+whose proofs anyone can check again ([decision 0034](docs/decisions/0034-claims-and-releases.md)). No version is supported
+for production use yet ([SECURITY.md](SECURITY.md)).
 
 ## Development
 

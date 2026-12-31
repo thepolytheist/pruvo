@@ -156,9 +156,11 @@ if [[ "$base_parser" != libxml2 || "$pre_parser" != pruvo ]]; then
   exit 1
 fi
 
+# lxml adds tests when it finds optional packages (BeautifulSoup, cssselect, ...), so -E and -S keep
+# out whatever this machine has installed: the same tests run everywhere.
 # test.py exits non-zero when any test fails, in either run; the report is what counts.
-(cd "$lxml" && env -u LD_PRELOAD "$python" test.py -vv) >"$work/baseline.log" 2>&1 || true
-(cd "$lxml" && LD_PRELOAD="$preload" "$python" test.py -vv) >"$work/preload.log" 2>&1 || true
+(cd "$lxml" && env -u LD_PRELOAD "$python" -E -S test.py -vv) >"$work/baseline.log" 2>&1 || true
+(cd "$lxml" && LD_PRELOAD="$preload" "$python" -E -S test.py -vv) >"$work/preload.log" 2>&1 || true
 
 "$python" -I "$root/scripts/lxml_report.py" \
   --baseline "$work/baseline.log" --preload "$work/preload.log" \
