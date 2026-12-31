@@ -14,6 +14,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod adjust;
+pub mod build;
 pub mod chars;
 pub mod comment;
 pub mod doctype;
@@ -21,6 +23,7 @@ pub mod index;
 pub mod input;
 pub mod instruction;
 pub mod names;
+pub mod nodes;
 pub mod reference;
 pub mod result;
 pub mod script;
@@ -28,6 +31,8 @@ pub mod tag;
 pub mod text;
 pub mod theorems;
 pub mod tok;
+pub mod token;
 pub mod tokenize;
 pub mod tree_result;
 pub mod tree_theorems;
+pub mod words;

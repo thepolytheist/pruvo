@@ -1,6 +1,7 @@
 # HTML 0004: The tree builder's spec and the theorem statements
 
-- **Status:** Proposed. The statements are frozen when this is merged, and changing one then needs a new record.
+- **Status:** Accepted ([#326](https://github.com/thepolytheist/pruvo/pull/326)). The statements are frozen, and changing one needs a new
+  record.
 - **Date:** 2026-12-31
 
 ## Context
