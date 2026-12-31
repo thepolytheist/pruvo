@@ -5,7 +5,7 @@ use crate::body::{in_body, start_html};
 #[cfg(verus_only)]
 use crate::builder::{Builder, Mode};
 #[cfg(verus_only)]
-use crate::chars::space;
+use crate::chars::whitespace;
 #[cfg(verus_only)]
 use crate::head::in_head;
 #[cfg(verus_only)]
@@ -22,7 +22,7 @@ verus! {
 pub open spec fn after_body(b: Builder, t: Token) -> Builder {
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => in_body(b, t),
+        Token::Character(c) if whitespace(c as int) => in_body(b, t),
         // A comment token; a processing instruction token: "given (the first element in the stack of
         // open elements (the html element), null)"
         Token::Comment(_) | Token::ProcessingInstruction { .. } => if b.open.len() > 0 {
@@ -53,7 +53,7 @@ pub open spec fn in_frameset(b: Builder, t: Token) -> Builder {
     let at_root = b.open.len() == 1;
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.insert_character(c),
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_here(t),
         // A DOCTYPE token
@@ -92,7 +92,7 @@ pub open spec fn in_frameset(b: Builder, t: Token) -> Builder {
 pub open spec fn after_frameset(b: Builder, t: Token) -> Builder {
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.insert_character(c),
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_here(t),
         // A DOCTYPE token
@@ -118,7 +118,7 @@ pub open spec fn after_after_body(b: Builder, t: Token) -> Builder {
         // A DOCTYPE token
         Token::Doctype(_) => in_body(b, t),
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => in_body(b, t),
+        Token::Character(c) if whitespace(c as int) => in_body(b, t),
         // A start tag whose tag name is "html"
         Token::StartTag(tag) if tag.name == str("html") => in_body(b, t),
         // An end-of-file token
@@ -136,7 +136,7 @@ pub open spec fn after_after_frameset(b: Builder, t: Token) -> Builder {
         // A DOCTYPE token
         Token::Doctype(_) => in_body(b, t),
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => in_body(b, t),
+        Token::Character(c) if whitespace(c as int) => in_body(b, t),
         // A start tag whose tag name is "html"
         Token::StartTag(tag) if tag.name == str("html") => in_body(b, t),
         // An end-of-file token

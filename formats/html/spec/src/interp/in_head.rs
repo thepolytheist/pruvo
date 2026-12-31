@@ -6,7 +6,7 @@ use crate::body::*;
 #[cfg(verus_only)]
 use crate::builder::*;
 #[cfg(verus_only)]
-use crate::chars::space;
+use crate::chars::whitespace;
 #[cfg(verus_only)]
 use crate::foreign_names::adjusted;
 #[cfg(verus_only)]
@@ -652,7 +652,7 @@ pub proof fn lemma_initial(b: Builder, t: Token)
 {
     assert(kinds(initial(b, t)) =~= kinds(b));
     match t {
-        Token::Character(c) if space(c) => lemma_ignored(b, t),
+        Token::Character(c) if whitespace(c as int) => lemma_ignored(b, t),
         Token::Comment(_) => lemma_misc_in_document(b, t),
         Token::ProcessingInstruction { .. } => lemma_misc_in_document(b, t),
         Token::Doctype(d) => {
@@ -737,7 +737,7 @@ pub proof fn lemma_before_html(b: Builder, t: Token)
         lemma_only_error(b, t);
     }
     match t {
-        Token::Character(c) if space(c) => lemma_ignored(b, t),
+        Token::Character(c) if whitespace(c as int) => lemma_ignored(b, t),
         Token::Comment(_) => lemma_misc_in_document(b, t),
         Token::ProcessingInstruction { .. } => lemma_misc_in_document(b, t),
         Token::StartTag(tag) => {
@@ -826,7 +826,7 @@ pub proof fn lemma_before_head(b: Builder, t: Token)
         lemma_only_error(b, t);
     }
     match t {
-        Token::Character(c) if space(c) => lemma_ignored(b, t),
+        Token::Character(c) if whitespace(c as int) => lemma_ignored(b, t),
         Token::Comment(_) => lemma_misc_after(b, t),
         Token::ProcessingInstruction { .. } => lemma_misc_after(b, t),
         Token::StartTag(tag) => {

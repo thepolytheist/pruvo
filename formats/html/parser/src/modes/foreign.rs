@@ -6,7 +6,7 @@ use crate::adjust::tag_size;
 use crate::build::{Bld, Known, Stop};
 #[cfg(verus_only)]
 use crate::build::{did, known, turned};
-use crate::chars::is_space;
+use crate::chars::is_whitespace;
 use crate::modes::dispatch::by_mode;
 #[cfg(verus_only)]
 use crate::modes::dispatch::{may_go, mode_work};
@@ -147,7 +147,7 @@ pub fn in_foreign_content(b: &mut Bld, t: &TokX, k: Known)
                 return;
             }
             b.insert_character(*c);
-            if !is_space(*c) {
+            if !is_whitespace(*c) {
                 b.frameset_not_ok();
             }
         },

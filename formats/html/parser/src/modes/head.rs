@@ -5,7 +5,7 @@ use crate::adjust::tag_size;
 use crate::build::Bld;
 #[cfg(verus_only)]
 use crate::build::{did, turned};
-use crate::chars::is_space;
+use crate::chars::is_whitespace;
 use crate::modes::body::start_html;
 #[cfg(verus_only)]
 use crate::modes::only_compose;
@@ -57,7 +57,7 @@ pub fn initial(b: &mut Bld, t: &TokX)
         turned(*old(b), *final(b), head::initial(old(b).v(), t.v()), 10, t.v()),
 {
     match t {
-        TokX::Character(c) if is_space(*c) => {},
+        TokX::Character(c) if is_whitespace(*c) => {},
         TokX::Comment(_) => b.insert_misc_in(t, 0),
         TokX::ProcessingInstruction { .. } => b.insert_misc_in(t, 0),
         TokX::Doctype(d) => initial_doctype(b, d),
@@ -111,7 +111,7 @@ pub fn before_html(b: &mut Bld, t: &TokX)
             b.insert_misc_in(t, 0);
             return;
         },
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             return;
         },
         TokX::StartTag(tag) => if b.named(tag, words!["html"]) {
@@ -136,7 +136,7 @@ pub fn before_head(b: &mut Bld, t: &TokX)
 {
     only_compose!();
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             return;
         },
         TokX::Comment(_) => {
@@ -275,7 +275,7 @@ pub fn in_head(b: &mut Bld, t: &TokX)
 {
     only_compose!();
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             b.insert_character(*c);
             return;
         },
@@ -353,7 +353,7 @@ pub fn in_head_noscript(b: &mut Bld, t: &TokX)
                 return;
             }
         },
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             in_head(b, t);
             return;
         },
@@ -443,7 +443,7 @@ pub fn after_head(b: &mut Bld, t: &TokX)
 {
     only_compose!();
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             b.insert_character(*c);
             return;
         },

@@ -519,7 +519,7 @@ impl Bld {
         let (s, Ghost(c)) = copy(&self.table_characters);
         let ghost n = s@.len();
         let mut i = s.len();
-        while i > 0 && crate::chars::is_space(s[i - 1])
+        while i > 0 && crate::chars::is_whitespace(s[i - 1])
             invariant
                 i <= s@.len(),
                 has_other(s@, s@.len()) == has_other(s@, i as nat),

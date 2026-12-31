@@ -61,7 +61,7 @@ pub open spec fn control(c: int) -> bool {
     0 <= c <= 0x1F || 0x7F <= c <= 0x9F
 }
 
-/// ASCII whitespace, with U+000D.
+/// ASCII whitespace, with U+000D. The tree builder's modes use it, since `&#13;` gives them one.
 pub open spec fn whitespace(c: int) -> bool {
     c == 0x9 || c == 0xA || c == 0xC || c == 0xD || c == 0x20
 }
