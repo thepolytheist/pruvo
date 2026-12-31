@@ -185,7 +185,7 @@ pub proof fn lemma_attributes_take(v: Seq<NodeAttribute>, n: int)
     }
 }
 
-proof fn lemma_value_first(v: Seq<NodeAttribute>, i: nat, n: nat, name: Seq<u32>)
+pub proof fn lemma_value_first(v: Seq<NodeAttribute>, i: nat, n: nat, name: Seq<u32>)
     requires
         i < n <= v.len(),
         value_of(v, i, name) is None,

@@ -46,9 +46,17 @@ use pruvo_html_spec::tree::{AttributeNamespace, Namespace};
 use pruvo_html_spec::tree_errors::{Kind, Place, TreeError};
 use vstd::prelude::*;
 
+mod agency;
+mod ask;
 mod insert;
 mod list;
 mod ops;
+mod walk;
+
+pub use ask::Known;
+#[cfg(verus_only)]
+pub use ask::known;
+pub use walk::Stop;
 
 verus! {
 
@@ -162,6 +170,59 @@ pub open spec fn simple(name: Seq<u32>) -> bool {
     ).contains(name)
 }
 
+/// The names "input" and "font" differ.
+pub proof fn lemma_input_font()
+    ensures
+        str("input") != str("font"),
+{
+    reveal_strlit("input");
+    reveal_strlit("font");
+}
+
+/// The formatting elements are such.
+pub proof fn lemma_simple_name(name: Seq<u32>)
+    requires
+        names(
+            seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"],
+        ).contains(name),
+    ensures
+        simple(name),
+{
+    let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
+    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+    if names(t).contains(name) {
+        let i = names(f).index_of(name);
+        let j = names(t).index_of(name);
+        assert(str(f[i]) == str(t[j]));
+        lemma_first_letters(i, j);
+    }
+}
+
+/// The start tags that go on the list are such.
+pub proof fn lemma_simple_tag(tag: Tag)
+    requires
+        tag.name == str("a") || tag.name == str("nobr") || pruvo_html_spec::builder::among(
+            tag,
+            seq!["b", "big", "code", "em", "font", "i", "s", "small", "strike", "strong", "tt", "u"],
+        ),
+    ensures
+        simple(tag.name),
+{
+    let t = seq!["b", "big", "code", "em", "font", "i", "s", "small", "strike", "strong", "tt", "u"];
+    let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
+    let n = names(f);
+    if tag.name == str("a") {
+        assert(n[0] == tag.name);
+    } else if tag.name == str("nobr") {
+        assert(n[7] == tag.name);
+    } else {
+        let i = names(t).index_of(tag.name);
+        assert(names(t)[i] == tag.name);
+        assert(n[if i < 6 { i + 1 } else { i + 2 }] == tag.name);
+    }
+    lemma_simple_name(tag.name);
+}
+
 /// The node `id` is an element with such a name.
 pub open spec fn simple_at(n: Nodes, id: nat) -> bool {
     n.element(id) matches Some(e) && simple(e.name)
@@ -177,9 +238,90 @@ pub open spec fn did(a: Bld, b: Bld, v: Builder, k: int) -> bool {
     &&& b.used() <= a.used() + k
 }
 
+/// "Change the token's tag name to "img"".
+pub open spec fn image(t: Token) -> Token {
+    Token::StartTag(Tag { name: str("img"), ..t->StartTag_0 })
+}
+
+/// How large the names and the attributes of a token are, for the work that depends on them. The rest of a
+/// token only goes into the tree.
+pub open spec fn token_size(t: Token) -> nat {
+    match t {
+        Token::StartTag(tag) => tag_size(tag),
+        Token::EndTag(tag) => tag_size(tag),
+        Token::Doctype(d) => crate::quirks::doctype_size(d),
+        _ => 0,
+    }
+}
+
+/// The token to process again, if there is one, is `t`, or `img` for `image`.
+pub open spec fn again_ok(a: Bld, b: Bld, t: Token) -> bool {
+    match b.again {
+        Again::No => a.again is No,
+        Again::Same(u) => b.again == a.again || u@ == t,
+        Again::Image(u) => b.again == a.again || (t is StartTag && u@ == image(t)),
+    }
+}
+
+/// What an insertion mode does with the token `t`: `b` stands for `v`, and came from `a` in at most `k`
+/// operations, and in more for a large token only if it is not to be processed again.
+pub open spec fn turned(a: Bld, b: Bld, v: Builder, k: int, t: Token) -> bool {
+    &&& b.v() == v
+    &&& b.inv()
+    &&& b.tokenizer == a.tokenizer
+    &&& again_ok(a, b, t)
+    &&& b.used() <= a.used() + k + if b.again == a.again {
+        40 * token_size(t)
+    } else {
+        0
+    }
+}
+
 /// `b` is `a` but for what the proof counts.
 pub open spec fn counted(a: Bld, b: Bld) -> bool {
     b == Bld { cost: b.cost, ops: b.ops, ..a }
+}
+
+proof fn lemma_first_letters(i: int, j: int)
+    requires
+        0 <= i < 14,
+        0 <= j < 7,
+    ensures
+        ({
+            let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
+            let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+            str(f[i]) != str(t[j])
+        }),
+{
+    reveal_strlit("a");
+    reveal_strlit("b");
+    reveal_strlit("big");
+    reveal_strlit("code");
+    reveal_strlit("em");
+    reveal_strlit("font");
+    reveal_strlit("i");
+    reveal_strlit("nobr");
+    reveal_strlit("s");
+    reveal_strlit("small");
+    reveal_strlit("strike");
+    reveal_strlit("strong");
+    reveal_strlit("tt");
+    reveal_strlit("u");
+    reveal_strlit("table");
+    reveal_strlit("tbody");
+    reveal_strlit("tfoot");
+    reveal_strlit("thead");
+    reveal_strlit("tr");
+    reveal_strlit("template");
+    reveal_strlit("selectedcontent");
+    let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
+    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+    let (x, y) = (str(f[i]), str(t[j]));
+    if x == y {
+        assert(x.len() == y.len());
+        assert(x[0] == y[0]);
+        assert(x[1] == y[1]);
+    }
 }
 
 proof fn lemma_flag_push(flags: Seq<bool>, s: Seq<usize>, x: usize)
@@ -854,6 +996,29 @@ impl Bld {
         self.state = Some(s);
     }
 
+    /// "Reprocess the token".
+    pub fn reprocess(&mut self, t: Ghost<Token>)
+        requires
+            old(self).inv(),
+        ensures
+            turned(*old(self), *final(self), old(self).v().reprocess(t@), 0, t@),
+            final(self).again == Again::Same(t),
+    {
+        self.again = Again::Same(t);
+    }
+
+    /// The same for the start tag "image", as "img".
+    pub fn reprocess_image(&mut self, t: Ghost<Token>)
+        requires
+            old(self).inv(),
+            t@ is StartTag,
+        ensures
+            turned(*old(self), *final(self), old(self).v().reprocess(image(t@)), 0, t@),
+            final(self).again is Image,
+    {
+        self.again = Again::Image(Ghost(image(t@)));
+    }
+
     pub fn stop(&mut self)
         requires
             old(self).inv(),
@@ -1133,6 +1298,23 @@ impl Bld {
         } else {
             self.node_is(self.open.len() - 1, set)
         }
+    }
+
+    /// The node `id` is an HTML element with one of the names `set`.
+    pub fn is_html(&mut self, id: usize, set: &Set) -> (r: bool)
+        requires
+            old(self).inv(),
+            set.ok(),
+        ensures
+            r == old(self).v().nodes.is_html(id as nat, set.v()),
+            did(*old(self), *final(self), old(self).v(), set.weight() as int),
+    {
+        let (r, Ghost(c)) = self.nodes.is_html(id, set);
+        proof {
+            lemma_test(set.weight(), c);
+        }
+        self.pay_loop(Ghost(c), Ghost(0), Ghost(set.weight()));
+        r
     }
 
     pub fn current_is(&mut self, set: &Set) -> (r: bool)
