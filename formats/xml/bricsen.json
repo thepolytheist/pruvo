@@ -1,0 +1,34 @@
+{
+  "summary": "XML 1.0 parser with namespaces, proven equal to a formal specification",
+  "solves": "Parsing untrusted XML without crashes, hangs, exploding entities, external entities, or disagreement about what a document means.",
+  "capabilities": [
+    "serialization.xml.parse"
+  ],
+  "used_for": [
+    "messaging",
+    "config"
+  ],
+  "conditions": {
+    "input-size": "The input is at most 16,777,216 bytes long.",
+    "budget-size": "Each field of the budget is at most 16,777,216. DEFAULT_BUDGET is within that.",
+    "platform-64-bit": "The platform is 64-bit."
+  },
+  "evidence": [
+    {
+      "id": "xml.conformance-suite",
+      "level": "tested",
+      "subjects": [
+        "pruvo_xml_spec::interp::outcome::bytes_result"
+      ],
+      "statement": "On the W3C XML Conformance Test Suite's 1,736 tests in scope, the spec's own checker, whose outcome parse is proven to give, agrees with all but 8 with colons in names, which break the namespace rules, and 1 that is unsupported."
+    },
+    {
+      "id": "xml.differential-fuzzing",
+      "level": "fuzzed",
+      "subjects": [
+        "pruvo_xml_spec::interp::outcome::bytes_result"
+      ],
+      "statement": "On generated and mutated documents in December 2026, every difference between the spec's own checker, whose outcome parse is proven to give, and libxml2, expat and Xerces-C is in the ledger."
+    }
+  ]
+}

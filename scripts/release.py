@@ -3,11 +3,12 @@
 
 Usage: scripts/release.py FORMAT OUTDIR [--commit COMMIT]
 
-Writes three files to OUTDIR, for the workspace's version V:
+Writes four files to OUTDIR, for the workspace's version V:
 
   pruvo-FORMAT-V.tar.gz        the packages of formats/FORMAT/claims.json, and what they need
   pruvo-FORMAT-V.claims.json   the claims file, as it is in the archive
-  pruvo-FORMAT-V.sha256        both digests, for `sha256sum -c`
+  block.yaml                   its manifest for the Bricsen registry (scripts/block.py)
+  pruvo-FORMAT-V.sha256        the digests of these three, for `sha256sum -c`
 
 The archive holds the files of COMMIT (default HEAD), never those of the working directory, at the
 paths they have in the repository. Two files differ from the repository's: `Cargo.toml` lists only the
@@ -27,6 +28,8 @@ import sys
 import tarfile
 import tomllib
 from pathlib import Path
+
+import block
 
 ROOT = Path(__file__).resolve().parent.parent
 # What every archive holds beside its crates: the license, the toolchain, and how to check the proofs.
@@ -153,7 +156,11 @@ def main():
     source = Source(args.commit)
     version, claims, files = build(source, args.format)
     top = f"pruvo-{args.format}-{version}"
-    out = {f"{top}.tar.gz": pack(files, top, source.time), f"{top}.claims.json": claims}
+    archive = pack(files, top, source.time)
+    extra = json.loads(source.files[f"formats/{args.format}/bricsen.json"][0])
+    digest = hashlib.sha256(archive).hexdigest()
+    manifest_text = block.write(args.format, version, source.commit, digest, json.loads(claims), extra)
+    out = {f"{top}.tar.gz": archive, f"{top}.claims.json": claims, "block.yaml": manifest_text.encode()}
     args.outdir.mkdir(parents=True, exist_ok=True)
     for file, content in out.items():
         (args.outdir / file).write_bytes(content)

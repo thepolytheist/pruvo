@@ -38,24 +38,29 @@ HTML gets a claims file when its parser is proven.
 
 ### 2. A release for each format
 
-`.github/workflows/release.yml` publishes one format at a time, as the tag `json-v0.1.0`, with three files:
+`.github/workflows/release.yml` publishes one format at a time, as the tag `json-v0.1.0`, with four files:
 
 | File | What it is |
 |---|---|
 | `pruvo-json-0.1.0.tar.gz` | The source of the parser, its spec and what they need, as a Cargo workspace of its own |
 | `pruvo-json-0.1.0.claims.json` | The claims file |
-| `pruvo-json-0.1.0.sha256` | The digests of both |
+| `block.yaml` | Its manifest for the [Bricsen](https://github.com/bricsen/bricsen) registry, from the second release on |
+| `pruvo-json-0.1.0.sha256` | The digests of the others |
 
 - **The archive can be proven again by whoever has it.** `scripts/release.py` takes the files of one commit and changes two:
   `Cargo.toml` and `Cargo.lock` name only what is in the archive. `cargo verus verify --workspace --locked` then checks every
   proof, `vstd`'s included, and the same commit always gives the same bytes.
+- **The Bricsen manifest is written, never edited.** `scripts/block.py` makes it from the claims file and
+  `formats/<format>/bricsen.json`, which has only what the registry adds: what the block is for, ids for the conditions, and
+  which function each test ran. It names the commit and the archive's digest, so it is in neither. The maintainer asked
+  for it on 2026-12-30.
 - **Every crate shares one version**, now 0.1.0. A release of any format takes the workspace's version, and a version
   is published once.
 - **Every release is marked as a pre-release** while [SECURITY.md](../../SECURITY.md) supports no version for production.
 
 ### 3. What the signature says
 
-The workflow signs both files with GitHub's artifact attestations, through Sigstore. The attestation is SLSA build
+The workflow signs these files with GitHub's artifact attestations, through Sigstore. The attestation is SLSA build
 provenance: this workflow, in this repository, built these bytes from that commit. It is the publisher's word.
 
 **It does not say that the proofs hold.** The workflow publishes only a commit of `main` on which CI passed, and CI verifies the
