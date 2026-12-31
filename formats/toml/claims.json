@@ -1,0 +1,405 @@
+{
+  "schema_version": 1,
+  "format": "toml",
+  "title": "TOML parser",
+  "maturity": "pre-release",
+  "standards": [
+    {
+      "name": "TOML 1.1.0",
+      "covers": "The whole text and its grammar, including which tables a document defines."
+    }
+  ],
+  "packages": [
+    {
+      "crate": "pruvo-toml",
+      "path": "formats/toml/parser",
+      "role": "parser",
+      "assurance": "proven"
+    },
+    {
+      "crate": "pruvo-toml-spec",
+      "path": "formats/toml/spec",
+      "role": "spec",
+      "assurance": "trusted"
+    },
+    {
+      "crate": "pruvo-core",
+      "path": "core",
+      "role": "spec",
+      "assurance": "trusted"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "toml.parse",
+      "language": "rust",
+      "crate": "pruvo-toml",
+      "path": "pruvo_toml::parse::parse",
+      "file": "formats/toml/parser/src/parse.rs",
+      "assurance": "proven",
+      "summary": "Reads bytes as one TOML document. Gives its table, the rule it breaks, or the limit on nesting.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn parse(x: &[u8], max_depth: usize) -> (r: (OutcomeX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(x@, max_depth as nat, r.0, r.1@),"
+    }
+  ],
+  "claims": [
+    {
+      "id": "toml.memory-safety",
+      "property": "memory-safety",
+      "assurance": "proven",
+      "interfaces": [
+        "toml.parse"
+      ],
+      "statement": "The crate's code has no unsafe block, and no access out of bounds.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "toml.no-panics",
+      "property": "no-panics",
+      "assurance": "proven",
+      "interfaces": [
+        "toml.parse"
+      ],
+      "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "toml.termination",
+      "property": "termination",
+      "assurance": "proven",
+      "interfaces": [
+        "toml.parse"
+      ],
+      "statement": "Every function of the crate ends on every input.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "toml.parse.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "toml.parse"
+      ],
+      "statement": "The outcome is exactly the spec's: the same value, the same rule for a rejection, or the same limit. So it accepts what the spec accepts and nothing else.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, max_depth: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, max_depth, r)\n    &&& t6_complete(x, max_depth, r)\n    &&& t7_exact(x, max_depth, r)\n    &&& t4b_work(x, steps)\n}"
+        },
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "t5_sound",
+          "text": "pub open spec fn t5_sound(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    r is Accepted ==> spec_result(x, max_depth) == outcome_view(r)\n}"
+        },
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "t6_complete",
+          "text": "pub open spec fn t6_complete(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    spec_result(x, max_depth) is Accepted ==> outcome_view(r) == spec_result(x, max_depth)\n}"
+        },
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "t7_exact",
+          "text": "pub open spec fn t7_exact(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    outcome_view(r) == spec_result(x, max_depth)\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/toml/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "toml.parse.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "toml.parse"
+      ],
+      "statement": "For an input of n bytes it takes at most 600 * (n + 1) * (lg n + 1) steps, whatever the outcome. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, max_depth: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, max_depth, r)\n    &&& t6_complete(x, max_depth, r)\n    &&& t7_exact(x, max_depth, r)\n    &&& t4b_work(x, steps)\n}"
+        },
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "t4b_work",
+          "text": "pub open spec fn t4b_work(x: Seq<u8>, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * (x.len() + 1) * (lg(x.len()) + 1)\n}"
+        },
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "PARSE_WORK_C",
+          "text": "pub const PARSE_WORK_C: u64 = 600;"
+        },
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "lg",
+          "text": "pub open spec fn lg(n: nat) -> nat\n    decreases n,\n{\n    if n <= 1 {\n        0\n    } else {\n        1 + lg(n / 2)\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/toml/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "toml.spec.one-document",
+      "property": "unambiguous-spec",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "No text writes two different documents, so the spec's answer does not depend on a choice.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/toml/parser/src/theorems.rs",
+          "name": "document_unique",
+          "text": "pub open spec fn document_unique() -> bool {\n    forall|s: Seq<u32>, d: Seq<Expression>, e: Seq<Expression>| #[trigger]\n        document_text(d)(s) && #[trigger] document_text(e)(s) ==> d == e\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/toml/parser/src/line.rs",
+        "name": "lemma_document_unique"
+      }
+    }
+  ],
+  "trusted_base": [
+    {
+      "id": "verus",
+      "kind": "tool",
+      "text": "Verus, and the Z3 solver it uses, accept only proofs that hold."
+    },
+    {
+      "id": "rustc",
+      "kind": "tool",
+      "text": "The Rust compiler, and Verus's macros, which take the proofs out of the code before it is compiled."
+    },
+    {
+      "id": "vstd",
+      "kind": "tool",
+      "text": "Verus's standard library, with what it assumes about Rust's own."
+    },
+    {
+      "id": "spec",
+      "kind": "spec",
+      "text": "The spec says what TOML 1.1.0 says. No proof can show that. People and tests check it.",
+      "files": [
+        "formats/toml/spec/src/*.rs"
+      ]
+    },
+    {
+      "id": "shared-spec",
+      "kind": "spec",
+      "text": "The definitions that the formats' specs share.",
+      "files": [
+        "core/src/grammar.rs",
+        "core/src/utf8.rs"
+      ]
+    },
+    {
+      "id": "views",
+      "kind": "spec",
+      "text": "The functions that say which outcome of the spec a Rust result stands for.",
+      "files": [
+        "formats/toml/parser/src/result.rs"
+      ]
+    },
+    {
+      "id": "statements",
+      "kind": "spec",
+      "text": "The theorem statements say what this file says in words.",
+      "files": [
+        "formats/toml/parser/src/*theorems.rs"
+      ]
+    },
+    {
+      "id": "step-count",
+      "kind": "review",
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does."
+    },
+    {
+      "id": "memory",
+      "kind": "environment",
+      "text": "The memory allocator is correct. Running out of memory ends the process."
+    }
+  ],
+  "limits": [
+    {
+      "id": "deep-values-overflow-on-drop",
+      "kind": "hazard",
+      "text": "Freeing a parsed value recurses as deep as it nests, and Rust ends the process if the stack overflows. A nesting of 1,000,000 overflowed an 8 MiB stack, and one of 10,000 did not.",
+      "caller_must": "Pass a small max_depth, such as 128."
+    },
+    {
+      "id": "toml-1-0",
+      "kind": "scope",
+      "text": "TOML 1.0.0 is not covered. Some texts that 1.1.0 accepts are not TOML 1.0.0."
+    },
+    {
+      "id": "byte-order-mark-rejected",
+      "kind": "behavior",
+      "text": "A leading byte order mark is rejected."
+    },
+    {
+      "id": "second-60-accepted",
+      "kind": "behavior",
+      "text": "Second 60 is accepted in any date or time, since telling a leap second takes a table."
+    },
+    {
+      "id": "line-ends-kept",
+      "kind": "behavior",
+      "text": "Line ends in a multi-line string stay as they are written, LF or CRLF."
+    },
+    {
+      "id": "text-is-code-points",
+      "kind": "behavior",
+      "text": "Text and numbers are vectors of Unicode code points (Vec<u32>), and numbers keep their text. Nothing converts them to machine types.",
+      "caller_must": "Convert numbers and strings, and handle values that do not fit."
+    },
+    {
+      "id": "no-other-interfaces",
+      "kind": "missing",
+      "text": "There is no C interface, command line, serde support, streaming or writer for TOML."
+    },
+    {
+      "id": "steps-are-not-time",
+      "kind": "unproven",
+      "text": "The bounds on work count steps. Their constants are loose and say nothing about seconds."
+    },
+    {
+      "id": "no-side-channel-claims",
+      "kind": "unproven",
+      "text": "Nothing is claimed about timing or other side channels."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "toml.conformance-suite",
+      "kind": "conformance-suite",
+      "text": "toml-test's list for TOML 1.1.0: its 218 valid files give the expected values, and its 502 invalid ones are rejected.",
+      "in_ci": true,
+      "files": [
+        "formats/toml/parser/tests/suite.rs"
+      ]
+    },
+    {
+      "id": "toml.differential-fuzzing",
+      "kind": "differential-fuzzing",
+      "text": "6,779,426 texts against tomli, toml-rs, toml++ and BurntSushi/toml on 2026-12-27, with no unexplained difference.",
+      "in_ci": false,
+      "files": [
+        "formats/toml/fuzz/README.md"
+      ]
+    },
+    {
+      "id": "toml.traceability",
+      "kind": "traceability",
+      "text": "Each rule of the standard, the function that encodes it and its rule ID.",
+      "in_ci": false,
+      "files": [
+        "formats/toml/docs/traceability.md"
+      ]
+    },
+    {
+      "id": "toml.ledger",
+      "kind": "ledger",
+      "text": "Each known difference from the test suite or another parser, with its cause.",
+      "in_ci": false,
+      "files": [
+        "formats/toml/ledger/*.md"
+      ]
+    }
+  ],
+  "spec_review": {
+    "maintainer": "not-recorded",
+    "independent": false,
+    "text": "The maintainer merged the spec and approved the ledger. The pull request that added the spec (#283) asks for a check of each definition against the standard, and does not record that it was done."
+  },
+  "reproduce": {
+    "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
+    "directory": "The top of the unpacked release archive, or of a checkout of the repository",
+    "steps": [
+      {
+        "id": "install-verus",
+        "run": "scripts/install-verus.sh && export PATH=\"$PWD/.verus/verus-x86-linux:$PATH\"",
+        "checks": "The Verus archive has the digest in toolchain."
+      },
+      {
+        "id": "crate-checks",
+        "run": "scripts/check-parser.sh formats/toml/parser/src",
+        "checks": "The parser has no unsafe code, no assumption that skips a proof, and no call that can panic by design."
+      },
+      {
+        "id": "proofs",
+        "run": "cargo verus verify --workspace --locked",
+        "checks": "Every proof holds, those of vstd included."
+      }
+    ]
+  },
+  "toolchain": {
+    "verus": "0.2026.11.27.bfffda9",
+    "verus_archive_sha256": "ecb3f50d1324d0beb00cb7b05d79f67e9993f7f1e7ca9fdd685f0d9382320bf4",
+    "z3": "4.16.0",
+    "vstd_commit": "bfffda99218c0bf236937175f2acd69ba9219096",
+    "rust": "1.100.0"
+  }
+}

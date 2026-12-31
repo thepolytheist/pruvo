@@ -1,0 +1,506 @@
+{
+  "schema_version": 1,
+  "format": "json",
+  "title": "JSON parser, with a strict check for I-JSON",
+  "maturity": "pre-release",
+  "standards": [
+    {
+      "name": "RFC 8259",
+      "covers": "The whole grammar, as published, and what each text stands for."
+    },
+    {
+      "name": "RFC 7493 (I-JSON)",
+      "covers": "The MUST rules on names and strings, sections 2.1 and 2.3."
+    }
+  ],
+  "packages": [
+    {
+      "crate": "pruvo-json",
+      "path": "formats/json/parser",
+      "role": "parser",
+      "assurance": "proven"
+    },
+    {
+      "crate": "pruvo-json-spec",
+      "path": "formats/json/spec",
+      "role": "spec",
+      "assurance": "trusted"
+    },
+    {
+      "crate": "pruvo-core",
+      "path": "core",
+      "role": "spec",
+      "assurance": "trusted"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "json.parse",
+      "language": "rust",
+      "crate": "pruvo-json",
+      "path": "pruvo_json::parse::parse",
+      "file": "formats/json/parser/src/parse.rs",
+      "assurance": "proven",
+      "summary": "Reads bytes as one JSON text. Gives its value, the rule it breaks, or the limit on nesting.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn parse(x: &[u8], max_depth: usize) -> (r: (OutcomeX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(x@, max_depth as nat, r.0, r.1@),"
+    },
+    {
+      "id": "json.strict",
+      "language": "rust",
+      "crate": "pruvo-json",
+      "path": "pruvo_json::strict::strict",
+      "file": "formats/json/parser/src/strict.rs",
+      "assurance": "proven",
+      "summary": "Gives the first I-JSON rule that a parsed value breaks, or none.",
+      "preconditions": [],
+      "signature": "pub fn strict(v: &ValueX) -> (r: (Option<StrictRule>, Ghost<nat>))\n    ensures\n        strict_contract(view(*v), r.0, r.1@),"
+    }
+  ],
+  "claims": [
+    {
+      "id": "json.memory-safety",
+      "property": "memory-safety",
+      "assurance": "proven",
+      "interfaces": [
+        "json.parse",
+        "json.strict"
+      ],
+      "statement": "The crate's code has no unsafe block, and no access out of bounds.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "json.no-panics",
+      "property": "no-panics",
+      "assurance": "proven",
+      "interfaces": [
+        "json.parse",
+        "json.strict"
+      ],
+      "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "json.termination",
+      "property": "termination",
+      "assurance": "proven",
+      "interfaces": [
+        "json.parse",
+        "json.strict"
+      ],
+      "statement": "Every function of the crate ends on every input.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "json.parse.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "json.parse"
+      ],
+      "statement": "The outcome is exactly the spec's: the same value, the same rule for a rejection, or the same limit. So it accepts what the spec accepts and nothing else.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, max_depth: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, max_depth, r)\n    &&& t6_complete(x, max_depth, r)\n    &&& t7_exact(x, max_depth, r)\n    &&& t4b_work(x, steps)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "t5_sound",
+          "text": "pub open spec fn t5_sound(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    r is Accepted ==> spec_result(x, max_depth) == outcome_view(r)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "t6_complete",
+          "text": "pub open spec fn t6_complete(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    spec_result(x, max_depth) is Accepted ==> outcome_view(r) == spec_result(x, max_depth)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "t7_exact",
+          "text": "pub open spec fn t7_exact(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    outcome_view(r) == spec_result(x, max_depth)\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/json/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "json.parse.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "json.parse"
+      ],
+      "statement": "For an input of n bytes it takes at most 16 * (n + 1) steps, whatever the outcome. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, max_depth: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, max_depth, r)\n    &&& t6_complete(x, max_depth, r)\n    &&& t7_exact(x, max_depth, r)\n    &&& t4b_work(x, steps)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "t4b_work",
+          "text": "pub open spec fn t4b_work(x: Seq<u8>, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * (x.len() + 1)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "PARSE_WORK_C",
+          "text": "pub const PARSE_WORK_C: u64 = 16;"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/json/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "json.strict.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "json.strict"
+      ],
+      "statement": "It names the first strict rule that the value breaks: a repeated name in an object, a lone surrogate, or a noncharacter. It gives none exactly when the value breaks none.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "strict_contract",
+          "text": "pub open spec fn strict_contract(v: Value, r: Option<StrictRule>, steps: nat) -> bool {\n    &&& r == strict_violation(v)\n    &&& strict_work(v, steps)\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/json/parser/src/strict.rs",
+        "name": "strict"
+      }
+    },
+    {
+      "id": "json.strict.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "json.strict"
+      ],
+      "statement": "For a value of size N it takes at most 16 * N * (lg N + 1) steps.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "views",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "strict_contract",
+          "text": "pub open spec fn strict_contract(v: Value, r: Option<StrictRule>, steps: nat) -> bool {\n    &&& r == strict_violation(v)\n    &&& strict_work(v, steps)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "strict_work",
+          "text": "pub open spec fn strict_work(v: Value, steps: nat) -> bool {\n    steps <= STRICT_WORK_C as nat * size(v) * (lg(size(v)) + 1)\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "STRICT_WORK_C",
+          "text": "pub const STRICT_WORK_C: u64 = 16;"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "size",
+          "text": "pub open spec fn size(v: Value) -> nat\n    decreases v,\n{\n    match v {\n        Value::Number(t) => 1 + t.len(),\n        Value::String(c) => 1 + c.len(),\n        Value::Array(vs) => 1 + values_size(vs),\n        Value::Object(ms) => 1 + members_size(ms),\n        _ => 1,\n    }\n}"
+        },
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "lg",
+          "text": "pub open spec fn lg(n: nat) -> nat\n    decreases n,\n{\n    if n <= 1 {\n        0\n    } else {\n        1 + lg(n / 2)\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/json/parser/src/strict.rs",
+        "name": "strict"
+      }
+    },
+    {
+      "id": "json.spec.one-value",
+      "property": "unambiguous-spec",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "No text stands for two different values, so the spec's answer does not depend on a choice.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/json/parser/src/theorems.rs",
+          "name": "value_unique",
+          "text": "pub open spec fn value_unique() -> bool {\n    forall|s: Seq<u32>, v: Value, w: Value| #[trigger]\n        pruvo_json_spec::value::json_text_of(v)(s) && #[trigger] pruvo_json_spec::value::json_text_of(w)(s) ==> v == w\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/json/parser/src/unique.rs",
+        "name": "lemma_value_unique"
+      }
+    }
+  ],
+  "trusted_base": [
+    {
+      "id": "verus",
+      "kind": "tool",
+      "text": "Verus, and the Z3 solver it uses, accept only proofs that hold."
+    },
+    {
+      "id": "rustc",
+      "kind": "tool",
+      "text": "The Rust compiler, and Verus's macros, which take the proofs out of the code before it is compiled."
+    },
+    {
+      "id": "vstd",
+      "kind": "tool",
+      "text": "Verus's standard library, with what it assumes about Rust's own."
+    },
+    {
+      "id": "spec",
+      "kind": "spec",
+      "text": "The spec says what RFC 8259 and RFC 7493 says. No proof can show that. People and tests check it.",
+      "files": [
+        "formats/json/spec/src/*.rs"
+      ]
+    },
+    {
+      "id": "shared-spec",
+      "kind": "spec",
+      "text": "The definitions that the formats' specs share.",
+      "files": [
+        "core/src/grammar.rs",
+        "core/src/utf8.rs"
+      ]
+    },
+    {
+      "id": "views",
+      "kind": "spec",
+      "text": "The functions that say which outcome of the spec a Rust result stands for.",
+      "files": [
+        "formats/json/parser/src/result.rs"
+      ]
+    },
+    {
+      "id": "statements",
+      "kind": "spec",
+      "text": "The theorem statements say what this file says in words.",
+      "files": [
+        "formats/json/parser/src/*theorems.rs"
+      ]
+    },
+    {
+      "id": "step-count",
+      "kind": "review",
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does."
+    },
+    {
+      "id": "memory",
+      "kind": "environment",
+      "text": "The memory allocator is correct. Running out of memory ends the process."
+    }
+  ],
+  "limits": [
+    {
+      "id": "deep-values-overflow-on-drop",
+      "kind": "hazard",
+      "text": "Freeing a parsed value recurses as deep as it nests, and Rust ends the process if the stack overflows. A nesting of 1,000,000 overflowed an 8 MiB stack, and one of 10,000 did not.",
+      "caller_must": "Pass a small max_depth, such as 128."
+    },
+    {
+      "id": "repeated-names-accepted",
+      "kind": "behavior",
+      "text": "parse accepts an object that repeats a name, as the RFC allows, and keeps every member.",
+      "caller_must": "Call strict to reject such a text."
+    },
+    {
+      "id": "lone-surrogates-accepted",
+      "kind": "behavior",
+      "text": "parse accepts an escape such as \\uD800 that is no character by itself.",
+      "caller_must": "Call strict to reject such a text."
+    },
+    {
+      "id": "byte-order-mark-rejected",
+      "kind": "behavior",
+      "text": "A leading byte order mark is rejected."
+    },
+    {
+      "id": "text-is-code-points",
+      "kind": "behavior",
+      "text": "Text and numbers are vectors of Unicode code points (Vec<u32>), and numbers keep their text. Nothing converts them to machine types.",
+      "caller_must": "Convert numbers and strings, and handle values that do not fit."
+    },
+    {
+      "id": "numbers-are-not-checked",
+      "kind": "scope",
+      "text": "strict does not check I-JSON's advice on the range and precision of numbers (RFC 7493 section 2.2)."
+    },
+    {
+      "id": "no-extensions",
+      "kind": "scope",
+      "text": "Comments, trailing commas, JSON Lines and JSON Schema are not covered."
+    },
+    {
+      "id": "no-other-interfaces",
+      "kind": "missing",
+      "text": "There is no C interface, command line, serde support, streaming or writer for JSON."
+    },
+    {
+      "id": "steps-are-not-time",
+      "kind": "unproven",
+      "text": "The bounds on work count steps. Their constants are loose and say nothing about seconds."
+    },
+    {
+      "id": "no-side-channel-claims",
+      "kind": "unproven",
+      "text": "Nothing is claimed about timing or other side channels."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "json.conformance-suite",
+      "kind": "conformance-suite",
+      "text": "JSONTestSuite: its 95 valid texts are accepted and its 188 invalid ones rejected. Each of the 35 that the RFC leaves open has a recorded outcome.",
+      "in_ci": true,
+      "files": [
+        "formats/json/parser/tests/suite.rs"
+      ]
+    },
+    {
+      "id": "json.differential-fuzzing",
+      "kind": "differential-fuzzing",
+      "text": "7,025,981 texts against yyjson, RapidJSON and Python's json on 2026-12-27, with no unexplained difference.",
+      "in_ci": false,
+      "files": [
+        "formats/json/fuzz/README.md"
+      ]
+    },
+    {
+      "id": "json.traceability",
+      "kind": "traceability",
+      "text": "Each rule of the standard, the function that encodes it and its rule ID.",
+      "in_ci": false,
+      "files": [
+        "formats/json/docs/traceability.md"
+      ]
+    },
+    {
+      "id": "json.ledger",
+      "kind": "ledger",
+      "text": "Each known difference from the test suite or another parser, with its cause.",
+      "in_ci": false,
+      "files": [
+        "formats/json/ledger/*.md"
+      ]
+    }
+  ],
+  "spec_review": {
+    "maintainer": "not-recorded",
+    "independent": false,
+    "text": "The maintainer merged the spec and approved the ledger. The pull request that added the spec (#266) does not record a check of each definition against the RFC."
+  },
+  "reproduce": {
+    "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
+    "directory": "The top of the unpacked release archive, or of a checkout of the repository",
+    "steps": [
+      {
+        "id": "install-verus",
+        "run": "scripts/install-verus.sh && export PATH=\"$PWD/.verus/verus-x86-linux:$PATH\"",
+        "checks": "The Verus archive has the digest in toolchain."
+      },
+      {
+        "id": "crate-checks",
+        "run": "scripts/check-parser.sh formats/json/parser/src",
+        "checks": "The parser has no unsafe code, no assumption that skips a proof, and no call that can panic by design."
+      },
+      {
+        "id": "proofs",
+        "run": "cargo verus verify --workspace --locked",
+        "checks": "Every proof holds, those of vstd included."
+      }
+    ]
+  },
+  "toolchain": {
+    "verus": "0.2026.11.27.bfffda9",
+    "verus_archive_sha256": "ecb3f50d1324d0beb00cb7b05d79f67e9993f7f1e7ca9fdd685f0d9382320bf4",
+    "z3": "4.16.0",
+    "vstd_commit": "bfffda99218c0bf236937175f2acd69ba9219096",
+    "rust": "1.100.0"
+  }
+}

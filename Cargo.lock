@@ -77,21 +77,21 @@ dependencies = [
 
 [[package]]
 name = "pruvo"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-xml-spec",
 ]
 
 [[package]]
 name = "pruvo-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "vstd",
 ]
 
 [[package]]
 name = "pruvo-html"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-html-spec",
  "vstd",
@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-html-spec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "vstd",
@@ -107,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-json"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "pruvo-json-spec",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-json-spec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "vstd",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-toml"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "pruvo-json",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-toml-spec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "vstd",
@@ -142,7 +142,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-xml-spec",
  "vstd",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-cli"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "mimalloc",
  "pruvo-xml-ffi-core",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-ffi"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "mimalloc",
  "pruvo-xml",
@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-ffi-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "mimalloc",
  "pruvo-xml",
@@ -178,14 +178,14 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-oracle"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-xml-spec",
 ]
 
 [[package]]
 name = "pruvo-xml-preload"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-xml",
  "pruvo-xml-ffi-core",
@@ -194,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-spec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "vstd",
@@ -202,7 +202,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-yaml"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "pruvo-json",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-yaml-spec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pruvo-core",
  "vstd",
