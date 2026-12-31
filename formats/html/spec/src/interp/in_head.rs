@@ -303,6 +303,7 @@ pub proof fn lemma_end_template(b: Builder, tag: Tag)
         settled_mode(b.mode),
     ensures
         after(b, end_template(b, tag), Token::EndTag(tag)),
+        end_template(b, tag).again is None,
 {
     let t = Token::EndTag(tag);
     lemma_ready_root(b);
@@ -1164,6 +1165,8 @@ pub proof fn lemma_text(b: Builder, t: Token)
         t is Character || t is EndTag || t is EndOfFile,
     ensures
         after(b, text(b, t), t),
+        t is Character ==> text(b, t).again is None,
+        !(t is Character) ==> !(text(b, t).mode is Text),
 {
     lemma_ready_root(b);
     if let Token::Character(c) = t {

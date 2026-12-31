@@ -411,6 +411,7 @@ proof fn t_characters(b: Builder, t: Token)
         ready(b),
         table_mode(b.mode),
         t is Character,
+        b.current_is(names(seq!["table", "tbody", "template", "tfoot", "thead", "tr"])),
     ensures
         after(
             b,
@@ -424,6 +425,11 @@ proof fn t_characters(b: Builder, t: Token)
         t,
     );
     assert(kinds(c) == kinds(b));
+    if b.open.len() == 1 {
+        class_is();
+        set_table_tbody_template_6();
+        assert(kinds(b)[0] == class_of(b.nodes, b.open[0]));
+    }
 }
 
 /// The start tags that "in table body" and "in row" handle themselves.
@@ -563,7 +569,9 @@ pub proof fn lemma_in_table(b: Builder, t: Token)
     }
     match t {
         Token::Character(_) => {
-            t_characters(b, t);
+            if b.current_is(names(seq!["table", "tbody", "template", "tfoot", "thead", "tr"])) {
+                t_characters(b, t);
+            }
             t_otherwise(b, t);
         },
         Token::Comment(_) => lemma_misc_after(b, t),
@@ -594,6 +602,7 @@ pub proof fn lemma_template_end(b: Builder, tag: Tag)
         tag.name == str("template"),
     ensures
         after(b, in_head(b, Token::EndTag(tag)), Token::EndTag(tag)),
+        in_head(b, Token::EndTag(tag)).again is None,
 {
     lemma_names();
     class_is();

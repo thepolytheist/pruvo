@@ -313,7 +313,7 @@ pub open spec fn mode_fits(b: Builder) -> bool {
             b.head,
         ) && html_last(b) && plain(s.last()),
         Mode::InTableText => calm(s) && (b.original_mode is InTable || b.original_mode is InTableBody
-            || b.original_mode is InRow),
+            || b.original_mode is InRow) && html_last(b) && b.open.len() > 1,
         m => fit(m, s, b.head),
     }
 }

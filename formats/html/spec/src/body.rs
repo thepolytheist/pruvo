@@ -5,7 +5,9 @@
 #[cfg(verus_only)]
 use crate::adoption::{adoption_agency, any_other_end_tag};
 #[cfg(verus_only)]
-use crate::builder::{Builder, Form, Mode, Scope, among, bare, head_elements, special, token_value};
+use crate::builder::{
+    Builder, Form, Mode, Scope, among, bare, head_elements, special, token_value,
+};
 #[cfg(verus_only)]
 use crate::chars::space;
 #[cfg(verus_only)]

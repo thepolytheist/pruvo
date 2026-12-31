@@ -2,7 +2,9 @@
 //! sections 3 and 4): the tokenizer and the tree builder as one machine.
 
 #[cfg(verus_only)]
-use crate::after::{after_after_body, after_after_frameset, after_body, after_frameset, in_frameset};
+use crate::after::{
+    after_after_body, after_after_frameset, after_body, after_frameset, in_frameset,
+};
 #[cfg(verus_only)]
 use crate::body::in_body;
 #[cfg(verus_only)]

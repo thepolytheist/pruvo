@@ -238,7 +238,7 @@ pub proof fn lemma_same_stack(b: Builder, c: Builder, t: Token)
     ensures
         after(b, c, t),
 {
-    if b.mode is Text {
+    if b.mode is Text || b.mode is InTableText {
         assert(b.nodes.element(b.open.last()) is Some);
         assert(kind(c.nodes, b.open.last()) == kind(b.nodes, b.open.last()));
     }
@@ -260,7 +260,7 @@ pub proof fn lemma_refit(b: Builder, c: Builder)
     requires
         ready(b),
         suits(b, c),
-        calm_mode(b.mode) || b.mode is InTableText,
+        calm_mode(b.mode),
     ensures
         mode_fits(c),
         ready(c),
@@ -282,7 +282,7 @@ pub proof fn lemma_keeps_after(b: Builder, c: Builder, t: Token)
     requires
         ready(b),
         suits(b, c),
-        calm_mode(b.mode) || b.mode is InTableText,
+        calm_mode(b.mode),
         !(t is EndOfFile),
     ensures
         after(b, c, t),
