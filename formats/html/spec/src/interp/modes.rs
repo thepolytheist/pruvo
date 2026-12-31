@@ -24,11 +24,17 @@ pub open spec fn head_ok(b: Builder) -> bool {
     b.head matches Some(h) ==> class_of(b.nodes, h) is Head
 }
 
+/// The form element pointer points to an ordinary element of the tree, if to any.
+pub open spec fn form_ok(b: Builder) -> bool {
+    b.form matches Form::Element(f) ==> f < b.nodes.at.len() && plain(class_of(b.nodes, f))
+}
+
 /// What holds before the tree builder processes a token.
 pub open spec fn ready(b: Builder) -> bool {
     &&& good(b)
     &&& mode_fits(b)
     &&& head_ok(b)
+    &&& form_ok(b)
     &&& b.again is None
 }
 
@@ -153,6 +159,7 @@ pub open spec fn after(b: Builder, c: Builder, t: Token) -> bool {
     &&& mode_fits(c)
     &&& grows(b.nodes, c.nodes)
     &&& c.head == b.head || head_ok(c)
+    &&& c.form == b.form || form_ok(c)
     &&& c.context == b.context
     &&& switched(b, c, t)
     &&& c.mode is Text && !(b.mode is Text) ==> t is StartTag && c.again is None && text_state(
@@ -239,23 +246,38 @@ pub open spec fn calm_mode(m: Mode) -> bool {
     settled_mode(m) && !(m is InHead || m is InHeadNoscript)
 }
 
+/// `c` comes after `b` in an ordinary mode, and still has what the mode needs.
+pub open spec fn suits(b: Builder, c: Builder) -> bool {
+    stays(b, c) && (b.mode is InCell && cell(kinds(b)) ==> cell(kinds(c)))
+}
+
 /// An ordinary change keeps what such a mode needs.
 pub proof fn lemma_refit(b: Builder, c: Builder)
     requires
         ready(b),
-        keeps(b, c),
+        suits(b, c),
         calm_mode(b.mode) || b.mode is InTableText,
     ensures
         mode_fits(c),
+        ready(c),
 {
     lemma_no_template(kinds(b));
     lemma_no_template(kinds(c));
+    if let Some(h) = b.head {
+        assert(b.nodes.element(h) is Some);
+        assert(kind(c.nodes, h) == kind(b.nodes, h));
+        lemma_kind_class(b.nodes, c.nodes, h);
+    }
+    if let Form::Element(f) = b.form {
+        assert(kind(c.nodes, f) == kind(b.nodes, f));
+        lemma_kind_class(b.nodes, c.nodes, f);
+    }
 }
 
 pub proof fn lemma_keeps_after(b: Builder, c: Builder, t: Token)
     requires
         ready(b),
-        keeps(b, c),
+        suits(b, c),
         calm_mode(b.mode) || b.mode is InTableText,
         !(t is EndOfFile),
     ensures
@@ -264,10 +286,83 @@ pub proof fn lemma_keeps_after(b: Builder, c: Builder, t: Token)
     lemma_refit(b, c);
 }
 
+/// An ordinary change and then a mode's step, which does not hand on the token.
+pub proof fn lemma_then(b: Builder, c: Builder, d: Builder, t: Token)
+    requires
+        ready(b),
+        stays(b, c),
+        after(c, d, t),
+        d.again is None,
+    ensures
+        after(b, d, t),
+{
+    lemma_grows_trans(b.nodes, c.nodes, d.nodes);
+}
+
 /// What `reset_from` goes past.
 spec fn passed(b: Builder, n: nat) -> bool {
     forall|i: int|
-        n <= i < b.open.len() ==> kinds(b)[i] is Other || #[trigger] kinds(b)[i] is Noscript
+        n <= i < b.open.len() ==> kinds(b)[i] is Other || kinds(b)[i] is Implied || #[trigger] kinds(b)[i] is Noscript
+}
+
+/// The class of the node that `reset_from` looks at.
+spec fn reset_class(b: Builder, n: nat) -> Class {
+    let node = if n == 1 && b.context is Some {
+        b.context
+    } else {
+        b.nodes.element(b.open[n - 1])
+    };
+    match node {
+        Some(e) if e.namespace == Namespace::Html => class(e.name),
+        _ => Class::Other,
+    }
+}
+
+/// What `reset_from` does at one node, by its class.
+proof fn lemma_reset_step(b: Builder, n: nat) -> (k: Class)
+    requires
+        1 <= n <= b.open.len(),
+        b.nodes.element(b.open[n - 1]) is Some,
+    ensures
+        k == reset_class(b, n),
+        ({
+            let c = b.reset_from(n);
+            let last = n == 1;
+            match k {
+                Class::Template => b.template_modes.len() > 0 ==> c == b.switch(b.template_modes.last()),
+                Class::Html => c == b.switch(
+                    if b.head is None {
+                        Mode::BeforeHead
+                    } else {
+                        Mode::AfterHead
+                    },
+                ),
+                Class::Frameset => c == b.switch(Mode::InFrameset),
+                Class::Table => c == b.switch(Mode::InTable),
+                Class::Head if !last => c == b.switch(Mode::InHead),
+                Class::Cell if !last => c == b.switch(Mode::InCell),
+                _ => {
+                    ||| c == b.switch(c.mode) && (c.mode is InRow || c.mode is InTableBody
+                        || c.mode is InCaption || c.mode is InColumnGroup || c.mode is InBody)
+                    ||| !last && c == b.reset_from((n - 1) as nat)
+                },
+            }
+        }),
+{
+    class_is();
+    lemma_names();
+    set_td_th();
+    set_tr();
+    set_tbody_thead_tfoot();
+    set_caption();
+    set_colgroup();
+    set_table();
+    set_template();
+    set_head();
+    set_body();
+    set_frameset();
+    set_html();
+    reset_class(b, n)
 }
 
 proof fn lemma_reset_from(b: Builder, n: nat)
@@ -291,41 +386,22 @@ proof fn lemma_reset_from(b: Builder, n: nat)
     let s = kinds(b);
     let last = n == 1;
     assert(b.nodes.element(b.open[n - 1]) is Some);
-    let e = if last && b.context is Some {
-        b.context->Some_0
-    } else {
-        b.nodes.element(b.open[n - 1])->Some_0
-    };
+    let k = lemma_reset_step(b, n);
     let c = b.reset_from(n);
-    class_is();
-    lemma_names();
-    set_td_th();
-    set_tr();
-    set_tbody_thead_tfoot();
-    set_caption();
-    set_colgroup();
-    set_table();
-    set_template();
-    set_head();
-    set_body();
-    set_frameset();
-    set_html();
     assert(!(b.context is Some && last) ==> s[n - 1] == class_of(b.nodes, b.open[n - 1]));
     assert(calm(s) || s[n - 1] is Head);
     assert(s[n - 1] is Head ==> n == b.open.len()) by {
         if s[n - 1] is Head && n < b.open.len() {
             assert(head_then(s, n - 1));
-            assert(s[n as int] is Other || s[n as int] is Noscript);
+            assert(plain(s[n as int]));
         }
     }
-    let k = if e.namespace == Namespace::Html {
-        class(e.name)
-    } else {
-        Class::Other
-    };
     if (k is Template) {
         if last && b.context is Some {
-            assert(in_template_context(b));
+            assert(in_template_context(b)) by {
+                class_is();
+                set_template();
+            }
         } else {
             lemma_templates_prefix(s, 0);
             assert(b.template_modes.len() > 0);
@@ -341,7 +417,7 @@ proof fn lemma_reset_from(b: Builder, n: nat)
         assert(no_template(s)) by {
             assert forall|i: int| 0 <= i < s.len() implies !(#[trigger] s[i] is Template) by {
                 if i > 0 {
-                    assert(s[i] is Other || s[i] is Noscript);
+                    assert(plain(s[i]));
                 }
             }
         }
@@ -349,7 +425,7 @@ proof fn lemma_reset_from(b: Builder, n: nat)
         assert(no_template(s)) by {
             assert forall|i: int| 0 <= i < s.len() implies !(#[trigger] s[i] is Template) by {
                 if i >= n {
-                    assert(s[i] is Other || s[i] is Noscript);
+                    assert(plain(s[i]));
                 } else if last {
                 } else {
                     assert(s[n - 1] is Frameset);
@@ -359,11 +435,11 @@ proof fn lemma_reset_from(b: Builder, n: nat)
     } else if k is Cell && !last {
         assert(cell_at(s, n - 1)) by {
             assert forall|j: int| n - 1 < j < s.len() implies !ends_table_scope(#[trigger] s[j]) by {
-                assert(s[j] is Other || s[j] is Noscript);
+                assert(plain(s[j]));
             }
         }
-    } else if !last && !(k is Head) && !(k is Table) && b.reset_from(n) == b.reset_from((n - 1) as nat) {
-        assert(k is Other || k is Noscript);
+    } else if !last && !(k is Head) && !(k is Table) && c == b.reset_from((n - 1) as nat) {
+        assert(plain(k));
         lemma_reset_from(b, (n - 1) as nat);
     }
 }

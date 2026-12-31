@@ -325,7 +325,7 @@ pub open spec fn html_last(b: Builder) -> bool {
 }
 
 pub open spec fn plain(c: Class) -> bool {
-    c is Other || c is Noscript
+    c is Other || c is Noscript || c is Implied
 }
 
 /// A mode that the stack of template insertion modes can hold.
@@ -395,7 +395,6 @@ pub open spec fn rest(b: Builder, c: Builder) -> bool {
         frameset_ok: c.frameset_ok,
         acknowledged: c.acknowledged,
         unsupported: c.unsupported,
-        form: c.form,
         skip_newline: c.skip_newline,
         foster_parenting: c.foster_parenting,
         table_characters: c.table_characters,
@@ -733,7 +732,7 @@ pub proof fn lemma_ends_scope(s: Scope, e: Element)
 /// Elements of these classes are special.
 pub proof fn lemma_special(e: Element)
     ensures
-        e.namespace == Namespace::Html && !(class(e.name) is Other) ==> special(e),
+        e.namespace == Namespace::Html && !(class(e.name) is Other || class(e.name) is Implied) ==> special(e),
 {
     class_is();
     set_address_applet_area_83();
@@ -974,13 +973,71 @@ pub proof fn lemma_implied(b: Builder, except: Seq<Seq<u32>>) -> (k: int)
 {
     let k = lemma_pop_while(b, implied(), except);
     set_dd_dt_li_10();
-    assert forall|j: int| k <= j < b.open.len() implies #[trigger] kinds(b)[j] is Other by {
+    assert forall|j: int| k <= j < b.open.len() implies #[trigger] kinds(b)[j] is Implied by {
         assert(b.nodes.is_html(b.open[j], implied()));
     }
     if k == 0 {
-        assert(kinds(b)[0] is Other);
+        assert(kinds(b)[0] is Implied);
     }
     lemma_cut_calm(b, b.implied_end_tags(except), k);
+    k
+}
+
+/// Generates implied end tags and closes an element that the stack has in the scope `s`, for all the
+/// ways in which the standard says that. `d` is the builder in between, with an error or without.
+pub proof fn lemma_close_between(
+    b: Builder,
+    set: Seq<Seq<u32>>,
+    except: Seq<Seq<u32>>,
+    d: Builder,
+    s: Scope,
+) -> (k: int)
+    requires
+        good(b),
+        calm(kinds(b)),
+        b.has(set, s),
+        d == (Builder { errors: d.errors, ..b.implied_end_tags(except) }),
+        forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)) || class(x) is Cell,
+        forall|x: Seq<u32>|
+            #![trigger class(x)]
+            set.contains(x) && class(x) is Implied ==> except.contains(x),
+    ensures
+        1 <= k < b.open.len(),
+        cut(b, d.pop_until(set), k),
+        stays(b, d.pop_until(set)),
+        b.nodes.is_html(b.open[k], set),
+        !(s is Table) && (forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)))
+            ==> keeps(b, d.pop_until(set)),
+        no_template(kinds(b)) ==> no_template(kinds(d.pop_until(set))),
+        forall|j: int| k < j < b.open.len() ==> !b.nodes.is_html(#[trigger] b.open[j], set),
+{
+    let k = lemma_has(b, b.open.len(), set, s);
+    let i = lemma_implied(b, except);
+    set_dd_dt_li_10();
+    let e = b.nodes.element(b.open[k])->Some_0;
+    assert(set.contains(e.name));
+    assert(plain(class(e.name)) || class(e.name) is Cell);
+    assert(kinds(b)[k] == class(e.name));
+    if i <= k {
+        assert(b.nodes.is_html(b.open[k], implied()));
+        assert(!b.nodes.is_html(b.open[k], except));
+        assert(implied().contains(e.name));
+        assert(false);
+    }
+    assert forall|j: int| k < j < d.open.len() implies !d.nodes.is_html(#[trigger] d.open[j], set) by {
+        assert(d.open[j] == b.open[j]);
+    }
+    lemma_pop_until(d, set, k);
+    let r = d.pop_until(set);
+    assert(d.open.subrange(0, k) =~= b.open.subrange(0, k));
+    assert(cut(b, r, k));
+    assert forall|j: int| k <= j < b.open.len() implies !(#[trigger] kinds(b)[j] is Template) && (!(
+    s is Table) && plain(class(e.name)) ==> !(kinds(b)[j] is Cell)) by {
+        if j > k {
+            assert(!b.nodes.is_html(b.open[j], set));
+        }
+    }
+    lemma_cut_calm(b, r, k);
     k
 }
 
@@ -998,7 +1055,7 @@ pub proof fn lemma_close_element(
         forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)) || class(x) is Cell,
         forall|x: Seq<u32>|
             #![trigger class(x)]
-            set.contains(x) && implied().contains(x) ==> except.contains(x),
+            set.contains(x) && class(x) is Implied ==> except.contains(x),
     ensures
         1 <= k < b.open.len(),
         cut(b, b.close_element(set, except), k),
@@ -1007,36 +1064,9 @@ pub proof fn lemma_close_element(
         !(s is Table) && (forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)))
             ==> keeps(b, b.close_element(set, except)),
         no_template(kinds(b)) ==> no_template(kinds(b.close_element(set, except))),
+        forall|j: int| k < j < b.open.len() ==> !b.nodes.is_html(#[trigger] b.open[j], set),
 {
-    let k = lemma_has(b, b.open.len(), set, s);
-    let i = lemma_implied(b, except);
-    let c = b.implied_end_tags(except);
-    let e = b.nodes.element(b.open[k])->Some_0;
-    assert(set.contains(e.name));
-    assert(plain(class(e.name)) || class(e.name) is Cell);
-    assert(kinds(b)[k] == class(e.name));
-    if i <= k {
-        assert(b.nodes.is_html(b.open[k], implied()));
-        assert(!b.nodes.is_html(b.open[k], except));
-        assert(implied().contains(e.name));
-        assert(false);
-    }
-    let d = c.expect_current(set);
-    assert forall|j: int| k < j < d.open.len() implies !d.nodes.is_html(#[trigger] d.open[j], set) by {
-        assert(d.open[j] == b.open[j]);
-    }
-    lemma_pop_until(d, set, k);
-    let r = b.close_element(set, except);
-    assert(d.open.subrange(0, k) =~= b.open.subrange(0, k));
-    assert(cut(b, r, k));
-    assert forall|j: int| k <= j < b.open.len() implies !(#[trigger] kinds(b)[j] is Template) && (!(
-    s is Table) && plain(class(e.name)) ==> !(kinds(b)[j] is Cell)) by {
-        if j > k {
-            assert(!b.nodes.is_html(b.open[j], set));
-        }
-    }
-    lemma_cut_calm(b, r, k);
-    k
+    lemma_close_between(b, set, except, b.implied_end_tags(except).expect_current(set), s)
 }
 
 /// "Pop … until" an element "has been popped", where the stack has it in the scope `s`.

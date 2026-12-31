@@ -19,6 +19,8 @@ pub enum Class {
     Cell,
     Table,
     Noscript,
+    /// An element whose end tag is implied.
+    Implied,
     Other,
 }
 
@@ -38,6 +40,8 @@ pub closed spec fn class(x: Seq<u32>) -> Class {
         Class::Table
     } else if x == str("noscript") {
         Class::Noscript
+    } else if x == str("dd") || x == str("dt") || x == str("li") || x == str("optgroup") || x == str("option") || x == str("p") || x == str("rb") || x == str("rp") || x == str("rt") || x == str("rtc") {
+        Class::Implied
     } else {
         Class::Other
     }
@@ -53,6 +57,16 @@ proof fn lemma_classes_differ()
         class(str("th")) is Cell,
         class(str("table")) is Table,
         class(str("noscript")) is Noscript,
+        class(str("dd")) is Implied,
+        class(str("dt")) is Implied,
+        class(str("li")) is Implied,
+        class(str("optgroup")) is Implied,
+        class(str("option")) is Implied,
+        class(str("p")) is Implied,
+        class(str("rb")) is Implied,
+        class(str("rp")) is Implied,
+        class(str("rt")) is Implied,
+        class(str("rtc")) is Implied,
 {
     reveal_strlit("html");
     assert(str("html").len() == 4);
@@ -70,11 +84,61 @@ proof fn lemma_classes_differ()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     assert(str("head")[1] != str("html")[1]);
     assert(str("frameset")[0] != str("template")[0]);
     assert(str("frameset")[0] != str("noscript")[0]);
+    assert(str("frameset")[0] != str("optgroup")[0]);
     assert(str("td")[1] != str("th")[1]);
     assert(str("noscript")[0] != str("template")[0]);
+    assert(str("noscript")[0] != str("optgroup")[0]);
+    assert(str("dd")[0] != str("td")[0]);
+    assert(str("dd")[0] != str("th")[0]);
+    assert(str("dd")[1] != str("dt")[1]);
+    assert(str("dd")[0] != str("li")[0]);
+    assert(str("dd")[0] != str("rb")[0]);
+    assert(str("dd")[0] != str("rp")[0]);
+    assert(str("dd")[0] != str("rt")[0]);
+    assert(str("dt")[0] != str("td")[0]);
+    assert(str("dt")[0] != str("th")[0]);
+    assert(str("dt")[0] != str("li")[0]);
+    assert(str("dt")[0] != str("rb")[0]);
+    assert(str("dt")[0] != str("rp")[0]);
+    assert(str("dt")[0] != str("rt")[0]);
+    assert(str("li")[0] != str("td")[0]);
+    assert(str("li")[0] != str("th")[0]);
+    assert(str("li")[0] != str("rb")[0]);
+    assert(str("li")[0] != str("rp")[0]);
+    assert(str("li")[0] != str("rt")[0]);
+    assert(str("optgroup")[0] != str("template")[0]);
+    assert(str("rb")[0] != str("td")[0]);
+    assert(str("rb")[0] != str("th")[0]);
+    assert(str("rb")[1] != str("rp")[1]);
+    assert(str("rb")[1] != str("rt")[1]);
+    assert(str("rp")[0] != str("td")[0]);
+    assert(str("rp")[0] != str("th")[0]);
+    assert(str("rp")[1] != str("rt")[1]);
+    assert(str("rt")[0] != str("td")[0]);
+    assert(str("rt")[0] != str("th")[0]);
 }
 
 proof fn lemma_name_0()
@@ -97,8 +161,29 @@ proof fn lemma_name_0()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("a");
     assert(str("a").len() == 1);
+    assert(str("a")[0] != str("p")[0]);
 }
 
 proof fn lemma_name_1()
@@ -121,6 +206,26 @@ proof fn lemma_name_1()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("address");
     assert(str("address").len() == 7);
 }
@@ -145,6 +250,26 @@ proof fn lemma_name_2()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("annotation-xml");
     assert(str("annotation-xml").len() == 14);
 }
@@ -169,8 +294,29 @@ proof fn lemma_name_3()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("applet");
     assert(str("applet").len() == 6);
+    assert(str("applet")[0] != str("option")[0]);
 }
 
 proof fn lemma_name_4()
@@ -193,6 +339,26 @@ proof fn lemma_name_4()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("area");
     assert(str("area").len() == 4);
     assert(str("area")[0] != str("html")[0]);
@@ -219,6 +385,26 @@ proof fn lemma_name_5()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("article");
     assert(str("article").len() == 7);
 }
@@ -243,6 +429,26 @@ proof fn lemma_name_6()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("aside");
     assert(str("aside").len() == 5);
     assert(str("aside")[0] != str("table")[0]);
@@ -268,8 +474,29 @@ proof fn lemma_name_7()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("b");
     assert(str("b").len() == 1);
+    assert(str("b")[0] != str("p")[0]);
 }
 
 proof fn lemma_name_8()
@@ -292,6 +519,26 @@ proof fn lemma_name_8()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("base");
     assert(str("base").len() == 4);
     assert(str("base")[0] != str("html")[0]);
@@ -318,11 +565,32 @@ proof fn lemma_name_9()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("basefont");
     assert(str("basefont").len() == 8);
     assert(str("basefont")[0] != str("template")[0]);
     assert(str("basefont")[0] != str("frameset")[0]);
     assert(str("basefont")[0] != str("noscript")[0]);
+    assert(str("basefont")[0] != str("optgroup")[0]);
 }
 
 proof fn lemma_name_10()
@@ -345,6 +613,26 @@ proof fn lemma_name_10()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("bgsound");
     assert(str("bgsound").len() == 7);
 }
@@ -369,8 +657,29 @@ proof fn lemma_name_11()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("big");
     assert(str("big").len() == 3);
+    assert(str("big")[0] != str("rtc")[0]);
 }
 
 proof fn lemma_name_12()
@@ -393,6 +702,26 @@ proof fn lemma_name_12()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("blockquote");
     assert(str("blockquote").len() == 10);
 }
@@ -417,6 +746,26 @@ proof fn lemma_name_13()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("body");
     assert(str("body").len() == 4);
     assert(str("body")[0] != str("html")[0]);
@@ -443,10 +792,36 @@ proof fn lemma_name_14()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("br");
     assert(str("br").len() == 2);
     assert(str("br")[0] != str("td")[0]);
     assert(str("br")[0] != str("th")[0]);
+    assert(str("br")[0] != str("dd")[0]);
+    assert(str("br")[0] != str("dt")[0]);
+    assert(str("br")[0] != str("li")[0]);
+    assert(str("br")[0] != str("rb")[0]);
+    assert(str("br")[0] != str("rp")[0]);
+    assert(str("br")[0] != str("rt")[0]);
 }
 
 proof fn lemma_name_15()
@@ -469,8 +844,29 @@ proof fn lemma_name_15()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("button");
     assert(str("button").len() == 6);
+    assert(str("button")[0] != str("option")[0]);
 }
 
 proof fn lemma_name_16()
@@ -493,6 +889,26 @@ proof fn lemma_name_16()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("caption");
     assert(str("caption").len() == 7);
 }
@@ -517,8 +933,29 @@ proof fn lemma_name_17()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("center");
     assert(str("center").len() == 6);
+    assert(str("center")[0] != str("option")[0]);
 }
 
 proof fn lemma_name_18()
@@ -541,6 +978,26 @@ proof fn lemma_name_18()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("code");
     assert(str("code").len() == 4);
     assert(str("code")[0] != str("html")[0]);
@@ -567,8 +1024,29 @@ proof fn lemma_name_19()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("col");
     assert(str("col").len() == 3);
+    assert(str("col")[0] != str("rtc")[0]);
 }
 
 proof fn lemma_name_20()
@@ -591,11 +1069,32 @@ proof fn lemma_name_20()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("colgroup");
     assert(str("colgroup").len() == 8);
     assert(str("colgroup")[0] != str("template")[0]);
     assert(str("colgroup")[0] != str("frameset")[0]);
     assert(str("colgroup")[0] != str("noscript")[0]);
+    assert(str("colgroup")[0] != str("optgroup")[0]);
 }
 
 proof fn lemma_name_21()
@@ -618,38 +1117,32 @@ proof fn lemma_name_21()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("color");
     assert(str("color").len() == 5);
     assert(str("color")[0] != str("table")[0]);
 }
 
 proof fn lemma_name_22()
-    ensures
-        class(str("dd")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
-    reveal_strlit("dd");
-    assert(str("dd").len() == 2);
-    assert(str("dd")[0] != str("td")[0]);
-    assert(str("dd")[0] != str("th")[0]);
-}
-
-proof fn lemma_name_23()
     ensures
         class(str("desc")) is Other,
 {
@@ -669,13 +1162,33 @@ proof fn lemma_name_23()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("desc");
     assert(str("desc").len() == 4);
     assert(str("desc")[0] != str("html")[0]);
     assert(str("desc")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_24()
+proof fn lemma_name_23()
     ensures
         class(str("details")) is Other,
 {
@@ -695,11 +1208,31 @@ proof fn lemma_name_24()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("details");
     assert(str("details").len() == 7);
 }
 
-proof fn lemma_name_25()
+proof fn lemma_name_24()
     ensures
         class(str("dialog")) is Other,
 {
@@ -719,11 +1252,32 @@ proof fn lemma_name_25()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("dialog");
     assert(str("dialog").len() == 6);
+    assert(str("dialog")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_26()
+proof fn lemma_name_25()
     ensures
         class(str("dir")) is Other,
 {
@@ -743,11 +1297,32 @@ proof fn lemma_name_26()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("dir");
     assert(str("dir").len() == 3);
+    assert(str("dir")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_27()
+proof fn lemma_name_26()
     ensures
         class(str("div")) is Other,
 {
@@ -767,11 +1342,32 @@ proof fn lemma_name_27()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("div");
     assert(str("div").len() == 3);
+    assert(str("div")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_28()
+proof fn lemma_name_27()
     ensures
         class(str("dl")) is Other,
 {
@@ -791,39 +1387,39 @@ proof fn lemma_name_28()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("dl");
     assert(str("dl").len() == 2);
     assert(str("dl")[0] != str("td")[0]);
     assert(str("dl")[0] != str("th")[0]);
+    assert(str("dl")[1] != str("dd")[1]);
+    assert(str("dl")[1] != str("dt")[1]);
+    assert(str("dl")[0] != str("li")[0]);
+    assert(str("dl")[0] != str("rb")[0]);
+    assert(str("dl")[0] != str("rp")[0]);
+    assert(str("dl")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_29()
-    ensures
-        class(str("dt")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
-    reveal_strlit("dt");
-    assert(str("dt").len() == 2);
-    assert(str("dt")[0] != str("td")[0]);
-    assert(str("dt")[0] != str("th")[0]);
-}
-
-proof fn lemma_name_30()
+proof fn lemma_name_28()
     ensures
         class(str("em")) is Other,
 {
@@ -843,13 +1439,39 @@ proof fn lemma_name_30()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("em");
     assert(str("em").len() == 2);
     assert(str("em")[0] != str("td")[0]);
     assert(str("em")[0] != str("th")[0]);
+    assert(str("em")[0] != str("dd")[0]);
+    assert(str("em")[0] != str("dt")[0]);
+    assert(str("em")[0] != str("li")[0]);
+    assert(str("em")[0] != str("rb")[0]);
+    assert(str("em")[0] != str("rp")[0]);
+    assert(str("em")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_31()
+proof fn lemma_name_29()
     ensures
         class(str("embed")) is Other,
 {
@@ -869,12 +1491,32 @@ proof fn lemma_name_31()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("embed");
     assert(str("embed").len() == 5);
     assert(str("embed")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_32()
+proof fn lemma_name_30()
     ensures
         class(str("face")) is Other,
 {
@@ -894,13 +1536,33 @@ proof fn lemma_name_32()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("face");
     assert(str("face").len() == 4);
     assert(str("face")[0] != str("html")[0]);
     assert(str("face")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_33()
+proof fn lemma_name_31()
     ensures
         class(str("fieldset")) is Other,
 {
@@ -920,14 +1582,35 @@ proof fn lemma_name_33()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("fieldset");
     assert(str("fieldset").len() == 8);
     assert(str("fieldset")[0] != str("template")[0]);
     assert(str("fieldset")[1] != str("frameset")[1]);
     assert(str("fieldset")[0] != str("noscript")[0]);
+    assert(str("fieldset")[0] != str("optgroup")[0]);
 }
 
-proof fn lemma_name_34()
+proof fn lemma_name_32()
     ensures
         class(str("figcaption")) is Other,
 {
@@ -947,11 +1630,31 @@ proof fn lemma_name_34()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("figcaption");
     assert(str("figcaption").len() == 10);
 }
 
-proof fn lemma_name_35()
+proof fn lemma_name_33()
     ensures
         class(str("figure")) is Other,
 {
@@ -971,11 +1674,32 @@ proof fn lemma_name_35()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("figure");
     assert(str("figure").len() == 6);
+    assert(str("figure")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_36()
+proof fn lemma_name_34()
     ensures
         class(str("font")) is Other,
 {
@@ -995,13 +1719,33 @@ proof fn lemma_name_36()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("font");
     assert(str("font").len() == 4);
     assert(str("font")[0] != str("html")[0]);
     assert(str("font")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_37()
+proof fn lemma_name_35()
     ensures
         class(str("footer")) is Other,
 {
@@ -1021,11 +1765,32 @@ proof fn lemma_name_37()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("footer");
     assert(str("footer").len() == 6);
+    assert(str("footer")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_38()
+proof fn lemma_name_36()
     ensures
         class(str("foreignObject")) is Other,
 {
@@ -1045,11 +1810,31 @@ proof fn lemma_name_38()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("foreignObject");
     assert(str("foreignObject").len() == 13);
 }
 
-proof fn lemma_name_39()
+proof fn lemma_name_37()
     ensures
         class(str("form")) is Other,
 {
@@ -1069,13 +1854,33 @@ proof fn lemma_name_39()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("form");
     assert(str("form").len() == 4);
     assert(str("form")[0] != str("html")[0]);
     assert(str("form")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_40()
+proof fn lemma_name_38()
     ensures
         class(str("frame")) is Other,
 {
@@ -1095,12 +1900,32 @@ proof fn lemma_name_40()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("frame");
     assert(str("frame").len() == 5);
     assert(str("frame")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_41()
+proof fn lemma_name_39()
     ensures
         class(str("h1")) is Other,
 {
@@ -1120,13 +1945,39 @@ proof fn lemma_name_41()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("h1");
     assert(str("h1").len() == 2);
     assert(str("h1")[0] != str("td")[0]);
     assert(str("h1")[0] != str("th")[0]);
+    assert(str("h1")[0] != str("dd")[0]);
+    assert(str("h1")[0] != str("dt")[0]);
+    assert(str("h1")[0] != str("li")[0]);
+    assert(str("h1")[0] != str("rb")[0]);
+    assert(str("h1")[0] != str("rp")[0]);
+    assert(str("h1")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_42()
+proof fn lemma_name_40()
     ensures
         class(str("h2")) is Other,
 {
@@ -1146,13 +1997,39 @@ proof fn lemma_name_42()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("h2");
     assert(str("h2").len() == 2);
     assert(str("h2")[0] != str("td")[0]);
     assert(str("h2")[0] != str("th")[0]);
+    assert(str("h2")[0] != str("dd")[0]);
+    assert(str("h2")[0] != str("dt")[0]);
+    assert(str("h2")[0] != str("li")[0]);
+    assert(str("h2")[0] != str("rb")[0]);
+    assert(str("h2")[0] != str("rp")[0]);
+    assert(str("h2")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_43()
+proof fn lemma_name_41()
     ensures
         class(str("h3")) is Other,
 {
@@ -1172,13 +2049,39 @@ proof fn lemma_name_43()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("h3");
     assert(str("h3").len() == 2);
     assert(str("h3")[0] != str("td")[0]);
     assert(str("h3")[0] != str("th")[0]);
+    assert(str("h3")[0] != str("dd")[0]);
+    assert(str("h3")[0] != str("dt")[0]);
+    assert(str("h3")[0] != str("li")[0]);
+    assert(str("h3")[0] != str("rb")[0]);
+    assert(str("h3")[0] != str("rp")[0]);
+    assert(str("h3")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_44()
+proof fn lemma_name_42()
     ensures
         class(str("h4")) is Other,
 {
@@ -1198,13 +2101,39 @@ proof fn lemma_name_44()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("h4");
     assert(str("h4").len() == 2);
     assert(str("h4")[0] != str("td")[0]);
     assert(str("h4")[0] != str("th")[0]);
+    assert(str("h4")[0] != str("dd")[0]);
+    assert(str("h4")[0] != str("dt")[0]);
+    assert(str("h4")[0] != str("li")[0]);
+    assert(str("h4")[0] != str("rb")[0]);
+    assert(str("h4")[0] != str("rp")[0]);
+    assert(str("h4")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_45()
+proof fn lemma_name_43()
     ensures
         class(str("h5")) is Other,
 {
@@ -1224,13 +2153,39 @@ proof fn lemma_name_45()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("h5");
     assert(str("h5").len() == 2);
     assert(str("h5")[0] != str("td")[0]);
     assert(str("h5")[0] != str("th")[0]);
+    assert(str("h5")[0] != str("dd")[0]);
+    assert(str("h5")[0] != str("dt")[0]);
+    assert(str("h5")[0] != str("li")[0]);
+    assert(str("h5")[0] != str("rb")[0]);
+    assert(str("h5")[0] != str("rp")[0]);
+    assert(str("h5")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_46()
+proof fn lemma_name_44()
     ensures
         class(str("h6")) is Other,
 {
@@ -1250,13 +2205,39 @@ proof fn lemma_name_46()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("h6");
     assert(str("h6").len() == 2);
     assert(str("h6")[0] != str("td")[0]);
     assert(str("h6")[0] != str("th")[0]);
+    assert(str("h6")[0] != str("dd")[0]);
+    assert(str("h6")[0] != str("dt")[0]);
+    assert(str("h6")[0] != str("li")[0]);
+    assert(str("h6")[0] != str("rb")[0]);
+    assert(str("h6")[0] != str("rp")[0]);
+    assert(str("h6")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_47()
+proof fn lemma_name_45()
     ensures
         class(str("header")) is Other,
 {
@@ -1276,11 +2257,32 @@ proof fn lemma_name_47()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("header");
     assert(str("header").len() == 6);
+    assert(str("header")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_48()
+proof fn lemma_name_46()
     ensures
         class(str("hgroup")) is Other,
 {
@@ -1300,11 +2302,32 @@ proof fn lemma_name_48()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("hgroup");
     assert(str("hgroup").len() == 6);
+    assert(str("hgroup")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_49()
+proof fn lemma_name_47()
     ensures
         class(str("hr")) is Other,
 {
@@ -1324,13 +2347,39 @@ proof fn lemma_name_49()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("hr");
     assert(str("hr").len() == 2);
     assert(str("hr")[0] != str("td")[0]);
     assert(str("hr")[0] != str("th")[0]);
+    assert(str("hr")[0] != str("dd")[0]);
+    assert(str("hr")[0] != str("dt")[0]);
+    assert(str("hr")[0] != str("li")[0]);
+    assert(str("hr")[0] != str("rb")[0]);
+    assert(str("hr")[0] != str("rp")[0]);
+    assert(str("hr")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_50()
+proof fn lemma_name_48()
     ensures
         class(str("i")) is Other,
 {
@@ -1350,11 +2399,32 @@ proof fn lemma_name_50()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("i");
     assert(str("i").len() == 1);
+    assert(str("i")[0] != str("p")[0]);
 }
 
-proof fn lemma_name_51()
+proof fn lemma_name_49()
     ensures
         class(str("iframe")) is Other,
 {
@@ -1374,11 +2444,32 @@ proof fn lemma_name_51()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("iframe");
     assert(str("iframe").len() == 6);
+    assert(str("iframe")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_52()
+proof fn lemma_name_50()
     ensures
         class(str("image")) is Other,
 {
@@ -1398,12 +2489,32 @@ proof fn lemma_name_52()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("image");
     assert(str("image").len() == 5);
     assert(str("image")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_53()
+proof fn lemma_name_51()
     ensures
         class(str("img")) is Other,
 {
@@ -1423,11 +2534,32 @@ proof fn lemma_name_53()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("img");
     assert(str("img").len() == 3);
+    assert(str("img")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_54()
+proof fn lemma_name_52()
     ensures
         class(str("input")) is Other,
 {
@@ -1447,12 +2579,32 @@ proof fn lemma_name_54()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("input");
     assert(str("input").len() == 5);
     assert(str("input")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_55()
+proof fn lemma_name_53()
     ensures
         class(str("keygen")) is Other,
 {
@@ -1472,37 +2624,32 @@ proof fn lemma_name_55()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
-    reveal_strlit("keygen");
-    assert(str("keygen").len() == 6);
-}
-
-proof fn lemma_name_56()
-    ensures
-        class(str("li")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
     reveal_strlit("li");
     assert(str("li").len() == 2);
-    assert(str("li")[0] != str("td")[0]);
-    assert(str("li")[0] != str("th")[0]);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
+    reveal_strlit("keygen");
+    assert(str("keygen").len() == 6);
+    assert(str("keygen")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_57()
+proof fn lemma_name_54()
     ensures
         class(str("link")) is Other,
 {
@@ -1522,13 +2669,33 @@ proof fn lemma_name_57()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("link");
     assert(str("link").len() == 4);
     assert(str("link")[0] != str("html")[0]);
     assert(str("link")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_58()
+proof fn lemma_name_55()
     ensures
         class(str("listing")) is Other,
 {
@@ -1548,11 +2715,31 @@ proof fn lemma_name_58()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("listing");
     assert(str("listing").len() == 7);
 }
 
-proof fn lemma_name_59()
+proof fn lemma_name_56()
     ensures
         class(str("main")) is Other,
 {
@@ -1572,13 +2759,33 @@ proof fn lemma_name_59()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("main");
     assert(str("main").len() == 4);
     assert(str("main")[0] != str("html")[0]);
     assert(str("main")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_60()
+proof fn lemma_name_57()
     ensures
         class(str("malignmark")) is Other,
 {
@@ -1598,11 +2805,31 @@ proof fn lemma_name_60()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("malignmark");
     assert(str("malignmark").len() == 10);
 }
 
-proof fn lemma_name_61()
+proof fn lemma_name_58()
     ensures
         class(str("marquee")) is Other,
 {
@@ -1622,11 +2849,31 @@ proof fn lemma_name_61()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("marquee");
     assert(str("marquee").len() == 7);
 }
 
-proof fn lemma_name_62()
+proof fn lemma_name_59()
     ensures
         class(str("math")) is Other,
 {
@@ -1646,13 +2893,33 @@ proof fn lemma_name_62()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("math");
     assert(str("math").len() == 4);
     assert(str("math")[0] != str("html")[0]);
     assert(str("math")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_63()
+proof fn lemma_name_60()
     ensures
         class(str("menu")) is Other,
 {
@@ -1672,13 +2939,33 @@ proof fn lemma_name_63()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("menu");
     assert(str("menu").len() == 4);
     assert(str("menu")[0] != str("html")[0]);
     assert(str("menu")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_64()
+proof fn lemma_name_61()
     ensures
         class(str("meta")) is Other,
 {
@@ -1698,13 +2985,33 @@ proof fn lemma_name_64()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("meta");
     assert(str("meta").len() == 4);
     assert(str("meta")[0] != str("html")[0]);
     assert(str("meta")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_65()
+proof fn lemma_name_62()
     ensures
         class(str("mglyph")) is Other,
 {
@@ -1724,11 +3031,32 @@ proof fn lemma_name_65()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("mglyph");
     assert(str("mglyph").len() == 6);
+    assert(str("mglyph")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_66()
+proof fn lemma_name_63()
     ensures
         class(str("mi")) is Other,
 {
@@ -1748,13 +3076,39 @@ proof fn lemma_name_66()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("mi");
     assert(str("mi").len() == 2);
     assert(str("mi")[0] != str("td")[0]);
     assert(str("mi")[0] != str("th")[0]);
+    assert(str("mi")[0] != str("dd")[0]);
+    assert(str("mi")[0] != str("dt")[0]);
+    assert(str("mi")[0] != str("li")[0]);
+    assert(str("mi")[0] != str("rb")[0]);
+    assert(str("mi")[0] != str("rp")[0]);
+    assert(str("mi")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_67()
+proof fn lemma_name_64()
     ensures
         class(str("mn")) is Other,
 {
@@ -1774,13 +3128,39 @@ proof fn lemma_name_67()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("mn");
     assert(str("mn").len() == 2);
     assert(str("mn")[0] != str("td")[0]);
     assert(str("mn")[0] != str("th")[0]);
+    assert(str("mn")[0] != str("dd")[0]);
+    assert(str("mn")[0] != str("dt")[0]);
+    assert(str("mn")[0] != str("li")[0]);
+    assert(str("mn")[0] != str("rb")[0]);
+    assert(str("mn")[0] != str("rp")[0]);
+    assert(str("mn")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_68()
+proof fn lemma_name_65()
     ensures
         class(str("mo")) is Other,
 {
@@ -1800,13 +3180,39 @@ proof fn lemma_name_68()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("mo");
     assert(str("mo").len() == 2);
     assert(str("mo")[0] != str("td")[0]);
     assert(str("mo")[0] != str("th")[0]);
+    assert(str("mo")[0] != str("dd")[0]);
+    assert(str("mo")[0] != str("dt")[0]);
+    assert(str("mo")[0] != str("li")[0]);
+    assert(str("mo")[0] != str("rb")[0]);
+    assert(str("mo")[0] != str("rp")[0]);
+    assert(str("mo")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_69()
+proof fn lemma_name_66()
     ensures
         class(str("ms")) is Other,
 {
@@ -1826,13 +3232,39 @@ proof fn lemma_name_69()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("ms");
     assert(str("ms").len() == 2);
     assert(str("ms")[0] != str("td")[0]);
     assert(str("ms")[0] != str("th")[0]);
+    assert(str("ms")[0] != str("dd")[0]);
+    assert(str("ms")[0] != str("dt")[0]);
+    assert(str("ms")[0] != str("li")[0]);
+    assert(str("ms")[0] != str("rb")[0]);
+    assert(str("ms")[0] != str("rp")[0]);
+    assert(str("ms")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_70()
+proof fn lemma_name_67()
     ensures
         class(str("mtext")) is Other,
 {
@@ -1852,12 +3284,32 @@ proof fn lemma_name_70()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("mtext");
     assert(str("mtext").len() == 5);
     assert(str("mtext")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_71()
+proof fn lemma_name_68()
     ensures
         class(str("nav")) is Other,
 {
@@ -1877,11 +3329,32 @@ proof fn lemma_name_71()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("nav");
     assert(str("nav").len() == 3);
+    assert(str("nav")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_72()
+proof fn lemma_name_69()
     ensures
         class(str("nobr")) is Other,
 {
@@ -1901,13 +3374,33 @@ proof fn lemma_name_72()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("nobr");
     assert(str("nobr").len() == 4);
     assert(str("nobr")[0] != str("html")[0]);
     assert(str("nobr")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_73()
+proof fn lemma_name_70()
     ensures
         class(str("noembed")) is Other,
 {
@@ -1927,11 +3420,31 @@ proof fn lemma_name_73()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("noembed");
     assert(str("noembed").len() == 7);
 }
 
-proof fn lemma_name_74()
+proof fn lemma_name_71()
     ensures
         class(str("noframes")) is Other,
 {
@@ -1951,14 +3464,35 @@ proof fn lemma_name_74()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("noframes");
     assert(str("noframes").len() == 8);
     assert(str("noframes")[0] != str("template")[0]);
     assert(str("noframes")[0] != str("frameset")[0]);
     assert(str("noframes")[2] != str("noscript")[2]);
+    assert(str("noframes")[0] != str("optgroup")[0]);
 }
 
-proof fn lemma_name_75()
+proof fn lemma_name_72()
     ensures
         class(str("object")) is Other,
 {
@@ -1978,11 +3512,32 @@ proof fn lemma_name_75()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("object");
     assert(str("object").len() == 6);
+    assert(str("object")[1] != str("option")[1]);
 }
 
-proof fn lemma_name_76()
+proof fn lemma_name_73()
     ensures
         class(str("ol")) is Other,
 {
@@ -2002,88 +3557,39 @@ proof fn lemma_name_76()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("ol");
     assert(str("ol").len() == 2);
     assert(str("ol")[0] != str("td")[0]);
     assert(str("ol")[0] != str("th")[0]);
+    assert(str("ol")[0] != str("dd")[0]);
+    assert(str("ol")[0] != str("dt")[0]);
+    assert(str("ol")[0] != str("li")[0]);
+    assert(str("ol")[0] != str("rb")[0]);
+    assert(str("ol")[0] != str("rp")[0]);
+    assert(str("ol")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_77()
-    ensures
-        class(str("optgroup")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
-    reveal_strlit("optgroup");
-    assert(str("optgroup").len() == 8);
-    assert(str("optgroup")[0] != str("template")[0]);
-    assert(str("optgroup")[0] != str("frameset")[0]);
-    assert(str("optgroup")[0] != str("noscript")[0]);
-}
-
-proof fn lemma_name_78()
-    ensures
-        class(str("option")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
-    reveal_strlit("option");
-    assert(str("option").len() == 6);
-}
-
-proof fn lemma_name_79()
-    ensures
-        class(str("p")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
-    reveal_strlit("p");
-    assert(str("p").len() == 1);
-}
-
-proof fn lemma_name_80()
+proof fn lemma_name_74()
     ensures
         class(str("param")) is Other,
 {
@@ -2103,12 +3609,32 @@ proof fn lemma_name_80()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("param");
     assert(str("param").len() == 5);
     assert(str("param")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_81()
+proof fn lemma_name_75()
     ensures
         class(str("plaintext")) is Other,
 {
@@ -2128,11 +3654,31 @@ proof fn lemma_name_81()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("plaintext");
     assert(str("plaintext").len() == 9);
 }
 
-proof fn lemma_name_82()
+proof fn lemma_name_76()
     ensures
         class(str("pre")) is Other,
 {
@@ -2152,113 +3698,32 @@ proof fn lemma_name_82()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
-    reveal_strlit("pre");
-    assert(str("pre").len() == 3);
-}
-
-proof fn lemma_name_83()
-    ensures
-        class(str("rb")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
     reveal_strlit("rb");
     assert(str("rb").len() == 2);
-    assert(str("rb")[0] != str("td")[0]);
-    assert(str("rb")[0] != str("th")[0]);
-}
-
-proof fn lemma_name_84()
-    ensures
-        class(str("rp")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
     reveal_strlit("rp");
     assert(str("rp").len() == 2);
-    assert(str("rp")[0] != str("td")[0]);
-    assert(str("rp")[0] != str("th")[0]);
-}
-
-proof fn lemma_name_85()
-    ensures
-        class(str("rt")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
     reveal_strlit("rt");
     assert(str("rt").len() == 2);
-    assert(str("rt")[0] != str("td")[0]);
-    assert(str("rt")[0] != str("th")[0]);
-}
-
-proof fn lemma_name_86()
-    ensures
-        class(str("rtc")) is Other,
-{
-    reveal_strlit("html");
-    assert(str("html").len() == 4);
-    reveal_strlit("head");
-    assert(str("head").len() == 4);
-    reveal_strlit("template");
-    assert(str("template").len() == 8);
-    reveal_strlit("frameset");
-    assert(str("frameset").len() == 8);
-    reveal_strlit("td");
-    assert(str("td").len() == 2);
-    reveal_strlit("th");
-    assert(str("th").len() == 2);
-    reveal_strlit("table");
-    assert(str("table").len() == 5);
-    reveal_strlit("noscript");
-    assert(str("noscript").len() == 8);
     reveal_strlit("rtc");
     assert(str("rtc").len() == 3);
+    reveal_strlit("pre");
+    assert(str("pre").len() == 3);
+    assert(str("pre")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_87()
+proof fn lemma_name_77()
     ensures
         class(str("ruby")) is Other,
 {
@@ -2278,13 +3743,33 @@ proof fn lemma_name_87()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("ruby");
     assert(str("ruby").len() == 4);
     assert(str("ruby")[0] != str("html")[0]);
     assert(str("ruby")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_88()
+proof fn lemma_name_78()
     ensures
         class(str("s")) is Other,
 {
@@ -2304,11 +3789,32 @@ proof fn lemma_name_88()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("s");
     assert(str("s").len() == 1);
+    assert(str("s")[0] != str("p")[0]);
 }
 
-proof fn lemma_name_89()
+proof fn lemma_name_79()
     ensures
         class(str("script")) is Other,
 {
@@ -2328,11 +3834,32 @@ proof fn lemma_name_89()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("script");
     assert(str("script").len() == 6);
+    assert(str("script")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_90()
+proof fn lemma_name_80()
     ensures
         class(str("search")) is Other,
 {
@@ -2352,11 +3879,32 @@ proof fn lemma_name_90()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("search");
     assert(str("search").len() == 6);
+    assert(str("search")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_91()
+proof fn lemma_name_81()
     ensures
         class(str("section")) is Other,
 {
@@ -2376,11 +3924,31 @@ proof fn lemma_name_91()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("section");
     assert(str("section").len() == 7);
 }
 
-proof fn lemma_name_92()
+proof fn lemma_name_82()
     ensures
         class(str("select")) is Other,
 {
@@ -2400,11 +3968,32 @@ proof fn lemma_name_92()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("select");
     assert(str("select").len() == 6);
+    assert(str("select")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_93()
+proof fn lemma_name_83()
     ensures
         class(str("selectedcontent")) is Other,
 {
@@ -2424,11 +4013,31 @@ proof fn lemma_name_93()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("selectedcontent");
     assert(str("selectedcontent").len() == 15);
 }
 
-proof fn lemma_name_94()
+proof fn lemma_name_84()
     ensures
         class(str("size")) is Other,
 {
@@ -2448,13 +4057,33 @@ proof fn lemma_name_94()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("size");
     assert(str("size").len() == 4);
     assert(str("size")[0] != str("html")[0]);
     assert(str("size")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_95()
+proof fn lemma_name_85()
     ensures
         class(str("small")) is Other,
 {
@@ -2474,12 +4103,32 @@ proof fn lemma_name_95()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("small");
     assert(str("small").len() == 5);
     assert(str("small")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_96()
+proof fn lemma_name_86()
     ensures
         class(str("source")) is Other,
 {
@@ -2499,11 +4148,32 @@ proof fn lemma_name_96()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("source");
     assert(str("source").len() == 6);
+    assert(str("source")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_97()
+proof fn lemma_name_87()
     ensures
         class(str("span")) is Other,
 {
@@ -2523,13 +4193,33 @@ proof fn lemma_name_97()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("span");
     assert(str("span").len() == 4);
     assert(str("span")[0] != str("html")[0]);
     assert(str("span")[0] != str("head")[0]);
 }
 
-proof fn lemma_name_98()
+proof fn lemma_name_88()
     ensures
         class(str("strike")) is Other,
 {
@@ -2549,11 +4239,32 @@ proof fn lemma_name_98()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("strike");
     assert(str("strike").len() == 6);
+    assert(str("strike")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_99()
+proof fn lemma_name_89()
     ensures
         class(str("strong")) is Other,
 {
@@ -2573,11 +4284,32 @@ proof fn lemma_name_99()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("strong");
     assert(str("strong").len() == 6);
+    assert(str("strong")[0] != str("option")[0]);
 }
 
-proof fn lemma_name_100()
+proof fn lemma_name_90()
     ensures
         class(str("style")) is Other,
 {
@@ -2597,12 +4329,32 @@ proof fn lemma_name_100()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("style");
     assert(str("style").len() == 5);
     assert(str("style")[0] != str("table")[0]);
 }
 
-proof fn lemma_name_101()
+proof fn lemma_name_91()
     ensures
         class(str("sub")) is Other,
 {
@@ -2622,11 +4374,32 @@ proof fn lemma_name_101()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("sub");
     assert(str("sub").len() == 3);
+    assert(str("sub")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_102()
+proof fn lemma_name_92()
     ensures
         class(str("summary")) is Other,
 {
@@ -2646,11 +4419,31 @@ proof fn lemma_name_102()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("summary");
     assert(str("summary").len() == 7);
 }
 
-proof fn lemma_name_103()
+proof fn lemma_name_93()
     ensures
         class(str("sup")) is Other,
 {
@@ -2670,11 +4463,32 @@ proof fn lemma_name_103()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("sup");
     assert(str("sup").len() == 3);
+    assert(str("sup")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_104()
+proof fn lemma_name_94()
     ensures
         class(str("svg")) is Other,
 {
@@ -2694,11 +4508,32 @@ proof fn lemma_name_104()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("svg");
     assert(str("svg").len() == 3);
+    assert(str("svg")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_105()
+proof fn lemma_name_95()
     ensures
         class(str("tbody")) is Other,
 {
@@ -2718,12 +4553,32 @@ proof fn lemma_name_105()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("tbody");
     assert(str("tbody").len() == 5);
     assert(str("tbody")[1] != str("table")[1]);
 }
 
-proof fn lemma_name_106()
+proof fn lemma_name_96()
     ensures
         class(str("textarea")) is Other,
 {
@@ -2743,14 +4598,35 @@ proof fn lemma_name_106()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("textarea");
     assert(str("textarea").len() == 8);
     assert(str("textarea")[2] != str("template")[2]);
     assert(str("textarea")[0] != str("frameset")[0]);
     assert(str("textarea")[0] != str("noscript")[0]);
+    assert(str("textarea")[0] != str("optgroup")[0]);
 }
 
-proof fn lemma_name_107()
+proof fn lemma_name_97()
     ensures
         class(str("tfoot")) is Other,
 {
@@ -2770,12 +4646,32 @@ proof fn lemma_name_107()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("tfoot");
     assert(str("tfoot").len() == 5);
     assert(str("tfoot")[1] != str("table")[1]);
 }
 
-proof fn lemma_name_108()
+proof fn lemma_name_98()
     ensures
         class(str("thead")) is Other,
 {
@@ -2795,12 +4691,32 @@ proof fn lemma_name_108()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("thead");
     assert(str("thead").len() == 5);
     assert(str("thead")[1] != str("table")[1]);
 }
 
-proof fn lemma_name_109()
+proof fn lemma_name_99()
     ensures
         class(str("title")) is Other,
 {
@@ -2820,12 +4736,32 @@ proof fn lemma_name_109()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("title");
     assert(str("title").len() == 5);
     assert(str("title")[1] != str("table")[1]);
 }
 
-proof fn lemma_name_110()
+proof fn lemma_name_100()
     ensures
         class(str("tr")) is Other,
 {
@@ -2845,13 +4781,39 @@ proof fn lemma_name_110()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("tr");
     assert(str("tr").len() == 2);
     assert(str("tr")[1] != str("td")[1]);
     assert(str("tr")[1] != str("th")[1]);
+    assert(str("tr")[0] != str("dd")[0]);
+    assert(str("tr")[0] != str("dt")[0]);
+    assert(str("tr")[0] != str("li")[0]);
+    assert(str("tr")[0] != str("rb")[0]);
+    assert(str("tr")[0] != str("rp")[0]);
+    assert(str("tr")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_111()
+proof fn lemma_name_101()
     ensures
         class(str("track")) is Other,
 {
@@ -2871,12 +4833,32 @@ proof fn lemma_name_111()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("track");
     assert(str("track").len() == 5);
     assert(str("track")[1] != str("table")[1]);
 }
 
-proof fn lemma_name_112()
+proof fn lemma_name_102()
     ensures
         class(str("tt")) is Other,
 {
@@ -2896,13 +4878,39 @@ proof fn lemma_name_112()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("tt");
     assert(str("tt").len() == 2);
     assert(str("tt")[1] != str("td")[1]);
     assert(str("tt")[1] != str("th")[1]);
+    assert(str("tt")[0] != str("dd")[0]);
+    assert(str("tt")[0] != str("dt")[0]);
+    assert(str("tt")[0] != str("li")[0]);
+    assert(str("tt")[0] != str("rb")[0]);
+    assert(str("tt")[0] != str("rp")[0]);
+    assert(str("tt")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_113()
+proof fn lemma_name_103()
     ensures
         class(str("u")) is Other,
 {
@@ -2922,11 +4930,32 @@ proof fn lemma_name_113()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("u");
     assert(str("u").len() == 1);
+    assert(str("u")[0] != str("p")[0]);
 }
 
-proof fn lemma_name_114()
+proof fn lemma_name_104()
     ensures
         class(str("ul")) is Other,
 {
@@ -2946,13 +4975,39 @@ proof fn lemma_name_114()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("ul");
     assert(str("ul").len() == 2);
     assert(str("ul")[0] != str("td")[0]);
     assert(str("ul")[0] != str("th")[0]);
+    assert(str("ul")[0] != str("dd")[0]);
+    assert(str("ul")[0] != str("dt")[0]);
+    assert(str("ul")[0] != str("li")[0]);
+    assert(str("ul")[0] != str("rb")[0]);
+    assert(str("ul")[0] != str("rp")[0]);
+    assert(str("ul")[0] != str("rt")[0]);
 }
 
-proof fn lemma_name_115()
+proof fn lemma_name_105()
     ensures
         class(str("var")) is Other,
 {
@@ -2972,11 +5027,32 @@ proof fn lemma_name_115()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("var");
     assert(str("var").len() == 3);
+    assert(str("var")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_116()
+proof fn lemma_name_106()
     ensures
         class(str("wbr")) is Other,
 {
@@ -2996,11 +5072,32 @@ proof fn lemma_name_116()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("wbr");
     assert(str("wbr").len() == 3);
+    assert(str("wbr")[0] != str("rtc")[0]);
 }
 
-proof fn lemma_name_117()
+proof fn lemma_name_107()
     ensures
         class(str("xmp")) is Other,
 {
@@ -3020,8 +5117,29 @@ proof fn lemma_name_117()
     assert(str("table").len() == 5);
     reveal_strlit("noscript");
     assert(str("noscript").len() == 8);
+    reveal_strlit("dd");
+    assert(str("dd").len() == 2);
+    reveal_strlit("dt");
+    assert(str("dt").len() == 2);
+    reveal_strlit("li");
+    assert(str("li").len() == 2);
+    reveal_strlit("optgroup");
+    assert(str("optgroup").len() == 8);
+    reveal_strlit("option");
+    assert(str("option").len() == 6);
+    reveal_strlit("p");
+    assert(str("p").len() == 1);
+    reveal_strlit("rb");
+    assert(str("rb").len() == 2);
+    reveal_strlit("rp");
+    assert(str("rp").len() == 2);
+    reveal_strlit("rt");
+    assert(str("rt").len() == 2);
+    reveal_strlit("rtc");
+    assert(str("rtc").len() == 3);
     reveal_strlit("xmp");
     assert(str("xmp").len() == 3);
+    assert(str("xmp")[0] != str("rtc")[0]);
 }
 
 /// The class of every name in the spec.
@@ -3049,14 +5167,14 @@ pub proof fn lemma_names()
         class(str("col")) is Other,
         class(str("colgroup")) is Other,
         class(str("color")) is Other,
-        class(str("dd")) is Other,
+        class(str("dd")) is Implied,
         class(str("desc")) is Other,
         class(str("details")) is Other,
         class(str("dialog")) is Other,
         class(str("dir")) is Other,
         class(str("div")) is Other,
         class(str("dl")) is Other,
-        class(str("dt")) is Other,
+        class(str("dt")) is Implied,
         class(str("em")) is Other,
         class(str("embed")) is Other,
         class(str("face")) is Other,
@@ -3086,7 +5204,7 @@ pub proof fn lemma_names()
         class(str("img")) is Other,
         class(str("input")) is Other,
         class(str("keygen")) is Other,
-        class(str("li")) is Other,
+        class(str("li")) is Implied,
         class(str("link")) is Other,
         class(str("listing")) is Other,
         class(str("main")) is Other,
@@ -3108,16 +5226,16 @@ pub proof fn lemma_names()
         class(str("noscript")) is Noscript,
         class(str("object")) is Other,
         class(str("ol")) is Other,
-        class(str("optgroup")) is Other,
-        class(str("option")) is Other,
-        class(str("p")) is Other,
+        class(str("optgroup")) is Implied,
+        class(str("option")) is Implied,
+        class(str("p")) is Implied,
         class(str("param")) is Other,
         class(str("plaintext")) is Other,
         class(str("pre")) is Other,
-        class(str("rb")) is Other,
-        class(str("rp")) is Other,
-        class(str("rt")) is Other,
-        class(str("rtc")) is Other,
+        class(str("rb")) is Implied,
+        class(str("rp")) is Implied,
+        class(str("rt")) is Implied,
+        class(str("rtc")) is Implied,
         class(str("ruby")) is Other,
         class(str("s")) is Other,
         class(str("script")) is Other,
@@ -3263,23 +5381,13 @@ pub proof fn lemma_names()
     lemma_name_105();
     lemma_name_106();
     lemma_name_107();
-    lemma_name_108();
-    lemma_name_109();
-    lemma_name_110();
-    lemma_name_111();
-    lemma_name_112();
-    lemma_name_113();
-    lemma_name_114();
-    lemma_name_115();
-    lemma_name_116();
-    lemma_name_117();
 }
 
 /// `address` and so on.
 pub proof fn set_address_applet_area_83()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "applet", "area", "article", "aside", "base", "basefont", "bgsound", "blockquote", "body", "br", "button", "caption", "center", "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt", "embed", "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "img", "input", "keygen", "li", "link", "listing", "main", "marquee", "menu", "meta", "nav", "noembed", "noframes", "noscript", "object", "ol", "p", "param", "plaintext", "pre", "script", "search", "section", "select", "source", "style", "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title", "tr", "track", "ul", "wbr", "xmp"]).contains(x) <==> (x == str("address") || x == str("applet") || x == str("area") || x == str("article") || x == str("aside") || x == str("base") || x == str("basefont") || x == str("bgsound") || x == str("blockquote") || x == str("body") || x == str("br") || x == str("button") || x == str("caption") || x == str("center") || x == str("col") || x == str("colgroup") || x == str("dd") || x == str("details") || x == str("dir") || x == str("div") || x == str("dl") || x == str("dt") || x == str("embed") || x == str("fieldset") || x == str("figcaption") || x == str("figure") || x == str("footer") || x == str("form") || x == str("frame") || x == str("frameset") || x == str("h1") || x == str("h2") || x == str("h3") || x == str("h4") || x == str("h5") || x == str("h6") || x == str("head") || x == str("header") || x == str("hgroup") || x == str("hr") || x == str("html") || x == str("iframe") || x == str("img") || x == str("input") || x == str("keygen") || x == str("li") || x == str("link") || x == str("listing") || x == str("main") || x == str("marquee") || x == str("menu") || x == str("meta") || x == str("nav") || x == str("noembed") || x == str("noframes") || x == str("noscript") || x == str("object") || x == str("ol") || x == str("p") || x == str("param") || x == str("plaintext") || x == str("pre") || x == str("script") || x == str("search") || x == str("section") || x == str("select") || x == str("source") || x == str("style") || x == str("summary") || x == str("table") || x == str("tbody") || x == str("td") || x == str("template") || x == str("textarea") || x == str("tfoot") || x == str("th") || x == str("thead") || x == str("title") || x == str("tr") || x == str("track") || x == str("ul") || x == str("wbr") || x == str("xmp")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "applet", "area", "article", "aside", "base", "basefont", "bgsound", "blockquote", "body", "br", "button", "caption", "center", "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt", "embed", "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "img", "input", "keygen", "li", "link", "listing", "main", "marquee", "menu", "meta", "nav", "noembed", "noframes", "noscript", "object", "ol", "p", "param", "plaintext", "pre", "script", "search", "section", "select", "source", "style", "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title", "tr", "track", "ul", "wbr", "xmp"]).contains(x) ==> (class(x) is Cell || class(x) is Frameset || class(x) is Head || class(x) is Html || class(x) is Noscript || class(x) is Other || class(x) is Table || class(x) is Template),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "applet", "area", "article", "aside", "base", "basefont", "bgsound", "blockquote", "body", "br", "button", "caption", "center", "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt", "embed", "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "img", "input", "keygen", "li", "link", "listing", "main", "marquee", "menu", "meta", "nav", "noembed", "noframes", "noscript", "object", "ol", "p", "param", "plaintext", "pre", "script", "search", "section", "select", "source", "style", "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title", "tr", "track", "ul", "wbr", "xmp"]).contains(x) ==> (class(x) is Cell || class(x) is Frameset || class(x) is Head || class(x) is Html || class(x) is Implied || class(x) is Noscript || class(x) is Other || class(x) is Table || class(x) is Template),
 {
     let s = seq!["address", "applet", "area", "article", "aside", "base", "basefont", "bgsound", "blockquote", "body", "br", "button", "caption", "center", "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt", "embed", "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "img", "input", "keygen", "li", "link", "listing", "main", "marquee", "menu", "meta", "nav", "noembed", "noframes", "noscript", "object", "ol", "p", "param", "plaintext", "pre", "script", "search", "section", "select", "source", "style", "summary", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title", "tr", "track", "ul", "wbr", "xmp"];
     lemma_names();
@@ -3485,7 +5593,7 @@ pub proof fn set_html_table_template()
 pub proof fn set_dd_dt_li_10()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"]).contains(x) <==> (x == str("dd") || x == str("dt") || x == str("li") || x == str("optgroup") || x == str("option") || x == str("p") || x == str("rb") || x == str("rp") || x == str("rt") || x == str("rtc")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"];
     lemma_names();
@@ -3509,7 +5617,7 @@ pub proof fn set_dd_dt_li_10()
 pub proof fn set_caption_colgroup_dd_18()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["caption", "colgroup", "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr"]).contains(x) <==> (x == str("caption") || x == str("colgroup") || x == str("dd") || x == str("dt") || x == str("li") || x == str("optgroup") || x == str("option") || x == str("p") || x == str("rb") || x == str("rp") || x == str("rt") || x == str("rtc") || x == str("tbody") || x == str("td") || x == str("tfoot") || x == str("th") || x == str("thead") || x == str("tr")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["caption", "colgroup", "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr"]).contains(x) ==> (class(x) is Cell || class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["caption", "colgroup", "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr"]).contains(x) ==> (class(x) is Cell || class(x) is Implied || class(x) is Other),
 {
     let s = seq!["caption", "colgroup", "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr"];
     lemma_names();
@@ -3599,7 +5707,7 @@ pub proof fn set_template()
 pub proof fn set_p()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["p"]).contains(x) <==> (x == str("p")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["p"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["p"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["p"];
     lemma_names();
@@ -3938,7 +6046,7 @@ pub proof fn set_head_noscript()
 pub proof fn set_dd_dt_li_18()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr", "body", "html"]).contains(x) <==> (x == str("dd") || x == str("dt") || x == str("li") || x == str("optgroup") || x == str("option") || x == str("p") || x == str("rb") || x == str("rp") || x == str("rt") || x == str("rtc") || x == str("tbody") || x == str("td") || x == str("tfoot") || x == str("th") || x == str("thead") || x == str("tr") || x == str("body") || x == str("html")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr", "body", "html"]).contains(x) ==> (class(x) is Cell || class(x) is Html || class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr", "body", "html"]).contains(x) ==> (class(x) is Cell || class(x) is Html || class(x) is Implied || class(x) is Other),
 {
     let s = seq!["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr", "body", "html"];
     lemma_names();
@@ -3990,7 +6098,7 @@ pub proof fn set_h1_h2_h3_6()
 pub proof fn set_address_div_p()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "div", "p"]).contains(x) <==> (x == str("address") || x == str("div") || x == str("p")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "div", "p"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "div", "p"]).contains(x) ==> (class(x) is Implied || class(x) is Other),
 {
     let s = seq!["address", "div", "p"];
     lemma_names();
@@ -4022,7 +6130,7 @@ pub proof fn set_nobr()
 pub proof fn set_optgroup()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["optgroup"]).contains(x) <==> (x == str("optgroup")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["optgroup"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["optgroup"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["optgroup"];
     lemma_names();
@@ -4037,7 +6145,7 @@ pub proof fn set_optgroup()
 pub proof fn set_option()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["option"]).contains(x) <==> (x == str("option")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["option"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["option"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["option"];
     lemma_names();
@@ -4052,7 +6160,7 @@ pub proof fn set_option()
 pub proof fn set_option_optgroup()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["option", "optgroup"]).contains(x) <==> (x == str("option") || x == str("optgroup")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["option", "optgroup"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["option", "optgroup"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["option", "optgroup"];
     lemma_names();
@@ -4068,7 +6176,7 @@ pub proof fn set_option_optgroup()
 pub proof fn set_rb_rtc()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rb", "rtc"]).contains(x) <==> (x == str("rb") || x == str("rtc")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rb", "rtc"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rb", "rtc"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["rb", "rtc"];
     lemma_names();
@@ -4099,7 +6207,7 @@ pub proof fn set_ruby()
 pub proof fn set_rtc()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rtc"]).contains(x) <==> (x == str("rtc")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rtc"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rtc"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["rtc"];
     lemma_names();
@@ -4114,7 +6222,7 @@ pub proof fn set_rtc()
 pub proof fn set_rtc_ruby()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rtc", "ruby"]).contains(x) <==> (x == str("rtc") || x == str("ruby")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rtc", "ruby"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rtc", "ruby"]).contains(x) ==> (class(x) is Implied || class(x) is Other),
 {
     let s = seq!["rtc", "ruby"];
     lemma_names();
@@ -4130,7 +6238,7 @@ pub proof fn set_rtc_ruby()
 pub proof fn set_address_article_aside_25()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section", "summary", "ul"]).contains(x) <==> (x == str("address") || x == str("article") || x == str("aside") || x == str("blockquote") || x == str("center") || x == str("details") || x == str("dialog") || x == str("dir") || x == str("div") || x == str("dl") || x == str("fieldset") || x == str("figcaption") || x == str("figure") || x == str("footer") || x == str("header") || x == str("hgroup") || x == str("main") || x == str("menu") || x == str("nav") || x == str("ol") || x == str("p") || x == str("search") || x == str("section") || x == str("summary") || x == str("ul")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section", "summary", "ul"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section", "summary", "ul"]).contains(x) ==> (class(x) is Implied || class(x) is Other),
 {
     let s = seq!["address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure", "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p", "search", "section", "summary", "ul"];
     lemma_names();
@@ -4185,7 +6293,7 @@ pub proof fn set_pre_listing()
 pub proof fn set_li()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["li"]).contains(x) <==> (x == str("li")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["li"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["li"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["li"];
     lemma_names();
@@ -4200,7 +6308,7 @@ pub proof fn set_li()
 pub proof fn set_dd_dt()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt"]).contains(x) <==> (x == str("dd") || x == str("dt")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["dd", "dt"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["dd", "dt"];
     lemma_names();
@@ -4296,7 +6404,7 @@ pub proof fn set_param_source_track()
 pub proof fn set_rb_rtc_rp_4()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rb", "rtc", "rp", "rt"]).contains(x) <==> (x == str("rb") || x == str("rtc") || x == str("rp") || x == str("rt")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rb", "rtc", "rp", "rt"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["rb", "rtc", "rp", "rt"]).contains(x) ==> (class(x) is Implied),
 {
     let s = seq!["rb", "rtc", "rp", "rt"];
     lemma_names();
@@ -4775,7 +6883,7 @@ pub proof fn set_color_face_size()
 pub proof fn set_b_big_blockquote_44()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var"]).contains(x) <==> (x == str("b") || x == str("big") || x == str("blockquote") || x == str("body") || x == str("br") || x == str("center") || x == str("code") || x == str("dd") || x == str("div") || x == str("dl") || x == str("dt") || x == str("em") || x == str("embed") || x == str("h1") || x == str("h2") || x == str("h3") || x == str("h4") || x == str("h5") || x == str("h6") || x == str("head") || x == str("hr") || x == str("i") || x == str("img") || x == str("li") || x == str("listing") || x == str("menu") || x == str("meta") || x == str("nobr") || x == str("ol") || x == str("p") || x == str("pre") || x == str("ruby") || x == str("s") || x == str("small") || x == str("span") || x == str("strong") || x == str("strike") || x == str("sub") || x == str("sup") || x == str("table") || x == str("tt") || x == str("u") || x == str("ul") || x == str("var")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var"]).contains(x) ==> (class(x) is Head || class(x) is Other || class(x) is Table),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var"]).contains(x) ==> (class(x) is Head || class(x) is Implied || class(x) is Other || class(x) is Table),
 {
     let s = seq!["b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul", "var"];
     lemma_names();
@@ -4833,7 +6941,7 @@ pub proof fn set_b_big_blockquote_44()
 pub proof fn set_br_p()
     ensures
         forall|x: Seq<u32>| #![trigger class(x)] names(seq!["br", "p"]).contains(x) <==> (x == str("br") || x == str("p")),
-        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["br", "p"]).contains(x) ==> (class(x) is Other),
+        forall|x: Seq<u32>| #![trigger class(x)] names(seq!["br", "p"]).contains(x) ==> (class(x) is Implied || class(x) is Other),
 {
     let s = seq!["br", "p"];
     lemma_names();
