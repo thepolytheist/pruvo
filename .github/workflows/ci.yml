@@ -116,12 +116,16 @@ jobs:
       # (`PRUVO_REQUIRE_YAML_SUITE`).
       - run: scripts/fetch-yaml-test-suite.sh
         continue-on-error: true
+      # html5lib-tests, for the HTML tokenizer's (`PRUVO_REQUIRE_HTML_SUITE`).
+      - run: scripts/fetch-html5lib-tests.sh
+        continue-on-error: true
       - run: cargo test --workspace --locked
         env:
           PRUVO_REQUIRE_FFI_DEPS: "1"
           PRUVO_REQUIRE_JSON_SUITE: "1"
           PRUVO_REQUIRE_TOML_SUITE: "1"
           PRUVO_REQUIRE_YAML_SUITE: "1"
+          PRUVO_REQUIRE_HTML_SUITE: "1"
 
   # Verus on main and manual runs: the whole workspace in one run, whatever changed. It runs on a
   # pull request too if the job above failed, so a broken plan verifies everything, not nothing.

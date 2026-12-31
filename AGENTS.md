@@ -23,7 +23,7 @@ within decision 0022's limits. Phase 4 is done: the C interface, the lxml demo, 
 line, the benchmarks and continuous fuzzing exist, and gate G4 is met, the 2× speed target too
 ([decision 0026](formats/xml/docs/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: its tokenizer's spec.
+profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: its tokenizer, spec and proof.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
@@ -43,7 +43,7 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 | `formats/*/fuzz/` | Each format's fuzzing (each has a README) | n/a |
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
 | `formats/yaml/spec/` (`pruvo-yaml-spec`), `formats/yaml/parser/` (`pruvo-yaml`) | The same for YAML 1.2.2, whose grammar is written with `core`'s `context.rs` and says by itself which documents a text writes; the parser's proof goes step by step over the grammar (`run.rs`, [record 0002](formats/yaml/docs/0002-theorems.md)); its loader, `load::load`, gives the values ([record 0005](formats/yaml/docs/0005-values-theorems.md)) | yes |
-| `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer, a machine with one function per state, proven total; of the parser, only the theorem statements ([record 0002](formats/html/docs/0002-theorems.md)) | yes |
+| `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer: the spec is a machine with one function per state, proven total, and the parser's states are proven to take its steps. No tree yet ([record 0002](formats/html/docs/0002-theorems.md)) | yes |
 | `formats/*/claims.json` | What is proven, trusted and limited, for programs ([decision 0034](docs/decisions/0034-claims-and-releases.md)); `docs/claims.schema.json` is its shape | checked by `scripts/claims.py` |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)). The shared ones are in `docs/`; an XML record keeps the number it had there | n/a |
 | `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`) | n/a |
@@ -67,6 +67,7 @@ scripts/fetch-xmlts.sh                  # the W3C test suite, into formats/xml/o
 scripts/fetch-jsontestsuite.sh          # JSONTestSuite, into formats/json/JSONTestSuite/
 scripts/fetch-toml-test.sh              # toml-test, into formats/toml/toml-test/
 scripts/fetch-yaml-test-suite.sh        # YAML test suite, into formats/yaml/yaml-test-suite/
+scripts/fetch-html5lib-tests.sh         # html5lib-tests, into formats/html/html5lib-tests/
 scripts/fetch-json-refs.sh              # JSON's reference parsers; also fetch-{toml,yaml}-refs.sh
 scripts/fetch-libxml2.sh                # pinned libxml2, built into formats/xml/ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,

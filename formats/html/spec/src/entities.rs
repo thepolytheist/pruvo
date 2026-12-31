@@ -12,7 +12,7 @@ verus! {
 /// there is only one.
 #[rustfmt::skip]
 #[allow(clippy::large_const_arrays)]
-const TABLE: [(&str, u32, u32); 2231] = [
+pub(crate) const TABLE: [(&str, u32, u32); 2231] = [
     ("AElig", 0x00C6, 0),
     ("AElig;", 0x00C6, 0),
     ("AMP", 0x0026, 0),
@@ -2289,6 +2289,14 @@ pub fn row_count() -> (n: usize)
         n == rows(),
 {
     TABLE.len()
+}
+
+/// What the closed definitions above say, for the proofs in `interp::names`.
+pub(crate) proof fn lemma_table(k: int)
+    ensures
+        rows() == TABLE@.len(),
+        name(k) == str(TABLE[k].0),
+{
 }
 
 /// `x` has the string `s` at `i`.
