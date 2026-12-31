@@ -98,7 +98,6 @@ pub fn by_mode(b: &mut Bld, t: &TokX, k: Known)
 fn for_html(b: &mut Bld, t: &TokX) -> (r: bool)
     requires
         old(b).inv(),
-        old(b).small_context(),
     ensures
         r == document::for_html(old(b).v(), t.v()),
         did(*old(b), *final(b), old(b).v(), 3),
@@ -134,7 +133,6 @@ pub fn dispatch(b: &mut Bld, t: &TokX, k: Known)
     requires
         known(t.v(), k),
         old(b).inv(),
-        old(b).small_context(),
         may_go(old(b).v()),
     ensures
         turned(*old(b), *final(b), document::dispatch(old(b).v(), t.v()), mode_work(old(b).v()) + 15, t.v()),

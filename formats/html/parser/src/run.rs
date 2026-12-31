@@ -1,0 +1,921 @@
+//! The run of the parser: the tokenizer takes its steps, and the tree builder takes each token as soon as
+//! there is one ([`pruvo_html_spec::document::machine`]).
+
+use crate::build::{Bld, Halt, Known};
+#[cfg(verus_only)]
+use crate::build::{Again, halt_view, halts, known, limits_view};
+use crate::modes::dispatch::dispatch;
+#[cfg(verus_only)]
+use crate::modes::dispatch::{may_go, mode_work};
+use crate::result::{TagX, TokenX};
+#[cfg(verus_only)]
+use crate::result::{token_view, tokens_view};
+use crate::tok::Tok;
+use crate::token::TokX;
+#[cfg(verus_only)]
+use crate::tokenize::left;
+use crate::tokenize::turn;
+#[cfg(verus_only)]
+use crate::tree_result::tree_view;
+use crate::tree_result::{LimitsX, TreeX};
+use crate::words::word;
+#[cfg(verus_only)]
+use pruvo_core::grammar::str;
+#[cfg(verus_only)]
+use pruvo_core::interp::machine::{lemma_done, lemma_go};
+#[cfg(verus_only)]
+use pruvo_core::machine::{Next, outcome};
+use pruvo_html_spec::builder::Builder;
+#[cfg(verus_only)]
+use pruvo_html_spec::document::{Limits, Outcome, machine, parser_step, take_token, tree_of};
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::modes::*;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::stack::*;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::total::rank;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::whole::*;
+use pruvo_html_spec::tokenizer::Token;
+#[cfg(verus_only)]
+use pruvo_html_spec::tokenizer::{Tokenizer, characters};
+#[cfg(verus_only)]
+use pruvo_html_spec::{document, outcome as tokens};
+use pruvo_html_spec::tree_errors::Kind;
+use vstd::prelude::*;
+
+verus! {
+
+/// The spec's parser that the tokenizer `k` and the tree builder `b` stand for, where the tokens `q` wait.
+pub open spec fn whole(k: Tok, b: Bld, q: Seq<Token>) -> Builder {
+    Builder { tokenizer: Tokenizer { emitted: q, ..k.v() }, ..b.v() }
+}
+
+/// What holds between two tokens.
+pub open spec fn going(x: Seq<u32>, l: Limits, k: Tok, b: Bld, q: Seq<Token>) -> bool {
+    &&& k.inv()
+    &&& !k.done
+    &&& k.v().emitted == Seq::<Token>::empty()
+    &&& b.inv()
+    &&& holds(x, whole(k, b, q))
+    &&& halts(b.v(), l) is None
+}
+
+/// The parser goes on from `v` to `w`, no further from the end.
+pub open spec fn went(x: Seq<u32>, l: Limits, v: Builder, w: Builder) -> bool {
+    &&& outcome(machine(x, l), v) == outcome(machine(x, l), w)
+    &&& w.tokenizer.pos == v.tokenizer.pos
+    &&& rank(w.tokenizer.state, w.tokenizer.next(x)) <= rank(v.tokenizer.state, v.tokenizer.next(x))
+    &&& ended(v) ==> ended(w)
+}
+
+/// What the run has after it gave some tokens to the tree builder: it stops with the spec's outcome, or it
+/// goes on.
+pub open spec fn fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>) -> bool {
+    match r {
+        Some(h) => outcome(machine(x, l), whole(k0, b0, q0)) == Some(halt_view(h, whole(k, b, seq![]))) && b.inv() && halts(
+            b.v(),
+            l,
+        ) == Some(h),
+        None => {
+            &&& going(x, l, k, b, q)
+            &&& went(x, l, whole(k0, b0, q0), whole(k, b, q))
+            &&& k0.ready() ==> k.ready()
+        },
+    }
+}
+
+/// The step of the machine, but for `broken`.
+proof fn lemma_step(x: Seq<u32>, l: Limits, b: Builder, c: Builder)
+    requires
+        !c.broken,
+        !c.tokenizer.broken,
+        c == if b.tokenizer.emitted.len() > 0 {
+            take_token(b)
+        } else {
+            Builder { tokenizer: tokens::turn(x, b.tokenizer), ..b }
+        },
+    ensures
+        match halts(c, l) {
+            Some(h) => outcome(machine(x, l), b) == Some(halt_view(h, c)),
+            None => outcome(machine(x, l), b) == outcome(machine(x, l), c) && !c.stopped,
+        },
+{
+    hide(tokens::turn);
+    hide(take_token);
+    let m = machine(x, l);
+    lemma_go(m, b);
+    lemma_done(m, b);
+    assert(m(b) == parser_step(x, l, b));
+}
+
+/// The head is not open "after head", which may put it on the stack again.
+proof fn lemma_may_go(b: Builder)
+    requires
+        ready(b),
+    ensures
+        may_go(b),
+{
+    if b.mode is AfterHead {
+        let h = b.head->Some_0;
+        assert(b.nodes.element(h) is Some);
+        if b.open.contains(h) {
+            let i = b.open.index_of(h);
+            assert(kinds(b)[i] == class_of(b.nodes, h));
+            assert(head_then(kinds(b), i));
+        }
+    }
+}
+
+/// What is known where a mode processes the first token of `w`.
+proof fn lemma_taking(x: Seq<u32>, w: Builder)
+    requires
+        holds(x, w),
+        w.tokenizer.emitted.len() > 0,
+        !(w.skip_newline && w.tokenizer.emitted[0] == Token::Character(0xA)),
+    ensures
+        may_go(taking(w)),
+        switched(taking(w), document::dispatch(taking(w), w.tokenizer.emitted[0]), w.tokenizer.emitted[0]),
+{
+    hide(document::dispatch);
+    let t = w.tokenizer.emitted[0];
+    let c = taking(w);
+    lemma_ready_same(fresh(w), c);
+    lemma_may_go(c);
+    lemma_dispatch(c, t);
+}
+
+/// `img`, as the tag that was `image`.
+fn rename(t: &mut TokX)
+    requires
+        old(t).v() is StartTag,
+    ensures
+        final(t).v() == crate::build::image(old(t).v()),
+{
+    if let TokX::StartTag(tag) = t {
+        let (name, _) = word("img");
+        tag.name = name;
+    }
+}
+
+proof fn lemma_img()
+    ensures
+        str("img") != str("font"),
+        str("img") != str("input"),
+{
+    reveal_strlit("img");
+    reveal_strlit("font");
+    reveal_strlit("input");
+    assert(str("img").len() == 3 && str("font").len() == 4 && str("input").len() == 5);
+}
+
+/// One turn of the tree builder, with the token `t`: the spec's `take_token`. The token is still there if it
+/// is to be processed again, as `img` if so.
+#[verifier::rlimit(60)]
+fn take(k: &mut Tok, b: &mut Bld, t: &TokX, what: Known, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<bool>)
+    requires
+        old(k).inv(),
+        old(k).v().emitted == Seq::<Token>::empty(),
+        old(b).inv(),
+        known(t.v(), what),
+        holds(x@, whole(*old(k), *old(b), seq![t.v()] + q@)),
+    ensures
+        final(k).inv(),
+        final(k).v().emitted == Seq::<Token>::empty(),
+        final(k).done == old(k).done,
+        old(k).ready() ==> final(k).ready(),
+        final(b).inv(),
+        take_token(whole(*old(k), *old(b), seq![t.v()] + q@)) == whole(
+            *final(k),
+            *final(b),
+            match r {
+                None => q@,
+                Some(false) => seq![t.v()] + q@,
+                Some(true) => seq![crate::build::image(t.v())] + q@,
+            },
+        ),
+        r == Some(true) ==> t.v() is StartTag,
+{
+    hide(holds);
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(Tok::v);
+    hide(document::dispatch);
+    hide(may_go);
+    hide(mode_work);
+    hide(crate::build::token_size);
+    hide(document::tell_tokenizer);
+    hide(Builder::error_if);
+    hide(switched);
+    let ghost w = whole(*k, *b, seq![t.v()] + q@);
+    let ghost c = taking(w);
+    let ghost tz = Tokenizer { emitted: q@, ..k.v() };
+    proof {
+        assert(w.tokenizer.emitted[0] == t.v());
+        assert(w.tokenizer.emitted.subrange(1, w.tokenizer.emitted.len() as int) =~= q@);
+    }
+    let skip = b.skips_newline();
+    b.begin(Ghost(tz));
+    assert(b.v() == c);
+    if skip {
+        if let TokX::Character(c) = t {
+            if *c == 0xA {
+                return None;
+            }
+        }
+    }
+    proof {
+        lemma_taking(x@, w);
+    }
+    dispatch(b, t, what);
+    take_rest(k, b, t, q, Ghost(c))
+}
+
+/// What a mode leaves of the tokenizer.
+proof fn lemma_switched(c: Builder, d: Builder, t: Token)
+    requires
+        switched(c, d, t),
+    ensures
+        d.tokenizer.emitted == c.tokenizer.emitted,
+        d.tokenizer.state == c.tokenizer.state || d.tokenizer.state is Rcdata || d.tokenizer.state is Rawtext
+            || d.tokenizer.state is ScriptData || d.tokenizer.state is Plaintext,
+{
+}
+
+proof fn lemma_told_as(d: Builder, e: bool)
+    ensures
+        ({
+            let n = d.error_if(e, Kind::NonVoidHtmlElementStartTagWithTrailingSolidus);
+            n == (Builder { errors: n.errors, ..d })
+        }),
+{
+}
+
+/// The tokenizer `k` and the tree builder `b` stand for `n`, once the tokenizer is told.
+proof fn lemma_whole_is(k: Tok, b: Bld, n: Builder, q: Seq<Token>)
+    requires
+        b.v() == (Builder { tokenizer: b.v().tokenizer, ..n }),
+        n.tokenizer.emitted == q,
+        k.v() == (Tokenizer {
+            foreign: b.v().adjusted_current() matches Some(e) && e.namespace != pruvo_html_spec::tree::Namespace::Html,
+            emitted: Seq::empty(),
+            ..n.tokenizer
+        }),
+    ensures
+        document::tell_tokenizer(n) == whole(k, b, q),
+{
+}
+
+/// What comes after a mode has processed the token `t`.
+#[verifier::rlimit(60)]
+fn take_rest(k: &mut Tok, b: &mut Bld, t: &TokX, q: Ghost<Seq<Token>>, c: Ghost<Builder>) -> (r: Option<bool>)
+    requires
+        old(k).inv(),
+        old(k).v().emitted == Seq::<Token>::empty(),
+        old(b).inv(),
+        old(b).tokenizer@ == (Tokenizer { emitted: q@, ..old(k).v() }),
+        c@.tokenizer == old(b).tokenizer@,
+        switched(c@, old(b).v(), t.v()),
+        match old(b).again {
+            Again::No => true,
+            Again::Same(u) => u@ == t.v(),
+            Again::Image(u) => t.v() is StartTag && u@ == crate::build::image(t.v()),
+        },
+    ensures
+        final(k).inv(),
+        final(k).v().emitted == Seq::<Token>::empty(),
+        final(k).done == old(k).done,
+        old(k).ready() ==> final(k).ready(),
+        final(b).inv(),
+        ({
+            let d = old(b).v();
+            document::tell_tokenizer(
+                match d.again {
+                    Some(u) => Builder {
+                        tokenizer: Tokenizer { emitted: seq![u] + d.tokenizer.emitted, ..d.tokenizer },
+                        ..d
+                    },
+                    None => d.error_if(
+                        t.v() is StartTag && t.v()->StartTag_0.self_closing && !d.acknowledged,
+                        Kind::NonVoidHtmlElementStartTagWithTrailingSolidus,
+                    ),
+                },
+            )
+        }) == whole(
+            *final(k),
+            *final(b),
+            match r {
+                None => q@,
+                Some(false) => seq![t.v()] + q@,
+                Some(true) => seq![crate::build::image(t.v())] + q@,
+            },
+        ),
+        r == Some(true) ==> t.v() is StartTag,
+{
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(Tok::v);
+    hide(whole);
+    hide(switched);
+    hide(document::tell_tokenizer);
+    hide(Builder::error_if);
+    hide(Builder::adjusted_current);
+    let ghost d = b.v();
+    let ghost k0 = k.v();
+    proof {
+        lemma_switched(c@, d, t.v());
+    }
+    let s = b.new_state();
+    let again = b.is_again();
+    if again.is_none() {
+        let open = match t {
+            TokX::StartTag(tag) => tag.self_closing,
+            _ => false,
+        };
+        let e = open && !b.is_acknowledged();
+        b.error_if(e, Kind::NonVoidHtmlElementStartTagWithTrailingSolidus);
+    }
+    let foreign = b.is_foreign();
+    k.tell(s, foreign);
+    proof {
+        let flag = t.v() is StartTag && t.v()->StartTag_0.self_closing && !d.acknowledged;
+        let n = match d.again {
+            Some(u) => Builder { tokenizer: Tokenizer { emitted: seq![u] + d.tokenizer.emitted, ..d.tokenizer }, ..d },
+            None => d.error_if(flag, Kind::NonVoidHtmlElementStartTagWithTrailingSolidus),
+        };
+        lemma_told_as(d, flag);
+        lemma_whole_is(*k, *b, n, n.tokenizer.emitted);
+    }
+    again
+}
+
+/// A turn of the tree builder in the run: `v` is where the run started, and `n` comes after `w`.
+proof fn lemma_turned(x: Seq<u32>, l: Limits, v: Builder, w: Builder, n: Builder)
+    requires
+        went(x, l, v, w),
+        holds(x, w),
+        w.tokenizer.emitted.len() > 0,
+        n == take_token(w),
+        !w.stopped,
+    ensures
+        match halts(n, l) {
+            Some(h) => outcome(machine(x, l), v) == Some(halt_view(h, n)),
+            None => holds(x, n) && went(x, l, v, n) && nearer(x, n, w) && !n.stopped,
+        },
+        n.tokenizer.pos == w.tokenizer.pos,
+        rank(n.tokenizer.state, n.tokenizer.next(x)) <= rank(w.tokenizer.state, w.tokenizer.next(x)),
+{
+    hide(holds);
+    hide(take_token);
+    hide(rank);
+    hide(closer);
+    lemma_builder_step(x, w);
+    lemma_step(x, l, w, n);
+    lemma_same_place(x, w);
+}
+
+/// The tree builder leaves the place of the tokenizer.
+proof fn lemma_same_place(x: Seq<u32>, w: Builder)
+    requires
+        holds(x, w),
+        w.tokenizer.emitted.len() > 0,
+    ensures
+        take_token(w).tokenizer.pos == w.tokenizer.pos,
+        rank(take_token(w).tokenizer.state, take_token(w).tokenizer.next(x)) <= rank(
+            w.tokenizer.state,
+            w.tokenizer.next(x),
+        ),
+{
+    hide(document::dispatch);
+    hide(holds);
+    let t = w.tokenizer.emitted[0];
+    if !(w.skip_newline && t == Token::Character(0xA)) {
+        lemma_taking(x, w);
+    }
+}
+
+/// Which tokens wait does not matter once the parser stops.
+proof fn lemma_halt(h: Halt, k: Tok, b: Bld, q: Seq<Token>)
+    ensures
+        halt_view(h, whole(k, b, q)) == halt_view(h, whole(k, b, seq![])),
+{
+}
+
+/// How far the token `t` can still be handed on, as `feed` counts it.
+pub open spec fn lower(x: Seq<u32>, c: Builder, u: Token, b: Builder, t: Token) -> bool {
+    let (r, s) = (rank(b.tokenizer.state, b.tokenizer.next(x)), rank(c.tokenizer.state, c.tokenizer.next(x)));
+    s < r || (s == r && closer(c, u, b, t))
+}
+
+proof fn lemma_lower(x: Seq<u32>, n: Builder, u: Token, w: Builder, t: Token, q: Seq<Token>)
+    requires
+        nearer(x, n, w),
+        n.tokenizer.pos == w.tokenizer.pos,
+        w.tokenizer.emitted == seq![t] + q,
+        n.tokenizer.emitted == seq![u] + q,
+        u == t || (t is StartTag && u is StartTag),
+    ensures
+        lower(x, n, u, w, t),
+{
+    hide(rank);
+    hide(closer);
+    assert(n.tokenizer.emitted.len() == w.tokenizer.emitted.len());
+    if q.len() > 0 {
+        assert(n.tokenizer.emitted.last() == q.last());
+        assert(w.tokenizer.emitted.last() == q.last());
+    }
+}
+
+/// Processes the token `t`, as often as the modes hand it on.
+fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
+    requires
+        going(x@, limits_view(*l), *old(k), *old(b), seq![t.v()] + q@),
+    ensures
+        fed(x@, limits_view(*l), *old(k), *old(b), seq![t.v()] + q@, *final(k), *final(b), q@, r),
+{
+    hide(holds);
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(Tok::v);
+    hide(outcome);
+    hide(ended);
+    hide(templates);
+    hide(kinds_of);
+    hide(take_token);
+    hide(rank);
+    let ghost lim = limits_view(*l);
+    let ghost t0 = t.v();
+    let mut now = t;
+    let mut what = b.know(&now);
+    let ghost v0 = whole(*old(k), *old(b), seq![t0] + q@);
+    loop
+        invariant
+            lim == limits_view(*l),
+            t0 == t.v(),
+            known(now.v(), what),
+            going(x@, lim, *k, *b, seq![now.v()] + q@),
+            went(x@, lim, v0, whole(*k, *b, seq![now.v()] + q@)),
+            old(k).ready() ==> k.ready(),
+            v0 == whole(*old(k), *old(b), seq![t0] + q@),
+        ensures
+            false,
+        decreases
+            rank(k.v().state, k.v().next(x@)),
+            pruvo_html_spec::interp::modes::image(now.v()),
+            ending(b.v(), now.v()),
+            templates(kinds(b.v())),
+            weight(b.v(), now.v()),
+    {
+        let ghost w = whole(*k, *b, seq![now.v()] + q@);
+        let ghost n = take_token(w);
+        proof {
+            lemma_turned(x@, lim, v0, w, n);
+        }
+        let again = take(k, b, &now, what, x, q);
+        let ghost u = match again {
+            None => q@,
+            Some(false) => seq![now.v()] + q@,
+            Some(true) => seq![crate::build::image(now.v())] + q@,
+        };
+        assert(n == whole(*k, *b, u));
+        let h = b.halts(l);
+        if let Some(h) = h {
+            proof {
+                lemma_halt(h, *k, *b, u);
+            }
+            return Some(h);
+        }
+        let ghost t1 = now.v();
+        match again {
+            None => {
+                return None;
+            },
+            Some(false) => {},
+            Some(true) => {
+                proof {
+                    lemma_img();
+                }
+                rename(&mut now);
+                what = Known { font: false, hidden: false };
+            },
+        }
+        assert(seq![now.v()] + q@ == u);
+        proof {
+            lemma_lower(x@, n, now.v(), w, t1, q@);
+        }
+    }
+}
+
+
+/// Two parts of the run, one after the other.
+proof fn lemma_fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k1: Tok, b1: Bld, q1: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>)
+    requires
+        fed(x, l, k0, b0, q0, k1, b1, q1, None),
+        fed(x, l, k1, b1, q1, k, b, q, r),
+    ensures
+        fed(x, l, k0, b0, q0, k, b, q, r),
+        r is Some ==> forall|p: Seq<Token>| #[trigger] fed(x, l, k0, b0, q0, k, b, p, r),
+{
+    hide(holds);
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(Tok::v);
+    hide(rank);
+    hide(ended);
+}
+
+/// The start of a part, and its end if it goes on.
+proof fn lemma_fed_ends(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>)
+    ensures
+        going(x, l, k0, b0, q0) ==> fed(x, l, k0, b0, q0, k0, b0, q0, None),
+        fed(x, l, k0, b0, q0, k, b, q, None) ==> going(x, l, k, b, q),
+{
+}
+
+/// Gives the characters `s` to the tree builder.
+fn feed_text(k: &mut Tok, b: &mut Bld, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
+    requires
+        going(x@, limits_view(*l), *old(k), *old(b), characters(s@) + q@),
+    ensures
+        fed(x@, limits_view(*l), *old(k), *old(b), characters(s@) + q@, *final(k), *final(b), q@, r),
+{
+    hide(going);
+    hide(fed);
+    let mut i: usize = 0;
+    let ghost lim = limits_view(*l);
+    let ghost q0 = characters(s@) + q@;
+    assert(s@.skip(0) =~= s@);
+    proof {
+        lemma_fed_ends(x@, lim, *k, *b, q0, *k, *b, q0);
+    }
+    while i < s.len()
+        invariant
+            i <= s@.len(),
+            lim == limits_view(*l),
+            q0 == characters(s@) + q@,
+            fed(x@, lim, *old(k), *old(b), q0, *k, *b, characters(s@.skip(i as int)) + q@, None),
+        decreases s@.len() - i,
+    {
+        let c = s[i];
+        let ghost rest = characters(s@.skip(i + 1)) + q@;
+        proof {
+            assert(characters(s@.skip(i as int)) + q@ =~= seq![Token::Character(c)] + rest);
+        }
+        let ghost (k1, b1) = (*k, *b);
+        proof {
+            lemma_fed_ends(x@, lim, *old(k), *old(b), q0, *k, *b, characters(s@.skip(i as int)) + q@);
+        }
+        let r = feed(k, b, TokX::Character(c), l, x, Ghost(rest));
+        proof {
+            lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, characters(s@.skip(i as int)) + q@, *k, *b, rest, r);
+        }
+        if r.is_some() {
+            return r;
+        }
+        i += 1;
+    }
+    assert(characters(s@.skip(i as int)) + q@ =~= q@);
+    None
+}
+
+/// The tokens of the first of `s`, and of the others.
+proof fn lemma_first(s: Seq<TokenX>)
+    requires
+        s.len() > 0,
+    ensures
+        tokens_view(s) == token_view(s[0]) + tokens_view(s.skip(1)),
+    decreases s.len(),
+{
+    if s.len() == 1 {
+        assert(s.skip(1) =~= Seq::empty());
+        assert(s.drop_last() =~= Seq::empty());
+        assert(tokens_view(s.drop_last()) =~= Seq::empty());
+        assert(tokens_view(s) =~= token_view(s[0]) + tokens_view(s.skip(1)));
+    } else {
+        let p = s.drop_last();
+        lemma_first(p);
+        assert(p.skip(1) =~= s.skip(1).drop_last());
+        assert(s.skip(1).last() == s.last());
+        assert(p[0] == s[0]);
+        assert(tokens_view(s) =~= token_view(s[0]) + tokens_view(s.skip(1)));
+    }
+}
+
+/// Gives the token `t` to the tree builder, or its characters.
+fn feed_token(k: &mut Tok, b: &mut Bld, t: TokenX, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
+    requires
+        going(x@, limits_view(*l), *old(k), *old(b), token_view(t) + q@),
+    ensures
+        fed(x@, limits_view(*l), *old(k), *old(b), token_view(t) + q@, *final(k), *final(b), q@, r),
+{
+    hide(going);
+    hide(fed);
+    let t = match t {
+        TokenX::Text(s) => {
+            return feed_text(k, b, &s, l, x, q);
+        },
+        TokenX::Doctype(d) => TokX::Doctype(d),
+        TokenX::StartTag(t) => TokX::StartTag(t),
+        TokenX::EndTag(t) => TokX::EndTag(t),
+        TokenX::Comment(s) => TokX::Comment(s),
+        TokenX::ProcessingInstruction { target, data } => TokX::ProcessingInstruction { target, data },
+        TokenX::EndOfFile => TokX::EndOfFile,
+    };
+    feed(k, b, t, l, x, q)
+}
+
+/// Gives the tokens `ts` and the characters `s` after them to the tree builder.
+fn feed_all(k: &mut Tok, b: &mut Bld, ts: Vec<TokenX>, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u32>>) -> (r: Option<Halt>)
+    requires
+        going(x@, limits_view(*l), *old(k), *old(b), tokens_view(ts@) + characters(s@)),
+    ensures
+        fed(x@, limits_view(*l), *old(k), *old(b), tokens_view(ts@) + characters(s@), *final(k), *final(b), Seq::empty(), r),
+{
+    hide(going);
+    hide(fed);
+    hide(token_view);
+    let ghost lim = limits_view(*l);
+    let ghost all = ts@;
+    let ghost q0 = tokens_view(ts@) + characters(s@);
+    let ghost none = Seq::<Token>::empty();
+    let mut left = ts;
+    let mut i: usize = 0;
+    assert(all.skip(0) =~= all);
+    proof {
+        lemma_fed_ends(x@, lim, *k, *b, q0, *k, *b, q0);
+    }
+    while i < left.len()
+        invariant
+            all == ts@,
+            i <= left@.len() == all.len(),
+            lim == limits_view(*l),
+            none == Seq::<Token>::empty(),
+            q0 == tokens_view(all) + characters(s@),
+            forall|j: int| i <= j < all.len() ==> left@[j] == all[j],
+            fed(x@, lim, *old(k), *old(b), q0, *k, *b, tokens_view(all.skip(i as int)) + characters(s@), None),
+        decreases left@.len() - i,
+    {
+        let mut t = TokenX::EndOfFile;
+        left.set_and_swap(i, &mut t);
+        let ghost rest = tokens_view(all.skip(i + 1)) + characters(s@);
+        proof {
+            lemma_first(all.skip(i as int));
+            assert(all.skip(i as int).skip(1) =~= all.skip(i + 1));
+            assert(tokens_view(all.skip(i as int)) + characters(s@) =~= token_view(t) + rest);
+        }
+        let ghost (k1, b1) = (*k, *b);
+        proof {
+            lemma_fed_ends(x@, lim, *old(k), *old(b), q0, *k, *b, tokens_view(all.skip(i as int)) + characters(s@));
+        }
+        let r = feed_token(k, b, t, l, x, Ghost(rest));
+        proof {
+            lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, tokens_view(all.skip(i as int)) + characters(s@), *k, *b, rest, r);
+            assert(r is Some ==> fed(x@, lim, *old(k), *old(b), q0, *k, *b, none, r));
+        }
+        if r.is_some() {
+            return r;
+        }
+        i += 1;
+    }
+    assert(all.skip(i as int) =~= Seq::empty());
+    assert(tokens_view(all.skip(i as int)) + characters(s@) =~= characters(s@) + Seq::<Token>::empty());
+    let ghost (k1, b1) = (*k, *b);
+    proof {
+        lemma_fed_ends(x@, lim, *old(k), *old(b), q0, *k, *b, characters(s@) + Seq::<Token>::empty());
+    }
+    let r = feed_text(k, b, s, l, x, Ghost(Seq::empty()));
+    proof {
+        lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, characters(s@) + Seq::<Token>::empty(), *k, *b, Seq::empty(), r);
+    }
+    r
+}
+
+/// The tokenizer is in the input as long as no token waits.
+proof fn lemma_ready_in(k: Tok, x: Seq<u32>, v: Builder)
+    requires
+        holds(x, v),
+        v.tokenizer == k.v(),
+        k.v().emitted == Seq::<Token>::empty(),
+    ensures
+        k.pos <= x.len(),
+        k.v().pos <= x.len(),
+{
+}
+
+/// Each round takes the tokenizer closer to the end.
+proof fn lemma_round(x: Seq<u32>, l: Limits, v: Builder, n: Builder, z: Builder)
+    requires
+        pruvo_html_spec::interp::total::advances(x, v.tokenizer, n.tokenizer),
+        went(x, l, n, z),
+        v.tokenizer.emitted == Seq::<Token>::empty(),
+        z.tokenizer.emitted == Seq::<Token>::empty(),
+    ensures
+        ({
+            let (t, u) = (v.tokenizer, z.tokenizer);
+            t.pos < u.pos <= x.len() || (u.pos == t.pos && rank(u.state, u.next(x)) < rank(t.state, t.next(x)))
+        }),
+{
+    hide(rank);
+    hide(outcome);
+}
+
+proof fn lemma_not_ended(x: Seq<u32>, v: Builder)
+    requires
+        holds(x, v),
+        v.tokenizer.emitted == Seq::<Token>::empty(),
+    ensures
+        pruvo_html_spec::interp::total::runs(x, v.tokenizer),
+{
+}
+
+proof fn lemma_done_ended(k: Tok, n: Builder)
+    requires
+        k.inv(),
+        n.tokenizer == k.v(),
+    ensures
+        k.done == ended(n),
+{
+}
+
+pub proof fn lemma_ready_inv(k: Tok)
+    ensures
+        k.ready() ==> k.inv() && !k.done,
+{
+}
+
+proof fn lemma_not_done(x: Seq<u32>, l: Limits, n: Builder, z: Builder)
+    requires
+        went(x, l, n, z),
+        z.tokenizer.emitted == Seq::<Token>::empty(),
+    ensures
+        !ended(n),
+{
+}
+
+/// A step of the tokenizer in the run.
+proof fn lemma_stepped(x: Seq<u32>, l: Limits, v: Builder, n: Builder)
+    requires
+        holds(x, v),
+        halts(v, l) is None,
+        v.tokenizer.emitted == Seq::<Token>::empty(),
+        n == (Builder { tokenizer: tokens::turn(x, v.tokenizer), ..v }),
+    ensures
+        holds(x, n),
+        pruvo_html_spec::interp::total::advances(x, v.tokenizer, n.tokenizer),
+        outcome(machine(x, l), v) == outcome(machine(x, l), n),
+{
+    hide(holds);
+    hide(nearer);
+    hide(take_token);
+    hide(tokens::turn);
+    hide(outcome);
+    lemma_not_ended(x, v);
+    pruvo_html_spec::interp::total::lemma_turn(x, v.tokenizer);
+    lemma_tokenizer_step(x, v);
+    lemma_step(x, l, v, n);
+}
+
+/// One step of the tokenizer, and all tokens that it gives.
+#[verifier::rlimit(60)]
+fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
+    requires
+        x@.len() <= usize::MAX / 2,
+        old(k).ready(),
+        going(x@, limits_view(*l), *old(k), *old(b), seq![]),
+    ensures
+        final(b).inv(),
+        ({
+            let m = machine(x@, limits_view(*l));
+            let v = whole(*old(k), *old(b), seq![]);
+            let z = whole(*final(k), *final(b), seq![]);
+            match r {
+                Some(h) => outcome(m, v) == Some(halt_view(h, z)) && halts(final(b).v(), limits_view(*l)) == Some(h),
+                None => {
+                    let (t, u) = (v.tokenizer, z.tokenizer);
+                    &&& outcome(m, v) == outcome(m, z)
+                    &&& final(k).ready()
+                    &&& going(x@, limits_view(*l), *final(k), *final(b), seq![])
+                    &&& t.pos < u.pos <= x.len() || (u.pos == t.pos && rank(u.state, u.next(x@)) < rank(
+                        t.state,
+                        t.next(x@),
+                    ))
+                },
+            }
+        }),
+{
+    hide(holds);
+    hide(ended);
+    hide(outcome);
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(Tok::v);
+    hide(rank);
+    hide(tokens::turn);
+    let ghost lim = limits_view(*l);
+    let ghost v = whole(*k, *b, seq![]);
+    assert(v.tokenizer == k.v());
+    proof {
+        lemma_ready_inv(*k);
+        lemma_ready_in(*k, x@, v);
+    }
+    turn(k, x);
+    let ghost n = whole(*k, *b, k.v().emitted);
+    proof {
+        assert(n.tokenizer == k.v());
+        lemma_stepped(x@, lim, v, n);
+        lemma_ready_inv(*k);
+        lemma_done_ended(*k, n);
+    }
+    let (ts, s) = k.take();
+    assert(n == whole(*k, *b, tokens_view(ts@) + characters(s@)));
+    let r = feed_all(k, b, ts, &s, l, Ghost(x@));
+    proof {
+        if r is None {
+            let z = whole(*k, *b, seq![]);
+            lemma_round(x@, lim, v, n, z);
+            lemma_not_done(x@, lim, n, z);
+        }
+    }
+    r
+}
+
+/// The parser stops after the first step if the start passes a limit.
+proof fn lemma_first_halt(x: Seq<u32>, l: Limits, v: Builder, h: Halt)
+    requires
+        holds(x, v),
+        v.tokenizer.emitted == Seq::<Token>::empty(),
+        !v.stopped,
+        halts(v, l) == Some(h),
+    ensures
+        outcome(machine(x, l), v) == Some(halt_view(h, v)),
+{
+    hide(holds);
+    hide(nearer);
+    hide(take_token);
+    hide(tokens::turn);
+    hide(outcome);
+    let n = Builder { tokenizer: tokens::turn(x, v.tokenizer), ..v };
+    lemma_tokenizer_step(x, v);
+    lemma_step(x, l, v, n);
+}
+
+/// The run, from where the tokenizer `k` and the tree builder `b` are.
+pub fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
+    requires
+        x@.len() <= usize::MAX / 2,
+        old(k).ready(),
+        old(b).inv(),
+        old(k).v().emitted == Seq::<Token>::empty(),
+        holds(x@, whole(*old(k), *old(b), seq![])),
+        !old(b).v().stopped,
+    ensures
+        final(b).inv(),
+        halts(final(b).v(), limits_view(*l)) == Some(h),
+        outcome(machine(x@, limits_view(*l)), whole(*old(k), *old(b), seq![])) == Some(
+            halt_view(h, whole(*final(k), *final(b), seq![])),
+        ),
+{
+    hide(holds);
+    hide(nearer);
+    hide(ended);
+    hide(outcome);
+    hide(Tok::v);
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(rank);
+    hide(tokens::turn);
+    proof {
+        lemma_ready_inv(*k);
+    }
+    let ghost lim = limits_view(*l);
+    let ghost m = machine(x@, lim);
+    let ghost first = whole(*k, *b, seq![]);
+    if let Some(h) = b.halts(l) {
+        proof {
+            lemma_first_halt(x@, lim, first, h);
+        }
+        return h;
+    }
+    proof {
+        lemma_ready_in(*k, x@, first);
+        lemma_ready_inv(*k);
+    }
+    loop
+        invariant
+            x@.len() <= usize::MAX / 2,
+            lim == limits_view(*l),
+            m == machine(x@, lim),
+            first == whole(*old(k), *old(b), seq![]),
+            k.ready(),
+            going(x@, lim, *k, *b, seq![]),
+            k.v().pos <= x@.len(),
+            outcome(m, first) == outcome(m, whole(*k, *b, seq![])),
+        decreases x@.len() - k.v().pos, rank(k.v().state, k.v().next(x@)),
+    {
+        if let Some(h) = round(x, l, k, b) {
+            return h;
+        }
+    }
+}
+
+} // verus!

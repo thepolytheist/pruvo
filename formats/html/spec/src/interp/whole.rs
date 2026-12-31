@@ -379,7 +379,7 @@ proof fn lemma_foreign(b: Builder, t: Token)
 }
 
 /// The dispatcher.
-proof fn lemma_dispatch(b: Builder, t: Token)
+pub proof fn lemma_dispatch(b: Builder, t: Token)
     requires
         ready(b),
         token_ok(b, t),
@@ -447,7 +447,7 @@ pub open spec fn nearer(x: Seq<u32>, c: Builder, b: Builder) -> bool {
 }
 
 /// The tokenizer's step.
-proof fn lemma_tokenizer_step(x: Seq<u32>, b: Builder)
+pub proof fn lemma_tokenizer_step(x: Seq<u32>, b: Builder)
     requires
         holds(x, b),
         b.tokenizer.emitted.len() == 0,
@@ -473,7 +473,7 @@ proof fn lemma_tokenizer_step(x: Seq<u32>, b: Builder)
 }
 
 /// `ready` does not look at the tokenizer and the flags.
-proof fn lemma_ready_same(b: Builder, c: Builder)
+pub proof fn lemma_ready_same(b: Builder, c: Builder)
     requires
         ready(b),
         c == (Builder {
@@ -655,7 +655,7 @@ proof fn lemma_given_back(x: Seq<u32>, b: Builder, d: Builder)
 
 /// The tree builder's step.
 #[verifier::spinoff_prover]
-proof fn lemma_builder_step(x: Seq<u32>, b: Builder)
+pub proof fn lemma_builder_step(x: Seq<u32>, b: Builder)
     requires
         holds(x, b),
         b.tokenizer.emitted.len() > 0,
@@ -754,7 +754,7 @@ proof fn lemma_whole(x: Seq<u32>, limits: Limits, b: Builder)
 
 // The start.
 
-proof fn lemma_document_start(x: Seq<u32>, scripting: bool)
+pub proof fn lemma_document_start(x: Seq<u32>, scripting: bool)
     ensures
         holds(x, document_start(scripting)),
         !document_start(scripting).stopped,
@@ -766,7 +766,7 @@ proof fn lemma_document_start(x: Seq<u32>, scripting: bool)
     }
 }
 
-proof fn lemma_fragment_start(x: Seq<u32>, context: Context, scripting: bool)
+pub proof fn lemma_fragment_start(x: Seq<u32>, context: Context, scripting: bool)
     ensures
         holds(x, fragment_start(context, scripting)),
         !fragment_start(context, scripting).stopped,

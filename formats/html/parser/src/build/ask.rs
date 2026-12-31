@@ -461,7 +461,6 @@ impl Bld {
     pub fn look(&mut self) -> (r: Option<(bool, bool, bool, bool)>)
         requires
             old(self).inv(),
-            old(self).small_context(),
         ensures
             match r {
                 Some(b) => old(self).v().adjusted_current() matches Some(e) && b.0 == (e.namespace == Namespace::Html)
@@ -491,15 +490,9 @@ impl Bld {
         r
     }
 
-    /// The element that a fragment goes into is no larger than a unit.
-    pub closed spec fn small_context(self) -> bool {
-        self.v().context matches Some(e) ==> attributes_size(e.attributes) < self.unit()
-    }
-
     proof fn lemma_adjusted(self)
         requires
             self.shaped(),
-            self.small_context(),
         ensures
             self.v().adjusted_current() matches Some(e) ==> attributes_size(e.attributes) < self.unit(),
     {

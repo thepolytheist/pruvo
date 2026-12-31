@@ -19,7 +19,7 @@ use crate::result::{AttributeX, TagX};
 #[cfg(verus_only)]
 use crate::tree_result::{attributes_view, data_view, id_view, node_view};
 use crate::tree_result::{ElementX, NodeAttributeX, NodeDataX};
-use crate::words::{Set, copy, is, words};
+use crate::words::{Set, copy, is, word, words};
 #[cfg(verus_only)]
 use crate::words::{SET_C, short};
 #[cfg(verus_only)]
@@ -36,8 +36,8 @@ use pruvo_html_spec::interp::sizes::*;
 use pruvo_html_spec::outcome::Unsupported;
 use pruvo_html_spec::quirks::Quirks;
 #[cfg(verus_only)]
-use pruvo_html_spec::tokenizer::{Tag, Token, Tokenizer};
-use pruvo_html_spec::tokenizer::State;
+use pruvo_html_spec::tokenizer::Tag;
+use pruvo_html_spec::tokenizer::{State, Token, Tokenizer};
 #[cfg(verus_only)]
 use pruvo_html_spec::tree::{
     Element, Location, Node, NodeAttribute, NodeData, Nodes, attributes_size, data_size, html_in, names,
@@ -51,11 +51,15 @@ mod ask;
 mod insert;
 mod list;
 mod ops;
+mod start;
 mod walk;
 
 pub use ask::Known;
 #[cfg(verus_only)]
 pub use ask::known;
+pub use start::Halt;
+#[cfg(verus_only)]
+pub use start::{halt_view, halts, lemma_start_tokenizer, limits_view};
 pub use walk::Stop;
 
 verus! {
@@ -838,6 +842,7 @@ impl Bld {
             0 <= i < n ==> (#[trigger] self.nodes.at@[i]).children@.len() <= self.nodes.full@ + self.ops@
         &&& self.formatting@.len() <= self.ops@
         &&& self.template_modes@.len() <= self.ops@
+        &&& self.context matches Some(e) ==> attributes_size(attributes_view(e.attributes@)) < self.unit()
     }
 
     pub closed spec fn inv(self) -> bool {

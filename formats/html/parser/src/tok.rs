@@ -470,6 +470,52 @@ impl Tok {
 
     // Errors and tokens.
 
+    /// Takes the tokens out: those before the text at their end, and that text.
+    pub fn take(&mut self) -> (r: (Vec<TokenX>, Vec<u32>))
+        requires
+            old(self).inv(),
+        ensures
+            tokens_view(r.0@) + characters(r.1@) == old(self).v().emitted,
+            final(self).v() == (Tokenizer { emitted: Seq::empty(), ..old(self).v() }),
+            final(self).inv(),
+            !final(self).done,
+            !old(self).done && old(self).ready() ==> final(self).ready(),
+            final(self).psi() == old(self).psi(),
+    {
+        let mut tokens: Vec<TokenX> = Vec::new();
+        core::mem::swap(&mut self.emitted, &mut tokens);
+        let mut text: Vec<u32> = Vec::new();
+        core::mem::swap(&mut self.text, &mut text);
+        self.done = false;
+        assert(self.v().emitted =~= Seq::empty());
+        (tokens, text)
+    }
+
+    /// The tree builder tells the tokenizer in which state to go on, and whether it is in foreign content.
+    pub fn tell(&mut self, s: Option<State>, foreign: bool)
+        requires
+            old(self).inv(),
+            s matches Some(s) ==> s is Rcdata || s is Rawtext || s is ScriptData || s is Plaintext || s == old(self).v().state,
+        ensures
+            final(self).v() == (Tokenizer {
+                foreign,
+                state: match s {
+                    Some(s) => s,
+                    None => old(self).v().state,
+                },
+                ..old(self).v()
+            }),
+            final(self).inv(),
+            final(self).done == old(self).done,
+            old(self).ready() ==> final(self).ready(),
+            final(self).psi() == old(self).psi(),
+    {
+        if let Some(s) = s {
+            self.state = s;
+        }
+        self.foreign = foreign;
+    }
+
     pub fn error(&mut self, e: Error)
         requires
             old(self).inv(),
