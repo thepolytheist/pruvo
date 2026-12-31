@@ -56,7 +56,7 @@ pub open spec fn nodes_ok(n: Nodes, head: Option<nat>) -> bool {
         }
 }
 
-proof fn lemma_kind_class(n: Nodes, m: Nodes, id: nat)
+pub proof fn lemma_kind_class(n: Nodes, m: Nodes, id: nat)
     requires
         kind(m, id) == kind(n, id),
     ensures
@@ -65,7 +65,7 @@ proof fn lemma_kind_class(n: Nodes, m: Nodes, id: nat)
 {
 }
 
-proof fn lemma_grows_trans(a: Nodes, b: Nodes, c: Nodes)
+pub proof fn lemma_grows_trans(a: Nodes, b: Nodes, c: Nodes)
     requires
         grows(a, b),
         grows(b, c),
@@ -360,15 +360,26 @@ pub open spec fn elsewhere(b: Builder) -> bool {
     b.context matches Some(e) && !(e.namespace == Namespace::Html && class(e.name) is Html)
 }
 
-/// What holds in every insertion mode.
-pub open spec fn good(b: Builder) -> bool {
+/// The fragment goes into a `template` element.
+pub open spec fn in_template_context(b: Builder) -> bool {
+    b.context_is(names(seq!["template"]))
+}
+
+/// What holds whatever the insertion mode is.
+pub open spec fn core(b: Builder) -> bool {
     &&& !b.broken
     &&& nodes_ok(b.nodes, b.head)
     &&& open_ok(b.nodes, b.open)
     &&& list_ok(b.nodes, b.formatting)
     &&& templates(kinds(b)) <= b.template_modes.len()
+    &&& in_template_context(b) ==> templates(kinds(b)) < b.template_modes.len()
     &&& forall|i: int|
         0 <= i < b.template_modes.len() ==> template_mode(#[trigger] b.template_modes[i])
+}
+
+/// The same, with what the insertion mode needs of the rest.
+pub open spec fn good(b: Builder) -> bool {
+    &&& core(b)
     &&& b.mode is InTemplate || (b.mode is Text && b.original_mode is InTemplate)
         ==> b.template_modes.len() > 0
     &&& b.head is None ==> early(b.mode) || elsewhere(b)
@@ -384,16 +395,27 @@ pub open spec fn rest(b: Builder, c: Builder) -> bool {
         frameset_ok: c.frameset_ok,
         acknowledged: c.acknowledged,
         unsupported: c.unsupported,
+        form: c.form,
+        skip_newline: c.skip_newline,
+        foster_parenting: c.foster_parenting,
+        table_characters: c.table_characters,
+        quirks: c.quirks,
         ..b
     }
 }
 
-/// `c` comes after `b` in an ordinary mode: everything still holds, and a table cell is still open.
-pub open spec fn keeps(b: Builder, c: Builder) -> bool {
+/// `c` comes after `b` in an ordinary mode, and everything still holds.
+pub open spec fn stays(b: Builder, c: Builder) -> bool {
     &&& rest(b, c)
     &&& good(c)
     &&& grows(b.nodes, c.nodes)
     &&& calm(kinds(c))
+    &&& templates(kinds(c)) <= templates(kinds(b))
+}
+
+/// The same, and a table cell that was open is still open.
+pub open spec fn keeps(b: Builder, c: Builder) -> bool {
+    &&& stays(b, c)
     &&& cell(kinds(b)) ==> cell(kinds(c))
 }
 
@@ -471,6 +493,49 @@ pub proof fn lemma_moved(b: Builder, c: Builder)
 }
 
 // Changing the classes.
+
+pub proof fn lemma_no_template(s: Seq<Class>)
+    ensures
+        templates(s) == 0 <==> no_template(s),
+    decreases s.len(),
+{
+    if s.len() > 0 {
+        let t = s.drop_last();
+        lemma_no_template(t);
+        assert(forall|i: int| 0 <= i < t.len() ==> t[i] == #[trigger] s[i]);
+        if no_template(t) && !(s.last() is Template) {
+            assert(no_template(s));
+        }
+        if no_template(s) {
+            assert(no_template(t));
+            assert(!(s[s.len() - 1] is Template));
+        }
+    }
+}
+
+/// Pushes an element of any class.
+pub proof fn lemma_push_any(s: Seq<Class>, c: Class)
+    requires
+        base(s),
+        s.last() is Head ==> c is Template,
+        !(c is Html),
+        c is Head || c is Frameset ==> no_template(s),
+    ensures
+        base(s.push(c)),
+        s.push(c).drop_last() == s,
+        c is Cell ==> cell(s.push(c)),
+{
+    let t = s.push(c);
+    assert(t.drop_last() =~= s);
+    assert forall|i: int| 0 <= i < t.len() - 1 implies #[trigger] head_then(t, i) by {
+        if i < s.len() - 1 {
+            assert(head_then(s, i));
+        }
+    }
+    if c is Cell {
+        assert(cell_at(t, s.len() as int));
+    }
+}
 
 pub proof fn lemma_templates_push(s: Seq<Class>, c: Class)
     ensures
@@ -633,7 +698,7 @@ pub proof fn lemma_remove_plain(s: Seq<Class>, i: int)
     }
 }
 
-proof fn lemma_templates_remove(s: Seq<Class>, i: int)
+pub proof fn lemma_templates_remove(s: Seq<Class>, i: int)
     requires
         0 <= i < s.len(),
         !(s[i] is Template),
@@ -801,11 +866,8 @@ pub proof fn lemma_cut_calm(b: Builder, c: Builder, k: int)
         k >= 1,
         forall|j: int| k <= j < b.open.len() ==> !(#[trigger] kinds(b)[j] is Template),
     ensures
-        good(c),
-        calm(kinds(c)),
+        stays(b, c),
         kinds(c) == kinds(b).subrange(0, k),
-        rest(b, c),
-        grows(b.nodes, c.nodes),
         (forall|j: int| k <= j < b.open.len() ==> !(#[trigger] kinds(b)[j] is Cell)) ==> keeps(b, c),
         no_template(kinds(b)) ==> no_template(kinds(c)),
 {
@@ -940,8 +1002,7 @@ pub proof fn lemma_close_element(
     ensures
         1 <= k < b.open.len(),
         cut(b, b.close_element(set, except), k),
-        good(b.close_element(set, except)),
-        calm(kinds(b.close_element(set, except))),
+        stays(b, b.close_element(set, except)),
         b.nodes.is_html(b.open[k], set),
         !(s is Table) && (forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)))
             ==> keeps(b, b.close_element(set, except)),
@@ -990,8 +1051,7 @@ pub proof fn lemma_pop_until_scope(b: Builder, set: Seq<Seq<u32>>, s: Scope) -> 
     ensures
         1 <= k < b.open.len(),
         cut(b, b.pop_until(set), k),
-        good(b.pop_until(set)),
-        calm(kinds(b.pop_until(set))),
+        stays(b, b.pop_until(set)),
         b.nodes.is_html(b.open[k], set),
         !(s is Table) && (forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)))
             ==> keeps(b, b.pop_until(set)),
@@ -1039,7 +1099,7 @@ pub proof fn lemma_place_for(b: Builder, target: nat)
     lemma_inside_of(b, target, None);
 }
 
-proof fn lemma_inside_of(b: Builder, target: nat, before: Option<nat>)
+pub proof fn lemma_inside_of(b: Builder, target: nat, before: Option<nat>)
     requires
         good(b),
     ensures
@@ -1126,12 +1186,18 @@ pub proof fn lemma_insert_element(b: Builder, id: nat, l: Option<Location>)
     assert(good(c));
 }
 
+/// The template insertion modes have one for another template.
+pub open spec fn room(b: Builder) -> bool {
+    &&& templates(kinds(b)) < b.template_modes.len()
+    &&& in_template_context(b) ==> templates(kinds(b)) + 1 < b.template_modes.len()
+}
+
 /// Pushes the element `id` onto the stack.
 pub proof fn lemma_push(b: Builder, id: nat)
     requires
         good(b),
         b.nodes.element(id) is Some,
-        class_of(b.nodes, id) is Template ==> templates(kinds(b)) < b.template_modes.len(),
+        class_of(b.nodes, id) is Template ==> room(b),
     ensures
         good(b.push(id)),
         kinds(b.push(id)) == kinds(b).push(class_of(b.nodes, id)),
@@ -1147,7 +1213,7 @@ pub proof fn lemma_insert(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<Node
         b.open.len() > 0,
         kinds(b)[0] is Html,
         new_class(ns, name) is Head ==> b.head is Some,
-        new_class(ns, name) is Template ==> templates(kinds(b)) < b.template_modes.len(),
+        new_class(ns, name) is Template ==> room(b),
     ensures
         ({
             let c = b.insert(ns, name, a);
