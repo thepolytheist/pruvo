@@ -908,6 +908,37 @@ impl Bld {
         }
     }
 
+    /// Counts one turn of a loop of the run, and the few steps that it takes itself.
+    #[allow(unused_variables)]
+    pub fn count(&mut self, c: Ghost<nat>)
+        requires
+            old(self).inv(),
+            c@ <= 100,
+        ensures
+            did(*old(self), *final(self), old(self).v(), 1),
+            counted(*old(self), *final(self)),
+    {
+        proof {
+            assert(1 * self.unit() >= 1);
+        }
+        self.pay(c, Ghost(1));
+    }
+
+    /// The steps, by the operations and the size of the tree.
+    pub proof fn lemma_cost(self)
+        requires
+            self.inv(),
+        ensures
+            self.cost@ <= WORK_C * (self.used() * (self.v().nodes.size + self.used() + 1)),
+    {
+        let (o, u, f) = (self.ops@ as int, self.used() as int, self.nodes.full@ as int);
+        assert(o * (f + o + 1) <= u * (f + u + 1)) by (nonlinear_arith)
+            requires
+                0 <= o <= u,
+                0 <= f,
+        ;
+    }
+
     /// Counts what looking at no more than `n` places took, with a test of weight `w` for each.
     #[allow(unused_variables)]
     fn pay_loop(&mut self, c: Ghost<nat>, n: Ghost<nat>, w: Ghost<nat>)

@@ -51,7 +51,7 @@ pub proof fn lemma_error(b: Builder, c: Builder)
 {
 }
 
-proof fn lemma_any_other_from(b: Builder, tag: Tag, n: nat)
+pub proof fn lemma_any_other_from(b: Builder, tag: Tag, n: nat)
     requires
         good(b),
         calm(kinds(b)),
@@ -115,7 +115,7 @@ pub proof fn lemma_any_other_end_tag(b: Builder, tag: Tag)
     lemma_any_other_from(b, tag, b.open.len());
 }
 
-proof fn lemma_furthest_block(b: Builder, i: nat)
+pub proof fn lemma_furthest_block(b: Builder, i: nat)
     requires
         i <= b.open.len(),
     ensures
@@ -129,7 +129,7 @@ proof fn lemma_furthest_block(b: Builder, i: nat)
     }
 }
 
-proof fn lemma_formatting_named(b: Builder, n: nat, name: Seq<u32>)
+pub proof fn lemma_formatting_named(b: Builder, n: nat, name: Seq<u32>)
     requires
         good(b),
         n <= b.formatting.len(),
@@ -429,6 +429,7 @@ proof fn lemma_insert_at(s: Seq<Class>, i: int, c: Class)
     ensures
         calm(s.insert(i, c)),
         templates(s.insert(i, c)) == templates(s),
+        heavies(s.insert(i, c)) == heavies(s),
         cell(s) ==> cell(s.insert(i, c)),
 {
     let t = s.insert(i, c);
@@ -473,9 +474,10 @@ proof fn lemma_insert_at(s: Seq<Class>, i: int, c: Class)
 proof fn lemma_templates_insert(s: Seq<Class>, i: int, c: Class)
     requires
         0 <= i <= s.len(),
-        !(c is Template),
+        !heavy(c),
     ensures
         templates(s.insert(i, c)) == templates(s),
+        heavies(s.insert(i, c)) == heavies(s),
     decreases s.len(),
 {
     if i == s.len() {
@@ -679,7 +681,7 @@ proof fn lemma_replace_formatting_element(b: Builder, fe: nat, block: nat, bookm
 }
 
 /// The element is in scope: nothing after it in the stack ends the scope.
-proof fn lemma_has_node(b: Builder, n: nat, id: nat, i: int)
+pub proof fn lemma_has_node(b: Builder, n: nat, id: nat, i: int)
     requires
         n <= b.open.len(),
         b.has_node_from(n, id),
@@ -699,7 +701,7 @@ proof fn lemma_has_node(b: Builder, n: nat, id: nat, i: int)
 }
 
 /// One round of the outer loop, with a furthest block.
-proof fn lemma_round(c: Builder, i: nat, j: nat, fe: nat)
+pub proof fn lemma_round(c: Builder, i: nat, j: nat, fe: nat)
     requires
         good(c),
         calm(kinds(c)),
@@ -744,7 +746,7 @@ proof fn lemma_round(c: Builder, i: nat, j: nat, fe: nat)
 }
 
 /// What a round finds in the stack.
-proof fn lemma_found(b: Builder, i: nat, fe: nat)
+pub proof fn lemma_found(b: Builder, i: nat, fe: nat)
     requires
         good(b),
         calm(kinds(b)),
@@ -764,7 +766,7 @@ proof fn lemma_found(b: Builder, i: nat, fe: nat)
 }
 
 /// A round without a furthest block.
-proof fn lemma_no_block(c: Builder, i: nat, fe: nat)
+pub proof fn lemma_no_block(c: Builder, i: nat, fe: nat)
     requires
         good(c),
         calm(kinds(c)),
@@ -786,7 +788,7 @@ proof fn lemma_no_block(c: Builder, i: nat, fe: nat)
 }
 
 /// "Forget" an entry, after an error or not.
-proof fn lemma_error_forget(b: Builder, t: Token, id: nat)
+pub proof fn lemma_error_forget(b: Builder, t: Token, id: nat)
     requires
         good(b),
         calm(kinds(b)),
@@ -808,7 +810,7 @@ pub proof fn lemma_keeps_good(b: Builder, c: Builder)
 {
 }
 
-proof fn lemma_outer_loop(b: Builder, tag: Tag, n: nat)
+pub proof fn lemma_outer_loop(b: Builder, tag: Tag, n: nat)
     requires
         good(b),
         calm(kinds(b)),
@@ -818,6 +820,8 @@ proof fn lemma_outer_loop(b: Builder, tag: Tag, n: nat)
     decreases n,
 {
     hide(kinds);
+    hide(heavies);
+    hide(stays);
     hide(calm);
     hide(core);
     hide(entry_ok);

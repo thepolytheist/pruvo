@@ -139,7 +139,7 @@ pub open spec fn foreign_ready(b: Builder) -> bool {
     &&& fine(b)
 }
 
-proof fn lemma_foreign_ready(b: Builder)
+pub proof fn lemma_foreign_ready(b: Builder)
     requires
         ready(b),
         b.adjusted_current() matches Some(e) && e.namespace != Namespace::Html,
@@ -174,7 +174,7 @@ proof fn lemma_then_mode(b: Builder, c: Builder, t: Token)
     lemma_grows_trans(b.nodes, c.nodes, d.nodes);
 }
 
-proof fn lemma_pop_foreign(b: Builder)
+pub proof fn lemma_pop_foreign(b: Builder)
     requires
         fine(b),
     ensures
@@ -194,6 +194,36 @@ proof fn lemma_pop_foreign(b: Builder)
         lemma_pop_foreign(c);
         lemma_keeps_trans(b, c, pop_foreign(c));
     }
+}
+
+/// The builder is ready for a mode's step after foreign content was left.
+pub proof fn lemma_ready_break(b: Builder, t: Token)
+    requires
+        foreign_ready(b),
+    ensures
+        ready(pop_foreign(b.unexpected_in_foreign(t))),
+        pop_foreign(b.unexpected_in_foreign(t)).mode == b.mode,
+{
+    let u = b.unexpected_in_foreign(t);
+    lemma_keeps_self(b);
+    lemma_flagged(b, b, u);
+    lemma_pop_foreign(u);
+    lemma_keeps_trans(b, u, pop_foreign(u));
+    lemma_refit(b, pop_foreign(u));
+}
+
+/// Errors do not matter.
+pub proof fn lemma_ready_errors(b: Builder, c: Builder)
+    requires
+        foreign_ready(b),
+        c == (Builder { errors: c.errors, ..b }),
+    ensures
+        foreign_ready(c),
+        c.open.len() > 0 ==> class_of(c.nodes, c.open[0]) == class_of(b.nodes, b.open[0]),
+{
+    lemma_keeps_self(b);
+    lemma_flagged(b, b, c);
+    lemma_refit(b, c);
 }
 
 proof fn lemma_break_out(b: Builder, t: Token)
@@ -731,9 +761,6 @@ proof fn lemma_whole(x: Seq<u32>, limits: Limits, b: Builder)
             x.len() - b.tokenizer.pos,
             rank(b.tokenizer.state, b.tokenizer.next(x)),
             b.tokenizer.emitted.len(),
-            image(first(b)),
-            ending(b, first(b)),
-            templates(kinds(b)),
             weight(b, first(b)),
 {
     hide(outcome::turn);
@@ -770,6 +797,7 @@ pub proof fn lemma_fragment_start(x: Seq<u32>, context: Context, scripting: bool
     ensures
         holds(x, fragment_start(context, scripting)),
         !fragment_start(context, scripting).stopped,
+        kinds(fragment_start(context, scripting)) == seq![Class::Html],
 {
     hide(Builder::reset_from);
     lemma_names();
@@ -821,6 +849,7 @@ pub proof fn lemma_fragment_start(x: Seq<u32>, context: Context, scripting: bool
     let r = fragment_start(context, scripting);
     assert(kinds(r) == kinds(g));
     assert(kinds(fresh(r)) == kinds(g));
+    assert(s =~= seq![Class::Html]);
 }
 
 /// **The spec is total**, on characters: every input has an outcome.

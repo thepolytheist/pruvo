@@ -48,58 +48,47 @@ pub open spec fn start_named(t: Token, name: &'static str) -> bool {
     t is StartTag && t->StartTag_0.name == str(name)
 }
 
-/// How many times modes can still hand on the token `t`, with 100 for each element that they can open
-/// on the way. Closing an element makes up for that.
+/// How many times modes can still hand on the token `t`, if no cell, table or template is closed.
 pub open spec fn rank_of(m: Mode, t: Token) -> int {
-    let table = start_of(t, Class::Table);
     let cell = start_of(t, Class::Cell);
+    let row = start_named(t, "tr");
     match m {
-        Mode::Initial => 208,
-        Mode::BeforeHtml => 207,
-        Mode::BeforeHead => 105,
-        Mode::InHead => 4,
-        Mode::InHeadNoscript => 0,
-        Mode::AfterHead => 103,
+        Mode::Initial => 10,
+        Mode::BeforeHtml => 9,
+        Mode::BeforeHead => 8,
+        Mode::InHead => 7,
+        Mode::InHeadNoscript => 8,
+        Mode::AfterHead => 6,
         Mode::InBody => 2,
         Mode::Text => 0,
         Mode::InTableText => 0,
-        Mode::InTable => if table {
-            20
-        } else if cell {
-            210
-        } else {
-            110
-        },
-        Mode::InCaption => if table {
+        Mode::InTable => if cell {
+            3
+        } else if row {
             2
         } else {
-            120
+            1
         },
-        Mode::InColumnGroup => if table || start_named(t, "col") {
-            2
+        Mode::InCaption => 5,
+        Mode::InColumnGroup => if start_named(t, "col") {
+            0
         } else {
-            120
+            4
         },
-        Mode::InTableBody => if table {
-            20
-        } else if cell {
-            103
-        } else if start_named(t, "tr") {
-            2
-        } else {
-            12
-        },
-        Mode::InRow => if table {
-            20
+        Mode::InTableBody => if row {
+            1
         } else {
             2
+        },
+        Mode::InRow => if cell {
+            1
+        } else if row {
+            2
+        } else {
+            3
         },
         Mode::InCell => 0,
-        Mode::InTemplate => if table {
-            10
-        } else {
-            300
-        },
+        Mode::InTemplate => 8,
         Mode::AfterBody => if t is EndTag && class(t->EndTag_0.name) is Html {
             1
         } else {
@@ -110,10 +99,6 @@ pub open spec fn rank_of(m: Mode, t: Token) -> int {
         Mode::AfterAfterBody => 4,
         Mode::AfterAfterFrameset => 0,
     }
-}
-
-pub open spec fn weight(b: Builder, t: Token) -> int {
-    100 * b.open.len() + rank_of(b.mode, t)
 }
 
 /// `image` becomes `img`, once.
@@ -134,13 +119,15 @@ pub open spec fn ending(b: Builder, t: Token) -> int {
     }
 }
 
+/// How many times modes can still hand on the token `t`. A cell, a table or a template that is closed can
+/// lead to a mode from which the token goes on as if it were new.
+pub open spec fn weight(b: Builder, t: Token) -> int {
+    11 * heavies(kinds(b)) + 11 * ending(b, t) + image(t) + rank_of(b.mode, t)
+}
+
 /// `c` with the token `u` is closer to the end than `b` with `t`.
 pub open spec fn closer(c: Builder, u: Token, b: Builder, t: Token) -> bool {
-    image(u) < image(t) || (image(u) == image(t) && (ending(c, u) < ending(b, t) || (ending(c, u) == ending(
-        b,
-        t,
-    ) && (templates(kinds(c)) < templates(kinds(b)) || (templates(kinds(c)) == templates(kinds(b))
-        && weight(c, u) < weight(b, t))))))
+    weight(c, u) < weight(b, t)
 }
 
 /// The states in which the tokenizer reads the text of an element.
@@ -165,10 +152,12 @@ pub open spec fn after(b: Builder, c: Builder, t: Token) -> bool {
     &&& c.head == b.head || head_ok(c)
     &&& c.form == b.form || form_ok(c)
     &&& c.context == b.context
+    &&& heavies(kinds(c)) <= heavies(kinds(b)) + 1
     &&& switched(b, c, t)
     &&& c.mode is Text && !(b.mode is Text) ==> t is StartTag && c.again is None && text_state(
         c.tokenizer.state,
     )
+    &&& c.mode is InTableText && !(b.mode is InTableText) ==> c.table_characters.len() == 0
     &&& match c.again {
         None => t is EndOfFile ==> c.stopped,
         Some(u) => (u == t || (t is StartTag && u is StartTag)) && closer(c, u, b, t),

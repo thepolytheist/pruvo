@@ -155,6 +155,14 @@ pub closed spec fn svg_attribute(name: Seq<u32>) -> Seq<u32> {
     renamed(SVG_ATTRIBUTES@, SVG_ATTRIBUTES@.len(), name)
 }
 
+/// What the two functions are, for the proofs.
+pub(crate) proof fn lemma_svg_rows(name: Seq<u32>)
+    ensures
+        svg_element(name) == renamed(SVG_ELEMENTS@, SVG_ELEMENTS@.len(), name),
+        svg_attribute(name) == renamed(SVG_ATTRIBUTES@, SVG_ATTRIBUTES@.len(), name),
+{
+}
+
 /// "Adjust MathML attributes", for one name.
 pub open spec fn mathml_attribute(name: Seq<u32>) -> Seq<u32> {
     if name == str("definitionurl") {

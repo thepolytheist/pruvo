@@ -135,6 +135,11 @@ proof fn lemma_enter(b: Builder, c: Builder, tag: Tag, m: Mode)
             let d = c.insert_html(tag).switch(m);
             &&& d.open.len() == c.open.len() + 1
             &&& templates(kinds(d)) <= templates(kinds(b))
+            &&& heavies(kinds(d)) <= heavies(kinds(b)) + if class(tag.name) is Cell {
+                1nat
+            } else {
+                0
+            }
             &&& ready(d)
             &&& grows(b.nodes, d.nodes)
             &&& d.head == b.head
@@ -203,6 +208,7 @@ proof fn lemma_hand_on(b: Builder, c: Builder, t: Token)
         c.tokenizer == b.tokenizer,
         !(c.mode is Text || c.mode is InTableText),
         templates(kinds(c)) <= templates(kinds(b)),
+        heavies(kinds(c)) <= heavies(kinds(b)),
         weight(c, t) < weight(b, t),
     ensures
         after(b, c.reprocess(t), t),
@@ -306,6 +312,7 @@ proof fn lemma_close_table(b: Builder, u: Builder)
             &&& mode_fits(c)
             &&& settled_mode(c.mode)
             &&& templates(kinds(c)) <= templates(kinds(b))
+            &&& heavies(kinds(c)) < heavies(kinds(b))
             &&& c == Builder { open: c.open, mode: c.mode, ..u }
             &&& c.open.len() < b.open.len()
         }),
@@ -316,6 +323,9 @@ proof fn lemma_close_table(b: Builder, u: Builder)
     lemma_has_same(b, u, b.open.len(), set, Scope::Table);
     let k = lemma_pop_until_scope(u, set, Scope::Table);
     let c = u.pop_until(set);
+    assert(kinds(u)[k] is Table);
+    lemma_cut(u, c, k);
+    lemma_templates_prefix(kinds(u), k);
     lemma_reset(c);
     assert(kinds(c.reset_mode()) == kinds(c));
 }
@@ -611,7 +621,7 @@ pub proof fn lemma_template_end(b: Builder, tag: Tag)
 
 // "In table text".
 
-proof fn lemma_pending(b: Builder, s: Seq<u32>, n: nat)
+pub proof fn lemma_pending(b: Builder, s: Seq<u32>, n: nat)
     requires
         fine(b),
         n <= s.len(),
@@ -1209,6 +1219,9 @@ proof fn lemma_close_cell(b: Builder, t: Token, set: Seq<Seq<u32>>)
 {
     let k = lemma_close_element(b, set, Seq::empty(), Scope::Table);
     let c = b.close_element(set, Seq::empty());
+    assert(kinds(b)[k] is Cell);
+    lemma_cut(b, c, k);
+    lemma_templates_prefix(kinds(b), k);
     lemma_clear_formatting(c);
     let d = c.clear_formatting();
     assert(kinds(d) == kinds(c));

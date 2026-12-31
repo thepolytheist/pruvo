@@ -268,6 +268,11 @@ pub open spec fn stepped(a: Tok, b: Tok, v: Tokenizer) -> bool {
     }
 }
 
+/// No text among the tokens is empty, so there are no more of them than the spec has.
+pub open spec fn solid(s: Seq<TokenX>) -> bool {
+    forall|i: int| 0 <= i < s.len() ==> (#[trigger] s[i] matches TokenX::Text(c) ==> c@.len() > 0)
+}
+
 impl Tok {
     /// The spec's tokenizer that this one stands for.
     pub open spec fn v(self) -> Tokenizer {
@@ -289,6 +294,7 @@ impl Tok {
     }
 
     pub open spec fn inv(self) -> bool {
+        &&& solid(self.emitted@)
         &&& self.cur matches Cur::Tag(t) ==> tag_ok(t)
         &&& self.code == if self.full_code@ > 0x110000 {
             0x110000
@@ -476,6 +482,7 @@ impl Tok {
             old(self).inv(),
         ensures
             tokens_view(r.0@) + characters(r.1@) == old(self).v().emitted,
+            solid(r.0@),
             final(self).v() == (Tokenizer { emitted: Seq::empty(), ..old(self).v() }),
             final(self).inv(),
             !final(self).done,
@@ -560,6 +567,7 @@ impl Tok {
             final(self).return_state == old(self).return_state,
             final(self).done == old(self).done,
             final(self).code == old(self).code,
+            solid(final(self).emitted@),
     {
         let ghost e = self.emitted@;
         let ghost s = self.text@;
@@ -574,6 +582,7 @@ impl Tok {
         let ghost e1 = self.emitted@;
         self.emitted.push(t);
         proof {
+            assert(token_view(t).len() == 1);
             lemma_tokens_push(e1, t);
             assert(characters(self.text@) =~= Seq::empty());
             assert(tokens_view(self.emitted@) + characters(self.text@) =~= (tokens_view(e) + characters(s)).push(g));

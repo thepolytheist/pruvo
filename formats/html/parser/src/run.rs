@@ -10,7 +10,11 @@ use crate::modes::dispatch::{may_go, mode_work};
 use crate::result::TokenX;
 #[cfg(verus_only)]
 use crate::result::{token_view, tokens_view};
+#[cfg(verus_only)]
+use crate::tally::*;
 use crate::tok::Tok;
+#[cfg(verus_only)]
+use crate::tok::{STEP_C, solid};
 use crate::token::TokX;
 #[cfg(verus_only)]
 use crate::tokenize::left;
@@ -26,6 +30,10 @@ use pruvo_core::machine::outcome;
 use pruvo_html_spec::builder::Builder;
 #[cfg(verus_only)]
 use pruvo_html_spec::document::{Limits, machine, parser_step, take_token};
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::bounds::{calls, handed_size, kept, purse, waiting};
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::grown;
 #[cfg(verus_only)]
 use pruvo_html_spec::interp::modes::*;
 #[cfg(verus_only)]
@@ -57,6 +65,7 @@ pub open spec fn going(x: Seq<u32>, l: Limits, k: Tok, b: Bld, q: Seq<Token>) ->
     &&& b.inv()
     &&& holds(x, whole(k, b, q))
     &&& halts(b.v(), l) is None
+    &&& bounded(x, whole(k, b, q))
 }
 
 /// The parser goes on from `v` to `w`, no further from the end.
@@ -80,6 +89,15 @@ pub open spec fn fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k
             &&& went(x, l, whole(k0, b0, q0), whole(k, b, q))
             &&& k0.ready() ==> k.ready()
         },
+    }
+}
+
+/// What that took: it is paid by what the tokens had left, with `e` to spare. The tokenizer took no step.
+pub open spec fn spent(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>, e: int) -> bool {
+    &&& k.psi() == k0.psi()
+    &&& match r {
+        Some(_) => b.used() + e <= bill(x, b0, whole(k0, b0, q0)) && reached_by(x, l, b.v()),
+        None => bill(x, b, whole(k, b, q)) + e <= bill(x, b0, whole(k0, b0, q0)),
     }
 }
 
@@ -144,15 +162,22 @@ proof fn lemma_taking(x: Seq<u32>, w: Builder)
 }
 
 /// `img`, as the tag that was `image`.
-fn rename(t: &mut TokX)
+fn rename(t: &mut TokX) -> (c: Ghost<nat>)
     requires
         old(t).v() is StartTag,
     ensures
         final(t).v() == crate::build::image(old(t).v()),
+        c@ <= 7,
 {
     if let TokX::StartTag(tag) = t {
-        let (name, _) = word("img");
+        let (name, c) = word("img");
+        proof {
+            reveal_strlit("img");
+        }
         tag.name = name;
+        c
+    } else {
+        Ghost(0)
     }
 }
 
@@ -165,6 +190,15 @@ proof fn lemma_img()
     reveal_strlit("font");
     reveal_strlit("input");
     assert(str("img").len() == 3 && str("font").len() == 4 && str("input").len() == 5);
+}
+
+/// The token that is to be processed again, after `t`.
+pub open spec fn handed_on(t: Token, r: Option<bool>) -> Option<Token> {
+    match r {
+        None => None,
+        Some(false) => Some(t),
+        Some(true) => Some(crate::build::image(t)),
+    }
 }
 
 /// One turn of the tree builder, with the token `t`: the spec's `take_token`. The token is still there if it
@@ -194,7 +228,15 @@ fn take(k: &mut Tok, b: &mut Bld, t: &TokX, what: Known, x: Ghost<Seq<u32>>, q: 
             },
         ),
         r == Some(true) ==> t.v() is StartTag,
+        final(k).psi() == old(k).psi(),
+        final(b).used() <= old(b).used() + turn_work(
+            whole(*old(k), *old(b), seq![t.v()] + q@),
+            take_token(whole(*old(k), *old(b), seq![t.v()] + q@)),
+        ),
+        final(b).v().again == handed_on(t.v(), r),
 {
+    hide(Tok::psi);
+    hide(turn_work);
     hide(holds);
     hide(Tok::inv);
     hide(Tok::ready);
@@ -213,12 +255,19 @@ fn take(k: &mut Tok, b: &mut Bld, t: &TokX, what: Known, x: Ghost<Seq<u32>>, q: 
         assert(w.tokenizer.emitted[0] == t.v());
         assert(w.tokenizer.emitted.subrange(1, w.tokenizer.emitted.len() as int) =~= q@);
     }
+    let ghost before = b.used();
     let skip = b.skips_newline();
     b.begin(Ghost(tz));
     assert(b.v() == c);
     if skip {
-        if let TokX::Character(c) = t {
-            if *c == 0xA {
+        if let TokX::Character(a) = t {
+            if *a == 0xA {
+                proof {
+                    assert(mode_work(c, t.v()) >= 0) by {
+                        reveal(mode_work);
+                    }
+                    lemma_work(w, c, None, before, b.used());
+                }
                 return None;
             }
         }
@@ -227,7 +276,29 @@ fn take(k: &mut Tok, b: &mut Bld, t: &TokX, what: Known, x: Ghost<Seq<u32>>, q: 
         lemma_taking(x@, w);
     }
     dispatch(b, t, what);
-    take_rest(k, b, t, q, Ghost(c))
+    let r = take_rest(k, b, t, q, Ghost(c));
+    proof {
+        lemma_work(w, c, r, before, b.used());
+    }
+    r
+}
+
+/// The operations of a turn, as `tally` counts them.
+proof fn lemma_work(w: Builder, c: Builder, r: Option<bool>, before: nat, now: nat)
+    requires
+        w.tokenizer.emitted.len() > 0,
+        c == taking(w),
+        r is None <==> take_token(w).again is None,
+        now <= before + mode_work(c, w.tokenizer.emitted[0]) + 16 + if r is None {
+            40 * crate::build::token_size(w.tokenizer.emitted[0])
+        } else {
+            0
+        },
+    ensures
+        now <= before + turn_work(w, take_token(w)),
+{
+    hide(take_token);
+    hide(crate::build::token_size);
 }
 
 /// What a mode leaves of the tokenizer.
@@ -311,7 +382,12 @@ fn take_rest(k: &mut Tok, b: &mut Bld, t: &TokX, q: Ghost<Seq<Token>>, c: Ghost<
             },
         ),
         r == Some(true) ==> t.v() is StartTag,
+        final(k).psi() == old(k).psi(),
+        final(b).used() <= old(b).used() + 1,
+        r is None <==> old(b).again is No,
+        final(b).v().again == handed_on(t.v(), r),
 {
+    hide(Tok::psi);
     hide(Tok::inv);
     hide(Tok::ready);
     hide(Tok::v);
@@ -401,76 +477,100 @@ proof fn lemma_halt(h: Halt, k: Tok, b: Bld, q: Seq<Token>)
 {
 }
 
-/// How far the token `t` can still be handed on, as `feed` counts it.
-pub open spec fn lower(x: Seq<u32>, c: Builder, u: Token, b: Builder, t: Token) -> bool {
-    let (r, s) = (rank(b.tokenizer.state, b.tokenizer.next(x)), rank(c.tokenizer.state, c.tokenizer.next(x)));
-    s < r || (s == r && closer(c, u, b, t))
-}
-
-proof fn lemma_lower(x: Seq<u32>, n: Builder, u: Token, w: Builder, t: Token, q: Seq<Token>)
+/// What one turn of `feed` leaves of the bill. `v` is where `feed` started, with a token of the size `z`.
+proof fn lemma_feed_turn(x: Seq<u32>, l: Limits, v: Builder, w: Builder, n: Builder, b0: Bld, a: Bld, b: Bld, z: int)
     requires
-        nearer(x, n, w),
-        n.tokenizer.pos == w.tokenizer.pos,
-        w.tokenizer.emitted == seq![t] + q,
-        n.tokenizer.emitted == seq![u] + q,
-        u == t || (t is StartTag && u is StartTag),
+        holds(x, w),
+        halts(w, l) is None,
+        w.tokenizer.emitted.len() > 0,
+        bounded(x, w),
+        n == take_token(w),
+        b.used() <= a.used() + turn_work(w, n),
+        bill(x, a, w) + 60 * (purse(x, v) - purse(x, w)) <= bill(x, b0, v) + z + 3,
+        purse(x, w) + z <= purse(x, v) + grown::token_size(first(w)),
+        z >= 0,
     ensures
-        lower(x, n, u, w, t),
+        reached_by(x, l, n),
+        b.used() + 30 <= bill(x, b0, v),
+        !n.stopped ==> {
+            &&& bounded(x, n)
+            &&& 0 <= calls(x, n) < calls(x, w)
+            &&& bill(x, b, n) + 60 * (purse(x, v) - purse(x, n)) <= bill(x, b0, v) + z
+            &&& purse(x, n) + z <= purse(x, v) + handed_size(n)
+            &&& n.again is None ==> bill(x, b, n) + 30 <= bill(x, b0, v)
+        },
 {
-    hide(rank);
-    hide(closer);
-    assert(n.tokenizer.emitted.len() == w.tokenizer.emitted.len());
-    if q.len() > 0 {
-        assert(n.tokenizer.emitted.last() == q.last());
-        assert(w.tokenizer.emitted.last() == q.last());
-    }
+    hide(holds);
+    hide(take_token);
+    hide(calls);
+    hide(purse);
+    hide(turn_work);
+    hide(bounded);
+    hide(reached_by);
+    hide(grown::token_size);
+    lemma_turn_paid(x, l, a, b, w, n);
 }
 
 /// Processes the token `t`, as often as the modes hand it on.
+#[verifier::rlimit(60)]
 fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
     requires
         going(x@, limits_view(*l), *old(k), *old(b), seq![t.v()] + q@),
     ensures
         fed(x@, limits_view(*l), *old(k), *old(b), seq![t.v()] + q@, *final(k), *final(b), q@, r),
+        spent(x@, limits_view(*l), *old(k), *old(b), seq![t.v()] + q@, *final(k), *final(b), q@, r, 30),
 {
     hide(holds);
     hide(Tok::inv);
     hide(Tok::ready);
     hide(Tok::v);
+    hide(Tok::psi);
     hide(outcome);
     hide(ended);
-    hide(templates);
-    hide(kinds_of);
     hide(take_token);
     hide(rank);
+    hide(calls);
+    hide(purse);
+    hide(waiting);
+    hide(kept);
+    hide(turn_work);
+    hide(crate::build::token_size);
+    hide(grown::token_size);
     let ghost lim = limits_view(*l);
     let ghost t0 = t.v();
+    let ghost z = crate::build::token_size(t0) as int;
     let mut now = t;
     let mut what = b.know(&now);
     let ghost v0 = whole(*old(k), *old(b), seq![t0] + q@);
+    proof {
+        lemma_token_sizes(t0);
+    }
     loop
         invariant
             lim == limits_view(*l),
             t0 == t.v(),
+            z >= 0,
             known(now.v(), what),
             going(x@, lim, *k, *b, seq![now.v()] + q@),
             went(x@, lim, v0, whole(*k, *b, seq![now.v()] + q@)),
             old(k).ready() ==> k.ready(),
             v0 == whole(*old(k), *old(b), seq![t0] + q@),
+            k.psi() == old(k).psi(),
+            bill(x@, *b, whole(*k, *b, seq![now.v()] + q@)) + 60 * (purse(x@, v0) - purse(x@, whole(*k, *b, seq![now.v()] + q@)))
+                <= bill(x@, *old(b), v0) + z + 2,
+            purse(x@, whole(*k, *b, seq![now.v()] + q@)) + z <= purse(x@, v0) + grown::token_size(now.v()),
         ensures
             false,
-        decreases
-            rank(k.v().state, k.v().next(x@)),
-            pruvo_html_spec::interp::modes::image(now.v()),
-            ending(b.v(), now.v()),
-            templates(kinds(b.v())),
-            weight(b.v(), now.v()),
+        decreases calls(x@, whole(*k, *b, seq![now.v()] + q@)),
     {
         let ghost w = whole(*k, *b, seq![now.v()] + q@);
         let ghost n = take_token(w);
         proof {
             lemma_turned(x@, lim, v0, w, n);
         }
+        b.count(Ghost(1));
+        assert(w == whole(*k, *b, seq![now.v()] + q@));
+        let ghost a = *b;
         let again = take(k, b, &now, what, x, q);
         let ghost u = match again {
             None => q@,
@@ -478,6 +578,10 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
             Some(true) => seq![crate::build::image(now.v())] + q@,
         };
         assert(n == whole(*k, *b, u));
+        assert(first(w) == now.v());
+        proof {
+            lemma_feed_turn(x@, lim, v0, w, n, *old(b), a, *b, z);
+        }
         let h = b.halts(l);
         if let Some(h) = h {
             proof {
@@ -485,7 +589,6 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
             }
             return Some(h);
         }
-        let ghost t1 = now.v();
         match again {
             None => {
                 return None;
@@ -495,40 +598,85 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
                 proof {
                     lemma_img();
                 }
-                rename(&mut now);
+                let c = rename(&mut now);
+                b.count(c);
                 what = Known { font: false, hidden: false };
             },
         }
         assert(seq![now.v()] + q@ == u);
-        proof {
-            lemma_lower(x@, n, now.v(), w, t1, q@);
-        }
+        assert(n == whole(*k, *b, u));
     }
 }
 
-
 /// Two parts of the run, one after the other.
-proof fn lemma_fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k1: Tok, b1: Bld, q1: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>)
+proof fn lemma_fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k1: Tok, b1: Bld, q1: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>, d: int, e: int)
     requires
         fed(x, l, k0, b0, q0, k1, b1, q1, None),
         fed(x, l, k1, b1, q1, k, b, q, r),
+        spent(x, l, k0, b0, q0, k1, b1, q1, None, d),
+        spent(x, l, k1, b1, q1, k, b, q, r, e),
     ensures
         fed(x, l, k0, b0, q0, k, b, q, r),
+        spent(x, l, k0, b0, q0, k, b, q, r, d + e),
+        r is Some ==> forall|p: Seq<Token>| #[trigger] spent(x, l, k0, b0, q0, k, b, p, r, d + e),
         r is Some ==> forall|p: Seq<Token>| #[trigger] fed(x, l, k0, b0, q0, k, b, p, r),
 {
     hide(holds);
     hide(Tok::inv);
     hide(Tok::ready);
     hide(Tok::v);
+    hide(Tok::psi);
     hide(rank);
     hide(ended);
+    hide(bill);
+}
+
+/// One turn of a loop, counted.
+proof fn lemma_counted(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, a: Bld, b: Bld, q: Seq<Token>, e: int)
+    requires
+        fed(x, l, k0, b0, q0, k, a, q, None),
+        spent(x, l, k0, b0, q0, k, a, q, None, e),
+        b.v() == a.v(),
+        b.inv(),
+        b.used() <= a.used() + 1,
+    ensures
+        fed(x, l, k0, b0, q0, k, b, q, None),
+        spent(x, l, k0, b0, q0, k, b, q, None, e - 1),
+{
+    hide(holds);
+    hide(Tok::inv);
+    hide(Tok::ready);
+    hide(Tok::v);
+    hide(Tok::psi);
+    hide(rank);
+    hide(ended);
+    hide(bounded);
 }
 
 /// The start of a part, and its end if it goes on.
 proof fn lemma_fed_ends(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>)
     ensures
         going(x, l, k0, b0, q0) ==> fed(x, l, k0, b0, q0, k0, b0, q0, None),
-        fed(x, l, k0, b0, q0, k, b, q, None) ==> going(x, l, k, b, q),
+        spent(x, l, k0, b0, q0, k0, b0, q0, None, 0),
+        fed(x, l, k0, b0, q0, k, b, q, None) ==> going(x, l, k, b, q) && b.inv(),
+{
+}
+
+/// What `n` characters leave to spare: enough for the loops that give them.
+pub open spec fn least(n: nat) -> int {
+    if n > 0 {
+        20
+    } else {
+        0
+    }
+}
+
+proof fn lemma_spare(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>, d: int, e: int)
+    requires
+        spent(x, l, k0, b0, q0, k, b, q, r, d),
+        e <= d,
+    ensures
+        spent(x, l, k0, b0, q0, k, b, q, r, e),
 {
 }
 
@@ -539,9 +687,11 @@ fn feed_text(k: &mut Tok, b: &mut Bld, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u
         going(x@, limits_view(*l), *old(k), *old(b), characters(s@) + q@),
     ensures
         fed(x@, limits_view(*l), *old(k), *old(b), characters(s@) + q@, *final(k), *final(b), q@, r),
+        spent(x@, limits_view(*l), *old(k), *old(b), characters(s@) + q@, *final(k), *final(b), q@, r, least(s@.len())),
 {
     hide(going);
     hide(fed);
+    hide(spent);
     let mut i: usize = 0;
     let ghost lim = limits_view(*l);
     let ghost q0 = characters(s@) + q@;
@@ -555,8 +705,17 @@ fn feed_text(k: &mut Tok, b: &mut Bld, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u
             lim == limits_view(*l),
             q0 == characters(s@) + q@,
             fed(x@, lim, *old(k), *old(b), q0, *k, *b, characters(s@.skip(i as int)) + q@, None),
+            spent(x@, lim, *old(k), *old(b), q0, *k, *b, characters(s@.skip(i as int)) + q@, None, least(i as nat)),
         decreases s@.len() - i,
     {
+        let ghost b2 = *b;
+        proof {
+            lemma_fed_ends(x@, lim, *old(k), *old(b), q0, *k, *b, characters(s@.skip(i as int)) + q@);
+        }
+        b.count(Ghost(1));
+        proof {
+            lemma_counted(x@, lim, *old(k), *old(b), q0, *k, b2, *b, characters(s@.skip(i as int)) + q@, least(i as nat));
+        }
         let c = s[i];
         let ghost rest = characters(s@.skip(i + 1)) + q@;
         proof {
@@ -568,7 +727,12 @@ fn feed_text(k: &mut Tok, b: &mut Bld, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u
         }
         let r = feed(k, b, TokX::Character(c), l, x, Ghost(rest));
         proof {
-            lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, characters(s@.skip(i as int)) + q@, *k, *b, rest, r);
+            lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, characters(s@.skip(i as int)) + q@, *k, *b, rest, r, least(i as nat) - 1, 30);
+            lemma_spare(x@, lim, *old(k), *old(b), q0, *k, *b, if r is Some {
+                q@
+            } else {
+                rest
+            }, r, least(i as nat) + 29, 20);
         }
         if r.is_some() {
             return r;
@@ -606,11 +770,15 @@ proof fn lemma_first(s: Seq<TokenX>)
 fn feed_token(k: &mut Tok, b: &mut Bld, t: TokenX, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
     requires
         going(x@, limits_view(*l), *old(k), *old(b), token_view(t) + q@),
+        t matches TokenX::Text(s) ==> s@.len() > 0,
     ensures
         fed(x@, limits_view(*l), *old(k), *old(b), token_view(t) + q@, *final(k), *final(b), q@, r),
+        spent(x@, limits_view(*l), *old(k), *old(b), token_view(t) + q@, *final(k), *final(b), q@, r, 20),
 {
     hide(going);
     hide(fed);
+    hide(spent);
+    let ghost q0 = token_view(t) + q@;
     let t = match t {
         TokenX::Text(s) => {
             return feed_text(k, b, &s, l, x, q);
@@ -622,18 +790,25 @@ fn feed_token(k: &mut Tok, b: &mut Bld, t: TokenX, l: &LimitsX, x: Ghost<Seq<u32
         TokenX::ProcessingInstruction { target, data } => TokX::ProcessingInstruction { target, data },
         TokenX::EndOfFile => TokX::EndOfFile,
     };
-    feed(k, b, t, l, x, q)
+    let r = feed(k, b, t, l, x, q);
+    proof {
+        lemma_spare(x@, limits_view(*l), *old(k), *old(b), q0, *k, *b, q@, r, 30, 20);
+    }
+    r
 }
 
 /// Gives the tokens `ts` and the characters `s` after them to the tree builder.
 fn feed_all(k: &mut Tok, b: &mut Bld, ts: Vec<TokenX>, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u32>>) -> (r: Option<Halt>)
     requires
         going(x@, limits_view(*l), *old(k), *old(b), tokens_view(ts@) + characters(s@)),
+        solid(ts@),
     ensures
         fed(x@, limits_view(*l), *old(k), *old(b), tokens_view(ts@) + characters(s@), *final(k), *final(b), Seq::empty(), r),
+        spent(x@, limits_view(*l), *old(k), *old(b), tokens_view(ts@) + characters(s@), *final(k), *final(b), Seq::empty(), r, 0),
 {
     hide(going);
     hide(fed);
+    hide(spent);
     hide(token_view);
     let ghost lim = limits_view(*l);
     let ghost all = ts@;
@@ -648,14 +823,24 @@ fn feed_all(k: &mut Tok, b: &mut Bld, ts: Vec<TokenX>, s: &Vec<u32>, l: &LimitsX
     while i < left.len()
         invariant
             all == ts@,
+            solid(all),
             i <= left@.len() == all.len(),
             lim == limits_view(*l),
             none == Seq::<Token>::empty(),
             q0 == tokens_view(all) + characters(s@),
             forall|j: int| i <= j < all.len() ==> left@[j] == all[j],
             fed(x@, lim, *old(k), *old(b), q0, *k, *b, tokens_view(all.skip(i as int)) + characters(s@), None),
+            spent(x@, lim, *old(k), *old(b), q0, *k, *b, tokens_view(all.skip(i as int)) + characters(s@), None, 0),
         decreases left@.len() - i,
     {
+        let ghost b2 = *b;
+        proof {
+            lemma_fed_ends(x@, lim, *old(k), *old(b), q0, *k, *b, tokens_view(all.skip(i as int)) + characters(s@));
+        }
+        b.count(Ghost(1));
+        proof {
+            lemma_counted(x@, lim, *old(k), *old(b), q0, *k, b2, *b, tokens_view(all.skip(i as int)) + characters(s@), 0);
+        }
         let mut t = TokenX::EndOfFile;
         left.set_and_swap(i, &mut t);
         let ghost rest = tokens_view(all.skip(i + 1)) + characters(s@);
@@ -670,8 +855,13 @@ fn feed_all(k: &mut Tok, b: &mut Bld, ts: Vec<TokenX>, s: &Vec<u32>, l: &LimitsX
         }
         let r = feed_token(k, b, t, l, x, Ghost(rest));
         proof {
-            lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, tokens_view(all.skip(i as int)) + characters(s@), *k, *b, rest, r);
+            lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, tokens_view(all.skip(i as int)) + characters(s@), *k, *b, rest, r, -1, 20);
             assert(r is Some ==> fed(x@, lim, *old(k), *old(b), q0, *k, *b, none, r));
+            lemma_spare(x@, lim, *old(k), *old(b), q0, *k, *b, if r is Some {
+                none
+            } else {
+                rest
+            }, r, 19, 0);
         }
         if r.is_some() {
             return r;
@@ -686,7 +876,8 @@ fn feed_all(k: &mut Tok, b: &mut Bld, ts: Vec<TokenX>, s: &Vec<u32>, l: &LimitsX
     }
     let r = feed_text(k, b, s, l, x, Ghost(Seq::empty()));
     proof {
-        lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, characters(s@) + Seq::<Token>::empty(), *k, *b, Seq::empty(), r);
+        lemma_fed(x@, lim, *old(k), *old(b), q0, k1, b1, characters(s@) + Seq::<Token>::empty(), *k, *b, Seq::empty(), r, 0, least(s@.len()));
+        lemma_spare(x@, lim, *old(k), *old(b), q0, *k, *b, Seq::empty(), r, least(s@.len()), 0);
     }
     r
 }
@@ -744,6 +935,21 @@ pub proof fn lemma_ready_inv(k: Tok)
 {
 }
 
+/// The same, as `left` counts it.
+proof fn lemma_left_after(x: Seq<u32>, l: Limits, v: Builder, n: Builder, z: Builder)
+    requires
+        pruvo_html_spec::interp::total::advances(x, v.tokenizer, n.tokenizer),
+        went(x, l, n, z),
+        !ended(n),
+    ensures
+        left(x, z.tokenizer) + 1 <= left(x, v.tokenizer),
+{
+    hide(rank);
+    hide(outcome);
+    hide(left);
+    lemma_left(x, v.tokenizer, n.tokenizer, z.tokenizer);
+}
+
 proof fn lemma_not_done(x: Seq<u32>, l: Limits, n: Builder, z: Builder)
     requires
         went(x, l, n, z),
@@ -790,9 +996,16 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
             let v = whole(*old(k), *old(b), seq![]);
             let z = whole(*final(k), *final(b), seq![]);
             match r {
-                Some(h) => outcome(m, v) == Some(halt_view(h, z)) && halts(final(b).v(), limits_view(*l)) == Some(h),
+                Some(h) => {
+                    &&& outcome(m, v) == Some(halt_view(h, z))
+                    &&& halts(final(b).v(), limits_view(*l)) == Some(h)
+                    &&& final(b).used() <= bill(x@, *old(b), v)
+                    &&& reached_by(x@, limits_view(*l), final(b).v())
+                },
                 None => {
                     let (t, u) = (v.tokenizer, z.tokenizer);
+                    &&& bill(x@, *final(b), z) <= bill(x@, *old(b), v)
+                    &&& left(x@, u) + 1 <= left(x@, t)
                     &&& outcome(m, v) == outcome(m, z)
                     &&& final(k).ready()
                     &&& going(x@, limits_view(*l), *final(k), *final(b), seq![])
@@ -803,7 +1016,13 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
                 },
             }
         }),
+        final(k).psi() <= old(k).psi() + STEP_C - 1,
 {
+    hide(Tok::psi);
+    hide(left);
+    hide(bill);
+    hide(bounded);
+    hide(reached_by);
     hide(holds);
     hide(ended);
     hide(outcome);
@@ -824,6 +1043,7 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
     proof {
         assert(n.tokenizer == k.v());
         lemma_stepped(x@, lim, v, n);
+        lemma_step_free(x@, *b, v, n);
         lemma_ready_inv(*k);
         lemma_done_ended(*k, n);
     }
@@ -835,6 +1055,7 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
             let z = whole(*k, *b, seq![]);
             lemma_round(x@, lim, v, n, z);
             lemma_not_done(x@, lim, n, z);
+            lemma_left_after(x@, lim, v, n, z);
         }
     }
     r
@@ -862,8 +1083,40 @@ proof fn lemma_first_halt(x: Seq<u32>, l: Limits, v: Builder, h: Halt)
     lemma_step(x, l, v, n);
 }
 
+proof fn lemma_left_least(x: Seq<u32>, t: Tokenizer)
+    requires
+        t.pos <= x.len(),
+    ensures
+        left(x, t) >= 0,
+{
+    hide(rank);
+}
+
+proof fn lemma_paid(k: Tok)
+    ensures
+        k.cost@ <= k.psi(),
+{
+}
+
+/// One more step changes nothing else.
+proof fn lemma_one_more(a: Tok, k: Tok)
+    requires
+        k == (Tok { cost: Ghost(a.cost@ + 1), ..a }),
+    ensures
+        k.v() == a.v(),
+        k.inv() == a.inv(),
+        k.ready() == a.ready(),
+        k.done == a.done,
+        k.psi() == a.psi() + 1,
+        k.cost@ <= k.psi(),
+        forall|b: Bld, q: Seq<Token>| #[trigger] whole(k, b, q) == whole(a, b, q),
+{
+}
+
 /// The run, from where the tokenizer `k` and the tree builder `b` are.
-pub fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
+#[verifier::rlimit(60)]
+#[verifier::spinoff_prover]
+pub(crate) fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
     requires
         x@.len() <= usize::MAX / 2,
         old(k).ready(),
@@ -871,15 +1124,26 @@ pub fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
         old(k).v().emitted == Seq::<Token>::empty(),
         holds(x@, whole(*old(k), *old(b), seq![])),
         !old(b).v().stopped,
+        bounded(x@, whole(*old(k), *old(b), seq![])),
+        reached_by(x@, limits_view(*l), old(b).v()),
+        old(b).used() <= bill(x@, *old(b), whole(*old(k), *old(b), seq![])),
     ensures
         final(b).inv(),
         halts(final(b).v(), limits_view(*l)) == Some(h),
+        final(b).used() <= bill(x@, *old(b), whole(*old(k), *old(b), seq![])),
+        reached_by(x@, limits_view(*l), final(b).v()),
+        final(k).cost@ <= old(k).psi() + STEP_C * (left(x@, old(k).v()) + 1),
         outcome(machine(x@, limits_view(*l)), whole(*old(k), *old(b), seq![])) == Some(
             halt_view(h, whole(*final(k), *final(b), seq![])),
         ),
 {
+    hide(Tok::psi);
+    hide(left);
+    hide(bill);
+    hide(bounded);
+    hide(reached_by);
+    hide(machine);
     hide(holds);
-    hide(nearer);
     hide(ended);
     hide(outcome);
     hide(Tok::v);
@@ -893,9 +1157,13 @@ pub fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
     let ghost lim = limits_view(*l);
     let ghost m = machine(x@, lim);
     let ghost first = whole(*k, *b, seq![]);
+    let ghost paid = old(k).psi() + STEP_C * (left(x@, old(k).v()) + 1);
     if let Some(h) = b.halts(l) {
         proof {
             lemma_first_halt(x@, lim, first, h);
+            lemma_ready_in(*k, x@, first);
+            lemma_left_least(x@, k.v());
+            lemma_paid(*k);
         }
         return h;
     }
@@ -913,9 +1181,21 @@ pub fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
             going(x@, lim, *k, *b, seq![]),
             k.v().pos <= x@.len(),
             outcome(m, first) == outcome(m, whole(*k, *b, seq![])),
+            bill(x@, *b, whole(*k, *b, seq![])) <= bill(x@, *old(b), first),
+            k.psi() + STEP_C * (left(x@, k.v()) + 1) <= paid,
+            paid == old(k).psi() + STEP_C * (left(x@, old(k).v()) + 1),
         decreases x@.len() - k.v().pos, rank(k.v().state, k.v().next(x@)),
     {
-        if let Some(h) = round(x, l, k, b) {
+        proof {
+            lemma_left_least(x@, k.v());
+        }
+        let h = round(x, l, k, b);
+        let ghost before = *k;
+        proof {
+            k.cost@ = k.cost@ + 1;
+            lemma_one_more(before, *k);
+        }
+        if let Some(h) = h {
             return h;
         }
     }

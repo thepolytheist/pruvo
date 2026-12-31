@@ -1,8 +1,7 @@
 # HTML 0004: The tree builder's spec and the theorem statements
 
 - **Status:** Accepted ([#326](https://github.com/thepolytheist/pruvo/pull/326)). The statements are frozen, and changing one needs a new
-  record. The parser and the proofs of T1 to T3 and T5 to T7 are done (section 7). T4a, T4b and `trees_ok` are not
-  proven yet.
+  record. The parser is done (section 7), and every statement is proven, the bounds and `trees_ok` in section 8.
 - **Date:** 2026-12-31
 
 ## Context
@@ -98,7 +97,8 @@ They are in `formats/html/parser/src/tree_theorems.rs`.
   record 0001 expected. A page made to give a large tree costs more, up to `n` times that tree, and
   the caller's limit on size cuts it.
 - **`n`** has the element that a fragment goes into added, for the work.
-- **The two constants are placeholders.** The pull request with the proof sets them, and they are frozen from then on.
+- **The two constants** were placeholders at first. The pull request with the proof set them (section 8), and they are
+  frozen from then on.
 - **The trusted base** is that of record 0002 with the new modules and `parser/src/tree_result.rs`.
 
 ### 6. What was tried before the review
@@ -143,13 +143,43 @@ quirks mode and errors, or the same reason for giving none.
   and that the loops end, comes from `interp::whole`, the proof of section 3.
 - **What it does faster than the spec's text.** It keeps for each node whether it is open and whether it is on the
   list of formatting elements. Tokens are taken as soon as they are there, and are moved, not copied.
-- **Steps are counted, but not bounded yet.** Every operation has a proven bound: a constant times the nodes'
-  size and the number of operations so far. How many operations an input can cause, which T4b needs, is not
-  proven yet. So the entry points promise [`exact`](../parser/src/parse.rs), which is T5 to T7, and not `parse_contract`.
+- **Steps are counted.** Every operation has a proven bound: a constant times the nodes' size and the number of
+  operations so far. How many operations an input can cause is in section 8.
 - **Web Platform Tests**: 3,890 of 3,904 runs give the expected tree, and the others are the 14 of section 6. They run in CI.
 - **Random inputs**: the compiled parser agrees with record 0001's script on 160,000 of them, 80,000 with few names in each.
 - **16 faults put into the parser on purpose**, such as a name left out of a list or a mode that does not change: Verus
   rejected every one.
+
+### 8. The bounds
+
+Most of this is about the spec alone, in new modules of `formats/html/spec/src/interp/`. It adds proofs, and changes no definition.
+
+| Module | What it proves |
+|---|---|
+| `shape`, `lengths`, `grown`, `grown_adopt` | Each phrase of the standard keeps the nodes a tree, and adds a bounded size to it |
+| `grown_modes`, `grown_rest` | The same for each insertion mode, foreign content and the dispatcher |
+| `weights` | The tokens together are at most three times as large as the input |
+| `bounds`, `bounded` | These added up over the run: `trees_ok` and `t4a_size` |
+| `limits` | A run within some limits is the same run within larger ones: `t4a_monotone` |
+
+- **No node is inside itself.** A number for each node, larger than that of the node above it, shows it. The adoption
+  agency algorithm and foster parenting move nodes, and the numbers still fit, because they also grow along the
+  stack of open elements. Only the clones that the algorithm makes need new ones.
+- **How large a tree gets.** One turn of the tree builder adds at most 45 times the size of the token and of the
+  elements on the list of formatting elements, which it may open again. Both are linear in the input, and so is
+  the number of turns. Text inside a table waits, and is counted when it goes in.
+- **How often a token is processed.** The modes, the open cells, tables and templates, and `image` give a number
+  that goes down each time a token is handed on. A token has at most 34 turns for each unit of its size, counted over the
+  whole run.
+- **The work**, in `formats/html/parser/src/tally.rs`: the tokens that are left pay for the turns to come. Each turn costs at
+  most 456 operations, with 40 for each unit of the token's size and 20 for each character that waits in a table.
+- **`TREE_SIZE_C` is 13,800.** The largest that the inputs of section 6 needed is 16.
+- **`PARSE_WORK_C` is 75,820,000,000,000.** It is the product of three worst cases that never come together: the
+  steps of one operation (20,000), the operations for each character (61,500), and how much one operation
+  looks at (61,642). So it says that the work grows with the input times the tree, and not how long it takes.
+- **What the loops of the run cost** is counted too, so that every loop adds a step.
+- **16 faults put in on purpose**, such as a smaller constant, a token that weighs less, or a cost left out: Verus rejected
+  every one.
 
 ## Alternatives considered
 
@@ -164,5 +194,4 @@ quirks mode and errors, or the same reason for giving none.
 
 ## Consequences
 
-- The proofs of T4a, T4b and `trees_ok` come next, with the two constants. Then fuzzing against the parsers of
-  record 0001, and the effort record.
+- Fuzzing against the parsers of record 0001 comes next, and the effort record.

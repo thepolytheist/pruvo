@@ -1,8 +1,8 @@
 //! The theorem statements of the HTML parser (`formats/html/docs/0004-tree-theorems.md`), written before the
 //! parser and its proofs. Those of the tokenizer are in [`crate::theorems`].
 //!
-//! Proven so far: `parse_total`, `parse_sound`, `parse_complete` and `parse_exact`, which [`crate::parse`]
-//! promises. With the others, its entry points will be
+//! `parse_total` is proven in [`crate::parse`], and `t4a_size`, `t4a_monotone` and `trees_ok` in
+//! [`crate::bounds`]. The entry points of [`crate::parse`] promise the others:
 //!
 //! ```text
 //! pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))
@@ -54,9 +54,8 @@ pub open spec fn parse_exact(spec: Option<Outcome>, r: ParsedX) -> bool {
     Some(parsed_view(r)) == spec
 }
 
-/// The constant of `t4a_size`. A placeholder: the pull request with the proof sets it, and it is frozen from
-/// then on.
-pub const TREE_SIZE_C: u64 = 64;
+/// The constant of `t4a_size`. It comes from the worst case of each step, all at once, so it is loose.
+pub const TREE_SIZE_C: u64 = 13_800;
 
 /// The size of what the parser reads: the input of `n` bytes or characters, and the element that a fragment
 /// goes into.
@@ -190,9 +189,10 @@ pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {
     }
 }
 
-/// The constant of `parse_work`. A placeholder: the pull request with the proof sets it, and it is frozen
-/// from then on.
-pub const PARSE_WORK_C: u64 = 10_000;
+/// The constant of `parse_work`: at most 20,000 steps for each thing that an operation looks at, 61,500
+/// operations for each character, and 61,642 things for each unit of the input and the tree, and a little for
+/// the tokenizer. Each is a worst case that the others exclude, so it is very loose.
+pub const PARSE_WORK_C: u64 = 75_820_000_000_000;
 
 /// **T4b, bounded work.** The parser takes a number of steps within a constant times `(n + 1) * (n + s + 1)`,
 /// for an input of size `n` during which the tree reached the size `s`, whatever the outcome. So the work is
