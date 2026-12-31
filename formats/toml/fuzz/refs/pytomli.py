@@ -1,12 +1,15 @@
 """The driver for tomli. The contract is in formats/toml/fuzz/README.md. scripts/fetch-toml-refs.sh
-puts its source next to the built drivers; it is the library behind Python's tomllib."""
+puts its source next to the built drivers; it is the library behind Python's tomllib. TOMLI_DIR names
+another directory to import it from."""
 
 import datetime
+import os
 import struct
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build" / "tomli" / "src"))
+PINNED = Path(__file__).resolve().parents[1] / "build" / "tomli" / "src"
+sys.path.insert(0, os.environ.get("TOMLI_DIR", str(PINNED)))
 import tomli  # noqa: E402
 
 sys.setrecursionlimit(100_000)

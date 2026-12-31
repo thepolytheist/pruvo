@@ -40,6 +40,8 @@ Pruvo keeps more of the text than the others do, so the drivers bring values to 
 TOML leaves two more things to the parser, and `run.py` allows them (`ALLOWED`): a fraction of a second
 cut to 6 digits (tomli) or 9 (the rest), and a CRLF in a multi-line string read as LF (all but toml-rs).
 
+To check a parser that is not in this table, see [Checking a parser from outside](../../../docs/parser-checks/README.md).
+
 ## The texts
 
 - **Every short text**: over ten small alphabets, for numbers, strings, escapes, dates, brackets and

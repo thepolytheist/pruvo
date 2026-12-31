@@ -109,7 +109,8 @@ them all.
   ([`0004`](formats/html/docs/0004-tree-theorems.md)). It is also proven how much work it does at most, and how large the tree can get.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
-  and `decisions/`, the numbered design records that several formats share. A record about one format
+  [`parser-checks/`](docs/parser-checks/README.md) (how to check somebody else's TOML or JSON parser, and
+  the results), and `decisions/`, the numbered design records that several formats share. A record about one format
   is in that format's `docs/`. XML's share one numbering with these, so the code can cite
   "decision 0012" wherever it is.
 - `src/`: the `pruvo` crate, which only re-exports the spec for now.
@@ -120,7 +121,8 @@ them all.
   JSON's, TOML's and YAML's reference parsers; the lxml demo, which
   runs lxml's own tests on the verified parser and writes [`formats/xml/docs/lxml.md`](formats/xml/docs/lxml.md); the
   benchmarks; the agent-readiness check; the parser's crate checks (`check-parser.sh`);
-  a count of spec and proof lines (`proof-lines.py`); and the claims and release scripts (next line).
+  a count of spec and proof lines (`proof-lines.py`); the check of an outside parser against Pruvo's
+  (`check-outside-parser.py`); and the claims and release scripts (next line).
 - **Claims and releases** ([decision 0034](docs/decisions/0034-claims-and-releases.md)): each format with a proven
   parser has a `claims.json`, a list for programs of what is proven, what is trusted and what can go wrong.
   `scripts/claims.py` fails if it no longer matches the theorems. `scripts/release.py` packs one format's

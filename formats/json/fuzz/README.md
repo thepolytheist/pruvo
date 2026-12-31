@@ -27,6 +27,8 @@ A driver reads one text per line, in hex, and writes one line for each: `reject`
 Numbers are as written, strings are code points (`'<61><1F600>'`), and every element and member is
 followed by a comma. `pruvo-json`'s line also ends with the rule, or `ok`.
 
+To check a parser that is not in this table, see [Checking a parser from outside](../../../docs/parser-checks/README.md).
+
 ## The texts
 
 - **Every short text** over seven small alphabets, up to 4 to 6 characters, and every string of up
