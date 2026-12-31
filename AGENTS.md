@@ -23,7 +23,7 @@ within decision 0022's limits. Phase 4 is done: the C interface, the lxml demo, 
 line, the benchmarks and continuous fuzzing exist, and gate G4 is met, the 2× speed target too
 ([decision 0026](formats/xml/docs/0026-benchmarks.md)). Phase 5 has started with JSON
 ([decision 0016](docs/decisions/0016-format-roadmap.md)): its spec, proven parser and strict
-profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: its tokenizer, spec and proof.
+profile check, and differential fuzzing; so have TOML and YAML, but no profile. Milestone 1 of all three is done, and YAML's 2, its values. HTML: milestone 1, its tokenizer.
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
@@ -68,7 +68,7 @@ scripts/fetch-jsontestsuite.sh          # JSONTestSuite, into formats/json/JSONT
 scripts/fetch-toml-test.sh              # toml-test, into formats/toml/toml-test/
 scripts/fetch-yaml-test-suite.sh        # YAML test suite, into formats/yaml/yaml-test-suite/
 scripts/fetch-html5lib-tests.sh         # html5lib-tests, into formats/html/html5lib-tests/
-scripts/fetch-json-refs.sh              # JSON's reference parsers; also fetch-{toml,yaml}-refs.sh
+scripts/fetch-json-refs.sh              # JSON's reference parsers; also fetch-{toml,yaml,html}-refs.sh
 scripts/fetch-libxml2.sh                # pinned libxml2, built into formats/xml/ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,
                                         # ~10 min the first time); writes formats/xml/docs/lxml.md

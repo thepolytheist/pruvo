@@ -143,3 +143,31 @@ fn repeated_attributes() {
     assert_eq!(once, twice);
     assert_eq!(errors.len(), 3000);
 }
+
+/// Processing instructions, with the two errors that html5lib-tests has no test for.
+#[test]
+fn processing_instructions() {
+    let (_, errors) = data("<?a b?>");
+    assert_eq!(errors.len(), 0);
+    assert_eq!(
+        data("<?xml version='1.0'?>").1,
+        ["disallowed-processing-instruction-target"]
+    );
+    assert_eq!(data("<?a<b>").1, ["invalid-processing-instruction-target"]);
+}
+
+/// Texts that other tokenizers read differently (`formats/html/ledger/`, 0004 to 0008).
+#[test]
+fn the_ledger() {
+    assert_eq!(
+        data("<a b b= >").1,
+        ["duplicate-attribute", "missing-attribute-value"]
+    );
+    assert_eq!(data("&#65;&#").0, "\"A&#\" .");
+    assert_eq!(
+        show(b"<![C", Content::Data, None, true).0,
+        "comment \"[C\" ."
+    );
+    assert_eq!(data("<a b='&c;'>").1, ["unknown-named-character-reference"]);
+    assert_eq!(data("<!DOCTYPE system SYSTEM 'a'>").1.len(), 0);
+}

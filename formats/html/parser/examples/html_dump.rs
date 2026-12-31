@@ -1,84 +1,49 @@
-//! The verified tokenizer's driver for comparing it with others: one text per line in, one line of JSON
-//! out. A line is five words: `B` for bytes or `C` for characters, what the text is, the name of the last
-//! start tag or `none`, `1` in SVG or MathML and else `0`, and the text. The name and the text are
-//! numbers with commas between them, or `-` if empty. The JSON has the tokens, the errors, and for each
-//! token whether it is a start tag.
+//! The verified tokenizer's driver for `formats/html/fuzz/`, whose README has the format of a line.
 
 use pruvo_html::result::{OutcomeX, StartX, TagX, TokenX};
-use pruvo_html::tokenize::{tokenize, tokenize_characters};
+use pruvo_html::tokenize::tokenize_characters;
 use pruvo_html_spec::outcome::Content;
 use std::io::{BufRead, BufWriter, Write};
 
-fn numbers(s: &str) -> Vec<u32> {
-    if s == "-" {
-        return Vec::new();
-    }
-    s.split(',').map(|n| n.parse().unwrap()).collect()
-}
-
-fn list(items: impl Iterator<Item = String>) -> String {
-    format!("[{}]", items.collect::<Vec<_>>().join(","))
-}
-
-fn text(s: &[u32]) -> String {
-    list(s.iter().map(|c| c.to_string()))
+fn hex(s: &[u32]) -> String {
+    let s: String = s.iter().map(|&c| char::from_u32(c).unwrap()).collect();
+    s.bytes().map(|b| format!("{b:02x}")).collect()
 }
 
 fn optional(s: &Option<Vec<u32>>) -> String {
-    s.as_ref().map_or("null".into(), |s| text(s))
+    s.as_ref().map_or("-".into(), |s| hex(s))
 }
 
-fn tag(t: &TagX) -> String {
-    let attributes = t
-        .attributes
-        .iter()
-        .map(|a| format!("[{},{}]", text(&a.name), text(&a.value)));
-    let attributes = list(attributes);
-    format!("[\"T\",{},{},{attributes}]", text(&t.name), t.self_closing)
-}
-
-fn show(r: &OutcomeX) -> String {
-    let (tokens, errors) = match r {
-        OutcomeX::Tokens(tokens, errors) => (tokens, errors),
-        OutcomeX::Unsupported(u) => return format!("{:?}", u.id()),
-    };
-    let (mut out, mut kinds) = (Vec::new(), Vec::new());
-    for t in tokens {
-        let (s, kind) = match t {
-            TokenX::Text(s) => {
-                for c in s {
-                    out.push(format!("[\"C\",{c}]"));
-                    kinds.push("0".into());
-                }
-                continue;
-            }
-            TokenX::StartTag(t) => (tag(t), "\"S\""),
-            TokenX::EndTag(t) => (tag(t), "\"/\""),
-            TokenX::Comment(s) => (format!("[\"!\",{}]", text(s)), "0"),
-            TokenX::ProcessingInstruction { target, data } => {
-                (format!("[\"?\",{},{}]", text(target), text(data)), "0")
-            }
-            TokenX::Doctype(d) => (
-                format!(
-                    "[\"D\",{},{},{},{}]",
-                    optional(&d.name),
-                    optional(&d.public),
-                    optional(&d.system),
-                    d.force_quirks
-                ),
-                "0",
-            ),
-            TokenX::EndOfFile => ("[\"E\"]".into(), "0"),
-        };
-        out.push(s);
-        kinds.push(kind.into());
-    }
-    let errors = list(errors.iter().map(|e| format!("{:?}", e.id())));
+fn start_tag(t: &TagX) -> String {
+    let attributes = t.attributes.iter();
+    let attributes: String = attributes
+        .map(|a| format!("{}={};", hex(&a.name), hex(&a.value)))
+        .collect();
     format!(
-        "[{},{errors},{}]",
-        list(out.into_iter()),
-        list(kinds.into_iter())
+        "s:{}:{}:{attributes},",
+        hex(&t.name),
+        u8::from(t.self_closing)
     )
+}
+
+fn token(t: &TokenX) -> String {
+    match t {
+        TokenX::Text(s) => format!("t:{},", hex(s)),
+        TokenX::StartTag(t) => start_tag(t),
+        TokenX::EndTag(t) => format!("e:{},", hex(&t.name)),
+        TokenX::Comment(s) => format!("c:{},", hex(s)),
+        TokenX::ProcessingInstruction { target, data } => {
+            format!("p:{}:{},", hex(target), hex(data))
+        }
+        TokenX::Doctype(d) => format!(
+            "d:{}:{}:{}:{},",
+            optional(&d.name),
+            optional(&d.public),
+            optional(&d.system),
+            u8::from(d.force_quirks)
+        ),
+        TokenX::EndOfFile => ".".into(),
+    }
 }
 
 fn main() {
@@ -86,7 +51,7 @@ fn main() {
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
         let f: Vec<&str> = line.split(' ').collect();
-        let content = match f[1] {
+        let content = match f[0] {
             "data" => Content::Data,
             "rcdata" => Content::Rcdata,
             "rawtext" => Content::Rawtext,
@@ -95,18 +60,30 @@ fn main() {
             "cdata" => Content::CdataSection,
             other => panic!("no such content: {other}"),
         };
+        let characters = |s: &str| s.chars().map(u32::from).collect::<Vec<u32>>();
         let start = StartX {
             content,
-            last_start_tag: (f[2] != "none").then(|| numbers(f[2])),
-            foreign: f[3] == "1",
+            last_start_tag: (f[1] != "-").then(|| characters(f[1])),
+            foreign: f[2] == "1",
         };
-        let x = numbers(f[4]);
-        let r = if f[0] == "B" {
-            let x: Vec<u8> = x.iter().map(|&b| u8::try_from(b).unwrap()).collect();
-            tokenize(&x, &start).0
-        } else {
-            tokenize_characters(&x, &start).0
-        };
-        writeln!(out, "{}", show(&r)).unwrap();
+        let bytes: Vec<u8> = f[3]
+            .as_bytes()
+            .chunks(2)
+            .map(|h| u8::from_str_radix(std::str::from_utf8(h).unwrap(), 16).unwrap())
+            .collect();
+        let text = characters(std::str::from_utf8(&bytes).unwrap());
+        match tokenize_characters(&text, &start).0 {
+            OutcomeX::Tokens(tokens, errors) => {
+                let tokens: String = tokens.iter().map(token).collect();
+                let errors: Vec<&str> = errors.iter().map(|e| e.id()).collect();
+                let errors = if errors.is_empty() {
+                    "-".into()
+                } else {
+                    errors.join(",")
+                };
+                writeln!(out, "{tokens} {errors}").unwrap();
+            }
+            OutcomeX::Unsupported(u) => writeln!(out, "{} -", u.id()).unwrap(),
+        }
     }
 }
