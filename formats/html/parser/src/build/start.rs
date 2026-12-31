@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::tree_result::{ContextX, LimitsX};
+use pruvo_html_spec::document::Limit;
 #[cfg(verus_only)]
 use pruvo_html_spec::document::{self, Limits, Outcome};
-use pruvo_html_spec::document::Limit;
 use pruvo_html_spec::outcome::Content;
 
 verus! {
@@ -238,6 +238,7 @@ impl Bld {
     }
 
     /// The adjusted current node is of SVG or MathML.
+    #[allow(clippy::match_like_matches_macro)]
     pub fn is_foreign(&self) -> (r: bool)
         ensures
             r == (self.v().adjusted_current() matches Some(e) && e.namespace != Namespace::Html),
@@ -252,6 +253,7 @@ impl Bld {
     }
 
     /// The tree builder before the first token of a document.
+    #[allow(clippy::vec_init_then_push)]
     pub fn new(scripting: bool) -> (b: Bld)
         ensures
             b.v() == (Builder { tokenizer: b.v().tokenizer, ..document::document_start(scripting) }),
@@ -299,6 +301,7 @@ impl Bld {
             ops: Ghost(1),
         };
         proof {
+            reveal(context_size);
             let v = b.v();
             assert(b.nodes.v().at[0].children.len() == 0);
             assert(b.nodes.v().at[0] == node_view(b.nodes.at@[0]));
@@ -367,6 +370,9 @@ impl Bld {
             },
         );
         b.tokenizer = Ghost(t);
+        proof {
+            reveal(context_size);
+        }
         assert(b.v().context == Some(e));
         assert(b.v() == Builder { tokenizer: t, context: Some(e), quirks: x.quirks, ..document::document_start(scripting) });
         let is_template = b.context_is(&Set::Words(words!["template"]));

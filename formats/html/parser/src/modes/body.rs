@@ -7,28 +7,30 @@
 use crate::adjust::tag_size;
 use crate::build::{Bld, FormX};
 #[cfg(verus_only)]
-use crate::build::{did, form_view, turned};
+use crate::build::{did, turned};
 use crate::chars::is_space;
 use crate::modes::head::in_head;
-use crate::modes::template::end_of_file_in_template;
+#[cfg(verus_only)]
 use crate::modes::only_compose;
+use crate::modes::template::end_of_file_in_template;
 use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
 use crate::token::TokX;
-use crate::words::{Set, copy, words};
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::{Set, copy, words};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
 use pruvo_html_spec::adoption::{adoption_agency, any_other_end_tag};
+#[cfg(verus_only)]
 use pruvo_html_spec::body;
 #[cfg(verus_only)]
 use pruvo_html_spec::body::{headings, may_stay_open};
-#[cfg(verus_only)]
-use pruvo_html_spec::builder::{Builder, among, bare, head_elements};
 use pruvo_html_spec::builder::{Mode, Scope};
+#[cfg(verus_only)]
+use pruvo_html_spec::builder::{among, head_elements};
 use pruvo_html_spec::quirks::Quirks;
 use pruvo_html_spec::tokenizer::State;
 #[cfg(verus_only)]
@@ -242,6 +244,7 @@ fn start_ruby(b: &mut Bld, tag: &TagX)
 }
 
 /// The start tag "form".
+#[allow(clippy::match_like_matches_macro)]
 fn start_form(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),
@@ -476,6 +479,7 @@ fn start_items(b: &mut Bld, tag: &TagX) -> (done: bool)
 }
 
 /// "a" to "table".
+#[allow(clippy::match_like_matches_macro)]
 fn start_formatting(b: &mut Bld, tag: &TagX) -> (done: bool)
     requires
         old(b).inv(),
@@ -726,6 +730,7 @@ fn check_open(b: &mut Bld)
     b.error_if(other, Kind::ElementNotClosed);
 }
 
+#[allow(unused_variables)]
 fn end_body(b: &mut Bld, t: &TokX)
     requires
         old(b).inv(),
@@ -736,6 +741,7 @@ fn end_body(b: &mut Bld, t: &TokX)
     b.switch(Mode::AfterBody);
 }
 
+#[allow(unused_variables)]
 fn end_form(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),

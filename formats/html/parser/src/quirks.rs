@@ -11,7 +11,9 @@ use pruvo_core::grammar::str;
 use pruvo_html_spec::chars::lowercase;
 use pruvo_html_spec::quirks::{Quirks, quirks_prefixes};
 #[cfg(verus_only)]
-use pruvo_html_spec::quirks::{html_401, quirks, quirks_prefix, same_ignoring_case, starts_with, starts_with_one_of};
+use pruvo_html_spec::quirks::{
+    html_401, quirks, quirks_prefix, same_ignoring_case, starts_with, starts_with_one_of,
+};
 use vstd::prelude::*;
 
 verus! {
@@ -175,6 +177,7 @@ pub open spec fn doctype_size(d: pruvo_html_spec::tokenizer::Doctype) -> nat {
 }
 
 /// The mode that the DOCTYPE token `d` sets.
+#[allow(clippy::len_zero)]
 pub fn find_quirks(d: &DoctypeX) -> (r: (Quirks, Ghost<nat>))
     ensures
         r.0 == quirks(doctype_view(*d)),

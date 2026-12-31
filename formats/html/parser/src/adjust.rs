@@ -2,24 +2,22 @@
 
 #[cfg(verus_only)]
 use crate::nodes::attribute_view;
+use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
-use crate::result::{AttributeX, TagX};
+use crate::tree_result::NodeAttributeX;
 #[cfg(verus_only)]
 use crate::tree_result::attributes_view;
-use crate::tree_result::NodeAttributeX;
 use crate::words::{copy, is, word};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
-use pruvo_html_spec::foreign_names::{
-    adjusted, foreign_attribute, mathml_attribute, renamed, svg_attribute, svg_element,
-};
+use pruvo_html_spec::foreign_names::{adjusted, foreign_attribute, renamed, svg_element};
 use pruvo_html_spec::foreign_names::{svg_attributes, svg_elements};
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Attribute;
 #[cfg(verus_only)]
-use pruvo_html_spec::tree::{NodeAttribute, attributes_size};
+use pruvo_html_spec::tree::attributes_size;
 use pruvo_html_spec::tree::{AttributeNamespace, Namespace};
 use vstd::prelude::*;
 

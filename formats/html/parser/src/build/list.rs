@@ -2,13 +2,11 @@
 //! "reconstruct" (§13.2.4.3).
 
 #[cfg(verus_only)]
-use super::insert::{element_size, lemma_simple, near, new_element, roomy};
+use super::insert::new_element;
 use super::ops::is_same_element;
 #[cfg(verus_only)]
 use super::ops::{lemma_html_size, lemma_list_replace};
 use super::*;
-#[cfg(verus_only)]
-use pruvo_html_spec::builder::same_element;
 
 verus! {
 

@@ -15,7 +15,7 @@ macro_rules! hides {
             ::vstd::prelude::reveal_hide_(
                 {
                     #[verus::internal(reveal_fn)]
-                    fn __VERUS_REVEAL_INTERNAL__() {
+                    #[allow(non_snake_case)] fn __VERUS_REVEAL_INTERNAL__() {
                         ::vstd::prelude::reveal_hide_internal_path_($name)
                     }
                     __VERUS_REVEAL_INTERNAL__
@@ -30,7 +30,7 @@ macro_rules! hides {
 /// which keeps the proof small. It goes first in the body of a function.
 macro_rules! only_compose {
     () => {
-        $crate::modes::hides!{
+        $crate::modes::hides! {
             $crate::modes::every,
             ::pruvo_html_spec::builder::among,
             ::pruvo_html_spec::tree::names,
@@ -98,7 +98,7 @@ macro_rules! only_compose {
             ::pruvo_html_spec::builder::Builder::forget,
             ::pruvo_html_spec::builder::Builder::formatting_named,
         }
-        verus_exec_expr!{{ proof { $crate::modes::lemma_every(arbitrary()); } }}
+        verus_exec_expr! {{ proof { $crate::modes::lemma_every(arbitrary()); } }}
     };
 }
 
@@ -182,6 +182,7 @@ pub proof fn lemma_every(b: Builder)
 } // verus!
 
 pub(crate) use hides;
+#[cfg(verus_only)]
 pub(crate) use only_compose;
 
 pub mod after;

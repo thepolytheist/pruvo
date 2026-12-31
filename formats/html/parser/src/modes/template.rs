@@ -2,17 +2,19 @@
 
 use crate::build::Bld;
 #[cfg(verus_only)]
-use crate::build::{did, turned};
+use crate::build::turned;
 use crate::modes::body::in_body;
 use crate::modes::head::in_head;
+#[cfg(verus_only)]
 use crate::modes::only_compose;
 use crate::token::TokX;
-use crate::words::words;
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::words;
 use pruvo_html_spec::builder::Mode;
 #[cfg(verus_only)]
-use pruvo_html_spec::builder::{among, head_elements};
+use pruvo_html_spec::builder::among;
+#[cfg(verus_only)]
 use pruvo_html_spec::template;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Token;
@@ -21,6 +23,7 @@ use vstd::prelude::*;
 
 verus! {
 
+#[allow(unused_variables)]
 fn change_template_mode(b: &mut Bld, m: Mode, t: &TokX)
     requires
         old(b).inv(),

@@ -1,13 +1,13 @@
 //! The run of the parser: the tokenizer takes its steps, and the tree builder takes each token as soon as
 //! there is one ([`pruvo_html_spec::document::machine`]).
 
-use crate::build::{Bld, Halt, Known};
 #[cfg(verus_only)]
 use crate::build::{Again, halt_view, halts, known, limits_view};
+use crate::build::{Bld, Halt, Known};
 use crate::modes::dispatch::dispatch;
 #[cfg(verus_only)]
 use crate::modes::dispatch::{may_go, mode_work};
-use crate::result::{TagX, TokenX};
+use crate::result::TokenX;
 #[cfg(verus_only)]
 use crate::result::{token_view, tokens_view};
 use crate::tok::Tok;
@@ -15,19 +15,17 @@ use crate::token::TokX;
 #[cfg(verus_only)]
 use crate::tokenize::left;
 use crate::tokenize::turn;
-#[cfg(verus_only)]
-use crate::tree_result::tree_view;
-use crate::tree_result::{LimitsX, TreeX};
+use crate::tree_result::LimitsX;
 use crate::words::word;
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
 use pruvo_core::interp::machine::{lemma_done, lemma_go};
 #[cfg(verus_only)]
-use pruvo_core::machine::{Next, outcome};
+use pruvo_core::machine::outcome;
 use pruvo_html_spec::builder::Builder;
 #[cfg(verus_only)]
-use pruvo_html_spec::document::{Limits, Outcome, machine, parser_step, take_token, tree_of};
+use pruvo_html_spec::document::{Limits, machine, parser_step, take_token};
 #[cfg(verus_only)]
 use pruvo_html_spec::interp::modes::*;
 #[cfg(verus_only)]
@@ -39,9 +37,9 @@ use pruvo_html_spec::interp::whole::*;
 use pruvo_html_spec::tokenizer::Token;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::{Tokenizer, characters};
+use pruvo_html_spec::tree_errors::Kind;
 #[cfg(verus_only)]
 use pruvo_html_spec::{document, outcome as tokens};
-use pruvo_html_spec::tree_errors::Kind;
 use vstd::prelude::*;
 
 verus! {
@@ -172,6 +170,7 @@ proof fn lemma_img()
 /// One turn of the tree builder, with the token `t`: the spec's `take_token`. The token is still there if it
 /// is to be processed again, as `img` if so.
 #[verifier::rlimit(60)]
+#[allow(clippy::collapsible_if, unused_variables)]
 fn take(k: &mut Tok, b: &mut Bld, t: &TokX, what: Known, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<bool>)
     requires
         old(k).inv(),
@@ -268,6 +267,7 @@ proof fn lemma_whole_is(k: Tok, b: Bld, n: Builder, q: Seq<Token>)
 
 /// What comes after a mode has processed the token `t`.
 #[verifier::rlimit(60)]
+#[allow(unused_variables)]
 fn take_rest(k: &mut Tok, b: &mut Bld, t: &TokX, q: Ghost<Seq<Token>>, c: Ghost<Builder>) -> (r: Option<bool>)
     requires
         old(k).inv(),
@@ -533,6 +533,7 @@ proof fn lemma_fed_ends(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>
 }
 
 /// Gives the characters `s` to the tree builder.
+#[allow(clippy::ptr_arg, unused_variables)]
 fn feed_text(k: &mut Tok, b: &mut Bld, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
     requires
         going(x@, limits_view(*l), *old(k), *old(b), characters(s@) + q@),
@@ -855,6 +856,8 @@ proof fn lemma_first_halt(x: Seq<u32>, l: Limits, v: Builder, h: Halt)
     hide(tokens::turn);
     hide(outcome);
     let n = Builder { tokenizer: tokens::turn(x, v.tokenizer), ..v };
+    lemma_not_ended(x, v);
+    pruvo_html_spec::interp::total::lemma_turn(x, v.tokenizer);
     lemma_tokenizer_step(x, v);
     lemma_step(x, l, v, n);
 }

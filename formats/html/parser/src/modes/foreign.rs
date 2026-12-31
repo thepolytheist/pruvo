@@ -11,26 +11,26 @@ use crate::modes::dispatch::by_mode;
 #[cfg(verus_only)]
 use crate::modes::dispatch::{may_go, mode_work};
 use crate::modes::head::in_head;
+#[cfg(verus_only)]
 use crate::modes::only_compose;
 use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
 use crate::token::TokX;
-use crate::words::{Set, copy, words};
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::{Set, copy, words};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
-use pruvo_html_spec::builder::{Builder, among};
+use pruvo_html_spec::builder::among;
 #[cfg(verus_only)]
 use pruvo_html_spec::document;
+#[cfg(verus_only)]
 use pruvo_html_spec::foreign;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Token;
 use pruvo_html_spec::tree::Namespace;
-#[cfg(verus_only)]
-use pruvo_html_spec::tree::names;
 use pruvo_html_spec::tree_errors::Kind;
 use vstd::prelude::*;
 

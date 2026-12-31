@@ -3,10 +3,10 @@
 use super::*;
 #[cfg(verus_only)]
 use crate::adjust::token_attributes_size;
-use crate::chars::{same, to_lowercase};
-use crate::quirks::is_like;
+use crate::chars::to_lowercase;
 #[cfg(verus_only)]
-use crate::quirks::{doctype_size, string_size};
+use crate::quirks::doctype_size;
+use crate::quirks::is_like;
 use crate::result::DoctypeX;
 #[cfg(verus_only)]
 use crate::tok::doctype_view;
@@ -21,7 +21,7 @@ use pruvo_html_spec::chars::lowercase;
 #[cfg(verus_only)]
 use pruvo_html_spec::foreign::{breaks_out, has_font_attribute, same_lowercase, takes_html};
 #[cfg(verus_only)]
-use pruvo_html_spec::quirks::{quirks, same_ignoring_case};
+use pruvo_html_spec::quirks::quirks;
 #[cfg(verus_only)]
 use pruvo_html_spec::table::has_other;
 #[cfg(verus_only)]
@@ -188,6 +188,7 @@ pub open spec fn known(t: Token, k: Known) -> bool {
 
 impl Bld {
     /// Counts what a look at the tag took.
+    #[allow(unused_variables)]
     fn pay_tag(&mut self, tag: &TagX, c: Ghost<nat>)
         requires
             old(self).inv(),
@@ -229,6 +230,7 @@ impl Bld {
     }
 
     /// The tag has an attribute "for" that is not empty.
+    #[allow(clippy::len_zero)]
     pub fn is_for(&mut self, tag: &TagX) -> (r: bool)
         requires
             old(self).inv(),
@@ -351,6 +353,7 @@ impl Bld {
         r
     }
 
+    #[allow(clippy::match_like_matches_macro)]
     pub(super) fn is_taking_html(&self, id: usize) -> (r: (Option<bool>, Ghost<nat>))
         ensures
             match r.0 {
@@ -409,6 +412,7 @@ impl Bld {
         r
     }
 
+    #[allow(clippy::match_like_matches_macro)]
     pub(super) fn is_same_lowercase(&self, id: usize, tag: &TagX) -> (r: (Option<(bool, bool)>, Ghost<nat>))
         ensures
             match r.0 {
@@ -458,6 +462,7 @@ impl Bld {
 
     /// The adjusted current node, for the dispatcher: whether it is in HTML, is a MathML text integration
     /// point, is an HTML integration point, or is an `annotation-xml` element of MathML.
+    #[allow(clippy::match_like_matches_macro)]
     pub fn look(&mut self) -> (r: Option<(bool, bool, bool, bool)>)
         requires
             old(self).inv(),
@@ -496,6 +501,7 @@ impl Bld {
         ensures
             self.v().adjusted_current() matches Some(e) ==> attributes_size(e.attributes) < self.unit(),
     {
+        reveal(context_size);
         if self.open@.len() > 0 {
             self.lemma_attributes(self.open@.last());
         }

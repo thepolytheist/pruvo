@@ -1,29 +1,30 @@
 //! The insertion modes up to the end of the head, and "text": `pruvo_html_spec::head`.
 
+#[cfg(verus_only)]
+use crate::adjust::tag_size;
 use crate::build::Bld;
 #[cfg(verus_only)]
 use crate::build::{did, turned};
 use crate::chars::is_space;
 use crate::modes::body::start_html;
+#[cfg(verus_only)]
 use crate::modes::only_compose;
 #[cfg(verus_only)]
 use crate::quirks::doctype_size;
-use crate::result::{DoctypeX, TagX};
 #[cfg(verus_only)]
 use crate::result::tag_view;
-#[cfg(verus_only)]
-use crate::adjust::tag_size;
+use crate::result::{DoctypeX, TagX};
 #[cfg(verus_only)]
 use crate::tok::doctype_view;
 use crate::token::TokX;
-use crate::words::{Set, words};
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::{Set, words};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
-#[cfg(verus_only)]
-use pruvo_html_spec::builder::{Builder, among, bare, head_elements, thoroughly_implied};
 use pruvo_html_spec::builder::Mode;
+#[cfg(verus_only)]
+use pruvo_html_spec::builder::{Builder, among, bare};
 #[cfg(verus_only)]
 use pruvo_html_spec::head;
 use pruvo_html_spec::outcome::Unsupported;
@@ -31,8 +32,6 @@ use pruvo_html_spec::quirks::Quirks;
 use pruvo_html_spec::tokenizer::State;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Token;
-#[cfg(verus_only)]
-use pruvo_html_spec::tree::names;
 use pruvo_html_spec::tree_errors::Kind;
 use vstd::prelude::*;
 
@@ -196,6 +195,7 @@ fn start_template(b: &mut Bld, tag: &TagX)
     }
 }
 
+#[allow(unused_variables)]
 fn end_template(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),

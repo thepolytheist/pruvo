@@ -7,9 +7,11 @@ use crate::result::AttributeX;
 use crate::tree_result::{ElementX, NodeAttributeX, NodeDataX, NodeX};
 #[cfg(verus_only)]
 use crate::tree_result::{attributes_view, data_view, id_view, node_view};
-use crate::words::{Set, copy, is, words};
+#[cfg(verus_only)]
+use crate::words::words;
 #[cfg(verus_only)]
 use crate::words::{SET_C, short};
+use crate::words::{Set, copy, is};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
@@ -17,7 +19,7 @@ use pruvo_html_spec::interp::sizes::*;
 use pruvo_html_spec::tree::{AttributeNamespace, Namespace};
 #[cfg(verus_only)]
 use pruvo_html_spec::tree::{
-    Element, Location, Node, NodeAttribute, NodeData, Nodes, attributes_size, data_size, html_in, place_in,
+    Element, Location, Node, NodeAttribute, NodeData, Nodes, attributes_size, data_size, place_in,
     position, value_of,
 };
 use vstd::prelude::*;
@@ -104,6 +106,7 @@ proof fn lemma_position(s: Seq<nat>, n: nat, i: nat, id: nat)
 }
 
 /// Where `id` is in `s`.
+#[allow(clippy::ptr_arg)]
 fn find(s: &Vec<usize>, id: usize) -> (r: (usize, Ghost<nat>))
     ensures
         r.0 as nat == position(ids(s@), s@.len(), id as nat),
@@ -126,6 +129,7 @@ fn find(s: &Vec<usize>, id: usize) -> (r: (usize, Ghost<nat>))
 }
 
 /// Where the attribute `name` is, if there is one: `value_of`.
+#[allow(clippy::ptr_arg)]
 pub fn find_value(a: &Vec<NodeAttributeX>, name: &[u32]) -> (r: (Option<usize>, Ghost<nat>))
     ensures
         match r.0 {
@@ -212,6 +216,7 @@ pub fn copy_attribute(a: &NodeAttributeX) -> (r: (NodeAttributeX, Ghost<nat>))
 }
 
 /// The attributes `a` again.
+#[allow(clippy::ptr_arg)]
 pub fn copy_attributes(a: &Vec<NodeAttributeX>) -> (r: (Vec<NodeAttributeX>, Ghost<nat>))
     ensures
         attributes_view(r.0@) == attributes_view(a@),
@@ -725,6 +730,7 @@ impl NodesX {
     }
 
     /// Takes the node `id` from its parent.
+    #[allow(clippy::len_zero)]
     pub fn remove(&mut self, id: usize) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
@@ -826,6 +832,7 @@ impl NodesX {
         Ghost(s.len() + 1)
     }
 
+    #[allow(clippy::vec_init_then_push)]
     pub fn insert_character(&mut self, l: LocationX, c: u32) -> (r: Ghost<nat>)
         requires
             old(self).inv(),
@@ -899,6 +906,7 @@ impl NodesX {
     }
 
     /// Adds those of the first attributes `a` that the element `id` does not have.
+    #[allow(clippy::ptr_arg)]
     pub fn add_attributes(&mut self, id: usize, a: &Vec<AttributeX>) -> (c: Ghost<nat>)
         requires
             old(self).inv(),

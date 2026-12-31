@@ -3,23 +3,30 @@
 use crate::build::{Bld, Known};
 #[cfg(verus_only)]
 use crate::build::{did, known, turned};
-use crate::modes::after::{after_after_body, after_after_frameset, after_body, after_frameset, in_frameset};
+use crate::modes::after::{
+    after_after_body, after_after_frameset, after_body, after_frameset, in_frameset,
+};
 use crate::modes::body::in_body;
 use crate::modes::foreign::in_foreign_content;
 #[cfg(verus_only)]
 use crate::modes::head::head_free;
-use crate::modes::head::{after_head, before_head, before_html, in_head, in_head_noscript, initial, text};
-use crate::modes::table::{in_caption, in_cell, in_column_group, in_row, in_table, in_table_body, in_table_text};
+use crate::modes::head::{
+    after_head, before_head, before_html, in_head, in_head_noscript, initial, text,
+};
+use crate::modes::table::{
+    in_caption, in_cell, in_column_group, in_row, in_table, in_table_body, in_table_text,
+};
 use crate::modes::template::in_template;
 use crate::token::TokX;
-use crate::words::words;
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::words;
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 use pruvo_html_spec::builder::Mode;
 #[cfg(verus_only)]
 use pruvo_html_spec::builder::{Builder, among};
+#[cfg(verus_only)]
 use pruvo_html_spec::document;
 #[cfg(verus_only)]
 use pruvo_html_spec::{after, body, foreign, head, table, template};
@@ -95,6 +102,7 @@ pub fn by_mode(b: &mut Bld, t: &TokX, k: Known)
     }
 }
 
+#[allow(clippy::collapsible_if)]
 fn for_html(b: &mut Bld, t: &TokX) -> (r: bool)
     requires
         old(b).inv(),

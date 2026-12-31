@@ -6,11 +6,13 @@ use crate::build::{did, turned};
 use crate::chars::is_space;
 use crate::modes::body::{in_body, start_html};
 use crate::modes::head::in_head;
+#[cfg(verus_only)]
 use crate::modes::only_compose;
 use crate::token::TokX;
-use crate::words::{Set, words};
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::{Set, words};
+#[cfg(verus_only)]
 use pruvo_html_spec::after;
 use pruvo_html_spec::builder::Mode;
 use vstd::prelude::*;

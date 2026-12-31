@@ -8,8 +8,6 @@ use super::insert::{lemma_removed, new_element, roomy};
 use super::*;
 #[cfg(verus_only)]
 use pruvo_html_spec::adoption::*;
-#[cfg(verus_only)]
-use pruvo_html_spec::tree::{place_in, position};
 
 verus! {
 
@@ -482,6 +480,7 @@ impl Bld {
     }
 
     /// Takes the entry `k`, for the element `id`, out of the list. Finding it took `c` steps.
+    #[allow(unused_variables)]
     fn forget_at(&mut self, k: usize, id: usize, c: Ghost<nat>)
         requires
             old(self).inv(),
@@ -513,6 +512,7 @@ impl Bld {
 
     /// One step of the inner loop for a node that stays: it is created again, and `last_node` goes into it.
     /// Finding its entry `k` took `c` steps.
+    #[allow(unused_variables)]
     fn keep_node(&mut self, node: usize, k: usize, last_node: usize, c: Ghost<nat>) -> (new: usize)
         requires
             old(self).inv(),
@@ -664,6 +664,7 @@ impl Bld {
     }
 
     /// One step of the inner loop, for the node above. `None` says that this was the last.
+    #[allow(clippy::len_zero)]
     fn inner_step(&mut self, kept: &mut Vec<usize>, s: (usize, Option<usize>), counter: usize, formatting_element: usize) -> (r: Option<
         (usize, Option<usize>),
     >)
@@ -794,6 +795,7 @@ impl Bld {
     }
 
     /// The node above goes, from the list too if it is there.
+    #[allow(clippy::ptr_arg, unused_variables)]
     fn step_drop(&mut self, kept: &Vec<usize>, node: usize, k: Option<usize>, c: Ghost<nat>)
         requires
             old(self).inv(),
@@ -1335,6 +1337,7 @@ impl Bld {
     }
 
     /// "Run the adoption agency algorithm for the token".
+    #[allow(clippy::collapsible_if, clippy::len_zero)]
     pub fn adoption_agency(&mut self, tag: &TagX)
         requires
             old(self).inv(),

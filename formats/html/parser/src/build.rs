@@ -13,20 +13,20 @@ use crate::adjust::adjust;
 #[cfg(verus_only)]
 use crate::adjust::tag_size;
 use crate::nodes::*;
+use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
-use crate::result::{AttributeX, TagX};
+use crate::tree_result::{ElementX, NodeAttributeX, NodeDataX};
 #[cfg(verus_only)]
 use crate::tree_result::{attributes_view, data_view, id_view, node_view};
-use crate::tree_result::{ElementX, NodeAttributeX, NodeDataX};
-use crate::words::{Set, copy, is, word, words};
 #[cfg(verus_only)]
 use crate::words::{SET_C, short};
+use crate::words::{Set, copy, is, word, words};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
 use pruvo_html_spec::builder::{
-    Builder, Entry, Form, ends_scope, entry_of, foreign_special, implied, open_at, special, wrong_namespace,
+    Builder, Entry, Form, ends_scope, entry_of, foreign_special, open_at, special, wrong_namespace,
 };
 use pruvo_html_spec::builder::{Mode, Scope};
 #[cfg(verus_only)]
@@ -38,11 +38,12 @@ use pruvo_html_spec::quirks::Quirks;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Tag;
 use pruvo_html_spec::tokenizer::{State, Token, Tokenizer};
+use pruvo_html_spec::tree::{AttributeNamespace, Namespace};
 #[cfg(verus_only)]
 use pruvo_html_spec::tree::{
-    Element, Location, Node, NodeAttribute, NodeData, Nodes, attributes_size, data_size, html_in, names,
+    Element, Location, Node, NodeAttribute, NodeData, Nodes, attributes_size, data_size, html_in,
+    names,
 };
-use pruvo_html_spec::tree::{AttributeNamespace, Namespace};
 use pruvo_html_spec::tree_errors::{Kind, Place, TreeError};
 use vstd::prelude::*;
 
@@ -181,6 +182,7 @@ pub proof fn lemma_input_font()
 {
     reveal_strlit("input");
     reveal_strlit("font");
+    assert(str("input").len() == 5 && str("font").len() == 4);
 }
 
 /// The formatting elements are such.
@@ -278,6 +280,15 @@ pub open spec fn turned(a: Bld, b: Bld, v: Builder, k: int, t: Token) -> bool {
         40 * token_size(t)
     } else {
         0
+    }
+}
+
+/// The attributes of the element that a fragment goes into: they are looked at like a node's.
+#[verifier::opaque]
+pub closed spec fn context_size(c: Option<ElementX>) -> nat {
+    match c {
+        Some(e) => attributes_size(attributes_view(e.attributes@)),
+        None => 0,
     }
 }
 
@@ -842,7 +853,7 @@ impl Bld {
             0 <= i < n ==> (#[trigger] self.nodes.at@[i]).children@.len() <= self.nodes.full@ + self.ops@
         &&& self.formatting@.len() <= self.ops@
         &&& self.template_modes@.len() <= self.ops@
-        &&& self.context matches Some(e) ==> attributes_size(attributes_view(e.attributes@)) < self.unit()
+        &&& context_size(self.context) < self.unit()
     }
 
     pub closed spec fn inv(self) -> bool {
@@ -871,6 +882,7 @@ impl Bld {
     }
 
     /// Counts `c` steps as `k` operations.
+    #[allow(unused_variables)]
     fn pay(&mut self, c: Ghost<nat>, k: Ghost<nat>)
         requires
             old(self).inv(),
@@ -897,6 +909,7 @@ impl Bld {
     }
 
     /// Counts what looking at no more than `n` places took, with a test of weight `w` for each.
+    #[allow(unused_variables)]
     fn pay_loop(&mut self, c: Ghost<nat>, n: Ghost<nat>, w: Ghost<nat>)
         requires
             old(self).inv(),
@@ -918,6 +931,7 @@ impl Bld {
     }
 
     /// The same for a test of weight 1.
+    #[allow(unused_variables)]
     fn pay_flat(&mut self, c: Ghost<nat>, n: Ghost<nat>)
         requires
             old(self).inv(),
@@ -1013,6 +1027,7 @@ impl Bld {
     }
 
     /// The same for the start tag "image", as "img".
+    #[allow(unused_variables)]
     pub fn reprocess_image(&mut self, t: Ghost<Token>)
         requires
             old(self).inv(),
@@ -1291,6 +1306,7 @@ impl Bld {
         self.nodes.is_html(self.open[i], set)
     }
 
+    #[allow(clippy::len_zero)]
     fn last_is(&self, set: &Set) -> (r: (bool, Ghost<nat>))
         requires
             set.ok(),
@@ -1339,6 +1355,7 @@ impl Bld {
     }
 
     /// The adjusted current node.
+    #[allow(clippy::len_zero)]
     pub fn adjusted_current(&self) -> (r: Option<&ElementX>)
         ensures
             match r {
@@ -1396,6 +1413,7 @@ impl Bld {
     }
 
     /// Takes the element at the place `i` off the stack.
+    #[verifier::rlimit(30)]
     fn take_off(&mut self, i: usize)
         requires
             old(self).inv(),
@@ -1436,6 +1454,7 @@ impl Bld {
         assert(ids(s).remove(s.len() - 1) =~= ids(s).drop_last());
     }
 
+    #[allow(clippy::len_zero)]
     pub fn pop(&mut self)
         requires
             old(self).inv(),
@@ -1509,6 +1528,7 @@ impl Bld {
         }
     }
 
+    #[allow(clippy::len_zero)]
     pub fn pop_until(&mut self, set: &Set)
         requires
             old(self).inv(),
@@ -1595,6 +1615,7 @@ impl Bld {
         self.pay_flat(Ghost(n + 1), Ghost(n));
     }
 
+    #[allow(clippy::len_zero)]
     pub fn clear_back_to(&mut self, set: &Set)
         requires
             old(self).inv(),
@@ -1648,6 +1669,7 @@ impl Bld {
         }
     }
 
+    #[allow(clippy::len_zero, unused_assignments)]
     pub fn pop_while(&mut self, set: &'static [&'static str], except: &Set)
         requires
             old(self).inv(),
@@ -2023,6 +2045,7 @@ impl Bld {
         self.template_modes.push(m);
     }
 
+    #[allow(clippy::len_zero)]
     pub fn pop_template_mode(&mut self)
         requires
             old(self).inv(),
@@ -2038,6 +2061,7 @@ impl Bld {
     }
 
     /// The mode that an open element stands for: one step of the spec's `reset_from`.
+    #[allow(clippy::len_zero)]
     fn mode_for(&self, e: &ElementX, last: bool) -> (r: (Option<Mode>, bool, Ghost<nat>))
         ensures
             ({
@@ -2207,6 +2231,7 @@ impl Bld {
     // The list of active formatting elements.
 
     /// Takes the entry `i` out of the list.
+    #[verifier::rlimit(30)]
     fn take_out(&mut self, i: usize)
         requires
             old(self).inv(),
@@ -2251,6 +2276,7 @@ impl Bld {
         }
     }
 
+    #[allow(clippy::len_zero)]
     pub fn clear_formatting(&mut self)
         requires
             old(self).inv(),
@@ -2300,6 +2326,7 @@ impl Bld {
     }
 
     /// Where the element `id` is on the list.
+    #[allow(clippy::collapsible_if)]
     fn find_entry(&self, id: usize) -> (r: (Option<usize>, Ghost<nat>))
         requires
             self.inv(),

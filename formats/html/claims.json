@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "format": "html",
-  "title": "HTML tokenizer",
+  "title": "HTML parser",
   "maturity": "pre-release",
   "standards": [
     {
       "name": "HTML Standard (WHATWG), commit dfb63a41172a0a91253f9165cf6db69cd6a396ca",
-      "covers": "Tokenization (§13.2.5), with the input stream's newlines and errors (§13.2.3.5) and the 2,231 named character references (§13.5). Not tree construction, so it is not a whole HTML parser."
+      "covers": "Parsing (§13.2): tokenization (§13.2.5), with the input stream's newlines and errors (§13.2.3.5) and the 2,231 named character references (§13.5), and tree construction (§13.2.6). Fragments (§13.4). No script runs."
     }
   ],
   "packages": [
@@ -30,6 +30,38 @@
     }
   ],
   "interfaces": [
+    {
+      "id": "html.parse",
+      "language": "rust",
+      "crate": "pruvo-html",
+      "path": "pruvo_html::parse::parse",
+      "file": "formats/html/parser/src/parse.rs",
+      "assurance": "proven",
+      "summary": "Reads bytes as UTF-8 and gives the tree of a document or a fragment, its quirks mode and its parse errors, within limits that the caller sets. Refuses what the spec leaves out, with an ID.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 bytes long. Every Rust slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        exact(spec_bytes(x@, options_view(*options)), r.0),"
+    },
+    {
+      "id": "html.parse-characters",
+      "language": "rust",
+      "crate": "pruvo-html",
+      "path": "pruvo_html::parse::parse_characters",
+      "file": "formats/html/parser/src/parse.rs",
+      "assurance": "proven",
+      "summary": "The same for text that is already decoded, as Unicode code points.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 characters long. Every Rust slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        exact(spec_characters(x@, options_view(*options)), r.0),"
+    },
     {
       "id": "html.tokenize",
       "language": "rust",
@@ -69,6 +101,8 @@
       "property": "memory-safety",
       "assurance": "proven",
       "interfaces": [
+        "html.parse",
+        "html.parse-characters",
         "html.tokenize",
         "html.tokenize-characters"
       ],
@@ -89,6 +123,8 @@
       "property": "no-panics",
       "assurance": "proven",
       "interfaces": [
+        "html.parse",
+        "html.parse-characters",
         "html.tokenize",
         "html.tokenize-characters"
       ],
@@ -109,6 +145,8 @@
       "property": "termination",
       "assurance": "proven",
       "interfaces": [
+        "html.parse",
+        "html.parse-characters",
         "html.tokenize",
         "html.tokenize-characters"
       ],
@@ -123,6 +161,102 @@
       "checked_by": [
         "scripts/check-parser.sh"
       ]
+    },
+    {
+      "id": "html.parse.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "html.parse"
+      ],
+      "statement": "The outcome is exactly the spec's: the same tree, quirks mode and parse errors, or the same reason for giving no tree.",
+      "conditions": [
+        "For the scripting flag, the fragment's place and the limits that the caller gives."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/parse.rs",
+          "name": "exact",
+          "text": "pub open spec fn exact(spec: Option<document::Outcome>, r: ParsedX) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_sound",
+          "text": "pub open spec fn parse_sound(spec: Option<Outcome>, r: ParsedX) -> bool {\n    r is Tree ==> spec == Some(parsed_view(r))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_complete",
+          "text": "pub open spec fn parse_complete(spec: Option<Outcome>, r: ParsedX) -> bool {\n    spec matches Some(Outcome::Tree(_)) ==> Some(parsed_view(r)) == spec\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_exact",
+          "text": "pub open spec fn parse_exact(spec: Option<Outcome>, r: ParsedX) -> bool {\n    Some(parsed_view(r)) == spec\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "html.parse-characters.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "html.parse-characters"
+      ],
+      "statement": "The outcome is exactly the spec's: the same tree, quirks mode and parse errors, or the same reason for giving no tree.",
+      "conditions": [
+        "For the scripting flag, the fragment's place and the limits that the caller gives."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/parse.rs",
+          "name": "exact",
+          "text": "pub open spec fn exact(spec: Option<document::Outcome>, r: ParsedX) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_sound",
+          "text": "pub open spec fn parse_sound(spec: Option<Outcome>, r: ParsedX) -> bool {\n    r is Tree ==> spec == Some(parsed_view(r))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_complete",
+          "text": "pub open spec fn parse_complete(spec: Option<Outcome>, r: ParsedX) -> bool {\n    spec matches Some(Outcome::Tree(_)) ==> Some(parsed_view(r)) == spec\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_exact",
+          "text": "pub open spec fn parse_exact(spec: Option<Outcome>, r: ParsedX) -> bool {\n    Some(parsed_view(r)) == spec\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/parse.rs",
+        "name": "parse_characters"
+      }
     },
     {
       "id": "html.tokenize.exact",
@@ -323,7 +457,7 @@
       "property": "unambiguous-spec",
       "assurance": "proven",
       "interfaces": [],
-      "statement": "The spec gives every input exactly one outcome: its algorithm always ends, and never asks for something that is not there.",
+      "statement": "The tokenizer's spec gives every input exactly one outcome: its algorithm always ends, and never asks for something that is not there.",
       "conditions": [],
       "trusts": [
         "verus",
@@ -342,6 +476,32 @@
       "proved_by": {
         "file": "formats/html/parser/src/tokenize.rs",
         "name": "lemma_spec_total"
+      }
+    },
+    {
+      "id": "html.spec.parse-total",
+      "property": "unambiguous-spec",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "The parser's spec gives every input exactly one outcome, for a document and every fragment: its algorithm always ends, and never asks for something that is not there.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "parse_total",
+          "text": "pub open spec fn parse_total() -> bool {\n    &&& forall|x: Seq<u32>, o: Options| #[trigger] spec_characters(x, o) is Some\n    &&& forall|x: Seq<u8>, o: Options| #[trigger] spec_bytes(x, o) is Some\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/parse.rs",
+        "name": "lemma_parse_total"
       }
     }
   ],
@@ -384,7 +544,8 @@
       "kind": "spec",
       "text": "The functions that say which outcome of the spec a Rust result stands for.",
       "files": [
-        "formats/html/parser/src/result.rs"
+        "formats/html/parser/src/result.rs",
+        "formats/html/parser/src/tree_result.rs"
       ]
     },
     {
@@ -410,19 +571,31 @@
     {
       "id": "tokens-are-not-a-page",
       "kind": "hazard",
-      "text": "There is no tree builder, and in a real parse the tree builder changes how the text is read. These functions keep to the starting state: from ordinary text, they read what is inside script, style, title and textarea as markup, where a browser does not.",
-      "caller_must": "Do not use the tokens alone to sanitize a page or to decide what a browser will see in it."
+      "text": "In a real parse the tree builder changes how the text is read. tokenize keeps to the starting state: from ordinary text, it reads what is inside script, style, title and textarea as markup, where a browser does not.",
+      "caller_must": "Use parse for a page. Do not use the tokens alone to sanitize a page or to decide what a browser will see in it."
     },
     {
       "id": "caller-names-the-encoding",
       "kind": "hazard",
-      "text": "tokenize takes the bytes to be UTF-8. It does not look for another encoding in a header or a meta element. Ill-formed bytes become U+FFFD without an error.",
-      "caller_must": "Find the encoding first. If it is not UTF-8, decode the text and call tokenize_characters."
+      "text": "parse and tokenize take the bytes to be UTF-8. They do not look for another encoding in a header or a meta element. Ill-formed bytes become U+FFFD without an error.",
+      "caller_must": "Find the encoding first. If it is not UTF-8, decode the text and call parse_characters or tokenize_characters."
     },
     {
-      "id": "no-tree",
+      "id": "nodes-outside-the-tree",
+      "kind": "hazard",
+      "text": "The list of nodes also has the few that the standard takes out of the tree again.",
+      "caller_must": "Read the tree from its root, not from the list."
+    },
+    {
+      "id": "tree-can-be-deep",
+      "kind": "hazard",
+      "text": "The limit on nesting is on the elements that are open at once. A tree can be deeper than that.",
+      "caller_must": "Walk the tree without recursion, or with a limit of your own."
+    },
+    {
+      "id": "no-scripts",
       "kind": "scope",
-      "text": "Tree construction (§13.2.6), fragments (§13.4) and scripts that write into the page are not covered."
+      "text": "No script runs. A page whose scripts write into it or change it gives another tree in a browser."
     },
     {
       "id": "pinned-standard",
@@ -435,9 +608,14 @@
       "text": "Bytes that start with a UTF-16 byte order mark give Unsupported. A UTF-8 one is dropped."
     },
     {
+      "id": "left-out-of-the-tree",
+      "kind": "behavior",
+      "text": "A template that patches an earlier part of the page (template for, after a marker), and selectedcontent in a select, give Unsupported and no tree."
+    },
+    {
       "id": "nothing-is-rejected",
       "kind": "behavior",
-      "text": "HTML has no invalid input. A parse error is reported beside the tokens and does not stop the tokenizer."
+      "text": "HTML has no invalid input. A parse error is reported beside the result and does not stop the parser."
     },
     {
       "id": "errors-have-no-position",
@@ -447,7 +625,7 @@
     {
       "id": "text-in-runs",
       "kind": "behavior",
-      "text": "Characters come in runs, and two runs may follow each other. Text is a vector of Unicode code points (Vec<u32>)."
+      "text": "tokenize gives characters in runs, and two runs may follow each other. Text is a vector of Unicode code points (Vec<u32>)."
     },
     {
       "id": "no-other-interfaces",
@@ -455,9 +633,15 @@
       "text": "There is no C interface, command line, streaming or writer for HTML."
     },
     {
+      "id": "parse-work-not-bounded",
+      "kind": "unproven",
+      "text": "For parse, only that it ends is proven so far, not a bound on its work or on the tree's size. A small page can give a large tree: 2,493 bytes can give 40,605 nodes, as the standard requires.",
+      "caller_must": "Set the limit on the tree's size for pages you do not trust."
+    },
+    {
       "id": "steps-are-not-time",
       "kind": "unproven",
-      "text": "The bounds on work count steps. Their constants are loose and say nothing about seconds."
+      "text": "The bounds on tokenize's work count steps. Their constants are loose and say nothing about seconds."
     },
     {
       "id": "no-side-channel-claims",
@@ -476,9 +660,18 @@
       ]
     },
     {
+      "id": "html.web-platform-tests",
+      "kind": "conformance-suite",
+      "text": "The Web Platform Tests' tree tests: 3,890 of 3,904 runs give the expected tree. Of the others, 6 need a script to run and 8 are refused for selectedcontent.",
+      "in_ci": true,
+      "files": [
+        "formats/html/parser/tests/trees.rs"
+      ]
+    },
+    {
       "id": "html.differential-fuzzing",
       "kind": "differential-fuzzing",
-      "text": "6,983,335 texts against lexbor, html5ever, validator.nu and parse5 on 2026-12-30, with no unexplained difference.",
+      "text": "The tokenizer: 6,983,335 texts against lexbor, html5ever, validator.nu and parse5 on 2026-12-30, with no unexplained difference.",
       "in_ci": false,
       "files": [
         "formats/html/fuzz/README.md"
@@ -487,7 +680,7 @@
     {
       "id": "html.traceability",
       "kind": "traceability",
-      "text": "Each tokenizer state of the standard and the function that encodes it.",
+      "text": "Each part of the standard, tokenizer state and insertion mode, and the function that encodes it.",
       "in_ci": false,
       "files": [
         "formats/html/docs/traceability.md"
@@ -506,7 +699,7 @@
   "spec_review": {
     "maintainer": "recorded",
     "independent": false,
-    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer) record the maintainer's check of them against the standard."
+    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer, #326 for the tree builder) record the maintainer's check of them against the standard."
   },
   "reproduce": {
     "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",

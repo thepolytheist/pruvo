@@ -48,11 +48,12 @@ checks the hash.
 | toml-test | `96fd088448ec0f4d9f061c730ed7854399c46faf` | https://github.com/toml-lang/toml-test |
 | YAML test suite (branch `data`) | `6ad3d2c62885d82fc349026c136ef560838fdf3d` | https://github.com/yaml/yaml-test-suite |
 | html5lib-tests | `c5495c539ca8a79c3c5107f5f14010bcff9a35d5` | https://github.com/html5lib/html5lib-tests |
+| Web Platform Tests, `html/syntax/parsing/resources/` | `78a1eea8e20fdf58c2ab1064f68964bd1837fefb` | https://github.com/web-platform-tests/wpt |
 
 Fetched on demand into `formats/json/JSONTestSuite/`, `formats/toml/toml-test/`,
-`formats/yaml/yaml-test-suite/` and `formats/html/html5lib-tests/` (not committed) by
-`scripts/fetch-jsontestsuite.sh`, `scripts/fetch-toml-test.sh`, `scripts/fetch-yaml-test-suite.sh` and
-`scripts/fetch-html5lib-tests.sh`, by commit, so git checks the content.
+`formats/yaml/yaml-test-suite/`, `formats/html/html5lib-tests/` and `formats/html/wpt/` (not committed) by
+`scripts/fetch-jsontestsuite.sh`, `scripts/fetch-toml-test.sh`, `scripts/fetch-yaml-test-suite.sh`,
+`scripts/fetch-html5lib-tests.sh` and `scripts/fetch-wpt.sh`, by commit, so git checks the content.
 
 ## Toolchain
 

@@ -1,32 +1,31 @@
 //! The insertion modes of tables: `pruvo_html_spec::table`.
 
-#[cfg(verus_only)]
-use crate::adjust::tag_size;
 use crate::build::{Bld, FormX, Known};
 #[cfg(verus_only)]
-use crate::build::{did, form_view, known, turned};
+use crate::build::{did, known, turned};
 use crate::chars::is_space;
 use crate::modes::body::{character_in_body, in_body, start_html};
 use crate::modes::head::in_head;
+#[cfg(verus_only)]
+use crate::modes::only_compose;
 use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
-use crate::modes::only_compose;
 use crate::token::TokX;
-use crate::words::{Set, words};
 #[cfg(verus_only)]
 use crate::words::short;
+use crate::words::{Set, words};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
-use pruvo_html_spec::builder::{Builder, among};
+use pruvo_html_spec::builder::among;
 use pruvo_html_spec::builder::{Mode, Scope};
+#[cfg(verus_only)]
 use pruvo_html_spec::table;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Token;
 #[cfg(verus_only)]
 use pruvo_html_spec::tree::names;
-use pruvo_html_spec::tree_errors::Kind;
 use vstd::prelude::*;
 
 verus! {
@@ -72,6 +71,7 @@ fn in_table_otherwise(b: &mut Bld, t: &TokX)
 }
 
 /// The start tag "table" in a table.
+#[allow(unused_variables)]
 fn start_table(b: &mut Bld, t: &TokX, tag: &TagX)
     requires
         old(b).inv(),
@@ -95,6 +95,7 @@ fn start_table(b: &mut Bld, t: &TokX, tag: &TagX)
     }
 }
 
+#[allow(clippy::match_like_matches_macro)]
 fn start_form(b: &mut Bld, t: &TokX, tag: &TagX)
     requires
         old(b).inv(),
@@ -142,6 +143,7 @@ spec fn past_table(tag: pruvo_html_spec::tokenizer::Tag) -> bool {
 }
 
 /// "caption" to "tr".
+#[allow(unused_variables)]
 fn start_rows(b: &mut Bld, t: &TokX, tag: &TagX) -> (done: bool)
     requires
         old(b).inv(),
@@ -269,6 +271,7 @@ pub fn in_table(b: &mut Bld, t: &TokX, k: Known)
 }
 
 /// The pending characters `s`, as if they were in the body.
+#[allow(clippy::ptr_arg)]
 fn characters_otherwise(b: &mut Bld, s: &Vec<u32>)
     requires
         old(b).inv(),
@@ -304,6 +307,7 @@ fn character_otherwise(b: &mut Bld, c: u32)
     b.set_foster_parenting(false);
 }
 
+#[allow(clippy::ptr_arg)]
 fn insert_characters(b: &mut Bld, s: &Vec<u32>)
     requires
         old(b).inv(),

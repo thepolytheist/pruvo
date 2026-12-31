@@ -190,6 +190,7 @@ impl Bld {
     }
 
     /// A new node that is not an element.
+    #[allow(unused_variables)]
     pub(super) fn new_node(&mut self, data: NodeDataX) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
@@ -272,6 +273,7 @@ impl Bld {
     }
 
     /// The spec's `create_element`.
+    #[allow(clippy::match_like_matches_macro)]
     pub(super) fn new_element(&mut self, namespace: Namespace, name: Vec<u32>, attributes: Vec<NodeAttributeX>) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
@@ -377,6 +379,7 @@ impl Bld {
     }
 
     /// "The appropriate place for inserting a node", with a target.
+    #[allow(clippy::len_zero)]
     pub(super) fn find_place(&self, target: usize) -> (r: (Option<LocationX>, Ghost<nat>))
         requires
             self.inv(),
@@ -456,6 +459,7 @@ impl Bld {
     }
 
     /// The same, where the current node is.
+    #[allow(clippy::len_zero)]
     pub(super) fn find_here(&self) -> (r: (Option<LocationX>, Ghost<nat>))
         requires
             self.inv(),

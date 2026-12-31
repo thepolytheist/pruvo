@@ -4,11 +4,7 @@ use super::*;
 #[cfg(verus_only)]
 use pruvo_html_spec::body::close_item;
 #[cfg(verus_only)]
-use pruvo_html_spec::builder::special;
-#[cfg(verus_only)]
-use pruvo_html_spec::foreign::{foreign_end_tag_from, pop_foreign, same_lowercase, takes_html};
-#[cfg(verus_only)]
-use pruvo_html_spec::tree::html_in;
+use pruvo_html_spec::foreign::{foreign_end_tag_from, pop_foreign};
 
 verus! {
 
@@ -112,6 +108,7 @@ impl Bld {
     }
 
     /// The spec's `pop_foreign`.
+    #[allow(clippy::len_zero)]
     pub fn pop_foreign(&mut self)
         requires
             old(self).inv(),
@@ -181,6 +178,7 @@ impl Bld {
     }
 
     /// Goes down the stack for the end tag `tag` in foreign content: the spec's `foreign_end_tag_from`.
+    #[allow(unused_assignments)]
     pub fn find_foreign(&mut self, tag: &TagX) -> (r: Stop)
         requires
             old(self).inv(),

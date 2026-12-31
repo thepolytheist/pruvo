@@ -1,24 +1,23 @@
 //! The operations of the insertion modes that put nodes in the tree or change them.
 
 #[cfg(verus_only)]
-use super::insert::{element_size, lemma_simple, near, new_element, roomy};
+use super::insert::{element_size, new_element, roomy};
 use super::*;
 #[cfg(verus_only)]
 use crate::adjust::token_attributes_size;
 use crate::result::DoctypeX;
 use crate::token::TokX;
-use crate::tree_result::NodeX;
 use crate::words::word;
 #[cfg(verus_only)]
 use pruvo_html_spec::body;
 #[cfg(verus_only)]
-use pruvo_html_spec::builder::{among, attributes_in, bare, has_attribute, same_element, token_value};
+use pruvo_html_spec::builder::{among, attributes_in, bare, has_attribute, same_element};
 #[cfg(verus_only)]
 use pruvo_html_spec::head::or_empty;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::{Attribute, Doctype};
 #[cfg(verus_only)]
-use pruvo_html_spec::tree::{place_in, position};
+use pruvo_html_spec::tree::place_in;
 
 verus! {
 
@@ -140,6 +139,7 @@ pub(super) proof fn lemma_list_replace(flags: Seq<bool>, s: Seq<EntryX>, i: int,
 }
 
 /// The attribute `a` is one of the attributes `b`.
+#[allow(clippy::match_like_matches_macro, clippy::ptr_arg)]
 fn is_attribute(b: &Vec<NodeAttributeX>, a: &NodeAttributeX) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == has_attribute(attributes_view(b@), b@.len(), attribute_view(*a)),
@@ -192,6 +192,7 @@ fn is_attribute(b: &Vec<NodeAttributeX>, a: &NodeAttributeX) -> (r: (bool, Ghost
 }
 
 /// The spec's `same_element`.
+#[allow(clippy::match_like_matches_macro)]
 pub(super) fn is_same_element(a: &ElementX, b: &ElementX) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == same_element(element_view(*a), element_view(*b)),
@@ -403,6 +404,7 @@ impl Bld {
     }
 
     /// The spec's `insert_foreign`, where `name` was made from the tag's name in `c` steps.
+    #[allow(unused_variables)]
     pub fn insert_foreign(&mut self, ns: Namespace, name: Vec<u32>, tag: &TagX, c: Ghost<nat>)
         requires
             old(self).inv(),
