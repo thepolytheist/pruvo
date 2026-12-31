@@ -1,0 +1,38 @@
+{
+  "summary": "HTML parser proven equal to a formal specification of the WHATWG standard's algorithm",
+  "solves": "Reading untrusted HTML without crashes, hangs, unbounded trees, or a tree that differs from the one the standard gives.",
+  "capabilities": [
+    "serialization.html.parse"
+  ],
+  "used_for": [
+    "web"
+  ],
+  "conditions": {
+    "input-length": "The input is at most usize::MAX / 2 bytes long. Every Rust slice is.",
+    "character-count": "The input is at most usize::MAX / 2 characters long. Every Rust slice is."
+  },
+  "evidence": [
+    {
+      "id": "html.conformance-suite",
+      "level": "tested",
+      "subjects": [
+        "pruvo_html::tokenize::tokenize_characters"
+      ]
+    },
+    {
+      "id": "html.web-platform-tests",
+      "level": "tested",
+      "subjects": [
+        "pruvo_html::parse::parse"
+      ]
+    },
+    {
+      "id": "html.differential-fuzzing",
+      "level": "fuzzed",
+      "subjects": [
+        "pruvo_html::tokenize::tokenize_characters",
+        "pruvo_html::parse::parse"
+      ]
+    }
+  ]
+}

@@ -939,7 +939,7 @@
     {
       "id": "html.ledger",
       "kind": "ledger",
-      "text": "Each known difference from the test suite or another tokenizer, with its cause, but for one whose details are withheld while its maintainers have a private report.",
+      "text": "Each known difference from the test suites or another parser, with its cause, but for one whose details are withheld while its maintainers have a private report.",
       "in_ci": false,
       "files": [
         "formats/html/ledger/*.md"
@@ -949,7 +949,7 @@
   "spec_review": {
     "maintainer": "recorded",
     "independent": false,
-    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer, #326 for the tree builder) record the maintainer's check of them against the standard."
+    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer, #326 and #329 for the tree builder) record the maintainer's check of them against the standard."
   },
   "reproduce": {
     "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",

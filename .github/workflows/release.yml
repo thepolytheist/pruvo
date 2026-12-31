@@ -24,7 +24,7 @@ on:
       format:
         description: The format to release
         type: choice
-        options: [json, toml, yaml, xml]
+        options: [json, toml, yaml, xml, html]
         required: true
       publish:
         description: Sign and publish it. Without this, the run only builds and tests
@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        format: ${{ fromJSON(inputs.format && format('["{0}"]', inputs.format) || '["json", "toml", "yaml", "xml"]') }}
+        format: ${{ fromJSON(inputs.format && format('["{0}"]', inputs.format) || '["json", "toml", "yaml", "xml", "html"]') }}
     env:
       FORMAT: ${{ matrix.format }}
     steps:

@@ -207,7 +207,7 @@ GitHub Actions are pinned to full commit SHAs.
 | `actions/upload-artifact` | `v7.0.2` | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 | `actions/attest` | `v4.2.2` | `1e69f48acb82d1966a394da916b4c1698aa569d6` |
-| Bricsen, the registry whose checker `scripts/check-block.sh` runs on a release's `block.yaml` (its `requirements.txt` pins the Python packages) | `main`, 2026-12-31 | `776fe670a790105153a5b8fc7591b4aca14894c3` |
+| Bricsen, the registry whose checker `scripts/check-block.sh` runs on a release's `block.yaml` (its `requirements.txt` pins the Python packages) | `main`, 2026-12-31 | `b3ef262aeb2145af85c4df02ab292544f9ed8574` |
 | `Swatinem/rust-cache` | `v2.9.3` | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` |
 | `google/clusterfuzzlite` actions (`build_fuzzers`, `run_fuzzers`) | `v1` | `884713a6c30a92e5e8544c39945cd7cb630abcd1` |
 | ClusterFuzzLite build image (`.clusterfuzzlite/Dockerfile`) | `gcr.io/oss-fuzz-base/base-builder-rust` | `sha256:541705229a909aa61d989856bd20f69229b593ab1d8cf298dddb02e1f7a8ba13` |
