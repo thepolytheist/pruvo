@@ -1,0 +1,511 @@
+{
+  "schema_version": 1,
+  "format": "yaml",
+  "title": "YAML parser and loader",
+  "maturity": "pre-release",
+  "standards": [
+    {
+      "name": "YAML 1.2.2",
+      "covers": "All 211 productions, the rules on tags, anchors and directives, and values under the Core schema."
+    }
+  ],
+  "packages": [
+    {
+      "crate": "pruvo-yaml",
+      "path": "formats/yaml/parser",
+      "role": "parser",
+      "assurance": "proven"
+    },
+    {
+      "crate": "pruvo-yaml-spec",
+      "path": "formats/yaml/spec",
+      "role": "spec",
+      "assurance": "trusted"
+    },
+    {
+      "crate": "pruvo-core",
+      "path": "core",
+      "role": "spec",
+      "assurance": "trusted"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "yaml.parse",
+      "language": "rust",
+      "crate": "pruvo-yaml",
+      "path": "pruvo_yaml::parse::parse",
+      "file": "formats/yaml/parser/src/parse.rs",
+      "assurance": "proven",
+      "summary": "Reads bytes as a YAML stream. Gives its documents as trees with aliases kept as references, the rule it breaks, or the limit on nesting.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn parse(x: &[u8], max_depth: usize) -> (r: (OutcomeX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(x@, max_depth as nat, r.0, r.1@),"
+    },
+    {
+      "id": "yaml.load",
+      "language": "rust",
+      "crate": "pruvo-yaml",
+      "path": "pruvo_yaml::load::load",
+      "file": "formats/yaml/parser/src/load.rs",
+      "assurance": "proven",
+      "summary": "Gives the value of each document under the Core schema, with aliases copied, the rule the stream breaks, or a limit.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is.",
+          "enforced": "always"
+        },
+        {
+          "text": "limits.max_copied is at most usize::MAX / 2.",
+          "enforced": "caller"
+        }
+      ],
+      "signature": "pub fn load(x: &[u8], limits: LimitsX) -> (r: (LoadedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n        limits.max_copied <= usize::MAX / 2,\n    ensures\n        load_contract(x@, limits, r.0, r.1@),"
+    }
+  ],
+  "claims": [
+    {
+      "id": "yaml.memory-safety",
+      "property": "memory-safety",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.parse",
+        "yaml.load"
+      ],
+      "statement": "The crate's code has no unsafe block, and no access out of bounds.",
+      "conditions": [],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "yaml.no-panics",
+      "property": "no-panics",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.parse",
+        "yaml.load"
+      ],
+      "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
+      "conditions": [],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "yaml.termination",
+      "property": "termination",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.parse",
+        "yaml.load"
+      ],
+      "statement": "Every function of the crate ends on every input.",
+      "conditions": [],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "yaml.parse.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.parse"
+      ],
+      "statement": "The outcome is exactly the spec's: the same documents, the same rule for a rejection, or the same limit. So it accepts what the spec accepts and nothing else.",
+      "conditions": [],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, max_depth: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, max_depth, r)\n    &&& t6_complete(x, max_depth, r)\n    &&& t7_exact(x, max_depth, r)\n    &&& t4b_work(x, steps)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "t5_sound",
+          "text": "pub open spec fn t5_sound(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    r is Accepted ==> spec_result(x, max_depth) == outcome_view(r)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "t6_complete",
+          "text": "pub open spec fn t6_complete(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    spec_result(x, max_depth) is Accepted ==> outcome_view(r) == spec_result(x, max_depth)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "t7_exact",
+          "text": "pub open spec fn t7_exact(x: Seq<u8>, max_depth: nat, r: OutcomeX) -> bool {\n    outcome_view(r) == spec_result(x, max_depth)\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "yaml.parse.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.parse"
+      ],
+      "statement": "For an input of n bytes it takes at most 140,000 * (n + 1) * (lg n + 1) steps, whatever the outcome. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [
+        "The step count is honest (step-count)."
+      ],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, max_depth: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, max_depth, r)\n    &&& t6_complete(x, max_depth, r)\n    &&& t7_exact(x, max_depth, r)\n    &&& t4b_work(x, steps)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "t4b_work",
+          "text": "pub open spec fn t4b_work(x: Seq<u8>, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * (x.len() + 1) * (lg(x.len()) + 1)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "PARSE_WORK_C",
+          "text": "pub const PARSE_WORK_C: u64 = 140_000;"
+        },
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "lg",
+          "text": "pub open spec fn lg(n: nat) -> nat\n    decreases n,\n{\n    if n <= 1 {\n        0\n    } else {\n        1 + lg(n / 2)\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "yaml.load.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.load"
+      ],
+      "statement": "The outcome is exactly the spec's: the same values, the same rule for a rejection, or the same limit. So it accepts what the spec accepts and nothing else.",
+      "conditions": [],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "load_contract",
+          "text": "pub open spec fn load_contract(x: Seq<u8>, l: LimitsX, r: LoadedX, steps: nat) -> bool {\n    &&& load_sound(x, l, r)\n    &&& load_complete(x, l, r)\n    &&& load_exact(x, l, r)\n    &&& load_work(x, limits_view(l), steps)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "load_sound",
+          "text": "pub open spec fn load_sound(x: Seq<u8>, l: LimitsX, r: LoadedX) -> bool {\n    r is Accepted ==> load_result(x, limits_view(l)) == loaded_view(r)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "load_complete",
+          "text": "pub open spec fn load_complete(x: Seq<u8>, l: LimitsX, r: LoadedX) -> bool {\n    load_result(x, limits_view(l)) is Accepted ==> loaded_view(r) == load_result(x, limits_view(l))\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "load_exact",
+          "text": "pub open spec fn load_exact(x: Seq<u8>, l: LimitsX, r: LoadedX) -> bool {\n    loaded_view(r) == load_result(x, limits_view(l))\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/load.rs",
+        "name": "load"
+      }
+    },
+    {
+      "id": "yaml.load.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.load"
+      ],
+      "statement": "With m for the input's length plus one plus what its aliases copy within max_copied, it takes at most 6,000,000 * m * ((lg m + 1)^2 + max_key_digits) steps. A text whose aliases copy more than the limit costs no more than one without aliases.",
+      "conditions": [
+        "The step count is honest (step-count)."
+      ],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "load_contract",
+          "text": "pub open spec fn load_contract(x: Seq<u8>, l: LimitsX, r: LoadedX, steps: nat) -> bool {\n    &&& load_sound(x, l, r)\n    &&& load_complete(x, l, r)\n    &&& load_exact(x, l, r)\n    &&& load_work(x, limits_view(l), steps)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "load_work",
+          "text": "pub open spec fn load_work(x: Seq<u8>, l: Limits, steps: nat) -> bool {\n    let m = x.len() + 1 + copied_within(x, l);\n    steps <= LOAD_WORK_C as nat * m * ((lg(m) + 1) * (lg(m) + 1) + l.max_key_digits)\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "LOAD_WORK_C",
+          "text": "pub const LOAD_WORK_C: u64 = 6_000_000;"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "copied_within",
+          "text": "pub open spec fn copied_within(x: Seq<u8>, l: Limits) -> nat {\n    match spec_result(x, l.max_depth) {\n        Outcome::Accepted(ds) => if (forall|i: int|\n            0 <= i < ds.len() ==> load_document(#[trigger] ds[i]) is Some) && copied_in(ds)\n            <= l.max_copied {\n            copied_in(ds)\n        } else {\n            0\n        },\n        _ => 0,\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/load.rs",
+        "name": "load"
+      }
+    },
+    {
+      "id": "yaml.load.bounded-output",
+      "property": "bounded-output",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.load"
+      ],
+      "statement": "The values of an accepted input of n bytes have a total size of at most 2 * (n + 1) + max_copied, and none nests deeper than max_depth. So a text with exploding aliases stops at a limit.",
+      "conditions": [
+        "It is proven of the spec's outcome, which yaml.load.exact makes the loader's."
+      ],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "t4a_bounded",
+          "text": "pub open spec fn t4a_bounded() -> bool {\n    forall|x: Seq<u8>, l: Limits|\n        match #[trigger] load_result(x, l) {\n            Loaded::Accepted(vs) => items_size(vs) <= VALUE_SIZE_C as nat * (x.len() + 1) + l.max_copied\n                && forall|i: int| 0 <= i < vs.len() ==> nesting(#[trigger] vs[i]) <= l.max_depth,\n            _ => true,\n        }\n}"
+        },
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "VALUE_SIZE_C",
+          "text": "pub const VALUE_SIZE_C: u64 = 2;"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/bounds.rs",
+        "name": "lemma_t4a_bounded"
+      }
+    },
+    {
+      "id": "yaml.load.unique-keys",
+      "property": "no-duplicate-keys",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.load"
+      ],
+      "statement": "No mapping in an accepted value has two equal keys.",
+      "conditions": [
+        "It is proven of the spec's outcome, which yaml.load.exact makes the loader's.",
+        "Keys under a tag that the Core schema does not define are compared as text."
+      ],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "keys_unique",
+          "text": "pub open spec fn keys_unique() -> bool {\n    forall|x: Seq<u8>, l: Limits|\n        match #[trigger] load_result(x, l) {\n            Loaded::Accepted(vs) => forall|i: int| 0 <= i < vs.len() ==> unique_keys(#[trigger] vs[i]),\n            _ => true,\n        }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/bounds.rs",
+        "name": "lemma_keys_unique"
+      }
+    },
+    {
+      "id": "yaml.load.monotone-limits",
+      "property": "monotone-limits",
+      "assurance": "proven",
+      "interfaces": [
+        "yaml.load"
+      ],
+      "statement": "An input accepted within some limits is accepted within any larger ones, with the same values.",
+      "conditions": [
+        "It is proven of the spec's outcome, which yaml.load.exact makes the loader's."
+      ],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/load_theorems.rs",
+          "name": "t4a_monotone",
+          "text": "pub open spec fn t4a_monotone() -> bool {\n    forall|x: Seq<u8>, l: Limits, m: Limits|\n        l.max_depth <= m.max_depth && l.max_copied <= m.max_copied && l.max_key_digits\n            <= m.max_key_digits && #[trigger] load_result(x, l) is Accepted ==> #[trigger] load_result(\n            x,\n            m,\n        ) == load_result(x, l)\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/bounds.rs",
+        "name": "lemma_t4a_monotone"
+      }
+    },
+    {
+      "id": "yaml.spec.one-stream",
+      "property": "unambiguous-spec",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "No text writes two different lists of documents, so the spec's answer does not depend on a choice.",
+      "conditions": [],
+      "formal": [
+        {
+          "file": "formats/yaml/parser/src/theorems.rs",
+          "name": "stream_unique",
+          "text": "pub open spec fn stream_unique() -> bool {\n    forall|t: Seq<u32>, a: Seq<Document>, b: Seq<Document>| #[trigger]\n        writes(t, a) && #[trigger] writes(t, b) ==> a == b\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/yaml/parser/src/one_stream.rs",
+        "name": "lemma_stream_unique"
+      }
+    }
+  ],
+  "trusted_base": [
+    {
+      "id": "verus",
+      "kind": "tool",
+      "text": "Verus, and the Z3 solver it uses, accept only proofs that hold."
+    },
+    {
+      "id": "rustc",
+      "kind": "tool",
+      "text": "The Rust compiler, and Verus's macros, which take the proofs out of the code before it is compiled."
+    },
+    {
+      "id": "vstd",
+      "kind": "tool",
+      "text": "Verus's standard library, with what it assumes about Rust's own."
+    },
+    {
+      "id": "spec",
+      "kind": "spec",
+      "text": "The spec says what YAML 1.2.2 says. No proof can show that. People and tests check it.",
+      "files": [
+        "formats/yaml/spec/src/*.rs"
+      ]
+    },
+    {
+      "id": "shared-spec",
+      "kind": "spec",
+      "text": "The definitions that the formats' specs share.",
+      "files": [
+        "core/src/grammar.rs",
+        "core/src/context.rs",
+        "core/src/utf8.rs"
+      ]
+    },
+    {
+      "id": "views",
+      "kind": "spec",
+      "text": "The functions that say which outcome of the spec a Rust result stands for.",
+      "files": [
+        "formats/yaml/parser/src/result.rs",
+        "formats/yaml/parser/src/loaded.rs"
+      ]
+    },
+    {
+      "id": "statements",
+      "kind": "spec",
+      "text": "The theorem statements say what this file says in words.",
+      "files": [
+        "formats/yaml/parser/src/*theorems.rs"
+      ]
+    },
+    {
+      "id": "step-count",
+      "kind": "review",
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does. Only the bounded-work claims depend on it."
+    },
+    {
+      "id": "memory",
+      "kind": "environment",
+      "text": "The memory allocator is correct. Running out of memory ends the process."
+    }
+  ],
+  "limits": [
+    {
+      "id": "deep-values-overflow-on-drop",
+      "kind": "hazard",
+      "text": "Freeing a document or value recurses as deep as it nests, and Rust ends the process if the stack overflows. Give a modest max_depth. A nesting of 1,000,000 overflowed an 8 MiB stack, and one of 10,000 did not."
+    },
+    {
+      "id": "yaml-1-1",
+      "kind": "scope",
+      "text": "YAML 1.1's rules are not covered: yes and no are strings, and merge keys (<<) are ordinary keys."
+    },
+    {
+      "id": "core-schema-only",
+      "kind": "scope",
+      "text": "load knows the Core schema only. A value with any other tag keeps the tag, and its scalars are text."
+    },
+    {
+      "id": "self-reference-rejected",
+      "kind": "behavior",
+      "text": "load rejects an alias inside the node it names, which YAML allows, because such a value has no end. parse accepts it."
+    },
+    {
+      "id": "follows-the-standard",
+      "kind": "behavior",
+      "text": "Where most parsers depart from the standard's text, this follows the text. The ledger lists the cases."
+    },
+    {
+      "id": "text-is-code-points",
+      "kind": "behavior",
+      "text": "Text and numbers are vectors of Unicode code points (Vec<u32>), and numbers keep their text. Nothing converts them to machine types."
+    },
+    {
+      "id": "no-other-interfaces",
+      "kind": "missing",
+      "text": "There is no C interface, command line, serde support, streaming or writer for YAML."
+    },
+    {
+      "id": "steps-are-not-time",
+      "kind": "unproven",
+      "text": "The bounds on work count steps. Their constants are loose and say nothing about seconds."
+    },
+    {
+      "id": "no-side-channel-claims",
+      "kind": "unproven",
+      "text": "Nothing is claimed about timing or other side channels."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "conformance-suite",
+      "text": "The YAML test suite agrees on all but two of its 402 inputs, on which the standard's text and the suite differ. JSONTestSuite's valid texts are accepted.",
+      "in_ci": true,
+      "files": [
+        "formats/yaml/parser/tests/suite.rs"
+      ]
+    },
+    {
+      "kind": "differential-fuzzing",
+      "text": "7,674,081 texts against libfyaml, saphyr, eemeli/yaml, snakeyaml-engine and libyaml on 2026-12-28, and about 748,000 for values, with no unexplained difference.",
+      "in_ci": false,
+      "files": [
+        "formats/yaml/fuzz/README.md"
+      ]
+    },
+    {
+      "kind": "traceability",
+      "text": "Each rule of the standard, the function that encodes it and its rule ID.",
+      "in_ci": false,
+      "files": [
+        "formats/yaml/docs/traceability.md"
+      ]
+    },
+    {
+      "kind": "ledger",
+      "text": "Each known difference from the test suite or another parser, with its cause.",
+      "in_ci": false,
+      "files": [
+        "formats/yaml/ledger/*.md"
+      ]
+    }
+  ],
+  "spec_review": {
+    "maintainer": "recorded",
+    "independent": false,
+    "text": "The maintainer ticked the review of the spec and statements in the pull requests that added them (#298 and #310)."
+  },
+  "toolchain": {
+    "verus": "0.2026.11.27.bfffda9",
+    "verus_archive_sha256": "ecb3f50d1324d0beb00cb7b05d79f67e9993f7f1e7ca9fdd685f0d9382320bf4",
+    "z3": "4.16.0",
+    "vstd_commit": "bfffda99218c0bf236937175f2acd69ba9219096",
+    "rust": "1.100.0"
+  }
+}

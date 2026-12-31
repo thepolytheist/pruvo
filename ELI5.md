@@ -117,7 +117,11 @@ them all.
   JSON's, TOML's and YAML's reference parsers; the lxml demo, which
   runs lxml's own tests on the verified parser and writes [`formats/xml/docs/lxml.md`](formats/xml/docs/lxml.md); the
   benchmarks; the agent-readiness check; the parser's crate checks (`check-parser.sh`);
-  and a count of spec and proof lines (`proof-lines.py`).
+  a count of spec and proof lines (`proof-lines.py`); and the claims and release scripts (next line).
+- **Claims and releases** ([decision 0034](docs/decisions/0034-claims-and-releases.md)): each format with a proven
+  parser has a `claims.json`, a list for programs of what is proven, what is trusted and what can go wrong.
+  `scripts/claims.py` fails if it no longer matches the theorems. `scripts/release.py` packs one format's
+  source so that anyone can check its proofs again.
 
 ## Gotchas
 

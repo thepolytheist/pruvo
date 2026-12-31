@@ -1,0 +1,125 @@
+name: Release
+
+# One format's verified parser as a GitHub release (decision 0034): the archive and the claims file that
+# scripts/release.py writes, their SHA-256 digests, and an attestation of build provenance, signed
+# through Sigstore as this workflow.
+#
+# It publishes only when run by hand on main with `publish` ticked. Any other run, a pull request's
+# included, builds and tests the archives and stops there. A signature is public and cannot be withdrawn.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/release.py"
+      - "scripts/claims.py"
+      - "docs/claims.schema.json"
+      - "formats/*/claims.json"
+      - "Cargo.toml"
+      - "Cargo.lock"
+  workflow_dispatch:
+    inputs:
+      format:
+        description: The format to release
+        type: choice
+        options: [json, toml, yaml, xml]
+        required: true
+      publish:
+        description: Sign and publish it. Without this, the run only builds and tests
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || inputs.format }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.format }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        format: ${{ fromJSON(inputs.format && format('["{0}"]', inputs.format) || '["json", "toml", "yaml", "xml"]') }}
+    env:
+      FORMAT: ${{ matrix.format }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - run: python3 scripts/claims.py check "$FORMAT"
+      - run: python3 scripts/release.py "$FORMAT" "$RUNNER_TEMP/release"
+      # Away from the checkout, so that nothing outside the archive can help it build.
+      - name: The archive builds and passes its tests on its own
+        run: |
+          (cd "$RUNNER_TEMP/release" && sha256sum -c ./*.sha256)
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "$RUNNER_TEMP"/release/*.tar.gz -C "$RUNNER_TEMP/unpacked" --strip-components 1
+          cd "$RUNNER_TEMP/unpacked"
+          scripts/check-parser.sh "formats/$FORMAT/parser/src"
+          cargo test --workspace --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.format }}
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+  # The only job that can sign or write. It runs no code of the archive.
+  publish:
+    name: Publish
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: read
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FORMAT: ${{ inputs.format }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # CI verifies every proof of the workspace on each commit of main. A release needs that run.
+      - name: The proofs and tests passed on this commit
+        run: |
+          for check in "Verify (Verus)" "Test" "Format and lint"; do
+            passed="$(gh api -X GET "repos/$GH_REPO/commits/$GITHUB_SHA/check-runs" -f check_name="$check" -f filter=latest \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length')"
+            if [ "$passed" = 0 ]; then
+              echo "\"$check\" has not passed on $GITHUB_SHA; wait for CI on main" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ inputs.format }}
+          path: release
+      - id: name
+        name: The version is new
+        run: |
+          (cd release && sha256sum -c ./*.sha256)
+          file="$(basename release/*.tar.gz .tar.gz)"
+          version="${file#"pruvo-$FORMAT-"}"
+          tag="$FORMAT-v$version"
+          if git ls-remote --exit-code origin "refs/tags/$tag"; then
+            echo "$tag exists already; raise the version in Cargo.toml" >&2
+            exit 1
+          fi
+          { echo "file=$file"; echo "tag=$tag"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release/*.tar.gz
+            release/*.claims.json
+      - name: Create the release
+        env:
+          FILE: ${{ steps.name.outputs.file }}
+          TAG: ${{ steps.name.outputs.tag }}
+          VERSION: ${{ steps.name.outputs.version }}
+        run: |
+          python3 scripts/release_notes.py "$FORMAT" "$VERSION" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" release/* --target "$GITHUB_SHA" --prerelease \
+            --title "$FILE" --notes-file "$RUNNER_TEMP/notes.md"

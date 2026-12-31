@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "format": "xml",
+  "title": "XML parser with namespaces",
+  "maturity": "pre-release",
+  "standards": [
+    {
+      "name": "XML 1.0 (Fifth Edition)",
+      "covers": "Well-formedness for a non-validating processor, with the internal DTD subset and internal entities."
+    },
+    {
+      "name": "Namespaces in XML 1.0 (Third Edition)",
+      "covers": "All its constraints. Every document is held to them."
+    }
+  ],
+  "packages": [
+    {
+      "crate": "pruvo-xml",
+      "path": "formats/xml/parser",
+      "role": "parser",
+      "assurance": "proven"
+    },
+    {
+      "crate": "pruvo-xml-spec",
+      "path": "formats/xml/spec",
+      "role": "spec",
+      "assurance": "trusted"
+    },
+    {
+      "crate": "pruvo-core",
+      "path": "core",
+      "role": "spec",
+      "assurance": "trusted"
+    },
+    {
+      "crate": "pruvo-xml-ffi-core",
+      "path": "formats/xml/ffi/core",
+      "role": "gate",
+      "assurance": "tested"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "xml.parse",
+      "language": "rust",
+      "crate": "pruvo-xml",
+      "path": "pruvo_xml::parse::parse",
+      "file": "formats/xml/parser/src/parse.rs",
+      "assurance": "proven",
+      "summary": "Reads bytes as one XML document within a budget for entity expansion. Gives the document, the rule it breaks, what it uses that is out of scope, or a limit.",
+      "preconditions": [
+        {
+          "text": "The input is at most 16,777,216 bytes long.",
+          "enforced": "caller"
+        },
+        {
+          "text": "Each field of the budget is at most 16,777,216. DEFAULT_BUDGET is within that.",
+          "enforced": "caller"
+        },
+        {
+          "text": "The platform is 64-bit.",
+          "enforced": "caller"
+        }
+      ],
+      "signature": "pub fn parse(x: &[u8], b: Budget) -> (r: (OutcomeX, Ghost<nat>))\n    requires\n        x@.len() <= MAX_INPUT,\n        b.max_depth <= MAX_INPUT && b.max_count <= MAX_INPUT && b.max_size <= MAX_INPUT,\n        usize::MAX == u64::MAX,\n    ensures\n        crate::theorems::parse_contract(x@, b, r.0, r.1@),"
+    },
+    {
+      "id": "xml.parse-checked",
+      "language": "rust",
+      "crate": "pruvo-xml-ffi-core",
+      "path": "pruvo_xml_ffi_core::entry::parse_checked",
+      "file": "formats/xml/ffi/core/src/entry.rs",
+      "assurance": "tested",
+      "summary": "Checks parse's preconditions, then calls it. Use this one from code that Verus does not check.",
+      "preconditions": [
+        {
+          "text": "The input is at most 16,777,216 bytes long.",
+          "enforced": "run-time"
+        },
+        {
+          "text": "Each field of the budget is at most 16,777,216. DEFAULT_BUDGET is within that.",
+          "enforced": "run-time"
+        },
+        {
+          "text": "The platform is 64-bit.",
+          "enforced": "run-time"
+        }
+      ],
+      "signature": "pub fn parse_checked(x: &[u8], b: Budget) -> Result<OutcomeX, SizeError>"
+    }
+  ],
+  "claims": [
+    {
+      "id": "xml.memory-safety",
+      "property": "memory-safety",
+      "assurance": "proven",
+      "interfaces": [
+        "xml.parse"
+      ],
+      "statement": "The crate's code has no unsafe block, and no access out of bounds.",
+      "conditions": [],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "xml.no-panics",
+      "property": "no-panics",
+      "assurance": "proven",
+      "interfaces": [
+        "xml.parse"
+      ],
+      "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
+      "conditions": [],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "xml.termination",
+      "property": "termination",
+      "assurance": "proven",
+      "interfaces": [
+        "xml.parse"
+      ],
+      "statement": "Every function of the crate ends on every input.",
+      "conditions": [],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "xml.parse.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "xml.parse"
+      ],
+      "statement": "The outcome is exactly the spec's: the same document, the same rule for a rejection, the same feature that is out of scope, or the same limit.",
+      "conditions": [],
+      "formal": [
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, b: Budget, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, b, r)\n    &&& t6_complete(x, b, r)\n    &&& t7_exact(x, b, r)\n    &&& t4b_work(x, b, steps)\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "t5_sound",
+          "text": "pub open spec fn t5_sound(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {\n    r is Accepted ==> outcome_ok(chars_of(x), r, spec_bytes_result(x, b))\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "t6_complete",
+          "text": "pub open spec fn t6_complete(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {\n    spec_bytes_result(x, b) is Accepted ==> outcome_ok(chars_of(x), r, spec_bytes_result(x, b))\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "t7_exact",
+          "text": "pub open spec fn t7_exact(x: Seq<u8>, b: Budget, r: OutcomeX) -> bool {\n    outcome_ok(chars_of(x), r, spec_bytes_result(x, b))\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "chars_of",
+          "text": "pub open spec fn chars_of(x: Seq<u8>) -> Seq<u32> {\n    match bytes_chars(x) {\n        Ok(s) => s,\n        Err(_) => Seq::empty(),\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/xml/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "xml.parse.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "xml.parse"
+      ],
+      "statement": "Its steps are within 4,194,304 * (lg N + 1) times the sum of N, a term for reading parameter entities and a term for the entities that default values reach. N is the input's length, the budget's size and count, and the output's size, plus one. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [
+        "The step count is honest (step-count).",
+        "The output can grow with the square of the input, since each element holds the namespaces in scope."
+      ],
+      "formal": [
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "parse_contract",
+          "text": "pub open spec fn parse_contract(x: Seq<u8>, b: Budget, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(x, b, r)\n    &&& t6_complete(x, b, r)\n    &&& t7_exact(x, b, r)\n    &&& t4b_work(x, b, steps)\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "t4b_work",
+          "text": "pub open spec fn t4b_work(x: Seq<u8>, b: Budget, steps: nat) -> bool {\n    steps <= work_bound(x, b, out_size(spec_bytes_result(x, b)))\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "work_bound",
+          "text": "pub open spec fn work_bound(x: Seq<u8>, b: Budget, out: nat) -> nat {\n    let big_n = x.len() + b.max_size as nat + b.max_count as nat + out + 1;\n    WORK_C as nat * big_n * (lg(big_n) + 1) + WORK_C as nat * bind_work(x) * (lg(big_n) + 1) + WORK_C as nat * ref_work(x, b) * (lg(\n        big_n,\n    ) + 1)\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "WORK_C",
+          "text": "pub const WORK_C: u64 = 4194304;"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "out_size",
+          "text": "pub open spec fn out_size(o: Outcome) -> nat {\n    match o {\n        Outcome::Accepted(d) => doc_size(d),\n        _ => 0,\n    }\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "bind_work",
+          "text": "pub open spec fn bind_work(x: Seq<u8>) -> nat {\n    match bytes_chars(x) {\n        Ok(s) => {\n            let t = le_norm(s);\n            if p_document()(t) {\n                bind_work_of(doc_standalone(t), subset_of(t))\n            } else {\n                0\n            }\n        },\n        Err(_) => 0,\n    }\n}"
+        },
+        {
+          "file": "formats/xml/parser/src/theorems.rs",
+          "name": "ref_work",
+          "text": "pub open spec fn ref_work(x: Seq<u8>, b: Budget) -> nat {\n    match bytes_chars(x) {\n        Ok(s) => {\n            let t = le_norm(s);\n            if p_document()(t) {\n                ref_work_of(doc_standalone(t), subset_of(t), b)\n            } else {\n                0\n            }\n        },\n        Err(_) => 0,\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/xml/parser/src/parse.rs",
+        "name": "parse"
+      }
+    },
+    {
+      "id": "xml.parse-checked.gate",
+      "property": "input-checked",
+      "assurance": "tested",
+      "interfaces": [
+        "xml.parse-checked"
+      ],
+      "statement": "It gives parse's outcome for a call within parse's preconditions, and an error of its own for any other.",
+      "conditions": [],
+      "checked_by": [
+        "formats/xml/ffi/tests/entry.rs"
+      ]
+    }
+  ],
+  "trusted_base": [
+    {
+      "id": "verus",
+      "kind": "tool",
+      "text": "Verus, and the Z3 solver it uses, accept only proofs that hold."
+    },
+    {
+      "id": "rustc",
+      "kind": "tool",
+      "text": "The Rust compiler, and Verus's macros, which take the proofs out of the code before it is compiled."
+    },
+    {
+      "id": "vstd",
+      "kind": "tool",
+      "text": "Verus's standard library, with what it assumes about Rust's own."
+    },
+    {
+      "id": "spec",
+      "kind": "spec",
+      "text": "The spec says what XML 1.0 and Namespaces in XML 1.0 says. No proof can show that. People and tests check it.",
+      "files": [
+        "formats/xml/spec/src/*.rs"
+      ]
+    },
+    {
+      "id": "shared-spec",
+      "kind": "spec",
+      "text": "The definitions that the formats' specs share.",
+      "files": [
+        "core/src/grammar.rs",
+        "core/src/utf8.rs"
+      ]
+    },
+    {
+      "id": "views",
+      "kind": "spec",
+      "text": "The functions that say which outcome of the spec a Rust result stands for.",
+      "files": [
+        "formats/xml/spec/src/interp/outcome.rs",
+        "formats/xml/spec/src/interp/docmodel.rs"
+      ]
+    },
+    {
+      "id": "statements",
+      "kind": "spec",
+      "text": "The theorem statements say what this file says in words.",
+      "files": [
+        "formats/xml/parser/src/*theorems.rs"
+      ]
+    },
+    {
+      "id": "step-count",
+      "kind": "review",
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does. Only the bounded-work claims depend on it."
+    },
+    {
+      "id": "memory",
+      "kind": "environment",
+      "text": "The memory allocator is correct. Running out of memory ends the process."
+    },
+    {
+      "id": "size-gate",
+      "kind": "review",
+      "text": "parse_checked calls the parser only within its preconditions. It is short, safe Rust outside the proofs.",
+      "files": [
+        "formats/xml/ffi/core/src/entry.rs"
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "id": "unchecked-preconditions",
+      "kind": "hazard",
+      "text": "parse does not check its preconditions when it runs, and nothing is claimed about a call that breaks one. Call parse_checked instead."
+    },
+    {
+      "id": "size",
+      "kind": "scope",
+      "text": "Documents over 16 MiB and 32-bit platforms are refused."
+    },
+    {
+      "id": "external-entities",
+      "kind": "scope",
+      "text": "External entities and external DTDs are never read. A document that needs one is reported as unsupported, or as breaking a rule."
+    },
+    {
+      "id": "dtd-validation",
+      "kind": "scope",
+      "text": "Documents are not validated against their DTD."
+    },
+    {
+      "id": "encodings",
+      "kind": "scope",
+      "text": "Only UTF-8 and UTF-16 are read. XML 1.1 is not covered."
+    },
+    {
+      "id": "namespaces-always",
+      "kind": "behavior",
+      "text": "A document that is well-formed XML 1.0 but breaks the namespace rules is rejected."
+    },
+    {
+      "id": "not-in-this-archive",
+      "kind": "unproven",
+      "text": "Pruvo's C interface, preload library and command line for XML are not in this file's packages. They are tested and fuzzed, not proven."
+    },
+    {
+      "id": "no-security-layers",
+      "kind": "missing",
+      "text": "There is no canonical XML, XML signature, XML encryption, SOAP or SAML support."
+    },
+    {
+      "id": "steps-are-not-time",
+      "kind": "unproven",
+      "text": "The bounds on work count steps. Their constants are loose and say nothing about seconds."
+    },
+    {
+      "id": "no-side-channel-claims",
+      "kind": "unproven",
+      "text": "Nothing is claimed about timing or other side channels."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "conformance-suite",
+      "text": "The W3C XML Conformance Test Suite: 1,736 tests in scope. All agree but 8 with colons in names, which break the namespace rules, and 1 that is unsupported.",
+      "in_ci": false,
+      "files": [
+        "formats/xml/docs/conformance.md"
+      ]
+    },
+    {
+      "kind": "differential-fuzzing",
+      "text": "Generated and mutated documents against libxml2, expat and Xerces-C in December 2026. Every difference is in the ledger.",
+      "in_ci": false,
+      "files": [
+        "formats/xml/docs/conformance.md",
+        "formats/xml/fuzz/README.md"
+      ]
+    },
+    {
+      "kind": "continuous-fuzzing",
+      "text": "The C interface and the preload library are fuzzed for an hour a day, which runs the parser on the documents.",
+      "in_ci": true,
+      "files": [
+        ".github/workflows/cflite.yml"
+      ]
+    },
+    {
+      "kind": "benchmark",
+      "text": "Through the C interface, at most 1.89 times libxml2's time on every benchmark.",
+      "in_ci": false,
+      "files": [
+        "formats/xml/docs/bench.md",
+        "formats/xml/docs/bench.tsv"
+      ]
+    },
+    {
+      "kind": "traceability",
+      "text": "Each rule of the standards, the function that encodes it and its rule ID.",
+      "in_ci": false,
+      "files": [
+        "formats/xml/docs/traceability.md"
+      ]
+    },
+    {
+      "kind": "ledger",
+      "text": "Each known difference from the test suite or another parser, with its cause.",
+      "in_ci": false,
+      "files": [
+        "formats/xml/ledger/*.md"
+      ]
+    }
+  ],
+  "spec_review": {
+    "maintainer": "partly-recorded",
+    "independent": false,
+    "text": "Most of the pull requests that added or changed the spec have the maintainer's review ticked. Some merged without the tick."
+  },
+  "toolchain": {
+    "verus": "0.2026.11.27.bfffda9",
+    "verus_archive_sha256": "ecb3f50d1324d0beb00cb7b05d79f67e9993f7f1e7ca9fdd685f0d9382320bf4",
+    "z3": "4.16.0",
+    "vstd_commit": "bfffda99218c0bf236937175f2acd69ba9219096",
+    "rust": "1.100.0"
+  }
+}
