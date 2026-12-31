@@ -12,8 +12,16 @@ unbounded resource use, or an out-of-scope feature (such as external entities) t
 rejected. Since those properties are meant to be proven, a report also points at a gap in
 the proofs or the trusted computing base.
 
-## Bugs found in libxml2, expat or Xerces-C
+## Vulnerabilities found in other parsers
 
-Differential testing will find bugs in the reference implementations. Security-relevant ones
-are reported to those projects under coordinated disclosure before any public ledger entry
-describes them.
+Pruvo compares its specs and parsers with other implementations of every format, and that finds
+bugs in them. This policy covers every parser we test against, for every format, now and later.
+
+- A bug that may matter for security is reported privately to the project's maintainers first,
+  through the channel their own security policy names if they have one.
+- Until they have had time to answer, nothing public here gives its details. The ledger may hold an
+  entry that says only that a finding is withheld. The full entry follows later.
+- Other bugs are not embargoed. The ledger describes them, and says whether they were reported.
+
+If you find such a vulnerability with Pruvo, please report it to that project, and do not
+describe it in a public issue here.
