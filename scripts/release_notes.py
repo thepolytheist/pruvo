@@ -26,6 +26,8 @@ def main(name, version, commit):
         f"gh attestation verify {file}.tar.gz --repo {repo} \\\n"
         f"  --signer-workflow {repo}/.github/workflows/release.yml\n"
         "```",
+        f"`{file}.sigstore.json` is the signature on the archive, the claims file and `block.yaml`. With "
+        f"`--bundle {file}.sigstore.json`, the last command reads it from there and not from GitHub.",
         "The signature says that this repository's release workflow built the file from that commit. It does not "
         f"say that the proofs hold. To check them yourself, on {claims['reproduce']['platform']}:",
         "```bash\n"

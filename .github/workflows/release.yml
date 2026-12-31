@@ -1,8 +1,8 @@
 name: Release
 
-# One format's verified parser as a GitHub release (decision 0034): the archive and the claims file that
-# scripts/release.py writes, their SHA-256 digests, and an attestation of build provenance, signed
-# through Sigstore as this workflow.
+# One format's verified parser as a GitHub release (decision 0034): the archive, the claims file and the
+# Bricsen manifest that scripts/release.py writes, their SHA-256 digests, and an attestation of build
+# provenance, signed through Sigstore as this workflow.
 #
 # It publishes only when run by hand on main with `publish` ticked. Any other run, a pull request's
 # included, builds and tests the archives and stops there. A signature is public and cannot be withdrawn.
@@ -11,9 +11,12 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - "scripts/release.py"
+      - "scripts/block.py"
+      - "scripts/check-block.sh"
       - "scripts/claims.py"
       - "docs/claims.schema.json"
       - "formats/*/claims.json"
+      - "formats/*/bricsen.json"
       - "Cargo.toml"
       - "Cargo.lock"
   workflow_dispatch:
@@ -64,6 +67,8 @@ jobs:
           name: release-${{ matrix.format }}
           path: ${{ runner.temp }}/release
           if-no-files-found: error
+      # Last, because it installs Python packages: what is signed is uploaded by now. If it fails, nothing is published.
+      - run: scripts/check-block.sh "$RUNNER_TEMP/release/block.yaml"
 
   # The only job that can sign or write. It runs no code of the archive.
   publish:
@@ -109,11 +114,24 @@ jobs:
             exit 1
           fi
           { echo "file=$file"; echo "tag=$tag"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      - id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             release/*.tar.gz
             release/*.claims.json
+            release/block.yaml
+      # One bundle for all three files, so that a release can be checked without GitHub's attestations API.
+      - name: Add the signature to the release, and check every file with it
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          FILE: ${{ steps.name.outputs.file }}
+        run: |
+          for signed in release/*.tar.gz release/*.claims.json release/block.yaml; do
+            gh attestation verify "$signed" --bundle "$BUNDLE" --repo "$GH_REPO" \
+              --signer-workflow "$GH_REPO/.github/workflows/release.yml"
+          done
+          cp "$BUNDLE" "release/$FILE.sigstore.json"
       - name: Create the release
         env:
           FILE: ${{ steps.name.outputs.file }}

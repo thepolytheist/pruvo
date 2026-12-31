@@ -1,0 +1,29 @@
+{
+  "summary": "TOML 1.1.0 parser proven equal to a formal specification",
+  "solves": "Reading TOML configuration files without crashes, hangs, or disagreement about what a file means.",
+  "capabilities": [
+    "serialization.toml.parse"
+  ],
+  "used_for": [
+    "config"
+  ],
+  "conditions": {
+    "input-length": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is."
+  },
+  "evidence": [
+    {
+      "id": "toml.conformance-suite",
+      "level": "tested",
+      "subjects": [
+        "pruvo_toml::parse::parse"
+      ]
+    },
+    {
+      "id": "toml.differential-fuzzing",
+      "level": "fuzzed",
+      "subjects": [
+        "pruvo_toml::parse::parse"
+      ]
+    }
+  ]
+}

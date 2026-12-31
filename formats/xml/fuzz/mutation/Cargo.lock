@@ -108,14 +108,14 @@ dependencies = [
 
 [[package]]
 name = "pruvo-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "vstd",
 ]
 
 [[package]]
 name = "pruvo-xml-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pruvo-xml-ffi-core",
  "pruvo-xml",
@@ -124,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-ffi-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pruvo-xml",
  "pruvo-xml-spec",
@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pruvo-xml-spec",
  "vstd",
@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-preload"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pruvo-xml-ffi-core",
  "pruvo-xml",
@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "pruvo-xml-spec"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pruvo-core",
  "vstd",

@@ -1,0 +1,31 @@
+{
+  "summary": "JSON (RFC 8259) parser proven equal to a formal specification, with a strict check for I-JSON",
+  "solves": "Parsing untrusted JSON between services without crashes, hangs, or disagreement about what a text means.",
+  "capabilities": [
+    "serialization.json.parse",
+    "serialization.json.ijson-check"
+  ],
+  "used_for": [
+    "messaging",
+    "config"
+  ],
+  "conditions": {
+    "input-length": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is."
+  },
+  "evidence": [
+    {
+      "id": "json.conformance-suite",
+      "level": "tested",
+      "subjects": [
+        "pruvo_json::parse::parse"
+      ]
+    },
+    {
+      "id": "json.differential-fuzzing",
+      "level": "fuzzed",
+      "subjects": [
+        "pruvo_json::parse::parse"
+      ]
+    }
+  ]
+}
