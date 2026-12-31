@@ -101,12 +101,12 @@ them all.
   ([`0002-theorems.md`](formats/yaml/docs/0002-theorems.md)), and a loader that turns the text into values such as
   numbers and lists ([`0005`](formats/yaml/docs/0005-values-theorems.md)). `yaml/fuzz/`
   compares them with six other parsers, which often disagree with each other too; the ledger says why.
-  Then HTML, which has begun: `html/spec/` has the rules for cutting a page into tags and text, written as the
+  Then HTML: `html/spec/` has the rules for cutting a page into tags and text, written as the
   standard writes them, step by step, and `html/parser/` has a program that does it, proven to follow them
-  ([`0002-theorems.md`](formats/html/docs/0002-theorems.md)). `html/fuzz/`
-  compares it with four other programs that do the same. The rules for building the page's tree from the
+  ([`0002-theorems.md`](formats/html/docs/0002-theorems.md)). The rules for building the page's tree from the
   pieces are written too, and `html/parser/` has a program for them that is proven to build exactly that tree
   ([`0004`](formats/html/docs/0004-tree-theorems.md)). It is also proven how much work it does at most, and how large the tree can get.
+  `html/fuzz/` compares both with four other programs that do the same.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   [`parser-checks/`](docs/parser-checks/README.md) (how to check somebody else's TOML or JSON parser, and

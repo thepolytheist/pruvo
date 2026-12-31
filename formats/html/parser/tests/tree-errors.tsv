@@ -1,0 +1,129 @@
+</html><html/>	initial/unexpected-end-tag after-after-body/unexpected-start-tag after-after-body/non-void-html-element-start-tag-with-trailing-solidus
+</html>\1	initial/unexpected-end-tag after-after-body/unexpected-character
+</html><!doctype	initial/unexpected-end-tag after-after-body/unexpected-doctype
+</html></p>	initial/unexpected-end-tag after-after-body/unexpected-end-tag in-body/unexpected-end-tag
+</html>\0	initial/unexpected-end-tag after-after-body/unexpected-null-character in-body/unexpected-null-character
+</html><p>	initial/unexpected-end-tag after-after-body/unexpected-start-tag
+<math></html><h xmlns>	initial/unexpected-start-tag in-foreign-content/unexpected-end-tag in-body/element-not-closed in-foreign-content/unexpected-end-tag after-after-body/wrong-namespace
+<frameset></frameset></html><d/>	initial/unexpected-start-tag after-after-frameset/unexpected-start-tag after-after-frameset/non-void-html-element-start-tag-with-trailing-solidus
+<frameset></frameset></html>x	initial/unexpected-start-tag after-after-frameset/unexpected-character
+<frameset></frameset></html><!doctype	initial/unexpected-start-tag after-after-frameset/unexpected-doctype
+<frameset></frameset></html></p>	initial/unexpected-start-tag after-after-frameset/unexpected-end-tag
+<frameset></frameset></html>\0	initial/unexpected-start-tag after-after-frameset/unexpected-null-character
+<frameset></frameset></html><l>	initial/unexpected-start-tag after-after-frameset/unexpected-start-tag
+</body><html/>	initial/unexpected-end-tag after-body/unexpected-start-tag after-body/non-void-html-element-start-tag-with-trailing-solidus
+</body>x	initial/unexpected-end-tag after-body/unexpected-character
+</body><!doctype	initial/unexpected-end-tag after-body/unexpected-doctype
+</body></i>	initial/unexpected-end-tag after-body/unexpected-end-tag in-body/unexpected-end-tag
+</body>\0	initial/unexpected-end-tag after-body/unexpected-null-character in-body/unexpected-null-character
+</body><i>	initial/unexpected-end-tag after-body/unexpected-start-tag in-body/element-not-closed
+<svg></body><g xmlns:xlink>	initial/unexpected-start-tag in-foreign-content/unexpected-end-tag in-body/element-not-closed after-body/wrong-namespace
+<frameset></frameset><y/>	initial/unexpected-start-tag after-frameset/unexpected-start-tag after-frameset/non-void-html-element-start-tag-with-trailing-solidus
+<frameset></frameset>x	initial/unexpected-start-tag after-frameset/unexpected-character
+<frameset></frameset><!doctype	initial/unexpected-start-tag after-frameset/unexpected-doctype
+<frameset></frameset></v>	initial/unexpected-start-tag after-frameset/unexpected-end-tag
+<frameset></frameset>\0	initial/unexpected-start-tag after-frameset/unexpected-null-character
+<frameset></frameset><v>	initial/unexpected-start-tag after-frameset/unexpected-start-tag
+</head><head/>	initial/unexpected-end-tag after-head/unexpected-start-tag after-head/non-void-html-element-start-tag-with-trailing-solidus
+</head><!doctype	initial/unexpected-end-tag after-head/unexpected-doctype
+</head></a>	initial/unexpected-end-tag after-head/unexpected-end-tag
+</head><head>	initial/unexpected-end-tag after-head/unexpected-start-tag
+<html/>	initial/unexpected-start-tag before-head/non-void-html-element-start-tag-with-trailing-solidus
+<html><!doctype	initial/unexpected-start-tag before-head/unexpected-doctype
+<html></b>	initial/unexpected-start-tag before-head/unexpected-end-tag
+<html><html>	initial/unexpected-start-tag before-head/unexpected-start-tag
+</s><!doctype	initial/unexpected-end-tag before-html/unexpected-end-tag before-html/unexpected-doctype
+</b>	initial/unexpected-end-tag before-html/unexpected-end-tag
+<a>	initial/unexpected-start-tag in-body/element-not-closed
+<i/>	initial/unexpected-start-tag in-body/non-void-html-element-start-tag-with-trailing-solidus in-body/element-not-closed
+\0<!doctype	initial/unexpected-null-character in-body/unexpected-null-character in-body/unexpected-doctype
+<template><a>	initial/unexpected-start-tag in-body/unexpected-end-of-file
+\0</b>	initial/unexpected-null-character in-body/unexpected-null-character in-body/unexpected-end-tag
+\0	initial/unexpected-null-character in-body/unexpected-null-character
+<td>	initial/unexpected-start-tag in-body/unexpected-start-tag
+<svg xmlns>	initial/unexpected-start-tag in-body/wrong-namespace in-body/element-not-closed
+<table><caption>	initial/unexpected-start-tag in-caption/element-not-closed
+<table><caption/>	initial/unexpected-start-tag in-caption/non-void-html-element-start-tag-with-trailing-solidus in-caption/element-not-closed
+<table><caption><!doctype	initial/unexpected-start-tag in-caption/unexpected-doctype in-caption/element-not-closed
+<template><caption>	initial/unexpected-start-tag in-caption/unexpected-end-of-file
+<table><caption></d>	initial/unexpected-start-tag in-caption/unexpected-end-tag in-caption/element-not-closed
+<table><caption>\0	initial/unexpected-start-tag in-caption/unexpected-null-character in-caption/element-not-closed
+<table><caption><body>	initial/unexpected-start-tag in-caption/unexpected-start-tag in-caption/element-not-closed
+<table><caption><svg><n xmlns>	initial/unexpected-start-tag in-caption/wrong-namespace in-caption/element-not-closed
+<table><td>	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/element-not-closed
+<table><td/>	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/non-void-html-element-start-tag-with-trailing-solidus in-cell/element-not-closed
+<table><td><!doctype	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/unexpected-doctype in-cell/element-not-closed
+<template><td>	initial/unexpected-start-tag in-cell/unexpected-end-of-file
+<table><td></a>	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/unexpected-end-tag in-cell/element-not-closed
+<table><td>\0	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/unexpected-null-character in-cell/element-not-closed
+<table><td><a><a>	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/unexpected-start-tag in-cell/element-not-closed
+<table><td><svg xmlns>	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-cell/wrong-namespace in-cell/element-not-closed
+<table><col>	initial/unexpected-start-tag in-column-group/element-not-closed
+<table><colgroup/>	initial/unexpected-start-tag in-column-group/non-void-html-element-start-tag-with-trailing-solidus in-column-group/element-not-closed
+<template><col>x	initial/unexpected-start-tag in-column-group/unexpected-character in-column-group/unexpected-end-of-file
+<table><colgroup><!doctype	initial/unexpected-start-tag in-column-group/unexpected-doctype in-column-group/element-not-closed
+<template><col>	initial/unexpected-start-tag in-column-group/unexpected-end-of-file
+<table><col></template>	initial/unexpected-start-tag in-column-group/unexpected-end-tag in-column-group/element-not-closed
+<template><col>\0	initial/unexpected-start-tag in-column-group/unexpected-null-character in-column-group/unexpected-end-of-file
+<template><col><e>	initial/unexpected-start-tag in-column-group/unexpected-start-tag in-column-group/unexpected-end-of-file
+<svg><!doctype	initial/unexpected-start-tag in-foreign-content/unexpected-doctype in-body/element-not-closed
+<svg></p>	initial/unexpected-start-tag in-foreign-content/unexpected-end-tag in-body/unexpected-end-tag
+<svg>\0	initial/unexpected-start-tag in-foreign-content/unexpected-null-character in-body/element-not-closed
+<svg><i>	initial/unexpected-start-tag in-foreign-content/unexpected-start-tag in-body/element-not-closed
+<frameset/>	initial/unexpected-start-tag in-frameset/non-void-html-element-start-tag-with-trailing-solidus in-frameset/unexpected-end-of-file
+<frameset>&	initial/unexpected-start-tag in-frameset/unexpected-character in-frameset/unexpected-end-of-file
+<frameset><!doctype	initial/unexpected-start-tag in-frameset/unexpected-doctype in-frameset/unexpected-end-of-file
+<frameset>	initial/unexpected-start-tag in-frameset/unexpected-end-of-file
+<frameset></b>	initial/unexpected-start-tag in-frameset/unexpected-end-tag in-frameset/unexpected-end-of-file
+<frameset>\0	initial/unexpected-start-tag in-frameset/unexpected-null-character in-frameset/unexpected-end-of-file
+<frameset><a>	initial/unexpected-start-tag in-frameset/unexpected-start-tag in-frameset/unexpected-end-of-file
+<noscript/>	initial/unexpected-start-tag in-head-noscript/non-void-html-element-start-tag-with-trailing-solidus in-head-noscript/unexpected-end-of-file
+<noscript>b	initial/unexpected-start-tag in-head-noscript/unexpected-character
+<noscript><!doctype	initial/unexpected-start-tag in-head-noscript/unexpected-doctype in-head-noscript/unexpected-end-of-file
+<noscript>	initial/unexpected-start-tag in-head-noscript/unexpected-end-of-file
+<noscript></a>	initial/unexpected-start-tag in-head-noscript/unexpected-end-tag in-head-noscript/unexpected-end-of-file
+<noscript>\0	initial/unexpected-start-tag in-head-noscript/unexpected-null-character in-body/unexpected-null-character
+<noscript><b>	initial/unexpected-start-tag in-head-noscript/unexpected-start-tag in-body/element-not-closed
+<head/>	initial/unexpected-start-tag in-head/non-void-html-element-start-tag-with-trailing-solidus
+<basefont><!doctype	initial/unexpected-start-tag in-head/unexpected-doctype
+<base></b>	initial/unexpected-start-tag in-head/unexpected-end-tag
+<head><head>	initial/unexpected-start-tag in-head/unexpected-start-tag
+<table><tr>	initial/unexpected-start-tag in-row/element-not-closed
+<table><tr/>	initial/unexpected-start-tag in-row/non-void-html-element-start-tag-with-trailing-solidus in-row/element-not-closed
+<table><td></td><a>x	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-row/unexpected-start-tag in-row/unexpected-character in-row/element-not-closed
+<table><tr><!doctype	initial/unexpected-start-tag in-row/unexpected-doctype in-row/element-not-closed
+<template><tr>	initial/unexpected-start-tag in-row/unexpected-end-of-file
+<table><tr></d>	initial/unexpected-start-tag in-row/unexpected-end-tag in-row/unexpected-end-tag in-row/element-not-closed
+<table><tr><t>\0	initial/unexpected-start-tag in-row/unexpected-start-tag in-row/unexpected-null-character in-row/unexpected-null-character in-row/element-not-closed
+<table><tr><r>	initial/unexpected-start-tag in-row/unexpected-start-tag in-row/element-not-closed
+<table><tr><svg><d xmlns>	initial/unexpected-start-tag in-row/unexpected-start-tag in-row/wrong-namespace in-row/element-not-closed
+<table><tbody>	initial/unexpected-start-tag in-table-body/element-not-closed
+<template><tbody/>	initial/unexpected-start-tag in-table-body/non-void-html-element-start-tag-with-trailing-solidus in-table-body/unexpected-end-of-file
+<table><tbody><t>x	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-table-body/unexpected-character in-table-body/element-not-closed
+<table><tfoot><!doctype	initial/unexpected-start-tag in-table-body/unexpected-doctype in-table-body/element-not-closed
+<template><tbody>	initial/unexpected-start-tag in-table-body/unexpected-end-of-file
+<table><tbody></r>	initial/unexpected-start-tag in-table-body/unexpected-end-tag in-table-body/unexpected-end-tag in-table-body/element-not-closed
+<table><tbody><x>\0	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-table-body/unexpected-null-character in-table-body/unexpected-null-character in-table-body/element-not-closed
+<table><tbody><math><l xmlns:xlink>	initial/unexpected-start-tag in-table-body/unexpected-start-tag in-table-body/wrong-namespace in-table-body/element-not-closed
+<table>x	initial/unexpected-start-tag in-table-text/unexpected-character in-table/element-not-closed
+<table>\0	initial/unexpected-start-tag in-table-text/unexpected-null-character in-table/element-not-closed
+<table>	initial/unexpected-start-tag in-table/element-not-closed
+<table/>	initial/unexpected-start-tag in-table/non-void-html-element-start-tag-with-trailing-solidus in-table/element-not-closed
+<table><a>x	initial/unexpected-start-tag in-table/unexpected-start-tag in-table/unexpected-character in-table/element-not-closed
+<table><!doctype	initial/unexpected-start-tag in-table/unexpected-doctype in-table/element-not-closed
+<template><table>	initial/unexpected-start-tag in-table/unexpected-end-of-file
+<table></b>	initial/unexpected-start-tag in-table/unexpected-end-tag in-table/unexpected-end-tag in-table/element-not-closed
+<table><e>\0	initial/unexpected-start-tag in-table/unexpected-start-tag in-table/unexpected-null-character in-table/unexpected-null-character in-table/element-not-closed
+<table><a>	initial/unexpected-start-tag in-table/unexpected-start-tag in-table/element-not-closed
+<table><svg xmlns:xlink>	initial/unexpected-start-tag in-table/unexpected-start-tag in-table/wrong-namespace in-table/element-not-closed
+<template/>	initial/unexpected-start-tag in-template/non-void-html-element-start-tag-with-trailing-solidus in-template/unexpected-end-of-file
+<template><!doctype	initial/unexpected-start-tag in-template/unexpected-doctype in-template/unexpected-end-of-file
+<template>	initial/unexpected-start-tag in-template/unexpected-end-of-file
+<template></a>	initial/unexpected-start-tag in-template/unexpected-end-tag in-template/unexpected-end-of-file
+<template>\0	initial/unexpected-start-tag in-template/unexpected-null-character in-template/unexpected-end-of-file
+\1	initial/unexpected-character
+	initial/unexpected-end-of-file
+<!doctype	initial/wrong-doctype
+<style/>	initial/unexpected-start-tag text/non-void-html-element-start-tag-with-trailing-solidus text/unexpected-end-of-file
+<xmp>	initial/unexpected-start-tag text/unexpected-end-of-file
+<template><template><b><applet></template>t</template>	initial/unexpected-start-tag in-body/element-not-closed in-template/element-not-closed

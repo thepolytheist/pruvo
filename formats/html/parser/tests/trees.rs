@@ -182,6 +182,28 @@ fn characters() {
     );
 }
 
+/// Each error of the tree builder that a page is known to give, at its shortest. A line of `tree-errors.tsv` is a
+/// page, with `\0` for U+0000 and `\1` for U+0001, and its errors.
+#[test]
+fn errors() {
+    let mut seen = std::collections::BTreeSet::new();
+    for line in include_str!("tree-errors.tsv").lines() {
+        let (page, expected) = line.split_once('\t').unwrap();
+        let page = page.replace("\\0", "\0").replace("\\1", "\u{1}");
+        let ParsedX::Tree(t) = parse(page.as_bytes(), &options(None, false)).0 else {
+            panic!("no tree");
+        };
+        let found: Vec<String> = t
+            .tree_errors
+            .iter()
+            .map(|e| format!("{}/{}", e.place.id(), e.kind.id()))
+            .collect();
+        assert_eq!(found.join(" "), expected, "{page:?}");
+        seen.extend(found);
+    }
+    assert_eq!(seen.len(), 133);
+}
+
 /// A character reference gives a U+000D, which is whitespace to the tree builder (ledger 0011).
 #[test]
 fn carriage_return() {
@@ -249,4 +271,224 @@ fn unsupported() {
     ));
     let s = b"<?marker name=x><template for=x>";
     assert!(matches!(run(s), ParsedX::Unsupported(Unsupported::Patch)));
+}
+
+/// Where the other parsers depart from the standard, by the ledger entry.
+#[test]
+fn the_ledger() {
+    let page =
+        |x: &str, context: Option<&str>| tree(parse(x.as_bytes(), &options(context, false)).0);
+    let body = |x: &str| {
+        let t = page(x, None);
+        let (_, b) = t.split_once("|   <body>\n").expect("no body");
+        b.lines().map(|l| l[6..].to_string()).collect::<Vec<_>>()
+    };
+    // 0012
+    assert_eq!(
+        page(
+            "<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01 Frameset//EN\" \"\">",
+            None
+        ),
+        "| <!DOCTYPE html \"-//W3C//DTD HTML 4.01 Frameset//EN\" \"\">\n| <html>\n|   <head>\n|   <body>\n"
+    );
+    // 0013
+    assert_eq!(body("<svg><sup>"), ["<svg svg>", "<sup>"]);
+    // 0014
+    assert_eq!(
+        body("<svg></body><title><!--c-->"),
+        ["<svg svg>", "  <svg title>", "    <!-- c -->"]
+    );
+    // 0015
+    assert_eq!(
+        body("<table><colgroup><!DOCTYPE html>&#32;"),
+        ["<table>", "  <colgroup>", "    \" \""]
+    );
+    // 0016
+    assert_eq!(
+        body("<table>\t<!DOCTYPE>x"),
+        ["\"x\"", "<table>", "  \"\t\""]
+    );
+    // 0017
+    assert_eq!(page("<input>", Some("select")), "");
+    // 0018
+    assert_eq!(
+        page("<form><form>", Some("template")),
+        "| <form>\n|   <form>\n"
+    );
+    // 0018
+    assert_eq!(
+        page("<template><table><form>", None),
+        "| <html>\n|   <head>\n|     <template>\n|       content\n|         <table>\n|           <form>\n|   <body>\n"
+    );
+    // 0019
+    assert_eq!(
+        body("<dd><svg><title><dd>"),
+        ["<dd>", "  <svg svg>", "    <svg title>", "      <dd>"]
+    );
+    // 0019
+    assert_eq!(
+        body("<b><math><annotation-xml></b>x"),
+        [
+            "<b>",
+            "  <math math>",
+            "    <math annotation-xml>",
+            "      \"x\""
+        ]
+    );
+    // 0020
+    assert_eq!(body("<pre></>\n"), ["<pre>"]);
+    // 0021
+    assert_eq!(
+        page("<template></template><p><frameset>", None),
+        "| <html>\n|   <head>\n|     <template>\n|       content\n|   <frameset>\n"
+    );
+    // 0022
+    assert_eq!(body("\0<!--c-->"), ["<!-- c -->"]);
+    // 0022
+    assert_eq!(page("\0", Some("title")), "| \"�\"\n");
+    // 0023
+    assert_eq!(body("<svg>\0\0"), ["<svg svg>", "  \"��\""]);
+    // 0024
+    assert_eq!(
+        body("<span><dialog></span>x"),
+        ["<span>", "  <dialog>", "\"x\""]
+    );
+    // 0025
+    assert_eq!(page("<form>", Some("form")), "");
+    // 0026
+    assert_eq!(page("<b>", Some("noscript")), "| <b>\n");
+    // 0027
+    assert_eq!(body("<select><p>"), ["<select>", "  <p>"]);
+    // 0027
+    assert_eq!(page("<p>", Some("select")), "| <p>\n");
+    // 0028
+    assert_eq!(body("<b><search></b>"), ["<b>", "<search>", "  <b>"]);
+    // 0029
+    assert_eq!(
+        body("<math><mi><![CDATA[x]]>"),
+        ["<math math>", "  <math mi>", "    \"x\""]
+    );
+    // 0030
+    assert_eq!(body("</br><frameset>"), ["<br>"]);
+    // 0030
+    assert_eq!(
+        body("<svg><desc></p>"),
+        ["<svg svg>", "  <svg desc>", "    <p>"]
+    );
+    // 0031
+    assert_eq!(
+        page("<template><tr><a></tr> ", None),
+        "| <html>\n|   <head>\n|     <template>\n|       content\n|         <tr>\n|         <a>\n|         \" \"\n|   <body>\n"
+    );
+    // 0031
+    assert_eq!(
+        page("<template><tr><template><td><tr>", None),
+        "| <html>\n|   <head>\n|     <template>\n|       content\n|         <tr>\n|           <template>\n|             content\n|               <td>\n|   <body>\n"
+    );
+    // 0032
+    assert_eq!(body("<p> x<frameset>"), ["<p>", "  \" x\""]);
+    // 0032
+    assert_eq!(
+        body("<table><b><table><p> "),
+        ["<b>", "<table>", "<p>", "  <b>", "    \" \"", "<table>"]
+    );
+    // 0033
+    assert_eq!(
+        body("<select></body><!--c-->"),
+        ["<select>", "  <!-- c -->"]
+    );
+    // 0034
+    assert_eq!(
+        body("<form><math><option></form>x"),
+        [
+            "<form>",
+            "  <math math>",
+            "    <math option>",
+            "      \"x\""
+        ]
+    );
+    // 0035
+    assert_eq!(
+        body("<table><tr></thead><td>"),
+        ["<table>", "  <tbody>", "    <tr>", "      <td>"]
+    );
+    // 0036
+    assert_eq!(
+        page("<input type=HIDDEN><frameset>", None),
+        "| <html>\n|   <head>\n|   <frameset>\n"
+    );
+    // 0036
+    assert_eq!(
+        body("<table><input type=text type=hidden>"),
+        ["<input>", "  type=\"text\"", "<table>"]
+    );
+    // 0037
+    assert_eq!(
+        page("<div><s></div><n></s><s>", Some("svg g")),
+        "| <div>\n|   <s>\n| <svg n>\n| <s>\n"
+    );
+    // 0037
+    assert_eq!(
+        page("<big><button></big><button>", Some("math annotation-xml")),
+        "| <big>\n| <button>\n|   <big>\n| <button>\n"
+    );
+    // 0038
+    assert_eq!(
+        body("<table><caption><math><mi><table></table></table>x"),
+        [
+            "<table>",
+            "  <caption>",
+            "    <math math>",
+            "      <math mi>",
+            "        <table>",
+            "\"x\""
+        ]
+    );
+    // 0039
+    assert_eq!(
+        body("<b><i><div><div><div><div><div><div><div><div></b></div>x"),
+        [
+            "<b>",
+            "  <i>",
+            "<i>",
+            "  <div>",
+            "    <b>",
+            "    <div>",
+            "      <b>",
+            "      <div>",
+            "        <b>",
+            "        <div>",
+            "          <b>",
+            "          <div>",
+            "            <b>",
+            "            <div>",
+            "              <b>",
+            "              <div>",
+            "                <b>",
+            "                <div>",
+            "                  <b>",
+            "                <b>",
+            "                  \"x\""
+        ]
+    );
+    // 0040
+    assert_eq!(
+        body("<svg><feDropShadow>"),
+        ["<svg svg>", "  <svg feDropShadow>"]
+    );
+    // 0041
+    assert_eq!(body("<a><isindex><a>"), ["<a>", "  <isindex>", "<a>"]);
+    // 0042
+    assert_eq!(
+        body("<table><td><table><thead></tbody>x"),
+        [
+            "<table>",
+            "  <tbody>",
+            "    <tr>",
+            "      <td>",
+            "        \"x\"",
+            "        <table>",
+            "          <thead>"
+        ]
+    );
 }

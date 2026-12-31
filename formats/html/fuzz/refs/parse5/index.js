@@ -1,7 +1,7 @@
-// parse5's tokenizer as a reference tokenizer (see ../../README.md for the format of a line).
+// parse5 as a reference tokenizer and parser (see ../../README.md for the format of a line).
 
 import { createInterface } from "node:readline";
-import { Tokenizer, TokenizerMode } from "parse5";
+import { Tokenizer, TokenizerMode, defaultTreeAdapter, parse, parseFragment } from "parse5";
 
 const STATES = {
   data: TokenizerMode.DATA,
@@ -47,7 +47,54 @@ function tokenize(content, last, foreign, input) {
   return `${out} ${errors.join(",") || "-"}`;
 }
 
+const NAMESPACES = {
+  html: "http://www.w3.org/1999/xhtml",
+  svg: "http://www.w3.org/2000/svg",
+  math: "http://www.w3.org/1998/Math/MathML",
+};
+const PREFIXES = { [NAMESPACES.html]: "", [NAMESPACES.svg]: "svg ", [NAMESPACES.math]: "math " };
+const MODES = { "no-quirks": "no", "limited-quirks": "limited", quirks: "quirks" };
+
+// The node `n` as the Web Platform Tests write it, at the depth `d`.
+function dump(n, d, out) {
+  const p = `| ${"  ".repeat(d)}`;
+  if (n.nodeName === "#documentType") {
+    const ids = n.publicId || n.systemId ? ` "${n.publicId}" "${n.systemId}"` : "";
+    out.push(`${p}<!DOCTYPE ${n.name}${ids}>`);
+  } else if (n.nodeName === "#text") {
+    out.push(`${p}"${n.value}"`);
+  } else if (n.nodeName === "#comment") {
+    out.push(`${p}<!-- ${n.data} -->`);
+  } else {
+    out.push(`${p}<${PREFIXES[n.namespaceURI]}${n.tagName}>`);
+    const attributes = n.attrs.map((a) => [
+      a.namespace ? `${a.prefix || "xmlns"} ${a.name}` : a.name,
+      a.value,
+    ]);
+    attributes.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const [name, value] of attributes) out.push(`${p}  ${name}="${value}"`);
+    if (n.content) {
+      out.push(`${p}  content`);
+      for (const c of n.content.childNodes) dump(c, d + 2, out);
+    }
+    for (const c of n.childNodes) dump(c, d + 1, out);
+  }
+}
+
+function tree(context, scripting, input) {
+  const options = { scriptingEnabled: scripting === "1" };
+  const [namespace, name] = context.split(":");
+  const root =
+    context === "-"
+      ? parse(input, options)
+      : parseFragment(defaultTreeAdapter.createElement(name, NAMESPACES[namespace], []), input, options);
+  const out = [];
+  for (const c of root.childNodes) dump(c, 0, out);
+  return `${hex(out.map((l) => `${l}\n`).join(""))} ${context === "-" ? MODES[root.mode] : "no"}`;
+}
+
 for await (const line of createInterface({ input: process.stdin })) {
   const [content, last, foreign, data] = line.split(" ");
-  console.log(tokenize(content, last, foreign, Buffer.from(data, "hex").toString("utf8")));
+  const input = Buffer.from(data, "hex").toString("utf8");
+  console.log(content === "tree" ? tree(last, foreign, input) : tokenize(content, last, foreign, input));
 }

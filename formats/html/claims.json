@@ -921,7 +921,7 @@
     {
       "id": "html.differential-fuzzing",
       "kind": "differential-fuzzing",
-      "text": "The tokenizer: 6,983,335 texts against lexbor, html5ever, validator.nu and parse5 on 2026-12-30, with no unexplained difference.",
+      "text": "The tokenizer: 6,983,335 texts against lexbor, html5ever, validator.nu and parse5 on 2026-12-30, with no unexplained difference. The trees: 5,656,359 pages and fragments against the same four on 2026-12-31, with no unexplained difference.",
       "in_ci": false,
       "files": [
         "formats/html/fuzz/README.md"
