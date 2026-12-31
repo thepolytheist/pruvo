@@ -1,0 +1,32 @@
+{
+  "summary": "YAML 1.2.2 parser and loader proven equal to a formal specification",
+  "solves": "Reading untrusted YAML without crashes, hangs, exploding aliases, or disagreement about what a file means.",
+  "capabilities": [
+    "serialization.yaml.parse"
+  ],
+  "used_for": [
+    "config"
+  ],
+  "conditions": {
+    "input-length": "The input is at most usize::MAX / 2 bytes long. Every Rust byte slice is.",
+    "max-copied": "limits.max_copied is at most usize::MAX / 2."
+  },
+  "evidence": [
+    {
+      "id": "yaml.conformance-suite",
+      "level": "tested",
+      "subjects": [
+        "pruvo_yaml::parse::parse",
+        "pruvo_yaml::load::load"
+      ]
+    },
+    {
+      "id": "yaml.differential-fuzzing",
+      "level": "fuzzed",
+      "subjects": [
+        "pruvo_yaml::parse::parse",
+        "pruvo_yaml::load::load"
+      ]
+    }
+  ]
+}

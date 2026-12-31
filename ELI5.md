@@ -122,7 +122,7 @@ them all.
 - **Claims and releases** ([decision 0034](docs/decisions/0034-claims-and-releases.md)): each format with a proven
   parser has a `claims.json`, a list for programs of what is proven, what is trusted and what can go wrong.
   `scripts/claims.py` fails if it no longer matches the theorems. `scripts/release.py` packs one format's
-  source so that anyone can check its proofs again.
+  source so that anyone can check its proofs again, and `scripts/block.py` writes its entry for the Bricsen registry.
 
 ## Gotchas
 

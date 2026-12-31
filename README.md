@@ -89,16 +89,18 @@ pruvo-xmllint --noout doc.xml    # only checks it; a rejection names the rule it
 
 ## Use a parser in Rust
 
-No parser is released yet. Until then, pin a commit:
+JSON's parser has a first [release](https://github.com/thepolytheist/pruvo/releases/tag/json-v0.1.0), a pre-release. Pin its
+tag, or a commit for the parsers that have none yet:
 
 ```toml
-pruvo-json = { git = "https://github.com/thepolytheist/pruvo", rev = "<commit>" }
+pruvo-json = { git = "https://github.com/thepolytheist/pruvo", tag = "json-v0.1.0" }
+pruvo-toml = { git = "https://github.com/thepolytheist/pruvo", rev = "<commit>" }
 ```
 
 Read the format's claims file first: [JSON](formats/json/claims.json), [TOML](formats/toml/claims.json),
 [YAML](formats/yaml/claims.json), [XML](formats/xml/claims.json) or [HTML's tokenizer](formats/html/claims.json). It
-says, for people and programs, what is proven of which function, what is trusted, and what can go wrong. Releases will
-be signed source archives, one for each format, whose proofs anyone can check again ([decision
+says, for people and programs, what is proven of which function, what is trusted, and what can go wrong. A release is
+a signed source archive of one format, whose proofs anyone can check again ([decision
 0034](docs/decisions/0034-claims-and-releases.md)). No version is supported for production use yet
 ([SECURITY.md](SECURITY.md)).
 

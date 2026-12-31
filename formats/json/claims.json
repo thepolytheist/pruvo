@@ -385,7 +385,7 @@
     },
     {
       "id": "repeated-names-accepted",
-      "kind": "behavior",
+      "kind": "hazard",
       "text": "parse accepts an object that repeats a name, as the RFC allows, and keeps every member.",
       "caller_must": "Call strict to reject such a text."
     },
