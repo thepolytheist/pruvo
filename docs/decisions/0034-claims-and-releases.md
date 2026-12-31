@@ -1,7 +1,7 @@
 # 0034: Claims files and signed releases
 
-- **Status:** Proposed. The maintainer asked for claims files and signed GitHub releases on 2026-12-30. Merging the pull
-  request that adds them accepts this record.
+- **Status:** Accepted ([#319](https://github.com/thepolytheist/pruvo/pull/319)). The maintainer asked for claims files and
+  signed GitHub releases on 2026-12-30.
 - **Date:** 2026-12-31
 
 ## Context

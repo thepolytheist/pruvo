@@ -471,9 +471,9 @@
     }
   ],
   "spec_review": {
-    "maintainer": "not-recorded",
+    "maintainer": "recorded",
     "independent": false,
-    "text": "The maintainer merged the spec and approved the ledger. The pull request that added the spec (#266) does not record a check of each definition against the RFC."
+    "text": "The maintainer checked the definitions of the spec against the RFC, and confirmed it on 2026-12-30, after the pull request that added them (#266) had merged."
   },
   "reproduce": {
     "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
