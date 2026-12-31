@@ -159,6 +159,21 @@ against the commits, Cargo and npm check saphyr, eemeli/yaml and js-yaml against
 | js-yaml (npm) | `5.6.1` | `sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==` | https://registry.npmjs.org/js-yaml/-/js-yaml-5.6.1.tgz |
 | argparse (npm), which js-yaml needs | `3.0.5` | `sha512-U1dXhyJkpza1NJXMyVfCTWtELao3TFxb8BW060AdsHFNCOtfRxPCCB9vQTthvAJJv7WdSX1wFBc6r4/y/zeiyw==` | https://registry.npmjs.org/argparse/-/argparse-3.0.5.tgz |
 
+## HTML reference tokenizers
+
+What HTML's tokenizer is compared with (`formats/html/fuzz/`), fetched and built by
+`scripts/fetch-html-refs.sh` into `formats/html/fuzz/build/` (not committed). Git checks lexbor and validator.nu
+against the commits. Cargo and npm check the others against the lock files in
+`formats/html/fuzz/refs/`.
+
+| Item | Version | Commit or checksum | Source |
+|---|---|---|---|
+| lexbor | `master` when pinned | `3a79abc17bacc2a4cec2cfa86caae8327b9d0865` | https://github.com/lexbor/lexbor |
+| html5ever | `main` when pinned | `1d731576b0b72ebdfc7a9a29cbf0562a24673e60` | https://github.com/servo/html5ever |
+| validator.nu's parser | `master` when pinned | `48e9ea2532ffeb2ef3f1a7f39fe8d4a92340b453` | https://github.com/validator/htmlparser |
+| parse5 (npm) | `8.1.1` | `sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==` | https://registry.npmjs.org/parse5/-/parse5-8.1.1.tgz |
+| entities (npm), which parse5 needs | `9.0.0` | `sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==` | https://registry.npmjs.org/entities/-/entities-9.0.0.tgz |
+
 ## lxml demo
 
 Built from source by `scripts/lxml-demo.sh` (decision 0024, item 6) under `target/lxml-demo/`,

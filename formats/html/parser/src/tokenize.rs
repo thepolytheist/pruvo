@@ -6,7 +6,7 @@ use crate::result::{OutcomeX, StartX};
 #[cfg(verus_only)]
 use crate::result::{outcome_view, start_view, string_view, tokens_view};
 #[cfg(verus_only)]
-use crate::theorems::{TOKENIZE_WORK_C, contract, lg, size, t4b_work};
+use crate::theorems::{TOKENIZE_WORK_C, contract, lg, size, spec_total, t4b_work};
 use crate::tok::*;
 use crate::{comment, doctype, instruction, reference, script, tag, text};
 #[cfg(verus_only)]
@@ -16,7 +16,7 @@ use pruvo_core::machine::outcome;
 #[cfg(verus_only)]
 use pruvo_html_spec as states;
 #[cfg(verus_only)]
-use pruvo_html_spec::interp::total::{lemma_turn, rank, runs};
+use pruvo_html_spec::interp::total::{bytes_total, characters_total, lemma_turn, rank, runs};
 #[cfg(verus_only)]
 use pruvo_html_spec::outcome as spec;
 use pruvo_html_spec::outcome::{Content, Unsupported};
@@ -419,6 +419,19 @@ proof fn lemma_work(n: nat, steps: nat)
 {
     let a = TOKENIZE_WORK_C as nat * (n + 1);
     assert(a <= a * (lg(n) + 1)) by (nonlinear_arith);
+}
+
+/// **The spec is total**, as `theorems::spec_total` states it.
+pub proof fn lemma_spec_total()
+    ensures
+        spec_total(),
+{
+    assert forall|x: Seq<u32>, s: spec::Start| #[trigger] spec::spec_characters(x, s) is Some by {
+        characters_total(x, s);
+    }
+    assert forall|x: Seq<u8>, s: spec::Start| #[trigger] spec::spec_bytes(x, s) is Some by {
+        bytes_total(x, s);
+    }
 }
 
 } // verus!
