@@ -89,12 +89,11 @@ pruvo-xmllint --noout doc.xml    # only checks it; a rejection names the rule it
 
 ## Use a parser in Rust
 
-JSON's parser has a first [release](https://github.com/thepolytheist/pruvo/releases/tag/json-v0.1.0), a pre-release. Pin its
-tag, or a commit for the parsers that have none yet:
+The JSON, TOML, YAML and XML parsers have [releases](https://github.com/thepolytheist/pruvo/releases), all of them
+pre-releases. Pin one by its tag, `<format>-v<version>`:
 
 ```toml
-pruvo-json = { git = "https://github.com/thepolytheist/pruvo", tag = "json-v0.1.0" }
-pruvo-toml = { git = "https://github.com/thepolytheist/pruvo", rev = "<commit>" }
+pruvo-json = { git = "https://github.com/thepolytheist/pruvo", tag = "json-v0.1.1" }
 ```
 
 Read the format's claims file first: [JSON](formats/json/claims.json), [TOML](formats/toml/claims.json),
