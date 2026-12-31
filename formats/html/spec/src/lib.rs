@@ -1,9 +1,10 @@
 //! The specification of HTML, the WHATWG HTML Standard at commit
 //! `dfb63a41172a0a91253f9165cf6db69cd6a396ca`, with the choices of `formats/html/docs/0001-scope.md`.
 //!
-//! So far this is its first milestone, the tokenizer (§13.2.5). **Tokens alone are not a safe way to
-//! read a page**: in a real parse the tree builder switches the tokenizer's state, for example after
-//! `<script>`, so the tokens of a whole page read here are not the ones a browser sees.
+//! It has two outcomes for a caller: the tree of a document or a fragment ([`document`]), and the tokens
+//! of a text ([`outcome`]). **Tokens alone are not a safe way to read a page**: in a real parse the tree
+//! builder switches the tokenizer's state, for example after `<script>`, so the tokens of a whole page
+//! read alone are not the ones a browser sees.
 //!
 //! **The trusted artifact.** The standard describes a machine, and so does this (decision 0033). A
 //! reader who wants to know what Pruvo means by HTML reads these modules, in this order, against the
@@ -16,6 +17,14 @@
 //! 5. The 84 states, one function each: [`text`], [`script`], [`tag`], [`comment`], [`doctype`],
 //!    [`instruction`] and [`reference`], with the 2,231 names of [`entities`].
 //! 6. [`outcome`]: which function is which state, and what a tokenizer must return for any input.
+//! 7. [`tree`]: the nodes, and how the tree changes.
+//! 8. [`tree_errors`]: the parse errors of the tree builder.
+//! 9. [`builder`]: the tree builder's memory, and each thing an insertion mode can do to it, with the
+//!    names that change in SVG and MathML ([`foreign_names`]) and the DOCTYPEs that mean quirks mode
+//!    ([`quirks`]).
+//! 10. The 21 insertion modes, one function each: [`head`], [`body`] with [`adoption`], [`table`],
+//!     [`template`] and [`after`]; and the rules for [`foreign`] content.
+//! 11. [`document`]: the step of the whole parser, and what it must return for any input.
 //!
 //! [`interp`] holds only proofs about these definitions, so changing it cannot change what they say.
 
@@ -24,17 +33,30 @@
 /// Strings, running a machine, and UTF-8 (`pruvo-core`).
 pub use pruvo_core::{grammar, machine, utf8};
 
+pub mod adoption;
+pub mod after;
+pub mod body;
+pub mod builder;
 pub mod chars;
 pub mod comment;
 pub mod doctype;
+pub mod document;
 pub mod entities;
 pub mod errors;
+pub mod foreign;
+pub mod foreign_names;
+pub mod head;
 pub mod input;
 pub mod instruction;
 pub mod interp;
 pub mod outcome;
+pub mod quirks;
 pub mod reference;
 pub mod script;
+pub mod table;
 pub mod tag;
+pub mod template;
 pub mod text;
 pub mod tokenizer;
+pub mod tree;
+pub mod tree_errors;

@@ -1,0 +1,138 @@
+# HTML 0004: The tree builder's spec and the theorem statements
+
+- **Status:** Proposed. The statements are frozen when this is merged, and changing one then needs a new record.
+- **Date:** 2026-12-31
+
+## Context
+
+This starts the second milestone of [record 0001](0001-scope.md): the tree of a document or a fragment. As with
+the [tokenizer](0002-theorems.md), the spec and the statements are written and reviewed before the parser.
+
+## Decision
+
+### 1. The spec
+
+New modules of `formats/html/spec`, after the tokenizer's:
+
+| Module | What it says |
+|---|---|
+| `tree` | The nodes, and the ways in which the tree changes |
+| `tree_errors` | The parse errors of the tree builder |
+| `builder` | The tree builder's memory, and each phrase of the standard as a function |
+| `foreign_names`, `quirks` | The names that change in SVG and MathML, and the DOCTYPEs that mean quirks mode |
+| `head`, `body`, `adoption`, `table`, `template`, `after` | The 21 insertion modes, one function each |
+| `foreign` | The rules for SVG and MathML |
+| `document` | The step of the whole parser, the start, the limits, and `spec_characters` and `spec_bytes`, the outcome of any input |
+
+- **An insertion mode reads like the standard's text.** "Parse error. Pop the current node off the stack of open
+  elements. Switch the insertion mode to "in head". Reprocess the token" is
+  `b.unexpected(t).pop().switch(Mode::InHead).reprocess(t)`, under a comment with the tokens it is for.
+- **One machine.** Its memory holds the tokenizer's. If a token waits, the tree builder takes it. Otherwise
+  the tokenizer takes one step. So a start tag has changed the tokenizer's state before it reads on.
+- **The nodes are one list**, in the order of their creation, and a node is named by its place there. Some are
+  outside the tree: the parser takes them out again, as the standard has it, and may still put children in them.
+- **Text goes in one character at a time.** The standard collects characters first, which gives the same tree.
+- **A fragment** starts with an `html` element that stands for the place where the fragment goes, as in the
+  standard. Its children are the result.
+
+### 2. Choices
+
+- **The errors are two lists**, the tokenizer's and the tree builder's, each in order. Only one error of the tree
+  builder has a name in the standard. The others get one from the insertion mode and what was wrong, such as
+  `in-table/unexpected-start-tag`. It names the mode the tree builder is in, also where that mode uses the
+  rules of another.
+- **`OUT-OF-SCOPE-PATCH` is a little wider than record 0001 says.** A `<template for="…">` with a name gives it as
+  soon as the parser has made any `<?marker …>` or `<?start …>`, whether or not that one could be meant. The rule
+  is simple to check by eye, and it can only refuse more, never give a wrong tree.
+- **`OUT-OF-SCOPE-SELECTEDCONTENT`** is given when the element is inserted, even if no option is chosen later.
+- **The size of the tree** counts one for each node, attribute, and character of a name, a value or a text, with
+  the nodes outside the tree, because they take memory too.
+- **The limit on nesting** is on how many elements are open at once. A tree can be deeper than that: in
+  `<form><div></form>`, repeated, each round leaves one element open and makes the tree two deeper. A program
+  that walks the tree by recursion needs its own limit.
+- **After a limit is passed** there is no tree. The limits are looked at after each step, so the largest tree the
+  parser holds is one token's work above the limit.
+
+### 3. The spec is total
+
+`interp::whole` proves that every input has an outcome, for documents and all fragments, with scripting on or
+off, and with any limits. Along the way it proves what the standard takes for granted, for example:
+
+- the element that a mode pops is there, and the `html` element is never popped;
+- "in cell" always has a cell to close, "in template" a template, and "in caption", "in row" and "in table body" what
+  they are named after, unless a fragment starts inside one;
+- in the mode "text", the tokenizer emits only characters, an end tag or the end of the input;
+- a token that is processed again always gets closer to a mode that keeps it.
+
+The last point is the hard one, since the standard says "reprocess the token" in about 30 places. Each time, one
+of these goes down: the templates that are open, the elements that are open, or a number given to each mode for the
+token. The proof is in `interp/`: `modes` has what each mode promises, and `in_head`, `in_body` and `in_table` prove
+it.
+
+### 4. The parser's result
+
+`parse` will take bytes and `parse_characters` characters, both with [`OptionsX`](../parser/src/tree_result.rs):
+scripting, the place of a fragment, and the limits. They return a tree, `Limit` or `Unsupported`. `parsed_view` says which
+spec outcome a result is.
+
+### 5. The statements
+
+They are in `formats/html/parser/src/tree_theorems.rs`.
+
+| # | Statement | Form |
+|---|---|---|
+| T1 to T3 | Memory safety, no panics, termination | Crate checks (`scripts/check-parser.sh`) and Verus |
+| | The spec is total | `parse_total`: every input has an outcome. Proven here |
+| | A tree is a tree | `trees_ok`: children and parents agree, each node has one place at most, no node is inside itself, and every name has a node |
+| T4a | Bounded trees | `t4a_size`: a tree is within the caller's limit, and at most `TREE_SIZE_C * (n + 1)^2` for `n` characters or bytes |
+| T4a | Limits only stop | `t4a_monotone`: a tree within some limits is the same within larger ones |
+| T4b | Bounded work | `parse_work`: at most `PARSE_WORK_C * (n + 1) * (n + s + 1)` steps, where `s` is the size that the tree reached |
+| T5 | Soundness | `parse_sound`: a tree that is given is the spec's, with its errors |
+| T6 | Completeness | `parse_complete`: the converse |
+| T7 | Exact agreement | `parse_exact`: the outcome is the spec's |
+
+- **Why the work bound has the tree's size in it.** A token can make the parser look through the open elements, the
+  list of formatting elements, and the nodes. If the tree is about as large as the input, the bound is quadratic, as
+  record 0001 expected. A page made to give a large tree costs more, up to `n` times that tree, and
+  the caller's limit on size cuts it.
+- **`n`** has the element that a fragment goes into added, for the work.
+- **The two constants are placeholders.** The pull request with the proof sets them, and they are frozen from then on.
+- **The trusted base** is that of record 0002 with the new modules and `parser/src/tree_result.rs`.
+
+### 6. What was tried before the review
+
+As in record 0002, a program turned the spec's Verus text into Rust and ran it.
+
+- **Web Platform Tests**: 3,890 of 3,904 runs give the expected tree. Of the other 14, 6 need a script to run and 8
+  are `OUT-OF-SCOPE-SELECTEDCONTENT`, as record 0001 says.
+- **Against record 0001's script**: the same trees, quirks mode and errors on 600,000 random inputs, 240,000 of them
+  with few names in each, to reach rare cases. The script had been tested against five parsers. Two
+  differences came up, and the standard's text settled both for the spec: the script left out a rule for HTML
+  4.01's DOCTYPEs, and counted an error too many for some end tags in SVG inside a template.
+- **Against the five parsers** of record 0001, on 15,000 random inputs: lexbor gives the same tree on all of them.
+- **The statements**: on 63,904 inputs every tree is a tree, has the size it says, and is within `16 * (n + 1)^2`.
+- **240 definitions broken at random**: the runs caught all but 29. Of those, 13 change a name in a list, which a
+  comparison with the standard's text finds, 2 change how the size counts, 1 is in a function for the parser and 1
+  was then caught with an input written for it. The other 12 are in cases that no input found reaches, or make no
+  difference.
+- **10 faults aimed at totality**, such as a token that is processed again in the same mode: Verus rejected
+  every one.
+
+The program and its results are not in the repository. The Web Platform Tests will run in CI with the parser,
+which will be proven equal to the spec.
+
+## Alternatives considered
+
+- **A tree with the nodes inside each other**, instead of a list. Simpler to read as a value, but the standard moves
+  nodes, takes them out and still uses them, and keeps them in two other lists.
+- **Leaving nodes outside the tree out of the result.** The result would be tidier, but the parser would have to
+  renumber the nodes at the end, and the spec with it.
+- **A work bound without the tree's size**, such as `(n + 1)^3`. Weaker for the usual page, and it would hide that the
+  caller's limit bounds the work.
+- **A theorem on the depth of the tree.** It would help programs that walk it by recursion. It can be added
+  without changing these statements.
+
+## Consequences
+
+- The parser, its proofs, the Web Platform Tests in CI and fuzzing against the parsers of record 0001 come next.
+- Until then `pruvo-html` has only the tokenizer, and its claims stay as they are.

@@ -67,7 +67,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/json/` | JSON (RFC 8259), the second format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, and its tokenizer: the spec, the verified tokenizer, differential fuzzing, decision records and ledger |
+| `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified tokenizer, differential fuzzing, decision records and ledger |
 | `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`) |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives and repository checks |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
@@ -147,7 +147,9 @@ milestone, [values](formats/yaml/docs/0004-values-scope.md), is reached too, wit
 as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
 [tokenizer](formats/html/docs/0002-theorems.md) is specified and proven, passes html5lib-tests, and is
 [compared](formats/html/fuzz/README.md) with four others, which completes HTML's first milestone
-([effort](formats/html/docs/0003-effort.md)). The tree is next
+([effort](formats/html/docs/0003-effort.md)). The second milestone, the page's tree, has started: its
+[specification](formats/html/docs/0004-tree-theorems.md) is written and proven to give every input an
+outcome, and the parser is next
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

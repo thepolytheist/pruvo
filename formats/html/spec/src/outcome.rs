@@ -209,17 +209,23 @@ pub open spec fn initial(s: Start) -> Tokenizer {
     }
 }
 
-/// Why an input is not read. More are added with the tree builder.
+/// Why an input is not read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {
     /// Bytes that start with the byte order mark of UTF-16.
     Encoding,
+    /// A `<template for="…">` after a `<?marker …>` or a `<?start …>`, which might patch the tree.
+    Patch,
+    /// A `<selectedcontent>` in a `<select>`, which a browser fills with a copy of an option.
+    SelectedContent,
 }
 
 impl Unsupported {
     pub fn id(self) -> &'static str {
         match self {
             Unsupported::Encoding => "OUT-OF-SCOPE-ENCODING",
+            Unsupported::Patch => "OUT-OF-SCOPE-PATCH",
+            Unsupported::SelectedContent => "OUT-OF-SCOPE-SELECTEDCONTENT",
         }
     }
 }
