@@ -99,6 +99,12 @@
       ],
       "statement": "The crate's code has no unsafe block, and no access out of bounds.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
       "checked_by": [
         "scripts/check-parser.sh"
       ]
@@ -112,6 +118,12 @@
       ],
       "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
       "checked_by": [
         "scripts/check-parser.sh"
       ]
@@ -125,6 +137,12 @@
       ],
       "statement": "Every function of the crate ends on every input.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
       "checked_by": [
         "scripts/check-parser.sh"
       ]
@@ -138,6 +156,16 @@
       ],
       "statement": "The outcome is exactly the spec's: the same document, the same rule for a rejection, the same feature that is out of scope, or the same limit.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
       "formal": [
         {
           "file": "formats/xml/parser/src/theorems.rs",
@@ -179,8 +207,17 @@
       ],
       "statement": "Its steps are within 4,194,304 * (lg N + 1) times the sum of N, a term for reading parameter entities and a term for the entities that default values reach. N is the input's length, the budget's size and count, and the output's size, plus one. Allocating k elements counts k steps, so memory is bounded too.",
       "conditions": [
-        "The step count is honest (step-count).",
         "The output can grow with the square of the input, since each element holds the namespaces in scope."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements",
+        "step-count",
+        "memory"
       ],
       "formal": [
         {
@@ -233,6 +270,11 @@
       ],
       "statement": "It gives parse's outcome for a call within parse's preconditions, and an error of its own for any other.",
       "conditions": [],
+      "trusts": [
+        "rustc",
+        "size-gate",
+        "memory"
+      ],
       "checked_by": [
         "formats/xml/ffi/tests/entry.rs"
       ]
@@ -291,7 +333,7 @@
     {
       "id": "step-count",
       "kind": "review",
-      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does. Only the bounded-work claims depend on it."
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does."
     },
     {
       "id": "memory",
@@ -311,7 +353,8 @@
     {
       "id": "unchecked-preconditions",
       "kind": "hazard",
-      "text": "parse does not check its preconditions when it runs, and nothing is claimed about a call that breaks one. Call parse_checked instead."
+      "text": "parse does not check its preconditions when it runs, and nothing is claimed about a call that breaks one.",
+      "caller_must": "Call parse_checked instead."
     },
     {
       "id": "size",
@@ -361,6 +404,7 @@
   ],
   "evidence": [
     {
+      "id": "xml.conformance-suite",
       "kind": "conformance-suite",
       "text": "The W3C XML Conformance Test Suite: 1,736 tests in scope. All agree but 8 with colons in names, which break the namespace rules, and 1 that is unsupported.",
       "in_ci": false,
@@ -369,6 +413,7 @@
       ]
     },
     {
+      "id": "xml.differential-fuzzing",
       "kind": "differential-fuzzing",
       "text": "Generated and mutated documents against libxml2, expat and Xerces-C in December 2026. Every difference is in the ledger.",
       "in_ci": false,
@@ -378,6 +423,7 @@
       ]
     },
     {
+      "id": "xml.continuous-fuzzing",
       "kind": "continuous-fuzzing",
       "text": "The C interface and the preload library are fuzzed for an hour a day, which runs the parser on the documents.",
       "in_ci": true,
@@ -386,6 +432,7 @@
       ]
     },
     {
+      "id": "xml.benchmark",
       "kind": "benchmark",
       "text": "Through the C interface, at most 1.89 times libxml2's time on every benchmark.",
       "in_ci": false,
@@ -395,6 +442,7 @@
       ]
     },
     {
+      "id": "xml.traceability",
       "kind": "traceability",
       "text": "Each rule of the standards, the function that encodes it and its rule ID.",
       "in_ci": false,
@@ -403,6 +451,7 @@
       ]
     },
     {
+      "id": "xml.ledger",
       "kind": "ledger",
       "text": "Each known difference from the test suite or another parser, with its cause.",
       "in_ci": false,
@@ -415,6 +464,27 @@
     "maintainer": "partly-recorded",
     "independent": false,
     "text": "Most of the pull requests that added or changed the spec have the maintainer's review ticked. Some merged without the tick."
+  },
+  "reproduce": {
+    "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
+    "directory": "The top of the unpacked release archive, or of a checkout of the repository",
+    "steps": [
+      {
+        "id": "install-verus",
+        "run": "scripts/install-verus.sh && export PATH=\"$PWD/.verus/verus-x86-linux:$PATH\"",
+        "checks": "The Verus archive has the digest in toolchain."
+      },
+      {
+        "id": "crate-checks",
+        "run": "scripts/check-parser.sh formats/xml/parser/src",
+        "checks": "The parser has no unsafe code, no assumption that skips a proof, and no call that can panic by design."
+      },
+      {
+        "id": "proofs",
+        "run": "cargo verus verify --workspace --locked",
+        "checks": "Every proof holds, those of vstd included."
+      }
+    ]
   },
   "toolchain": {
     "verus": "0.2026.11.27.bfffda9",

@@ -16,12 +16,17 @@ crate has a version, and no release exists.
 ### 1. A claims file for each format: `formats/<format>/claims.json`
 
 It has the public functions and what a caller must make sure of, the claims, the trusted base, the limits, what was
-tested, whether a person's check of the spec is on record, and the versions of the tools. Its shape is
+tested, whether a person's check of the spec is on record, how to check the proofs again, and the versions of the tools.
+Its shape is
 [`docs/claims.schema.json`](../claims.schema.json).
 
 - **A claim is about functions, not about a crate or a format.** XML shows why: its parser is proven, and the check of its
   sizes in front of it is not.
 - **`proven`, `trusted` and `tested` are three words for three things**, and every package, function and claim has one.
+- **Each claim lists what it trusts**, from the trusted base, so a fault in one part shows which claims it touches. Only a
+  bound on work, for example, trusts the count of steps. A person decides these lists, and `check` only finds
+  entries that do not exist or that no claim uses.
+- **Each hazard says what the caller must do.**
 - **The prose is written by a person or an agent. The Verus text beside it comes from the code.** `scripts/claims.py write`
   copies each theorem statement, contract and constant, and `check`, which CI runs, fails when one differs. So a
   statement cannot change without its claim showing up in the same pull request.

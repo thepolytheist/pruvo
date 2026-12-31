@@ -57,6 +57,12 @@
       ],
       "statement": "The crate's code has no unsafe block, and no access out of bounds.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
       "checked_by": [
         "scripts/check-parser.sh"
       ]
@@ -70,6 +76,12 @@
       ],
       "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
       "checked_by": [
         "scripts/check-parser.sh"
       ]
@@ -83,6 +95,12 @@
       ],
       "statement": "Every function of the crate ends on every input.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
       "checked_by": [
         "scripts/check-parser.sh"
       ]
@@ -96,6 +114,16 @@
       ],
       "statement": "The outcome is exactly the spec's: the same value, the same rule for a rejection, or the same limit. So it accepts what the spec accepts and nothing else.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
       "formal": [
         {
           "file": "formats/toml/parser/src/theorems.rs",
@@ -131,8 +159,14 @@
         "toml.parse"
       ],
       "statement": "For an input of n bytes it takes at most 600 * (n + 1) * (lg n + 1) steps, whatever the outcome. Allocating k elements counts k steps, so memory is bounded too.",
-      "conditions": [
-        "The step count is honest (step-count)."
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
       ],
       "formal": [
         {
@@ -168,6 +202,13 @@
       "interfaces": [],
       "statement": "No text writes two different documents, so the spec's answer does not depend on a choice.",
       "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
       "formal": [
         {
           "file": "formats/toml/parser/src/theorems.rs",
@@ -233,7 +274,7 @@
     {
       "id": "step-count",
       "kind": "review",
-      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does. Only the bounded-work claims depend on it."
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does."
     },
     {
       "id": "memory",
@@ -245,7 +286,8 @@
     {
       "id": "deep-values-overflow-on-drop",
       "kind": "hazard",
-      "text": "Freeing a parsed value recurses as deep as it nests, and Rust ends the process if the stack overflows. Give a modest max_depth. A nesting of 1,000,000 overflowed an 8 MiB stack, and one of 10,000 did not."
+      "text": "Freeing a parsed value recurses as deep as it nests, and Rust ends the process if the stack overflows. A nesting of 1,000,000 overflowed an 8 MiB stack, and one of 10,000 did not.",
+      "caller_must": "Pass a small max_depth, such as 128."
     },
     {
       "id": "toml-1-0",
@@ -270,7 +312,8 @@
     {
       "id": "text-is-code-points",
       "kind": "behavior",
-      "text": "Text and numbers are vectors of Unicode code points (Vec<u32>), and numbers keep their text. Nothing converts them to machine types."
+      "text": "Text and numbers are vectors of Unicode code points (Vec<u32>), and numbers keep their text. Nothing converts them to machine types.",
+      "caller_must": "Convert numbers and strings, and handle values that do not fit."
     },
     {
       "id": "no-other-interfaces",
@@ -290,6 +333,7 @@
   ],
   "evidence": [
     {
+      "id": "toml.conformance-suite",
       "kind": "conformance-suite",
       "text": "toml-test's list for TOML 1.1.0: its 218 valid files give the expected values, and its 502 invalid ones are rejected.",
       "in_ci": true,
@@ -298,6 +342,7 @@
       ]
     },
     {
+      "id": "toml.differential-fuzzing",
       "kind": "differential-fuzzing",
       "text": "6,779,426 texts against tomli, toml-rs, toml++ and BurntSushi/toml on 2026-12-27, with no unexplained difference.",
       "in_ci": false,
@@ -306,6 +351,7 @@
       ]
     },
     {
+      "id": "toml.traceability",
       "kind": "traceability",
       "text": "Each rule of the standard, the function that encodes it and its rule ID.",
       "in_ci": false,
@@ -314,6 +360,7 @@
       ]
     },
     {
+      "id": "toml.ledger",
       "kind": "ledger",
       "text": "Each known difference from the test suite or another parser, with its cause.",
       "in_ci": false,
@@ -326,6 +373,27 @@
     "maintainer": "not-recorded",
     "independent": false,
     "text": "The maintainer merged the spec and approved the ledger. The pull request that added the spec (#283) asks for a check of each definition against the standard, and does not record that it was done."
+  },
+  "reproduce": {
+    "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
+    "directory": "The top of the unpacked release archive, or of a checkout of the repository",
+    "steps": [
+      {
+        "id": "install-verus",
+        "run": "scripts/install-verus.sh && export PATH=\"$PWD/.verus/verus-x86-linux:$PATH\"",
+        "checks": "The Verus archive has the digest in toolchain."
+      },
+      {
+        "id": "crate-checks",
+        "run": "scripts/check-parser.sh formats/toml/parser/src",
+        "checks": "The parser has no unsafe code, no assumption that skips a proof, and no call that can panic by design."
+      },
+      {
+        "id": "proofs",
+        "run": "cargo verus verify --workspace --locked",
+        "checks": "Every proof holds, those of vstd included."
+      }
+    ]
   },
   "toolchain": {
     "verus": "0.2026.11.27.bfffda9",

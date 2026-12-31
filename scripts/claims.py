@@ -16,7 +16,7 @@ then read again. It also checks that
 
 - every statement a claim names is in the `ensures` of the function or lemma that is said to prove it,
   directly or through the statements it is made of;
-- every interface, trusted part and file that is named exists.
+- every interface, trusted part and file that is named exists, and some claim trusts each trusted part.
 
 It cannot check that the prose says what the statement says. A person does that.
 """
@@ -136,7 +136,7 @@ def references(claims):
     """The errors in what the claims name."""
     out = []
     lists = [claims[k] for k in ("packages", "interfaces", "claims", "trusted_base", "limits", "evidence")]
-    for ids in [[x["id"] for x in xs] for xs in lists[1:5]]:
+    for ids in [[x["id"] for x in xs] for xs in lists[1:]]:
         out += [f"{i} is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
     interfaces = {i["id"]: i for i in claims["interfaces"]}
     crates = {p["crate"]: p for p in claims["packages"]}
@@ -153,8 +153,19 @@ def references(claims):
             for f in x.get("files", []):
                 if not any(ROOT.glob(f)):
                     out.append(f"{x.get('id', f)}: nothing is at {f}")
+    for x in claims["limits"]:
+        if x["kind"] == "hazard" and "caller_must" not in x:
+            out.append(f"limit {x['id']}: a hazard must say what the caller must do")
+    for step in claims["reproduce"]["steps"]:
+        named = re.findall(r"(?<!\S)(?:scripts|formats)/\S+", step["run"])
+        out += [f"step {step['id']}: there is no {f}" for f in named if not (ROOT / f).exists()]
+    trusted, trusts = {x["id"] for x in claims["trusted_base"]}, {i for c in claims["claims"] for i in c["trusts"]}
+    out += [f"no claim trusts {i}, which is in trusted_base" for i in sorted(trusted - trusts)]
+    out += [f"a claim trusts {i}, which is not in trusted_base" for i in sorted(trusts - trusted)]
     for c in claims["claims"]:
         where = f"claim {c['id']}"
+        if c["property"] == "bounded-work" and "step-count" not in c["trusts"]:
+            out.append(f"{where}: a bound on work trusts step-count")
         for i in c["interfaces"]:
             if i not in interfaces:
                 out.append(f"{where}: {i} is not an interface of this file")

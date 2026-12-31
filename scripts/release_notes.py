@@ -9,6 +9,7 @@ from pathlib import Path
 def main(name, version, commit):
     claims = json.loads((Path(__file__).resolve().parent.parent / f"formats/{name}/claims.json").read_text(encoding="utf-8"))
     file, repo = f"pruvo-{name}-{version}", "thepolytheist/pruvo"
+    steps = "".join(f"{s['run']}\n" for s in claims["reproduce"]["steps"])
     out = [
         f"{claims['title']}, as source, from commit {commit}.",
         "**This is a pre-release. No version of Pruvo is supported for production use yet** ([security "
@@ -16,7 +17,7 @@ def main(name, version, commit):
         "## What is proven",
         "\n".join(f"- {c['statement']} (`{c['id']}`)" for c in claims["claims"] if c["assurance"] == "proven"),
         "## Before you use it",
-        "\n".join(f"- {x['text']}" for x in claims["limits"] if x["kind"] == "hazard"),
+        "\n".join(f"- {x['text']} **{x['caller_must']}**" for x in claims["limits"] if x["kind"] == "hazard"),
         f"`{file}.claims.json` has the exact statements, what is trusted and every other limit. "
         f"[Spec review](https://github.com/{repo}/blob/{commit}/formats/{name}/claims.json): {claims['spec_review']['text']}",
         "## Check it",
@@ -26,12 +27,10 @@ def main(name, version, commit):
         f"  --signer-workflow {repo}/.github/workflows/release.yml\n"
         "```",
         "The signature says that this repository's release workflow built the file from that commit. It does not "
-        "say that the proofs hold. To check them yourself on x86_64 Linux:",
+        f"say that the proofs hold. To check them yourself, on {claims['reproduce']['platform']}:",
         "```bash\n"
         f"tar -xzf {file}.tar.gz && cd {file}\n"
-        'scripts/install-verus.sh && export PATH="$PWD/.verus/verus-x86-linux:$PATH"\n'
-        f"scripts/check-parser.sh formats/{name}/parser/src\n"
-        "cargo verus verify --workspace --locked\n"
+        f"{steps}"
         "```",
     ]
     print("\n\n".join(out))

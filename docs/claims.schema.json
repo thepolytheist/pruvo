@@ -5,7 +5,7 @@
   "description": "What is proven, trusted and left out for one format (decision 0034). scripts/claims.py checks it. A change that could break a reader raises schema_version.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "format", "title", "maturity", "standards", "packages", "interfaces", "claims", "trusted_base", "limits", "evidence", "spec_review", "toolchain"],
+  "required": ["schema_version", "format", "title", "maturity", "standards", "packages", "interfaces", "claims", "trusted_base", "limits", "evidence", "spec_review", "reproduce", "toolchain"],
   "properties": {
     "schema_version": { "const": 1 },
     "format": { "type": "string", "pattern": "^[a-z0-9]+$" },
@@ -63,14 +63,15 @@
       "type": "array", "minItems": 1,
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["id", "property", "assurance", "interfaces", "statement", "conditions"],
+        "required": ["id", "property", "assurance", "interfaces", "statement", "conditions", "trusts"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "property": { "enum": ["memory-safety", "no-panics", "termination", "functional-correctness", "bounded-work", "bounded-output", "monotone-limits", "unambiguous-spec", "no-duplicate-keys", "input-checked"] },
           "assurance": { "$ref": "#/$defs/assurance" },
           "interfaces": { "description": "The functions it is about. Empty for a claim about the spec alone.", "type": "array", "items": { "$ref": "#/$defs/id" } },
           "statement": { "$ref": "#/$defs/text" },
-          "conditions": { "description": "What it depends on beside the preconditions and the trusted base.", "type": "array", "items": { "$ref": "#/$defs/text" } },
+          "conditions": { "description": "What limits it beside the preconditions and what it trusts.", "type": "array", "items": { "$ref": "#/$defs/text" } },
+          "trusts": { "description": "The entries of trusted_base that it depends on, and no others.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
           "formal": {
             "description": "The statement in Verus. The text is taken from the code. It uses definitions of the spec, which are trusted.",
             "type": "array", "minItems": 1,
@@ -89,7 +90,7 @@
       }
     },
     "trusted_base": {
-      "description": "What the claims take for granted. A fault in one can make a claim false though its proof passes.",
+      "description": "What the claims take for granted. A fault in one can make a claim that trusts it false though its proof passes.",
       "type": "array", "minItems": 1,
       "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "kind", "text"],
@@ -108,7 +109,8 @@
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "kind": { "description": "hazard: a caller can come to harm without knowing it. scope: the standard has it and this does not. behavior: a choice that callers may not expect. missing: a feature that does not exist. unproven: a property nothing is claimed about.", "enum": ["hazard", "scope", "behavior", "missing", "unproven"] },
-          "text": { "$ref": "#/$defs/text" }
+          "text": { "$ref": "#/$defs/text" },
+          "caller_must": { "description": "What to do about it. Every hazard has one.", "$ref": "#/$defs/text" }
         }
       }
     },
@@ -116,8 +118,9 @@
       "description": "What was tested, which supports the trusted spec. No proof depends on it.",
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["kind", "text", "in_ci", "files"],
+        "type": "object", "additionalProperties": false, "required": ["id", "kind", "text", "in_ci", "files"],
         "properties": {
+          "id": { "$ref": "#/$defs/id" },
           "kind": { "enum": ["conformance-suite", "differential-fuzzing", "continuous-fuzzing", "traceability", "ledger", "benchmark"] },
           "text": { "$ref": "#/$defs/text" },
           "in_ci": { "description": "Whether CI runs it again on changes or on a schedule.", "type": "boolean" },
@@ -132,6 +135,26 @@
         "maintainer": { "description": "Whether pull requests record the maintainer's check.", "enum": ["recorded", "partly-recorded", "not-recorded"] },
         "independent": { "description": "Whether someone outside the project checked it.", "type": "boolean" },
         "text": { "$ref": "#/$defs/text" }
+      }
+    },
+    "reproduce": {
+      "description": "How to check the proofs again.",
+      "type": "object", "additionalProperties": false, "required": ["platform", "directory", "steps"],
+      "properties": {
+        "platform": { "$ref": "#/$defs/text" },
+        "directory": { "description": "Where to start.", "$ref": "#/$defs/text" },
+        "steps": {
+          "description": "Bash commands to run in order in one shell. Each must exit with 0.",
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "run", "checks"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "run": { "$ref": "#/$defs/text" },
+              "checks": { "description": "What it shows when it succeeds.", "$ref": "#/$defs/text" }
+            }
+          }
+        }
       }
     },
     "toolchain": {
