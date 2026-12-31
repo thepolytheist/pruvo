@@ -1,15 +1,19 @@
-/* lexbor's tokenizer as a reference tokenizer (see ../README.md for the format of a line). */
+/* lexbor as a reference tokenizer and parser (see ../README.md for the format of a line). */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <lexbor/dom/dom.h>
+#include <lexbor/html/interfaces/document.h>
+#include <lexbor/html/interfaces/template_element.h>
 #include <lexbor/html/parser.h>
 #include <lexbor/html/tokenizer.h>
 #include <lexbor/html/tokenizer/state.h>
 #include <lexbor/html/tokenizer/state_rawtext.h>
 #include <lexbor/html/tokenizer/state_rcdata.h>
 #include <lexbor/html/tokenizer/state_script.h>
+#include <lexbor/ns/ns.h>
 #include <lexbor/tag/tag.h>
 
 /* The characters of the text tokens since the last other token. */
@@ -153,6 +157,164 @@ static lxb_html_tokenizer_state_f state(const char *content)
     return lxb_html_tokenizer_state_data_before;
 }
 
+static void words(const char *s)
+{
+    hex((const lxb_char_t *) s, strlen(s));
+}
+
+static void string(const lexbor_str_t *s)
+{
+    if (s->data != NULL) {
+        hex(s->data, s->length);
+    }
+}
+
+/* An attribute's name as the Web Platform Tests write it: its namespace, a space and its local name. */
+static char *name_of(lxb_dom_attr_t *a)
+{
+    const char *ns = a->node.ns == LXB_NS_XLINK ? "xlink " : a->node.ns == LXB_NS_XML ? "xml "
+                     : a->node.ns == LXB_NS_XMLNS ? "xmlns " : "";
+    size_t n = 0, k = strlen(ns);
+    const lxb_char_t *local = lxb_dom_attr_qualified_name(a, &n), *colon = memchr(local, ':', n);
+    if (k > 0 && colon != NULL) {
+        n -= (size_t) (colon + 1 - local);
+        local = colon + 1;
+    }
+    char *name = malloc(k + n + 1);
+    check(name != NULL, "malloc");
+    memcpy(name, ns, k);
+    memcpy(name + k, local, n);
+    name[k + n] = 0;
+    return name;
+}
+
+struct attribute {
+    char *name;
+    const lexbor_str_t *value;
+};
+
+static int by_name(const void *a, const void *b)
+{
+    return strcmp(((const struct attribute *) a)->name, ((const struct attribute *) b)->name);
+}
+
+static void start_line(size_t depth)
+{
+    words("| ");
+    while (depth-- > 0) {
+        words("  ");
+    }
+}
+
+/* The children of `n` as the Web Platform Tests write them. */
+static void dump(lxb_dom_node_t *n, size_t depth)
+{
+    for (lxb_dom_node_t *c = n->first_child; c != NULL; c = c->next) {
+        size_t len = 0;
+        start_line(depth);
+        if (c->type == LXB_DOM_NODE_TYPE_TEXT) {
+            words("\"");
+            string(&lxb_dom_interface_character_data(c)->data);
+            words("\"\n");
+        }
+        else if (c->type == LXB_DOM_NODE_TYPE_COMMENT) {
+            words("<!-- ");
+            string(&lxb_dom_interface_character_data(c)->data);
+            words(" -->\n");
+        }
+        else if (c->type == LXB_DOM_NODE_TYPE_PROCESSING_INSTRUCTION) {
+            words("<?");
+            string(&lxb_dom_interface_processing_instruction(c)->target);
+            words(" ");
+            string(&lxb_dom_interface_character_data(c)->data);
+            words("?>\n");
+        }
+        else if (c->type == LXB_DOM_NODE_TYPE_DOCUMENT_TYPE) {
+            lxb_dom_document_type_t *t = lxb_dom_interface_document_type(c);
+            const lxb_char_t *name = lxb_dom_document_type_name(t, &len);
+            words("<!DOCTYPE ");
+            hex(name, len);
+            if (t->public_id.length + t->system_id.length > 0) {
+                words(" \"");
+                string(&t->public_id);
+                words("\" \"");
+                string(&t->system_id);
+                words("\"");
+            }
+            words(">\n");
+        }
+        else {
+            lxb_dom_element_t *e = lxb_dom_interface_element(c);
+            const lxb_char_t *name = lxb_dom_element_qualified_name(e, &len);
+            size_t count = 0, i = 0;
+            check(c->type == LXB_DOM_NODE_TYPE_ELEMENT, "a node of a known type");
+            words(c->ns == LXB_NS_SVG ? "<svg " : c->ns == LXB_NS_MATH ? "<math " : "<");
+            hex(name, len);
+            words(">\n");
+            for (lxb_dom_attr_t *a = e->first_attr; a != NULL; a = a->next) {
+                count++;
+            }
+            struct attribute *all = malloc((count + 1) * sizeof *all);
+            check(all != NULL, "malloc");
+            for (lxb_dom_attr_t *a = e->first_attr; a != NULL; a = a->next) {
+                all[i].name = name_of(a);
+                all[i++].value = a->value;
+            }
+            qsort(all, count, sizeof *all, by_name);
+            for (i = 0; i < count; i++) {
+                start_line(depth + 1);
+                words(all[i].name);
+                words("=\"");
+                if (all[i].value != NULL) {
+                    string(all[i].value);
+                }
+                words("\"\n");
+                free(all[i].name);
+            }
+            free(all);
+            if (c->local_name == LXB_TAG_TEMPLATE && c->ns == LXB_NS_HTML) {
+                start_line(depth + 1);
+                words("content\n");
+                dump(lxb_dom_interface_node(lxb_html_interface_template(c)->content), depth + 2);
+            }
+        }
+        dump(c, depth + 1);
+    }
+}
+
+/* The tree of a document, or of the fragment that `context` gives, and the document's mode. `names` is a
+ * document that makes the context, since lexbor asks for the number that it gave to the element's name. */
+static void tree(lxb_dom_document_t *names, char *context, int scripting, const lxb_char_t *input, size_t n)
+{
+    lxb_html_parser_t *parser = lxb_html_parser_create();
+    lxb_dom_node_t *root;
+    lxb_dom_document_t *document;
+
+    check(lxb_html_parser_init(parser) == LXB_STATUS_OK, "parser_init");
+    lxb_html_parser_scripting_set(parser, scripting);
+    if (!strcmp(context, "-")) {
+        root = lxb_dom_interface_node(lxb_html_parse(parser, input, n));
+        check(root != NULL, "parse");
+        document = lxb_dom_interface_document(root);
+    }
+    else {
+        char *name = strchr(context, ':');
+        *name++ = 0;
+        lxb_ns_id_t ns = !strcmp(context, "svg") ? LXB_NS_SVG : !strcmp(context, "math") ? LXB_NS_MATH : LXB_NS_HTML;
+        lxb_dom_element_t *e =
+            lxb_dom_document_create_element(names, (const lxb_char_t *) name, strlen(name), NULL);
+        check(e != NULL, "create_element");
+        root = lxb_html_parse_fragment_by_tag_id(parser, NULL, lxb_dom_interface_node(e)->local_name, ns, input, n);
+        check(root != NULL, "parse_fragment");
+        document = root->owner_document;
+    }
+    dump(root, 0);
+    printf(" %s\n", document->compat_mode == LXB_DOM_DOCUMENT_CMODE_QUIRKS ? "quirks"
+           : document->compat_mode == LXB_DOM_DOCUMENT_CMODE_LIMITED_QUIRKS ? "limited" : "no");
+    lxb_html_document_destroy(lxb_html_interface_document(document));
+    lxb_html_parser_destroy(parser);
+}
+
 int main(void)
 {
     char *line = NULL;
@@ -165,6 +327,9 @@ int main(void)
     check(lxb_html_parse_chunk_begin(svg) != NULL, "chunk_begin");
     check(lxb_html_parse_chunk_process(svg, (const lxb_char_t *) "<svg>", 5) == LXB_STATUS_OK, "chunk");
 
+    lxb_html_document_t *names = lxb_html_document_create();
+    check(names != NULL, "document_create");
+
     while ((len = getline(&line, &cap, stdin)) > 0) {
         char *content = strtok(line, " \n"), *last = strtok(NULL, " \n");
         char *foreign = strtok(NULL, " \n"), *data = strtok(NULL, " \n");
@@ -174,6 +339,11 @@ int main(void)
         for (size_t i = 0; i < n; i++) {
             char h[3] = {data[2 * i], data[2 * i + 1], 0};
             input[i] = (lxb_char_t) strtoul(h, NULL, 16);
+        }
+        if (!strcmp(content, "tree")) {
+            tree(lxb_dom_interface_document(names), last, *foreign == '1', input, n);
+            free(input);
+            continue;
         }
         lxb_html_tokenizer_t *tkz = lxb_html_tokenizer_create();
         check(lxb_html_tokenizer_init(tkz) == LXB_STATUS_OK, "init");
@@ -208,6 +378,7 @@ int main(void)
         lxb_html_tokenizer_destroy(tkz);
         free(input);
     }
+    lxb_html_document_destroy(names);
     lxb_html_parser_destroy(svg);
     free(line);
     free(text);

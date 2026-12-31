@@ -67,7 +67,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/json/` | JSON (RFC 8259), the second format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
-| `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified tokenizer, differential fuzzing, decision records and ledger |
+| `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified parser, differential fuzzing, decision records and ledger |
 | `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`), and [checks of outside parsers](docs/parser-checks/README.md) (`parser-checks/`) |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, repository checks, and the check of an outside parser against Pruvo's |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
@@ -147,11 +147,11 @@ milestone, [values](formats/yaml/docs/0004-values-scope.md), is reached too, wit
 as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
 [tokenizer](formats/html/docs/0002-theorems.md) is specified and proven, passes html5lib-tests, and is
 [compared](formats/html/fuzz/README.md) with four others, which completes HTML's first milestone
-([effort](formats/html/docs/0003-effort.md)). The second milestone, the page's tree, is under way: its
-[specification](formats/html/docs/0004-tree-theorems.md) and a parser proven to give exactly the specified
-tree and errors, with bounds on its work and on the tree's size, are done, and pass the Web Platform Tests. Differential
-fuzzing is next
-([decision 0016](docs/decisions/0016-format-roadmap.md)).
+([effort](formats/html/docs/0003-effort.md)). Its second milestone, the page's tree, is reached too: a
+[parser proven](formats/html/docs/0004-tree-theorems.md) to give exactly the specified tree and errors, with
+bounds on its work and on the tree's size, passes the Web Platform Tests and is
+[compared](formats/html/fuzz/README.md#the-trees) with the same four
+([effort](formats/html/docs/0005-effort.md)) ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
 

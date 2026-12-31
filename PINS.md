@@ -167,9 +167,9 @@ against the commits, Cargo and npm check saphyr, eemeli/yaml and js-yaml against
 | js-yaml (npm) | `5.6.1` | `sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==` | https://registry.npmjs.org/js-yaml/-/js-yaml-5.6.1.tgz |
 | argparse (npm), which js-yaml needs | `3.0.5` | `sha512-U1dXhyJkpza1NJXMyVfCTWtELao3TFxb8BW060AdsHFNCOtfRxPCCB9vQTthvAJJv7WdSX1wFBc6r4/y/zeiyw==` | https://registry.npmjs.org/argparse/-/argparse-3.0.5.tgz |
 
-## HTML reference tokenizers
+## HTML reference parsers
 
-What HTML's tokenizer is compared with (`formats/html/fuzz/`), fetched and built by
+What HTML's tokenizer and tree builder are compared with (`formats/html/fuzz/`), fetched and built by
 `scripts/fetch-html-refs.sh` into `formats/html/fuzz/build/` (not committed). Git checks lexbor and validator.nu
 against the commits. Cargo and npm check the others against the lock files in
 `formats/html/fuzz/refs/`.

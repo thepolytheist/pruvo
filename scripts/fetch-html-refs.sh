@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch the HTML reference tokenizers pinned in PINS.md (lexbor, html5ever, validator.nu and parse5), and
+# Fetch the HTML reference parsers pinned in PINS.md (lexbor, html5ever, validator.nu and parse5), and
 # build their drivers (formats/html/fuzz/refs/) into ./formats/html/fuzz/build. Git checks lexbor and
 # validator.nu against the commits, Cargo html5ever against its Cargo.lock, and npm parse5 against its
 # package-lock.json. Not committed; fetched on demand. Needs git, a C compiler, CMake, Cargo, Node.js

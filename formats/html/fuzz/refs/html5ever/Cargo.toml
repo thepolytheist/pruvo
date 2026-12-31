@@ -6,5 +6,6 @@ publish = false
 
 [dependencies]
 html5ever = { git = "https://github.com/servo/html5ever", rev = "1d731576b0b72ebdfc7a9a29cbf0562a24673e60" }
+markup5ever_rcdom = { git = "https://github.com/servo/html5ever", rev = "1d731576b0b72ebdfc7a9a29cbf0562a24673e60" }
 
 [workspace]
