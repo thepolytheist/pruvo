@@ -1,0 +1,539 @@
+{
+  "schema_version": 1,
+  "format": "html",
+  "title": "HTML tokenizer",
+  "maturity": "pre-release",
+  "standards": [
+    {
+      "name": "HTML Standard (WHATWG), commit dfb63a41172a0a91253f9165cf6db69cd6a396ca",
+      "covers": "Tokenization (§13.2.5), with the input stream's newlines and errors (§13.2.3.5) and the 2,231 named character references (§13.5). Not tree construction, so it is not a whole HTML parser."
+    }
+  ],
+  "packages": [
+    {
+      "crate": "pruvo-html",
+      "path": "formats/html/parser",
+      "role": "parser",
+      "assurance": "proven"
+    },
+    {
+      "crate": "pruvo-html-spec",
+      "path": "formats/html/spec",
+      "role": "spec",
+      "assurance": "trusted"
+    },
+    {
+      "crate": "pruvo-core",
+      "path": "core",
+      "role": "spec",
+      "assurance": "trusted"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "html.tokenize",
+      "language": "rust",
+      "crate": "pruvo-html",
+      "path": "pruvo_html::tokenize::tokenize",
+      "file": "formats/html/parser/src/tokenize.rs",
+      "assurance": "proven",
+      "summary": "Reads bytes as UTF-8 and gives the standard's tokens and parse errors, from the starting state that the caller names. Refuses bytes that start with a UTF-16 byte order mark.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 bytes long. Every Rust slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn tokenize(x: &[u8], start: &StartX) -> (r: (OutcomeX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        contract(spec::spec_bytes(x@, start_view(*start)), size(x@.len(), *start), r.0, r.1@),"
+    },
+    {
+      "id": "html.tokenize-characters",
+      "language": "rust",
+      "crate": "pruvo-html",
+      "path": "pruvo_html::tokenize::tokenize_characters",
+      "file": "formats/html/parser/src/tokenize.rs",
+      "assurance": "proven",
+      "summary": "The same for text that is already decoded, as Unicode code points.",
+      "preconditions": [
+        {
+          "text": "The input is at most usize::MAX / 2 characters long. Every Rust slice is.",
+          "enforced": "always"
+        }
+      ],
+      "signature": "pub fn tokenize_characters(x: &[u32], start: &StartX) -> (r: (OutcomeX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        contract(spec::spec_characters(x@, start_view(*start)), size(x@.len(), *start), r.0, r.1@),"
+    }
+  ],
+  "claims": [
+    {
+      "id": "html.memory-safety",
+      "property": "memory-safety",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize",
+        "html.tokenize-characters"
+      ],
+      "statement": "The crate's code has no unsafe block, and no access out of bounds.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "html.no-panics",
+      "property": "no-panics",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize",
+        "html.tokenize-characters"
+      ],
+      "statement": "The crate's code never panics: no failed index, no arithmetic overflow and no unwrap.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "html.termination",
+      "property": "termination",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize",
+        "html.tokenize-characters"
+      ],
+      "statement": "Every function of the crate ends on every input.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "memory"
+      ],
+      "checked_by": [
+        "scripts/check-parser.sh"
+      ]
+    },
+    {
+      "id": "html.tokenize.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize"
+      ],
+      "statement": "The outcome is exactly the spec's: the same tokens and the same parse errors, each in order, or the same refusal.",
+      "conditions": [
+        "From the starting state that the caller names. A whole page needs a tree builder to change it."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "contract",
+          "text": "pub open spec fn contract(spec: Option<Outcome>, n: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(spec, r)\n    &&& t6_complete(spec, r)\n    &&& t7_exact(spec, r)\n    &&& t4b_work(n, steps)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t5_sound",
+          "text": "pub open spec fn t5_sound(spec: Option<Outcome>, r: OutcomeX) -> bool {\n    r is Tokens ==> spec == Some(outcome_view(r))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t6_complete",
+          "text": "pub open spec fn t6_complete(spec: Option<Outcome>, r: OutcomeX) -> bool {\n    spec matches Some(Outcome::Tokens(_, _)) ==> Some(outcome_view(r)) == spec\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t7_exact",
+          "text": "pub open spec fn t7_exact(spec: Option<Outcome>, r: OutcomeX) -> bool {\n    Some(outcome_view(r)) == spec\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/tokenize.rs",
+        "name": "tokenize"
+      }
+    },
+    {
+      "id": "html.tokenize.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize"
+      ],
+      "statement": "For n bytes, counting the last start tag's name, it takes at most 6010 * (n + 1) * (lg n + 1) steps, whatever the outcome. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "contract",
+          "text": "pub open spec fn contract(spec: Option<Outcome>, n: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(spec, r)\n    &&& t6_complete(spec, r)\n    &&& t7_exact(spec, r)\n    &&& t4b_work(n, steps)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t4b_work",
+          "text": "pub open spec fn t4b_work(n: nat, steps: nat) -> bool {\n    steps <= TOKENIZE_WORK_C as nat * (n + 1) * (lg(n) + 1)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "TOKENIZE_WORK_C",
+          "text": "pub const TOKENIZE_WORK_C: u64 = 6010;"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "lg",
+          "text": "pub open spec fn lg(n: nat) -> nat\n    decreases n,\n{\n    if n <= 1 {\n        0\n    } else {\n        1 + lg(n / 2)\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "size",
+          "text": "pub open spec fn size(n: nat, start: StartX) -> nat {\n    n + match start.last_start_tag {\n        Some(s) => s@.len(),\n        None => 0,\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/tokenize.rs",
+        "name": "tokenize"
+      }
+    },
+    {
+      "id": "html.tokenize-characters.exact",
+      "property": "functional-correctness",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize-characters"
+      ],
+      "statement": "The outcome is exactly the spec's: the same tokens and the same parse errors, each in order.",
+      "conditions": [
+        "From the starting state that the caller names. A whole page needs a tree builder to change it."
+      ],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "views",
+        "statements",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "contract",
+          "text": "pub open spec fn contract(spec: Option<Outcome>, n: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(spec, r)\n    &&& t6_complete(spec, r)\n    &&& t7_exact(spec, r)\n    &&& t4b_work(n, steps)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t5_sound",
+          "text": "pub open spec fn t5_sound(spec: Option<Outcome>, r: OutcomeX) -> bool {\n    r is Tokens ==> spec == Some(outcome_view(r))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t6_complete",
+          "text": "pub open spec fn t6_complete(spec: Option<Outcome>, r: OutcomeX) -> bool {\n    spec matches Some(Outcome::Tokens(_, _)) ==> Some(outcome_view(r)) == spec\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t7_exact",
+          "text": "pub open spec fn t7_exact(spec: Option<Outcome>, r: OutcomeX) -> bool {\n    Some(outcome_view(r)) == spec\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/tokenize.rs",
+        "name": "tokenize_characters"
+      }
+    },
+    {
+      "id": "html.tokenize-characters.bounded-work",
+      "property": "bounded-work",
+      "assurance": "proven",
+      "interfaces": [
+        "html.tokenize-characters"
+      ],
+      "statement": "For n characters, counting the last start tag's name, it takes at most 6010 * (n + 1) * (lg n + 1) steps, whatever the outcome. Allocating k elements counts k steps, so memory is bounded too.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "rustc",
+        "vstd",
+        "statements",
+        "step-count",
+        "memory"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "contract",
+          "text": "pub open spec fn contract(spec: Option<Outcome>, n: nat, r: OutcomeX, steps: nat) -> bool {\n    &&& t5_sound(spec, r)\n    &&& t6_complete(spec, r)\n    &&& t7_exact(spec, r)\n    &&& t4b_work(n, steps)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "t4b_work",
+          "text": "pub open spec fn t4b_work(n: nat, steps: nat) -> bool {\n    steps <= TOKENIZE_WORK_C as nat * (n + 1) * (lg(n) + 1)\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "TOKENIZE_WORK_C",
+          "text": "pub const TOKENIZE_WORK_C: u64 = 6010;"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "lg",
+          "text": "pub open spec fn lg(n: nat) -> nat\n    decreases n,\n{\n    if n <= 1 {\n        0\n    } else {\n        1 + lg(n / 2)\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "size",
+          "text": "pub open spec fn size(n: nat, start: StartX) -> nat {\n    n + match start.last_start_tag {\n        Some(s) => s@.len(),\n        None => 0,\n    }\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/tokenize.rs",
+        "name": "tokenize_characters"
+      }
+    },
+    {
+      "id": "html.spec.total",
+      "property": "unambiguous-spec",
+      "assurance": "proven",
+      "interfaces": [],
+      "statement": "The spec gives every input exactly one outcome: its algorithm always ends, and never asks for something that is not there.",
+      "conditions": [],
+      "trusts": [
+        "verus",
+        "vstd",
+        "spec",
+        "shared-spec",
+        "statements"
+      ],
+      "formal": [
+        {
+          "file": "formats/html/parser/src/theorems.rs",
+          "name": "spec_total",
+          "text": "pub open spec fn spec_total() -> bool {\n    &&& forall|x: Seq<u32>, s: Start| #[trigger] spec_characters(x, s) is Some\n    &&& forall|x: Seq<u8>, s: Start| #[trigger] spec_bytes(x, s) is Some\n}"
+        }
+      ],
+      "proved_by": {
+        "file": "formats/html/parser/src/tokenize.rs",
+        "name": "lemma_spec_total"
+      }
+    }
+  ],
+  "trusted_base": [
+    {
+      "id": "verus",
+      "kind": "tool",
+      "text": "Verus, and the Z3 solver it uses, accept only proofs that hold."
+    },
+    {
+      "id": "rustc",
+      "kind": "tool",
+      "text": "The Rust compiler, and Verus's macros, which take the proofs out of the code before it is compiled."
+    },
+    {
+      "id": "vstd",
+      "kind": "tool",
+      "text": "Verus's standard library, with what it assumes about Rust's own."
+    },
+    {
+      "id": "spec",
+      "kind": "spec",
+      "text": "The spec says what the HTML Standard says at the pinned commit. No proof can show that. People and tests check it.",
+      "files": [
+        "formats/html/spec/src/*.rs"
+      ]
+    },
+    {
+      "id": "shared-spec",
+      "kind": "spec",
+      "text": "The definitions that the formats' specs share.",
+      "files": [
+        "core/src/grammar.rs",
+        "core/src/machine.rs",
+        "core/src/utf8.rs"
+      ]
+    },
+    {
+      "id": "views",
+      "kind": "spec",
+      "text": "The functions that say which outcome of the spec a Rust result stands for.",
+      "files": [
+        "formats/html/parser/src/result.rs"
+      ]
+    },
+    {
+      "id": "statements",
+      "kind": "spec",
+      "text": "The theorem statements say what this file says in words.",
+      "files": [
+        "formats/html/parser/src/*theorems.rs"
+      ]
+    },
+    {
+      "id": "step-count",
+      "kind": "review",
+      "text": "Every loop and allocation counts its steps. A person checks that, and no proof does."
+    },
+    {
+      "id": "memory",
+      "kind": "environment",
+      "text": "The memory allocator is correct. Running out of memory ends the process."
+    }
+  ],
+  "limits": [
+    {
+      "id": "tokens-are-not-a-page",
+      "kind": "hazard",
+      "text": "There is no tree builder, and in a real parse the tree builder changes how the text is read. These functions keep to the starting state: from ordinary text, they read what is inside script, style, title and textarea as markup, where a browser does not.",
+      "caller_must": "Do not use the tokens alone to sanitize a page or to decide what a browser will see in it."
+    },
+    {
+      "id": "caller-names-the-encoding",
+      "kind": "hazard",
+      "text": "tokenize takes the bytes to be UTF-8. It does not look for another encoding in a header or a meta element. Ill-formed bytes become U+FFFD without an error.",
+      "caller_must": "Find the encoding first. If it is not UTF-8, decode the text and call tokenize_characters."
+    },
+    {
+      "id": "no-tree",
+      "kind": "scope",
+      "text": "Tree construction (§13.2.6), fragments (§13.4) and scripts that write into the page are not covered."
+    },
+    {
+      "id": "pinned-standard",
+      "kind": "scope",
+      "text": "The standard changes over time. The spec follows the commit of 2026-12-21 that is named above, and later changes are not covered."
+    },
+    {
+      "id": "utf-16-refused",
+      "kind": "behavior",
+      "text": "Bytes that start with a UTF-16 byte order mark give Unsupported. A UTF-8 one is dropped."
+    },
+    {
+      "id": "nothing-is-rejected",
+      "kind": "behavior",
+      "text": "HTML has no invalid input. A parse error is reported beside the tokens and does not stop the tokenizer."
+    },
+    {
+      "id": "errors-have-no-position",
+      "kind": "behavior",
+      "text": "Parse errors are given in order, but not where in the text they are."
+    },
+    {
+      "id": "text-in-runs",
+      "kind": "behavior",
+      "text": "Characters come in runs, and two runs may follow each other. Text is a vector of Unicode code points (Vec<u32>)."
+    },
+    {
+      "id": "no-other-interfaces",
+      "kind": "missing",
+      "text": "There is no C interface, command line, streaming or writer for HTML."
+    },
+    {
+      "id": "steps-are-not-time",
+      "kind": "unproven",
+      "text": "The bounds on work count steps. Their constants are loose and say nothing about seconds."
+    },
+    {
+      "id": "no-side-channel-claims",
+      "kind": "unproven",
+      "text": "Nothing is claimed about timing or other side channels."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "html.conformance-suite",
+      "kind": "conformance-suite",
+      "text": "html5lib-tests' tokenizer tests: all 7,046 runs give the expected tokens and errors.",
+      "in_ci": true,
+      "files": [
+        "formats/html/parser/tests/suite.rs"
+      ]
+    },
+    {
+      "id": "html.differential-fuzzing",
+      "kind": "differential-fuzzing",
+      "text": "6,983,335 texts against lexbor, html5ever, validator.nu and parse5 on 2026-12-30, with no unexplained difference.",
+      "in_ci": false,
+      "files": [
+        "formats/html/fuzz/README.md"
+      ]
+    },
+    {
+      "id": "html.traceability",
+      "kind": "traceability",
+      "text": "Each tokenizer state of the standard and the function that encodes it.",
+      "in_ci": false,
+      "files": [
+        "formats/html/docs/traceability.md"
+      ]
+    },
+    {
+      "id": "html.ledger",
+      "kind": "ledger",
+      "text": "Each known difference from the test suite or another tokenizer, with its cause, but for one whose details are withheld while its maintainers have a private report.",
+      "in_ci": false,
+      "files": [
+        "formats/html/ledger/*.md"
+      ]
+    }
+  ],
+  "spec_review": {
+    "maintainer": "recorded",
+    "independent": false,
+    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer) record the maintainer's check of them against the standard."
+  },
+  "reproduce": {
+    "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
+    "directory": "The top of the unpacked release archive, or of a checkout of the repository",
+    "steps": [
+      {
+        "id": "install-verus",
+        "run": "scripts/install-verus.sh && export PATH=\"$PWD/.verus/verus-x86-linux:$PATH\"",
+        "checks": "The Verus archive has the digest in toolchain."
+      },
+      {
+        "id": "crate-checks",
+        "run": "scripts/check-parser.sh formats/html/parser/src",
+        "checks": "The parser has no unsafe code, no assumption that skips a proof, and no call that can panic by design."
+      },
+      {
+        "id": "proofs",
+        "run": "cargo verus verify --workspace --locked",
+        "checks": "Every proof holds, those of vstd included."
+      }
+    ]
+  },
+  "toolchain": {
+    "verus": "0.2026.11.27.bfffda9",
+    "verus_archive_sha256": "ecb3f50d1324d0beb00cb7b05d79f67e9993f7f1e7ca9fdd685f0d9382320bf4",
+    "z3": "4.16.0",
+    "vstd_commit": "bfffda99218c0bf236937175f2acd69ba9219096",
+    "rust": "1.100.0"
+  }
+}

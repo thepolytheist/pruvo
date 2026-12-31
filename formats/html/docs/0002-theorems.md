@@ -133,6 +133,6 @@ What was run on the compiled tokenizer:
 
 ## Consequences
 
-- The tokenizer agrees with html5lib-tests with no exception. Differential fuzzing against other tokenizers
-  comes next, and then the tree builder.
+- The tokenizer agrees with html5lib-tests with no exception. [Differential fuzzing](../fuzz/README.md)
+  compares it with four others. The tree builder comes next.
 - The states and where they are encoded are in [traceability.md](traceability.md).

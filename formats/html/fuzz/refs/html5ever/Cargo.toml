@@ -1,0 +1,10 @@
+[package]
+name = "ref-html5ever"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+html5ever = { git = "https://github.com/servo/html5ever", rev = "1d731576b0b72ebdfc7a9a29cbf0562a24673e60" }
+
+[workspace]

@@ -103,7 +103,8 @@ them all.
   compares them with six other parsers, which often disagree with each other too; the ledger says why.
   Then HTML, which has begun: `html/spec/` has the rules for cutting a page into tags and text, written as the
   standard writes them, step by step, and `html/parser/` has a program that does it, proven to follow them
-  ([`0002-theorems.md`](formats/html/docs/0002-theorems.md)). Building the page's tree from the pieces comes later.
+  ([`0002-theorems.md`](formats/html/docs/0002-theorems.md)). `html/fuzz/`
+  compares it with four other programs that do the same. Building the page's tree from the pieces comes later.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   and `decisions/`, the numbered design records that several formats share. A record about one format
