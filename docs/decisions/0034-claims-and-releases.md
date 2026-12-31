@@ -45,7 +45,7 @@ read a page. `release.yml` does not offer HTML until its tree builder is proven 
 |---|---|
 | `pruvo-json-0.1.0.tar.gz` | The source of the parser, its spec and what they need, as a Cargo workspace of its own |
 | `pruvo-json-0.1.0.claims.json` | The claims file |
-| `block.yaml` | Its manifest for the [Bricsen](https://github.com/bricsen/bricsen) registry, from the second release on |
+| `block.yaml` | Its manifest for the [Bricsen](https://github.com/bricsen/bricsen) registry. `json-v0.1.0` has none |
 | `pruvo-json-0.1.0.sha256` | The digests of the others |
 
 - **The archive can be proven again by whoever has it.** `scripts/release.py` takes the files of one commit and changes two:
@@ -54,8 +54,8 @@ read a page. `release.yml` does not offer HTML until its tree builder is proven 
 - **The Bricsen manifest is written, never edited.** `scripts/block.py` makes it from the claims file and
   `formats/<format>/bricsen.json`, which has only what the registry adds: what the block is for, ids for the conditions, and
   which function each test ran. It names the commit and the archive's digest, so it is in neither. The maintainer asked
-  for it on 2026-12-30.
-- **Every crate shares one version**, now 0.1.0. A release of any format takes the workspace's version, and a version
+  for it on 2026-12-30. `scripts/check-block.sh` checks it with the registry's own checker before a release.
+- **Every crate shares one version**, now 0.1.1. A release of any format takes the workspace's version, and a version
   is published once.
 - **Every release is marked as a pre-release** while [SECURITY.md](../../SECURITY.md) supports no version for production.
 
