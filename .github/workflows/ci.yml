@@ -119,6 +119,9 @@ jobs:
       # html5lib-tests, for the HTML tokenizer's (`PRUVO_REQUIRE_HTML_SUITE`).
       - run: scripts/fetch-html5lib-tests.sh
         continue-on-error: true
+      # The tree tests of the Web Platform Tests, for the HTML parser's, likewise.
+      - run: scripts/fetch-wpt.sh
+        continue-on-error: true
       - run: cargo test --workspace --locked
         env:
           PRUVO_REQUIRE_FFI_DEPS: "1"

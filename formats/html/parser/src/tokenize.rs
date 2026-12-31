@@ -47,7 +47,7 @@ fn consume(k: &mut Tok, x: &[u32]) -> (c: Option<u32>)
 }
 
 /// One step: the spec's `turn`.
-fn turn(k: &mut Tok, x: &[u32])
+pub(crate) fn turn(k: &mut Tok, x: &[u32])
     requires
         old(k).ready(),
         old(k).pos <= x@.len() <= usize::MAX / 2,
@@ -254,7 +254,7 @@ fn turn(k: &mut Tok, x: &[u32])
     }
 }
 
-fn content_state(c: Content) -> (r: State)
+pub(crate) fn content_state(c: Content) -> (r: State)
     ensures
         r == spec::content_state(c),
 {
@@ -269,7 +269,7 @@ fn content_state(c: Content) -> (r: State)
 }
 
 /// The tokenizer before its first step.
-fn initial(start: &StartX) -> (k: Tok)
+pub(crate) fn initial(start: &StartX) -> (k: Tok)
     ensures
         k.v() == spec::initial(start_view(*start)),
         k.ready(),
@@ -317,7 +317,7 @@ fn initial(start: &StartX) -> (k: Tok)
 }
 
 /// How many steps are left at most. `interp::total` proves that each one lowers it.
-spec fn left(x: Seq<u32>, t: Tokenizer) -> int {
+pub(crate) open spec fn left(x: Seq<u32>, t: Tokenizer) -> int {
     5 * (x.len() - t.pos) + rank(t.state, t.next(x))
 }
 

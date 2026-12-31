@@ -97,7 +97,7 @@ pruvo-json = { git = "https://github.com/thepolytheist/pruvo", tag = "json-v0.1.
 ```
 
 Read the format's claims file first: [JSON](formats/json/claims.json), [TOML](formats/toml/claims.json),
-[YAML](formats/yaml/claims.json), [XML](formats/xml/claims.json) or [HTML's tokenizer](formats/html/claims.json). It
+[YAML](formats/yaml/claims.json), [XML](formats/xml/claims.json) or [HTML](formats/html/claims.json). It
 says, for people and programs, what is proven of which function, what is trusted, and what can go wrong. A release is
 a signed source archive of one format, whose proofs anyone can check again ([decision
 0034](docs/decisions/0034-claims-and-releases.md)). No version is supported for production use yet
@@ -147,9 +147,9 @@ milestone, [values](formats/yaml/docs/0004-values-scope.md), is reached too, wit
 as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
 [tokenizer](formats/html/docs/0002-theorems.md) is specified and proven, passes html5lib-tests, and is
 [compared](formats/html/fuzz/README.md) with four others, which completes HTML's first milestone
-([effort](formats/html/docs/0003-effort.md)). The second milestone, the page's tree, has started: its
-[specification](formats/html/docs/0004-tree-theorems.md) is written and proven to give every input an
-outcome, and the parser is next
+([effort](formats/html/docs/0003-effort.md)). The second milestone, the page's tree, is under way: its
+[specification](formats/html/docs/0004-tree-theorems.md) and a parser proven to give exactly the specified
+tree and errors are done, and pass the Web Platform Tests. Proven bounds on its work and on the tree's size are next
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions

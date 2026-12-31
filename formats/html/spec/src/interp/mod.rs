@@ -7,6 +7,7 @@ pub mod in_head;
 pub mod in_table;
 pub mod modes;
 pub mod names;
+pub mod sizes;
 pub mod spelling;
 pub mod stack;
 pub mod tags;

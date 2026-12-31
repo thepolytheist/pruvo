@@ -1,6 +1,6 @@
 # HTML 0001: Scope and milestones
 
-- **Status:** Accepted ([#312](https://github.com/thepolytheist/pruvo/pull/312)). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which
+- **Status:** Accepted ([#312](https://github.com/thepolytheist/pruvo/pull/312)); amended on 2026-12-31 ("Later scope"). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which
   asks each format for a scope record.
 - **Date:** 2026-12-29
 
@@ -178,6 +178,12 @@ The random inputs do not use the features of section 4 that are left out.
 - **A C interface, a command line and speed targets.**
 
 Each needs its own record.
+
+### Later scope
+
+Decided by the maintainer on 2026-12-31, when milestone 2's spec was merged: **patching** (`<template for="…">`) and
+**`<selectedcontent>`** are to be added after milestone 2, each with a record. Until then they give the IDs of
+section 4. Running scripts stays out.
 
 ## Alternatives considered
 

@@ -24,5 +24,7 @@ __pycache__/
 /formats/yaml/fuzz/build/
 # html5lib-tests fetched by scripts/fetch-html5lib-tests.sh
 /formats/html/html5lib-tests/
+# The Web Platform Tests' tree tests fetched by scripts/fetch-wpt.sh
+/formats/html/wpt/
 # The HTML reference tokenizers fetched and built by scripts/fetch-html-refs.sh
 /formats/html/fuzz/build/

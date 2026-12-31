@@ -1,7 +1,8 @@
 //! The theorem statements of the HTML parser (`formats/html/docs/0004-tree-theorems.md`), written before the
 //! parser and its proofs. Those of the tokenizer are in [`crate::theorems`].
 //!
-//! The entry points will be
+//! Proven so far: `parse_total`, `parse_sound`, `parse_complete` and `parse_exact`, which [`crate::parse`]
+//! promises. With the others, its entry points will be
 //!
 //! ```text
 //! pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))

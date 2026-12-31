@@ -1,6 +1,8 @@
 # HTML 0004: The tree builder's spec and the theorem statements
 
-- **Status:** Proposed. The statements are frozen when this is merged, and changing one then needs a new record.
+- **Status:** Accepted ([#326](https://github.com/thepolytheist/pruvo/pull/326)). The statements are frozen, and changing one needs a new
+  record. The parser and the proofs of T1 to T3 and T5 to T7 are done (section 7). T4a, T4b and `trees_ok` are not
+  proven yet.
 - **Date:** 2026-12-31
 
 ## Context
@@ -118,8 +120,36 @@ As in record 0002, a program turned the spec's Verus text into Rust and ran it.
 - **10 faults aimed at totality**, such as a token that is processed again in the same mode: Verus rejected
   every one.
 
-The program and its results are not in the repository. The Web Platform Tests will run in CI with the parser,
-which will be proven equal to the spec.
+The program and its results are not in the repository. The Web Platform Tests run in CI with the parser, which is
+proven equal to the spec (section 7).
+
+### 7. The parser
+
+`parse::parse` and `parse::parse_characters` give the spec's outcome for every input, option and limit: the same tree,
+quirks mode and errors, or the same reason for giving none.
+
+| Module of `formats/html/parser` | What it does |
+|---|---|
+| `nodes`, `words`, `adjust`, `quirks` | The list of nodes; names; what SVG and MathML change; the DOCTYPE's mode |
+| `build` | The tree builder's memory, with one method for each phrase that `builder` has in the spec |
+| `modes` | The insertion modes and the dispatcher, one function for each of the spec's |
+| `run` | The loop: a step of the tokenizer, then each token that it gave to the tree builder |
+| `parse` | The start, for a document or a fragment, and the two entry points |
+
+- **Each method is proven equal to the spec's method of the same name**, and each mode's function to the spec's mode.
+  In a mode's proof the methods are only names (`only_compose!` hides what they mean), so it checks that the same
+  methods are called in the same order. This keeps 21 modes' proofs small.
+- **The run is the machine's run.** Each round is one or more steps of the spec's machine. That nothing is missing on the way,
+  and that the loops end, comes from `interp::whole`, the proof of section 3.
+- **What it does faster than the spec's text.** It keeps for each node whether it is open and whether it is on the
+  list of formatting elements. Tokens are taken as soon as they are there, and are moved, not copied.
+- **Steps are counted, but not bounded yet.** Every operation has a proven bound: a constant times the nodes'
+  size and the number of operations so far. How many operations an input can cause, which T4b needs, is not
+  proven yet. So the entry points promise [`exact`](../parser/src/parse.rs), which is T5 to T7, and not `parse_contract`.
+- **Web Platform Tests**: 3,890 of 3,904 runs give the expected tree, and the others are the 14 of section 6. They run in CI.
+- **Random inputs**: the compiled parser agrees with record 0001's script on 160,000 of them, 80,000 with few names in each.
+- **16 faults put into the parser on purpose**, such as a name left out of a list or a mode that does not change: Verus
+  rejected every one.
 
 ## Alternatives considered
 
@@ -134,5 +164,5 @@ which will be proven equal to the spec.
 
 ## Consequences
 
-- The parser, its proofs, the Web Platform Tests in CI and fuzzing against the parsers of record 0001 come next.
-- Until then `pruvo-html` has only the tokenizer, and its claims stay as they are.
+- The proofs of T4a, T4b and `trees_ok` come next, with the two constants. Then fuzzing against the parsers of
+  record 0001, and the effort record.

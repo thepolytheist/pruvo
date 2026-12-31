@@ -1,6 +1,6 @@
 [package]
 name = "pruvo-html"
-description = "An HTML tokenizer, verified against pruvo-html-spec, in Verus"
+description = "An HTML parser, verified against pruvo-html-spec, in Verus"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
