@@ -1,0 +1,217 @@
+//! The theorem statements of the HTML parser (`formats/html/docs/0004-tree-theorems.md`), written before the
+//! parser and its proofs. Those of the tokenizer are in [`crate::theorems`].
+//!
+//! The entry points will be
+//!
+//! ```text
+//! pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))
+//!     requires x@.len() <= usize::MAX / 2,
+//!     ensures parse_contract(spec_bytes(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@)
+//!
+//! pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))
+//!     requires x@.len() <= usize::MAX / 2,
+//!     ensures parse_contract(spec_characters(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@)
+//! ```
+//!
+//! The requirement holds for every slice Rust can make (`isize::MAX` bytes at most), but Verus does not
+//! know that. So the theorems cover every input. The ghost `nat` is the step count, erased from the
+//! compiled parser.
+//!
+//! T1 (memory safety), T2 (no panics) and T3 (termination) are properties of the crate, checked by
+//! `scripts/check-parser.sh` and Verus.
+
+#[cfg(verus_only)]
+use crate::tree_result::{ParsedX, parsed_view};
+#[cfg(verus_only)]
+use pruvo_html_spec::document::{Limits, Options, Outcome, Tree, spec_bytes, spec_characters};
+#[cfg(verus_only)]
+use pruvo_html_spec::tree::{NodeData, Nodes, data_size};
+use vstd::prelude::*;
+
+verus! {
+
+/// **The spec is total.** Every input has an outcome: the standard's algorithm ends, and never asks for
+/// something that is not there. `pruvo_html_spec::interp::whole` proves it.
+pub open spec fn parse_total() -> bool {
+    &&& forall|x: Seq<u32>, o: Options| #[trigger] spec_characters(x, o) is Some
+    &&& forall|x: Seq<u8>, o: Options| #[trigger] spec_bytes(x, o) is Some
+}
+
+/// **T5, soundness.** If the parser gives a tree, it and the errors are the spec's.
+pub open spec fn parse_sound(spec: Option<Outcome>, r: ParsedX) -> bool {
+    r is Tree ==> spec == Some(parsed_view(r))
+}
+
+/// **T6, completeness.** If the spec gives a tree, the parser gives it, with the same errors.
+pub open spec fn parse_complete(spec: Option<Outcome>, r: ParsedX) -> bool {
+    spec matches Some(Outcome::Tree(_)) ==> Some(parsed_view(r)) == spec
+}
+
+/// **T7, exact.** The parser's outcome is the spec's: the same tree and errors, or the same reason for
+/// giving none. It implies T5 and T6, which are stated on their own so that they map to the plan's table.
+pub open spec fn parse_exact(spec: Option<Outcome>, r: ParsedX) -> bool {
+    Some(parsed_view(r)) == spec
+}
+
+/// The constant of `t4a_size`. A placeholder: the pull request with the proof sets it, and it is frozen from
+/// then on.
+pub const TREE_SIZE_C: u64 = 64;
+
+/// The size of what the parser reads: the input of `n` bytes or characters, and the element that a fragment
+/// goes into.
+pub open spec fn read_size(n: nat, o: Options) -> nat {
+    n + match o.fragment {
+        Some(c) => data_size(NodeData::Element(c.element)),
+        None => 0,
+    }
+}
+
+/// `TREE_SIZE_C * (n + 1)^2`.
+pub open spec fn square(n: nat) -> nat {
+    TREE_SIZE_C as nat * ((n + 1) * (n + 1))
+}
+
+/// The size of `t` is what it says, is within the limit, and is at most quadratic in the input.
+pub open spec fn size_ok(t: Tree, n: nat, o: Options) -> bool {
+    &&& t.size == nodes_size(t, t.nodes.len())
+    &&& t.size <= o.limits.size
+    &&& t.size <= square(n)
+}
+
+/// The sizes of the first `n` nodes together.
+pub open spec fn nodes_size(t: Tree, n: nat) -> nat
+    decreases n,
+{
+    if n == 0 || n > t.nodes.len() {
+        0
+    } else {
+        nodes_size(t, (n - 1) as nat) + data_size(t.nodes[n - 1].data)
+    }
+}
+
+/// **T4a, bounded trees.** A tree is no larger than the caller allows, and, whatever the caller allows, at
+/// most quadratic in the input. It is not linear: elements that the standard opens again make a small page
+/// give a large tree (record 0001, section 5).
+pub open spec fn t4a_size() -> bool {
+    &&& forall|x: Seq<u32>, o: Options|
+        #[trigger] spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o)
+    &&& forall|x: Seq<u8>, o: Options|
+        #[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o)
+}
+
+/// The options `o` with the limits `l`.
+pub open spec fn with_limits(o: Options, l: Limits) -> Options {
+    Options { limits: l, ..o }
+}
+
+/// **T4a, limits only stop.** An input that gives a tree within some limits gives the same tree within any
+/// larger ones.
+pub open spec fn t4a_monotone() -> bool {
+    &&& forall|x: Seq<u32>, o: Options, l: Limits|
+        o.limits.nesting <= l.nesting && o.limits.size <= l.size && (#[trigger] spec_characters(x, o) matches Some(Outcome::Tree(_))) ==> #[trigger] spec_characters(x, with_limits(o, l))
+            == spec_characters(x, o)
+    &&& forall|x: Seq<u8>, o: Options, l: Limits|
+        o.limits.nesting <= l.nesting && o.limits.size <= l.size && (#[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(_))) ==> #[trigger] spec_bytes(x, with_limits(o, l))
+            == spec_bytes(x, o)
+}
+
+/// The children of the node `i` name nodes, each of them once, and each of them names `i` as its parent.
+/// Only the document, an element and the contents of a template have any.
+pub open spec fn children_ok(t: Tree, i: int) -> bool {
+    let s = t.nodes[i].children;
+    &&& s.no_duplicates()
+    &&& forall|k: int|
+        0 <= k < s.len() ==> #[trigger] s[k] < t.nodes.len() && t.nodes[s[k] as int].parent == Some(
+            i as nat,
+        )
+    &&& s.len() > 0 ==> t.nodes[i].data is Document || t.nodes[i].data is Element
+        || t.nodes[i].data is Fragment
+}
+
+/// The parent of the node `i` names a node that has `i` among its children.
+pub open spec fn parent_ok(t: Tree, i: int) -> bool {
+    t.nodes[i].parent matches Some(p) ==> p < t.nodes.len() && t.nodes[p as int].children.contains(
+        i as nat,
+    )
+}
+
+/// The first node, and no other, is the document. A `template` element and its contents name each other.
+/// Neither the document nor such contents have a parent.
+pub open spec fn data_ok(t: Tree, i: int) -> bool {
+    match t.nodes[i].data {
+        NodeData::Document => i == 0 && t.nodes[i].parent is None,
+        NodeData::Fragment { host } => t.nodes[i].parent is None && host < t.nodes.len()
+            && (t.nodes[host as int].data matches NodeData::Element(e) && e.content == Some(i as nat)),
+        NodeData::Element(e) => i != 0 && (e.content matches Some(c) ==> c < t.nodes.len()
+            && t.nodes[c as int].data == NodeData::Fragment { host: i as nat }),
+        _ => i != 0,
+    }
+}
+
+/// `depth` gives each node a number that is larger than that of the node above it, which is its parent or,
+/// for the contents of a template, the template. So no node is inside itself.
+pub open spec fn depths_ok(t: Tree, depth: Seq<nat>) -> bool {
+    &&& depth.len() == t.nodes.len()
+    &&& forall|i: int|
+        0 <= i < t.nodes.len() ==> (#[trigger] (Nodes { at: t.nodes, size: t.size }).up(i as nat) matches Some(
+            p,
+        ) ==> p < depth.len() && depth[p as int] < depth[i])
+}
+
+/// The nodes of `t` are a tree, and those outside it are trees of their own.
+pub open spec fn tree_ok(t: Tree) -> bool {
+    &&& t.root < t.nodes.len()
+    &&& forall|i: int|
+        #![trigger t.nodes[i]]
+        0 <= i < t.nodes.len() ==> children_ok(t, i) && parent_ok(t, i) && data_ok(t, i)
+    &&& exists|depth: Seq<nat>| #[trigger] depths_ok(t, depth)
+}
+
+/// **A tree is a tree.** A program that goes from the root to the children, and to the contents of
+/// templates, never meets a name without a node, nor the same node twice, and comes to an end.
+pub open spec fn trees_ok() -> bool {
+    &&& forall|x: Seq<u32>, o: Options|
+        #[trigger] spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> tree_ok(t)
+    &&& forall|x: Seq<u8>, o: Options|
+        #[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(t)) ==> tree_ok(t)
+}
+
+/// How large the tree became, at most, while the parser worked on an input of size `n`. If the parser gives
+/// a tree, that is the tree's size. Otherwise it is within the limit, and quadratic in the input.
+pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {
+    match spec {
+        Some(Outcome::Tree(t)) => t.size,
+        _ => if limits.size <= square(n) {
+            limits.size
+        } else {
+            square(n)
+        },
+    }
+}
+
+/// The constant of `parse_work`. A placeholder: the pull request with the proof sets it, and it is frozen
+/// from then on.
+pub const PARSE_WORK_C: u64 = 10_000;
+
+/// **T4b, bounded work.** The parser takes a number of steps within a constant times `(n + 1) * (n + s + 1)`,
+/// for an input of size `n` during which the tree reached the size `s`, whatever the outcome. So the work is
+/// at most quadratic in the input, unless the tree itself is larger than the input. A step is one loop
+/// iteration or one recursive call, and allocating or growing a buffer by `k` elements costs `k`, so this
+/// bounds the memory too.
+///
+/// One factor is for the tokens. The other is for what a token can make the parser look through: the open
+/// elements, the list of active formatting elements, and the nodes.
+pub open spec fn parse_work(spec: Option<Outcome>, n: nat, limits: Limits, steps: nat) -> bool {
+    steps <= PARSE_WORK_C as nat * ((n + 1) * (n + reached(spec, n, limits) + 1))
+}
+
+/// What the parser promises, where `spec` is the spec's outcome for an input of `n` bytes or characters with
+/// the options `o`.
+pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {
+    &&& parse_sound(spec, r)
+    &&& parse_complete(spec, r)
+    &&& parse_exact(spec, r)
+    &&& parse_work(spec, read_size(n, o), o.limits, steps)
+}
+
+} // verus!

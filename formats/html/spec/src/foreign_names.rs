@@ -134,6 +134,22 @@ pub closed spec fn svg_element(name: Seq<u32>) -> Seq<u32> {
     renamed(SVG_ELEMENTS@, SVG_ELEMENTS@.len(), name)
 }
 
+/// The rows, for a parser.
+pub fn svg_elements() -> (r: &'static [(&'static str, &'static str); 37])
+    ensures
+        forall|name: Seq<u32>| #[trigger] svg_element(name) == renamed(r@, r@.len(), name),
+{
+    &SVG_ELEMENTS
+}
+
+/// The rows, for a parser.
+pub fn svg_attributes() -> (r: &'static [(&'static str, &'static str); 58])
+    ensures
+        forall|name: Seq<u32>| #[trigger] svg_attribute(name) == renamed(r@, r@.len(), name),
+{
+    &SVG_ATTRIBUTES
+}
+
 /// "Adjust SVG attributes", for one name.
 pub closed spec fn svg_attribute(name: Seq<u32>) -> Seq<u32> {
     renamed(SVG_ATTRIBUTES@, SVG_ATTRIBUTES@.len(), name)

@@ -2,10 +2,12 @@
 
 Each part of the HTML Standard that the spec covers (at the commit that [record 0001](0001-scope.md) pins), and
 the function that encodes it. Update this file in the same PR as any change to the spec. The modules are those
-of `formats/html/spec/src/`. The proof that the tokenizer is total is in `interp/total.rs`.
+of `formats/html/spec/src/`. The proofs that every input has an outcome are in `interp/total.rs` (the tokenizer)
+and `interp/whole.rs` (the whole parser).
 
 A state's function has the state's name, without "state" and with `_` for each space, hyphen and bracket. Its
-number in §13.2.5 is in its doc comment, and `outcome::turn` lists all 84 in the standard's order.
+number in §13.2.5 is in its doc comment, and `outcome::turn` lists all 84 in the standard's order. An insertion
+mode's function is named the same way, and `document::by_mode` lists all 21.
 
 | Source | What | Spec functions |
 |---|---|---|
@@ -25,7 +27,23 @@ number in §13.2.5 is in its doc comment, and `outcome::turn` lists all 84 in th
 | §13.2.5.77 to §13.2.5.84 | Character references | `reference` |
 | §13.5 | The names of character references | `entities` |
 | §13.2.5; [record 0001](0001-scope.md), sections 3 and 4 | The run, the start and the outcome | `outcome`; `pruvo_core::machine` |
+| §13.2.6.1; DOM Standard, "insert", "append", "remove" | The nodes and how the tree changes | `tree` |
+| §13.2.4.1 | The insertion mode, and resetting it | `builder`: `Mode`, `reset_mode` |
+| §13.2.4.2 | The stack of open elements, its scopes and the special elements | `builder`: `has`, `Scope`, `special` |
+| §13.2.4.3 | The list of active formatting elements | `builder`: `Entry`, `push_formatting`, `reconstruct` |
+| §13.2.4.4 | The element pointers | `builder`: `Builder::head`, `Form` |
+| §13.2.6, before §13.2.6.1 | The dispatcher; the error of a start tag with a trailing `/` | `document`: `for_html`, `dispatch`, `take_token` |
+| §13.2.6.1 | Creating and inserting nodes, foster parenting, attributes in SVG and MathML | `builder`, `foreign_names` |
+| §13.2.6.2, §13.2.6.3 | Text elements; implied end tags | `builder` |
+| §13.2.6.4.1 to §13.2.6.4.6, §13.2.6.4.8 | From "initial" to "after head", and "text" | `head`, `quirks` |
+| §13.2.6.4.7 | "In body", and the adoption agency algorithm | `body`, `adoption` |
+| §13.2.6.4.9 to §13.2.6.4.15 | Tables | `table` |
+| §13.2.6.4.16 | "In template" | `template` |
+| §13.2.6.4.17 to §13.2.6.4.21 | After the body, and framesets | `after` |
+| §13.2.6.5 | SVG and MathML | `foreign`, `foreign_names` |
+| §13.2.6, "parse error"; [record 0004](0004-tree-theorems.md), section 2 | The names of the tree builder's errors | `tree_errors` |
+| §13.4 | Fragments | `document`: `Context`, `fragment_start` |
+| [Record 0001](0001-scope.md), sections 3 and 4 | The run, the limits, the options and the outcome | `document` |
 
-Not yet: tree construction (§13.2.4, §13.2.6) and fragments (§13.4), with the error
-`non-void-html-element-start-tag-with-trailing-solidus`. Out of scope: the parser pause flag and stopping a
-fragment parser, which only scripts and the sanitizer use.
+Out of scope: the parser pause flag and stopping a fragment parser, which only scripts and the sanitizer use, and
+what [record 0001](0001-scope.md) lists.

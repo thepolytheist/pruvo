@@ -105,6 +105,14 @@ pub closed spec fn quirks_prefix(p: Seq<u32>) -> bool {
     starts_with_one_of(p, QUIRKS_PREFIXES@, QUIRKS_PREFIXES@.len())
 }
 
+/// The rows, for a parser.
+pub fn quirks_prefixes() -> (r: &'static [&'static str; 55])
+    ensures
+        forall|p: Seq<u32>| #[trigger] quirks_prefix(p) == starts_with_one_of(p, r@, r@.len()),
+{
+    &QUIRKS_PREFIXES
+}
+
 /// The public identifier `p` starts with one of the two strings of HTML 4.01 whose mode depends on
 /// whether there is a system identifier.
 pub open spec fn html_401(p: Seq<u32>) -> bool {
