@@ -5,7 +5,7 @@ use crate::body::{hidden, in_body, start_html};
 #[cfg(verus_only)]
 use crate::builder::{Builder, Form, Mode, Scope, among};
 #[cfg(verus_only)]
-use crate::chars::space;
+use crate::chars::whitespace;
 #[cfg(verus_only)]
 use crate::head::in_head;
 #[cfg(verus_only)]
@@ -138,7 +138,7 @@ pub open spec fn in_table(b: Builder, t: Token) -> Builder {
 pub open spec fn has_other(s: Seq<u32>, n: nat) -> bool
     decreases n,
 {
-    n != 0 && n <= s.len() && (!space(s[n - 1]) || has_other(s, (n - 1) as nat))
+    n != 0 && n <= s.len() && (!whitespace(s[n - 1] as int) || has_other(s, (n - 1) as nat))
 }
 
 /// "Reprocess the character tokens in the pending table character tokens list using the rules given in the
@@ -233,7 +233,7 @@ pub open spec fn in_column_group(b: Builder, t: Token) -> Builder {
     let in_colgroup = b.current_is(names(seq!["colgroup"]));
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.insert_character(c),
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_here(t),
         // A DOCTYPE token

@@ -3,7 +3,7 @@
 use crate::build::{Bld, FormX, Known};
 #[cfg(verus_only)]
 use crate::build::{did, known, turned};
-use crate::chars::is_space;
+use crate::chars::is_whitespace;
 use crate::modes::body::{character_in_body, in_body, start_html};
 use crate::modes::head::in_head;
 #[cfg(verus_only)]
@@ -433,7 +433,7 @@ pub fn in_column_group(b: &mut Bld, t: &TokX)
     hide(pruvo_html_spec::body::in_body);
     only_compose!();
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             b.insert_character(*c);
             return;
         },

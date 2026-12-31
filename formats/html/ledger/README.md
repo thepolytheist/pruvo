@@ -16,3 +16,4 @@ the standard that needed a choice. The classes and the template are those of
 | [0008](0008.md) | lexbor loses the identifier of a DOCTYPE named `public` or `system` | IMPL-BUG:lexbor |
 | [0009](0009.md) | validator.nu replaces U+0000 in the data of a processing instruction | IMPL-BUG:validator.nu |
 | [0010](0010.md) | A reference tokenizer departs from the standard; the details are withheld | IMPL-BUG |
+| [0011](0011.md) | The tree builder did not count U+000D as whitespace | SPEC-BUG |

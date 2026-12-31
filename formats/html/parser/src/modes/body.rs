@@ -8,7 +8,7 @@ use crate::adjust::tag_size;
 use crate::build::{Bld, FormX};
 #[cfg(verus_only)]
 use crate::build::{did, turned};
-use crate::chars::is_space;
+use crate::chars::is_whitespace;
 use crate::modes::head::in_head;
 #[cfg(verus_only)]
 use crate::modes::only_compose;
@@ -999,7 +999,7 @@ pub fn character_in_body(b: &mut Bld, c: u32)
     }
     b.reconstruct();
     b.insert_character(c);
-    if !is_space(c) {
+    if !is_whitespace(c) {
         b.frameset_not_ok();
     }
 }

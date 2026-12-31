@@ -3,7 +3,7 @@
 use crate::build::Bld;
 #[cfg(verus_only)]
 use crate::build::{did, turned};
-use crate::chars::is_space;
+use crate::chars::is_whitespace;
 use crate::modes::body::{in_body, start_html};
 use crate::modes::head::in_head;
 #[cfg(verus_only)]
@@ -30,7 +30,7 @@ pub fn after_body(b: &mut Bld, t: &TokX)
     hide(pruvo_html_spec::head::in_head);
     only_compose!();
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             in_body(b, t);
             return;
         },
@@ -109,7 +109,7 @@ pub fn in_frameset(b: &mut Bld, t: &TokX)
     only_compose!();
     let at_root = b.depth() == 1;
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             b.insert_character(*c);
         } else {
             b.error(t.kind());
@@ -156,7 +156,7 @@ pub fn after_frameset(b: &mut Bld, t: &TokX)
     hide(pruvo_html_spec::body::start_html);
     only_compose!();
     match t {
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             b.insert_character(*c);
         } else {
             b.error(t.kind());
@@ -203,7 +203,7 @@ pub fn after_after_body(b: &mut Bld, t: &TokX)
             in_body(b, t);
             return;
         },
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             in_body(b, t);
             return;
         },
@@ -234,7 +234,7 @@ pub fn after_after_frameset(b: &mut Bld, t: &TokX)
         TokX::Comment(_) => b.insert_misc_in(t, 0),
         TokX::ProcessingInstruction { .. } => b.insert_misc_in(t, 0),
         TokX::Doctype(_) => in_body(b, t),
-        TokX::Character(c) => if is_space(*c) {
+        TokX::Character(c) => if is_whitespace(*c) {
             in_body(b, t);
         } else {
             b.error(t.kind());

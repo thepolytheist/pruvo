@@ -182,6 +182,26 @@ fn characters() {
     );
 }
 
+/// A character reference gives a U+000D, which is whitespace to the tree builder (ledger 0011).
+#[test]
+fn carriage_return() {
+    let page = |x: &str| tree(parse(x.as_bytes(), &options(None, false)).0);
+    let empty = "| <html>\n|   <head>\n|   <body>\n";
+    assert_eq!(page("&#13;"), empty);
+    assert_eq!(
+        page("<head>&#13;</head>&#xD;"),
+        "| <html>\n|   <head>\n|     \"\r\"\n|   \"\r\"\n|   <body>\n"
+    );
+    assert_eq!(
+        page("<table>&#13;<tr>"),
+        format!("{empty}|     <table>\n|       \"\r\"\n|       <tbody>\n|         <tr>\n")
+    );
+    assert_eq!(
+        page("<p>&#13;<frameset>"),
+        "| <html>\n|   <head>\n|   <frameset>\n"
+    );
+}
+
 #[test]
 fn limits() {
     let run = |s: &str, max_nesting: usize, max_size: usize| {

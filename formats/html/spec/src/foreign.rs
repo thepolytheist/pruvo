@@ -3,7 +3,7 @@
 #[cfg(verus_only)]
 use crate::builder::{Builder, among, html_integration, mathml_text};
 #[cfg(verus_only)]
-use crate::chars::{lowercase, space};
+use crate::chars::{lowercase, whitespace};
 #[cfg(verus_only)]
 use crate::document::by_mode;
 #[cfg(verus_only)]
@@ -158,7 +158,7 @@ pub open spec fn in_foreign_content(b: Builder, t: Token) -> Builder {
         // A character token that is U+0000 NULL
         Token::Character(0) => b.unexpected_in_foreign(t).insert_character(0xFFFD),
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.insert_character(c),
         // Any other character token
         Token::Character(c) => b.insert_character(c).frameset_not_ok(),
         // A comment token; a processing instruction token

@@ -78,12 +78,19 @@ pub fn is_noncharacter(c: u32) -> (r: bool)
     (0xFDD0 <= c && c <= 0xFDEF) || (0xFFFE <= c && c <= 0x10FFFF && c % 0x10000 >= 0xFFFE)
 }
 
+pub fn is_whitespace(c: u32) -> (r: bool)
+    ensures
+        r == whitespace(c as int),
+{
+    is_space(c) || c == 0xD
+}
+
 /// A control that is not whitespace.
 pub fn is_odd_control(c: u32) -> (r: bool)
     ensures
         r == (control(c as int) && !whitespace(c as int)),
 {
-    (c <= 0x1F && !(is_space(c) || c == 0xD)) || (0x7F <= c && c <= 0x9F)
+    (c <= 0x1F && !is_whitespace(c)) || (0x7F <= c && c <= 0x9F)
 }
 
 /// The error that `c` is in the input.

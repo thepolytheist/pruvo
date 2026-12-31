@@ -10,7 +10,7 @@ use crate::body::start_html;
 #[cfg(verus_only)]
 use crate::builder::{Builder, Mode, among, bare, head_elements, thoroughly_implied, token_value};
 #[cfg(verus_only)]
-use crate::chars::space;
+use crate::chars::whitespace;
 #[cfg(verus_only)]
 use crate::outcome::Unsupported;
 #[cfg(verus_only)]
@@ -64,7 +64,7 @@ pub open spec fn initial_doctype(b: Builder, d: Doctype) -> Builder {
 pub open spec fn initial(b: Builder, t: Token) -> Builder {
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b,
+        Token::Character(c) if whitespace(c as int) => b,
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_in_document(t),
         // A DOCTYPE token
@@ -91,7 +91,7 @@ pub open spec fn before_html(b: Builder, t: Token) -> Builder {
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_in_document(t),
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b,
+        Token::Character(c) if whitespace(c as int) => b,
         // A start tag whose tag name is "html"
         Token::StartTag(tag) if tag.name == str("html") => insert_root(b, tag),
         // Any other end tag than "head", "body", "html" and "br"
@@ -105,7 +105,7 @@ pub open spec fn before_html(b: Builder, t: Token) -> Builder {
 pub open spec fn before_head(b: Builder, t: Token) -> Builder {
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b,
+        Token::Character(c) if whitespace(c as int) => b,
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_here(t),
         // A DOCTYPE token
@@ -163,7 +163,7 @@ pub open spec fn end_template(b: Builder, tag: Tag) -> Builder {
 pub open spec fn in_head(b: Builder, t: Token) -> Builder {
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.insert_character(c),
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_here(t),
         // A DOCTYPE token
@@ -226,7 +226,7 @@ pub open spec fn in_head_noscript(b: Builder, t: Token) -> Builder {
         // An end tag whose tag name is "noscript"
         Token::EndTag(tag) if tag.name == str("noscript") => b.pop_the("noscript").switch(Mode::InHead),
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => in_head(b, t),
+        Token::Character(c) if whitespace(c as int) => in_head(b, t),
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => in_head(b, t),
         // A start tag whose tag name is one of these
@@ -247,7 +247,7 @@ pub open spec fn in_head_noscript(b: Builder, t: Token) -> Builder {
 pub open spec fn after_head(b: Builder, t: Token) -> Builder {
     match t {
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.insert_character(c),
         // A comment token; a processing instruction token
         Token::Comment(_) | Token::ProcessingInstruction { .. } => b.insert_misc_here(t),
         // A DOCTYPE token

@@ -9,7 +9,7 @@ use crate::builder::{
     Builder, Form, Mode, Scope, among, bare, head_elements, special, token_value,
 };
 #[cfg(verus_only)]
-use crate::chars::space;
+use crate::chars::whitespace;
 #[cfg(verus_only)]
 use crate::foreign_names::adjusted;
 #[cfg(verus_only)]
@@ -494,7 +494,7 @@ pub open spec fn in_body(b: Builder, t: Token) -> Builder {
         // A character token that is U+0000 NULL
         Token::Character(0) => b.unexpected(t),
         // A character token that is ASCII whitespace
-        Token::Character(c) if space(c) => b.reconstruct().insert_character(c),
+        Token::Character(c) if whitespace(c as int) => b.reconstruct().insert_character(c),
         // Any other character token
         Token::Character(c) => b.reconstruct().insert_character(c).frameset_not_ok(),
         // A comment token; a processing instruction token
