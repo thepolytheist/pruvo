@@ -70,7 +70,11 @@ pub open spec fn rank_of(m: Mode, t: Token) -> int {
         } else {
             110
         },
-        Mode::InCaption => 120,
+        Mode::InCaption => if table {
+            2
+        } else {
+            120
+        },
         Mode::InColumnGroup => if table || start_named(t, "col") {
             2
         } else {

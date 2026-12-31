@@ -290,7 +290,7 @@ pub open spec fn cell(s: Seq<Class>) -> bool {
 /// What an insertion mode needs of the stack, except the two that return to another.
 pub open spec fn fit(m: Mode, s: Seq<Class>, head: Option<nat>) -> bool {
     match m {
-        Mode::Initial | Mode::BeforeHtml => s.len() == 0,
+        Mode::Initial | Mode::BeforeHtml => s.len() == 0 && head is None,
         Mode::BeforeHead => calm(s) && no_template(s) && head is None,
         Mode::AfterHead => calm(s) && no_template(s) && head is Some,
         Mode::InFrameset => calm(s) && no_template(s),
@@ -1081,6 +1081,7 @@ pub proof fn lemma_pop_until_scope(b: Builder, set: Seq<Seq<u32>>, s: Scope) -> 
     ensures
         1 <= k < b.open.len(),
         cut(b, b.pop_until(set), k),
+        b.pop_until(set).errors == b.errors,
         stays(b, b.pop_until(set)),
         b.nodes.is_html(b.open[k], set),
         !(s is Table) && (forall|x: Seq<u32>| #![trigger class(x)] set.contains(x) ==> plain(class(x)))

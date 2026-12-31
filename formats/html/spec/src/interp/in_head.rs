@@ -689,7 +689,7 @@ proof fn lemma_insert_root(b: Builder, tag: Tag)
                 ..b
             }
             &&& good(c)
-            &&& b.head is None ==> mode_fits(c)
+            &&& mode_fits(c)
             &&& c.open.len() == 1
             &&& templates(kinds(c)) == templates(kinds(b))
             &&& grows(b.nodes, c.nodes)
@@ -716,16 +716,10 @@ proof fn lemma_insert_root(b: Builder, tag: Tag)
     assert(s[0] is Html);
 }
 
-/// The mode "before html" and before has no head element.
-pub open spec fn no_head_yet(b: Builder) -> bool {
-    (b.mode is Initial || b.mode is BeforeHtml) ==> b.head is None
-}
-
 pub proof fn lemma_before_html(b: Builder, t: Token)
     requires
         ready(b),
         b.mode is BeforeHtml,
-        b.head is None,
     ensures
         after(b, before_html(b, t), t),
 {
