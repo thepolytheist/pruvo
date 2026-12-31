@@ -56,7 +56,7 @@ builder is proven too.
   `formats/<format>/bricsen.json`, which has only what the registry adds: what the block is for, ids for the conditions, and
   which function each test ran. It names the commit and the archive's digest, so it is in neither. The maintainer asked
   for it on 2026-12-30. `scripts/check-block.sh` checks it with the registry's own checker before a release.
-- **Every crate shares one version**, now 0.1.1. A release of any format takes the workspace's version, and a version
+- **Every crate shares one version**, now 0.1.2. A release of any format takes the workspace's version, and a version
   is published once.
 - **Every release is marked as a pre-release** while [SECURITY.md](../../SECURITY.md) supports no version for production.
 
