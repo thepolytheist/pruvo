@@ -68,8 +68,8 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified tokenizer, differential fuzzing, decision records and ledger |
-| `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`) |
-| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives and repository checks |
+| `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`), and [checks of outside parsers](docs/parser-checks/README.md) (`parser-checks/`) |
+| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, repository checks, and the check of an outside parser against Pruvo's |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
 

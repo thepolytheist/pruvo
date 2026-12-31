@@ -46,7 +46,7 @@ part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before worki
 | `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer: the spec is a machine with one function per state, proven total, and the parser's states are proven to take its steps. The whole parser, `parse::parse`, gives the page's tree: its spec is proven total (`interp/whole.rs`) and the parser proven exact and bounded ([record 0004](formats/html/docs/0004-tree-theorems.md)) | yes |
 | `formats/*/claims.json` | What is proven, trusted and limited, for programs ([decision 0034](docs/decisions/0034-claims-and-releases.md)); `docs/claims.schema.json` is its shape. `bricsen.json` beside it has what `scripts/block.py` adds for the Bricsen registry | checked by `scripts/claims.py` |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)). The shared ones are in `docs/`; an XML record keeps the number it had there | n/a |
-| `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`) | n/a |
+| `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`), checks of outside parsers (`docs/parser-checks/`) | n/a |
 | `scripts/` | Pinned installers and checks | n/a |
 
 ## Commands
@@ -83,6 +83,7 @@ scripts/bench.sh                        # benchmarks against libxml2 (~10 min); 
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 scripts/check-parser.sh                 # T1-T3 crate checks on formats/xml/parser/src (decision 0017);
                                         # for another format, give its parser/src
+python3 scripts/check-outside-parser.py --help  # check any TOML or JSON parser (docs/parser-checks/README.md)
 python3 scripts/claims.py check         # claims files against the theorems; `write` refills them
 python3 scripts/release.py json out/    # one format's release archive; release.yml publishes it
 docker build -t pruvo-oracle-libxml2 formats/xml/oracle/docker/libxml2   # likewise expat, xerces-c
