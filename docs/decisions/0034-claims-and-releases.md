@@ -34,8 +34,8 @@ Its shape is
   claim names, directly or through the statements it is made of. Verus checks that function.
 - **What no script can check** is that the prose says what the statement says. That is for the reviewer.
 
-HTML has a claims file for its tokenizer, the part that is proven. It says that tokens alone are not a safe way to
-read a page. `release.yml` does not offer HTML until its tree builder is proven too.
+HTML's claims file says that tokens alone are not a safe way to read a page. `release.yml` offers HTML since its tree
+builder is proven too.
 
 ### 2. A release for each format
 
