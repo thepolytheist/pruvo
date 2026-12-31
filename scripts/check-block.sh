@@ -3,7 +3,7 @@
 # Needs Python with venv, and network access. Usage: scripts/check-block.sh path/to/block.yaml
 set -euo pipefail
 
-BRICSEN_COMMIT=776fe670a790105153a5b8fc7591b4aca14894c3
+BRICSEN_COMMIT=b3ef262aeb2145af85c4df02ab292544f9ed8574
 
 block="$(realpath "$1")"
 # Bricsen keeps a manifest at index/<name>/<version>/, and checks that the two agree with it.
