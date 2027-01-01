@@ -119,7 +119,7 @@ pub proof fn lemma_start_tokenizer(o: document::Options)
             };
             let start = pruvo_html_spec::outcome::Start { content, last_start_tag: None, foreign: false };
             &&& s.tokenizer == (Tokenizer {
-                foreign: s.adjusted_current() matches Some(e) && e.namespace != Namespace::Html,
+                foreign: s.current_namespace() matches Some(ns) && ns != Namespace::Html,
                 ..pruvo_html_spec::outcome::initial(start)
             })
             &&& s.tokenizer.emitted == Seq::<Token>::empty()
@@ -237,19 +237,15 @@ impl Bld {
         self.skip_newline
     }
 
-    /// The adjusted current node is of SVG or MathML.
-    #[allow(clippy::match_like_matches_macro)]
-    pub fn is_foreign(&self) -> (r: bool)
+    /// The parser namespace of the adjusted current node is that of SVG or MathML.
+    pub fn is_foreign(&mut self) -> (r: bool)
+        requires
+            old(self).inv(),
         ensures
-            r == (self.v().adjusted_current() matches Some(e) && e.namespace != Namespace::Html),
+            r == (old(self).v().current_namespace() matches Some(ns) && ns != Namespace::Html),
+            did(*old(self), *final(self), old(self).v(), 1),
     {
-        match self.adjusted_current() {
-            Some(e) => match e.namespace {
-                Namespace::Html => false,
-                _ => true,
-            },
-            None => false,
-        }
+        !matches!(self.current_namespace(), None | Some(Namespace::Html))
     }
 
     /// The tree builder before the first token of a document.
@@ -280,6 +276,8 @@ impl Bld {
             mode: Mode::Initial,
             original_mode: Mode::Initial,
             template_modes: Vec::new(),
+            patches: Vec::new(),
+            markers: Vec::new(),
             head: None,
             form: FormX::Null,
             frameset_ok: true,
@@ -308,6 +306,8 @@ impl Bld {
             assert(v.open =~= Seq::empty());
             assert(v.formatting =~= Seq::empty());
             assert(v.template_modes =~= Seq::empty());
+            assert(v.patches =~= Seq::empty());
+            crate::patch::lemma_marked_none(b.nodes.v(), b.markers@);
             assert(v.table_characters =~= Seq::empty());
             assert(v.errors =~= Seq::empty());
         }

@@ -2,6 +2,8 @@
 
 use super::*;
 #[cfg(verus_only)]
+use crate::patch::{lemma_marked_new, lemma_marked_same, name_at, name_in, patch_view};
+#[cfg(verus_only)]
 use pruvo_html_spec::tree::{place_in, position};
 
 verus! {
@@ -143,8 +145,9 @@ impl Bld {
     proof fn lemma_grown(a: Bld, b: Bld, k: nat)
         requires
             a.shaped(),
-            b == (Bld { nodes: b.nodes, opened: b.opened, listed: b.listed, ..a }),
+            b == (Bld { nodes: b.nodes, opened: b.opened, listed: b.listed, markers: b.markers, ..a }),
             b.nodes.inv(),
+            marked(b.nodes.v(), b.markers@),
             b.opened@.len() <= usize::MAX,
             b.listed@.len() <= usize::MAX,
             1 <= k <= 2,
@@ -189,11 +192,16 @@ impl Bld {
         assert(20000 * (a.ops@ * a.unit()) <= 20000 * (b.ops@ * b.unit()));
     }
 
-    /// A new node that is not an element.
+    /// A new node that is not an element. `marker` is for a marker that a template can look for.
     #[allow(unused_variables)]
-    pub(super) fn new_node(&mut self, data: NodeDataX) -> (c: Ghost<nat>)
+    pub(super) fn new_node(&mut self, data: NodeDataX, marker: Option<MarkerX>) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
+            match marker {
+                Some(x) => name_in(data_view(data)) == Some(x.name@) && x.id as nat == old(self).nodes.at@.len()
+                    && x.name@.len() < data_size(data_view(data)),
+                None => name_in(data_view(data)) is None,
+            },
         ensures
             did(*old(self), *final(self), Builder { nodes: old(self).v().nodes.create(data_view(data)), ..old(self).v() }, 0),
             roomy(*final(self)),
@@ -201,8 +209,14 @@ impl Bld {
             final(self).ops == old(self).ops,
             c@ <= data_size(data_view(data)) + 2,
     {
+        proof {
+            lemma_marked_new(self.nodes.v(), data_view(data), self.markers@, marker);
+        }
         let c = self.nodes.create(data);
         self.flag_new(1);
+        if let Some(x) = marker {
+            self.markers.push(x);
+        }
         proof {
             Bld::lemma_grown(*old(self), *self, 1);
         }
@@ -254,6 +268,9 @@ impl Bld {
             } else {
                 v.create(NodeData::Element(e))
             });
+            let d = NodeData::Element(e);
+            lemma_marked_new(v, d, self.markers@, None);
+            lemma_marked_new(v.create(d), NodeData::Fragment { host: v.at.len() }, self.markers@, None);
             Bld::lemma_grown(*old(self), *self, k as nat);
         }
         Ghost(c + 1)
@@ -333,6 +350,12 @@ impl Bld {
             assert(b.nodes.v().at[i] == node_view(b.nodes.at@[i]));
             assert(b.nodes.v().at[i].children.len() == b.nodes.at@[i].children@.len());
         }
+        assert forall|i: nat| #[trigger] name_at(b.nodes.v(), i) == name_at(a.nodes.v(), i) by {
+            if i < a.nodes.at@.len() {
+                assert(b.nodes.v().at[i as int].data == a.nodes.v().at[i as int].data);
+            }
+        }
+        lemma_marked_same(a.nodes.v(), b.nodes.v(), a.markers@);
         let l = elements(a.formatting@);
         assert forall|j: int| 0 <= j < l.len() implies simple_at(b.nodes.v(), #[trigger] l[j] as nat) by {
             assert(simple_at(a.nodes.v(), l[j] as nat));
@@ -388,7 +411,7 @@ impl Bld {
                 Some(l) => self.v().place_for(target as nat) == Some(location_view(l)),
                 None => self.v().place_for(target as nat) is None,
             },
-            r.1@ <= 2001 * self.unit() + 8000,
+            r.1@ <= 2002 * self.unit() + 8000,
             simple_at(self.v().nodes, target as nat) ==> r.1@ <= 4000 && r.0 == Some(
                 LocationX { parent: target, before: None },
             ),
@@ -441,7 +464,8 @@ impl Bld {
                 Some(l) => self.v().inside_of(target as nat, id_view(before)) == Some(location_view(l)),
                 None => self.v().inside_of(target as nat, id_view(before)) is None,
             },
-            r.1@ <= 2000,
+            r.1@ <= 2001 + self.patches@.len(),
+            simple_at(self.v().nodes, target as nat) ==> r.1@ <= 2000,
             simple_at(self.v().nodes, target as nat) ==> r.0 == Some(LocationX { parent: target, before }),
     {
         proof {
@@ -449,6 +473,23 @@ impl Bld {
         }
         let (b, c) = self.nodes.is_html(target, &Set::Words(words!["template"]));
         if b {
+            let (k, Ghost(d)) = self.find_patch(target);
+            let c = Ghost(c@ + d);
+            if let Some(k) = k {
+                let p = self.patches[k];
+                let before = match p.end {
+                    None => None,
+                    Some(end) => match self.nodes.parent(end) {
+                        Some(q) => if q == p.target {
+                            Some(end)
+                        } else {
+                            None
+                        },
+                        None => None,
+                    },
+                };
+                return (Some(LocationX { parent: p.target, before }), c);
+            }
             match self.nodes.element(target) {
                 Some(ElementX { content: Some(x), .. }) => (Some(LocationX { parent: *x, before: None }), c),
                 _ => (None, c),
@@ -468,7 +509,7 @@ impl Bld {
                 Some(l) => self.v().place() == Some(location_view(l)),
                 None => self.v().place() is None,
             },
-            r.1@ <= 2001 * self.unit() + 8000,
+            r.1@ <= 2002 * self.unit() + 8000,
             forall|name: Seq<u32>| near(*self, name) ==> r.1@ <= 4000 && r.0 == Some(
                 LocationX { parent: self.open@.last(), before: None },
             ),

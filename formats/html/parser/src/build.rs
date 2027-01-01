@@ -13,6 +13,9 @@ use crate::adjust::adjust;
 #[cfg(verus_only)]
 use crate::adjust::tag_size;
 use crate::nodes::*;
+use crate::patch::{MarkerX, PatchX};
+#[cfg(verus_only)]
+use crate::patch::{marked, patches_view};
 use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
@@ -52,6 +55,7 @@ mod ask;
 mod insert;
 mod list;
 mod ops;
+mod patch;
 mod start;
 mod walk;
 
@@ -102,6 +106,9 @@ pub struct Bld {
     pub mode: Mode,
     pub original_mode: Mode,
     pub template_modes: Vec<Mode>,
+    pub patches: Vec<PatchX>,
+    /// The markers that a template can look for, with their names.
+    pub markers: Vec<MarkerX>,
     pub head: Option<usize>,
     pub form: FormX,
     pub frameset_ok: bool,
@@ -256,6 +263,8 @@ pub open spec fn token_size(t: Token) -> nat {
         Token::StartTag(tag) => tag_size(tag),
         Token::EndTag(tag) => tag_size(tag),
         Token::Doctype(d) => crate::quirks::doctype_size(d),
+        // The name of a marker is read from its data.
+        Token::ProcessingInstruction { data, .. } => data.len(),
         _ => 0,
     }
 }
@@ -796,6 +805,7 @@ impl Bld {
             mode: self.mode,
             original_mode: self.original_mode,
             template_modes: self.template_modes@,
+            patches: patches_view(self.patches@),
             head: id_view(self.head),
             form: form_view(self.form),
             frameset_ok: self.frameset_ok,
@@ -853,6 +863,8 @@ impl Bld {
             0 <= i < n ==> (#[trigger] self.nodes.at@[i]).children@.len() <= self.nodes.full@ + self.ops@
         &&& self.formatting@.len() <= self.ops@
         &&& self.template_modes@.len() <= self.ops@
+        &&& self.patches@.len() <= self.ops@
+        &&& marked(self.nodes.v(), self.markers@)
         &&& context_size(self.context) < self.unit()
     }
 
@@ -869,6 +881,7 @@ impl Bld {
             self.nodes.at@.len() + 1 <= self.unit(),
             self.formatting@.len() + 1 <= self.unit(),
             self.template_modes@.len() + 1 <= self.unit(),
+            self.patches@.len() + 1 <= self.unit(),
             forall|id: nat| #[trigger] self.nodes.v().children(id).len() + 1 <= self.unit(),
             self.v().nodes == self.nodes.v(),
     {
@@ -1023,6 +1036,9 @@ impl Bld {
             old(self).inv(),
         ensures
             did(*old(self), *final(self), old(self).v().switch(m), 0),
+            final(self).open == old(self).open,
+            final(self).nodes == old(self).nodes,
+            final(self).ops@ >= old(self).ops@,
     {
         self.mode = m;
     }
@@ -1149,15 +1165,6 @@ impl Bld {
             did(*old(self), *final(self), Builder { foster_parenting: b, ..old(self).v() }, 0),
     {
         self.foster_parenting = b;
-    }
-
-    pub fn set_unsupported(&mut self, u: Unsupported)
-        requires
-            old(self).inv(),
-        ensures
-            did(*old(self), *final(self), Builder { unsupported: Some(u), ..old(self).v() }, 0),
-    {
-        self.unsupported = Some(u);
     }
 
     pub fn clear_table_characters(&mut self)
@@ -2071,6 +2078,9 @@ impl Bld {
             old(self).inv(),
         ensures
             did(*old(self), *final(self), old(self).v().push_template_mode(m), 1),
+            final(self).open == old(self).open,
+            final(self).nodes == old(self).nodes,
+            final(self).ops@ >= old(self).ops@,
     {
         self.pay_one();
         self.template_modes.push(m);
@@ -2082,6 +2092,9 @@ impl Bld {
             old(self).inv(),
         ensures
             did(*old(self), *final(self), old(self).v().pop_template_mode(), 0),
+            final(self).open == old(self).open,
+            final(self).nodes == old(self).nodes,
+            final(self).ops@ >= old(self).ops@,
     {
         if self.template_modes.len() > 0 {
             let _ = self.template_modes.pop();

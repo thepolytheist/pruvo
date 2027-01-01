@@ -5,6 +5,9 @@ use super::insert::{element_size, new_element, roomy};
 use super::*;
 #[cfg(verus_only)]
 use crate::adjust::token_attributes_size;
+use crate::marker::find_name;
+#[cfg(verus_only)]
+use crate::patch::{lemma_marked_same, name_at, name_in};
 use crate::result::DoctypeX;
 use crate::token::TokX;
 use crate::words::word;
@@ -53,6 +56,7 @@ proof fn lemma_reshaped(a: Bld, b: Bld, k: nat)
                 Some(e) => #[trigger] b.nodes.v().element(id) matches Some(f) && f.name == e.name,
                 None => true,
             },
+        forall|i: nat| #[trigger] name_at(b.nodes.v(), i) == name_at(a.nodes.v(), i),
     ensures
         b.shaped(),
         a.priced() ==> b.priced(),
@@ -71,6 +75,7 @@ proof fn lemma_reshaped(a: Bld, b: Bld, k: nat)
         assert(simple_at(a.nodes.v(), l[j] as nat));
         assert(b.nodes.v().element(l[j] as nat) is Some);
     }
+    lemma_marked_same(a.nodes.v(), b.nodes.v(), a.markers@);
     assert(a.ops@ * a.unit() <= b.ops@ * b.unit()) by (nonlinear_arith)
         requires
             a.unit() <= b.unit(),
@@ -298,6 +303,41 @@ fn copy_or_empty(s: &Option<Vec<u32>>) -> (r: (Vec<u32>, Ghost<nat>))
             assert(v@ =~= Seq::empty());
             (v, Ghost(1))
         },
+    }
+}
+
+/// The new node `id` is a marker that a template can look for, and its name.
+#[allow(clippy::manual_map)]
+fn marker_of(id: usize, d: &NodeDataX) -> (r: (Option<MarkerX>, Ghost<nat>))
+    ensures
+        match r.0 {
+            Some(x) => name_in(data_view(*d)) == Some(x.name@) && x.id == id && x.name@.len() < data_size(data_view(*d)),
+            None => name_in(data_view(*d)) is None,
+        },
+        r.1@ <= match data_view(*d) {
+            NodeData::ProcessingInstruction { data, .. } => 200 * ((data.len() + 1) * (data.len() + 1)) + 15,
+            _ => 0,
+        },
+{
+    proof {
+        reveal_strlit("marker");
+        reveal_strlit("start");
+    }
+    match d {
+        NodeDataX::ProcessingInstruction { target, data } => {
+            let (a, Ghost(c)) = is(target, "marker");
+            let (b, Ghost(e)) = is(target, "start");
+            if a || b {
+                let (r, Ghost(f)) = find_name(data);
+                (match r {
+                    Some(name) => Some(MarkerX { id, name }),
+                    None => None,
+                }, Ghost(c + e + f))
+            } else {
+                (None, Ghost(c + e))
+            }
+        },
+        _ => (None, Ghost(0)),
     }
 }
 
@@ -565,7 +605,7 @@ impl Bld {
     fn insert_misc_at(&mut self, t: &TokX, l: Option<LocationX>, before: Ghost<nat>)
         requires
             old(self).inv(),
-            before@ <= 2001 * old(self).unit() + 8000,
+            before@ <= 2002 * old(self).unit() + 8000,
         ensures
             did(
                 *old(self),
@@ -577,7 +617,7 @@ impl Bld {
                         None => None,
                     },
                 ),
-                1,
+                1int + token_size(t.v()),
             ),
     {
         hide(Bld::shaped);
@@ -585,6 +625,9 @@ impl Bld {
         hide(Bld::v);
         hide(roomy);
         let id = self.next_id();
+        assert(id as nat == self.nodes.at@.len()) by {
+            reveal(Bld::v);
+        }
         let (data, Ghost(c)) = match (t, l) {
             (TokX::Comment(s), Some(_)) => {
                 let (s, c) = copy(s);
@@ -601,10 +644,19 @@ impl Bld {
                 return;
             },
         };
-        let Ghost(d) = self.new_node(data);
+        let ghost k = token_size(t.v());
+        let (marker, Ghost(n)) = marker_of(id, &data);
+        let Ghost(d) = self.new_node(data, marker);
         if let Some(l) = l {
             let Ghost(e) = self.link(id, l);
-            self.pay(Ghost(before@ + c + d + e), Ghost(1));
+            proof {
+                let u = self.unit();
+                assert(200 * ((k + 1) * (k + 1)) + 9000 * (u + 1) <= 20000 * ((k + 1) * u)) by (nonlinear_arith)
+                    requires
+                        0 <= k < u,
+                ;
+            }
+            self.pay(Ghost(before@ + c + n + d + e), Ghost(k + 1));
         }
     }
 
@@ -612,7 +664,7 @@ impl Bld {
         requires
             old(self).inv(),
         ensures
-            did(*old(self), *final(self), old(self).v().insert_misc_here(t.v()), 1),
+            did(*old(self), *final(self), old(self).v().insert_misc_here(t.v()), 1int + token_size(t.v())),
     {
         let (l, c) = self.find_here();
         self.insert_misc_at(t, l, c);
@@ -627,7 +679,7 @@ impl Bld {
                 *old(self),
                 *final(self),
                 old(self).v().insert_misc(t.v(), Some(Location { parent: id as nat, before: None })),
-                1,
+                1int + token_size(t.v()),
             ),
     {
         self.insert_misc_at(t, Some(LocationX { parent: id, before: None }), Ghost(0));
@@ -675,25 +727,9 @@ impl Bld {
         let (name, Ghost(c1)) = copy_or_empty(&d.name);
         let (public, Ghost(c2)) = copy_or_empty(&d.public);
         let (system, Ghost(c3)) = copy_or_empty(&d.system);
-        let Ghost(c4) = self.new_node(NodeDataX::Doctype { name, public, system });
+        let Ghost(c4) = self.new_node(NodeDataX::Doctype { name, public, system }, None);
         let Ghost(c5) = self.link(id, LocationX { parent: 0, before: None });
         self.pay(Ghost(c + c1 + c2 + c3 + c4 + c5), Ghost(1));
-    }
-
-    /// Whether there is a marker to patch.
-    pub fn has_marker(&mut self) -> (r: bool)
-        requires
-            old(self).inv(),
-        ensures
-            r == old(self).v().nodes.has_marker(old(self).v().nodes.at.len()),
-            did(*old(self), *final(self), old(self).v(), 1),
-    {
-        proof {
-            self.lemma_unit();
-        }
-        let (r, c) = self.nodes.has_marker();
-        self.pay(c, Ghost(1));
-        r
     }
 
     /// The spec's `body::add_attributes`.
@@ -803,6 +839,7 @@ proof fn lemma_added(n: Nodes, id: nat, a: Seq<NodeAttribute>, k: nat)
                     Some(e) => #[trigger] r.element(i) matches Some(f) && f.name == e.name,
                     None => true,
                 }
+            &&& forall|i: nat| #[trigger] name_at(r, i) == name_at(n, i)
         }),
     decreases k,
 {
@@ -812,6 +849,9 @@ proof fn lemma_added(n: Nodes, id: nat, a: Seq<NodeAttribute>, k: nat)
         let r = n.add_attributes(id, a, k);
         assert forall|i: int| 0 <= i < n.at.len() implies (#[trigger] r.at[i]).children == n.at[i].children by {
             assert(t.at[i].children == n.at[i].children);
+        }
+        assert forall|i: nat| #[trigger] name_at(r, i) == name_at(n, i) by {
+            assert(name_at(t, i) == name_at(n, i));
         }
         assert forall|i: nat| i < n.at.len() implies match n.element(i) {
             Some(e) => #[trigger] r.element(i) matches Some(f) && f.name == e.name,

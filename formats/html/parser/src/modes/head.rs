@@ -27,7 +27,6 @@ use pruvo_html_spec::builder::Mode;
 use pruvo_html_spec::builder::{Builder, among, bare};
 #[cfg(verus_only)]
 use pruvo_html_spec::head;
-use pruvo_html_spec::outcome::Unsupported;
 use pruvo_html_spec::quirks::Quirks;
 use pruvo_html_spec::tokenizer::State;
 #[cfg(verus_only)]
@@ -181,18 +180,13 @@ fn start_template(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),
     ensures
-        did(*old(b), *final(b), head::start_template(old(b).v(), tag_view(*tag)), tag_size(tag_view(*tag)) + 6int),
+        did(*old(b), *final(b), head::start_template(old(b).v(), tag_view(*tag)), 2 * tag_size(tag_view(*tag)) + 13int),
 {
-    let named = b.is_for(tag);
-    let patch = named && b.has_marker();
     b.insert_marker();
     b.frameset_not_ok();
     b.switch(Mode::InTemplate);
     b.push_template_mode(Mode::InTemplate);
-    b.insert_html(tag);
-    if patch {
-        b.set_unsupported(Unsupported::Patch);
-    }
+    b.insert_template(tag);
 }
 
 #[allow(unused_variables)]
@@ -214,6 +208,7 @@ fn end_template(b: &mut Bld, tag: &TagX)
         &Set::Empty,
     );
     b.expect_current(&Set::Words(words!["template"]));
+    b.end_patch();
     b.close_template();
 }
 

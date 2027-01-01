@@ -47,7 +47,7 @@ pub open spec fn reached_by(x: Seq<u32>, l: Limits, w: Builder) -> bool {
 
 /// The most operations of the turn in which the first token of `w` is taken and `n` comes out.
 pub open spec fn turn_work(w: Builder, n: Builder) -> int {
-    456 + (if w.mode == Mode::InTableText && !(first(w) is Character) {
+    457 + (if w.mode == Mode::InTableText && !(first(w) is Character) {
         20 * w.table_characters.len() + 0int
     } else {
         0
