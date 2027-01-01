@@ -37,7 +37,7 @@ pub open spec fn listed_in(b: Builder) -> nat {
 }
 
 pub open spec fn builder_with(b: Builder, d: Seq<nat>) -> bool {
-    tree_with(b.nodes, b.open, b.formatting, d)
+    tree_with(b.nodes, b.open, b.formatting, b.patches, d)
 }
 
 /// The elements of the stack after the place `i` are neither tables nor templates.
@@ -123,7 +123,7 @@ proof fn lemma_turn_close(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block:
         } else {
             x + 1
         };
-    lemma_part_with(b.nodes, b.open, c.open, b.formatting, f, d);
+    lemma_part_with(b.nodes, b.open, c.open, b.formatting, b.patches, f, d);
     let k = choose|k: int| j <= k < b.open.len() && b.open[k] == block;
     assert(c.open[k - 1] == block);
     assert forall|x: int| i < x < c.open.len() implies !c.nodes.is_html(#[trigger] c.open[x], names(seq!["template", "table"])) by {
@@ -260,7 +260,16 @@ proof fn lemma_turn_new(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: n
     assert(size_at(m2.at, node) == size_at(b.nodes.at, node)) by {
         assert(m2.element(node) == b.nodes.element(node));
     }
-    assert(tree_with(m2, f.open, f.formatting, g));
+    assert forall|x: int| 0 <= x < b.patches.len() implies patch_fine(m2, g, #[trigger] b.patches[x]) by {
+        let p = b.patches[x];
+        assert(patch_fine(b.nodes, d, p));
+        assert(c.nodes.element(p.template) == b.nodes.element(p.template));
+        assert(node_ok(b.nodes, p.template as int));
+        assert(holder(c.nodes, p.target));
+        assert(m2.at[p.target as int].data == m1.at[p.target as int].data);
+        assert(m1.at[p.target as int].data == c.nodes.at[p.target as int].data);
+    }
+    assert(tree_with(m2, f.open, f.formatting, f.patches, g));
     let r = Inner {
         b: f,
         last_node: new,
@@ -385,6 +394,24 @@ proof fn lemma_inner(s: Inner, d: Seq<nat>, i: int, j: nat, counter: nat, fe: na
     }
 }
 
+/// What goes into the template `x` is less deep than `last`, if all that is in its contents is.
+proof fn lemma_patch_low(b: Builder, d: Seq<nat>, last: nat, x: nat, before: Option<nat>)
+    requires
+        builder_with(b, d),
+    ensures
+        b.nodes.is_html(x, names(seq!["template"])) && top(b.nodes, d, x) < d[last as int] ==> (b.inside_of(x, before) matches Some(l)
+            ==> holder(b.nodes, l.parent) && d[l.parent as int] < d[last as int]),
+{
+    if b.nodes.is_html(x, names(seq!["template"])) {
+        lemma_patch_of(b.patches, b.patches.len(), x);
+        lemma_holder(b.nodes, x as int);
+        if let Some(p) = b.patch(x) {
+            let i = choose|i: int| 0 <= i < b.patches.len() && b.patches[i] == p;
+            assert(patch_fine(b.nodes, d, b.patches[i]));
+        }
+    }
+}
+
 /// The appropriate place for the last node is less deep than it.
 proof fn lemma_place_low(b: Builder, d: Seq<nat>, i: int, last: nat)
     requires
@@ -398,6 +425,7 @@ proof fn lemma_place_low(b: Builder, d: Seq<nat>, i: int, last: nat)
 {
     let set = names(seq!["template", "table"]);
     let target = b.open[i - 1];
+    lemma_patch_low(b, d, last, target, None);
     assert forall|k: int| 0 <= k <= i implies #[trigger] b.nodes.element(b.open[k]) is Some && d[b.open[k] as int] < d[last as int] && top(b.nodes, d, b.open[k]) < d[last as int] by {
         lemma_top(b, d, k);
         assert(b.nodes.element(b.open[k]) is Some);
@@ -414,12 +442,15 @@ proof fn lemma_place_low(b: Builder, d: Seq<nat>, i: int, last: nat)
         assert(b.nodes.element(b.open[k as int]) is Some);
         lemma_holder(b.nodes, x as int);
         assert(under(b.nodes, d, x as int));
+        lemma_patch_low(b, d, last, x, None);
         if let Some(p) = b.nodes.parent(x) {
             lemma_holder(b.nodes, p as int);
             assert(d[p as int] < d[x as int]);
             assert(holder(b.nodes, p));
+            lemma_patch_low(b, d, last, p, Some(x));
         }
         if k > 0 {
+            lemma_patch_low(b, d, last, b.open[k - 1], None);
             assert(b.nodes.element(b.open[k - 1]) is Some);
             lemma_holder(b.nodes, b.open[k - 1] as int);
         }
@@ -493,7 +524,7 @@ pub proof fn lemma_moved_with(b: Builder, m: Nodes, d: Seq<nat>)
         same_data(b.nodes, m),
         depths(m, d),
     ensures
-        tree_with(m, b.open, b.formatting, d),
+        tree_with(m, b.open, b.formatting, b.patches, d),
         listed(m, b.formatting) == listed_in(b),
         forall|x: nat| #[trigger] m.element(x) == b.nodes.element(x),
 {
@@ -530,6 +561,7 @@ proof fn lemma_under_block(b: Builder, d: Seq<nat>, k: int, new: nat)
         !b.nodes.is_html(b.open[k], names(seq!["template"])),
         new < b.nodes.at.len(),
         !b.open.contains(new),
+        forall|x: int| 0 <= x < b.patches.len() ==> (#[trigger] b.patches[x]).target != new,
         b.nodes.element(new) matches Some(e) && e.content is None,
         b.nodes.at[new as int].parent is None,
         b.nodes.at[new as int].children.len() == 0,
@@ -537,7 +569,7 @@ proof fn lemma_under_block(b: Builder, d: Seq<nat>, k: int, new: nat)
         ({
             let block = b.open[k];
             let m = b.nodes.take_children(block, new).insert(new, Location { parent: block, before: None });
-            &&& tree_with(m, b.open.insert(k + 1, new), b.formatting, spread(d, new as int, block as int))
+            &&& tree_with(m, b.open.insert(k + 1, new), b.formatting, b.patches, spread(d, new as int, block as int))
             &&& m.size == b.nodes.size
             &&& listed(m, b.formatting) == listed_in(b)
         }),
@@ -612,6 +644,14 @@ proof fn lemma_under_block(b: Builder, d: Seq<nat>, k: int, new: nat)
         } else if x < k {
             assert(top(n, d, b.open[x]) < d[b.open[k] as int]);
         }
+    }
+    assert forall|x: int| 0 <= x < b.patches.len() implies patch_fine(m, g, #[trigger] b.patches[x]) by {
+        let p = b.patches[x];
+        assert(patch_fine(n, d, p));
+        assert(m.element(p.template) == n.element(p.template));
+        assert(node_ok(n, p.template as int));
+        assert(m.at[p.target as int].data == m1.at[p.target as int].data);
+        assert(m1.at[p.target as int].data == n.at[p.target as int].data);
     }
     lemma_listed_same(n, m, b.formatting);
 }
@@ -750,6 +790,9 @@ proof fn lemma_replaced(b: Builder, d: Seq<nat>, i: int, fe: nat, block: nat, bo
                 assert(b.nodes.element(b.open[x]) is Some);
             }
         }
+        assert forall|x: int| 0 <= x < f.patches.len() implies (#[trigger] f.patches[x]).target != new by {
+            assert(patch_fine(b.nodes, d, b.patches[x]));
+        }
         lemma_after_block(f, g, new, fe, block);
     }
 }
@@ -773,6 +816,7 @@ proof fn lemma_after_block(f: Builder, g: Seq<nat>, new: nat, fe: nat, block: na
         !f.nodes.is_html(block, names(seq!["template"])),
         new < f.nodes.at.len(),
         !f.open.contains(new),
+        forall|x: int| 0 <= x < f.patches.len() ==> (#[trigger] f.patches[x]).target != new,
         f.nodes.element(new) matches Some(e) && e.content is None,
         f.nodes.at[new as int].parent is None,
         f.nodes.at[new as int].children.len() == 0,
@@ -801,7 +845,7 @@ proof fn lemma_after_block(f: Builder, g: Seq<nat>, new: nat, fe: nat, block: na
             } else {
                 x + 1
             };
-        lemma_part_with(f.nodes, f.open, h.open, f.formatting, w, g);
+        lemma_part_with(f.nodes, f.open, h.open, f.formatting, f.patches, w, g);
         let k = open_at(h.open, h.open.len(), block)->Some_0;
         assert(!h.open.contains(new)) by {
             if h.open.contains(new) {
@@ -811,7 +855,7 @@ proof fn lemma_after_block(f: Builder, g: Seq<nat>, new: nat, fe: nat, block: na
         }
         lemma_under_block(h, g, k as int, new);
         reveal(treed);
-        assert(tree_with(r.nodes, r.open, r.formatting, spread(g, new as int, block as int)));
+        assert(tree_with(r.nodes, r.open, r.formatting, r.patches, spread(g, new as int, block as int)));
     }
 }
 
@@ -826,6 +870,8 @@ proof fn lemma_with_new(b: Builder, c: Builder, d: Seq<nat>, g: Seq<nat>)
         c.nodes.up(b.nodes.at.len()) is None,
         c.open == b.open,
         c.formatting == b.formatting,
+        c.patches == b.patches,
+        forall|x: nat| holder(b.nodes, x) ==> #[trigger] holder(c.nodes, x),
         g.len() == d.len() + 1,
         forall|x: int| 0 <= x < d.len() ==> #[trigger] g[x] == d[x],
     ensures
@@ -842,6 +888,13 @@ proof fn lemma_with_new(b: Builder, c: Builder, d: Seq<nat>, g: Seq<nat>)
     assert forall|x: int| 0 <= x < b.open.len() implies c.nodes.element(#[trigger] b.open[x]) is Some && top(c.nodes, g, b.open[x]) == top(b.nodes, d, b.open[x]) && b.open[x] < d.len() by {
         assert(b.nodes.element(b.open[x]) is Some);
         assert(node_ok(b.nodes, b.open[x] as int));
+    }
+    assert forall|x: int| 0 <= x < b.patches.len() implies patch_fine(c.nodes, g, #[trigger] b.patches[x]) by {
+        let p = b.patches[x];
+        assert(patch_fine(b.nodes, d, p));
+        assert(c.nodes.element(p.template) == b.nodes.element(p.template));
+        assert(node_ok(b.nodes, p.template as int));
+        assert(holder(b.nodes, p.target));
     }
 }
 
@@ -893,7 +946,7 @@ proof fn lemma_grown_round(b: Builder, i: nat, j: nat, fe: nat)
 {
     reveal(treed);
     let block = b.open[j as int];
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, d);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, b.patches, d);
     let s0 = Inner { b, last_node: block, bookmark: None };
     assert(b.nodes.element(b.open[j as int]) is Some);
     assert(turning(s0, d, i as int, j as int, fe, block));

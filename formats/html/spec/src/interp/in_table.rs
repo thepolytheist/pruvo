@@ -10,6 +10,8 @@ use crate::builder::*;
 #[cfg(verus_only)]
 use crate::chars::space;
 #[cfg(verus_only)]
+use crate::foreign::at_foreign_template;
+#[cfg(verus_only)]
 use crate::foreign_names::adjusted;
 #[cfg(verus_only)]
 use crate::head::*;
@@ -422,6 +424,7 @@ proof fn t_characters(b: Builder, t: Token)
         table_mode(b.mode),
         t is Character,
         b.current_is(names(seq!["table", "tbody", "template", "tfoot", "thead", "tr"])),
+        t is Character ==> !at_foreign_template(b),
     ensures
         after(
             b,
@@ -548,6 +551,7 @@ pub proof fn lemma_in_table(b: Builder, t: Token)
         ready(b),
         table_mode(b.mode),
         table_part(t) ==> b.mode is InTable,
+        t is Character ==> !at_foreign_template(b),
     ensures
         after(b, in_table(b, t), t),
 {
@@ -1013,6 +1017,7 @@ pub proof fn lemma_in_table_body(b: Builder, t: Token)
     requires
         ready(b),
         b.mode is InTableBody,
+        t is Character ==> !at_foreign_template(b),
     ensures
         after(b, in_table_body(b, t), t),
 {
@@ -1132,6 +1137,7 @@ pub proof fn lemma_in_row(b: Builder, t: Token)
     requires
         ready(b),
         b.mode is InRow,
+        t is Character ==> !at_foreign_template(b),
     ensures
         after(b, in_row(b, t), t),
 {

@@ -8,6 +8,7 @@ pub mod entities;
 pub mod grown;
 pub mod grown_adopt;
 pub mod grown_modes;
+pub mod grown_patch;
 pub mod grown_rest;
 pub mod in_body;
 pub mod in_head;

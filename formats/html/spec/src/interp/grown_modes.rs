@@ -23,6 +23,8 @@ use crate::interp::grown::*;
 #[cfg(verus_only)]
 use crate::interp::grown_adopt::*;
 #[cfg(verus_only)]
+use crate::interp::grown_patch::*;
+#[cfg(verus_only)]
 use crate::interp::in_body::*;
 #[cfg(verus_only)]
 use crate::interp::lengths::*;
@@ -36,6 +38,8 @@ use crate::interp::sizes::*;
 use crate::interp::stack::{base, calm, class_of, good, kinds, lemma_open_at, lemma_reconstruct};
 #[cfg(verus_only)]
 use crate::interp::tags::*;
+#[cfg(verus_only)]
+use crate::patch::*;
 #[cfg(verus_only)]
 use crate::quirks::Quirks;
 #[cfg(verus_only)]
@@ -213,7 +217,7 @@ pub proof fn step_start_html(b: Builder, tag: Tag)
         step(b, start_html(b, tag), tag_size(tag), 0),
 {
     if b.open.len() > 0 && is_treed(b) {
-        lemma_treed(b.nodes, b.open, b.formatting);
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         assert(b.nodes.element(b.open[0]) is Some);
         step_attributes(b.unexpected(Token::StartTag(tag)), b.open[0], tag);
     }
@@ -236,7 +240,7 @@ proof fn step_remove(b: Builder, id: nat)
 {
     reveal(treed);
     if is_treed(b) && id < b.nodes.at.len() {
-        let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, d);
+        let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, b.patches, d);
         let n = b.nodes.remove(id);
         lemma_remove(b.nodes, id);
         lemma_remove_sized(b.nodes, id);
@@ -416,12 +420,54 @@ pub proof fn step_start_ruby(b: Builder, tag: Tag)
 }
 
 pub proof fn step_start_template(b: Builder, tag: Tag)
+    requires
+        tag.name == str("template"),
     ensures
         step(b, start_template(b, tag), tag_size(tag) + 1, 0),
 {
+    hide(patch_scope);
+    hide(prepare_patch);
     broadcast use steps;
+    let m = b.insert_marker().frameset_not_ok().switch(Mode::InTemplate).push_template_mode(
+        Mode::InTemplate,
+    );
+    assert(step(b, m, 0, 0));
+    assert(step(m, m.insert_html(tag), tag_size(tag) + 1, 0));
+    if let (Some(name), Some(l)) = (token_value(tag, "for"), m.place()) {
+        lemma_start_patch(m, tag, l, m.open, name);
+    }
 }
 
+/// The start tag of a template that could patch the tree, for the stack `open`, which need not be that of `m`.
+pub proof fn lemma_start_patch(m: Builder, tag: Tag, l: Location, open: Seq<nat>, name: Seq<u32>)
+    requires
+        tag.name == str("template"),
+    ensures
+        ({
+            let id = m.nodes.at.len();
+            let c = m.create_html(tag);
+            prepare_patch(c, id, patch_scope(c, l.parent), name) matches Some(d) ==> {
+                &&& m.broken ==> d.broken
+                &&& d.again == m.again
+                &&& d.open == m.open
+                &&& treed(m.nodes, open, m.formatting, m.patches) ==> {
+                    &&& treed(d.nodes, open, d.formatting, d.patches)
+                    &&& treed(d.nodes, open.push(id), d.formatting, d.patches)
+                    &&& d.nodes.size <= m.nodes.size + tag_size(tag) + 1
+                    &&& listed(d.nodes, d.formatting) == listed(m.nodes, m.formatting)
+                }
+            }
+        }),
+{
+    let a = crate::foreign_names::adjusted(Namespace::Html, tag.attributes);
+    let c = m.create_html(tag);
+    lemma_adjusted_size(Namespace::Html, tag.attributes);
+    if treed(m.nodes, open, m.formatting, m.patches) {
+        lemma_prepared(m, a, open, patch_scope(c, l.parent), name);
+    }
+}
+
+#[verifier::rlimit(30)]
 pub broadcast proof fn step_close_template(b: Builder)
     ensures
         step(b, #[trigger] b.close_template(), 0, 0),
@@ -438,8 +484,10 @@ pub proof fn step_end_template(b: Builder, tag: Tag)
     ensures
         step(b, end_template(b, tag), 0, 0),
 {
+    hide(end_patch);
     broadcast use steps;
     broadcast use step_close_template;
+    broadcast use step_end_patch;
 }
 
 /// The "in head" insertion mode.
@@ -458,7 +506,9 @@ pub proof fn step_in_head(b: Builder, t: Token)
     match t {
         Token::StartTag(tag) => {
             step_start_html(b, tag);
-            step_start_template(b, tag);
+            if tag.name == str("template") {
+                step_start_template(b, tag);
+            }
         },
         Token::EndTag(tag) => {
             step_end_template(b, tag);

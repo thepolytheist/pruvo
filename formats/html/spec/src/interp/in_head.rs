@@ -18,6 +18,8 @@ use crate::interp::stack::*;
 #[cfg(verus_only)]
 use crate::interp::tags::*;
 #[cfg(verus_only)]
+use crate::patch::{end_patch, marker_end, patch_scope, prepare_patch};
+#[cfg(verus_only)]
 use crate::quirks::*;
 #[cfg(verus_only)]
 use crate::template::*;
@@ -198,7 +200,7 @@ pub proof fn lemma_start_template(b: Builder, tag: Tag)
         ({
             let c = start_template(b, tag);
             &&& good(c)
-            &&& c.mode is InTemplate
+            &&& c.mode is InTemplate || c.mode is InBody
             &&& c.open == b.open.push(b.nodes.at.len())
             &&& kinds(c) == kinds(b).push(Class::Template)
             &&& grows(b.nodes, c.nodes)
@@ -222,7 +224,70 @@ pub proof fn lemma_start_template(b: Builder, tag: Tag)
     }
     assert(good(d));
     lemma_insert(d, Namespace::Html, tag.name, adjusted(Namespace::Html, tag.attributes));
-    assert(kinds(start_template(b, tag)) == kinds(d.insert_html(tag)));
+    assert(kinds(d.insert_html(tag)) == kinds(b).push(Class::Template));
+    if let (Some(name), Some(l)) = (token_value(tag, "for"), d.place()) {
+        let id = d.nodes.at.len();
+        let c = d.create_html(tag);
+        assert(good(d));
+        lemma_create_element(d, Namespace::Html, tag.name, adjusted(Namespace::Html, tag.attributes));
+        if let Some(p) = prepare_patch(c, id, patch_scope(c, l.parent), name) {
+            lemma_prepare_patch(c, id, patch_scope(c, l.parent), name);
+            assert(kind(p.nodes, id) == kind(c.nodes, id));
+            lemma_kind_class(c.nodes, p.nodes, id);
+            lemma_push(p, id);
+            lemma_grows_trans(b.nodes, c.nodes, p.nodes);
+            assert(p.push(id).open == b.open.push(id));
+        }
+    }
+}
+
+/// What a patch does before its contents are parsed.
+pub proof fn lemma_prepare_patch(b: Builder, template: nat, scope: nat, name: Seq<u32>)
+    requires
+        good(b),
+        b.template_modes.len() > 0,
+        b.mode is InTemplate,
+    ensures
+        prepare_patch(b, template, scope, name) matches Some(c) ==> {
+            &&& good(c)
+            &&& c == Builder {
+                nodes: c.nodes,
+                patches: c.patches,
+                mode: c.mode,
+                template_modes: c.template_modes,
+                ..b
+            }
+            &&& c.mode is InTemplate || c.mode is InBody
+            &&& c.template_modes.len() == b.template_modes.len()
+            &&& kinds(c) == kinds(b)
+            &&& moves(b.nodes, c.nodes)
+            &&& c.nodes.at.len() == b.nodes.at.len()
+        },
+{
+    if let Some(c) = prepare_patch(b, template, scope, name) {
+        let start = b.nodes.first_marker(b.nodes.children(scope), b.nodes.at.len(), name)->Some_0;
+        let p = b.nodes.parent(start)->Some_0;
+        let end = marker_end(b.nodes, start);
+        let s = b.nodes.children(p);
+        lemma_remove_between(
+            b.nodes,
+            p,
+            position(s, s.len(), start) + 1,
+            match end {
+                Some(end) => position(s, s.len(), end),
+                None => s.len(),
+            },
+        );
+        let d = Builder { nodes: c.nodes, ..b };
+        lemma_moved(b, d);
+        assert(kinds(c) == kinds(d));
+        let n = b.template_modes.len();
+        assert forall|i: int| 0 <= i < n implies template_mode(#[trigger] c.template_modes[i]) by {
+            if i < n - 1 {
+                assert(c.template_modes[i] == b.template_modes[i]);
+            }
+        }
+    }
 }
 
 /// Where the last template is on the stack.
@@ -336,8 +401,44 @@ pub proof fn lemma_end_template(b: Builder, tag: Tag)
         lemma_last_open(d, d.open.len(), names(seq!["template"]));
         assert(d.open[k] == b.open[k]);
         assert(d.has_template());
-        lemma_close_template(d);
+        lemma_end_patch(d);
+        let e = end_patch(d);
+        lemma_last_open(e, e.open.len(), names(seq!["template"]));
+        lemma_is_template(e.nodes, e.open[k]);
+        lemma_is_template(d.nodes, d.open[k]);
+        assert(kinds(e)[k] == class_of(e.nodes, e.open[k]));
+        assert(kinds(d)[k] == class_of(d.nodes, d.open[k]));
+        lemma_close_template(e);
     }
+}
+
+/// Removing the markers only moves nodes about.
+proof fn lemma_end_patch(b: Builder)
+    requires
+        good(b),
+    ensures
+        ({
+            let c = end_patch(b);
+            &&& good(c)
+            &&& c == Builder { nodes: c.nodes, patches: c.patches, ..b }
+            &&& kinds(c) == kinds(b)
+            &&& moves(b.nodes, c.nodes)
+        }),
+{
+    let c = end_patch(b);
+    if let Some(i) = b.last_open(b.open.len(), names(seq!["template"])) {
+        if let Some(p) = b.patch(b.open[i as int]) {
+            let n = b.nodes.remove(p.start);
+            lemma_remove_node(b.nodes, p.start);
+            if let Some(end) = p.end {
+                lemma_remove_node(n, end);
+                lemma_moves_trans(b.nodes, n, n.remove(end));
+            }
+        }
+    }
+    let d = Builder { nodes: c.nodes, ..b };
+    lemma_moved(b, d);
+    assert(kinds(c) == kinds(d));
 }
 
 /// The end of the file, with templates open.
@@ -959,7 +1060,7 @@ pub proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
     assert(c.open =~= b.open.push(id));
     assert(kinds(c) =~= s.push(k)) by {
         assert(kinds(r)[n as int + 1] == k);
-        assert forall|i: int| 0 <= i < n implies kinds(c)[i] == s[i] by {
+        assert forall|i: int| 0 <= i < n implies #[trigger] kinds(c)[i] == s[i] by {
             assert(kinds(r)[i] == s[i]);
         }
     }
@@ -1050,7 +1151,7 @@ proof fn lemma_back_for_void(b: Builder, tag: Tag)
     assert(open_at(r.open, r.open.len(), h) == Some(n));
     assert(c.open =~= b.open);
     assert(kinds(c) =~= s) by {
-        assert forall|i: int| 0 <= i < n implies kinds(c)[i] == s[i] by {
+        assert forall|i: int| 0 <= i < n implies #[trigger] kinds(c)[i] == s[i] by {
             assert(kinds(r)[i] == s[i]);
         }
     }
