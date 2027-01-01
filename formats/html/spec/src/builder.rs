@@ -23,10 +23,10 @@
 
 #[cfg(verus_only)]
 use crate::foreign_names::adjusted;
-use crate::outcome::Unsupported;
 use crate::quirks::Quirks;
 #[cfg(verus_only)]
 use crate::quirks::same_ignoring_case;
+use crate::select::Selects;
 #[cfg(verus_only)]
 use crate::tokenizer::{State, Tag};
 use crate::tokenizer::{Token, Tokenizer};
@@ -144,8 +144,10 @@ pub struct Builder {
     pub errors: Seq<TreeError>,
     /// The parser has stopped parsing.
     pub stopped: bool,
-    /// The input uses something that this parser leaves out (scope record, section 4).
-    pub unsupported: Option<Unsupported>,
+    /// Which options are chosen, and which copies of them wait.
+    pub selects: Selects,
+    /// How large the nodes may be together ([`Limits::size`](crate::document::Limits)).
+    pub most: nat,
     pub broken: bool,
 }
 
@@ -449,10 +451,11 @@ impl Builder {
         Builder { open: self.open.push(id), ..self }
     }
 
-    /// "Pop the current node off the stack of open elements".
+    /// "Pop the current node off the stack of open elements": "remove an element from the stack of open
+    /// elements", and "finish parsing the children".
     pub open spec fn pop(self) -> Builder {
         if self.open.len() > 0 {
-            Builder { open: self.open.drop_last(), ..self }
+            Builder { open: self.open.drop_last(), ..self }.finish(self.open.last())
         } else {
             self.fail()
         }
@@ -470,15 +473,45 @@ impl Builder {
     /// "Remove an element from the stack of open elements given" `id`, if it is there.
     pub open spec fn close(self, id: nat) -> Builder {
         match open_at(self.open, self.open.len(), id) {
-            Some(i) => Builder { open: self.open.remove(i as int), ..self },
+            Some(i) => Builder { open: self.open.remove(i as int), ..self }.finish(id),
             None => self,
         }
+    }
+
+    /// Popping leaves one open element less, so the loops that pop come to an end.
+    pub(crate) proof fn pop_ends(self)
+        ensures
+            self.open.len() > 0 ==> self.pop().open.len() < self.open.len(),
+    {
+        if self.open.len() > 0 {
+            crate::interp::copies::lemma_finish(Builder { open: self.open.drop_last(), ..self }, self.open.last());
+        }
+    }
+
+    #[via_fn]
+    proof fn pop_until_ends(self, set: Seq<Seq<u32>>) {
+        self.pop_ends();
+    }
+
+    #[via_fn]
+    proof fn pop_to_ends(self, n: nat) {
+        self.pop_ends();
+    }
+
+    #[via_fn]
+    proof fn clear_back_to_ends(self, set: Seq<Seq<u32>>) {
+        self.pop_ends();
+    }
+
+    #[via_fn]
+    proof fn pop_while_ends(self, set: Seq<Seq<u32>>, except: Seq<Seq<u32>>) {
+        self.pop_ends();
     }
 
     /// "Repeatedly pop the current node off the stack of open elements until" an HTML element with one of
     /// the names `set` "has been popped".
     pub open spec fn pop_until(self, set: Seq<Seq<u32>>) -> Builder
-        decreases self.open.len(),
+        decreases self.open.len() via Self::pop_until_ends
     {
         if self.open.len() == 0 {
             self.fail()
@@ -490,18 +523,22 @@ impl Builder {
     }
 
     /// Pops nodes until only the first `n` are left.
-    pub open spec fn pop_to(self, n: nat) -> Builder {
-        if n <= self.open.len() {
-            Builder { open: self.open.subrange(0, n as int), ..self }
-        } else {
+    pub open spec fn pop_to(self, n: nat) -> Builder
+        decreases self.open.len() via Self::pop_to_ends
+    {
+        if n > self.open.len() {
             self.fail()
+        } else if n == self.open.len() {
+            self
+        } else {
+            self.pop().pop_to(n)
         }
     }
 
     /// "Clear the stack back to a table context", and to a table body or row context: "while the current
     /// node is not" one of the names `set`, "pop the current node".
     pub open spec fn clear_back_to(self, set: Seq<Seq<u32>>) -> Builder
-        decreases self.open.len(),
+        decreases self.open.len() via Self::clear_back_to_ends
     {
         if self.open.len() == 0 {
             self.fail()
@@ -514,7 +551,7 @@ impl Builder {
 
     /// "While the current node is" one of the names `set`, and none of `except`, "pop the current node".
     pub open spec fn pop_while(self, set: Seq<Seq<u32>>, except: Seq<Seq<u32>>) -> Builder
-        decreases self.open.len(),
+        decreases self.open.len() via Self::pop_while_ends
     {
         if self.open.len() > 0 && self.current_is(set) && !self.current_is(except) {
             self.pop().pop_while(set, except)
@@ -806,6 +843,7 @@ impl Builder {
             } else {
                 nodes
             },
+            selects: self.selects.created(e, id),
             ..self
         }.error_if(wrong_namespace(e, a.len(), false), Kind::WrongNamespace).error_if(
             wrong_namespace(e, a.len(), true),
@@ -821,16 +859,7 @@ impl Builder {
             Some(l) => if self.nodes.full_document(l.parent) {
                 self
             } else {
-                Builder {
-                    nodes: self.nodes.insert(id, l),
-                    unsupported: if self.nodes.is_html(id, names(seq!["selectedcontent"]))
-                        && self.nodes.inside(l.parent, self.nodes.at.len(), names(seq!["select"])) {
-                        Some(Unsupported::SelectedContent)
-                    } else {
-                        self.unsupported
-                    },
-                    ..self
-                }
+                self.insert_node(id, l)
             },
         }
     }

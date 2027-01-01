@@ -12,6 +12,8 @@ use crate::foreign_names::adjusted;
 #[cfg(verus_only)]
 use crate::head::*;
 #[cfg(verus_only)]
+use crate::interp::copies::*;
+#[cfg(verus_only)]
 use crate::interp::modes::*;
 #[cfg(verus_only)]
 use crate::interp::stack::*;
@@ -205,6 +207,7 @@ pub proof fn lemma_start_template(b: Builder, tag: Tag)
             &&& kinds(c) == kinds(b).push(Class::Template)
             &&& grows(b.nodes, c.nodes)
             &&& c.head == b.head
+            &&& c.form == b.form
             &&& c.context == b.context
             &&& c.tokenizer == b.tokenizer
             &&& c.again == b.again
@@ -252,6 +255,7 @@ pub proof fn lemma_prepare_patch(b: Builder, template: nat, scope: nat, name: Se
             &&& good(c)
             &&& c == Builder {
                 nodes: c.nodes,
+                selects: c.selects,
                 patches: c.patches,
                 mode: c.mode,
                 template_modes: c.template_modes,
@@ -269,17 +273,18 @@ pub proof fn lemma_prepare_patch(b: Builder, template: nat, scope: nat, name: Se
         let p = b.nodes.parent(start)->Some_0;
         let end = marker_end(b.nodes, start);
         let s = b.nodes.children(p);
-        lemma_remove_between(
-            b.nodes,
-            p,
-            position(s, s.len(), start) + 1,
-            match end {
-                Some(end) => position(s, s.len(), end),
-                None => s.len(),
-            },
-        );
-        let d = Builder { nodes: c.nodes, ..b };
-        lemma_moved(b, d);
+        let i = position(s, s.len(), start) + 1;
+        let j = match end {
+            Some(end) => position(s, s.len(), end),
+            None => s.len(),
+        };
+        lemma_remove_between(b.nodes, p, i, j);
+        if i <= j {
+            lemma_children_removed(b, p, i, (j - i) as nat);
+        }
+        let d = Builder { nodes: c.nodes, selects: c.selects, ..b };
+        lemma_moves_copies(b.nodes, c.nodes);
+        lemma_quiet(b, d);
         assert(kinds(c) == kinds(d));
         let n = b.template_modes.len();
         assert forall|i: int| 0 <= i < n implies template_mode(#[trigger] c.template_modes[i]) by {
@@ -329,8 +334,11 @@ pub proof fn lemma_close_template(b: Builder)
                 formatting: c.formatting,
                 template_modes: c.template_modes,
                 mode: c.mode,
+                nodes: c.nodes,
+                selects: c.selects,
                 ..b
             }
+            &&& grows(b.nodes, c.nodes)
             &&& templates(kinds(c)) < templates(kinds(b))
             &&& heavies(kinds(c)) < heavies(kinds(b))
         }),
@@ -400,6 +408,7 @@ pub proof fn lemma_end_template(b: Builder, tag: Tag)
         assert(k < i);
         lemma_last_open(d, d.open.len(), names(seq!["template"]));
         assert(d.open[k] == b.open[k]);
+        lemma_same_html(b.nodes, d.nodes, b.open[k]);
         assert(d.has_template());
         lemma_end_patch(d);
         let e = end_patch(d);
@@ -409,6 +418,8 @@ pub proof fn lemma_end_template(b: Builder, tag: Tag)
         assert(kinds(e)[k] == class_of(e.nodes, e.open[k]));
         assert(kinds(d)[k] == class_of(d.nodes, d.open[k]));
         lemma_close_template(e);
+        lemma_grows_trans(b.nodes, d.nodes, e.nodes);
+        lemma_grows_trans(b.nodes, e.nodes, e.close_template().nodes);
     }
 }
 
@@ -531,7 +542,8 @@ proof fn lemma_pop_the(b: Builder, name: &'static str)
     ensures
         ({
             let c = b.pop_the(name);
-            &&& c == Builder { open: c.open, ..b }
+            &&& c == Builder { open: c.open, nodes: c.nodes, selects: c.selects, ..b }
+            &&& grows(b.nodes, c.nodes)
             &&& c.open.len() == b.open.len() - 1
             &&& good(c)
             &&& kinds(c) == kinds(b).drop_last()
@@ -545,7 +557,7 @@ proof fn lemma_pop_the(b: Builder, name: &'static str)
     let c = b.pop();
     let k = b.open.len() - 1;
     assert(kinds(b)[k] == class_of(b.nodes, b.open.last()));
-    assert(c.open =~= b.open.subrange(0, k));
+    lemma_pop(b);
     lemma_cut(b, c, k);
     lemma_templates_prefix(kinds(b), k);
     assert(kinds(b).subrange(0, k) =~= kinds(b).drop_last());
@@ -559,7 +571,14 @@ proof fn lemma_head_closed(b: Builder)
     ensures
         ({
             let c = b.pop_the("head").switch(Mode::AfterHead);
-            &&& c == Builder { open: c.open, mode: Mode::AfterHead, ..b }
+            &&& c == Builder {
+                open: c.open,
+                nodes: c.nodes,
+                selects: c.selects,
+                mode: Mode::AfterHead,
+                ..b
+            }
+            &&& grows(b.nodes, c.nodes)
             &&& c.open.len() == b.open.len() - 1
             &&& good(c)
             &&& mode_fits(c)
@@ -789,7 +808,7 @@ proof fn lemma_insert_root(b: Builder, tag: Tag)
                 nodes: c.nodes,
                 open: c.open,
                 errors: c.errors,
-                unsupported: c.unsupported,
+                selects: c.selects,
                 mode: Mode::BeforeHead,
                 ..b
             }
@@ -850,29 +869,6 @@ pub proof fn lemma_before_html(b: Builder, t: Token)
     }
 }
 
-/// The place for a node does not depend on the head element pointer.
-proof fn lemma_same_place(b: Builder, p: Builder)
-    requires
-        p == (Builder { head: p.head, ..b }),
-    ensures
-        p.place() == b.place(),
-{
-    lemma_same_last_open(b, p, b.open.len(), names(seq!["template", "table"]));
-}
-
-proof fn lemma_same_last_open(b: Builder, p: Builder, n: nat, set: Seq<Seq<u32>>)
-    requires
-        p.open == b.open,
-        p.nodes == b.nodes,
-    ensures
-        p.last_open(n, set) == b.last_open(n, set),
-    decreases n,
-{
-    if n > 0 {
-        lemma_same_last_open(b, p, (n - 1) as nat, set);
-    }
-}
-
 proof fn lemma_insert_head(b: Builder, tag: Tag)
     requires
         ready(b),
@@ -889,6 +885,7 @@ proof fn lemma_insert_head(b: Builder, tag: Tag)
             &&& templates(kinds(c)) == templates(kinds(b))
             &&& heavies(kinds(c)) == heavies(kinds(b))
             &&& grows(b.nodes, c.nodes)
+            &&& c.form == b.form
             &&& c.context == b.context
             &&& c.tokenizer == b.tokenizer
             &&& c.again is None
@@ -900,12 +897,24 @@ proof fn lemma_insert_head(b: Builder, tag: Tag)
     let p = Builder { head: Some(id), ..b };
     assert(kinds(p) == kinds(b));
     assert(good(p));
-    lemma_same_place(b, p);
-    lemma_insert(p, Namespace::Html, tag.name, a);
+    lemma_place_for(b, b.open.last());
+    lemma_create_element(p, Namespace::Html, tag.name, a);
+    let m = b.create_html(tag);
+    let q = Builder { head: Some(id), ..m };
+    assert(q == p.create_html(tag));
+    let l = b.place()->Some_0;
+    lemma_quiet_self(m);
+    lemma_insert_quiet(m, id, l);
+    let n = m.insert_element(id, Some(l));
+    let d = Builder { head: Some(id), ..n };
+    assert(quiet(q, d));
+    lemma_quiet(q, d);
+    lemma_same_html(q.nodes, d.nodes, id);
+    lemma_push(d, id);
+    lemma_grows_trans(b.nodes, q.nodes, d.nodes);
     let c = insert_head(b, tag);
-    let d = p.insert_html(tag);
-    assert(c == d.switch(Mode::InHead));
-    assert(kinds(c) == kinds(d));
+    assert(c == d.push(id).switch(Mode::InHead));
+    assert(kinds(c) == kinds(d.push(id)));
     assert(kinds(c)[b.open.len() as int] == class_of(c.nodes, id));
     lemma_push_any(kinds(b), Class::Head);
     lemma_templates_push(kinds(b), Class::Head);
@@ -1042,7 +1051,8 @@ pub proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
     ensures
         ({
             let c = r.close(h);
-            &&& c == Builder { open: b.open.push(id), ..r }
+            &&& c == Builder { open: b.open.push(id), nodes: c.nodes, selects: c.selects, ..r }
+            &&& grows(r.nodes, c.nodes)
             &&& kinds(c) == kinds(b).push(k)
             &&& core(c)
             &&& templates(kinds(c)) == templates(kinds(r))
@@ -1052,11 +1062,11 @@ pub proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
 {
     let n = b.open.len();
     let s = kinds(b);
-    let c = r.close(h);
     lemma_open_at(r.open, r.open.len(), h);
     assert(r.open[n as int] == h);
     assert(r.open[n as int + 1] == id);
     assert(open_at(r.open, r.open.len(), h) == Some(n));
+    let c = Builder { open: r.open.remove(n as int), ..r };
     assert(c.open =~= b.open.push(id));
     assert(kinds(c) =~= s.push(k)) by {
         assert(kinds(r)[n as int + 1] == k);
@@ -1076,6 +1086,8 @@ pub proof fn lemma_head_out(b: Builder, r: Builder, h: nat, id: nat, k: Class)
         }] == c.open[i]);
     }
     lemma_after_close(r, c);
+    lemma_finish(c, h);
+    lemma_quiet_core(c, r.close(h));
 }
 
 proof fn lemma_back_for_template(b: Builder, tag: Tag)
@@ -1096,6 +1108,7 @@ proof fn lemma_back_for_template(b: Builder, tag: Tag)
     lemma_start_template(p, tag);
     let r = start_template(p, tag);
     lemma_head_out(b, r, h, b.nodes.at.len(), Class::Template);
+    lemma_grows_trans(b.nodes, r.nodes, r.close(h).nodes);
     lemma_push_any(kinds(b), Class::Template);
 }
 
@@ -1124,6 +1137,8 @@ proof fn lemma_back_for_text(b: Builder, tag: Tag, s: State)
     let r = p.insert_text_element(tag, s);
     assert(kinds(r) == kinds(q));
     lemma_head_out(b, r, h, b.nodes.at.len(), class(tag.name));
+    lemma_same_html(r.nodes, r.close(h).nodes, b.nodes.at.len());
+    lemma_grows_trans(b.nodes, r.nodes, r.close(h).nodes);
 }
 
 proof fn lemma_back_for_void(b: Builder, tag: Tag)
@@ -1145,10 +1160,10 @@ proof fn lemma_back_for_void(b: Builder, tag: Tag)
     lemma_head_again(b, t);
     lemma_void(p, tag);
     let r = p.insert_void(tag);
-    let c = r.close(h);
     lemma_open_at(r.open, r.open.len(), h);
     assert(r.open[n as int] == h);
     assert(open_at(r.open, r.open.len(), h) == Some(n));
+    let c = Builder { open: r.open.remove(n as int), ..r };
     assert(c.open =~= b.open);
     assert(kinds(c) =~= s) by {
         assert forall|i: int| 0 <= i < n implies #[trigger] kinds(c)[i] == s[i] by {
@@ -1161,7 +1176,10 @@ proof fn lemma_back_for_void(b: Builder, tag: Tag)
         }
         lemma_after_close(r, c);
     }
-    lemma_same_stack(b, c, t);
+    lemma_finish(c, h);
+    lemma_quiet_core(c, r.close(h));
+    lemma_grows_trans(b.nodes, r.nodes, r.close(h).nodes);
+    lemma_same_stack(b, r.close(h), t);
 }
 
 /// Fewer open elements, all of which were open before.
@@ -1286,10 +1304,25 @@ pub proof fn lemma_text(b: Builder, t: Token)
         assert(kinds(u) == kinds(b));
         let k = b.open.len() - 1;
         let c = text(b, t);
-        let p = Builder { open: c.open, ..b };
-        assert(c.open =~= b.open.subrange(0, k));
-        lemma_cut(b, p, k);
-        assert(kinds(c) == kinds(p));
+        let a = match t {
+            Token::EndTag(tag) if tag.name == str("script") => b.checkpoint(),
+            _ => b,
+        };
+        lemma_checkpoint(b);
+        lemma_quiet_self(b);
+        lemma_quiet(b, a);
+        let p = a.pop();
+        lemma_pop(a);
+        lemma_cut(a, p, k);
+        lemma_grows_trans(b.nodes, a.nodes, p.nodes);
+        if t is EndOfFile {
+            let v = Builder { open: u.open.drop_last(), ..u };
+            lemma_pop(u);
+            lemma_cut(u, u.pop(), k);
+            assert(kinds(c) == kinds(u.pop()));
+        } else {
+            assert(kinds(c) == kinds(p));
+        }
         assert(kinds(b).subrange(0, k) =~= kinds(b).drop_last());
         lemma_templates_prefix(kinds(b), k);
     }

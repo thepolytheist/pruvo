@@ -109,14 +109,15 @@ pub open spec fn inner_loop(s: Inner, j: nat, counter: nat, formatting_element: 
                     let b = create_again(b, node);
                     let b = Builder {
                         formatting: b.formatting.update(k as int, Entry::Element(new)),
+                        // "Finish parsing the children of node" does nothing for a formatting element.
                         open: b.open.update(i as int, new),
-                        // "Append lastNode to node", which takes it out of where it was.
-                        nodes: b.nodes.remove(s.last_node).insert(
-                            s.last_node,
-                            Location { parent: new, before: None },
-                        ),
                         ..b
                     };
+                    // "Append lastNode to node", which takes it out of where it was.
+                    let b = b.remove_node(s.last_node).insert_node(
+                        s.last_node,
+                        Location { parent: new, before: None },
+                    );
                     let bookmark = match s.bookmark {
                         None => Some(new),
                         moved => moved,
@@ -134,14 +135,15 @@ pub open spec fn place_last_node(b: Builder, last_node: nat, common_ancestor: na
     match b.place_for(common_ancestor) {
         None => b.fail(),
         Some(l) => {
-            let nodes = b.nodes.remove(last_node);
+            let b = b.remove_node(last_node);
+            let nodes = b.nodes;
             // "lastNode is not a host-including inclusive ancestor of target; target is not a Document
             // node, or it does not have an element child; and refNode is null or its parent is target".
             if !nodes.has_ancestor(l.parent, nodes.at.len(), last_node) && !nodes.full_document(l.parent)
                 && (l.before is None || nodes.parent(l.before->Some_0) == Some(l.parent)) {
-                Builder { nodes: nodes.insert(last_node, l), ..b }
+                b.insert_node(last_node, l)
             } else {
-                Builder { nodes, ..b }
+                b
             }
         },
     }
@@ -177,14 +179,13 @@ pub open spec fn replace_formatting_element(
     let b = b.close(formatting_element);
     match open_at(b.open, b.open.len(), furthest_block) {
         None => b.fail(),
+        // "Take all of the child nodes of furthestBlock and append them to newElement. Append newElement to
+        // furthestBlock." No option gets a select by the first, since newElement is not in the tree yet.
         Some(i) => Builder {
             open: b.open.insert(i as int + 1, new),
-            nodes: b.nodes.take_children(furthest_block, new).insert(
-                new,
-                Location { parent: furthest_block, before: None },
-            ),
-            ..b
-        },
+            nodes: b.nodes.take_children(furthest_block, new),
+            ..b.children_removed(furthest_block, 0, b.nodes.children(furthest_block).len())
+        }.insert_node(new, Location { parent: furthest_block, before: None }),
     }
 }
 

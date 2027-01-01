@@ -24,6 +24,8 @@ use crate::interp::grown::*;
 #[cfg(verus_only)]
 use crate::interp::grown_adopt::*;
 #[cfg(verus_only)]
+use crate::interp::grown_copies::*;
+#[cfg(verus_only)]
 use crate::interp::grown_modes::*;
 #[cfg(verus_only)]
 use crate::interp::in_body::*;
@@ -174,6 +176,7 @@ proof fn lemma_character_parts(b: Builder, c: u32)
             &&& z.nodes == d.nodes
             &&& z.open == d.open
             &&& z.formatting == d.formatting
+            &&& z.selects == d.selects
             &&& z.broken == d.broken
         }),
 {
@@ -593,6 +596,7 @@ proof fn step_insert_root(b: Builder, tag: Tag)
     let l = Some(Location { parent: 0, before: None });
     lemma_adjusted_size(Namespace::Html, tag.attributes);
     lemma_create_element_same(b, Namespace::Html, tag.name, a);
+    lemma_insert_element_same(b.create_element(Namespace::Html, tag.name, a), b.nodes.at.len(), l);
     if is_treed(b) {
         lemma_new(b, Namespace::Html, tag.name, a, l, b.open);
     }
@@ -657,6 +661,9 @@ pub proof fn step_text(b: Builder, t: Token)
 {
     only_compose!();
     broadcast use steps;
+    crate::interp::copies::lemma_checkpoint(b);
+    lemma_checkpoint_spread(b);
+    lemma_spread_step(b, b.checkpoint());
 }
 
 /// The element for `tag` goes into the `head` element `h`, which is open only for that.
@@ -673,7 +680,8 @@ proof fn lemma_in_closed_head(b: Builder, h: nat, tag: Tag)
                 &&& id != h
                 &&& treed(c.nodes, b.open, c.formatting, c.patches)
                 &&& treed(c.nodes, b.open.push(id), c.formatting, c.patches)
-                &&& c.nodes.size <= b.nodes.size + tag_size(tag) + 1
+                &&& net(c) <= net(b) + tag_size(tag) + 1
+                &&& pays(b, c)
                 &&& listed_in(c) == listed_in(b)
             }
         }),
@@ -691,6 +699,7 @@ proof fn lemma_in_closed_head(b: Builder, h: nat, tag: Tag)
     assert(p.patches == b.patches);
     lemma_adjusted_size(Namespace::Html, tag.attributes);
     lemma_create_element_same(p, Namespace::Html, tag.name, a);
+    lemma_insert_element_same(p.create_element(Namespace::Html, tag.name, a), p.nodes.at.len(), p.place());
     lemma_new(p, Namespace::Html, tag.name, a, p.place(), b.open);
 }
 
@@ -713,16 +722,50 @@ proof fn lemma_close_head(open: Seq<nat>, h: nat, id: nat)
     assert(open.push(h).push(id).remove(open.len() as int) =~= open.push(id));
 }
 
-proof fn lemma_head_closed(q: Builder, open: Seq<nat>, h: nat, id: nat)
+/// The `head` element leaves the stack again, and everything else stays: `o` is the stack then.
+proof fn lemma_head_closed(b: Builder, v: Builder, o: Seq<nat>, h: nat, s: nat)
     requires
-        q.open == open.push(h).push(id),
-        h != id,
+        v.again == b.again,
+        b.broken ==> v.broken,
+        is_treed(b) && !v.broken ==> {
+            &&& open_at(v.open, v.open.len(), h) matches Some(k) && v.open.remove(k as int) == o
+            &&& treed(v.nodes, o, v.formatting, v.patches)
+            &&& net(v) <= net(b) + s
+            &&& pays(b, v)
+            &&& listed_in(v) <= listed_in(b)
+        },
     ensures
-        q.close(h) == (Builder { open: open.push(id), ..q }),
-        q.pop().close(h) == (Builder { open, ..q }),
+        step(b, v.close(h), s, 0),
 {
-    lemma_close_head(open, h, id);
-    assert(q.open.drop_last() =~= open.push(h));
+    if let Some(k) = open_at(v.open, v.open.len(), h) {
+        lemma_open_at(v.open, v.open.len(), h);
+        lemma_finish_step(Builder { open: v.open.remove(k as int), ..v }, h);
+    }
+}
+
+/// The current node leaves the stack, and its nodes stay a tree for the other stack too.
+proof fn lemma_popped(q: Builder, o: Seq<nat>)
+    requires
+        q.open.len() > 0,
+    ensures
+        q.pop().open == q.open.drop_last(),
+        q.pop().formatting == q.formatting,
+        q.pop().patches == q.patches,
+        q.pop().broken == q.broken,
+        q.pop().again == q.again,
+        treed(q.nodes, o, q.formatting, q.patches) ==> {
+            &&& treed(q.pop().nodes, o, q.formatting, q.patches)
+            &&& net(q.pop()) == net(q)
+            &&& pays(q, q.pop())
+            &&& listed_in(q.pop()) == listed_in(q)
+        },
+{
+    let c = Builder { open: q.open.drop_last(), ..q };
+    lemma_finish_step(c, q.open.last());
+    lemma_finish_spread(c, q.open.last());
+    if treed(q.nodes, o, q.formatting, q.patches) {
+        lemma_spreads(q.nodes, q.pop().nodes, o, q.formatting, q.patches);
+    }
 }
 
 /// The elements that belong in the head, one by one.
@@ -776,39 +819,30 @@ proof fn step_head_element(b: Builder, h: nat, tag: Tag, s: State)
 {
     hide(Builder::insert_html);
     hide(Builder::close);
+    hide(Builder::pop);
     let p = Builder { open: b.open.push(h), ..b };
     let q = p.insert_html(tag);
     let id = b.nodes.at.len();
+    let n = tag_size(tag) + 1;
+    step_insert_html(p, tag);
     if is_treed(b) {
         lemma_in_closed_head(b, h, tag);
     }
-    step_insert_html(p, tag);
-    lemma_close_broken(q, h);
-    lemma_close_broken(q.pop().acknowledge(), h);
-    lemma_close_broken(q.switch_tokenizer(s).switch_for_now(Mode::Text), h);
+    let v = q.pop().acknowledge();
+    let w = q.switch_tokenizer(s).switch_for_now(Mode::Text);
     if is_treed(b) && !q.broken {
-        lemma_head_closed(q, b.open, h, id);
-        let v = q.pop().acknowledge();
-        lemma_close_same(q.pop(), v, h);
-        let w = q.switch_tokenizer(s).switch_for_now(Mode::Text);
-        lemma_close_same(q, w, h);
+        lemma_close_head(b.open, h, id);
+        lemma_popped(q, b.open);
+        assert(q.open.drop_last() =~= b.open.push(h));
     }
-}
-
-proof fn lemma_close_broken(b: Builder, h: nat)
-    ensures
-        b.close(h).broken == b.broken,
-        b.close(h).again == b.again,
-{
-}
-
-proof fn lemma_close_same(b: Builder, c: Builder, h: nat)
-    requires
-        b.open == c.open,
-    ensures
-        b.close(h).open == c.close(h).open,
-        c.close(h) == (Builder { open: c.close(h).open, ..c }),
-{
+    if q.open.len() > 0 {
+        lemma_popped(q, b.open);
+    } else {
+        reveal(Builder::pop);
+    }
+    lemma_head_closed(b, q, b.open.push(id), h, n);
+    lemma_head_closed(b, v, b.open, h, n);
+    lemma_head_closed(b, w, b.open.push(id), h, n);
 }
 
 /// The builder when a template starts, before its element is made.
@@ -870,7 +904,6 @@ proof fn step_head_template(b: Builder, h: nat, tag: Tag)
     let v = start_template(p, tag);
     lemma_before_template(p, tag);
     assert(before_template(p) == q);
-    lemma_close_broken(v, h);
     if let Some(d) = patching(q, tag) {
         let name = token_value(tag, "for")->Some_0;
         let l = q.place()->Some_0;
@@ -878,11 +911,9 @@ proof fn step_head_template(b: Builder, h: nat, tag: Tag)
         lemma_start_patch(q, tag, l, m.open, name);
         if is_treed(m) {
             lemma_treed(m.nodes, m.open, m.formatting, m.patches);
-        }
-        if h != id {
             lemma_close_head(m.open, h, id);
-            lemma_head_closed(v, m.open, h, id);
         }
+        lemma_head_closed(m, v, m.open.push(id), h, tag_size(tag) + 1);
     } else {
         assert(v == r);
     }

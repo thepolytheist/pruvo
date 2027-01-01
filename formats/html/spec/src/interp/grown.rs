@@ -7,6 +7,8 @@ use crate::builder::*;
 #[cfg(verus_only)]
 use crate::foreign_names::adjusted;
 #[cfg(verus_only)]
+use crate::interp::grown_copies::*;
+#[cfg(verus_only)]
 use crate::interp::lengths::*;
 #[cfg(verus_only)]
 use crate::interp::shape::*;
@@ -26,10 +28,15 @@ use vstd::prelude::*;
 
 verus! {
 
+/// The name is none that the proofs need to tell from a formatting element's.
+pub open spec fn unlike(name: Seq<u32>) -> bool {
+    name != str("body") && name != str("option") && name != str("select")
+}
+
 /// An entry of the list of active formatting elements is a marker or an ordinary element.
 pub open spec fn entry_fine(n: Nodes, x: Entry) -> bool {
     x matches Entry::Element(id) ==> (n.element(id) matches Some(e) && e.namespace == Namespace::Html
-        && class(e.name) is Other && e.name != str("body") && e.content is None)
+        && class(e.name) is Other && unlike(e.name) && e.content is None)
 }
 
 pub open spec fn entries_fine(n: Nodes, s: Seq<Entry>) -> bool {
@@ -100,14 +107,16 @@ pub open spec fn treed(n: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>) -
     exists|d: Seq<nat>| #[trigger] tree_with(n, open, f, p, d)
 }
 
-/// `c` comes after `b`. Its nodes are still a tree, larger by at most `s`, and its list of active
-/// formatting elements is larger by at most `l`. A builder that is broken stays broken, and `whole` shows
+/// `c` comes after `b`. Its nodes are still a tree, larger by at most `s` and what was copied, and its list of
+/// active formatting elements is larger by at most `l`. A builder that is broken stays broken, and `whole` shows
 /// that none ever is.
 pub open spec fn widened(b: Builder, c: Builder, s: nat, l: nat) -> bool {
     &&& b.broken ==> c.broken
     &&& !c.broken && treed(b.nodes, b.open, b.formatting, b.patches) ==> {
         &&& treed(c.nodes, c.open, c.formatting, c.patches)
-        &&& c.nodes.size <= b.nodes.size + s
+        &&& c.nodes.size + b.selects.copied <= b.nodes.size + c.selects.copied + s
+        &&& b.selects.copied <= c.selects.copied
+        &&& paid(b.nodes, b.selects.copied) ==> paid(c.nodes, c.selects.copied)
         &&& listed(c.nodes, c.formatting) <= listed(b.nodes, b.formatting) + l
     }
 }
@@ -354,12 +363,44 @@ pub broadcast proof fn step_expect_current(b: Builder, set: Seq<Seq<u32>>)
 
 // What only pops.
 
+/// Copying, as a step.
+pub proof fn lemma_spread_step(b: Builder, c: Builder)
+    requires
+        crate::interp::copies::quiet(b, c),
+        spread(b, c),
+    ensures
+        step(b, c, 0, 0),
+{
+    if is_treed(b) {
+        lemma_spreads(b.nodes, c.nodes, b.open, b.formatting, b.patches);
+    }
+}
+
+pub proof fn lemma_finish_step(b: Builder, id: nat)
+    ensures
+        step(b, b.finish(id), 0, 0),
+        b.finish(id) == (Builder { nodes: b.finish(id).nodes, selects: b.finish(id).selects, ..b }),
+{
+    crate::interp::copies::lemma_finish(b, id);
+    lemma_finish_spread(b, id);
+    lemma_spread_step(b, b.finish(id));
+}
+
 pub broadcast proof fn step_pop(b: Builder)
     ensures
         step(b, #[trigger] b.pop(), 0, 0),
+        b.open.len() > 0 ==> b.pop() == (Builder {
+            open: b.open.drop_last(),
+            nodes: b.pop().nodes,
+            selects: b.pop().selects,
+            ..b
+        }),
 {
-    if b.open.len() > 0 && treed(b.nodes, b.open, b.formatting, b.patches) {
-        lemma_part(b.nodes, b.open, b.open.drop_last(), b.formatting, b.patches, |i: int| i);
+    if b.open.len() > 0 {
+        if treed(b.nodes, b.open, b.formatting, b.patches) {
+            lemma_part(b.nodes, b.open, b.open.drop_last(), b.formatting, b.patches, |i: int| i);
+        }
+        lemma_finish_step(Builder { open: b.open.drop_last(), ..b }, b.open.last());
     }
 }
 
@@ -391,6 +432,7 @@ pub broadcast proof fn step_close(b: Builder, id: nat)
                     },
             );
         }
+        lemma_finish_step(Builder { open: b.open.remove(k as int), ..b }, id);
     }
 }
 
@@ -410,9 +452,11 @@ pub broadcast proof fn step_pop_until(b: Builder, set: Seq<Seq<u32>>)
 pub broadcast proof fn step_pop_to(b: Builder, n: nat)
     ensures
         step(b, #[trigger] b.pop_to(n), 0, 0),
+    decreases b.open.len(),
 {
-    if n <= b.open.len() && treed(b.nodes, b.open, b.formatting, b.patches) {
-        lemma_part(b.nodes, b.open, b.open.subrange(0, n as int), b.formatting, b.patches, |i: int| i);
+    if n < b.open.len() {
+        step_pop(b);
+        step_pop_to(b.pop(), n);
     }
 }
 
@@ -680,6 +724,51 @@ pub open spec fn one_more(n: Nodes, m: Nodes, p: Seq<Patch>, q: Seq<Patch>, id: 
     }
 }
 
+/// `e` gives the nodes that `d` has the same depths.
+pub open spec fn more_depths(d: Seq<nat>, e: Seq<nat>) -> bool {
+    &&& d.len() <= e.len()
+    &&& forall|i: int| 0 <= i < d.len() ==> #[trigger] e[i] == d[i]
+}
+
+/// New nodes, each under an earlier one, or under none: the old ones keep their depths `d`.
+pub proof fn lemma_longer_with(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>, d: Seq<nat>) -> (e: Seq<nat>)
+    requires
+        tree_with(n, open, f, p, d),
+        forall|x: nat| holder(n, x) ==> #[trigger] holder(m, x),
+        linked(m),
+        sized(m),
+        longer(n, m),
+        forall|i: int| n.at.len() <= i < m.at.len() ==> (#[trigger] m.up(i as nat) matches Some(p) ==> p < i),
+    ensures
+        tree_with(m, open, f, p, e),
+        more_depths(d, e),
+        listed(m, f) == listed(n, f),
+{
+    let e = deeper(d, (m.at.len() - n.at.len()) as nat);
+    lemma_deeper(d, (m.at.len() - n.at.len()) as nat);
+    lemma_listed_same(n, m, f);
+    assert forall|i: int| 0 <= i < m.at.len() implies #[trigger] under(m, e, i) by {
+        if i < n.at.len() {
+            assert(under(n, d, i));
+            assert(m.up(i as nat) == n.up(i as nat));
+        } else if let Some(p) = m.up(i as nat) {
+            assert(e[p as int] < e[i]);
+        }
+    }
+    assert forall|i: int| 0 <= i < open.len() implies top(m, e, #[trigger] open[i]) == top(n, d, open[i]) && open[i] < n.at.len() by {
+        assert(n.element(open[i]) is Some);
+        assert(node_ok(n, open[i] as int));
+    }
+    assert forall|i: int| 0 <= i < p.len() implies patch_fine(m, e, #[trigger] p[i]) by {
+        let x = p[i];
+        assert(patch_fine(n, d, x));
+        assert(m.element(x.template) == n.element(x.template));
+        assert(node_ok(n, x.template as int));
+        assert(holder(n, x.target));
+    }
+    e
+}
+
 /// New nodes, each under an earlier one, or under none.
 pub proof fn lemma_longer(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>, q: Seq<Patch>, id: nat)
     requires
@@ -879,7 +968,9 @@ pub proof fn lemma_create_element(b: Builder, ns: Namespace, name: Seq<u32>, a: 
         ({
             let id = b.nodes.at.len();
             let c = b.create_element(ns, name, a);
-            &&& c == (Builder { nodes: c.nodes, errors: c.errors, ..b })
+            &&& c == (Builder { nodes: c.nodes, errors: c.errors, selects: c.selects, ..b })
+            &&& c.selects.copied == b.selects.copied
+            &&& paid(b.nodes, b.selects.copied) ==> paid(c.nodes, c.selects.copied)
             &&& linked(c.nodes)
             &&& sized(c.nodes)
             &&& longer(b.nodes, c.nodes)
@@ -910,6 +1001,79 @@ pub proof fn lemma_create_element(b: Builder, ns: Namespace, name: Seq<u32>, a: 
     assert forall|i: int| 0 <= i < b.nodes.at.len() implies #[trigger] c.nodes.up(i as nat) == b.nodes.up(i as nat) by {
         assert(c.nodes.at[i] == b.nodes.at[i]);
     }
+    assert(crate::interp::stack::grows(b.nodes, c.nodes)) by {
+        assert forall|i: nat| i < id implies #[trigger] crate::interp::stack::kind(c.nodes, i) == crate::interp::stack::kind(b.nodes, i) by {
+            assert(c.nodes.at[i as int] == b.nodes.at[i as int]);
+        }
+    }
+    if paid(b.nodes, b.selects.copied) {
+        lemma_paid(b.nodes, c.nodes, b.selects.copied);
+    }
+}
+
+/// The nodes with a new element put at `l`, before anything that this makes the element's parents do.
+pub proof fn lemma_new_nodes(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAttribute>, l: Location, open: Seq<nat>)
+    requires
+        treed(b.nodes, open, b.formatting, b.patches),
+        holder(b.nodes, l.parent),
+    ensures
+        ({
+            let id = b.nodes.at.len();
+            let m = b.create_element(ns, name, a).nodes;
+            let n = if m.full_document(l.parent) {
+                m
+            } else {
+                m.insert(id, l)
+            };
+            &&& treed(n, open, b.formatting, b.patches)
+            &&& treed(n, open.push(id), b.formatting, b.patches)
+            &&& listed(n, b.formatting) == listed(b.nodes, b.formatting)
+            &&& n.size == m.size
+            &&& n.element(id) == m.element(id)
+            &&& size_at(n.at, id) == new_size(name, a)
+            &&& has_all(b.nodes, n)
+        }),
+{
+    reveal(treed);
+    let id = b.nodes.at.len();
+    let m = b.create_element(ns, name, a);
+    lemma_create_element(b, ns, name, a);
+    let c = if m.nodes.full_document(l.parent) {
+        m
+    } else {
+        Builder { nodes: m.nodes.insert(id, l), ..m }
+    };
+    assert(holder(m.nodes, l.parent));
+    if !m.nodes.full_document(l.parent) {
+        lemma_insert(m.nodes, id, l);
+        lemma_insert_sized(m.nodes, id, l);
+        assert forall|x: nat| #[trigger] c.nodes.element(x) == m.nodes.element(x) by {
+            if x < m.nodes.at.len() {
+                assert(c.nodes.at[x as int].data == m.nodes.at[x as int].data);
+            }
+        }
+        assert forall|x: int| 0 <= x < m.nodes.at.len() && x != id implies #[trigger] c.nodes.up(x as nat) == m.nodes.up(x as nat) by {
+            assert(c.nodes.at[x].data == m.nodes.at[x].data);
+            assert(c.nodes.at[x].parent == m.nodes.at[x].parent);
+        }
+        assert forall|x: int| 0 <= x < b.nodes.at.len() implies #[trigger] c.nodes.up(x as nat) == b.nodes.up(x as nat) by {
+            assert(m.nodes.up(x as nat) == b.nodes.up(x as nat));
+        }
+        assert forall|x: int| id <= x < c.nodes.at.len() implies (#[trigger] c.nodes.up(x as nat) matches Some(p) ==> p < x) by {
+            if x == id {
+                assert(c.nodes.at[x].parent == Some(l.parent));
+            } else {
+                assert(c.nodes.up(x as nat) == m.nodes.up(x as nat));
+            }
+        }
+        assert(has_all(b.nodes, c.nodes)) by {
+            assert forall|x: nat| #[trigger] b.nodes.element(x) is Some implies c.nodes.element(x) == b.nodes.element(x) by {
+                assert(m.nodes.element(x) == b.nodes.element(x));
+            }
+        }
+        assert(size_at(c.nodes.at, id) == size_at(m.nodes.at, id));
+    }
+    lemma_longer(b.nodes, c.nodes, open, b.formatting, b.patches, b.patches, id);
 }
 
 /// A new element, put at `l` and into the stack `open`, which need not be that of `b`.
@@ -924,12 +1088,15 @@ pub proof fn lemma_new(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAtt
             !c.broken ==> {
                 &&& treed(c.nodes, open, c.formatting, c.patches)
                 &&& treed(c.nodes, open.push(id), c.formatting, c.patches)
-                &&& c.nodes.size <= b.nodes.size + new_size(name, a) + 1
+                &&& c.nodes.size + b.selects.copied <= b.nodes.size + c.selects.copied + new_size(name, a) + 1
+                &&& b.selects.copied <= c.selects.copied
+                &&& paid(b.nodes, b.selects.copied) ==> paid(c.nodes, c.selects.copied)
                 &&& listed(c.nodes, c.formatting) == listed(b.nodes, b.formatting)
                 &&& c.nodes.element(id) matches Some(e) && e.namespace == ns && e.name == name && (e.content is Some ==> name == str("template"))
                 &&& size_at(c.nodes.at, id) == new_size(name, a)
                 &&& has_all(b.nodes, c.nodes)
-                &&& !(ns == Namespace::Html && name == str("template")) ==> c.nodes.size == b.nodes.size + new_size(name, a)
+                &&& !(ns == Namespace::Html && name == str("template")) ==> c.nodes.size + b.selects.copied
+                    == b.nodes.size + c.selects.copied + new_size(name, a)
             }
         }),
 {
@@ -937,60 +1104,71 @@ pub proof fn lemma_new(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAtt
     let id = b.nodes.at.len();
     let m = b.create_element(ns, name, a);
     lemma_create_element(b, ns, name, a);
-    let c = m.insert_element(id, l);
+    let r = m.insert_element(id, l);
     if let Some(l) = l {
-        assert(holder(m.nodes, l.parent));
-        if !m.nodes.full_document(l.parent) {
-            lemma_insert(m.nodes, id, l);
-            lemma_insert_sized(m.nodes, id, l);
-            assert forall|x: nat| #[trigger] c.nodes.element(x) == m.nodes.element(x) by {
-                if x < m.nodes.at.len() {
-                    assert(c.nodes.at[x as int].data == m.nodes.at[x as int].data);
-                }
+        let c = if m.nodes.full_document(l.parent) {
+            m
+        } else {
+            Builder { nodes: m.nodes.insert(id, l), ..m }
+        };
+        lemma_new_nodes(b, ns, name, a, l, open);
+        if m.nodes.full_document(l.parent) {
+            lemma_spread_same(c, r);
+        } else {
+            crate::interp::copies::lemma_insert_quiet(m, id, l);
+            lemma_insert_spread(m, id, l);
+            crate::interp::stack::lemma_insert_node(m.nodes, id, l);
+            if paid(m.nodes, m.selects.copied) {
+                lemma_paid(m.nodes, c.nodes, m.selects.copied);
             }
-            assert forall|x: int| 0 <= x < m.nodes.at.len() && x != id implies #[trigger] c.nodes.up(x as nat) == m.nodes.up(x as nat) by {
-                assert(c.nodes.at[x].data == m.nodes.at[x].data);
-                assert(c.nodes.at[x].parent == m.nodes.at[x].parent);
-            }
-            assert forall|x: int| 0 <= x < b.nodes.at.len() implies #[trigger] c.nodes.up(x as nat) == b.nodes.up(x as nat) by {
-                assert(m.nodes.up(x as nat) == b.nodes.up(x as nat));
-            }
-            assert forall|x: int| id <= x < c.nodes.at.len() implies (#[trigger] c.nodes.up(x as nat) matches Some(p) ==> p < x) by {
-                if x == id {
-                    assert(c.nodes.at[x].parent == Some(l.parent));
-                } else {
-                    assert(c.nodes.up(x as nat) == m.nodes.up(x as nat));
-                }
-            }
-            assert(has_all(b.nodes, c.nodes)) by {
-                assert forall|x: nat| #[trigger] b.nodes.element(x) is Some implies c.nodes.element(x) == b.nodes.element(x) by {
-                    assert(m.nodes.element(x) == b.nodes.element(x));
-                }
-            }
-            assert(size_at(c.nodes.at, id) == size_at(m.nodes.at, id));
         }
-        lemma_longer(b.nodes, c.nodes, open, b.formatting, b.patches, b.patches, id);
+        lemma_spreads(c.nodes, r.nodes, open, b.formatting, b.patches);
+        lemma_spreads(c.nodes, r.nodes, open.push(id), b.formatting, b.patches);
+        assert(r.nodes.element(id) == c.nodes.element(id));
+        assert(size_at(r.nodes.at, id) == size_at(c.nodes.at, id));
+        assert(has_all(b.nodes, r.nodes)) by {
+            assert forall|x: nat| #[trigger] b.nodes.element(x) is Some implies r.nodes.element(x) == b.nodes.element(x) by {
+                assert(c.nodes.element(x) == b.nodes.element(x));
+            }
+        }
     }
 }
 
 pub broadcast proof fn step_insert(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAttribute>)
     ensures
         step(b, #[trigger] b.insert(ns, name, a), new_size(name, a) + 1, 0),
+        b.insert(ns, name, a).formatting == b.formatting,
         ({
             let c = b.insert(ns, name, a);
             !c.broken && treed(b.nodes, b.open, b.formatting, b.patches) ==> {
                 &&& c.open.len() > 0
                 &&& c.nodes.element(c.open.last()) matches Some(e) && e.namespace == ns && e.name == name && (e.content is Some ==> name == str("template"))
                 &&& size_at(c.nodes.at, c.open.last()) == new_size(name, a)
-                &&& !(ns == Namespace::Html && name == str("template")) ==> c.nodes.size == b.nodes.size + new_size(name, a)
+                &&& !(ns == Namespace::Html && name == str("template")) ==> c.nodes.size + b.selects.copied
+                    == b.nodes.size + c.selects.copied + new_size(name, a)
             }
         }),
 {
+    lemma_create_element_same(b, ns, name, a);
+    lemma_insert_element_same(b.create_element(ns, name, a), b.nodes.at.len(), b.place());
     if treed(b.nodes, b.open, b.formatting, b.patches) {
         lemma_place(b);
         lemma_new(b, ns, name, a, b.place(), b.open);
         lemma_treed(b.nodes, b.open, b.formatting, b.patches);
-        lemma_create_element_same(b, ns, name, a);
+    }
+}
+
+/// Inserting a node leaves the stack and the list alone.
+pub proof fn lemma_insert_element_same(b: Builder, id: nat, l: Option<Location>)
+    ensures
+        ({
+            let c = b.insert_element(id, l);
+            &&& c == (Builder { nodes: c.nodes, selects: c.selects, broken: c.broken, ..b })
+            &&& b.broken ==> c.broken
+        }),
+{
+    if let Some(l) = l {
+        crate::interp::copies::lemma_insert_quiet(b, id, l);
     }
 }
 
@@ -999,7 +1177,8 @@ pub proof fn lemma_create_element_same(b: Builder, ns: Namespace, name: Seq<u32>
     ensures
         ({
             let c = b.create_element(ns, name, a);
-            c == (Builder { nodes: c.nodes, errors: c.errors, ..b })
+            &&& c == (Builder { nodes: c.nodes, errors: c.errors, selects: c.selects, ..b })
+            &&& c.selects.copied == b.selects.copied
         }),
 {
 }
@@ -1075,6 +1254,7 @@ pub proof fn lemma_leaf(b: Builder, data: NodeData, l: Location)
     ensures
         ({
             let m = b.nodes.create(data).insert(b.nodes.at.len(), l);
+            &&& forall|k: nat| paid(b.nodes, k) ==> #[trigger] paid(m, k)
             &&& treed(m, b.open, b.formatting, b.patches)
             &&& m.size == b.nodes.size + data_size(data)
             &&& listed(m, b.formatting) == listed(b.nodes, b.formatting)
@@ -1089,6 +1269,10 @@ pub proof fn lemma_leaf(b: Builder, data: NodeData, l: Location)
     lemma_create(b.nodes, data);
     lemma_create_sized(b.nodes, data);
     assert(holder(n, l.parent));
+    crate::interp::stack::lemma_create_node(b.nodes, data);
+    crate::interp::stack::lemma_insert_node(n, id, l);
+    crate::interp::stack::lemma_moves_trans(b.nodes, n, m);
+    lemma_paid_moves(b.nodes, m);
     lemma_insert(n, id, l);
     lemma_insert_sized(n, id, l);
     assert forall|x: int| 0 <= x < b.nodes.at.len() implies #[trigger] m.up(x as nat) == b.nodes.up(x as nat) by {
@@ -1149,6 +1333,10 @@ pub broadcast proof fn step_insert_character(b: Builder, c: u32)
         lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         if let Some(l) = b.place() {
             let n = b.nodes;
+            crate::interp::stack::lemma_insert_character_node(n, l, c);
+            if paid(n, b.selects.copied) {
+                lemma_paid(n, n.insert_character(l, c), b.selects.copied);
+            }
             let s = n.children(l.parent);
             let i = place_in(s, l.before);
             if 0 < i <= s.len() && s[i - 1] < n.at.len() && n.at[s[i - 1] as int].data is Text {
@@ -1237,10 +1425,13 @@ pub proof fn lemma_add_attributes(b: Builder, id: nat, a: Seq<NodeAttribute>, k:
             &&& treed(m, b.open, b.formatting, b.patches)
             &&& listed(m, b.formatting) == listed(b.nodes, b.formatting)
             &&& m.size <= b.nodes.size + attributes_size(a.subrange(0, k as int))
+            &&& forall|c: nat| paid(b.nodes, c) ==> #[trigger] paid(m, c)
             &&& m.element(id) matches Some(e) && e == (Element { attributes: e.attributes, ..b.nodes.element(id)->Some_0 })
         }),
     decreases k,
 {
+    crate::interp::stack::lemma_add_attributes(b.nodes, id, a, k);
+    lemma_paid_moves(b.nodes, b.nodes.add_attributes(id, a, k));
     if k == 0 {
     } else {
         lemma_add_attributes(b, id, a, (k - 1) as nat);
@@ -1258,6 +1449,8 @@ pub proof fn lemma_add_attributes(b: Builder, id: nat, a: Seq<NodeAttribute>, k:
 
 // Opening the list again.
 
+#[verifier::spinoff_prover]
+#[verifier::rlimit(40)]
 #[verifier::spinoff_prover]
 proof fn lemma_reopen(b: Builder, n: nat)
     requires

@@ -11,7 +11,9 @@ use crate::interp::bounds::*;
 #[cfg(verus_only)]
 use crate::interp::grown::*;
 #[cfg(verus_only)]
-use crate::interp::grown_adopt::listed_in;
+use crate::interp::grown_adopt::{listed_in, net};
+#[cfg(verus_only)]
+use crate::interp::grown_copies::*;
 #[cfg(verus_only)]
 use crate::interp::modes::*;
 #[cfg(verus_only)]
@@ -36,9 +38,11 @@ use vstd::prelude::*;
 
 verus! {
 
-/// The nodes of `t` are a tree, no larger than `z` and than the limit.
+/// The nodes of `t` are a tree, no larger than the limit, and no larger than `z` and what was copied. Nothing
+/// is copied without a `selectedcontent` element.
 pub open spec fn tree_within(t: Tree, limits: Limits, z: int) -> bool {
-    &&& t.size <= z
+    &&& t.size <= z + t.copied
+    &&& t.copied > 0 ==> has_target(Nodes { at: t.nodes, size: t.size })
     &&& t.size <= limits.size
     &&& t.root < t.nodes.len()
     &&& exists|d: Seq<nat>| #[trigger] tree_with(Nodes { at: t.nodes, size: t.size }, Seq::empty(), Seq::empty(), Seq::empty(), d)
@@ -47,17 +51,58 @@ pub open spec fn tree_within(t: Tree, limits: Limits, z: int) -> bool {
 proof fn lemma_tree_within(b: Builder, limits: Limits, z: int)
     requires
         is_treed(b),
-        b.nodes.size <= z,
+        net(b) <= z,
+        paid(b.nodes, b.selects.copied),
         b.nodes.size <= limits.size,
         b.context is Some ==> b.nodes.at.len() >= 2,
     ensures
         tree_within(tree_of(b), limits, z),
 {
     reveal(treed);
+    reveal(paid);
     let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, b.patches, d);
     assert(tree_with(b.nodes, Seq::empty(), Seq::empty(), Seq::empty(), d));
     let t = tree_of(b);
     assert(Nodes { at: t.nodes, size: t.size } == b.nodes);
+}
+
+/// The stack is emptied.
+proof fn step_pop_all(b: Builder)
+    ensures
+        step(b, pop_all(b), 0, 0),
+        b.nodes.at.len() <= pop_all(b).nodes.at.len(),
+        pop_all(b).context == b.context,
+        pop_all(b).broken == b.broken,
+    decreases b.open.len(),
+{
+    if b.open.len() > 0 {
+        let c = Builder { open: b.open.drop_last(), ..b };
+        step_pop(b);
+        crate::interp::copies::lemma_finish(c, b.open.last());
+        crate::interp::copies::lemma_copies(c.nodes, c.finish(b.open.last()).nodes);
+        step_pop_all(b.pop());
+    }
+}
+
+/// The end leaves a tree, no larger but for what it copies.
+pub proof fn lemma_the_end(b: Builder)
+    requires
+        is_treed(b),
+        !b.broken,
+        paid(b.nodes, b.selects.copied),
+    ensures
+        is_treed(the_end(b)),
+        net(the_end(b)) <= net(b),
+        paid(the_end(b).nodes, the_end(b).selects.copied),
+        b.nodes.at.len() <= the_end(b).nodes.at.len(),
+        the_end(b).context == b.context,
+{
+    let c = pop_all(b);
+    step_pop_all(b);
+    crate::interp::copies::lemma_checkpoint(c);
+    crate::interp::copies::lemma_copies(c.nodes, c.checkpoint().nodes);
+    lemma_checkpoint_spread(c);
+    lemma_spreads(c.nodes, c.checkpoint().nodes, c.open, c.formatting, c.patches);
 }
 
 /// The whole run.
@@ -86,6 +131,7 @@ proof fn lemma_run(x: Seq<u32>, limits: Limits, b: Builder, k: int, z: int)
     hide(kept);
     hide(is_treed);
     hide(tree_within);
+    hide(the_end);
     let c = if b.tokenizer.emitted.len() > 0 {
         take_token(b)
     } else {
@@ -103,8 +149,11 @@ proof fn lemma_run(x: Seq<u32>, limits: Limits, b: Builder, k: int, z: int)
     if let Next::Go(c) = machine(x, limits)(b) {
         lemma_run(x, limits, c, k, z);
     }
-    if c.stopped && c.nodes.size <= limits.size {
-        lemma_tree_within(c, limits, z);
+    if c.stopped && !c.broken {
+        lemma_the_end(c);
+        if the_end(c).nodes.size <= limits.size {
+            lemma_tree_within(the_end(c), limits, z);
+        }
     }
 }
 
@@ -116,6 +165,7 @@ proof fn lemma_document_treed(scripting: bool)
             let b = document_start(scripting);
             &&& is_treed(b)
             &&& b.nodes.size == 1
+            &&& b.selects.copied == 0
             &&& listed_in(b) == 0
         }),
 {
@@ -136,6 +186,7 @@ proof fn lemma_fragment_treed(context: Context, scripting: bool)
             let b = fragment_start(context, scripting);
             &&& is_treed(b)
             &&& b.nodes.size <= 7
+            &&& b.selects.copied == 0
             &&& b.nodes.at.len() >= 2
             &&& listed_in(b) == 0
         }),
@@ -157,7 +208,7 @@ proof fn lemma_fragment_treed(context: Context, scripting: bool)
     let m = b.create_element(Namespace::Html, str("html"), a);
     lemma_create_element_same(b, Namespace::Html, str("html"), a);
     lemma_document(b);
-    lemma_new(b, Namespace::Html, str("html"), a, Some(l), b.open);
+    lemma_new_nodes(b, Namespace::Html, str("html"), a, l, b.open);
     reveal_strlit("html");
     reveal_strlit("template");
     assert(str("html").len() == 4 && str("template").len() == 8);
@@ -165,7 +216,6 @@ proof fn lemma_fragment_treed(context: Context, scripting: bool)
     assert(m.nodes.at[0] == b.nodes.at[0]);
     assert(m.nodes.children(0).len() == 0);
     assert(!m.nodes.full_document(0));
-    assert(m.insert_element(1, Some(l)).nodes == m.nodes.insert(1, l));
     assert(new_size(str("html"), a) <= 5);
     let c = Builder { nodes: m.nodes.insert(1, l), ..m }.push(1);
     let f = if html_in(e, names(seq!["template"])) {
@@ -191,6 +241,7 @@ proof fn lemma_same_nodes(b: Builder)
     ensures
         b.reset_mode().nodes == b.nodes,
         b.reset_mode().formatting == b.formatting,
+        b.reset_mode().selects == b.selects,
 {
     lemma_same_nodes_from(b, b.open.len());
 }
@@ -199,6 +250,7 @@ proof fn lemma_same_nodes_from(b: Builder, n: nat)
     ensures
         b.reset_from(n).nodes == b.nodes,
         b.reset_from(n).formatting == b.formatting,
+        b.reset_from(n).selects == b.selects,
     decreases n,
 {
     if n > 0 {
@@ -223,12 +275,38 @@ pub open spec fn tree_of_size(n: nat) -> int {
     7 + 45 * tokens_of(n) * calls_of(n) + (tokens_of(n) + 2) * tokens_of(n)
 }
 
+/// None of it looks at the limit.
+proof fn lemma_most(x: Seq<u32>, b: Builder, most: nat)
+    ensures
+        ({
+            let c = Builder { most, ..b };
+            &&& holds(x, c) == holds(x, b)
+            &&& purse(x, c) == purse(x, b)
+            &&& waiting(c) == waiting(b)
+            &&& kinds(c) == kinds(b)
+            &&& is_treed(c) == is_treed(b)
+            &&& listed_in(c) == listed_in(b)
+            &&& calls(x, c) == calls(x, b)
+        }),
+{
+    let c = Builder { most, ..b };
+    if ready(fresh(b)) {
+        lemma_ready_same(fresh(b), fresh(c));
+    }
+    if ready(fresh(c)) {
+        lemma_ready_same(fresh(c), fresh(b));
+    }
+    lemma_weight(b, first(b));
+    assert(first(c) == first(b));
+}
+
 /// What holds at the start.
 pub proof fn lemma_start(x: Seq<u32>, o: Options)
     ensures
         holds(x, start(o)),
         !start(o).stopped,
         start(o).nodes.size <= 7,
+        start(o).selects.copied == 0,
         purse(x, start(o)) == tokens_of(x.len()),
         waiting(start(o)) == 0,
         kept(x, start(o), tokens_of(x.len()), tree_of_size(x.len())),
@@ -239,7 +317,13 @@ pub proof fn lemma_start(x: Seq<u32>, o: Options)
     hide(fragment_start);
     hide(is_treed);
     hide(kinds);
-    let b = start(o);
+    let b = match o.fragment {
+        Some(c) => fragment_start(c, o.scripting),
+        None => document_start(o.scripting),
+    };
+    lemma_most(x, b, o.limits.size);
+    assert(start(o) == (Builder { most: o.limits.size, ..b }));
+    reveal(paid);
     let n = x.len();
     match o.fragment {
         Some(c) => {

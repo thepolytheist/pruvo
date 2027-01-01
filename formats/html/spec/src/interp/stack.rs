@@ -9,6 +9,8 @@ use crate::builder::*;
 #[cfg(verus_only)]
 use crate::foreign::at_foreign_template;
 #[cfg(verus_only)]
+use crate::interp::copies::*;
+#[cfg(verus_only)]
 use crate::interp::tags::*;
 #[cfg(verus_only)]
 use crate::tokenizer::*;
@@ -446,7 +448,7 @@ pub open spec fn rest(b: Builder, c: Builder) -> bool {
         errors: c.errors,
         frameset_ok: c.frameset_ok,
         acknowledged: c.acknowledged,
-        unsupported: c.unsupported,
+        selects: c.selects,
         skip_newline: c.skip_newline,
         foster_parenting: c.foster_parenting,
         table_characters: c.table_characters,
@@ -900,10 +902,104 @@ pub proof fn lemma_entry_of(s: Seq<Entry>, n: nat, x: nat)
 
 // Taking elements off the stack.
 
-/// `c` is `b` with only the first `k` elements open, except for errors.
+/// `c` is `b` with only the first `k` elements open, except for errors and copies of options.
 pub open spec fn cut(b: Builder, c: Builder, k: int) -> bool {
     &&& 0 <= k <= b.open.len()
-    &&& c == Builder { open: b.open.subrange(0, k), errors: c.errors, ..b }
+    &&& c == Builder {
+        open: b.open.subrange(0, k),
+        errors: c.errors,
+        nodes: c.nodes,
+        selects: c.selects,
+        ..b
+    }
+    &&& copies(b.nodes, c.nodes)
+}
+
+/// An element is the same after other nodes were added.
+pub proof fn lemma_same_html(n: Nodes, m: Nodes, id: nat)
+    requires
+        grows(n, m),
+        n.element(id) is Some,
+    ensures
+        kind(m, id) == kind(n, id),
+        class_of(m, id) == class_of(n, id),
+        m.element(id) is Some,
+        forall|set: Seq<Seq<u32>>| #[trigger] m.is_html(id, set) == n.is_html(id, set),
+{
+    assert(kind(m, id) == kind(n, id));
+}
+
+/// Closing one after the other.
+pub proof fn lemma_cut_trans(a: Builder, b: Builder, c: Builder, i: int, k: int)
+    requires
+        cut(a, b, i),
+        cut(b, c, k),
+    ensures
+        cut(a, c, k),
+{
+    lemma_copies_trans(a.nodes, b.nodes, c.nodes);
+    assert(b.open.subrange(0, k) =~= a.open.subrange(0, k));
+}
+
+pub proof fn lemma_cut_self(b: Builder)
+    ensures
+        cut(b, b, b.open.len() as int),
+{
+    lemma_moves_copies(b.nodes, b.nodes);
+    assert(b.open.subrange(0, b.open.len() as int) =~= b.open);
+}
+
+/// Closing the current node.
+pub proof fn lemma_pop(b: Builder)
+    requires
+        b.open.len() > 0,
+        open_ok(b.nodes, b.open),
+    ensures
+        cut(b, b.pop(), b.open.len() - 1),
+        b.pop().errors == b.errors,
+        open_ok(b.pop().nodes, b.pop().open),
+        b.pop().open.len() == b.open.len() - 1,
+        forall|j: int| 0 <= j < b.open.len() - 1 ==> #[trigger] b.pop().open[j] == b.open[j],
+        forall|j: int, set: Seq<Seq<u32>>|
+            0 <= j < b.open.len() - 1 ==> #[trigger] b.pop().nodes.is_html(b.open[j], set)
+                == b.nodes.is_html(b.open[j], set),
+{
+    let c = Builder { open: b.open.drop_last(), ..b };
+    lemma_finish(c, b.open.last());
+    lemma_copies(b.nodes, b.pop().nodes);
+    assert(c.open =~= b.open.subrange(0, b.open.len() - 1));
+    assert forall|j: int| 0 <= j < b.open.len() - 1 implies b.pop().nodes.element(
+        #[trigger] b.open[j],
+    ) is Some by {
+        assert(b.nodes.element(b.open[j]) is Some);
+        lemma_same_html(b.nodes, b.pop().nodes, b.open[j]);
+    }
+    assert forall|j: int, set: Seq<Seq<u32>>| 0 <= j < b.open.len() - 1 implies #[trigger] b.pop().nodes.is_html(
+        b.open[j],
+        set,
+    ) == b.nodes.is_html(b.open[j], set) by {
+        assert(b.nodes.element(b.open[j]) is Some);
+        lemma_same_html(b.nodes, b.pop().nodes, b.open[j]);
+    }
+}
+
+/// Closing all but the first `n`.
+pub proof fn lemma_pop_to(b: Builder, n: nat)
+    requires
+        n <= b.open.len(),
+        open_ok(b.nodes, b.open),
+    ensures
+        cut(b, b.pop_to(n), n as int),
+        b.pop_to(n).errors == b.errors,
+    decreases b.open.len(),
+{
+    if n == b.open.len() {
+        lemma_cut_self(b);
+    } else {
+        lemma_pop(b);
+        lemma_pop_to(b.pop(), n);
+        lemma_cut_trans(b, b.pop(), b.pop_to(n), b.open.len() - 1, n as int);
+    }
 }
 
 /// Closing elements keeps everything, whatever they were.
@@ -917,7 +1013,16 @@ pub proof fn lemma_cut(b: Builder, c: Builder, k: int)
         rest(b, c),
         grows(b.nodes, c.nodes),
 {
-    assert(kinds(c) =~= kinds(b).subrange(0, k));
+    lemma_copies(b.nodes, c.nodes);
+    lemma_kinds_grow(b.nodes, c.nodes, b.open);
+    lemma_list_grow(b.nodes, c.nodes, b.formatting);
+    assert(nodes_ok(c.nodes, b.head));
+    assert(kinds(c) =~= kinds_of(c.nodes, b.open).subrange(0, k));
+    assert(open_ok(c.nodes, c.open)) by {
+        assert forall|i: int| 0 <= i < c.open.len() implies c.nodes.element(#[trigger] c.open[i]) is Some by {
+            assert(c.nodes.element(b.open[i]) is Some);
+        }
+    }
     lemma_templates_prefix(kinds(b), k);
 }
 
@@ -943,6 +1048,7 @@ pub proof fn lemma_cut_calm(b: Builder, c: Builder, k: int)
 
 pub proof fn lemma_pop_until(b: Builder, set: Seq<Seq<u32>>, k: int)
     requires
+        open_ok(b.nodes, b.open),
         0 <= k < b.open.len(),
         b.nodes.is_html(b.open[k], set),
         forall|j: int| k < j < b.open.len() ==> !b.nodes.is_html(#[trigger] b.open[j], set),
@@ -951,11 +1057,11 @@ pub proof fn lemma_pop_until(b: Builder, set: Seq<Seq<u32>>, k: int)
         b.pop_until(set).errors == b.errors,
     decreases b.open.len(),
 {
-    if k == b.open.len() - 1 {
-        assert(b.pop().open =~= b.open.subrange(0, k));
-    } else {
+    let c = b.pop();
+    lemma_pop(b);
+    if k < b.open.len() - 1 {
         assert(!b.nodes.is_html(b.open[b.open.len() - 1], set));
-        let c = b.pop();
+        assert(c.open[k] == b.open[k]);
         assert forall|j: int| k < j < c.open.len() implies !c.nodes.is_html(
             #[trigger] c.open[j],
             set,
@@ -963,12 +1069,14 @@ pub proof fn lemma_pop_until(b: Builder, set: Seq<Seq<u32>>, k: int)
             assert(c.open[j] == b.open[j]);
         }
         lemma_pop_until(c, set, k);
-        assert(c.open.subrange(0, k) =~= b.open.subrange(0, k));
+        lemma_cut_trans(b, c, c.pop_until(set), b.open.len() - 1, k);
     }
 }
 
 /// `pop_while` closes only elements of `set` that are not in `except`.
 pub proof fn lemma_pop_while(b: Builder, set: Seq<Seq<u32>>, except: Seq<Seq<u32>>) -> (k: int)
+    requires
+        open_ok(b.nodes, b.open),
     ensures
         cut(b, b.pop_while(set, except), k),
         b.pop_while(set, except).errors == b.errors,
@@ -981,8 +1089,9 @@ pub proof fn lemma_pop_while(b: Builder, set: Seq<Seq<u32>>, except: Seq<Seq<u32
 {
     if b.open.len() > 0 && b.current_is(set) && !b.current_is(except) {
         let c = b.pop();
+        lemma_pop(b);
         let k = lemma_pop_while(c, set, except);
-        assert(c.open.subrange(0, k) =~= b.open.subrange(0, k));
+        lemma_cut_trans(b, c, c.pop_while(set, except), b.open.len() - 1, k);
         assert forall|j: int| k <= j < b.open.len() implies b.nodes.is_html(#[trigger] b.open[j], set)
             && !b.nodes.is_html(b.open[j], except) by {
             if j < c.open.len() {
@@ -991,7 +1100,7 @@ pub proof fn lemma_pop_while(b: Builder, set: Seq<Seq<u32>>, except: Seq<Seq<u32
         }
         k
     } else {
-        assert(b.open.subrange(0, b.open.len() as int) =~= b.open);
+        lemma_cut_self(b);
         b.open.len() as int
     }
 }
@@ -999,6 +1108,7 @@ pub proof fn lemma_pop_while(b: Builder, set: Seq<Seq<u32>>, except: Seq<Seq<u32
 /// Clears the stack back to the last element of `set`.
 pub proof fn lemma_clear_back_to(b: Builder, set: Seq<Seq<u32>>, k: int)
     requires
+        open_ok(b.nodes, b.open),
         0 <= k < b.open.len(),
         b.nodes.is_html(b.open[k], set),
         forall|j: int| k < j < b.open.len() ==> !b.nodes.is_html(#[trigger] b.open[j], set),
@@ -1008,10 +1118,12 @@ pub proof fn lemma_clear_back_to(b: Builder, set: Seq<Seq<u32>>, k: int)
     decreases b.open.len(),
 {
     if k == b.open.len() - 1 {
-        assert(b.open =~= b.open.subrange(0, k + 1));
+        lemma_cut_self(b);
     } else {
         assert(!b.nodes.is_html(b.open[b.open.len() - 1], set));
         let c = b.pop();
+        lemma_pop(b);
+        assert(c.open[k] == b.open[k]);
         assert forall|j: int| k < j < c.open.len() implies !c.nodes.is_html(
             #[trigger] c.open[j],
             set,
@@ -1019,7 +1131,7 @@ pub proof fn lemma_clear_back_to(b: Builder, set: Seq<Seq<u32>>, k: int)
             assert(c.open[j] == b.open[j]);
         }
         lemma_clear_back_to(c, set, k);
-        assert(c.open.subrange(0, k + 1) =~= b.open.subrange(0, k + 1));
+        lemma_cut_trans(b, c, c.clear_back_to(set), b.open.len() - 1, k + 1);
     }
 }
 
@@ -1089,12 +1201,19 @@ pub proof fn lemma_close_between(
         assert(implied().contains(e.name));
         assert(false);
     }
-    assert forall|j: int| k < j < d.open.len() implies !d.nodes.is_html(#[trigger] d.open[j], set) by {
-        assert(d.open[j] == b.open[j]);
+    assert(cut(b, d, i));
+    lemma_cut(b, d, i);
+    assert forall|j: int| 0 <= j < d.open.len() implies #[trigger] d.open[j] == b.open[j] && d.nodes.is_html(
+        d.open[j],
+        set,
+    ) == b.nodes.is_html(b.open[j], set) by {
+        assert(b.nodes.element(b.open[j]) is Some);
+        lemma_same_html(b.nodes, d.nodes, b.open[j]);
     }
+    assert(d.open[k] == b.open[k]);
     lemma_pop_until(d, set, k);
     let r = d.pop_until(set);
-    assert(d.open.subrange(0, k) =~= b.open.subrange(0, k));
+    lemma_cut_trans(b, d, r, i, k);
     assert(cut(b, r, k));
     assert forall|j: int| k <= j < b.open.len() implies !(#[trigger] kinds(b)[j] is Template) && (!(
     s is Table) && plain(class(e.name)) ==> !(kinds(b)[j] is Cell)) by {
@@ -1258,7 +1377,7 @@ pub proof fn lemma_create_element(b: Builder, ns: Namespace, name: Seq<u32>, a: 
     }
 }
 
-/// `insert_element` only moves nodes about.
+/// `insert_element` only moves nodes about, and makes copies of options.
 pub proof fn lemma_insert_element(b: Builder, id: nat, l: Option<Location>)
     requires
         good(b),
@@ -1266,20 +1385,18 @@ pub proof fn lemma_insert_element(b: Builder, id: nat, l: Option<Location>)
     ensures
         ({
             let c = b.insert_element(id, l);
+            &&& quiet(b, c)
             &&& rest(b, c)
             &&& good(c)
             &&& c.open == b.open
             &&& c.formatting == b.formatting
             &&& kinds(c) == kinds(b)
-            &&& moves(b.nodes, c.nodes)
+            &&& grows(b.nodes, c.nodes)
         }),
 {
-    let c = b.insert_element(id, l);
-    lemma_insert_node(b.nodes, id, l->Some_0);
-    let d = Builder { nodes: c.nodes, ..b };
-    lemma_moved(b, d);
-    assert(kinds(c) == kinds(d));
-    assert(good(c));
+    lemma_insert_quiet(b, id, l->Some_0);
+    lemma_quiet_self(b);
+    lemma_quiet(b, b.insert_element(id, l));
 }
 
 /// The template insertion modes have one for another template.
@@ -1375,9 +1492,10 @@ pub proof fn lemma_insert_pop(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<
     lemma_insert(b, ns, name, a);
     let c = b.insert(ns, name, a);
     let d = c.pop();
+    lemma_pop(c);
     assert(d.open =~= b.open);
-    assert(d.open == c.open.subrange(0, b.open.len() as int));
     lemma_cut(c, d, b.open.len() as int);
+    lemma_grows_trans(b.nodes, c.nodes, d.nodes);
     assert(kinds(d) =~= kinds(b));
 }
 
@@ -1591,13 +1709,18 @@ pub proof fn lemma_close(b: Builder, id: nat)
         plain(class_of(b.nodes, id)),
     ensures
         keeps(b, b.close(id)),
+        b.close(id).formatting == b.formatting,
+        b.close(id).open == match open_at(b.open, b.open.len(), id) {
+            Some(i) => b.open.remove(i as int),
+            None => b.open,
+        },
 {
     lemma_open_at(b.open, b.open.len(), id);
     if let Some(i) = open_at(b.open, b.open.len(), id) {
         assert(kinds(b)[i as int] == class_of(b.nodes, id));
         lemma_remove_plain(kinds(b), i as int);
-        assert(kinds(b.close(id)) =~= kinds(b).remove(i as int));
-        let c = b.close(id);
+        let c = Builder { open: b.open.remove(i as int), ..b };
+        assert(kinds(c) =~= kinds(b).remove(i as int));
         assert forall|j: int| 0 <= j < c.open.len() implies c.nodes.element(#[trigger] c.open[j]) is Some by {
             assert(c.open[j] == b.open[if j < i {
                 j
@@ -1605,6 +1728,8 @@ pub proof fn lemma_close(b: Builder, id: nat)
                 j + 1
             }]);
         }
+        lemma_finish(c, id);
+        lemma_quiet(c, c.finish(id));
     }
 }
 

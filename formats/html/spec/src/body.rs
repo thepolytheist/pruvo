@@ -85,7 +85,7 @@ pub open spec fn start_frameset(b: Builder, tag: Tag) -> Builder {
     if !body_is_second(b) || !b.frameset_ok {
         c
     } else {
-        Builder { nodes: c.nodes.remove(b.open[1]), ..c }.pop_to(1).insert_html(tag).switch(
+        c.remove_node(b.open[1]).pop_to(1).insert_html(tag).switch(
             Mode::InFrameset,
         )
     }
