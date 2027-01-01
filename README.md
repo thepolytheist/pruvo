@@ -157,12 +157,11 @@ features [left for later](formats/html/docs/0006-patch-and-select-scope.md), pat
 `<selectedcontent>`, are specified and proven as well
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
-CBOR, the sixth format and the first binary one, has started. Its [scope](formats/cbor/docs/0001-scope.md) is a
+CBOR is the sixth format and the first binary one, and its first milestone is reached. Its [scope](formats/cbor/docs/0001-scope.md) is a
 specification and a ledger of what other parsers do; whether to build a parser is left open. The specification is
 written, its [theorems](formats/cbor/docs/0002-theorems.md) are proven, and a proven checker runs it. It is
 [compared](formats/cbor/fuzz/README.md) with five other parsers, two of them verified, and the
-[ledger](formats/cbor/ledger/README.md) explains every difference. What is left is to record the effort, and what a binary
-format changes in the method.
+[ledger](formats/cbor/ledger/README.md) explains every difference ([effort](formats/cbor/docs/0003-effort.md)).
 
 ## Open decisions
 

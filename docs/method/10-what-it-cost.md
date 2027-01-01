@@ -1,6 +1,6 @@
 # 10. What it cost
 
-These are Pruvo's numbers for three formats, and what can and can't be concluded from them.
+These are Pruvo's numbers for its first three formats, and what can and can't be concluded from them.
 
 ## The effort
 
@@ -37,7 +37,9 @@ records.
   checker and then a fast parser), and XML's count includes everything that was tried and replaced.
 - **What it costs in money or in tokens.** Pruvo didn't record that. Record it from the start if you can.
 - **How long the person's part takes.** That wasn't measured either, and it is likely to be the limit.
-- **What a harder format costs.** YAML, which has 211 grammar rules and depends on indentation, is next.
+- **What other kinds of format cost.** They have records of their own: [YAML](../../formats/yaml/docs/0003-effort.md), whose
+  grammar depends on indentation, [HTML](../../formats/html/docs/0003-effort.md), which is an algorithm, and
+  [CBOR](../../formats/cbor/docs/0003-effort.md), which is binary and has a specification and no parser.
 
 ## Speed came last, with the proofs in place
 

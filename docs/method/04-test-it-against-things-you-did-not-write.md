@@ -5,7 +5,7 @@ misunderstandings. The useful evidence comes from elsewhere.
 
 ## Make the specification runnable
 
-You can only test what runs. There are two ways to get there:
+You can only test what runs. There are three ways to get there:
 
 - **XML:** a simple checker, proven equal to the specification, ran the tests before the real parser
   existed.
@@ -14,8 +14,12 @@ You can only test what runs. There are two ways to get there:
   on the official suite before the parser was written
   ([TOML's record 0002, section 5](../../formats/toml/docs/0002-theorems.md)).
 
+- **CBOR:** a simple checker, proven equal to the specification, and no parser at all. It is enough to test
+  the specification and to check other people's parsers.
+
 The first costs much more, but it tells you about the specification before you build on it. The
-second is reasonable when the parser follows within days.
+second is reasonable when the parser follows within days. The third fits when good parsers exist already and what is
+missing is a precise account of the standard.
 
 ## Run the official suite
 
@@ -56,6 +60,18 @@ fault that opens [chapter 1](01-the-specification-is-the-weak-point.md).
 Check that the fuzzer itself can fail. Three faults were put into the JSON parser on purpose and four
 into TOML's. Each was found and reduced ([JSON fuzzing](../../formats/json/fuzz/README.md),
 [TOML fuzzing](../../formats/toml/fuzz/README.md)).
+
+**In a binary format, build the inputs as trees.** Random bytes mostly end too early or claim a length that isn't there. CBOR's
+fuzzer makes trees of items, with a choice of encoding for each, and turns them into bytes. It explains a
+difference the same way: it reads the input as a tree, takes the suspected cause out, and checks that the two then agree
+([CBOR fuzzing](../../formats/cbor/fuzz/README.md)).
+
+One of four faults planted in CBOR's checker was missed at first: it took two tags with different numbers for the same map key. Random
+keys were never that close to each other. The generator now makes keys that differ in one place, and finds the fault. Wherever
+a rule compares two things, generate pairs that are equal, and pairs that are almost equal.
+
+If a parser with proofs of its own exists, compare with it too. A difference then means that two specifications
+disagree. CBOR had two, and they differ from Pruvo's only in what they leave out.
 
 ## What testing did not find
 
