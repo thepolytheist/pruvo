@@ -33,7 +33,8 @@ PARTS = [
     ("HTML spec, trusted", ["formats/html/spec/src/*.rs"]),
     ("HTML spec, interp", ["formats/html/spec/src/interp/**/*.rs"]),
     ("HTML parser", ["formats/html/parser/src/**/*.rs"]),
-    ("CBOR spec, trusted", ["formats/cbor/spec/src/*.rs"]),
+    ("CBOR spec, trusted", ["formats/cbor/spec/src/[!a]*.rs"]),
+    ("CBOR spec, Appendix C's pseudocode", ["formats/cbor/spec/src/appendix_c.rs"]),
     ("CBOR spec, interp", ["formats/cbor/spec/src/interp/**/*.rs"]),
 ]
 ITEM = re.compile(

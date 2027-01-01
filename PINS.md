@@ -191,6 +191,21 @@ against the commits. Cargo and npm check the others against the lock files in
 | parse5 (npm) | `8.1.1` | `sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==` | https://registry.npmjs.org/parse5/-/parse5-8.1.1.tgz |
 | entities (npm), which parse5 needs | `9.0.0` | `sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==` | https://registry.npmjs.org/entities/-/entities-9.0.0.tgz |
 
+## CBOR reference parsers
+
+What CBOR's spec is compared with (`formats/cbor/fuzz/`), fetched and built by `scripts/fetch-cbor-refs.sh` into
+`formats/cbor/fuzz/build/` (not committed). Git checks EverCBOR against the commit, Cargo and Go check Vest, ciborium
+and fxamacker/cbor against the `Cargo.lock` and `go.sum` in `formats/cbor/fuzz/refs/`, and pip checks cbor2.
+
+| Item | Version | Commit or checksum | Source |
+|---|---|---|---|
+| Vest (crate `vest_lib`) | `0.2.4` | `77ae65527f8b709ca27f4a2c6e5779902be187255ee0749c0d36fe86fb5f14d0` | https://crates.io/crates/vest_lib |
+| EverCBOR, in EverParse | `master` when pinned | `8182c92886b412254384253abd3841022df7ef92` | https://github.com/project-everest/everparse |
+| ciborium | `0.2.2` | `42e69ffd6f0917f5c029256a24d0161db17cea3997d185db0d35926308770f0e` | https://crates.io/crates/ciborium |
+| fxamacker/cbor | `v2.10.0` | `h1:HVF3T5vYwLqO81ebPirWEPNv2SMrUMD3HLnKgEr6uWE=` | https://github.com/fxamacker/cbor |
+| cbor2, wheel for CPython 3.13 on x86_64 Linux | `6.4.0` | `86c3736becd312964da45702a13690677e0eae0a1f5422c7a358a564461abe74` | https://pypi.org/project/cbor2/6.4.0/ |
+| cbor2, source | `6.4.0` | `40201870aff8f1e75cff17d5ea28c3aad48bc2c593ccbb1efb2870d7951af919` | https://pypi.org/project/cbor2/6.4.0/ |
+
 ## lxml demo
 
 Built from source by `scripts/lxml-demo.sh` (decision 0024, item 6) under `target/lxml-demo/`,

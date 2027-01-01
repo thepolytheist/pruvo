@@ -280,6 +280,28 @@ fn toml_reference_parsers_match_pins() {
     assert!(row("BurntSushi/toml").contains(&format!("| `{version}` | `{hash}` |")));
 }
 
+/// The Vest, ciborium and fxamacker/cbor drivers (`formats/cbor/fuzz/refs/`, outside the workspace) lock
+/// what PINS.md records.
+#[test]
+fn cbor_reference_parsers_match_pins() {
+    let pins = pins();
+    let row = |name: &str| pin_rows(&pins, name).concat();
+    let lock = read("formats/cbor/fuzz/refs/rust/Cargo.lock");
+    for (krate, item) in [("vest_lib", "Vest"), ("ciborium", "ciborium")] {
+        let (_, version, checksum) = *locked_crates(&lock)
+            .iter()
+            .find(|(name, ..)| *name == krate)
+            .expect("the crate in the driver's Cargo.lock");
+        assert!(row(item).contains(&format!("| `{version}` | `{checksum}` |")));
+    }
+    let sum = read("formats/cbor/fuzz/refs/fxamacker/go.sum");
+    let line = sum.lines().next().expect("go.sum has a line");
+    let [_, version, hash] = line.split(' ').collect::<Vec<_>>()[..] else {
+        panic!("unexpected line in go.sum: {line}");
+    };
+    assert!(row("fxamacker/cbor").contains(&format!("| `{version}` | `{hash}` |")));
+}
+
 /// The saphyr, eemeli/yaml and js-yaml drivers (`formats/yaml/fuzz/refs/`) lock what PINS.md records.
 #[test]
 fn yaml_reference_parsers_match_pins() {

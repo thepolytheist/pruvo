@@ -1,9 +1,9 @@
 # Checking a parser from outside
 
 Someone asks whether a parser keeps to its standard, or whether a claim like "100% compliant" holds.
-Pruvo has a parser proven to follow its written spec, a fuzzer and a ledger of known differences for the
+Pruvo has a parser or checker proven to follow its written spec, a fuzzer and a ledger of known differences for the
 format, so the question takes minutes. This is how to answer it the same way each time. It works for
-TOML and JSON.
+TOML, JSON and CBOR.
 
 | Check | Verdict |
 |---|---|
@@ -13,12 +13,12 @@ TOML and JSON.
 ## The steps
 
 1. **Write down the claim** in the parser's own words, with its version and the version of the standard
-   it is about. Pruvo's are TOML 1.1.0 and RFC 8259. A claim about another version can't be checked here.
+   it is about. Pruvo's are TOML 1.1.0, RFC 8259 and RFC 8949. A claim about another version can't be checked here.
 2. **Find or write a driver** ([below](#the-driver)). Test what users install, not only the source.
 3. **Run the check.** It takes about a minute or two.
 
    ```bash
-   scripts/fetch-toml-test.sh            # for JSON, scripts/fetch-jsontestsuite.sh
+   scripts/fetch-toml-test.sh            # for JSON, scripts/fetch-jsontestsuite.sh; CBOR needs none
    python3 scripts/check-outside-parser.py toml --name tomli --version 2.5.0 \
        --claim '"100% spec compliant"' --source https://github.com/hukkin/tomli \
        --out docs/parser-checks/tomli-2.5.0.md -- python3 formats/toml/fuzz/refs/pytomli.py
@@ -62,8 +62,12 @@ A driver reads one text per line, in hex, and writes one line for each:
 | Dates and times | `D1979-05-27`, `T07:32:00.5`, and the offset in minutes (`+0`, `-480`) | |
 | Members | sorted by name | in order, repeated names included, or only one for each name |
 
+For CBOR, a value is written as [its fuzzer's README](../../formats/cbor/fuzz/README.md#the-lines) says, and not as in this table.
+The check is of basic validity, §5.3.1 of the RFC, and not of tags' contents or of the deterministic form. A parser may pass duplicate
+keys on, and the report says what it does with them.
+
 The drivers of the [TOML](../../formats/toml/fuzz/README.md) and [JSON](../../formats/json/fuzz/README.md)
-fuzzers are examples in Python, C, C++, Rust and Go. The run finds out by asking which of these forms a
+fuzzers, and [CBOR's](../../formats/cbor/fuzz/README.md), are examples in Python, C, C++, Rust and Go. The run finds out by asking which of these forms a
 driver uses, and the report says what was compared less strictly for it.
 
 The driver must not hide what the parser does: don't catch more than its own errors, and don't correct
