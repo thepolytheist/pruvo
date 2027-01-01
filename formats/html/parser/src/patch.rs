@@ -691,7 +691,6 @@ impl NodesX {
     pub fn remove_between(&mut self, p: usize, i: usize, j: usize) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
-            i >= 1,
         ensures
             final(self).inv(),
             final(self).v() == old(self).v().remove_between(p as nat, i as nat, j as nat),
@@ -741,36 +740,6 @@ impl NodesX {
             lemma_set_children_sized(w.v(), p as nat, t);
         }
         Ghost(3 * s.len() + 2)
-    }
-
-    /// The spec's `clear_range`.
-    #[allow(clippy::len_zero)]
-    pub fn clear_range(&mut self, p: usize, start: usize, end: Option<usize>) -> (c: Ghost<nat>)
-        requires
-            old(self).inv(),
-        ensures
-            final(self).inv(),
-            final(self).v() == clear_range(old(self).v(), p as nat, start as nat, id_view(end)),
-            c@ <= 5 * old(self).v().children(p as nat).len() + 6,
-    {
-        let ghost v = self.v();
-        let ghost s = v.children(p as nat);
-        if p >= self.at.len() {
-            assert(s =~= Seq::empty());
-            return Ghost(1);
-        }
-        assert(v.at[p as int] == node_view(self.at@[p as int]));
-        assert(s =~= ids(self.at@[p as int].children@));
-        if self.at[p].children.len() == 0 {
-            return Ghost(1);
-        }
-        let (i, Ghost(c1)) = find(&self.at[p].children, start);
-        let (j, Ghost(c2)) = match end {
-            Some(end) => find(&self.at[p].children, end),
-            None => (self.at[p].children.len(), Ghost(0)),
-        };
-        let Ghost(c3) = self.remove_between(p, i + 1, j);
-        Ghost(c1 + c2 + c3)
     }
 }
 

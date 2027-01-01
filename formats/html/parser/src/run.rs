@@ -20,16 +20,18 @@ use crate::token::TokX;
 use crate::tokenize::left;
 use crate::tokenize::turn;
 use crate::tree_result::LimitsX;
+#[cfg(verus_only)]
+use crate::tree_theorems::{ends_with, last_selects, next};
 use crate::words::word;
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
 use pruvo_core::interp::machine::{lemma_done, lemma_go};
 #[cfg(verus_only)]
-use pruvo_core::machine::outcome;
+use pruvo_core::machine::{Next, after, outcome};
 use pruvo_html_spec::builder::Builder;
 #[cfg(verus_only)]
-use pruvo_html_spec::document::{Limits, machine, parser_step, take_token};
+use pruvo_html_spec::document::{Limits, Outcome, machine, parser_step, take_token};
 #[cfg(verus_only)]
 use pruvo_html_spec::interp::bounds::{calls, handed_size, kept, purse, waiting};
 #[cfg(verus_only)]
@@ -42,6 +44,8 @@ use pruvo_html_spec::interp::stack::*;
 use pruvo_html_spec::interp::total::rank;
 #[cfg(verus_only)]
 use pruvo_html_spec::interp::whole::*;
+#[cfg(verus_only)]
+use pruvo_html_spec::select::Selects;
 use pruvo_html_spec::tokenizer::Token;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::{Tokenizer, characters};
@@ -57,6 +61,35 @@ pub open spec fn whole(k: Tok, b: Bld, q: Seq<Token>) -> Builder {
     Builder { tokenizer: Tokenizer { emitted: q, ..k.v() }, ..b.v() }
 }
 
+/// The machine goes on from `v` to `w`, and so has the same end.
+pub open spec fn leads(x: Seq<u32>, l: Limits, v: Builder, w: Builder) -> bool {
+    &&& outcome(machine(x, l), v) == outcome(machine(x, l), w)
+    &&& forall|s: Selects| #[trigger] ends_with(x, l, w, s) ==> ends_with(x, l, v, s)
+}
+
+/// The machine ends from `v`, with the tree builder `c`, for the reason `h`.
+pub open spec fn stops(x: Seq<u32>, l: Limits, v: Builder, h: Halt, c: Builder) -> bool {
+    &&& outcome(machine(x, l), v) == Some(halt_view(h, c, l))
+    &&& ends_with(x, l, v, last_selects(l, c))
+}
+
+proof fn lemma_leads(x: Seq<u32>, l: Limits, u: Builder, v: Builder, w: Builder)
+    requires
+        leads(x, l, u, v),
+    ensures
+        leads(x, l, v, w) ==> leads(x, l, u, w),
+        forall|h: Halt, c: Builder| #[trigger] stops(x, l, v, h, c) ==> stops(x, l, u, h, c),
+        leads(x, l, v, v),
+{
+    hide(ends_with);
+}
+
+proof fn lemma_leads_self(x: Seq<u32>, l: Limits, v: Builder)
+    ensures
+        leads(x, l, v, v),
+{
+}
+
 /// What holds between two tokens.
 pub open spec fn going(x: Seq<u32>, l: Limits, k: Tok, b: Bld, q: Seq<Token>) -> bool {
     &&& k.inv()
@@ -70,7 +103,7 @@ pub open spec fn going(x: Seq<u32>, l: Limits, k: Tok, b: Bld, q: Seq<Token>) ->
 
 /// The parser goes on from `v` to `w`, no further from the end.
 pub open spec fn went(x: Seq<u32>, l: Limits, v: Builder, w: Builder) -> bool {
-    &&& outcome(machine(x, l), v) == outcome(machine(x, l), w)
+    &&& leads(x, l, v, w)
     &&& w.tokenizer.pos == v.tokenizer.pos
     &&& rank(w.tokenizer.state, w.tokenizer.next(x)) <= rank(v.tokenizer.state, v.tokenizer.next(x))
     &&& ended(v) ==> ended(w)
@@ -80,7 +113,7 @@ pub open spec fn went(x: Seq<u32>, l: Limits, v: Builder, w: Builder) -> bool {
 /// goes on.
 pub open spec fn fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>) -> bool {
     match r {
-        Some(h) => outcome(machine(x, l), whole(k0, b0, q0)) == Some(halt_view(h, whole(k, b, seq![]))) && b.inv() && halts(
+        Some(h) => stops(x, l, whole(k0, b0, q0), h, whole(k, b, seq![])) && b.inv() && halts(
             b.v(),
             l,
         ) == Some(h),
@@ -113,16 +146,27 @@ proof fn lemma_step(x: Seq<u32>, l: Limits, b: Builder, c: Builder)
         },
     ensures
         match halts(c, l) {
-            Some(h) => outcome(machine(x, l), b) == Some(halt_view(h, c)),
-            None => outcome(machine(x, l), b) == outcome(machine(x, l), c) && !c.stopped,
+            Some(h) => stops(x, l, b, h, c),
+            None => leads(x, l, b, c) && !c.stopped,
         },
 {
     hide(tokens::turn);
     hide(take_token);
+    hide(document::the_end);
     let m = machine(x, l);
     lemma_go(m, b);
     lemma_done(m, b);
     assert(m(b) == parser_step(x, l, b));
+    assert(c == next(x, b));
+    if let Next::Go(_) = m(b) {
+        assert forall|s: Selects| #[trigger] ends_with(x, l, c, s) implies ends_with(x, l, b, s) by {
+            let n = choose|n: nat|
+                (#[trigger] after(m, c, n) matches Next::Go(u) && !(m(u) is Go) && s == last_selects(l, next(x, u)));
+            assert(after(m, b, n + 1) == after(m, c, n));
+        }
+    } else {
+        assert(after(m, b, 0) == Next::<Builder, Outcome>::Go(b));
+    }
 }
 
 /// The head is not open "after head", which may put it on the stack again.
@@ -435,7 +479,7 @@ proof fn lemma_turned(x: Seq<u32>, l: Limits, v: Builder, w: Builder, n: Builder
         !w.stopped,
     ensures
         match halts(n, l) {
-            Some(h) => outcome(machine(x, l), v) == Some(halt_view(h, n)),
+            Some(h) => stops(x, l, v, h, n),
             None => holds(x, n) && went(x, l, v, n) && nearer(x, n, w) && !n.stopped,
         },
         n.tokenizer.pos == w.tokenizer.pos,
@@ -447,6 +491,7 @@ proof fn lemma_turned(x: Seq<u32>, l: Limits, v: Builder, w: Builder, n: Builder
     hide(closer);
     lemma_builder_step(x, w);
     lemma_step(x, l, w, n);
+    lemma_leads(x, l, v, w, n);
     lemma_same_place(x, w);
 }
 
@@ -471,10 +516,15 @@ proof fn lemma_same_place(x: Seq<u32>, w: Builder)
 }
 
 /// Which tokens wait does not matter once the parser stops.
-proof fn lemma_halt(h: Halt, k: Tok, b: Bld, q: Seq<Token>)
+proof fn lemma_halt(x: Seq<u32>, l: Limits, h: Halt, k: Tok, b: Bld, q: Seq<Token>)
     ensures
-        halt_view(h, whole(k, b, q)) == halt_view(h, whole(k, b, seq![])),
+        forall|v: Builder| #[trigger] stops(x, l, v, h, whole(k, b, q)) ==> stops(x, l, v, h, whole(k, b, seq![])),
 {
+    hide(document::the_end);
+    hide(ends_with);
+    hide(outcome);
+    pruvo_html_spec::interp::ending::lemma_the_end_apart(whole(k, b, q), whole(k, b, seq![]));
+    pruvo_html_spec::interp::ending::lemma_the_end_apart(whole(k, b, seq![]), whole(k, b, q));
 }
 
 /// What one turn of `feed` leaves of the bill. `v` is where `feed` started, with a token of the size `z`.
@@ -526,7 +576,8 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
     hide(Tok::ready);
     hide(Tok::v);
     hide(Tok::psi);
-    hide(outcome);
+    hide(leads);
+    hide(stops);
     hide(ended);
     hide(take_token);
     hide(rank);
@@ -545,6 +596,7 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
     let ghost v0 = whole(*old(k), *old(b), seq![t0] + q@);
     proof {
         lemma_token_sizes(t0);
+        lemma_leads_self(x@, lim, v0);
     }
     loop
         invariant
@@ -586,7 +638,7 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
         let h = b.halts(l);
         if let Some(h) = h {
             proof {
-                lemma_halt(h, *k, *b, u);
+                lemma_halt(x@, lim, h, *k, *b, u);
             }
             return Some(h);
         }
@@ -631,6 +683,9 @@ proof fn lemma_fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k1:
     hide(rank);
     hide(ended);
     hide(bill);
+    hide(leads);
+    hide(stops);
+    lemma_leads(x, l, whole(k0, b0, q0), whole(k1, b1, q1), whole(k, b, q));
 }
 
 /// One turn of a loop, counted.
@@ -911,7 +966,8 @@ proof fn lemma_round(x: Seq<u32>, l: Limits, v: Builder, n: Builder, z: Builder)
         }),
 {
     hide(rank);
-    hide(outcome);
+    hide(leads);
+    hide(stops);
 }
 
 proof fn lemma_not_ended(x: Seq<u32>, v: Builder)
@@ -948,7 +1004,8 @@ proof fn lemma_left_after(x: Seq<u32>, l: Limits, v: Builder, n: Builder, z: Bui
         left(x, z.tokenizer) + 1 <= left(x, v.tokenizer),
 {
     hide(rank);
-    hide(outcome);
+    hide(leads);
+    hide(stops);
     hide(left);
     lemma_left(x, v.tokenizer, n.tokenizer, z.tokenizer);
 }
@@ -972,13 +1029,14 @@ proof fn lemma_stepped(x: Seq<u32>, l: Limits, v: Builder, n: Builder)
     ensures
         holds(x, n),
         pruvo_html_spec::interp::total::advances(x, v.tokenizer, n.tokenizer),
-        outcome(machine(x, l), v) == outcome(machine(x, l), n),
+        leads(x, l, v, n),
 {
     hide(holds);
     hide(nearer);
     hide(take_token);
     hide(tokens::turn);
-    hide(outcome);
+    hide(leads);
+    hide(stops);
     lemma_not_ended(x, v);
     pruvo_html_spec::interp::total::lemma_turn(x, v.tokenizer);
     lemma_tokenizer_step(x, v);
@@ -995,12 +1053,12 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
     ensures
         final(b).inv(),
         ({
-            let m = machine(x@, limits_view(*l));
+            let lim = limits_view(*l);
             let v = whole(*old(k), *old(b), seq![]);
             let z = whole(*final(k), *final(b), seq![]);
             match r {
                 Some(h) => {
-                    &&& outcome(m, v) == Some(halt_view(h, z))
+                    &&& stops(x@, lim, v, h, z)
                     &&& halts(final(b).v(), limits_view(*l)) == Some(h)
                     &&& final(b).used() <= bill(x@, *old(b), v)
                     &&& reached_by(x@, limits_view(*l), final(b).v())
@@ -1009,7 +1067,7 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
                     let (t, u) = (v.tokenizer, z.tokenizer);
                     &&& bill(x@, *final(b), z) <= bill(x@, *old(b), v)
                     &&& left(x@, u) + 1 <= left(x@, t)
-                    &&& outcome(m, v) == outcome(m, z)
+                    &&& leads(x@, lim, v, z)
                     &&& final(k).ready()
                     &&& going(x@, limits_view(*l), *final(k), *final(b), seq![])
                     &&& t.pos < u.pos <= x.len() || (u.pos == t.pos && rank(u.state, u.next(x@)) < rank(
@@ -1028,7 +1086,8 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
     hide(reached_by);
     hide(holds);
     hide(ended);
-    hide(outcome);
+    hide(leads);
+    hide(stops);
     hide(Tok::inv);
     hide(Tok::ready);
     hide(Tok::v);
@@ -1060,6 +1119,7 @@ fn round(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (r: Option<Halt>)
             lemma_not_done(x@, lim, n, z);
             lemma_left_after(x@, lim, v, n, z);
         }
+        lemma_leads(x@, lim, v, n, whole(*k, *b, seq![]));
     }
     r
 }
@@ -1072,18 +1132,24 @@ proof fn lemma_first_halt(x: Seq<u32>, l: Limits, v: Builder, h: Halt)
         !v.stopped,
         halts(v, l) == Some(h),
     ensures
-        outcome(machine(x, l), v) == Some(halt_view(h, v)),
+        stops(x, l, v, h, v),
 {
     hide(holds);
     hide(nearer);
     hide(take_token);
     hide(tokens::turn);
+    hide(leads);
     hide(outcome);
+    hide(ends_with);
+    hide(document::the_end);
     let n = Builder { tokenizer: tokens::turn(x, v.tokenizer), ..v };
     lemma_not_ended(x, v);
     pruvo_html_spec::interp::total::lemma_turn(x, v.tokenizer);
     lemma_tokenizer_step(x, v);
     lemma_step(x, l, v, n);
+    assert(halts(n, l) == Some(h));
+    assert(stops(x, l, v, h, n));
+    assert(h is Limit);
 }
 
 proof fn lemma_left_least(x: Seq<u32>, t: Tokenizer)
@@ -1136,9 +1202,7 @@ pub(crate) fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
         final(b).used() <= bill(x@, *old(b), whole(*old(k), *old(b), seq![])),
         reached_by(x@, limits_view(*l), final(b).v()),
         final(k).cost@ <= old(k).psi() + STEP_C * (left(x@, old(k).v()) + 1),
-        outcome(machine(x@, limits_view(*l)), whole(*old(k), *old(b), seq![])) == Some(
-            halt_view(h, whole(*final(k), *final(b), seq![])),
-        ),
+        stops(x@, limits_view(*l), whole(*old(k), *old(b), seq![]), h, whole(*final(k), *final(b), seq![])),
 {
     hide(Tok::psi);
     hide(left);
@@ -1148,7 +1212,8 @@ pub(crate) fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
     hide(machine);
     hide(holds);
     hide(ended);
-    hide(outcome);
+    hide(leads);
+    hide(stops);
     hide(Tok::v);
     hide(Tok::inv);
     hide(Tok::ready);
@@ -1158,7 +1223,6 @@ pub(crate) fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
         lemma_ready_inv(*k);
     }
     let ghost lim = limits_view(*l);
-    let ghost m = machine(x@, lim);
     let ghost first = whole(*k, *b, seq![]);
     let ghost paid = old(k).psi() + STEP_C * (left(x@, old(k).v()) + 1);
     if let Some(h) = b.halts(l) {
@@ -1173,17 +1237,17 @@ pub(crate) fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
     proof {
         lemma_ready_in(*k, x@, first);
         lemma_ready_inv(*k);
+        lemma_leads_self(x@, lim, first);
     }
     loop
         invariant
             x@.len() <= usize::MAX / 2,
             lim == limits_view(*l),
-            m == machine(x@, lim),
             first == whole(*old(k), *old(b), seq![]),
             k.ready(),
             going(x@, lim, *k, *b, seq![]),
             k.v().pos <= x@.len(),
-            outcome(m, first) == outcome(m, whole(*k, *b, seq![])),
+            leads(x@, lim, first, whole(*k, *b, seq![])),
             bill(x@, *b, whole(*k, *b, seq![])) <= bill(x@, *old(b), first),
             k.psi() + STEP_C * (left(x@, k.v()) + 1) <= paid,
             paid == old(k).psi() + STEP_C * (left(x@, old(k).v()) + 1),
@@ -1192,11 +1256,13 @@ pub(crate) fn run(x: &[u32], l: &LimitsX, k: &mut Tok, b: &mut Bld) -> (h: Halt)
         proof {
             lemma_left_least(x@, k.v());
         }
+        let ghost v = whole(*k, *b, seq![]);
         let h = round(x, l, k, b);
         let ghost before = *k;
         proof {
             k.cost@ = k.cost@ + 1;
             lemma_one_more(before, *k);
+            lemma_leads(x@, lim, first, v, whole(*k, *b, seq![]));
         }
         if let Some(h) = h {
             return h;

@@ -97,13 +97,13 @@ fn start_frameset(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),
     ensures
-        did(*old(b), *final(b), body::start_frameset(old(b).v(), tag_view(*tag)), 6),
+        did(*old(b), *final(b), body::start_frameset(old(b).v(), tag_view(*tag)), 8),
 {
     let second = body_is_second(b);
     b.error(Kind::UnexpectedStartTag);
     if second && b.frameset_ok() {
         let id = b.opened(1);
-        b.remove_node(id);
+        b.detach(id);
         b.pop_to(1);
         b.insert_html(tag);
         b.switch(Mode::InFrameset);

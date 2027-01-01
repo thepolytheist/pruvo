@@ -57,7 +57,7 @@ fn foreign_start_tag(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),
     ensures
-        did(*old(b), *final(b), foreign::foreign_start_tag(old(b).v(), tag_view(*tag)), tag_size(tag_view(*tag)) + 2int),
+        did(*old(b), *final(b), foreign::foreign_start_tag(old(b).v(), tag_view(*tag)), tag_size(tag_view(*tag)) + 3int),
 {
     let ns = match b.current_namespace() {
         None => {
@@ -129,6 +129,13 @@ fn foreign_end_tag(b: &mut Bld, t: &TokX, tag: &TagX, k: Known)
     }
 }
 
+proof fn lemma_mode_work(b: pruvo_html_spec::builder::Builder, t: Token)
+    ensures
+        mode_work(b, t) >= 440,
+{
+}
+
+#[verifier::rlimit(40)]
 pub fn in_foreign_content(b: &mut Bld, t: &TokX, k: Known)
     requires
         known(t.v(), k),
@@ -141,7 +148,12 @@ pub fn in_foreign_content(b: &mut Bld, t: &TokX, k: Known)
     hide(foreign::foreign_start_tag);
     hide(foreign::foreign_end_tag);
     hide(foreign::breaks_out);
+    hide(mode_work);
+    hide(crate::quirks::doctype_size);
     only_compose!();
+    proof {
+        lemma_mode_work(b.v(), t.v());
+    }
     match t {
         TokX::Character(c) => {
             if *c == 0 {

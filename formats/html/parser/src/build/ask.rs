@@ -198,7 +198,7 @@ impl Bld {
     {
         proof {
             let (k, u) = (tag_size(tag_view(*tag)), self.unit());
-            assert(10000 * k <= 20000 * (k * u)) by (nonlinear_arith)
+            assert(10000 * k <= 100000 * (k * u)) by (nonlinear_arith)
                 requires
                     k >= 1,
                     u >= 1,
@@ -483,11 +483,13 @@ impl Bld {
     proof fn lemma_adjusted(self)
         requires
             self.shaped(),
+            self.aside@.len() == 0,
         ensures
             self.v().adjusted_current() matches Some(e) ==> attributes_size(e.attributes) < self.unit(),
     {
         reveal(context_size);
         if self.open@.len() > 0 {
+            assert(self.v().open.last() == self.open@.last() as nat);
             self.lemma_attributes(self.open@.last());
         }
     }
@@ -514,7 +516,7 @@ impl Bld {
         }
         proof {
             let u = self.unit();
-            assert(3 * n + 1 <= 20000 * ((n + 1) * u)) by (nonlinear_arith)
+            assert(3 * n + 1 <= 100000 * ((n + 1) * u)) by (nonlinear_arith)
                 requires
                     u >= 1,
                     n >= 0,
@@ -540,7 +542,7 @@ impl Bld {
         self.quirks = q;
         proof {
             let (k, u) = (doctype_size(doctype_view(*d)) + 1, self.unit());
-            assert(70 * (k + 2) <= 20000 * (k * u)) by (nonlinear_arith)
+            assert(70 * (k + 2) <= 100000 * (k * u)) by (nonlinear_arith)
                 requires
                     k >= 1,
                     u >= 1,

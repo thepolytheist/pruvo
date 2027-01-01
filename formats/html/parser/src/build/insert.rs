@@ -4,7 +4,11 @@ use super::*;
 #[cfg(verus_only)]
 use crate::patch::{lemma_marked_new, lemma_marked_same, name_at, name_in, patch_view};
 #[cfg(verus_only)]
-use pruvo_html_spec::tree::{place_in, position};
+use pruvo_html_spec::interp::kin::*;
+#[cfg(verus_only)]
+use pruvo_html_spec::select::Selects;
+#[cfg(verus_only)]
+use pruvo_html_spec::tree::{place_in, position, value};
 
 verus! {
 
@@ -111,6 +115,28 @@ fn is_wrong_namespace(e: &ElementX, xlink: bool) -> (r: (bool, Ghost<nat>))
     (false, Ghost(cost + 1))
 }
 
+/// Among the attributes is "selected".
+#[allow(clippy::ptr_arg)]
+pub(super) fn starts_selected(a: &Vec<NodeAttributeX>) -> (r: (bool, Ghost<nat>))
+    ensures
+        r.0 == (value(attributes_view(a@), "selected") is Some),
+        r.1@ <= attributes_size(attributes_view(a@)) + 40,
+{
+    proof {
+        reveal_strlit("selected");
+    }
+    let (w, Ghost(c)) = word("selected");
+    let (i, Ghost(d)) = find_value(a, &w);
+    (i.is_some(), Ghost(c + d))
+}
+
+pub(super) proof fn lemma_one_name(t: &'static str, name: Seq<u32>)
+    ensures
+        names(seq![t]).contains(name) == (name == str(t)),
+{
+    assert(names(seq![t])[0] == str(t));
+}
+
 /// Element sizes do not depend on the contents of a template.
 proof fn lemma_new_size(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAttribute>)
     ensures
@@ -119,35 +145,146 @@ proof fn lemma_new_size(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAt
 }
 
 impl Bld {
-    /// The flags of new nodes.
-    pub(super) fn flag_new(&mut self, k: usize)
+    /// The flags of new nodes, where `selected` is the first one's.
+    pub(super) fn flag_new(&mut self, k: usize, selected: bool)
         requires
             1 <= k <= 2,
+            exists|n: nat| old(self).selects.inv(n),
         ensures
             final(self).opened@.len() <= usize::MAX,
             final(self).listed@.len() <= usize::MAX,
-            *final(self) == (Bld { opened: final(self).opened, listed: final(self).listed, ..*old(self) }),
+            *final(self) == (Bld {
+                opened: final(self).opened,
+                listed: final(self).listed,
+                selects: final(self).selects,
+                ..*old(self)
+            }),
             final(self).opened@ == old(self).opened@ + Seq::new(k as nat, |i: int| false),
             final(self).listed@ == old(self).listed@ + Seq::new(k as nat, |i: int| false),
+            forall|n: nat| old(self).selects.inv(n) ==> final(self).selects.inv(n + k as nat),
+            final(self).selects.turns == old(self).selects.turns,
+            final(self).selects.v() == (Selects {
+                selected: if selected {
+                    old(self).selects.v().selected.insert(old(self).selects.selected@.len())
+                } else {
+                    old(self).selects.v().selected
+                },
+                ..old(self).selects.v()
+            }),
     {
         self.opened.push(false);
         self.listed.push(false);
+        self.selects.grow(selected);
         if k == 2 {
             self.opened.push(false);
             self.listed.push(false);
+            proof {
+                let n = choose|n: nat| old(self).selects.inv(n);
+                assert(self.selects.inv(n + 1));
+            }
+            self.selects.grow(false);
         }
         let _ = (self.opened.len(), self.listed.len());
         assert(self.opened@ =~= old(self).opened@ + Seq::new(k as nat, |i: int| false));
         assert(self.listed@ =~= old(self).listed@ + Seq::new(k as nat, |i: int| false));
     }
 
-    /// Nodes were added at the end, and nothing else about elements changed.
-    proof fn lemma_grown(a: Bld, b: Bld, k: nat)
+    /// The tree changed, and what goes with it, and `k` nodes are new.
+    pub(super) proof fn lemma_tree(a: Bld, b: Bld, k: nat)
         requires
             a.shaped(),
-            b == (Bld { nodes: b.nodes, opened: b.opened, listed: b.listed, markers: b.markers, ..a }),
+            b == (Bld {
+                nodes: b.nodes,
+                opened: b.opened,
+                listed: b.listed,
+                markers: b.markers,
+                selects: b.selects,
+                cost: b.cost,
+                ..a
+            }),
             b.nodes.inv(),
+            forest(b.nodes.v()),
+            b.selects.inv(b.nodes.at@.len()),
             marked(b.nodes.v(), b.markers@),
+            brief(b.nodes.v(), b.ops@),
+            b.opened@.len() <= usize::MAX,
+            b.listed@.len() <= usize::MAX,
+            b.nodes.at@.len() == a.nodes.at@.len() + k,
+            b.nodes.full@ >= a.nodes.full@,
+            b.opened@ == a.opened@ + Seq::new(k, |i: int| false),
+            b.listed@ == a.listed@ + Seq::new(k, |i: int| false),
+            forall|i: int|
+                0 <= i < b.nodes.at@.len() ==> (#[trigger] b.nodes.v().at[i]).children.len() <= b.nodes.full@ + b.ops@,
+            forall|id: nat|
+                id < a.nodes.at@.len() ==> match a.nodes.v().element(id) {
+                    Some(e) => #[trigger] b.nodes.v().element(id) matches Some(f) && f.name == e.name,
+                    None => true,
+                },
+        ensures
+            b.shaped(),
+            b.unit() >= a.unit(),
+    {
+        let more = Seq::new(k, |i: int| false);
+        lemma_flag_grow(a.opened@, a.stack(), more);
+        lemma_flag_grow(a.listed@, elements(a.formatting@), more);
+        assert forall|i: int| 0 <= i < b.nodes.at@.len() implies (#[trigger] b.nodes.at@[i]).children@.len()
+            <= b.nodes.full@ + b.ops@ by {
+            assert(b.nodes.v().at[i] == node_view(b.nodes.at@[i]));
+            assert(b.nodes.v().at[i].children.len() == b.nodes.at@[i].children@.len());
+        }
+        let l = elements(a.formatting@);
+        assert forall|j: int| 0 <= j < l.len() implies simple_at(b.nodes.v(), #[trigger] l[j] as nat) by {
+            assert(simple_at(a.nodes.v(), l[j] as nat));
+            assert(b.nodes.v().element(l[j] as nat) is Some);
+        }
+    }
+
+    /// What a larger tree adds to what may be spent.
+    pub(super) proof fn lemma_credit(a: Bld, b: Bld)
+        requires
+            a.unit() <= b.unit(),
+            a.ops@ == b.ops@,
+            a.selects.turns@ == b.selects.turns@,
+        ensures
+            b.credit() + b.cost@ >= a.credit() + a.cost@,
+            a.cost == b.cost && a.priced() ==> b.priced(),
+            a.ops@ + a.selects.turns@ >= 1 ==> b.credit() + b.cost@ >= a.credit() + a.cost@ + WORK_C * (b.unit() - a.unit()),
+            b.credit() + b.cost@ == a.credit() + a.cost@ + WORK_C * ((a.ops@ + a.selects.turns@) * (b.unit() - a.unit())),
+    {
+        let (o, t) = (a.ops@ as int, a.selects.turns@ as int);
+        let (u, d) = (a.unit() as int, b.unit() - a.unit());
+        assert((o + t) * (u + d) == (o + t) * u + (o + t) * d) by (nonlinear_arith);
+        assert((o + t) * d >= 0) by (nonlinear_arith)
+            requires
+                o + t >= 0,
+                d >= 0,
+        ;
+        if o + t >= 1 {
+            assert((o + t) * d >= d) by (nonlinear_arith)
+                requires
+                    o + t >= 1,
+                    d >= 0,
+            ;
+        }
+    }
+
+    /// Nodes were added at the end, and nothing else about elements changed.
+    pub(super) proof fn lemma_grown(a: Bld, b: Bld, k: nat)
+        requires
+            a.shaped(),
+            b == (Bld {
+                nodes: b.nodes,
+                opened: b.opened,
+                listed: b.listed,
+                markers: b.markers,
+                selects: b.selects,
+                ..a
+            }),
+            b.nodes.inv(),
+            b.selects.inv(b.nodes.at@.len()),
+            b.selects.turns == a.selects.turns,
+            marked(b.nodes.v(), b.markers@),
+            brief(b.nodes.v(), b.ops@),
             b.opened@.len() <= usize::MAX,
             b.listed@.len() <= usize::MAX,
             1 <= k <= 2,
@@ -158,52 +295,64 @@ impl Bld {
             forall|i: int|
                 0 <= i < a.nodes.at@.len() ==> #[trigger] b.nodes.v().at[i] == a.nodes.v().at[i],
             forall|i: int|
-                a.nodes.at@.len() <= i < b.nodes.at@.len() ==> (#[trigger] b.nodes.v().at[i]).children.len() == 0,
+                a.nodes.at@.len() <= i < b.nodes.at@.len() ==> (#[trigger] b.nodes.v().at[i]).children.len() == 0
+                    && b.nodes.v().at[i].parent is None && (b.nodes.v().at[i].data matches NodeData::Element(e) ==> (
+                e.content matches Some(c) ==> c < b.nodes.at@.len())),
         ensures
             b.shaped(),
             roomy(b),
             a.priced() ==> b.priced(),
+            b.credit() >= a.credit(),
+            b.credit() == a.credit() + WORK_C * ((a.ops@ + a.selects.turns@) * (b.unit() - a.unit())),
+            a.ops@ + a.selects.turns@ >= 1 ==> b.credit() >= a.credit() + WORK_C * (b.unit() - a.unit()),
             b.unit() >= a.unit() + 1,
+            b.unit() - a.unit() == b.nodes.full@ - a.nodes.full@,
+            grew(a, b),
     {
-        let more = Seq::new(k, |i: int| false);
-        lemma_flag_grow(a.opened@, a.open@, more);
-        lemma_flag_grow(a.listed@, elements(a.formatting@), more);
-        assert forall|i: int| 0 <= i < b.nodes.at@.len() implies (#[trigger] b.nodes.at@[i]).children@.len()
-            < b.nodes.full@ + b.ops@ by {
-            assert(b.nodes.v().at[i] == node_view(b.nodes.at@[i]));
-            assert(b.nodes.v().at[i].children.len() == b.nodes.at@[i].children@.len());
+        lemma_forest_grown(a.nodes.v(), b.nodes.v());
+        assert forall|i: int| 0 <= i < b.nodes.at@.len() implies (#[trigger] b.nodes.v().at[i]).children.len() < b.nodes.full@
+            + b.ops@ by {
             if i < a.nodes.at@.len() {
                 assert(a.nodes.v().at[i] == node_view(a.nodes.at@[i]));
                 assert(a.nodes.v().at[i].children.len() == a.nodes.at@[i].children@.len());
                 assert(a.nodes.at@[i].children@.len() <= a.nodes.full@ + a.ops@);
             }
         }
-        let l = elements(a.formatting@);
-        assert forall|j: int| 0 <= j < l.len() implies simple_at(b.nodes.v(), #[trigger] l[j] as nat) by {
-            assert(simple_at(a.nodes.v(), l[j] as nat));
-            assert(b.nodes.v().at[l[j] as int] == a.nodes.v().at[l[j] as int]);
+        assert forall|i: int| 0 <= i < b.nodes.at@.len() implies (#[trigger] b.nodes.at@[i]).children@.len()
+            < b.nodes.full@ + b.ops@ by {
+            assert(b.nodes.v().at[i] == node_view(b.nodes.at@[i]));
+            assert(b.nodes.v().at[i].children.len() == b.nodes.at@[i].children@.len());
         }
-        assert(a.ops@ * a.unit() <= b.ops@ * b.unit()) by (nonlinear_arith)
-            requires
-                a.unit() <= b.unit(),
-                a.ops@ == b.ops@,
-                0 <= a.ops@,
-        ;
-        assert(20000 * (a.ops@ * a.unit()) <= 20000 * (b.ops@ * b.unit()));
+        assert forall|x: nat| x < a.nodes.at@.len() implies #[trigger] b.nodes.v().element(x) == a.nodes.v().element(x) by {
+            assert(b.nodes.v().at[x as int] == a.nodes.v().at[x as int]);
+        }
+        Bld::lemma_tree(a, b, k);
+        Bld::lemma_credit(a, b);
     }
 
     /// A new node that is not an element. `marker` is for a marker that a template can look for.
     #[allow(unused_variables)]
     pub(super) fn new_node(&mut self, data: NodeDataX, marker: Option<MarkerX>) -> (c: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             match marker {
                 Some(x) => name_in(data_view(data)) == Some(x.name@) && x.id as nat == old(self).nodes.at@.len()
                     && x.name@.len() < data_size(data_view(data)),
                 None => name_in(data_view(data)) is None,
             },
+            !(data_view(data) is Element),
+            data_view(data) matches NodeData::ProcessingInstruction { data, .. } ==> data.len() <= old(self).ops@,
         ensures
-            did(*old(self), *final(self), Builder { nodes: old(self).v().nodes.create(data_view(data)), ..old(self).v() }, 0),
+            done(*old(self), *final(self), Builder { nodes: old(self).v().nodes.create(data_view(data)), ..old(self).v() }, 0),
+            treed(*old(self), *final(self)),
+            old(self).ops@ + old(self).selects.turns@ >= 1 ==> final(self).credit() >= old(self).credit() + WORK_C * data_size(
+                data_view(data),
+            ),
+            final(self).selects.turns == old(self).selects.turns,
+            final(self).credit() == old(self).credit() + WORK_C * ((old(self).ops@ + old(self).selects.turns@) * data_size(
+                data_view(data),
+            )),
+            final(self).nodes.at@.len() == old(self).nodes.at@.len() + 1,
             roomy(*final(self)),
             final(self).unit() == old(self).unit() + data_size(data_view(data)),
             final(self).ops == old(self).ops,
@@ -212,44 +361,86 @@ impl Bld {
         proof {
             lemma_marked_new(self.nodes.v(), data_view(data), self.markers@, marker);
         }
+        let ghost n = self.nodes.at@.len();
+        let ghost d = data_view(data);
         let c = self.nodes.create(data);
-        self.flag_new(1);
+        assert(self.selects.inv(n));
+        self.flag_new(1, false);
         if let Some(x) = marker {
             self.markers.push(x);
         }
         proof {
+            let (a, b) = (old(self).nodes.v(), self.nodes.v());
+            assert forall|i: nat| #[trigger] instruction_at(b, i) <= self.ops@ by {
+                assert(instruction_at(a, i) <= self.ops@);
+                if i < a.at.len() {
+                    assert(b.at[i as int] == a.at[i as int]);
+                } else if i == a.at.len() {
+                    assert(b.at[i as int].data == d);
+                }
+            }
             Bld::lemma_grown(*old(self), *self, 1);
         }
         Ghost(c@ + 3)
     }
 
-    /// A new element, without its errors.
-    fn new_element_node(&mut self, x: ElementX, template: bool) -> (c: Ghost<nat>)
+    /// A new element, without its errors. `selected` says that it is an `option` that starts selected.
+    pub(super) fn new_element_node(&mut self, x: ElementX, template: bool, selected: bool) -> (c: Ghost<nat>)
         requires
-            old(self).inv(),
-            x.content is None,
-            template == (x.namespace == Namespace::Html && x.name@ == str("template")),
+            old(self).apart(),
+            template ==> x.content is None,
+            x.content matches Some(c) ==> c < old(self).nodes.at@.len(),
         ensures
-            did(
-                *old(self),
-                *final(self),
+            final(self).v() == ({
+                let v = old(self).v();
+                let id = v.nodes.at.len();
+                let e = Element {
+                    content: if template {
+                        Some(id + 1)
+                    } else {
+                        id_view(x.content)
+                    },
+                    ..element_view(x)
+                };
+                let n = v.nodes.create(NodeData::Element(e));
                 Builder {
-                    nodes: final(self).nodes.v(),
-                    ..old(self).v()
-                },
-                0,
-            ),
-            final(self).nodes.v() == old(self).v().create_element(x.namespace, x.name@, attributes_view(x.attributes@)).nodes,
+                    nodes: if template {
+                        n.create(NodeData::Fragment { host: id })
+                    } else {
+                        n
+                    },
+                    selects: if selected {
+                        Selects { selected: v.selects.selected.insert(id), ..v.selects }
+                    } else {
+                        v.selects
+                    },
+                    ..v
+                }
+            }),
+            treed(*old(self), *final(self)),
             roomy(*final(self)),
+            old(self).ops@ + old(self).selects.turns@ >= 1 ==> final(self).credit() >= old(self).credit() + WORK_C * element_size(
+                x.name@,
+                attributes_view(x.attributes@),
+            ),
             final(self).unit() >= old(self).unit() + element_size(x.name@, attributes_view(x.attributes@)),
+            final(self).unit() - old(self).unit() == final(self).v().nodes.size - old(self).v().nodes.size,
             final(self).v().nodes.at.len() > old(self).v().nodes.at.len(),
-            final(self).open == old(self).open,
-            final(self).formatting == old(self).formatting,
-            final(self).ops == old(self).ops,
+            final(self).selects.turns == old(self).selects.turns,
             c@ <= element_size(x.name@, attributes_view(x.attributes@)) + 4,
     {
         let ghost v = self.nodes.v();
-        let ghost e = new_element(self.v(), x.namespace, x.name@, attributes_view(x.attributes@));
+        let ghost id = v.at.len();
+        let ghost e = Element {
+            content: if template {
+                Some(id + 1)
+            } else {
+                id_view(x.content)
+            },
+            ..element_view(x)
+        };
+        let ghost ops = self.ops@;
+        let ghost n = self.nodes.at@.len();
         let k = if template {
             2
         } else {
@@ -260,17 +451,25 @@ impl Bld {
         } else {
             self.nodes.create(NodeDataX::Element(x))
         };
-        self.flag_new(k);
+        assert(self.selects.inv(n));
+        self.flag_new(k, selected);
         proof {
-            assert(element_view(x) == Element { content: None, ..e });
-            assert(self.nodes.v() == if template {
-                v.create(NodeData::Element(e)).create(NodeData::Fragment { host: v.at.len() })
-            } else {
-                v.create(NodeData::Element(e))
-            });
             let d = NodeData::Element(e);
+            let f = NodeData::Fragment { host: id };
+            assert(self.nodes.v() == if template {
+                v.create(d).create(f)
+            } else {
+                v.create(d)
+            });
             lemma_marked_new(v, d, self.markers@, None);
-            lemma_marked_new(v.create(d), NodeData::Fragment { host: v.at.len() }, self.markers@, None);
+            lemma_marked_new(v.create(d), f, self.markers@, None);
+            assert forall|i: nat| #[trigger] instruction_at(self.nodes.v(), i) <= ops by {
+                assert(instruction_at(v, i) <= ops);
+                if i < id {
+                    assert(self.nodes.v().at[i as int] == v.at[i as int]);
+                }
+            }
+            lemma_create_sized(v, d);
             Bld::lemma_grown(*old(self), *self, k as nat);
         }
         Ghost(c + 1)
@@ -279,9 +478,9 @@ impl Bld {
     /// An error, without counting its step.
     fn note(&mut self, b: bool, kind: Kind)
         requires
-            old(self).inv(),
+            old(self).apart(),
         ensures
-            did(*old(self), *final(self), old(self).v().error_if(b, kind), 0),
+            done(*old(self), *final(self), old(self).v().error_if(b, kind), 0),
             *final(self) == (Bld { errors: final(self).errors, ..*old(self) }),
     {
         if b {
@@ -293,26 +492,37 @@ impl Bld {
     #[allow(clippy::match_like_matches_macro)]
     pub(super) fn new_element(&mut self, namespace: Namespace, name: Vec<u32>, attributes: Vec<NodeAttributeX>) -> (c: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
         ensures
-            did(*old(self), *final(self), old(self).v().create_element(namespace, name@, attributes_view(attributes@)), 0),
+            done(*old(self), *final(self), old(self).v().create_element(namespace, name@, attributes_view(attributes@)), 0),
             roomy(*final(self)),
+            grew(*old(self), *final(self)),
             final(self).unit() >= old(self).unit() + element_size(name@, attributes_view(attributes@)),
             final(self).v().nodes.at.len() > old(self).v().nodes.at.len(),
             final(self).open == old(self).open,
             final(self).formatting == old(self).formatting,
             final(self).ops == old(self).ops,
-            c@ <= 8 * element_size(name@, attributes_view(attributes@)) + 30,
+            c@ <= 12 * element_size(name@, attributes_view(attributes@)) + 60,
     {
+        let ghost v = self.v();
         let ghost a = attributes_view(attributes@);
         let ghost e = new_element(self.v(), namespace, name@, a);
         let (t, Ghost(c0)) = is(&name, "template");
+        let (o, Ghost(c4)) = is(&name, "option");
         proof {
             reveal_strlit("template");
+            reveal_strlit("option");
+            lemma_one_name("option", name@);
         }
-        let template = t && match namespace {
+        let html = match namespace {
             Namespace::Html => true,
             _ => false,
+        };
+        let template = t && html;
+        let (selected, Ghost(c5)) = if o && html {
+            starts_selected(&attributes)
+        } else {
+            (false, Ghost(0))
         };
         let x = ElementX { namespace, name, attributes, content: None };
         proof {
@@ -321,10 +531,11 @@ impl Bld {
         }
         let (w1, Ghost(c1)) = is_wrong_namespace(&x, false);
         let (w2, Ghost(c2)) = is_wrong_namespace(&x, true);
-        let Ghost(c3) = self.new_element_node(x, template);
+        let Ghost(c3) = self.new_element_node(x, template, selected);
+        assert(self.v().selects == v.selects.created(e, v.nodes.at.len()));
         self.note(w1, Kind::WrongNamespace);
         self.note(w2, Kind::WrongNamespace);
-        Ghost(c0 + c1 + c2 + c3 + 2)
+        Ghost(c0 + c1 + c2 + c3 + c4 + c5 + 2)
     }
 
     /// Which children the nodes have after `insert` or `remove`.
@@ -332,6 +543,7 @@ impl Bld {
         requires
             a.shaped(),
             b.nodes.inv(),
+            forest(b.nodes.v()),
             b == (Bld { nodes: b.nodes, ..a }),
             b.nodes.at@.len() == a.nodes.at@.len(),
             b.nodes.full@ == a.nodes.full@,
@@ -343,40 +555,56 @@ impl Bld {
         ensures
             b.shaped(),
             a.priced() ==> b.priced(),
+            b.credit() == a.credit(),
             b.unit() == a.unit(),
+            grew(a, b),
     {
-        assert forall|i: int| 0 <= i < b.nodes.at@.len() implies (#[trigger] b.nodes.at@[i]).children@.len()
-            <= b.nodes.full@ + b.ops@ by {
-            assert(b.nodes.v().at[i] == node_view(b.nodes.at@[i]));
-            assert(b.nodes.v().at[i].children.len() == b.nodes.at@[i].children@.len());
-        }
-        assert forall|i: nat| #[trigger] name_at(b.nodes.v(), i) == name_at(a.nodes.v(), i) by {
-            if i < a.nodes.at@.len() {
-                assert(b.nodes.v().at[i as int].data == a.nodes.v().at[i as int].data);
+        let (n, m) = (a.nodes.v(), b.nodes.v());
+        assert forall|i: nat| #[trigger] name_at(m, i) == name_at(n, i) by {
+            if i < n.at.len() {
+                assert(m.at[i as int].data == n.at[i as int].data);
             }
         }
-        lemma_marked_same(a.nodes.v(), b.nodes.v(), a.markers@);
-        let l = elements(a.formatting@);
-        assert forall|j: int| 0 <= j < l.len() implies simple_at(b.nodes.v(), #[trigger] l[j] as nat) by {
-            assert(simple_at(a.nodes.v(), l[j] as nat));
-            assert(b.nodes.v().at[l[j] as int].data == a.nodes.v().at[l[j] as int].data);
+        lemma_marked_same(n, m, a.markers@);
+        assert forall|i: nat| #[trigger] instruction_at(m, i) <= b.ops@ by {
+            assert(instruction_at(n, i) <= a.ops@);
+            if i < n.at.len() {
+                assert(m.at[i as int].data == n.at[i as int].data);
+            }
         }
+        assert forall|x: nat| #[trigger] m.element(x) == n.element(x) by {
+            if x < n.at.len() {
+                assert(m.at[x as int].data == n.at[x as int].data);
+            }
+        }
+        assert(a.opened@ =~= a.opened@ + Seq::new(0, |i: int| false));
+        assert(a.listed@ =~= a.listed@ + Seq::new(0, |i: int| false));
+        assert(a.opened.len() <= usize::MAX && a.listed.len() <= usize::MAX);
+        Bld::lemma_tree(a, b, 0);
     }
 
-    /// Puts the node `id` at `l`.
+    /// Puts the node `id`, which has no parent, at `l`.
     pub(super) fn link(&mut self, id: usize, l: LocationX) -> (c: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             roomy(*old(self)),
+            id < old(self).nodes.at@.len(),
+            l.parent < old(self).nodes.at@.len(),
+            old(self).nodes.v().parent(id as nat) is None,
+            !(old(self).nodes.v().at[id as int].data is Fragment),
+            !inside(old(self).nodes.v(), l.parent as nat, id as nat),
         ensures
-            did(
+            done(
                 *old(self),
                 *final(self),
                 Builder { nodes: old(self).v().nodes.insert(id as nat, location_view(l)), ..old(self).v() },
                 0,
             ),
             *final(self) == (Bld { nodes: final(self).nodes, ..*old(self) }),
+            treed(*old(self), *final(self)),
             final(self).unit() == old(self).unit(),
+            final(self).credit() == old(self).credit(),
+            final(self).nodes.at@.len() == old(self).nodes.at@.len(),
             c@ <= 2 * old(self).unit() + 3,
             l.before is None ==> c@ <= 2,
     {
@@ -384,6 +612,7 @@ impl Bld {
         proof {
             self.lemma_unit();
             lemma_insert_sized(v, id as nat, location_view(l));
+            lemma_forest_insert(v, id as nat, location_view(l));
             assert forall|i: int| 0 <= i < v.at.len() implies {
                 &&& (#[trigger] v.insert(id as nat, location_view(l)).at[i]).children.len() <= self.nodes.full@ + self.ops@
                 &&& v.insert(id as nat, location_view(l)).at[i].data == v.at[i].data
@@ -499,6 +728,31 @@ impl Bld {
         }
     }
 
+    /// The place is at a node.
+    pub(super) proof fn lemma_place(self, target: nat)
+        requires
+            self.shaped(),
+            self.aside@.len() == 0,
+            target < self.nodes.at@.len(),
+        ensures
+            self.v().place_for(target) matches Some(l) ==> l.parent < self.nodes.at@.len(),
+    {
+        let (v, n) = (self.v(), self.nodes.v());
+        assert forall|i: int| 0 <= i < v.open.len() implies #[trigger] v.open[i] < n.at.len() by {
+            assert(self.open@[i] < self.opened@.len());
+        }
+        assert forall|t: nat, b: Option<nat>| t < n.at.len() implies (#[trigger] v.inside_of(t, b) matches Some(l) ==> l.parent
+            < n.at.len()) by {
+            lemma_family(n, t);
+            lemma_patch_target(self, t);
+        }
+        if let Some(i) = v.last_open(v.open.len(), names(seq!["template", "table"])) {
+            lemma_last_open_at(v, v.open.len(), names(seq!["template", "table"]));
+            let last = v.open[i as int];
+            lemma_family(n, last);
+        }
+    }
+
     /// The same, where the current node is.
     #[allow(clippy::len_zero)]
     pub(super) fn find_here(&self) -> (r: (Option<LocationX>, Ghost<nat>))
@@ -521,11 +775,15 @@ impl Bld {
         }
     }
 
-    /// The spec's `insert_element`.
+    /// The spec's `insert_element`, for a new element.
     pub(super) fn link_element(&mut self, id: usize, l: Option<LocationX>) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
             roomy(*old(self)),
+            old(self).nodes.v().element(id as nat) is Some,
+            old(self).nodes.v().parent(id as nat) is None,
+            old(self).nodes.v().children(id as nat).len() == 0,
+            l matches Some(l) ==> l.parent < old(self).nodes.at@.len() && l.parent != id,
         ensures
             did(
                 *old(self),
@@ -539,12 +797,8 @@ impl Bld {
                 ),
                 0,
             ),
-            final(self).open == old(self).open,
-            final(self).formatting == old(self).formatting,
-            final(self).ops == old(self).ops,
-            final(self).unit() == old(self).unit(),
-            final(self).v().nodes.at.len() == old(self).v().nodes.at.len(),
-            c@ <= 2010 * old(self).unit() + 3000,
+            treed(Bld { broken: final(self).broken, ..*old(self) }, *final(self)),
+            c@ <= 30_000 * old(self).unit() + 3000,
             l matches Some(l) && l.before is None && simple_at(old(self).v().nodes, l.parent as nat) && simple_at(
                 old(self).v().nodes,
                 id as nat,
@@ -561,22 +815,14 @@ impl Bld {
             self.lemma_unit();
             lemma_simple(self.v().nodes, id as nat);
             assert(self.v().nodes.children(l.parent as nat).len() + 1 <= self.unit());
+            lemma_leaf(self.nodes.v(), l.parent as nat, id as nat, self.nodes.v().at.len());
         }
         let (b, Ghost(c)) = self.nodes.full_document(l.parent);
         if b {
             return Ghost(c);
         }
-        let (s, Ghost(d)) = self.nodes.is_html(id, &Set::Words(words!["selectedcontent"]));
-        let (i, Ghost(e)) = if s {
-            self.nodes.inside(l.parent, &Set::Words(words!["select"]))
-        } else {
-            (false, Ghost(0))
-        };
-        let Ghost(f) = self.link(id, l);
-        if i {
-            self.unsupported = Some(Unsupported::SelectedContent);
-        }
-        Ghost(c + d + e + f)
+        let Ghost(f) = self.insert_node(id, l);
+        Ghost(c + f)
     }
 
     /// The spec's `insert`, without counting its steps.
@@ -589,12 +835,15 @@ impl Bld {
             final(self).formatting == old(self).formatting,
             final(self).ops == old(self).ops,
             final(self).open@ == old(self).open@.push(old(self).nodes.at@.len() as usize),
+            final(self).nodes.v().element(old(self).nodes.at@.len()) == Some(
+                new_element(old(self).v(), namespace, name@, attributes_view(attributes@)),
+            ),
             old(self).nodes.at@.len() <= usize::MAX,
             simple(name@) ==> near(*final(self), name@),
-            c@ <= 8 * element_size(name@, attributes_view(attributes@)) + if near(*old(self), name@) {
+            c@ <= 12 * element_size(name@, attributes_view(attributes@)) + if near(*old(self), name@) {
                 7000
             } else {
-                4100 * final(self).unit() + 12000
+                33_000 * final(self).unit() + 12000
             },
     {
         let ghost v = self.v();
@@ -612,13 +861,16 @@ impl Bld {
                 assert(w.v().nodes.at[p as int] == v.nodes.at[p as int]);
             }
         }
+        proof {
+            let p = old(self).open@;
+            if p.len() > 0 {
+                assert(p.last() < old(self).opened@.len());
+                old(self).lemma_place(p.last() as nat);
+            }
+        }
         let Ghost(e) = self.link_element(id, l);
         proof {
             old(self).lemma_fresh();
-            lemma_insert_keeps(w.v(), id as nat, match l {
-                Some(l) => Some(location_view(l)),
-                None => None,
-            });
         }
         self.push(id);
         Ghost(c + d + e)
@@ -636,7 +888,7 @@ impl Bld {
         let n = self.v().nodes.at.len();
         if s.contains(n) {
             let i = s.index_of(n);
-            assert(self.open@[i] < self.opened@.len());
+            assert(self.stack()[i] < self.opened@.len());
         }
         assert forall|x: usize| x as nat >= self.nodes.at@.len() implies !(#[trigger] elements(self.formatting@).contains(x)) by {
             let l = elements(self.formatting@);
@@ -670,7 +922,7 @@ pub(super) proof fn lemma_place_in(s: Seq<nat>, x: Option<nat>)
     }
 }
 
-proof fn lemma_position_in(s: Seq<nat>, n: nat, x: nat)
+pub(super) proof fn lemma_position_in(s: Seq<nat>, n: nat, x: nat)
     requires
         n <= s.len(),
     ensures
@@ -683,11 +935,58 @@ proof fn lemma_position_in(s: Seq<nat>, n: nat, x: nat)
     }
 }
 
-/// `insert_element` leaves what the elements are.
-proof fn lemma_insert_keeps(b: Builder, id: nat, l: Option<Location>)
+/// Nothing is in a node without children but itself.
+pub(super) proof fn lemma_leaf(n: Nodes, y: nat, x: nat, f: nat)
+    requires
+        forest(n),
+        n.children(x).len() == 0,
     ensures
-        forall|x: nat| #[trigger] b.insert_element(id, l).nodes.element(x) == b.nodes.element(x),
+        inside_from(n, y, x, f) ==> y == x,
+    decreases f,
 {
+    if let Some(p) = n.parent(y) {
+        if f > 0 {
+            lemma_leaf(n, p, x, (f - 1) as nat);
+        }
+        lemma_family(n, y);
+    }
+}
+
+proof fn lemma_last_open_at(b: Builder, n: nat, set: Seq<Seq<u32>>)
+    ensures
+        b.last_open(n, set) matches Some(i) ==> i < n && i < b.open.len(),
+    decreases n,
+{
+    if n > 0 && n <= b.open.len() {
+        lemma_last_open_at(b, (n - 1) as nat, set);
+    }
+}
+
+/// What patches the tree has its target there.
+proof fn lemma_patch_target(b: Bld, id: nat)
+    requires
+        b.shaped(),
+    ensures
+        b.v().patch(id) matches Some(p) ==> p.target < b.nodes.at@.len(),
+{
+    lemma_patch_in(b.v().patches, b.v().patches.len(), id);
+    if let Some(p) = b.v().patch(id) {
+        let k = choose|k: int| 0 <= k < b.v().patches.len() && #[trigger] b.v().patches[k] == p;
+        assert(b.v().patches[k] == patch_view(b.patches@[k]));
+    }
+}
+
+proof fn lemma_patch_in(s: Seq<pruvo_html_spec::builder::Patch>, n: nat, id: nat)
+    requires
+        n <= s.len(),
+    ensures
+        pruvo_html_spec::builder::patch_of(s, n, id) matches Some(p) ==> exists|k: int| 0 <= k < s.len() && #[trigger] s[k] == p,
+    decreases n,
+{
+    if n > 0 {
+        lemma_patch_in(s, (n - 1) as nat, id);
+        assert(s[n - 1] == s[n - 1]);
+    }
 }
 
 /// A simple element is none of these.
@@ -696,15 +995,15 @@ pub(super) proof fn lemma_simple(n: Nodes, id: nat)
         simple_at(n, id) ==> {
             &&& !n.is_html(id, names(seq!["table", "tbody", "tfoot", "thead", "tr"]))
             &&& !n.is_html(id, names(seq!["template"]))
-            &&& !n.is_html(id, names(seq!["selectedcontent"]))
+            &&& !n.is_html(id, names(seq!["option", "selectedcontent"]))
         },
 {
-    let all = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+    let all = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent", "option", "select"];
     let a = names(all);
     let (x, y, z) = (
         names(seq!["table", "tbody", "tfoot", "thead", "tr"]),
         names(seq!["template"]),
-        names(seq!["selectedcontent"]),
+        names(seq!["option", "selectedcontent"]),
     );
     if let Some(e) = n.element(id) {
         if x.contains(e.name) {
@@ -715,19 +1014,10 @@ pub(super) proof fn lemma_simple(n: Nodes, id: nat)
             assert(a[5] == y[0]);
         }
         if z.contains(e.name) {
-            assert(a[6] == z[0]);
+            let i = z.index_of(e.name);
+            assert(a[7] == z[0] && a[6] == z[1]);
         }
     }
-}
-
-/// The node that `insert` made, and pushed.
-pub(super) proof fn lemma_inserted(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAttribute>)
-    ensures
-        b.insert(ns, name, a).nodes.element(b.nodes.at.len()) == Some(new_element(b, ns, name, a)),
-{
-    let c = b.create_element(ns, name, a);
-    assert(c.nodes.element(b.nodes.at.len()) == Some(new_element(b, ns, name, a)));
-    lemma_insert_keeps(c, b.nodes.at.len(), b.place());
 }
 
 /// `remove` changes no data, and no node has more children after it.

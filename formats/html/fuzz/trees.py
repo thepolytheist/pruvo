@@ -34,7 +34,7 @@ button caption center code col colgroup dd desc details dialog dir div dl dt em 
 font footer foreignObject form frame frameset h1 h2 h6 head header hgroup hr html i iframe image img input isindex keygen
 li
 link listing main malignmark marquee math menu meta mglyph mi mn mo ms mtext nav nobr noembed noframes noscript
-object ol optgroup option p param plaintext pre rb rp rt rtc ruby s script search section select small source span
+object ol optgroup option p param plaintext pre rb rp rt rtc ruby s script search section select selectedcontent small source span
 strike strong style sub summary sup svg table tbody td template textarea tfoot th thead title tr track tt u ul
 var wbr xmp sarcasm""".split()
 CONTEXTS = [f"html:{x}" for x in ELEMENTS if x not in ("desc", "foreignObject", "mi", "mo", "mn", "ms", "mtext")] + [
@@ -52,6 +52,7 @@ GROUPS = [
     ("form input table template", 5),
     ("select option optgroup hr", 5),
     ("select option button p", 5),
+    ("select option button selectedcontent", 5),
     ("html head body p", 5),
     ("head title script template", 5),
     ("frameset frame noframes html", 5),
@@ -156,6 +157,10 @@ LEDGER = [
     ("0037", ("html5ever", "validator.nu"), lambda start, x: (re.sub("^tree (?:svg|math):[^ ]*", "tree html:div", start), x)),
     ("0038", ("validator.nu",), without("math|svg", "x-y")),
     ("0032", ("validator.nu",), text(r"(?<=>)[^<]*", lambda m: re.sub(r"[ \t\n\f\r]", "", m[0]))),
+    ("0046", ("html5ever", "validator.nu", "parse5"), without("selectedcontent", "x-y")),
+    ("0048", ("lexbor",), lambda start, x: (start, x + "</option></select>")),
+    ("0047", ("lexbor",), text(r"(?is)<selectedcontent(?=.*<selectedcontent)", "<x-y")),
+    ("0047", ("lexbor",), without("script|frame|iframe|embed|object", "x-y")),
     ("0039", ("validator.nu",), without("a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u", "x-y")),
 ]
 

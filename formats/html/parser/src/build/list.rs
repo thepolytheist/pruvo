@@ -217,7 +217,6 @@ impl Bld {
         proof {
             self.lemma_fresh();
             lemma_html_size(tag_view(*tag).attributes);
-            super::insert::lemma_inserted(self.v(), Namespace::Html, tag.name@, a);
         }
         self.insert_html(tag);
         assert(self.nodes.v().element(id as nat) == Some(e));
@@ -240,7 +239,7 @@ impl Bld {
         proof {
             self.lemma_unit();
             let u = self.unit();
-            assert(c + self.formatting@.len() + 1 <= 20000 * (w * u)) by (nonlinear_arith)
+            assert(c + self.formatting@.len() + 1 <= 100000 * (w * u)) by (nonlinear_arith)
                 requires
                     c <= 6 * (w * u),
                     self.formatting@.len() + 1 <= u,
@@ -311,14 +310,14 @@ impl Bld {
     /// The entry `i`, for the element `x`, is for the new element `y` from now on.
     pub(super) fn replace_entry(&mut self, i: usize, x: usize, y: usize)
         requires
-            old(self).inv(),
+            old(self).apart(),
             i < old(self).formatting@.len(),
             old(self).formatting@[i as int] == EntryX::Element(x),
             y < old(self).nodes.at@.len(),
             simple_at(old(self).nodes.v(), y as nat),
             !elements(old(self).formatting@).contains(y),
         ensures
-            did(
+            done(
                 *old(self),
                 *final(self),
                 Builder { formatting: old(self).v().formatting.update(i as int, Entry::Element(y as nat)), ..old(self).v() },
@@ -414,7 +413,7 @@ impl Bld {
             r.1@ <= 7100 * (final(self).unit() - old(self).unit()) + if old(self).homely() {
                 0
             } else {
-                4100 * final(self).unit() + 12000
+                33_000 * final(self).unit() + 12000
             },
     {
         let ghost b = self.v();
@@ -474,7 +473,7 @@ impl Bld {
                 v.reconstruct() == self.v().reopen((n - i) as nat),
                 i > settled ==> self.homely(),
                 i == settled ==> cost == 0,
-                cost <= 7101 * (self.unit() - start.unit()) + 4100 * self.unit() + 12001,
+                cost <= 7101 * (self.unit() - start.unit()) + 33_000 * self.unit() + 12001,
             invariant
                 did(start, *self, self.v(), 0),
                 self.unit() >= start.unit(),
@@ -482,7 +481,7 @@ impl Bld {
                 self.v().formatting.len() == n,
                 settled <= i <= n,
             ensures
-                cost <= 7101 * (self.unit() - start.unit()) + 4100 * self.unit() + 12002,
+                cost <= 7101 * (self.unit() - start.unit()) + 33_000 * self.unit() + 12002,
                 v.reconstruct() == self.v(),
             decreases n - i,
         {

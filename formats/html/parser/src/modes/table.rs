@@ -599,7 +599,7 @@ fn close_row(b: &mut Bld)
     requires
         old(b).inv(),
     ensures
-        did(*old(b), *final(b), table::to_table_row(old(b).v()).pop_the("tr").switch(Mode::InTableBody), 2),
+        did(*old(b), *final(b), table::to_table_row(old(b).v()).pop_the("tr").switch(Mode::InTableBody), 4),
 {
     to_table_row(b);
     b.pop_the(words!["tr"]);
@@ -624,7 +624,7 @@ fn leave_row(b: &mut Bld, t: &TokX, again: bool)
                     c
                 }
             },
-            4,
+            5,
             t.v(),
         ),
 {

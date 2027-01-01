@@ -73,6 +73,10 @@ fn misc_in_root(b: &mut Bld, t: &TokX)
     ensures
         did(*old(b), *final(b), after::after_body(old(b).v(), t.v()), 1int + token_size(t.v())),
 {
+    hide(pruvo_html_spec::body::in_body);
+    hide(pruvo_html_spec::body::start_html);
+    hide(pruvo_html_spec::builder::Builder::insert_misc);
+    only_compose!();
     if b.depth() > 0 {
         let id = b.opened(0);
         b.insert_misc_in(t, id);

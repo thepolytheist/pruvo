@@ -416,55 +416,6 @@ impl NodesX {
         }
     }
 
-    /// The node `id`, or one above it, is one of the elements `set`.
-    pub fn inside(&self, id: usize, set: &Set) -> (r: (bool, Ghost<nat>))
-        requires
-            set.ok(),
-            set.weight() == 1,
-        ensures
-            r.0 == self.v().inside(id as nat, self.v().at.len(), set.v()),
-            r.1@ <= 2001 * (self.v().at.len() + 1),
-    {
-        let ghost v = self.v();
-        let mut n = self.at.len();
-        let mut x = id;
-        let ghost mut cost: nat = 0;
-        loop
-            invariant
-                n <= self.at@.len(),
-                v == self.v(),
-                set.ok(),
-                set.weight() == 1,
-                v.inside(id as nat, v.at.len(), set.v()) == v.inside(x as nat, n as nat, set.v()),
-                cost <= 2001 * (self.at@.len() - n),
-            decreases n,
-        {
-            let (b, Ghost(c)) = self.is_html(x, set);
-            proof {
-                assert(SET_C * set.weight() == 2000) by (nonlinear_arith)
-                    requires
-                        set.weight() == 1,
-                ;
-                cost = cost + c + 1;
-            }
-            if b {
-                return (true, Ghost(cost));
-            }
-            if n == 0 {
-                return (false, Ghost(cost));
-            }
-            match self.parent(x) {
-                Some(p) => {
-                    x = p;
-                    n -= 1;
-                },
-                None => {
-                    return (false, Ghost(cost));
-                },
-            }
-        }
-    }
-
     // Changing.
 
     /// The size grows by `k`.
@@ -626,6 +577,7 @@ impl NodesX {
         ensures
             final(self).inv(),
             final(self).v() == old(self).v().set_parent(id as nat, id_view(p)),
+            final(self).full == old(self).full,
             final(self).at@.len() == old(self).at@.len(),
             forall|i: int| 0 <= i < old(self).at@.len() ==> (#[trigger] final(self).at@[i]).children == old(self).at@[i].children,
     {
@@ -730,6 +682,49 @@ impl NodesX {
                 Ghost(c + s.len() + 1)
             },
         }
+    }
+
+    /// The nodes `list` get the parent `to`, and are all its children.
+    pub fn adopt(&mut self, list: Vec<usize>, to: usize) -> (c: Ghost<nat>)
+        requires
+            old(self).inv(),
+            to < old(self).at@.len(),
+        ensures
+            final(self).inv(),
+            final(self).v() == old(self).v().set_parents(ids(list@), list@.len(), to as nat).set_children(to as nat, ids(list@)),
+            final(self).at@.len() == old(self).at@.len(),
+            final(self).full == old(self).full,
+            c@ <= list@.len() + 1,
+    {
+        let ghost v = self.v();
+        let ghost s = ids(list@);
+        let mut i: usize = 0;
+        while i < list.len()
+            invariant
+                self.inv(),
+                to < self.at@.len(),
+                self.at@.len() == old(self).at@.len(),
+                self.full == old(self).full,
+                s == ids(list@),
+                i <= s.len(),
+                self.v() == v.set_parents(s, i as nat, to as nat),
+            decreases s.len() - i,
+        {
+            let c = list[i];
+            assert(s[i as int] == c as nat);
+            self.set_parent(c, Some(to));
+            i += 1;
+        }
+        let ghost w = *self;
+        let ghost n = list@.len();
+        assert(w.v().at[to as int] == node_view(w.at@[to as int]));
+        self.at[to].children = list;
+        proof {
+            assert(node_view(self.at@[to as int]).children =~= s);
+            NodesX::lemma_changed(w, *self, to as int, Node { children: s, ..node_view(w.at@[to as int]) });
+            lemma_set_children_sized(w.v(), to as nat, s);
+        }
+        Ghost(n + 1)
     }
 
     /// Gives all children of the node `from` to the node `to`, which has none.
