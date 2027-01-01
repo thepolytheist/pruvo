@@ -314,7 +314,7 @@ impl Bld {
         proof {
             assert(selects.inv(0));
         }
-        selects.grow(false);
+        let Ghost(d) = selects.grow(false);
         let ghost t: Tokenizer = arbitrary();
         let b = Bld {
             nodes,
@@ -346,7 +346,7 @@ impl Bld {
             state: None,
             tokenizer: Ghost(t),
             broken: Ghost(false),
-            cost: Ghost((c + 2) as nat),
+            cost: Ghost((c + d + 2) as nat),
             ops: Ghost(1),
         };
         proof {
@@ -368,6 +368,14 @@ impl Bld {
             lemma_one_node(b.nodes.v());
             assert(brief(b.nodes.v(), b.ops@));
             assert(b.shaped());
+            let u = b.unit() as int;
+            assert(WORK_C * ((1 + b.selects.turns@) * u) >= WORK_C * u) by (nonlinear_arith)
+                requires
+                    u >= 1,
+                    b.selects.turns@ >= 0,
+                    WORK_C == 100_000,
+            ;
+            assert(c + d + 2 <= WORK_C * u);
             assert(b.priced());
         }
         b
