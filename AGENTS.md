@@ -27,6 +27,7 @@ profile check, and differential fuzzing; so have TOML and YAML, but no profile. 
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
+CBOR is proposed as the sixth format ([scope](formats/cbor/docs/0001-scope.md)); it has no code yet.
 
 ## Layout
 

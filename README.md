@@ -68,6 +68,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified parser, differential fuzzing, decision records and ledger |
+| `formats/cbor/` | CBOR (RFC 8949), proposed as the sixth format and the first binary one: its proposed scope, no code yet |
 | `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`), and [checks of outside parsers](docs/parser-checks/README.md) (`parser-checks/`) |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, repository checks, and the check of an outside parser against Pruvo's |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
@@ -156,12 +157,16 @@ features [left for later](formats/html/docs/0006-patch-and-select-scope.md), pat
 specified and proven as well, and `<selectedcontent>` is next
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
+CBOR, a binary format, is proposed as the sixth; its [scope](formats/cbor/docs/0001-scope.md) says what it would add
+to the CBOR parsers that others have already proven.
+
 ## Open decisions
 
 - [x] Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md))
 - [x] Error agreement for v1: exact, the same rule ID as the spec ([decision 0017](formats/xml/docs/0017-phase3-theorems.md))
 - [x] Second format: JSON ([decision 0016](docs/decisions/0016-format-roadmap.md))
 - [x] Third format: TOML 1.1.0, then YAML 1.2.2 ([decision 0016](docs/decisions/0016-format-roadmap.md))
+- [ ] Sixth format: CBOR, [proposed](formats/cbor/docs/0001-scope.md)
 - [x] License: MIT
 
 ## License
