@@ -51,3 +51,7 @@ the standard that needed a choice. The classes and the template are those of
 | [0043](0043.md) | A template that patches the page had no tree; now it has | OUT-OF-SCOPE |
 | [0044](0044.md) | A patch whose template has no end tag: its markers stay | SUITE-BUG |
 | [0045](0045.md) | `shadowrootmode` keeps a template from patching | SUITE-BUG |
+| [0046](0046.md) | A `<selectedcontent>` in a `<select>` had no tree | OUT-OF-SCOPE |
+| [0047](0047.md) | lexbor and Chrome 159 fill `<selectedcontent>` by older rules | IMPL-BUG:lexbor |
+| [0048](0048.md) | lexbor fills a fragment's `<selectedcontent>` only at `</select>` | IMPL-BUG:lexbor |
+| [0049](0049.md) | Chrome 159 chooses an option with `size="0"` | IMPL-BUG:Chrome |

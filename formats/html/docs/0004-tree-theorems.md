@@ -2,6 +2,7 @@
 
 - **Status:** Accepted ([#326](https://github.com/thepolytheist/pruvo/pull/326)). The statements are frozen, and changing one needs a new
   record. The parser is done (section 7), and every statement is proven, the bounds and `trees_ok` in section 8.
+  T4a's size and T4b were changed once, on 2027-01-01, for `<selectedcontent>` ([amendment](#amendment-2027-01-01)).
 - **Date:** 2026-12-31
 
 ## Context
@@ -45,7 +46,8 @@ New modules of `formats/html/spec`, after the tokenizer's:
 - **Patching was refused at first**, with `OUT-OF-SCOPE-PATCH`. Since 2027-01-01 it is specified
   ([record 0006](0006-patch-and-select-scope.md), [ledger 0043](../ledger/0043.md)). The statements below and their
   constants did not change.
-- **`OUT-OF-SCOPE-SELECTEDCONTENT`** is given when the element is inserted, even if no option is chosen later.
+- **`<selectedcontent>` was refused at first** too, with `OUT-OF-SCOPE-SELECTEDCONTENT`. Since 2027-01-01 it is specified
+  ([ledger 0046](../ledger/0046.md)). That changed two statements: see the [amendment](#amendment-2027-01-01).
 - **The size of the tree** counts one for each node, attribute, and character of a name, a value or a text, with
   the nodes outside the tree, because they take memory too.
 - **The limit on nesting** is on how many elements are open at once. A tree can be deeper than that: in
@@ -196,3 +198,29 @@ Most of this is about the spec alone, in new modules of `formats/html/spec/src/i
 ## Consequences
 
 - Fuzzing against the parsers of record 0001 comes next, and the effort record.
+
+## Amendment, 2027-01-01
+
+[Record 0006](0006-patch-and-select-scope.md) added `<selectedcontent>`, which the parser fills with a copy of the chosen
+option. A copy can be much larger than the page, and it can be made again and again. So two statements had to change. The
+others are as they were, for the larger spec, and so is `TREE_SIZE_C`.
+
+| ID | Before | Now |
+|---|---|---|
+| T4a, `t4a_size` | The size is within the caller's limit, and at most `TREE_SIZE_C * (n + 1)^2` | Within the limit, and at most `TREE_SIZE_C * (n + 1)^2 + copied`. `copied` is the size of all copies made. It is 0 unless there is a `<selectedcontent>` among the nodes |
+| T4b, `parse_work` | At most `PARSE_WORK_C * (n + 1) * (n + s + 1)` steps | At most `PARSE_WORK_C * (n + r + 1) * (n + s + 1)`, where `r` is how often the standard's steps for `select`, `option` and `selectedcontent` elements were taken (`Selects::turns`) |
+
+- **Both numbers belong to the spec.** `copied` and `turns` are counted by the spec itself, in `select`, and the theorem is
+  about the run of the spec on the input (`ends_with`). The proof says what they count, and the parser does not report them.
+- **A page with none of the three elements has `r = 0` and `copied = 0`**, so its promise is the old one, but for the
+  constant. For `copied` this is part of T4a. For `r` it follows from the spec's definitions, and is not a theorem.
+- **Why `r` is needed.** When an element leaves the page, or comes into it, the standard looks at each option and
+  `<selectedcontent>` in it, and each of them can make a `<select>` copy. The adoption agency algorithm can move the same
+  options for every end tag. So the number of these steps is not within a constant times the input.
+- **`PARSE_WORK_C` is 379,100,000,000,000**, five times what it was, since one operation may cost 100,000 steps now, and
+  not 20,000. It is as loose as before.
+- **The run of the steps at the end** ("the end", §13.2.7) counts for the work, and for both numbers.
+
+New in `formats/html/spec/src/interp/` are the modules that prove what the copies do: that the nodes stay a tree (`copies`),
+how large they get (`grown_copies`), that the run still ends (`ending`), and that a larger limit changes nothing. The
+parser's part is in `build/select.rs`, `kin.rs` and `cuts.rs`.

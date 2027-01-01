@@ -1,6 +1,6 @@
 # HTML 0006: Scope of patching and `<selectedcontent>`
 
-- **Status:** Accepted (#334). Part 1, patching, is done; [amended](#amendment-2027-01-01) on one point. Carries out "Later scope" of [record 0001](0001-scope.md).
+- **Status:** Accepted (#334). Both parts are done; [amended](#amendment-2027-01-01) on one point. Carries out "Later scope" of [record 0001](0001-scope.md).
 - **Date:** 2027-01-01
 
 ## Context
@@ -166,3 +166,20 @@ none, and the template patches.
 
 The counts in section 8 were taken with the trial script before this was found. The 8 checks of
 `template-for-shadowrootmode-not-attached.html` are not met by the text, and the other pages' results are the same.
+
+### Part 2
+
+**The statements.** T4a changed as section 5 proposed. T4b could not keep its form, for the reason given there: moving many
+options again and again. It counts those moves now. Both are in [record 0004](0004-tree-theorems.md#amendment-2027-01-01).
+
+**The tests of section 9:**
+
+| Check | Result |
+|---|---|
+| Web Platform Tests, trees | 3,898 of 3,904 runs agree. The other 6 need a script |
+| The spec, run as a program, against the parser | The same trees and errors on 226,000 random pages and fragments, of which 64,000 had an `<option>` and a `<selectedcontent>` |
+| Chrome 159, 3,778 random pages and fragments with a `<selectedcontent>` and no option or `<select>` inside one | 59 differ, all where the standard changed after this Chrome ([ledger 0047](../ledger/0047.md)) |
+| Chrome 159, the 112 texts of `parser/tests/selects.tsv` | 15 differ for that reason, one for `size="0"` ([ledger 0049](../ledger/0049.md)), and 10 because it does not patch |
+| Faults put into the parser on purpose | Verus rejected all 29 |
+| Changes of a line of the spec's `select`, by chance | Of 75, 58 change a tree of `selects.tsv`. For 7 of them, texts were added, since only random pages or reading had shown them. The other 17 change only the count of turns, which the proofs fix, or, as far as reading them shows, a case that cannot come up |
+| lexbor, in the campaign of [the fuzzer](../fuzz/README.md#campaigns) and on 12,000 random pages about `<select>` | Every difference explained ([0047](../ledger/0047.md), [0048](../ledger/0048.md)) |

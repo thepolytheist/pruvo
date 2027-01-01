@@ -40,6 +40,26 @@ uses the layer of [decision 0033](../../../docs/decisions/0033-algorithms-as-mac
 ## What it does not show
 
 - **The scope left things out**: scripts, patching with `<template for>` and `<selectedcontent>` ([scope
-  record](0001-scope.md), section 4). Patching came later ([record 0006](0006-patch-and-select-scope.md)).
+  record](0001-scope.md), section 4). Both features came later ([record 0006](0006-patch-and-select-scope.md)).
 - **HTML has one implementation**, like the other formats after XML.
 - **The hours are of agents' work** and include waiting for reviews.
+
+## Amendment, 2027-01-01: what was left out at first
+
+[Record 0006](0006-patch-and-select-scope.md) added both features that the scope had left out, one pull request for each,
+counted as above. Each row is what the part added.
+
+| | Patching (#335) | `<selectedcontent>` |
+|---|---|---|
+| Trusted spec, lines | 487 | 709 |
+| Everything else in the verified crates, lines | 2,642 | 13,418 |
+| of these, in `proof fn`s | 901 | 7,309 |
+| **Lines per trusted spec line** | **5** | **19** |
+
+- **`<selectedcontent>` cost twice as much per line of spec as the tree.** It is a small algorithm, but it can run wherever a
+  node is put into the page, taken out of it or closed. So the proof of nearly every older step had to say what it does to
+  the chosen options and the waiting copies.
+- **A statement that was frozen had to change**, for the first time. A copy can be larger than any fixed power of the input,
+  and the standard can take its steps for options more often than the input is long. Both were seen before the
+  statements were written.
+- **Nothing in the older spec turned out wrong.** The three new ledger entries are about other parsers.
