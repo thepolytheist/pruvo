@@ -1,7 +1,8 @@
-# CBOR 0001: Scope and milestone
+# CBOR 0001: Scope of the specification
 
 - **Status:** Proposed. Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which asks
   each format for a scope record. CBOR is not in that record's order; accepting this one adds it as the sixth format.
+  It covers the specification and its validation. **Whether to build a parser is left open** (section 10).
 - **Date:** 2027-01-01
 
 ## Context
@@ -24,16 +25,20 @@ definite-length CBOR that is not deterministic. cbor_ada proves the
 absence of run-time errors and a round trip. formalize-everything was read only through a summary of its README and a
 search of its source.
 
-**As far as these sources show, none of them has** the following, which is what Pruvo would add:
+**What a specification from Pruvo adds.** Much of it repeats the work above, and that is accepted. As far as these
+sources show, none of them has:
 
-1. **The rule each rejected input breaks**, proven, with a caller's limit kept apart from a rejection.
-2. **A proven bound on the work**, above all for finding duplicate keys. EverCBOR's paper describes two nested
-   loops over the keys. In 2026 .NET fixed a
-   [vulnerability](https://advisories.gitlab.com/nuget/system.formats.cbor/CVE-2026-118747/) where chosen keys made
-   its duplicate check slow.
-3. **A ledger** of where the widely used parsers depart from the RFC, and a check for outside parsers.
+1. **The rule each malformed or invalid input breaks.** They prove whether an input is CBOR, not which
+   rule it breaks.
+2. **A ledger** of where the widely used parsers depart from the RFC, and a check for outside parsers.
 
-It also gives the method a test it has not had: formal specifications written by others, to compare Pruvo's with.
+It also gives the method two tests it has not had: a binary format, and formal specifications written by others to
+compare Pruvo's with.
+
+A proven bound on the work is missing from them too, above all for finding duplicate keys. EverCBOR's paper describes
+two nested loops over the keys, and in 2026 .NET fixed a
+[vulnerability](https://advisories.gitlab.com/nuget/system.formats.cbor/CVE-2026-118747/) where chosen keys made its
+duplicate check slow. But such a bound is about a parser, so it is no reason for the specification.
 
 ## Decision
 
@@ -56,10 +61,9 @@ The RFC separates them (§1.2, §4.2.1), and so does the spec:
 | Valid | Is every text string UTF-8, and does no map have two equal keys? | §5.3.1, §5.6.1 |
 | Deterministic | Is this the one encoding that the core requirements allow? | §4.2.1 |
 
-The parser gives the tree of a well-formed item, as written: the width of each argument, the chunks of a string and
+The outcome for a well-formed item is its tree, as written: the width of each argument, the chunks of a string and
 the order of a map's entries are kept, and so are duplicate keys and ill-formed text. The other two levels are checks
-of that tree. **The documentation leads with a function that does the first two**, because a tree alone does not
-protect a caller from duplicate keys.
+of that tree.
 
 ### 3. Well-formed items
 
@@ -78,9 +82,9 @@ The rule is the one broken first, reading from the left. So `5f 1c` breaks `CBOR
 `CBOR-STRING-CHUNK` although it is cut short too. The depth limit applies only to an item that is well-formed, as for
 JSON.
 
-Appendix F says that only "too little data" can be remedied by adding bytes at the end. The spec turns that into a
-theorem: **the rule is `CBOR-TRUNCATED` exactly when some bytes added at the end give a well-formed item.** A caller
-reading from a network can then trust it to mean "wait for more".
+Appendix F says that only "too little data" can be remedied by adding bytes at the end. That becomes a
+theorem of the spec: **the rule is `CBOR-TRUNCATED` exactly when some bytes added at the end give a well-formed
+item.** So a parser that follows the spec can take it to mean "wait for more".
 
 ### 4. Validity
 
@@ -116,23 +120,23 @@ This is the RFC's core form and adds none of §4.2.2's options. **Deterministic 
 major type. An input is well-formed when some tree writes it. The RFC also gives an algorithm, Appendix C's pseudocode.
 That is transcribed on its own, and the two are proven to accept the same inputs, so a slip in one shows.
 
-There is one implementation, the parser, and these theorems:
+**Proven of the spec**, with no parser:
 
-- T1 to T3: no unsafe code, no panics, termination;
-- T4b: reading is linear in the input. A declared length is never trusted for an allocation, so `9b` and eight `ff`
-  bytes cost nothing. The bound expected is `n · (lg n + 1)²` for finding duplicate keys and `n · (lg n + 1)` for the
-  deterministic form. The exact bounds are fixed with the statements;
-- T5 to T7: for every input, each level gives the spec's outcome: the tree, the rule or the limit;
 - an input has at most one tree, and no well-formed item starts with another;
+- every input has exactly one outcome at each level: the tree, one rule, or the limit;
 - the truncation theorem of section 3;
 - a value has at most one deterministic encoding, floats included.
 
-**The core needs no change.** Its combinators describe text, where what follows does not depend on a length read before.
-The tree's writing function does not use them. UTF-8 decoding (`core/src/utf8.rs`) is reused. Nesting is
-kept on an explicit stack, as in JSON.
+**The checker.** To compare the spec with parsers it has to run. So it gets a checker, as XML's spec has: a small
+program in `formats/cbor/spec/src/interp/`, proven to give the spec's outcome for every input and depth limit, at all
+three levels. It is written to be easy to prove. It has no work bound, compares every two keys of a map, and is
+not offered as a parser.
 
-The layout is that of the other formats: `formats/cbor/spec/` (`pruvo-cbor-spec`), `formats/cbor/parser/`
-(`pruvo-cbor`), `fuzz/`, `docs/` and `ledger/`.
+**The core needs no change.** Its combinators describe text, where what follows does not depend on a length read before.
+The tree's writing function does not use them. UTF-8 decoding (`core/src/utf8.rs`) is reused.
+
+The layout is that of the other formats without `parser/`: `formats/cbor/spec/` (`pruvo-cbor-spec`), `fuzz/`, `docs/`
+and `ledger/`.
 
 ### 7. The trial
 
@@ -145,7 +149,6 @@ The rules were tried as a script before they were written down.
 | Every input of 1 or 2 bytes, and of 3 or 4 bytes from 23 chosen ones (357,800) | The tree and the pseudocode agree on every one |
 | The truncation rule, every input of up to 3 of those bytes | Each of the 2,427 truncated ones can be completed. For the others, no addition of up to 3 bytes tried does it |
 | 10,159 valid items with 4,633 values | No value has two deterministic forms |
-| Duplicate keys, five shapes up to 65,533 items | At most 0.78 · n · lg n steps |
 
 Then nine libraries read the same 12,541 random inputs, half of them well-formed, and a few chosen ones. All had their
 default settings, except that cbor-x gave maps as maps and not as objects:
@@ -170,18 +173,34 @@ run.
 
 1. **The RFC's own examples**, Appendices A and F.1. No larger shared suite was found.
 2. **Every short input**, as in the trial, against the script.
-3. **Differential fuzzing** against at least four of the parsers above, Vest among them, and EverCBOR on inputs
-   without floats. Each is pinned by the pull request that first uses it.
-4. **Mutation checks**: each proof is seen to fail on a parser broken on purpose.
+3. **Differential fuzzing**: the checker and at least four of the parsers above read the same inputs, and each
+   difference in verdict, value or duplicate keys goes in the ledger. Vest is among them, and so is EverCBOR on inputs
+   without floats: a difference from a proven parser means that two formal specifications disagree. Each parser is
+   pinned by the pull request that first uses it.
+4. **Mutation checks**: each proof is seen to fail on a checker broken on purpose, and a changed line of the spec is
+   seen to fail a proof or a test.
 
 ### 9. The milestone is reached when
 
-- its proofs pass in CI, with an empty allowlist;
+- its proofs pass in CI, with no `assume`, `admit` or `external_body`;
 - the RFC's examples agree;
 - one fuzzing campaign ends with no untriaged disagreement;
 - every rule ID has a test that names it;
-- `scripts/check-outside-parser.py` takes CBOR;
-- its effort is recorded beside the other formats', and the method guide says what a binary format changed.
+- `scripts/check-outside-parser.py` takes CBOR, with the checker as Pruvo's side;
+- its effort is recorded, and the method guide says what a binary format changed.
+
+### 10. The parser, left open
+
+Nothing above needs a parser. Whether to build one is decided after this milestone, by a record of its own.
+
+| A parser would add | The specification alone does not give |
+|---|---|
+| A proven work bound: linear for reading, and about `n · (lg n + 1)²` for duplicate keys. In a trial on five shapes of up to 65,533 items, a sort-based check took at most 0.78 · n · lg n steps | Any bound. The checker may be slow on large maps |
+| Something to call from Rust, with releases and a claims file | Only a tool for checking others |
+| An effort to set beside the other formats' parsers | Only the effort of the spec |
+
+It would be the fifth proven CBOR decoder found. What should decide is whether someone needs the work bound or the
+exact rules in production, and what the ledger shows.
 
 ## Out of scope
 
@@ -197,19 +216,25 @@ Each needs its own record.
 
 ## Alternatives considered
 
-- **No CBOR, since others have proven it.** A parser alone would not be worth it. What is missing is the part Pruvo is
-  about: the exact rules, the work bound, and the ledger.
-- **A binary format nobody has proven**, such as MessagePack. The parser would be newer. But it has a looser
+- **No CBOR, since others have specified it.** What is missing is the part Pruvo is about: the exact rules, and the
+  ledger of what real parsers do.
+- **Spec and parser in one milestone**, as for JSON. The spec and its validation are of use without the parser.
+- **Run the spec without a proven checker**, by translating it into a script. It is less work, and the trial's
+  script is a start. But then a wrong translation could look like a parser's fault, and the check of outside parsers
+  would have no proven side.
+- **A binary format nobody has proven**, such as MessagePack. It would be newer. But it has a looser
   specification, and no other formal one to compare with.
 - **Use Vest's spec and prove only what it lacks.** Less work, and both use Verus. But the spec would no longer be
   written and reviewed by the method being tested.
-- **Reject duplicate keys while parsing.** Safer by default. But such an item is well-formed by the RFC, and a tool
+- **Reject duplicate keys as malformed.** Safer by default. But such an item is well-formed by the RFC, and a tool
   that inspects it needs the tree.
 - **Only the deterministic form.** It is the smallest and is what signatures need. But general decoders
   must accept the rest, and the disagreements are there.
 
 ## Consequences
 
+- CBOR has a checker and no parser, where decision 0016 (section 3, item 11) gives a format after XML a parser and no
+  checker. If a parser is built, its record says whether the checker stays.
 - CBOR's ledger is `formats/cbor/ledger/`, numbered from 0001, with the classes of `formats/xml/ledger/`.
 - `AGENTS.md`'s rule "one `spec fn` per numbered production" becomes, for CBOR, one case per major type and one
   predicate per rule.

@@ -108,7 +108,7 @@ them all.
   ([`0004`](formats/html/docs/0004-tree-theorems.md)). It is also proven how much work it does at most, and how large the tree can get.
   `html/fuzz/` compares both with four other programs that do the same.
 - `formats/cbor/`: CBOR, a compact binary relative of JSON, is proposed as the next format. So far it has only its
-  proposed scope ([`0001-scope.md`](formats/cbor/docs/0001-scope.md)).
+  proposed scope ([`0001-scope.md`](formats/cbor/docs/0001-scope.md)): the rules, and no parser for now.
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   [`parser-checks/`](docs/parser-checks/README.md) (how to check somebody else's TOML or JSON parser, and

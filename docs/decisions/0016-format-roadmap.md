@@ -70,7 +70,8 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
    before the algorithm layer, whose own record follows it. It changes items 2, 4 and 9 of section 3, as
    marked there.
 5. *Proposed 2027-01-01:* **CBOR** (RFC 8949), the first binary format. Its scope is in
-   [formats/cbor 0001](../../formats/cbor/docs/0001-scope.md). It needs none of section 3's changes.
+   [formats/cbor 0001](../../formats/cbor/docs/0001-scope.md). It is for a specification with a
+   proven checker, and leaves the parser open, which departs from section 3's item 11.
 
 URIs (RFC 3986), named by plan §8.3, are not dropped; they stay a candidate for a small format
 when one is needed.

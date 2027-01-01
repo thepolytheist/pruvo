@@ -157,8 +157,8 @@ features [left for later](formats/html/docs/0006-patch-and-select-scope.md), pat
 specified and proven as well, and `<selectedcontent>` is next
 ([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
-CBOR, a binary format, is proposed as the sixth; its [scope](formats/cbor/docs/0001-scope.md) says what it would add
-to the CBOR parsers that others have already proven.
+CBOR, a binary format, is proposed as the sixth. Its [scope](formats/cbor/docs/0001-scope.md) is a specification and a
+ledger of what other parsers do; whether to build a parser is left open.
 
 ## Open decisions
 
