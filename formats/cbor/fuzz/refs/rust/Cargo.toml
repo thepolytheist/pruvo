@@ -1,0 +1,12 @@
+# The Vest and ciborium drivers of formats/cbor/fuzz/. Outside the workspace: nothing else depends on them.
+[package]
+name = "ref-cbor"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ciborium = "=0.2.2"
+vest_lib = "=0.2.4"
+
+[workspace]

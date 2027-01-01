@@ -27,7 +27,7 @@ profile check, and differential fuzzing; so have TOML and YAML, but no profile. 
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
-CBOR, the sixth format, has its spec, theorems and a proven checker, and deliberately no parser ([scope](formats/cbor/docs/0001-scope.md)).
+CBOR, the sixth format, has its spec, theorems, a proven checker and differential fuzzing, and deliberately no parser ([scope](formats/cbor/docs/0001-scope.md)).
 
 ## Layout
 
@@ -71,7 +71,7 @@ scripts/fetch-toml-test.sh              # toml-test, into formats/toml/toml-test
 scripts/fetch-yaml-test-suite.sh        # YAML test suite, into formats/yaml/yaml-test-suite/
 scripts/fetch-html5lib-tests.sh         # html5lib-tests, into formats/html/html5lib-tests/
 scripts/fetch-wpt.sh                    # Web Platform Tests' tree tests, into formats/html/wpt/
-scripts/fetch-json-refs.sh              # JSON's reference parsers; also fetch-{toml,yaml,html}-refs.sh
+scripts/fetch-json-refs.sh              # JSON's reference parsers; also fetch-{toml,yaml,html,cbor}-refs.sh
 scripts/fetch-libxml2.sh                # pinned libxml2, built into formats/xml/ffi/libxml2/ (FFI tests)
 scripts/lxml-demo.sh                    # lxml's test suite with and without the preload (Linux,
                                         # ~10 min the first time); writes formats/xml/docs/lxml.md
@@ -85,7 +85,7 @@ scripts/bench.sh                        # benchmarks against libxml2 (~10 min); 
 scripts/agent-ready.sh                  # agent-readiness grade; must stay at 100/100
 scripts/check-parser.sh                 # T1-T3 crate checks on formats/xml/parser/src (decision 0017);
                                         # for another format, give its parser/src
-python3 scripts/check-outside-parser.py --help  # check any TOML or JSON parser (docs/parser-checks/README.md)
+python3 scripts/check-outside-parser.py --help  # check any TOML, JSON or CBOR parser (docs/parser-checks/README.md)
 python3 scripts/claims.py check         # claims files against the theorems; `write` refills them
 python3 scripts/release.py json out/    # one format's release archive; release.yml publishes it
 docker build -t pruvo-oracle-libxml2 formats/xml/oracle/docker/libxml2   # likewise expat, xerces-c

@@ -68,7 +68,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/toml/` | TOML 1.1.0, the third format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified parser, differential fuzzing, decision records and ledger |
-| `formats/cbor/` | CBOR (RFC 8949), the sixth format and the first binary one: its spec, with a proven checker that runs it, decision records and ledger. It has no parser |
+| `formats/cbor/` | CBOR (RFC 8949), the sixth format and the first binary one: its spec, with a proven checker that runs it, fuzzing, decision records and ledger. It has no parser |
 | `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`), and [checks of outside parsers](docs/parser-checks/README.md) (`parser-checks/`) |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, repository checks, and the check of an outside parser against Pruvo's |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
@@ -159,8 +159,10 @@ features [left for later](formats/html/docs/0006-patch-and-select-scope.md), pat
 
 CBOR, the sixth format and the first binary one, has started. Its [scope](formats/cbor/docs/0001-scope.md) is a
 specification and a ledger of what other parsers do; whether to build a parser is left open. The specification is
-written, its [theorems](formats/cbor/docs/0002-theorems.md) are proven, and a proven checker runs it. Comparing it
-with other parsers comes next.
+written, its [theorems](formats/cbor/docs/0002-theorems.md) are proven, and a proven checker runs it. It is
+[compared](formats/cbor/fuzz/README.md) with five other parsers, two of them verified, and the
+[ledger](formats/cbor/ledger/README.md) explains every difference. What is left is to record the effort, and what a binary
+format changes in the method.
 
 ## Open decisions
 

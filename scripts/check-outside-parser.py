@@ -50,6 +50,7 @@ def sub(pattern, new):
 
 # --- What each format adds --------------------------------------------------------------------------
 #
+# binary: whether inputs are shown in hexadecimal. proven: what Pruvo's side is. listed: where the suite is.
 # CASES: known questions that have no ledger entry of their own: a title, a class, an input, and what
 # takes the cause out of a text (or None).
 # FAULTS: mistakes real parsers make, each as a change to the text before the parser sees it.
@@ -58,6 +59,8 @@ def sub(pattern, new):
 
 
 class Toml:
+    binary, proven, listed = False, "parser", "at the commit in [PINS.md](../../PINS.md)"
+    args = ()
     example, package, suite = "toml_dump", "pruvo-toml", "toml-test"
     standard = "TOML 1.1.0"
     tests = ROOT / "formats/toml/toml-test/tests"
@@ -93,6 +96,8 @@ class Toml:
 
 
 class Json:
+    binary, proven, listed = False, "parser", "at the commit in [PINS.md](../../PINS.md)"
+    args = ()
     example, package, suite = "dump", "pruvo-json", "JSONTestSuite"
     standard = "JSON, RFC 8259"
     tests = ROOT / "formats/json/JSONTestSuite/test_parsing"
@@ -151,7 +156,63 @@ class Json:
             yield p.name, {"y": True, "n": False, "i": None}[p.name[0]], p.read_bytes()
 
 
-FORMATS = {"toml": Toml, "json": Json}
+class Cbor:
+    """Basic validity, with tags left alone. Pruvo's side is the checker that is proven to say what the
+    specification says: CBOR has no parser here. Causes are taken out of the input read as a tree."""
+
+    example, package, suite = "outcomes", "pruvo-cbor-spec", "The examples of RFC 8949"
+    standard = "CBOR, RFC 8949"
+    tests = ROOT / "formats/cbor/spec/tests"
+    binary, proven, listed = True, "checker", "from Appendices A and F"
+    args = ("1000",)  # the depth limit: no input here nests as deep
+    CASES = []
+
+    def __init__(self, run):
+        self.run = run
+        self.fixes = {}
+        for entry, _, fix in run.LEDGER:
+            self.fixes[entry] = self.on_tree(fix)
+        self.fixes["0009"] = self.on_tree(run.deep(run.no_meaning(run.MEANINGS)))
+        self.fixes["0001"] = self.fixes["0002"] = self.on_tree(run.deep(run.no_meaning((2, 3))))
+        del self.fixes["0006"]  # about the deterministic form
+        self.FAULTS = [
+            ("takes `f8 14` as `false`, and a chunk of indefinite length", self.on_tree(run.deep(run.well_formed))),
+            ("drops a tag and gives its content", self.on_tree(run.deep(lambda t: t[3][0] if t[0] == 6 else t))),
+            ("reads `undefined` as `null`", self.on_tree(run.deep(lambda t: (7, 22, 22, None) if t[:2] == (7, 23) else t))),
+            ("reads -0.0 as 0.0", self.on_tree(run.deep(lambda t: (7, t[1], 0, None) if run.is_float(t) and run.double(t) == 1 << 63 else t))),
+        ]
+
+    def on_tree(self, fix):
+        def text(x):
+            t = self.run.read_tree(x)
+            return x if t is None else self.run.encode(fix(t))
+
+        return text
+
+    def ours(self, pruvo, texts):
+        return [(value if rule == "ok" else self.run.expected("", (rule, rule, value))[0], rule) for rule, _, value in self.run.ours(pruvo, texts)]
+
+    def views(self, ask):
+        """Which of the three ways of RFC 8949 §5.6 the parser takes with duplicate keys."""
+        ways = {
+            "reject": "It rejects a map with duplicate keys, which RFC 8949 §5.6 allows and §5.4 asks of a decoder that checks validity.",
+            "{0:0,0:1}": "It gives every pair of a map with duplicate keys, which RFC 8949 §5.6 allows: the application must check them.",
+            "{0:0}": "It gives only the first pair with a duplicate key, which RFC 8949 §5.6 allows, with a warning about attacks.",
+            "{0:1}": "It gives only the last pair with a duplicate key, which RFC 8949 §5.6 allows, with a warning about attacks.",
+        }
+        note = ways.get(ask([bytes.fromhex("a200000001")])[0])
+        return [note] if note else [], lambda v: v
+
+    def files(self):
+        """The examples of Appendices A and F, as the spec's own tests list them."""
+        text = (self.tests / "rfc8949.rs").read_text()
+        for name, valid in ("appendix_a", True), ("appendix_f", False):
+            body = re.search(rf"fn {name}\(\) \{{(.*?)let mut n", text, re.S)[1]
+            for h in " ".join(re.findall(r'"([^"]*)"', re.sub(r"//.*", "", body))).replace("\\", " ").split():
+                yield h, valid, bytes.fromhex(h)
+
+
+FORMATS = {"toml": Toml, "json": Json, "cbor": Cbor}
 
 
 # --- The comparison --------------------------------------------------------------------------------
@@ -159,7 +220,7 @@ FORMATS = {"toml": Toml, "json": Json}
 
 class Check:
     """The parser under test, `cmd`, beside Pruvo's. `causes` is what may explain a difference: a
-    title, the two verdicts it is about, and what takes it out of a text."""
+    title, the two verdicts it is about (None: any), and what takes it out of a text."""
 
     def __init__(self, fmt, cmd):
         self.run = load(fmt)
@@ -174,12 +235,14 @@ class Check:
             ["cargo", "metadata", "--format-version=1", "--no-deps", "--locked"], cwd=ROOT, check=True, stdout=subprocess.PIPE
         ).stdout.decode()
         target = re.search(r'"target_directory":"([^"]+)"', meta).group(1)
-        self.pruvo = [f"{target}/release/examples/{self.format.example}"]
+        self.pruvo = [f"{target}/release/examples/{self.format.example}", *self.format.args]
         self.causes = []
         self.notes, self.view = [], lambda v: v
 
     def ours(self, texts):
         """Pruvo's answer to each text, and the rule it names."""
+        if hasattr(self.format, "ours"):
+            return self.format.ours(self.pruvo, texts)
         return [line.rpartition(" ")[::2] for line in self.run.ask(self.pruvo, texts)]
 
     def theirs(self, texts, fault=None):
@@ -208,7 +271,7 @@ class Check:
             again = []
             for i, x, kinds, used in left:
                 for title, verdicts, fix in self.causes:
-                    if kinds == verdicts and fix and (y := fix(x)) != x:
+                    if verdicts in (kinds, None) and fix and (y := fix(x)) != x:
                         again.append((i, y, [*used, title]))
                         break
             left = []
@@ -227,6 +290,8 @@ class Check:
             sizes = {n for n in (*range(1, 9), *(2**k for k in range(4, 20))) if n <= len(x)}
             pieces = ((i, n) for n in sorted(sizes, reverse=True) for i in range(0, len(x) - n + 1, max(1, n // 4)))
             shorter = list(dict.fromkeys(x[:i] + x[i + n :] for i, n in pieces))
+            if self.format.binary:
+                shorter = self.run.shorter(x) + shorter
             same = (y for y, (_, found) in zip(shorter, self.compare(shorter, fault)) if found == [pattern, None])
             y = next(same, None)
             if y is None:
@@ -242,7 +307,7 @@ class Check:
             title = re.match(r"# \d+: (.*)", text)[1]
             kind = re.search(r"\*\*Classification:\*\* ([A-Z-]+)", text)[1]
             x = bytes.fromhex(re.search(r"Hex:\n\n```text\n(.*?)```", text, re.S)[1])
-            kind = {"IMPL-BUG": "bug", "STD-AMBIGUITY": "ambiguity"}.get(kind, kind)
+            kind = {"IMPL-BUG": "bug", "STD-AMBIGUITY": "ambiguity", "CONFIG": "allowed", "OUT-OF-SCOPE": "allowed"}.get(kind, kind)
             known.append((title, kind, path, x, self.format.fixes.get(path.stem)))
         known += [(title, kind, None, x, fix) for title, kind, x, fix in self.format.CASES]
         found = []
@@ -250,7 +315,9 @@ class Check:
             a, b = self.ours([x])[0][0], self.theirs([x])[0]
             if not self.same(a, b):
                 found.append((title, kind, path, x, a, b))
-                self.causes.append((title, (self.run.kind(a), self.run.kind(b)), fix))
+                # In a binary format one cause can show as a rejection or as another value.
+                kinds = None if self.format.binary else (self.run.kind(a), self.run.kind(b))
+                self.causes.append((title, kinds, fix))
         return found, len(known)
 
     def suite(self):
@@ -297,13 +364,15 @@ def fuzz(args):
 def plant(args):
     """The shortest text found that shows a fault: one the parser itself reads without an unexplained
     difference, and reads wrong once the fault is in front of it. Or "own" if there is none because the
-    parser makes that mistake itself, and None if the run cannot see the fault."""
+    parser makes that mistake itself (its answers are wrong, and the fault changes none of them), and None if the run cannot see the fault."""
     fault, seed, count = args
     title, fix = CHECK.format.FAULTS[fault]
     stream = (x for x in texts(0, 1, seed, count, every=10) if fix(x) != x)
-    own, shown = False, []
+    own, shown, changes, wrong = False, [], False, False
     while batch := list(itertools.islice(stream, BATCH)):
         clean, broken = CHECK.compare(batch), CHECK.compare(batch, fix)
+        changes = changes or CHECK.theirs(batch) != CHECK.theirs(batch, fix)
+        wrong = wrong or any(a for _, a in clean)
         for x, (_, a), (_, b) in zip(batch, clean, broken):
             if not b or b[1]:
                 continue
@@ -311,11 +380,13 @@ def plant(args):
                 own = True
             else:
                 shown = sorted([*shown, (x, b[0])], key=lambda s: (len(s[0]), s[0]))[:1]
-    return title, CHECK.minimize(*shown[0], fix) if shown else "own" if own else None
+    return title, CHECK.minimize(*shown[0], fix) if shown else "own" if own or wrong and not changes else None
 
 
 def code(x):
-    """A text as it can be shown in a table."""
+    """An input as it can be shown in a table."""
+    if CHECK.format.binary:
+        return f"`{x.hex() if len(x) <= 40 else x[:38].hex() + '...'}`"
     s = x.decode("utf-8", "backslashreplace")
     s = "".join(c if c.isascii() and c.isprintable() else c.encode("unicode_escape").decode() for c in s)
     s = s if len(s) <= 80 else s[:77] + "..."
@@ -372,8 +443,8 @@ def report(args, found, asked, suite, counts, planted, out):
         "",
         "## What was run",
         "",
-        f"- **{fmt.suite}**, at the commit in [PINS.md](../../PINS.md): {files['valid']} valid and {files['invalid']} invalid "
-        f"files" + (f" (and {files['open']} that may go either way)" if files["open"] else "") + f". {len(wrong)} wrong.",
+        f"- **{fmt.suite}**, {fmt.listed}: {files['valid']} valid and {files['invalid']} invalid "
+        f"inputs" + (f" (and {files['open']} that may go either way)" if files["open"] else "") + f". {len(wrong)} wrong.",
         *(f"  - `{name}`: {what}" for name, what in wrong[:20]),
         f"- **Known differences:** the {asked} inputs of the ledger and the script. {len(found)} differ, listed above.",
         f"- **Fuzzing:** {total:,} texts, of which Pruvo accepts {outcomes['accepted']:,}. "
@@ -387,7 +458,7 @@ def report(args, found, asked, suite, counts, planted, out):
         "",
         "TODO: the parser's own limits (nesting, size of numbers) that its driver raises or never meets.",
         "",
-        "This is evidence from tests, not a proof: Pruvo's parser is proven, and this one was compared with it.",
+        f"This is evidence from tests, not a proof: Pruvo's {fmt.proven} is proven, and this one was compared with it.",
         "",
     ]
     return "\n".join(lines)

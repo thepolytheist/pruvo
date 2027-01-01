@@ -28,3 +28,6 @@ __pycache__/
 /formats/html/wpt/
 # The HTML reference tokenizers fetched and built by scripts/fetch-html-refs.sh
 /formats/html/fuzz/build/
+
+# CBOR reference parsers (scripts/fetch-cbor-refs.sh)
+/formats/cbor/fuzz/build/

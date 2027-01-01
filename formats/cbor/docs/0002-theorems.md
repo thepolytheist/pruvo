@@ -1,7 +1,7 @@
 # CBOR 0002: The spec's shape and its theorems
 
-- **Status:** Accepted when its pull request merges. The statements named in section 2 are then frozen, and changing
-  one needs a new record.
+- **Status:** Accepted 2027-01-01 (#338). The statements named in section 2 are frozen, and changing one needs a new
+  record.
 - **Date:** 2027-01-01
 
 ## Context
