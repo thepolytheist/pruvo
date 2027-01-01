@@ -151,7 +151,9 @@ as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
 [parser proven](formats/html/docs/0004-tree-theorems.md) to give exactly the specified tree and errors, with
 bounds on its work and on the tree's size, passes the Web Platform Tests and is
 [compared](formats/html/fuzz/README.md#the-trees) with the same four
-([effort](formats/html/docs/0005-effort.md)) ([decision 0016](docs/decisions/0016-format-roadmap.md)).
+([effort](formats/html/docs/0005-effort.md)). The [scope](formats/html/docs/0006-patch-and-select-scope.md) of two
+features left for later, patching and `<selectedcontent>`, is proposed
+([decision 0016](docs/decisions/0016-format-roadmap.md)).
 
 ## Open decisions
 

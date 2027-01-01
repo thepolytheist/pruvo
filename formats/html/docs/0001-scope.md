@@ -183,7 +183,7 @@ Each needs its own record.
 
 Decided by the maintainer on 2026-12-31, when milestone 2's spec was merged: **patching** (`<template for="…">`) and
 **`<selectedcontent>`** are to be added after milestone 2, each with a record. Until then they give the IDs of
-section 4. Running scripts stays out.
+section 4. Running scripts stays out. The scope of both is proposed in [record 0006](0006-patch-and-select-scope.md).
 
 ## Alternatives considered
 
