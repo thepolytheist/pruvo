@@ -3,6 +3,7 @@
 - **Status:** Accepted 2027-01-01 (#337). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which asks
   each format for a scope record. CBOR was not in that record's order; accepting this one added it as the sixth format.
   It covers the specification and its validation. **Whether to build a parser is left open** (section 10).
+  The milestone of section 9 was reached the same day ([effort](0003-effort.md)).
 - **Date:** 2027-01-01
 
 ## Context

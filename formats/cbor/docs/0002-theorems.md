@@ -88,6 +88,6 @@ The script was adapted in one point, to report rules in the order of the tables.
 
 ## Consequences
 
-- Still to come in the milestone: fuzzing against other parsers, CBOR in `scripts/check-outside-parser.py`, and the
-  effort record (record 0001, section 9).
+- The rest of the milestone (record 0001, section 9) followed: [fuzzing](../fuzz/README.md) against other parsers, CBOR in
+  `scripts/check-outside-parser.py`, and the [effort record](0003-effort.md).
 - CBOR's rules and where they are encoded are in [traceability.md](traceability.md).

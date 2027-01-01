@@ -8,7 +8,7 @@ How to write a specification that people can trust, when agents write most of th
 This guide is for engineers who have a standard written in prose, agents that can write code and
 proofs, and no reason yet to trust what comes out. You don't need to know
 [Verus](https://github.com/verus-lang/verus), the proof tool Pruvo uses. The steps are described
-without it where possible, and the examples come from Pruvo's own work on XML, JSON and TOML.
+without it where possible, and the examples come from Pruvo's own work on XML, JSON and TOML, with a few from CBOR.
 
 ## The method in one page
 
@@ -46,5 +46,6 @@ begin, take the [checklist for a new format](templates/new-format-checklist.md).
 - **That the method alone made the later formats cheaper.** JSON and TOML took far less proof per
   grammar rule than XML, but they also lack what was hardest in XML ([chapter 10](10-what-it-cost.md)).
 - **That it works for other teams.** One maintainer has used it, with agents.
-- **That it works for every kind of standard.** It has been tried on data formats defined mostly by a
-  grammar. HTML, which is defined as an algorithm, has not been tried.
+- **That it works for every kind of standard.** It has been tried on data formats: most defined by a grammar, one
+  binary (CBOR, [chapter 3](03-write-it-in-the-standards-shape.md#a-binary-format-has-no-grammar)) and one defined as an
+  algorithm (HTML, [its record](../../formats/html/docs/0003-effort.md)). The chapters draw mostly on the first kind.

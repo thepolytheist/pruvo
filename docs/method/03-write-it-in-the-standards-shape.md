@@ -53,6 +53,22 @@ verdict. The other two accepted some documents that the rule rejects, and the sc
 the text supports the rule. One step that the text never states is recorded as an ambiguity
 ([TOML ledger 0001](../../formats/toml/ledger/0001.md)).
 
+## A binary format has no grammar
+
+CBOR is a compact binary relative of JSON. Its standard, RFC 8949, describes bytes in prose and tables. There are no rules to
+transcribe symbol for symbol, and a description of how to read the bytes would be full of positions and lengths, where
+mistakes hide.
+
+Pruvo describes the other direction, how each item is *written*. That takes one case for each of CBOR's eight
+major types. An input is well-formed when it is what some item is written as
+([CBOR's record 0002](../../formats/cbor/docs/0002-theorems.md)). Two things follow:
+
+- **Prove what a grammar would have shown.** That no input stands for two items, and that none is the start of another, are
+  now theorems. So is agreement with the pseudocode in the RFC's appendix, which was transcribed separately for this.
+- **Keep the encoding apart from the value.** The number 1 can be written in five ways. Some rules are about the bytes,
+  such as the shortest form, and others about the value, such as equal keys in a map. So the specification keeps how
+  an item was written, and says separately when two items are equal.
+
 ## Give each constraint a stable ID
 
 Each constraint outside the grammar gets its own definition and an ID, such as
