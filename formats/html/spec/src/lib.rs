@@ -22,9 +22,11 @@
 //! 9. [`builder`]: the tree builder's memory, and each thing an insertion mode can do to it, with the
 //!    names that change in SVG and MathML ([`foreign_names`]) and the DOCTYPEs that mean quirks mode
 //!    ([`quirks`]).
-//! 10. The 21 insertion modes, one function each: [`head`], [`body`] with [`adoption`], [`table`],
+//! 10. Patching, by which a `template` element replaces a part of the tree: [`marker`] finds the part, and
+//!     [`patch`] prepares and ends it.
+//! 11. The 21 insertion modes, one function each: [`head`], [`body`] with [`adoption`], [`table`],
 //!     [`template`] and [`after`]; and the rules for [`foreign`] content.
-//! 11. [`document`]: the step of the whole parser, and what it must return for any input.
+//! 12. [`document`]: the step of the whole parser, and what it must return for any input.
 //!
 //! [`interp`] holds only proofs about these definitions, so changing it cannot change what they say.
 
@@ -49,7 +51,9 @@ pub mod head;
 pub mod input;
 pub mod instruction;
 pub mod interp;
+pub mod marker;
 pub mod outcome;
+pub mod patch;
 pub mod quirks;
 pub mod reference;
 pub mod script;

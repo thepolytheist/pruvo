@@ -42,10 +42,13 @@ fn break_out(b: &mut Bld, t: &TokX, k: Known)
         old(b).inv(),
         may_go(old(b).v()),
     ensures
-        turned(*old(b), *final(b), foreign::break_out(old(b).v(), t.v()), mode_work(old(b).v(), t.v()) + 2, t.v()),
+        turned(*old(b), *final(b), foreign::break_out(old(b).v(), t.v()), mode_work(old(b).v(), t.v()) + 3, t.v()),
 {
     hide(document::by_mode);
     b.error_in_foreign(t.kind());
+    if b.stops_at_template() {
+        return;
+    }
     b.pop_foreign();
     by_mode(b, t, k);
 }
@@ -54,14 +57,14 @@ fn foreign_start_tag(b: &mut Bld, tag: &TagX)
     requires
         old(b).inv(),
     ensures
-        did(*old(b), *final(b), foreign::foreign_start_tag(old(b).v(), tag_view(*tag)), tag_size(tag_view(*tag)) + 1int),
+        did(*old(b), *final(b), foreign::foreign_start_tag(old(b).v(), tag_view(*tag)), tag_size(tag_view(*tag)) + 2int),
 {
-    let ns = match b.adjusted_current() {
+    let ns = match b.current_namespace() {
         None => {
             b.fail();
             return;
         },
-        Some(e) => e.namespace,
+        Some(ns) => ns,
     };
     let (name, c) = match ns {
         Namespace::Svg => element_name(&tag.name),

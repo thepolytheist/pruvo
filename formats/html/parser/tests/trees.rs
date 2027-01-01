@@ -269,8 +269,29 @@ fn unsupported() {
         run(s),
         ParsedX::Unsupported(Unsupported::SelectedContent)
     ));
-    let s = b"<?marker name=x><template for=x>";
-    assert!(matches!(run(s), ParsedX::Unsupported(Unsupported::Patch)));
+}
+
+/// Patching. A line of `patches.tsv` has the context of a fragment, or nothing for a page, then the text, and
+/// its tree. The first 90 texts are from the Web Platform Tests' pages on `<template for>`, which are not files
+/// that a parser can run, and the checks there accept the trees, but where the standard's text says otherwise:
+/// where the input ends before the end tag (ledger 0044), and with `shadowrootmode` (ledger 0045).
+#[test]
+fn patches() {
+    let file = include_str!("patches.tsv");
+    for line in file.lines() {
+        let [context, text, expected] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{line:?}");
+        };
+        let context = (!context.is_empty()).then_some(context);
+        let text = text.replace("\\n", "\n");
+        let found = tree(parse(text.as_bytes(), &options(context, false)).0);
+        assert_eq!(
+            found.trim_end_matches('\n').replace('\n', "\\n"),
+            expected,
+            "{text:?}"
+        );
+    }
+    assert_eq!(file.lines().count(), 159);
 }
 
 /// Where the other parsers depart from the standard, by the ledger entry.

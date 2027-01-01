@@ -71,14 +71,15 @@ MathML. But sanitizer bypasses often use exactly these, and the trial (section 7
 | `LIMIT-NESTING-DEPTH`, `LIMIT-TREE-SIZE` | A limit of the caller's is passed. The standard allows limits (§13.2.6) |
 | `Unsupported`, with an ID | The input uses a feature this parser leaves out and whose effect on the tree it cannot give. There is no tree, so no caller mistakes a different tree for the standard's |
 
-Three things are `Unsupported`:
+Two things are `Unsupported`:
 
 - **`OUT-OF-SCOPE-ENCODING`:** bytes that start with a UTF-16 byte order mark, which overrides what the
   caller said.
-- **`OUT-OF-SCOPE-PATCH`:** a `<template for="…">` when the tree already has a `<?marker …>` or `<?start …>`
-  that it could patch. Otherwise it is an ordinary template.
 - **`OUT-OF-SCOPE-SELECTEDCONTENT`:** a `<selectedcontent>` inside a `<select>`. The browser fills it with a
   copy of the chosen option, which depends on the state of form controls and not only on the parser.
+
+A third, `OUT-OF-SCOPE-PATCH`, for a `<template for="…">` that might patch the tree, went away on 2027-01-01, when
+patching was added ([record 0006](0006-patch-and-select-scope.md), [ledger 0043](../ledger/0043.md)).
 
 **Errors.** The standard names 52 errors, and those of the tokenizer are reported by these names, in order.
 The tree builder's errors mostly have no name, so each place that raises one gets an ID made from its
@@ -183,7 +184,7 @@ Each needs its own record.
 
 Decided by the maintainer on 2026-12-31, when milestone 2's spec was merged: **patching** (`<template for="…">`) and
 **`<selectedcontent>`** are to be added after milestone 2, each with a record. Until then they give the IDs of
-section 4. Running scripts stays out. The scope of both is proposed in [record 0006](0006-patch-and-select-scope.md).
+section 4. Running scripts stays out. [Record 0006](0006-patch-and-select-scope.md) has the scope of both. Patching is done.
 
 ## Alternatives considered
 

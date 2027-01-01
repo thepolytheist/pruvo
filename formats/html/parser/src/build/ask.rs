@@ -30,7 +30,7 @@ use pruvo_html_spec::tree::{value, value_of};
 verus! {
 
 /// Where the attribute `name` is on `tag`.
-fn find_attribute(tag: &TagX, name: &'static str) -> (r: (Option<usize>, Ghost<nat>))
+pub(super) fn find_attribute(tag: &TagX, name: &'static str) -> (r: (Option<usize>, Ghost<nat>))
     ensures
         match r.0 {
             Some(i) => i < tag.attributes@.len() && token_value(tag_view(*tag), name) == Some(tag.attributes@[i as int].value@)
@@ -97,7 +97,7 @@ proof fn lemma_token_take(v: Seq<pruvo_html_spec::tokenizer::Attribute>, n: int)
 }
 
 /// The spec's `mathml_text`.
-fn is_mathml_text(e: &ElementX) -> (r: (bool, Ghost<nat>))
+pub(super) fn is_mathml_text(e: &ElementX) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == mathml_text(element_view(*e)),
         r.1@ <= SET_C,
@@ -108,7 +108,7 @@ fn is_mathml_text(e: &ElementX) -> (r: (bool, Ghost<nat>))
     }
 }
 
-fn is_annotation(e: &ElementX) -> (r: (bool, Ghost<nat>))
+pub(super) fn is_annotation(e: &ElementX) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == (e.namespace == Namespace::MathMl && e.name@ == str("annotation-xml")),
         r.1@ <= SET_C,
@@ -124,7 +124,7 @@ fn is_annotation(e: &ElementX) -> (r: (bool, Ghost<nat>))
 }
 
 /// The spec's `html_integration`.
-fn is_html_integration(e: &ElementX) -> (r: (bool, Ghost<nat>))
+pub(super) fn is_html_integration(e: &ElementX) -> (r: (bool, Ghost<nat>))
     ensures
         r.0 == html_integration(element_view(*e)),
         r.1@ <= 4000 + 10 * attributes_size(element_view(*e).attributes),
@@ -189,7 +189,7 @@ pub open spec fn known(t: Token, k: Known) -> bool {
 impl Bld {
     /// Counts what a look at the tag took.
     #[allow(unused_variables)]
-    fn pay_tag(&mut self, tag: &TagX, c: Ghost<nat>)
+    pub(super) fn pay_tag(&mut self, tag: &TagX, c: Ghost<nat>)
         requires
             old(self).inv(),
             c@ <= 10000 * tag_size(tag_view(*tag)),
@@ -226,23 +226,6 @@ impl Bld {
                 self.pay_tag(tag, Ghost(c + d));
                 r
             },
-        }
-    }
-
-    /// The tag has an attribute "for" that is not empty.
-    #[allow(clippy::len_zero)]
-    pub fn is_for(&mut self, tag: &TagX) -> (r: bool)
-        requires
-            old(self).inv(),
-        ensures
-            r == (token_value(tag_view(*tag), "for") matches Some(s) && s.len() > 0),
-            did(*old(self), *final(self), old(self).v(), tag_size(tag_view(*tag)) as int),
-    {
-        let (i, Ghost(c)) = find_attribute(tag, "for");
-        self.pay_tag(tag, Ghost(c));
-        match i {
-            None => false,
-            Some(i) => tag.attributes[i].value.len() > 0,
         }
     }
 
@@ -377,7 +360,7 @@ impl Bld {
     }
 
     /// The attributes of an open element are no larger than a unit.
-    proof fn lemma_attributes(self, id: usize)
+    pub(super) proof fn lemma_attributes(self, id: usize)
         requires
             self.shaped(),
         ensures
@@ -460,7 +443,7 @@ impl Bld {
         }
     }
 
-    /// The adjusted current node, for the dispatcher: whether it is in HTML, is a MathML text integration
+    /// The adjusted current node, for the dispatcher: whether its parser namespace is HTML's, and whether it is a MathML text integration
     /// point, is an HTML integration point, or is an `annotation-xml` element of MathML.
     #[allow(clippy::match_like_matches_macro)]
     pub fn look(&mut self) -> (r: Option<(bool, bool, bool, bool)>)
@@ -468,8 +451,8 @@ impl Bld {
             old(self).inv(),
         ensures
             match r {
-                Some(b) => old(self).v().adjusted_current() matches Some(e) && b.0 == (e.namespace == Namespace::Html)
-                    && b.1 == mathml_text(e) && b.2 == html_integration(e) && b.3 == (e.namespace
+                Some(b) => old(self).v().adjusted_current() matches Some(e) && b.0 == (old(self).v().current_namespace()
+                    == Some(Namespace::Html)) && b.1 == mathml_text(e) && b.2 == html_integration(e) && b.3 == (e.namespace
                     == Namespace::MathMl && e.name == str("annotation-xml")),
                 None => old(self).v().adjusted_current() is None,
             },
@@ -477,18 +460,20 @@ impl Bld {
     {
         proof {
             self.lemma_adjusted();
+            self.lemma_unit();
         }
+        let (ns, Ghost(c0)) = self.namespace_here();
         let (r, c) = match self.adjusted_current() {
             None => (None, Ghost(0)),
             Some(e) => {
                 let (a, Ghost(c)) = is_mathml_text(e);
                 let (b, Ghost(d)) = is_html_integration(e);
                 let (x, Ghost(f)) = is_annotation(e);
-                let h = match e.namespace {
-                    Namespace::Html => true,
+                let h = match ns {
+                    Some(Namespace::Html) => true,
                     _ => false,
                 };
-                (Some((h, a, b, x)), Ghost(c + d + f))
+                (Some((h, a, b, x)), Ghost(c0 + c + d + f))
             },
         };
         self.pay(c, Ghost(1));

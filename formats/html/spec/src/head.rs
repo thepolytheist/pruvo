@@ -12,9 +12,9 @@ use crate::builder::{Builder, Mode, among, bare, head_elements, thoroughly_impli
 #[cfg(verus_only)]
 use crate::chars::whitespace;
 #[cfg(verus_only)]
-use crate::outcome::Unsupported;
+use crate::patch::{end_patch, patch_scope, prepare_patch};
 #[cfg(verus_only)]
-use crate::quirks::{Quirks, quirks};
+use crate::quirks::{Quirks, quirks, same_ignoring_case};
 #[cfg(verus_only)]
 use crate::tokenizer::{Doctype, State, Tag, Token};
 #[cfg(verus_only)]
@@ -128,22 +128,35 @@ pub open spec fn insert_head(b: Builder, tag: Tag) -> Builder {
     Builder { head: Some(id), ..b.insert_html(tag) }.switch(Mode::InHead)
 }
 
-/// §13.2.6.4.4, "in head": a start tag whose tag name is "template". Declarative shadow roots are out of
-/// scope, so the element is always an ordinary one.
-pub open spec fn start_template(b: Builder, tag: Tag) -> Builder {
-    let patch = match token_value(tag, "for") {
-        // "If markerName is the empty string, then return false." And without a marker in the tree, there
-        // is nothing to patch.
-        Some(name) => name.len() > 0 && b.nodes.has_marker(b.nodes.at.len()),
+/// "template's shadowrootmode attribute is not in the None state" (§4.12.3): it is "open" or "closed".
+pub open spec fn wants_shadow_root(tag: Tag) -> bool {
+    match token_value(tag, "shadowrootmode") {
+        Some(v) => same_ignoring_case(v, str("open")) || same_ignoring_case(v, str("closed")),
         None => false,
-    };
+    }
+}
+
+/// §13.2.6.4.4, "in head": a start tag whose tag name is "template".
+///
+/// Declarative shadow roots are out of scope: this is a parser whose "allow declarative shadow roots is
+/// false". So a template that asks for one is "inserted as a regular template element", whether or not it
+/// has a `for` attribute too. Customized built-in elements need a script, so there are none.
+pub open spec fn start_template(b: Builder, tag: Tag) -> Builder {
     let b = b.insert_marker().frameset_not_ok().switch(Mode::InTemplate).push_template_mode(
         Mode::InTemplate,
-    ).insert_html(tag);
-    if patch {
-        Builder { unsupported: Some(Unsupported::Patch), ..b }
-    } else {
-        b
+    );
+    match (token_value(tag, "for"), b.place()) {
+        (Some(name), Some(l)) if !wants_shadow_root(tag) => {
+            let id = b.nodes.at.len();
+            // "Let template be the result of creating an element … Push template onto the stack of open
+            // elements". A "referenceChild" is always a child of "scope" here, since no script runs.
+            let c = b.create_html(tag);
+            match prepare_patch(c, id, patch_scope(c, l.parent), name) {
+                Some(c) => c.push(id),
+                None => c.insert_element(id, Some(l)).push(id),
+            }
+        },
+        _ => b.insert_html(tag),
     }
 }
 
@@ -153,8 +166,8 @@ pub open spec fn end_template(b: Builder, tag: Tag) -> Builder {
         b.unexpected(Token::EndTag(tag))
     } else {
         // "Generate all implied end tags thoroughly."
-        b.pop_while(thoroughly_implied(), Seq::empty()).expect_current(
-            names(seq!["template"]),
+        end_patch(
+            b.pop_while(thoroughly_implied(), Seq::empty()).expect_current(names(seq!["template"])),
         ).close_template()
     }
 }

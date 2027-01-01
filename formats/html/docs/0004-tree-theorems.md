@@ -42,9 +42,9 @@ New modules of `formats/html/spec`, after the tokenizer's:
   builder has a name in the standard. The others get one from the insertion mode and what was wrong, such as
   `in-table/unexpected-start-tag`. It names the mode the tree builder is in, also where that mode uses the
   rules of another.
-- **`OUT-OF-SCOPE-PATCH` is a little wider than record 0001 says.** A `<template for="…">` with a name gives it as
-  soon as the parser has made any `<?marker …>` or `<?start …>`, whether or not that one could be meant. The rule
-  is simple to check by eye, and it can only refuse more, never give a wrong tree.
+- **Patching was refused at first**, with `OUT-OF-SCOPE-PATCH`. Since 2027-01-01 it is specified
+  ([record 0006](0006-patch-and-select-scope.md), [ledger 0043](../ledger/0043.md)). The statements below and their
+  constants did not change.
 - **`OUT-OF-SCOPE-SELECTEDCONTENT`** is given when the element is inserted, even if no option is chosen later.
 - **The size of the tree** counts one for each node, attribute, and character of a name, a value or a text, with
   the nodes outside the tree, because they take memory too.
@@ -132,6 +132,7 @@ quirks mode and errors, or the same reason for giving none.
 |---|---|
 | `nodes`, `words`, `adjust`, `quirks` | The list of nodes; names; what SVG and MathML change; the DOCTYPE's mode |
 | `build` | The tree builder's memory, with one method for each phrase that `builder` has in the spec |
+| `marker`, `patch` | The names of markers; finding them, and clearing what is between them |
 | `modes` | The insertion modes and the dispatcher, one function for each of the spec's |
 | `run` | The loop: a step of the tokenizer, then each token that it gave to the tree builder |
 | `parse` | The start, for a document or a fragment, and the two entry points |
@@ -156,7 +157,7 @@ Most of this is about the spec alone, in new modules of `formats/html/spec/src/i
 
 | Module | What it proves |
 |---|---|
-| `shape`, `lengths`, `grown`, `grown_adopt` | Each phrase of the standard keeps the nodes a tree, and adds a bounded size to it |
+| `shape`, `lengths`, `grown`, `grown_adopt`, `grown_patch` | Each phrase of the standard keeps the nodes a tree, and adds a bounded size to it |
 | `grown_modes`, `grown_rest` | The same for each insertion mode, foreign content and the dispatcher |
 | `weights` | The tokens together are at most three times as large as the input |
 | `bounds`, `bounded` | These added up over the run: `trees_ok` and `t4a_size` |

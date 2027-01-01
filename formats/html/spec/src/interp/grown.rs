@@ -72,20 +72,32 @@ pub open spec fn ordered(n: Nodes, d: Seq<nat>, open: Seq<nat>) -> bool {
         0 <= i < j < open.len() ==> top(n, d, #[trigger] open[i]) < d[#[trigger] open[j] as int]
 }
 
+/// A template that patches the tree puts nodes where it can, above everything in its own contents, which stay
+/// empty. So its insertion target is less deep than what is open inside the template.
+pub open spec fn patch_fine(n: Nodes, d: Seq<nat>, x: Patch) -> bool {
+    &&& holder(n, x.target)
+    &&& n.element(x.template) matches Some(e) && e.content matches Some(c) && d[x.target as int] < d[c as int]
+}
+
+pub open spec fn patches_fine(n: Nodes, d: Seq<nat>, p: Seq<Patch>) -> bool {
+    forall|i: int| 0 <= i < p.len() ==> patch_fine(n, d, #[trigger] p[i])
+}
+
 /// What holds of the tree, with the depths `d`.
-pub open spec fn tree_with(n: Nodes, open: Seq<nat>, f: Seq<Entry>, d: Seq<nat>) -> bool {
+pub open spec fn tree_with(n: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>, d: Seq<nat>) -> bool {
     &&& linked(n)
     &&& sized(n)
     &&& depths(n, d)
     &&& opened(n, open)
     &&& ordered(n, d, open)
     &&& entries_fine(n, f)
+    &&& patches_fine(n, d, p)
 }
 
 /// What holds of the tree, whatever the parser does.
 #[verifier::opaque]
-pub open spec fn treed(n: Nodes, open: Seq<nat>, f: Seq<Entry>) -> bool {
-    exists|d: Seq<nat>| #[trigger] tree_with(n, open, f, d)
+pub open spec fn treed(n: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>) -> bool {
+    exists|d: Seq<nat>| #[trigger] tree_with(n, open, f, p, d)
 }
 
 /// `c` comes after `b`. Its nodes are still a tree, larger by at most `s`, and its list of active
@@ -93,8 +105,8 @@ pub open spec fn treed(n: Nodes, open: Seq<nat>, f: Seq<Entry>) -> bool {
 /// that none ever is.
 pub open spec fn widened(b: Builder, c: Builder, s: nat, l: nat) -> bool {
     &&& b.broken ==> c.broken
-    &&& !c.broken && treed(b.nodes, b.open, b.formatting) ==> {
-        &&& treed(c.nodes, c.open, c.formatting)
+    &&& !c.broken && treed(b.nodes, b.open, b.formatting, b.patches) ==> {
+        &&& treed(c.nodes, c.open, c.formatting, c.patches)
         &&& c.nodes.size <= b.nodes.size + s
         &&& listed(c.nodes, c.formatting) <= listed(b.nodes, b.formatting) + l
     }
@@ -219,12 +231,12 @@ pub open spec fn part(s: Seq<nat>, t: Seq<nat>, f: spec_fn(int) -> int) -> bool 
     &&& forall|i: int, j: int| 0 <= i < j < t.len() ==> #[trigger] f(i) < #[trigger] f(j)
 }
 
-pub proof fn lemma_part_with(n: Nodes, s: Seq<nat>, t: Seq<nat>, e: Seq<Entry>, f: spec_fn(int) -> int, d: Seq<nat>)
+pub proof fn lemma_part_with(n: Nodes, s: Seq<nat>, t: Seq<nat>, e: Seq<Entry>, p: Seq<Patch>, f: spec_fn(int) -> int, d: Seq<nat>)
     requires
         part(s, t, f),
-        tree_with(n, s, e, d),
+        tree_with(n, s, e, p, d),
     ensures
-        tree_with(n, t, e, d),
+        tree_with(n, t, e, p, d),
 {
     assert forall|i: int| 0 <= i < t.len() implies n.element(#[trigger] t[i]) is Some by {
         assert(t[i] == s[f(i)]);
@@ -235,16 +247,16 @@ pub proof fn lemma_part_with(n: Nodes, s: Seq<nat>, t: Seq<nat>, e: Seq<Entry>, 
     }
 }
 
-pub proof fn lemma_part(n: Nodes, s: Seq<nat>, t: Seq<nat>, e: Seq<Entry>, f: spec_fn(int) -> int)
+pub proof fn lemma_part(n: Nodes, s: Seq<nat>, t: Seq<nat>, e: Seq<Entry>, p: Seq<Patch>, f: spec_fn(int) -> int)
     requires
         part(s, t, f),
-        treed(n, s, e),
+        treed(n, s, e, p),
     ensures
-        treed(n, t, e),
+        treed(n, t, e, p),
 {
     reveal(treed);
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, s, e, d);
-    lemma_part_with(n, s, t, e, f, d);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, s, e, p, d);
+    lemma_part_with(n, s, t, e, p, f, d);
 }
 
 // What only sets flags.
@@ -346,8 +358,8 @@ pub broadcast proof fn step_pop(b: Builder)
     ensures
         step(b, #[trigger] b.pop(), 0, 0),
 {
-    if b.open.len() > 0 && treed(b.nodes, b.open, b.formatting) {
-        lemma_part(b.nodes, b.open, b.open.drop_last(), b.formatting, |i: int| i);
+    if b.open.len() > 0 && treed(b.nodes, b.open, b.formatting, b.patches) {
+        lemma_part(b.nodes, b.open, b.open.drop_last(), b.formatting, b.patches, |i: int| i);
     }
 }
 
@@ -364,12 +376,13 @@ pub broadcast proof fn step_close(b: Builder, id: nat)
 {
     crate::interp::stack::lemma_open_at(b.open, b.open.len(), id);
     if let Some(k) = open_at(b.open, b.open.len(), id) {
-        if treed(b.nodes, b.open, b.formatting) {
+        if treed(b.nodes, b.open, b.formatting, b.patches) {
             lemma_part(
                 b.nodes,
                 b.open,
                 b.open.remove(k as int),
                 b.formatting,
+                b.patches,
                 |i: int|
                     if i < k {
                         i
@@ -398,8 +411,8 @@ pub broadcast proof fn step_pop_to(b: Builder, n: nat)
     ensures
         step(b, #[trigger] b.pop_to(n), 0, 0),
 {
-    if n <= b.open.len() && treed(b.nodes, b.open, b.formatting) {
-        lemma_part(b.nodes, b.open, b.open.subrange(0, n as int), b.formatting, |i: int| i);
+    if n <= b.open.len() && treed(b.nodes, b.open, b.formatting, b.patches) {
+        lemma_part(b.nodes, b.open, b.open.subrange(0, n as int), b.formatting, b.patches, |i: int| i);
     }
 }
 
@@ -474,36 +487,42 @@ pub broadcast proof fn step_reset_mode(b: Builder)
 
 // The list of active formatting elements.
 
-pub proof fn lemma_list(n: Nodes, open: Seq<nat>, s: Seq<Entry>, t: Seq<Entry>)
+pub proof fn lemma_list(n: Nodes, open: Seq<nat>, s: Seq<Entry>, t: Seq<Entry>, p: Seq<Patch>)
     requires
-        treed(n, open, s),
+        treed(n, open, s, p),
         entries_fine(n, t),
     ensures
-        treed(n, open, t),
+        treed(n, open, t, p),
 {
     reveal(treed);
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, s, d);
-    assert(tree_with(n, open, t, d));
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, s, p, d);
+    assert(tree_with(n, open, t, p, d));
 }
 
-pub proof fn lemma_treed(n: Nodes, open: Seq<nat>, s: Seq<Entry>)
+pub proof fn lemma_treed(n: Nodes, open: Seq<nat>, s: Seq<Entry>, p: Seq<Patch>)
     requires
-        treed(n, open, s),
+        treed(n, open, s, p),
     ensures
         entries_fine(n, s),
         opened(n, open),
         linked(n),
+        sized(n),
+        forall|i: int| 0 <= i < p.len() ==> holder(n, (#[trigger] p[i]).target),
 {
     reveal(treed);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, s, p, d);
+    assert forall|i: int| 0 <= i < p.len() implies holder(n, (#[trigger] p[i]).target) by {
+        assert(patch_fine(n, d, p[i]));
+    }
 }
 
 pub broadcast proof fn step_insert_marker(b: Builder)
     ensures
         step(b, #[trigger] b.insert_marker(), 0, 0),
 {
-    if treed(b.nodes, b.open, b.formatting) {
-        lemma_treed(b.nodes, b.open, b.formatting);
-        lemma_list(b.nodes, b.open, b.formatting, b.formatting.push(Entry::Marker));
+    if treed(b.nodes, b.open, b.formatting, b.patches) {
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
+        lemma_list(b.nodes, b.open, b.formatting, b.formatting.push(Entry::Marker), b.patches);
         lemma_listed_push(b.nodes, b.formatting, Entry::Marker);
     }
 }
@@ -515,9 +534,9 @@ pub broadcast proof fn step_clear_formatting(b: Builder)
 {
     if b.formatting.len() > 0 {
         let c = Builder { formatting: b.formatting.drop_last(), ..b };
-        if treed(b.nodes, b.open, b.formatting) {
-            lemma_treed(b.nodes, b.open, b.formatting);
-            lemma_list(b.nodes, b.open, b.formatting, c.formatting);
+        if treed(b.nodes, b.open, b.formatting, b.patches) {
+            lemma_treed(b.nodes, b.open, b.formatting, b.patches);
+            lemma_list(b.nodes, b.open, b.formatting, c.formatting, b.patches);
         }
         if !(b.formatting.last() is Marker) {
             step_clear_formatting(c);
@@ -531,9 +550,9 @@ pub broadcast proof fn step_forget(b: Builder, id: nat)
 {
     crate::interp::stack::lemma_entry_of(b.formatting, b.formatting.len(), id);
     if let Some(k) = entry_of(b.formatting, b.formatting.len(), id) {
-        if treed(b.nodes, b.open, b.formatting) {
-            lemma_treed(b.nodes, b.open, b.formatting);
-            lemma_list(b.nodes, b.open, b.formatting, b.formatting.remove(k as int));
+        if treed(b.nodes, b.open, b.formatting, b.patches) {
+            lemma_treed(b.nodes, b.open, b.formatting, b.patches);
+            lemma_list(b.nodes, b.open, b.formatting, b.formatting.remove(k as int), b.patches);
             lemma_listed_remove(b.nodes, b.formatting, k as int);
         }
     }
@@ -569,8 +588,8 @@ pub proof fn lemma_push_formatting(b: Builder, s: nat)
     ensures
         step(b, b.push_formatting(), 0, s),
 {
-    if !b.broken && treed(b.nodes, b.open, b.formatting) {
-        lemma_treed(b.nodes, b.open, b.formatting);
+    if !b.broken && treed(b.nodes, b.open, b.formatting, b.patches) {
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         let id = b.open.last();
         let e = b.nodes.element(id)->Some_0;
         let same = b.same_entries(b.formatting.len(), e);
@@ -584,7 +603,7 @@ pub proof fn lemma_push_formatting(b: Builder, s: nat)
         };
         lemma_listed_push(b.nodes, f, Entry::Element(id));
         assert(entries_fine(b.nodes, f.push(Entry::Element(id))));
-        lemma_list(b.nodes, b.open, b.formatting, f.push(Entry::Element(id)));
+        lemma_list(b.nodes, b.open, b.formatting, f.push(Entry::Element(id)), b.patches);
     }
 }
 
@@ -649,21 +668,35 @@ pub proof fn lemma_deeper(d: Seq<nat>, n: nat)
     }
 }
 
+/// `q` is `p`, perhaps with one more, for the new template `id`.
+pub open spec fn one_more(n: Nodes, m: Nodes, p: Seq<Patch>, q: Seq<Patch>, id: nat) -> bool {
+    q == p || {
+        &&& q.len() == p.len() + 1
+        &&& q.drop_last() == p
+        &&& q.last().template == id
+        &&& holder(m, q.last().target)
+        &&& q.last().target < n.at.len() <= id
+        &&& m.element(id) matches Some(e) && e.content matches Some(c) && n.at.len() <= c < m.at.len()
+    }
+}
+
 /// New nodes, each under an earlier one, or under none.
-proof fn lemma_longer(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, id: nat)
+pub proof fn lemma_longer(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>, q: Seq<Patch>, id: nat)
     requires
-        treed(n, open, f),
+        treed(n, open, f, p),
+        one_more(n, m, p, q, id),
+        forall|x: nat| holder(n, x) ==> #[trigger] holder(m, x),
         linked(m),
         sized(m),
         longer(n, m),
         forall|i: int| n.at.len() <= i < m.at.len() ==> (#[trigger] m.up(i as nat) matches Some(p) ==> p < i),
     ensures
-        treed(m, open, f),
+        treed(m, open, f, q),
         listed(m, f) == listed(n, f),
-        n.at.len() <= id && m.element(id) is Some ==> treed(m, open.push(id), f),
+        n.at.len() <= id && m.element(id) is Some ==> treed(m, open.push(id), f, q),
 {
     reveal(treed);
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, f, d);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, f, p, d);
     let e = deeper(d, (m.at.len() - n.at.len()) as nat);
     lemma_deeper(d, (m.at.len() - n.at.len()) as nat);
     lemma_listed_same(n, m, f);
@@ -680,7 +713,21 @@ proof fn lemma_longer(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, id: nat
         assert(node_ok(n, open[i] as int));
         lemma_deepest(d);
     }
-    assert(tree_with(m, open, f, e));
+    assert forall|i: int| 0 <= i < q.len() implies patch_fine(m, e, #[trigger] q[i]) by {
+        let x = q[i];
+        if i < p.len() {
+            assert(x == p[i]) by {
+                if q != p {
+                    assert(q.drop_last()[i] == q[i]);
+                }
+            }
+            assert(patch_fine(n, d, x));
+            assert(m.element(x.template) == n.element(x.template));
+            assert(node_ok(n, x.template as int));
+            assert(holder(n, x.target));
+        }
+    }
+    assert(tree_with(m, open, f, q, e));
     if n.at.len() <= id && m.element(id) is Some {
         let s = open.push(id);
         assert forall|i: int, j: int| 0 <= i < j < s.len() implies top(m, e, #[trigger] s[i]) < e[#[trigger] s[j] as int] by {
@@ -702,7 +749,7 @@ proof fn lemma_longer(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, id: nat
                 assert(s[i] == open[i] && s[j] == open[j]);
             }
         }
-        assert(tree_with(m, s, f, e));
+        assert(tree_with(m, s, f, q, e));
     }
 }
 
@@ -739,12 +786,43 @@ pub proof fn lemma_template_table(n: Nodes, x: nat)
     }
 }
 
+/// The last of the first `n` patches that is for `id` is one of them.
+pub proof fn lemma_patch_of(s: Seq<Patch>, n: nat, id: nat)
+    ensures
+        patch_of(s, n, id) matches Some(p) ==> p.template == id && exists|i: int| 0 <= i < n && i < s.len() && s[i] == p,
+    decreases n,
+{
+    if n > 0 && n <= s.len() && s[n - 1].template != id {
+        lemma_patch_of(s, (n - 1) as nat, id);
+    }
+}
+
+/// Where patches put nodes, there can be children.
+pub open spec fn targets_hold(b: Builder) -> bool {
+    forall|i: int| 0 <= i < b.patches.len() ==> holder(b.nodes, (#[trigger] b.patches[i]).target)
+}
+
+proof fn lemma_inside_of(b: Builder, target: nat, before: Option<nat>)
+    requires
+        linked(b.nodes),
+        targets_hold(b),
+        !b.nodes.is_html(target, names(seq!["template"])) ==> holder(b.nodes, target),
+    ensures
+        b.inside_of(target, before) matches Some(l) ==> holder(b.nodes, l.parent),
+{
+    lemma_patch_of(b.patches, b.patches.len(), target);
+    if b.nodes.is_html(target, names(seq!["template"])) {
+        lemma_holder(b.nodes, target as int);
+    }
+}
+
 /// The appropriate place is a node that can have children.
 pub proof fn lemma_place_for(b: Builder, target: nat)
     requires
         linked(b.nodes),
         opened(b.nodes, b.open),
         b.nodes.element(target) is Some,
+        targets_hold(b),
     ensures
         b.place_for(target) matches Some(l) ==> holder(b.nodes, l.parent),
 {
@@ -756,27 +834,31 @@ pub proof fn lemma_place_for(b: Builder, target: nat)
         lemma_holder(b.nodes, b.open[0] as int);
     }
     lemma_holder(b.nodes, target as int);
+    lemma_inside_of(b, target, None);
     if let Some(i) = b.last_open(b.open.len(), set) {
         let last = b.open[i as int];
         assert(b.nodes.element(last) is Some);
         lemma_holder(b.nodes, last as int);
+        lemma_inside_of(b, last, None);
         if let Some(p) = b.nodes.parent(last) {
             lemma_holder(b.nodes, p as int);
+            lemma_inside_of(b, p, Some(last));
         }
         if i > 0 {
             assert(b.nodes.element(b.open[i - 1]) is Some);
             lemma_holder(b.nodes, b.open[i - 1] as int);
+            lemma_inside_of(b, b.open[i - 1], None);
         }
     }
 }
 
 pub proof fn lemma_place(b: Builder)
     requires
-        treed(b.nodes, b.open, b.formatting),
+        treed(b.nodes, b.open, b.formatting, b.patches),
     ensures
         b.place() matches Some(l) ==> holder(b.nodes, l.parent),
 {
-    lemma_treed(b.nodes, b.open, b.formatting);
+    lemma_treed(b.nodes, b.open, b.formatting, b.patches);
     if b.open.len() > 0 {
         assert(b.nodes.element(b.open[b.open.len() - 1]) is Some);
         lemma_place_for(b, b.open.last());
@@ -805,6 +887,7 @@ pub proof fn lemma_create_element(b: Builder, ns: Namespace, name: Seq<u32>, a: 
             &&& forall|i: int| id <= i < c.nodes.at.len() ==> (#[trigger] c.nodes.up(i as nat) matches Some(p) ==> p < i)
             &&& c.nodes.at[id as int].parent is None
             &&& c.nodes.at[id as int].children.len() == 0
+            &&& forall|i: int| id <= i < c.nodes.at.len() ==> (#[trigger] c.nodes.at[i]).children.len() == 0
             &&& c.nodes.element(id) == Some(Element { namespace: ns, name, attributes: a,
                 content: if ns == Namespace::Html && name == str("template") { Some(id + 1) } else { None } })
             &&& size_at(c.nodes.at, id) == new_size(name, a)
@@ -832,15 +915,15 @@ pub proof fn lemma_create_element(b: Builder, ns: Namespace, name: Seq<u32>, a: 
 /// A new element, put at `l` and into the stack `open`, which need not be that of `b`.
 pub proof fn lemma_new(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAttribute>, l: Option<Location>, open: Seq<nat>)
     requires
-        treed(b.nodes, open, b.formatting),
+        treed(b.nodes, open, b.formatting, b.patches),
         l matches Some(l) ==> holder(b.nodes, l.parent),
     ensures
         ({
             let id = b.nodes.at.len();
             let c = b.create_element(ns, name, a).insert_element(id, l);
             !c.broken ==> {
-                &&& treed(c.nodes, open, c.formatting)
-                &&& treed(c.nodes, open.push(id), c.formatting)
+                &&& treed(c.nodes, open, c.formatting, c.patches)
+                &&& treed(c.nodes, open.push(id), c.formatting, c.patches)
                 &&& c.nodes.size <= b.nodes.size + new_size(name, a) + 1
                 &&& listed(c.nodes, c.formatting) == listed(b.nodes, b.formatting)
                 &&& c.nodes.element(id) matches Some(e) && e.namespace == ns && e.name == name && (e.content is Some ==> name == str("template"))
@@ -886,7 +969,7 @@ pub proof fn lemma_new(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAtt
             }
             assert(size_at(c.nodes.at, id) == size_at(m.nodes.at, id));
         }
-        lemma_longer(b.nodes, c.nodes, open, b.formatting, id);
+        lemma_longer(b.nodes, c.nodes, open, b.formatting, b.patches, b.patches, id);
     }
 }
 
@@ -895,7 +978,7 @@ pub broadcast proof fn step_insert(b: Builder, ns: Namespace, name: Seq<u32>, a:
         step(b, #[trigger] b.insert(ns, name, a), new_size(name, a) + 1, 0),
         ({
             let c = b.insert(ns, name, a);
-            !c.broken && treed(b.nodes, b.open, b.formatting) ==> {
+            !c.broken && treed(b.nodes, b.open, b.formatting, b.patches) ==> {
                 &&& c.open.len() > 0
                 &&& c.nodes.element(c.open.last()) matches Some(e) && e.namespace == ns && e.name == name && (e.content is Some ==> name == str("template"))
                 &&& size_at(c.nodes.at, c.open.last()) == new_size(name, a)
@@ -903,10 +986,10 @@ pub broadcast proof fn step_insert(b: Builder, ns: Namespace, name: Seq<u32>, a:
             }
         }),
 {
-    if treed(b.nodes, b.open, b.formatting) {
+    if treed(b.nodes, b.open, b.formatting, b.patches) {
         lemma_place(b);
         lemma_new(b, ns, name, a, b.place(), b.open);
-        lemma_treed(b.nodes, b.open, b.formatting);
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         lemma_create_element_same(b, ns, name, a);
     }
 }
@@ -936,7 +1019,7 @@ pub open spec fn last_is(b: Builder, name: Seq<u32>, size: nat) -> bool {
 }
 
 pub open spec fn is_treed(b: Builder) -> bool {
-    treed(b.nodes, b.open, b.formatting)
+    treed(b.nodes, b.open, b.formatting, b.patches)
 }
 
 pub broadcast proof fn step_insert_html(b: Builder, tag: Tag)
@@ -992,7 +1075,7 @@ pub proof fn lemma_leaf(b: Builder, data: NodeData, l: Location)
     ensures
         ({
             let m = b.nodes.create(data).insert(b.nodes.at.len(), l);
-            &&& treed(m, b.open, b.formatting)
+            &&& treed(m, b.open, b.formatting, b.patches)
             &&& m.size == b.nodes.size + data_size(data)
             &&& listed(m, b.formatting) == listed(b.nodes, b.formatting)
         }),
@@ -1017,7 +1100,7 @@ pub proof fn lemma_leaf(b: Builder, data: NodeData, l: Location)
         assert(m.at[x as int].data == n.at[x as int].data);
     }
     assert(m.at[id as int].data == n.at[id as int].data);
-    lemma_longer(b.nodes, m, b.open, b.formatting, id);
+    lemma_longer(b.nodes, m, b.open, b.formatting, b.patches, b.patches, id);
 }
 
 /// Other text or attributes in one node.
@@ -1031,7 +1114,7 @@ proof fn lemma_data(b: Builder, id: nat, data: NodeData, size: nat)
     ensures
         ({
             let m = Nodes { size, ..b.nodes.set(id, Node { data, ..b.nodes.at[id as int] }) };
-            &&& treed(m, b.open, b.formatting)
+            &&& treed(m, b.open, b.formatting, b.patches)
             &&& listed(m, b.formatting) == listed(b.nodes, b.formatting)
         }),
 {
@@ -1040,7 +1123,7 @@ proof fn lemma_data(b: Builder, id: nat, data: NodeData, size: nat)
     let m = Nodes { size, ..n.set(id, Node { data, ..n.at[id as int] }) };
     lemma_set_data(n, id, data, size);
     lemma_total_update(n.at, id as int, Node { data, ..n.at[id as int] });
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, b.open, b.formatting, d);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, b.open, b.formatting, b.patches, d);
     assert forall|x: nat| entry_fine(n, Entry::Element(x)) implies #[trigger] m.element(x) == n.element(x) by {
         assert(x != id);
     }
@@ -1051,7 +1134,10 @@ proof fn lemma_data(b: Builder, id: nat, data: NodeData, size: nat)
     assert forall|i: int| 0 <= i < b.open.len() implies m.element(#[trigger] b.open[i]) is Some && top(m, d, b.open[i]) == top(n, d, b.open[i]) by {
         assert(n.element(b.open[i]) is Some);
     }
-    assert(tree_with(m, b.open, b.formatting, d));
+    assert forall|i: int| 0 <= i < b.patches.len() implies patch_fine(m, d, #[trigger] b.patches[i]) by {
+        assert(patch_fine(n, d, b.patches[i]));
+    }
+    assert(tree_with(m, b.open, b.formatting, b.patches, d));
 }
 
 pub broadcast proof fn step_insert_character(b: Builder, c: u32)
@@ -1060,7 +1146,7 @@ pub broadcast proof fn step_insert_character(b: Builder, c: u32)
 {
     if is_treed(b) {
         lemma_place(b);
-        lemma_treed(b.nodes, b.open, b.formatting);
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         if let Some(l) = b.place() {
             let n = b.nodes;
             let s = n.children(l.parent);
@@ -1133,7 +1219,7 @@ pub proof fn lemma_document(b: Builder)
         is_treed(b) ==> holder(b.nodes, 0),
 {
     if is_treed(b) {
-        lemma_treed(b.nodes, b.open, b.formatting);
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         lemma_first(b.nodes);
     }
 }
@@ -1148,7 +1234,7 @@ pub proof fn lemma_add_attributes(b: Builder, id: nat, a: Seq<NodeAttribute>, k:
     ensures
         ({
             let m = b.nodes.add_attributes(id, a, k);
-            &&& treed(m, b.open, b.formatting)
+            &&& treed(m, b.open, b.formatting, b.patches)
             &&& listed(m, b.formatting) == listed(b.nodes, b.formatting)
             &&& m.size <= b.nodes.size + attributes_size(a.subrange(0, k as int))
             &&& m.element(id) matches Some(e) && e == (Element { attributes: e.attributes, ..b.nodes.element(id)->Some_0 })
@@ -1191,7 +1277,7 @@ proof fn lemma_reopen(b: Builder, n: nat)
                 lemma_reopen(r, (n - 1) as nat);
                 step_insert(b, Namespace::Html, e.name, e.attributes);
                 if is_treed(b) && !r.broken {
-                    lemma_treed(b.nodes, b.open, b.formatting);
+                    lemma_treed(b.nodes, b.open, b.formatting, b.patches);
                     lemma_place(b);
                     lemma_new(b, Namespace::Html, e.name, e.attributes, b.place(), b.open);
                     lemma_create_element_same(b, Namespace::Html, e.name, e.attributes);
@@ -1202,7 +1288,7 @@ proof fn lemma_reopen(b: Builder, n: nat)
                     }
                     assert(c.open.last() == id);
                     assert(entry_fine(c.nodes, Entry::Element(id)));
-                    lemma_treed(c.nodes, c.open, c.formatting);
+                    lemma_treed(c.nodes, c.open, c.formatting, c.patches);
                     assert(c.formatting == b.formatting);
                     assert(entries_fine(c.nodes, f)) by {
                         assert forall|q: int| 0 <= q < f.len() implies entry_fine(c.nodes, #[trigger] f[q]) by {
@@ -1211,7 +1297,7 @@ proof fn lemma_reopen(b: Builder, n: nat)
                             }
                         }
                     }
-                    lemma_list(c.nodes, c.open, c.formatting, f);
+                    lemma_list(c.nodes, c.open, c.formatting, f, c.patches);
                     lemma_listed_update(c.nodes, b.formatting, i, Entry::Element(id));
                     lemma_size_at(b.nodes, c.nodes, x);
                     // The rest of the list.

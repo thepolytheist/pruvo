@@ -553,6 +553,7 @@ proof fn lemma_html_last(b: Builder, t: Token)
     requires
         html_last(b),
         b.open.len() > 1,
+        !crate::foreign::at_foreign_template(b),
     ensures
         for_html(b, t),
 {
@@ -606,6 +607,7 @@ proof fn lemma_text_dispatch(b: Builder, t: Token)
     hide(for_html);
     hide(crate::foreign::in_foreign_content);
     hide(html_last);
+    hide(crate::foreign::at_foreign_template);
     assert(mode_fits(b));
     lemma_html_last(b, t);
     lemma_text_mode(b, t);
@@ -618,6 +620,7 @@ proof fn lemma_treed_told(d: Builder, r: Builder, y: Builder)
         y.nodes == r.nodes,
         y.open == r.open,
         y.formatting == r.formatting,
+        y.patches == r.patches,
     ensures
         is_treed(d) ==> is_treed(y),
         listed_in(y) == listed_in(d),

@@ -289,7 +289,7 @@ proof fn lemma_work(w: Builder, c: Builder, r: Option<bool>, before: nat, now: n
         w.tokenizer.emitted.len() > 0,
         c == taking(w),
         r is None <==> take_token(w).again is None,
-        now <= before + mode_work(c, w.tokenizer.emitted[0]) + 16 + if r is None {
+        now <= before + mode_work(c, w.tokenizer.emitted[0]) + 17 + if r is None {
             40 * crate::build::token_size(w.tokenizer.emitted[0])
         } else {
             0
@@ -327,7 +327,7 @@ proof fn lemma_whole_is(k: Tok, b: Bld, n: Builder, q: Seq<Token>)
         b.v() == (Builder { tokenizer: b.v().tokenizer, ..n }),
         n.tokenizer.emitted == q,
         k.v() == (Tokenizer {
-            foreign: b.v().adjusted_current() matches Some(e) && e.namespace != pruvo_html_spec::tree::Namespace::Html,
+            foreign: b.v().current_namespace() matches Some(ns) && ns != pruvo_html_spec::tree::Namespace::Html,
             emitted: Seq::empty(),
             ..n.tokenizer
         }),
@@ -383,7 +383,7 @@ fn take_rest(k: &mut Tok, b: &mut Bld, t: &TokX, q: Ghost<Seq<Token>>, c: Ghost<
         ),
         r == Some(true) ==> t.v() is StartTag,
         final(k).psi() == old(k).psi(),
-        final(b).used() <= old(b).used() + 1,
+        final(b).used() <= old(b).used() + 2,
         r is None <==> old(b).again is No,
         final(b).v().again == handed_on(t.v(), r),
 {
@@ -395,7 +395,7 @@ fn take_rest(k: &mut Tok, b: &mut Bld, t: &TokX, q: Ghost<Seq<Token>>, c: Ghost<
     hide(switched);
     hide(document::tell_tokenizer);
     hide(Builder::error_if);
-    hide(Builder::adjusted_current);
+    hide(Builder::current_namespace);
     let ghost d = b.v();
     let ghost k0 = k.v();
     proof {
@@ -478,6 +478,7 @@ proof fn lemma_halt(h: Halt, k: Tok, b: Bld, q: Seq<Token>)
 }
 
 /// What one turn of `feed` leaves of the bill. `v` is where `feed` started, with a token of the size `z`.
+#[verifier::rlimit(40)]
 proof fn lemma_feed_turn(x: Seq<u32>, l: Limits, v: Builder, w: Builder, n: Builder, b0: Bld, a: Bld, b: Bld, z: int)
     requires
         holds(x, w),
@@ -512,7 +513,7 @@ proof fn lemma_feed_turn(x: Seq<u32>, l: Limits, v: Builder, w: Builder, n: Buil
 }
 
 /// Processes the token `t`, as often as the modes hand it on.
-#[verifier::rlimit(60)]
+#[verifier::rlimit(120)]
 fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: Ghost<Seq<Token>>) -> (r: Option<Halt>)
     requires
         going(x@, limits_view(*l), *old(k), *old(b), seq![t.v()] + q@),
@@ -609,6 +610,7 @@ fn feed(k: &mut Tok, b: &mut Bld, t: TokX, l: &LimitsX, x: Ghost<Seq<u32>>, q: G
 }
 
 /// Two parts of the run, one after the other.
+#[verifier::rlimit(40)]
 proof fn lemma_fed(x: Seq<u32>, l: Limits, k0: Tok, b0: Bld, q0: Seq<Token>, k1: Tok, b1: Bld, q1: Seq<Token>, k: Tok, b: Bld, q: Seq<Token>, r: Option<Halt>, d: int, e: int)
     requires
         fed(x, l, k0, b0, q0, k1, b1, q1, None),
@@ -798,6 +800,7 @@ fn feed_token(k: &mut Tok, b: &mut Bld, t: TokenX, l: &LimitsX, x: Ghost<Seq<u32
 }
 
 /// Gives the tokens `ts` and the characters `s` after them to the tree builder.
+#[verifier::rlimit(40)]
 fn feed_all(k: &mut Tok, b: &mut Bld, ts: Vec<TokenX>, s: &Vec<u32>, l: &LimitsX, x: Ghost<Seq<u32>>) -> (r: Option<Halt>)
     requires
         going(x@, limits_view(*l), *old(k), *old(b), tokens_view(ts@) + characters(s@)),

@@ -52,7 +52,7 @@ proof fn lemma_tree(t: Tree, n: nat, o: Options)
         size_ok(t, n, o),
 {
     let m = Nodes { at: t.nodes, size: t.size };
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(m, Seq::empty(), Seq::empty(), d);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(m, Seq::empty(), Seq::empty(), Seq::empty(), d);
     assert forall|i: int|
         #![trigger t.nodes[i]]
         0 <= i < t.nodes.len() implies children_ok(t, i) && parent_ok(t, i) && data_ok(t, i) by {

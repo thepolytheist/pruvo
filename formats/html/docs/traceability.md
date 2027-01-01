@@ -33,6 +33,9 @@ mode's function is named the same way, and `document::by_mode` lists all 21.
 | §13.2.4.3 | The list of active formatting elements | `builder`: `Entry`, `push_formatting`, `reconstruct` |
 | §13.2.4.4 | The element pointers | `builder`: `Builder::head`, `Form` |
 | §13.2.6, before §13.2.6.1 | The dispatcher; the error of a start tag with a trailing `/` | `document`: `for_html`, `dispatch`, `take_token` |
+| §4.12.3; DOM Standard §4.13; xml-stylesheet (second edition) §3; XML 1.0 [2] to [4a], [66] | Patching: the name of a marker, which marker is meant, and the range up to its end | `marker` |
+| §4.12.3; §13.2.6.4.4, the tags of `template`; §13.2.4.2, "resolve a parser context namespace"; [ledger 0043](../ledger/0043.md) to [0045](../ledger/0045.md) | Patching: where a template looks, preparing and ending the patch | `patch`, `builder`: `Patch` |
+| §13.2.4.2, "parser namespace" | The namespace that decides how a token is read | `builder`: `current_namespace` |
 | §13.2.6.1 | Creating and inserting nodes, foster parenting, attributes in SVG and MathML | `builder`, `foreign_names` |
 | §13.2.6.2, §13.2.6.3 | Text elements; implied end tags | `builder` |
 | §13.2.6.4.1 to §13.2.6.4.6, §13.2.6.4.8 | From "initial" to "after head", and "text" | `head`, `quirks` |

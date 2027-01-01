@@ -253,6 +253,39 @@ pub proof fn lemma_set_parents_sized(n: Nodes, s: Seq<nat>, k: nat, p: nat)
     }
 }
 
+proof fn lemma_clear_parents_sized(n: Nodes, s: Seq<nat>, k: nat)
+    requires
+        sized(n),
+    ensures
+        sized(n.clear_parents(s, k)),
+        n.clear_parents(s, k).size == n.size,
+    decreases k,
+{
+    if k > 0 && k <= s.len() {
+        lemma_clear_parents_sized(n, s, (k - 1) as nat);
+        lemma_set_parent_sized(n.clear_parents(s, (k - 1) as nat), s[k - 1], None);
+    }
+}
+
+pub proof fn lemma_remove_between_sized(n: Nodes, p: nat, i: nat, j: nat)
+    requires
+        sized(n),
+    ensures
+        sized(n.remove_between(p, i, j)),
+        n.remove_between(p, i, j).size == n.size,
+{
+    let s = n.children(p);
+    if i <= j <= s.len() {
+        let gone = s.subrange(i as int, j as int);
+        lemma_clear_parents_sized(n, gone, gone.len());
+        lemma_set_children_sized(
+            n.clear_parents(gone, gone.len()),
+            p,
+            s.subrange(0, i as int) + s.subrange(j as int, s.len() as int),
+        );
+    }
+}
+
 pub proof fn lemma_take_children_sized(n: Nodes, from: nat, to: nat)
     requires
         sized(n),

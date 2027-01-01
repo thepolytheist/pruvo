@@ -77,6 +77,7 @@ proof fn lemma_by_mode(b: Builder, t: Token)
     requires
         ready(b),
         token_ok(b, t),
+        t is Character ==> !at_foreign_template(b),
     ensures
         after(b, by_mode(b, t), t),
         b.mode is Text && t is Character ==> by_mode(b, t).again is None,
@@ -142,7 +143,7 @@ pub open spec fn foreign_ready(b: Builder) -> bool {
 pub proof fn lemma_foreign_ready(b: Builder)
     requires
         ready(b),
-        b.adjusted_current() matches Some(e) && e.namespace != Namespace::Html,
+        b.current_namespace() matches Some(ns) && ns != Namespace::Html,
     ensures
         foreign_ready(b),
 {
@@ -151,6 +152,7 @@ pub proof fn lemma_foreign_ready(b: Builder)
     let k = b.open.len() - 1;
     assert(s[k] == class_of(b.nodes, b.open.last()));
     lemma_ready_root(b);
+    lemma_is_template(b.nodes, b.open.last());
     if b.mode is InHeadNoscript {
         let p = s.drop_last();
         assert(p[0] == s[0]);
@@ -164,6 +166,7 @@ proof fn lemma_then_mode(b: Builder, c: Builder, t: Token)
         foreign_ready(b),
         keeps(b, c),
         c.open.len() <= b.open.len(),
+        !(t is Character),
     ensures
         after(b, by_mode(c, t), t),
 {
@@ -229,6 +232,7 @@ pub proof fn lemma_ready_errors(b: Builder, c: Builder)
 proof fn lemma_break_out(b: Builder, t: Token)
     requires
         foreign_ready(b),
+        t is StartTag || t is EndTag,
     ensures
         after(b, break_out(b, t), t),
 {
@@ -238,24 +242,25 @@ proof fn lemma_break_out(b: Builder, t: Token)
     lemma_flagged(b, b, u);
     lemma_pop_foreign(u);
     lemma_keeps_trans(b, u, pop_foreign(u));
+    lemma_keeps_after(b, u, t);
     lemma_then_mode(b, pop_foreign(u), t);
 }
 
 proof fn lemma_foreign_start(b: Builder, tag: Tag)
     requires
         foreign_ready(b),
-        b.adjusted_current() matches Some(e) && e.namespace != Namespace::Html,
+        b.current_namespace() matches Some(ns) && ns != Namespace::Html,
     ensures
         after(b, foreign_start_tag(b, tag), Token::StartTag(tag)),
 {
-    let e = b.adjusted_current()->Some_0;
-    let name = if e.namespace == Namespace::Svg {
+    let ns = b.current_namespace()->Some_0;
+    let name = if ns == Namespace::Svg {
         svg_element(tag.name)
     } else {
         tag.name
     };
-    lemma_k_foreign(b, e.namespace, name, tag);
-    lemma_keeps_after(b, b.insert_foreign(e.namespace, name, tag), Token::StartTag(tag));
+    lemma_k_foreign(b, ns, name, tag);
+    lemma_keeps_after(b, b.insert_foreign(ns, name, tag), Token::StartTag(tag));
 }
 
 /// `u` is `b` but for errors.
@@ -343,7 +348,7 @@ proof fn lemma_foreign_end_from(b: Builder, u: Builder, tag: Tag, n: nat)
 proof fn lemma_foreign_end(b: Builder, tag: Tag)
     requires
         foreign_ready(b),
-        b.adjusted_current() matches Some(e) && e.namespace != Namespace::Html,
+        b.current_namespace() matches Some(ns) && ns != Namespace::Html,
     ensures
         after(b, foreign_end_tag(b, tag), Token::EndTag(tag)),
 {
@@ -361,7 +366,9 @@ proof fn lemma_foreign_end(b: Builder, tag: Tag)
     };
     assert(flagged(b, u));
     lemma_at_template(b, u, tag);
-    lemma_foreign_end_from(b, u, tag, u.open.len());
+    if !b.current_is(names(seq!["template"])) {
+        lemma_foreign_end_from(b, u, tag, u.open.len());
+    }
 }
 
 #[verifier::spinoff_prover]
@@ -421,6 +428,18 @@ pub proof fn lemma_dispatch(b: Builder, t: Token)
     hide(by_mode);
     hide(in_foreign_content);
     if for_html(b, t) {
+        assert(t is Character ==> !at_foreign_template(b)) by {
+            if b.open.len() > 0 {
+                lemma_is_template(b.nodes, b.open.last());
+                assert(names(seq!["template"])[0] == str("template"));
+                lemma_names();
+                set_template();
+                if b.context is Some && b.open.len() == 1 {
+                    lemma_ready_root(b);
+                    assert(kinds(b)[0] == class_of(b.nodes, b.open[0]));
+                }
+            }
+        }
         lemma_by_mode(b, t);
     } else {
         lemma_foreign_ready(b);

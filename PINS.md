@@ -26,11 +26,13 @@ change over time; the hash records the copy reviewed on the date above.
 | XML Information Set (Second Edition), W3C Recommendation 4 February 2004 (basis of the data model; retrieved 2026-11-28) | https://www.w3.org/TR/2004/REC-xml-infoset-20040204/ | `316b1b0df49a40dd4cab7ea403dd4f9e5f0d073803b2a7663ebddc33fffebc3e` |
 
 HTML's spec encodes a commit of a standard that changes all the time, and the data file of its named
-character references.
+character references. The names of the markers of patching come from two more documents.
 
 | Document | Commit or URL | SHA-256 |
 |---|---|---|
 | HTML Standard ([whatwg/html](https://github.com/whatwg/html), 2026-12-21) | `dfb63a41172a0a91253f9165cf6db69cd6a396ca` | git checks the content |
+| DOM Standard ([whatwg/dom](https://github.com/whatwg/dom)), §4.13 | `b86566b9cb3a6bd21feaf0ebc9e8c61a78f68111` | git checks the content |
+| Associating Style Sheets with XML documents 1.0 (Second Edition), W3C Recommendation 28 October 2010, §3 (retrieved 2027-01-01) | https://www.w3.org/TR/2010/REC-xml-stylesheet-20101028/ | `a0e1a5198a21c2aa4b623fc35b3c890d6e51c6c14ee126aed71cf3b93157515a` |
 | Named character references (retrieved 2026-12-29) | https://html.spec.whatwg.org/entities.json | `d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6` |
 
 ## Test suite

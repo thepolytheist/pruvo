@@ -2,7 +2,7 @@
 
 use crate::build::Bld;
 #[cfg(verus_only)]
-use crate::build::{did, turned};
+use crate::build::{did, token_size, turned};
 use crate::chars::is_whitespace;
 use crate::modes::body::{in_body, start_html};
 use crate::modes::head::in_head;
@@ -71,7 +71,7 @@ fn misc_in_root(b: &mut Bld, t: &TokX)
         old(b).inv(),
         t.v() is Comment || t.v() is ProcessingInstruction,
     ensures
-        did(*old(b), *final(b), after::after_body(old(b).v(), t.v()), 1),
+        did(*old(b), *final(b), after::after_body(old(b).v(), t.v()), 1int + token_size(t.v())),
 {
     if b.depth() > 0 {
         let id = b.opened(0);

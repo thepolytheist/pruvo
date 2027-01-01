@@ -262,6 +262,107 @@ proof fn lemma_set_parents(n: Nodes, s: Seq<nat>, k: nat, p: nat)
     }
 }
 
+proof fn lemma_clear_parents(n: Nodes, s: Seq<nat>, k: nat)
+    requires
+        k <= s.len(),
+        forall|x: int| 0 <= x < s.len() ==> #[trigger] s[x] < n.at.len(),
+    ensures
+        ({
+            let m = n.clear_parents(s, k);
+            &&& m.at.len() == n.at.len()
+            &&& forall|i: int|
+                0 <= i < n.at.len() ==> (#[trigger] m.at[i]).data == n.at[i].data && m.at[i].children
+                    == n.at[i].children && (m.at[i].parent is None || m.at[i].parent == n.at[i].parent)
+            &&& forall|x: int| 0 <= x < k ==> m.at[#[trigger] s[x] as int].parent is None
+            &&& forall|i: int|
+                0 <= i < n.at.len() && !s.contains(i as nat) ==> (#[trigger] m.at[i]).parent == n.at[i].parent
+        }),
+    decreases k,
+{
+    if k > 0 {
+        lemma_clear_parents(n, s, (k - 1) as nat);
+        let m = n.clear_parents(s, (k - 1) as nat);
+        let r = n.clear_parents(s, k);
+        assert(s[k - 1] < m.at.len());
+        assert(r == m.set_parent(s[k - 1], None));
+        assert(s.contains(s[k - 1]));
+    }
+}
+
+/// Some children of `p`, next to each other, are taken out of it.
+pub proof fn lemma_remove_between(n: Nodes, p: nat, i: nat, j: nat)
+    requires
+        linked(n),
+        p < n.at.len(),
+    ensures
+        ({
+            let m = n.remove_between(p, i, j);
+            &&& linked(m)
+            &&& same_data(n, m)
+            &&& forall|x: int|
+                0 <= x < n.at.len() ==> (#[trigger] m.at[x]).parent is None || m.at[x].parent == n.at[x].parent
+        }),
+{
+    let s = n.children(p);
+    if i <= j <= s.len() {
+        let gone = s.subrange(i as int, j as int);
+        let kept = s.subrange(0, i as int) + s.subrange(j as int, s.len() as int);
+        let a = n.clear_parents(gone, gone.len());
+        let m = n.remove_between(p, i, j);
+        assert(node_ok(n, p as int));
+        assert forall|x: int| 0 <= x < gone.len() implies #[trigger] gone[x] < n.at.len() by {
+            assert(gone[x] == s[x + i]);
+        }
+        lemma_clear_parents(n, gone, gone.len());
+        assert(m.at[p as int].children == kept);
+        let from = |x: int|
+            if x < i {
+                x
+            } else {
+                x - i + j
+            };
+        assert forall|x: int| 0 <= x < kept.len() implies #[trigger] kept[x] == s[from(x)] && !gone.contains(kept[x]) by {
+            if gone.contains(kept[x]) {
+                let y = gone.index_of(kept[x]);
+                assert(gone[y] == s[y + i]);
+            }
+        }
+        assert forall|x: int| 0 <= x < m.at.len() implies #[trigger] node_ok(m, x) by {
+            assert(node_ok(n, x));
+            assert(m.at[x].parent == a.at[x].parent);
+            let c = m.at[x].children;
+            assert forall|y: int| 0 <= y < c.len() implies #[trigger] c[y] < m.at.len() && m.at[c[y] as int].parent == Some(x as nat) by {
+                if x == p {
+                    assert(kept[y] == s[from(y)]);
+                } else {
+                    assert(c == n.at[x].children);
+                    assert(n.at[c[y] as int].parent == Some(x as nat));
+                    if gone.contains(c[y]) {
+                        let z = gone.index_of(c[y]);
+                        assert(gone[z] == s[z + i]);
+                    }
+                }
+            }
+            if let Some(q) = m.at[x].parent {
+                assert(n.at[x].parent == Some(q));
+                if q == p {
+                    let y = s.index_of(x as nat);
+                    assert(s[y] == x as nat);
+                    if i <= y < j {
+                        assert(gone[y - i] == x as nat);
+                    } else {
+                        assert(kept[if y < i {
+                            y
+                        } else {
+                            y - j + i
+                        }] == x as nat);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The children of one node become those of another, which has none.
 pub proof fn lemma_take_children(n: Nodes, from: nat, to: nat)
     requires

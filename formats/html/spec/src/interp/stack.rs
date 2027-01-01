@@ -7,6 +7,8 @@
 #[cfg(verus_only)]
 use crate::builder::*;
 #[cfg(verus_only)]
+use crate::foreign::at_foreign_template;
+#[cfg(verus_only)]
 use crate::interp::tags::*;
 #[cfg(verus_only)]
 use crate::tokenizer::*;
@@ -126,6 +128,37 @@ pub proof fn lemma_remove_node(n: Nodes, id: nat)
         assert forall|x: nat| #[trigger] kind(n.remove(id), x) == kind(n, x) by {
             assert(kind(m, x) == kind(n, x));
         }
+    }
+}
+
+proof fn lemma_clear_parents(n: Nodes, s: Seq<nat>, k: nat)
+    ensures
+        moves(n, n.clear_parents(s, k)),
+        n.clear_parents(s, k).at.len() == n.at.len(),
+    decreases k,
+{
+    if k > 0 && k <= s.len() {
+        let m = n.clear_parents(s, (k - 1) as nat);
+        lemma_clear_parents(n, s, (k - 1) as nat);
+        lemma_set_parent(m, s[k - 1], None);
+        assert forall|x: nat| #[trigger] kind(n.clear_parents(s, k), x) == kind(n, x) by {
+            assert(kind(m, x) == kind(n, x));
+        }
+    }
+}
+
+pub proof fn lemma_remove_between(n: Nodes, p: nat, i: nat, j: nat)
+    ensures
+        moves(n, n.remove_between(p, i, j)),
+        n.remove_between(p, i, j).at.len() == n.at.len(),
+{
+    let s = n.children(p);
+    if i <= j <= s.len() {
+        let gone = s.subrange(i as int, j as int);
+        let m = n.clear_parents(gone, gone.len());
+        lemma_clear_parents(n, gone, gone.len());
+        lemma_set_children(m, p, s.subrange(0, i as int) + s.subrange(j as int, s.len() as int));
+        lemma_moves_trans(n, m, n.remove_between(p, i, j));
     }
 }
 
@@ -332,7 +365,7 @@ pub open spec fn mode_fits(b: Builder) -> bool {
             b.head,
         ) && html_last(b) && plain(s.last()),
         Mode::InTableText => calm(s) && (b.original_mode is InTable || b.original_mode is InTableBody
-            || b.original_mode is InRow) && html_last(b) && b.open.len() > 1,
+            || b.original_mode is InRow) && html_last(b) && b.open.len() > 1 && !at_foreign_template(b),
         m => fit(m, s, b.head),
     }
 }

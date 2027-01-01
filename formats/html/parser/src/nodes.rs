@@ -11,7 +11,7 @@ use crate::tree_result::{attributes_view, data_view, id_view, node_view};
 use crate::words::words;
 #[cfg(verus_only)]
 use crate::words::{SET_C, short};
-use crate::words::{Set, copy, is};
+use crate::words::{Set, copy};
 #[cfg(verus_only)]
 use pruvo_core::grammar::str;
 #[cfg(verus_only)]
@@ -107,7 +107,7 @@ proof fn lemma_position(s: Seq<nat>, n: nat, i: nat, id: nat)
 
 /// Where `id` is in `s`.
 #[allow(clippy::ptr_arg)]
-fn find(s: &Vec<usize>, id: usize) -> (r: (usize, Ghost<nat>))
+pub fn find(s: &Vec<usize>, id: usize) -> (r: (usize, Ghost<nat>))
     ensures
         r.0 as nat == position(ids(s@), s@.len(), id as nat),
         s@.len() > 0 ==> r.0 < s@.len(),
@@ -465,44 +465,6 @@ impl NodesX {
         }
     }
 
-    /// A node is a processing instruction `marker` or `start`.
-    pub fn has_marker(&self) -> (r: (bool, Ghost<nat>))
-        ensures
-            r.0 == self.v().has_marker(self.v().at.len()),
-            r.1@ <= 20 * (self.v().at.len() + 1),
-    {
-        let ghost v = self.v();
-        let mut n = self.at.len();
-        let ghost mut cost: nat = 1;
-        while n > 0
-            invariant
-                n <= self.at@.len(),
-                v == self.v(),
-                v.has_marker(v.at.len()) == v.has_marker(n as nat),
-                cost <= 20 * (self.at@.len() - n) + 1,
-            decreases n,
-        {
-            assert(v.at[n - 1] == node_view(self.at@[n - 1]));
-            if let NodeDataX::ProcessingInstruction { target, .. } = &self.at[n - 1].data {
-                let (a, Ghost(c)) = is(target, "marker");
-                let (b, Ghost(d)) = is(target, "start");
-                proof {
-                    reveal_strlit("marker");
-                    reveal_strlit("start");
-                    cost = cost + c + d;
-                }
-                if a || b {
-                    return (true, Ghost(cost));
-                }
-            }
-            proof {
-                cost = cost + 1;
-            }
-            n -= 1;
-        }
-        (false, Ghost(cost))
-    }
-
     // Changing.
 
     /// The size grows by `k`.
@@ -646,7 +608,7 @@ impl NodesX {
     }
 
     /// The node `id` changed in place.
-    proof fn lemma_changed(a: NodesX, b: NodesX, id: int, n: Node)
+    pub proof fn lemma_changed(a: NodesX, b: NodesX, id: int, n: Node)
         requires
             0 <= id < a.at@.len(),
             b.at@.len() == a.at@.len(),

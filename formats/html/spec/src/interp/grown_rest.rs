@@ -44,6 +44,8 @@ use crate::interp::tags::*;
 #[cfg(verus_only)]
 use crate::interp::whole::*;
 #[cfg(verus_only)]
+use crate::patch::*;
+#[cfg(verus_only)]
 use crate::quirks::Quirks;
 #[cfg(verus_only)]
 use crate::table::*;
@@ -455,7 +457,7 @@ proof fn step_misc_at_root(b: Builder, t: Token)
         moved(b, b.insert_misc(t, Some(Location { parent: b.open[0], before: None })), t),
 {
     if is_treed(b) {
-        lemma_treed(b.nodes, b.open, b.formatting);
+        lemma_treed(b.nodes, b.open, b.formatting, b.patches);
         assert(b.nodes.element(b.open[0]) is Some);
         lemma_holder(b.nodes, b.open[0] as int);
         set_template();
@@ -669,8 +671,8 @@ proof fn lemma_in_closed_head(b: Builder, h: nat, tag: Tag)
             !c.broken ==> {
                 &&& c.open == b.open.push(h).push(id)
                 &&& id != h
-                &&& treed(c.nodes, b.open, c.formatting)
-                &&& treed(c.nodes, b.open.push(id), c.formatting)
+                &&& treed(c.nodes, b.open, c.formatting, c.patches)
+                &&& treed(c.nodes, b.open.push(id), c.formatting, c.patches)
                 &&& c.nodes.size <= b.nodes.size + tag_size(tag) + 1
                 &&& listed_in(c) == listed_in(b)
             }
@@ -678,7 +680,7 @@ proof fn lemma_in_closed_head(b: Builder, h: nat, tag: Tag)
 {
     let p = Builder { open: b.open.push(h), ..b };
     let a = crate::foreign_names::adjusted(Namespace::Html, tag.attributes);
-    lemma_treed(b.nodes, b.open, b.formatting);
+    lemma_treed(b.nodes, b.open, b.formatting, b.patches);
     assert forall|i: int| 0 <= i < p.open.len() implies p.nodes.element(#[trigger] p.open[i]) is Some by {
         if i < b.open.len() {
             assert(b.nodes.element(b.open[i]) is Some);
@@ -686,6 +688,7 @@ proof fn lemma_in_closed_head(b: Builder, h: nat, tag: Tag)
     }
     lemma_place_for(p, h);
     assert(p.open.last() == h);
+    assert(p.patches == b.patches);
     lemma_adjusted_size(Namespace::Html, tag.attributes);
     lemma_create_element_same(p, Namespace::Html, tag.name, a);
     lemma_new(p, Namespace::Html, tag.name, a, p.place(), b.open);
@@ -819,16 +822,29 @@ spec fn before_template(b: Builder) -> Builder {
     }
 }
 
+/// The builder when the template's element was made and it patches the tree, if it does.
+spec fn patching(m: Builder, tag: Tag) -> Option<Builder> {
+    match (token_value(tag, "for"), m.place()) {
+        (Some(name), Some(l)) if !wants_shadow_root(tag) => {
+            let c = m.create_html(tag);
+            prepare_patch(c, m.nodes.at.len(), patch_scope(c, l.parent), name)
+        },
+        _ => None,
+    }
+}
+
 proof fn lemma_before_template(b: Builder, tag: Tag)
     ensures
         ({
-            let c = start_template(b, tag);
-            let d = before_template(b).insert_html(tag);
-            c == d || c == (Builder { unsupported: c.unsupported, ..d })
+            let m = before_template(b);
+            start_template(b, tag) == match patching(m, tag) {
+                Some(d) => d.push(m.nodes.at.len()),
+                None => m.insert_html(tag),
+            }
         }),
 {
-    hide(Builder::insert_html);
-    hide(Nodes::has_marker);
+    hide(prepare_patch);
+    hide(patch_scope);
 }
 
 /// The same for a template, which starts with a marker.
@@ -836,9 +852,12 @@ proof fn step_head_template(b: Builder, h: nat, tag: Tag)
     requires
         !b.broken,
         b.nodes.element(h) is Some,
+        tag.name == str("template"),
     ensures
         step(b, start_template(Builder { open: b.open.push(h), ..b }, tag).close(h), tag_size(tag) + 1, 0),
 {
+    hide(prepare_patch);
+    hide(patch_scope);
     hide(Builder::insert_html);
     hide(Builder::close);
     hide(start_template);
@@ -846,14 +865,27 @@ proof fn step_head_template(b: Builder, h: nat, tag: Tag)
     let m = before_template(b);
     step_insert_marker(b);
     step_head_element(m, h, tag, State::Data);
-    let r = Builder { open: m.open.push(h), ..m }.insert_html(tag);
+    let q = Builder { open: m.open.push(h), ..m };
+    let r = q.insert_html(tag);
     let v = start_template(p, tag);
     lemma_before_template(p, tag);
-    assert(before_template(p) == Builder { open: m.open.push(h), ..m });
-    lemma_close_same(r, v, h);
-    lemma_close_same(r, r, h);
-    lemma_close_broken(r, h);
+    assert(before_template(p) == q);
     lemma_close_broken(v, h);
+    if let Some(d) = patching(q, tag) {
+        let name = token_value(tag, "for")->Some_0;
+        let l = q.place()->Some_0;
+        let id = m.nodes.at.len();
+        lemma_start_patch(q, tag, l, m.open, name);
+        if is_treed(m) {
+            lemma_treed(m.nodes, m.open, m.formatting, m.patches);
+        }
+        if h != id {
+            lemma_close_head(m.open, h, id);
+            lemma_head_closed(v, m.open, h, id);
+        }
+    } else {
+        assert(v == r);
+    }
 }
 
 /// "After head": an element that belongs in the head.
@@ -879,7 +911,9 @@ proof fn step_back_in_head(b: Builder, h: nat, tag: Tag)
     step_head_element(u, h, tag, State::Rcdata);
     step_head_element(u, h, tag, State::Rawtext);
     step_head_element(u, h, tag, State::ScriptData);
-    step_head_template(u, h, tag);
+    if tag.name == str("template") {
+        step_head_template(u, h, tag);
+    }
 }
 
 #[verifier::rlimit(60)]
@@ -926,12 +960,12 @@ proof fn step_foreign_start(b: Builder, tag: Tag)
     ensures
         moved(b, foreign_start_tag(b, tag), Token::StartTag(tag)),
 {
-    if let Some(e) = b.adjusted_current() {
+    if let Some(ns) = b.current_namespace() {
         lemma_svg_length(tag.name);
         step_insert_foreign(
             b,
-            e.namespace,
-            if e.namespace == Namespace::Svg {
+            ns,
+            if ns == Namespace::Svg {
                 crate::foreign_names::svg_element(tag.name)
             } else {
                 tag.name

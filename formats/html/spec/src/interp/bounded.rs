@@ -41,7 +41,7 @@ pub open spec fn tree_within(t: Tree, limits: Limits, z: int) -> bool {
     &&& t.size <= z
     &&& t.size <= limits.size
     &&& t.root < t.nodes.len()
-    &&& exists|d: Seq<nat>| #[trigger] tree_with(Nodes { at: t.nodes, size: t.size }, Seq::empty(), Seq::empty(), d)
+    &&& exists|d: Seq<nat>| #[trigger] tree_with(Nodes { at: t.nodes, size: t.size }, Seq::empty(), Seq::empty(), Seq::empty(), d)
 }
 
 proof fn lemma_tree_within(b: Builder, limits: Limits, z: int)
@@ -54,8 +54,8 @@ proof fn lemma_tree_within(b: Builder, limits: Limits, z: int)
         tree_within(tree_of(b), limits, z),
 {
     reveal(treed);
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, d);
-    assert(tree_with(b.nodes, Seq::empty(), Seq::empty(), d));
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, b.patches, d);
+    assert(tree_with(b.nodes, Seq::empty(), Seq::empty(), Seq::empty(), d));
     let t = tree_of(b);
     assert(Nodes { at: t.nodes, size: t.size } == b.nodes);
 }
@@ -126,7 +126,7 @@ proof fn lemma_document_treed(scripting: bool)
     assert(n.at[0].data is Document);
     crate::interp::sizes::lemma_total_push(Seq::empty(), n.at[0]);
     assert(Seq::<Node>::empty().push(n.at[0]) =~= n.at);
-    assert(tree_with(n, b.open, b.formatting, seq![0nat]));
+    assert(tree_with(n, b.open, b.formatting, b.patches, seq![0nat]));
 }
 
 /// The root of a fragment's document.
