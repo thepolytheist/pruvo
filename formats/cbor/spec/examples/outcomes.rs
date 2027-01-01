@@ -24,6 +24,10 @@ fn main() {
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     for line in std::io::stdin().lock().lines() {
         let line = line.expect("a line");
+        assert!(
+            line.len().is_multiple_of(2) && line.bytes().all(|b| b.is_ascii_hexdigit()),
+            "not pairs of hexadecimal digits: {line:?}"
+        );
         let x: Vec<u8> = (0..line.len() / 2)
             .map(|i| u8::from_str_radix(&line[2 * i..2 * i + 2], 16).expect("hexadecimal"))
             .collect();
