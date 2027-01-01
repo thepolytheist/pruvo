@@ -299,7 +299,9 @@ pub open spec fn text(b: Builder, t: Token) -> Builder {
         Token::Character(c) => b.insert_character(c),
         // An end-of-file token
         Token::EndOfFile => b.unexpected(t).pop().switch(b.original_mode).reprocess(t),
-        // An end tag. No script runs, so `script` is like any other.
+        // An end tag whose tag name is "script". No script runs.
+        Token::EndTag(tag) if tag.name == str("script") => b.checkpoint().pop().switch(b.original_mode),
+        // Any other end tag
         Token::EndTag(_) => b.pop().switch(b.original_mode),
         // The tokenizer emits nothing else in the states that go with this mode.
         _ => b.fail(),

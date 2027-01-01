@@ -16,6 +16,8 @@ use crate::head::in_head;
 #[cfg(verus_only)]
 use crate::interp::adopt::*;
 #[cfg(verus_only)]
+use crate::interp::copies::*;
+#[cfg(verus_only)]
 use crate::interp::in_head::*;
 #[cfg(verus_only)]
 use crate::interp::modes::*;
@@ -147,7 +149,7 @@ pub proof fn lemma_k_pop(b: Builder, set: Seq<Seq<u32>>)
     assert(set.contains(e.name));
     assert(plain(class(e.name)));
     assert(kinds(b)[k] == class_of(b.nodes, b.open.last()));
-    assert(b.pop().open =~= b.open.subrange(0, k));
+    lemma_pop(b);
     lemma_cut_calm(b, b.pop(), k);
 }
 
@@ -948,10 +950,11 @@ proof fn s_frameset(b: Builder, tag: Tag)
     lemma_only_error(b, t);
     assert(kinds(u) == kinds(b));
     if body_is_second(b) && b.frameset_ok {
-        let c = Builder { nodes: u.nodes.remove(b.open[1]), ..u };
-        lemma_remove_node(u.nodes, b.open[1]);
-        lemma_moved(u, c);
+        let c = u.remove_node(b.open[1]);
+        lemma_remove_quiet(u, b.open[1]);
+        lemma_quiet(u, c);
         let d = c.pop_to(1);
+        lemma_pop_to(c, 1);
         lemma_cut(c, d, 1);
         let s = kinds(d);
         assert(s.len() == 1);
@@ -968,6 +971,7 @@ proof fn s_frameset(b: Builder, tag: Tag)
         let e = d.insert_html(tag);
         lemma_no_template(kinds(e));
         assert(kinds(e.switch(Mode::InFrameset)) == kinds(e));
+        lemma_grows_trans(b.nodes, c.nodes, d.nodes);
         lemma_grows_trans(b.nodes, d.nodes, e.nodes);
     }
 }

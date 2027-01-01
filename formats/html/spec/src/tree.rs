@@ -248,16 +248,6 @@ impl Nodes {
         })
     }
 
-    /// `id`, or an ancestor of it at most `n` steps up, is an HTML element with one of the names `set`.
-    pub open spec fn inside(self, id: nat, n: nat, set: Seq<Seq<u32>>) -> bool
-        decreases n,
-    {
-        self.is_html(id, set) || (n > 0 && match self.parent(id) {
-            Some(p) => self.inside(p, (n - 1) as nat, set),
-            None => false,
-        })
-    }
-
     // Changing.
 
     /// The node `id` becomes `n`.

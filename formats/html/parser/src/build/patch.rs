@@ -2,7 +2,7 @@
 //! that patches the tree.
 
 #[cfg(verus_only)]
-use super::insert::roomy;
+use super::insert::{lemma_position_in, roomy};
 use super::*;
 use crate::patch::{PatchX, find_wanted};
 #[cfg(verus_only)]
@@ -19,6 +19,12 @@ use pruvo_html_spec::patch::*;
 #[cfg(verus_only)]
 use pruvo_html_spec::tree::position;
 
+#[cfg(verus_only)]
+use super::select::lemma_moving_gives;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::copies;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::kin::lemma_family;
 verus! {
 
 /// `first_of`, once one is found.
@@ -104,6 +110,8 @@ impl Bld {
     /// The spec's `current_namespace`.
     #[allow(clippy::len_zero)]
     pub(super) fn namespace_here(&self) -> (r: (Option<Namespace>, Ghost<nat>))
+        requires
+            self.aside@.len() == 0,
         ensures
             r.0 == self.v().current_namespace(),
             r.1@ <= self.patches@.len() + 2001,
@@ -117,6 +125,7 @@ impl Bld {
         if self.context.is_some() && self.open.len() == 1 {
             return (Some(ns), Ghost(0));
         }
+        assert(self.v().open =~= ids(self.open@));
         let last = self.open[self.open.len() - 1];
         assert(self.v().open.last() == last as nat);
         match self.patch_at(last) {
@@ -185,7 +194,6 @@ impl Bld {
                 assert(w.open.last() == last as nat);
                 assert(s.take(i as int).drop_last() =~= s.take(i - 1));
                 assert(w.open.drop_last() =~= cut(v, i - 1).open);
-                assert(w.pop() == cut(v, i - 1));
             }
             let (t, Ghost(c)) = self.is_taking_html(last);
             proof {
@@ -210,6 +218,10 @@ impl Bld {
                     }
                     break;
                 },
+            }
+            proof {
+                copies::lemma_finish_other(cut(v, i - 1), last as nat);
+                assert(w.pop() == cut(v, i - 1));
             }
             i -= 1;
         }
@@ -349,45 +361,52 @@ impl Bld {
     fn clear(&mut self, p: usize, start: usize, end: Option<usize>) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
+            p < old(self).v().nodes.at.len(),
         ensures
-            did(
-                *old(self),
-                *final(self),
-                Builder { nodes: clear_range(old(self).v().nodes, p as nat, start as nat, id_view(end)), ..old(self).v() },
-                0,
-            ),
-            *final(self) == (Bld { nodes: final(self).nodes, ..*old(self) }),
+            did(*old(self), *final(self), clear_range(old(self).v(), p as nat, start as nat, id_view(end)), 0),
             final(self).unit() == old(self).unit(),
+            final(self).open == old(self).open,
+            final(self).ops == old(self).ops,
             final(self).nodes.at@.len() == old(self).nodes.at@.len(),
-            c@ <= 5 * old(self).unit() + 6,
+            c@ <= 4210 * old(self).unit() + 20,
     {
-        let ghost v = self.nodes.v();
-        let ghost r = clear_range(v, p as nat, start as nat, id_view(end));
+        hide(Bld::shaped);
+        hide(Bld::priced);
+        hide(Bld::unit);
+        hide(Nodes::remove_between);
+        hide(Bld::v);
+        hide(clear_range);
+        let ghost a = *self;
+        let ghost s = self.nodes.v().children(p as nat);
         proof {
             self.lemma_unit();
-            assert(v.children(p as nat).len() + 1 <= self.unit());
-            let s = v.children(p as nat);
-            lemma_cut(
-                v,
-                p as nat,
-                position(s, s.len(), start as nat) + 1,
-                match id_view(end) {
-                    Some(end) => position(s, s.len(), end),
-                    None => s.len(),
-                },
-            );
-            assert forall|i: int| 0 <= i < v.at.len() implies {
-                &&& (#[trigger] r.at[i]).children.len() <= self.nodes.full@ + self.ops@
-                &&& r.at[i].data == v.at[i].data
-            } by {
-                assert(v.children(i as nat).len() + 1 <= self.unit());
-            }
+            self.lemma_same_nodes();
+            self.lemma_forest();
+            assert(s.len() + 1 <= self.unit());
+            self.nodes.lemma_children(p as int);
         }
-        let c = self.nodes.clear_range(p, start, end);
+        let (i, Ghost(c1)) = find(&self.nodes.at[p].children, start);
+        assert(ids(self.nodes.at@[p as int].children@) == s);
+        assert(i as nat == position(s, s.len(), start as nat));
+        let (j, Ghost(c2)) = match end {
+            Some(end) => find(&self.nodes.at[p].children, end),
+            None => (self.nodes.at[p].children.len(), Ghost(0)),
+        };
         proof {
-            Bld::lemma_moved(*old(self), *self);
+            lemma_position_in(s, s.len(), start as nat);
+            if let Some(end) = end {
+                lemma_position_in(s, s.len(), end as nat);
+            }
+            lemma_cleared(a.v(), p as nat, start as nat, id_view(end), i as nat, j as nat);
         }
-        c
+        if i >= j {
+            return Ghost(c1 + c2);
+        }
+        let Ghost(c3) = self.remove_children(p, i + 1, j);
+        proof {
+            lemma_moving_gives(a, *self);
+        }
+        Ghost(c1 + c2 + c3)
     }
 
     /// The marker with the name `name` for a template that would go into `parent`, its parent, and the
@@ -457,6 +476,7 @@ impl Bld {
     fn push_patch(&mut self, p: PatchX)
         requires
             old(self).inv(),
+            p.target < old(self).nodes.at@.len(),
         ensures
             did(
                 *old(self),
@@ -478,21 +498,12 @@ impl Bld {
     fn start_patch(&mut self, p: PatchX)
         requires
             old(self).inv(),
+            p.target < old(self).nodes.at@.len(),
         ensures
             did(
                 *old(self),
                 *final(self),
-                ({
-                    let mode = if p.namespace == Namespace::Html {
-                        Mode::InTemplate
-                    } else {
-                        Mode::InBody
-                    };
-                    let b = old(self).v();
-                    Builder { patches: b.patches.push(patch_view(p)), ..b }.pop_template_mode().push_template_mode(mode).switch(
-                        mode,
-                    )
-                }),
+                started(old(self).v(), patch_view(p)),
                 2,
             ),
             final(self).open == old(self).open,
@@ -525,12 +536,17 @@ impl Bld {
             final(self).ops@ >= old(self).ops@ + 1,
             final(self).nodes.at@.len() == old(self).nodes.at@.len(),
     {
-        hide(Bld::inv);
+        hide(Bld::shaped);
+        hide(Bld::priced);
         hide(Bld::v);
         hide(Bld::used);
         hide(patch_scope);
         hide(clear_range);
         hide(marker_end);
+        hide(prepare_patch);
+        hide(patch_target);
+        hide(started);
+        hide(Bld::unit);
         let ghost v = self.v();
         proof {
             self.lemma_inv_unit();
@@ -545,6 +561,15 @@ impl Bld {
         };
         let (end, Ghost(d)) = self.nodes.marker_end(start);
         proof {
+            self.lemma_forest();
+            lemma_family(self.nodes.v(), start as nat);
+            lemma_prepared(
+                v,
+                patch_scope(v, parent as nat),
+                name@,
+                PatchX { template, target, start, end, namespace },
+            );
+            assert(target < self.nodes.at@.len());
             assert(v.nodes.children(target as nat).len() + 1 <= self.unit());
         }
         let whole = match end {
@@ -684,6 +709,9 @@ impl Bld {
             self.insert_html(tag);
             return;
         }
+        proof {
+            self.lemma_here();
+        }
         let (l, Ghost(c)) = self.find_here();
         self.pay(Ghost(c), Ghost(1));
         let l = match l {
@@ -694,7 +722,7 @@ impl Bld {
             Some(l) => l,
         };
         let id = self.nodes.at.len();
-        let ghost a = *self;
+        assert(l.parent < id);
         let (name, Ghost(c1)) = copy(&tag.name);
         let (attributes, Ghost(c2)) = adjust(Namespace::Html, tag);
         proof {
@@ -714,6 +742,77 @@ impl Bld {
         }
         self.push(id);
     }
+}
+
+/// The patch `p` starts in `b`.
+spec fn started(b: Builder, p: pruvo_html_spec::builder::Patch) -> Builder {
+    let mode = if p.namespace == Namespace::Html {
+        Mode::InTemplate
+    } else {
+        Mode::InBody
+    };
+    Builder { patches: b.patches.push(p), ..b }.pop_template_mode().push_template_mode(mode).switch(mode)
+}
+
+/// `prepare_patch`, where there is a patch, `p`.
+proof fn lemma_prepared(v: Builder, scope: nat, name: Seq<u32>, p: PatchX)
+    requires
+        name.len() > 0,
+        v.nodes.first_marker(v.nodes.children(scope), v.nodes.at.len(), name) == Some(p.start as nat),
+        v.nodes.parent(p.start as nat) == Some(p.target as nat),
+        !refuses_patch(patch_target(v, p.target as nat)),
+        p.namespace == context_namespace(patch_target(v, p.target as nat)),
+        id_view(p.end) == marker_end(v.nodes, p.start as nat),
+    ensures
+        prepare_patch(v, p.template as nat, scope, name) == Some(
+            started(
+                if id_view(p.end) == Some(p.start as nat) {
+                    v
+                } else {
+                    clear_range(v, p.target as nat, p.start as nat, id_view(p.end))
+                },
+                patch_view(p),
+            ),
+        ),
+{
+    hide(clear_range);
+    hide(marker_end);
+    hide(patch_target);
+    hide(refuses_patch);
+    hide(context_namespace);
+    lemma_cleared_keeps(v, p.target as nat, p.start as nat, id_view(p.end));
+}
+
+proof fn lemma_cleared_keeps(b: Builder, p: nat, start: nat, end: Option<nat>)
+    ensures
+        clear_range(b, p, start, end).patches == b.patches,
+{
+    let s = b.nodes.children(p);
+    let i = position(s, s.len(), start) + 1;
+    let j = match end {
+        Some(end) => position(s, s.len(), end),
+        None => s.len(),
+    };
+    if i <= j {
+        copies::lemma_children_removed(b, p, i, (j - i) as nat);
+    }
+}
+
+/// `clear_range`, where the markers are at the places `i` and `j`.
+proof fn lemma_cleared(b: Builder, p: nat, start: nat, end: Option<nat>, i: nat, j: nat)
+    requires
+        i == position(b.nodes.children(p), b.nodes.children(p).len(), start),
+        j == match end {
+            Some(end) => position(b.nodes.children(p), b.nodes.children(p).len(), end),
+            None => b.nodes.children(p).len(),
+        },
+    ensures
+        i >= j ==> clear_range(b, p, start, end) == b,
+        i < j ==> clear_range(b, p, start, end) == (Builder {
+            nodes: b.nodes.remove_between(p, i + 1, j),
+            ..b.children_removed(p, i + 1, (j - (i + 1)) as nat)
+        }),
+{
 }
 
 /// Paying makes room for one more child everywhere.

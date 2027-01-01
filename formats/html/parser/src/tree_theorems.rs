@@ -7,11 +7,11 @@
 //! ```text
 //! pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))
 //!     requires x@.len() <= usize::MAX / 2,
-//!     ensures parse_contract(spec_bytes(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@)
+//!     ensures parse_contract(spec_bytes(x@, options_view(*options)), decode(x@), x@.len(), options_view(*options), r.0, r.1@)
 //!
 //! pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))
 //!     requires x@.len() <= usize::MAX / 2,
-//!     ensures parse_contract(spec_characters(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@)
+//!     ensures parse_contract(spec_characters(x@, options_view(*options)), x@, x@.len(), options_view(*options), r.0, r.1@)
 //! ```
 //!
 //! The requirement holds for every slice Rust can make (`isize::MAX` bytes at most), but Verus does not
@@ -24,9 +24,22 @@
 #[cfg(verus_only)]
 use crate::tree_result::{ParsedX, parsed_view};
 #[cfg(verus_only)]
-use pruvo_html_spec::document::{Limits, Options, Outcome, Tree, spec_bytes, spec_characters};
+use pruvo_core::machine::{Next, after};
 #[cfg(verus_only)]
-use pruvo_html_spec::tree::{NodeData, Nodes, data_size};
+use pruvo_html_spec::builder::Builder;
+#[cfg(verus_only)]
+use pruvo_html_spec::document::{
+    Limits, Options, Outcome, Tree, machine, spec_bytes, spec_characters, start, take_token,
+    the_end,
+};
+#[cfg(verus_only)]
+use pruvo_html_spec::input::{decode, preprocess};
+#[cfg(verus_only)]
+use pruvo_html_spec::outcome;
+#[cfg(verus_only)]
+use pruvo_html_spec::select::Selects;
+#[cfg(verus_only)]
+use pruvo_html_spec::tree::{NodeData, Nodes, data_size, names};
 use vstd::prelude::*;
 
 verus! {
@@ -71,11 +84,14 @@ pub open spec fn square(n: nat) -> nat {
     TREE_SIZE_C as nat * ((n + 1) * (n + 1))
 }
 
-/// The size of `t` is what it says, is within the limit, and is at most quadratic in the input.
+/// The size of `t` is what it says, is within the limit, and is at most quadratic in the input, but for what
+/// was copied into `selectedcontent` elements. Without such an element, nothing was.
 pub open spec fn size_ok(t: Tree, n: nat, o: Options) -> bool {
     &&& t.size == nodes_size(t, t.nodes.len())
     &&& t.size <= o.limits.size
-    &&& t.size <= square(n)
+    &&& t.size <= square(n) + t.copied
+    &&& t.copied > 0 ==> exists|i: nat|
+        #[trigger] (Nodes { at: t.nodes, size: t.size }).is_html(i, names(seq!["selectedcontent"]))
 }
 
 /// The sizes of the first `n` nodes together.
@@ -90,8 +106,10 @@ pub open spec fn nodes_size(t: Tree, n: nat) -> nat
 }
 
 /// **T4a, bounded trees.** A tree is no larger than the caller allows, and, whatever the caller allows, at
-/// most quadratic in the input. It is not linear: elements that the standard opens again make a small page
-/// give a large tree (record 0001, section 5).
+/// most quadratic in the input, and what was copied. It is not linear: elements that the standard opens again
+/// make a small page give a large tree (record 0001, section 5). What is copied into `selectedcontent`
+/// elements can double with each `select` inside another's option, in a template there, so only the caller's limit
+/// bounds it (record 0006, section 5).
 pub open spec fn t4a_size() -> bool {
     &&& forall|x: Seq<u32>, o: Options|
         #[trigger] spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o)
@@ -176,12 +194,44 @@ pub open spec fn trees_ok() -> bool {
         #[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(t)) ==> tree_ok(t)
 }
 
+// The work.
+
+/// The tree builder after the step of the machine from `b`.
+pub open spec fn next(x: Seq<u32>, b: Builder) -> Builder {
+    if b.tokenizer.emitted.len() > 0 {
+        take_token(b)
+    } else {
+        Builder { tokenizer: outcome::turn(x, b.tokenizer), ..b }
+    }
+}
+
+/// What the tree builder has of the steps for `select` elements if it ends as `c`: if it was within the limits and
+/// stopped, what the standard does at the end is part of it.
+pub open spec fn last_selects(limits: Limits, c: Builder) -> Selects {
+    if c.nodes.size <= limits.size && c.open.len() <= limits.nesting && c.stopped {
+        the_end(c).selects
+    } else {
+        c.selects
+    }
+}
+
+/// The machine on the input `x` ends from `b`, and has `s` of the steps for `select` elements then. There is only
+/// one such `s`, since the machine goes only one way, and there is one from the start, since it ends.
+pub open spec fn ends_with(x: Seq<u32>, limits: Limits, b: Builder, s: Selects) -> bool {
+    exists|n: nat|
+        (#[trigger] after(machine(x, limits), b, n) matches Next::Go(u) && !(machine(x, limits)(u) is Go) && s == last_selects(
+            limits,
+            next(x, u),
+        ))
+}
+
 /// How large the tree became, at most, while the parser worked on an input of size `n`. If the parser gives
-/// a tree, that is the tree's size. Otherwise it is within the limit, and quadratic in the input.
-pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {
+/// a tree, that is the tree's size. Otherwise it is within the limit, and quadratic in the input, and larger
+/// only by what was copied.
+pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits, copied: nat) -> nat {
     match spec {
         Some(Outcome::Tree(t)) => t.size,
-        _ => if limits.size <= square(n) {
+        _ => copied + if limits.size <= square(n) {
             limits.size
         } else {
             square(n)
@@ -189,30 +239,44 @@ pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {
     }
 }
 
-/// The constant of `parse_work`: at most 20,000 steps for each thing that an operation looks at, 61,500
+/// The constant of `parse_work`: at most 100,000 steps for each thing that an operation looks at, 61,500
 /// operations for each character, and 61,642 things for each unit of the input and the tree, and a little for
 /// the tokenizer. Each is a worst case that the others exclude, so it is very loose.
-pub const PARSE_WORK_C: u64 = 75_820_000_000_000;
+pub const PARSE_WORK_C: u64 = 379_100_000_000_000;
 
-/// **T4b, bounded work.** The parser takes a number of steps within a constant times `(n + 1) * (n + s + 1)`,
-/// for an input of size `n` during which the tree reached the size `s`, whatever the outcome. So the work is
-/// at most quadratic in the input, unless the tree itself is larger than the input. A step is one loop
-/// iteration or one recursive call, and allocating or growing a buffer by `k` elements costs `k`, so this
-/// bounds the memory too.
+/// `steps` is within `PARSE_WORK_C * (n + r + 1) * (n + s + 1)`, for an input of size `n`, where the steps for
+/// `select` elements were taken `r` times, and the tree reached the size `s`.
+pub open spec fn work_ok(n: nat, r: nat, s: nat, steps: nat) -> bool {
+    steps <= PARSE_WORK_C as nat * ((n + r + 1) * (n + s + 1))
+}
+
+/// **T4b, bounded work.** The parser takes a number of steps within a constant times
+/// `(n + r + 1) * (n + s + 1)`, whatever the outcome, for an input of size `n`, where `s` is the size that the
+/// tree reached, and `r` is how often the standard's steps for `select` elements were taken
+/// ([`Selects::turns`]). A page without an `option`, a `select` or a `selectedcontent` element has none of them,
+/// and then the work is at most quadratic in the input, unless the tree itself is larger than the input. A
+/// step is one loop iteration or one recursive call, and allocating or growing a buffer by `k` elements costs
+/// `k`, so this bounds the memory too.
 ///
-/// One factor is for the tokens. The other is for what a token can make the parser look through: the open
-/// elements, the list of active formatting elements, and the nodes.
-pub open spec fn parse_work(spec: Option<Outcome>, n: nat, limits: Limits, steps: nat) -> bool {
-    steps <= PARSE_WORK_C as nat * ((n + 1) * (n + reached(spec, n, limits) + 1))
+/// One factor is for the tokens, and for those steps. The other is for what each can make the parser look
+/// through: the open elements, the list of active formatting elements, and the nodes.
+///
+/// Here, `x` is the characters of the input. What uses something left out is not parsed at all.
+pub open spec fn parse_work(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, steps: nat) -> bool {
+    match spec {
+        Some(Outcome::Unsupported(_)) => work_ok(n, 0, 0, steps),
+        _ => exists|s: Selects| #[trigger]
+            ends_with(preprocess(x), o.limits, start(o), s) && work_ok(n, s.turns, reached(spec, n, o.limits, s.copied), steps),
+    }
 }
 
 /// What the parser promises, where `spec` is the spec's outcome for an input of `n` bytes or characters with
-/// the options `o`.
-pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {
+/// the options `o`. The characters are `x`.
+pub open spec fn parse_contract(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {
     &&& parse_sound(spec, r)
     &&& parse_complete(spec, r)
     &&& parse_exact(spec, r)
-    &&& parse_work(spec, read_size(n, o), o.limits, steps)
+    &&& parse_work(spec, x, read_size(n, o), o, steps)
 }
 
 } // verus!

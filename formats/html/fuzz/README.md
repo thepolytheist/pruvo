@@ -78,7 +78,7 @@ is out of scope, its answer is the outcome's ID, and the case is only counted.
 **The texts:**
 
 - **The Web Platform Tests' texts**, with and without scripting.
-- **Every short page** of the tags of 23 small groups of elements that act on each other, such as `<table>`, `<td>`,
+- **Every short page** of the tags of 24 small groups of elements that act on each other, such as `<table>`, `<td>`,
   `<a>` and `<p>`, up to five tags long, or seven for `<b>` and `<p>`.
 - **Every pair** of the elements that the tree builder names, in seven settings, and every such element in a
   fragment for every other.
@@ -89,13 +89,21 @@ is out of scope, its answer is the outcome's ID, and the case is only counted.
 
 None of them has a `<template for="…">` with a marker, since none of the four parsers patches. Patching is tested
 by the pages in `parser/tests/patches.tsv`, and was compared with the trial script of
-[record 0006](../docs/0006-patch-and-select-scope.md) when it was written.
+[record 0006](../docs/0006-patch-and-select-scope.md) when it was written. lexbor alone fills a
+`<selectedcontent>`, by older rules ([ledger 0047](../ledger/0047.md)). The record also has the comparison with Chrome.
 
 As for the tokenizers, `trees.py` accepts a difference only for a reason in the ledger. It takes one entry's cause out
 of the text, and the parser that the entry names must then agree. If no entry is enough alone, it takes them
-out one after the other.
+out one after the other. Entry 0048's fix is only for fragments, and the trees must be the same before it but for what is
+in a `<selectedcontent>`.
 
 ## Campaigns
+
+### 2027-01-01, trees, `--seed 22 --count 400000`
+
+The first with `<selectedcontent>`. 2,125,490 texts, with Python 3.13.18. No unexplained difference, and no page was out of
+scope. `<selectedcontent>` was the only reason of 149 differences: [0046](../ledger/0046.md) 133 times for html5ever and 10
+for validator.nu, and [0047](../ledger/0047.md) 6 times for lexbor.
 
 ### 2026-12-31, trees, `--seed 20261231 --count 4000000`
 

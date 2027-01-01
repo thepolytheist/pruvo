@@ -23,6 +23,8 @@ use crate::interp::grown::*;
 #[cfg(verus_only)]
 use crate::interp::grown_adopt::*;
 #[cfg(verus_only)]
+use crate::interp::grown_copies::*;
+#[cfg(verus_only)]
 use crate::interp::grown_patch::*;
 #[cfg(verus_only)]
 use crate::interp::in_body::*;
@@ -157,19 +159,21 @@ pub proof fn lemma_bare()
     reveal_strlit("tr");
 }
 
-/// A formatting element is not `body`.
+/// A formatting element is none of `body`, `option` and `select`.
 pub proof fn lemma_formatting_name(name: Seq<u32>)
     requires
         names(seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"]).contains(name),
     ensures
         class(name) is Other,
-        name != str("body"),
+        unlike(name),
         name != str("template"),
 {
     set_a_b_big_14();
     set_template();
     assert(names(seq!["template"])[0] == str("template"));
     reveal_strlit("body");
+    reveal_strlit("option");
+    reveal_strlit("select");
     reveal_strlit("a");
     reveal_strlit("b");
     reveal_strlit("big");
@@ -188,6 +192,12 @@ pub proof fn lemma_formatting_name(name: Seq<u32>)
     assert(str("body")[0] == 'b' as u32);
     assert(str("font")[0] == 'f' as u32);
     assert(str("nobr")[0] == 'n' as u32);
+    assert(str("option")[0] == 'o' as u32);
+    assert(str("select")[1] == 'e' as u32);
+    assert(str("strike")[1] == 't' as u32);
+    assert(str("strong")[1] == 't' as u32);
+    assert(str("strike")[0] == 's' as u32);
+    assert(str("strong")[0] == 's' as u32);
     let s = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
     let i = choose|i: int| 0 <= i < names(s).len() && names(s)[i] == name;
     assert(name == str(s[i]));
@@ -236,8 +246,11 @@ pub proof fn step_start_body(b: Builder, tag: Tag)
 /// A node leaves its parent.
 proof fn step_remove(b: Builder, id: nat)
     ensures
-        step(b, Builder { nodes: b.nodes.remove(id), ..b }, 0, 0),
+        step(b, b.remove_node(id), 0, 0),
 {
+    crate::interp::copies::lemma_remove_quiet(b, id);
+    crate::interp::stack::lemma_remove_node(b.nodes, id);
+    lemma_paid_moves(b.nodes, b.nodes.remove(id));
     reveal(treed);
     if is_treed(b) && id < b.nodes.at.len() {
         let d = choose|d: Seq<nat>| #[trigger] tree_with(b.nodes, b.open, b.formatting, b.patches, d);
@@ -260,7 +273,7 @@ pub proof fn step_start_frameset(b: Builder, tag: Tag)
         step(b, start_frameset(b, tag), tag_size(tag) + 1, 0),
 {
     let c = b.unexpected(Token::StartTag(tag));
-    let d = Builder { nodes: c.nodes.remove(b.open[1]), ..c };
+    let d = c.remove_node(b.open[1]);
     step_remove(c, b.open[1]);
     step_pop_to(d, 1);
     step_insert_html(d.pop_to(1), tag);
@@ -294,7 +307,7 @@ pub proof fn step_start_item(b: Builder, tag: Tag, set: Seq<&'static str>)
 proof fn step_format(b: Builder, tag: Tag)
     requires
         class(tag.name) is Other,
-        tag.name != str("body"),
+        unlike(tag.name),
         tag.name != str("template"),
     ensures
         step(b, b.insert_html(tag).push_formatting(), tag_size(tag) + 1, tag_size(tag)),
@@ -333,7 +346,7 @@ proof fn lemma_tag_a(tag: Tag)
         tag.name == str("a") || tag.name == str("nobr"),
     ensures
         class(tag.name) is Other,
-        tag.name != str("body"),
+        unlike(tag.name),
         tag.name != str("template"),
 {
     let s = names(seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"]);
@@ -342,6 +355,7 @@ proof fn lemma_tag_a(tag: Tag)
     lemma_formatting_name(tag.name);
 }
 
+#[verifier::spinoff_prover]
 pub proof fn step_start_nobr(b: Builder, tag: Tag)
     requires
         fine(b),
@@ -349,6 +363,9 @@ pub proof fn step_start_nobr(b: Builder, tag: Tag)
     ensures
         moved(b, start_nobr(b, tag), Token::StartTag(tag)),
 {
+    hide(adoption_agency);
+    hide(Builder::reconstruct);
+    hide(Builder::has);
     broadcast use steps;
     lemma_tag_a(tag);
     let c = b.reconstruct();
@@ -381,7 +398,7 @@ proof fn lemma_is_formatting(tag: Tag)
         among(tag, seq!["b", "big", "code", "em", "font", "i", "s", "small", "strike", "strong", "tt", "u"]),
     ensures
         class(tag.name) is Other,
-        tag.name != str("body"),
+        unlike(tag.name),
         tag.name != str("template"),
 {
     set_b_big_code_12();
@@ -454,6 +471,8 @@ pub proof fn lemma_start_patch(m: Builder, tag: Tag, l: Location, open: Seq<nat>
                     &&& treed(d.nodes, open, d.formatting, d.patches)
                     &&& treed(d.nodes, open.push(id), d.formatting, d.patches)
                     &&& d.nodes.size <= m.nodes.size + tag_size(tag) + 1
+                    &&& d.selects.copied == m.selects.copied
+                    &&& paid(m.nodes, m.selects.copied) ==> paid(d.nodes, d.selects.copied)
                     &&& listed(d.nodes, d.formatting) == listed(m.nodes, m.formatting)
                 }
             }
@@ -462,6 +481,7 @@ pub proof fn lemma_start_patch(m: Builder, tag: Tag, l: Location, open: Seq<nat>
     let a = crate::foreign_names::adjusted(Namespace::Html, tag.attributes);
     let c = m.create_html(tag);
     lemma_adjusted_size(Namespace::Html, tag.attributes);
+    lemma_prepare_shape(c, m.nodes.at.len(), patch_scope(c, l.parent), name);
     if treed(m.nodes, open, m.formatting, m.patches) {
         lemma_prepared(m, a, open, patch_scope(c, l.parent), name);
     }

@@ -50,7 +50,7 @@ pub open spec fn takes_html(e: Element) -> bool {
 /// "Let target be the last element in the stack of open elements that" takes HTML. "While the current
 /// node is not target, pop the current node off the stack of open elements."
 pub open spec fn pop_foreign(b: Builder) -> Builder
-    decreases b.open.len(),
+    decreases b.open.len() via pop_foreign_ends
 {
     if b.open.len() == 0 {
         b.fail()
@@ -194,6 +194,11 @@ pub open spec fn in_foreign_content(b: Builder, t: Token) -> Builder {
         // The dispatcher never sends this here.
         Token::EndOfFile => b.fail(),
     }
+}
+
+#[via_fn]
+proof fn pop_foreign_ends(b: Builder) {
+    b.pop_ends();
 }
 
 } // verus!

@@ -214,15 +214,12 @@ pub open spec fn initial(s: Start) -> Tokenizer {
 pub enum Unsupported {
     /// Bytes that start with the byte order mark of UTF-16.
     Encoding,
-    /// A `<selectedcontent>` in a `<select>`, which a browser fills with a copy of an option.
-    SelectedContent,
 }
 
 impl Unsupported {
     pub fn id(self) -> &'static str {
         match self {
             Unsupported::Encoding => "OUT-OF-SCOPE-ENCODING",
-            Unsupported::SelectedContent => "OUT-OF-SCOPE-SELECTEDCONTENT",
         }
     }
 }

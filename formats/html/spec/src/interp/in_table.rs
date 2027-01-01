@@ -16,6 +16,8 @@ use crate::foreign_names::adjusted;
 #[cfg(verus_only)]
 use crate::head::*;
 #[cfg(verus_only)]
+use crate::interp::copies::*;
+#[cfg(verus_only)]
 use crate::interp::in_body::*;
 #[cfg(verus_only)]
 use crate::interp::in_head::*;
@@ -57,7 +59,7 @@ proof fn lemma_clear(b: Builder, set: Seq<Seq<u32>>)
             &&& stays(b, c)
             &&& fine(c)
             &&& c.open.len() <= b.open.len()
-            &&& c == Builder { open: c.open, ..b }
+            &&& c == Builder { open: c.open, nodes: c.nodes, selects: c.selects, ..b }
         }),
 {
     lemma_last_open(b, b.open.len(), set);
@@ -92,7 +94,7 @@ proof fn lemma_clear_pop(b: Builder, set: Seq<Seq<u32>>, wanted: Seq<Seq<u32>>)
             &&& stays(b, c)
             &&& fine(c)
             &&& c.open.len() < b.open.len()
-            &&& c == Builder { open: c.open, ..b }
+            &&& c == Builder { open: c.open, nodes: c.nodes, selects: c.selects, ..b }
         }),
 {
     let k = lemma_has(b, b.open.len(), wanted, Scope::Table);
@@ -107,8 +109,11 @@ proof fn lemma_clear_pop(b: Builder, set: Seq<Seq<u32>>, wanted: Seq<Seq<u32>>)
     lemma_clear_back_to(b, set, k);
     let d = b.clear_back_to(set);
     let c = d.pop();
-    assert(c.open =~= b.open.subrange(0, k));
+    lemma_cut(b, d, k + 1);
+    lemma_pop(d);
+    lemma_cut_trans(b, d, c, k + 1, k);
     assert(d.open.last() == n);
+    lemma_same_html(b.nodes, d.nodes, n);
     assert forall|j: int| k <= j < b.open.len() implies !(#[trigger] kinds(b)[j] is Template) by {
         if j > k {
             assert(!ends_table_scope(kinds(b)[j]));
@@ -315,7 +320,8 @@ proof fn lemma_close_table(b: Builder, u: Builder)
             &&& settled_mode(c.mode)
             &&& templates(kinds(c)) <= templates(kinds(b))
             &&& heavies(kinds(c)) < heavies(kinds(b))
-            &&& c == Builder { open: c.open, mode: c.mode, ..u }
+            &&& c == Builder { open: c.open, mode: c.mode, nodes: c.nodes, selects: c.selects, ..u }
+            &&& grows(b.nodes, c.nodes)
             &&& c.open.len() < b.open.len()
         }),
 {
@@ -376,6 +382,7 @@ proof fn t_form(b: Builder, tag: Tag)
         ready(b),
         table_mode(b.mode),
         plain(class(tag.name)),
+        tag.name == str("form"),
     ensures
         ({
             let t = Token::StartTag(tag);
@@ -396,7 +403,24 @@ proof fn t_form(b: Builder, tag: Tag)
     lemma_keeps_trans(b, u, c.pop());
     lemma_keeps_after(b, c.pop(), t);
     let f = Form::Element(b.nodes.at.len());
+    lemma_pop(c);
+    lemma_copies(c.nodes, c.pop().nodes);
+    lemma_same_html(c.nodes, c.pop().nodes, b.nodes.at.len());
     lemma_with_form(b, c.pop(), f, t);
+    let x = c.open.last();
+    let e = c.nodes.element(x)->Some_0;
+    assert(e.name == str("form"));
+    assert(!html_in(e, names(seq!["option"])) && !html_in(e, names(seq!["select"]))) by {
+        reveal_strlit("form");
+        reveal_strlit("option");
+        reveal_strlit("select");
+        assert(names(seq!["option"]) =~= seq![str("option")]);
+        assert(names(seq!["select"]) =~= seq![str("select")]);
+        assert(str("form").len() == 4);
+    }
+    let c0 = Builder { open: c.open.drop_last(), ..c };
+    lemma_finish_other(c0, x);
+    lemma_finish_other(Builder { form: f, ..c0 }, x);
     assert(Builder { form: f, ..c }.pop() == Builder { form: f, ..c.pop() });
 }
 
@@ -1508,7 +1532,7 @@ proof fn f_close(b: Builder, t: Token)
 {
     let k = b.open.len() - 1;
     let c = b.pop();
-    assert(c.open =~= b.open.subrange(0, k));
+    lemma_pop(b);
     assert forall|j: int| k <= j < b.open.len() implies !(#[trigger] kinds(b)[j] is Template) by {}
     lemma_cut_calm(b, c, k);
     let d = c.switch(Mode::AfterFrameset);

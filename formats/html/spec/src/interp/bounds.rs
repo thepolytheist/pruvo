@@ -1,5 +1,6 @@
-//! The bounds on the tree, over the whole run of the parser: it is a tree, and its size is at most quadratic
-//! in the input (`formats/html/docs/0004-tree-theorems.md`, section 7).
+//! The bounds on the tree, over the whole run of the parser: it is a tree, within the caller's limit on its size,
+//! and its size but for what was copied into `selectedcontent` elements is at most quadratic in the input
+//! (`formats/html/docs/0004-tree-theorems.md`, section 7 and the amendment of 2027-01-01).
 //!
 //! [`super::weights`] bounds the tokens, [`super::modes`] how often one is handed on, and
 //! [`super::grown_rest`] what the tree builder makes of one. Here they are added up: [`calls`] is how many
@@ -12,7 +13,9 @@ use crate::document::*;
 #[cfg(verus_only)]
 use crate::interp::grown::*;
 #[cfg(verus_only)]
-use crate::interp::grown_adopt::listed_in;
+use crate::interp::grown_adopt::{listed_in, net};
+#[cfg(verus_only)]
+use crate::interp::grown_copies::paid;
 #[cfg(verus_only)]
 use crate::interp::grown_modes::*;
 #[cfg(verus_only)]
@@ -70,7 +73,7 @@ pub open spec fn waiting(b: Builder) -> nat {
 
 /// The size that the tree has, and what can still come, where the tokens are no larger than `k` together.
 pub open spec fn books(x: Seq<u32>, b: Builder, k: int) -> int {
-    b.nodes.size + 45 * k * calls(x, b) + (k + 2) * (purse(x, b) + waiting(b))
+    net(b) + 45 * k * calls(x, b) + (k + 2) * (purse(x, b) + waiting(b))
 }
 
 /// What holds between two steps, besides [`holds`].
@@ -79,6 +82,7 @@ pub open spec fn kept(x: Seq<u32>, b: Builder, k: int, z: int) -> bool {
     &&& listed_in(b) + purse(x, b) <= k
     &&& purse(x, b) + waiting(b) <= k
     &&& books(x, b, k) <= z
+    &&& paid(b.nodes, b.selects.copied)
     &&& b.context is Some ==> b.nodes.at.len() >= 2
 }
 
@@ -105,7 +109,7 @@ pub proof fn lemma_kept_tokenizer(x: Seq<u32>, b: Builder, k: int, z: int)
     assert(purse(x, c) <= purse(x, b));
     lemma_weight(c, first(c));
     lemma_purse(x, b);
-    lemma_books(b.nodes.size as int, b.nodes.size as int, 0, k, calls(x, b), calls(x, c), purse(x, b), purse(x, c), waiting(b) as int, waiting(b) as int);
+    lemma_books(net(b), net(b), 0, k, calls(x, b), calls(x, c), purse(x, b), purse(x, c), waiting(b) as int, waiting(b) as int);
 }
 
 pub proof fn lemma_weight(b: Builder, t: Token)
@@ -247,7 +251,7 @@ proof fn lemma_waiting(b: Builder, t: Token)
     ensures
         ({
             let c = in_table_text(b, t);
-            &&& t is Character ==> c.nodes == b.nodes && c.open == b.open && c.formatting == b.formatting && c.mode == b.mode && c.stopped == b.stopped && c.again is None && c.table_characters.len() <= b.table_characters.len() + 1
+            &&& t is Character ==> c.nodes == b.nodes && c.selects == b.selects && c.open == b.open && c.formatting == b.formatting && c.mode == b.mode && c.stopped == b.stopped && c.again is None && c.table_characters.len() <= b.table_characters.len() + 1
             &&& !(t is Character) ==> !(c.mode is InTableText)
         }),
 {
@@ -313,8 +317,9 @@ proof fn lemma_take(b: Builder)
 /// What the tree builder's step makes of the tree and the lists.
 pub open spec fn next_kept(x: Seq<u32>, b: Builder, c: Builder, k: int, z: int) -> bool {
     &&& is_treed(c)
-    &&& c.nodes.size <= z
-    &&& c.nodes.size <= b.nodes.size + 47 * k
+    &&& net(c) <= z
+    &&& net(c) <= net(b) + 47 * k
+    &&& paid(c.nodes, c.selects.copied)
     &&& c.context is Some ==> c.nodes.at.len() >= 2
     &&& !c.stopped ==> kept(x, c, k, z) && calls(x, c) < calls(x, b) && pays(x, b, c)
 }
@@ -350,6 +355,7 @@ proof fn lemma_next(x: Seq<u32>, b: Builder, c: Builder, k: int, z: int)
         b.tokenizer.emitted.len() > 0,
         kept(x, b, k, z),
         is_treed(c),
+        paid(c.nodes, c.selects.copied),
         !c.stopped ==> holds(x, c),
         c.context is Some ==> c.nodes.at.len() >= 2,
         !c.stopped ==> numbers(x, b, c),
@@ -360,9 +366,9 @@ proof fn lemma_next(x: Seq<u32>, b: Builder, c: Builder, k: int, z: int)
         },
         c.stopped ==> !(b.mode is InTableText) || !(first(b) is Character),
         if b.mode is InTableText && first(b) is Character {
-            c.nodes.size == b.nodes.size && c.again is None && waiting(c) <= waiting(b) + 1
+            net(c) == net(b) && c.again is None && waiting(c) <= waiting(b) + 1
         } else {
-            c.nodes.size <= b.nodes.size + 45 * (listed_in(b) + token_size(first(b))) + 2 * waiting(b) && waiting(c) == 0
+            net(c) <= net(b) + 45 * (listed_in(b) + token_size(first(b))) + 2 * waiting(b) && waiting(c) == 0
         },
     ensures
         next_kept(x, b, c, k, z),
@@ -378,7 +384,7 @@ proof fn lemma_next(x: Seq<u32>, b: Builder, c: Builder, k: int, z: int)
     lemma_purse(x, b);
     lemma_tokens_first(b.tokenizer.emitted);
     lemma_token_size(t);
-    let (n, m) = (b.nodes.size as int, c.nodes.size as int);
+    let (n, m) = (net(b), net(c));
     let (c0, p0, w0) = (calls(x, b), purse(x, b), waiting(b) as int);
     lemma_calls(x, b);
     if b.mode is InTableText && t is Character {
@@ -406,13 +412,13 @@ pub proof fn lemma_calls(x: Seq<u32>, b: Builder)
     lemma_weight(b, first(b));
 }
 
-/// The tree is no larger than the books say.
+/// The tree is no larger than the books say, and what was copied.
 proof fn lemma_calls_kept(x: Seq<u32>, b: Builder, k: int)
     requires
         k >= 0,
         purse(x, b) >= 0,
     ensures
-        b.nodes.size <= books(x, b, k),
+        net(b) <= books(x, b, k),
 {
     lemma_weight(b, first(b));
     assert(0 <= 45 * k * calls(x, b)) by (nonlinear_arith)
@@ -428,6 +434,7 @@ proof fn lemma_calls_kept(x: Seq<u32>, b: Builder, k: int)
 }
 
 /// The tree builder's step.
+#[verifier::rlimit(60)]
 #[verifier::spinoff_prover]
 pub proof fn lemma_kept_builder(x: Seq<u32>, b: Builder, k: int, z: int)
     requires
@@ -476,8 +483,8 @@ pub proof fn lemma_kept_builder(x: Seq<u32>, b: Builder, k: int, z: int)
         assert(!c.broken && !d.broken) by {
             reveal(good);
         }
-        assert(is_treed(d) && listed_in(d) <= listed_in(b) + more_listed(c, d, t) && d.nodes.size <= b.nodes.size
-            + growth_all(c, t)) by {
+        assert(is_treed(d) && listed_in(d) <= listed_in(b) + more_listed(c, d, t) && net(d) <= net(b) + growth_all(c, t)
+            && paid(d.nodes, d.selects.copied)) by {
             reveal(is_treed);
         }
         lemma_treed_told(d, r, y);
@@ -515,7 +522,7 @@ proof fn lemma_next_skipped(x: Seq<u32>, b: Builder, k: int, z: int)
     hide(purse);
     hide(holds);
     let c = taking(b);
-    let n = b.nodes.size as int;
+    let n = net(b);
     let w = waiting(b) as int;
     assert(waiting(c) == w);
     lemma_purse(x, b);

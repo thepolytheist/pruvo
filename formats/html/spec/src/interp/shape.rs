@@ -235,7 +235,7 @@ pub proof fn lemma_remove(n: Nodes, id: nat)
     }
 }
 
-proof fn lemma_set_parents(n: Nodes, s: Seq<nat>, k: nat, p: nat)
+pub proof fn lemma_set_parents(n: Nodes, s: Seq<nat>, k: nat, p: nat)
     requires
         k <= s.len(),
         forall|x: int| 0 <= x < s.len() ==> #[trigger] s[x] < n.at.len(),
@@ -262,7 +262,7 @@ proof fn lemma_set_parents(n: Nodes, s: Seq<nat>, k: nat, p: nat)
     }
 }
 
-proof fn lemma_clear_parents(n: Nodes, s: Seq<nat>, k: nat)
+pub proof fn lemma_clear_parents(n: Nodes, s: Seq<nat>, k: nat)
     requires
         k <= s.len(),
         forall|x: int| 0 <= x < s.len() ==> #[trigger] s[x] < n.at.len(),

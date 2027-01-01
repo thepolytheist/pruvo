@@ -97,16 +97,21 @@ pub open spec fn marker_end(nodes: Nodes, start: nat) -> Option<nat> {
 }
 
 /// Removes what is between the markers `start` and `end` in `p`, or from `start` to the end of `p`.
-pub open spec fn clear_range(nodes: Nodes, p: nat, start: nat, end: Option<nat>) -> Nodes {
-    let s = nodes.children(p);
-    nodes.remove_between(
-        p,
-        position(s, s.len(), start) + 1,
-        match end {
-            Some(end) => position(s, s.len(), end),
-            None => s.len(),
-        },
-    )
+pub open spec fn clear_range(b: Builder, p: nat, start: nat, end: Option<nat>) -> Builder {
+    let s = b.nodes.children(p);
+    let i = position(s, s.len(), start) + 1;
+    let j = match end {
+        Some(end) => position(s, s.len(), end),
+        None => s.len(),
+    };
+    Builder {
+        nodes: b.nodes.remove_between(p, i, j),
+        ..if i <= j {
+            b.children_removed(p, i, (j - i) as nat)
+        } else {
+            b
+        }
+    }
 }
 
 /// `e` "is a MathML annotation-xml element or a MathML text integration point", which no patch goes into.
@@ -145,15 +150,14 @@ pub open spec fn prepare_patch(b: Builder, template: nat, scope: nat, name: Seq<
                         };
                         Some(
                             Builder {
-                                nodes: if end == Some(start) {
-                                    b.nodes
-                                } else {
-                                    clear_range(b.nodes, target, start, end)
-                                },
                                 patches: b.patches.push(
                                     Patch { template, target, start, end, namespace },
                                 ),
-                                ..b
+                                ..if end == Some(start) {
+                                    b
+                                } else {
+                                    clear_range(b, target, start, end)
+                                }
                             }.pop_template_mode().push_template_mode(mode).switch(mode),
                         )
                     }

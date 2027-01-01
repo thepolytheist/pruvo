@@ -148,10 +148,8 @@ fn web_platform_tests() {
             }
         }
     }
-    // The files need a script to run, and the browser fills a `selectedcontent` element with a copy of the
-    // chosen option (record 0001, section 3).
+    // These need a script to run (record 0001, section 3).
     let expected = [
-        ("OUT-OF-SCOPE-SELECTEDCONTENT", 8),
         ("scripted_adoption01.dat", 1),
         ("scripted_ark.dat", 1),
         ("scripted_foster01.dat", 2),
@@ -264,20 +262,11 @@ fn unsupported() {
         run(b"\xFF\xFEa\0"),
         ParsedX::Unsupported(Unsupported::Encoding)
     ));
-    let s = b"<select><button><selectedcontent>";
-    assert!(matches!(
-        run(s),
-        ParsedX::Unsupported(Unsupported::SelectedContent)
-    ));
 }
 
-/// Patching. A line of `patches.tsv` has the context of a fragment, or nothing for a page, then the text, and
-/// its tree. The first 90 texts are from the Web Platform Tests' pages on `<template for>`, which are not files
-/// that a parser can run, and the checks there accept the trees, but where the standard's text says otherwise:
-/// where the input ends before the end tag (ledger 0044), and with `shadowrootmode` (ledger 0045).
-#[test]
-fn patches() {
-    let file = include_str!("patches.tsv");
+/// The texts of a file, and their trees. A line has the context of a fragment, or nothing for a page, then the
+/// text, and its tree.
+fn texts(file: &str) {
     for line in file.lines() {
         let [context, text, expected] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line:?}");
@@ -291,7 +280,56 @@ fn patches() {
             "{text:?}"
         );
     }
+}
+
+/// Patching. The first 90 texts are from the Web Platform Tests' pages on `<template for>`, which are not files
+/// that a parser can run, and the checks there accept the trees, but where the standard's text says otherwise:
+/// where the input ends before the end tag (ledger 0044), and with `shadowrootmode` (ledger 0045).
+#[test]
+fn patches() {
+    let file = include_str!("patches.tsv");
+    texts(file);
     assert_eq!(file.lines().count(), 159);
+}
+
+/// `<selectedcontent>`. Chrome 159 gives the same trees, but where its rules are older (ledger 0047), for
+/// `size=0` (ledger 0049), and where a template patches the page, which it does not do.
+#[test]
+fn selects() {
+    let file = include_str!("selects.tsv");
+    texts(file);
+    assert_eq!(file.lines().count(), 112);
+}
+
+/// Copies double with each `<select>` in a template in an option of another, and count for the limit on size.
+#[test]
+fn copies() {
+    let page = |levels: usize, max_size: usize| {
+        let mut o = options(None, false);
+        o.limits.max_size = max_size;
+        let level =
+            "<select><button><selectedcontent></selectedcontent></button><option><template>";
+        parse((level.repeat(levels) + "x").as_bytes(), &o).0
+    };
+    let size = |levels: usize| {
+        let ParsedX::Tree(t) = page(levels, usize::MAX) else {
+            panic!("no tree");
+        };
+        assert!(matches!(page(levels, t.size), ParsedX::Tree(_)));
+        assert!(matches!(
+            page(levels, t.size - 1),
+            ParsedX::Limit(Limit::TreeSize)
+        ));
+        t.size
+    };
+    for levels in 2..8 {
+        assert!(size(levels + 1) > 2 * size(levels));
+    }
+    // So a short page can ask for a tree that no memory holds. The limit is found at once.
+    assert!(matches!(
+        page(200, 1_000_000),
+        ParsedX::Limit(Limit::TreeSize)
+    ));
 }
 
 /// Where the other parsers depart from the standard, by the ledger entry.

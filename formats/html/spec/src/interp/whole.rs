@@ -29,6 +29,8 @@ use crate::head::{
 #[cfg(verus_only)]
 use crate::input::{decode, preprocess, utf16_mark};
 #[cfg(verus_only)]
+use crate::interp::copies::*;
+#[cfg(verus_only)]
 use crate::interp::in_body::*;
 #[cfg(verus_only)]
 use crate::interp::in_head::*;
@@ -191,7 +193,7 @@ pub proof fn lemma_pop_foreign(b: Builder)
     let e = b.nodes.element(b.open.last())->Some_0;
     if !takes_html(e) {
         let c = b.pop();
-        assert(c.open =~= b.open.subrange(0, k));
+        lemma_pop(b);
         assert(kinds(b)[k] is Other);
         lemma_cut_calm(b, c, k);
         lemma_pop_foreign(c);
@@ -329,7 +331,7 @@ proof fn lemma_foreign_end_from(b: Builder, u: Builder, tag: Tag, n: nat)
         let previous = u.nodes.element(u.open[n - 2])->Some_0;
         if same_lowercase(node, tag) {
             let c = u.pop_to((n - 1) as nat);
-            assert(cut(u, c, n - 1));
+            lemma_pop_to(u, (n - 1) as nat);
             assert forall|j: int| n - 1 <= j < u.open.len() implies #[trigger] kinds(u)[j] is Other by {
                 assert(u.nodes.element(u.open[j])->Some_0.namespace != Namespace::Html);
             }
@@ -530,6 +532,7 @@ pub proof fn lemma_ready_same(b: Builder, c: Builder)
             errors: c.errors,
             skip_newline: c.skip_newline,
             acknowledged: c.acknowledged,
+            most: c.most,
             ..b
         }),
     ensures

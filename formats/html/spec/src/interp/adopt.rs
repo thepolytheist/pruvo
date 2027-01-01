@@ -6,6 +6,8 @@ use crate::adoption::*;
 #[cfg(verus_only)]
 use crate::builder::*;
 #[cfg(verus_only)]
+use crate::interp::copies::*;
+#[cfg(verus_only)]
 use crate::interp::stack::*;
 #[cfg(verus_only)]
 use crate::interp::tags::*;
@@ -81,8 +83,12 @@ pub proof fn lemma_any_other_from(b: Builder, tag: Tag, n: nat)
             assert(!b.nodes.is_html(b.open[n - 1], set));
         }
         assert(n >= 2);
-        assert(r.open =~= b.open.subrange(0, n - 1));
-        assert(cut(b, r, n - 1));
+        let d = c.error_if(c.open.len() != n, Kind::ElementNotClosed);
+        lemma_cut(b, c, k);
+        assert(kinds(d) == kinds(c));
+        lemma_pop_to(d, (n - 1) as nat);
+        assert(cut(b, d, k));
+        lemma_cut_trans(b, d, d.pop_to((n - 1) as nat), k, n - 1);
         assert forall|j: int| n - 1 <= j < b.open.len() implies !(#[trigger] kinds(b)[j] is Template)
             && (kinds(b)[j] is Cell ==> class(tag.name) is Cell) by {
             if j > n - 1 {
@@ -213,7 +219,8 @@ proof fn lemma_close_loop(b: Builder, id: nat, block: nat, i: int)
         b.close(id).open.contains(block),
         b.close(id).open.len() == b.open.len() - 1,
         forall|k: int| 0 <= k < i ==> #[trigger] b.close(id).open[k] == b.open[k],
-        b.close(id) == (Builder { open: b.close(id).open, ..b }),
+        b.close(id).formatting == b.formatting,
+        special_at(b.close(id), block),
 {
     lemma_ordinary(b, id);
     lemma_close(b, id);
@@ -221,6 +228,8 @@ proof fn lemma_close_loop(b: Builder, id: nat, block: nat, i: int)
     let m = open_at(b.open, b.open.len(), id)->Some_0;
     let k = b.open.index_of(block);
     assert(b.open[k] == block);
+    lemma_same_html(b.nodes, b.close(id).nodes, block);
+    lemma_special_grows(b, b.close(id), block);
     assert(b.close(id).open[if k < m {
         k
     } else {
@@ -244,16 +253,13 @@ proof fn lemma_replace(s: Inner, i: int, j: int, fe: nat, block: nat, k: int) ->
             let node = s.b.open[j - 1];
             let new = s.b.nodes.at.len();
             let c = create_again(s.b, node);
+            let f = Builder {
+                formatting: c.formatting.update(k as int, Entry::Element(new)),
+                open: c.open.update(j - 1, new),
+                ..c
+            };
             r == Inner {
-                b: Builder {
-                    formatting: c.formatting.update(k as int, Entry::Element(new)),
-                    open: c.open.update(j - 1, new),
-                    nodes: c.nodes.remove(s.last_node).insert(
-                        s.last_node,
-                        Location { parent: new, before: None },
-                    ),
-                    ..c
-                },
+                b: f.remove_node(s.last_node).insert_node(s.last_node, Location { parent: new, before: None }),
                 last_node: new,
                 bookmark: match s.bookmark {
                     None => Some(new),
@@ -269,42 +275,37 @@ proof fn lemma_replace(s: Inner, i: int, j: int, fe: nat, block: nat, k: int) ->
     let e = b.nodes.element(node)->Some_0;
     let c = create_again(b, node);
     lemma_create_element(b, Namespace::Html, e.name, e.attributes);
-    let m1 = c.nodes.remove(s.last_node);
-    let l = Location { parent: new, before: None };
-    let m2 = m1.insert(s.last_node, l);
-    lemma_remove_node(c.nodes, s.last_node);
-    lemma_insert_node(m1, s.last_node, l);
-    lemma_moves_trans(c.nodes, m1, m2);
-    let d = Builder { nodes: m2, ..c };
-    lemma_moved(c, d);
-    assert forall|x: nat| x < new implies #[trigger] kind(m2, x) == kind(b.nodes, x) by {
-        assert(kind(c.nodes, x) == kind(b.nodes, x));
-    }
-    assert(kind(m2, new) == kind(c.nodes, new));
-    lemma_kind_class(c.nodes, m2, new);
-    let f = Builder {
+    let f0 = Builder {
         formatting: c.formatting.update(k, Entry::Element(new)),
         open: c.open.update(j - 1, new),
-        ..d
+        ..c
     };
-    assert(kinds(f) =~= kinds(b)) by {
-        assert forall|q: int| 0 <= q < b.open.len() implies kinds(f)[q] == kinds(b)[q] by {
+    assert(kinds(f0) =~= kinds(b)) by {
+        assert forall|q: int| 0 <= q < b.open.len() implies kinds(f0)[q] == kinds(b)[q] by {
             if q != j - 1 {
-                assert(kinds(d)[q] == kinds(b)[q]);
+                assert(kinds(c)[q] == kinds(b)[q]);
             } else {
                 assert(kinds(b)[q] == class_of(b.nodes, node));
             }
         }
     }
-    assert forall|q: int| 0 <= q < f.formatting.len() implies entry_ok(
-        f.nodes,
-        #[trigger] f.formatting[q],
+    assert forall|q: int| 0 <= q < f0.formatting.len() implies entry_ok(
+        f0.nodes,
+        #[trigger] f0.formatting[q],
     ) by {
         if q != k {
-            assert(entry_ok(d.nodes, d.formatting[q]));
+            assert(entry_ok(c.nodes, c.formatting[q]));
         }
     }
-    assert(good(f));
+    assert(good(f0));
+    let l = Location { parent: new, before: None };
+    let f1 = f0.remove_node(s.last_node);
+    let f = f1.insert_node(s.last_node, l);
+    lemma_remove_quiet(f0, s.last_node);
+    lemma_insert_quiet(f1, s.last_node, l);
+    lemma_quiet_trans(f0, f1, f);
+    lemma_quiet(f0, f);
+    lemma_grows_trans(b.nodes, f0.nodes, f.nodes);
     assert(open_ok(b.nodes, b.open));
     assert forall|q: int| 0 <= q < b.open.len() implies #[trigger] b.open[q] < new by {
         assert(b.nodes.element(b.open[q]) is Some);
@@ -330,10 +331,12 @@ proof fn lemma_replace(s: Inner, i: int, j: int, fe: nat, block: nat, k: int) ->
     }
     assert forall|q: int| i < q < j - 1 implies !special_at(f, #[trigger] f.open[q]) by {
         assert(!special_at(b, b.open[q]));
+        lemma_same_html(b.nodes, f.nodes, b.open[q]);
         lemma_special_grows(b, f, b.open[q]);
     }
     let q = b.open.index_of(block);
     assert(b.open[q] == block);
+    lemma_same_html(b.nodes, f.nodes, block);
     lemma_special_grows(b, f, block);
     assert(!special_at(b, node));
     assert(f.open[q] == block);
@@ -382,6 +385,10 @@ proof fn lemma_inner_loop(s: Inner, i: int, j: nat, counter: nat, fe: nat, block
                 let s2 = Inner { b: c, ..s };
                 assert forall|k: int| i < k < i2 implies !special_at(c, #[trigger] c.open[k]) by {
                     assert(!special_at(b, b.open[k]));
+                    assert(c.open[k] == b.open[k]);
+                    assert(b.nodes.element(b.open[k]) is Some);
+                    lemma_same_html(b.nodes, c.nodes, b.open[k]);
+                    lemma_special_grows(b, c, b.open[k]);
                 }
                 assert(has_entry(c, fe));
                 assert(looping(s2, i, i2 as int, fe, block));
@@ -405,18 +412,17 @@ proof fn lemma_place_last_node(b: Builder, last_node: nat, target: nat)
     ensures
         ({
             let c = place_last_node(b, last_node, target);
-            &&& c == Builder { nodes: c.nodes, ..b }
-            &&& moves(b.nodes, c.nodes)
+            &&& quiet(b, c)
             &&& keeps(b, c)
         }),
 {
     lemma_place_for(b, target);
     let l = b.place_for(target)->Some_0;
-    let c = place_last_node(b, last_node, target);
-    lemma_remove_node(b.nodes, last_node);
-    lemma_insert_node(b.nodes.remove(last_node), last_node, l);
-    lemma_moves_trans(b.nodes, b.nodes.remove(last_node), b.nodes.remove(last_node).insert(last_node, l));
-    lemma_moved(b, c);
+    let c = b.remove_node(last_node);
+    lemma_remove_quiet(b, last_node);
+    lemma_insert_quiet(c, last_node, l);
+    lemma_quiet_trans(b, c, c.insert_node(last_node, l));
+    lemma_quiet(b, place_last_node(b, last_node, target));
 }
 
 /// Puts an element that the proofs do not tell apart into the stack, not right after a `head`.
@@ -515,9 +521,9 @@ spec fn in_the_stack(b: Builder, new: nat, fe: nat, block: nat) -> Builder {
         None => b.fail(),
         Some(i) => Builder {
             open: b.open.insert(i as int + 1, new),
-            nodes: b.nodes.take_children(block, new).insert(new, Location { parent: block, before: None }),
-            ..b
-        },
+            nodes: b.nodes.take_children(block, new),
+            ..b.children_removed(block, 0, b.nodes.children(block).len())
+        }.insert_node(new, Location { parent: block, before: None }),
     }
 }
 
@@ -587,21 +593,18 @@ proof fn lemma_open_after(g: Builder, new: nat, block: nat, p: int)
             g,
             Builder {
                 open: g.open.insert(p + 1, new),
-                nodes: g.nodes.take_children(block, new).insert(
-                    new,
-                    Location { parent: block, before: None },
-                ),
-                ..g
-            },
+                nodes: g.nodes.take_children(block, new),
+                ..g.children_removed(block, 0, g.nodes.children(block).len())
+            }.insert_node(new, Location { parent: block, before: None }),
         ),
 {
     let l = Location { parent: block, before: None };
     let m1 = g.nodes.take_children(block, new);
     lemma_take_children(g.nodes, block, new);
-    lemma_insert_node(m1, new, l);
-    lemma_moves_trans(g.nodes, m1, m1.insert(new, l));
-    let h = Builder { nodes: m1.insert(new, l), ..g };
-    lemma_moved(g, h);
+    lemma_moves_copies(g.nodes, m1);
+    lemma_children_removed(g, block, 0, g.nodes.children(block).len());
+    let h = Builder { nodes: m1, ..g.children_removed(block, 0, g.nodes.children(block).len()) };
+    lemma_quiet(g, h);
     assert(kind(h.nodes, new) == kind(g.nodes, new));
     lemma_kind_class(g.nodes, h.nodes, new);
     lemma_insert_at(kinds(h), p + 1, Class::Other);
@@ -614,6 +617,10 @@ proof fn lemma_open_after(g: Builder, new: nat, block: nat, p: int)
             assert(h.nodes.element(h.open[x - 1]) is Some);
         }
     }
+    assert(good(r));
+    lemma_insert_quiet(r, new, l);
+    lemma_quiet(r, r.insert_node(new, l));
+    lemma_grows_trans(g.nodes, r.nodes, r.insert_node(new, l).nodes);
 }
 
 proof fn lemma_in_the_stack(d: Builder, new: nat, fe: nat, block: nat)
@@ -646,7 +653,8 @@ proof fn lemma_in_the_stack(d: Builder, new: nat, fe: nat, block: nat)
     lemma_open_at(g.open, g.open.len(), block);
     assert(g.open[g.open.index_of(block)] == block);
     let p = open_at(g.open, g.open.len(), block)->Some_0;
-    assert(g.nodes == d.nodes);
+    lemma_same_html(d.nodes, g.nodes, block);
+    lemma_same_html(d.nodes, g.nodes, new);
     assert(kinds(g)[p as int] == class_of(g.nodes, block));
     lemma_open_after(g, new, block, p as int);
     lemma_keeps_trans(d, g, in_the_stack(d, new, fe, block));
@@ -778,7 +786,7 @@ pub proof fn lemma_no_block(c: Builder, i: nat, fe: nat)
         keeps(c, c.pop_to(i).forget(fe)),
 {
     let d = c.pop_to(i);
-    assert(cut(c, d, i as int));
+    lemma_pop_to(c, i);
     assert forall|j: int| i <= j < c.open.len() implies plain(#[trigger] kinds(c)[j]) by {
         lemma_ordinary(c, c.open[j]);
     }
@@ -898,9 +906,7 @@ pub proof fn lemma_adoption_agency(b: Builder, tag: Tag)
         let e = b.nodes.element(b.open.last())->Some_0;
         assert(e.name == tag.name);
         assert(kinds(b)[k] is Other);
-        assert(cut(b, b.pop(), k)) by {
-            assert(b.pop().open =~= b.open.subrange(0, k));
-        }
+        lemma_pop(b);
         lemma_cut_calm(b, b.pop(), k);
     } else {
         lemma_outer_loop(b, tag, 8);

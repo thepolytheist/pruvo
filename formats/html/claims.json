@@ -44,7 +44,7 @@
           "enforced": "always"
         }
       ],
-      "signature": "pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(spec_bytes(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@),"
+      "signature": "pub fn parse(x: &[u8], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(spec_bytes(x@, options_view(*options)), input::decode(x@), x@.len(), options_view(*options), r.0, r.1@),"
     },
     {
       "id": "html.parse-characters",
@@ -60,7 +60,7 @@
           "enforced": "always"
         }
       ],
-      "signature": "pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(spec_characters(x@, options_view(*options)), x@.len(), options_view(*options), r.0, r.1@),"
+      "signature": "pub fn parse_characters(x: &[u32], options: &OptionsX) -> (r: (ParsedX, Ghost<nat>))\n    requires\n        x@.len() <= usize::MAX / 2,\n    ensures\n        parse_contract(spec_characters(x@, options_view(*options)), x@, x@.len(), options_view(*options), r.0, r.1@),"
     },
     {
       "id": "html.tokenize",
@@ -187,7 +187,7 @@
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "parse_contract",
-          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, x, read_size(n, o), o, steps)\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -235,7 +235,7 @@
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "parse_contract",
-          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, x, read_size(n, o), o, steps)\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -459,9 +459,10 @@
       "interfaces": [
         "html.parse"
       ],
-      "statement": "For n bytes, counting the element that a fragment goes into, it takes at most 75,820,000,000,000 * (n + 1) * (n + s + 1) steps, whatever the outcome, where s is the size that the tree reached. Allocating k elements counts k steps, so memory is bounded too.",
+      "statement": "For n bytes, counting the element that a fragment goes into, it takes at most 379,100,000,000,000 * (n + r + 1) * (n + s + 1) steps, whatever the outcome, where s is the size that the tree reached, and r is how often the standard's steps for select, option and selectedcontent elements were taken. Allocating k elements counts k steps, so memory is bounded too.",
       "conditions": [
-        "If no tree is given, s is the limit on the tree's size, or 13,800 * (n + 1)^2 if that is smaller."
+        "If no tree is given, s is the size of what was copied into selectedcontent elements, and the limit on the tree's size, or 13,800 * (n + 1)^2 if that is smaller.",
+        "r is 0 for a page without a select, an option and a selectedcontent, and can be more than the input's length for others. That it is 0 follows from the spec's definitions and is not proven on its own."
       ],
       "trusts": [
         "verus",
@@ -475,22 +476,37 @@
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "parse_contract",
-          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, x, read_size(n, o), o, steps)\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "parse_work",
-          "text": "pub open spec fn parse_work(spec: Option<Outcome>, n: nat, limits: Limits, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * ((n + 1) * (n + reached(spec, n, limits) + 1))\n}"
+          "text": "pub open spec fn parse_work(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, steps: nat) -> bool {\n    match spec {\n        Some(Outcome::Unsupported(_)) => work_ok(n, 0, 0, steps),\n        _ => exists|s: Selects| #[trigger]\n            ends_with(preprocess(x), o.limits, start(o), s) && work_ok(n, s.turns, reached(spec, n, o.limits, s.copied), steps),\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "work_ok",
+          "text": "pub open spec fn work_ok(n: nat, r: nat, s: nat, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * ((n + r + 1) * (n + s + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "ends_with",
+          "text": "pub open spec fn ends_with(x: Seq<u32>, limits: Limits, b: Builder, s: Selects) -> bool {\n    exists|n: nat|\n        (#[trigger] after(machine(x, limits), b, n) matches Next::Go(u) && !(machine(x, limits)(u) is Go) && s == last_selects(\n            limits,\n            next(x, u),\n        ))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "last_selects",
+          "text": "pub open spec fn last_selects(limits: Limits, c: Builder) -> Selects {\n    if c.nodes.size <= limits.size && c.open.len() <= limits.nesting && c.stopped {\n        the_end(c).selects\n    } else {\n        c.selects\n    }\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "PARSE_WORK_C",
-          "text": "pub const PARSE_WORK_C: u64 = 75_820_000_000_000;"
+          "text": "pub const PARSE_WORK_C: u64 = 379_100_000_000_000;"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "reached",
-          "text": "pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {\n    match spec {\n        Some(Outcome::Tree(t)) => t.size,\n        _ => if limits.size <= square(n) {\n            limits.size\n        } else {\n            square(n)\n        },\n    }\n}"
+          "text": "pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits, copied: nat) -> nat {\n    match spec {\n        Some(Outcome::Tree(t)) => t.size,\n        _ => copied + if limits.size <= square(n) {\n            limits.size\n        } else {\n            square(n)\n        },\n    }\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -520,9 +536,10 @@
       "interfaces": [
         "html.parse-characters"
       ],
-      "statement": "For n characters, counting the element that a fragment goes into, it takes at most 75,820,000,000,000 * (n + 1) * (n + s + 1) steps, whatever the outcome, where s is the size that the tree reached. Allocating k elements counts k steps, so memory is bounded too.",
+      "statement": "For n characters, counting the element that a fragment goes into, it takes at most 379,100,000,000,000 * (n + r + 1) * (n + s + 1) steps, whatever the outcome, where s is the size that the tree reached, and r is how often the standard's steps for select, option and selectedcontent elements were taken. Allocating k elements counts k steps, so memory is bounded too.",
       "conditions": [
-        "If no tree is given, s is the limit on the tree's size, or 13,800 * (n + 1)^2 if that is smaller."
+        "If no tree is given, s is the size of what was copied into selectedcontent elements, and the limit on the tree's size, or 13,800 * (n + 1)^2 if that is smaller.",
+        "r is 0 for a page without a select, an option and a selectedcontent, and can be more than the input's length for others. That it is 0 follows from the spec's definitions and is not proven on its own."
       ],
       "trusts": [
         "verus",
@@ -536,22 +553,37 @@
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "parse_contract",
-          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, read_size(n, o), o.limits, steps)\n}"
+          "text": "pub open spec fn parse_contract(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, r: ParsedX, steps: nat) -> bool {\n    &&& parse_sound(spec, r)\n    &&& parse_complete(spec, r)\n    &&& parse_exact(spec, r)\n    &&& parse_work(spec, x, read_size(n, o), o, steps)\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "parse_work",
-          "text": "pub open spec fn parse_work(spec: Option<Outcome>, n: nat, limits: Limits, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * ((n + 1) * (n + reached(spec, n, limits) + 1))\n}"
+          "text": "pub open spec fn parse_work(spec: Option<Outcome>, x: Seq<u32>, n: nat, o: Options, steps: nat) -> bool {\n    match spec {\n        Some(Outcome::Unsupported(_)) => work_ok(n, 0, 0, steps),\n        _ => exists|s: Selects| #[trigger]\n            ends_with(preprocess(x), o.limits, start(o), s) && work_ok(n, s.turns, reached(spec, n, o.limits, s.copied), steps),\n    }\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "work_ok",
+          "text": "pub open spec fn work_ok(n: nat, r: nat, s: nat, steps: nat) -> bool {\n    steps <= PARSE_WORK_C as nat * ((n + r + 1) * (n + s + 1))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "ends_with",
+          "text": "pub open spec fn ends_with(x: Seq<u32>, limits: Limits, b: Builder, s: Selects) -> bool {\n    exists|n: nat|\n        (#[trigger] after(machine(x, limits), b, n) matches Next::Go(u) && !(machine(x, limits)(u) is Go) && s == last_selects(\n            limits,\n            next(x, u),\n        ))\n}"
+        },
+        {
+          "file": "formats/html/parser/src/tree_theorems.rs",
+          "name": "last_selects",
+          "text": "pub open spec fn last_selects(limits: Limits, c: Builder) -> Selects {\n    if c.nodes.size <= limits.size && c.open.len() <= limits.nesting && c.stopped {\n        the_end(c).selects\n    } else {\n        c.selects\n    }\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "PARSE_WORK_C",
-          "text": "pub const PARSE_WORK_C: u64 = 75_820_000_000_000;"
+          "text": "pub const PARSE_WORK_C: u64 = 379_100_000_000_000;"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "reached",
-          "text": "pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits) -> nat {\n    match spec {\n        Some(Outcome::Tree(t)) => t.size,\n        _ => if limits.size <= square(n) {\n            limits.size\n        } else {\n            square(n)\n        },\n    }\n}"
+          "text": "pub open spec fn reached(spec: Option<Outcome>, n: nat, limits: Limits, copied: nat) -> nat {\n    match spec {\n        Some(Outcome::Tree(t)) => t.size,\n        _ => copied + if limits.size <= square(n) {\n            limits.size\n        } else {\n            square(n)\n        },\n    }\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -631,7 +663,7 @@
       "property": "bounded-output",
       "assurance": "proven",
       "interfaces": [],
-      "statement": "A tree is never larger than the caller's limit, and for n bytes or characters at most 13,800 * (n + 1)^2. The size that comes with it is right: one for each node, attribute, and character of a name, a value or a text.",
+      "statement": "A tree is never larger than the caller's limit, and for n bytes or characters at most 13,800 * (n + 1)^2 and what was copied into selectedcontent elements. Without such an element, nothing was. The size that comes with the tree is right: one for each node, attribute, and character of a name, a value or a text.",
       "conditions": [],
       "trusts": [
         "verus",
@@ -649,7 +681,7 @@
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
           "name": "size_ok",
-          "text": "pub open spec fn size_ok(t: Tree, n: nat, o: Options) -> bool {\n    &&& t.size == nodes_size(t, t.nodes.len())\n    &&& t.size <= o.limits.size\n    &&& t.size <= square(n)\n}"
+          "text": "pub open spec fn size_ok(t: Tree, n: nat, o: Options) -> bool {\n    &&& t.size == nodes_size(t, t.nodes.len())\n    &&& t.size <= o.limits.size\n    &&& t.size <= square(n) + t.copied\n    &&& t.copied > 0 ==> exists|i: nat|\n        #[trigger] (Nodes { at: t.nodes, size: t.size }).is_html(i, names(seq![\"selectedcontent\"]))\n}"
         },
         {
           "file": "formats/html/parser/src/tree_theorems.rs",
@@ -863,9 +895,9 @@
       "text": "A template that patches an earlier part of the page (template for, after a marker) does so, as the standard says: what is in it is live in the tree. Browsers that do not know patching yet leave it in the template, where it is inert."
     },
     {
-      "id": "left-out-of-the-tree",
+      "id": "selectedcontent-is-filled",
       "kind": "behavior",
-      "text": "A selectedcontent in a select gives Unsupported and no tree."
+      "text": "A selectedcontent in a select gets a copy of the chosen option, or of every option with multiple, at the moments the standard says. In a fragment (innerHTML) fewer of them count, so one that comes after the chosen option stays empty there, where a page fills it. Browsers with its older rules give other copies for some pages (ledger 0047)."
     },
     {
       "id": "nothing-is-rejected",
@@ -890,7 +922,7 @@
     {
       "id": "tree-can-be-large",
       "kind": "hazard",
-      "text": "A small page can give a large tree: 2,493 bytes can give 40,605 nodes, as the standard requires. The work grows with the size of the page times that of the tree.",
+      "text": "A small page can give a large tree: 2,493 bytes can give 40,605 nodes, as the standard requires. Copies of options can double with each level of nesting, so that 1,285 bytes give 36,860 nodes, and a few more levels more than any memory holds. The work grows with the size of the page times that of the tree.",
       "caller_must": "Set the limit on the tree's size for pages you do not trust."
     },
     {
@@ -917,7 +949,7 @@
     {
       "id": "html.web-platform-tests",
       "kind": "conformance-suite",
-      "text": "The Web Platform Tests' tree tests: 3,890 of 3,904 runs give the expected tree. Of the others, 6 need a script to run and 8 are refused for selectedcontent.",
+      "text": "The Web Platform Tests' tree tests: 3,898 of 3,904 runs give the expected tree. The other 6 need a script to run.",
       "in_ci": true,
       "files": [
         "formats/html/parser/tests/trees.rs"
@@ -931,6 +963,16 @@
       "files": [
         "formats/html/parser/tests/trees.rs",
         "formats/html/parser/tests/patches.tsv"
+      ]
+    },
+    {
+      "id": "html.selectedcontent-tests",
+      "kind": "conformance-suite",
+      "text": "112 pages and fragments with a selectedcontent. Chrome 159 gives the same trees for 86. Of the other 26, 15 are where the standard changed after it (ledger 0047), one has size=0 (ledger 0049), and 10 patch the page, which it does not do.",
+      "in_ci": true,
+      "files": [
+        "formats/html/parser/tests/trees.rs",
+        "formats/html/parser/tests/selects.tsv"
       ]
     },
     {

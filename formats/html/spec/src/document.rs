@@ -21,6 +21,8 @@ use crate::outcome::Unsupported;
 use crate::outcome::{self, Content, Start};
 use crate::quirks::Quirks;
 #[cfg(verus_only)]
+use crate::select::Selects;
+#[cfg(verus_only)]
 use crate::table::{
     in_caption, in_cell, in_column_group, in_row, in_table, in_table_body, in_table_text,
 };
@@ -194,6 +196,12 @@ pub struct Tree {
     pub tree_errors: Seq<TreeError>,
     /// The size of all nodes together.
     pub size: nat,
+    /// The size of those that were made by copying an option into a `selectedcontent`. A few of these may be
+    /// outside the tree too, where a later copy took their place.
+    pub copied: nat,
+    /// How often the steps for `select`, `option` and `selectedcontent` elements were taken
+    /// ([`Selects::turns`]).
+    pub turns: nat,
 }
 
 /// The outcome of an input. HTML rejects nothing.
@@ -218,7 +226,27 @@ pub open spec fn tree_of(b: Builder) -> Tree {
         errors: b.tokenizer.errors,
         tree_errors: b.errors,
         size: b.nodes.size,
+        copied: b.selects.copied,
+        turns: b.selects.turns,
     }
+}
+
+/// "Repeatedly pop the current node off the stack of open elements until it is empty", which finishes the
+/// options that are still open (§13.2.7).
+pub open spec fn pop_all(b: Builder) -> Builder
+    decreases b.open.len() via pop_all_ends
+{
+    if b.open.len() == 0 {
+        b
+    } else {
+        pop_all(b.pop())
+    }
+}
+
+/// What the parser does once it stops parsing (§13.2.7). The input is taken to arrive at once, so no microtask
+/// runs between the tokens, except where the standard asks for it.
+pub open spec fn the_end(b: Builder) -> Builder {
+    pop_all(b).checkpoint()
 }
 
 /// One step of the parser on the input `x`: the tree builder takes a token if there is one, and otherwise
@@ -231,14 +259,17 @@ pub open spec fn parser_step(x: Seq<u32>, limits: Limits, b: Builder) -> Next<Bu
     };
     if c.broken || c.tokenizer.broken {
         Next::Broken
-    } else if c.unsupported is Some {
-        Next::Done(Outcome::Unsupported(c.unsupported->Some_0))
     } else if c.nodes.size > limits.size {
         Next::Done(Outcome::Limit(Limit::TreeSize))
     } else if c.open.len() > limits.nesting {
         Next::Done(Outcome::Limit(Limit::NestingDepth))
     } else if c.stopped {
-        Next::Done(Outcome::Tree(tree_of(c)))
+        let d = the_end(c);
+        if d.nodes.size > limits.size {
+            Next::Done(Outcome::Limit(Limit::TreeSize))
+        } else {
+            Next::Done(Outcome::Tree(tree_of(d)))
+        }
     } else {
         Next::Go(c)
     }
@@ -275,7 +306,14 @@ pub open spec fn document_start(scripting: bool) -> Builder {
         again: None,
         errors: Seq::empty(),
         stopped: false,
-        unsupported: None,
+        selects: Selects {
+            selected: Set::empty(),
+            pending: Set::empty(),
+            queue: Seq::empty(),
+            copied: 0,
+            turns: 0,
+        },
+        most: 0,
         broken: false,
     }
 }
@@ -350,9 +388,12 @@ pub struct Options {
 
 /// The parser before its first step.
 pub open spec fn start(options: Options) -> Builder {
-    match options.fragment {
-        Some(context) => fragment_start(context, options.scripting),
-        None => document_start(options.scripting),
+    Builder {
+        most: options.limits.size,
+        ..match options.fragment {
+            Some(context) => fragment_start(context, options.scripting),
+            None => document_start(options.scripting),
+        }
     }
 }
 
@@ -369,6 +410,11 @@ pub open spec fn spec_bytes(x: Seq<u8>, options: Options) -> Option<Outcome> {
     } else {
         spec_characters(decode(x), options)
     }
+}
+
+#[via_fn]
+proof fn pop_all_ends(b: Builder) {
+    b.pop_ends();
 }
 
 } // verus!

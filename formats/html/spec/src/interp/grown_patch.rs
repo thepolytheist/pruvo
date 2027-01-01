@@ -10,6 +10,8 @@ use crate::head::*;
 #[cfg(verus_only)]
 use crate::interp::grown::*;
 #[cfg(verus_only)]
+use crate::interp::grown_copies::*;
+#[cfg(verus_only)]
 use crate::interp::shape::*;
 #[cfg(verus_only)]
 use crate::interp::sizes::*;
@@ -38,16 +40,14 @@ pub open spec fn taken(n: Nodes, m: Nodes) -> bool {
 }
 
 /// Taking nodes out keeps a tree, with the same depths.
-pub proof fn lemma_taken(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>)
+pub proof fn lemma_taken_with(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>, d: Seq<nat>)
     requires
-        treed(n, open, f, p),
+        tree_with(n, open, f, p, d),
         taken(n, m),
     ensures
-        treed(m, open, f, p),
+        tree_with(m, open, f, p, d),
         listed(m, f) == listed(n, f),
 {
-    reveal(treed);
-    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, f, p, d);
     assert forall|x: nat| #[trigger] m.element(x) == n.element(x) by {
         if x < n.at.len() {
             assert(m.at[x as int].data == n.at[x as int].data);
@@ -66,6 +66,19 @@ pub proof fn lemma_taken(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: S
         assert(m.at[p[i].target as int].data == n.at[p[i].target as int].data);
     }
     assert(tree_with(m, open, f, p, d));
+}
+
+pub proof fn lemma_taken(n: Nodes, m: Nodes, open: Seq<nat>, f: Seq<Entry>, p: Seq<Patch>)
+    requires
+        treed(n, open, f, p),
+        taken(n, m),
+    ensures
+        treed(m, open, f, p),
+        listed(m, f) == listed(n, f),
+{
+    reveal(treed);
+    let d = choose|d: Seq<nat>| #[trigger] tree_with(n, open, f, p, d);
+    lemma_taken_with(n, m, open, f, p, d);
 }
 
 /// Fewer patches are no harm.
@@ -107,6 +120,33 @@ pub proof fn lemma_first_marker(n: Nodes, todo: Seq<nat>, k: nat, name: Seq<u32>
     }
 }
 
+/// What a patch leaves alone.
+pub proof fn lemma_prepare_shape(b: Builder, template: nat, scope: nat, name: Seq<u32>)
+    ensures
+        prepare_patch(b, template, scope, name) matches Some(c) ==> {
+            &&& c.open == b.open
+            &&& c.formatting == b.formatting
+            &&& c.again == b.again
+            &&& c.selects.copied == b.selects.copied
+            &&& b.broken ==> c.broken
+        },
+{
+    let n = b.nodes;
+    if let Some(start) = n.first_marker(n.children(scope), n.at.len(), name) {
+        if let Some(p) = n.parent(start) {
+            let s = n.children(p);
+            let i = position(s, s.len(), start) + 1;
+            let j = match marker_end(n, start) {
+                Some(end) => position(s, s.len(), end),
+                None => s.len(),
+            };
+            if i <= j {
+                crate::interp::copies::lemma_children_removed(b, p, i, (j - i) as nat);
+            }
+        }
+    }
+}
+
 /// The element of a patching template is made, the part of the tree that it replaces is taken out, and it is
 /// put into the stack `open`, which need not be that of `b`.
 pub proof fn lemma_prepared(b: Builder, a: Seq<NodeAttribute>, open: Seq<nat>, scope: nat, name: Seq<u32>)
@@ -124,6 +164,8 @@ pub proof fn lemma_prepared(b: Builder, a: Seq<NodeAttribute>, open: Seq<nat>, s
                 &&& c.formatting == b.formatting
                 &&& c.open == b.open
                 &&& b.broken ==> c.broken
+                &&& c.selects.copied == b.selects.copied
+                &&& paid(b.nodes, b.selects.copied) ==> paid(c.nodes, c.selects.copied)
                 &&& c.again == b.again
             }
         }),
@@ -151,6 +193,11 @@ pub proof fn lemma_prepared(b: Builder, a: Seq<NodeAttribute>, open: Seq<nat>, s
             Some(end) => position(s, s.len(), end),
             None => s.len(),
         };
+        if i <= j {
+            crate::interp::copies::lemma_children_removed(m, target, i, (j - i) as nat);
+        }
+        crate::interp::stack::lemma_remove_between(n, target, i, j);
+        lemma_paid_moves(n, n.remove_between(target, i, j));
         lemma_remove_between(n, target, i, j);
         lemma_remove_between_sized(n, target, i, j);
         if end != Some(start) {
@@ -169,7 +216,10 @@ proof fn lemma_removed(n: Nodes, id: nat, open: Seq<nat>, f: Seq<Entry>, p: Seq<
         treed(n.remove(id), open, f, p),
         n.remove(id).size == n.size,
         listed(n.remove(id), f) == listed(n, f),
+        forall|k: nat| paid(n, k) ==> #[trigger] paid(n.remove(id), k),
 {
+    crate::interp::stack::lemma_remove_node(n, id);
+    lemma_paid_moves(n, n.remove(id));
     lemma_treed(n, open, f, p);
     if id < n.at.len() {
         lemma_remove(n, id);

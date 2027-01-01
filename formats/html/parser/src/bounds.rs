@@ -11,6 +11,8 @@ use pruvo_html_spec::input;
 #[cfg(verus_only)]
 use pruvo_html_spec::interp::bounded::{bytes_tree, characters_tree, tree_within};
 #[cfg(verus_only)]
+use pruvo_html_spec::interp::frame::same;
+#[cfg(verus_only)]
 use pruvo_html_spec::interp::grown::tree_with;
 #[cfg(verus_only)]
 use pruvo_html_spec::interp::limits::lemma_wider;
@@ -68,6 +70,34 @@ proof fn lemma_tree(t: Tree, n: nat, o: Options)
     assert(t.nodes.subrange(0, t.nodes.len() as int) =~= t.nodes);
 }
 
+proof fn lemma_characters_ok(x: Seq<u32>, o: Options)
+    ensures
+        spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o) && tree_ok(t),
+{
+    hide(tree_ok);
+    hide(size_ok);
+    hide(tree_within);
+    hide(spec_characters);
+    characters_tree(x, o);
+    if let Some(Outcome::Tree(t)) = spec_characters(x, o) {
+        lemma_tree(t, x.len(), o);
+    }
+}
+
+proof fn lemma_bytes_ok(x: Seq<u8>, o: Options)
+    ensures
+        spec_bytes(x, o) matches Some(Outcome::Tree(t)) ==> size_ok(t, x.len(), o) && tree_ok(t),
+{
+    hide(tree_ok);
+    hide(size_ok);
+    hide(tree_within);
+    hide(spec_bytes);
+    bytes_tree(x, o);
+    if let Some(Outcome::Tree(t)) = spec_bytes(x, o) {
+        lemma_tree(t, x.len(), o);
+    }
+}
+
 /// **T4a, bounded trees**, and **a tree is a tree**, as the statements say.
 pub proof fn lemma_trees()
     ensures
@@ -76,20 +106,19 @@ pub proof fn lemma_trees()
 {
     hide(tree_ok);
     hide(size_ok);
-    hide(tree_within);
+    hide(spec_characters);
+    hide(spec_bytes);
     assert forall|x: Seq<u32>, o: Options| (#[trigger] spec_characters(x, o) matches Some(Outcome::Tree(_))) implies {
         let t = spec_characters(x, o)->Some_0->Tree_0;
         size_ok(t, x.len(), o) && tree_ok(t)
     } by {
-        characters_tree(x, o);
-        lemma_tree(spec_characters(x, o)->Some_0->Tree_0, x.len(), o);
+        lemma_characters_ok(x, o);
     }
     assert forall|x: Seq<u8>, o: Options| (#[trigger] spec_bytes(x, o) matches Some(Outcome::Tree(_))) implies {
         let t = spec_bytes(x, o)->Some_0->Tree_0;
         size_ok(t, x.len(), o) && tree_ok(t)
     } by {
-        bytes_tree(x, o);
-        lemma_tree(spec_bytes(x, o)->Some_0->Tree_0, x.len(), o);
+        lemma_bytes_ok(x, o);
     }
 }
 
@@ -106,7 +135,9 @@ proof fn lemma_characters_wider(x: Seq<u32>, o: Options, l: Limits)
     hide(pruvo_html_spec::document::document_start);
     hide(pruvo_html_spec::document::fragment_start);
     hide(input::preprocess);
-    lemma_wider(input::preprocess(x), o.limits, l, pruvo_html_spec::document::start(o));
+    let (b, c) = (pruvo_html_spec::document::start(o), pruvo_html_spec::document::start(with_limits(o, l)));
+    assert(same(b, c));
+    lemma_wider(input::preprocess(x), o.limits, l, b, c);
 }
 
 /// **T4a, limits only stop**, as the statement says.

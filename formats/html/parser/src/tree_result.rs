@@ -68,6 +68,10 @@ pub struct TreeX {
     pub tree_errors: Vec<TreeError>,
     /// The size of all nodes: one for each node, attribute, and character of a name, a value or a text.
     pub size: usize,
+    /// How much of this was made by copying, for `<selectedcontent>`, and how often the steps for `select`
+    /// elements were taken. Only the theorems speak of them, so the compiled parser does not have them.
+    pub copied: Ghost<nat>,
+    pub turns: Ghost<nat>,
 }
 
 /// What the parser returns.
@@ -169,6 +173,8 @@ pub open spec fn tree_view(x: TreeX) -> Tree {
         errors: x.errors@,
         tree_errors: x.tree_errors@,
         size: x.size as nat,
+        copied: x.copied@,
+        turns: x.turns@,
     }
 }
 

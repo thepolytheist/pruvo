@@ -1,68 +1,33 @@
 //! The adoption agency algorithm: `pruvo_html_spec::adoption`, function by function.
 //!
 //! The spec's inner loop takes nodes out of the middle of the stack. Here it goes down from the furthest
-//! block, and what stays is put on a stack of its own (`kept`), so that no node is moved more than twice.
+//! block, and what stays is put on a stack of its own (`Bld::aside`), so that no node is moved more than twice.
 
 #[cfg(verus_only)]
-use super::insert::{lemma_removed, new_element, roomy};
+use super::insert::{lemma_one_name, lemma_simple, new_element, roomy};
+#[cfg(verus_only)]
+use super::select::{lemma_moving_gives, lemma_moving_trans, moving};
 use super::*;
 #[cfg(verus_only)]
+use crate::cuts::lemma_taken_outside;
+#[cfg(verus_only)]
 use pruvo_html_spec::adoption::*;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::copies;
+#[cfg(verus_only)]
+use pruvo_html_spec::interp::kin::*;
 
 verus! {
 
-/// The stack of open elements, with what is `kept` above it, the lowest last.
-spec fn with_kept(b: Builder, kept: Seq<usize>) -> Builder {
-    Builder { open: b.open + ids(kept.reverse()), ..b }
-}
-
-/// `kept` has nodes that are not open, each once.
-spec fn kept_ok(b: Bld, kept: Seq<usize>) -> bool {
-    &&& kept.no_duplicates()
-    &&& forall|i: int| 0 <= i < kept.len() ==> (#[trigger] kept[i]) < b.nodes.at@.len() && !b.open@.contains(kept[i])
-}
-
-proof fn lemma_kept_push(b: Builder, kept: Seq<usize>, x: usize)
-    ensures
-        with_kept(b, kept.push(x)).open == b.open + seq![x as nat] + ids(kept.reverse()),
-{
-    assert(kept.push(x).reverse() =~= seq![x] + kept.reverse());
-    assert(ids(seq![x] + kept.reverse()) =~= seq![x as nat] + ids(kept.reverse()));
-    assert(b.open + (seq![x as nat] + ids(kept.reverse())) =~= b.open + seq![x as nat] + ids(kept.reverse()));
-}
-
-/// The node at the end of the lower part is found there.
-proof fn lemma_open_in_kept(b: Bld, kept: Seq<usize>)
-    requires
-        b.inv(),
-        kept_ok(b, kept),
-        b.open@.len() > 0,
-    ensures
-        ({
-            let s = with_kept(b.v(), kept).open;
-            let i = (b.open@.len() - 1) as nat;
-            let x = b.open@.last() as nat;
-            &&& s[i as int] == x
-            &&& open_at(s, s.len(), x) == Some(i)
-            &&& s.remove(i as int) == b.v().open.drop_last() + ids(kept.reverse())
-            &&& forall|y: nat| s.update(i as int, y) == b.v().open.drop_last() + seq![y] + ids(kept.reverse())
-        }),
-{
-    let k = kept.reverse();
-    let s = with_kept(b.v(), kept).open;
-    let i = (b.open@.len() - 1) as nat;
-    let x = b.open@.last() as nat;
-    lemma_open_at(s, s.len(), x);
-    assert forall|j: int| i < j < s.len() implies s[j] != x by {
-        let m = j - b.open@.len();
-        assert(s[j] == k[m] as nat);
-        assert(k[m] == kept[kept.len() - 1 - m]);
-        assert(b.open@.contains(b.open@.last()));
-    }
-    assert(s.remove(i as int) =~= b.v().open.drop_last() + ids(k));
-    assert forall|y: nat| s.update(i as int, y) == b.v().open.drop_last() + seq![y] + ids(k) by {
-        assert(s.update(i as int, y) =~= b.v().open.drop_last() + seq![y] + ids(k));
-    }
+/// A round of `outer_loop` that moves nodes.
+spec fn agency_moved(b: Builder, f: nat, i: nat, j: nat) -> Builder {
+    let s = inner_loop(Inner { b, last_node: b.open[j as int], bookmark: None }, j, 0, f);
+    replace_formatting_element(
+        place_last_node(s.b, s.last_node, b.open[i - 1]),
+        f,
+        b.open[j as int],
+        s.bookmark,
+    )
 }
 
 proof fn lemma_flag_insert(flags: Seq<bool>, s: Seq<usize>, i: int, x: usize)
@@ -97,23 +62,6 @@ proof fn lemma_flag_insert(flags: Seq<bool>, s: Seq<usize>, i: int, x: usize)
     }
 }
 
-proof fn lemma_set_parents(n: Nodes, s: Seq<nat>, k: nat, p: nat)
-    requires
-        k <= s.len(),
-    ensures
-        n.set_parents(s, k, p).at.len() == n.at.len(),
-        forall|i: int|
-            0 <= i < n.at.len() ==> {
-                &&& (#[trigger] n.set_parents(s, k, p).at[i]).children == n.at[i].children
-                &&& n.set_parents(s, k, p).at[i].data == n.at[i].data
-            },
-    decreases k,
-{
-    if k > 0 {
-        lemma_set_parents(n, s, (k - 1) as nat, p);
-    }
-}
-
 /// `outer_loop` stops here, or goes on with one round less.
 spec fn round(b: Builder, tag: Tag, c: Builder, more: bool) -> bool {
     forall|n: nat|
@@ -127,7 +75,8 @@ spec fn round(b: Builder, tag: Tag, c: Builder, more: bool) -> bool {
 /// What the view shows of a parser's stack.
 proof fn lemma_view(b: Bld)
     ensures
-        b.v().open == ids(b.open@),
+        b.v().open == ids(b.stack()),
+        b.aside@.len() == 0 ==> b.v().open == ids(b.open@),
         b.v().formatting == entries(b.formatting@),
         b.v().nodes == b.nodes.v(),
 {
@@ -147,68 +96,6 @@ proof fn lemma_unlisted(b: Bld, x: usize)
         assert(b.formatting@[i as int] == EntryX::Element(x));
         lemma_elements_has(b.formatting@, i as int);
     }
-}
-
-/// Dropping the current node keeps what is said of `kept`.
-proof fn lemma_kept_drop(a: Bld, b: Bld, kept: Seq<usize>)
-    requires
-        kept_ok(a, kept),
-        a.open@.len() > 0,
-        b.open@ == a.open@.drop_last(),
-        b.nodes.at@.len() >= a.nodes.at@.len(),
-    ensures
-        kept_ok(b, kept),
-{
-    assert forall|i: int| 0 <= i < kept.len() implies (#[trigger] kept[i]) < b.nodes.at@.len() && !b.open@.contains(kept[i]) by {
-        if b.open@.contains(kept[i]) {
-            assert(a.open@[b.open@.index_of(kept[i])] == kept[i]);
-        }
-    }
-}
-
-/// And so does adding a new node.
-proof fn lemma_kept_new(a: Bld, b: Bld, kept: Seq<usize>, x: usize)
-    requires
-        kept_ok(a, kept),
-        a.shaped(),
-        a.open@.len() > 0,
-        b.open@ == a.open@.drop_last(),
-        x as nat == a.nodes.at@.len(),
-        b.nodes.at@.len() > x,
-    ensures
-        kept_ok(b, kept.push(x)),
-{
-    lemma_kept_drop(a, b, kept);
-    a.lemma_fresh();
-    let k = kept.push(x);
-    if b.open@.contains(x) {
-        let i = b.open@.index_of(x);
-        assert(a.open@[i] == x);
-        assert(a.v().open[i] == x as nat);
-    }
-    assert forall|i: int| 0 <= i < k.len() implies (#[trigger] k[i]) < b.nodes.at@.len() && !b.open@.contains(k[i]) by {
-        if i < kept.len() {
-            assert(k[i] == kept[i]);
-        }
-    }
-    assert forall|i: int, j: int| 0 <= i < j < k.len() implies k[i] != k[j] by {
-        assert(k[i] == kept[i]);
-    }
-}
-
-/// Creating an element does not look at the stack.
-proof fn lemma_create_kept(b: Builder, kept: Seq<usize>, id: nat)
-    ensures
-        create_again(with_kept(b, kept), id) == with_kept(create_again(b, id), kept),
-        create_again(b, id).open == b.open,
-        create_again(b, id).formatting == b.formatting,
-{
-}
-
-/// The nodes that there were are still there, with what they are.
-spec fn grew(a: Bld, b: Bld) -> bool {
-    &&& b.nodes.at@.len() >= a.nodes.at@.len()
-    &&& forall|x: nat| x < a.nodes.at@.len() ==> #[trigger] b.nodes.v().element(x) == a.nodes.v().element(x)
 }
 
 /// `replace_formatting_element`, after the new element was created: the list.
@@ -234,10 +121,63 @@ spec fn place_open(b: Builder, new: nat, block: nat) -> Builder {
         None => b.fail(),
         Some(i) => Builder {
             open: b.open.insert(i as int + 1, new),
-            nodes: b.nodes.take_children(block, new).insert(new, Location { parent: block, before: None }),
-            ..b
+            nodes: b.nodes.take_children(block, new),
+            ..b.children_removed(block, 0, b.nodes.children(block).len())
+        }.insert_node(new, Location { parent: block, before: None }),
+    }
+}
+
+/// `replace_formatting_element` in these parts.
+proof fn lemma_replaced(b: Builder, f: nat, block: nat, bookmark: Option<nat>)
+    ensures
+        replace_formatting_element(b, f, block, bookmark) == place_open(
+            place_entry(create_again(b, f), b.nodes.at.len(), f, bookmark).close(f),
+            b.nodes.at.len(),
+            block,
+        ),
+{
+    hide(create_again);
+    hide(Builder::close);
+    hide(Builder::forget);
+}
+
+/// One round of `outer_loop`, and whether there is another.
+spec fn round_of(b: Builder, tag: Tag) -> (Builder, bool) {
+    match b.formatting_named(b.formatting.len(), tag.name) {
+        None => (any_other_end_tag(b, tag), false),
+        Some(f) => match open_at(b.open, b.open.len(), f) {
+            None => (b.unexpected(Token::EndTag(tag)).forget(f), false),
+            Some(i) => if !b.has_node(f) {
+                (b.unexpected(Token::EndTag(tag)), false)
+            } else {
+                let b = b.error_if(i + 1 != b.open.len(), Kind::ElementNotClosed);
+                match furthest_block(b, i + 1) {
+                    None => (b.pop_to(i).forget(f), false),
+                    Some(j) => if i == 0 {
+                        (b.fail(), false)
+                    } else {
+                        (agency_moved(b, f, i, j), true)
+                    },
+                }
+            },
         },
     }
+}
+
+proof fn lemma_round(b: Builder, tag: Tag)
+    ensures
+        round(b, tag, round_of(b, tag).0, round_of(b, tag).1),
+{
+    hide(inner_loop);
+    hide(place_last_node);
+    hide(replace_formatting_element);
+    hide(furthest_block);
+    hide(any_other_end_tag);
+    hide(Builder::pop_to);
+    hide(Builder::forget);
+    hide(Builder::has_node);
+    hide(Builder::formatting_named);
+    hide(open_at);
 }
 
 /// Paying makes room for one more child everywhere.
@@ -381,10 +321,12 @@ impl Bld {
         while i > 0
             invariant
                 s == ids(self.open@),
+                s == self.v().open,
                 i <= s.len(),
                 open_at(s, s.len(), id as nat) == open_at(s, i as nat, id as nat),
             decreases i,
         {
+            assert(s[i - 1] == self.open@[i - 1] as nat);
             if self.open[i - 1] == id {
                 return (Some(i - 1), Ghost((s.len() - i + 1) as nat));
             }
@@ -434,9 +376,9 @@ impl Bld {
     /// "Create an element for the token for which the element" `id` "was created". Whether it could.
     fn create_again(&mut self, id: usize) -> (r: (bool, Ghost<nat>))
         requires
-            old(self).inv(),
+            old(self).apart(),
         ensures
-            did(*old(self), *final(self), create_again(old(self).v(), id as nat), 0),
+            done(*old(self), *final(self), create_again(old(self).v(), id as nat), 0),
             r.0 == (old(self).nodes.v().element(id as nat) is Some),
             r.0 ==> roomy(*final(self)),
             r.0 && simple_at(old(self).nodes.v(), id as nat) ==> simple_at(
@@ -444,12 +386,15 @@ impl Bld {
                 old(self).nodes.at@.len(),
             ),
             r.0 ==> old(self).nodes.at@.len() <= usize::MAX && final(self).nodes.at@.len() > old(self).nodes.at@.len(),
+            r.0 ==> final(self).nodes.v().children(old(self).nodes.at@.len()).len() == 0 && final(self).nodes.v().parent(
+                old(self).nodes.at@.len(),
+            ) is None,
             grew(*old(self), *final(self)),
             final(self).open == old(self).open,
             final(self).formatting == old(self).formatting,
             final(self).ops == old(self).ops,
             final(self).unit() >= old(self).unit(),
-            r.1@ <= 10 * final(self).unit() + 40,
+            r.1@ <= 14 * final(self).unit() + 70,
     {
         let _ = self.nodes.at.len();
         let (name, attributes, Ghost(c)) = match self.nodes.element(id) {
@@ -483,14 +428,14 @@ impl Bld {
     #[allow(unused_variables)]
     fn forget_at(&mut self, k: usize, id: usize, c: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             k < old(self).formatting@.len(),
             old(self).formatting@[k as int] == EntryX::Element(id),
             entry_of(old(self).v().formatting, old(self).v().formatting.len(), id as nat) == Some(k as nat),
             c@ <= old(self).formatting@.len() + 1,
         ensures
             final(self).unit() >= old(self).unit(),
-            did(*old(self), *final(self), old(self).v().forget(id as nat), 0),
+            done(*old(self), *final(self), old(self).v().forget(id as nat), 0),
             entry_of(final(self).v().formatting, final(self).v().formatting.len(), id as nat) is None,
             final(self).open == old(self).open,
             final(self).nodes == old(self).nodes,
@@ -510,38 +455,301 @@ impl Bld {
         }
     }
 
-    /// One step of the inner loop for a node that stays: it is created again, and `last_node` goes into it.
-    /// Finding its entry `k` took `c` steps.
-    #[allow(unused_variables)]
-    fn keep_node(&mut self, node: usize, k: usize, last_node: usize, c: Ghost<nat>) -> (new: usize)
+    /// The last element of `open` goes to `aside`, or comes back.
+    fn step_down(&mut self)
+        requires
+            old(self).apart(),
+            old(self).open@.len() > 0,
+        ensures
+            final(self).apart(),
+            final(self).v() == old(self).v(),
+            *final(self) == (Bld { open: final(self).open, aside: final(self).aside, ..*old(self) }),
+            final(self).open@ == old(self).open@.drop_last(),
+            final(self).aside@ == old(self).aside@.push(old(self).open@.last()),
+            final(self).unit() == old(self).unit(),
+    {
+        let x = self.open[self.open.len() - 1];
+        let _ = self.open.pop();
+        self.aside.push(x);
+        proof {
+            let (a, b) = (old(self).aside@, self.aside@);
+            assert(self.open@ =~= old(self).open@.drop_last());
+            assert(b.reverse() =~= seq![x] + a.reverse());
+            assert(self.stack() =~= old(self).stack());
+        }
+    }
+
+    /// Takes everything from the place `j` of the stack on, for later.
+    fn set_aside(&mut self, j: usize) -> (c: Ghost<nat>)
         requires
             old(self).inv(),
-            k < old(self).formatting@.len(),
-            old(self).formatting@[k as int] == EntryX::Element(node),
-            c@ <= old(self).formatting@.len() + 1,
+            j <= old(self).open@.len(),
+        ensures
+            final(self).apart(),
+            final(self).v() == old(self).v(),
+            *final(self) == (Bld { open: final(self).open, aside: final(self).aside, ..*old(self) }),
+            final(self).unit() == old(self).unit(),
+            final(self).open@.len() == j,
+            final(self).aside@.len() + j == old(self).open@.len(),
+            c@ <= 2 * old(self).open@.len() + 1,
+    {
+        let ghost n = self.open@.len();
+        while self.open.len() > j
+            invariant
+                self.apart(),
+                self.v() == old(self).v(),
+                *self == (Bld { open: self.open, aside: self.aside, ..*old(self) }),
+                self.unit() == old(self).unit(),
+                j <= self.open@.len(),
+                self.aside@.len() + self.open@.len() == n,
+                n == old(self).open@.len(),
+            decreases self.open@.len(),
+        {
+            self.step_down();
+        }
+        // A turn for each element, which goes into the other list.
+        Ghost(2 * n + 1)
+    }
+
+    /// Puts it back.
+    fn put_back(&mut self) -> (c: Ghost<nat>)
+        requires
+            old(self).apart(),
+        ensures
+            final(self).inv(),
+            final(self).v() == old(self).v(),
+            *final(self) == (Bld { open: final(self).open, aside: final(self).aside, ..*old(self) }),
+            final(self).unit() == old(self).unit(),
+            c@ <= 2 * old(self).aside@.len() + 1,
+    {
+        let ghost n = self.aside@.len();
+        loop
+            invariant
+                self.apart(),
+                self.v() == old(self).v(),
+                *self == (Bld { open: self.open, aside: self.aside, ..*old(self) }),
+                self.unit() == old(self).unit(),
+            ensures
+                self.aside@.len() == 0,
+            decreases self.aside@.len(),
+        {
+            let ghost b = *self;
+            match self.aside.pop() {
+                None => {
+                    break;
+                },
+                Some(x) => {
+                    self.open.push(x);
+                    proof {
+                        let (a, c) = (b.aside@, self.aside@);
+                        assert(a =~= c.push(x));
+                        assert(a.reverse() =~= seq![x] + c.reverse());
+                        assert(self.stack() =~= b.stack());
+                    }
+                },
+            }
+        }
+        Ghost(2 * n + 1)
+    }
+
+    /// Where the last element of `open` is on the whole stack.
+    proof fn lemma_lowest(self)
+        requires
+            self.shaped(),
+            self.open@.len() > 0,
+        ensures
+            ({
+                let s = self.v().open;
+                let i = (self.open@.len() - 1) as nat;
+                let x = self.open@.last() as nat;
+                &&& i < s.len()
+                &&& s[i as int] == x
+                &&& open_at(s, s.len(), x) == Some(i)
+                &&& x < self.nodes.at@.len()
+            }),
+    {
+        let t = self.stack();
+        let s = self.v().open;
+        let i = self.open@.len() - 1;
+        assert(t[i] == self.open@.last());
+        lemma_open_at(s, s.len(), s[i]);
+        assert forall|j: int| 0 <= j < s.len() && j != i implies s[j] != s[i] by {
+            assert(t[j] != t[i]);
+        }
+    }
+
+    /// The new node `new` takes the place of the last element of `open`.
+    fn trade(&mut self, new: usize)
+        requires
+            old(self).apart(),
+            old(self).open@.len() > 0,
+            new < old(self).nodes.at@.len(),
+            !old(self).v().open.contains(new as nat),
+        ensures
+            final(self).apart(),
+            *final(self) == (Bld { open: final(self).open, opened: final(self).opened, ..*old(self) }),
+            final(self).v() == (Builder {
+                open: old(self).v().open.update(old(self).open@.len() - 1, new as nat),
+                ..old(self).v()
+            }),
+            final(self).open@ == old(self).open@.update(old(self).open@.len() - 1, new),
+            final(self).unit() == old(self).unit(),
+    {
+        let i = self.open.len() - 1;
+        let node = self.open[i];
+        let ghost t = self.stack();
+        let ghost f = self.opened@;
+        proof {
+            lemma_ids_contains(t, new);
+            assert(t[i as int] == node);
+            lemma_flag_remove(f, t, i as int);
+            let u = t.remove(i as int);
+            if u.contains(new) {
+                let j = u.index_of(new);
+                assert(t[if j < i { j } else { j + 1 }] == new);
+            }
+            lemma_flag_insert(f.update(node as int, false), u, i as int, new);
+            assert(u.insert(i as int, new) =~= t.update(i as int, new));
+        }
+        self.open[i] = new;
+        self.opened[node] = false;
+        self.opened[new] = true;
+        proof {
+            assert(self.opened@ =~= f.update(node as int, false).update(new as int, true));
+            assert(self.stack() =~= t.update(i as int, new));
+            assert(ids(self.stack()) =~= ids(t).update(i as int, new as nat));
+        }
+    }
+
+    /// One step of the inner loop, for the node above. `None` says that this was the last. What it takes besides
+    /// operations comes back.
+    #[allow(clippy::len_zero)]
+    fn inner_step(&mut self, s: (usize, Option<usize>), counter: usize, formatting_element: usize) -> (r: (Option<
+        (usize, Option<usize>),
+    >, Ghost<nat>))
+        requires
+            old(self).apart(),
+            counter < usize::MAX,
+            simple_at(old(self).nodes.v(), formatting_element as nat),
+            old(self).nodes.v().element(s.0 as nat) is Some,
         ensures
             final(self).unit() >= old(self).unit(),
-            new as nat == old(self).nodes.at@.len(),
-            final(self).open == old(self).open,
-            final(self).nodes.at@.len() > new,
+            final(self).apart(),
+            final(self).again == old(self).again,
+            final(self).tokenizer == old(self).tokenizer,
+            final(self).used() <= old(self).used() + if r.0 is Some && counter < 3 {
+                1int
+            } else {
+                0
+            },
             grew(*old(self), *final(self)),
-            did(
-                *old(self),
-                *final(self),
-                ({
-                    let b = create_again(old(self).v(), node as nat);
-                    Builder {
-                        formatting: b.formatting.update(k as int, Entry::Element(new as nat)),
-                        nodes: b.nodes.remove(last_node as nat).insert(
-                            last_node as nat,
-                            Location { parent: new as nat, before: None },
-                        ),
-                        ..b
-                    }
-                }),
-                1,
-            ),
+            ({
+                let a = inner_loop(
+                    Inner { b: old(self).v(), last_node: s.0 as nat, bookmark: id_view(s.1) },
+                    old(self).open@.len(),
+                    counter as nat,
+                    formatting_element as nat,
+                );
+                match r.0 {
+                    None => a == Inner { b: final(self).v(), last_node: s.0 as nat, bookmark: id_view(s.1) },
+                    Some(t) => old(self).open@.len() > 0 && final(self).open@.len() + 1 == old(self).open@.len() && a == inner_loop(
+                        Inner { b: final(self).v(), last_node: t.0 as nat, bookmark: id_view(t.1) },
+                        final(self).open@.len(),
+                        counter as nat + 1,
+                        formatting_element as nat,
+                    ) && final(self).nodes.v().element(t.0 as nat) is Some,
+                }
+            }),
+            final(self).aside@.len() + final(self).open@.len() <= old(self).aside@.len() + old(self).open@.len(),
+            r.1@ <= 2100,
     {
+        hide(Bld::priced);
+        hide(Bld::shaped);
+        hide(Bld::v);
+        hide(create_again);
+        let (last_node, bookmark) = s;
+        if self.open.len() == 0 {
+            self.fail();
+            return (None, Ghost(0));
+        }
+        let node = self.open[self.open.len() - 1];
+        proof {
+            self.lemma_lowest_apart();
+        }
+        if node == formatting_element {
+            return (None, Ghost(0));
+        }
+        let (k, Ghost(c)) = self.find_entry(node);
+        match k {
+            Some(k) if counter < 3 => {
+                let new = self.step_keep(node, k, last_node, Ghost(c));
+                (Some(
+                    (
+                        new,
+                        match bookmark {
+                            None => Some(new),
+                            moved => moved,
+                        },
+                    ),
+                ), Ghost(0))
+            },
+            _ => {
+                let Ghost(c) = self.step_drop(node, k, Ghost(c));
+                (Some((last_node, bookmark)), Ghost(c))
+            },
+        }
+    }
+
+    proof fn lemma_lowest_apart(self)
+        requires
+            self.apart(),
+            self.open@.len() > 0,
+        ensures
+            ({
+                let s = self.v().open;
+                let i = (self.open@.len() - 1) as nat;
+                let x = self.open@.last() as nat;
+                &&& i < s.len()
+                &&& s[i as int] == x
+                &&& open_at(s, s.len(), x) == Some(i)
+            }),
+    {
+        self.lemma_lowest();
+    }
+
+    /// The node above, whose entry is `k`, is created again, and the new one takes its places.
+    fn step_again(&mut self, node: usize, k: usize) -> (r: (usize, Ghost<nat>))
+        requires
+            old(self).apart(),
+            old(self).open@.len() > 0,
+            old(self).open@.last() == node,
+            k < old(self).formatting@.len(),
+            old(self).formatting@[k as int] == EntryX::Element(node),
+        ensures
+            final(self).unit() >= old(self).unit(),
+            final(self).apart(),
+            roomy(*final(self)),
+            final(self).again == old(self).again,
+            final(self).tokenizer == old(self).tokenizer,
+            final(self).used() <= old(self).used(),
+            grew(*old(self), *final(self)),
+            r.0 as nat == old(self).v().nodes.at.len(),
+            r.0 < final(self).nodes.at@.len(),
+            final(self).nodes.v().element(r.0 as nat) is Some,
+            final(self).nodes.v().parent(r.0 as nat) is None,
+            final(self).open@.len() == old(self).open@.len(),
+            final(self).aside == old(self).aside,
+            final(self).v() == ({
+                let c = create_again(old(self).v(), node as nat);
+                Builder {
+                    formatting: c.formatting.update(k as int, Entry::Element(r.0 as nat)),
+                    open: c.open.update(old(self).open@.len() - 1, r.0 as nat),
+                    ..c
+                }
+            }),
+            r.1@ <= 14 * final(self).unit() + 70,
+    {
+        hide(Bld::priced);
         let new = self.nodes.at.len();
         proof {
             let l = elements(self.formatting@);
@@ -551,255 +759,144 @@ impl Bld {
             self.lemma_unit();
         }
         let (_, Ghost(d)) = self.create_again(node);
+        let ghost a = *self;
+        proof {
+            lemma_view(*old(self));
+            lemma_view(a);
+            assert(!a.v().open.contains(new as nat));
+        }
         self.replace_entry(k, node, new);
+        self.trade(new);
+        proof {
+            self.lemma_same_nodes();
+            a.lemma_same_nodes();
+        }
+        (new, Ghost(d))
+    }
+
+    /// The node `id` goes into the new node `new`.
+    fn step_under(&mut self, id: usize, new: usize) -> (r: Ghost<nat>)
+        requires
+            old(self).apart(),
+            roomy(*old(self)),
+            id != new,
+            new < old(self).nodes.at@.len(),
+            old(self).nodes.v().element(id as nat) is Some,
+            old(self).nodes.v().parent(new as nat) is None,
+        ensures
+            moving(*old(self), *final(self)),
+            final(self).v() == old(self).v().remove_node(id as nat).insert_node(
+                id as nat,
+                Location { parent: new as nat, before: None },
+            ),
+            r@ <= 31_100 * old(self).unit() + 2120,
+    {
+        hide(Bld::priced);
+        hide(Bld::shaped);
+        hide(Bld::v);
+        hide(Bld::unit);
         let ghost n = self.nodes.v();
-        let Ghost(e) = self.unlink(last_node);
-        let Ghost(f) = self.link(last_node, LocationX { parent: new, before: None });
         proof {
-            lemma_same_elements(n, last_node as nat, Location { parent: new as nat, before: None });
+            self.lemma_forest();
+            self.lemma_same_nodes();
+            lemma_element_node(n, id as nat);
         }
-        self.pay(Ghost(c@ + d + e + f), Ghost(1));
-        new
-    }
-
-    /// Takes everything from the place `j` of the stack on, for later.
-    fn set_aside(&mut self, j: usize) -> (r: (Vec<usize>, Ghost<nat>))
-        requires
-            old(self).inv(),
-            j <= old(self).open@.len(),
-        ensures
-            did(*old(self), *final(self), final(self).v(), 0),
-            quiet(*old(self), *final(self)),
-            with_kept(final(self).v(), r.0@) == old(self).v(),
-            kept_ok(*final(self), r.0@),
-            final(self).open@.len() == j,
-            r.0@.len() + j == old(self).open@.len(),
-            r.1@ <= old(self).open@.len() + 1,
-    {
-        let ghost v = self.v();
-        let ghost n = self.open@.len();
-        let mut kept: Vec<usize> = Vec::new();
-        assert(v.open + ids(kept@.reverse()) =~= v.open);
-        while self.open.len() > j
-            invariant
-                did(*old(self), *self, self.v(), 0),
-                quiet(*old(self), *self),
-                with_kept(self.v(), kept@) == v,
-                kept_ok(*self, kept@),
-                j <= self.open@.len(),
-                kept@.len() + self.open@.len() == n,
-            decreases self.open@.len(),
-        {
-            let ghost b = *self;
-            let x = self.open[self.open.len() - 1];
-            self.drop_current();
-            proof {
-                lemma_kept_push(self.v(), kept@, x);
-                assert(self.v().open + seq![x as nat] =~= b.v().open);
-                lemma_kept_drop(b, *self, kept@);
-                lemma_apart(b, *self, kept@);
-            }
-            kept.push(x);
-        }
-        (kept, Ghost(n + 1))
-    }
-
-    /// Puts it back.
-    fn put_back(&mut self, kept: Vec<usize>) -> (c: Ghost<nat>)
-        requires
-            old(self).inv(),
-            kept_ok(*old(self), kept@),
-        ensures
-            did(*old(self), *final(self), with_kept(old(self).v(), kept@), 0),
-            quiet(*old(self), *final(self)),
-            c@ <= kept@.len() + 1,
-    {
-        let ghost v = with_kept(self.v(), kept@);
-        let mut i = kept.len();
-        assert(kept@.take(i as int) =~= kept@);
-        while i > 0
-            invariant
-                i <= kept@.len(),
-                did(*old(self), *self, self.v(), 0),
-                quiet(*old(self), *self),
-                with_kept(self.v(), kept@.take(i as int)) == v,
-                kept_ok(*self, kept@.take(i as int)),
-            decreases i,
-        {
-            let ghost b = *self;
-            let ghost t = kept@.take(i - 1);
-            let x = kept[i - 1];
-            proof {
-                assert(kept@.take(i as int) =~= t.push(x));
-                assert(t.push(x)[i - 1] == x);
-                lemma_ids_contains(self.open@, x);
-                lemma_kept_push(self.v(), t, x);
-            }
-            self.push(x);
-            proof {
-                assert(self.v().open =~= b.v().open + seq![x as nat]);
-                assert forall|m: int| 0 <= m < t.len() implies (#[trigger] t[m]) < self.nodes.at@.len() && !self.open@.contains(
-                    t[m],
-                ) by {
-                    assert(t.push(x)[m] == t[m]);
-                    if self.open@.contains(t[m]) {
-                        let j = self.open@.index_of(t[m]);
-                        if j < b.open@.len() {
-                            assert(b.open@[j] == t[m]);
-                        }
-                    }
-                }
-                assert forall|m: int, j: int| 0 <= m < j < t.len() implies t[m] != t[j] by {
-                    assert(t.push(x)[m] == t[m] && t.push(x)[j] == t[j]);
-                }
-            }
-            i -= 1;
-        }
+        let ghost a = *self;
+        let Ghost(e) = self.remove_node(id);
+        let ghost b = *self;
         proof {
-            assert(kept@.take(0) =~= Seq::empty());
-            assert(ids(Seq::<usize>::empty().reverse()) =~= Seq::empty());
-            assert(self.v().open + Seq::<nat>::empty() =~= self.v().open);
+            lemma_moved_under(n, id as nat, new as nat);
+            lemma_moving_gives(a, b);
+            b.lemma_same_nodes();
+            b.lemma_forest();
+            lemma_element_node(b.nodes.v(), id as nat);
         }
-        Ghost(kept@.len() as nat)
+        let Ghost(f) = self.insert_node(id, LocationX { parent: new, before: None });
+        proof {
+            lemma_moving_trans(a, b, *self);
+        }
+        Ghost(e + f)
     }
 
-    /// One step of the inner loop, for the node above. `None` says that this was the last.
-    #[allow(clippy::len_zero)]
-    fn inner_step(&mut self, kept: &mut Vec<usize>, s: (usize, Option<usize>), counter: usize, formatting_element: usize) -> (r: Option<
-        (usize, Option<usize>),
-    >)
+    /// The node above, whose entry is `k`, stays: it is created again, and `last_node` goes into it. Finding the
+    /// entry took `c` steps.
+    #[allow(unused_variables)]
+    fn step_keep(&mut self, node: usize, k: usize, last_node: usize, c: Ghost<nat>) -> (new: usize)
         requires
-            old(self).inv(),
-            kept_ok(*old(self), old(kept)@),
-            counter < usize::MAX,
-            simple_at(old(self).nodes.v(), formatting_element as nat),
+            old(self).apart(),
+            old(self).open@.len() > 0,
+            old(self).open@.last() == node,
+            k < old(self).formatting@.len(),
+            old(self).formatting@[k as int] == EntryX::Element(node),
+            old(self).nodes.v().element(last_node as nat) is Some,
+            c@ <= old(self).formatting@.len() + 1,
         ensures
             final(self).unit() >= old(self).unit(),
-            did(*old(self), *final(self), final(self).v(), if r is Some && counter < 3 {
-                1
-            } else {
-                0
-            }),
-            kept_ok(*final(self), final(kept)@),
+            final(self).apart(),
+            final(self).again == old(self).again,
+            final(self).tokenizer == old(self).tokenizer,
+            final(self).used() <= old(self).used() + 1,
             grew(*old(self), *final(self)),
-            ({
-                let a = inner_loop(
-                    Inner { b: with_kept(old(self).v(), old(kept)@), last_node: s.0 as nat, bookmark: id_view(s.1) },
-                    old(self).open@.len(),
-                    counter as nat,
-                    formatting_element as nat,
-                );
-                match r {
-                    None => a == Inner { b: with_kept(final(self).v(), final(kept)@), last_node: s.0 as nat, bookmark: id_view(s.1) },
-                    Some(t) => old(self).open@.len() > 0 && final(self).open@.len() + 1 == old(self).open@.len() && a == inner_loop(
-                        Inner { b: with_kept(final(self).v(), final(kept)@), last_node: t.0 as nat, bookmark: id_view(t.1) },
-                        final(self).open@.len(),
-                        counter as nat + 1,
-                        formatting_element as nat,
-                    ),
-                }
+            new as nat == old(self).v().nodes.at.len(),
+            final(self).nodes.v().element(new as nat) is Some,
+            final(self).open@.len() + 1 == old(self).open@.len(),
+            final(self).aside@.len() == old(self).aside@.len() + 1,
+            final(self).v() == ({
+                let c = create_again(old(self).v(), node as nat);
+                Builder {
+                    formatting: c.formatting.update(k as int, Entry::Element(new as nat)),
+                    open: c.open.update(old(self).open@.len() - 1, new as nat),
+                    ..c
+                }.remove_node(last_node as nat).insert_node(
+                    last_node as nat,
+                    Location { parent: new as nat, before: None },
+                )
             }),
-            final(kept)@.len() + final(self).open@.len() <= old(kept)@.len() + old(self).open@.len(),
     {
         hide(Bld::priced);
         hide(Bld::shaped);
         hide(Bld::v);
         hide(create_again);
-        let (last_node, bookmark) = s;
         proof {
-            lemma_view(*self);
+            self.lemma_unit();
+            self.lemma_same_nodes();
+            lemma_element_node(self.nodes.v(), last_node as nat);
         }
-        if self.open.len() == 0 {
-            self.fail();
-            return None;
-        }
-        let node = self.open[self.open.len() - 1];
+        let (new, Ghost(d)) = self.step_again(node, k);
+        let ghost b = *self;
+        let Ghost(e) = self.step_under(last_node, new);
         proof {
-            lemma_open_in_kept(*self, kept@);
+            lemma_moving_gives(b, *self);
         }
-        if node == formatting_element {
-            return None;
-        }
-        let (k, Ghost(c)) = self.find_entry(node);
-        match k {
-            Some(k) if counter < 3 => {
-                let new = self.step_keep(kept, node, k, last_node, Ghost(c));
-                Some(
-                    (
-                        new,
-                        match bookmark {
-                            None => Some(new),
-                            moved => moved,
-                        },
-                    ),
-                )
-            },
-            _ => {
-                self.step_drop(kept, node, k, Ghost(c));
-                Some((last_node, bookmark))
-            },
-        }
-    }
-
-    /// The node above, whose entry is `k`, stays.
-    fn step_keep(&mut self, kept: &mut Vec<usize>, node: usize, k: usize, last_node: usize, c: Ghost<nat>) -> (new: usize)
-        requires
-            old(self).inv(),
-            kept_ok(*old(self), old(kept)@),
-            old(self).open@.len() > 0,
-            k < old(self).formatting@.len(),
-            old(self).formatting@[k as int] == EntryX::Element(node),
-            c@ <= old(self).formatting@.len() + 1,
-        ensures
-            final(self).unit() >= old(self).unit(),
-            did(*old(self), *final(self), final(self).v(), 1),
-            kept_ok(*final(self), final(kept)@),
-            grew(*old(self), *final(self)),
-            new as nat == old(self).v().nodes.at.len(),
-            final(self).open@.len() + 1 == old(self).open@.len(),
-            final(kept)@.len() == old(kept)@.len() + 1,
-            with_kept(final(self).v(), final(kept)@) == ({
-                let b = with_kept(old(self).v(), old(kept)@);
-                let c = create_again(b, node as nat);
-                Builder {
-                    formatting: c.formatting.update(k as int, Entry::Element(new as nat)),
-                    open: c.open.update(old(self).open@.len() - 1, new as nat),
-                    nodes: c.nodes.remove(last_node as nat).insert(
-                        last_node as nat,
-                        Location { parent: new as nat, before: None },
-                    ),
-                    ..c
-                }
-            }),
-    {
-        hide(Bld::priced);
-        hide(create_again);
-        let ghost b0 = *self;
+        let ghost u = self.unit();
         proof {
-            lemma_view(*self);
-            lemma_open_in_kept(*self, kept@);
-            lemma_create_kept(b0.v(), kept@, node as nat);
+            assert(c@ + d + e <= 100_000 * (1 * u)) by (nonlinear_arith)
+                requires
+                    c@ <= u,
+                    d <= 14 * u + 70,
+                    e <= 31_100 * u + 2120,
+                    u >= 1,
+            ;
         }
-        let new = self.keep_node(node, k, last_node, c);
-        let ghost b2 = *self;
-        self.drop_current();
-        proof {
-            lemma_view(*self);
-            lemma_view(b2);
-            lemma_kept_new(b0, *self, kept@, new);
-            lemma_kept_push(self.v(), kept@, new);
-            assert(self.v().open =~= b0.v().open.drop_last());
-        }
-        kept.push(new);
+        self.pay(Ghost(c@ + d + e), Ghost(1));
+        self.step_down();
         new
     }
 
-    /// The node above goes, from the list too if it is there.
-    #[allow(clippy::ptr_arg, unused_variables)]
-    fn step_drop(&mut self, kept: &Vec<usize>, node: usize, k: Option<usize>, c: Ghost<nat>)
+    proof fn lemma_is_forest(self)
         requires
-            old(self).inv(),
-            kept_ok(*old(self), kept@),
+            self.shaped(),
+        ensures
+            forest(self.nodes.v()),
+            self.nodes.v().at.len() == self.nodes.at@.len(),
+    {
+    }
+
+    /// The node above goes, from the list too if it is there.
+    #[allow(unused_variables)]
+    fn step_drop(&mut self, node: usize, k: Option<usize>, c: Ghost<nat>) -> (r: Ghost<nat>)
+        requires
+            old(self).apart(),
             old(self).open@.len() > 0,
             old(self).open@.last() == node,
             id_view(k) == entry_of(old(self).v().formatting, old(self).v().formatting.len(), node as nat),
@@ -807,30 +904,36 @@ impl Bld {
             c@ <= old(self).formatting@.len() + 1,
         ensures
             final(self).unit() >= old(self).unit(),
-            did(*old(self), *final(self), final(self).v(), 0),
-            kept_ok(*final(self), kept@),
+            final(self).apart(),
+            final(self).again == old(self).again,
+            final(self).tokenizer == old(self).tokenizer,
+            final(self).used() <= old(self).used(),
             grew(*old(self), *final(self)),
             final(self).open@.len() + 1 == old(self).open@.len(),
-            entry_of(final(self).v().formatting, final(self).v().formatting.len(), node as nat) is None,
-            with_kept(final(self).v(), kept@) == with_kept(old(self).v(), kept@).forget(node as nat).close(node as nat),
-            with_kept(old(self).v(), kept@).forget(node as nat).formatting == final(self).v().formatting,
+            final(self).aside == old(self).aside,
+            entry_of(
+                old(self).v().forget(node as nat).formatting,
+                old(self).v().forget(node as nat).formatting.len(),
+                node as nat,
+            ) is None,
+            final(self).v() == old(self).v().forget(node as nat).close(node as nat),
+            r@ <= 2100,
     {
         hide(Bld::priced);
-        let ghost b0 = *self;
+        hide(Bld::shaped);
+        hide(Bld::v);
+        hide(Builder::forget);
+        hide(Builder::close);
+        let ghost a = *self;
+        proof {
+            lemma_view(a);
+            self.lemma_lowest();
+            lemma_dropped(a.v(), node as nat, (a.open@.len() - 1) as nat);
+        }
         if let Some(k) = k {
             self.forget_at(k, node, c);
         }
-        let ghost b1 = *self;
-        self.drop_current();
-        proof {
-            lemma_view(b0);
-            lemma_view(b1);
-            lemma_view(*self);
-            lemma_open_in_kept(b0, kept@);
-            lemma_kept_drop(b1, *self, kept@);
-            assert(self.v().open =~= b0.v().open.drop_last());
-            assert(with_kept(b0.v(), kept@).forget(node as nat).open == with_kept(b0.v(), kept@).open);
-        }
+        self.drop_current()
     }
 
     /// The inner loop, for the furthest block at the place `j` of the stack. It gives lastNode and the
@@ -840,6 +943,7 @@ impl Bld {
             old(self).inv(),
             j < old(self).open@.len(),
             simple_at(old(self).nodes.v(), formatting_element as nat),
+            old(self).nodes.v().element(old(self).open@[j as int] as nat) is Some,
         ensures
             ({
                 let b = old(self).v();
@@ -854,9 +958,17 @@ impl Bld {
                 &&& s.bookmark == id_view(r.1)
             }),
             simple_at(final(self).nodes.v(), formatting_element as nat),
+            final(self).nodes.v().element(r.0 as nat) is Some,
+            grew(*old(self), *final(self)),
     {
         hide(Bld::priced);
         hide(Bld::shaped);
+        hide(Bld::v);
+        hide(grew);
+        hide(simple_at);
+        hide(Bld::unit);
+        hide(place_last_node);
+        hide(furthest_block);
         let ghost n = self.open@.len();
         let ghost f = formatting_element as nat;
         let _ = self.open.len();
@@ -868,7 +980,10 @@ impl Bld {
             self.lemma_room();
         }
         let ghost start = *self;
-        let (mut kept, Ghost(c)) = self.set_aside(j);
+        let Ghost(c) = self.set_aside(j);
+        proof {
+            lemma_grew_same(start, *self);
+        }
         let mut s = (last_node, None);
         let mut counter: usize = 0;
         let _ = self.open.len();
@@ -876,37 +991,48 @@ impl Bld {
         loop
             invariant_except_break
                 all == inner_loop(
-                    Inner { b: with_kept(self.v(), kept@), last_node: s.0 as nat, bookmark: id_view(s.1) },
+                    Inner { b: self.v(), last_node: s.0 as nat, bookmark: id_view(s.1) },
                     self.open@.len(),
                     counter as nat,
                     f,
                 ),
                 counter + self.open@.len() == j,
+                cost <= 2 * n + 1 + 2102 * counter,
             invariant
                 counter <= j,
                 j < usize::MAX,
                 f == formatting_element as nat,
                 self.unit() >= start.unit(),
-                did(start, *self, self.v(), if counter < 3 {
+                self.apart(),
+                self.again == start.again,
+                self.tokenizer == start.tokenizer,
+                self.used() <= start.used() + if counter < 3 {
                     counter as int
                 } else {
                     3
-                }),
-                kept_ok(*self, kept@),
+                },
+                self.nodes.v().element(s.0 as nat) is Some,
                 grew(start, *self),
                 simple_at(start.nodes.v(), f),
                 n == start.open@.len(),
-                kept@.len() + self.open@.len() <= n,
+                self.aside@.len() + self.open@.len() <= n,
                 j < n,
-                cost <= n + 1 + counter,
+                n < start.unit(),
             ensures
-                all == (Inner { b: with_kept(self.v(), kept@), last_node: s.0 as nat, bookmark: id_view(s.1) }),
+                cost <= 2 * n + 1 + 2102 * counter + 2100,
+                all == (Inner { b: self.v(), last_node: s.0 as nat, bookmark: id_view(s.1) }),
             decreases self.open@.len(),
         {
             proof {
                 lemma_grew_simple(start, *self, f);
             }
-            let r = self.inner_step(&mut kept, s, counter, formatting_element);
+            let ghost g = *self;
+            let (r, Ghost(c)) = self.inner_step(s, counter, formatting_element);
+            proof {
+                lemma_grew_trans(start, g, *self);
+                lemma_grew_element(g, *self, s.0 as nat);
+                cost = cost + c;
+            }
             match r {
                 None => {
                     break;
@@ -914,17 +1040,26 @@ impl Bld {
                 Some(t) => {
                     s = t;
                     counter += 1;
+                    // The turn, and the element that went aside in it.
                     proof {
-                        cost = cost + 1;
+                        cost = cost + 2;
                     }
                 },
             }
         }
-        let Ghost(d) = self.put_back(kept);
+        let ghost g = *self;
+        let Ghost(d) = self.put_back();
         proof {
+            lemma_grew_same(g, *self);
+            lemma_grew_trans(start, g, *self);
             lemma_grew_simple(start, *self, f);
         }
+        let ghost g = *self;
         self.pay_flat(Ghost(cost + d + 1), Ghost(n));
+        proof {
+            lemma_grew_same(g, *self);
+            lemma_grew_trans(start, g, *self);
+        }
         s
     }
 
@@ -932,6 +1067,8 @@ impl Bld {
     fn place_last_node(&mut self, last_node: usize, common_ancestor: usize)
         requires
             old(self).inv(),
+            old(self).nodes.v().element(last_node as nat) is Some,
+            common_ancestor < old(self).nodes.at@.len(),
         ensures
             did(
                 *old(self),
@@ -939,8 +1076,10 @@ impl Bld {
                 place_last_node(old(self).v(), last_node as nat, common_ancestor as nat),
                 2,
             ),
-            forall|x: nat| #[trigger] final(self).nodes.v().element(x) == old(self).nodes.v().element(x),
+            grew(*old(self), *final(self)),
     {
+        hide(Bld::shaped);
+        hide(Bld::v);
         let ghost a = *self;
         self.pay_one();
         proof {
@@ -956,16 +1095,33 @@ impl Bld {
             },
             Some(l) => l,
         };
-        let ghost n = self.nodes.v();
-        let Ghost(d) = self.unlink(last_node);
+        proof {
+            self.lemma_place(common_ancestor as nat);
+            lemma_element_node(self.nodes.v(), last_node as nat);
+        }
+        let ghost w = *self;
+        proof {
+            lemma_view(w);
+        }
+        let Ghost(d) = self.remove_node(last_node);
         proof {
             self.lemma_unit();
-            lemma_removed(n, last_node as nat);
-            lemma_same_elements(n, last_node as nat, location_view(l));
+            lemma_moving_gives(w, *self);
+            self.lemma_forest();
+            assert(self.nodes.v().element(last_node as nat) == w.nodes.v().element(last_node as nat));
+            lemma_element_node(self.nodes.v(), last_node as nat);
+            let m = self.nodes.v();
+            if inside(m, l.parent as nat, last_node as nat) {
+                lemma_has_ancestor(m, l.parent as nat, last_node as nat, m.at.len());
+            }
         }
         let (x, Ghost(e)) = self.nodes.has_ancestor(l.parent, last_node);
         let (y, Ghost(f)) = self.nodes.full_document(l.parent);
         assert(self.nodes.v().children(l.parent as nat).len() + 1 <= self.unit());
+        let ghost b = *self;
+        proof {
+            lemma_view(b);
+        }
         let z = match l.before {
             None => true,
             Some(b) => match self.nodes.parent(b) {
@@ -975,8 +1131,9 @@ impl Bld {
         };
         let ghost mut g: nat = 0;
         if !x && !y && z {
-            let Ghost(h) = self.link(last_node, l);
+            let Ghost(h) = self.insert_node(last_node, l);
             proof {
+                lemma_moving_gives(b, *self);
                 g = h;
             }
         }
@@ -1088,6 +1245,12 @@ impl Bld {
     {
         hide(Bld::priced);
         hide(Bld::shaped);
+        hide(Bld::v);
+        hide(simple_at);
+        hide(Builder::forget);
+        proof {
+            lemma_view(*self);
+        }
         let ghost n = self.formatting@.len();
         proof {
             self.lemma_room();
@@ -1120,15 +1283,45 @@ impl Bld {
         }
     }
 
+    /// Puts the new element `new` on the stack, at the place `i`.
+    fn put_open(&mut self, i: usize, new: usize)
+        requires
+            old(self).inv(),
+            i <= old(self).open@.len(),
+            new < old(self).nodes.at@.len(),
+            !old(self).open@.contains(new),
+        ensures
+            final(self).inv(),
+            *final(self) == (Bld { open: final(self).open, opened: final(self).opened, ..*old(self) }),
+            final(self).v() == (Builder { open: old(self).v().open.insert(i as int, new as nat), ..old(self).v() }),
+            final(self).unit() == old(self).unit(),
+    {
+        let ghost s = self.open@;
+        proof {
+            lemma_flag_insert(self.opened@, s, i as int, new);
+        }
+        self.open.insert(i, new);
+        self.opened[new] = true;
+        proof {
+            assert(ids(self.open@) =~= ids(s).insert(i as int, new as nat));
+        }
+    }
+
     /// The spec's `place_open`, for a new element.
     fn place_open(&mut self, new: usize, block: usize)
         requires
             old(self).inv(),
             new < old(self).nodes.at@.len(),
+            block < old(self).nodes.at@.len(),
             !old(self).open@.contains(new),
+            old(self).nodes.v().element(new as nat) is Some,
+            old(self).nodes.v().children(new as nat).len() == 0,
+            old(self).nodes.v().parent(new as nat) is None,
         ensures
             did(*old(self), *final(self), place_open(old(self).v(), new as nat, block as nat), 2),
     {
+        hide(Bld::shaped);
+        hide(Bld::v);
         let ghost a = *self;
         self.pay_one();
         proof {
@@ -1146,68 +1339,28 @@ impl Bld {
             Some(i) => i,
         };
         let _ = self.open.len();
-        let Ghost(d) = self.give_children(block, new);
-        let ghost s = self.open@;
+        let ghost m = self.nodes.v();
         proof {
-            lemma_flag_insert(self.opened@, s, i + 1, new);
+            self.lemma_forest();
+            self.lemma_same_nodes();
+            lemma_view(*self);
+            lemma_forest_take_children(m, block as nat, new as nat);
+            lemma_taken_outside(m, block as nat, new as nat);
         }
-        self.open.insert(i + 1, new);
-        self.opened[new] = true;
+        let Ghost(d) = self.move_children(block, new);
+        let ghost w = *self;
         proof {
-            assert(ids(self.open@) =~= ids(s).insert(i + 1, new as nat));
+            lemma_view(w);
+            w.lemma_same_nodes();
         }
-        let Ghost(e) = self.link(new, LocationX { parent: block, before: None });
-        self.pay(Ghost(c + d + e + n), Ghost(1));
-    }
-
-    /// The children of the node `from` are now those of `to`.
-    fn give_children(&mut self, from: usize, to: usize) -> (c: Ghost<nat>)
-        requires
-            old(self).inv(),
-            roomy(*old(self)),
-        ensures
-            did(
-                *old(self),
-                *final(self),
-                Builder { nodes: old(self).v().nodes.take_children(from as nat, to as nat), ..old(self).v() },
-                0,
-            ),
-            *final(self) == (Bld { nodes: final(self).nodes, ..*old(self) }),
-            final(self).unit() == old(self).unit(),
-            final(self).nodes.at@.len() == old(self).nodes.at@.len(),
-            roomy(*final(self)),
-            c@ <= old(self).unit() + 2,
-    {
-        let ghost v = self.nodes.v();
+        self.put_open(i + 1, new);
         proof {
-            self.lemma_unit();
-            assert(v.children(from as nat).len() + 1 <= self.unit());
-            lemma_take_children_sized(v, from as nat, to as nat);
-            let s = v.children(from as nat);
-            lemma_set_parents(v, s, s.len(), to as nat);
-            assert forall|i: int| 0 <= i < v.at.len() implies {
-                &&& (#[trigger] v.take_children(from as nat, to as nat).at[i]).children.len() < self.nodes.full@ + self.ops@
-                &&& v.take_children(from as nat, to as nat).at[i].data == v.at[i].data
-            } by {
-                assert(v.at[i] == node_view(self.nodes.at@[i]));
-                assert(v.at[i].children.len() == self.nodes.at@[i].children@.len());
-                if from < v.at.len() {
-                    assert(v.at[from as int] == node_view(self.nodes.at@[from as int]));
-                    assert(v.at[from as int].children.len() == self.nodes.at@[from as int].children@.len());
-                }
-            }
+            self.lemma_same_nodes();
+            self.lemma_forest();
+            lemma_element_node(self.nodes.v(), new as nat);
         }
-        let c = self.nodes.take_children(from, to);
-        proof {
-            assert(v.take_children(from as nat, to as nat).at.len() == v.at.len());
-            Bld::lemma_moved(*old(self), *self);
-            assert forall|i: int| 0 <= i < self.nodes.at@.len() implies (#[trigger] self.nodes.at@[i]).children@.len()
-                < self.nodes.full@ + self.ops@ by {
-                assert(self.nodes.v().at[i] == node_view(self.nodes.at@[i]));
-                assert(self.nodes.v().at[i].children.len() == self.nodes.at@[i].children@.len());
-            }
-        }
-        c
+        let Ghost(e) = self.insert_node(new, LocationX { parent: block, before: None });
+        self.pay(Ghost(c + d + e + n + 1), Ghost(1));
     }
 
     /// The spec's `replace_formatting_element`.
@@ -1215,6 +1368,7 @@ impl Bld {
         requires
             old(self).inv(),
             simple_at(old(self).nodes.v(), formatting_element as nat),
+            block < old(self).nodes.at@.len(),
         ensures
             did(
                 *old(self),
@@ -1229,41 +1383,80 @@ impl Bld {
             ),
     {
         hide(Bld::priced);
+        hide(Bld::shaped);
+        hide(Bld::v);
+        hide(simple);
+        hide(create_again);
+        hide(place_entry);
+        hide(place_open);
+        hide(replace_formatting_element);
+        hide(Builder::close);
+        hide(Bld::unit);
+        let ghost a = *self;
+        proof {
+            lemma_replaced(a.v(), formatting_element as nat, block as nat, id_view(bookmark));
+        }
         let new = self.nodes.at.len();
         proof {
             self.lemma_fresh();
+            lemma_view(*self);
             lemma_ids_contains(self.open@, new);
         }
         let (_, Ghost(c)) = self.create_again(formatting_element);
+        proof {
+            lemma_grew_simple(a, *self, formatting_element as nat);
+            self.lemma_credit_some();
+        }
         self.pay(Ghost(c), Ghost(1));
         self.place_entry(new, formatting_element, bookmark);
-        self.close_quietly(formatting_element);
+        let ghost w = *self;
+        proof {
+            lemma_view(w);
+            lemma_simple_finish(w.v(), formatting_element as nat);
+        }
+        self.close(formatting_element);
+        proof {
+            lemma_view(w);
+            lemma_view(*self);
+            assert(self.nodes.v() == w.nodes.v());
+        }
         self.place_open(new, block);
     }
 
-    /// `close`, which puts nothing on the stack.
-    fn close_quietly(&mut self, id: usize)
+    /// The last part of a round, which moves nodes: `f` is the formatting element, at the place `i` of the stack,
+    /// and the furthest block is at `j`.
+    fn agency_move(&mut self, f: usize, i: usize, j: usize)
         requires
             old(self).inv(),
+            0 < i < old(self).open@.len(),
+            furthest_block(old(self).v(), i as nat + 1) == Some(j as nat),
+            j < old(self).open@.len(),
+            simple_at(old(self).nodes.v(), f as nat),
         ensures
-            did(*old(self), *final(self), old(self).v().close(id as nat), 1),
-            final(self).nodes == old(self).nodes,
-            forall|x: usize| #[trigger] final(self).open@.contains(x) ==> old(self).open@.contains(x),
+            did(*old(self), *final(self), agency_moved(old(self).v(), f as nat, i as nat, j as nat), 14),
     {
-        let ghost n = self.open@.len();
-        let ghost s = self.open@;
+        hide(Bld::priced);
+        hide(Bld::shaped);
+        hide(Bld::unit);
+        hide(inner_loop);
+        hide(place_last_node);
+        hide(replace_formatting_element);
+        hide(simple_at);
+        let common_ancestor = self.open[i - 1];
+        let block = self.open[j];
         proof {
-            self.lemma_unit();
+            self.lemma_opened(i - 1);
+            self.lemma_opened(j as int);
+            lemma_block(self.v(), i as nat + 1);
         }
-        let (i, Ghost(c)) = self.find_place_of(id);
-        if let Some(i) = i {
-            self.take_off(i);
-            assert forall|x: usize| #[trigger] self.open@.contains(x) implies s.contains(x) by {
-                let j = self.open@.index_of(x);
-                assert(s[if j < i { j } else { j + 1 }] == x);
-            }
+        let ghost a = *self;
+        let (last_node, bookmark) = self.inner_loop(j, f);
+        let ghost b = *self;
+        self.place_last_node(last_node, common_ancestor);
+        proof {
+            lemma_grew_simple(b, *self, f as nat);
         }
-        self.pay_flat(Ghost(c + n), Ghost(n));
+        self.replace_formatting_element(f, block, bookmark);
     }
 
     /// One round of the outer loop. Whether there is another.
@@ -1277,8 +1470,19 @@ impl Bld {
     {
         hide(Bld::priced);
         hide(Bld::shaped);
+        hide(Bld::v);
         hide(inner_loop);
+        hide(furthest_block);
+        hide(Bld::unit);
+        hide(replace_formatting_element);
+        hide(place_last_node);
+        hide(any_other_end_tag);
         hide(any_other_end_tag_from);
+        hide(agency_moved);
+        hide(round);
+        proof {
+            lemma_round(self.v(), tag_view(*tag));
+        }
         let ghost t = tag_view(*tag);
         let ghost v = self.v();
         let f = match self.formatting_named(&Set::Name(&tag.name)) {
@@ -1308,6 +1512,9 @@ impl Bld {
             self.error(Kind::UnexpectedEndTag);
             return false;
         }
+        proof {
+            lemma_view(*self);
+        }
         let depth = self.open.len();
         self.error_if(i + 1 != depth, Kind::ElementNotClosed);
         proof {
@@ -1328,11 +1535,7 @@ impl Bld {
             self.fail();
             return false;
         }
-        let common_ancestor = self.open[i - 1];
-        let block = self.open[j];
-        let (last_node, bookmark) = self.inner_loop(j, f);
-        self.place_last_node(last_node, common_ancestor);
-        self.replace_formatting_element(f, block, bookmark);
+        self.agency_move(f, i, j);
         true
     }
 
@@ -1346,12 +1549,21 @@ impl Bld {
     {
         hide(Bld::priced);
         hide(Bld::shaped);
+        hide(Bld::v);
+        hide(Bld::unit);
+        hide(outer_loop);
         let ghost t = tag_view(*tag);
+        let ghost a = *self;
+        proof {
+            lemma_view(a);
+        }
         if self.open.len() > 0 {
             if self.current_is(&Set::Name(&tag.name)) {
-                let last = self.open[self.open.len() - 1];
                 proof {
                     lemma_view(*self);
+                }
+                let last = self.open[self.open.len() - 1];
+                proof {
                     self.lemma_room();
                 }
                 let ghost n = self.formatting@.len();
@@ -1439,6 +1651,17 @@ impl Bld {
         self.lemma_unit();
     }
 
+    proof fn lemma_opened(self, i: int)
+        requires
+            self.inv(),
+            0 <= i < self.open@.len(),
+        ensures
+            self.open@[i] < self.nodes.at@.len(),
+            self.v().open[i] == self.open@[i] as nat,
+            self.v().nodes == self.nodes.v(),
+    {
+    }
+
     proof fn lemma_list_paid(self)
         requires
             self.inv(),
@@ -1486,6 +1709,47 @@ proof fn lemma_named_in(b: Builder, n: nat, name: Seq<u32>)
     }
 }
 
+/// Forgetting and closing an element, step by step.
+proof fn lemma_dropped(b: Builder, id: nat, i: nat)
+    requires
+        open_at(b.open, b.open.len(), id) == Some(i),
+    ensures
+        entry_of(b.formatting, b.formatting.len(), id) is None ==> b.forget(id) == b,
+        b.forget(id).close(id) == (Builder { open: b.forget(id).open.remove(i as int), ..b.forget(id) }).finish(id),
+{
+}
+
+proof fn lemma_grew_element(a: Bld, b: Bld, x: nat)
+    requires
+        grew(a, b),
+        a.nodes.v().element(x) is Some,
+    ensures
+        b.nodes.v().element(x) is Some,
+{
+    assert(x < a.nodes.v().at.len());
+    assert(a.nodes.v().at.len() == a.nodes.at@.len());
+}
+
+proof fn lemma_grew_same(a: Bld, b: Bld)
+    requires
+        a.nodes == b.nodes,
+    ensures
+        grew(a, b),
+{
+}
+
+proof fn lemma_grew_trans(a: Bld, b: Bld, c: Bld)
+    requires
+        grew(a, b),
+        grew(b, c),
+    ensures
+        grew(a, c),
+{
+    assert forall|x: nat| x < a.nodes.at@.len() implies #[trigger] c.nodes.v().element(x) == a.nodes.v().element(x) by {
+        assert(b.nodes.v().element(x) == a.nodes.v().element(x));
+    }
+}
+
 proof fn lemma_grew_simple(a: Bld, b: Bld, f: nat)
     requires
         grew(a, b),
@@ -1496,42 +1760,68 @@ proof fn lemma_grew_simple(a: Bld, b: Bld, f: nat)
     assert(f < a.nodes.v().at.len());
 }
 
-/// Moving a node changes what no node is.
-proof fn lemma_same_elements(n: Nodes, id: nat, l: Location)
+/// An element is not the contents of a template.
+proof fn lemma_element_node(n: Nodes, id: nat)
+    requires
+        n.element(id) is Some,
     ensures
-        forall|x: nat| #[trigger] n.remove(id).element(x) == n.element(x),
-        forall|x: nat| #[trigger] n.remove(id).insert(id, l).element(x) == n.element(x),
-        n.remove(id).insert(id, l).at.len() == n.at.len(),
+        id < n.at.len(),
+        !(n.at[id as int].data is Fragment),
 {
-    lemma_removed(n, id);
 }
 
-/// The current node is set aside.
-proof fn lemma_apart(a: Bld, b: Bld, kept: Seq<usize>)
+/// A new node is not inside another.
+proof fn lemma_moved_under(n: Nodes, id: nat, new: nat)
     requires
-        a.shaped(),
-        a.open@.len() > 0,
-        kept_ok(a, kept),
-        kept_ok(b, kept),
-        b.open@ == a.open@.drop_last(),
-        b.nodes == a.nodes,
+        forest(n),
+        n.parent(new) is None,
+        id != new,
+        id < n.at.len(),
     ensures
-        kept_ok(b, kept.push(a.open@.last())),
+        n.remove(id).parent(new) is None,
+        !inside(n.remove(id), new, id),
 {
-    let x = a.open@.last();
-    let k = kept.push(x);
-    assert(a.open@.contains(x));
-    if b.open@.contains(x) {
-        assert(a.open@[b.open@.index_of(x)] == x);
+    let m = n.remove(id);
+    assert(m.parent(new) is None);
+    reveal_with_fuel(inside_from, 2);
+}
+
+/// Closing a formatting element changes nothing in the tree.
+proof fn lemma_simple_finish(b: Builder, id: nat)
+    requires
+        simple_at(b.nodes, id),
+    ensures
+        b.close(id).nodes == b.nodes,
+{
+    lemma_simple(b.nodes, id);
+    lemma_two_simple(b.nodes, id);
+    if let Some(i) = open_at(b.open, b.open.len(), id) {
+        copies::lemma_finish_other(Builder { open: b.open.remove(i as int), ..b }, id);
     }
-    assert(x < a.opened@.len());
-    assert forall|i: int| 0 <= i < k.len() implies (#[trigger] k[i]) < b.nodes.at@.len() && !b.open@.contains(k[i]) by {
-        if i < kept.len() {
-            assert(k[i] == kept[i]);
-        }
-    }
-    assert forall|i: int, j: int| 0 <= i < j < k.len() implies k[i] != k[j] by {
-        assert(k[i] == kept[i]);
+}
+
+proof fn lemma_two_simple(n: Nodes, id: nat)
+    requires
+        simple_at(n, id),
+    ensures
+        !n.is_html(id, names(seq!["option"])),
+        !n.is_html(id, names(seq!["select"])),
+{
+    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent", "option", "select"];
+    assert(names(t)[7] == str("option"));
+    assert(names(t)[8] == str("select"));
+    lemma_one_name("option", n.element(id)->Some_0.name);
+    lemma_one_name("select", n.element(id)->Some_0.name);
+}
+
+/// The furthest block is an element.
+proof fn lemma_block(b: Builder, i: nat)
+    ensures
+        furthest_block(b, i) matches Some(j) ==> b.nodes.element(b.open[j as int]) is Some,
+    decreases b.open.len() - i,
+{
+    if i < b.open.len() {
+        lemma_block(b, i + 1);
     }
 }
 

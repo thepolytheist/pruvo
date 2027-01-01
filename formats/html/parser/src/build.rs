@@ -19,6 +19,7 @@ use crate::patch::{marked, patches_view};
 use crate::result::TagX;
 #[cfg(verus_only)]
 use crate::result::tag_view;
+use crate::select::SelectsX;
 use crate::tree_result::{ElementX, NodeAttributeX, NodeDataX};
 #[cfg(verus_only)]
 use crate::tree_result::{attributes_view, data_view, id_view, node_view};
@@ -35,8 +36,9 @@ use pruvo_html_spec::builder::{Mode, Scope};
 #[cfg(verus_only)]
 use pruvo_html_spec::foreign_names::adjusted;
 #[cfg(verus_only)]
+use pruvo_html_spec::interp::kin::forest;
+#[cfg(verus_only)]
 use pruvo_html_spec::interp::sizes::*;
-use pruvo_html_spec::outcome::Unsupported;
 use pruvo_html_spec::quirks::Quirks;
 #[cfg(verus_only)]
 use pruvo_html_spec::tokenizer::Tag;
@@ -56,6 +58,7 @@ mod insert;
 mod list;
 mod ops;
 mod patch;
+mod select;
 mod start;
 mod walk;
 
@@ -95,8 +98,10 @@ pub enum Again {
 /// The tree builder.
 pub struct Bld {
     pub nodes: NodesX,
-    /// The stack of open elements.
+    /// The stack of open elements, but for its end that is in `aside`.
     pub open: Vec<usize>,
+    /// The end of the stack, its last element first, while the adoption agency works further down.
+    pub aside: Vec<usize>,
     /// The list of active formatting elements.
     pub formatting: Vec<EntryX>,
     /// Whether each node is on the stack.
@@ -122,7 +127,10 @@ pub struct Bld {
     pub again: Again,
     pub errors: Vec<TreeError>,
     pub stopped: bool,
-    pub unsupported: Option<Unsupported>,
+    /// What is kept for `select` and `option` elements.
+    pub selects: SelectsX,
+    /// The caller's limit on the size of the tree.
+    pub most: usize,
     /// The state that the tokenizer is to switch to.
     pub state: Option<State>,
     /// The tokenizer before that.
@@ -152,7 +160,7 @@ pub open spec fn form_view(f: FormX) -> Form {
 }
 
 /// The most steps of one operation, for each thing that it may look at.
-pub const WORK_C: u64 = 20_000;
+pub const WORK_C: u64 = 100_000;
 
 /// `flags` says of each node whether it is in `s`, which names each once.
 pub open spec fn flagged(flags: Seq<bool>, s: Seq<usize>) -> bool {
@@ -178,7 +186,7 @@ pub open spec fn elements(s: Seq<EntryX>) -> Seq<usize>
 /// An element with this name is put where the current node is, and nothing depends on it.
 pub open spec fn simple(name: Seq<u32>) -> bool {
     !names(
-        seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"],
+        seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent", "option", "select"],
     ).contains(name)
 }
 
@@ -202,7 +210,7 @@ pub proof fn lemma_simple_name(name: Seq<u32>)
         simple(name),
 {
     let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
-    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent", "option", "select"];
     if names(t).contains(name) {
         let i = names(f).index_of(name);
         let j = names(t).index_of(name);
@@ -239,6 +247,45 @@ pub proof fn lemma_simple_tag(tag: Tag)
 /// The node `id` is an element with such a name.
 pub open spec fn simple_at(n: Nodes, id: nat) -> bool {
     n.element(id) matches Some(e) && simple(e.name)
+}
+
+/// How long the data of the processing instruction `id` is.
+pub open spec fn instruction_at(n: Nodes, id: nat) -> nat {
+    if id < n.at.len() {
+        match n.at[id as int].data {
+            NodeData::ProcessingInstruction { data, .. } => data.len(),
+            _ => 0,
+        }
+    } else {
+        0
+    }
+}
+
+/// No processing instruction is longer than `m`.
+pub open spec fn brief(n: Nodes, m: nat) -> bool {
+    forall|i: nat| #[trigger] instruction_at(n, i) <= m
+}
+
+/// The nodes that there were are still there, with what they are.
+pub open spec fn grew(a: Bld, b: Bld) -> bool {
+    &&& b.nodes.at@.len() >= a.nodes.at@.len()
+    &&& forall|x: nat| x < a.nodes.at@.len() ==> #[trigger] b.nodes.v().element(x) == a.nodes.v().element(x)
+}
+
+/// `b` is `a` but for the tree and what goes with it.
+pub open spec fn treed(a: Bld, b: Bld) -> bool {
+    &&& b == (Bld {
+        nodes: b.nodes,
+        opened: b.opened,
+        listed: b.listed,
+        markers: b.markers,
+        selects: b.selects,
+        cost: b.cost,
+        ..a
+    })
+    &&& b.apart()
+    &&& b.unit() >= a.unit()
+    &&& grew(a, b)
 }
 
 /// `b` stands for `v`, and came from `a` in at most `k` operations. The token is not to be processed again
@@ -301,6 +348,16 @@ pub closed spec fn context_size(c: Option<ElementX>) -> nat {
     }
 }
 
+/// The same while a part of the stack is aside, and stays there.
+pub open spec fn done(a: Bld, b: Bld, v: Builder, k: int) -> bool {
+    &&& b.v() == v
+    &&& b.apart()
+    &&& b.aside == a.aside
+    &&& b.again == a.again
+    &&& b.tokenizer == a.tokenizer
+    &&& b.used() <= a.used() + k
+}
+
 /// `b` is `a` but for what the proof counts.
 pub open spec fn counted(a: Bld, b: Bld) -> bool {
     b == Bld { cost: b.cost, ops: b.ops, ..a }
@@ -309,11 +366,11 @@ pub open spec fn counted(a: Bld, b: Bld) -> bool {
 proof fn lemma_first_letters(i: int, j: int)
     requires
         0 <= i < 14,
-        0 <= j < 7,
+        0 <= j < 9,
     ensures
         ({
             let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
-            let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+            let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent", "option", "select"];
             str(f[i]) != str(t[j])
         }),
 {
@@ -338,8 +395,10 @@ proof fn lemma_first_letters(i: int, j: int)
     reveal_strlit("tr");
     reveal_strlit("template");
     reveal_strlit("selectedcontent");
+    reveal_strlit("option");
+    reveal_strlit("select");
     let f = seq!["a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u"];
-    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent"];
+    let t = seq!["table", "tbody", "tfoot", "thead", "tr", "template", "selectedcontent", "option", "select"];
     let (x, y) = (str(f[i]), str(t[j]));
     if x == y {
         assert(x.len() == y.len());
@@ -784,7 +843,7 @@ proof fn lemma_nonlinear(k: int, w: int, u: int, c: int)
             0 <= k < u,
             1 <= w,
     ;
-    assert((8001 * w) * u <= 20000 * (w * u)) by (nonlinear_arith)
+    assert((8001 * w) * u <= 100000 * (w * u)) by (nonlinear_arith)
         requires
             1 <= w,
             0 <= u,
@@ -792,6 +851,15 @@ proof fn lemma_nonlinear(k: int, w: int, u: int, c: int)
 }
 
 impl Bld {
+    /// The stack of open elements.
+    pub open spec fn stack(self) -> Seq<usize> {
+        if self.aside@.len() == 0 {
+            self.open@
+        } else {
+            self.open@ + self.aside@.reverse()
+        }
+    }
+
     /// The spec's tree builder that this one stands for.
     pub closed spec fn v(self) -> Builder {
         Builder {
@@ -800,7 +868,7 @@ impl Bld {
                 None => self.tokenizer@,
             },
             nodes: self.nodes.v(),
-            open: ids(self.open@),
+            open: ids(self.stack()),
             formatting: entries(self.formatting@),
             mode: self.mode,
             original_mode: self.original_mode,
@@ -826,7 +894,8 @@ impl Bld {
             },
             errors: self.errors@,
             stopped: self.stopped,
-            unsupported: self.unsupported,
+            selects: self.selects.v(),
+            most: self.most as nat,
             broken: self.broken@,
         }
     }
@@ -841,18 +910,28 @@ impl Bld {
         self.ops@ + self.formatting@.len()
     }
 
-    /// The steps so far are within what the operations may take.
+    /// The steps that the operations, and the turns of the steps for `select`, may still take.
+    pub closed spec fn credit(self) -> int {
+        WORK_C * ((self.ops@ + self.selects.turns@) * self.unit()) - self.cost@
+    }
+
+    /// The steps so far are within what these may take.
     pub closed spec fn priced(self) -> bool {
-        self.cost@ <= WORK_C * (self.ops@ * self.unit())
+        self.credit() >= 0
     }
 
     /// The memory is as it must be, whatever the cost.
     pub closed spec fn shaped(self) -> bool {
         let n = self.nodes.at@.len();
         &&& self.nodes.inv()
+        &&& n > 0
+        &&& forest(self.nodes.v())
+        &&& self.selects.inv(n)
+        &&& brief(self.nodes.v(), self.ops@)
+        &&& forall|k: int| 0 <= k < self.patches@.len() ==> (#[trigger] self.patches@[k]).target < n
         &&& self.opened@.len() == n
         &&& self.listed@.len() == n
-        &&& flagged(self.opened@, self.open@)
+        &&& flagged(self.opened@, self.stack())
         &&& flagged(self.listed@, elements(self.formatting@))
         &&& forall|k: int|
             0 <= k < elements(self.formatting@).len() ==> simple_at(
@@ -868,8 +947,13 @@ impl Bld {
         &&& context_size(self.context) < self.unit()
     }
 
-    pub closed spec fn inv(self) -> bool {
+    /// The memory and the cost are as they must be, also while a part of the stack is aside.
+    pub closed spec fn apart(self) -> bool {
         self.shaped() && self.priced()
+    }
+
+    pub open spec fn inv(self) -> bool {
+        self.apart() && self.aside@.len() == 0
     }
 
     /// Everything is no more than a unit.
@@ -877,6 +961,7 @@ impl Bld {
         requires
             self.shaped(),
         ensures
+            self.stack().len() + 1 <= self.unit(),
             self.open@.len() + 1 <= self.unit(),
             self.nodes.at@.len() + 1 <= self.unit(),
             self.formatting@.len() + 1 <= self.unit(),
@@ -885,7 +970,7 @@ impl Bld {
             forall|id: nat| #[trigger] self.nodes.v().children(id).len() + 1 <= self.unit(),
             self.v().nodes == self.nodes.v(),
     {
-        lemma_flag_len(self.nodes.v().at, self.open@);
+        lemma_flag_len(self.nodes.v().at, self.stack());
         lemma_total_len(self.nodes.v().at);
         assert forall|id: nat| #[trigger] self.nodes.v().children(id).len() + 1 <= self.unit() by {
             if id < self.nodes.at@.len() {
@@ -898,26 +983,67 @@ impl Bld {
     #[allow(unused_variables)]
     fn pay(&mut self, c: Ghost<nat>, k: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             c@ <= WORK_C * (k@ * old(self).unit()),
         ensures
-            final(self).inv(),
+            final(self).apart(),
             counted(*old(self), *final(self)),
             final(self).v() == old(self).v(),
             final(self).ops@ == old(self).ops@ + k@,
             final(self).used() == old(self).used() + k@,
             final(self).unit() == old(self).unit() + k@,
+            final(self).credit() >= old(self).credit() - c@ + WORK_C * (k@ * old(self).unit() + k@ * k@),
     {
         proof {
-            let (o, u, j) = (self.ops@ as int, self.unit() as int, k@ as int);
+            let (o, u, j) = ((self.ops@ + self.selects.turns@) as int, self.unit() as int, k@ as int);
             self.cost@ = self.cost@ + c@;
             self.ops@ = self.ops@ + k@;
-            assert((o + j) * (u + j) >= o * u + j * u) by (nonlinear_arith)
+            assert((o + j) * (u + j) >= o * u + j * u + j * j) by (nonlinear_arith)
                 requires
                     o >= 0,
                     u >= 0,
                     j >= 0,
             ;
+        }
+    }
+
+    /// Counts a turn of the steps for `select`, which may take as many steps as an operation.
+    fn turn(&mut self)
+        requires
+            old(self).apart(),
+        ensures
+            final(self).apart(),
+            final(self).v() == old(self).v().turn(),
+            final(self).selects.v() == old(self).selects.v().turn(),
+            final(self).selects == (SelectsX { turns: final(self).selects.turns, ..old(self).selects }),
+            final(self).selects.turns@ == old(self).selects.turns@ + 1,
+            final(self).credit() >= old(self).credit() + WORK_C * old(self).unit(),
+            final(self).credit() >= WORK_C * old(self).unit(),
+            final(self).unit() == old(self).unit(),
+            *final(self) == (Bld { selects: final(self).selects, ..*old(self) }),
+    {
+        self.selects.turn();
+        proof {
+            let (o, u) = ((self.ops@ + old(self).selects.turns@) as int, self.unit() as int);
+            assert(WORK_C * ((o + 1) * u) == WORK_C * (o * u) + WORK_C * u) by (nonlinear_arith);
+        }
+    }
+
+    /// Counts `c` steps of such a turn.
+    #[allow(unused_variables)]
+    fn spend(&mut self, c: Ghost<nat>)
+        requires
+            old(self).apart(),
+            c@ <= old(self).credit(),
+        ensures
+            final(self).apart(),
+            final(self).v() == old(self).v(),
+            final(self).credit() == old(self).credit() - c@,
+            final(self).unit() == old(self).unit(),
+            *final(self) == (Bld { cost: final(self).cost, ..*old(self) }),
+    {
+        proof {
+            self.cost@ = self.cost@ + c@;
         }
     }
 
@@ -942,13 +1068,15 @@ impl Bld {
         requires
             self.inv(),
         ensures
-            self.cost@ <= WORK_C * (self.used() * (self.v().nodes.size + self.used() + 1)),
+            self.cost@ <= WORK_C * ((self.used() + self.v().selects.turns) * (self.v().nodes.size + self.used() + 1)),
     {
         let (o, u, f) = (self.ops@ as int, self.used() as int, self.nodes.full@ as int);
-        assert(o * (f + o + 1) <= u * (f + u + 1)) by (nonlinear_arith)
+        let t = self.selects.turns@ as int;
+        assert((o + t) * (f + o + 1) <= (u + t) * (f + u + 1)) by (nonlinear_arith)
             requires
                 0 <= o <= u,
                 0 <= f,
+                0 <= t,
         ;
     }
 
@@ -956,12 +1084,12 @@ impl Bld {
     #[allow(unused_variables)]
     fn pay_loop(&mut self, c: Ghost<nat>, n: Ghost<nat>, w: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             c@ <= (2001 * w@ + 6000) * (n@ + 1),
             n@ < old(self).unit(),
             w@ >= 1,
         ensures
-            final(self).inv(),
+            final(self).apart(),
             counted(*old(self), *final(self)),
             final(self).v() == old(self).v(),
             final(self).ops@ == old(self).ops@ + w@,
@@ -978,11 +1106,11 @@ impl Bld {
     #[allow(unused_variables)]
     fn pay_flat(&mut self, c: Ghost<nat>, n: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             c@ <= 8001 * (n@ + 1),
             n@ < old(self).unit(),
         ensures
-            final(self).inv(),
+            final(self).apart(),
             counted(*old(self), *final(self)),
             final(self).v() == old(self).v(),
             final(self).ops@ == old(self).ops@ + 1,
@@ -1002,9 +1130,9 @@ impl Bld {
     /// Counts a few steps as one operation.
     fn pay_one(&mut self)
         requires
-            old(self).inv(),
+            old(self).apart(),
         ensures
-            final(self).inv(),
+            final(self).apart(),
             counted(*old(self), *final(self)),
             final(self).v() == old(self).v(),
             final(self).ops@ == old(self).ops@ + 1,
@@ -1020,11 +1148,11 @@ impl Bld {
     /// only the proof knows of it.
     pub fn fail(&mut self)
         requires
-            old(self).inv(),
+            old(self).apart(),
         ensures
-            did(*old(self), *final(self), old(self).v().fail(), 0),
+            done(*old(self), *final(self), old(self).v().fail(), 0),
             quiet(*old(self), *final(self)),
-            *final(self) == (Bld { broken: Ghost(true), ..*old(self) }),
+            *final(self) == (Bld { broken: final(self).broken, ..*old(self) }),
     {
         proof {
             self.broken@ = true;
@@ -1252,6 +1380,8 @@ impl Bld {
 
     /// How many elements are open.
     pub fn depth(&self) -> (r: usize)
+        requires
+            self.aside@.len() == 0,
         ensures
             r as nat == self.v().open.len(),
     {
@@ -1261,10 +1391,15 @@ impl Bld {
     /// The `i`th open element.
     pub fn opened(&self, i: usize) -> (r: usize)
         requires
+            self.inv(),
             i < self.v().open.len(),
         ensures
             r as nat == self.v().open[i as int],
+            r < self.v().nodes.at.len(),
     {
+        proof {
+            assert(self.stack()[i as int] < self.opened@.len());
+        }
         self.open[i]
     }
 
@@ -1347,6 +1482,7 @@ impl Bld {
     #[allow(clippy::len_zero)]
     fn last_is(&self, set: &Set) -> (r: (bool, Ghost<nat>))
         requires
+            self.aside@.len() == 0,
             set.ok(),
         ensures
             r.0 == self.v().current_is(set.v()),
@@ -1395,6 +1531,8 @@ impl Bld {
     /// The adjusted current node.
     #[allow(clippy::len_zero)]
     pub fn adjusted_current(&self) -> (r: Option<&ElementX>)
+        requires
+            self.aside@.len() == 0,
         ensures
             match r {
                 Some(e) => self.v().adjusted_current() == Some(element_view(*e)),
@@ -1439,6 +1577,7 @@ impl Bld {
             did(*old(self), *final(self), old(self).v().push(id as nat), 0),
             quiet(*old(self), *final(self)),
             final(self).open@ == old(self).open@.push(id),
+            final(self).nodes == old(self).nodes,
     {
         proof {
             lemma_ids_contains(self.open@, id);
@@ -1454,16 +1593,18 @@ impl Bld {
     #[verifier::rlimit(30)]
     fn take_off(&mut self, i: usize)
         requires
-            old(self).inv(),
+            old(self).apart(),
             i < old(self).open@.len(),
         ensures
-            did(*old(self), *final(self), Builder { open: old(self).v().open.remove(i as int), ..old(self).v() }, 0),
-            quiet(*old(self), *final(self)),
+            done(*old(self), *final(self), Builder { open: old(self).v().open.remove(i as int), ..old(self).v() }, 0),
+            *final(self) == (Bld { open: final(self).open, opened: final(self).opened, ..*old(self) }),
             final(self).open@ == old(self).open@.remove(i as int),
+            old(self).v().open[i as int] == old(self).open@[i as int] as nat,
     {
         let id = self.open[i];
+        let ghost s = self.stack();
         proof {
-            lemma_flag_remove(self.opened@, self.open@, i as int);
+            lemma_flag_remove(self.opened@, s, i as int);
         }
         if i == self.open.len() - 1 {
             let _ = self.open.pop();
@@ -1473,23 +1614,42 @@ impl Bld {
         }
         self.opened[id] = false;
         assert(self.opened@ =~= old(self).opened@.update(id as int, false));
-        assert(ids(self.open@) =~= ids(old(self).open@).remove(i as int));
+        assert(self.stack() =~= s.remove(i as int));
+        assert(ids(self.stack()) =~= ids(s).remove(i as int));
     }
 
-    /// Pops the current node, if there is one.
-    fn drop_current(&mut self)
+    /// Takes the last element of `open` off the stack, and finishes parsing its children. What this takes
+    /// whatever the element is comes back.
+    fn drop_current(&mut self) -> (c: Ghost<nat>)
         requires
-            old(self).inv(),
+            old(self).apart(),
             old(self).open@.len() > 0,
         ensures
-            did(*old(self), *final(self), old(self).v().pop(), 0),
+            final(self).v() == (Builder {
+                open: old(self).v().open.remove(old(self).open@.len() - 1),
+                ..old(self).v()
+            }).finish(old(self).open@.last() as nat),
+            old(self).inv() ==> did(*old(self), *final(self), old(self).v().pop(), 0),
             quiet(*old(self), *final(self)),
             final(self).open@ == old(self).open@.drop_last(),
+            c@ <= 2100,
     {
         let ghost s = self.open@;
-        self.take_off(self.open.len() - 1);
-        assert(s.remove(s.len() - 1) =~= s.drop_last());
-        assert(ids(s).remove(s.len() - 1) =~= ids(s).drop_last());
+        let ghost v = self.v();
+        let last = self.open.len() - 1;
+        let id = self.open[last];
+        self.take_off(last);
+        let ghost w = *self;
+        let Ghost(c) = self.finish_one(id);
+        proof {
+            assert(s.remove(s.len() - 1) =~= s.drop_last());
+            if old(self).aside@.len() == 0 {
+                assert(v.open.remove(s.len() - 1) =~= v.open.drop_last());
+                assert(v.open.last() == id as nat);
+            }
+            assert(w.unit() == old(self).unit());
+        }
+        Ghost(c)
     }
 
     #[allow(clippy::len_zero)]
@@ -1497,10 +1657,11 @@ impl Bld {
         requires
             old(self).inv(),
         ensures
-            did(*old(self), *final(self), old(self).v().pop(), 0),
+            did(*old(self), *final(self), old(self).v().pop(), 1),
     {
         if self.open.len() > 0 {
-            self.drop_current();
+            let Ghost(c) = self.drop_current();
+            self.pay_flat(Ghost(c), Ghost(0));
         } else {
             self.fail();
         }
@@ -1513,7 +1674,7 @@ impl Bld {
             short(t@),
             t@.len() == 1,
         ensures
-            did(*old(self), *final(self), old(self).v().pop_the(t@[0]), 1),
+            did(*old(self), *final(self), old(self).v().pop_the(t@[0]), 2),
     {
         assert(names(t@) =~= names(seq![t@[0]]));
         if self.current_is(&Set::Words(t)) {
@@ -1523,22 +1684,28 @@ impl Bld {
         }
     }
 
+    #[verifier::spinoff_prover]
+    #[verifier::rlimit(40)]
     pub fn close(&mut self, id: usize)
         requires
             old(self).inv(),
         ensures
             did(*old(self), *final(self), old(self).v().close(id as nat), 1),
+            quiet(Bld { ops: final(self).ops, ..*old(self) }, *final(self)),
+            forall|x: usize| #[trigger] final(self).open@.contains(x) ==> old(self).open@.contains(x),
     {
         let ghost s = self.v().open;
+        let ghost o = self.open@;
         proof {
             lemma_open_at(s, s.len(), id as nat);
             self.lemma_unit();
         }
+        let ghost n = self.open@.len();
+        let ghost mut cost: nat = 2;
         if id < self.opened.len() && self.opened[id] {
             proof {
                 lemma_ids_contains(self.open@, id);
             }
-            let ghost n = self.open@.len();
             let mut i = self.open.len();
             while i > 0 && self.open[i - 1] != id
                 invariant
@@ -1553,8 +1720,20 @@ impl Bld {
             }
             if i > 0 {
                 self.take_off(i - 1);
+                proof {
+                    assert forall|x: usize| #[trigger] self.open@.contains(x) implies o.contains(x) by {
+                        let j = self.open@.index_of(x);
+                        assert(o[if j < i - 1 { j } else { j + 1 }] == x);
+                    }
+                }
+                let Ghost(c) = self.finish_one(id);
+                proof {
+                    cost = cost + c;
+                }
             }
-            self.pay_flat(Ghost(2 * n + 1), Ghost(n));
+            proof {
+                cost = cost + 2 * n;
+            }
         } else {
             proof {
                 lemma_ids_contains(self.open@, id);
@@ -1564,6 +1743,7 @@ impl Bld {
                 }
             }
         }
+        self.pay_flat(Ghost(cost), Ghost(n));
     }
 
     #[allow(clippy::len_zero)]
@@ -1604,12 +1784,13 @@ impl Bld {
                 return;
             }
             let (b, Ghost(c)) = self.last_is(set);
+            let ghost m = self.open@.len();
+            let Ghost(d) = self.drop_current();
             proof {
-                lemma_test(w, c);
-                lemma_more(w, n - self.open@.len(), cost, c + 1);
-                cost = cost + c + 1;
+                lemma_test_more(w, c);
+                lemma_more(w, n - m, cost, c + d + 1);
+                cost = cost + c + d + 1;
             }
-            self.drop_current();
             if b {
                 proof {
                     lemma_fewer(w, n - self.open@.len(), n + 1int, cost);
@@ -1632,25 +1813,27 @@ impl Bld {
         }
         let ghost v = self.v();
         let ghost n = self.open@.len();
+        let ghost mut cost: nat = 1;
         proof {
             self.lemma_unit();
-            assert(v.open.subrange(0, n as int) =~= v.open);
         }
         while self.open.len() > k
             invariant
                 self.inv(),
                 quiet(*old(self), *self),
                 v == old(self).v(),
+                n < self.unit(),
                 k <= self.open@.len() <= n,
-                v.open.len() == n,
-                self.v() == (Builder { open: v.open.subrange(0, self.open@.len() as int), ..v }),
+                v.pop_to(k as nat) == self.v().pop_to(k as nat),
+                cost <= 2101 * (n - self.open@.len()) + 1,
             decreases self.open@.len(),
         {
-            let ghost m = self.open@.len();
-            self.drop_current();
-            assert(v.open.subrange(0, m as int).drop_last() =~= v.open.subrange(0, m - 1));
+            let Ghost(d) = self.drop_current();
+            proof {
+                cost = cost + d + 1;
+            }
         }
-        self.pay_flat(Ghost(n + 1), Ghost(n));
+        self.pay_flat(Ghost(cost), Ghost(n));
     }
 
     #[allow(clippy::len_zero)]
@@ -1691,19 +1874,23 @@ impl Bld {
                 return;
             }
             let (b, Ghost(c)) = self.last_is(set);
+            let ghost m = self.open@.len();
             proof {
-                lemma_test(w, c);
-                lemma_more(w, n - self.open@.len(), cost, c + 1);
-                cost = cost + c + 1;
+                lemma_test_more(w, c);
             }
             if b {
                 proof {
-                    lemma_fewer(w, n - self.open@.len() + 1, n + 1int, cost);
+                    lemma_more(w, n - m, cost, c + 1);
+                    lemma_fewer(w, n - m + 1, n + 1int, cost + c + 1);
                 }
-                self.pay_loop(Ghost(cost), Ghost(n), Ghost(w));
+                self.pay_loop(Ghost(cost + c + 1), Ghost(n), Ghost(w));
                 return;
             }
-            self.drop_current();
+            let Ghost(d) = self.drop_current();
+            proof {
+                lemma_more(w, n - m, cost, c + d + 1);
+                cost = cost + c + d + 1;
+            }
         }
     }
 
@@ -1741,6 +1928,7 @@ impl Bld {
             decreases self.open@.len(),
         {
             let mut go = false;
+            let ghost m = self.open@.len();
             if self.open.len() > 0 {
                 let (a, Ghost(c)) = self.last_is(&words);
                 let (b, Ghost(d)) = if a {
@@ -1750,17 +1938,21 @@ impl Bld {
                 };
                 go = a && !b;
                 proof {
-                    lemma_test(w, d);
+                    lemma_test_more(w, d);
                     lemma_test(1, c);
-                    lemma_more(w, n - self.open@.len(), cost, c + d + 1);
-                    cost = cost + c + d + 1;
                 }
                 if go {
-                    self.drop_current();
+                    let Ghost(e) = self.drop_current();
+                    proof {
+                        lemma_more(w, n - m, cost, c + d + e + 1);
+                        cost = cost + c + d + e + 1;
+                    }
                     continue;
                 }
                 proof {
-                    lemma_fewer(w, n - self.open@.len() + 1, n + 1int, cost);
+                    lemma_more(w, n - m, cost, c + d + 1);
+                    cost = cost + c + d + 1;
+                    lemma_fewer(w, n - m + 1, n + 1int, cost);
                 }
             } else {
                 proof {
@@ -1920,6 +2112,7 @@ impl Bld {
 
     fn find_open(&self, set: &Set) -> (r: (Option<usize>, Ghost<nat>))
         requires
+            self.aside@.len() == 0,
             set.ok(),
             set.weight() == 1,
         ensures
@@ -1935,6 +2128,7 @@ impl Bld {
             invariant
                 v == self.v(),
                 self.open@.len() == n,
+                v.open.len() == n,
                 i <= n,
                 set.ok(),
                 set.weight() == 1,
@@ -1946,6 +2140,9 @@ impl Bld {
             proof {
                 lemma_test(1, c);
                 cost = cost + c + 1;
+                assert(v.open[i - 1] == self.v().open[i - 1]);
+                assert(b ==> v.last_open(i as nat, set.v()) == Some((i - 1) as nat));
+                assert(!b ==> v.last_open(i as nat, set.v()) == v.last_open((i - 1) as nat, set.v()));
             }
             if b {
                 return (Some(i - 1), Ghost(cost));
@@ -2248,7 +2445,7 @@ impl Bld {
         }
         proof {
             let u = self.unit();
-            assert(22001 * n <= 20000 * (8 * u)) by (nonlinear_arith)
+            assert(22001 * n <= 100000 * (8 * u)) by (nonlinear_arith)
                 requires
                     n < u,
             ;
@@ -2275,13 +2472,14 @@ impl Bld {
     // The list of active formatting elements.
 
     /// Takes the entry `i` out of the list.
-    #[verifier::rlimit(30)]
+    #[verifier::spinoff_prover]
+    #[verifier::rlimit(60)]
     fn take_out(&mut self, i: usize)
         requires
-            old(self).inv(),
+            old(self).apart(),
             i < old(self).formatting@.len(),
         ensures
-            did(
+            done(
                 *old(self),
                 *final(self),
                 Builder { formatting: old(self).v().formatting.remove(i as int), ..old(self).v() },
@@ -2373,7 +2571,7 @@ impl Bld {
     #[allow(clippy::collapsible_if)]
     fn find_entry(&self, id: usize) -> (r: (Option<usize>, Ghost<nat>))
         requires
-            self.inv(),
+            self.apart(),
         ensures
             id_view(r.0) == entry_of(self.v().formatting, self.v().formatting.len(), id as nat),
             r.0 matches Some(i) ==> i < self.formatting@.len() && self.formatting@[i as int] == EntryX::Element(id),
@@ -2402,7 +2600,7 @@ impl Bld {
         let mut i = self.formatting.len();
         while i > 0
             invariant
-                self.inv(),
+                self.apart(),
                 s == self.v().formatting,
                 id < self.listed@.len(),
                 self.listed@[id as int],
@@ -2517,14 +2715,9 @@ impl Bld {
     }
 }
 
-/// `b` is `a` in everything that the stack of open elements does not have.
-pub closed spec fn quiet(a: Bld, b: Bld) -> bool {
-    &&& b.nodes == a.nodes
-    &&& b.formatting == a.formatting
-    &&& b.ops == a.ops
-    &&& b.cost == a.cost
-    &&& b.again == a.again
-    &&& b.tokenizer == a.tokenizer
+/// `b` is `a` but for the stack of open elements, the tree and what goes with it.
+pub open spec fn quiet(a: Bld, b: Bld) -> bool {
+    &&& treed(Bld { open: b.open, broken: b.broken, ..a }, b)
 }
 
 /// One test of a loop.

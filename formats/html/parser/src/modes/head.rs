@@ -490,8 +490,11 @@ pub fn text(b: &mut Bld, t: &TokX)
             b.switch(m);
             b.reprocess(Ghost(t.v()));
         },
-        TokX::EndTag(_) => {
+        TokX::EndTag(tag) => {
             let m = b.original_mode();
+            if b.named(tag, words!["script"]) {
+                b.checkpoint();
+            }
             b.pop();
             b.switch(m);
         },

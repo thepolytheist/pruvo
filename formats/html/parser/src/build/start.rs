@@ -14,15 +14,20 @@ verus! {
 pub enum Halt {
     Tree,
     Limit(Limit),
-    Unsupported(Unsupported),
 }
 
-/// The outcome of a parser that stops at `b`.
-pub open spec fn halt_view(h: Halt, b: Builder) -> Outcome {
+/// The outcome of a parser that stops at `b`. At the end of the input, `<selectedcontent>` may still be filled.
+pub open spec fn halt_view(h: Halt, b: Builder, l: Limits) -> Outcome {
     match h {
-        Halt::Tree => Outcome::Tree(document::tree_of(b)),
+        Halt::Tree => {
+            let d = document::the_end(b);
+            if d.nodes.size > l.size {
+                Outcome::Limit(Limit::TreeSize)
+            } else {
+                Outcome::Tree(document::tree_of(d))
+            }
+        },
         Halt::Limit(l) => Outcome::Limit(l),
-        Halt::Unsupported(u) => Outcome::Unsupported(u),
     }
 }
 
@@ -32,9 +37,7 @@ pub open spec fn limits_view(l: LimitsX) -> Limits {
 
 /// Whether the parser stops at `b`.
 pub open spec fn halts(b: Builder, l: Limits) -> Option<Halt> {
-    if b.unsupported is Some {
-        Some(Halt::Unsupported(b.unsupported->Some_0))
-    } else if b.nodes.size > l.size {
+    if b.nodes.size > l.size {
         Some(Halt::Limit(Limit::TreeSize))
     } else if b.open.len() > l.nesting {
         Some(Halt::Limit(Limit::NestingDepth))
@@ -56,6 +59,47 @@ proof fn lemma_reset_form(b: Builder, n: nat)
     }
 }
 
+/// Resetting the insertion mode does not look at the limit.
+proof fn lemma_reset_most(b: Builder, c: Builder, n: nat)
+    requires
+        c == (Builder { most: c.most, ..b }),
+    ensures
+        c.reset_from(n) == (Builder { most: c.most, ..b.reset_from(n) }),
+{
+    lemma_reset_form(b, n);
+    lemma_reset_form(c, n);
+    lemma_reset_same(b, c, n);
+}
+
+proof fn lemma_reset_same(b: Builder, c: Builder, n: nat)
+    requires
+        c == (Builder { most: c.most, ..b }),
+    ensures
+        c.reset_from(n).mode == b.reset_from(n).mode,
+        c.reset_from(n).broken == b.reset_from(n).broken,
+    decreases n,
+{
+    hide(html_in);
+    hide(names);
+    if n > 0 {
+        lemma_reset_same(b, c, (n - 1) as nat);
+    }
+}
+
+/// A page with nothing in it is a tree.
+proof fn lemma_one_node(n: Nodes)
+    requires
+        n.at.len() == 1,
+        n.at[0].parent is None,
+        n.at[0].children.len() == 0,
+        n.at[0].data is Document,
+    ensures
+        forest(n),
+{
+    reveal(forest);
+    assert(pruvo_html_spec::interp::kin::ranks(n, seq![0nat]));
+}
+
 /// The spec's `fragment_start`, up to the root element.
 spec fn with_root(b: Builder) -> Builder {
     let b = b.create_element(Namespace::Html, str("html"), Seq::empty());
@@ -75,6 +119,7 @@ proof fn lemma_fragment_start(c: document::Context, scripting: bool, a: Builder,
             ),
             context: Some(c.element),
             quirks: c.quirks,
+            most: a.most,
             ..document::document_start(scripting)
         }),
         ({
@@ -92,7 +137,7 @@ proof fn lemma_fragment_start(c: document::Context, scripting: bool, a: Builder,
             }
         }),
     ensures
-        b == (Builder { tokenizer: b.tokenizer, ..document::fragment_start(c, scripting) }),
+        b == (Builder { tokenizer: b.tokenizer, most: a.most, ..document::fragment_start(c, scripting) }),
 {
     hide(Builder::reset_from);
     let r = with_root(a);
@@ -103,6 +148,7 @@ proof fn lemma_fragment_start(c: document::Context, scripting: bool, a: Builder,
     };
     lemma_reset_form(r, r.open.len());
     assert(r.form == Form::Null);
+    lemma_reset_most(Builder { most: 0, ..r }, r, r.open.len());
     let f = document::fragment_start(c, scripting);
     assert(b.form == f.form);
     assert(b.nodes == f.nodes);
@@ -159,9 +205,7 @@ impl Bld {
         ensures
             r == halts(self.v(), limits_view(*l)),
     {
-        if let Some(u) = self.unsupported {
-            Some(Halt::Unsupported(u))
-        } else if self.nodes.over || self.nodes.size > l.max_size {
+        if self.is_over(l.max_size) {
             Some(Halt::Limit(Limit::TreeSize))
         } else if self.open.len() > l.max_nesting {
             Some(Halt::Limit(Limit::NestingDepth))
@@ -250,9 +294,9 @@ impl Bld {
 
     /// The tree builder before the first token of a document.
     #[allow(clippy::vec_init_then_push)]
-    pub fn new(scripting: bool) -> (b: Bld)
+    pub fn new(scripting: bool, most: usize) -> (b: Bld)
         ensures
-            b.v() == (Builder { tokenizer: b.v().tokenizer, ..document::document_start(scripting) }),
+            b.v() == (Builder { tokenizer: b.v().tokenizer, most: most as nat, ..document::document_start(scripting) }),
             b.state is None,
             b.inv(),
             b.used() <= 1,
@@ -266,10 +310,16 @@ impl Bld {
         opened.push(false);
         let mut listed: Vec<bool> = Vec::new();
         listed.push(false);
+        let mut selects = SelectsX::new();
+        proof {
+            assert(selects.inv(0));
+        }
+        let Ghost(d) = selects.grow(false);
         let ghost t: Tokenizer = arbitrary();
         let b = Bld {
             nodes,
             open: Vec::new(),
+            aside: Vec::new(),
             formatting: Vec::new(),
             opened,
             listed,
@@ -291,11 +341,12 @@ impl Bld {
             again: Again::No,
             errors: Vec::new(),
             stopped: false,
-            unsupported: None,
+            selects,
+            most,
             state: None,
             tokenizer: Ghost(t),
             broken: Ghost(false),
-            cost: Ghost((c + 2) as nat),
+            cost: Ghost((c + d + 2) as nat),
             ops: Ghost(1),
         };
         proof {
@@ -310,13 +361,29 @@ impl Bld {
             crate::patch::lemma_marked_none(b.nodes.v(), b.markers@);
             assert(v.table_characters =~= Seq::empty());
             assert(v.errors =~= Seq::empty());
+            assert(b.stack() =~= Seq::empty());
+            assert(elements(b.formatting@) =~= Seq::empty());
+            assert(b.nodes.inv());
+            assert(b.selects.inv(1));
+            lemma_one_node(b.nodes.v());
+            assert(brief(b.nodes.v(), b.ops@));
+            assert(b.shaped());
+            let u = b.unit() as int;
+            assert(WORK_C * ((1 + b.selects.turns@) * u) >= WORK_C * u) by (nonlinear_arith)
+                requires
+                    u >= 1,
+                    b.selects.turns@ >= 0,
+                    WORK_C == 100_000,
+            ;
+            assert(c + d + 2 <= WORK_C * u);
+            assert(b.priced());
         }
         b
     }
 
     /// The tree builder before the first token of a fragment.
     #[verifier::rlimit(60)]
-    pub fn new_fragment(x: &ContextX, scripting: bool) -> (b: Bld)
+    pub fn new_fragment(x: &ContextX, scripting: bool, most: usize) -> (b: Bld)
         ensures
             ({
                 let c = document::Context {
@@ -329,7 +396,7 @@ impl Bld {
                     in_form: x.in_form,
                     quirks: x.quirks,
                 };
-                b.v() == (Builder { tokenizer: b.v().tokenizer, ..document::fragment_start(c, scripting) })
+                b.v() == (Builder { tokenizer: b.v().tokenizer, most: most as nat, ..document::fragment_start(c, scripting) })
             }),
             b.inv(),
             b.used() <= 200 + attributes_size(attributes_view(x.attributes@)) + x.name@.len(),
@@ -339,7 +406,7 @@ impl Bld {
         hide(document::fragment_start);
         hide(document::fragment_content);
         hide(pruvo_html_spec::outcome::initial);
-        let mut b = Bld::new(scripting);
+        let mut b = Bld::new(scripting, most);
         let (name, Ghost(c)) = copy(&x.name);
         let (attributes, Ghost(d)) = copy_attributes(&x.attributes);
         let ghost z = attributes_size(attributes_view(x.attributes@));
@@ -350,7 +417,7 @@ impl Bld {
                 requires
                     k >= 1,
                     u >= 1,
-                    WORK_C == 20_000,
+                    WORK_C == 100_000,
             ;
         }
         b.pay(Ghost((c + d) as nat), Ghost((z + x.name@.len() + 1) as nat));
@@ -374,7 +441,7 @@ impl Bld {
             reveal(context_size);
         }
         assert(b.v().context == Some(e));
-        assert(b.v() == Builder { tokenizer: t, context: Some(e), quirks: x.quirks, ..document::document_start(scripting) });
+        assert(b.v() == Builder { tokenizer: t, context: Some(e), quirks: x.quirks, most: most as nat, ..document::document_start(scripting) });
         let is_template = b.context_is(&Set::Words(words!["template"]));
         let is_form = b.context_is(&Set::Words(words!["form"]));
         assert(is_template == html_in(e, names(seq!["template"])));
@@ -414,6 +481,8 @@ impl Bld {
             errors: k.errors,
             tree_errors: self.errors,
             size: self.nodes.size,
+            copied: self.selects.copied,
+            turns: self.selects.turns,
         }
     }
 
@@ -467,6 +536,9 @@ impl Bld {
             self.lemma_fresh();
         }
         let Ghost(d) = self.new_element(Namespace::Html, name, attributes);
+        proof {
+            self.lemma_new_leaf(1, 0);
+        }
         let Ghost(e) = self.link(1, LocationX { parent: 0, before: None });
         self.push(1);
         self.pay(Ghost(c + d + e), Ghost(1));

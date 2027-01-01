@@ -10,6 +10,8 @@ use crate::interp::adopt::*;
 #[cfg(verus_only)]
 use crate::interp::grown::*;
 #[cfg(verus_only)]
+use crate::interp::grown_copies::*;
+#[cfg(verus_only)]
 use crate::interp::shape::*;
 #[cfg(verus_only)]
 use crate::interp::sizes::*;
@@ -89,34 +91,94 @@ proof fn lemma_distinct(b: Builder, d: Seq<nat>, j: int, k: int)
     lemma_top(b, d, j);
 }
 
-/// The size, and what is in the list, together.
-pub open spec fn both(b: Builder) -> nat {
-    b.nodes.size + listed_in(b)
+/// The size of what was not copied.
+pub open spec fn net(b: Builder) -> int {
+    b.nodes.size - b.selects.copied
+}
+
+/// That, and what is in the list, together.
+pub open spec fn both(b: Builder) -> int {
+    net(b) + listed_in(b)
+}
+
+/// There is something copied only with a `selectedcontent` element.
+pub open spec fn pays(b: Builder, c: Builder) -> bool {
+    &&& b.selects.copied <= c.selects.copied
+    &&& paid(b.nodes, b.selects.copied) ==> paid(c.nodes, c.selects.copied)
+}
+
+/// Copying keeps the depths.
+proof fn lemma_copied(b: Builder, c: Builder, d: Seq<nat>) -> (e: Seq<nat>)
+    requires
+        builder_with(b, d),
+        c == (Builder { nodes: c.nodes, selects: c.selects, ..b }),
+        spread(b, c),
+    ensures
+        builder_with(c, e),
+        more_depths(d, e),
+        listed_in(c) == listed_in(b),
+        net(c) == net(b),
+        pays(b, c),
+        forall|x: nat| #[trigger] b.nodes.element(x) is Some ==> c.nodes.element(x) == b.nodes.element(x) && x < d.len() && e[x as int] == d[x as int]
+            && top(c.nodes, e, x) == top(b.nodes, d, x),
+{
+    let e = lemma_spreads_with(b.nodes, c.nodes, b.open, b.formatting, b.patches, d);
+    assert forall|x: nat| #[trigger] b.nodes.element(x) is Some implies c.nodes.element(x) == b.nodes.element(x) && x < d.len() && e[x as int] == d[x as int]
+        && top(c.nodes, e, x) == top(b.nodes, d, x) by {
+        assert(node_ok(b.nodes, x as int));
+    }
+    e
+}
+
+/// The inner loop is where it was.
+proof fn lemma_turned(s: Inner, c: Builder, d: Seq<nat>, i: int, j: int, fe: nat, block: nat) -> (e: Seq<nat>)
+    requires
+        turning(s, d, i, j, fe, block),
+        c == (Builder { nodes: c.nodes, selects: c.selects, ..s.b }),
+        spread(s.b, c),
+    ensures
+        turning(Inner { b: c, ..s }, e, i, j, fe, block),
+        listed_in(c) == listed_in(s.b),
+        net(c) == net(s.b),
+        pays(s.b, c),
+{
+    let b = s.b;
+    let e = lemma_copied(b, c, d);
+    assert forall|k: int| i < k < c.open.len() implies !c.nodes.is_html(#[trigger] c.open[k], names(seq!["template", "table"])) by {
+        assert(!b.nodes.is_html(b.open[k], names(seq!["template", "table"])));
+        assert(b.nodes.element(b.open[k]) is Some);
+    }
+    assert forall|k: int| 0 <= k < j implies top(c.nodes, e, #[trigger] c.open[k]) < e[s.last_node as int] by {
+        assert(top(b.nodes, d, b.open[k]) < d[s.last_node as int]);
+        assert(b.nodes.element(b.open[k]) is Some);
+    }
+    e
 }
 
 /// The element at `j - 1` is not in the list: it leaves the stack.
-proof fn lemma_turn_close(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: nat)
+proof fn lemma_turn_close(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: nat) -> (e: Seq<nat>)
     requires
         turning(s, d, i, j, fe, block),
         s.b.open[j - 1] != fe,
     ensures
         ({
             let c = s.b.close(s.b.open[j - 1]);
-            &&& turning(Inner { b: c, ..s }, d, i, j - 1, fe, block)
+            &&& turning(Inner { b: c, ..s }, e, i, j - 1, fe, block)
             &&& both(c) == both(s.b)
+            &&& pays(s.b, c)
             &&& listed_in(c) == listed_in(s.b)
             &&& forall|x: int| 0 <= x <= i ==> #[trigger] c.open[x] == s.b.open[x]
         }),
 {
     let b = s.b;
     let node = b.open[j - 1];
-    let c = b.close(node);
     lemma_open_at(b.open, b.open.len(), node);
     let p = open_at(b.open, b.open.len(), node)->Some_0;
     if p > j - 1 {
         lemma_distinct(b, d, j - 1, p as int);
     }
     assert(p == j - 1);
+    let c = Builder { open: b.open.remove(p as int), ..b };
     let f = |x: int|
         if x < p {
             x
@@ -132,6 +194,9 @@ proof fn lemma_turn_close(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block:
     assert forall|x: int| 0 <= x < j - 1 implies top(c.nodes, d, #[trigger] c.open[x]) < d[s.last_node as int] by {
         assert(c.open[x] == b.open[x]);
     }
+    crate::interp::copies::lemma_finish(c, node);
+    lemma_finish_spread(c, node);
+    lemma_turned(Inner { b: c, ..s }, c.finish(node), d, i, j - 1, fe, block)
 }
 
 /// An element at `j - 1` that is in the list, at `k`: a new one takes its place, with its depth, and the
@@ -150,12 +215,8 @@ proof fn lemma_turn_new(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: n
             &&& r.0.b == Builder {
                 formatting: c.formatting.update(k as int, Entry::Element(new)),
                 open: c.open.update(j - 1, new),
-                nodes: c.nodes.remove(s.last_node).insert(
-                    s.last_node,
-                    Location { parent: new, before: None },
-                ),
                 ..c
-            }
+            }.remove_node(s.last_node).insert_node(s.last_node, Location { parent: new, before: None })
             &&& r.0.last_node == new
             &&& r.0.bookmark == match s.bookmark {
                 None => Some(new),
@@ -166,7 +227,8 @@ proof fn lemma_turn_new(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: n
         turning(r.0, r.1, i, j - 1, fe, block),
         forall|x: int| 0 <= x <= i ==> #[trigger] r.0.b.open[x] == s.b.open[x],
         listed_in(r.0.b) == listed_in(s.b),
-        r.0.b.nodes.size == s.b.nodes.size + entry_size(s.b.nodes, s.b.formatting[k]),
+        net(r.0.b) == net(s.b) + entry_size(s.b.nodes, s.b.formatting[k]),
+        pays(s.b, r.0.b),
 {
     let b = s.b;
     let node = b.open[j - 1];
@@ -190,12 +252,14 @@ proof fn lemma_turn_new(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: n
     assert(m1.at[new as int].data == c.nodes.at[new as int].data);
     lemma_insert(m1, last, l);
     lemma_insert_sized(m1, last, l);
-    let f = Builder {
+    let f0 = Builder {
         formatting: c.formatting.update(k, Entry::Element(new)),
         open: c.open.update(j - 1, new),
-        nodes: m2,
         ..c
     };
+    let f1 = f0.remove_node(last);
+    crate::interp::copies::lemma_remove_quiet(f0, last);
+    let f = Builder { nodes: m2, ..f1 };
     let g = d.push(d[node as int]);
     assert forall|x: nat| #[trigger] m2.element(x) == c.nodes.element(x) by {
         if x < c.nodes.at.len() {
@@ -293,7 +357,17 @@ proof fn lemma_turn_new(s: Inner, d: Seq<nat>, i: int, j: int, fe: nat, block: n
     let q = choose|q: int| j <= q < b.open.len() && b.open[q] == block;
     assert(f.open[q] == block);
     assert(f.open[i] == fe);
-    (r, g)
+    assert(pays(c, f)) by {
+        crate::interp::stack::lemma_remove_node(c.nodes, last);
+        crate::interp::stack::lemma_insert_node(m1, last, l);
+        crate::interp::stack::lemma_moves_trans(c.nodes, m1, m2);
+        lemma_paid_moves(c.nodes, m2);
+    }
+    let z = f1.insert_node(last, l);
+    crate::interp::copies::lemma_insert_quiet(f1, last, l);
+    lemma_insert_spread(f1, last, l);
+    let e = lemma_turned(r, z, g, i, j - 1, fe, block);
+    (Inner { b: z, ..r }, e)
 }
 
 /// The inner loop: at most three new elements, and one for each entry that it takes out of the list.
@@ -307,6 +381,7 @@ proof fn lemma_inner(s: Inner, d: Seq<nat>, i: int, j: nat, counter: nat, fe: na
             &&& turning(r, e, i, i + 1, fe, block)
             &&& forall|x: int| 0 <= x <= i ==> #[trigger] r.b.open[x] == s.b.open[x]
             &&& listed_in(r.b) <= listed_in(s.b)
+            &&& pays(s.b, r.b)
             &&& both(r.b) <= both(s.b) + (if counter < 3 {
                 3 - counter
             } else {
@@ -382,8 +457,8 @@ proof fn lemma_inner(s: Inner, d: Seq<nat>, i: int, j: nat, counter: nat, fe: na
         ;
         match entry_of(b.formatting, b.formatting.len(), node) {
             None => {
-                lemma_turn_close(s1, d, i, j as int, fe, block);
-                lemma_inner(Inner { b: b.close(node), ..s }, d, i, i2, counter + 1, fe, block, m)
+                let e = lemma_turn_close(s1, d, i, j as int, fe, block);
+                lemma_inner(Inner { b: b.close(node), ..s }, e, i, i2, counter + 1, fe, block, m)
             },
             Some(k) => {
                 let (r, g) = lemma_turn_new(s1, d, i, j as int, fe, block, k as int);
@@ -459,7 +534,7 @@ proof fn lemma_place_low(b: Builder, d: Seq<nat>, i: int, last: nat)
 
 
 /// `place_last_node`, with the same depths.
-proof fn lemma_placed(b: Builder, d: Seq<nat>, i: int, last: nat)
+proof fn lemma_placed(b: Builder, d: Seq<nat>, i: int, last: nat) -> (e: Seq<nat>)
     requires
         builder_with(b, d),
         0 < i < b.open.len(),
@@ -470,10 +545,11 @@ proof fn lemma_placed(b: Builder, d: Seq<nat>, i: int, last: nat)
         ({
             let c = place_last_node(b, last, b.open[i - 1]);
             c.broken || {
-                &&& builder_with(c, d)
+                &&& builder_with(c, e)
                 &&& c.open == b.open
                 &&& c.formatting == b.formatting
-                &&& c.nodes.size == b.nodes.size
+                &&& net(c) == net(b)
+                &&& pays(b, c)
                 &&& listed_in(c) == listed_in(b)
                 &&& clear_after(c, i)
             }
@@ -508,10 +584,29 @@ proof fn lemma_placed(b: Builder, d: Seq<nat>, i: int, last: nat)
         }
         lemma_moved_with(b, n.insert(last, l), d);
         let c = place_last_node(b, last, b.open[i - 1]);
+        let b1 = b.remove_node(last);
+        crate::interp::copies::lemma_remove_quiet(b, last);
+        crate::interp::stack::lemma_remove_node(b.nodes, last);
+        lemma_paid_moves(b.nodes, n);
+        crate::interp::stack::lemma_insert_node(n, last, l);
+        lemma_paid_moves(n, n.insert(last, l));
+        crate::interp::copies::lemma_insert_quiet(b1, last, l);
+        lemma_insert_spread(b1, last, l);
+        let g = Builder { nodes: n.insert(last, l), ..b1 };
+        let e = if c == b1 {
+            d
+        } else {
+            lemma_copied(g, c, d)
+        };
         assert forall|k: int| i < k < c.open.len() implies !c.nodes.is_html(#[trigger] c.open[k], names(seq!["template", "table"])) by {
             assert(!b.nodes.is_html(b.open[k], names(seq!["template", "table"])));
-            assert(c.nodes.element(b.open[k]) == b.nodes.element(b.open[k]));
+            assert(b.nodes.element(b.open[k]) is Some);
+            assert(n.element(b.open[k]) == b.nodes.element(b.open[k]));
+            assert(g.nodes.element(b.open[k]) == b.nodes.element(b.open[k]));
         }
+        e
+    } else {
+        d
     }
 }
 
@@ -540,7 +635,7 @@ pub proof fn lemma_moved_with(b: Builder, m: Nodes, d: Seq<nat>)
 }
 
 /// Depths with room for `new` between `block` and what is under it.
-pub open spec fn spread(d: Seq<nat>, new: int, block: int) -> Seq<nat> {
+pub open spec fn spaced(d: Seq<nat>, new: int, block: int) -> Seq<nat> {
     Seq::new(
         d.len(),
         |x: int|
@@ -569,7 +664,7 @@ proof fn lemma_under_block(b: Builder, d: Seq<nat>, k: int, new: nat)
         ({
             let block = b.open[k];
             let m = b.nodes.take_children(block, new).insert(new, Location { parent: block, before: None });
-            &&& tree_with(m, b.open.insert(k + 1, new), b.formatting, b.patches, spread(d, new as int, block as int))
+            &&& tree_with(m, b.open.insert(k + 1, new), b.formatting, b.patches, spaced(d, new as int, block as int))
             &&& m.size == b.nodes.size
             &&& listed(m, b.formatting) == listed_in(b)
         }),
@@ -579,7 +674,7 @@ proof fn lemma_under_block(b: Builder, d: Seq<nat>, k: int, new: nat)
     let l = Location { parent: block, before: None };
     let m1 = n.take_children(block, new);
     let m = m1.insert(new, l);
-    let g = spread(d, new as int, block as int);
+    let g = spaced(d, new as int, block as int);
     assert(n.element(block) is Some);
     lemma_holder(n, block as int);
     assert(b.open.contains(block));
@@ -723,6 +818,53 @@ proof fn lemma_new_entry(c: Builder, fe: nat, new: nat, bookmark: Option<nat>)
     }
 }
 
+/// A builder that is broken stays so.
+proof fn lemma_after_broken(f: Builder, new: nat, fe: nat, block: nat)
+    ensures
+        f.broken ==> after_block(f, new, fe, block).broken,
+{
+    step_close(f, fe);
+    let h = f.close(fe);
+    if let Some(k) = open_at(h.open, h.open.len(), block) {
+        let n = h.nodes.take_children(block, new);
+        let s = h.nodes.children(block);
+        crate::interp::copies::lemma_children_removed(h, block, 0, s.len());
+        let w = Builder { open: h.open.insert(k as int + 1, new), nodes: n, ..h.children_removed(block, 0, s.len()) };
+        crate::interp::copies::lemma_insert_quiet(w, new, Location { parent: block, before: None });
+    }
+}
+
+/// `replace_formatting_element`, up to the stack.
+pub open spec fn in_list(b: Builder, fe: nat, bookmark: Option<nat>) -> Builder {
+    let c = create_again(b, fe);
+    match entry_of(c.formatting, c.formatting.len(), fe) {
+        None => c.fail(),
+        Some(i) => match bookmark {
+            None => Builder { formatting: c.formatting.update(i as int, Entry::Element(b.nodes.at.len())), ..c },
+            Some(x) => match entry_of(c.formatting, c.formatting.len(), x) {
+                None => c.fail(),
+                Some(k) => Builder {
+                    formatting: c.formatting.insert(k as int + 1, Entry::Element(b.nodes.at.len())),
+                    ..c
+                }.forget(fe),
+            },
+        },
+    }
+}
+
+pub proof fn lemma_replace_broken(b: Builder, fe: nat, block: nat, bookmark: Option<nat>)
+    ensures
+        replace_formatting_element(b, fe, block, bookmark) == after_block(
+            in_list(b, fe, bookmark),
+            b.nodes.at.len(),
+            fe,
+            block,
+        ),
+        b.broken || in_list(b, fe, bookmark).broken ==> replace_formatting_element(b, fe, block, bookmark).broken,
+{
+    lemma_after_broken(in_list(b, fe, bookmark), b.nodes.at.len(), fe, block);
+}
+
 /// `replace_formatting_element`.
 proof fn lemma_replaced(b: Builder, d: Seq<nat>, i: int, fe: nat, block: nat, bookmark: Option<nat>)
     requires
@@ -736,11 +878,13 @@ proof fn lemma_replaced(b: Builder, d: Seq<nat>, i: int, fe: nat, block: nat, bo
             r.broken || {
                 &&& is_treed(r)
                 &&& listed_in(r) == listed_in(b)
-                &&& r.nodes.size <= b.nodes.size + listed_in(b)
+                &&& net(r) <= net(b) + listed_in(b)
+                &&& pays(b, r)
             }
         }),
 {
     let r = replace_formatting_element(b, fe, block, bookmark);
+    lemma_replace_broken(b, fe, block, bookmark);
     let new = b.nodes.at.len();
     let q = choose|q: int| i < q < b.open.len() && b.open[q] == block;
     assert(opened(b.nodes, b.open));
@@ -770,16 +914,7 @@ proof fn lemma_replaced(b: Builder, d: Seq<nat>, i: int, fe: nat, block: nat, bo
         assert(c.nodes.element(fe) == b.nodes.element(fe));
         lemma_new_entry(c, fe, new, bookmark);
         let i1 = entry_of(c.formatting, c.formatting.len(), fe)->Some_0;
-        let f = match bookmark {
-            None => Builder { formatting: c.formatting.update(i1 as int, Entry::Element(new)), ..c },
-            Some(x) => match entry_of(c.formatting, c.formatting.len(), x) {
-                None => c.fail(),
-                Some(k) => Builder {
-                    formatting: c.formatting.insert(k as int + 1, Entry::Element(new)),
-                    ..c
-                }.forget(fe),
-            },
-        };
+        let f = in_list(b, fe, bookmark);
         assert(r == after_block(f, new, fe, block));
         assert(!f.broken);
         assert(builder_with(f, g));
@@ -798,16 +933,62 @@ proof fn lemma_replaced(b: Builder, d: Seq<nat>, i: int, fe: nat, block: nat, bo
 }
 
 /// `replace_formatting_element`, from the stack on.
-spec fn after_block(f: Builder, new: nat, fe: nat, block: nat) -> Builder {
+pub open spec fn after_block(f: Builder, new: nat, fe: nat, block: nat) -> Builder {
     let b = f.close(fe);
     match open_at(b.open, b.open.len(), block) {
         None => b.fail(),
         Some(i) => Builder {
             open: b.open.insert(i as int + 1, new),
-            nodes: b.nodes.take_children(block, new).insert(new, Location { parent: block, before: None }),
-            ..b
-        },
+            nodes: b.nodes.take_children(block, new),
+            ..b.children_removed(block, 0, b.nodes.children(block).len())
+        }.insert_node(new, Location { parent: block, before: None }),
     }
+}
+
+/// The last of its steps, where `block` is at `k`.
+proof fn lemma_below(h: Builder, g: Seq<nat>, k: int, new: nat)
+    requires
+        builder_with(h, g),
+        0 <= k < h.open.len(),
+        !h.nodes.is_html(h.open[k], names(seq!["template"])),
+        new < h.nodes.at.len(),
+        !h.open.contains(new),
+        forall|x: int| 0 <= x < h.patches.len() ==> (#[trigger] h.patches[x]).target != new,
+        h.nodes.element(new) matches Some(e) && e.content is None,
+        h.nodes.at[new as int].parent is None,
+        h.nodes.at[new as int].children.len() == 0,
+    ensures
+        ({
+            let block = h.open[k];
+            let r = Builder {
+                open: h.open.insert(k + 1, new),
+                nodes: h.nodes.take_children(block, new),
+                ..h.children_removed(block, 0, h.nodes.children(block).len())
+            }.insert_node(new, Location { parent: block, before: None });
+            &&& is_treed(r)
+            &&& listed_in(r) == listed_in(h)
+            &&& net(r) == net(h)
+            &&& pays(h, r)
+        }),
+{
+    let block = h.open[k];
+    lemma_under_block(h, g, k, new);
+    let l = Location { parent: block, before: None };
+    let n = h.nodes.take_children(block, new);
+    let v = h.children_removed(block, 0, h.nodes.children(block).len());
+    crate::interp::copies::lemma_children_removed(h, block, 0, h.nodes.children(block).len());
+    let w = Builder { open: h.open.insert(k + 1, new), nodes: n, ..v };
+    let y = Builder { nodes: n.insert(new, l), ..w };
+    crate::interp::copies::lemma_insert_quiet(w, new, l);
+    lemma_insert_spread(w, new, l);
+    crate::interp::stack::lemma_take_children(h.nodes, block, new);
+    lemma_paid_moves(h.nodes, n);
+    crate::interp::stack::lemma_insert_node(n, new, l);
+    lemma_paid_moves(n, n.insert(new, l));
+    let r = w.insert_node(new, l);
+    let e = lemma_copied(y, r, spaced(g, new as int, block as int));
+    reveal(treed);
+    assert(tree_with(r.nodes, r.open, r.formatting, r.patches, e));
 }
 
 proof fn lemma_after_block(f: Builder, g: Seq<nat>, new: nat, fe: nat, block: nat)
@@ -820,17 +1001,31 @@ proof fn lemma_after_block(f: Builder, g: Seq<nat>, new: nat, fe: nat, block: na
         f.nodes.element(new) matches Some(e) && e.content is None,
         f.nodes.at[new as int].parent is None,
         f.nodes.at[new as int].children.len() == 0,
+        f.nodes.element(fe) matches Some(e) && unlike(e.name),
     ensures
         ({
             let r = after_block(f, new, fe, block);
             r.broken || {
                 &&& is_treed(r)
                 &&& listed_in(r) == listed_in(f)
-                &&& r.nodes.size == f.nodes.size
+                &&& net(r) == net(f)
+                &&& pays(f, r)
             }
         }),
 {
     let h = f.close(fe);
+    assert(h == (Builder { open: h.open, ..f }) && h.open == match open_at(f.open, f.open.len(), fe) {
+        Some(p) => f.open.remove(p as int),
+        None => f.open,
+    }) by {
+        let e = f.nodes.element(fe)->Some_0;
+        assert(names(seq!["option"]) =~= seq![str("option")]);
+        assert(names(seq!["select"]) =~= seq![str("select")]);
+        lemma_open_at(f.open, f.open.len(), fe);
+        if let Some(p) = open_at(f.open, f.open.len(), fe) {
+            crate::interp::copies::lemma_finish_other(Builder { open: f.open.remove(p as int), ..f }, fe);
+        }
+    }
     let r = after_block(f, new, fe, block);
     lemma_open_at(h.open, h.open.len(), block);
     lemma_open_at(f.open, f.open.len(), fe);
@@ -853,9 +1048,7 @@ proof fn lemma_after_block(f: Builder, g: Seq<nat>, new: nat, fe: nat, block: na
                 assert(h.open[x] == f.open[w(x)]);
             }
         }
-        lemma_under_block(h, g, k as int, new);
-        reveal(treed);
-        assert(tree_with(r.nodes, r.open, r.formatting, r.patches, spread(g, new as int, block as int)));
+        lemma_below(h, g, k as int, new);
     }
 }
 
@@ -906,7 +1099,8 @@ pub open spec fn grown_by(b: Builder, c: Builder, s: nat) -> bool {
     c.broken || {
         &&& is_treed(c)
         &&& listed_in(c) <= listed_in(b)
-        &&& c.nodes.size <= b.nodes.size + s
+        &&& net(c) <= net(b) + s
+        &&& pays(b, c)
     }
 }
 
@@ -952,10 +1146,11 @@ proof fn lemma_grown_round(b: Builder, i: nat, j: nat, fe: nat)
     assert(turning(s0, d, i as int, j as int, fe, block));
     let e = lemma_inner(s0, d, i as int, j, 0, fe, block, listed_in(b));
     let s = inner_loop(s0, j, 0, fe);
-    lemma_placed(s.b, e, i as int, s.last_node);
+    let g = lemma_placed(s.b, e, i as int, s.last_node);
     let c = place_last_node(s.b, s.last_node, b.open[i - 1]);
+    lemma_replace_broken(c, fe, block, s.bookmark);
     if !c.broken {
-        lemma_replaced(c, e, i as int, fe, block, s.bookmark);
+        lemma_replaced(c, g, i as int, fe, block, s.bookmark);
     }
 }
 
@@ -1005,7 +1200,8 @@ proof fn lemma_with_block(b: Builder, tag: Tag, fe: nat, i: nat, j: nat)
             &&& !r.broken
             &&& is_treed(r)
             &&& listed_in(r) <= listed_in(b)
-            &&& r.nodes.size <= b.nodes.size + 5 * listed_in(b)
+            &&& net(r) <= net(b) + 5 * listed_in(b)
+            &&& pays(b, r)
         }),
 {
     hide(inner_loop);

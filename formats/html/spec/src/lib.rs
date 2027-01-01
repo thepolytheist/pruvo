@@ -24,9 +24,11 @@
 //!    ([`quirks`]).
 //! 10. Patching, by which a `template` element replaces a part of the tree: [`marker`] finds the part, and
 //!     [`patch`] prepares and ends it.
-//! 11. The 21 insertion modes, one function each: [`head`], [`body`] with [`adoption`], [`table`],
+//! 11. [`select`]: which option of a `select` is chosen, and the copies of it that `selectedcontent` elements
+//!     are filled with.
+//! 12. The 21 insertion modes, one function each: [`head`], [`body`] with [`adoption`], [`table`],
 //!     [`template`] and [`after`]; and the rules for [`foreign`] content.
-//! 12. [`document`]: the step of the whole parser, and what it must return for any input.
+//! 13. [`document`]: the step of the whole parser, and what it must return for any input.
 //!
 //! [`interp`] holds only proofs about these definitions, so changing it cannot change what they say.
 
@@ -57,6 +59,7 @@ pub mod patch;
 pub mod quirks;
 pub mod reference;
 pub mod script;
+pub mod select;
 pub mod table;
 pub mod tag;
 pub mod template;
