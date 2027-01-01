@@ -27,7 +27,7 @@ profile check, and differential fuzzing; so have TOML and YAML, but no profile. 
 Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Verus ([decision
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
-CBOR is proposed as the sixth format ([scope](formats/cbor/docs/0001-scope.md)); it has no code yet.
+CBOR, the sixth format, has its spec, theorems and a proven checker, and deliberately no parser ([scope](formats/cbor/docs/0001-scope.md)).
 
 ## Layout
 
@@ -45,6 +45,7 @@ CBOR is proposed as the sixth format ([scope](formats/cbor/docs/0001-scope.md));
 | `formats/toml/spec/` (`pruvo-toml-spec`), `formats/toml/parser/` (`pruvo-toml`) | The same for TOML 1.1.0, with the table rule in `table.rs`; the parser is proven like JSON's ([record 0002](formats/toml/docs/0002-theorems.md)) | yes |
 | `formats/yaml/spec/` (`pruvo-yaml-spec`), `formats/yaml/parser/` (`pruvo-yaml`) | The same for YAML 1.2.2, whose grammar is written with `core`'s `context.rs` and says by itself which documents a text writes; the parser's proof goes step by step over the grammar (`run.rs`, [record 0002](formats/yaml/docs/0002-theorems.md)); its loader, `load::load`, gives the values ([record 0005](formats/yaml/docs/0005-values-theorems.md)) | yes |
 | `formats/html/spec/` (`pruvo-html-spec`), `formats/html/parser/` (`pruvo-html`) | HTML's tokenizer: the spec is a machine with one function per state, proven total, and the parser's states are proven to take its steps. The whole parser, `parse::parse`, gives the page's tree: its spec is proven total (`interp/whole.rs`) and the parser proven exact and bounded ([record 0004](formats/html/docs/0004-tree-theorems.md)) | yes |
+| `formats/cbor/spec/` (`pruvo-cbor-spec`) | The specification of CBOR, RFC 8949: items and the bytes they are written as, one case per major type (`item.rs`), reading and the rule broken first (`read.rs`), validity and the deterministic form. **Trusted.** Its checker, `interp::outcome`, runs the spec and is no parser for callers ([record 0002](formats/cbor/docs/0002-theorems.md)) | yes |
 | `formats/*/claims.json` | What is proven, trusted and limited, for programs ([decision 0034](docs/decisions/0034-claims-and-releases.md)); `docs/claims.schema.json` is its shape. `bricsen.json` beside it has what `scripts/block.py` adds for the Bricsen registry | checked by `scripts/claims.py` |
 | `formats/*/docs/`, `formats/*/ledger/` | Each format's records, traceability and ledger ([decision 0016](docs/decisions/0016-format-roadmap.md)). The shared ones are in `docs/`; an XML record keeps the number it had there | n/a |
 | `docs/` | Plan, method guide, the decision records that formats share (`docs/decisions/`), checks of outside parsers (`docs/parser-checks/`) | n/a |
@@ -114,8 +115,8 @@ Enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`
 The spec is a security boundary. Treat every change to it as one. The top-level modules of
 `core/src/` (`grammar.rs`, `utf8.rs`, `context.rs`, `machine.rs`) are part of the formats' specs,
 so these rules cover them too; `core/src/interp/` is held to the rules for `interp/`. They are
-written for XML. The other formats follow them with their standard in place of the W3C text, and
-without checkers. Paths here (`spec/`, `parser/`, `ledger/`, `docs/traceability.md`) are in the format's
+written for XML. The other formats follow them with their standard in place of the W3C text, and,
+except CBOR, without checkers. Paths here (`spec/`, `parser/`, `ledger/`, `docs/traceability.md`) are in the format's
 directory, `formats/<format>/`.
 
 - One `spec fn` per numbered W3C production, named after it: `p_char`, `p_element`,

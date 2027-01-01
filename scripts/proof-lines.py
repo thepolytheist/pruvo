@@ -33,6 +33,8 @@ PARTS = [
     ("HTML spec, trusted", ["formats/html/spec/src/*.rs"]),
     ("HTML spec, interp", ["formats/html/spec/src/interp/**/*.rs"]),
     ("HTML parser", ["formats/html/parser/src/**/*.rs"]),
+    ("CBOR spec, trusted", ["formats/cbor/spec/src/*.rs"]),
+    ("CBOR spec, interp", ["formats/cbor/spec/src/interp/**/*.rs"]),
 ]
 ITEM = re.compile(
     r"^( *)(?:(?:pub(?:\([a-z]+\))?|open|closed|broadcast|uninterp|#\[[^\]]*\])\s+)*(spec|proof)(?:\(checked\))?\s+fn\b",
