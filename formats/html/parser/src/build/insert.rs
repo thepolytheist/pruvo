@@ -207,7 +207,7 @@ impl Bld {
             roomy(*final(self)),
             final(self).unit() == old(self).unit() + data_size(data_view(data)),
             final(self).ops == old(self).ops,
-            c@ <= data_size(data_view(data)) + 2,
+            c@ <= data_size(data_view(data)) + 4,
     {
         proof {
             lemma_marked_new(self.nodes.v(), data_view(data), self.markers@, marker);
@@ -220,7 +220,7 @@ impl Bld {
         proof {
             Bld::lemma_grown(*old(self), *self, 1);
         }
-        Ghost(c@ + 1)
+        Ghost(c@ + 3)
     }
 
     /// A new element, without its errors.

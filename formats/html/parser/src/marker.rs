@@ -55,7 +55,7 @@ fn after_space(d: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
         r.0 as nat == skip_space(d@, i as nat),
         i <= r.0,
         i <= d@.len() ==> r.0 <= d@.len(),
-        r.1@ <= r.0 - i + 1,
+        r.1@ <= 2 * (r.0 - i) + 2,
 {
     let mut j = i;
     while j < d.len() && is_xml_space(d[j])
@@ -67,7 +67,7 @@ fn after_space(d: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     {
         j += 1;
     }
-    (j, Ghost((j - i + 1) as nat))
+    (j, Ghost((2 * (j - i) + 2) as nat))
 }
 
 /// The spec's `name_end`.
@@ -77,7 +77,7 @@ fn after_name(d: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     ensures
         r.0 as nat == name_end(d@, i as nat),
         i <= r.0 <= d@.len(),
-        r.1@ <= r.0 - i + 1,
+        r.1@ <= 2 * (r.0 - i) + 2,
 {
     let mut j = i;
     while j < d.len() && is_name_char(d[j])
@@ -88,7 +88,7 @@ fn after_name(d: &[u32], i: usize) -> (r: (usize, Ghost<nat>))
     {
         j += 1;
     }
-    (j, Ghost((j - i + 1) as nat))
+    (j, Ghost((2 * (j - i) + 2) as nat))
 }
 
 /// The spec's `find`.
@@ -168,7 +168,7 @@ fn read_character(s: &[u32], i: usize, hex: bool) -> (r: (Option<u32>, Ghost<nat
         i <= s@.len(),
     ensures
         r.0 == character(s@.subrange(i as int, s@.len() as int), if hex { 16 } else { 10 }),
-        r.1@ <= s@.len() - i + 1,
+        r.1@ <= 2 * (s@.len() - i) + 2,
 {
     let ghost t = s@.subrange(i as int, s@.len() as int);
     let ghost base: int = if hex { 16 } else { 10 };
@@ -192,7 +192,7 @@ fn read_character(s: &[u32], i: usize, hex: bool) -> (r: (Option<u32>, Ghost<nat
         }
         match d {
             None => {
-                return (None, Ghost((j - i + 1) as nat));
+                return (None, Ghost((2 * (j - i) + 2) as nat));
             },
             Some(x) => {
                 assert(v * b <= 0x10FFFF * 16) by (nonlinear_arith)
@@ -202,16 +202,16 @@ fn read_character(s: &[u32], i: usize, hex: bool) -> (r: (Option<u32>, Ghost<nat
                 ;
                 v = v * b + x;
                 if v > 0x10FFFF {
-                    return (None, Ghost((j - i + 1) as nat));
+                    return (None, Ghost((2 * (j - i) + 2) as nat));
                 }
             },
         }
         j += 1;
     }
     if s.len() > i && is_xml_char(v) {
-        (Some(v), Ghost((j - i + 1) as nat))
+        (Some(v), Ghost((2 * (j - i) + 2) as nat))
     } else {
-        (None, Ghost((j - i + 1) as nat))
+        (None, Ghost((2 * (j - i) + 2) as nat))
     }
 }
 
@@ -219,7 +219,7 @@ fn read_character(s: &[u32], i: usize, hex: bool) -> (r: (Option<u32>, Ghost<nat
 fn read_reference(s: &[u32]) -> (r: (Option<u32>, Ghost<nat>))
     ensures
         r.0 == reference(s@),
-        r.1@ <= s@.len() + 30,
+        r.1@ <= 2 * s@.len() + 30,
 {
     proof {
         reveal_strlit("amp");
@@ -287,17 +287,17 @@ fn replace(v: &[u32]) -> (r: (Option<Vec<u32>>, Ghost<nat>))
             let j = match j {
                 Some(j) => j,
                 None => {
-                    return (None, Ghost(cost + a));
+                    return (None, Ghost(cost + a + 1));
                 },
             };
             if j <= i {
-                return (None, Ghost(cost + a));
+                return (None, Ghost(cost + a + 1));
             }
             let (x, Ghost(b)) = read_reference(slice_subrange(v, i + 1, j));
             match x {
                 Some(x) => out.push(x),
                 None => {
-                    return (None, Ghost(cost + a + b));
+                    return (None, Ghost(cost + a + b + 1));
                 },
             }
             proof {
@@ -306,11 +306,11 @@ fn replace(v: &[u32]) -> (r: (Option<Vec<u32>>, Ghost<nat>))
             i = j + 1;
         } else {
             if c == 0x3C || !is_xml_char(c) {
-                return (None, Ghost(cost));
+                return (None, Ghost(cost + 2));
             }
             out.push(c);
             proof {
-                cost = cost + 2;
+                cost = cost + 3;
             }
             i += 1;
         }
@@ -353,26 +353,26 @@ fn read_attribute(d: &[u32], i: usize) -> (r: (Option<(PseudoAttributeX, usize)>
     let (e, Ghost(c1)) = after_name(d, i);
     let (equals, Ghost(c2)) = after_space(d, e);
     if equals >= d.len() || d[equals] != 0x3D {
-        return (None, Ghost(c1 + c2));
+        return (None, Ghost(1 + c1 + c2));
     }
     let (open, Ghost(c3)) = after_space(d, equals + 1);
     if open >= d.len() || (d[open] != 0x22 && d[open] != 0x27) {
-        return (None, Ghost(c1 + c2 + c3));
+        return (None, Ghost(1 + c1 + c2 + c3));
     }
     let (close, Ghost(c4)) = find_from(d, open + 1, d[open]);
     let close = match close {
         Some(x) => x,
         None => {
-            return (None, Ghost(c1 + c2 + c3 + c4));
+            return (None, Ghost(1 + c1 + c2 + c3 + c4));
         },
     };
     let (value, Ghost(c5)) = replace(slice_subrange(d, open + 1, close));
     match value {
         Some(value) => {
             let (name, Ghost(c6)) = crate::words::copy(slice_subrange(d, i, e));
-            (Some((PseudoAttributeX { name, value }, close + 1)), Ghost(c1 + c2 + c3 + c4 + c5 + c6))
+            (Some((PseudoAttributeX { name, value }, close + 1)), Ghost(1 + c1 + c2 + c3 + c4 + c5 + c6))
         },
-        None => (None, Ghost(c1 + c2 + c3 + c4 + c5)),
+        None => (None, Ghost(1 + c1 + c2 + c3 + c4 + c5)),
     }
 }
 
@@ -466,18 +466,18 @@ pub fn find_name(d: &[u32]) -> (r: (Option<Vec<u32>>, Ghost<nat>))
         }
         if start >= d.len() {
             proof {
-                cost = cost + c1;
+                cost = cost + c1 + 1;
             }
             break;
         }
         if start == i && i > 0 {
-            return (None, Ghost(cost + c1));
+            return (None, Ghost(cost + c1 + 1));
         }
         let (x, Ghost(c2)) = read_attribute(d, start);
         let (x, end) = match x {
             Some(x) => x,
             None => {
-                return (None, Ghost(cost + c1 + c2));
+                return (None, Ghost(cost + c1 + c2 + 1));
             },
         };
         let (there, Ghost(c3)) = find_among(&a, &x.name);
@@ -501,7 +501,7 @@ pub fn find_name(d: &[u32]) -> (r: (Option<Vec<u32>>, Ghost<nat>))
             ;
         }
         if there.is_some() {
-            return (None, Ghost(cost + c1 + c2 + c3));
+            return (None, Ghost(cost + c1 + c2 + c3 + 1));
         }
         proof {
             assert(pseudos_view(a@.push(x)) =~= pseudos_view(a@).push(pseudo_view(x)));

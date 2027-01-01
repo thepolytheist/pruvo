@@ -411,7 +411,7 @@ impl Bld {
                     None => forall|t: nat| (#[trigger] prepare_patch(v, t, scope, name@)) is None,
                 }
             }),
-            r.1@ <= 2030 * self.unit() + 11000,
+            r.1@ <= 2040 * self.unit() + 11000,
     {
         let ghost v = self.v();
         let ghost n = v.nodes.at.len();

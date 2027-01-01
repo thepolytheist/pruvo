@@ -212,7 +212,7 @@ pub fn find_wanted(n: &NodesX, m: &Vec<MarkerX>, name: &[u32]) -> (r: (Option<Ve
                 i < w@.len() ==> #[trigger] w@[i as int] == n.v().is_marker(i, name@),
             None => forall|i: nat| !(#[trigger] n.v().is_marker(i, name@)),
         },
-        r.1@ <= 3 * n.v().size + n.at@.len() + 3,
+        r.1@ <= 4 * n.v().size + 2 * n.at@.len() + 3,
 {
     let ghost v = n.v();
     let ghost mut cost: nat = 1;
@@ -225,13 +225,13 @@ pub fn find_wanted(n: &NodesX, m: &Vec<MarkerX>, name: &[u32]) -> (r: (Option<Ve
     while k < m.len()
         invariant_except_break
             forall|j: int| 0 <= j < k ==> (#[trigger] m@[j]).name@ != name@,
-            cost <= names_size(m@.take(k as int)) + 1,
+            cost <= 2 * names_size(m@.take(k as int)) + 1,
             names_size(m@.take(k as int)) <= s,
         invariant
             k <= m@.len(),
             s == names_size(m@),
         ensures
-            cost <= s + 1,
+            cost <= 2 * s + 1,
             k == m@.len() ==> forall|j: int| 0 <= j < k ==> (#[trigger] m@[j]).name@ != name@,
         decreases m@.len() - k,
     {
@@ -242,12 +242,12 @@ pub fn find_wanted(n: &NodesX, m: &Vec<MarkerX>, name: &[u32]) -> (r: (Option<Ve
         let (b, Ghost(c)) = same(&m[k].name, name);
         if b {
             proof {
-                cost = cost + c;
+                cost = cost + c + 1;
             }
             break;
         }
         proof {
-            cost = cost + c;
+            cost = cost + c + 1;
         }
         k += 1;
     }
@@ -275,7 +275,7 @@ pub fn find_wanted(n: &NodesX, m: &Vec<MarkerX>, name: &[u32]) -> (r: (Option<Ve
         i += 1;
     }
     let mut k: usize = 0;
-    let ghost first: nat = cost + size as nat;
+    let ghost first: nat = cost + 2 * (size as nat);
     proof {
         cost = first;
         lemma_names_size(m@, 0);
@@ -579,7 +579,7 @@ impl NodesX {
                     assert(f@ =~= h);
                 }
                 lemma_taken(v, g, f@, x as nat);
-                cost = cost + 1;
+                cost = cost + 2;
             }
             if x < self.at.len() && wanted[x] {
                 assert(wanted@[(x as nat) as int]);
