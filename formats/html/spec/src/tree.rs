@@ -258,18 +258,6 @@ impl Nodes {
         })
     }
 
-    /// One of the first `n` nodes is a processing instruction `<?marker …>` or `<?start …>`.
-    pub open spec fn has_marker(self, n: nat) -> bool
-        decreases n,
-    {
-        n != 0 && n <= self.at.len() && (match self.at[n - 1].data {
-            NodeData::ProcessingInstruction { target, .. } => target == str("marker") || target == str(
-                "start",
-            ),
-            _ => false,
-        } || self.has_marker((n - 1) as nat))
-    }
-
     // Changing.
 
     /// The node `id` becomes `n`.

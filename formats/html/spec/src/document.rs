@@ -78,7 +78,7 @@ pub open spec fn for_html(b: Builder, t: Token) -> bool {
         None => true,
         Some(e) => {
             // "If the adjusted current node's parser namespace is the HTML namespace"
-            e.namespace == Namespace::Html || match t {
+            b.current_namespace() == Some(Namespace::Html) || match t {
                 Token::StartTag(tag) => {
                     // "… a MathML text integration point and the token is a start tag whose tag name is
                     // neither "mglyph" nor "malignmark""
@@ -113,8 +113,8 @@ pub open spec fn dispatch(b: Builder, t: Token) -> Builder {
 /// "There is an adjusted current node and its parser namespace is not the HTML namespace" (§13.2.5.42):
 /// what the tokenizer has to know.
 pub open spec fn tell_tokenizer(b: Builder) -> Builder {
-    let foreign = match b.adjusted_current() {
-        Some(e) => e.namespace != Namespace::Html,
+    let foreign = match b.current_namespace() {
+        Some(ns) => ns != Namespace::Html,
         None => false,
     };
     Builder { tokenizer: Tokenizer { foreign, ..b.tokenizer }, ..b }
@@ -261,6 +261,7 @@ pub open spec fn document_start(scripting: bool) -> Builder {
         mode: Mode::Initial,
         original_mode: Mode::Initial,
         template_modes: Seq::empty(),
+        patches: Seq::empty(),
         head: None,
         form: Form::Null,
         frameset_ok: true,

@@ -31,10 +31,8 @@ use crate::quirks::same_ignoring_case;
 use crate::tokenizer::{State, Tag};
 use crate::tokenizer::{Token, Tokenizer};
 #[cfg(verus_only)]
-use crate::tree::{
-    AttributeNamespace, Location, Namespace, NodeAttribute, NodeData, html_in, names, value,
-};
-use crate::tree::{Element, Nodes};
+use crate::tree::{AttributeNamespace, Location, NodeAttribute, NodeData, html_in, names, value};
+use crate::tree::{Element, Namespace, Nodes};
 use crate::tree_errors::TreeError;
 #[cfg(verus_only)]
 use crate::tree_errors::{Kind, Place};
@@ -78,6 +76,20 @@ pub enum Entry {
     Element(nat),
 }
 
+/// What patching adds to an open `template` element with a `for` attribute (§4.12.3).
+pub struct Patch {
+    /// The `template` element.
+    pub template: nat,
+    /// Its "insertion target": what is parsed into the template goes there.
+    pub target: nat,
+    /// Its "insertion start marker".
+    pub start: nat,
+    /// Its "insertion end marker".
+    pub end: Option<nat>,
+    /// Its "template content namespace".
+    pub namespace: Namespace,
+}
+
 /// The form element pointer (§13.2.4.4).
 pub enum Form {
     Null,
@@ -108,6 +120,9 @@ pub struct Builder {
     pub original_mode: Mode,
     /// The stack of template insertion modes.
     pub template_modes: Seq<Mode>,
+    /// The templates that patch the tree, until their end tags. Every other `template` element has no
+    /// insertion target, and its template content namespace is the HTML namespace.
+    pub patches: Seq<Patch>,
     /// The head element pointer.
     pub head: Option<nat>,
     pub form: Form,
@@ -266,6 +281,19 @@ pub open spec fn open_at(s: Seq<nat>, n: nat, x: nat) -> Option<nat>
     }
 }
 
+/// The last of the first `n` of `s` that is for the template `id`.
+pub open spec fn patch_of(s: Seq<Patch>, n: nat, id: nat) -> Option<Patch>
+    decreases n,
+{
+    if n == 0 || n > s.len() {
+        None
+    } else if s[n - 1].template == id {
+        Some(s[n - 1])
+    } else {
+        patch_of(s, (n - 1) as nat, id)
+    }
+}
+
 /// A start tag token without attributes.
 pub open spec fn bare(name: &'static str) -> Tag {
     Tag { name: str(name), self_closing: false, attributes: Seq::empty() }
@@ -381,6 +409,31 @@ impl Builder {
             self.nodes.element(self.open.last())
         } else {
             None
+        }
+    }
+
+    /// How the node `id` patches the tree, if it is a `template` element that does.
+    pub open spec fn patch(self, id: nat) -> Option<Patch> {
+        if self.nodes.is_html(id, names(seq!["template"])) {
+            patch_of(self.patches, self.patches.len(), id)
+        } else {
+            None
+        }
+    }
+
+    /// The "parser namespace" (§13.2.4.2) of the adjusted current node: for a template, its template
+    /// content namespace.
+    pub open spec fn current_namespace(self) -> Option<Namespace> {
+        match self.adjusted_current() {
+            Some(e) => if self.context is Some && self.open.len() == 1 {
+                Some(e.namespace)
+            } else {
+                match self.patch(self.open.last()) {
+                    Some(p) => Some(p.namespace),
+                    None => Some(e.namespace),
+                }
+            },
+            None => None,
         }
     }
 
@@ -697,11 +750,24 @@ impl Builder {
         }
     }
 
-    /// The last steps of the same algorithm: what goes into a `template` element goes into its contents.
+    /// The last steps of the same algorithm: what goes into a `template` element goes into its contents, or,
+    /// if it patches the tree, before its end marker, or to the end of its insertion target if it has no end
+    /// marker, or none there any more.
     pub open spec fn inside_of(self, target: nat, before: Option<nat>) -> Option<Location> {
         if self.nodes.is_html(target, names(seq!["template"])) {
-            match self.nodes.element(target) {
-                Some(Element { content: Some(c), .. }) => Some(Location { parent: c, before: None }),
+            match (self.patch(target), self.nodes.element(target)) {
+                (Some(p), _) => Some(
+                    Location {
+                        parent: p.target,
+                        before: match p.end {
+                            Some(end) if self.nodes.parent(end) == Some(p.target) => Some(end),
+                            _ => None,
+                        },
+                    },
+                ),
+                (None, Some(Element { content: Some(c), .. })) => Some(
+                    Location { parent: c, before: None },
+                ),
                 _ => None,
             }
         } else {

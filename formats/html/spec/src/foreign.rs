@@ -66,18 +66,33 @@ pub open spec fn pop_foreign(b: Builder) -> Builder
     }
 }
 
-/// The tags of HTML that end foreign content.
+/// The current node "is a template element whose template content namespace is not the HTML namespace".
+pub open spec fn at_foreign_template(b: Builder) -> bool {
+    b.open.len() > 0 && match b.patch(b.open.last()) {
+        Some(p) => p.namespace != Namespace::Html,
+        None => false,
+    }
+}
+
+/// The tags of HTML that end foreign content. If the target is such a template, "then ignore the token and
+/// return".
 pub open spec fn break_out(b: Builder, t: Token) -> Builder {
-    by_mode(pop_foreign(b.unexpected_in_foreign(t)), t)
+    let b = b.unexpected_in_foreign(t);
+    let c = pop_foreign(b);
+    if at_foreign_template(c) {
+        b
+    } else {
+        by_mode(c, t)
+    }
 }
 
 /// Any other start tag.
 pub open spec fn foreign_start_tag(b: Builder, tag: Tag) -> Builder {
-    match b.adjusted_current() {
+    match b.current_namespace() {
         // A self-closing SVG `script` is popped like any other element, since no script runs.
-        Some(e) => b.insert_foreign(
-            e.namespace,
-            if e.namespace == Namespace::Svg {
+        Some(ns) => b.insert_foreign(
+            ns,
+            if ns == Namespace::Svg {
                 svg_element(tag.name)
             } else {
                 tag.name
