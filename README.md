@@ -90,7 +90,7 @@ pruvo-xmllint --noout doc.xml    # only checks it; a rejection names the rule it
 
 ## Use a parser in Rust
 
-The JSON, TOML, YAML and XML parsers have [releases](https://github.com/thepolytheist/pruvo/releases), all of them
+The JSON, TOML, YAML, XML and HTML parsers have [releases](https://github.com/thepolytheist/pruvo/releases), all of them
 pre-releases. Pin one by its tag, `<format>-v<version>`:
 
 ```toml
