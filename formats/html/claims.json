@@ -897,7 +897,7 @@
     {
       "id": "selectedcontent-is-filled",
       "kind": "behavior",
-      "text": "A selectedcontent in a select holds a copy of the chosen option, or of every option with multiple, as the standard says. Browsers with its older rules give other copies for some pages (ledger 0047)."
+      "text": "A selectedcontent in a select gets a copy of the chosen option, or of every option with multiple, at the moments the standard says. In a fragment (innerHTML) fewer of them count, so one that comes after the chosen option stays empty there, where a page fills it. Browsers with its older rules give other copies for some pages (ledger 0047)."
     },
     {
       "id": "nothing-is-rejected",

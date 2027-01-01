@@ -293,7 +293,7 @@ impl SelectsX {
     }
 
     /// The flags of a new node.
-    pub fn grow(&mut self, selected: bool)
+    pub fn grow(&mut self, selected: bool) -> (c: Ghost<nat>)
         requires
             exists|n: nat| old(self).inv(n),
         ensures
@@ -307,6 +307,7 @@ impl SelectsX {
                 ..old(self).v()
             }),
             final(self).queue == old(self).queue,
+            c@ == 3,
     {
         let ghost n = self.selected@.len();
         self.selected.push(selected);
@@ -324,6 +325,7 @@ impl SelectsX {
                 }
             }
         }
+        Ghost(3)
     }
 
     /// "The selectedness setting algorithm": the spec's `settled`. The result says whether that changed anything.

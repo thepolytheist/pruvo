@@ -830,8 +830,8 @@ impl NodesX {
             ),
             forall|i: int| 0 <= i < r.0@.len() ==> #[trigger] r.0@[i] < self.at@.len(),
             r.0@.no_duplicates(),
-            r.1@ <= 4 * all_in(self.v(), seq![x as nat]).len() + 8,
-            r.1@ <= 4 * r.0@.len() + 8,
+            r.1@ <= 5 * all_in(self.v(), seq![x as nat]).len() + 9,
+            r.1@ <= 5 * r.0@.len() + 9,
             r.0@.len() <= all_in(self.v(), seq![x as nat]).len(),
     {
         let ghost v = self.v();
@@ -914,7 +914,8 @@ impl NodesX {
             }
             w.lemma_lengths();
         }
-        (out, Ghost((w.cost() + out@.len() + 1) as nat))
+        // For each node a turn of the loop and its place in the result; and the last turn.
+        (out, Ghost((w.cost() + 2 * out@.len() + 2) as nat))
     }
 
     /// The options of `select`: the spec's `options`.
@@ -995,7 +996,7 @@ impl NodesX {
                         assert(rule(p, t));
                         lemma_from_parent(v, m, y as nat, p);
                         lemma_sum_push(v.at, met, y as nat);
-                        cost = cost + c1 + c2 + c3 + 1;
+                        cost = cost + c1 + c2 + c3 + 2;
                         assert forall|i: int| 0 <= i < o.len() implies w.met().contains(#[trigger] o[i] as nat) && o[i] != y by {
                             let j = met.index_of(o[i] as nat);
                             assert(w.met()[j] == o[i] as nat);
@@ -1051,7 +1052,7 @@ impl NodesX {
             w.lemma_bounds();
             lemma_total_sized(v);
         }
-        (OptionsFound { all: out, enabled: first }, Ghost((cost + w.cost() + 1) as nat))
+        (OptionsFound { all: out, enabled: first }, Ghost((cost + w.cost() + 2) as nat))
     }
 
     /// What a walk for the options of `id` knows of it at the start.
@@ -1191,7 +1192,8 @@ impl NodesX {
             w.lemma_lengths();
             w.lemma_bounds();
         }
-        (out, Ghost((c0 + 6004 * w.met().len() + w.cost()) as nat))
+        // For each node three names, a turn of the loop and its place in the result; and the last turn.
+        (out, Ghost((c0 + 6004 * w.met().len() + w.cost() + 2) as nat))
     }
 
     /// The spec's `reflected`, for whether it is disabled, where `near` says that there is a nearest `select`.

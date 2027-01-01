@@ -43,7 +43,7 @@ change that alters a tree or an error.
 |---|---|---|
 | Standard | §13.2.5, with the input stream of §13.2.3.5 and the character references | §13.2.4 and §13.2.6, §13.4 |
 | Gives | The tokens and their errors, from a given starting state | The document, or the fragment that `innerHTML` would give, with its errors |
-| Size of the result | Linear in the input | Quadratic in the worst case (section 5) |
+| Size of the result | Linear in the input | Quadratic in the worst case, and the copies of `<selectedcontent>` (section 5) |
 | Tests | html5lib-tests: 7,046 runs | Web Platform Tests: 3,904 runs |
 
 Tokens come first because they are the smaller half, can be tested alone, and are where the new algorithm
@@ -91,8 +91,11 @@ insertion mode and case. The standard gives errors no position, so the theorem s
 200 different `<b>` tags and then 200 paragraphs, 2,493 bytes, give 40,605 nodes. The standard requires this.
 Hence the limit on the size of the tree: a caller that sets it has a bound on memory.
 
-In the trial, work grew with the square of the length on every bad case tried. The bound to prove is
-expected to be quadratic too. Its exact form is fixed with the theorem statements.
+In the trial, work grew with the square of the length on every bad case tried. That was before
+`<selectedcontent>` was added, whose copies can double the tree again and again
+([record 0006](0006-patch-and-select-scope.md), section 5). The bounds that are proven count the size of these
+copies, and for the work also the size of the tree and how often the steps for `<select>` run
+([record 0004](0004-tree-theorems.md), amendment). Only the limit on the size cuts them for every page.
 
 ### 6. The specification and what is proven
 
@@ -124,7 +127,7 @@ builder is written by hand from the text.
 |---|---|---|---|
 | html5lib-tests, tokens | 7,046 | 7,046 | |
 | The same, error names in order | 7,046 | 7,045 | One input with two errors at one character. The suite puts the input stream's error first, and so will the spec |
-| Web Platform Tests, trees | 3,904 | 3,890 | 6 need a script to run; 8 fill a `<selectedcontent>`, and agree since that was added |
+| Web Platform Tests, trees | 3,904 | 3,890 | 6 need a script to run; 8 fill a `<selectedcontent>`. These 8 agree since that was added, so 3,898 do now |
 
 The Web Platform Tests list errors, but informally: the number of errors differs in 869 of the 3,890 runs. So the
 tree builder's error IDs rest on review and proof, and not on a suite.

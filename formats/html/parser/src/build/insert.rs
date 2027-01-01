@@ -146,7 +146,7 @@ proof fn lemma_new_size(b: Builder, ns: Namespace, name: Seq<u32>, a: Seq<NodeAt
 
 impl Bld {
     /// The flags of new nodes, where `selected` is the first one's.
-    pub(super) fn flag_new(&mut self, k: usize, selected: bool)
+    pub(super) fn flag_new(&mut self, k: usize, selected: bool) -> (c: Ghost<nat>)
         requires
             1 <= k <= 2,
             exists|n: nat| old(self).selects.inv(n),
@@ -171,10 +171,12 @@ impl Bld {
                 },
                 ..old(self).selects.v()
             }),
+            c@ == 5 * k,
     {
         self.opened.push(false);
         self.listed.push(false);
-        self.selects.grow(selected);
+        let Ghost(c) = self.selects.grow(selected);
+        let ghost mut cost: nat = c + 2;
         if k == 2 {
             self.opened.push(false);
             self.listed.push(false);
@@ -182,11 +184,15 @@ impl Bld {
                 let n = choose|n: nat| old(self).selects.inv(n);
                 assert(self.selects.inv(n + 1));
             }
-            self.selects.grow(false);
+            let Ghost(d) = self.selects.grow(false);
+            proof {
+                cost = cost + d + 2;
+            }
         }
         let _ = (self.opened.len(), self.listed.len());
         assert(self.opened@ =~= old(self).opened@ + Seq::new(k as nat, |i: int| false));
         assert(self.listed@ =~= old(self).listed@ + Seq::new(k as nat, |i: int| false));
+        Ghost(cost)
     }
 
     /// The tree changed, and what goes with it, and `k` nodes are new.
@@ -356,7 +362,7 @@ impl Bld {
             roomy(*final(self)),
             final(self).unit() == old(self).unit() + data_size(data_view(data)),
             final(self).ops == old(self).ops,
-            c@ <= data_size(data_view(data)) + 4,
+            c@ <= data_size(data_view(data)) + 9,
     {
         proof {
             lemma_marked_new(self.nodes.v(), data_view(data), self.markers@, marker);
@@ -365,7 +371,7 @@ impl Bld {
         let ghost d = data_view(data);
         let c = self.nodes.create(data);
         assert(self.selects.inv(n));
-        self.flag_new(1, false);
+        let Ghost(f) = self.flag_new(1, false);
         if let Some(x) = marker {
             self.markers.push(x);
         }
@@ -381,7 +387,7 @@ impl Bld {
             }
             Bld::lemma_grown(*old(self), *self, 1);
         }
-        Ghost(c@ + 3)
+        Ghost(c@ + f + 3)
     }
 
     /// A new element, without its errors. `selected` says that it is an `option` that starts selected.
@@ -427,7 +433,7 @@ impl Bld {
             final(self).unit() - old(self).unit() == final(self).v().nodes.size - old(self).v().nodes.size,
             final(self).v().nodes.at.len() > old(self).v().nodes.at.len(),
             final(self).selects.turns == old(self).selects.turns,
-            c@ <= element_size(x.name@, attributes_view(x.attributes@)) + 4,
+            c@ <= element_size(x.name@, attributes_view(x.attributes@)) + 14,
     {
         let ghost v = self.nodes.v();
         let ghost id = v.at.len();
@@ -452,7 +458,7 @@ impl Bld {
             self.nodes.create(NodeDataX::Element(x))
         };
         assert(self.selects.inv(n));
-        self.flag_new(k, selected);
+        let Ghost(f) = self.flag_new(k, selected);
         proof {
             let d = NodeData::Element(e);
             let f = NodeData::Fragment { host: id };
@@ -472,7 +478,7 @@ impl Bld {
             lemma_create_sized(v, d);
             Bld::lemma_grown(*old(self), *self, k as nat);
         }
-        Ghost(c + 1)
+        Ghost(c + f + 1)
     }
 
     /// An error, without counting its step.

@@ -94,7 +94,8 @@ by the pages in `parser/tests/patches.tsv`, and was compared with the trial scri
 
 As for the tokenizers, `trees.py` accepts a difference only for a reason in the ledger. It takes one entry's cause out
 of the text, and the parser that the entry names must then agree. If no entry is enough alone, it takes them
-out one after the other.
+out one after the other. Entry 0048's fix is only for fragments, and the trees must be the same before it but for what is
+in a `<selectedcontent>`.
 
 ## Campaigns
 

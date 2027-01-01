@@ -1,5 +1,6 @@
-//! The bounds on the tree, over the whole run of the parser: it is a tree, and its size is at most quadratic
-//! in the input (`formats/html/docs/0004-tree-theorems.md`, section 7).
+//! The bounds on the tree, over the whole run of the parser: it is a tree, within the caller's limit on its size,
+//! and its size but for what was copied into `selectedcontent` elements is at most quadratic in the input
+//! (`formats/html/docs/0004-tree-theorems.md`, section 7 and the amendment of 2027-01-01).
 //!
 //! [`super::weights`] bounds the tokens, [`super::modes`] how often one is handed on, and
 //! [`super::grown_rest`] what the tree builder makes of one. Here they are added up: [`calls`] is how many

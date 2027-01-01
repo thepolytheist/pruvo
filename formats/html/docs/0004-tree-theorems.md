@@ -80,16 +80,17 @@ spec outcome a result is.
 
 ### 5. The statements
 
-They are in `formats/html/parser/src/tree_theorems.rs`.
+They are in `formats/html/parser/src/tree_theorems.rs`. T4a's size and T4b are shown as they were first stated. The amendment of
+2027-01-01 below has them as they are now.
 
 | # | Statement | Form |
 |---|---|---|
 | T1 to T3 | Memory safety, no panics, termination | Crate checks (`scripts/check-parser.sh`) and Verus |
 | | The spec is total | `parse_total`: every input has an outcome. Proven here |
 | | A tree is a tree | `trees_ok`: children and parents agree, each node has one place at most, no node is inside itself, and every name has a node |
-| T4a | Bounded trees | `t4a_size`: a tree is within the caller's limit, and at most `TREE_SIZE_C * (n + 1)^2` for `n` characters or bytes |
+| T4a (amended below) | Bounded trees | `t4a_size`: a tree is within the caller's limit, and at most `TREE_SIZE_C * (n + 1)^2` for `n` characters or bytes |
 | T4a | Limits only stop | `t4a_monotone`: a tree within some limits is the same within larger ones |
-| T4b | Bounded work | `parse_work`: at most `PARSE_WORK_C * (n + 1) * (n + s + 1)` steps, where `s` is the size that the tree reached |
+| T4b (amended below) | Bounded work | `parse_work`: at most `PARSE_WORK_C * (n + 1) * (n + s + 1)` steps, where `s` is the size that the tree reached |
 | T5 | Soundness | `parse_sound`: a tree that is given is the spec's, with its errors |
 | T6 | Completeness | `parse_complete`: the converse |
 | T7 | Exact agreement | `parse_exact`: the outcome is the spec's |

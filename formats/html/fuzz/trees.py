@@ -119,6 +119,24 @@ def text(pattern, new):
     return lambda start, x: (start, re.sub(pattern, new, x))
 
 
+def in_fragment(pattern, fix):
+    """Only for a fragment whose text has the pattern."""
+    return lambda start, x: fix(start, x) if not start.startswith("tree - ") and re.search(pattern, x) else (start, x)
+
+
+def without_copies(answer):
+    """The lines of an answer's tree, but for what is in a <selectedcontent>."""
+    tree = answer.partition(" ")[0]
+    lines, inside = [], None
+    for line in bytes.fromhex(tree).split(b"\n| ") if tree != "crash" else [answer]:
+        depth = len(line) - len(line.lstrip(b" ")) if lines else 0
+        if inside is not None and depth > inside:
+            continue
+        inside = depth if line.strip(b" |") == b"<selectedcontent>" else None
+        lines.append(line)
+    return lines
+
+
 # The entry, the parsers it is about, and what takes its cause out of the case. The entry explains a
 # difference only if, once it has, they agree.
 LEDGER = [
@@ -158,11 +176,14 @@ LEDGER = [
     ("0038", ("validator.nu",), without("math|svg", "x-y")),
     ("0032", ("validator.nu",), text(r"(?<=>)[^<]*", lambda m: re.sub(r"[ \t\n\f\r]", "", m[0]))),
     ("0046", ("html5ever", "validator.nu", "parse5"), without("selectedcontent", "x-y")),
-    ("0048", ("lexbor",), lambda start, x: (start, x + "</option></select>")),
+    ("0048", ("lexbor",), in_fragment(r"(?i)<selectedcontent", lambda start, x: (start, x + "</option></select>"))),
     ("0047", ("lexbor",), text(r"(?is)<selectedcontent(?=.*<selectedcontent)", "<x-y")),
     ("0047", ("lexbor",), without("script|frame|iframe|embed|object", "x-y")),
     ("0039", ("validator.nu",), without("a|b|big|code|em|font|i|nobr|s|small|strike|strong|tt|u", "x-y")),
 ]
+# End tags at the end could hide other differences. So these entries also need the trees to be the same but for
+# the copies, before their fix.
+ONLY_COPIES = {"0048"}
 
 
 def explain(pruvo, name, cases):
@@ -177,6 +198,10 @@ def explain(pruvo, name, cases):
                 if done[i] is None and (case := fix(*now[i])) != now[i]:
                     again.append(i)
                     new.append(case)
+            if again and entry in ONLY_COPIES:
+                before = [now[i] for i in again]
+                same = [without_copies(a) == without_copies(b) for a, b in zip(ask(pruvo, before), ask(REFS[name], before))]
+                again, new = ([x for x, s in zip(xs, same) if s] for xs in (again, new))
             if not again:
                 continue
             for i, c, a, b in zip(again, new, ask(pruvo, new), ask(REFS[name], new)):

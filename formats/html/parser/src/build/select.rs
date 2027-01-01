@@ -901,7 +901,8 @@ proof fn lemma_recounted(a: Bld, b: Bld)
 {
 }
 
-/// A copy of some names of nodes. A step for each is counted when its turn comes.
+/// A copy of some names of nodes. The two steps for each, a turn of this loop and its place in the copy, are
+/// counted when its turn comes (`copy_next`), or by the caller (`move_children`).
 #[allow(clippy::ptr_arg)]
 fn copy_list(s: &Vec<usize>) -> (r: Vec<usize>)
     ensures
@@ -1497,7 +1498,8 @@ impl Bld {
             assert(ids(f.list@)[f.next - 1] == id as nat);
             self.lemma_same_nodes();
         }
-        // With a step for the place of `id` in the list, which was copied.
+        // With the two steps for the place of `id` in the list, which was copied, one for the turn of `copy_frames`
+        // and one for putting the frame back; and if it is copied, those for the frames of what is in it.
         let (out, Ghost(c)) = if f.exclude {
             self.is_excluded(id)
         } else {
@@ -1508,7 +1510,7 @@ impl Bld {
         }
         if out || f.depth == 0 {
             self.turn();
-            self.spend(Ghost(c + 3));
+            self.spend(Ghost(c + 5));
             return None;
         }
         let new = self.nodes.at.len();
@@ -1837,7 +1839,8 @@ impl Bld {
             self.copy_options(&s, id);
         } else {
             let (x, Ghost(c3)) = self.find_selected(&s);
-            self.spend(Ghost(c0 + c1 + c2 + c3));
+            // With the few steps of `copy_children` besides those for each node.
+            self.spend(Ghost(c0 + c1 + c2 + c3 + 10));
             if let Some(option) = x {
                 self.copy_children(option, id);
             }
@@ -2840,6 +2843,8 @@ impl Bld {
 
     /// The spec's `children_removed` for the children of `p` from the place `i` on, before the place `j`, with
     /// taking them out. They are taken out together where the steps for it do nothing in between.
+    #[verifier::spinoff_prover]
+    #[verifier::rlimit(40)]
     pub(super) fn remove_children(&mut self, p: usize, i: usize, j: usize) -> (c: Ghost<nat>)
         requires
             old(self).apart(),
@@ -2924,6 +2929,8 @@ impl Bld {
 
     /// All children of `from` go into `to`, which has none: the steps for taking them out, and the spec's
     /// `take_children`.
+    #[verifier::spinoff_prover]
+    #[verifier::rlimit(40)]
     pub(super) fn move_children(&mut self, from: usize, to: usize) -> (c: Ghost<nat>)
         requires
             old(self).apart(),
@@ -2987,7 +2994,7 @@ impl Bld {
                 }
             }
         }
-        Ghost(c + d + list@.len() + 1)
+        Ghost(c + d + 2 * list@.len() + 1)
     }
 }
 

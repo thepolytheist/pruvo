@@ -432,7 +432,8 @@ proof fn lemma_decode_len(x: Seq<u8>, i: int)
     }
 }
 
-/// **The nodes that a parse gives are a tree, at most quadratic in the input**, on characters.
+/// **The nodes that a parse gives are a tree, within the caller's limit on its size, and at most quadratic in the
+/// input but for what was copied into `selectedcontent` elements**, on characters.
 pub proof fn characters_tree(x: Seq<u32>, o: Options)
     ensures
         spec_characters(x, o) matches Some(Outcome::Tree(t)) ==> tree_within(t, o.limits, 13_800int * ((x.len() + 1) * (x.len() + 1))),

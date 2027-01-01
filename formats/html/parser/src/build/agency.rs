@@ -491,7 +491,7 @@ impl Bld {
             final(self).unit() == old(self).unit(),
             final(self).open@.len() == j,
             final(self).aside@.len() + j == old(self).open@.len(),
-            c@ <= old(self).open@.len() + 1,
+            c@ <= 2 * old(self).open@.len() + 1,
     {
         let ghost n = self.open@.len();
         while self.open.len() > j
@@ -507,7 +507,8 @@ impl Bld {
         {
             self.step_down();
         }
-        Ghost(n + 1)
+        // A turn for each element, which goes into the other list.
+        Ghost(2 * n + 1)
     }
 
     /// Puts it back.
@@ -519,7 +520,7 @@ impl Bld {
             final(self).v() == old(self).v(),
             *final(self) == (Bld { open: final(self).open, aside: final(self).aside, ..*old(self) }),
             final(self).unit() == old(self).unit(),
-            c@ <= old(self).aside@.len() + 1,
+            c@ <= 2 * old(self).aside@.len() + 1,
     {
         let ghost n = self.aside@.len();
         loop
@@ -548,7 +549,7 @@ impl Bld {
                 },
             }
         }
-        Ghost(n + 1)
+        Ghost(2 * n + 1)
     }
 
     /// Where the last element of `open` is on the whole stack.
@@ -996,7 +997,7 @@ impl Bld {
                     f,
                 ),
                 counter + self.open@.len() == j,
-                cost <= n + 1 + 2101 * counter,
+                cost <= 2 * n + 1 + 2102 * counter,
             invariant
                 counter <= j,
                 j < usize::MAX,
@@ -1018,7 +1019,7 @@ impl Bld {
                 j < n,
                 n < start.unit(),
             ensures
-                cost <= n + 1 + 2101 * counter + 2100,
+                cost <= 2 * n + 1 + 2102 * counter + 2100,
                 all == (Inner { b: self.v(), last_node: s.0 as nat, bookmark: id_view(s.1) }),
             decreases self.open@.len(),
         {
@@ -1039,8 +1040,9 @@ impl Bld {
                 Some(t) => {
                     s = t;
                     counter += 1;
+                    // The turn, and the element that went aside in it.
                     proof {
-                        cost = cost + 1;
+                        cost = cost + 2;
                     }
                 },
             }
@@ -1358,7 +1360,7 @@ impl Bld {
             lemma_element_node(self.nodes.v(), new as nat);
         }
         let Ghost(e) = self.insert_node(new, LocationX { parent: block, before: None });
-        self.pay(Ghost(c + d + e + n), Ghost(1));
+        self.pay(Ghost(c + d + e + n + 1), Ghost(1));
     }
 
     /// The spec's `replace_formatting_element`.

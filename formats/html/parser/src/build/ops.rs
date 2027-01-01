@@ -629,7 +629,7 @@ impl Bld {
                 0,
             ),
             final(self).unit() >= old(self).unit(),
-            r@ <= 3 * old(self).unit() + 8,
+            r@ <= 3 * old(self).unit() + 13,
     {
         hide(Bld::shaped);
         hide(Bld::priced);
@@ -652,10 +652,12 @@ impl Bld {
         }
         let n = self.nodes.at.len();
         let Ghost(e) = self.nodes.insert_character(l, c);
+        let ghost mut cost: nat = e + 1;
         if self.nodes.at.len() > n {
             assert(self.selects.inv(n as nat));
-            self.flag_new(1, false);
+            let Ghost(f) = self.flag_new(1, false);
             proof {
+                cost = cost + f;
                 lemma_reshaped(*old(self), *self, 1);
                 lemma_nodes_view(*old(self), *self);
             }
@@ -666,7 +668,7 @@ impl Bld {
                 lemma_nodes_view(*old(self), *self);
             }
         }
-        Ghost(e + 1)
+        Ghost(cost)
     }
 
     proof fn lemma_flags(self)
