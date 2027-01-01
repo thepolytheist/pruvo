@@ -1006,7 +1006,7 @@
   "spec_review": {
     "maintainer": "recorded",
     "independent": false,
-    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer, #326 and #329 for the tree builder) record the maintainer's check of them against the standard."
+    "text": "The pull requests that added the definitions (#314 for core/src/machine.rs, #315 for the tokenizer, #326 and #329 for the tree builder, #335 for patching, #336 for selectedcontent) record the maintainer's check of them against the standard."
   },
   "reproduce": {
     "platform": "x86_64 Linux, with rustup and network access to GitHub and crates.io",
