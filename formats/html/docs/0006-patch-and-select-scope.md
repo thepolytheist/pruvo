@@ -1,6 +1,6 @@
 # HTML 0006: Scope of patching and `<selectedcontent>`
 
-- **Status:** Proposed. Carries out "Later scope" of [record 0001](0001-scope.md).
+- **Status:** Accepted (#334). Part 1, patching, is done; [amended](#amendment-2027-01-01) on one point. Carries out "Later scope" of [record 0001](0001-scope.md).
 - **Date:** 2027-01-01
 
 ## Context
@@ -154,3 +154,15 @@ every error ID tested, and the effort recorded.
   requests that carry this out.
 - The DOM Standard (`b86566b9cb3a6bd21feaf0ebc9e8c61a78f68111`) and xml-stylesheet (second edition) become
   sources of the spec, for the names of markers.
+
+## Amendment, 2027-01-01
+
+Section 7 says that a `<template for>` with `shadowrootmode` patches, "as the standard says". **That is wrong.** In the
+standard's text, a template whose `shadowrootmode` is `open` or `closed` and that cannot attach a shadow root is
+inserted as an ordinary template, and its `for` is not looked at. The tests want it to patch. So this is a second point
+where the text and the tests disagree, and the spec follows the text, as on the first
+([ledger 0045](../ledger/0045.md), beside [0044](../ledger/0044.md)). Another value of `shadowrootmode` counts as
+none, and the template patches.
+
+The counts in section 8 were taken with the trial script before this was found. The 8 checks of
+`template-for-shadowrootmode-not-attached.html` are not met by the text, and the other pages' results are the same.

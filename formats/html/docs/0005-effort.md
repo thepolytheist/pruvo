@@ -39,7 +39,7 @@ uses the layer of [decision 0033](../../../docs/decisions/0033-algorithms-as-mac
 
 ## What it does not show
 
-- **The scope leaves things out**: scripts, patching with `<template for>` and `<selectedcontent>` ([scope
-  record](0001-scope.md), section 4).
+- **The scope left things out**: scripts, patching with `<template for>` and `<selectedcontent>` ([scope
+  record](0001-scope.md), section 4). Patching came later ([record 0006](0006-patch-and-select-scope.md)).
 - **HTML has one implementation**, like the other formats after XML.
 - **The hours are of agents' work** and include waiting for reviews.

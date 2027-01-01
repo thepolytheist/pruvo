@@ -48,3 +48,6 @@ the standard that needed a choice. The classes and the template are those of
 | [0040](0040.md) | parse5 does not know `feDropShadow` | IMPL-BUG:parse5 |
 | [0041](0041.md) | html5ever counts `<isindex>` as special | IMPL-BUG:html5ever |
 | [0042](0042.md) | validator.nu closes a section of an outer table | IMPL-BUG:validator.nu |
+| [0043](0043.md) | A template that patches the page had no tree; now it has | OUT-OF-SCOPE |
+| [0044](0044.md) | A patch whose template has no end tag: its markers stay | SUITE-BUG |
+| [0045](0045.md) | `shadowrootmode` keeps a template from patching | SUITE-BUG |

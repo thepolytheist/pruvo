@@ -87,6 +87,10 @@ is out of scope, its answer is the outcome's ID, and the case is only counted.
 - **Random pages and fragments** of tags, text, comments and DOCTYPEs, and small mutations of them and of
   the Web Platform Tests' texts.
 
+None of them has a `<template for="…">` with a marker, since none of the four parsers patches. Patching is tested
+by the pages in `parser/tests/patches.tsv`, and was compared with the trial script of
+[record 0006](../docs/0006-patch-and-select-scope.md) when it was written.
+
 As for the tokenizers, `trees.py` accepts a difference only for a reason in the ledger. It takes one entry's cause out
 of the text, and the parser that the entry names must then agree. If no entry is enough alone, it takes them
 out one after the other.

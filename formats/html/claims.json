@@ -858,9 +858,14 @@
       "text": "Bytes that start with a UTF-16 byte order mark give Unsupported. A UTF-8 one is dropped."
     },
     {
+      "id": "patches-are-applied",
+      "kind": "behavior",
+      "text": "A template that patches an earlier part of the page (template for, after a marker) does so, as the standard says: what is in it is live in the tree. Browsers that do not know patching yet leave it in the template, where it is inert."
+    },
+    {
       "id": "left-out-of-the-tree",
       "kind": "behavior",
-      "text": "A template that patches an earlier part of the page (template for, after a marker), and selectedcontent in a select, give Unsupported and no tree."
+      "text": "A selectedcontent in a select gives Unsupported and no tree."
     },
     {
       "id": "nothing-is-rejected",
@@ -916,6 +921,16 @@
       "in_ci": true,
       "files": [
         "formats/html/parser/tests/trees.rs"
+      ]
+    },
+    {
+      "id": "html.patching-tests",
+      "kind": "conformance-suite",
+      "text": "159 pages and fragments with a template for, 90 of them from the Web Platform Tests' pages for browsers. Where the standard's text and those tests disagree (ledger 0044 and 0045), the trees follow the text.",
+      "in_ci": true,
+      "files": [
+        "formats/html/parser/tests/trees.rs",
+        "formats/html/parser/tests/patches.tsv"
       ]
     },
     {
