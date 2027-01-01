@@ -31,6 +31,7 @@ members = [
     "formats/yaml/parser",
     "formats/html/spec",
     "formats/html/parser",
+    "formats/cbor/spec",
 ]
 resolver = "3"
 

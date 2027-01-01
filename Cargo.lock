@@ -83,6 +83,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pruvo-cbor-spec"
+version = "0.1.2"
+dependencies = [
+ "pruvo-core",
+ "vstd",
+]
+
+[[package]]
 name = "pruvo-core"
 version = "0.1.2"
 dependencies = [

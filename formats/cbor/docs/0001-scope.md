@@ -1,7 +1,7 @@
 # CBOR 0001: Scope of the specification
 
-- **Status:** Proposed. Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which asks
-  each format for a scope record. CBOR is not in that record's order; accepting this one adds it as the sixth format.
+- **Status:** Accepted 2027-01-01 (#337). Carries out [decision 0016](../../../docs/decisions/0016-format-roadmap.md), which asks
+  each format for a scope record. CBOR was not in that record's order; accepting this one added it as the sixth format.
   It covers the specification and its validation. **Whether to build a parser is left open** (section 10).
 - **Date:** 2027-01-01
 

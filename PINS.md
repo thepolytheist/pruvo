@@ -35,6 +35,13 @@ character references. The names of the markers of patching come from two more do
 | Associating Style Sheets with XML documents 1.0 (Second Edition), W3C Recommendation 28 October 2010, §3 (retrieved 2027-01-01) | https://www.w3.org/TR/2010/REC-xml-stylesheet-20101028/ | `a0e1a5198a21c2aa4b623fc35b3c890d6e51c6c14ee126aed71cf3b93157515a` |
 | Named character references (retrieved 2026-12-29) | https://html.spec.whatwg.org/entities.json | `d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6` |
 
+CBOR's spec encodes an RFC, which never changes once published. Its errata are listed in
+[CBOR's scope record](formats/cbor/docs/0001-scope.md), section 1.
+
+| Document | URL | SHA-256 |
+|---|---|---|
+| RFC 8949, Concise Binary Object Representation (CBOR), December 2020 (retrieved 2027-01-01) | https://www.rfc-editor.org/rfc/rfc8949.txt | `f1164a5b31a39350ad46abe29b83575eb933ca6c45366989c118b6b1058a214a` |
+
 ## Test suite
 
 | Item | Version | Source | SHA-256 |
