@@ -88,6 +88,7 @@ scripts/check-parser.sh                 # T1-T3 crate checks on formats/xml/pars
 python3 scripts/check-outside-parser.py --help  # check any TOML, JSON or CBOR parser (docs/parser-checks/README.md)
 python3 scripts/claims.py check         # claims files against the theorems; `write` refills them
 python3 scripts/release.py json out/    # one format's release archive; release.yml publishes it
+python3 scripts/ledger_page.py out/index.html  # every ledger as one web page; ledger.yml publishes it
 docker build -t pruvo-oracle-libxml2 formats/xml/oracle/docker/libxml2   # likewise expat, xerces-c
 ```
 

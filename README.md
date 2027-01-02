@@ -70,7 +70,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified parser, differential fuzzing, decision records and ledger |
 | `formats/cbor/` | CBOR (RFC 8949), the sixth format and the first binary one: its spec, with a proven checker that runs it, fuzzing, decision records and ledger. It has no parser |
 | `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`), and [checks of outside parsers](docs/parser-checks/README.md) (`parser-checks/`) |
-| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, repository checks, and the check of an outside parser against Pruvo's |
+| `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, the ledger's web page, repository checks, and the check of an outside parser against Pruvo's |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
 | `tests/` | Repository-wide checks: pins, and this table |
 
@@ -132,7 +132,7 @@ Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
 |---|---|---|
 | 1 | G0: proof stack decided, references pinned, CI green | Done |
 | 5 | G1: executable spec complete for v1 scope | Done |
-| ~10 | **M2 (G2): spec + validation ledger published** | The suite run, fuzzing campaigns and ledger are in this repository; the ledger site and report are not published yet |
+| ~10 | **M2 (G2): spec + validation ledger published** | The suite run and fuzzing campaigns are in this repository, and every format's ledger is on [one page](https://thepolytheist.github.io/pruvo/ledger/); the report is not published yet |
 | ~20 | G3: verified parser (soundness + completeness against the spec) | Done, with exact error agreement and a proven work bound |
 | ~26 | G4: drop-in demo, benchmarks, continuous fuzzing | Done: the [lxml demo](formats/xml/docs/lxml.md) has documented results, every [benchmark](formats/xml/docs/bench.md) is within 2× of libxml2, and fuzzing runs daily |
 | ~30 | Method guide + second format | JSON's [first milestone](formats/json/docs/0001-scope.md) reached: spec, proven parser, strict profile, conformance suite, differential fuzzing and the [effort beside XML's](formats/json/docs/0003-effort.md). The [method guide](docs/method/README.md) is written, with [templates](docs/method/templates/README.md) |
