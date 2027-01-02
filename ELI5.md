@@ -132,6 +132,7 @@ them all.
   parser has a `claims.json`, a list for programs of what is proven, what is trusted and what can go wrong.
   `scripts/claims.py` fails if it no longer matches the theorems. `scripts/release.py` packs one format's
   source so that anyone can check its proofs again, and `scripts/block.py` writes its entry for the Bricsen registry.
+  `scripts/ledger_page.py` makes one web page of every format's ledger, which `.github/workflows/ledger.yml` publishes.
 
 ## Gotchas
 

@@ -15,6 +15,8 @@ parsers (libxml2, expat, Xerces-C) is recorded here with exactly one classificat
 | `SUPERSEDED` | A spec item is replaced by a fuller one (not a disagreement) | Remove it in its own PR, keeping or retiring its rule IDs explicitly |
 
 Entries are `formats/xml/ledger/NNNN.md`, numbered in order, starting from [TEMPLATE.md](TEMPLATE.md).
+`scripts/ledger_page.py` makes [one page](https://thepolytheist.github.io/pruvo/ledger/) of every format's entries,
+and fails if the table below and an entry disagree about its class.
 
 | Entry | Summary | Class |
 |---|---|---|

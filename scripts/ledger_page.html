@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pruvo validation ledger</title>
+<meta name="description" content="Every disagreement found between Pruvo's formal specifications of XML, JSON, TOML, YAML, HTML and CBOR, their test suites and other parsers.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131415);--ink:light-dark(#16181a,#e8e8e6);--soft:light-dark(#5a6066,#a0a5a9);--line:light-dark(#dcdfe1,#33373a);--code:light-dark(#f3f4f4,#1e2123);--link:light-dark(#0b57b0,#8ab8f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+body>*{max-width:1000px;margin-inline:auto;padding-inline:20px}
+a{color:var(--link)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.015em;margin:56px 0 12px}
+header p{max-width:68ch;margin:0 0 12px}
+
+.counts{width:100%;border-collapse:collapse;margin:32px 0 0;font-variant-numeric:tabular-nums}
+.counts th,.counts td{padding:0;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+.counts thead th{padding:6px 10px;color:var(--soft);font-size:14px}
+.counts th[scope=row]{width:55%;text-align:left;padding:8px 12px 8px 0;line-height:1.35}
+.counts th b{font-weight:600;font-size:14px;display:block}
+.counts th span{color:var(--soft);font-size:14px}
+.counts td{width:66px;padding:8px 10px}
+.counts tfoot th,.counts tfoot td{border-bottom:0}
+.counts td:has(button){padding:0}
+.counts button{display:block;width:100%;min-height:44px;padding:0 10px;border:0;background:none;color:var(--link);font:inherit;text-align:right;cursor:pointer}
+.counts button:hover{background:var(--code)}
+.counts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+.find{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:28px}
+.find[hidden]{display:none}
+.find input,.find select{flex:1 1 260px;height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:4px;background:var(--bg);color:var(--ink);font:inherit}
+.find select{flex:0 1 220px}
+.find output{color:var(--soft);font-size:15px}
+.find button{height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;text-decoration:underline;cursor:pointer}
+
+h2{font-size:22px;line-height:1.3;margin:44px 0 10px}
+h2 span{font-size:15px;font-weight:400;color:var(--soft);margin-left:6px}
+details{border-top:1px solid var(--line)}
+section details:last-child{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:44px minmax(0,1fr) 190px;gap:0 12px;padding:11px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:hover .t,details[open] .t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+details[open] .t{font-weight:600}
+.n{color:var(--soft);font-variant-numeric:tabular-nums}
+.c{font-size:13px;line-height:1.5;padding-top:2px}
+.c span{display:block;color:var(--soft)}
+.body{padding:2px 0 24px 56px;font-size:15.5px}
+.body>p,.body>ul,.body>ol{max-width:74ch}
+.body>ul:first-child{list-style:none;padding:0;margin-top:0;font-size:14.5px}
+.body>ul:first-child strong{font-weight:400;color:var(--soft)}
+.body h4,.body h5{font-size:16px;margin:24px 0 8px}
+pre{background:var(--code);border-radius:4px;padding:12px 14px;overflow-x:auto;line-height:1.5;margin:8px 0 14px}
+pre code{overflow-wrap:normal;font-size:1em}
+.wide{overflow-x:auto;margin:8px 0 14px}
+.wide table{border-collapse:collapse;font-size:14.5px}
+.wide th,.wide td{border-bottom:1px solid var(--line);padding:6px 18px 6px 0;text-align:left;vertical-align:top;min-width:110px}
+.wide th{font-weight:600}
+.src{font-size:14.5px}.src a{margin-right:16px}
+footer{margin-top:56px;padding-bottom:56px;color:var(--soft);font-size:14.5px}
+@media(max-width:640px){
+h1{margin-top:32px;font-size:29px}
+.counts{font-size:13px}.counts th span{display:none}.counts th[scope=row]{width:auto;padding-right:4px}
+.counts th b{font-size:11.5px}.counts thead th{font-size:12px;padding:6px 2px}
+.counts td{width:auto;padding:8px 2px}.counts button{padding:0 2px}.counts :is(th,td):last-child{padding-left:5px}.counts td:last-child button{padding-left:0}
+summary{grid-template-columns:40px minmax(0,1fr)}
+.c{grid-column:2;padding-top:3px}.c span{display:inline;margin-left:8px}
+.body{padding-left:0}
+h2 span{display:block;margin:0}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Pruvo validation ledger</h1>
+<p><a href="{{REPO}}">Pruvo</a> writes formal specifications of data formats and proves parsers against them. To find out whether a specification says what its standard says, we compare it with the standard’s test suites and with other parsers.</p>
+<p>This page lists every disagreement that turned up, and every place where the standard left a choice. There are {{TOTAL}} entries. In {{OURS}} of them the mistake was in Pruvo’s own spec.</p>
+<table class="counts">
+{{TABLE}}
+</table>
+</header>
+<main>
+<div class="find" hidden>
+<input id="q" type="search" placeholder="Search, for example surrogate or byte order mark" aria-label="Search the entries" autocomplete="off">
+<select id="impl" aria-label="Implementation at fault"><option value="">Any implementation</option>{{NAMES}}</select>
+<output id="shown" aria-live="polite"></output>
+<button id="reset" type="button" hidden>Show all</button>
+</div>
+{{SECTIONS}}</main>
+<footer>
+<p>A parser’s name in an entry means the version the entry gives. It may have changed since. To dispute an entry, <a href="{{REPO}}/issues">open an issue</a>.</p>
+<p>Made from the files in <a href="{{REPO}}">the repository</a> at commit <a href="{{REPO}}/commit/{{COMMIT}}">{{SHORT}}</a>.</p>
+</footer>
+<script>
+{
+  const all = [...document.querySelectorAll('details')].map(el => ({
+    el, format: el.parentElement.dataset.format, cls: el.dataset.class, names: el.dataset.names.split('|'), text: el.textContent.toLowerCase()
+  }));
+  const q = document.getElementById('q'), impl = document.getElementById('impl'), shown = document.getElementById('shown'), reset = document.getElementById('reset');
+  let f = '', c = '';
+
+  const show = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const e of all) {
+      const ok = (!f || e.format === f) && (!c || e.cls === c) && (!impl.value || e.names.includes(impl.value)) && words.every(w => e.text.includes(w));
+      e.el.hidden = !ok;
+      n += ok;
+    }
+    for (const s of document.querySelectorAll('section')) s.hidden = !s.querySelector('details:not([hidden])');
+    for (const b of document.querySelectorAll('.counts button')) b.setAttribute('aria-pressed', Boolean(f || c) && b.dataset.f === f && b.dataset.c === c);
+    shown.textContent = n === all.length ? n + ' entries' : n + ' of ' + all.length + ' entries';
+    reset.hidden = !(f || c || impl.value || words.length);
+  };
+  const clear = () => { f = c = q.value = impl.value = ''; show(); };
+
+  for (const td of document.querySelectorAll('.counts td[data-f]')) {
+    if (td.textContent === '–') continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = td.textContent;
+    Object.assign(b.dataset, td.dataset);
+    b.setAttribute('aria-label', [td.textContent, td.dataset.f.toUpperCase(), td.dataset.c, 'entries'].filter(Boolean).join(' '));
+    b.onclick = () => { [f, c] = f === b.dataset.f && c === b.dataset.c ? ['', ''] : [b.dataset.f, b.dataset.c]; show(); };
+    td.replaceChildren(b);
+  }
+  q.oninput = impl.onchange = show;
+  reset.onclick = clear;
+  document.querySelector('.find').hidden = false;
+  show();
+
+  // A link to an entry opens it, also when a filter hides it.
+  const open = () => {
+    const el = document.getElementById(location.hash.slice(1));
+    if (el?.tagName !== 'DETAILS') return;
+    if (el.hidden) clear();
+    el.open = true;
+    el.scrollIntoView();
+  };
+  addEventListener('hashchange', open);
+  open();
+}
+</script>
+</body>
+</html>

@@ -231,6 +231,9 @@ GitHub Actions are pinned to full commit SHAs.
 | `actions/upload-artifact` | `v7.0.2` | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 | `actions/download-artifact` | `v8.0.2` | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
 | `actions/attest` | `v4.2.2` | `1e69f48acb82d1966a394da916b4c1698aa569d6` |
+| `actions/deploy-pages` | `v5.0.1` | `368f82528645a54fb793d4d04e342629a3f51346` |
+| markdown-it-py (for `scripts/ledger_page.py`; installed by `.github/workflows/ledger.yml`) | `4.4.0` | `54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad` |
+| mdurl (markdown-it-py needs it) | `0.1.2` | `84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8` |
 | Bricsen, the registry whose checker `scripts/check-block.sh` runs on a release's `block.yaml` (its `requirements.txt` pins the Python packages) | `main`, 2026-12-31 | `b3ef262aeb2145af85c4df02ab292544f9ed8574` |
 | `Swatinem/rust-cache` | `v2.9.3` | `d1527c8f67ef9af357290475d4af4b0fab8f12e0` |
 | `google/clusterfuzzlite` actions (`build_fuzzers`, `run_fuzzers`) | `v1` | `884713a6c30a92e5e8544c39945cd7cb630abcd1` |
