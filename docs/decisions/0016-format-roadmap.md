@@ -72,6 +72,9 @@ contract (`accept + canonical tree | reject`), one ledger numbering.
 5. *Accepted 2027-01-01 (#337):* **CBOR** (RFC 8949), the first binary format. Its scope is in
    [formats/cbor 0001](../../formats/cbor/docs/0001-scope.md). It is for a specification with a
    proven checker, and leaves the parser open, which departs from section 3's item 11.
+6. *Proposed 2027-01-02:* **MessagePack**, the second binary format. Its scope is in
+   [formats/msgpack 0001](../../formats/msgpack/docs/0001-scope.md). It is for a specification and a proven parser, without a
+   separate checker, as item 11 says.
 
 URIs (RFC 3986), named by plan §8.3, are not dropped; they stay a candidate for a small format
 when one is needed.

@@ -118,6 +118,8 @@ them all.
   That program is for checking other people's parsers, and `cbor/fuzz/` does so with five of them; the ledger says where
   and why they differ. Whether to build one here is still open
   ([`0001-scope.md`](formats/cbor/docs/0001-scope.md)).
+- `formats/msgpack/`: MessagePack, another compact relative of JSON, is only proposed so far. Its one file says what
+  would be specified and proven ([`0001-scope.md`](formats/msgpack/docs/0001-scope.md)).
 - `docs/`: [`plan.md`](docs/plan.md) (the plan, its gates and the theorems),
   [`method/`](docs/method/README.md) (a guide to doing this for another standard, with templates),
   [`parser-checks/`](docs/parser-checks/README.md) (how to check somebody else's TOML, JSON or CBOR parser, and
