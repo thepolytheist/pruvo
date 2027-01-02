@@ -45,6 +45,7 @@ doesn't require you to know it.
 | [YAML](formats/yaml/) | YAML 1.2.2 | Specification, proven parser, and a proven loader for its values | [Record](formats/yaml/docs/0001-scope.md) |
 | [HTML](formats/html/) | The WHATWG standard, parsing | Specification and proven parser | [Record](formats/html/docs/0001-scope.md) |
 | [CBOR](formats/cbor/) | RFC 8949 | Specification and a proven checker, no parser | [Record](formats/cbor/docs/0001-scope.md) |
+| [MessagePack](formats/msgpack/) | `spec.md` of msgpack/msgpack | A proposed scope, nothing else yet | [Record](formats/msgpack/docs/0001-scope.md) |
 
 Each proven parser gives the outcome its specification gives for every input within its stated limits, with its
 work bounded. Anything out of a format's scope gets a defined answer, never undefined behavior. Every format
@@ -71,6 +72,7 @@ Each format has its own directory under `formats/`, with the same shape
 | `formats/yaml/` | YAML 1.2.2, the fourth format: its spec, verified parser, differential fuzzing, decision records and ledger |
 | `formats/html/` | HTML (the WHATWG standard), the fifth format: its scope, the spec of its tokenizer and tree builder, the verified parser, differential fuzzing, decision records and ledger |
 | `formats/cbor/` | CBOR (RFC 8949), the sixth format and the first binary one: its spec, with a proven checker that runs it, fuzzing, decision records and ledger. It has no parser |
+| `formats/msgpack/` | MessagePack, proposed as the seventh format: its scope record |
 | `docs/` | Plan, method guide, the decision records that formats share, and the shape of the claims files (`claims.schema.json`), and [checks of outside parsers](docs/parser-checks/README.md) (`parser-checks/`) |
 | `scripts/` | Pinned installers for Verus, libxml2 and the W3C, JSON, TOML, YAML and HTML test suites, and the other formats' reference parsers; the lxml demo, benchmarks, release archives, the ledger's web page, repository checks, and the check of an outside parser against Pruvo's |
 | `src/` | The `pruvo` facade crate, which re-exports the XML spec |
@@ -166,6 +168,9 @@ written, its [theorems](formats/cbor/docs/0002-theorems.md) are proven, and a pr
 [compared](formats/cbor/fuzz/README.md) with five other parsers, two of them verified, and the
 [ledger](formats/cbor/ledger/README.md) explains every difference ([effort](formats/cbor/docs/0003-effort.md)).
 
+MessagePack is proposed as the seventh format. Its [scope](formats/msgpack/docs/0001-scope.md) asks for a specification
+and a proven parser, whose bound on allocation would rule out a failure that several MessagePack decoders have had.
+
 ## Open decisions
 
 - [x] Proof stack: Verus ([decision 0001](docs/decisions/0001-proof-stack.md))
@@ -174,6 +179,7 @@ written, its [theorems](formats/cbor/docs/0002-theorems.md) are proven, and a pr
 - [x] Third format: TOML 1.1.0, then YAML 1.2.2 ([decision 0016](docs/decisions/0016-format-roadmap.md))
 - [x] Sixth format: CBOR, its specification first ([scope](formats/cbor/docs/0001-scope.md))
 - [ ] Whether CBOR gets a parser
+- [ ] Seventh format: MessagePack, with a proven parser ([proposed scope](formats/msgpack/docs/0001-scope.md))
 - [x] License: MIT
 
 ## License

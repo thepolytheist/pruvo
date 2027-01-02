@@ -34,6 +34,7 @@ Phase 0 is done; its outreach (steps 0.5 and 0.6) is under way. Proof stack: Ver
 0001](docs/decisions/0001-proof-stack.md)). What XML's spec and parser cover, part by
 part, is in [formats/xml/AGENTS.md](formats/xml/AGENTS.md): read it before working on XML.
 CBOR, the sixth format, has its spec, theorems, a proven checker and differential fuzzing, which completes its milestone 1, and deliberately no parser ([scope](formats/cbor/docs/0001-scope.md)).
+MessagePack is proposed as the seventh; only its [scope](formats/msgpack/docs/0001-scope.md) exists.
 
 ## Layout
 
