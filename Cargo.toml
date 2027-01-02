@@ -1,6 +1,6 @@
 [package]
 name = "pruvo"
-description = "A formally specified, machine-checked XML 1.0 + Namespaces parser"
+description = "A repeatable method for building trustworthy specifications, and parsers proven against them"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

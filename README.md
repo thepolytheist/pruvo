@@ -4,56 +4,58 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![agent ready](https://masonemery.com/ready/thepolytheist/pruvo/badge.svg)](https://masonemery.com/ready/thepolytheist/pruvo)
 
-**A formally specified, machine-checked XML parser in Rust, and a repeatable method for building trustworthy specifications.**
+**A repeatable method for building specifications you can trust, and parsers proven against them.**
 
-> **Status:** The XML spec is complete for the v1 scope, and the Rust parser is proven to give
-> the spec's outcome for every input within its size limits
-> ([decision 0022](formats/xml/docs/0022-parse-sizes.md)), with its work bounded. On the W3C
-> conformance suite, every in-scope verdict and canonical output agrees or is explained in the
-> [ledger](formats/xml/ledger/README.md) ([formats/xml/docs/conformance.md](formats/xml/docs/conformance.md)).
->
-> The parser can be used from the command line ([Try it](#try-it)), through a libxml2-compatible
-> C interface ([formats/xml/ffi/README.md](formats/xml/ffi/README.md)), and under an unmodified lxml
-> ([formats/xml/docs/lxml.md](formats/xml/docs/lxml.md)). It is within 2× of libxml2's time on every benchmark, the
-> plan's speed target ([formats/xml/docs/bench.md](formats/xml/docs/bench.md)).
->
-> JSON, the second format, has a spec and a parser proven to give the spec's outcome for every
-> input, in linear work, and a proven check for its strict profile, I-JSON
-> ([theorems](formats/json/docs/0002-theorems.md)). It agrees with three independent parsers on
-> millions of texts, or the [ledger](formats/json/ledger/README.md) says why not
-> ([fuzzing](formats/json/fuzz/README.md)). See the [roadmap](#roadmap) for what is done and what
-> is left.
+Pruvo is the method. The specifications and parsers in this repository are what it has been applied to
+so far: XML first, then JSON, TOML, YAML, HTML and CBOR. To use it on a standard of your own, start with the
+[method guide](docs/method/README.md) and its [templates](docs/method/templates/README.md).
+
+> **Status:** The method guide is written, and nobody outside Pruvo has tried it yet. Six formats have gone
+> through the method ([below](#what-it-has-been-applied-to)). See the [roadmap](#roadmap) for what is done
+> and what is left.
 
 ## Why
 
-AI agents have made code and proofs cheap. The scarce part is a specification you can trust. Pruvo shows a repeatable way to produce one, using XML 1.0 + Namespaces as the test case, and then proves a Rust parser correct against it.
+AI agents have made code and proofs cheap. The scarce part is a specification you can trust: a proof shows that
+code matches its specification, and nothing shows in the same way that the specification matches the standard.
+Pruvo is a repeatable way to produce a specification that deserves the proof, and then to prove a parser
+correct against it.
 
-## Goals
+## The method
 
-The project is proven out when all four of these exist and hold together:
+1. Fix the scope: which version of the standard, and what happens to everything else.
+2. Write an executable specification in the standard's own shape, one definition for each rule.
+3. Test it against things you did not write: the official test suite, independent parsers, and a fuzzer.
+4. Explain every disagreement in a public ledger. The standard's text decides, not the majority.
+5. Write down what will be proven, have a person review it, and freeze it.
+6. Prove the code against the specification, and check that each proof can fail.
+7. Say what is still trusted.
 
-1. **An executable formal spec** of XML 1.0 (Fifth Edition) + Namespaces in XML 1.0 (Third Edition), written in [Verus](https://github.com/verus-lang/verus), that anyone can run as an oracle.
-2. **A public validation ledger** showing the spec agrees with the W3C XML Conformance Test Suite and with libxml2, expat and Xerces-C under differential fuzzing, with every disagreement classified.
-3. **A Rust parser with machine-checked proofs** of memory safety, no panics, termination, bounded resource use, and functional equivalence to the spec.
-4. **A drop-in demo**: a libxml2-compatible C API subset that runs a real downstream test suite (target: lxml).
+The [guide](docs/method/README.md) has the steps in full, each with real cases from the formats below. The
+specifications and proofs here are written in [Verus](https://github.com/verus-lang/verus), but the guide
+doesn't require you to know it.
 
-The method itself (workflow + tooling) is being written up in the [method guide](docs/method/README.md) and has been applied to three more formats, JSON, TOML and YAML, to test whether it generalizes.
+## What it has been applied to
 
-## Scope (v1)
+| Format | Standard | What exists | Scope |
+|---|---|---|---|
+| [XML](formats/xml/) | XML 1.0 (Fifth Edition), Namespaces in XML 1.0 (Third Edition) | Specification and proven parser | [Plan, section 2](docs/plan.md#2-scope) |
+| [JSON](formats/json/) | RFC 8259 | Specification, proven parser, and a proven check for I-JSON | [Record](formats/json/docs/0001-scope.md) |
+| [TOML](formats/toml/) | TOML 1.1.0 | Specification and proven parser | [Record](formats/toml/docs/0001-scope.md) |
+| [YAML](formats/yaml/) | YAML 1.2.2 | Specification, proven parser, and a proven loader for its values | [Record](formats/yaml/docs/0001-scope.md) |
+| [HTML](formats/html/) | The WHATWG standard, parsing | Specification and proven parser | [Record](formats/html/docs/0001-scope.md) |
+| [CBOR](formats/cbor/) | RFC 8949 | Specification and a proven checker, no parser | [Record](formats/cbor/docs/0001-scope.md) |
 
-This is the scope for XML. JSON's is in its own [scope record](formats/json/docs/0001-scope.md).
+Each proven parser gives the outcome its specification gives for every input within its stated limits, with its
+work bounded. Anything out of a format's scope gets a defined answer, never undefined behavior. Every format
+has a public [validation ledger](https://thepolytheist.github.io/pruvo/ledger/), which explains each
+disagreement with the test suites and with other parsers.
 
-**In scope**
-- XML 1.0 Fifth Edition well-formedness, non-validating processing
-- Internal DTD subset: entity declarations, attribute defaults and normalization
-- General and parameter entity expansion (internal), character references
-- Namespaces in XML 1.0 (Third Edition)
-- UTF-8 and UTF-16 (BOM / declaration detection)
-- Output: an Infoset-subset tree plus a canonical serialization
-
-**Out of scope** (roadmap): DTD validation, external entities and external DTDs (rejected by default, which is also the XXE-safe posture), XML 1.1, XInclude, XPath, XSLT, schemas, HTML, legacy encodings, full libxml2 API parity.
-
-Anything out of scope produces a **defined, spec-level rejection**, never undefined behavior.
+XML was the test case the method was worked out on, so it has the most around it: a
+[conformance report](formats/xml/docs/conformance.md) for the W3C suite, a
+[libxml2-compatible C interface](formats/xml/ffi/README.md), a [demo](formats/xml/docs/lxml.md) under an
+unmodified lxml, a [command line](#try-it), and [benchmarks](formats/xml/docs/bench.md) within 2× of libxml2's time.
+The formats after it test whether the method carries over.
 
 ## Repository layout
 
@@ -79,8 +81,8 @@ libraries, CI actions) is pinned in [PINS.md](PINS.md).
 
 ## Try it
 
-`pruvo-xmllint` parses with the verified parser and takes xmllint's options; those out of
-v1's scope are refused ([decision 0025](formats/xml/docs/0025-xmllint-cli.md)).
+`pruvo-xmllint` parses XML with the verified parser and takes xmllint's options; those out of
+XML's scope are refused ([decision 0025](formats/xml/docs/0025-xmllint-cli.md)).
 
 ```bash
 cargo install --git https://github.com/thepolytheist/pruvo pruvo-xml-cli
@@ -126,7 +128,8 @@ for running libxml2, expat and Xerces-C.
 
 ## Roadmap
 
-Weeks are the plan's estimates ([docs/plan.md](docs/plan.md)).
+The [plan](docs/plan.md) proves the method out on XML first, then packages it and applies it to more formats.
+Gates G0 to G4 are XML's. Weeks are the plan's estimates.
 
 | Week | Milestone | Status |
 |---|---|---|
@@ -143,8 +146,8 @@ Then came YAML, whose [first milestone](formats/yaml/docs/0001-scope.md), readin
 well: spec, [proven parser](formats/yaml/docs/0002-theorems.md), the YAML test suite, differential
 [fuzzing](formats/yaml/fuzz/README.md) and [effort](formats/yaml/docs/0003-effort.md). Its second
 milestone, [values](formats/yaml/docs/0004-values-scope.md), is reached too, with a
-[proven loader](formats/yaml/docs/0005-values-theorems.md). HTML is next, and its
-[scope](formats/html/docs/0001-scope.md) is settled. It is an algorithm and not a grammar, so it is specified
+[proven loader](formats/yaml/docs/0005-values-theorems.md). HTML came next, with its own
+[scope](formats/html/docs/0001-scope.md). It is an algorithm and not a grammar, so it is specified
 as a [machine](docs/decisions/0033-algorithms-as-machines.md). The
 [tokenizer](formats/html/docs/0002-theorems.md) is specified and proven, passes html5lib-tests, and is
 [compared](formats/html/fuzz/README.md) with four others, which completes HTML's first milestone
