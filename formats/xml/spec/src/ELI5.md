@@ -1,7 +1,7 @@
 <!-- eli5:generated commit=c96b8e7 -->
 # The spec (`pruvo-xml-spec`)
 
-This is the XML 1.0 standard rewritten as precise definitions a computer can check: the single source of truth that every other part of Pruvo is measured against.
+This is the XML 1.0 standard rewritten as precise definitions a computer can check: the single source of truth that every other part of Pruvo's XML work is measured against.
 
 ## Where it fits
 

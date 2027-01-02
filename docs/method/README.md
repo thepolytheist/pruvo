@@ -2,6 +2,9 @@
 
 How to write a specification that people can trust, when agents write most of the code and proofs.
 
+This method is what Pruvo is. The specifications and parsers in [`formats/`](../../formats) are what it has been
+applied to so far, and where this guide's examples come from.
+
 > **Status:** The ten chapters and the [templates](templates/README.md) are written. Nobody outside Pruvo has
 > tried them yet.
 

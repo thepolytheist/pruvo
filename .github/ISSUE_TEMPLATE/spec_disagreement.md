@@ -1,8 +1,12 @@
 ---
 name: Spec disagreement
-about: The spec, the W3C test suite and/or a reference parser disagree on an input
+about: A spec, its official test suite and/or a reference parser disagree on an input
 labels: ledger
 ---
+
+## Format
+
+<!-- XML, JSON, TOML, YAML, HTML or CBOR. -->
 
 ## Input
 
@@ -12,16 +16,14 @@ labels: ledger
 
 | Implementation | Result |
 |---|---|
-| pruvo-xml-spec | |
-| libxml2 | |
-| expat | |
-| Xerces-C | |
-| W3C suite expectation (test ID, if any) | |
+| Pruvo | |
+| <!-- each reference parser, with its version --> | |
+| Test suite expectation (test ID, if any) | |
 
-## Relevant W3C text
+## Relevant text of the standard
 
 <!-- Section and production or constraint. -->
 
 ## Suggested classification
 
-<!-- SPEC-BUG, IMPL-BUG:<lib>, STD-AMBIGUITY, SUITE-BUG, CONFIG or OUT-OF-SCOPE. See formats/xml/ledger/README.md. -->
+<!-- SPEC-BUG, IMPL-BUG:<lib>, STD-AMBIGUITY, SUITE-BUG, CONFIG or OUT-OF-SCOPE. See the README of the format's ledger/. -->

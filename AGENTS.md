@@ -5,8 +5,14 @@ imports this file.
 
 ## What this project is
 
-Pruvo writes executable formal specifications of data formats in Verus, each with a Rust parser
-proven to refine it. The first is XML 1.0 (Fifth Edition) + Namespaces in XML 1.0 (Third Edition).
+Pruvo is a method for building formal specifications that people can trust, and parsers proven against
+them. The method guide ([docs/method/](docs/method/README.md)) is the core of the project. The formats are
+what it has been applied to: executable specifications in Verus, most with a Rust parser proven to
+refine them. XML 1.0 (Fifth Edition) + Namespaces in XML 1.0 (Third Edition) was the first.
+
+**Describe it that way everywhere** (docs, crate descriptions, release notes, pages): Pruvo is never "an
+XML spec and parser", and no one format stands for the project. Say "Pruvo's XML parser" for the part.
+
 Each format is in `formats/`, and what they share is in `core/`. The full plan is in
 [docs/plan.md](docs/plan.md). Pinned versions of everything external are in [PINS.md](PINS.md).
 

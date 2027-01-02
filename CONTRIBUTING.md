@@ -1,5 +1,9 @@
 # Contributing to Pruvo
 
+Pruvo is a method for building specifications you can trust and parsers proven against them, and the formats in
+`formats/` are what it has been applied to. Trying the [method guide](docs/method/README.md) on a standard of
+your own and telling us where it failed you is as useful as a change to the code.
+
 Contributions are welcome from people and agents alike. Read [AGENTS.md](AGENTS.md) first:
 it has the commands and the rules for the spec, proofs and pins. The plan is in
 [docs/plan.md](docs/plan.md).
@@ -20,7 +24,7 @@ cargo verus verify --workspace
   definition** must link an entry in the format's `ledger/` explaining why, and may otherwise only
   update the checkers in its `spec/src/interp/` to follow the new definition. New spec items may
   land with their first checker and proof, as long as no existing definition changes.
-- Spec changes need a human review against the W3C text, even when an agent drafted them.
+- Spec changes need a human review against the standard's text, even when an agent drafted them.
 - Version and checksum bumps go in their own PR and update [PINS.md](PINS.md).
 - CI must be green: format, clippy, tests, Verus verification, and an agent-ready score of
   100/100 (`scripts/agent-ready.sh`).
@@ -38,6 +42,6 @@ Significant choices (proof stack, theorem statements, scope changes) are recorde
 
 ## Reporting disagreements
 
-If the spec, the W3C test suite and the reference parsers disagree on an input, open an
-issue with the "Spec disagreement" template. Each one becomes a ledger entry; see
-[formats/xml/ledger/README.md](formats/xml/ledger/README.md).
+If a spec, its official test suite and the reference parsers disagree on an input, open an
+issue with the "Spec disagreement" template. Each one becomes a ledger entry; see the
+README of the format's `ledger/`, such as [XML's](formats/xml/ledger/README.md).

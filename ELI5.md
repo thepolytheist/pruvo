@@ -1,12 +1,17 @@
 <!-- eli5:generated commit=2fda889 -->
 # Pruvo
 
-Pruvo is a precise, machine-checked description of what XML 1.0 says, so that "is this XML document correct, and what does it mean?" has one answer anyone can run.
+Pruvo is a method for turning a standard written in prose into a precise description a computer can check, and for proving that a parser follows it.
 
 ## Where it fits
 
-XML, the first format, is built in layers, each checked against the one before. All of them live in
-`formats/xml/`:
+The method itself is written down in [`docs/method/`](docs/method/README.md). Everything else here is that method
+applied to real formats, or what they share. So far the formats are XML, JSON, TOML, YAML, HTML and CBOR, each in its own
+directory in `formats/`, and the code they share is in `core/`. Each one ends up with a description of its
+standard that anyone can run, so that "is this document correct, and what does it mean?" has one answer.
+
+XML came first and has the most parts, so this guide uses it to show how the pieces connect. They are built in
+layers, each checked against the one before. All of them live in `formats/xml/`:
 
 - **The spec** ([`formats/xml/spec/src/`](formats/xml/spec/src/ELI5.md)) writes the XML 1.0 rules down in Verus, a
   Rust dialect whose proofs a computer checks. This is the part everyone has to trust, so a
@@ -30,15 +35,16 @@ XML, the first format, is built in layers, each checked against the one before. 
     answer, from which libxml2 builds its tree. HTML still goes to libxml2's own parser.
   - `formats/xml/cli/` is `pruvo-xmllint`, a command line that takes xmllint's options and uses no libxml2 at
     all. It writes the document back out or names the rule it breaks.
-- **Other formats** (next to XML's, in `formats/`) apply the same method again, starting with JSON.
-  What the formats share lives in `core/`.
 
-Data flows one way: a document's bytes go in, and the answer comes out as the document's content,
+The other formats have the same core: a spec, something proven to follow it, a comparison with other parsers, and a
+ledger. [What's inside](#whats-inside) says what each one has.
+
+In XML, data flows one way: a document's bytes go in, and the answer comes out as the document's content,
 the ID of the exact rule that was broken (see `formats/xml/spec/src/rules.rs`), or "over the resource limit".
 The spec's whole answer is `spec_bytes_result` (`formats/xml/spec/src/outcome.rs`). Its checker is
 `bytes_result`, and the parser's version is `parse` (`formats/xml/parser/src/parse.rs`).
 
-## How the parser works
+## How the XML parser works
 
 The parser reads the whole document in memory and works in stages
 ([decision 0018](formats/xml/docs/0018-parser-architecture.md)). `formats/xml/parser/src/parse.rs` runs them in

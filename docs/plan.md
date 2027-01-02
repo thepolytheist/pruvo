@@ -2,6 +2,10 @@
 
 *Step-by-step plan for proving out the specification-engineering approach on XML: implementation, verification, and post-development buy-in. Drafted 2026-11-27.*
 
+> **Note (2027-01-02):** This is the original plan, kept as written apart from updates to what it links. It proves the
+> method out on its first format, XML, which is why it reads like a plan for an XML parser. Pruvo is the
+> method: see the [guide](method/README.md), and the [README](../README.md) for the formats it has been applied to since.
+
 ---
 
 ## 1. Thesis and what "proven out" means
